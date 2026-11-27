@@ -28,6 +28,8 @@ const IPV6_NEXT_HEADER: u32 = 6; // offset of the one-byte `next header` field i
 
 pub fn decode_rule(rule: &NftRule) -> Rule {
     let mut out = Rule {
+        family: family_name(rule),
+        table: rule.get_table().cloned().unwrap_or_default(),
         chain: rule.get_chain().cloned().unwrap_or_default(),
         iif: None,
         oif: None,
@@ -81,6 +83,28 @@ pub fn decode_rule(rule: &NftRule) -> Rule {
         }
     }
     out
+}
+
+/// The nftables family name (`ip`, `ip6`...) of a rule.
+///
+/// rustables keeps a rule's family private and offers no getter, but it is part of
+/// the `Debug` output (`Rule { family: Ipv4, ... }`). The tests below fail if that
+/// format ever changes, instead of silently losing the family.
+fn family_name(rule: &NftRule) -> String {
+    let debug = format!("{rule:?}");
+    let family = debug
+        .strip_prefix("Rule { family: ")
+        .and_then(|rest| rest.split([',', ' ']).next())
+        .unwrap_or_default();
+    match family {
+        "Ipv4" => "ip".to_owned(),
+        "Ipv6" => "ip6".to_owned(),
+        "Inet" => "inet".to_owned(),
+        "Arp" => "arp".to_owned(),
+        "NetDev" => "netdev".to_owned(),
+        "Bridge" => "bridge".to_owned(),
+        other => other.to_lowercase(),
+    }
 }
 
 /// What a `payload` load reads, for the few header fields the panel shows.
@@ -225,6 +249,8 @@ mod tests {
         assert_eq!(
             decode_rule(&rule),
             Rule {
+                family: "ip".into(),
+                table: "filter".into(),
                 chain: "nixos-fw".into(),
                 iif: Some("tailscale0".into()),
                 oif: None,
@@ -287,6 +313,24 @@ mod tests {
         for (kind, want) in cases {
             let got = decode_rule(&base_rule().with_expr(Immediate::new_verdict(kind.clone())));
             assert_eq!(got.verdict, want, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn the_rule_carries_its_family_and_table() {
+        for (family, name) in [
+            (ProtocolFamily::Ipv4, "ip"),
+            (ProtocolFamily::Ipv6, "ip6"),
+            (ProtocolFamily::Inet, "inet"),
+            (ProtocolFamily::Arp, "arp"),
+            (ProtocolFamily::NetDev, "netdev"),
+            (ProtocolFamily::Bridge, "bridge"),
+        ] {
+            let table = Table::new(family).with_name("filter");
+            let rule = NftRule::new(&Chain::new(&table).with_name("c")).unwrap();
+            let got = decode_rule(&rule);
+            assert_eq!(got.family, name, "{family:?}");
+            assert_eq!(got.table, "filter");
         }
     }
 

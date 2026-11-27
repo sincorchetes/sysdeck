@@ -23,6 +23,8 @@ impl RuleSource for Fake {
 
 fn ssh_rule() -> Rule {
     Rule {
+        family: "ip6".into(),
+        table: "filter".into(),
         chain: "nixos-fw".into(),
         iif: Some("tailscale0".into()),
         oif: None,

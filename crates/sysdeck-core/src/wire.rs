@@ -14,6 +14,9 @@ pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {
+    /// nftables family name: `ip`, `ip6`, `inet`...
+    pub family: String,
+    pub table: String,
     pub chain: String,
     pub iif: String,
     pub oif: String,
@@ -39,6 +42,8 @@ impl From<&Rule> for RuleDto {
             Verdict::Jump(chain) => ("jump", chain.as_str()),
         };
         Self {
+            family: rule.family.clone(),
+            table: rule.table.clone(),
             chain: rule.chain.clone(),
             iif: rule.iif.clone().unwrap_or_default(),
             oif: rule.oif.clone().unwrap_or_default(),
@@ -68,6 +73,8 @@ impl TryFrom<RuleDto> for Rule {
         };
         let some = |s: String| (!s.is_empty()).then_some(s);
         Ok(Rule {
+            family: dto.family,
+            table: dto.table,
             chain: dto.chain,
             iif: some(dto.iif),
             oif: some(dto.oif),
@@ -86,6 +93,8 @@ mod tests {
 
     fn full_rule(verdict: Verdict) -> Rule {
         Rule {
+            family: "ip6".into(),
+            table: "filter".into(),
             chain: "nixos-fw".into(),
             iif: Some("tailscale0".into()),
             oif: Some("eth0".into()),
@@ -120,6 +129,8 @@ mod tests {
     #[test]
     fn absent_fields_travel_as_empty_and_come_back_as_none() {
         let rule = Rule {
+            family: "ip".into(),
+            table: "t".into(),
             chain: "c".into(),
             iif: None,
             oif: None,
@@ -140,6 +151,12 @@ mod tests {
             ("", "", "", 0)
         );
         assert_eq!(Rule::try_from(dto).unwrap(), rule);
+    }
+
+    #[test]
+    fn dto_carries_the_family_and_table() {
+        let dto = RuleDto::from(&full_rule(Verdict::Accept));
+        assert_eq!((dto.family.as_str(), dto.table.as_str()), ("ip6", "filter"));
     }
 
     #[test]
