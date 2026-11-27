@@ -7,6 +7,8 @@ use ratatui::{
 };
 use rust_i18n::t;
 
+mod firewall;
+
 use crate::{app::App, panel::Panel};
 
 /// Color palette (Catppuccin Mocha).
@@ -45,21 +47,34 @@ pub fn draw(frame: &mut Frame, app: &App) {
         );
     frame.render_stateful_widget(list, side, &mut state);
 
-    let body = Paragraph::new(vec![
+    let mut text = vec![
         Line::from(format!(
             "{} {}",
             app.selected().icon(),
             app.selected().title()
         )),
         Line::from(""),
-        Line::styled(t!("ui.not_implemented"), Style::new().fg(palette::MUTED)),
-    ])
-    .block(panel_block(app.selected().title().into_owned()));
+    ];
+    text.extend(work_area_lines(app));
+    let body = Paragraph::new(text).block(panel_block(app.selected().title().into_owned()));
     frame.render_widget(body, work);
 
     let help = Paragraph::new(t!("ui.help")).style(Style::new().fg(palette::MUTED));
     let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);
     frame.render_widget(help, footer);
+}
+
+fn work_area_lines(app: &App) -> Vec<Line<'static>> {
+    match app.selected() {
+        Panel::Firewall => firewall::lines(&app.firewall)
+            .into_iter()
+            .map(Line::from)
+            .collect(),
+        _ => vec![Line::styled(
+            t!("ui.not_implemented").into_owned(),
+            Style::new().fg(palette::MUTED),
+        )],
+    }
 }
 
 fn panel_block(title: String) -> Block<'static> {
@@ -97,6 +112,13 @@ mod tests {
         // Items start below the top border; x=3 is inside the sidebar.
         assert_eq!(buf[(3, 1)].bg, palette::SURFACE);
         assert_eq!(buf[(3, 2)].bg, palette::BASE);
+    }
+
+    #[test]
+    fn firewall_panel_shows_its_state() {
+        let mut app = App::new();
+        app.prev(); // Bluetooth -> Firewall
+        assert!(render(&app).contains("Loading firewall status"));
     }
 
     #[test]
