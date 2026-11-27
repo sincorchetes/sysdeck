@@ -4,10 +4,10 @@ use crossterm::event::{Event, EventStream, KeyEventKind};
 use futures_util::StreamExt;
 use sysdeck::{
     app::{App, Msg},
-    dbus::ZbusSystemd,
-    firewall, ui,
+    tasks, ui,
 };
 use tokio::sync::mpsc;
+use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
@@ -20,7 +20,7 @@ async fn main() -> io::Result<()> {
 
 async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
-    tokio::spawn(load_firewall(tx));
+    tokio::spawn(firewall_task(tx));
 
     let mut app = App::new();
     let mut events = EventStream::new();
@@ -40,14 +40,13 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     Ok(())
 }
 
-/// Reads the firewall state from systemd and reports it to the UI loop.
-async fn load_firewall(tx: mpsc::Sender<Msg>) {
-    let result = match ZbusSystemd::system().await {
-        Ok(client) => firewall::load(&client).await,
-        Err(e) => Err(e),
-    };
-    // The receiver is gone only when the UI is shutting down.
-    let _ = tx
-        .send(Msg::Firewall(result.map_err(|e| e.to_string())))
-        .await;
+/// Connects to the system bus and keeps the firewall status up to date.
+async fn firewall_task(tx: mpsc::Sender<Msg>) {
+    match Connection::system().await {
+        Ok(conn) => tasks::firewall(conn, tx).await,
+        // The receiver is gone only when the UI is shutting down.
+        Err(e) => {
+            let _ = tx.send(Msg::Firewall(Err(e.to_string()))).await;
+        }
+    }
 }

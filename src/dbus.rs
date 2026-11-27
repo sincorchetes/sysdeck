@@ -3,6 +3,8 @@
 
 use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
+mod watch;
+
 /// `ActiveState` of a systemd unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnitState {
@@ -50,6 +52,9 @@ pub trait SystemdClient {
 )]
 trait Manager {
     fn load_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
+
+    /// Asks systemd to emit unit change signals to this connection.
+    fn subscribe(&self) -> zbus::Result<()>;
 }
 
 #[zbus::proxy(
