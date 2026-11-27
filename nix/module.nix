@@ -2,6 +2,10 @@
 
 let
   cfg = config.services.sysdeckd;
+  tui = config.programs.sysdeck;
+  # One package holds both programs, so the service and the dashboard are built once.
+  defaultPackage = pkgs.callPackage ./package.nix { };
+  daemon = lib.getExe' cfg.package "sysdeckd";
   busName = "org.sysdeck.Daemon1";
   user = "sysdeckd";
 
@@ -30,7 +34,7 @@ let
       (pkgs.writeTextDir "share/dbus-1/system-services/${busName}.service" ''
         [D-BUS Service]
         Name=${busName}
-        Exec=${lib.getExe cfg.package}
+        Exec=${daemon}
         User=${user}
         SystemdService=sysdeckd.service
       '')
@@ -43,13 +47,29 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ./package.nix { };
+      default = defaultPackage;
       defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
-      description = "The sysdeckd package to run.";
+      description = "The sysdeck package whose `sysdeckd` program the service runs.";
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  options.programs.sysdeck = {
+    enable = lib.mkEnableOption "the sysdeck terminal dashboard (the `sysdeck` command)";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = defaultPackage;
+      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
+      description = "The sysdeck package that provides the `sysdeck` command.";
+    };
+  };
+
+  config = lib.mkMerge [
+    (lib.mkIf tui.enable {
+      environment.systemPackages = [ tui.package ];
+    })
+
+    (lib.mkIf cfg.enable {
     users.users.${user} = {
       isSystemUser = true;
       group = user;
@@ -66,7 +86,7 @@ in
       serviceConfig = {
         Type = "dbus";
         BusName = busName;
-        ExecStart = lib.getExe cfg.package;
+        ExecStart = daemon;
         Restart = "on-failure";
         User = user;
 
@@ -90,5 +110,6 @@ in
         SystemCallArchitectures = "native";
       };
     };
-  };
+    })
+  ];
 }

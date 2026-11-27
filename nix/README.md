@@ -1,7 +1,15 @@
-# NixOS module for sysdeckd
+# NixOS module for sysdeck
 
-`module.nix` runs `sysdeckd` as a D-Bus-activated system service with least
-privilege. `package.nix` builds it from this repository.
+`package.nix` builds both programs from this repository: `sysdeck` (the terminal
+dashboard) and `sysdeckd` (the system service). `module.nix` has two independent
+options:
+
+- `services.sysdeckd.enable`: runs `sysdeckd` as a D-Bus-activated system service
+  with least privilege.
+- `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
+
+They are separate on purpose: the dashboard works without the service (it only
+cannot show the rules), and the service can run without the dashboard.
 
 ## Enable it
 
@@ -9,6 +17,7 @@ privilege. `package.nix` builds it from this repository.
 {
   imports = [ /path/to/sysdeck/nix/module.nix ];
   services.sysdeckd.enable = true;
+  programs.sysdeck.enable = true;
 }
 ```
 
@@ -19,6 +28,10 @@ visible to it: reference the repository as a flake input or from a git-tracked
 tree.
 
 ## What it installs
+
+With `programs.sysdeck.enable`: the `sysdeck` command, in `/run/current-system/sw/bin`.
+
+With `services.sysdeckd.enable`:
 
 - The `sysdeckd` system user and group.
 - The D-Bus policy (`share/dbus-1/system.d`) and activation file
