@@ -1,0 +1,8 @@
+[package]
+name = "sysdeck-testutil"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+zbus.workspace = true

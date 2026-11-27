@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+crossterm = { version = "0.29.0", features = ["event-stream"] }
+futures-util.workspace = true
+ratatui = "0.30.2"
+rust-i18n = "4.2.4"
+sys-locale = "0.3.2"
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time"] }

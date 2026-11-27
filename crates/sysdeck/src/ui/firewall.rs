@@ -2,11 +2,12 @@
 
 use rust_i18n::t;
 
-use crate::{
-    app::Load,
+use sysdeck_core::{
     dbus::UnitState,
     firewall::{Backend, FirewallStatus},
 };
+
+use crate::app::Load;
 
 pub fn lines(state: &Load<FirewallStatus>) -> Vec<String> {
     match state {
