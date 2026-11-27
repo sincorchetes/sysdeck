@@ -11,6 +11,10 @@ pub enum Verdict {
     Drop,
     Reject,
     Return,
+    /// Hand the packet to a userspace queue.
+    Queue,
+    /// No terminal action: the rule only counts or logs, evaluation goes on.
+    Continue,
     /// Continue in another chain (`jump`/`goto`).
     Jump(String),
 }

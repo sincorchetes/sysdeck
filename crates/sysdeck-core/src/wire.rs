@@ -19,7 +19,7 @@ pub struct RuleDto {
     pub oif: String,
     pub protocol: String,
     pub dport: u16,
-    /// `accept`, `drop`, `reject`, `return` or `jump`.
+    /// `accept`, `drop`, `reject`, `return`, `queue`, `continue` or `jump`.
     pub verdict: String,
     /// Chain name for `jump`, empty otherwise.
     pub target: String,
@@ -34,6 +34,8 @@ impl From<&Rule> for RuleDto {
             Verdict::Drop => ("drop", ""),
             Verdict::Reject => ("reject", ""),
             Verdict::Return => ("return", ""),
+            Verdict::Queue => ("queue", ""),
+            Verdict::Continue => ("continue", ""),
             Verdict::Jump(chain) => ("jump", chain.as_str()),
         };
         Self {
@@ -59,6 +61,8 @@ impl TryFrom<RuleDto> for Rule {
             "drop" => Verdict::Drop,
             "reject" => Verdict::Reject,
             "return" => Verdict::Return,
+            "queue" => Verdict::Queue,
+            "continue" => Verdict::Continue,
             "jump" => Verdict::Jump(dto.target),
             other => return Err(format!("unknown verdict: {other:?}")),
         };
@@ -104,6 +108,8 @@ mod tests {
             Verdict::Drop,
             Verdict::Reject,
             Verdict::Return,
+            Verdict::Queue,
+            Verdict::Continue,
             Verdict::Jump("nixos-fw-accept".into()),
         ] {
             let rule = full_rule(verdict);
