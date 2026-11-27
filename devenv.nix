@@ -11,7 +11,7 @@
   packages = with pkgs; [
     git
     pkg-config
-    dbus # dbus-run-session: private bus for integration tests
+    dbus # dbus-daemon: every integration test starts its own private bus
     cargo-nextest # unit and integration tests
     cargo-mutants # mutation tests
     cargo-llvm-cov # coverage
@@ -19,8 +19,8 @@
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --lib \"$@\"";
-  scripts.t-int.exec = "SYSDECK_TEST_PRIVATE_BUS=1 dbus-run-session -- cargo nextest run --tests \"$@\"";
-  scripts.t-mut.exec = "SYSDECK_TEST_PRIVATE_BUS=1 dbus-run-session -- cargo mutants \"$@\"";
+  scripts.t-int.exec = "cargo nextest run --tests \"$@\"";
+  scripts.t-mut.exec = "cargo mutants \"$@\"";
   scripts.t-types.exec = "cargo clippy --all-targets -- -D warnings";
 
   # https://devenv.sh/git-hooks/

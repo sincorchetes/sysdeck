@@ -1,8 +1,11 @@
 //! Integration test: `ZbusSystemd` against a fake `org.freedesktop.systemd1`
-//! served on a private bus. Run it with `t-int` (`dbus-run-session`).
+//! served on a private bus.
 
+mod common;
+
+use common::PrivateBus;
 use sysdeck::dbus::{SystemdClient, UnitState, ZbusSystemd};
-use zbus::{Connection, OwnedObjectPath, connection::Builder, interface};
+use zbus::{Connection, OwnedObjectPath, interface};
 
 const ROOT: &str = "/org/freedesktop/systemd1";
 
@@ -31,12 +34,11 @@ impl FakeUnit {
     }
 }
 
-/// Starts the fake systemd on the session bus, or `None` unless the private-bus
-/// opt-in is set. The opt-in matters: on a real desktop the session bus already
-/// has `systemd --user` owning `org.freedesktop.systemd1`.
-async fn fake_systemd() -> Option<(Connection, ZbusSystemd)> {
-    std::env::var_os("SYSDECK_TEST_PRIVATE_BUS")?;
-    let server = Builder::session()
+/// Starts the fake systemd on its own bus; keep the returned values alive.
+async fn fake_systemd() -> (PrivateBus, Connection, ZbusSystemd) {
+    let bus = PrivateBus::start();
+    let server = bus
+        .builder()
         .name("org.freedesktop.systemd1")
         .serve_at(ROOT, FakeManager)
         .serve_at(format!("{ROOT}/unit/up"), FakeUnit("active"))
@@ -45,16 +47,13 @@ async fn fake_systemd() -> Option<(Connection, ZbusSystemd)> {
         .build()
         .await
         .unwrap();
-    let client = ZbusSystemd::new(Connection::session().await.unwrap());
-    Some((server, client))
+    let client = ZbusSystemd::new(bus.connect().await);
+    (bus, server, client)
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn reads_unit_states_over_dbus() {
-    let Some((_server, client)) = fake_systemd().await else {
-        eprintln!("skipped: SYSDECK_TEST_PRIVATE_BUS not set (use `t-int`)");
-        return;
-    };
+    let (_bus, _server, client) = fake_systemd().await;
     assert_eq!(
         client.unit_state("up.service").await.unwrap(),
         UnitState::Active
@@ -71,9 +70,6 @@ async fn reads_unit_states_over_dbus() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn unknown_unit_is_an_error() {
-    let Some((_server, client)) = fake_systemd().await else {
-        eprintln!("skipped: SYSDECK_TEST_PRIVATE_BUS not set (use `t-int`)");
-        return;
-    };
+    let (_bus, _server, client) = fake_systemd().await;
     assert!(client.unit_state("missing.service").await.is_err());
 }
