@@ -27,7 +27,8 @@
   - Ethernet
   - VPN
   - Audio (WirePlumber and PipeWire)
-  - Firewall
+  - Firewall: the active rules, **grouped by network interface**
+  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Planned as another option; data source to be decided within the integration rule below
 - **Right**: selecting an option shows a large **work area**.
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
