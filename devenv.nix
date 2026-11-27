@@ -19,7 +19,7 @@
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --lib";
-  scripts.t-int.exec = "dbus-run-session -- cargo nextest run --tests";
+  scripts.t-int.exec = "SYSDECK_TEST_PRIVATE_BUS=1 dbus-run-session -- cargo nextest run --tests";
   scripts.t-mut.exec = "cargo mutants";
   scripts.t-types.exec = "cargo clippy --all-targets -- -D warnings";
 

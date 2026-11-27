@@ -11,6 +11,12 @@
 - **Secondary language: Spanish (es-ES).** It is for the application UI only, once the app exists.
 - All user-facing strings go through i18n (`rust-i18n`, catalogs in `locales/`). Never hardcode UI text. en-US is the fallback; every key must exist in every catalog (enforced by a test).
 
+## Code quality
+
+- Follow the **Clean Code** definition: intention-revealing names, small functions that do one thing, no duplication, no dead code, comments only where the code cannot say it, errors handled explicitly.
+- **Single Responsibility Principle:** every module, type and function has exactly one reason to change. UI rendering, application state and D-Bus access stay in separate modules; panels depend on traits, not on concrete D-Bus clients.
+- **Size limit:** a source file should not exceed **300 lines** (tests included; split test files or modules before crossing it). Functions should stay short enough to read without scrolling. Judgment applies: if a split would hurt clarity, say why in the PR.
+
 ## Design
 
 **Dashboard** layout:
