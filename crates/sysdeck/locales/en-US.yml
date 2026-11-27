@@ -20,7 +20,8 @@ firewall:
   backend: "Active backend: %{name}"
   no_backend: none
   service: "%{name}: %{state}"
-  rules_title: Rules by interface
+  tab_status: Status
+  tab_all: All
   any_interface: any interface
   rules_loading: Loading rules…
   rules_empty: No rules.
@@ -40,4 +41,4 @@ verdict:
 ui:
   not_implemented: Not implemented yet.
   help_sidebar: " ↑/k ↓/j: navigate · Enter/l: open · q: quit"
-  help_work: " ↑/k ↓/j PgUp/PgDn: scroll · r: refresh · h/Esc: back · q: quit"
+  help_work: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · h: back · q: quit"
