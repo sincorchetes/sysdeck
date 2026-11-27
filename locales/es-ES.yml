@@ -6,6 +6,20 @@ panel:
   vpn: VPN
   audio: Audio
   firewall: Cortafuegos
+unit:
+  active: activo
+  reloading: recargando
+  inactive: inactivo
+  failed: fallido
+  activating: activándose
+  deactivating: desactivándose
+  maintenance: en mantenimiento
+firewall:
+  loading: Cargando el estado del cortafuegos…
+  error: "No se pudo leer el estado del cortafuegos: %{reason}"
+  backend: "Backend activo: %{name}"
+  no_backend: ninguno
+  service: "%{name}: %{state}"
 ui:
   not_implemented: Sin implementar todavía.
   help: " ↑/k ↓/j: navegar · q: salir"

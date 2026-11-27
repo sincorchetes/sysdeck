@@ -1,11 +1,34 @@
 use crossterm::event::KeyCode;
 
-use crate::panel::Panel;
+use crate::{firewall::FirewallStatus, panel::Panel};
+
+/// State of data that is fetched asynchronously over D-Bus.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Load<T> {
+    Loading,
+    Ready(T),
+    Failed(String),
+}
+
+// A derive would add a `T: Default` bound that the payloads do not satisfy.
+#[allow(clippy::derivable_impls)]
+impl<T> Default for Load<T> {
+    fn default() -> Self {
+        Self::Loading
+    }
+}
+
+/// Results sent to the UI loop by background D-Bus tasks.
+#[derive(Debug)]
+pub enum Msg {
+    Firewall(Result<FirewallStatus, String>),
+}
 
 #[derive(Debug, Default)]
 pub struct App {
     selected: usize,
     pub should_quit: bool,
+    pub firewall: Load<FirewallStatus>,
 }
 
 impl App {
@@ -29,6 +52,14 @@ impl App {
         self.should_quit = true;
     }
 
+    /// Applies a background task result to the application state.
+    pub fn apply(&mut self, msg: Msg) {
+        match msg {
+            Msg::Firewall(Ok(status)) => self.firewall = Load::Ready(status),
+            Msg::Firewall(Err(e)) => self.firewall = Load::Failed(e),
+        }
+    }
+
     /// Applies a key press to the application state.
     pub fn handle_key(&mut self, code: KeyCode) {
         match code {
@@ -43,6 +74,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dbus::UnitState;
 
     #[test]
     fn starts_on_first_panel() {
@@ -102,6 +134,29 @@ mod tests {
         app.handle_key(KeyCode::Char('x'));
         assert_eq!(app.selected(), Panel::Bluetooth);
         assert!(!app.should_quit);
+    }
+
+    #[test]
+    fn firewall_starts_loading() {
+        assert_eq!(App::new().firewall, Load::Loading);
+    }
+
+    #[test]
+    fn firewall_result_becomes_ready() {
+        let status = FirewallStatus {
+            firewalld: UnitState::Active,
+            nftables: UnitState::Inactive,
+        };
+        let mut app = App::new();
+        app.apply(Msg::Firewall(Ok(status.clone())));
+        assert_eq!(app.firewall, Load::Ready(status));
+    }
+
+    #[test]
+    fn firewall_error_becomes_failed() {
+        let mut app = App::new();
+        app.apply(Msg::Firewall(Err("boom".into())));
+        assert_eq!(app.firewall, Load::Failed("boom".into()));
     }
 
     #[test]
