@@ -17,6 +17,15 @@
 - **Single Responsibility Principle:** every module, type and function has exactly one reason to change. UI rendering, application state and D-Bus access stay in separate modules; panels depend on traits, not on concrete D-Bus clients.
 - **Size limit:** a source file should not exceed **300 lines** (tests included; split test files or modules before crossing it). Functions should stay short enough to read without scrolling. Judgment applies: if a split would hurt clarity, say why in the PR.
 
+## Architecture
+
+Two processes talking over **D-Bus** (names under `org.sysdeck.*`), so the future desktop environment can reuse the same service:
+
+- **`sysdeckd`**: the system service for **management, information and debugging**. It runs as a systemd unit activated on demand by D-Bus, with least privilege (only the capabilities it needs, set in the unit; never full root). Methods that need privileges are protected by **polkit**.
+- **`sysdeck`**: the TUI client. It always runs **unprivileged**. When a privileged method needs authentication, the TUI registers a text **polkit agent** so PAM asks for the password on the terminal.
+
+Cargo workspace, one responsibility per crate: `sysdeck-core` (shared models and D-Bus contracts), `sysdeck` (TUI), `sysdeckd` (service). Privileged readers (for example the nftables netlink one) live **only** in `sysdeckd`. NixOS integration (unit, D-Bus service file and policy, polkit action) ships as a separate module and is reviewed before being applied to a machine.
+
 ## Design
 
 **Dashboard** layout:
@@ -33,7 +42,7 @@
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
 
-**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). Any other exception needs the same explicit decision recorded here.
+**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in `sysdeckd`, in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). Any other exception needs the same explicit decision recorded here.
 
 ## Rendering
 
