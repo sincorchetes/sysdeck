@@ -1,0 +1,12 @@
+[package]
+name = "sysdeckd"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
