@@ -1,9 +1,11 @@
 //! Integration test: the firewall task against a fake `org.freedesktop.systemd1`
 //! that flips a unit's state and emits `PropertiesChanged`.
-//! Run it with `t-int` (private bus, `SYSDECK_TEST_PRIVATE_BUS=1`).
+
+mod common;
 
 use std::time::Duration;
 
+use common::PrivateBus;
 use sysdeck::{
     app::Msg,
     dbus::UnitState,
@@ -11,7 +13,7 @@ use sysdeck::{
     tasks,
 };
 use tokio::{sync::mpsc, time::timeout};
-use zbus::{Connection, OwnedObjectPath, connection::Builder, interface};
+use zbus::{Connection, OwnedObjectPath, interface};
 
 const ROOT: &str = "/org/freedesktop/systemd1";
 const WAIT: Duration = Duration::from_secs(5);
@@ -38,16 +40,19 @@ impl FakeUnit {
     }
 }
 
-async fn fake_systemd() -> Option<Connection> {
-    std::env::var_os("SYSDECK_TEST_PRIVATE_BUS")?;
-    let mut builder = Builder::session()
+/// Starts the fake systemd on its own bus; keep the returned values alive.
+async fn fake_systemd() -> (PrivateBus, Connection) {
+    let bus = PrivateBus::start();
+    let mut builder = bus
+        .builder()
         .name("org.freedesktop.systemd1")
         .serve_at(ROOT, FakeManager);
     for backend in Backend::ALL {
         let leaf = backend.unit().trim_end_matches(".service");
         builder = builder.serve_at(format!("{ROOT}/unit/{leaf}"), FakeUnit("inactive".into()));
     }
-    Some(builder.build().await.unwrap())
+    let server = builder.build().await.unwrap();
+    (bus, server)
 }
 
 async fn set_state(server: &Connection, backend: Backend, state: &str) {
@@ -75,12 +80,9 @@ async fn next_status(rx: &mut mpsc::Receiver<Msg>) -> FirewallStatus {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn status_follows_service_state_changes() {
-    let Some(server) = fake_systemd().await else {
-        eprintln!("skipped: SYSDECK_TEST_PRIVATE_BUS not set (use `t-int`)");
-        return;
-    };
+    let (bus, server) = fake_systemd().await;
     let (tx, mut rx) = mpsc::channel(16);
-    tokio::spawn(tasks::firewall(Connection::session().await.unwrap(), tx));
+    tokio::spawn(tasks::firewall(bus.connect().await, tx));
 
     let first = next_status(&mut rx).await;
     assert_eq!(first.active_backend(), None);
@@ -96,16 +98,28 @@ async fn status_follows_service_state_changes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn task_exits_quietly_when_the_ui_is_gone() {
-    let Some(_server) = fake_systemd().await else {
-        eprintln!("skipped: SYSDECK_TEST_PRIVATE_BUS not set (use `t-int`)");
-        return;
-    };
-    let (tx, rx) = mpsc::channel(16);
+async fn task_stops_when_the_ui_is_gone() {
+    let (bus, server) = fake_systemd().await;
+    let (tx, mut rx) = mpsc::channel(16);
+    let task = tokio::spawn(tasks::firewall(bus.connect().await, tx));
+
+    next_status(&mut rx).await;
     drop(rx);
-    let task = tokio::spawn(tasks::firewall(Connection::session().await.unwrap(), tx));
+    set_state(&server, Backend::Nftables, "active").await;
     timeout(WAIT, task)
         .await
         .expect("task did not stop")
         .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn missing_systemd_is_reported_as_an_error() {
+    let bus = PrivateBus::start(); // nobody owns org.freedesktop.systemd1
+    let (tx, mut rx) = mpsc::channel(16);
+    tokio::spawn(tasks::firewall(bus.connect().await, tx));
+
+    match timeout(WAIT, rx.recv()).await.expect("timed out").unwrap() {
+        Msg::Firewall(Err(_)) => {}
+        other => panic!("expected an error, got {other:?}"),
+    }
 }
