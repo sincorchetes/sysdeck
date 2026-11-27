@@ -5,6 +5,8 @@
 //! It only issues `GET` dumps, never modifies anything, and needs
 //! `CAP_NET_ADMIN` (granted to the service unit, never to the TUI).
 
+use std::collections::HashSet;
+
 use rustables::{
     Chain, Rule as NftRule, Table, error::QueryError, list_chains_for_table, list_rules_for_chain,
     list_tables,
@@ -71,16 +73,20 @@ impl RuleSource for NftablesNetlink {
 
 fn read_rules(backend: &impl Backend) -> Result<Vec<Rule>, RuleError> {
     let mut rules = Vec::new();
-    let mut seen: Vec<Chain> = Vec::new();
+    let mut dumped: HashSet<(String, String)> = HashSet::new();
     for table in backend.tables().map_err(classify)? {
         for chain in backend.chains(&table).map_err(classify)? {
-            // The dump returns the chains of every table with this name (`ip filter`
-            // and `ip6 filter`), so the same chain shows up once per table.
-            if seen.contains(&chain) {
-                continue;
+            // rustables always sends its dump requests with the `unspec` family, so one
+            // rules dump already returns the rules of every table and chain with these
+            // names: `ip filter` and `ip6 filter` come back together, each rule tagged
+            // with its own family. Dumping per chain object would repeat them.
+            let names = (
+                chain.get_table().cloned().unwrap_or_default(),
+                chain.get_name().cloned().unwrap_or_default(),
+            );
+            if dumped.insert(names) {
+                rules.extend(rules_of_chain(backend, &chain)?);
             }
-            rules.extend(rules_of_chain(backend, &chain)?);
-            seen.push(chain);
         }
     }
     Ok(rules)
@@ -121,6 +127,8 @@ fn classify(error: QueryError) -> RuleError {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use nix::errno::Errno;
     use rustables::{ProtocolFamily, error::DecodeError, expr::Immediate, expr::VerdictKind};
 
@@ -231,8 +239,11 @@ mod tests {
     }
 
     #[test]
-    fn a_chain_returned_for_several_tables_is_read_once() {
-        // rustables returns the chains of `ip filter` and `ip6 filter` for both tables.
+    fn a_table_and_chain_name_is_dumped_once_even_when_two_families_share_it() {
+        // `ip filter` and `ip6 filter` both have an `input` chain, and rustables returns
+        // the chains of both for either table. One rules dump (family `unspec`) already
+        // covers both families, so asking per chain object would repeat every rule.
+        let dumps = Cell::new(0);
         let fake = Fake {
             tables: || {
                 Ok(vec![
@@ -246,10 +257,36 @@ mod tests {
                     chain(ProtocolFamily::Ipv6, "filter", "input"),
                 ])
             },
+            rules: |c: &Chain| {
+                dumps.set(dumps.get() + 1);
+                Ok(vec![accept_rule(c)])
+            },
+        };
+        assert_eq!(read_rules(&fake).unwrap().len(), 1);
+        assert_eq!(dumps.get(), 1);
+    }
+
+    #[test]
+    fn the_same_chain_name_in_different_tables_is_dumped_separately() {
+        let fake = Fake {
+            tables: || {
+                Ok(vec![
+                    table(ProtocolFamily::Ipv4, "filter"),
+                    table(ProtocolFamily::Ipv4, "nat"),
+                ])
+            },
+            chains: |t: &Table| {
+                let name = t.get_name().cloned().unwrap();
+                Ok(vec![chain(ProtocolFamily::Ipv4, &name, "input")])
+            },
             rules: |c: &Chain| Ok(vec![accept_rule(c)]),
         };
-        // One rule per distinct chain (ip and ip6), not four.
-        assert_eq!(read_rules(&fake).unwrap().len(), 2);
+        let tables: Vec<_> = read_rules(&fake)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.table)
+            .collect();
+        assert_eq!(tables, ["filter", "nat"]);
     }
 
     #[test]

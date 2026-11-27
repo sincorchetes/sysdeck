@@ -22,6 +22,11 @@ pub enum Verdict {
 /// One active firewall rule, reduced to what the panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
+    /// nftables family name: `ip`, `ip6`, `inet`, `arp`, `bridge` or `netdev`.
+    /// IPv4 and IPv6 tables share table and chain names, so it tells them apart.
+    pub family: String,
+    /// nftables table name (`filter`, `nat`...).
+    pub table: String,
     pub chain: String,
     /// Inbound interface the rule matches (`iifname`).
     pub iif: Option<String>,
@@ -82,6 +87,8 @@ mod tests {
 
     fn rule(chain: &str, iif: Option<&str>, dport: Option<u16>, verdict: Verdict) -> Rule {
         Rule {
+            family: "ip".into(),
+            table: "filter".into(),
             chain: chain.into(),
             iif: iif.map(Into::into),
             oif: None,
