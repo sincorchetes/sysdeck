@@ -1,5 +1,7 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
+pub mod daemon;
 pub mod dbus;
 pub mod firewall;
 pub mod netfilter;
+pub mod wire;

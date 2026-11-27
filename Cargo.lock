@@ -1739,6 +1739,7 @@ name = "sysdeck-core"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "serde",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -1748,6 +1749,16 @@ dependencies = [
 name = "sysdeck-testutil"
 version = "0.1.0"
 dependencies = [
+ "zbus",
+]
+
+[[package]]
+name = "sysdeckd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
  "zbus",
 ]
 
