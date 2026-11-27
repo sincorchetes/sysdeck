@@ -10,26 +10,38 @@ use sysdeck_core::netfilter::{Rule, Verdict};
 use super::palette;
 use crate::{
     app::{Load, RulesFailure},
-    rules_view::{self, Row},
+    rules_view::{self, Row, Tab},
 };
 
-pub fn lines(state: &Load<Vec<Rule>, RulesFailure>) -> Vec<Line<'static>> {
+/// What to say about the rules when there is no list to show: not asked for yet,
+/// loading, failed, or empty. Nothing once they are loaded (the tabs list them).
+pub fn notice(state: &Load<Vec<Rule>, RulesFailure>) -> Vec<Line<'static>> {
     match state {
-        // Not asked for yet: nothing to say.
         Load::Idle => vec![],
         Load::Loading => vec![Line::from(t!("firewall.rules_loading").into_owned())],
         Load::Failed(failure) => vec![Line::from(failure_message(failure))],
         Load::Ready(rules) if rules.is_empty() => {
             vec![Line::from(t!("firewall.rules_empty").into_owned())]
         }
-        Load::Ready(rules) => {
-            let mut out = vec![Line::styled(
-                t!("firewall.rules_title").into_owned(),
-                Style::new().add_modifier(Modifier::BOLD),
-            )];
-            out.extend(rules_view::rows(rules).iter().map(row_line));
-            out
-        }
+        Load::Ready(_) => vec![],
+    }
+}
+
+/// The rules a tab lists.
+pub fn list(rules: &[Rule], tab: &Tab) -> Vec<Line<'static>> {
+    rules_view::rows_of(rules, tab)
+        .iter()
+        .map(row_line)
+        .collect()
+}
+
+/// The text on a tab of the bar.
+pub fn tab_label(tab: &Tab) -> String {
+    match tab {
+        Tab::Status => t!("firewall.tab_status").into_owned(),
+        Tab::All => t!("firewall.tab_all").into_owned(),
+        Tab::Interface(Some(name)) => name.clone(),
+        Tab::Interface(None) => t!("firewall.any_interface").into_owned(),
     }
 }
 

@@ -96,13 +96,51 @@ fn work_area_shows_selected_panel() {
 
 // --- the rules list ---
 
+/// Focuses the work area and jumps to a tab by its digit (1 = Status, 2 = All, 3...).
+fn open_tab(app: &mut App, digit: char) {
+    app.handle_key(KeyCode::Enter);
+    app.handle_key(KeyCode::Char(digit));
+}
+
 #[test]
-fn the_rules_are_drawn_under_their_interface() {
+fn the_tab_bar_names_status_all_and_every_interface() {
+    let mut app = firewall_with_rules(vec![rule("tailscale0", "a"), rule("lo", "b")]);
+    let out = render_sized(&mut app, 110, 20);
+    assert!(out.contains("Status │ All │ lo │ tailscale0"), "{out}");
+}
+
+/// Foreground color of a label in the work area's tab bar (the row under the border).
+fn tab_fg(term: &Terminal<TestBackend>, label: &str) -> ratatui::style::Color {
+    let buf = term.backend().buffer();
+    let row: String = (20..buf.area.width)
+        .map(|x| buf[(x, 1)].symbol().to_owned())
+        .collect();
+    let at = row
+        .find(label)
+        .unwrap_or_else(|| panic!("no {label:?} in {row:?}"));
+    buf[(20 + row[..at].chars().count() as u16, 1)].fg
+}
+
+#[test]
+fn only_the_active_tab_is_highlighted() {
+    let mut app = firewall_with_rules(vec![rule("lo", "a")]);
+    let mut term = Terminal::new(TestBackend::new(110, 20)).unwrap();
+    term.draw(|f| draw(f, &mut app)).unwrap();
+    assert_eq!(tab_fg(&term, "Status"), palette::ACCENT);
+    assert_eq!(tab_fg(&term, "All"), palette::MUTED);
+
+    open_tab(&mut app, '2');
+    term.draw(|f| draw(f, &mut app)).unwrap();
+    assert_eq!(tab_fg(&term, "Status"), palette::MUTED);
+    assert_eq!(tab_fg(&term, "All"), palette::ACCENT);
+}
+
+#[test]
+fn the_all_tab_draws_the_rules_under_their_interface() {
     let mut app = firewall_with_rules(vec![rule("tailscale0", "nixos-fw")]);
+    open_tab(&mut app, '2');
     let out = render_sized(&mut app, 110, 20);
     for expected in [
-        "Rules by interface",
-        "tailscale0",
         "ip  filter/nixos-fw",
         "tcp:22",
         "jump nixos-fw-accept",
@@ -110,6 +148,24 @@ fn the_rules_are_drawn_under_their_interface() {
     ] {
         assert!(out.contains(expected), "missing {expected:?} in\n{out}");
     }
+}
+
+#[test]
+fn an_interface_tab_shows_only_its_rules() {
+    let mut app = firewall_with_rules(vec![rule("tailscale0", "ts-rule"), rule("lo", "lo-rule")]);
+    open_tab(&mut app, '4'); // Status, All, lo, tailscale0
+    let out = render_sized(&mut app, 110, 20);
+    assert!(out.contains("filter/ts-rule"), "{out}");
+    assert!(!out.contains("filter/lo-rule"), "{out}");
+}
+
+#[test]
+fn the_status_tab_shows_the_services_and_no_rules() {
+    let mut app = firewall_with_rules(vec![rule("tailscale0", "nixos-fw")]);
+    let out = render_sized(&mut app, 110, 20);
+    assert!(out.contains("Active backend: firewall"), "{out}");
+    assert!(out.contains("firewall: active"), "{out}");
+    assert!(!out.contains("filter/nixos-fw"), "{out}");
 }
 
 #[test]
@@ -136,41 +192,40 @@ fn other_panels_do_not_show_the_rules() {
 
 // --- scrolling and focus ---
 
+/// 40 rules, each on its own interface and in its own chain (`c00` to `c39`).
 fn many_rules() -> Vec<Rule> {
     (0..40)
-        .map(|i| rule(&format!("eth{i:02}"), "input"))
+        .map(|i| rule(&format!("eth{i:02}"), &format!("c{i:02}")))
         .collect()
 }
 
 #[test]
 fn scrolling_moves_the_content_up() {
     let mut app = firewall_with_rules(many_rules());
+    open_tab(&mut app, '2');
     let top = render_sized(&mut app, 110, 16);
-    assert!(
-        top.contains("Active backend") && top.contains("eth00"),
-        "{top}"
-    );
+    assert!(top.contains("filter/c00"), "{top}");
 
-    app.handle_key(KeyCode::Enter);
     app.handle_key(KeyCode::PageDown);
     let scrolled = render_sized(&mut app, 110, 16);
-    assert!(!scrolled.contains("Active backend"), "{scrolled}");
-    assert!(scrolled.contains("eth0"), "{scrolled}");
+    assert!(!scrolled.contains("filter/c00"), "{scrolled}");
+    assert!(scrolled.contains("filter/c07"), "{scrolled}");
+    // The tab bar stays put while the content scrolls.
+    assert!(scrolled.contains("Status │ All"), "{scrolled}");
 }
 
 #[test]
 fn the_scroll_stops_at_the_last_line() {
     let mut app = firewall_with_rules(many_rules());
-    app.handle_key(KeyCode::Enter);
+    open_tab(&mut app, '2');
     for _ in 0..30 {
         app.handle_key(KeyCode::PageDown);
     }
     let out = render_sized(&mut app, 110, 16);
-    assert!(out.contains("eth39"), "{out}");
-    // Content: 2 heading + 3 status (backend, blank, one service) + 1 blank + 1 title
-    // + 80 rows (a header and a rule for each of the 40 interfaces) = 87 lines,
-    // in a 14-line viewport (16 rows minus the two borders).
-    assert_eq!(app.scroll(), 87 - 14);
+    assert!(out.contains("filter/c39"), "{out}");
+    // 80 rows (a heading and a rule for each of the 40 interfaces), in a 13-line viewport:
+    // 16 terminal rows minus the two borders and the tab bar.
+    assert_eq!(app.scroll(), 80 - 13);
 }
 
 #[test]
@@ -199,17 +254,21 @@ fn the_help_line_follows_the_focus() {
 }
 
 #[test]
-fn rules_do_not_hide_the_status_lines() {
-    let mut app = firewall_with_rules(vec![rule("lo", "input")]);
-    let out = render_sized(&mut app, 110, 20);
-    assert!(out.contains("Active backend: firewall"), "{out}");
-    assert!(out.contains("firewall: active"), "{out}");
-}
-
-#[test]
-fn an_unloaded_panel_state_is_not_drawn_as_rules() {
+fn rules_that_were_never_asked_for_add_nothing_to_the_status_tab() {
     let mut app = App::new();
     app.prev();
     app.rules = Load::Idle;
-    assert!(!render_sized(&mut app, 100, 16).contains("Rules by interface"));
+    let out = render_sized(&mut app, 100, 16);
+    assert!(out.contains("Loading firewall status"), "{out}");
+    assert!(!out.contains("rules"), "{out}");
+}
+
+#[test]
+fn the_rules_notice_shows_on_the_status_tab_while_there_is_no_list() {
+    let mut app = App::new();
+    app.handle_key(KeyCode::Up); // starts loading the rules
+    app.apply(Msg::Firewall(Ok(firewall_status())));
+    let out = render_sized(&mut app, 100, 16);
+    assert!(out.contains("Active backend: firewall"), "{out}");
+    assert!(out.contains("Loading rules"), "{out}");
 }
