@@ -1,10 +1,8 @@
 //! Integration test: `ZbusSystemd` against a fake `org.freedesktop.systemd1`
 //! served on a private bus.
 
-mod common;
-
-use common::PrivateBus;
-use sysdeck::dbus::{SystemdClient, UnitState, ZbusSystemd};
+use sysdeck_core::dbus::{SystemdClient, UnitState, ZbusSystemd};
+use sysdeck_testutil::PrivateBus;
 use zbus::{Connection, OwnedObjectPath, interface};
 
 const ROOT: &str = "/org/freedesktop/systemd1";

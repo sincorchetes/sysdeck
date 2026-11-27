@@ -18,10 +18,10 @@
   ];
 
   # https://devenv.sh/scripts/
-  scripts.t-unit.exec = "cargo nextest run --lib \"$@\"";
-  scripts.t-int.exec = "cargo nextest run --tests \"$@\"";
+  scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
+  scripts.t-int.exec = "cargo nextest run --workspace --tests \"$@\"";
   scripts.t-mut.exec = "cargo mutants \"$@\"";
-  scripts.t-types.exec = "cargo clippy --all-targets -- -D warnings";
+  scripts.t-types.exec = "cargo clippy --workspace --all-targets -- -D warnings";
 
   # https://devenv.sh/git-hooks/
   git-hooks.hooks = {

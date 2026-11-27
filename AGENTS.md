@@ -24,7 +24,9 @@ Two processes talking over **D-Bus** (names under `org.sysdeck.*`), so the futur
 - **`sysdeckd`**: the system service for **management, information and debugging**. It runs as a systemd unit activated on demand by D-Bus, with least privilege (only the capabilities it needs, set in the unit; never full root). Methods that need privileges are protected by **polkit**.
 - **`sysdeck`**: the TUI client. It always runs **unprivileged**. When a privileged method needs authentication, the TUI registers a text **polkit agent** so PAM asks for the password on the terminal.
 
-Cargo workspace, one responsibility per crate: `sysdeck-core` (shared models and D-Bus contracts), `sysdeck` (TUI), `sysdeckd` (service). Privileged readers (for example the nftables netlink one) live **only** in `sysdeckd`. NixOS integration (unit, D-Bus service file and policy, polkit action) ships as a separate module and is reviewed before being applied to a machine.
+`sysdeckd` is a **system** service (system bus) and only handles what is privileged or machine-wide. The TUI talks to systemd directly for everything else, and to the session bus for per-user things such as audio (PipeWire and WirePlumber are user services). When the desktop environment arrives, a separate **per-session user service** will be added alongside `sysdeckd`; it does not replace it, and privileged code never moves into the user session.
+
+Cargo workspace, one responsibility per crate (`sysdeckd` is created with its first real method; `sysdeck-testutil` holds the shared test bus): `sysdeck-core` (shared models and D-Bus contracts), `sysdeck` (TUI), `sysdeckd` (service). Privileged readers (for example the nftables netlink one) live **only** in `sysdeckd`. NixOS integration (unit, D-Bus service file and policy, polkit action) ships as a separate module and is reviewed before being applied to a machine.
 
 ## Design
 
