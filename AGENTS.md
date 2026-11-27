@@ -1,48 +1,54 @@
 # AGENTS.md — sysdeck
 
-## Proyecto
+## Project
 
-- Basado en **Rust + systemd + D-Bus**, con interfaz **TUI** y paleta de colores.
-- Idea: un pequeño panel de control desde el que gestionar nuestro escritorio.
+- Built on **Rust + systemd + D-Bus**, with a **TUI** and a color palette.
+- Idea: a small control panel from which to manage our desktop.
 
-## Diseño
+## Language
 
-Layout tipo **tablero**:
+- **Official language: American English (en-US).** PRs, commit messages, code comments, docs, identifiers and issues are written in en-US.
+- **Secondary language: Spanish (es-ES).** It is for the application UI only, once the app exists.
+- All user-facing strings go through i18n (`rust-i18n`, catalogs in `locales/`). Never hardcode UI text. en-US is the fallback; every key must exist in every catalog (enforced by a test).
 
-- **Izquierda**: panel con los iconos de
+## Design
+
+**Dashboard** layout:
+
+- **Left**: panel with the icons of
   - Bluetooth
   - WiFi
   - Ethernet
   - VPN
-  - Audio (WirePlumber y PipeWire)
+  - Audio (WirePlumber and PipeWire)
   - Firewall
-- **Derecha**: al seleccionar una opción, se muestra un **área de trabajo extensa**.
+- **Right**: selecting an option shows a large **work area**.
 
-**Regla de integración:** todo se lleva a cabo mediante **D-Bus y systemd**. Nada de APIs externas ni forks de procesos.
+**Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
 
-## Renderizado
+## Rendering
 
-- Se usará la **GPU** para renderizar, así que se tienen en cuenta terminales como **Ghostty, Kitty, Alacritty**…
+- Rendering is **GPU**-accelerated, so GPU terminals such as **Ghostty, Kitty, Alacritty**… are taken into account.
 
-## Hoja de ruta
+## Roadmap
 
-- Ahora: diseñar y construir la **consola** (TUI).
-- Futuro: un **desktop terminal** (sesión Wayland, wlroots…). Más adelante; no es alcance actual.
+- Now: design and build the **console** (TUI).
+- Future: a **desktop terminal** (Wayland session, wlroots…). Later; not in current scope.
 
-## Flujo de trabajo
+## Workflow
 
-- Todos los cambios se hacen mediante **PR** al repositorio.
-- Hay sistema de **versionado**.
+- All changes go through a **PR** to the repository.
+- There is a **versioning** system.
 
 ## Tests
 
-Son obligatorios:
+Mandatory:
 
-- Unitarios
-- Integración
-- Mutación
-- Tipos
+- Unit
+- Integration
+- Mutation
+- Types
 
-## Entorno de desarrollo
+## Development environment
 
 - **devenv** (NixOS).
