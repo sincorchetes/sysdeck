@@ -1,15 +1,19 @@
 use ratatui::{
     Frame,
     layout::{Constraint, Layout},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::Line,
     widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
 };
 use rust_i18n::t;
 
 mod firewall;
+mod rules;
 
-use crate::{app::App, panel::Panel};
+use crate::{
+    app::{App, Focus},
+    panel::Panel,
+};
 
 /// Color palette (Catppuccin Mocha).
 pub mod palette {
@@ -21,7 +25,9 @@ pub mod palette {
     pub const MUTED: Color = Color::Rgb(108, 112, 134);
 }
 
-pub fn draw(frame: &mut Frame, app: &App) {
+/// Draws the whole screen. It takes the app mutably only to clamp the scroll offset
+/// to the content it has just measured.
+pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(
         Block::default().style(Style::new().bg(palette::BASE).fg(palette::TEXT)),
         frame.area(),
@@ -29,6 +35,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
 
     let [side, work] =
         Layout::horizontal([Constraint::Length(20), Constraint::Min(0)]).areas(frame.area());
+    let work_focused = app.focus() == Focus::Work;
 
     let items: Vec<ListItem> = Panel::ALL
         .iter()
@@ -38,7 +45,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     let mut state = ListState::default().with_selected(idx);
 
     let list = List::new(items)
-        .block(panel_block("sysdeck".to_owned()))
+        .block(panel_block("sysdeck".to_owned(), !work_focused))
         .highlight_style(
             Style::new()
                 .bg(palette::SURFACE)
@@ -57,20 +64,42 @@ pub fn draw(frame: &mut Frame, app: &App) {
         Line::from(""),
     ];
     text.extend(work_area_lines(app));
-    let body = Paragraph::new(text).block(panel_block(app.selected().title().into_owned()));
+
+    let viewport = usize::from(work.height.saturating_sub(2)); // minus the borders
+    app.clamp_scroll(text.len().saturating_sub(viewport));
+    let scroll = u16::try_from(app.scroll()).unwrap_or(u16::MAX);
+    let body = Paragraph::new(text)
+        .block(panel_block(
+            app.selected().title().into_owned(),
+            work_focused,
+        ))
+        .scroll((scroll, 0));
     frame.render_widget(body, work);
 
-    let help = Paragraph::new(t!("ui.help")).style(Style::new().fg(palette::MUTED));
+    let help = if work_focused {
+        t!("ui.help_work")
+    } else {
+        t!("ui.help_sidebar")
+    };
+    let help = Paragraph::new(help).style(Style::new().fg(palette::MUTED));
     let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);
     frame.render_widget(help, footer);
 }
 
 fn work_area_lines(app: &App) -> Vec<Line<'static>> {
     match app.selected() {
-        Panel::Firewall => firewall::lines(&app.firewall)
-            .into_iter()
-            .map(Line::from)
-            .collect(),
+        Panel::Firewall => {
+            let mut out: Vec<Line<'static>> = firewall::lines(&app.firewall)
+                .into_iter()
+                .map(Line::from)
+                .collect();
+            let rules = rules::lines(&app.rules);
+            if !rules.is_empty() {
+                out.push(Line::from(""));
+                out.extend(rules);
+            }
+            out
+        }
         _ => vec![Line::styled(
             t!("ui.not_implemented").into_owned(),
             Style::new().fg(palette::MUTED),
@@ -78,67 +107,19 @@ fn work_area_lines(app: &App) -> Vec<Line<'static>> {
     }
 }
 
-fn panel_block(title: String) -> Block<'static> {
+/// A rounded block; the one that has the focus gets the accent color.
+fn panel_block(title: String, focused: bool) -> Block<'static> {
+    let border: Color = if focused {
+        palette::ACCENT
+    } else {
+        palette::MUTED
+    };
     Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(palette::ACCENT))
+        .border_style(Style::new().fg(border))
         .title(title)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ratatui::{Terminal, backend::TestBackend};
-
-    fn render(app: &App) -> String {
-        let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-        term.draw(|f| draw(f, app)).unwrap();
-        term.backend().to_string()
-    }
-
-    #[test]
-    fn lists_all_panels() {
-        let out = render(&App::new());
-        for p in Panel::ALL {
-            assert!(out.contains(&*p.title()), "missing {}", p.title());
-        }
-    }
-
-    #[test]
-    fn only_the_selected_row_is_highlighted() {
-        let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-        term.draw(|f| draw(f, &App::new())).unwrap();
-        let buf = term.backend().buffer();
-        // Items start below the top border; x=3 is inside the sidebar.
-        assert_eq!(buf[(3, 1)].bg, palette::SURFACE);
-        assert_eq!(buf[(3, 2)].bg, palette::BASE);
-    }
-
-    #[test]
-    fn firewall_panel_shows_its_state() {
-        let mut app = App::new();
-        app.prev(); // Bluetooth -> Firewall
-        assert!(render(&app).contains("Loading firewall status"));
-    }
-
-    #[test]
-    fn work_area_header_leaves_room_for_wide_icons() {
-        let mut app = App::new();
-        app.next(); // WiFi
-        let header = format!("{}  {}", Panel::Wifi.icon(), Panel::Wifi.title());
-        assert!(render(&app).contains(&header));
-    }
-
-    #[test]
-    fn blocks_have_rounded_borders() {
-        assert!(render(&App::new()).contains('╭'));
-    }
-
-    #[test]
-    fn work_area_shows_selected_panel() {
-        let mut app = App::new();
-        app.next();
-        assert!(render(&app).contains("Not implemented"));
-    }
-}
+mod tests;

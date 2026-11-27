@@ -11,7 +11,8 @@ use crate::app::Load;
 
 pub fn lines(state: &Load<FirewallStatus>) -> Vec<String> {
     match state {
-        Load::Loading => vec![t!("firewall.loading").into_owned()],
+        // The service status is requested at startup, so Idle is only a brief "not yet".
+        Load::Idle | Load::Loading => vec![t!("firewall.loading").into_owned()],
         Load::Failed(e) => vec![t!("firewall.error", reason = e).into_owned()],
         Load::Ready(s) => {
             let mut out = vec![

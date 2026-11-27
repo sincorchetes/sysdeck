@@ -20,6 +20,24 @@ firewall:
   backend: "Active backend: %{name}"
   no_backend: none
   service: "%{name}: %{state}"
+  rules_title: Rules by interface
+  any_interface: any interface
+  rules_loading: Loading rules…
+  rules_empty: No rules.
+  rules_denied: "Access denied: only root and the wheel group can read the rules."
+  rules_unavailable: "The sysdeckd service is not running or not installed."
+  rules_error: "Could not read the rules: %{reason}"
+  out_interface: "out %{name}"
+  counters: "%{packets} pkts, %{bytes}"
+verdict:
+  accept: accept
+  drop: drop
+  reject: reject
+  return: return
+  queue: queue
+  continue: continue
+  jump: "jump %{target}"
 ui:
   not_implemented: Not implemented yet.
-  help: " ↑/k ↓/j: navigate · q: quit"
+  help_sidebar: " ↑/k ↓/j: navigate · Enter/l: open · q: quit"
+  help_work: " ↑/k ↓/j PgUp/PgDn: scroll · r: refresh · h/Esc: back · q: quit"

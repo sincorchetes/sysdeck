@@ -72,6 +72,7 @@ async fn next_status(rx: &mut mpsc::Receiver<Msg>) -> FirewallStatus {
     match timeout(WAIT, rx.recv()).await.expect("timed out").unwrap() {
         Msg::Firewall(Ok(status)) => status,
         Msg::Firewall(Err(e)) => panic!("unexpected error: {e}"),
+        Msg::Rules(_) => panic!("the firewall task must not send rules"),
     }
 }
 
