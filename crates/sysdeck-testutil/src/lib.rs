@@ -7,6 +7,20 @@ use std::{
 
 use zbus::{Connection, connection::Builder};
 
+const CAP_NET_ADMIN: u32 = 12;
+
+/// Whether this process holds `CAP_NET_ADMIN` (bit 12 of `CapEff` in /proc).
+/// The kernel only serves nftables dumps to processes that do.
+pub fn has_cap_net_admin() -> bool {
+    let status = std::fs::read_to_string("/proc/self/status").expect("read /proc/self/status");
+    let cap_eff = status
+        .lines()
+        .find_map(|l| l.strip_prefix("CapEff:"))
+        .expect("CapEff line");
+    let mask = u64::from_str_radix(cap_eff.trim(), 16).expect("hex capability mask");
+    mask & (1 << CAP_NET_ADMIN) != 0
+}
+
 /// A throwaway `dbus-daemon`, one per test, so tests never share a bus
 /// (and never touch the real session bus). Killed on drop.
 ///
