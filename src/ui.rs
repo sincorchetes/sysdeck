@@ -90,6 +90,21 @@ mod tests {
     }
 
     #[test]
+    fn only_the_selected_row_is_highlighted() {
+        let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
+        term.draw(|f| draw(f, &App::new())).unwrap();
+        let buf = term.backend().buffer();
+        // Items start below the top border; x=3 is inside the sidebar.
+        assert_eq!(buf[(3, 1)].bg, palette::SURFACE);
+        assert_eq!(buf[(3, 2)].bg, palette::BASE);
+    }
+
+    #[test]
+    fn blocks_have_rounded_borders() {
+        assert!(render(&App::new()).contains('╭'));
+    }
+
+    #[test]
     fn work_area_shows_selected_panel() {
         let mut app = App::new();
         app.next();

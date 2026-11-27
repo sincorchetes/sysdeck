@@ -1,6 +1,6 @@
 use std::io;
 
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crossterm::event::{self, Event, KeyEventKind};
 use sysdeck::{app::App, ui};
 
 fn main() -> io::Result<()> {
@@ -18,12 +18,7 @@ fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
         if let Event::Key(key) = event::read()?
             && key.kind == KeyEventKind::Press
         {
-            match key.code {
-                KeyCode::Char('q') | KeyCode::Esc => app.quit(),
-                KeyCode::Down | KeyCode::Char('j') => app.next(),
-                KeyCode::Up | KeyCode::Char('k') => app.prev(),
-                _ => {}
-            }
+            app.handle_key(key.code);
         }
     }
     Ok(())
