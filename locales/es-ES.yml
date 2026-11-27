@@ -1,0 +1,11 @@
+_version: 1
+panel:
+  bluetooth: Bluetooth
+  wifi: WiFi
+  ethernet: Ethernet
+  vpn: VPN
+  audio: Audio
+  firewall: Cortafuegos
+ui:
+  not_implemented: Sin implementar todavía.
+  help: " ↑/k ↓/j: navegar · q: salir"
