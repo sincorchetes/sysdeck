@@ -17,6 +17,10 @@
 - **Single Responsibility Principle:** every module, type and function has exactly one reason to change. UI rendering, application state and D-Bus access stay in separate modules; panels depend on traits, not on concrete D-Bus clients.
 - **Size limit:** a source file should not exceed **300 lines** (tests included; split test files or modules before crossing it). Functions should stay short enough to read without scrolling. Judgment applies: if a split would hurt clarity, say why in the PR.
 
+## License
+
+**GPL-3.0-or-later** (see `LICENSE`, decided 2026-11-27). It is required by `rustables`, the only Rust crate that can list nftables rules over netlink (the others only create them). Every crate sets `license.workspace = true`. Dependencies must be GPL-3-compatible (MIT, Apache-2.0 and BSD are fine); check the license of any new dependency before adding it.
+
 ## Architecture
 
 Two processes talking over **D-Bus** (names under `org.sysdeck.*`), so the future desktop environment can reuse the same service:
