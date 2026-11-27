@@ -20,7 +20,9 @@ let
           <policy user="${user}">
             <allow own="${busName}"/>
           </policy>
-          <policy context="default">
+          <!-- Until the polkit authorization check lands, only administrators may call
+               the service: it holds CAP_NET_ADMIN and returns the firewall rules. -->
+          <policy group="wheel">
             <allow send_destination="${busName}"/>
           </policy>
         </busconfig>
@@ -68,10 +70,10 @@ in
         Restart = "on-failure";
         User = user;
 
-        # Least privilege. No capabilities yet: CAP_NET_ADMIN is added together
-        # with the nftables netlink reader, which is the first thing that needs it.
-        CapabilityBoundingSet = "";
-        AmbientCapabilities = "";
+        # Least privilege. CAP_NET_ADMIN is the only capability: the kernel serves
+        # nftables dumps (read-only here) just to processes that hold it.
+        CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
+        AmbientCapabilities = [ "CAP_NET_ADMIN" ];
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         ProtectHome = true;
@@ -80,7 +82,7 @@ in
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectControlGroups = true;
-        RestrictAddressFamilies = [ "AF_UNIX" ];
+        RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" ];
         RestrictNamespaces = true;
         RestrictRealtime = true;
         LockPersonality = true;

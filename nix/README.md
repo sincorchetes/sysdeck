@@ -25,9 +25,13 @@ tree.
   (`share/dbus-1/system-services`) for `org.sysdeck.Daemon1`, through
   `services.dbus.packages`.
 - `sysdeckd.service` (`Type=dbus`, no `[Install]`): it starts on the first call
-  to the bus name and runs with no capabilities, `NoNewPrivileges` and a strict
-  filesystem sandbox. The nftables netlink reader will add `CAP_NET_ADMIN` and
-  `AF_NETLINK`; polkit authorization comes after that.
+  to the bus name and runs as the `sysdeckd` user with only `CAP_NET_ADMIN`
+  (needed to read nftables over netlink), `NoNewPrivileges` and a strict
+  filesystem sandbox.
+
+**Access is limited to root and the `wheel` group** until the polkit check lands:
+the service returns the firewall rules, so it must not answer every local user.
+Polkit authorization (with the password prompt on the terminal) comes next.
 
 ## Check it
 
@@ -35,7 +39,8 @@ tree.
 # Not running yet: D-Bus starts it on demand.
 systemctl status sysdeckd
 
-# Activates the service. Until the netlink reader lands it answers NotSupported.
+# Activates the service and returns the active rules, one struct per rule
+# (run it as a member of `wheel`).
 busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 \
   org.sysdeck.Firewall1 ListRules
 
@@ -43,7 +48,14 @@ systemctl status sysdeckd
 journalctl -u sysdeckd -b
 ```
 
-Expected today: `ListRules` fails with `org.freedesktop.DBus.Error.NotSupported`
-and the unit is `active (running)` afterwards. An `AccessDenied`/`ServiceUnknown`
-error or a failed unit means the policy, the activation file or the sandbox needs
-a fix: share the `journalctl` output.
+Expected: an array of rules (`chain`, interface, protocol, port, verdict,
+counters) and the unit `active (running)` afterwards. Chains that `rustables`
+cannot decode (for example `nixos-fw-log-refuse`, which uses `meta pkttype`) are
+skipped and named in the journal as `sysdeckd: skipping chain ...`.
+
+If something fails:
+- `AccessDenied` from D-Bus: you are not in `wheel`, or the policy is wrong.
+- `ServiceUnknown`: the activation file or the unit name needs a fix.
+- A failed unit or `Operation not permitted`: the sandbox or the capability.
+
+In every case, share the `journalctl -u sysdeckd -b` output.

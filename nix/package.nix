@@ -17,11 +17,15 @@ rustPlatform.buildRustPackage {
 
   cargoBuildFlags = [ "--package" "sysdeckd" ];
 
+  # rustables generates its netlink bindings with bindgen at build time.
+  nativeBuildInputs = [ rustPlatform.bindgenHook ];
+
   # The integration tests start their own dbus-daemon; CI and `t-int` run them.
   doCheck = false;
 
   meta = {
     description = "sysdeck system service: management, information and debugging";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "sysdeckd";
     platforms = lib.platforms.linux;
   };
