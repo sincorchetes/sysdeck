@@ -74,7 +74,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dbus::UnitState;
+    use crate::{dbus::UnitState, firewall::Backend};
 
     #[test]
     fn starts_on_first_panel() {
@@ -144,8 +144,7 @@ mod tests {
     #[test]
     fn firewall_result_becomes_ready() {
         let status = FirewallStatus {
-            firewalld: UnitState::Active,
-            nftables: UnitState::Inactive,
+            services: vec![(Backend::Firewalld, UnitState::Active)],
         };
         let mut app = App::new();
         app.apply(Msg::Firewall(Ok(status.clone())));

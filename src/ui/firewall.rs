@@ -12,23 +12,29 @@ pub fn lines(state: &Load<FirewallStatus>) -> Vec<String> {
     match state {
         Load::Loading => vec![t!("firewall.loading").into_owned()],
         Load::Failed(e) => vec![t!("firewall.error", reason = e).into_owned()],
-        Load::Ready(s) => vec![
-            t!("firewall.backend", name = backend_label(s.active_backend())).into_owned(),
-            String::new(),
-            service_line("firewalld", &s.firewalld),
-            service_line("nftables", &s.nftables),
-        ],
+        Load::Ready(s) => {
+            let mut out = vec![
+                t!("firewall.backend", name = backend_label(s.active_backend())).into_owned(),
+                String::new(),
+            ];
+            out.extend(s.services.iter().map(|(b, st)| service_line(*b, st)));
+            out
+        }
     }
 }
 
-fn service_line(name: &str, state: &UnitState) -> String {
-    t!("firewall.service", name = name, state = state_label(state)).into_owned()
+fn service_line(backend: Backend, state: &UnitState) -> String {
+    t!(
+        "firewall.service",
+        name = backend.name(),
+        state = state_label(state)
+    )
+    .into_owned()
 }
 
 fn backend_label(backend: Option<Backend>) -> String {
     match backend {
-        Some(Backend::Firewalld) => "firewalld".to_owned(),
-        Some(Backend::Nftables) => "nftables".to_owned(),
+        Some(b) => b.name().to_owned(),
         None => t!("firewall.no_backend").into_owned(),
     }
 }
@@ -50,10 +56,17 @@ fn state_label(state: &UnitState) -> String {
 mod tests {
     use super::*;
 
-    fn ready(firewalld: UnitState, nftables: UnitState) -> Load<FirewallStatus> {
+    fn ready(
+        firewalld: UnitState,
+        firewall: UnitState,
+        nftables: UnitState,
+    ) -> Load<FirewallStatus> {
         Load::Ready(FirewallStatus {
-            firewalld,
-            nftables,
+            services: vec![
+                (Backend::Firewalld, firewalld),
+                (Backend::FirewallService, firewall),
+                (Backend::Nftables, nftables),
+            ],
         })
     }
 
@@ -71,28 +84,31 @@ mod tests {
     }
 
     #[test]
-    fn ready_shows_backend_and_both_services() {
-        let got = lines(&ready(UnitState::Active, UnitState::Failed));
+    fn ready_shows_backend_and_every_service() {
+        let got = lines(&ready(
+            UnitState::Inactive,
+            UnitState::Active,
+            UnitState::Failed,
+        ));
         assert_eq!(
             got,
             [
-                "Active backend: firewalld",
+                "Active backend: firewall",
                 "",
-                "firewalld: active",
+                "firewalld: inactive",
+                "firewall: active",
                 "nftables: failed"
             ]
         );
     }
 
     #[test]
-    fn nftables_backend_is_named() {
-        let got = lines(&ready(UnitState::Inactive, UnitState::Active));
-        assert_eq!(got[0], "Active backend: nftables");
-    }
-
-    #[test]
     fn no_backend_is_reported() {
-        let got = lines(&ready(UnitState::Inactive, UnitState::Failed));
+        let got = lines(&ready(
+            UnitState::Inactive,
+            UnitState::Inactive,
+            UnitState::Failed,
+        ));
         assert_eq!(got[0], "Active backend: none");
     }
 
