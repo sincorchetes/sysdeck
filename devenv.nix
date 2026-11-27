@@ -17,6 +17,11 @@
     cargo-llvm-cov # coverage
   ];
 
+  # rustables (the nftables netlink reader in sysdeckd) generates its bindings
+  # with bindgen at build time, which needs libclang and the C headers.
+  env.LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
+  env.BINDGEN_EXTRA_CLANG_ARGS = "-isystem ${pkgs.linuxHeaders}/include -isystem ${pkgs.glibc.dev}/include";
+
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
   scripts.t-int.exec = "cargo nextest run --workspace --tests \"$@\"";
