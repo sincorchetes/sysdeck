@@ -1,0 +1,21 @@
+--- src/dbus.rs
++++ replace UnitState::is_running -> bool with false
+@@ -28,17 +28,17 @@
+             "deactivating" => Self::Deactivating,
+             "maintenance" => Self::Maintenance,
+             other => Self::Other(other.to_owned()),
+         }
+     }
+ 
+     /// True when the unit is running (or reloading its configuration).
+     pub fn is_running(&self) -> bool {
+-        matches!(self, Self::Active | Self::Reloading)
++        false /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// Read access to systemd. Panels depend on this trait, not on zbus,
+ /// so they can be tested with a fake.
+ pub trait SystemdClient {
+     fn unit_state(&self, unit: &str) -> impl Future<Output = zbus::Result<UnitState>>;
+ }

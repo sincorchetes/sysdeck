@@ -1,0 +1,1282 @@
+[
+  {
+    "diff": "--- src/main.rs\n+++ replace main -> io::Result<()> with Ok(())\n@@ -1,19 +1,15 @@\n use std::io;\n \n use crossterm::event::{self, Event, KeyCode, KeyEventKind};\n use sysdeck::{app::App, ui};\n \n fn main() -> io::Result<()> {\n-    sysdeck::i18n::init();\n-    let mut terminal = ratatui::init();\n-    let result = run(&mut terminal);\n-    ratatui::restore();\n-    result\n+    Ok(()) /* ~ changed by cargo-mutants ~ */\n }\n \n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n     let mut app = App::new();\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n             && key.kind == KeyEventKind::Press\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "main",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 12
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/main.rs:7:5: replace main -> io::Result<()> with Ok(())",
+    "package": "sysdeck",
+    "replacement": "Ok(())",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 11
+      },
+      "start": {
+        "column": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ replace run -> io::Result<()> with Ok(())\n@@ -7,24 +7,10 @@\n     sysdeck::i18n::init();\n     let mut terminal = ratatui::init();\n     let result = run(&mut terminal);\n     ratatui::restore();\n     result\n }\n \n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n-    let mut app = App::new();\n-    while !app.should_quit {\n-        terminal.draw(|f| ui::draw(f, &app))?;\n-        if let Event::Key(key) = event::read()?\n-            && key.kind == KeyEventKind::Press\n-        {\n-            match key.code {\n-                KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n-                KeyCode::Down | KeyCode::Char('j') => app.next(),\n-                KeyCode::Up | KeyCode::Char('k') => app.prev(),\n-                _ => {}\n-            }\n-        }\n-    }\n-    Ok(())\n+    Ok(()) /* ~ changed by cargo-mutants ~ */\n }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/main.rs:15:5: replace run -> io::Result<()> with Ok(())",
+    "package": "sysdeck",
+    "replacement": "Ok(())",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 29
+      },
+      "start": {
+        "column": 5,
+        "line": 15
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ delete ! in run\n@@ -8,17 +8,17 @@\n     let mut terminal = ratatui::init();\n     let result = run(&mut terminal);\n     ratatui::restore();\n     result\n }\n \n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n     let mut app = App::new();\n-    while !app.should_quit {\n+    while  /* ~ changed by cargo-mutants ~ */app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n             && key.kind == KeyEventKind::Press\n         {\n             match key.code {\n                 KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n                 KeyCode::Down | KeyCode::Char('j') => app.next(),\n                 KeyCode::Up | KeyCode::Char('k') => app.prev(),\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "src/main.rs:16:11: delete ! in run",
+    "package": "sysdeck",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 12,
+        "line": 16
+      },
+      "start": {
+        "column": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ replace && with || in run\n@@ -11,17 +11,17 @@\n     result\n }\n \n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n     let mut app = App::new();\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n-            && key.kind == KeyEventKind::Press\n+            || /* ~ changed by cargo-mutants ~ */ key.kind == KeyEventKind::Press\n         {\n             match key.code {\n                 KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n                 KeyCode::Down | KeyCode::Char('j') => app.next(),\n                 KeyCode::Up | KeyCode::Char('k') => app.prev(),\n                 _ => {}\n             }\n         }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/main.rs:19:13: replace && with || in run",
+    "package": "sysdeck",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 19
+      },
+      "start": {
+        "column": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ replace == with != in run\n@@ -11,17 +11,17 @@\n     result\n }\n \n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n     let mut app = App::new();\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n-            && key.kind == KeyEventKind::Press\n+            && key.kind != /* ~ changed by cargo-mutants ~ */ KeyEventKind::Press\n         {\n             match key.code {\n                 KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n                 KeyCode::Down | KeyCode::Char('j') => app.next(),\n                 KeyCode::Up | KeyCode::Char('k') => app.prev(),\n                 _ => {}\n             }\n         }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/main.rs:19:25: replace == with != in run",
+    "package": "sysdeck",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 19
+      },
+      "start": {
+        "column": 25,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ delete match arm KeyCode::Char('q') | KeyCode::Esc in run\n@@ -14,17 +14,17 @@\n fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {\n     let mut app = App::new();\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n             && key.kind == KeyEventKind::Press\n         {\n             match key.code {\n-                KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n+                 /* ~ changed by cargo-mutants ~ */\n                 KeyCode::Down | KeyCode::Char('j') => app.next(),\n                 KeyCode::Up | KeyCode::Char('k') => app.prev(),\n                 _ => {}\n             }\n         }\n     }\n     Ok(())\n }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "src/main.rs:22:17: delete match arm KeyCode::Char('q') | KeyCode::Esc in run",
+    "package": "sysdeck",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 22
+      },
+      "start": {
+        "column": 17,
+        "line": 22
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ delete match arm KeyCode::Down | KeyCode::Char('j') in run\n@@ -15,16 +15,16 @@\n     let mut app = App::new();\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n             && key.kind == KeyEventKind::Press\n         {\n             match key.code {\n                 KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n-                KeyCode::Down | KeyCode::Char('j') => app.next(),\n+                 /* ~ changed by cargo-mutants ~ */\n                 KeyCode::Up | KeyCode::Char('k') => app.prev(),\n                 _ => {}\n             }\n         }\n     }\n     Ok(())\n }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "src/main.rs:23:17: delete match arm KeyCode::Down | KeyCode::Char('j') in run",
+    "package": "sysdeck",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 66,
+        "line": 23
+      },
+      "start": {
+        "column": 17,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/main.rs\n+++ delete match arm KeyCode::Up | KeyCode::Char('k') in run\n@@ -16,15 +16,15 @@\n     while !app.should_quit {\n         terminal.draw(|f| ui::draw(f, &app))?;\n         if let Event::Key(key) = event::read()?\n             && key.kind == KeyEventKind::Press\n         {\n             match key.code {\n                 KeyCode::Char('q') | KeyCode::Esc => app.quit(),\n                 KeyCode::Down | KeyCode::Char('j') => app.next(),\n-                KeyCode::Up | KeyCode::Char('k') => app.prev(),\n+                 /* ~ changed by cargo-mutants ~ */\n                 _ => {}\n             }\n         }\n     }\n     Ok(())\n }\n",
+    "file": "src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 14
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "src/main.rs:24:17: delete match arm KeyCode::Up | KeyCode::Char('k') in run",
+    "package": "sysdeck",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 24
+      },
+      "start": {
+        "column": 17,
+        "line": 24
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace App::selected -> Panel with Default::default()\n@@ -7,17 +7,17 @@\n }\n \n impl App {\n     pub fn new() -> Self {\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n-        Panel::ALL[self.selected]\n+        Default::default() /* ~ changed by cargo-mutants ~ */\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::selected",
+      "return_type": "-> Panel",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 16
+        },
+        "start": {
+          "column": 5,
+          "line": 14
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/app.rs:15:9: replace App::selected -> Panel with Default::default()",
+    "package": "sysdeck",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 34,
+        "line": 15
+      },
+      "start": {
+        "column": 9,
+        "line": 15
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace App::next with ()\n@@ -11,17 +11,17 @@\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n-        self.selected = (self.selected + 1) % Panel::ALL.len();\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::next",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 20
+        },
+        "start": {
+          "column": 5,
+          "line": 18
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/app.rs:19:9: replace App::next with ()",
+    "package": "sysdeck",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 19
+      },
+      "start": {
+        "column": 9,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace % with / in App::next\n@@ -11,17 +11,17 @@\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n-        self.selected = (self.selected + 1) % Panel::ALL.len();\n+        self.selected = (self.selected + 1) / /* ~ changed by cargo-mutants ~ */ Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::next",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 20
+        },
+        "start": {
+          "column": 5,
+          "line": 18
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:19:45: replace % with / in App::next",
+    "package": "sysdeck",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 46,
+        "line": 19
+      },
+      "start": {
+        "column": 45,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace % with + in App::next\n@@ -11,17 +11,17 @@\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n-        self.selected = (self.selected + 1) % Panel::ALL.len();\n+        self.selected = (self.selected + 1) + /* ~ changed by cargo-mutants ~ */ Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::next",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 20
+        },
+        "start": {
+          "column": 5,
+          "line": 18
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:19:45: replace % with + in App::next",
+    "package": "sysdeck",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 46,
+        "line": 19
+      },
+      "start": {
+        "column": 45,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace + with - in App::next\n@@ -11,17 +11,17 @@\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n-        self.selected = (self.selected + 1) % Panel::ALL.len();\n+        self.selected = (self.selected - /* ~ changed by cargo-mutants ~ */ 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::next",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 20
+        },
+        "start": {
+          "column": 5,
+          "line": 18
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:19:40: replace + with - in App::next",
+    "package": "sysdeck",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 41,
+        "line": 19
+      },
+      "start": {
+        "column": 40,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace + with * in App::next\n@@ -11,17 +11,17 @@\n         Self::default()\n     }\n \n     pub fn selected(&self) -> Panel {\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n-        self.selected = (self.selected + 1) % Panel::ALL.len();\n+        self.selected = (self.selected * /* ~ changed by cargo-mutants ~ */ 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::next",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 20
+        },
+        "start": {
+          "column": 5,
+          "line": 18
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:19:40: replace + with * in App::next",
+    "package": "sysdeck",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 41,
+        "line": 19
+      },
+      "start": {
+        "column": 40,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace App::prev with ()\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/app.rs:23:9: replace App::prev with ()",
+    "package": "sysdeck",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 83,
+        "line": 23
+      },
+      "start": {
+        "column": 9,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace % with / in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected + Panel::ALL.len() - 1) / /* ~ changed by cargo-mutants ~ */ Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:64: replace % with / in App::prev",
+    "package": "sysdeck",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 23
+      },
+      "start": {
+        "column": 64,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace % with + in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected + Panel::ALL.len() - 1) + /* ~ changed by cargo-mutants ~ */ Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:64: replace % with + in App::prev",
+    "package": "sysdeck",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 23
+      },
+      "start": {
+        "column": 64,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace - with + in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected + Panel::ALL.len() + /* ~ changed by cargo-mutants ~ */ 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:59: replace - with + in App::prev",
+    "package": "sysdeck",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 60,
+        "line": 23
+      },
+      "start": {
+        "column": 59,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace - with / in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected + Panel::ALL.len() / /* ~ changed by cargo-mutants ~ */ 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:59: replace - with / in App::prev",
+    "package": "sysdeck",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 60,
+        "line": 23
+      },
+      "start": {
+        "column": 59,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace + with - in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected - /* ~ changed by cargo-mutants ~ */ Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:40: replace + with - in App::prev",
+    "package": "sysdeck",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 41,
+        "line": 23
+      },
+      "start": {
+        "column": 40,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace + with * in App::prev\n@@ -15,17 +15,17 @@\n         Panel::ALL[self.selected]\n     }\n \n     pub fn next(&mut self) {\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n-        self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n+        self.selected = (self.selected * /* ~ changed by cargo-mutants ~ */ Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n         self.should_quit = true;\n     }\n }\n \n #[cfg(test)]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::prev",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 24
+        },
+        "start": {
+          "column": 5,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/app.rs:23:40: replace + with * in App::prev",
+    "package": "sysdeck",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 41,
+        "line": 23
+      },
+      "start": {
+        "column": 40,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/app.rs\n+++ replace App::quit with ()\n@@ -19,17 +19,17 @@\n         self.selected = (self.selected + 1) % Panel::ALL.len();\n     }\n \n     pub fn prev(&mut self) {\n         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();\n     }\n \n     pub fn quit(&mut self) {\n-        self.should_quit = true;\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n",
+    "file": "src/app.rs",
+    "function": {
+      "function_name": "App::quit",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 28
+        },
+        "start": {
+          "column": 5,
+          "line": 26
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/app.rs:27:9: replace App::quit with ()",
+    "package": "sysdeck",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 33,
+        "line": 27
+      },
+      "start": {
+        "column": 9,
+        "line": 27
+      }
+    }
+  },
+  {
+    "diff": "--- src/dbus.rs\n+++ replace UnitState::parse -> Self with Default::default()\n@@ -14,26 +14,17 @@\n     Deactivating,\n     Maintenance,\n     /// A state this version does not know about.\n     Other(String),\n }\n \n impl UnitState {\n     pub fn parse(s: &str) -> Self {\n-        match s {\n-            \"active\" => Self::Active,\n-            \"reloading\" => Self::Reloading,\n-            \"inactive\" => Self::Inactive,\n-            \"failed\" => Self::Failed,\n-            \"activating\" => Self::Activating,\n-            \"deactivating\" => Self::Deactivating,\n-            \"maintenance\" => Self::Maintenance,\n-            other => Self::Other(other.to_owned()),\n-        }\n+        Default::default() /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// True when the unit is running (or reloading its configuration).\n     pub fn is_running(&self) -> bool {\n         matches!(self, Self::Active | Self::Reloading)\n     }\n }\n \n",
+    "file": "src/dbus.rs",
+    "function": {
+      "function_name": "UnitState::parse",
+      "return_type": "-> Self",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 32
+        },
+        "start": {
+          "column": 5,
+          "line": 21
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/dbus.rs:22:9: replace UnitState::parse -> Self with Default::default()",
+    "package": "sysdeck",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 31
+      },
+      "start": {
+        "column": 9,
+        "line": 22
+      }
+    }
+  },
+  {
+    "diff": "--- src/dbus.rs\n+++ replace UnitState::is_running -> bool with true\n@@ -28,17 +28,17 @@\n             \"deactivating\" => Self::Deactivating,\n             \"maintenance\" => Self::Maintenance,\n             other => Self::Other(other.to_owned()),\n         }\n     }\n \n     /// True when the unit is running (or reloading its configuration).\n     pub fn is_running(&self) -> bool {\n-        matches!(self, Self::Active | Self::Reloading)\n+        true /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// Read access to systemd. Panels depend on this trait, not on zbus,\n /// so they can be tested with a fake.\n pub trait SystemdClient {\n     fn unit_state(&self, unit: &str) -> impl Future<Output = zbus::Result<UnitState>>;\n }\n",
+    "file": "src/dbus.rs",
+    "function": {
+      "function_name": "UnitState::is_running",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 37
+        },
+        "start": {
+          "column": 5,
+          "line": 34
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/dbus.rs:36:9: replace UnitState::is_running -> bool with true",
+    "package": "sysdeck",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 55,
+        "line": 36
+      },
+      "start": {
+        "column": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "diff": "--- src/dbus.rs\n+++ replace UnitState::is_running -> bool with false\n@@ -28,17 +28,17 @@\n             \"deactivating\" => Self::Deactivating,\n             \"maintenance\" => Self::Maintenance,\n             other => Self::Other(other.to_owned()),\n         }\n     }\n \n     /// True when the unit is running (or reloading its configuration).\n     pub fn is_running(&self) -> bool {\n-        matches!(self, Self::Active | Self::Reloading)\n+        false /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// Read access to systemd. Panels depend on this trait, not on zbus,\n /// so they can be tested with a fake.\n pub trait SystemdClient {\n     fn unit_state(&self, unit: &str) -> impl Future<Output = zbus::Result<UnitState>>;\n }\n",
+    "file": "src/dbus.rs",
+    "function": {
+      "function_name": "UnitState::is_running",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 37
+        },
+        "start": {
+          "column": 5,
+          "line": 34
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/dbus.rs:36:9: replace UnitState::is_running -> bool with false",
+    "package": "sysdeck",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 55,
+        "line": 36
+      },
+      "start": {
+        "column": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "diff": "--- src/dbus.rs\n+++ replace ZbusSystemd::system -> zbus::Result<Self> with Ok(Default::default())\n@@ -68,17 +68,17 @@\n \n impl ZbusSystemd {\n     pub fn new(conn: Connection) -> Self {\n         Self { conn }\n     }\n \n     /// Connects to the system bus.\n     pub async fn system() -> zbus::Result<Self> {\n-        Ok(Self::new(Connection::system().await?))\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl SystemdClient for ZbusSystemd {\n     async fn unit_state(&self, unit: &str) -> zbus::Result<UnitState> {\n         // LoadUnit also works for units that are not loaded yet (reports \"inactive\").\n         let path = ManagerProxy::new(&self.conn).await?.load_unit(unit).await?;\n         let state = UnitProxy::builder(&self.conn)\n",
+    "file": "src/dbus.rs",
+    "function": {
+      "function_name": "ZbusSystemd::system",
+      "return_type": "-> zbus::Result<Self>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 77
+        },
+        "start": {
+          "column": 5,
+          "line": 74
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/dbus.rs:76:9: replace ZbusSystemd::system -> zbus::Result<Self> with Ok(Default::default())",
+    "package": "sysdeck",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 51,
+        "line": 76
+      },
+      "start": {
+        "column": 9,
+        "line": 76
+      }
+    }
+  },
+  {
+    "diff": "--- src/dbus.rs\n+++ replace <impl SystemdClient for ZbusSystemd>::unit_state -> zbus::Result<UnitState> with Ok(Default::default())\n@@ -75,25 +75,17 @@\n     pub async fn system() -> zbus::Result<Self> {\n         Ok(Self::new(Connection::system().await?))\n     }\n }\n \n impl SystemdClient for ZbusSystemd {\n     async fn unit_state(&self, unit: &str) -> zbus::Result<UnitState> {\n         // LoadUnit also works for units that are not loaded yet (reports \"inactive\").\n-        let path = ManagerProxy::new(&self.conn).await?.load_unit(unit).await?;\n-        let state = UnitProxy::builder(&self.conn)\n-            .path(path)\n-            .cache_properties(CacheProperties::No)\n-            .build()\n-            .await?\n-            .active_state()\n-            .await?;\n-        Ok(UnitState::parse(&state))\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n",
+    "file": "src/dbus.rs",
+    "function": {
+      "function_name": "<impl SystemdClient for ZbusSystemd>::unit_state",
+      "return_type": "-> zbus::Result<UnitState>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 92
+        },
+        "start": {
+          "column": 5,
+          "line": 81
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/dbus.rs:83:9: replace <impl SystemdClient for ZbusSystemd>::unit_state -> zbus::Result<UnitState> with Ok(Default::default())",
+    "package": "sysdeck",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 91
+      },
+      "start": {
+        "column": 9,
+        "line": 83
+      }
+    }
+  },
+  {
+    "diff": "--- src/i18n.rs\n+++ replace resolve_locale -> &'static str with \"\"\n@@ -1,22 +1,16 @@\n //! Locale selection. en-US is the official language; es-ES is secondary.\n \n pub const DEFAULT_LOCALE: &str = \"en-US\";\n pub const SECONDARY_LOCALE: &str = \"es-ES\";\n \n /// Maps a system locale tag (`es_ES.UTF-8`, `es-MX`, `en_GB`...) to a supported catalog.\n pub fn resolve_locale(tag: Option<&str>) -> &'static str {\n-    let lang = tag\n-        .and_then(|t| t.split(['_', '-', '.', '@']).next())\n-        .map(str::to_ascii_lowercase);\n-    match lang.as_deref() {\n-        Some(\"es\") => SECONDARY_LOCALE,\n-        _ => DEFAULT_LOCALE,\n-    }\n+    \"\" /* ~ changed by cargo-mutants ~ */\n }\n \n /// Detects the system locale and activates the matching catalog.\n pub fn init() {\n     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));\n }\n \n #[cfg(test)]\n",
+    "file": "src/i18n.rs",
+    "function": {
+      "function_name": "resolve_locale",
+      "return_type": "-> &'static str",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 15
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/i18n.rs:8:5: replace resolve_locale -> &'static str with \"\"",
+    "package": "sysdeck",
+    "replacement": "\"\"",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 14
+      },
+      "start": {
+        "column": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "diff": "--- src/i18n.rs\n+++ replace resolve_locale -> &'static str with \"xyzzy\"\n@@ -1,22 +1,16 @@\n //! Locale selection. en-US is the official language; es-ES is secondary.\n \n pub const DEFAULT_LOCALE: &str = \"en-US\";\n pub const SECONDARY_LOCALE: &str = \"es-ES\";\n \n /// Maps a system locale tag (`es_ES.UTF-8`, `es-MX`, `en_GB`...) to a supported catalog.\n pub fn resolve_locale(tag: Option<&str>) -> &'static str {\n-    let lang = tag\n-        .and_then(|t| t.split(['_', '-', '.', '@']).next())\n-        .map(str::to_ascii_lowercase);\n-    match lang.as_deref() {\n-        Some(\"es\") => SECONDARY_LOCALE,\n-        _ => DEFAULT_LOCALE,\n-    }\n+    \"xyzzy\" /* ~ changed by cargo-mutants ~ */\n }\n \n /// Detects the system locale and activates the matching catalog.\n pub fn init() {\n     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));\n }\n \n #[cfg(test)]\n",
+    "file": "src/i18n.rs",
+    "function": {
+      "function_name": "resolve_locale",
+      "return_type": "-> &'static str",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 15
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/i18n.rs:8:5: replace resolve_locale -> &'static str with \"xyzzy\"",
+    "package": "sysdeck",
+    "replacement": "\"xyzzy\"",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 14
+      },
+      "start": {
+        "column": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "diff": "--- src/i18n.rs\n+++ delete match arm Some(\"es\") in resolve_locale\n@@ -4,17 +4,17 @@\n pub const SECONDARY_LOCALE: &str = \"es-ES\";\n \n /// Maps a system locale tag (`es_ES.UTF-8`, `es-MX`, `en_GB`...) to a supported catalog.\n pub fn resolve_locale(tag: Option<&str>) -> &'static str {\n     let lang = tag\n         .and_then(|t| t.split(['_', '-', '.', '@']).next())\n         .map(str::to_ascii_lowercase);\n     match lang.as_deref() {\n-        Some(\"es\") => SECONDARY_LOCALE,\n+         /* ~ changed by cargo-mutants ~ */\n         _ => DEFAULT_LOCALE,\n     }\n }\n \n /// Detects the system locale and activates the matching catalog.\n pub fn init() {\n     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));\n }\n",
+    "file": "src/i18n.rs",
+    "function": {
+      "function_name": "resolve_locale",
+      "return_type": "-> &'static str",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 15
+        },
+        "start": {
+          "column": 1,
+          "line": 6
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "src/i18n.rs:12:9: delete match arm Some(\"es\") in resolve_locale",
+    "package": "sysdeck",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 12
+      },
+      "start": {
+        "column": 9,
+        "line": 12
+      }
+    }
+  },
+  {
+    "diff": "--- src/i18n.rs\n+++ replace init with ()\n@@ -11,17 +11,17 @@\n     match lang.as_deref() {\n         Some(\"es\") => SECONDARY_LOCALE,\n         _ => DEFAULT_LOCALE,\n     }\n }\n \n /// Detects the system locale and activates the matching catalog.\n pub fn init() {\n-    rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n     fn spanish_variants_map_to_es_es() {\n",
+    "file": "src/i18n.rs",
+    "function": {
+      "function_name": "init",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 20
+        },
+        "start": {
+          "column": 1,
+          "line": 17
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/i18n.rs:19:5: replace init with ()",
+    "package": "sysdeck",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 80,
+        "line": 19
+      },
+      "start": {
+        "column": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::title -> Cow<'static, str> with Cow::Borrowed(\"\")\n@@ -20,24 +20,17 @@\n         Panel::Ethernet,\n         Panel::Vpn,\n         Panel::Audio,\n         Panel::Firewall,\n     ];\n \n     /// Localized title.\n     pub fn title(self) -> Cow<'static, str> {\n-        match self {\n-            Panel::Bluetooth => t!(\"panel.bluetooth\"),\n-            Panel::Wifi => t!(\"panel.wifi\"),\n-            Panel::Ethernet => t!(\"panel.ethernet\"),\n-            Panel::Vpn => t!(\"panel.vpn\"),\n-            Panel::Audio => t!(\"panel.audio\"),\n-            Panel::Firewall => t!(\"panel.firewall\"),\n-        }\n+        Cow::Borrowed(\"\") /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n         match self {\n             Panel::Bluetooth => \"\\u{f293}\",\n             Panel::Wifi => \"\\u{f1eb}\",\n             Panel::Ethernet => \"\\u{f6ff}\",\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::title",
+      "return_type": "-> Cow<'static, str>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 36
+        },
+        "start": {
+          "column": 5,
+          "line": 26
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Borrowed(\"\")",
+    "package": "sysdeck",
+    "replacement": "Cow::Borrowed(\"\")",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 35
+      },
+      "start": {
+        "column": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::title -> Cow<'static, str> with Cow::Owned(\"\".to_owned())\n@@ -20,24 +20,17 @@\n         Panel::Ethernet,\n         Panel::Vpn,\n         Panel::Audio,\n         Panel::Firewall,\n     ];\n \n     /// Localized title.\n     pub fn title(self) -> Cow<'static, str> {\n-        match self {\n-            Panel::Bluetooth => t!(\"panel.bluetooth\"),\n-            Panel::Wifi => t!(\"panel.wifi\"),\n-            Panel::Ethernet => t!(\"panel.ethernet\"),\n-            Panel::Vpn => t!(\"panel.vpn\"),\n-            Panel::Audio => t!(\"panel.audio\"),\n-            Panel::Firewall => t!(\"panel.firewall\"),\n-        }\n+        Cow::Owned(\"\".to_owned()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n         match self {\n             Panel::Bluetooth => \"\\u{f293}\",\n             Panel::Wifi => \"\\u{f1eb}\",\n             Panel::Ethernet => \"\\u{f6ff}\",\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::title",
+      "return_type": "-> Cow<'static, str>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 36
+        },
+        "start": {
+          "column": 5,
+          "line": 26
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Owned(\"\".to_owned())",
+    "package": "sysdeck",
+    "replacement": "Cow::Owned(\"\".to_owned())",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 35
+      },
+      "start": {
+        "column": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::title -> Cow<'static, str> with Cow::Borrowed(\"xyzzy\")\n@@ -20,24 +20,17 @@\n         Panel::Ethernet,\n         Panel::Vpn,\n         Panel::Audio,\n         Panel::Firewall,\n     ];\n \n     /// Localized title.\n     pub fn title(self) -> Cow<'static, str> {\n-        match self {\n-            Panel::Bluetooth => t!(\"panel.bluetooth\"),\n-            Panel::Wifi => t!(\"panel.wifi\"),\n-            Panel::Ethernet => t!(\"panel.ethernet\"),\n-            Panel::Vpn => t!(\"panel.vpn\"),\n-            Panel::Audio => t!(\"panel.audio\"),\n-            Panel::Firewall => t!(\"panel.firewall\"),\n-        }\n+        Cow::Borrowed(\"xyzzy\") /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n         match self {\n             Panel::Bluetooth => \"\\u{f293}\",\n             Panel::Wifi => \"\\u{f1eb}\",\n             Panel::Ethernet => \"\\u{f6ff}\",\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::title",
+      "return_type": "-> Cow<'static, str>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 36
+        },
+        "start": {
+          "column": 5,
+          "line": 26
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Borrowed(\"xyzzy\")",
+    "package": "sysdeck",
+    "replacement": "Cow::Borrowed(\"xyzzy\")",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 35
+      },
+      "start": {
+        "column": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::title -> Cow<'static, str> with Cow::Owned(\"xyzzy\".to_owned())\n@@ -20,24 +20,17 @@\n         Panel::Ethernet,\n         Panel::Vpn,\n         Panel::Audio,\n         Panel::Firewall,\n     ];\n \n     /// Localized title.\n     pub fn title(self) -> Cow<'static, str> {\n-        match self {\n-            Panel::Bluetooth => t!(\"panel.bluetooth\"),\n-            Panel::Wifi => t!(\"panel.wifi\"),\n-            Panel::Ethernet => t!(\"panel.ethernet\"),\n-            Panel::Vpn => t!(\"panel.vpn\"),\n-            Panel::Audio => t!(\"panel.audio\"),\n-            Panel::Firewall => t!(\"panel.firewall\"),\n-        }\n+        Cow::Owned(\"xyzzy\".to_owned()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n         match self {\n             Panel::Bluetooth => \"\\u{f293}\",\n             Panel::Wifi => \"\\u{f1eb}\",\n             Panel::Ethernet => \"\\u{f6ff}\",\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::title",
+      "return_type": "-> Cow<'static, str>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 36
+        },
+        "start": {
+          "column": 5,
+          "line": 26
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Owned(\"xyzzy\".to_owned())",
+    "package": "sysdeck",
+    "replacement": "Cow::Owned(\"xyzzy\".to_owned())",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 35
+      },
+      "start": {
+        "column": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::icon -> &'static str with \"\"\n@@ -32,24 +32,17 @@\n             Panel::Vpn => t!(\"panel.vpn\"),\n             Panel::Audio => t!(\"panel.audio\"),\n             Panel::Firewall => t!(\"panel.firewall\"),\n         }\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n-        match self {\n-            Panel::Bluetooth => \"\\u{f293}\",\n-            Panel::Wifi => \"\\u{f1eb}\",\n-            Panel::Ethernet => \"\\u{f6ff}\",\n-            Panel::Vpn => \"\\u{f023}\",\n-            Panel::Audio => \"\\u{f028}\",\n-            Panel::Firewall => \"\\u{f132}\",\n-        }\n+        \"\" /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::icon",
+      "return_type": "-> &'static str",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 38
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:40:9: replace Panel::icon -> &'static str with \"\"",
+    "package": "sysdeck",
+    "replacement": "\"\"",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 47
+      },
+      "start": {
+        "column": 9,
+        "line": 40
+      }
+    }
+  },
+  {
+    "diff": "--- src/panel.rs\n+++ replace Panel::icon -> &'static str with \"xyzzy\"\n@@ -32,24 +32,17 @@\n             Panel::Vpn => t!(\"panel.vpn\"),\n             Panel::Audio => t!(\"panel.audio\"),\n             Panel::Firewall => t!(\"panel.firewall\"),\n         }\n     }\n \n     /// Nerd Font icon.\n     pub fn icon(self) -> &'static str {\n-        match self {\n-            Panel::Bluetooth => \"\\u{f293}\",\n-            Panel::Wifi => \"\\u{f1eb}\",\n-            Panel::Ethernet => \"\\u{f6ff}\",\n-            Panel::Vpn => \"\\u{f023}\",\n-            Panel::Audio => \"\\u{f028}\",\n-            Panel::Firewall => \"\\u{f132}\",\n-        }\n+        \"xyzzy\" /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     #[test]\n",
+    "file": "src/panel.rs",
+    "function": {
+      "function_name": "Panel::icon",
+      "return_type": "-> &'static str",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 48
+        },
+        "start": {
+          "column": 5,
+          "line": 38
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/panel.rs:40:9: replace Panel::icon -> &'static str with \"xyzzy\"",
+    "package": "sysdeck",
+    "replacement": "\"xyzzy\"",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 47
+      },
+      "start": {
+        "column": 9,
+        "line": 40
+      }
+    }
+  },
+  {
+    "diff": "--- src/ui.rs\n+++ replace draw with ()\n@@ -15,56 +15,17 @@\n     pub const BASE: Color = Color::Rgb(30, 30, 46);\n     pub const SURFACE: Color = Color::Rgb(49, 50, 68);\n     pub const TEXT: Color = Color::Rgb(205, 214, 244);\n     pub const ACCENT: Color = Color::Rgb(137, 180, 250);\n     pub const MUTED: Color = Color::Rgb(108, 112, 134);\n }\n \n pub fn draw(frame: &mut Frame, app: &App) {\n-    frame.render_widget(\n-        Block::default().style(Style::new().bg(palette::BASE).fg(palette::TEXT)),\n-        frame.area(),\n-    );\n-\n-    let [side, work] =\n-        Layout::horizontal([Constraint::Length(20), Constraint::Min(0)]).areas(frame.area());\n-\n-    let items: Vec<ListItem> = Panel::ALL\n-        .iter()\n-        .map(|p| ListItem::new(format!(\" {}  {}\", p.icon(), p.title())))\n-        .collect();\n-    let idx = Panel::ALL.iter().position(|p| *p == app.selected());\n-    let mut state = ListState::default().with_selected(idx);\n-\n-    let list = List::new(items)\n-        .block(panel_block(\"sysdeck\".to_owned()))\n-        .highlight_style(\n-            Style::new()\n-                .bg(palette::SURFACE)\n-                .fg(palette::ACCENT)\n-                .add_modifier(Modifier::BOLD),\n-        );\n-    frame.render_stateful_widget(list, side, &mut state);\n-\n-    let body = Paragraph::new(vec![\n-        Line::from(format!(\n-            \"{} {}\",\n-            app.selected().icon(),\n-            app.selected().title()\n-        )),\n-        Line::from(\"\"),\n-        Line::styled(t!(\"ui.not_implemented\"), Style::new().fg(palette::MUTED)),\n-    ])\n-    .block(panel_block(app.selected().title().into_owned()));\n-    frame.render_widget(body, work);\n-\n-    let help = Paragraph::new(t!(\"ui.help\")).style(Style::new().fg(palette::MUTED));\n-    let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);\n-    frame.render_widget(help, footer);\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n fn panel_block(title: String) -> Block<'static> {\n     Block::default()\n         .borders(Borders::ALL)\n         .border_type(BorderType::Rounded)\n         .border_style(Style::new().fg(palette::ACCENT))\n         .title(title)\n",
+    "file": "src/ui.rs",
+    "function": {
+      "function_name": "draw",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 63
+        },
+        "start": {
+          "column": 1,
+          "line": 22
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/ui.rs:23:5: replace draw with ()",
+    "package": "sysdeck",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 39,
+        "line": 62
+      },
+      "start": {
+        "column": 5,
+        "line": 23
+      }
+    }
+  },
+  {
+    "diff": "--- src/ui.rs\n+++ replace == with != in draw\n@@ -27,17 +27,17 @@\n \n     let [side, work] =\n         Layout::horizontal([Constraint::Length(20), Constraint::Min(0)]).areas(frame.area());\n \n     let items: Vec<ListItem> = Panel::ALL\n         .iter()\n         .map(|p| ListItem::new(format!(\" {}  {}\", p.icon(), p.title())))\n         .collect();\n-    let idx = Panel::ALL.iter().position(|p| *p == app.selected());\n+    let idx = Panel::ALL.iter().position(|p| *p != /* ~ changed by cargo-mutants ~ */ app.selected());\n     let mut state = ListState::default().with_selected(idx);\n \n     let list = List::new(items)\n         .block(panel_block(\"sysdeck\".to_owned()))\n         .highlight_style(\n             Style::new()\n                 .bg(palette::SURFACE)\n                 .fg(palette::ACCENT)\n",
+    "file": "src/ui.rs",
+    "function": {
+      "function_name": "draw",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 63
+        },
+        "start": {
+          "column": 1,
+          "line": 22
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/ui.rs:35:49: replace == with != in draw",
+    "package": "sysdeck",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 51,
+        "line": 35
+      },
+      "start": {
+        "column": 49,
+        "line": 35
+      }
+    }
+  },
+  {
+    "diff": "--- src/ui.rs\n+++ replace panel_block -> Block<'static> with Default::default()\n@@ -58,21 +58,17 @@\n     frame.render_widget(body, work);\n \n     let help = Paragraph::new(t!(\"ui.help\")).style(Style::new().fg(palette::MUTED));\n     let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);\n     frame.render_widget(help, footer);\n }\n \n fn panel_block(title: String) -> Block<'static> {\n-    Block::default()\n-        .borders(Borders::ALL)\n-        .border_type(BorderType::Rounded)\n-        .border_style(Style::new().fg(palette::ACCENT))\n-        .title(title)\n+    Default::default() /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n     use ratatui::{Terminal, backend::TestBackend};\n \n     fn render(app: &App) -> String {\n",
+    "file": "src/ui.rs",
+    "function": {
+      "function_name": "panel_block",
+      "return_type": "-> Block<'static>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 71
+        },
+        "start": {
+          "column": 1,
+          "line": 65
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/ui.rs:66:5: replace panel_block -> Block<'static> with Default::default()",
+    "package": "sysdeck",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 70
+      },
+      "start": {
+        "column": 5,
+        "line": 66
+      }
+    }
+  }
+]

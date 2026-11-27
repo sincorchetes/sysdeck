@@ -1,0 +1,29 @@
+--- src/dbus.rs
++++ replace <impl SystemdClient for ZbusSystemd>::unit_state -> zbus::Result<UnitState> with Ok(Default::default())
+@@ -75,25 +75,17 @@
+     pub async fn system() -> zbus::Result<Self> {
+         Ok(Self::new(Connection::system().await?))
+     }
+ }
+ 
+ impl SystemdClient for ZbusSystemd {
+     async fn unit_state(&self, unit: &str) -> zbus::Result<UnitState> {
+         // LoadUnit also works for units that are not loaded yet (reports "inactive").
+-        let path = ManagerProxy::new(&self.conn).await?.load_unit(unit).await?;
+-        let state = UnitProxy::builder(&self.conn)
+-            .path(path)
+-            .cache_properties(CacheProperties::No)
+-            .build()
+-            .await?
+-            .active_state()
+-            .await?;
+-        Ok(UnitState::parse(&state))
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     #[test]

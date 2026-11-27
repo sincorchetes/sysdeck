@@ -1,0 +1,5 @@
+# Mutation testing scope.
+# main.rs is terminal I/O glue with no logic (key handling lives in App::handle_key).
+# i18n::init writes global rust-i18n state; testing it would make other tests flaky.
+exclude_globs = ["src/main.rs"]
+exclude_re = ["src/i18n.rs.*replace init with"]

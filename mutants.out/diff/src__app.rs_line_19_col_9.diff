@@ -1,0 +1,21 @@
+--- src/app.rs
++++ replace App::next with ()
+@@ -11,17 +11,17 @@
+         Self::default()
+     }
+ 
+     pub fn selected(&self) -> Panel {
+         Panel::ALL[self.selected]
+     }
+ 
+     pub fn next(&mut self) {
+-        self.selected = (self.selected + 1) % Panel::ALL.len();
++        () /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     pub fn prev(&mut self) {
+         self.selected = (self.selected + Panel::ALL.len() - 1) % Panel::ALL.len();
+     }
+ 
+     pub fn quit(&mut self) {
+         self.should_quit = true;

@@ -1,0 +1,16 @@
+src/main.rs:7:5: replace main -> io::Result<()> with Ok(())
+src/main.rs:15:5: replace run -> io::Result<()> with Ok(())
+src/main.rs:16:11: delete ! in run
+src/main.rs:19:25: replace == with != in run
+src/main.rs:22:17: delete match arm KeyCode::Char('q') | KeyCode::Esc in run
+src/main.rs:23:17: delete match arm KeyCode::Down | KeyCode::Char('j') in run
+src/main.rs:24:17: delete match arm KeyCode::Up | KeyCode::Char('k') in run
+src/i18n.rs:19:5: replace init with ()
+src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Borrowed("")
+src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Owned("".to_owned())
+src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Borrowed("xyzzy")
+src/panel.rs:28:9: replace Panel::title -> Cow<'static, str> with Cow::Owned("xyzzy".to_owned())
+src/panel.rs:40:9: replace Panel::icon -> &'static str with ""
+src/panel.rs:40:9: replace Panel::icon -> &'static str with "xyzzy"
+src/ui.rs:35:49: replace == with != in draw
+src/ui.rs:66:5: replace panel_block -> Block<'static> with Default::default()

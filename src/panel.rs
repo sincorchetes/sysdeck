@@ -50,7 +50,25 @@ impl Panel {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
+
+    #[test]
+    fn titles_are_the_english_names() {
+        let titles: Vec<_> = Panel::ALL.iter().map(|p| p.title()).collect();
+        assert_eq!(
+            titles,
+            ["Bluetooth", "WiFi", "Ethernet", "VPN", "Audio", "Firewall"]
+        );
+    }
+
+    #[test]
+    fn icons_are_single_distinct_glyphs() {
+        let icons: HashSet<_> = Panel::ALL.iter().map(|p| p.icon()).collect();
+        assert_eq!(icons.len(), Panel::ALL.len());
+        assert!(icons.iter().all(|i| i.chars().count() == 1));
+    }
 
     #[test]
     fn every_catalog_translates_every_panel() {

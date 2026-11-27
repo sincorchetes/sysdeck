@@ -1,3 +1,5 @@
+use crossterm::event::KeyCode;
+
 use crate::panel::Panel;
 
 #[derive(Debug, Default)]
@@ -25,6 +27,16 @@ impl App {
 
     pub fn quit(&mut self) {
         self.should_quit = true;
+    }
+
+    /// Applies a key press to the application state.
+    pub fn handle_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Char('q') | KeyCode::Esc => self.quit(),
+            KeyCode::Down | KeyCode::Char('j') => self.next(),
+            KeyCode::Up | KeyCode::Char('k') => self.prev(),
+            _ => {}
+        }
     }
 }
 
@@ -55,6 +67,41 @@ mod tests {
         assert_eq!(app.selected(), Panel::Firewall);
         app.prev();
         assert_eq!(app.selected(), Panel::Audio);
+    }
+
+    #[test]
+    fn quit_keys_set_the_flag() {
+        for code in [KeyCode::Char('q'), KeyCode::Esc] {
+            let mut app = App::new();
+            app.handle_key(code);
+            assert!(app.should_quit, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn down_keys_select_next_panel() {
+        for code in [KeyCode::Down, KeyCode::Char('j')] {
+            let mut app = App::new();
+            app.handle_key(code);
+            assert_eq!(app.selected(), Panel::Wifi, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn up_keys_select_previous_panel() {
+        for code in [KeyCode::Up, KeyCode::Char('k')] {
+            let mut app = App::new();
+            app.handle_key(code);
+            assert_eq!(app.selected(), Panel::Firewall, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn other_keys_change_nothing() {
+        let mut app = App::new();
+        app.handle_key(KeyCode::Char('x'));
+        assert_eq!(app.selected(), Panel::Bluetooth);
+        assert!(!app.should_quit);
     }
 
     #[test]
