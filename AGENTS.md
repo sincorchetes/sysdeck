@@ -28,10 +28,12 @@
   - VPN
   - Audio (WirePlumber and PipeWire)
   - Firewall: the active rules, **grouped by network interface**
-  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Planned as another option; data source to be decided within the integration rule below
+  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Planned as another option. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) would be a later, separate decision
 - **Right**: selecting an option shows a large **work area**.
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
+
+**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). Any other exception needs the same explicit decision recorded here.
 
 ## Rendering
 
