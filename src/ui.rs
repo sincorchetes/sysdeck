@@ -48,8 +48,9 @@ pub fn draw(frame: &mut Frame, app: &App) {
     frame.render_stateful_widget(list, side, &mut state);
 
     let mut text = vec![
+        // Two spaces: wide Nerd Font glyphs overlap a single one.
         Line::from(format!(
-            "{} {}",
+            "{}  {}",
             app.selected().icon(),
             app.selected().title()
         )),
@@ -119,6 +120,14 @@ mod tests {
         let mut app = App::new();
         app.prev(); // Bluetooth -> Firewall
         assert!(render(&app).contains("Loading firewall status"));
+    }
+
+    #[test]
+    fn work_area_header_leaves_room_for_wide_icons() {
+        let mut app = App::new();
+        app.next(); // WiFi
+        let header = format!("{}  {}", Panel::Wifi.icon(), Panel::Wifi.title());
+        assert!(render(&app).contains(&header));
     }
 
     #[test]
