@@ -93,34 +93,63 @@ fn every_verdict_has_a_label() {
 }
 
 #[test]
-fn nothing_is_shown_before_the_rules_are_asked_for() {
-    assert!(lines(&Load::Idle).is_empty());
+fn nothing_is_said_before_the_rules_are_asked_for() {
+    assert!(notice(&Load::Idle).is_empty());
 }
 
 #[test]
 fn loading_and_empty_say_so() {
-    assert_eq!(text(&lines(&Load::Loading)), ["Loading rules…"]);
-    assert_eq!(text(&lines(&Load::Ready(vec![]))), ["No rules."]);
+    assert_eq!(text(&notice(&Load::Loading)), ["Loading rules…"]);
+    assert_eq!(text(&notice(&Load::Ready(vec![]))), ["No rules."]);
+}
+
+#[test]
+fn nothing_is_said_once_there_are_rules_to_list() {
+    assert!(notice(&Load::Ready(vec![rule(Some("lo"), None)])).is_empty());
 }
 
 #[test]
 fn every_failure_has_its_own_message() {
-    let denied = text(&lines(&Load::Failed(RulesFailure::Denied)));
+    let denied = text(&notice(&Load::Failed(RulesFailure::Denied)));
     assert!(denied[0].contains("wheel"), "{denied:?}");
-    let missing = text(&lines(&Load::Failed(RulesFailure::Unavailable)));
+    let missing = text(&notice(&Load::Failed(RulesFailure::Unavailable)));
     assert!(missing[0].contains("sysdeckd"), "{missing:?}");
-    let other = text(&lines(&Load::Failed(RulesFailure::Other("boom".into()))));
+    let other = text(&notice(&Load::Failed(RulesFailure::Other("boom".into()))));
     assert_eq!(other, ["Could not read the rules: boom"]);
 }
 
+fn two_groups() -> Vec<Rule> {
+    vec![rule(Some("tailscale0"), None), rule(None, None)]
+}
+
 #[test]
-fn rules_are_listed_under_a_title_and_their_interface() {
-    let got = text(&lines(&Load::Ready(vec![
-        rule(Some("tailscale0"), None),
-        rule(None, None),
-    ])));
-    assert_eq!(got[0], "Rules by interface");
-    assert_eq!(got[1], "tailscale0");
-    assert!(got[2].starts_with("  ip6 filter/nixos-fw"), "{got:?}");
-    assert_eq!(got[3], "any interface");
+fn the_all_tab_lists_the_rules_under_their_interface() {
+    let got = text(&list(&two_groups(), &Tab::All));
+    assert_eq!(got[0], "tailscale0");
+    assert!(got[1].starts_with("  ip6 filter/nixos-fw"), "{got:?}");
+    assert_eq!(got[2], "any interface");
+    assert_eq!(got.len(), 4);
+}
+
+#[test]
+fn an_interface_tab_lists_only_its_rules_without_a_heading() {
+    let got = text(&list(
+        &two_groups(),
+        &Tab::Interface(Some("tailscale0".into())),
+    ));
+    assert_eq!(got.len(), 1);
+    assert!(got[0].starts_with("  ip6 filter/nixos-fw"), "{got:?}");
+}
+
+#[test]
+fn the_status_tab_lists_no_rules() {
+    assert!(list(&two_groups(), &Tab::Status).is_empty());
+}
+
+#[test]
+fn tabs_are_labelled_by_what_they_show() {
+    assert_eq!(tab_label(&Tab::Status), "Status");
+    assert_eq!(tab_label(&Tab::All), "All");
+    assert_eq!(tab_label(&Tab::Interface(Some("lo".into()))), "lo");
+    assert_eq!(tab_label(&Tab::Interface(None)), "any interface");
 }

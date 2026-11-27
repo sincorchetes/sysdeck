@@ -20,7 +20,8 @@ firewall:
   backend: "Backend activo: %{name}"
   no_backend: ninguno
   service: "%{name}: %{state}"
-  rules_title: Reglas por interfaz
+  tab_status: Estado
+  tab_all: Todas
   any_interface: cualquier interfaz
   rules_loading: Cargando reglas…
   rules_empty: Sin reglas.
@@ -40,4 +41,4 @@ verdict:
 ui:
   not_implemented: Sin implementar todavía.
   help_sidebar: " ↑/k ↓/j: navegar · Enter/l: abrir · q: salir"
-  help_work: " ↑/k ↓/j RePág/AvPág: desplazar · r: recargar · h/Esc: volver · q: salir"
+  help_work: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · h: volver · q: salir"

@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Layout},
     style::{Color, Modifier, Style},
     text::Line,
-    widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
+    widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph, Tabs},
 };
 use rust_i18n::t;
 
@@ -13,6 +13,7 @@ mod rules;
 use crate::{
     app::{App, Focus},
     panel::Panel,
+    rules_view::Tab,
 };
 
 /// Color palette (Catppuccin Mocha).
@@ -54,27 +55,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         );
     frame.render_stateful_widget(list, side, &mut state);
 
-    let mut text = vec![
-        // Two spaces: wide Nerd Font glyphs overlap a single one.
-        Line::from(format!(
-            "{}  {}",
-            app.selected().icon(),
-            app.selected().title()
-        )),
-        Line::from(""),
-    ];
-    text.extend(work_area_lines(app));
-
-    let viewport = usize::from(work.height.saturating_sub(2)); // minus the borders
-    app.clamp_scroll(text.len().saturating_sub(viewport));
-    let scroll = u16::try_from(app.scroll()).unwrap_or(u16::MAX);
-    let body = Paragraph::new(text)
-        .block(panel_block(
-            app.selected().title().into_owned(),
-            work_focused,
-        ))
-        .scroll((scroll, 0));
-    frame.render_widget(body, work);
+    draw_work_area(frame, work, app);
 
     let help = if work_focused {
         t!("ui.help_work")
@@ -86,24 +67,81 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(help, footer);
 }
 
-fn work_area_lines(app: &App) -> Vec<Line<'static>> {
-    match app.selected() {
-        Panel::Firewall => {
+/// The right-hand block: the panel's content, with a tab bar above it on the Firewall panel.
+fn draw_work_area(frame: &mut Frame, area: ratatui::layout::Rect, app: &mut App) {
+    let block = panel_block(
+        app.selected().title().into_owned(),
+        app.focus() == Focus::Work,
+    );
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let is_firewall = app.selected() == Panel::Firewall;
+    let (content_area, text) = if is_firewall {
+        let [bar, rest] =
+            Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(inner);
+        frame.render_widget(tab_bar(app), bar);
+        (rest, firewall_lines(app))
+    } else {
+        (inner, panel_lines(app))
+    };
+
+    app.clamp_scroll(text.len().saturating_sub(usize::from(content_area.height)));
+    let scroll = u16::try_from(app.scroll()).unwrap_or(u16::MAX);
+    frame.render_widget(Paragraph::new(text).scroll((scroll, 0)), content_area);
+}
+
+fn tab_bar(app: &App) -> Tabs<'static> {
+    let tabs = app.tabs();
+    let active = app.active_tab();
+    let selected = tabs.iter().position(|t| *t == active).unwrap_or(0);
+    Tabs::new(tabs.iter().map(rules::tab_label))
+        .select(selected)
+        .style(Style::new().fg(palette::MUTED))
+        .highlight_style(
+            Style::new()
+                .fg(palette::ACCENT)
+                .add_modifier(Modifier::BOLD),
+        )
+        .divider("│")
+}
+
+/// Content of a panel without tabs: its heading and what it has to show.
+fn panel_lines(app: &App) -> Vec<Line<'static>> {
+    vec![
+        // Two spaces: wide Nerd Font glyphs overlap a single one.
+        Line::from(format!(
+            "{}  {}",
+            app.selected().icon(),
+            app.selected().title()
+        )),
+        Line::from(""),
+        Line::styled(
+            t!("ui.not_implemented").into_owned(),
+            Style::new().fg(palette::MUTED),
+        ),
+    ]
+}
+
+/// Content of the active Firewall tab. Status shows the services, plus a notice while
+/// the rules are not there; the other tabs list rules and only exist once they are.
+fn firewall_lines(app: &App) -> Vec<Line<'static>> {
+    match (app.active_tab(), &app.rules) {
+        (Tab::Status, rules) => {
             let mut out: Vec<Line<'static>> = firewall::lines(&app.firewall)
                 .into_iter()
                 .map(Line::from)
                 .collect();
-            let rules = rules::lines(&app.rules);
-            if !rules.is_empty() {
+            let notice = rules::notice(rules);
+            if !notice.is_empty() {
                 out.push(Line::from(""));
-                out.extend(rules);
+                out.extend(notice);
             }
             out
         }
-        _ => vec![Line::styled(
-            t!("ui.not_implemented").into_owned(),
-            Style::new().fg(palette::MUTED),
-        )],
+        (tab, crate::app::Load::Ready(rules)) => rules::list(rules, &tab),
+        // `active_tab` only returns a rules tab once the rules are loaded.
+        _ => vec![],
     }
 }
 

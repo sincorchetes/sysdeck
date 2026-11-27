@@ -1,7 +1,10 @@
 use crossterm::event::KeyCode;
 use sysdeck_core::{firewall::FirewallStatus, netfilter::Rule};
 
-use crate::panel::Panel;
+use crate::{
+    panel::Panel,
+    rules_view::{self, Tab},
+};
 
 /// State of data that is fetched asynchronously over D-Bus.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +53,9 @@ pub struct App {
     selected: usize,
     focus: Focus,
     scroll: usize,
+    /// The tab the user picked in the Firewall panel. Kept by name, not position, so
+    /// it survives a reload of the rules (see [`App::active_tab`]).
+    tab: Tab,
     pub should_quit: bool,
     pub firewall: Load<FirewallStatus>,
     pub rules: Load<Vec<Rule>, RulesFailure>,
@@ -61,6 +67,7 @@ impl Default for App {
             selected: 0,
             focus: Focus::Sidebar,
             scroll: 0,
+            tab: Tab::Status,
             should_quit: false,
             // The service status is loaded at startup; the rules only when asked for.
             firewall: Load::Loading,
@@ -84,6 +91,25 @@ impl App {
 
     pub fn scroll(&self) -> usize {
         self.scroll
+    }
+
+    /// The Firewall panel's tabs: Status, plus All and one per interface once the rules
+    /// are loaded.
+    pub fn tabs(&self) -> Vec<Tab> {
+        match &self.rules {
+            Load::Ready(rules) => rules_view::tabs(rules),
+            _ => vec![Tab::Status],
+        }
+    }
+
+    /// The tab being shown. While the rules reload their tabs vanish for a moment, and
+    /// Status is shown meanwhile; the choice comes back with the rules.
+    pub fn active_tab(&self) -> Tab {
+        if self.tabs().contains(&self.tab) {
+            self.tab.clone()
+        } else {
+            Tab::Status
+        }
     }
 
     pub fn next(&mut self) {
@@ -146,9 +172,39 @@ impl App {
             }
             (Focus::Work, KeyCode::PageDown) => self.scroll += PAGE,
             (Focus::Work, KeyCode::PageUp) => self.scroll = self.scroll.saturating_sub(PAGE),
+            (Focus::Work, KeyCode::Tab) if self.selected() == Panel::Firewall => self.step_tab(1),
+            (Focus::Work, KeyCode::BackTab) if self.selected() == Panel::Firewall => {
+                self.step_tab(-1);
+            }
+            (Focus::Work, KeyCode::Char(digit @ '1'..='9'))
+                if self.selected() == Panel::Firewall =>
+            {
+                self.jump_tab(usize::from(digit as u8 - b'1'));
+            }
             _ => {}
         }
         None
+    }
+
+    /// Moves to the next (`1`) or previous (`-1`) tab, wrapping around.
+    fn step_tab(&mut self, delta: isize) {
+        let tabs = self.tabs();
+        let current = self.active_tab();
+        let at = tabs.iter().position(|t| *t == current).unwrap_or(0) as isize;
+        let next = (at + delta).rem_euclid(tabs.len() as isize) as usize;
+        self.set_tab(tabs[next].clone());
+    }
+
+    /// Jumps to the n-th tab (counting from 0), if there is one.
+    fn jump_tab(&mut self, index: usize) {
+        if let Some(tab) = self.tabs().get(index).cloned() {
+            self.set_tab(tab);
+        }
+    }
+
+    fn set_tab(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.scroll = 0;
     }
 
     /// The rules are read when the Firewall panel is first shown, not at startup, so
