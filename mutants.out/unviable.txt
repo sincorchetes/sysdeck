@@ -1,5 +1,0 @@
-src/main.rs:19:13: replace && with || in run
-src/app.rs:15:9: replace App::selected -> Panel with Default::default()
-src/dbus.rs:22:9: replace UnitState::parse -> Self with Default::default()
-src/dbus.rs:76:9: replace ZbusSystemd::system -> zbus::Result<Self> with Ok(Default::default())
-src/dbus.rs:83:9: replace <impl SystemdClient for ZbusSystemd>::unit_state -> zbus::Result<UnitState> with Ok(Default::default())
