@@ -8,7 +8,7 @@
 use rustables::{
     Rule as NftRule,
     expr::{CmpOp, ExpressionVariant, MetaType, VerdictType},
-    sys::NFT_PAYLOAD_TRANSPORT_HEADER,
+    sys::{NFT_PAYLOAD_NETWORK_HEADER, NFT_PAYLOAD_TRANSPORT_HEADER},
 };
 use sysdeck_core::netfilter::{Rule, Verdict};
 
@@ -23,6 +23,8 @@ enum Pending {
 }
 
 const TRANSPORT_DPORT: (u32, u32) = (2, 2); // offset, length of the destination port
+const IPV4_PROTOCOL: u32 = 9; // offset of the one-byte `protocol` field in the IPv4 header
+const IPV6_NEXT_HEADER: u32 = 6; // offset of the one-byte `next header` field in the IPv6 header
 
 pub fn decode_rule(rule: &NftRule) -> Rule {
     let mut out = Rule {
@@ -51,16 +53,7 @@ pub fn decode_rule(rule: &NftRule) -> Rule {
                     _ => Pending::Nothing,
                 };
             }
-            ExpressionVariant::Payload(p) => {
-                let is_dport = p.get_base() == Some(&NFT_PAYLOAD_TRANSPORT_HEADER)
-                    && (p.get_offset().copied(), p.get_len().copied())
-                        == (Some(TRANSPORT_DPORT.0), Some(TRANSPORT_DPORT.1));
-                pending = if is_dport {
-                    Pending::DestinationPort
-                } else {
-                    Pending::Nothing
-                };
-            }
+            ExpressionVariant::Payload(p) => pending = payload_load(p),
             ExpressionVariant::Cmp(cmp) => {
                 let bytes = cmp.get_data().and_then(|d| d.get_value());
                 if let Some(bytes) = bytes {
@@ -88,6 +81,29 @@ pub fn decode_rule(rule: &NftRule) -> Rule {
         }
     }
     out
+}
+
+/// What a `payload` load reads, for the few header fields the panel shows.
+///
+/// iptables-nft does not emit `meta l4proto`: it loads the protocol byte straight
+/// from the network header (IPv4 `protocol` at offset 9, IPv6 `next header` at 6).
+fn payload_load(p: &rustables::expr::Payload) -> Pending {
+    let place = (
+        p.get_base().copied(),
+        p.get_offset().copied(),
+        p.get_len().copied(),
+    );
+    match place {
+        (Some(NFT_PAYLOAD_TRANSPORT_HEADER), Some(o), Some(l)) if (o, l) == TRANSPORT_DPORT => {
+            Pending::DestinationPort
+        }
+        (Some(NFT_PAYLOAD_NETWORK_HEADER), Some(o), Some(1))
+            if o == IPV4_PROTOCOL || o == IPV6_NEXT_HEADER =>
+        {
+            Pending::L4Protocol
+        }
+        _ => Pending::Nothing,
+    }
 }
 
 fn apply_comparison(rule: &mut Rule, pending: Pending, negated: bool, bytes: &[u8]) {
@@ -272,6 +288,77 @@ mod tests {
             let got = decode_rule(&base_rule().with_expr(Immediate::new_verdict(kind.clone())));
             assert_eq!(got.verdict, want, "{kind:?}");
         }
+    }
+
+    fn network_byte(rule: NftRule, offset: u32, value: u8) -> NftRule {
+        rule.with_expr(
+            Payload::default()
+                .with_dreg(Register::Reg1)
+                .with_base(NFT_PAYLOAD_NETWORK_HEADER)
+                .with_offset(offset)
+                .with_len(1u32),
+        )
+        .with_expr(Cmp::new(CmpOp::Eq, vec![value]))
+    }
+
+    /// `iifname "hermesbr0" tcp dport 9090`, encoded the way iptables-nft does it:
+    /// the protocol comes from the IPv4 header, not from `meta l4proto`.
+    #[test]
+    fn decodes_the_protocol_iptables_nft_loads_from_the_ip_header() {
+        let rule = match_iifname(base_rule(), CmpOp::Eq, "hermesbr0");
+        let rule = network_byte(rule, 9, 6);
+        let rule = rule
+            .with_expr(
+                Payload::default()
+                    .with_dreg(Register::Reg1)
+                    .with_base(NFT_PAYLOAD_TRANSPORT_HEADER)
+                    .with_offset(2u32)
+                    .with_len(2u32),
+            )
+            .with_expr(Cmp::new(CmpOp::Eq, 9090u16.to_be_bytes().to_vec()));
+        let got = decode_rule(&rule);
+        assert_eq!(got.iif.as_deref(), Some("hermesbr0"));
+        assert_eq!(got.protocol.as_deref(), Some("tcp"));
+        assert_eq!(got.dport, Some(9090));
+    }
+
+    #[test]
+    fn decodes_the_ipv6_next_header_byte() {
+        let got = decode_rule(&network_byte(base_rule(), 6, 17));
+        assert_eq!(got.protocol.as_deref(), Some("udp"));
+    }
+
+    #[test]
+    fn other_network_header_loads_are_not_a_protocol() {
+        // Offset 12 is the IPv4 source address, and a two-byte load is not a protocol byte.
+        assert_eq!(
+            decode_rule(&network_byte(base_rule(), 12, 6)).protocol,
+            None
+        );
+        let wide = base_rule()
+            .with_expr(
+                Payload::default()
+                    .with_dreg(Register::Reg1)
+                    .with_base(NFT_PAYLOAD_NETWORK_HEADER)
+                    .with_offset(9u32)
+                    .with_len(2u32),
+            )
+            .with_expr(Cmp::new(CmpOp::Eq, vec![6u8]));
+        assert_eq!(decode_rule(&wide).protocol, None);
+    }
+
+    #[test]
+    fn a_negated_network_protocol_is_left_out() {
+        let rule = base_rule()
+            .with_expr(
+                Payload::default()
+                    .with_dreg(Register::Reg1)
+                    .with_base(NFT_PAYLOAD_NETWORK_HEADER)
+                    .with_offset(9u32)
+                    .with_len(1u32),
+            )
+            .with_expr(Cmp::new(CmpOp::Neq, vec![6u8]));
+        assert_eq!(decode_rule(&rule).protocol, None);
     }
 
     #[test]
