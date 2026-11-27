@@ -1,6 +1,8 @@
 use crossterm::event::KeyCode;
 
-use crate::{firewall::FirewallStatus, panel::Panel};
+use sysdeck_core::firewall::FirewallStatus;
+
+use crate::panel::Panel;
 
 /// State of data that is fetched asynchronously over D-Bus.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +76,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{dbus::UnitState, firewall::Backend};
+    use sysdeck_core::{dbus::UnitState, firewall::Backend};
 
     #[test]
     fn starts_on_first_panel() {

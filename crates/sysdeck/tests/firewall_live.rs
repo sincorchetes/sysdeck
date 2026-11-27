@@ -1,17 +1,14 @@
 //! Integration test: the firewall task against a fake `org.freedesktop.systemd1`
 //! that flips a unit's state and emits `PropertiesChanged`.
 
-mod common;
-
 use std::time::Duration;
 
-use common::PrivateBus;
-use sysdeck::{
-    app::Msg,
+use sysdeck::{app::Msg, tasks};
+use sysdeck_core::{
     dbus::UnitState,
     firewall::{Backend, FirewallStatus},
-    tasks,
 };
+use sysdeck_testutil::PrivateBus;
 use tokio::{sync::mpsc, time::timeout};
 use zbus::{Connection, OwnedObjectPath, interface};
 

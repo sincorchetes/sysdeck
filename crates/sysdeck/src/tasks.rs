@@ -1,14 +1,14 @@
 //! Background tasks that feed D-Bus data to the UI loop.
 
 use futures_util::StreamExt;
-use tokio::sync::mpsc;
-use zbus::Connection;
-
-use crate::{
-    app::Msg,
+use sysdeck_core::{
     dbus::ZbusSystemd,
     firewall::{self, Backend},
 };
+use tokio::sync::mpsc;
+use zbus::Connection;
+
+use crate::app::Msg;
 
 /// Sends the firewall status now and again on every state change of its services.
 ///

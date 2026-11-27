@@ -1728,7 +1728,26 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sys-locale",
+ "sysdeck-core",
+ "sysdeck-testutil",
  "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-core"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-testutil"
+version = "0.1.0"
+dependencies = [
  "zbus",
 ]
 
