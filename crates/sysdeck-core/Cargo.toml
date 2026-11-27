@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 futures-util.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
 zbus.workspace = true
 
 [dev-dependencies]

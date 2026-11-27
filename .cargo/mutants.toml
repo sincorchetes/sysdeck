@@ -1,8 +1,13 @@
 # Mutation testing scope.
 # Run every workspace test for each mutant: the TUI tests also exercise sysdeck-core.
 test_workspace = true
-# main.rs is terminal I/O glue with no logic (key handling lives in App::handle_key).
+# The binaries' main.rs are startup glue with no logic (the TUI's key handling lives in
+# App::handle_key; sysdeckd's behavior lives in its library).
 # sysdeck-testutil is test infrastructure, not product code.
-exclude_globs = ["crates/sysdeck/src/main.rs", "crates/sysdeck-testutil/**"]
+exclude_globs = [
+    "crates/sysdeck/src/main.rs",
+    "crates/sysdeckd/src/main.rs",
+    "crates/sysdeck-testutil/**",
+]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
 exclude_re = ["src/i18n.rs.*replace init with"]

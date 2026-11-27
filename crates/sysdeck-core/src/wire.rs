@@ -1,0 +1,154 @@
+//! D-Bus wire format of firewall rules, shared by `sysdeckd` and its clients.
+//!
+//! D-Bus has no optional values, so "absent" travels as an empty string
+//! (interfaces, protocol) or `0` (port, which is never a valid rule port).
+
+use serde::{Deserialize, Serialize};
+use zbus::zvariant::Type;
+
+use crate::netfilter::{Rule, Verdict};
+
+pub const DAEMON_NAME: &str = "org.sysdeck.Daemon1";
+pub const DAEMON_PATH: &str = "/org/sysdeck/Daemon1";
+pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct RuleDto {
+    pub chain: String,
+    pub iif: String,
+    pub oif: String,
+    pub protocol: String,
+    pub dport: u16,
+    /// `accept`, `drop`, `reject`, `return` or `jump`.
+    pub verdict: String,
+    /// Chain name for `jump`, empty otherwise.
+    pub target: String,
+    pub packets: u64,
+    pub bytes: u64,
+}
+
+impl From<&Rule> for RuleDto {
+    fn from(rule: &Rule) -> Self {
+        let (verdict, target) = match &rule.verdict {
+            Verdict::Accept => ("accept", ""),
+            Verdict::Drop => ("drop", ""),
+            Verdict::Reject => ("reject", ""),
+            Verdict::Return => ("return", ""),
+            Verdict::Jump(chain) => ("jump", chain.as_str()),
+        };
+        Self {
+            chain: rule.chain.clone(),
+            iif: rule.iif.clone().unwrap_or_default(),
+            oif: rule.oif.clone().unwrap_or_default(),
+            protocol: rule.protocol.clone().unwrap_or_default(),
+            dport: rule.dport.unwrap_or(0),
+            verdict: verdict.to_owned(),
+            target: target.to_owned(),
+            packets: rule.packets,
+            bytes: rule.bytes,
+        }
+    }
+}
+
+impl TryFrom<RuleDto> for Rule {
+    type Error = String;
+
+    fn try_from(dto: RuleDto) -> Result<Self, String> {
+        let verdict = match dto.verdict.as_str() {
+            "accept" => Verdict::Accept,
+            "drop" => Verdict::Drop,
+            "reject" => Verdict::Reject,
+            "return" => Verdict::Return,
+            "jump" => Verdict::Jump(dto.target),
+            other => return Err(format!("unknown verdict: {other:?}")),
+        };
+        let some = |s: String| (!s.is_empty()).then_some(s);
+        Ok(Rule {
+            chain: dto.chain,
+            iif: some(dto.iif),
+            oif: some(dto.oif),
+            protocol: some(dto.protocol),
+            dport: (dto.dport != 0).then_some(dto.dport),
+            verdict,
+            packets: dto.packets,
+            bytes: dto.bytes,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn full_rule(verdict: Verdict) -> Rule {
+        Rule {
+            chain: "nixos-fw".into(),
+            iif: Some("tailscale0".into()),
+            oif: Some("eth0".into()),
+            protocol: Some("tcp".into()),
+            dport: Some(22),
+            verdict,
+            packets: 7,
+            bytes: 4096,
+        }
+    }
+
+    fn round_trip(rule: &Rule) -> Rule {
+        Rule::try_from(RuleDto::from(rule)).unwrap()
+    }
+
+    #[test]
+    fn every_verdict_survives_a_round_trip() {
+        for verdict in [
+            Verdict::Accept,
+            Verdict::Drop,
+            Verdict::Reject,
+            Verdict::Return,
+            Verdict::Jump("nixos-fw-accept".into()),
+        ] {
+            let rule = full_rule(verdict);
+            assert_eq!(round_trip(&rule), rule);
+        }
+    }
+
+    #[test]
+    fn absent_fields_travel_as_empty_and_come_back_as_none() {
+        let rule = Rule {
+            chain: "c".into(),
+            iif: None,
+            oif: None,
+            protocol: None,
+            dport: None,
+            verdict: Verdict::Accept,
+            packets: 0,
+            bytes: 0,
+        };
+        let dto = RuleDto::from(&rule);
+        assert_eq!(
+            (
+                dto.iif.as_str(),
+                dto.oif.as_str(),
+                dto.protocol.as_str(),
+                dto.dport
+            ),
+            ("", "", "", 0)
+        );
+        assert_eq!(Rule::try_from(dto).unwrap(), rule);
+    }
+
+    #[test]
+    fn dto_carries_the_verdict_and_jump_target() {
+        let jump = RuleDto::from(&full_rule(Verdict::Jump("x".into())));
+        assert_eq!((jump.verdict.as_str(), jump.target.as_str()), ("jump", "x"));
+        let drop = RuleDto::from(&full_rule(Verdict::Drop));
+        assert_eq!((drop.verdict.as_str(), drop.target.as_str()), ("drop", ""));
+    }
+
+    #[test]
+    fn unknown_verdict_is_rejected() {
+        let mut dto = RuleDto::from(&full_rule(Verdict::Accept));
+        dto.verdict = "teleport".into();
+        let err = Rule::try_from(dto).unwrap_err();
+        assert!(err.contains("teleport"), "{err}");
+    }
+}
