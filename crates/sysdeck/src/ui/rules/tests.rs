@@ -1,0 +1,126 @@
+use super::*;
+
+fn rule(iif: Option<&str>, oif: Option<&str>) -> Rule {
+    Rule {
+        family: "ip6".into(),
+        table: "filter".into(),
+        chain: "nixos-fw".into(),
+        iif: iif.map(Into::into),
+        oif: oif.map(Into::into),
+        protocol: Some("tcp".into()),
+        dport: Some(22),
+        verdict: Verdict::Jump("nixos-fw-accept".into()),
+        packets: 3,
+        bytes: 180,
+    }
+}
+
+fn text(lines: &[Line<'static>]) -> Vec<String> {
+    lines.iter().map(|l| l.to_string()).collect()
+}
+
+#[test]
+fn bytes_are_shown_in_binary_units() {
+    for (bytes, want) in [
+        (0, "0 B"),
+        (1023, "1023 B"),
+        (1024, "1.0 KiB"),
+        (1536, "1.5 KiB"),
+        (5 * 1024 * 1024, "5.0 MiB"),
+        (18_144_551_866, "16.9 GiB"),
+        (3 * 1024_u64.pow(4), "3.0 TiB"),
+        (u64::MAX, "16777216.0 TiB"),
+    ] {
+        assert_eq!(human_bytes(bytes), want, "{bytes}");
+    }
+}
+
+#[test]
+fn a_rule_reads_like_an_nft_line() {
+    assert_eq!(
+        rule_text(&rule(Some("tailscale0"), None)),
+        "  ip6 filter/nixos-fw  tcp:22  → jump nixos-fw-accept  3 pkts, 180 B"
+    );
+}
+
+#[test]
+fn the_outbound_interface_is_shown_when_the_heading_is_the_inbound_one() {
+    let both = rule_text(&rule(Some("hermesbr0"), Some("virbr0")));
+    assert!(both.contains("out virbr0"), "{both}");
+    let only_out = rule_text(&rule(None, Some("virbr0")));
+    assert!(!only_out.contains("out virbr0"), "{only_out}");
+    let only_in = rule_text(&rule(Some("hermesbr0"), None));
+    assert!(!only_in.contains("out "), "{only_in}");
+}
+
+#[test]
+fn the_match_shows_protocol_and_port_when_known() {
+    let mut r = rule(None, None);
+    assert_eq!(matches_text(&r), "tcp:22");
+    r.dport = None;
+    assert_eq!(matches_text(&r), "tcp");
+    r.protocol = None;
+    assert_eq!(matches_text(&r), "");
+    r.dport = Some(53);
+    assert_eq!(matches_text(&r), ":53");
+}
+
+#[test]
+fn a_rule_without_matches_has_no_blank_column() {
+    let mut r = rule(None, None);
+    r.protocol = None;
+    r.dport = None;
+    r.verdict = Verdict::Accept;
+    assert_eq!(
+        rule_text(&r),
+        "  ip6 filter/nixos-fw  → accept  3 pkts, 180 B"
+    );
+}
+
+#[test]
+fn every_verdict_has_a_label() {
+    for (verdict, want) in [
+        (Verdict::Accept, "accept"),
+        (Verdict::Drop, "drop"),
+        (Verdict::Reject, "reject"),
+        (Verdict::Return, "return"),
+        (Verdict::Queue, "queue"),
+        (Verdict::Continue, "continue"),
+        (Verdict::Jump("x".into()), "jump x"),
+    ] {
+        assert_eq!(verdict_text(&verdict), want);
+    }
+}
+
+#[test]
+fn nothing_is_shown_before_the_rules_are_asked_for() {
+    assert!(lines(&Load::Idle).is_empty());
+}
+
+#[test]
+fn loading_and_empty_say_so() {
+    assert_eq!(text(&lines(&Load::Loading)), ["Loading rules…"]);
+    assert_eq!(text(&lines(&Load::Ready(vec![]))), ["No rules."]);
+}
+
+#[test]
+fn every_failure_has_its_own_message() {
+    let denied = text(&lines(&Load::Failed(RulesFailure::Denied)));
+    assert!(denied[0].contains("wheel"), "{denied:?}");
+    let missing = text(&lines(&Load::Failed(RulesFailure::Unavailable)));
+    assert!(missing[0].contains("sysdeckd"), "{missing:?}");
+    let other = text(&lines(&Load::Failed(RulesFailure::Other("boom".into()))));
+    assert_eq!(other, ["Could not read the rules: boom"]);
+}
+
+#[test]
+fn rules_are_listed_under_a_title_and_their_interface() {
+    let got = text(&lines(&Load::Ready(vec![
+        rule(Some("tailscale0"), None),
+        rule(None, None),
+    ])));
+    assert_eq!(got[0], "Rules by interface");
+    assert_eq!(got[1], "tailscale0");
+    assert!(got[2].starts_with("  ip6 filter/nixos-fw"), "{got:?}");
+    assert_eq!(got[3], "any interface");
+}
