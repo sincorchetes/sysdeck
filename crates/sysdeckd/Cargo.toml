@@ -5,9 +5,11 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rustables = "0.9.0"
 sysdeck-core.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 zbus.workspace = true
 
 [dev-dependencies]
+nix = "0.31"
 sysdeck-testutil.workspace = true
