@@ -1,14 +1,15 @@
 use ratatui::{
     Frame,
     layout::{Constraint, Layout},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::Line,
     widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
 };
+use rust_i18n::t;
 
 use crate::{app::App, panel::Panel};
 
-/// Paleta (Catppuccin Mocha).
+/// Color palette (Catppuccin Mocha).
 pub mod palette {
     use ratatui::style::Color;
     pub const BASE: Color = Color::Rgb(30, 30, 46);
@@ -35,7 +36,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     let mut state = ListState::default().with_selected(idx);
 
     let list = List::new(items)
-        .block(panel_block("sysdeck"))
+        .block(panel_block("sysdeck".to_owned()))
         .highlight_style(
             Style::new()
                 .bg(palette::SURFACE)
@@ -51,21 +52,17 @@ pub fn draw(frame: &mut Frame, app: &App) {
             app.selected().title()
         )),
         Line::from(""),
-        Line::styled(
-            "Sin implementar todavía.",
-            Style::new().fg(Color::Rgb(108, 112, 134)),
-        ),
+        Line::styled(t!("ui.not_implemented"), Style::new().fg(palette::MUTED)),
     ])
-    .block(panel_block(app.selected().title()));
+    .block(panel_block(app.selected().title().into_owned()));
     frame.render_widget(body, work);
 
-    let help =
-        Paragraph::new(" ↑/k ↓/j: navegar · q: salir").style(Style::new().fg(palette::MUTED));
+    let help = Paragraph::new(t!("ui.help")).style(Style::new().fg(palette::MUTED));
     let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);
     frame.render_widget(help, footer);
 }
 
-fn panel_block(title: &str) -> Block<'_> {
+fn panel_block(title: String) -> Block<'static> {
     Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
@@ -88,7 +85,7 @@ mod tests {
     fn lists_all_panels() {
         let out = render(&App::new());
         for p in Panel::ALL {
-            assert!(out.contains(p.title()), "falta {}", p.title());
+            assert!(out.contains(&*p.title()), "missing {}", p.title());
         }
     }
 
@@ -96,6 +93,6 @@ mod tests {
     fn work_area_shows_selected_panel() {
         let mut app = App::new();
         app.next();
-        assert!(render(&app).contains("Sin implementar"));
+        assert!(render(&app).contains("Not implemented"));
     }
 }

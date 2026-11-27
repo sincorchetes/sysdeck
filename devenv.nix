@@ -11,10 +11,10 @@
   packages = with pkgs; [
     git
     pkg-config
-    dbus # dbus-run-session: bus privado para tests de integración
-    cargo-nextest # tests unitarios e integración
-    cargo-mutants # tests de mutación
-    cargo-llvm-cov # cobertura
+    dbus # dbus-run-session: private bus for integration tests
+    cargo-nextest # unit and integration tests
+    cargo-mutants # mutation tests
+    cargo-llvm-cov # coverage
   ];
 
   # https://devenv.sh/scripts/

@@ -1,4 +1,8 @@
-/// Secciones del panel izquierdo.
+use std::borrow::Cow;
+
+use rust_i18n::t;
+
+/// Sections of the left-hand panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
     Bluetooth,
@@ -19,18 +23,19 @@ impl Panel {
         Panel::Firewall,
     ];
 
-    pub fn title(self) -> &'static str {
+    /// Localized title.
+    pub fn title(self) -> Cow<'static, str> {
         match self {
-            Panel::Bluetooth => "Bluetooth",
-            Panel::Wifi => "WiFi",
-            Panel::Ethernet => "Ethernet",
-            Panel::Vpn => "VPN",
-            Panel::Audio => "Audio",
-            Panel::Firewall => "Firewall",
+            Panel::Bluetooth => t!("panel.bluetooth"),
+            Panel::Wifi => t!("panel.wifi"),
+            Panel::Ethernet => t!("panel.ethernet"),
+            Panel::Vpn => t!("panel.vpn"),
+            Panel::Audio => t!("panel.audio"),
+            Panel::Firewall => t!("panel.firewall"),
         }
     }
 
-    /// Icono Nerd Font.
+    /// Nerd Font icon.
     pub fn icon(self) -> &'static str {
         match self {
             Panel::Bluetooth => "\u{f293}",
@@ -39,6 +44,30 @@ impl Panel {
             Panel::Vpn => "\u{f023}",
             Panel::Audio => "\u{f028}",
             Panel::Firewall => "\u{f132}",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_catalog_translates_every_panel() {
+        for locale in rust_i18n::available_locales!() {
+            for key in [
+                "panel.bluetooth",
+                "panel.wifi",
+                "panel.ethernet",
+                "panel.vpn",
+                "panel.audio",
+                "panel.firewall",
+                "ui.not_implemented",
+                "ui.help",
+            ] {
+                let out = t!(key, locale = locale);
+                assert!(!out.contains(key), "{locale} is missing {key}");
+            }
         }
     }
 }

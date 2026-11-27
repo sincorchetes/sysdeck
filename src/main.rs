@@ -4,6 +4,7 @@ use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use sysdeck::{app::App, ui};
 
 fn main() -> io::Result<()> {
+    sysdeck::i18n::init();
     let mut terminal = ratatui::init();
     let result = run(&mut terminal);
     ratatui::restore();
