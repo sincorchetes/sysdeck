@@ -68,7 +68,15 @@ pub fn body(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
             if rows.is_empty() {
                 return vec![Line::from(t!("proc_no_match").into_owned())];
             }
-            rows.iter().map(|row| row_line(row, width)).collect()
+            let selected = view.selected_index(rows.len());
+            let highlight = Style::new().add_modifier(Modifier::REVERSED);
+            rows.iter()
+                .enumerate()
+                .map(|(i, row)| match row_line(row, width) {
+                    line if i == selected => line.patch_style(highlight),
+                    line => line,
+                })
+                .collect()
         }
     }
 }

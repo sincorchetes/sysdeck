@@ -58,6 +58,21 @@ fn a_missing_percentage_and_unit_show_a_dash() {
 }
 
 #[test]
+fn the_selected_row_is_the_only_one_reversed() {
+    let list = vec![usage(1, 0, Some(5.0)), usage(2, 0, Some(1.0))];
+    let mut view = view(Load::Ready(list));
+    let reversed = |line: &Line| line.style.add_modifier.contains(Modifier::REVERSED);
+    let lines = body(&view, 100);
+    assert!(reversed(&lines[0]) && !reversed(&lines[1]));
+    view.selected = 1;
+    let lines = body(&view, 100);
+    assert!(!reversed(&lines[0]) && reversed(&lines[1]));
+    view.selected = 9;
+    let lines = body(&view, 100);
+    assert!(!reversed(&lines[0]) && reversed(&lines[1]), "past the end");
+}
+
+#[test]
 fn the_cpu_cell_is_colored_by_load() {
     for (cpu, color) in [
         (None, palette::MUTED),

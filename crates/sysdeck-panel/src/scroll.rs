@@ -38,6 +38,13 @@ impl Scroll {
         self.offset = self.offset.min(max);
     }
 
+    /// Moves the offset the least that brings `line` inside a viewport `height` lines
+    /// tall, for a panel that keeps a selected line in view.
+    pub fn reveal(&mut self, line: usize, height: usize) {
+        let lowest_offset = (line + 1).saturating_sub(height);
+        self.offset = self.offset.min(line).max(lowest_offset);
+    }
+
     /// Draws `lines` in `area` scrolled by the offset, first clamping it to the content.
     pub fn show(&mut self, frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>) {
         self.clamp(lines.len().saturating_sub(usize::from(area.height)));
@@ -107,6 +114,34 @@ mod tests {
         assert_eq!(scroll.offset(), 4);
         scroll.clamp(100);
         assert_eq!(scroll.offset(), 4);
+    }
+
+    #[test]
+    fn reveal_leaves_the_offset_while_the_line_is_in_view() {
+        let mut scroll = Scroll::default();
+        scroll.handle_key(KeyCode::PageDown); // offset 10, viewport lines 10..=14
+        for line in [10, 12, 14] {
+            scroll.reveal(line, 5);
+            assert_eq!(scroll.offset(), 10, "line {line}");
+        }
+    }
+
+    #[test]
+    fn reveal_scrolls_up_to_a_line_above_the_viewport() {
+        let mut scroll = Scroll::default();
+        scroll.handle_key(KeyCode::PageDown);
+        scroll.reveal(9, 5);
+        assert_eq!(scroll.offset(), 9);
+    }
+
+    #[test]
+    fn reveal_scrolls_down_so_a_line_below_the_viewport_is_the_last_one() {
+        let mut scroll = Scroll::default();
+        scroll.handle_key(KeyCode::PageDown);
+        scroll.reveal(15, 5);
+        assert_eq!(scroll.offset(), 11);
+        scroll.reveal(40, 5);
+        assert_eq!(scroll.offset(), 36);
     }
 
     #[test]

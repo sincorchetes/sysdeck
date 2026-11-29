@@ -1,6 +1,6 @@
 _version: 1
 title: Tareas
-help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · t: árbol de procesos · /: filtrar · s: ordenar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle del proceso · t: árbol de procesos · /: filtrar · s: ordenar · h: volver · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -42,5 +42,18 @@ pcol:
   unit: UNIDAD
   command: COMANDO
 help_filter: " Escribe para filtrar · Intro: mantener · Esc: borrar"
+help_detail: " j/k RePág/AvPág: desplazar · Esc/Intro: volver a la lista"
+detail:
+  title: "Proceso %{pid}: %{name}"
+  gone: terminado
+  cpu: "CPU %{now}%  máx. %{peak}%"
+  memory: "Memoria %{now}  máx. %{peak}"
+field:
+  user: Usuario
+  state: Estado
+  parent: Padre
+  threads: Hilos
+  unit: Unidad
+  command: Comando
 filter_label: "Filtro: %{text}"
 proc_no_match: Ningún proceso coincide con el filtro.

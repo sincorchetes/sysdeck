@@ -42,8 +42,9 @@ pub trait PanelView {
         vec![]
     }
 
-    /// Whether the panel is taking typed text (a filter, say). While it is, and the work
-    /// area has the focus, the shell sends it every key, `q` and `Esc` included.
+    /// Whether the panel is taking over the keyboard (typed text for a filter, or a
+    /// detail view that closes on `Esc`). While it is, and the work area has the focus,
+    /// the shell sends it every key, `q` and `Esc` included.
     fn captures_text(&self) -> bool {
         false
     }
