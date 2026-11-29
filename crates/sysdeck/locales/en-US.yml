@@ -29,6 +29,8 @@ firewall:
   rules_unavailable: "The sysdeckd service is not running or not installed."
   rules_error: "Could not read the rules: %{reason}"
   out_interface: "out %{name}"
+  not_in_interface: "not in %{name}"
+  not_out_interface: "not out %{name}"
   counters: "%{packets} pkts, %{bytes}"
 verdict:
   accept: accept

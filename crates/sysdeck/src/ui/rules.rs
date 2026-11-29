@@ -77,6 +77,12 @@ fn rule_text(rule: &Rule) -> String {
     if let (Some(_), Some(out)) = (&rule.iif, &rule.oif) {
         parts.push(t!("firewall.out_interface", name = out).into_owned());
     }
+    if let Some(name) = &rule.not_iif {
+        parts.push(t!("firewall.not_in_interface", name = name).into_owned());
+    }
+    if let Some(name) = &rule.not_oif {
+        parts.push(t!("firewall.not_out_interface", name = name).into_owned());
+    }
     parts.push(format!("→ {}", verdict_text(&rule.verdict)));
     parts.push(
         t!(
