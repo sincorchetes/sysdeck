@@ -10,6 +10,8 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 
 mod cells;
 mod cpu_graph;
+mod detail;
+mod detail_draw;
 mod draw;
 mod graph;
 mod history;

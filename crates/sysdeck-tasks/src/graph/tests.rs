@@ -1,13 +1,17 @@
 use sysdeck_panel::palette;
 
 use super::*;
+use crate::meters::level;
 
 fn text(line: &Line<'_>) -> String {
     line.spans.iter().map(|s| s.content.as_ref()).collect()
 }
 
 fn rows(values: &[f64], width: usize, rows: usize) -> Vec<String> {
-    lines(values, 100.0, width, rows).iter().map(text).collect()
+    lines(values, 100.0, width, rows, level)
+        .iter()
+        .map(text)
+        .collect()
 }
 
 #[test]
@@ -66,21 +70,33 @@ fn readings_outside_the_range_are_clamped() {
 
 #[test]
 fn a_maximum_of_zero_draws_nothing_instead_of_dividing_by_it() {
-    let out: Vec<String> = lines(&[5.0, 5.0], 0.0, 1, 1).iter().map(text).collect();
+    let out: Vec<String> = lines(&[5.0, 5.0], 0.0, 1, 1, level)
+        .iter()
+        .map(text)
+        .collect();
     assert_eq!(out, ["\u{2800}"]);
 }
 
 #[test]
 fn the_maximum_scales_the_readings() {
-    let out: Vec<String> = lines(&[5.0, 0.0], 10.0, 1, 1).iter().map(text).collect();
+    let out: Vec<String> = lines(&[5.0, 0.0], 10.0, 1, 1, level)
+        .iter()
+        .map(text)
+        .collect();
     assert_eq!(out, ["\u{2844}"]);
 }
 
 #[test]
 fn a_cell_is_colored_by_the_taller_of_its_two_readings() {
-    let color = |values: &[f64]| lines(values, 100.0, 1, 1)[0].spans[0].style.fg;
+    let color = |values: &[f64]| lines(values, 100.0, 1, 1, level)[0].spans[0].style.fg;
     assert_eq!(color(&[10.0, 0.0]), Some(palette::GOOD));
     assert_eq!(color(&[0.0, 10.0]), Some(palette::GOOD));
     assert_eq!(color(&[60.0, 0.0]), Some(palette::WARN));
     assert_eq!(color(&[0.0, 90.0]), Some(palette::BAD));
+}
+
+#[test]
+fn the_given_paint_colors_the_cells() {
+    let line = &lines(&[100.0, 0.0], 100.0, 1, 1, |_| palette::ACCENT)[0];
+    assert_eq!(line.spans[0].style.fg, Some(palette::ACCENT));
 }

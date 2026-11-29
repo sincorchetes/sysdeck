@@ -13,7 +13,7 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, cpu_graph, meters,
+    cells, cpu_graph, detail_draw, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
@@ -25,6 +25,12 @@ const MIN_HEIGHT_FOR_GRAPH: u16 = 24;
 
 pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     let width = usize::from(area.width);
+    if let Some(detail) = &panel.processes.detail {
+        panel
+            .scroll
+            .show(frame, area, detail_draw::lines(detail, width));
+        return;
+    }
     let graph_lines = if area.height >= MIN_HEIGHT_FOR_GRAPH && !panel.cpu_history.is_empty() {
         cpu_graph::lines(&panel.cpu_history, width)
     } else {
@@ -56,6 +62,10 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
             )
         }
     };
+    if panel.view == View::Processes {
+        let selected = panel.processes.selected_index(lines.len());
+        panel.scroll.reveal(selected, usize::from(content.height));
+    }
     frame.render_widget(Paragraph::new(graph_lines), graph);
     frame.render_widget(Paragraph::new(meter_lines), top);
     frame.render_widget(Paragraph::new(head_lines), head);

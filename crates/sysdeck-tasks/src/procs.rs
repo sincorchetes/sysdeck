@@ -5,8 +5,11 @@ use std::{
     collections::{HashMap, HashSet},
 };
 
+use crossterm::event::KeyCode;
 use sysdeck_core::host::process::ProcessUsage;
-use sysdeck_panel::Load;
+use sysdeck_panel::{Load, PAGE};
+
+use crate::detail::Detail;
 
 /// What the process list is sorted by. Biggest first, except `Pid` and `Name`, which
 /// go upwards.
@@ -43,6 +46,11 @@ pub struct ProcessView {
     pub filter: String,
     /// Whether keys are being typed into the filter.
     pub editing: bool,
+    /// The highlighted row. It can point past the end when the list shrinks, so read
+    /// it through [`ProcessView::selected_index`].
+    pub selected: usize,
+    /// The process whose detail is open, if any.
+    pub detail: Option<Detail>,
 }
 
 impl Default for ProcessView {
@@ -53,7 +61,62 @@ impl Default for ProcessView {
             tree: false,
             filter: String::new(),
             editing: false,
+            selected: 0,
+            detail: None,
         }
+    }
+}
+
+impl ProcessView {
+    /// The rows to show now, none until the list is ready.
+    pub fn rows(&self) -> Vec<Row<'_>> {
+        match &self.list {
+            Load::Ready(list) => arrange(list, self.sort, self.tree, &self.filter),
+            _ => vec![],
+        }
+    }
+
+    /// The highlighted row among `rows` rows, kept inside them.
+    pub fn selected_index(&self, rows: usize) -> usize {
+        self.selected.min(rows.saturating_sub(1))
+    }
+
+    /// Moves the highlight by a scrolling key. `false` if `code` is not one.
+    pub fn navigate(&mut self, code: KeyCode) -> bool {
+        let rows = self.rows().len();
+        let at = self.selected_index(rows);
+        let to = match code {
+            KeyCode::Down | KeyCode::Char('j') => at + 1,
+            KeyCode::Up | KeyCode::Char('k') => at.saturating_sub(1),
+            KeyCode::PageDown => at + PAGE,
+            KeyCode::PageUp => at.saturating_sub(PAGE),
+            _ => return false,
+        };
+        self.selected = to.min(rows.saturating_sub(1));
+        true
+    }
+
+    /// Opens the detail of the highlighted process. `false` when there is none.
+    pub fn open_detail(&mut self) -> bool {
+        let rows = self.rows();
+        let opened = rows
+            .get(self.selected_index(rows.len()))
+            .map(|row| Detail::open(row.usage));
+        self.detail = opened;
+        self.detail.is_some()
+    }
+
+    /// Takes a new reading, feeding the open detail with it.
+    pub fn receive(&mut self, result: Result<Vec<ProcessUsage>, String>) {
+        self.list = match result {
+            Ok(list) => {
+                if let Some(detail) = &mut self.detail {
+                    detail.observe(&list);
+                }
+                Load::Ready(list)
+            }
+            Err(reason) => Load::Failed(reason),
+        };
     }
 }
 
@@ -134,5 +197,7 @@ pub fn totals(list: &[ProcessUsage]) -> (usize, u64, usize) {
     (list.len(), threads, running)
 }
 
+#[cfg(test)]
+mod selection_tests;
 #[cfg(test)]
 mod tests;

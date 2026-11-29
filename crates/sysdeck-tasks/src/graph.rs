@@ -2,11 +2,9 @@
 //! tall, and the newest reading sits at the right edge.
 
 use ratatui::{
-    style::Style,
+    style::{Color, Style},
     text::{Line, Span},
 };
-
-use crate::meters::level;
 
 const DOTS_PER_CELL: usize = 4;
 const READINGS_PER_CELL: usize = 2;
@@ -15,9 +13,16 @@ const BRAILLE_BLANK: u32 = 0x2800;
 const LEFT: [u32; DOTS_PER_CELL] = [0x01, 0x02, 0x04, 0x40];
 const RIGHT: [u32; DOTS_PER_CELL] = [0x08, 0x10, 0x20, 0x80];
 
-/// `rows` lines of `width` cells drawing `values` (0 to `max`), colored by how high
-/// each column reaches. Fewer readings than fit leave the left side empty.
-pub fn lines(values: &[f64], max: f64, width: usize, rows: usize) -> Vec<Line<'static>> {
+/// `rows` lines of `width` cells drawing `values` (0 to `max`), each cell colored by
+/// `paint` from how high (0 to 1) its taller reading reaches. Fewer readings than fit
+/// leave the left side empty.
+pub fn lines(
+    values: &[f64],
+    max: f64,
+    width: usize,
+    rows: usize,
+    paint: fn(f64) -> Color,
+) -> Vec<Line<'static>> {
     let tall = rows * DOTS_PER_CELL;
     let heights = heights(values, max, width * READINGS_PER_CELL, tall);
     (0..rows)
@@ -28,7 +33,7 @@ pub fn lines(values: &[f64], max: f64, width: usize, rows: usize) -> Vec<Line<'s
                 let reach = left.max(right) as f64 / tall as f64;
                 Span::styled(
                     cell(left, right, from_bottom).to_string(),
-                    Style::new().fg(level(reach)),
+                    Style::new().fg(paint(reach)),
                 )
             });
             Line::from(cells.collect::<Vec<_>>())
