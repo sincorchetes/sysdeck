@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · t: process tree · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -23,3 +23,19 @@ col:
   tasks: TASKS
   read: IO READ
   write: IO WRITE
+tree: Tree
+proc_loading: Loading processes…
+proc_error: "Could not read the processes: %{reason}"
+proc_empty: No processes.
+proc_summary: "%{total} tasks, %{threads} threads, %{running} running"
+psort:
+  pid: PID
+pcol:
+  pid: PID
+  user: USER
+  state: S
+  cpu: CPU%
+  memory: MEM
+  threads: THR
+  unit: UNIT
+  command: COMMAND

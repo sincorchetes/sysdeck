@@ -8,6 +8,7 @@
 mod cpu;
 mod parse;
 mod proc;
+pub mod process;
 
 use std::time::Duration;
 

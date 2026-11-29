@@ -1,7 +1,8 @@
 //! The Tasks panel: CPU, memory, tasks and I/O of the running systemd services, read
-//! from systemd's accounting properties over D-Bus (first phase; per-process detail
-//! would need `/proc` and is a separate decision), under htop-style meters of the
-//! whole machine (per-core CPU, memory, swap, load, uptime) read from `/proc`.
+//! from systemd's accounting properties over D-Bus, or every process (flat or as a
+//! tree, each with its systemd unit) read from `/proc/<pid>`. Both sit under htop-style
+//! meters of the whole machine (per-core CPU, memory, swap, load, uptime), also read
+//! from `/proc`.
 
 use sysdeck_panel::PanelView;
 
@@ -12,10 +13,13 @@ mod draw;
 pub mod job;
 mod meters;
 mod panel;
+mod proc_draw;
+mod procs;
 mod sort;
 mod table;
 
-pub use panel::{Message, TasksPanel};
+pub use panel::{Message, TasksPanel, View};
+pub use procs::ProcSort;
 pub use sort::SortKey;
 
 /// Id that routes messages to this panel.

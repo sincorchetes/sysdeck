@@ -1,0 +1,101 @@
+use sysdeck_core::host::process::RawProcess;
+
+use super::*;
+
+fn usage(pid: u32, parent: u32, name: &str, cpu: Option<f64>, rss: u64) -> ProcessUsage {
+    ProcessUsage {
+        process: RawProcess {
+            pid,
+            parent,
+            name: name.into(),
+            resident_bytes: rss,
+            threads: 2,
+            state: if pid == 1 { 'R' } else { 'S' },
+            ..RawProcess::default()
+        },
+        cpu_percent: cpu,
+    }
+}
+
+fn pids(rows: &[Row]) -> Vec<u32> {
+    rows.iter().map(|r| r.usage.process.pid).collect()
+}
+
+fn sample() -> Vec<ProcessUsage> {
+    vec![
+        usage(1, 0, "init", Some(1.0), 10),
+        usage(20, 1, "b", Some(50.0), 5),
+        usage(30, 1, "a", None, 99),
+        usage(21, 20, "c", Some(7.0), 1),
+    ]
+}
+
+#[test]
+fn flat_rows_follow_the_sort_key_and_ties_go_by_pid() {
+    let list = sample();
+    assert_eq!(pids(&arrange(&list, ProcSort::Cpu, false)), [20, 21, 1, 30]);
+    assert_eq!(
+        pids(&arrange(&list, ProcSort::Memory, false)),
+        [30, 1, 20, 21]
+    );
+    assert_eq!(pids(&arrange(&list, ProcSort::Pid, false)), [1, 20, 21, 30]);
+    assert_eq!(
+        pids(&arrange(&list, ProcSort::Name, false)),
+        [30, 20, 21, 1]
+    );
+    assert!(
+        arrange(&list, ProcSort::Cpu, false)
+            .iter()
+            .all(|r| r.depth == 0)
+    );
+}
+
+#[test]
+fn a_tree_puts_children_after_their_parent_sorted_among_siblings() {
+    let list = sample();
+    let rows = arrange(&list, ProcSort::Cpu, true);
+    assert_eq!(pids(&rows), [1, 20, 21, 30]);
+    let depths: Vec<usize> = rows.iter().map(|r| r.depth).collect();
+    assert_eq!(depths, [0, 1, 2, 1]);
+}
+
+#[test]
+fn siblings_of_a_tree_follow_the_sort_key() {
+    let list = sample();
+    assert_eq!(pids(&arrange(&list, ProcSort::Pid, true)), [1, 20, 21, 30]);
+    assert_eq!(pids(&arrange(&list, ProcSort::Name, true)), [1, 30, 20, 21]);
+}
+
+#[test]
+fn a_process_whose_parent_is_not_listed_is_a_root() {
+    let list = vec![usage(5, 999, "x", None, 0), usage(6, 5, "y", None, 0)];
+    let rows = arrange(&list, ProcSort::Pid, true);
+    assert_eq!(pids(&rows), [5, 6]);
+    assert_eq!((rows[0].depth, rows[1].depth), (0, 1));
+}
+
+#[test]
+fn a_process_that_is_its_own_parent_does_not_loop() {
+    let list = vec![usage(1, 1, "init", None, 0)];
+    assert_eq!(pids(&arrange(&list, ProcSort::Cpu, true)), [1]);
+}
+
+#[test]
+fn the_sort_key_wraps_around() {
+    let mut key = ProcSort::Cpu;
+    for want in [
+        ProcSort::Memory,
+        ProcSort::Pid,
+        ProcSort::Name,
+        ProcSort::Cpu,
+    ] {
+        key = key.next();
+        assert_eq!(key, want);
+    }
+}
+
+#[test]
+fn totals_count_processes_threads_and_the_running_ones() {
+    assert_eq!(totals(&sample()), (4, 8, 1));
+    assert_eq!(totals(&[]), (0, 0, 0));
+}
