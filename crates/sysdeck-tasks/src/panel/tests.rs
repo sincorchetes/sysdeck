@@ -150,3 +150,33 @@ fn messages_of_another_type_are_ignored() {
     panel.apply(Box::new(42_u8));
     assert_eq!(names(&panel).len(), 3);
 }
+
+fn host_with(cores: Vec<Option<f64>>) -> Box<Message> {
+    Box::new(Message::Host(Ok(HostUsage {
+        cores,
+        ..HostUsage::default()
+    })))
+}
+
+#[test]
+fn every_machine_reading_adds_the_mean_cpu_to_the_history() {
+    let mut panel = TasksPanel::new();
+    panel.apply(host_with(vec![Some(10.0), Some(30.0)]));
+    panel.apply(host_with(vec![Some(50.0), Some(70.0)]));
+    assert_eq!(panel.cpu_history.values(), [20.0, 60.0]);
+}
+
+#[test]
+fn a_reading_without_percentages_adds_nothing_to_the_history() {
+    let mut panel = TasksPanel::new();
+    panel.apply(host_with(vec![None, None]));
+    assert!(panel.cpu_history.is_empty());
+}
+
+#[test]
+fn a_failed_machine_reading_keeps_the_history() {
+    let mut panel = TasksPanel::new();
+    panel.apply(host_with(vec![Some(10.0)]));
+    panel.apply(Box::new(Message::Host(Err("gone".into()))));
+    assert_eq!(panel.cpu_history.values(), [10.0]);
+}

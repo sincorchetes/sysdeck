@@ -12,7 +12,9 @@ use sysdeck_core::{
 use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll};
 
 use crate::{
-    ID, draw, job,
+    ID, cpu_graph, draw,
+    history::History,
+    job,
     procs::ProcessView,
     sort::{self, SortKey},
 };
@@ -36,6 +38,8 @@ pub enum View {
 pub struct TasksPanel {
     /// The machine-wide meters above the table.
     pub(crate) host: Load<HostUsage>,
+    /// The mean CPU use of the machine at each reading, for the graph.
+    pub(crate) cpu_history: History,
     /// The services, already sorted by `sort`.
     pub(crate) usage: Load<Vec<UnitUsage>>,
     pub(crate) sort: SortKey,
@@ -54,6 +58,7 @@ impl TasksPanel {
     pub fn new() -> Self {
         Self {
             host: Load::Idle,
+            cpu_history: History::default(),
             usage: Load::Idle,
             sort: SortKey::default(),
             processes: ProcessView::default(),
@@ -198,7 +203,12 @@ impl PanelView for TasksPanel {
             }
             Message::Host(result) => {
                 self.host = match result {
-                    Ok(host) => Load::Ready(host),
+                    Ok(host) => {
+                        if let Some(mean) = cpu_graph::average(&host.cores) {
+                            self.cpu_history.push(mean);
+                        }
+                        Load::Ready(host)
+                    }
                     Err(reason) => Load::Failed(reason),
                 }
             }

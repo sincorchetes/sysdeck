@@ -13,18 +13,31 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, meters,
+    cells, cpu_graph, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
     table::{self, name_width},
 };
 
+/// Below this height the graph would crowd out the table, so it is left out.
+const MIN_HEIGHT_FOR_GRAPH: u16 = 24;
+
 pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
-    let meter_lines = meters::lines(&panel.host, usize::from(area.width));
-    // The meters never take more than half the area, so the services stay visible.
-    let meter_height = meter_lines.len().min(usize::from(area.height / 2)) as u16;
-    let [top, head, content] = Layout::vertical([
+    let width = usize::from(area.width);
+    let graph_lines = if area.height >= MIN_HEIGHT_FOR_GRAPH && !panel.cpu_history.is_empty() {
+        cpu_graph::lines(&panel.cpu_history, width)
+    } else {
+        vec![]
+    };
+    let graph_height = graph_lines.len() as u16;
+    let meter_lines = meters::lines(&panel.host, width);
+    // The meters never take more than half of what the graph leaves, so the services
+    // stay visible.
+    let meter_room = (area.height - graph_height) / 2;
+    let meter_height = meter_lines.len().min(usize::from(meter_room)) as u16;
+    let [graph, top, head, content] = Layout::vertical([
+        Constraint::Length(graph_height),
         Constraint::Length(meter_height),
         Constraint::Length(2),
         Constraint::Min(0),
@@ -43,6 +56,7 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
             )
         }
     };
+    frame.render_widget(Paragraph::new(graph_lines), graph);
     frame.render_widget(Paragraph::new(meter_lines), top);
     frame.render_widget(Paragraph::new(head_lines), head);
     panel.scroll.show(frame, content, lines);
