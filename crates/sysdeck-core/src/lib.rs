@@ -4,4 +4,5 @@ pub mod daemon;
 pub mod dbus;
 pub mod firewall;
 pub mod netfilter;
+pub mod usage;
 pub mod wire;
