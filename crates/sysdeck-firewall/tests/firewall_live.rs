@@ -3,17 +3,19 @@
 
 use std::time::Duration;
 
-use sysdeck::{app::Msg, tasks};
 use sysdeck_core::{
     dbus::UnitState,
     firewall::{Backend, FirewallStatus},
 };
+use sysdeck_firewall::{Message, tasks};
+use sysdeck_panel::{Outbox, Update};
 use sysdeck_testutil::PrivateBus;
 use tokio::{sync::mpsc, time::timeout};
 use zbus::{Connection, OwnedObjectPath, interface};
 
 const ROOT: &str = "/org/freedesktop/systemd1";
 const WAIT: Duration = Duration::from_secs(5);
+const ID: &str = sysdeck_firewall::ID;
 
 struct FakeManager;
 
@@ -68,19 +70,29 @@ async fn set_state(server: &Connection, backend: Backend, state: &str) {
         .unwrap();
 }
 
-async fn next_status(rx: &mut mpsc::Receiver<Msg>) -> FirewallStatus {
-    match timeout(WAIT, rx.recv()).await.expect("timed out").unwrap() {
-        Msg::Firewall(Ok(status)) => status,
-        Msg::Firewall(Err(e)) => panic!("unexpected error: {e}"),
-        Msg::Rules(_) => panic!("the firewall task must not send rules"),
+/// The next message the status task sent, as the panel would get it.
+async fn next_message(rx: &mut mpsc::Receiver<Update>) -> Message {
+    let update = timeout(WAIT, rx.recv()).await.expect("timed out").unwrap();
+    assert_eq!(update.panel, ID);
+    *update
+        .message
+        .downcast::<Message>()
+        .expect("a firewall message")
+}
+
+async fn next_status(rx: &mut mpsc::Receiver<Update>) -> FirewallStatus {
+    match next_message(rx).await {
+        Message::Status(Ok(status)) => status,
+        Message::Status(Err(e)) => panic!("unexpected error: {e}"),
+        Message::Rules(_) => panic!("the status task must not send rules"),
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn status_follows_service_state_changes() {
     let (bus, server) = fake_systemd().await;
-    let (tx, mut rx) = mpsc::channel(16);
-    tokio::spawn(tasks::firewall(bus.connect().await, tx));
+    let (tx, mut rx) = mpsc::channel::<Update>(16);
+    tokio::spawn(tasks::status(bus.connect().await, Outbox::new(ID, tx)));
 
     let first = next_status(&mut rx).await;
     assert_eq!(first.active_backend(), None);
@@ -98,8 +110,8 @@ async fn status_follows_service_state_changes() {
 #[tokio::test(flavor = "multi_thread")]
 async fn task_stops_when_the_ui_is_gone() {
     let (bus, server) = fake_systemd().await;
-    let (tx, mut rx) = mpsc::channel(16);
-    let task = tokio::spawn(tasks::firewall(bus.connect().await, tx));
+    let (tx, mut rx) = mpsc::channel::<Update>(16);
+    let task = tokio::spawn(tasks::status(bus.connect().await, Outbox::new(ID, tx)));
 
     next_status(&mut rx).await;
     drop(rx);
@@ -113,11 +125,11 @@ async fn task_stops_when_the_ui_is_gone() {
 #[tokio::test(flavor = "multi_thread")]
 async fn missing_systemd_is_reported_as_an_error() {
     let bus = PrivateBus::start(); // nobody owns org.freedesktop.systemd1
-    let (tx, mut rx) = mpsc::channel(16);
-    tokio::spawn(tasks::firewall(bus.connect().await, tx));
+    let (tx, mut rx) = mpsc::channel::<Update>(16);
+    tokio::spawn(tasks::status(bus.connect().await, Outbox::new(ID, tx)));
 
-    match timeout(WAIT, rx.recv()).await.expect("timed out").unwrap() {
-        Msg::Firewall(Err(_)) => {}
+    match next_message(&mut rx).await {
+        Message::Status(Err(_)) => {}
         other => panic!("expected an error, got {other:?}"),
     }
 }

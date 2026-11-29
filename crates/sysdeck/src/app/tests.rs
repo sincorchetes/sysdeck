@@ -1,6 +1,18 @@
-use sysdeck_core::{dbus::UnitState, firewall::Backend, netfilter::Verdict};
+use crossterm::event::KeyCode;
+use sysdeck_panel::{Focus, Update};
 
 use super::*;
+use crate::fake::{SharedLog, fake};
+
+/// An app with three fake panels `a`, `b` and `c`, and their logs.
+fn three() -> (App, [SharedLog; 3]) {
+    let ((a, la), (b, lb), (c, lc)) = (fake("a"), fake("b"), fake("c"));
+    (App::with_panels(vec![a, b, c]), [la, lb, lc])
+}
+
+fn selected_id(app: &App) -> &'static str {
+    app.panels()[app.selected()].id()
+}
 
 fn press(app: &mut App, codes: &[KeyCode]) {
     for code in codes {
@@ -8,84 +20,51 @@ fn press(app: &mut App, codes: &[KeyCode]) {
     }
 }
 
-/// An app showing the Firewall panel (one step up from the first panel, which wraps).
-fn on_firewall() -> App {
-    let mut app = App::new();
-    app.prev();
-    app
-}
-
-fn a_rule() -> Rule {
-    Rule {
-        family: "ip".into(),
-        table: "filter".into(),
-        chain: "input".into(),
-        iif: None,
-        oif: None,
-        not_iif: None,
-        not_oif: None,
-        protocol: None,
-        dport: None,
-        verdict: Verdict::Accept,
-        packets: 0,
-        bytes: 0,
-    }
-}
-
 // --- navigation ---
 
 #[test]
 fn starts_on_the_first_panel_with_the_sidebar_focused() {
-    let app = App::new();
-    assert_eq!(app.selected(), Panel::Bluetooth);
+    let (app, _) = three();
+    assert_eq!(selected_id(&app), "a");
     assert_eq!(app.focus(), Focus::Sidebar);
-    assert_eq!(app.scroll(), 0);
+    assert!(!app.should_quit);
 }
 
 #[test]
 fn next_advances_and_wraps() {
-    let mut app = App::new();
+    let (mut app, _) = three();
     app.next();
-    assert_eq!(app.selected(), Panel::Wifi);
-    for _ in 0..5 {
-        app.next();
-    }
-    assert_eq!(app.selected(), Panel::Bluetooth);
+    assert_eq!(selected_id(&app), "b");
+    app.next();
+    app.next();
+    assert_eq!(selected_id(&app), "a");
 }
 
 #[test]
-fn prev_wraps_to_last() {
-    let mut app = App::new();
+fn prev_wraps_to_the_last() {
+    let (mut app, _) = three();
     app.prev();
-    assert_eq!(app.selected(), Panel::Firewall);
+    assert_eq!(selected_id(&app), "c");
     app.prev();
-    assert_eq!(app.selected(), Panel::Audio);
+    assert_eq!(selected_id(&app), "b");
 }
 
 #[test]
-fn down_keys_select_next_panel() {
+fn down_keys_select_the_next_panel() {
     for code in [KeyCode::Down, KeyCode::Char('j')] {
-        let mut app = App::new();
+        let (mut app, _) = three();
         app.handle_key(code);
-        assert_eq!(app.selected(), Panel::Wifi, "{code:?}");
+        assert_eq!(selected_id(&app), "b", "{code:?}");
     }
 }
 
 #[test]
-fn up_keys_select_previous_panel() {
+fn up_keys_select_the_previous_panel() {
     for code in [KeyCode::Up, KeyCode::Char('k')] {
-        let mut app = App::new();
+        let (mut app, _) = three();
         app.handle_key(code);
-        assert_eq!(app.selected(), Panel::Firewall, "{code:?}");
+        assert_eq!(selected_id(&app), "c", "{code:?}");
     }
-}
-
-#[test]
-fn quit_sets_flag() {
-    let mut app = App::new();
-    assert!(!app.should_quit);
-    app.quit();
-    assert!(app.should_quit);
 }
 
 #[test]
@@ -95,7 +74,7 @@ fn q_quits_from_anywhere_and_esc_quits_from_the_sidebar() {
         (vec![], KeyCode::Esc),
         (vec![KeyCode::Enter], KeyCode::Char('q')),
     ] {
-        let mut app = App::new();
+        let (mut app, _) = three();
         press(&mut app, &focus_keys);
         app.handle_key(quit_key);
         assert!(app.should_quit, "{quit_key:?} after {focus_keys:?}");
@@ -103,19 +82,18 @@ fn q_quits_from_anywhere_and_esc_quits_from_the_sidebar() {
 }
 
 #[test]
-fn other_keys_change_nothing() {
-    let mut app = App::new();
-    assert_eq!(app.handle_key(KeyCode::Char('x')), None);
-    assert_eq!(app.selected(), Panel::Bluetooth);
-    assert!(!app.should_quit);
+fn quit_sets_the_flag() {
+    let (mut app, _) = three();
+    app.quit();
+    assert!(app.should_quit);
 }
 
-// --- focus and scrolling ---
+// --- focus ---
 
 #[test]
 fn open_keys_move_the_focus_to_the_work_area() {
     for code in [KeyCode::Enter, KeyCode::Right, KeyCode::Char('l')] {
-        let mut app = App::new();
+        let (mut app, _) = three();
         app.handle_key(code);
         assert_eq!(app.focus(), Focus::Work, "{code:?}");
     }
@@ -124,7 +102,7 @@ fn open_keys_move_the_focus_to_the_work_area() {
 #[test]
 fn back_keys_return_to_the_sidebar_and_esc_does_not_quit_from_the_work_area() {
     for code in [KeyCode::Esc, KeyCode::Left, KeyCode::Char('h')] {
-        let mut app = App::new();
+        let (mut app, _) = three();
         app.handle_key(KeyCode::Enter);
         app.handle_key(code);
         assert_eq!(app.focus(), Focus::Sidebar, "{code:?}");
@@ -133,60 +111,134 @@ fn back_keys_return_to_the_sidebar_and_esc_does_not_quit_from_the_work_area() {
 }
 
 #[test]
-fn arrows_scroll_the_work_area_instead_of_changing_panel() {
-    let mut app = App::new();
-    app.handle_key(KeyCode::Enter);
+fn the_shell_keys_are_not_passed_to_the_panel() {
+    let (mut app, [la, ..]) = three();
     press(
         &mut app,
-        &[KeyCode::Down, KeyCode::Char('j'), KeyCode::Down],
+        &[KeyCode::Down, KeyCode::Up, KeyCode::Enter, KeyCode::Esc],
     );
-    assert_eq!(app.scroll(), 3);
-    assert_eq!(app.selected(), Panel::Bluetooth);
-    press(&mut app, &[KeyCode::Up, KeyCode::Char('k')]);
-    assert_eq!(app.scroll(), 1);
+    assert!(la.borrow().keys.is_empty(), "{:?}", la.borrow().keys);
+}
+
+// --- keys for the panel ---
+
+#[test]
+fn other_keys_go_to_the_selected_panel_with_the_current_focus() {
+    let (mut app, [la, lb, lc]) = three();
+    app.handle_key(KeyCode::Down); // b
+    assert_eq!(app.handle_key(KeyCode::Char('r')).len(), 1);
+    app.handle_key(KeyCode::Enter);
+    app.handle_key(KeyCode::Tab);
+
+    assert_eq!(
+        lb.borrow().keys,
+        [
+            (KeyCode::Char('r'), Focus::Sidebar),
+            (KeyCode::Tab, Focus::Work)
+        ]
+    );
+    assert!(la.borrow().keys.is_empty() && lc.borrow().keys.is_empty());
 }
 
 #[test]
-fn scrolling_up_stops_at_the_top() {
-    let mut app = App::new();
+fn in_the_work_area_the_arrows_scroll_instead_of_changing_panel() {
+    let (mut app, [_, lb, _]) = three();
+    app.handle_key(KeyCode::Down); // b
     app.handle_key(KeyCode::Enter);
-    press(&mut app, &[KeyCode::Up, KeyCode::Up]);
-    assert_eq!(app.scroll(), 0);
+    press(&mut app, &[KeyCode::Down, KeyCode::Char('j'), KeyCode::Up]);
+    assert_eq!(selected_id(&app), "b");
+    assert_eq!(lb.borrow().keys.len(), 3);
+}
+
+// --- first visit ---
+
+#[test]
+fn starting_runs_every_panels_start_and_opens_the_first_one() {
+    let (mut app, [la, lb, lc]) = three();
+    assert_eq!(app.start().len(), 4);
+    assert_eq!(
+        [
+            la.borrow().started,
+            lb.borrow().started,
+            lc.borrow().started
+        ],
+        [1, 1, 1]
+    );
+    assert_eq!(
+        [la.borrow().opened, lb.borrow().opened, lc.borrow().opened],
+        [1, 0, 0]
+    );
 }
 
 #[test]
-fn pages_scroll_ten_lines_and_stop_at_the_top() {
-    let mut app = App::new();
-    app.handle_key(KeyCode::Enter);
-    app.handle_key(KeyCode::PageDown);
-    app.handle_key(KeyCode::PageDown);
-    assert_eq!(app.scroll(), 20);
-    app.handle_key(KeyCode::PageUp);
-    assert_eq!(app.scroll(), 10);
-    press(&mut app, &[KeyCode::PageUp, KeyCode::PageUp]);
-    assert_eq!(app.scroll(), 0);
+fn a_panel_is_opened_on_its_first_visit_only() {
+    let (mut app, [la, lb, _]) = three();
+    app.start();
+    assert_eq!(app.handle_key(KeyCode::Down).len(), 1, "first visit to b");
+    assert_eq!(lb.borrow().opened, 1);
+    assert!(
+        app.handle_key(KeyCode::Up).is_empty(),
+        "a was opened at start"
+    );
+    assert!(
+        app.handle_key(KeyCode::Down).is_empty(),
+        "second visit to b"
+    );
+    assert_eq!((la.borrow().opened, lb.borrow().opened), (1, 1));
 }
 
 #[test]
-fn clamp_scroll_never_goes_past_the_limit() {
-    let mut app = App::new();
-    app.handle_key(KeyCode::Enter);
-    app.handle_key(KeyCode::PageDown);
-    app.clamp_scroll(4);
-    assert_eq!(app.scroll(), 4);
-    app.clamp_scroll(100);
-    assert_eq!(app.scroll(), 4);
+fn going_up_also_opens_a_panel_for_the_first_time() {
+    let (mut app, [_, _, lc]) = three();
+    assert_eq!(app.handle_key(KeyCode::Up).len(), 1);
+    assert_eq!(lc.borrow().opened, 1);
+}
+
+// --- messages ---
+
+#[test]
+fn a_message_reaches_the_panel_it_is_addressed_to() {
+    let (mut app, [la, lb, _]) = three();
+    app.apply(Update {
+        panel: "b",
+        message: Box::new(5_u32),
+    });
+    assert_eq!(lb.borrow().messages, [5]);
+    assert!(la.borrow().messages.is_empty());
 }
 
 #[test]
-fn changing_panel_resets_the_scroll() {
-    let mut app = App::new();
-    app.handle_key(KeyCode::Enter);
-    app.handle_key(KeyCode::PageDown);
-    app.handle_key(KeyCode::Esc);
-    app.handle_key(KeyCode::Down);
-    assert_eq!(app.scroll(), 0);
+fn a_message_for_a_panel_that_is_not_there_is_dropped() {
+    let (mut app, logs) = three();
+    app.apply(Update {
+        panel: "gone",
+        message: Box::new(1_u32),
+    });
+    assert!(logs.iter().all(|l| l.borrow().messages.is_empty()));
 }
 
-mod loading;
-mod tabs;
+// --- no panels ---
+
+#[test]
+fn an_app_without_panels_does_nothing_and_does_not_crash() {
+    let mut app = App::with_panels(vec![]);
+    assert!(app.start().is_empty());
+    app.next();
+    app.prev();
+    assert!(app.handle_key(KeyCode::Down).is_empty());
+    assert!(app.handle_key(KeyCode::Enter).is_empty());
+    assert_eq!(app.focus(), Focus::Sidebar, "there is no work area to open");
+    assert!(app.handle_key(KeyCode::Char('r')).is_empty());
+    app.apply(Update {
+        panel: "a",
+        message: Box::new(1_u32),
+    });
+    assert!(app.selected_panel_mut().is_none());
+    app.handle_key(KeyCode::Char('q'));
+    assert!(app.should_quit);
+}
+
+#[test]
+fn the_default_app_has_the_registry_panels() {
+    assert_eq!(App::new().panels().len(), crate::registry::panels().len());
+}

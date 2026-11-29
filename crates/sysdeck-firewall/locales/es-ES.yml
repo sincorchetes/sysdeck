@@ -1,0 +1,37 @@
+_version: 1
+title: Cortafuegos
+help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · h: volver · q: salir"
+unit:
+  active: activo
+  reloading: recargando
+  inactive: inactivo
+  failed: fallido
+  activating: activándose
+  deactivating: desactivándose
+  maintenance: en mantenimiento
+firewall:
+  loading: Cargando el estado del cortafuegos…
+  error: "No se pudo leer el estado del cortafuegos: %{reason}"
+  backend: "Backend activo: %{name}"
+  no_backend: ninguno
+  service: "%{name}: %{state}"
+  tab_status: Estado
+  tab_all: Todas
+  any_interface: cualquier interfaz
+  rules_loading: Cargando reglas…
+  rules_empty: Sin reglas.
+  rules_denied: "Acceso denegado: solo root y el grupo wheel pueden leer las reglas."
+  rules_unavailable: "El servicio sysdeckd no está en marcha o no está instalado."
+  rules_error: "No se pudieron leer las reglas: %{reason}"
+  out_interface: "sale por %{name}"
+  not_in_interface: "no entra por %{name}"
+  not_out_interface: "no sale por %{name}"
+  counters: "%{packets} paq., %{bytes}"
+verdict:
+  accept: aceptar
+  drop: descartar
+  reject: rechazar
+  return: volver
+  queue: encolar
+  continue: continuar
+  jump: "saltar a %{target}"

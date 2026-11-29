@@ -9,12 +9,24 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+crossterm = "0.29.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+ratatui = "0.30.2"
+rust-i18n = "4.2.4"
 tokio = "1.54.1"
 zbus = "6.5.0"
 
 sysdeck-core = { path = "crates/sysdeck-core" }
+sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
+
+# One crate per panel of the TUI; the `sysdeck` binary enables each with a feature.
+sysdeck-audio = { path = "crates/sysdeck-audio" }
+sysdeck-bluetooth = { path = "crates/sysdeck-bluetooth" }
+sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
+sysdeck-firewall = { path = "crates/sysdeck-firewall" }
+sysdeck-vpn = { path = "crates/sysdeck-vpn" }
+sysdeck-wifi = { path = "crates/sysdeck-wifi" }
 
 # rustables with one patch: dumps can ask for a single protocol family
 # (see vendor/README.md).

@@ -1,0 +1,134 @@
+//! Vertical scrolling shared by the panels.
+
+use crossterm::event::KeyCode;
+use ratatui::{Frame, layout::Rect, text::Line, widgets::Paragraph};
+
+/// Lines moved by `PageUp` and `PageDown`.
+pub const PAGE: usize = 10;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Scroll {
+    offset: usize,
+}
+
+impl Scroll {
+    pub fn offset(&self) -> usize {
+        self.offset
+    }
+
+    pub fn reset(&mut self) {
+        self.offset = 0;
+    }
+
+    /// Moves by a scrolling key (arrows, `j`/`k`, page keys). `false` if `code` is not one.
+    pub fn handle_key(&mut self, code: KeyCode) -> bool {
+        match code {
+            KeyCode::Down | KeyCode::Char('j') => self.offset += 1,
+            KeyCode::Up | KeyCode::Char('k') => self.offset = self.offset.saturating_sub(1),
+            KeyCode::PageDown => self.offset += PAGE,
+            KeyCode::PageUp => self.offset = self.offset.saturating_sub(PAGE),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Keeps the offset inside the content. Only the renderer knows how tall the content
+    /// and the viewport are, so it is the one that calls this.
+    pub fn clamp(&mut self, max: usize) {
+        self.offset = self.offset.min(max);
+    }
+
+    /// Draws `lines` in `area` scrolled by the offset, first clamping it to the content.
+    pub fn show(&mut self, frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>) {
+        self.clamp(lines.len().saturating_sub(usize::from(area.height)));
+        let offset = u16::try_from(self.offset).unwrap_or(u16::MAX);
+        frame.render_widget(Paragraph::new(lines).scroll((offset, 0)), area);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::*;
+
+    fn press(scroll: &mut Scroll, codes: &[KeyCode]) {
+        for code in codes {
+            scroll.handle_key(*code);
+        }
+    }
+
+    #[test]
+    fn down_keys_scroll_down_and_up_keys_scroll_up() {
+        let mut scroll = Scroll::default();
+        press(
+            &mut scroll,
+            &[KeyCode::Down, KeyCode::Char('j'), KeyCode::Down],
+        );
+        assert_eq!(scroll.offset(), 3);
+        press(&mut scroll, &[KeyCode::Up, KeyCode::Char('k')]);
+        assert_eq!(scroll.offset(), 1);
+    }
+
+    #[test]
+    fn scrolling_up_stops_at_the_top() {
+        let mut scroll = Scroll::default();
+        press(&mut scroll, &[KeyCode::Up, KeyCode::Up]);
+        assert_eq!(scroll.offset(), 0);
+    }
+
+    #[test]
+    fn pages_move_ten_lines_and_stop_at_the_top() {
+        let mut scroll = Scroll::default();
+        press(&mut scroll, &[KeyCode::PageDown, KeyCode::PageDown]);
+        assert_eq!(scroll.offset(), 20);
+        scroll.handle_key(KeyCode::PageUp);
+        assert_eq!(scroll.offset(), 10);
+        press(&mut scroll, &[KeyCode::PageUp, KeyCode::PageUp]);
+        assert_eq!(scroll.offset(), 0);
+    }
+
+    #[test]
+    fn other_keys_are_not_scrolling_keys() {
+        let mut scroll = Scroll::default();
+        assert!(!scroll.handle_key(KeyCode::Char('x')));
+        assert!(!scroll.handle_key(KeyCode::Enter));
+        assert_eq!(scroll.offset(), 0);
+        for code in [KeyCode::Down, KeyCode::Char('k'), KeyCode::PageUp] {
+            assert!(scroll.handle_key(code), "{code:?}");
+        }
+    }
+
+    #[test]
+    fn clamp_never_goes_past_the_limit() {
+        let mut scroll = Scroll::default();
+        scroll.handle_key(KeyCode::PageDown);
+        scroll.clamp(4);
+        assert_eq!(scroll.offset(), 4);
+        scroll.clamp(100);
+        assert_eq!(scroll.offset(), 4);
+    }
+
+    #[test]
+    fn reset_goes_back_to_the_top() {
+        let mut scroll = Scroll::default();
+        scroll.handle_key(KeyCode::PageDown);
+        scroll.reset();
+        assert_eq!(scroll.offset(), 0);
+    }
+
+    #[test]
+    fn show_scrolls_the_lines_and_stops_at_the_last_one() {
+        let lines: Vec<Line<'static>> = (0..10).map(|i| Line::from(format!("line {i}"))).collect();
+        let mut scroll = Scroll::default();
+        for _ in 0..5 {
+            scroll.handle_key(KeyCode::PageDown);
+        }
+        let mut term = Terminal::new(TestBackend::new(20, 4)).unwrap();
+        term.draw(|f| scroll.show(f, f.area(), lines)).unwrap();
+        // 10 lines in 4 rows: the last offset is 6.
+        assert_eq!(scroll.offset(), 6);
+        let out = term.backend().to_string();
+        assert!(out.contains("line 9") && !out.contains("line 5"), "{out}");
+    }
+}

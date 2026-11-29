@@ -1861,10 +1861,33 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sys-locale",
- "sysdeck-core",
+ "sysdeck-audio",
+ "sysdeck-bluetooth",
+ "sysdeck-ethernet",
+ "sysdeck-firewall",
+ "sysdeck-panel",
  "sysdeck-testutil",
+ "sysdeck-vpn",
+ "sysdeck-wifi",
  "tokio",
- "zbus",
+]
+
+[[package]]
+name = "sysdeck-audio"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-bluetooth"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
 ]
 
 [[package]]
@@ -1879,10 +1902,63 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-ethernet"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-firewall"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-panel"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-testutil",
+ "tokio",
+]
+
+[[package]]
 name = "sysdeck-testutil"
 version = "0.1.0"
 dependencies = [
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-vpn"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-wifi"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
 ]
 
 [[package]]

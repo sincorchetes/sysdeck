@@ -1,4 +1,4 @@
-//! Background tasks that feed D-Bus data to the UI loop.
+//! Background tasks that feed D-Bus data to the Firewall panel.
 
 use futures_util::StreamExt;
 use sysdeck_core::{
@@ -6,28 +6,53 @@ use sysdeck_core::{
     dbus::ZbusSystemd,
     firewall::{self, Backend},
 };
-use tokio::sync::mpsc;
+use sysdeck_panel::{Job, Outbox};
 use zbus::{Connection, fdo};
 
-use crate::app::{Msg, RulesFailure};
+use crate::{ID, Message, RulesFailure};
+
+/// The job that keeps the service status up to date, on the system bus.
+pub fn status_job() -> Job {
+    Job::new(ID, |out| async move {
+        match Connection::system().await {
+            Ok(conn) => status(conn, out).await,
+            Err(e) => {
+                out.send(Message::Status(Err(e.to_string()))).await;
+            }
+        }
+    })
+}
+
+/// The job that reads the rules from `sysdeckd` once, on the system bus.
+pub fn rules_job() -> Job {
+    Job::new(ID, |out| async move {
+        match Connection::system().await {
+            Ok(conn) => rules(conn, out).await,
+            Err(e) => {
+                let failure = RulesFailure::Other(e.to_string());
+                out.send(Message::Rules(Err(failure))).await;
+            }
+        }
+    })
+}
 
 /// Sends the firewall status now and again on every state change of its services.
 ///
-/// Reports a failure to the UI as an error status. Returns when the UI is gone.
-pub async fn firewall(conn: Connection, tx: mpsc::Sender<Msg>) {
-    if let Err(e) = watch_firewall(&ZbusSystemd::new(conn), &tx).await {
-        // The receiver is gone only when the UI is shutting down.
-        let _ = tx.send(Msg::Firewall(Err(e.to_string()))).await;
+/// Reports a failure to the panel as an error status. Returns when the UI is gone.
+pub async fn status(conn: Connection, out: Outbox) {
+    if let Err(e) = watch_status(&ZbusSystemd::new(conn), &out).await {
+        // `send` fails only when the UI is shutting down.
+        out.send(Message::Status(Err(e.to_string()))).await;
     }
 }
 
-async fn watch_firewall(client: &ZbusSystemd, tx: &mpsc::Sender<Msg>) -> zbus::Result<()> {
+async fn watch_status(client: &ZbusSystemd, out: &Outbox) -> zbus::Result<()> {
     let units: Vec<_> = Backend::ALL.iter().map(|b| b.unit()).collect();
     // Subscribe before the first load so no change falls between the two.
     let mut changes = client.watch_active_state(&units).await?;
     loop {
         let status = firewall::load(client).await?;
-        if tx.send(Msg::Firewall(Ok(status))).await.is_err() {
+        if !out.send(Message::Status(Ok(status))).await {
             return Ok(());
         }
         if changes.next().await.is_none() {
@@ -36,11 +61,11 @@ async fn watch_firewall(client: &ZbusSystemd, tx: &mpsc::Sender<Msg>) -> zbus::R
     }
 }
 
-/// Asks `sysdeckd` for the firewall rules once and sends the result to the UI loop.
-pub async fn rules(conn: Connection, tx: mpsc::Sender<Msg>) {
+/// Asks `sysdeckd` for the firewall rules once and sends the result to the panel.
+pub async fn rules(conn: Connection, out: Outbox) {
     let result = fetch_rules(&conn).await.map_err(rules_failure);
-    // The receiver is gone only when the UI is shutting down.
-    let _ = tx.send(Msg::Rules(result)).await;
+    // `send` fails only when the UI is shutting down.
+    out.send(Message::Rules(result)).await;
 }
 
 /// Sorts a D-Bus error into what the user can do about it.
