@@ -1,0 +1,33 @@
+{ lib, rustPlatform }:
+
+rustPlatform.buildRustPackage {
+  # One package, two programs: `sysdeck` (the terminal dashboard) and `sysdeckd` (the service).
+  pname = "sysdeck";
+  version = "0.1.0";
+
+  # Only what the build needs, so target/ and mutants.out/ never enter the store.
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      ../crates
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+
+  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" ];
+
+  # rustables generates its netlink bindings with bindgen at build time.
+  nativeBuildInputs = [ rustPlatform.bindgenHook ];
+
+  # The integration tests start their own dbus-daemon; CI and `t-int` run them.
+  doCheck = false;
+
+  meta = {
+    description = "sysdeck terminal dashboard and its system service (sysdeckd)";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck";
+    platforms = lib.platforms.linux;
+  };
+}
