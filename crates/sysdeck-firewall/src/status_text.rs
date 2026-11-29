@@ -1,4 +1,4 @@
-//! Text of the Firewall work area.
+//! Text of the Status tab.
 
 use rust_i18n::t;
 
@@ -7,7 +7,7 @@ use sysdeck_core::{
     firewall::{Backend, FirewallStatus},
 };
 
-use crate::app::Load;
+use crate::Load;
 
 pub fn lines(state: &Load<FirewallStatus>) -> Vec<String> {
     match state {

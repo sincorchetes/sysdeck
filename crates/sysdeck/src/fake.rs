@@ -1,0 +1,81 @@
+//! A scripted panel for the shell's tests: it records what the shell does to it.
+
+use std::{borrow::Cow, cell::RefCell, rc::Rc};
+
+use crossterm::event::KeyCode;
+use ratatui::{Frame, layout::Rect, widgets::Paragraph};
+use sysdeck_panel::{Focus, Job, Message, PanelView};
+
+#[derive(Debug, Default)]
+pub struct Log {
+    pub started: usize,
+    pub opened: usize,
+    pub keys: Vec<(KeyCode, Focus)>,
+    pub messages: Vec<u32>,
+    pub draws: usize,
+}
+
+pub type SharedLog = Rc<RefCell<Log>>;
+
+pub struct Fake {
+    id: &'static str,
+    log: SharedLog,
+}
+
+/// A fake panel and the log the test reads it back from.
+pub fn fake(id: &'static str) -> (Box<dyn PanelView>, SharedLog) {
+    let log = SharedLog::default();
+    let panel = Fake {
+        id,
+        log: Rc::clone(&log),
+    };
+    (Box::new(panel), log)
+}
+
+fn one_job(id: &'static str) -> Vec<Job> {
+    vec![Job::new(id, |_| async {})]
+}
+
+impl PanelView for Fake {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn title(&self) -> Cow<'static, str> {
+        Cow::Borrowed(self.id)
+    }
+
+    fn icon(&self) -> &'static str {
+        "*"
+    }
+
+    fn help(&self) -> Cow<'static, str> {
+        Cow::Borrowed("fake help")
+    }
+
+    fn on_start(&mut self) -> Vec<Job> {
+        self.log.borrow_mut().started += 1;
+        one_job(self.id)
+    }
+
+    fn on_open(&mut self) -> Vec<Job> {
+        self.log.borrow_mut().opened += 1;
+        one_job(self.id)
+    }
+
+    fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
+        self.log.borrow_mut().keys.push((code, focus));
+        one_job(self.id)
+    }
+
+    fn apply(&mut self, message: Message) {
+        if let Ok(number) = message.downcast::<u32>() {
+            self.log.borrow_mut().messages.push(*number);
+        }
+    }
+
+    fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        self.log.borrow_mut().draws += 1;
+        frame.render_widget(Paragraph::new(format!("panel {}", self.id)), area);
+    }
+}

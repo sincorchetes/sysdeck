@@ -32,7 +32,16 @@ Two processes talking over **D-Bus** (names under `org.sysdeck.*`), so the futur
 
 `sysdeckd` is a **system** service (system bus) and only handles what is privileged or machine-wide. The TUI talks to systemd directly for everything else, and to the session bus for per-user things such as audio (PipeWire and WirePlumber are user services). When the desktop environment arrives, a separate **per-session user service** will be added alongside `sysdeckd`; it does not replace it, and privileged code never moves into the user session.
 
-Cargo workspace, one responsibility per crate (`sysdeckd` is created with its first real method; `sysdeck-testutil` holds the shared test bus): `sysdeck-core` (shared models and D-Bus contracts), `sysdeck` (TUI), `sysdeckd` (service). Privileged readers (for example the nftables netlink one) live **only** in `sysdeckd`. NixOS integration (unit, D-Bus service file and policy, polkit action) ships as a separate module and is reviewed before being applied to a machine.
+Cargo workspace, one responsibility per crate (`sysdeckd` is created with its first real method; `sysdeck-testutil` holds the shared test helpers): `sysdeck-core` (shared models and D-Bus contracts), `sysdeck` (TUI shell), `sysdeck-panel` (the API every panel is written against), one `sysdeck-<name>` crate per panel, `sysdeckd` (service). Privileged readers (for example the nftables netlink one) live **only** in `sysdeckd`. NixOS integration (unit, D-Bus service file and policy, polkit action) ships as a separate module and is reviewed before being applied to a machine.
+
+### Panels
+
+Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`, `sysdeck-ethernet`, `sysdeck-vpn`, `sysdeck-audio`, `sysdeck-firewall`), so an unwanted one can be left out of the build:
+
+- `sysdeck-panel` holds the shared API and no panel logic or D-Bus code: the `PanelView` trait, `Job`/`Outbox`/`Update` (background work reports to its panel by id, as `Box<dyn Any>`, so there is no global message enum), `Scroll`, the color `palette` and the `Placeholder` panel.
+- A panel crate depends only on `sysdeck-panel` (plus `sysdeck-core`/`zbus` if it talks to D-Bus), exposes `pub fn panel() -> Box<dyn PanelView>`, keeps its own state, keys, drawing, jobs and tests, and has **its own i18n catalog** (`locales/`, `rust_i18n::i18n!` in its `lib.rs`). A test checks that en-US and es-ES have the same keys (`sysdeck_testutil::assert_same_keys`). The shell sets the locale once; `rust-i18n` shares it with every crate.
+- The `sysdeck` binary is only the shell (sidebar, focus, quit, help line, event loop) and `registry.rs`. Each panel crate is an **optional dependency behind a feature of the same short name** (`firewall`, `wifi`...); `default` enables all, and the crate must keep building with `--no-default-features` and with any single feature.
+- To add a panel: create `crates/sysdeck-<name>`, add it to the workspace dependencies, make it an optional dependency plus feature of `sysdeck`, and add one `#[cfg(feature = "<name>")]` line to `registry.rs`. The shell needs no other change.
 
 ## Design
 

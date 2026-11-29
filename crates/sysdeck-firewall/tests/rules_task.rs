@@ -3,14 +3,12 @@
 
 use std::time::Duration;
 
-use sysdeck::{
-    app::{Msg, RulesFailure},
-    tasks,
-};
 use sysdeck_core::{
     netfilter::{Rule, Verdict},
     wire::{DAEMON_NAME, DAEMON_PATH, RuleDto},
 };
+use sysdeck_firewall::{ID, Message, RulesFailure, tasks};
+use sysdeck_panel::{Outbox, Update};
 use sysdeck_testutil::PrivateBus;
 use tokio::{sync::mpsc, time::timeout};
 use zbus::{Connection, fdo, interface};
@@ -53,11 +51,17 @@ fn a_rule() -> Rule {
 
 /// Runs the rules task on `bus` and returns what it reports to the UI loop.
 async fn load_rules(bus: &PrivateBus) -> Result<Vec<Rule>, RulesFailure> {
-    let (tx, mut rx) = mpsc::channel(1);
-    tokio::spawn(tasks::rules(bus.connect().await, tx));
-    match timeout(WAIT, rx.recv()).await.expect("timed out").unwrap() {
-        Msg::Rules(result) => result,
-        Msg::Firewall(_) => panic!("the rules task must not send the firewall status"),
+    let (tx, mut rx) = mpsc::channel::<Update>(1);
+    tokio::spawn(tasks::rules(bus.connect().await, Outbox::new(ID, tx)));
+    let update = timeout(WAIT, rx.recv()).await.expect("timed out").unwrap();
+    assert_eq!(update.panel, ID);
+    match *update
+        .message
+        .downcast::<Message>()
+        .expect("a firewall message")
+    {
+        Message::Rules(result) => result,
+        Message::Status(_) => panic!("the rules task must not send the status"),
     }
 }
 
