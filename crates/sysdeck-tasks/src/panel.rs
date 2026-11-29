@@ -5,19 +5,32 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::{host::HostUsage, usage::UnitUsage};
+use sysdeck_core::{
+    host::{HostUsage, process::ProcessUsage},
+    usage::UnitUsage,
+};
 use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll};
 
 use crate::{
     ID, draw, job,
+    procs::ProcessView,
     sort::{self, SortKey},
 };
 
-/// What the background job tells the panel.
+/// What the background jobs tell the panel.
 #[derive(Debug)]
 pub enum Message {
     Usage(Result<Vec<UnitUsage>, String>),
     Host(Result<HostUsage, String>),
+    Processes(Result<Vec<ProcessUsage>, String>),
+}
+
+/// What the table shows: the systemd services, or every process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum View {
+    #[default]
+    Services,
+    Processes,
 }
 
 pub struct TasksPanel {
@@ -26,6 +39,8 @@ pub struct TasksPanel {
     /// The services, already sorted by `sort`.
     pub(crate) usage: Load<Vec<UnitUsage>>,
     pub(crate) sort: SortKey,
+    pub(crate) processes: ProcessView,
+    pub(crate) view: View,
     pub(crate) scroll: Scroll,
 }
 
@@ -41,15 +56,43 @@ impl TasksPanel {
             host: Load::Idle,
             usage: Load::Idle,
             sort: SortKey::default(),
+            processes: ProcessView::default(),
+            view: View::default(),
             scroll: Scroll::default(),
         }
     }
 
-    /// Picks the next sort key and reorders what is already listed.
+    /// Picks the next sort key of the current view and reorders what is already listed.
     fn cycle_sort(&mut self) {
-        self.sort = self.sort.next();
-        if let Load::Ready(units) = &mut self.usage {
-            sort::sort(units, self.sort);
+        match self.view {
+            View::Services => {
+                self.sort = self.sort.next();
+                if let Load::Ready(units) = &mut self.usage {
+                    sort::sort(units, self.sort);
+                }
+            }
+            View::Processes => self.processes.sort = self.processes.sort.next(),
+        }
+        self.scroll.reset();
+    }
+
+    fn toggle_view(&mut self) {
+        self.view = match self.view {
+            View::Services => View::Processes,
+            View::Processes => View::Services,
+        };
+        self.scroll.reset();
+    }
+
+    /// The tree only exists in the process view, so asking for it from the services
+    /// goes there with the tree on.
+    fn toggle_tree(&mut self) {
+        match self.view {
+            View::Services => {
+                self.view = View::Processes;
+                self.processes.tree = true;
+            }
+            View::Processes => self.processes.tree = !self.processes.tree,
         }
         self.scroll.reset();
     }
@@ -79,7 +122,8 @@ impl PanelView for TasksPanel {
         }
         self.usage = Load::Loading;
         self.host = Load::Loading;
-        vec![job::usage_job(), job::host_job()]
+        self.processes.list = Load::Loading;
+        vec![job::usage_job(), job::host_job(), job::process_job()]
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -88,6 +132,8 @@ impl PanelView for TasksPanel {
         }
         match code {
             KeyCode::Char('s') => self.cycle_sort(),
+            KeyCode::Tab => self.toggle_view(),
+            KeyCode::Char('t') => self.toggle_tree(),
             other => {
                 self.scroll.handle_key(other);
             }
@@ -105,6 +151,12 @@ impl PanelView for TasksPanel {
                 self.usage = Load::Ready(units);
             }
             Message::Usage(Err(reason)) => self.usage = Load::Failed(reason),
+            Message::Processes(result) => {
+                self.processes.list = match result {
+                    Ok(list) => Load::Ready(list),
+                    Err(reason) => Load::Failed(reason),
+                }
+            }
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => Load::Ready(host),
@@ -119,5 +171,7 @@ impl PanelView for TasksPanel {
     }
 }
 
+#[cfg(test)]
+mod process_tests;
 #[cfg(test)]
 mod tests;

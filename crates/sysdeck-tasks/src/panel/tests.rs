@@ -43,10 +43,10 @@ fn nothing_is_started_until_the_panel_is_opened() {
 }
 
 #[test]
-fn opening_the_panel_starts_the_services_and_the_machine_jobs_only_once() {
+fn opening_the_panel_starts_the_services_machine_and_process_jobs_only_once() {
     let mut panel = TasksPanel::new();
     let jobs = panel.on_open();
-    assert_eq!(jobs.len(), 2);
+    assert_eq!(jobs.len(), 3);
     assert!(jobs.iter().all(|job| job.panel() == ID));
     assert_eq!(panel.usage, Load::Loading);
     assert_eq!(panel.host, Load::Loading);

@@ -1,0 +1,154 @@
+use sysdeck_core::host::process::RawProcess;
+
+use super::*;
+
+fn usage(pid: u32, parent: u32, cpu: Option<f64>) -> ProcessUsage {
+    ProcessUsage {
+        process: RawProcess {
+            pid,
+            parent,
+            name: "sshd".into(),
+            command: "sshd -D".into(),
+            state: 'S',
+            threads: 3,
+            user: "root".into(),
+            resident_bytes: 5 * 1024 * 1024,
+            unit: Some("sshd.service".into()),
+            ..RawProcess::default()
+        },
+        cpu_percent: cpu,
+    }
+}
+
+fn view(list: Load<Vec<ProcessUsage>>) -> ProcessView {
+    ProcessView {
+        list,
+        ..ProcessView::default()
+    }
+}
+
+fn text(line: &Line) -> String {
+    line.spans.iter().map(|s| s.content.as_ref()).collect()
+}
+
+#[test]
+fn a_row_shows_every_column_and_the_command() {
+    let lines = body(&view(Load::Ready(vec![usage(42, 1, Some(12.34))])), 100);
+    assert_eq!(lines.len(), 1);
+    let row = text(&lines[0]);
+    for want in [
+        "     42",
+        "root",
+        "12.3",
+        "5.0 MiB",
+        "sshd.service",
+        "sshd -D",
+    ] {
+        assert!(row.contains(want), "{want:?} not in {row:?}");
+    }
+}
+
+#[test]
+fn a_missing_percentage_and_unit_show_a_dash() {
+    let mut process = usage(1, 0, None);
+    process.process.unit = None;
+    process.process.command = "sshd".into();
+    let row = text(&body(&view(Load::Ready(vec![process])), 100)[0]);
+    assert_eq!(row.matches(" -").count(), 2, "{row:?}");
+}
+
+#[test]
+fn the_cpu_cell_is_colored_by_load() {
+    for (cpu, color) in [
+        (None, palette::MUTED),
+        (Some(5.0), palette::GOOD),
+        (Some(30.0), palette::WARN),
+        (Some(69.9), palette::WARN),
+        (Some(70.0), palette::BAD),
+        (Some(250.0), palette::BAD),
+    ] {
+        let line = &body(&view(Load::Ready(vec![usage(1, 0, cpu)])), 100)[0];
+        assert_eq!(line.spans[CPU_COLUMN].style.fg, Some(color), "{cpu:?}");
+    }
+}
+
+#[test]
+fn the_state_cell_of_a_row_has_the_color_of_its_state_and_the_others_have_none() {
+    let mut process = usage(1, 0, None);
+    process.process.state = 'R';
+    let line = &body(&view(Load::Ready(vec![process])), 100)[0];
+    assert_eq!(line.spans[STATE_COLUMN].style.fg, Some(palette::GOOD));
+    for column in [0, 1, 4, 5, 6] {
+        assert_eq!(line.spans[column].style.fg, None, "column {column}");
+    }
+}
+
+#[test]
+fn the_state_is_colored() {
+    for (state, color) in [
+        ('R', palette::GOOD),
+        ('D', palette::WARN),
+        ('Z', palette::BAD),
+        ('T', palette::BAD),
+        ('S', palette::MUTED),
+    ] {
+        assert_eq!(state_color(state), color);
+    }
+}
+
+#[test]
+fn in_a_tree_children_are_indented_under_their_parent() {
+    let mut tree = view(Load::Ready(vec![usage(1, 0, None), usage(2, 1, None)]));
+    tree.tree = true;
+    tree.sort = ProcSort::Pid;
+    let lines = body(&tree, 100);
+    assert!(text(&lines[0]).ends_with(" sshd -D"));
+    assert!(
+        text(&lines[1]).ends_with("   sshd -D"),
+        "{:?}",
+        text(&lines[1])
+    );
+}
+
+#[test]
+fn a_long_command_is_cut_to_the_width() {
+    let mut process = usage(1, 0, None);
+    process.process.command = "x".repeat(300);
+    let line = &body(&view(Load::Ready(vec![process])), 80)[0];
+    assert_eq!(text(line).chars().count(), 80);
+    assert!(text(line).ends_with('…'));
+}
+
+#[test]
+fn the_head_has_the_sort_the_summary_and_the_column_names() {
+    let mut v = view(Load::Ready(vec![usage(1, 0, None), usage(2, 1, None)]));
+    v.tree = true;
+    let lines = head(&v, 100);
+    assert_eq!(lines.len(), 2);
+    let note = text(&lines[0]);
+    assert!(note.contains("Sorted by: CPU"), "{note}");
+    assert!(note.contains("Tree"), "{note}");
+    assert!(note.contains("2 tasks, 6 threads, 0 running"), "{note}");
+    let names = text(&lines[1]);
+    assert!(names.starts_with("    PID USER"), "{names:?}");
+    assert!(names.contains("COMMAND"), "{names:?}");
+}
+
+#[test]
+fn before_the_data_the_head_has_no_column_names() {
+    assert_eq!(head(&view(Load::Loading), 100).len(), 1);
+    assert_eq!(head(&view(Load::Ready(vec![])), 100).len(), 1);
+}
+
+#[test]
+fn loading_empty_and_failed_have_their_message() {
+    for (list, want) in [
+        (Load::Idle, "Loading processes"),
+        (Load::Loading, "Loading processes"),
+        (Load::Ready(vec![]), "No processes"),
+        (Load::Failed("boom".into()), "boom"),
+    ] {
+        let lines = body(&view(list), 100);
+        assert!(text(&lines[0]).contains(want), "{want}");
+    }
+}
