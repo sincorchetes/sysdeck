@@ -43,12 +43,13 @@ fn nothing_is_started_until_the_panel_is_opened() {
 }
 
 #[test]
-fn opening_the_panel_starts_one_job_and_only_once() {
+fn opening_the_panel_starts_the_services_and_the_machine_jobs_only_once() {
     let mut panel = TasksPanel::new();
     let jobs = panel.on_open();
-    assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs[0].panel(), ID);
+    assert_eq!(jobs.len(), 2);
+    assert!(jobs.iter().all(|job| job.panel() == ID));
     assert_eq!(panel.usage, Load::Loading);
+    assert_eq!(panel.host, Load::Loading);
     assert!(panel.on_open().is_empty(), "the job keeps running");
 }
 
@@ -117,6 +118,30 @@ fn an_error_is_kept_and_the_next_sample_clears_it() {
     assert_eq!(panel.usage, Load::Failed("no bus".into()));
     panel.apply(Box::new(Message::Usage(Ok(vec![unit("a.service", 1)]))));
     assert_eq!(names(&panel), ["a.service"]);
+}
+
+#[test]
+fn a_machine_reading_replaces_the_previous_one_and_a_failure_is_kept() {
+    let mut panel = TasksPanel::new();
+    let host = HostUsage {
+        uptime: std::time::Duration::from_secs(5),
+        ..HostUsage::default()
+    };
+    panel.apply(Box::new(Message::Host(Ok(host.clone()))));
+    assert_eq!(panel.host, Load::Ready(host));
+    panel.apply(Box::new(Message::Host(Err("no proc".into()))));
+    assert_eq!(panel.host, Load::Failed("no proc".into()));
+    panel.apply(Box::new(Message::Host(Ok(HostUsage::default()))));
+    assert_eq!(panel.host, Load::Ready(HostUsage::default()));
+}
+
+#[test]
+fn the_machine_and_the_services_load_independently() {
+    let mut panel = TasksPanel::new();
+    panel.apply(Box::new(Message::Host(Err("no proc".into()))));
+    assert_eq!(panel.usage, Load::Idle);
+    panel.apply(Box::new(Message::Usage(Err("no bus".into()))));
+    assert_eq!(panel.host, Load::Failed("no proc".into()));
 }
 
 #[test]

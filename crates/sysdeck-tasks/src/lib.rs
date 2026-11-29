@@ -1,6 +1,7 @@
 //! The Tasks panel: CPU, memory, tasks and I/O of the running systemd services, read
 //! from systemd's accounting properties over D-Bus (first phase; per-process detail
-//! would need `/proc` and is a separate decision).
+//! would need `/proc` and is a separate decision), under htop-style meters of the
+//! whole machine (per-core CPU, memory, swap, load, uptime) read from `/proc`.
 
 use sysdeck_panel::PanelView;
 
@@ -9,6 +10,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 mod cells;
 mod draw;
 pub mod job;
+mod meters;
 mod panel;
 mod sort;
 mod table;

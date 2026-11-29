@@ -4,6 +4,11 @@ help: " j/k RePág/AvPág: desplazar · s: ordenar · h: volver · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
+host_error: "No se pudieron leer los datos del equipo: %{reason}"
+summary: "Carga media: %{one} %{five} %{fifteen}   Tiempo activo: %{uptime}"
+meter:
+  memory: Mem
+  swap: Swp
 sorted_by: "Orden: %{key}"
 sort:
   cpu: CPU

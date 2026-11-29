@@ -1,4 +1,5 @@
 use ratatui::{Terminal, backend::TestBackend};
+use sysdeck_core::host::HostUsage;
 use sysdeck_panel::PanelView;
 
 use super::*;
@@ -104,6 +105,51 @@ fn the_header_stays_while_the_services_scroll() {
         "{out}"
     );
     assert!(out.contains("svc29") && !out.contains("svc00"), "{out}");
+}
+
+fn host(cores: usize) -> HostUsage {
+    HostUsage {
+        cores: vec![Some(42.0); cores],
+        ..HostUsage::default()
+    }
+}
+
+#[test]
+fn the_meters_sit_above_the_sort_line_and_the_services() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Ok(host(2)))));
+    let out = render(&mut panel, 90, 12);
+    let meters = out.find("42.0%").expect("meters drawn");
+    let sorted = out.find("Sorted by").expect("sort line drawn");
+    let service = out.find("busy").expect("services drawn");
+    assert!(meters < sorted && sorted < service, "{out}");
+    assert!(out.contains("Load average:"), "{out}");
+}
+
+#[test]
+fn a_machine_failure_does_not_hide_the_services() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Err("no proc".into()))));
+    let out = render(&mut panel, 90, 8);
+    assert!(
+        out.contains("Could not read the machine's figures: no proc"),
+        "{out}"
+    );
+    assert!(out.contains("busy"), "{out}");
+}
+
+#[test]
+fn many_cores_never_push_the_services_off_a_short_terminal() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Ok(host(64)))));
+    let out = render(&mut panel, 40, 12); // 64 one-column meters would need 67 rows
+    assert!(out.contains("Sorted by") && out.contains("busy"), "{out}");
+}
+
+#[test]
+fn without_a_reading_the_layout_is_the_same_as_before() {
+    let out = render(&mut with(vec![unit("a.service", 1.0)]), 90, 4);
+    assert!(out.lines().next().unwrap().contains("Sorted by"), "{out}");
 }
 
 #[test]

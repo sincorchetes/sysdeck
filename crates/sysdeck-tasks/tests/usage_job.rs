@@ -84,7 +84,10 @@ async fn next_usage(rx: &mut mpsc::Receiver<Update>) -> Result<Vec<UnitUsage>, S
     let Message::Usage(result) = *update
         .message
         .downcast::<Message>()
-        .expect("a tasks message");
+        .expect("a tasks message")
+    else {
+        panic!("the usage job sent something else");
+    };
     result
 }
 
