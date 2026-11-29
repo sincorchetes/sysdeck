@@ -3,6 +3,7 @@
 
 use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
+mod usage;
 mod watch;
 
 /// `ActiveState` of a systemd unit.
@@ -45,6 +46,21 @@ pub trait SystemdClient {
     fn unit_state(&self, unit: &str) -> impl Future<Output = zbus::Result<UnitState>>;
 }
 
+/// One row of the Manager's `ListUnits` reply (only the fields sysdeck uses are named).
+#[derive(Debug, serde::Deserialize, zbus::zvariant::Type)]
+struct ListedUnit {
+    name: String,
+    _description: String,
+    _load_state: String,
+    active_state: String,
+    _sub_state: String,
+    _followed: String,
+    path: OwnedObjectPath,
+    _job_id: u32,
+    _job_type: String,
+    _job_path: OwnedObjectPath,
+}
+
 #[zbus::proxy(
     interface = "org.freedesktop.systemd1.Manager",
     default_service = "org.freedesktop.systemd1",
@@ -52,6 +68,8 @@ pub trait SystemdClient {
 )]
 trait Manager {
     fn load_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
+
+    fn list_units(&self) -> zbus::Result<Vec<ListedUnit>>;
 
     /// Asks systemd to emit unit change signals to this connection.
     fn subscribe(&self) -> zbus::Result<()>;
