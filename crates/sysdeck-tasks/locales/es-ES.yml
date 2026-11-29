@@ -6,6 +6,8 @@ error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
 host_error: "No se pudieron leer los datos del equipo: %{reason}"
 summary: "Carga media: %{one} %{five} %{fifteen}   Tiempo activo: %{uptime}"
+graph:
+  cpu: "Historial de CPU %{percent}%"
 meter:
   memory: Mem
   swap: Swp

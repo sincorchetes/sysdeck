@@ -9,7 +9,10 @@ use sysdeck_panel::PanelView;
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 mod cells;
+mod cpu_graph;
 mod draw;
+mod graph;
+mod history;
 pub mod job;
 mod meters;
 mod panel;
