@@ -21,6 +21,8 @@
 
 **GPL-3.0-or-later** (see `LICENSE`, decided 2026-11-27). It is required by `rustables`, the only Rust crate that can list nftables rules over netlink (the others only create them). Every crate sets `license.workspace = true`. Dependencies must be GPL-3-compatible (MIT, Apache-2.0 and BSD are fine); check the license of any new dependency before adding it.
 
+`vendor/rustables` is a patched copy of that crate (dump by family, getters); see `vendor/README.md`. Vendored code is exempt from the size limit and is excluded from the workspace.
+
 ## Architecture
 
 Two processes talking over **D-Bus** (names under `org.sysdeck.*`), so the future desktop environment can reuse the same service:

@@ -1510,8 +1510,6 @@ dependencies = [
 [[package]]
 name = "rustables"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f694c4e212dab9deb6a5f9bf69701fd903b4b2c83ecde0e6fbf521b2d0484fde"
 dependencies = [
  "bindgen",
  "bitflags 2.13.2",
