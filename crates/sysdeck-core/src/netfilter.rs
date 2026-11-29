@@ -32,6 +32,10 @@ pub struct Rule {
     pub iif: Option<String>,
     /// Outbound interface the rule matches (`oifname`).
     pub oif: Option<String>,
+    /// Inbound interface the rule must *not* come from (`iifname != "x"`).
+    pub not_iif: Option<String>,
+    /// Outbound interface the rule must *not* go to (`oifname != "x"`).
+    pub not_oif: Option<String>,
     pub protocol: Option<String>,
     pub dport: Option<u16>,
     pub verdict: Verdict,
@@ -92,6 +96,8 @@ mod tests {
             chain: chain.into(),
             iif: iif.map(Into::into),
             oif: None,
+            not_iif: None,
+            not_oif: None,
             protocol: dport.map(|_| "tcp".into()),
             dport,
             verdict,

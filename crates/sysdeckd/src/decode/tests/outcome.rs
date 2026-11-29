@@ -21,6 +21,8 @@ fn decodes_a_real_nixos_firewall_rule() {
             chain: "nixos-fw".into(),
             iif: Some("tailscale0".into()),
             oif: None,
+            not_iif: None,
+            not_oif: None,
             protocol: Some("tcp".into()),
             dport: Some(22),
             verdict: Verdict::Jump("nixos-fw-accept".into()),

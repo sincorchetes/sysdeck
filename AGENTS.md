@@ -59,6 +59,9 @@ Cargo workspace, one responsibility per crate (`sysdeckd` is created with its fi
 ## Roadmap
 
 - Now: design and build the **console** (TUI).
+- Next panel: **tasks and resources** (per systemd unit, see Design).
+- **Firewall management** (later, a submenu of the Firewall panel). It must respect how the distribution manages the firewall: on **NixOS** the firewall is declarative, so the panel only points the user to `configuration.nix` or their flake and does not change rules; on imperative distributions (Ubuntu, Fedora, AlmaLinux...) the rules can be managed from sysdeck.
+- **Authorization** (open design): privileged methods must not depend on membership of `wheel` or `sudo`, which are distribution conventions. sysdeck needs its own integrated authorization manager (polkit actions plus a policy sysdeck controls). The current D-Bus policy that allows only `wheel` is temporary.
 - Future: a **desktop terminal** (Wayland session, wlroots…). Later; not in current scope.
 
 ## Workflow

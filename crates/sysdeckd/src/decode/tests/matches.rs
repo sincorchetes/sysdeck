@@ -11,9 +11,14 @@ fn output_interface_is_decoded() {
 }
 
 #[test]
-fn negated_interface_match_is_marked() {
+fn a_negated_interface_match_is_kept_apart_from_the_interface() {
     let rule = match_iifname(base_rule(), CmpOp::Neq, "lo");
-    assert_eq!(decode_rule(&rule).iif.as_deref(), Some("!lo"));
+    let decoded = decode_rule(&rule);
+    assert_eq!(decoded.not_iif.as_deref(), Some("lo"));
+    assert_eq!(
+        decoded.iif, None,
+        "it must not become an interface of its own"
+    );
 }
 
 fn network_byte(rule: NftRule, offset: u32, value: u8) -> NftRule {
@@ -148,7 +153,16 @@ fn a_negated_port_is_left_out() {
 
 #[test]
 fn interface_name_stops_at_the_first_nul() {
-    assert_eq!(interface_name(b"eth0\0\0\0\0", false), "eth0");
-    assert_eq!(interface_name(b"eth0", false), "eth0");
-    assert_eq!(interface_name(b"eth0\0", true), "!eth0");
+    assert_eq!(interface_name(b"eth0\0\0\0\0"), "eth0");
+    assert_eq!(interface_name(b"eth0"), "eth0");
+}
+
+#[test]
+fn a_negated_outbound_interface_match_is_kept_apart_too() {
+    let rule = base_rule()
+        .with_expr(Meta::new(MetaType::OifName))
+        .with_expr(Cmp::new(CmpOp::Neq, name_bytes("virbr0")));
+    let decoded = decode_rule(&rule);
+    assert_eq!(decoded.not_oif.as_deref(), Some("virbr0"));
+    assert_eq!(decoded.oif, None);
 }

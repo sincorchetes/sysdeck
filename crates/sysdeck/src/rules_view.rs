@@ -4,6 +4,8 @@
 use sysdeck_core::netfilter::{InterfaceRules, Rule, group_by_interface};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+// A rule is larger than a heading, but rows are short-lived and boxing would only add noise.
+#[allow(clippy::large_enum_variant)]
 pub enum Row {
     /// An interface heading; `None` stands for the rules that match any interface.
     Header(Option<String>),
@@ -70,6 +72,8 @@ mod tests {
             chain: chain.into(),
             iif: iif.map(Into::into),
             oif: None,
+            not_iif: None,
+            not_oif: None,
             protocol: None,
             dport: None,
             verdict: Verdict::Accept,

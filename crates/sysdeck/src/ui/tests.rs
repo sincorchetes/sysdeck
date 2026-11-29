@@ -26,6 +26,8 @@ fn rule(iif: &str, chain: &str) -> Rule {
         chain: chain.into(),
         iif: Some(iif.into()),
         oif: None,
+        not_iif: None,
+        not_oif: None,
         protocol: Some("tcp".into()),
         dport: Some(22),
         verdict: Verdict::Jump("nixos-fw-accept".into()),
