@@ -12,3 +12,4 @@ devenv.local.yaml
 # Rust
 /target
 mutants.out*
+.lean-ctx.toml
