@@ -54,12 +54,12 @@ Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`
   - VPN
   - Audio (WirePlumber and PipeWire)
   - Firewall: the active rules, **grouped by network interface**
-  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Built as `sysdeck-tasks`. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) would be a later, separate decision
+  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Built as `sysdeck-tasks`. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) was added later, see the exceptions below
 - **Right**: selecting an option shows a large **work area**.
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
 
-**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in `sysdeckd`, in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). **Documented exception (decided 2026-11-29):** the htop-style meters of the Tasks panel (per-core CPU, memory, swap, load average, uptime) have no D-Bus or systemd source, so they are read **read-only from `/proc`** (`stat`, `meminfo`, `loadavg`, `uptime`), with no spawned process. The code is `sysdeck_core::host`, behind the `HostSource` trait, and runs in the unprivileged TUI. This does not cover per-process detail (`/proc/<pid>`), which stays a separate decision.
+**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in `sysdeckd`, in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). **Documented exception (decided 2026-11-29):** the htop-style meters of the Tasks panel (per-core CPU, memory, swap, load average, uptime) have no D-Bus or systemd source, so they are read **read-only from `/proc`** (`stat`, `meminfo`, `loadavg`, `uptime`), with no spawned process. The code is `sysdeck_core::host`, behind the `HostSource` trait, and runs in the unprivileged TUI. **Documented exception (decided 2026-11-29):** the per-process view of the Tasks panel (htop and btop style, each process also mapped to its systemd unit) is read **read-only from `/proc/<pid>`** (`stat`, `status`, `cmdline`, `cgroup`), plus `/etc/passwd` for user names, with no spawned process. The code is `sysdeck_core::host::process`, behind the `ProcessSource` trait, and runs in the unprivileged TUI. Sending signals to processes is **not** covered and needs its own decision.
 
 Any other exception needs the same explicit decision recorded here.
 
@@ -70,7 +70,7 @@ Any other exception needs the same explicit decision recorded here.
 ## Roadmap
 
 - Now: design and build the **console** (TUI).
-- Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is still a separate decision.
+- Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is read from `/proc` (see Design); signalling processes is still a separate decision.
 - **Firewall management** (later, a submenu of the Firewall panel). It must respect how the distribution manages the firewall: on **NixOS** the firewall is declarative, so the panel only points the user to `configuration.nix` or their flake and does not change rules; on imperative distributions (Ubuntu, Fedora, AlmaLinux...) the rules can be managed from sysdeck.
 - **Authorization** (open design): privileged methods must not depend on membership of `wheel` or `sudo`, which are distribution conventions. sysdeck needs its own integrated authorization manager (polkit actions plus a policy sysdeck controls). The current D-Bus policy that allows only `wheel` is temporary.
 - Future: a **desktop terminal** (Wayland session, wlroots…). Later; not in current scope.

@@ -25,7 +25,7 @@ pub fn line(name_width: usize, cells: &Cells) -> String {
 }
 
 /// Pads `text` to `width` characters, or cuts it and ends it with `…`.
-fn fit(text: &str, width: usize) -> String {
+pub(crate) fn fit(text: &str, width: usize) -> String {
     if text.chars().count() <= width {
         return format!("{text:<width$}");
     }

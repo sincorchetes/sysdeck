@@ -1,0 +1,165 @@
+//! The process view's lines: the sort and summary line, the column names and one row
+//! per process, with the CPU colored by load.
+
+use ratatui::{
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+};
+use rust_i18n::t;
+use sysdeck_core::host::process::ProcessUsage;
+use sysdeck_panel::{Load, human_bytes, palette};
+
+use crate::{
+    procs::{self, ProcSort, ProcessView, Row},
+    table::fit,
+};
+
+/// Width of each column before the command: PID, USER, state, CPU, memory, threads, unit.
+const WIDTHS: [usize; 7] = [7, 10, 1, 6, 9, 4, 22];
+const RIGHT: [bool; 7] = [true, false, false, true, true, true, false];
+const STATE_COLUMN: usize = 2;
+const CPU_COLUMN: usize = 3;
+const MIN_COMMAND: usize = 10;
+const INDENT: usize = 2;
+const MISSING: &str = "-";
+
+/// The two lines above the table.
+pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
+    let mut note = t!("sorted_by", key = sort_label(view.sort)).into_owned();
+    if view.tree {
+        note.push_str(&format!(" · {}", t!("tree")));
+    }
+    if let Load::Ready(list) = &view.list {
+        let (total, threads, running) = procs::totals(list);
+        note.push_str(&format!(
+            " · {}",
+            t!(
+                "proc_summary",
+                total = total,
+                threads = threads,
+                running = running
+            )
+        ));
+    }
+    let mut lines = vec![Line::styled(note, Style::new().fg(palette::MUTED))];
+    if matches!(&view.list, Load::Ready(list) if !list.is_empty()) {
+        lines.push(Line::styled(
+            header_text(width),
+            Style::new()
+                .fg(palette::ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+    lines
+}
+
+pub fn body(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
+    match &view.list {
+        Load::Idle | Load::Loading => vec![Line::from(t!("proc_loading").into_owned())],
+        Load::Failed(reason) => vec![Line::from(t!("proc_error", reason = reason).into_owned())],
+        Load::Ready(list) if list.is_empty() => vec![Line::from(t!("proc_empty").into_owned())],
+        Load::Ready(list) => procs::arrange(list, view.sort, view.tree)
+            .iter()
+            .map(|row| row_line(row, width))
+            .collect(),
+    }
+}
+
+fn header_text(width: usize) -> String {
+    let names = [
+        t!("pcol.pid"),
+        t!("pcol.user"),
+        t!("pcol.state"),
+        t!("pcol.cpu"),
+        t!("pcol.memory"),
+        t!("pcol.threads"),
+        t!("pcol.unit"),
+    ];
+    let mut out = String::new();
+    for (i, name) in names.iter().enumerate() {
+        out.push_str(&cell(name, i));
+    }
+    out.push_str(&fit(&t!("pcol.command"), command_width(width)));
+    out
+}
+
+fn row_line(row: &Row, width: usize) -> Line<'static> {
+    let process = &row.usage.process;
+    let texts = [
+        process.pid.to_string(),
+        process.user.clone(),
+        process.state.to_string(),
+        row.usage
+            .cpu_percent
+            .map_or_else(|| MISSING.to_owned(), |p| format!("{p:.1}")),
+        human_bytes(process.resident_bytes),
+        process.threads.to_string(),
+        process.unit.clone().unwrap_or_else(|| MISSING.to_owned()),
+    ];
+    let mut spans: Vec<Span<'static>> = texts
+        .iter()
+        .enumerate()
+        .map(|(i, text)| Span::styled(cell(text, i), column_style(i, row.usage)))
+        .collect();
+    let command = format!("{}{}", " ".repeat(row.depth * INDENT), process.command);
+    spans.push(Span::raw(
+        fit(&command, command_width(width)).trim_end().to_owned(),
+    ));
+    Line::from(spans)
+}
+
+/// One column's text padded to its width, plus the gap that follows it.
+fn cell(text: &str, column: usize) -> String {
+    let width = WIDTHS[column];
+    let text = fit(text, width);
+    let text = text.trim_end();
+    if RIGHT[column] {
+        format!("{text:>width$} ")
+    } else {
+        format!("{text:<width$} ")
+    }
+}
+
+fn command_width(total: usize) -> usize {
+    let fixed: usize = WIDTHS.iter().map(|w| w + 1).sum();
+    total.saturating_sub(fixed).max(MIN_COMMAND)
+}
+
+fn column_style(column: usize, usage: &ProcessUsage) -> Style {
+    match column {
+        CPU_COLUMN => Style::new().fg(heat(usage.cpu_percent)),
+        STATE_COLUMN => Style::new().fg(state_color(usage.process.state)),
+        _ => Style::new(),
+    }
+}
+
+/// Green when idle-ish, yellow when busy, red when a core or more is taken.
+fn heat(percent: Option<f64>) -> Color {
+    match percent {
+        None => palette::MUTED,
+        Some(p) if p < 30.0 => palette::GOOD,
+        Some(p) if p < 70.0 => palette::WARN,
+        Some(_) => palette::BAD,
+    }
+}
+
+fn state_color(state: char) -> Color {
+    match state {
+        'R' => palette::GOOD,
+        'D' => palette::WARN,
+        'Z' | 'T' | 't' => palette::BAD,
+        _ => palette::MUTED,
+    }
+}
+
+fn sort_label(key: ProcSort) -> String {
+    match key {
+        ProcSort::Cpu => t!("sort.cpu").into_owned(),
+        ProcSort::Memory => t!("sort.memory").into_owned(),
+        ProcSort::Pid => t!("psort.pid").into_owned(),
+        ProcSort::Name => t!("sort.name").into_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests;
