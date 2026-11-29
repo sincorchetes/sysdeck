@@ -42,6 +42,12 @@ pub trait PanelView {
         vec![]
     }
 
+    /// Whether the panel is taking typed text (a filter, say). While it is, and the work
+    /// area has the focus, the shell sends it every key, `q` and `Esc` included.
+    fn captures_text(&self) -> bool {
+        false
+    }
+
     /// A key the shell did not take for itself, with the focus it arrived under.
     fn handle_key(&mut self, _code: KeyCode, _focus: Focus) -> Vec<Job> {
         vec![]
@@ -92,6 +98,7 @@ mod tests {
         let mut bare = Bare;
         assert!(bare.on_start().is_empty());
         assert!(bare.on_open().is_empty());
+        assert!(!bare.captures_text());
         assert!(bare.handle_key(KeyCode::Char('r'), Focus::Work).is_empty());
         bare.apply(Box::new(1_u8));
         let mut term = Terminal::new(TestBackend::new(4, 2)).unwrap();

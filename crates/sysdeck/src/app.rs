@@ -87,9 +87,15 @@ impl App {
     }
 
     /// Applies a key press. The shell takes quitting, moving between the sidebar and the
-    /// work area, and choosing a panel; any other key goes to the selected panel.
+    /// work area, and choosing a panel; any other key goes to the selected panel. A
+    /// panel that is taking typed text gets every key while it has the focus.
     /// Returns the work to start.
     pub fn handle_key(&mut self, code: KeyCode) -> Vec<Job> {
+        if self.focus == Focus::Work
+            && let Some(panel) = self.selected_panel_mut().filter(|p| p.captures_text())
+        {
+            return panel.handle_key(code, Focus::Work);
+        }
         match (self.focus, code) {
             (_, KeyCode::Char('q')) | (Focus::Sidebar, KeyCode::Esc) => self.quit(),
             (Focus::Sidebar, KeyCode::Down | KeyCode::Char('j')) => {

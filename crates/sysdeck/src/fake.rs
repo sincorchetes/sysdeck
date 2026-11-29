@@ -13,6 +13,8 @@ pub struct Log {
     pub keys: Vec<(KeyCode, Focus)>,
     pub messages: Vec<u32>,
     pub draws: usize,
+    /// What the panel answers to `captures_text`.
+    pub capturing: bool,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -61,6 +63,10 @@ impl PanelView for Fake {
     fn on_open(&mut self) -> Vec<Job> {
         self.log.borrow_mut().opened += 1;
         one_job(self.id)
+    }
+
+    fn captures_text(&self) -> bool {
+        self.log.borrow().capturing
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
