@@ -7,11 +7,11 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_core::netfilter::{Rule, Verdict};
 
-use super::palette;
 use crate::{
-    app::{Load, RulesFailure},
+    Load, RulesFailure,
     rules_view::{self, Row, Tab},
 };
+use sysdeck_panel::palette;
 
 /// What to say about the rules when there is no list to show: not asked for yet,
 /// loading, failed, or empty. Nothing once they are loaded (the tabs list them).

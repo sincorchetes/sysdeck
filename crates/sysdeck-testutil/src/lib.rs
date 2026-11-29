@@ -7,6 +7,10 @@ use std::{
 
 use zbus::{Connection, connection::Builder};
 
+mod locale;
+
+pub use locale::{assert_same_keys, locale_keys};
+
 const CAP_NET_ADMIN: u32 = 12;
 
 /// Whether this process holds `CAP_NET_ADMIN` (bit 12 of `CapEff` in /proc).

@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
