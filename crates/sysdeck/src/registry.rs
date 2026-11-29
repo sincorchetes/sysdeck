@@ -16,6 +16,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_audio::panel(),
         #[cfg(feature = "firewall")]
         sysdeck_firewall::panel(),
+        #[cfg(feature = "tasks")]
+        sysdeck_tasks::panel(),
     ])
 }
 
@@ -46,14 +48,23 @@ mod tests {
         feature = "ethernet",
         feature = "vpn",
         feature = "audio",
-        feature = "firewall"
+        feature = "firewall",
+        feature = "tasks"
     ))]
     #[test]
     fn the_full_build_lists_the_panels_in_order() {
         let titles: Vec<_> = panels().iter().map(|p| p.title().into_owned()).collect();
         assert_eq!(
             titles,
-            ["Bluetooth", "WiFi", "Ethernet", "VPN", "Audio", "Firewall"]
+            [
+                "Bluetooth",
+                "WiFi",
+                "Ethernet",
+                "VPN",
+                "Audio",
+                "Firewall",
+                "Tasks"
+            ]
         );
     }
 
@@ -63,7 +74,8 @@ mod tests {
         feature = "ethernet",
         feature = "vpn",
         feature = "audio",
-        feature = "firewall"
+        feature = "firewall",
+        feature = "tasks"
     )))]
     #[test]
     fn a_build_without_panels_has_none() {

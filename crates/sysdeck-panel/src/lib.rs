@@ -6,13 +6,17 @@
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
+mod format;
 mod job;
+mod load;
 pub mod palette;
 mod panel;
 mod placeholder;
 mod scroll;
 
+pub use format::human_bytes;
 pub use job::{Job, Message, Outbox, Update};
+pub use load::Load;
 pub use panel::{Focus, PanelView};
 pub use placeholder::Placeholder;
 pub use scroll::{PAGE, Scroll};

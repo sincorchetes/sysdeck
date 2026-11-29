@@ -36,7 +36,7 @@ Cargo workspace, one responsibility per crate (`sysdeckd` is created with its fi
 
 ### Panels
 
-Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`, `sysdeck-ethernet`, `sysdeck-vpn`, `sysdeck-audio`, `sysdeck-firewall`), so an unwanted one can be left out of the build:
+Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`, `sysdeck-ethernet`, `sysdeck-vpn`, `sysdeck-audio`, `sysdeck-firewall`, `sysdeck-tasks`), so an unwanted one can be left out of the build:
 
 - `sysdeck-panel` holds the shared API and no panel logic or D-Bus code: the `PanelView` trait, `Job`/`Outbox`/`Update` (background work reports to its panel by id, as `Box<dyn Any>`, so there is no global message enum), `Scroll`, the color `palette` and the `Placeholder` panel.
 - A panel crate depends only on `sysdeck-panel` (plus `sysdeck-core`/`zbus` if it talks to D-Bus), exposes `pub fn panel() -> Box<dyn PanelView>`, keeps its own state, keys, drawing, jobs and tests, and has **its own i18n catalog** (`locales/`, `rust_i18n::i18n!` in its `lib.rs`). A test checks that en-US and es-ES have the same keys (`sysdeck_testutil::assert_same_keys`). The shell sets the locale once; `rust-i18n` shares it with every crate.
@@ -54,7 +54,7 @@ Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`
   - VPN
   - Audio (WirePlumber and PipeWire)
   - Firewall: the active rules, **grouped by network interface**
-  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Planned as another option. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) would be a later, separate decision
+  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Built as `sysdeck-tasks`. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) would be a later, separate decision
 - **Right**: selecting an option shows a large **work area**.
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
@@ -68,7 +68,7 @@ Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`
 ## Roadmap
 
 - Now: design and build the **console** (TUI).
-- Next panel: **tasks and resources** (per systemd unit, see Design).
+- Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is still a separate decision.
 - **Firewall management** (later, a submenu of the Firewall panel). It must respect how the distribution manages the firewall: on **NixOS** the firewall is declarative, so the panel only points the user to `configuration.nix` or their flake and does not change rules; on imperative distributions (Ubuntu, Fedora, AlmaLinux...) the rules can be managed from sysdeck.
 - **Authorization** (open design): privileged methods must not depend on membership of `wheel` or `sudo`, which are distribution conventions. sysdeck needs its own integrated authorization manager (polkit actions plus a policy sysdeck controls). The current D-Bus policy that allows only `wheel` is temporary.
 - Future: a **desktop terminal** (Wayland session, wlroots…). Later; not in current scope.
