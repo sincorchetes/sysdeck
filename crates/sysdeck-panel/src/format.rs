@@ -1,5 +1,7 @@
 //! Text formatting the panels share.
 
+use std::time::Duration;
+
 /// `512 B`, `1.5 KiB`, `16.9 GiB`.
 pub fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -16,9 +18,36 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
+/// `02:49:39`, or `3d 02:49:39` from one day on.
+pub fn human_duration(duration: Duration) -> String {
+    let secs = duration.as_secs();
+    let (days, hours, minutes, seconds) =
+        (secs / 86_400, secs / 3600 % 24, secs / 60 % 60, secs % 60);
+    let clock = format!("{hours:02}:{minutes:02}:{seconds:02}");
+    if days == 0 {
+        clock
+    } else {
+        format!("{days}d {clock}")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durations_show_days_only_when_there_are_some() {
+        for (secs, want) in [
+            (0, "00:00:00"),
+            (59, "00:00:59"),
+            (3661, "01:01:01"),
+            (86_399, "23:59:59"),
+            (86_400, "1d 00:00:00"),
+            (269_379, "3d 02:49:39"),
+        ] {
+            assert_eq!(human_duration(Duration::from_secs(secs)), want, "{secs}");
+        }
+    }
 
     #[test]
     fn bytes_are_shown_in_binary_units() {

@@ -59,7 +59,9 @@ Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
 
-**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in `sysdeckd`, in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). Any other exception needs the same explicit decision recorded here.
+**Documented exception (decided 2026-11-27):** the firewall rules of the NixOS `firewall.service` have no D-Bus API, so they are read **read-only over nftables netlink** with a Rust crate. No spawned `nft`/`iptables`. The code lives in `sysdeckd`, in its own module behind a trait, so the rest of the app stays D-Bus-only and the exception can be removed or replaced (for example by firewalld's D-Bus API). **Documented exception (decided 2026-11-29):** the htop-style meters of the Tasks panel (per-core CPU, memory, swap, load average, uptime) have no D-Bus or systemd source, so they are read **read-only from `/proc`** (`stat`, `meminfo`, `loadavg`, `uptime`), with no spawned process. The code is `sysdeck_core::host`, behind the `HostSource` trait, and runs in the unprivileged TUI. This does not cover per-process detail (`/proc/<pid>`), which stays a separate decision.
+
+Any other exception needs the same explicit decision recorded here.
 
 ## Rendering
 

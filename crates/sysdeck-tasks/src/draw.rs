@@ -1,4 +1,5 @@
-//! Drawing of the Tasks work area: the sort line, the column header and the services.
+//! Drawing of the Tasks work area: the meters, the sort line, the column header and
+//! the services.
 
 use ratatui::{
     Frame,
@@ -12,15 +13,24 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells,
+    cells, meters,
     panel::TasksPanel,
     sort::SortKey,
     table::{self, name_width},
 };
 
 pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
-    let [head, content] = Layout::vertical([Constraint::Length(2), Constraint::Min(0)]).areas(area);
+    let meter_lines = meters::lines(&panel.host, usize::from(area.width));
+    // The meters never take more than half the area, so the services stay visible.
+    let meter_height = meter_lines.len().min(usize::from(area.height / 2)) as u16;
+    let [top, head, content] = Layout::vertical([
+        Constraint::Length(meter_height),
+        Constraint::Length(2),
+        Constraint::Min(0),
+    ])
+    .areas(area);
     let width = name_width(area.width);
+    frame.render_widget(Paragraph::new(meter_lines), top);
     frame.render_widget(Paragraph::new(header(panel, width)), head);
     let lines = body(&panel.usage, width);
     panel.scroll.show(frame, content, lines);
