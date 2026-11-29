@@ -1,0 +1,117 @@
+use ratatui::{Terminal, backend::TestBackend};
+use sysdeck_panel::PanelView;
+
+use super::*;
+use crate::panel::Message;
+
+fn render(panel: &mut TasksPanel, width: u16, height: u16) -> String {
+    let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
+    term.draw(|f| panel.draw(f, f.area())).unwrap();
+    term.backend().to_string()
+}
+
+fn unit(name: &str, cpu: f64) -> UnitUsage {
+    UnitUsage {
+        name: name.into(),
+        cpu_percent: Some(cpu),
+        memory_bytes: Some(2048),
+        tasks: Some(4),
+        ..UnitUsage::default()
+    }
+}
+
+fn with(units: Vec<UnitUsage>) -> TasksPanel {
+    let mut panel = TasksPanel::new();
+    panel.apply(Box::new(Message::Usage(Ok(units))));
+    panel
+}
+
+#[test]
+fn before_the_first_sample_it_says_it_is_loading() {
+    let out = render(&mut TasksPanel::new(), 80, 6);
+    assert!(out.contains("Loading services…"), "{out}");
+    assert!(out.contains("Sorted by: CPU"), "{out}");
+    assert!(
+        !out.contains("SERVICE"),
+        "no header without services: {out}"
+    );
+}
+
+#[test]
+fn a_failure_shows_its_reason() {
+    let mut panel = TasksPanel::new();
+    panel.apply(Box::new(Message::Usage(Err("no bus".into()))));
+    let out = render(&mut panel, 80, 6);
+    assert!(out.contains("Could not read the services: no bus"), "{out}");
+}
+
+#[test]
+fn no_services_says_so() {
+    let out = render(&mut with(vec![]), 80, 6);
+    assert!(out.contains("No running services."), "{out}");
+    assert!(!out.contains("SERVICE"), "{out}");
+}
+
+#[test]
+fn services_are_listed_under_a_header_busiest_first() {
+    let mut panel = with(vec![unit("idle.service", 0.5), unit("busy.service", 75.0)]);
+    let out = render(&mut panel, 90, 8);
+    for want in ["SERVICE", "CPU", "MEMORY", "TASKS", "IO READ", "IO WRITE"] {
+        assert!(out.contains(want), "{want} missing in {out}");
+    }
+    let busy = out.find("busy").expect("busy listed");
+    let idle = out.find("idle").expect("idle listed");
+    assert!(busy < idle, "{out}");
+    assert!(out.contains("75.0%") && out.contains("2.0 KiB"), "{out}");
+    assert!(!out.contains(".service"), "the suffix is dropped: {out}");
+}
+
+#[test]
+fn the_header_names_the_active_sort_key() {
+    let mut panel = with(vec![unit("a.service", 1.0)]);
+    panel.sort = SortKey::Io;
+    assert!(render(&mut panel, 90, 6).contains("Sorted by: I/O"));
+}
+
+#[test]
+fn every_sort_key_has_a_label() {
+    for (key, want) in [
+        (SortKey::Cpu, "CPU"),
+        (SortKey::Memory, "memory"),
+        (SortKey::Tasks, "tasks"),
+        (SortKey::Io, "I/O"),
+        (SortKey::Name, "name"),
+    ] {
+        assert_eq!(sort_label(key), want);
+    }
+}
+
+#[test]
+fn the_header_stays_while_the_services_scroll() {
+    let units = (0..30)
+        .map(|i| unit(&format!("svc{i:02}.service"), 30.0 - f64::from(i)))
+        .collect();
+    let mut panel = with(units);
+    for _ in 0..3 {
+        panel.handle_key(
+            crossterm::event::KeyCode::PageDown,
+            sysdeck_panel::Focus::Work,
+        );
+    }
+    let out = render(&mut panel, 90, 8);
+    assert!(
+        out.contains("Sorted by") && out.contains("SERVICE"),
+        "{out}"
+    );
+    assert!(out.contains("svc29") && !out.contains("svc00"), "{out}");
+}
+
+#[test]
+fn a_long_name_is_cut_to_fit_the_terminal() {
+    let mut panel = with(vec![unit(
+        "a-service-with-a-really-quite-long-name-indeed.service",
+        1.0,
+    )]);
+    let out = render(&mut panel, 75, 5);
+    assert!(out.contains('…'), "{out}");
+}

@@ -1,0 +1,20 @@
+_version: 1
+title: Tasks
+help: " j/k PgUp/PgDn: scroll · s: sort · h: back · q: quit"
+loading: Loading services…
+error: "Could not read the services: %{reason}"
+empty: No running services.
+sorted_by: "Sorted by: %{key}"
+sort:
+  cpu: CPU
+  memory: memory
+  tasks: tasks
+  io: I/O
+  name: name
+col:
+  name: SERVICE
+  cpu: CPU
+  memory: MEMORY
+  tasks: TASKS
+  read: IO READ
+  write: IO WRITE

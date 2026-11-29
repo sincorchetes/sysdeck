@@ -1,12 +1,4 @@
-/// State of data that is fetched asynchronously over D-Bus.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Load<T, E = String> {
-    /// Not requested yet (loaded on demand).
-    Idle,
-    Loading,
-    Ready(T),
-    Failed(E),
-}
+pub use sysdeck_panel::Load;
 
 /// Why the rules could not be read, in terms the user can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
