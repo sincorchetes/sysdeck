@@ -10,10 +10,11 @@ exclude_globs = [
     "crates/sysdeck-testutil/**",
 ]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
-# `impl Backend for Kernel` are one-line delegations to rustables' netlink dumps. Without
+# `impl Backend for Kernel` and `dump_rules` are one-line delegations to rustables' netlink dumps. Without
 # CAP_NET_ADMIN the kernel refuses before they matter, so mutants there cannot be told apart;
 # `tests/netlink_read.rs` exercises them for real when run with the capability.
 exclude_re = [
     "src/i18n.rs.*replace init with",
     "<impl Backend for Kernel>",
+    "replace dump_rules",
 ]
