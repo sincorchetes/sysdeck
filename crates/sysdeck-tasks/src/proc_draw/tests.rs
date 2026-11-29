@@ -152,3 +152,30 @@ fn loading_empty_and_failed_have_their_message() {
         assert!(text(&lines[0]).contains(want), "{want}");
     }
 }
+
+#[test]
+fn the_filter_hides_the_other_processes_and_says_so_when_none_is_left() {
+    let mut v = view(Load::Ready(vec![usage(1, 0, None), usage(22, 0, None)]));
+    v.filter = "22".into();
+    assert_eq!(body(&v, 100).len(), 1);
+    v.filter = "zzz".into();
+    let lines = body(&v, 100);
+    assert_eq!(lines.len(), 1);
+    assert!(text(&lines[0]).contains("No process matches"));
+}
+
+#[test]
+fn the_head_shows_the_filter_with_a_cursor_only_while_typing() {
+    let mut v = view(Load::Ready(vec![usage(1, 0, None)]));
+    assert!(!text(&head(&v, 100)[0]).contains("Filter"));
+    v.filter = "ssh".into();
+    let kept = text(&head(&v, 100)[0]);
+    assert!(
+        kept.contains("Filter: ssh") && !kept.contains('▏'),
+        "{kept}"
+    );
+    v.editing = true;
+    assert!(text(&head(&v, 100)[0]).contains("Filter: ssh▏"));
+    v.filter.clear();
+    assert!(text(&head(&v, 100)[0]).contains("Filter: ▏"));
+}

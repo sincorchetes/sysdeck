@@ -150,6 +150,48 @@ fn in_the_work_area_the_arrows_scroll_instead_of_changing_panel() {
     assert_eq!(lb.borrow().keys.len(), 3);
 }
 
+#[test]
+fn a_panel_taking_text_gets_every_key_while_it_has_the_focus() {
+    let (mut app, [la, _, _]) = three();
+    app.handle_key(KeyCode::Enter);
+    la.borrow_mut().capturing = true;
+    press(
+        &mut app,
+        &[KeyCode::Char('q'), KeyCode::Char('h'), KeyCode::Esc],
+    );
+    assert!(!app.should_quit);
+    assert_eq!(app.focus(), Focus::Work);
+    assert_eq!(
+        la.borrow().keys,
+        [
+            (KeyCode::Char('q'), Focus::Work),
+            (KeyCode::Char('h'), Focus::Work),
+            (KeyCode::Esc, Focus::Work)
+        ]
+    );
+}
+
+#[test]
+fn once_the_panel_stops_taking_text_the_shell_keys_work_again() {
+    let (mut app, [la, _, _]) = three();
+    app.handle_key(KeyCode::Enter);
+    la.borrow_mut().capturing = true;
+    app.handle_key(KeyCode::Char('x'));
+    la.borrow_mut().capturing = false;
+    app.handle_key(KeyCode::Char('h'));
+    assert_eq!(app.focus(), Focus::Sidebar);
+    assert_eq!(la.borrow().keys.len(), 1);
+}
+
+#[test]
+fn from_the_sidebar_a_panel_taking_text_does_not_get_the_shell_keys() {
+    let (mut app, [la, _, _]) = three();
+    la.borrow_mut().capturing = true;
+    app.handle_key(KeyCode::Char('q'));
+    assert!(app.should_quit);
+    assert!(la.borrow().keys.is_empty());
+}
+
 // --- first visit ---
 
 #[test]

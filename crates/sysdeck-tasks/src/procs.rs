@@ -39,6 +39,10 @@ pub struct ProcessView {
     pub list: Load<Vec<ProcessUsage>>,
     pub sort: ProcSort,
     pub tree: bool,
+    /// Only the processes that contain this text are shown; empty shows them all.
+    pub filter: String,
+    /// Whether keys are being typed into the filter.
+    pub editing: bool,
 }
 
 impl Default for ProcessView {
@@ -47,8 +51,21 @@ impl Default for ProcessView {
             list: Load::Idle,
             sort: ProcSort::default(),
             tree: false,
+            filter: String::new(),
+            editing: false,
         }
     }
+}
+
+/// Whether the process holds `needle` (already lowercase) in its pid, name, command,
+/// user or unit.
+fn matches(usage: &ProcessUsage, needle: &str) -> bool {
+    let process = &usage.process;
+    let unit = process.unit.as_deref().unwrap_or_default();
+    [process.command.as_str(), &process.name, &process.user, unit]
+        .iter()
+        .any(|field| field.to_lowercase().contains(needle))
+        || process.pid.to_string().contains(needle)
 }
 
 /// A process to show, and how deep it sits in the tree (always 0 when flat).
@@ -58,10 +75,17 @@ pub struct Row<'a> {
     pub depth: usize,
 }
 
-/// The processes in display order. In a tree every process follows its parent, with
-/// the siblings sorted by `sort`; a process whose parent is not listed is a root.
-pub fn arrange(list: &[ProcessUsage], sort: ProcSort, tree: bool) -> Vec<Row<'_>> {
-    let mut sorted: Vec<&ProcessUsage> = list.iter().collect();
+/// The processes that match `filter` (ignoring case) in display order. In a tree every
+/// process follows its parent, with the siblings sorted by `sort`; a process whose
+/// parent is not shown is a root.
+pub fn arrange<'a>(
+    list: &'a [ProcessUsage],
+    sort: ProcSort,
+    tree: bool,
+    filter: &str,
+) -> Vec<Row<'a>> {
+    let needle = filter.to_lowercase();
+    let mut sorted: Vec<&ProcessUsage> = list.iter().filter(|u| matches(u, &needle)).collect();
     sorted.sort_by(|a, b| compare(a, b, sort).then(a.process.pid.cmp(&b.process.pid)));
     if !tree {
         return sorted
@@ -69,7 +93,7 @@ pub fn arrange(list: &[ProcessUsage], sort: ProcSort, tree: bool) -> Vec<Row<'_>
             .map(|usage| Row { usage, depth: 0 })
             .collect();
     }
-    let listed: HashSet<u32> = list.iter().map(|u| u.process.pid).collect();
+    let listed: HashSet<u32> = sorted.iter().map(|u| u.process.pid).collect();
     let mut children: HashMap<u32, Vec<&ProcessUsage>> = HashMap::new();
     let mut roots = Vec::new();
     for usage in sorted {

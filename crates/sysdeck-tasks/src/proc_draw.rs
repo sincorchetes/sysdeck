@@ -29,6 +29,11 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
     if view.tree {
         note.push_str(&format!(" · {}", t!("tree")));
     }
+    if view.editing || !view.filter.is_empty() {
+        let cursor = if view.editing { "▏" } else { "" };
+        let text = format!("{}{cursor}", view.filter);
+        note.push_str(&format!(" · {}", t!("filter_label", text = text)));
+    }
     if let Load::Ready(list) = &view.list {
         let (total, threads, running) = procs::totals(list);
         note.push_str(&format!(
@@ -58,10 +63,13 @@ pub fn body(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
         Load::Idle | Load::Loading => vec![Line::from(t!("proc_loading").into_owned())],
         Load::Failed(reason) => vec![Line::from(t!("proc_error", reason = reason).into_owned())],
         Load::Ready(list) if list.is_empty() => vec![Line::from(t!("proc_empty").into_owned())],
-        Load::Ready(list) => procs::arrange(list, view.sort, view.tree)
-            .iter()
-            .map(|row| row_line(row, width))
-            .collect(),
+        Load::Ready(list) => {
+            let rows = procs::arrange(list, view.sort, view.tree, &view.filter);
+            if rows.is_empty() {
+                return vec![Line::from(t!("proc_no_match").into_owned())];
+            }
+            rows.iter().map(|row| row_line(row, width)).collect()
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · t: process tree · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · t: process tree · /: filter · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -39,3 +39,6 @@ pcol:
   threads: THR
   unit: UNIT
   command: COMMAND
+help_filter: " Type to filter · Enter: keep · Esc: clear"
+filter_label: "Filter: %{text}"
+proc_no_match: No process matches the filter.
