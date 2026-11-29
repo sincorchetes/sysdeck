@@ -1,0 +1,44 @@
+//! The Tasks panel: CPU, memory, tasks and I/O of the running systemd services, read
+//! from systemd's accounting properties over D-Bus (first phase; per-process detail
+//! would need `/proc` and is a separate decision).
+
+use sysdeck_panel::PanelView;
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+mod cells;
+mod draw;
+pub mod job;
+mod panel;
+mod sort;
+mod table;
+
+pub use panel::{Message, TasksPanel};
+pub use sort::SortKey;
+
+/// Id that routes messages to this panel.
+pub const ID: &str = "tasks";
+
+pub fn panel() -> Box<dyn PanelView> {
+    Box::new(TasksPanel::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_testutil::assert_same_keys;
+
+    use super::*;
+
+    #[test]
+    fn the_catalogs_have_the_same_keys() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
+
+    #[test]
+    fn the_constructor_gives_the_tasks_panel() {
+        assert_eq!(panel().id(), ID);
+    }
+}

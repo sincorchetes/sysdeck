@@ -11,7 +11,7 @@ use crate::{
     Load, RulesFailure,
     rules_view::{self, Row, Tab},
 };
-use sysdeck_panel::palette;
+use sysdeck_panel::{human_bytes, palette};
 
 /// What to say about the rules when there is no list to show: not asked for yet,
 /// loading, failed, or empty. Nothing once they are loaded (the tabs list them).
@@ -114,22 +114,6 @@ fn verdict_text(verdict: &Verdict) -> String {
         Verdict::Queue => t!("verdict.queue").into_owned(),
         Verdict::Continue => t!("verdict.continue").into_owned(),
         Verdict::Jump(target) => t!("verdict.jump", target = target).into_owned(),
-    }
-}
-
-/// `512 B`, `1.5 KiB`, `16.9 GiB`.
-fn human_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
     }
 }
 

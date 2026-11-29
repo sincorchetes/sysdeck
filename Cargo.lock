@@ -1866,6 +1866,7 @@ dependencies = [
  "sysdeck-ethernet",
  "sysdeck-firewall",
  "sysdeck-panel",
+ "sysdeck-tasks",
  "sysdeck-testutil",
  "sysdeck-vpn",
  "sysdeck-wifi",
@@ -1934,6 +1935,20 @@ dependencies = [
  "rust-i18n",
  "sysdeck-testutil",
  "tokio",
+]
+
+[[package]]
+name = "sysdeck-tasks"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]
