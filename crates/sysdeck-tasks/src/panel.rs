@@ -96,6 +96,32 @@ impl TasksPanel {
         }
         self.scroll.reset();
     }
+
+    /// The filter only exists in the process view, so asking for it from the services
+    /// goes there.
+    fn start_filter(&mut self) {
+        self.view = View::Processes;
+        self.processes.editing = true;
+        self.scroll.reset();
+    }
+
+    /// A key typed while the filter is being edited. Enter keeps the text, Esc drops it.
+    fn edit_filter(&mut self, code: KeyCode) {
+        let processes = &mut self.processes;
+        match code {
+            KeyCode::Char(c) => processes.filter.push(c),
+            KeyCode::Backspace => {
+                processes.filter.pop();
+            }
+            KeyCode::Enter => processes.editing = false,
+            KeyCode::Esc => {
+                processes.filter.clear();
+                processes.editing = false;
+            }
+            _ => return,
+        }
+        self.scroll.reset();
+    }
 }
 
 impl PanelView for TasksPanel {
@@ -112,7 +138,15 @@ impl PanelView for TasksPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
-        t!("help")
+        if self.processes.editing {
+            t!("help_filter")
+        } else {
+            t!("help")
+        }
+    }
+
+    fn captures_text(&self) -> bool {
+        self.processes.editing
     }
 
     /// Sampling starts when the panel is first shown, not at startup.
@@ -130,7 +164,12 @@ impl PanelView for TasksPanel {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.processes.editing {
+            self.edit_filter(code);
+            return vec![];
+        }
         match code {
+            KeyCode::Char('/') => self.start_filter(),
             KeyCode::Char('s') => self.cycle_sort(),
             KeyCode::Tab => self.toggle_view(),
             KeyCode::Char('t') => self.toggle_tree(),
@@ -171,6 +210,8 @@ impl PanelView for TasksPanel {
     }
 }
 
+#[cfg(test)]
+mod filter_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]
