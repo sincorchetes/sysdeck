@@ -125,7 +125,7 @@ fn meter(label: String, fraction: Option<f64>, text: String, width: usize) -> Ve
     ]
 }
 
-fn level(fraction: f64) -> Color {
+pub(crate) fn level(fraction: f64) -> Color {
     match fraction {
         f if f < 0.5 => palette::GOOD,
         f if f < 0.8 => palette::WARN,

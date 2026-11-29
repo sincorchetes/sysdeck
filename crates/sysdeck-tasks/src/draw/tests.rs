@@ -161,3 +161,49 @@ fn a_long_name_is_cut_to_fit_the_terminal() {
     let out = render(&mut panel, 75, 5);
     assert!(out.contains('…'), "{out}");
 }
+
+fn first_line_with(out: &str, text: &str) -> usize {
+    out.lines()
+        .position(|line| line.contains(text))
+        .unwrap_or_else(|| panic!("{text} missing in {out}"))
+}
+
+#[test]
+fn a_tall_terminal_draws_the_cpu_graph_on_top() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Ok(host(2)))));
+    let out = render(&mut panel, 90, 24);
+    assert_eq!(first_line_with(&out, "CPU history 42.0%"), 0, "{out}");
+    assert!(
+        out.contains('\u{2800}') || out.contains('\u{28FF}'),
+        "{out}"
+    );
+    assert!(first_line_with(&out, "Sorted by") > 4, "{out}");
+}
+
+#[test]
+fn a_short_terminal_leaves_the_graph_out() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Ok(host(2)))));
+    assert!(!render(&mut panel, 90, 23).contains("CPU history"));
+}
+
+#[test]
+fn without_a_cpu_reading_there_is_no_graph() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    let unread = HostUsage {
+        cores: vec![None; 2],
+        ..HostUsage::default()
+    };
+    panel.apply(Box::new(Message::Host(Ok(unread))));
+    assert!(!render(&mut panel, 90, 30).contains("CPU history"));
+}
+
+#[test]
+fn the_graph_leaves_half_of_the_rest_to_the_meters() {
+    let mut panel = with(vec![unit("busy.service", 75.0)]);
+    panel.apply(Box::new(Message::Host(Ok(host(64)))));
+    let out = render(&mut panel, 40, 24);
+    // 4 lines of graph, then at most (24 - 4) / 2 = 10 of meters.
+    assert_eq!(first_line_with(&out, "Sorted by"), 14, "{out}");
+}

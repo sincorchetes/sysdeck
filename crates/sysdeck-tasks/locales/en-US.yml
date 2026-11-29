@@ -6,6 +6,8 @@ error: "Could not read the services: %{reason}"
 empty: No running services.
 host_error: "Could not read the machine's figures: %{reason}"
 summary: "Load average: %{one} %{five} %{fifteen}   Uptime: %{uptime}"
+graph:
+  cpu: "CPU history %{percent}%"
 meter:
   memory: Mem
   swap: Swp
