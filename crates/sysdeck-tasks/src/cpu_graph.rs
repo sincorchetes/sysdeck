@@ -4,7 +4,7 @@ use ratatui::{style::Style, text::Line};
 use rust_i18n::t;
 use sysdeck_panel::palette;
 
-use crate::{graph, history::History};
+use crate::{graph, history::History, meters::level};
 
 /// Rows of the graph itself, not counting its title.
 pub const GRAPH_ROWS: usize = 3;
@@ -24,7 +24,13 @@ pub fn lines(history: &History, width: usize) -> Vec<Line<'static>> {
         t!("graph.cpu", percent = percent).into_owned(),
         Style::new().fg(palette::MUTED),
     )];
-    lines.extend(graph::lines(history.values(), FULL, width, GRAPH_ROWS));
+    lines.extend(graph::lines(
+        history.values(),
+        FULL,
+        width,
+        GRAPH_ROWS,
+        level,
+    ));
     lines
 }
 

@@ -67,6 +67,12 @@ impl TasksPanel {
         }
     }
 
+    /// Goes back to the top of whatever the table shows, and to its first row.
+    fn reset_position(&mut self) {
+        self.scroll.reset();
+        self.processes.selected = 0;
+    }
+
     /// Picks the next sort key of the current view and reorders what is already listed.
     fn cycle_sort(&mut self) {
         match self.view {
@@ -78,7 +84,7 @@ impl TasksPanel {
             }
             View::Processes => self.processes.sort = self.processes.sort.next(),
         }
-        self.scroll.reset();
+        self.reset_position();
     }
 
     fn toggle_view(&mut self) {
@@ -86,7 +92,7 @@ impl TasksPanel {
             View::Services => View::Processes,
             View::Processes => View::Services,
         };
-        self.scroll.reset();
+        self.reset_position();
     }
 
     /// The tree only exists in the process view, so asking for it from the services
@@ -99,7 +105,7 @@ impl TasksPanel {
             }
             View::Processes => self.processes.tree = !self.processes.tree,
         }
-        self.scroll.reset();
+        self.reset_position();
     }
 
     /// The filter only exists in the process view, so asking for it from the services
@@ -107,7 +113,7 @@ impl TasksPanel {
     fn start_filter(&mut self) {
         self.view = View::Processes;
         self.processes.editing = true;
-        self.scroll.reset();
+        self.reset_position();
     }
 
     /// A key typed while the filter is being edited. Enter keeps the text, Esc drops it.
@@ -125,7 +131,7 @@ impl TasksPanel {
             }
             _ => return,
         }
-        self.scroll.reset();
+        self.reset_position();
     }
 }
 
@@ -145,13 +151,17 @@ impl PanelView for TasksPanel {
     fn help(&self) -> Cow<'static, str> {
         if self.processes.editing {
             t!("help_filter")
+        } else if self.processes.detail.is_some() {
+            t!("help_detail")
         } else {
             t!("help")
         }
     }
 
+    /// The filter takes typed text and the detail takes the back keys (`Esc`, `h`, `q`)
+    /// for itself, so the shell must not act on them.
     fn captures_text(&self) -> bool {
-        self.processes.editing
+        self.processes.editing || self.processes.detail.is_some()
     }
 
     /// Sampling starts when the panel is first shown, not at startup.
@@ -173,11 +183,16 @@ impl PanelView for TasksPanel {
             self.edit_filter(code);
             return vec![];
         }
+        if self.processes.detail.is_some() {
+            self.detail_key(code);
+            return vec![];
+        }
         match code {
             KeyCode::Char('/') => self.start_filter(),
             KeyCode::Char('s') => self.cycle_sort(),
             KeyCode::Tab => self.toggle_view(),
             KeyCode::Char('t') => self.toggle_tree(),
+            other if self.view == View::Processes => self.process_key(other),
             other => {
                 self.scroll.handle_key(other);
             }
@@ -195,12 +210,7 @@ impl PanelView for TasksPanel {
                 self.usage = Load::Ready(units);
             }
             Message::Usage(Err(reason)) => self.usage = Load::Failed(reason),
-            Message::Processes(result) => {
-                self.processes.list = match result {
-                    Ok(list) => Load::Ready(list),
-                    Err(reason) => Load::Failed(reason),
-                }
-            }
+            Message::Processes(result) => self.processes.receive(result),
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => {
@@ -220,6 +230,10 @@ impl PanelView for TasksPanel {
     }
 }
 
+mod navigation;
+
+#[cfg(test)]
+mod detail_tests;
 #[cfg(test)]
 mod filter_tests;
 #[cfg(test)]
