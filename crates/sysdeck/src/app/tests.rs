@@ -22,6 +22,8 @@ fn a_rule() -> Rule {
         chain: "input".into(),
         iif: None,
         oif: None,
+        not_iif: None,
+        not_oif: None,
         protocol: None,
         dport: None,
         verdict: Verdict::Accept,

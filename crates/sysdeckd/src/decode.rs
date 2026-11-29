@@ -33,6 +33,8 @@ pub fn decode_rule(rule: &NftRule) -> Rule {
         chain: rule.get_chain().cloned().unwrap_or_default(),
         iif: None,
         oif: None,
+        not_iif: None,
+        not_oif: None,
         protocol: None,
         dport: None,
         verdict: Verdict::Continue,
@@ -132,8 +134,10 @@ fn payload_load(p: &rustables::expr::Payload) -> Pending {
 
 fn apply_comparison(rule: &mut Rule, pending: Pending, negated: bool, bytes: &[u8]) {
     match pending {
-        Pending::InputInterface => rule.iif = Some(interface_name(bytes, negated)),
-        Pending::OutputInterface => rule.oif = Some(interface_name(bytes, negated)),
+        Pending::InputInterface if negated => rule.not_iif = Some(interface_name(bytes)),
+        Pending::InputInterface => rule.iif = Some(interface_name(bytes)),
+        Pending::OutputInterface if negated => rule.not_oif = Some(interface_name(bytes)),
+        Pending::OutputInterface => rule.oif = Some(interface_name(bytes)),
         // A negated protocol or port cannot be shown as a single value: leave it out.
         Pending::L4Protocol if !negated => {
             rule.protocol = bytes.first().map(|n| protocol_name(*n));
@@ -147,15 +151,10 @@ fn apply_comparison(rule: &mut Rule, pending: Pending, negated: bool, bytes: &[u
     }
 }
 
-/// Interface names are NUL-padded; a negated match (`iifname != "x"`) shows as `!x`.
-fn interface_name(bytes: &[u8], negated: bool) -> String {
+/// Interface names are NUL-padded.
+fn interface_name(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
-    let name = String::from_utf8_lossy(&bytes[..end]);
-    if negated {
-        format!("!{name}")
-    } else {
-        name.into_owned()
-    }
+    String::from_utf8_lossy(&bytes[..end]).into_owned()
 }
 
 fn protocol_name(number: u8) -> String {

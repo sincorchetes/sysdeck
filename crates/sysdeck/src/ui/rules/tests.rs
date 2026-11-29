@@ -7,6 +7,8 @@ fn rule(iif: Option<&str>, oif: Option<&str>) -> Rule {
         chain: "nixos-fw".into(),
         iif: iif.map(Into::into),
         oif: oif.map(Into::into),
+        not_iif: None,
+        not_oif: None,
         protocol: Some("tcp".into()),
         dport: Some(22),
         verdict: Verdict::Jump("nixos-fw-accept".into()),
@@ -152,4 +154,23 @@ fn tabs_are_labelled_by_what_they_show() {
     assert_eq!(tab_label(&Tab::All), "All");
     assert_eq!(tab_label(&Tab::Interface(Some("lo".into()))), "lo");
     assert_eq!(tab_label(&Tab::Interface(None)), "any interface");
+}
+
+#[test]
+fn negated_interfaces_are_spelled_out_in_the_rule() {
+    let mut r = rule(None, None);
+    r.not_iif = Some("tailscale0".into());
+    assert!(
+        rule_text(&r).contains("  not in tailscale0  → "),
+        "{}",
+        rule_text(&r)
+    );
+    r.not_iif = None;
+    r.not_oif = Some("virbr0".into());
+    assert!(
+        rule_text(&r).contains("  not out virbr0  → "),
+        "{}",
+        rule_text(&r)
+    );
+    assert!(!rule_text(&rule(None, None)).contains("not "));
 }
