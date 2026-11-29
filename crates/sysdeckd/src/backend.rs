@@ -1,8 +1,8 @@
 //! The netlink dumps the reader needs, and the mapping of their errors.
 
 use rustables::{
-    Chain, Rule as NftRule, Table, error::QueryError, list_chains_for_table, list_rules_for_chain,
-    list_tables, query::list_objects_with_data, sys::NFT_MSG_GETRULE,
+    Chain, ProtocolFamily, Rule as NftRule, Table, error::QueryError, list_chains_for_table,
+    list_tables, query::list_objects_in_family, sys::NFT_MSG_GETRULE,
 };
 
 use crate::source::RuleError;
@@ -13,18 +13,18 @@ const EACCES: i32 = 13;
 
 /// The dumps the reader asks the kernel for. The real one is [`Kernel`]; tests use a fake.
 ///
-/// rustables sends every dump request with the `unspec` family and cannot change it.
-/// What that returns depends on the filter, which is why there are two rule dumps.
+/// Rules are always asked for with the family of their table: with the `unspec` family
+/// the kernel returns only the `ip` rules, never the `ip6` ones.
 pub(crate) trait Backend {
     fn tables(&self) -> Result<Vec<Table>, QueryError>;
+
+    /// The chains called like `table`, in every family; use [`Chain::family`] to tell them apart.
     fn chains(&self, table: &Table) -> Result<Vec<Chain>, QueryError>;
 
-    /// The rules of every table called `table`, in every family (`ip filter` and
-    /// `ip6 filter` together), each rule tagged with its own family.
-    fn table_rules(&self, table: &str) -> Result<Vec<NftRule>, QueryError>;
+    /// The rules of one table, in that table's family.
+    fn table_rules(&self, table: &Table) -> Result<Vec<NftRule>, QueryError>;
 
-    /// The rules of one chain. With a table *and* a chain in the filter the kernel
-    /// stops after the first matching table, so this only ever sees one family.
+    /// The rules of one chain, in that chain's family.
     fn chain_rules(&self, chain: &Chain) -> Result<Vec<NftRule>, QueryError>;
 }
 
@@ -39,26 +39,30 @@ impl Backend for Kernel {
         list_chains_for_table(table)
     }
 
-    fn table_rules(&self, table: &str) -> Result<Vec<NftRule>, QueryError> {
-        let mut rules = Vec::new();
-        // A filter with only the table name makes the kernel walk every table with that
-        // name and every chain in it.
-        let filter = NftRule::default().with_table(table);
-        list_objects_with_data(
-            NFT_MSG_GETRULE as u16,
-            &|rule: NftRule, rules: &mut Vec<NftRule>| {
-                rules.push(rule);
-                Ok(())
-            },
-            Some(&filter),
-            &mut rules,
-        )?;
-        Ok(rules)
+    fn table_rules(&self, table: &Table) -> Result<Vec<NftRule>, QueryError> {
+        // Only the table name in the filter: the kernel walks every chain of the table.
+        let filter = NftRule::default().with_table(table.get_name().cloned().unwrap_or_default());
+        dump_rules(table.family(), &filter)
     }
 
     fn chain_rules(&self, chain: &Chain) -> Result<Vec<NftRule>, QueryError> {
-        list_rules_for_chain(chain)
+        dump_rules(chain.family(), &NftRule::new(chain)?)
     }
+}
+
+fn dump_rules(family: ProtocolFamily, filter: &NftRule) -> Result<Vec<NftRule>, QueryError> {
+    let mut rules = Vec::new();
+    list_objects_in_family(
+        NFT_MSG_GETRULE as u16,
+        family,
+        &|rule: NftRule, rules: &mut Vec<NftRule>| {
+            rules.push(rule);
+            Ok(())
+        },
+        Some(filter),
+        &mut rules,
+    )?;
+    Ok(rules)
 }
 
 /// Maps a rustables error to ours; missing `CAP_NET_ADMIN` becomes `PermissionDenied`.
