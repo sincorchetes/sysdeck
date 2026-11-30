@@ -108,7 +108,9 @@ fn to_dbus_error(error: SignalError) -> fdo::Error {
     match error {
         SignalError::Gone => fdo::Error::UnixProcessIdUnknown(message),
         SignalError::Protected => fdo::Error::InvalidArgs(message),
-        SignalError::NotPermitted | SignalError::Failed(_) => fdo::Error::Failed(message),
+        SignalError::NotPermitted | SignalError::Denied | SignalError::Failed(_) => {
+            fdo::Error::Failed(message)
+        }
     }
 }
 

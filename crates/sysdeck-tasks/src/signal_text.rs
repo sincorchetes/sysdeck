@@ -57,6 +57,12 @@ pub fn outcome_line(outcome: &Outcome) -> Line<'static> {
                 SignalError::Protected => {
                     t!("signal_outcome.protected", signal = signal, pid = pid)
                 }
+                SignalError::Denied => t!(
+                    "signal_outcome.denied",
+                    signal = signal,
+                    pid = pid,
+                    name = name
+                ),
                 SignalError::Failed(reason) => t!(
                     "signal_outcome.failed",
                     signal = signal,

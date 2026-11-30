@@ -2,7 +2,8 @@
 
 use crossterm::event::KeyCode;
 
-use sysdeck_core::host::signal::Signal;
+use sysdeck_core::host::signal::{Signal, SignalError};
+use sysdeck_panel::Job;
 
 use super::TasksPanel;
 use crate::{
@@ -41,28 +42,37 @@ impl TasksPanel {
     }
 
     /// A key while the menu of signals is open: it moves, closes, or sends.
-    pub(super) fn menu_key(&mut self, code: KeyCode) {
+    pub(super) fn menu_key(&mut self, code: KeyCode) -> Vec<Job> {
         let Some(menu) = &mut self.processes.menu else {
-            return;
+            return vec![];
         };
         match menu.handle_key(code) {
-            Key::Nothing => {}
-            Key::Close => self.processes.menu = None,
+            Key::Nothing => vec![],
+            Key::Close => {
+                self.processes.menu = None;
+                vec![]
+            }
             Key::Send(signal) => self.send_signal(signal),
         }
     }
 
     /// Sends `signal` to the process the menu is open for, and shows what came of it.
-    fn send_signal(&mut self, signal: Signal) {
+    /// If the kernel says the process is another user's, the signals service is asked
+    /// instead (a job: it may wait for the password) and tells the panel later.
+    fn send_signal(&mut self, signal: Signal) -> Vec<Job> {
         let Some(menu) = self.processes.menu.take() else {
-            return;
+            return vec![];
         };
         let result = self.sender.send(&menu.target, signal);
+        if result == Err(SignalError::NotPermitted) {
+            return vec![self.escalator.job(menu.target, signal)];
+        }
         self.processes.outcome = Some(Outcome {
             target: menu.target,
             signal,
             result,
         });
+        vec![]
     }
 
     /// The job reads other processes now: what the list and the detail showed is old.

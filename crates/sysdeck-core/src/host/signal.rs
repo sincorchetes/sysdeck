@@ -92,6 +92,8 @@ pub enum SignalError {
     NotPermitted,
     /// Process 1 is never signalled: some signals reboot the machine.
     Protected,
+    /// The signals service refused: the user cancelled the password or polkit said no.
+    Denied,
     Failed(String),
 }
 
@@ -101,6 +103,7 @@ impl std::fmt::Display for SignalError {
             Self::Gone => f.write_str("the process is gone"),
             Self::NotPermitted => f.write_str("not permitted to signal the process"),
             Self::Protected => f.write_str("process 1 is never signalled"),
+            Self::Denied => f.write_str("the authorization was refused"),
             Self::Failed(reason) => write!(f, "could not signal the process: {reason}"),
         }
     }
