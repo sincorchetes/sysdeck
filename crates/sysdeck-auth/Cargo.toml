@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }

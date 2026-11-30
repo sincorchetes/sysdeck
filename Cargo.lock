@@ -1883,6 +1883,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-auth"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-bluetooth"
 version = "0.1.0"
 dependencies = [
