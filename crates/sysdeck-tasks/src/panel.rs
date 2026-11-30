@@ -17,6 +17,7 @@ use crate::{
     escalate::{Escalator, ViaService},
     history::History,
     job,
+    nice::{KernelNice, NiceSetter},
     procs::ProcessView,
     scope::{Command, ScopeReport},
     signals::{Kernel, Outcome, SignalSender},
@@ -63,6 +64,8 @@ pub struct TasksPanel {
     pub(crate) sender: Box<dyn SignalSender>,
     /// Who sends what the kernel refused: the signals service, except in the tests.
     pub(crate) escalator: Box<dyn Escalator>,
+    /// How nicenesses are changed: through the kernel, except in the tests.
+    pub(crate) nice_setter: Box<dyn NiceSetter>,
 }
 
 impl Default for TasksPanel {
@@ -84,6 +87,7 @@ impl TasksPanel {
             commands: None,
             sender: Box::new(Kernel),
             escalator: Box::new(ViaService),
+            nice_setter: Box::new(KernelNice),
         }
     }
 
@@ -171,7 +175,7 @@ impl PanelView for TasksPanel {
     fn help(&self) -> Cow<'static, str> {
         if self.processes.editing {
             t!("help_filter")
-        } else if self.processes.menu.is_some() {
+        } else if self.processes.menu_open() {
             t!("help_signal")
         } else if self.processes.detail.is_some() {
             t!("help_detail")
@@ -183,7 +187,7 @@ impl PanelView for TasksPanel {
     /// The filter takes typed text, and the detail and the signal menu take the back
     /// keys (`Esc`, `h`, `q`) for themselves, so the shell must not act on them.
     fn captures_text(&self) -> bool {
-        self.processes.editing || self.processes.menu.is_some() || self.processes.detail.is_some()
+        self.processes.editing || self.processes.menu_open() || self.processes.detail.is_some()
     }
 
     /// Sampling starts when the panel is first shown, not at startup.
@@ -211,7 +215,7 @@ impl PanelView for TasksPanel {
             self.edit_filter(code);
             return vec![];
         }
-        if self.processes.menu.is_some() {
+        if self.processes.menu_open() {
             return self.menu_key(code);
         }
         if self.processes.detail.is_some() {
@@ -271,6 +275,8 @@ mod detail_tests;
 mod escalate_tests;
 #[cfg(test)]
 mod filter_tests;
+#[cfg(test)]
+mod nice_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]

@@ -7,15 +7,16 @@ use sysdeck_panel::Job;
 
 use super::TasksPanel;
 use crate::{
+    menu::Key,
+    nice::NiceOutcome,
     scope::{Command, ScopeReport},
-    signal_menu::Key,
     signals::Outcome,
 };
 
 impl TasksPanel {
     /// A key in the process view while neither the filter nor a detail has the keyboard.
     pub(super) fn process_key(&mut self, code: KeyCode) {
-        self.processes.outcome = None;
+        self.processes.forget_outcomes();
         match code {
             KeyCode::Enter => {
                 if self.processes.open_detail() {
@@ -24,6 +25,9 @@ impl TasksPanel {
             }
             KeyCode::Char('K') => {
                 self.processes.open_menu();
+            }
+            KeyCode::Char('N') => {
+                self.processes.open_nice_menu();
             }
             KeyCode::Char('a') => self.command(Command::ShowAll),
             KeyCode::Char('o') => self.command(Command::ShowOwn),
@@ -44,6 +48,7 @@ impl TasksPanel {
     /// A key while the menu of signals is open: it moves, closes, or sends.
     pub(super) fn menu_key(&mut self, code: KeyCode) -> Vec<Job> {
         let Some(menu) = &mut self.processes.menu else {
+            self.nice_menu_key(code);
             return vec![];
         };
         match menu.handle_key(code) {
@@ -75,13 +80,37 @@ impl TasksPanel {
         vec![]
     }
 
+    /// A key while the menu of nicenesses is open: it moves, closes, or changes the
+    /// niceness. The kernel answers at once, so there is no job to wait for.
+    fn nice_menu_key(&mut self, code: KeyCode) {
+        let Some(menu) = &mut self.processes.nice_menu else {
+            return;
+        };
+        match menu.handle_key(code) {
+            Key::Nothing => {}
+            Key::Close => self.processes.nice_menu = None,
+            Key::Send(nice) => {
+                let Some(menu) = self.processes.nice_menu.take() else {
+                    return;
+                };
+                let result = self.nice_setter.set(&menu.target, nice);
+                self.processes.nice_outcome = Some(NiceOutcome {
+                    target: menu.target,
+                    nice,
+                    result,
+                });
+            }
+        }
+    }
+
     /// The job reads other processes now: what the list and the detail showed is old.
     pub(super) fn change_scope(&mut self, report: ScopeReport) {
         self.processes.scope = report.scope;
         self.processes.note = report.note;
         self.processes.detail = None;
         self.processes.menu = None;
-        self.processes.outcome = None;
+        self.processes.nice_menu = None;
+        self.processes.forget_outcomes();
         self.reset_position();
     }
 

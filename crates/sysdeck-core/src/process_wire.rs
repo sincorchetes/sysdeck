@@ -22,6 +22,7 @@ pub struct ProcessDto {
     pub user: String,
     pub cpu_ticks: u64,
     pub start_ticks: u64,
+    pub nice: i32,
     pub resident_bytes: u64,
     pub unit: String,
 }
@@ -45,6 +46,7 @@ impl From<&RawProcess> for ProcessDto {
             user: process.user.clone(),
             cpu_ticks: process.cpu_ticks,
             start_ticks: process.start_ticks,
+            nice: process.nice,
             resident_bytes: process.resident_bytes,
             unit: process.unit.clone().unwrap_or_default(),
         }
@@ -63,6 +65,7 @@ impl From<ProcessDto> for RawProcess {
             user: dto.user,
             cpu_ticks: dto.cpu_ticks,
             start_ticks: dto.start_ticks,
+            nice: dto.nice,
             resident_bytes: dto.resident_bytes,
             unit: (!dto.unit.is_empty()).then_some(dto.unit),
         }
@@ -104,6 +107,7 @@ mod tests {
             user: "root".into(),
             cpu_ticks: 700,
             start_ticks: 9000,
+            nice: -5,
             resident_bytes: 4096,
             unit: Some("sshd.service".into()),
         }

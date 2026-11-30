@@ -85,6 +85,7 @@ impl ProcFsProcesses {
             user: fixed.user,
             cpu_ticks: stat.cpu_ticks,
             start_ticks: stat.start_ticks,
+            nice: stat.nice,
             resident_bytes: parse::resident_bytes(&status),
             unit: fixed.unit,
         })

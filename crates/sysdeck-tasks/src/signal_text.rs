@@ -5,7 +5,44 @@ use rust_i18n::t;
 use sysdeck_core::host::signal::{Signal, SignalError};
 use sysdeck_panel::palette;
 
-use crate::signals::Outcome;
+use crate::{
+    menu::Choice,
+    signals::{Outcome, Target},
+};
+
+impl Choice for Signal {
+    const CHOICES: &'static [Signal] = &Signal::ALL;
+
+    fn needs_confirmation(self) -> bool {
+        Signal::needs_confirmation(self)
+    }
+
+    fn label(self) -> String {
+        format!(" {:<8} {}", self.name(), description(self))
+    }
+
+    fn title(target: &Target) -> String {
+        t!("signal.title", pid = target.pid, name = target.name).into_owned()
+    }
+
+    fn question(self, target: &Target) -> String {
+        t!(
+            "signal.confirm",
+            signal = self.name(),
+            pid = target.pid,
+            name = target.name
+        )
+        .into_owned()
+    }
+
+    fn help_choose() -> String {
+        t!("signal.help_choose").into_owned()
+    }
+
+    fn help_confirm() -> String {
+        t!("signal.help_confirm").into_owned()
+    }
+}
 
 /// What the signal does, in a few words.
 pub fn description(signal: Signal) -> String {

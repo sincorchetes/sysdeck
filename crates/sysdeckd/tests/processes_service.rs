@@ -27,6 +27,7 @@ fn snapshot() -> ProcessSnapshot {
         user: user.into(),
         cpu_ticks: u64::from(pid) * 10,
         start_ticks: 500,
+        nice: 0,
         resident_bytes: 4096,
         unit: unit.map(str::to_owned),
     };

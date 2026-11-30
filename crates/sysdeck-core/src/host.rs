@@ -7,6 +7,7 @@
 
 mod cpu;
 mod parse;
+pub mod priority;
 mod proc;
 pub mod process;
 pub mod signal;
