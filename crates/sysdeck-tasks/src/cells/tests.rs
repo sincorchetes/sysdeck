@@ -39,6 +39,7 @@ fn a_row_lists_the_six_columns_in_order() {
         tasks: Some(3),
         io_read_bytes: Some(1024),
         io_write_bytes: None,
+        ..UnitUsage::default()
     };
     assert_eq!(
         row(&u),

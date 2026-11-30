@@ -3,7 +3,7 @@ use sysdeck_core::host::process::{ProcessUsage, RawProcess};
 use tokio::sync::mpsc;
 
 use super::*;
-use crate::scope::{Scope, ScopeNote};
+use crate::scope::{Scope, ScopeNote, ScopeReport};
 
 fn usage(pid: u32) -> ProcessUsage {
     ProcessUsage {

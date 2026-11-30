@@ -13,7 +13,7 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, cpu_graph, detail_draw, menu_draw, meters,
+    cells, cgroup_draw, cpu_graph, detail_draw, menu_draw, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
@@ -57,6 +57,13 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
                 proc_draw::body(&panel.processes, width),
             )
         }
+        View::Cgroups => {
+            let width = name_width(area.width);
+            (
+                cgroup_draw::head(&panel.cgroups, width),
+                cgroup_draw::body(&panel.cgroups, width),
+            )
+        }
     };
     // The sort line and the column names, plus a line when there is something to warn of.
     let head_height = head_lines.len().max(MIN_HEAD_LINES) as u16;
@@ -67,8 +74,12 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
         Constraint::Min(0),
     ])
     .areas(area);
-    if panel.view == View::Processes {
-        let selected = panel.processes.selected_index(lines.len());
+    let selected = match panel.view {
+        View::Services => None,
+        View::Processes => Some(panel.processes.selected_index(lines.len())),
+        View::Cgroups => Some(panel.cgroups.selected_index(lines.len())),
+    };
+    if let Some(selected) = selected {
         panel.scroll.reveal(selected, usize::from(content.height));
     }
     frame.render_widget(Paragraph::new(graph_lines), graph);
@@ -110,7 +121,7 @@ fn body(usage: &Load<Vec<UnitUsage>>, width: usize) -> Vec<Line<'static>> {
     }
 }
 
-fn sort_label(key: SortKey) -> String {
+pub(crate) fn sort_label(key: SortKey) -> String {
     match key {
         SortKey::Cpu => t!("sort.cpu").into_owned(),
         SortKey::Memory => t!("sort.memory").into_owned(),

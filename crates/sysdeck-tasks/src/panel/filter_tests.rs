@@ -1,4 +1,4 @@
-use sysdeck_core::host::process::RawProcess;
+use sysdeck_core::host::process::{ProcessUsage, RawProcess};
 
 use super::*;
 use crate::procs::ProcSort;

@@ -1,6 +1,6 @@
 _version: 1
 title: Tareas
-help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · N: prioridad · a: todos los procesos · o: solo los míos · t: árbol · /: filtrar · s: ordenar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · N: prioridad · a: todos los procesos · o: solo los míos · t: árbol · c: cgroups · /: filtrar · s: ordenar · h: volver · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -20,12 +20,20 @@ sort:
   name: nombre
 col:
   name: SERVICIO
+  cgroup: UNIDAD
   cpu: CPU
   memory: MEMORIA
   tasks: TAREAS
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
+help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/desplegar · s: ordenar · Tab/c: servicios · h: volver · q: salir"
+cgroup_loading: Cargando cgroups…
+cgroup_error: "No se pudieron leer los cgroups: %{reason}"
+cgroup_empty: No hay cgroups.
+cgroup_summary: "%{total} cgroups"
+cgroup_note:
+  no_session: "No se pudo leer el systemd de tu sesión, así que el árbol termina en tu gestor de usuario."
 proc_loading: Cargando procesos…
 proc_error: "No se pudieron leer los procesos: %{reason}"
 proc_empty: No hay procesos.

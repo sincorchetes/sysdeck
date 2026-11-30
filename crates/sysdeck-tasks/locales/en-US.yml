@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · c: cgroups · /: filter · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -20,12 +20,20 @@ sort:
   name: name
 col:
   name: SERVICE
+  cgroup: UNIT
   cpu: CPU
   memory: MEMORY
   tasks: TASKS
   read: IO READ
   write: IO WRITE
 tree: Tree
+help_cgroups: " j/k PgUp/PgDn: move · Enter: fold/unfold · s: sort · Tab/c: services · h: back · q: quit"
+cgroup_loading: Loading cgroups…
+cgroup_error: "Could not read the cgroups: %{reason}"
+cgroup_empty: No cgroups.
+cgroup_summary: "%{total} cgroups"
+cgroup_note:
+  no_session: "Your session's systemd could not be read, so the tree stops at your user manager."
 proc_loading: Loading processes…
 proc_error: "Could not read the processes: %{reason}"
 proc_empty: No processes.

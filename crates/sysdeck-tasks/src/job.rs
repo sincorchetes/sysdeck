@@ -11,6 +11,7 @@ use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::Connection;
 
+pub use crate::cgroup_job::{CgroupReading, cgroup_job, watch_cgroups};
 pub use crate::scope_job::{DbusMachine, Machine, watch_processes};
 use crate::{ID, Message, scope::Command};
 

@@ -7,7 +7,11 @@ use sysdeck_core::host::{
 };
 
 use super::*;
-use crate::{nice::NiceOutcome, scope::Scope, signals::Target};
+use crate::{
+    nice::NiceOutcome,
+    scope::{Scope, ScopeReport},
+    signals::Target,
+};
 
 type Changed = Arc<Mutex<Vec<(Target, Nice)>>>;
 

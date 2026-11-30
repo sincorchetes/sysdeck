@@ -10,6 +10,9 @@ use std::{
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct UnitUsage {
     pub name: String,
+    /// The unit's cgroup, such as `/system.slice/sshd.service`; empty when systemd does
+    /// not say. A cgroup lies inside its parent's, which is how the tree is built.
+    pub cgroup: String,
     pub cpu_nsec: Option<u64>,
     /// CPU use since the previous sample, where 100 is one full core. Filled by
     /// [`CpuSampler`]; `None` until a second sample exists.
@@ -39,7 +42,7 @@ impl CpuSampler {
             .as_ref()
             .map_or(Duration::ZERO, |(at, _)| now.saturating_duration_since(*at));
         for unit in units.iter_mut() {
-            let before = self.last.as_ref().and_then(|(_, m)| m.get(&unit.name));
+            let before = self.last.as_ref().and_then(|(_, m)| m.get(identity(unit)));
             unit.cpu_percent = match (unit.cpu_nsec, before) {
                 (Some(cur), Some(&prev)) if !elapsed.is_zero() => {
                     Some(cur.saturating_sub(prev) as f64 / elapsed.as_nanos() as f64 * 100.0)
@@ -49,9 +52,19 @@ impl CpuSampler {
         }
         let totals = units
             .iter()
-            .filter_map(|u| Some((u.name.clone(), u.cpu_nsec?)))
+            .filter_map(|u| Some((identity(u).to_owned(), u.cpu_nsec?)))
             .collect();
         self.last = Some((now, totals));
+    }
+}
+
+/// What tells one unit from another: the cgroup, since the user's systemd and the
+/// system's both have a `dbus.service`; the name when there is none.
+fn identity(unit: &UnitUsage) -> &str {
+    if unit.cgroup.is_empty() {
+        &unit.name
+    } else {
+        &unit.cgroup
     }
 }
 
@@ -109,6 +122,30 @@ mod tests {
         let mut units = [unit("a.service", Some(100))];
         sampler.fill(&mut units, t0 + Duration::from_secs(1));
         assert_eq!(units[0].cpu_percent, Some(0.0));
+    }
+
+    #[test]
+    fn units_with_the_same_name_in_different_cgroups_are_told_apart() {
+        let in_cgroup = |cgroup: &str, cpu: u64| UnitUsage {
+            cgroup: cgroup.into(),
+            ..unit("dbus.service", Some(cpu))
+        };
+        let t0 = Instant::now();
+        let mut sampler = CpuSampler::default();
+        sampler.fill(
+            &mut [
+                in_cgroup("/system.slice/dbus.service", 0),
+                in_cgroup("/user.slice/dbus.service", 5_000_000_000),
+            ],
+            t0,
+        );
+        let mut units = [
+            in_cgroup("/system.slice/dbus.service", 1_000_000_000),
+            in_cgroup("/user.slice/dbus.service", 5_500_000_000),
+        ];
+        sampler.fill(&mut units, t0 + Duration::from_secs(1));
+        assert_eq!(units[0].cpu_percent, Some(100.0));
+        assert_eq!(units[1].cpu_percent, Some(50.0));
     }
 
     #[test]
