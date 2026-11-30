@@ -1,13 +1,15 @@
 # NixOS module for sysdeck
 
 `package.nix` builds the programs from this repository: `sysdeck` (the terminal
-dashboard), `sysdeckd` and `sysdeck-signalsd` (the system services). `module.nix` has
-three independent options:
+dashboard), `sysdeckd`, `sysdeck-signalsd` and `sysdeck-priorityd` (the system
+services). `module.nix` has four independent options:
 
 - `services.sysdeckd.enable`: runs `sysdeckd` as a D-Bus-activated system service
   with least privilege.
 - `services.sysdeckd.signals.enable`: runs `sysdeck-signalsd`, which sends signals to
   the processes of other users (see below). Off by default.
+- `services.sysdeckd.priority.enable`: runs `sysdeck-priorityd`, which changes the
+  niceness of the processes of other users, or lowers it (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
 
 They are separate on purpose: the dashboard works without the service (it only
@@ -58,6 +60,17 @@ With `services.sysdeckd.signals.enable`:
 - The polkit action `org.sysdeck.processes.signal`, `auth_admin` (the password is
   asked **every time**, never remembered). Every request, refused ones too, is written
   to the journal: `journalctl -u sysdeck-signalsd`.
+
+With `services.sysdeckd.priority.enable`:
+
+- The `sysdeck-priority` system user and group.
+- The D-Bus policy and activation file for `org.sysdeck.Priority1`.
+- `sysdeck-priorityd.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-priority`
+  with **only `CAP_SYS_NICE`** (it lets the service set the niceness of any process; no
+  other sysdeck service has it), no network and the same sandbox as `sysdeckd`.
+- The polkit action `org.sysdeck.processes.set-priority`, `auth_admin` (the password
+  is asked **every time**). Every request, refused ones too, is written to the
+  journal: `journalctl -u sysdeck-priorityd`.
 
 **Who may do what is polkit's to decide.** The D-Bus policy lets every local user
 reach the service, and each method asks polkit first. Reading the firewall rules needs

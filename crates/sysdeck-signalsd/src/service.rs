@@ -1,15 +1,14 @@
 //! The `org.sysdeck.Signals1` D-Bus object.
 
-use std::fs;
-
+use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_core::{
     host::signal::{Signal, SignalError},
     wire::ACTION_PROCESSES_SIGNAL,
 };
-use zbus::{Connection, fdo, interface, message::Header, names::BusName};
+use zbus::{Connection, fdo, interface, message::Header};
 
-use crate::{journal::Journal, signaller::Signaller};
+use crate::signaller::Signaller;
 
 pub struct SignalsService<S, A, J> {
     signaller: S,
@@ -53,9 +52,7 @@ where
         let result = self
             .attempt(pid, start_ticks, signal, interactive, &header)
             .await;
-        let uid = caller_uid(connection, &header).await;
-        let line = record(uid, signal, pid, &comm_of(pid), &result);
-        self.journal.note(&line);
+        note_request(&self.journal, connection, &header, signal, pid, &result).await;
         result
     }
 }
@@ -92,15 +89,6 @@ impl<S: Signaller, A: Authorizer, J> SignalsService<S, A, J> {
     }
 }
 
-/// The user id of whoever called, if the bus can tell.
-async fn caller_uid(connection: &Connection, header: &Header<'_>) -> Option<u32> {
-    let sender = header.sender()?.clone();
-    let bus = fdo::DBusProxy::new(connection).await.ok()?;
-    bus.get_connection_unix_user(BusName::Unique(sender))
-        .await
-        .ok()
-}
-
 /// A process that is gone is the D-Bus "unknown process id"; a refused target (process 1)
 /// is an invalid argument; the rest is a plain failure.
 fn to_dbus_error(error: SignalError) -> fdo::Error {
@@ -112,35 +100,6 @@ fn to_dbus_error(error: SignalError) -> fdo::Error {
             fdo::Error::Failed(message)
         }
     }
-}
-
-/// The line for the journal. The signal name comes from the caller, so it is quoted and
-/// escaped: it cannot start a line of its own.
-fn record(
-    uid: Option<u32>,
-    signal: &str,
-    pid: u32,
-    comm: &str,
-    result: &fdo::Result<()>,
-) -> String {
-    let who = uid.map_or_else(|| "unknown".to_owned(), |uid| uid.to_string());
-    let outcome = match result {
-        Ok(()) => "sent".to_owned(),
-        Err(error) => format!("refused: {error}"),
-    };
-    format!("uid {who} asked {signal:?} for pid {pid} ({comm}): {outcome}")
-}
-
-/// The name of the process, for the journal; `?` if it cannot be read.
-fn comm_of(pid: u32) -> String {
-    fs::read_to_string(format!("/proc/{pid}/comm"))
-        .map(|text| clean(&text))
-        .unwrap_or_else(|_| "?".to_owned())
-}
-
-/// The text without line breaks or other control characters.
-fn clean(text: &str) -> String {
-    text.chars().filter(|c| !c.is_control()).collect()
 }
 
 #[cfg(test)]

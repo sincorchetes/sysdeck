@@ -3,7 +3,7 @@
 use zbus::Connection;
 
 use crate::{
-    host::{process::ProcessSnapshot, signal::Signal},
+    host::{priority::Nice, process::ProcessSnapshot, signal::Signal},
     netfilter::Rule,
     process_wire::SnapshotDto,
     wire::RuleDto,
@@ -40,6 +40,39 @@ trait Processes {
 trait Signals {
     fn send(&self, pid: u32, start_ticks: u64, signal: &str, interactive: bool)
     -> zbus::Result<()>;
+}
+
+// Same as above: the literals must match `wire::{PRIORITY_NAME, PRIORITY_PATH,
+// PRIORITY_INTERFACE}`. Another service again, with its own bus name.
+#[zbus::proxy(
+    interface = "org.sysdeck.Priority1",
+    default_service = "org.sysdeck.Priority1",
+    default_path = "/org/sysdeck/Priority1"
+)]
+trait Priority {
+    fn set_nice(
+        &self,
+        pid: u32,
+        start_ticks: u64,
+        nice: i32,
+        interactive: bool,
+    ) -> zbus::Result<()>;
+}
+
+/// Asks the priority service to give the process `pid` that started at `start_ticks` the
+/// niceness `nice`, if it still is that process. `interactive` lets the service ask the
+/// user to authenticate.
+pub async fn set_priority(
+    conn: &Connection,
+    pid: u32,
+    start_ticks: u64,
+    nice: Nice,
+    interactive: bool,
+) -> zbus::Result<()> {
+    PriorityProxy::new(conn)
+        .await?
+        .set_nice(pid, start_ticks, nice.value(), interactive)
+        .await
 }
 
 /// Asks the signals service to send `signal` to the process `pid` that started at

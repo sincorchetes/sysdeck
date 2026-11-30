@@ -46,4 +46,18 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-signals</annotate>
   </action>
+
+  <!-- Raising the priority of a process, or changing one of another user, can starve
+       the rest of the machine, so the password is asked every time too. The owner is the
+       service that does it, which has a user of its own. -->
+  <action id="org.sysdeck.processes.set-priority">
+    <description>Change the priority of a process</description>
+    <message>Authentication is required to change the priority of a process</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-priority</annotate>
+  </action>
 </policyconfig>
