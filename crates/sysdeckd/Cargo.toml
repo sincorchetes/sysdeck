@@ -13,5 +13,6 @@ zbus.workspace = true
 
 [dev-dependencies]
 nix = "0.31"
+sysdeck-authz = { workspace = true, features = ["testing"] }
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["time"] }

@@ -2,29 +2,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use sysdeck_authz::{AuthError, Authorizer, require};
+use sysdeck_authz::{AuthError, require, testing::Scripted};
 use sysdeck_testutil::PrivateBus;
 use zbus::{Connection, fdo, interface, message::Header};
 
 const NAME: &str = "org.example.Guarded";
 const PATH: &str = "/org/example/Guarded";
 const ACTION: &str = "org.example.act";
-
-/// An authorizer with a fixed answer that remembers what it was asked.
-struct Scripted {
-    answer: Result<(), AuthError>,
-    asked: Arc<Mutex<Vec<(String, String, bool)>>>,
-}
-
-impl Authorizer for Scripted {
-    async fn check(&self, caller: &str, action: &str, interactive: bool) -> Result<(), AuthError> {
-        self.asked
-            .lock()
-            .unwrap()
-            .push((caller.into(), action.into(), interactive));
-        self.answer.clone()
-    }
-}
 
 /// A service with one method that does something only when it is authorized.
 struct Guarded {
@@ -52,13 +36,11 @@ struct Rig {
 impl Rig {
     async fn start(answer: Result<(), AuthError>) -> Self {
         let bus = PrivateBus::start();
-        let asked = Arc::new(Mutex::new(vec![]));
+        let authorizer = Scripted::new(answer);
+        let asked = authorizer.asked.clone();
         let done = Arc::new(Mutex::new(0));
         let guarded = Guarded {
-            authorizer: Scripted {
-                answer,
-                asked: asked.clone(),
-            },
+            authorizer,
             done: done.clone(),
         };
         let server = bus

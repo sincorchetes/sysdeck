@@ -4,9 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Authorizers for tests; the services turn it on in their dev-dependencies.
+testing = []
+
 [dependencies]
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-authz = { workspace = true, features = ["testing"] }
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

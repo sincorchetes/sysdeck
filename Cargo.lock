@@ -1898,6 +1898,7 @@ dependencies = [
 name = "sysdeck-authz"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-authz",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -1957,6 +1958,17 @@ dependencies = [
  "rust-i18n",
  "sysdeck-testutil",
  "tokio",
+]
+
+[[package]]
+name = "sysdeck-signalsd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]

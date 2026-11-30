@@ -95,6 +95,19 @@ pub enum SignalError {
     Failed(String),
 }
 
+impl std::fmt::Display for SignalError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Gone => f.write_str("the process is gone"),
+            Self::NotPermitted => f.write_str("not permitted to signal the process"),
+            Self::Protected => f.write_str("process 1 is never signalled"),
+            Self::Failed(reason) => write!(f, "could not signal the process: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for SignalError {}
+
 /// Sends `signal` to the process `pid` that started at `start_ticks` (as `/proc` counts
 /// it), if it is still that process.
 pub fn send(pid: u32, start_ticks: u64, signal: Signal) -> Result<(), SignalError> {
