@@ -1,23 +1,26 @@
 //! The lines of the cgroup tree: the sort line, the column names and one row per cgroup
 //! or process, indented by how deep it sits.
+//!
+//! Next to the CPU of a cgroup goes its trend over the last minutes, and next to its
+//! memory the limit it has, colored when the memory gets close to it.
 
 use ratatui::{
-    style::{Modifier, Style},
-    text::Line,
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
 };
 use rust_i18n::t;
-use sysdeck_core::host::process::ProcessUsage;
+use sysdeck_core::{host::process::ProcessUsage, usage::UnitUsage};
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells::{self, Cells},
+    cells,
     cgroups::{self, CgroupView, Item, Row},
     draw::sort_label,
     nice_text,
     proc_draw::{scope_label, scope_note_text},
     procs::ProcessView,
     signal_text::outcome_line,
-    table, unit_text,
+    sparkline, table, unit_text,
 };
 
 /// Spaces added to the name for each level the row sits down.
@@ -25,6 +28,28 @@ const INDENT: usize = 2;
 const FOLDED: &str = "▸ ";
 const UNFOLDED: &str = "▾ ";
 const LEAF: &str = "  ";
+
+/// Bars in the trend, and readings to each: at one every three seconds, sixteen bars of
+/// ten readings show the last eight minutes.
+const TREND_WIDTH: usize = 16;
+const TREND_BUCKET: usize = 10;
+
+/// Widths of the columns after the name: CPU, trend, memory, limit, tasks, I/O read, I/O
+/// write.
+const WIDTHS: [usize; 7] = [7, TREND_WIDTH, 10, 10, 6, 10, 10];
+const TREND: usize = 2;
+const MEMORY: usize = 3;
+const LIMIT: usize = 4;
+
+/// From this much of its limit a unit's memory is worth a look, and from this it is about
+/// to hit it.
+const CLOSE: f64 = 0.8;
+const AT_THE_LIMIT: f64 = 0.95;
+
+/// Width left for the name in a tree `total` columns wide.
+pub fn name_width(total: u16) -> usize {
+    table::name_width_for(total, &WIDTHS)
+}
 
 /// The lines above the table: the sort line, what is said about the processes and the
 /// user's systemd, and the column names once there is something to name them for.
@@ -59,7 +84,7 @@ pub fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Lin
         }
         if !reading.units.is_empty() {
             lines.push(Line::styled(
-                table::line(width, &header()),
+                table::columns(width, &header(), &WIDTHS).concat(),
                 Style::new()
                     .fg(palette::ACCENT)
                     .add_modifier(Modifier::BOLD),
@@ -116,11 +141,21 @@ pub fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<
     }
 }
 
-/// The column names: the same as the services', but the first one is not a service.
-fn header() -> Cells {
-    let mut names = cells::header();
-    names[0] = t!("col.cgroup").into_owned();
-    names
+/// The column names: the services', with a trend and a limit among them, and the first
+/// one not a service.
+fn header() -> Vec<String> {
+    let names = cells::header();
+    [
+        t!("col.cgroup").into_owned(),
+        names[1].clone(),
+        t!("col.trend").into_owned(),
+        names[2].clone(),
+        t!("col.limit").into_owned(),
+        names[3].clone(),
+        names[4].clone(),
+        names[5].clone(),
+    ]
+    .to_vec()
 }
 
 /// One row as a line: a cgroup in the normal color, a process muted.
@@ -133,24 +168,81 @@ fn row_line(view: &CgroupView, row: &Row, width: usize) -> Line<'static> {
                 (true, true) => FOLDED,
                 (true, false) => UNFOLDED,
             };
-            let mut cells = cells::row(unit);
-            cells[0] = format!("{indent}{marker}{}", unit.name);
-            Line::from(table::line(width, &cells))
+            let name = format!("{indent}{marker}{}", unit.name);
+            let cells = unit_cells(view, unit, name);
+            let close = proximity(unit.memory_bytes, memory_limit(unit));
+            let columns = table::columns(width, &cells, &WIDTHS);
+            Line::from(
+                columns
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, text)| Span::styled(text, style_of(at, close)))
+                    .collect::<Vec<_>>(),
+            )
         }
         Item::Process(usage) => {
             let process = &usage.process;
+            let name = format!("{indent}{LEAF}{} {}", process.pid, process.name);
             let cells = [
-                format!("{indent}{LEAF}{} {}", process.pid, process.name),
+                name,
                 cells::percent(usage.cpu_percent),
+                String::new(),
                 cells::bytes(Some(process.resident_bytes)),
+                cells::bytes(None),
                 cells::count(Some(u64::from(process.threads))),
                 cells::bytes(None),
                 cells::bytes(None),
             ];
-            Line::styled(table::line(width, &cells), Style::new().fg(palette::MUTED))
+            let text = table::columns(width, &cells, &WIDTHS).concat();
+            Line::styled(text, Style::new().fg(palette::MUTED))
         }
+    }
+}
+
+/// The cells of a cgroup: its numbers, with its trend and its limit among them.
+fn unit_cells(view: &CgroupView, unit: &UnitUsage, name: String) -> [String; 8] {
+    let numbers = cells::row(unit);
+    let trend = sparkline::draw(view.trends.of(unit), TREND_WIDTH, TREND_BUCKET);
+    let [_, cpu, memory, tasks, read, write] = numbers;
+    [
+        name,
+        cpu,
+        trend,
+        memory,
+        cells::bytes(memory_limit(unit)),
+        tasks,
+        read,
+        write,
+    ]
+}
+
+/// The memory a unit is held to: the hard limit if it has one, else the soft one.
+fn memory_limit(unit: &UnitUsage) -> Option<u64> {
+    unit.limits.memory_max.or(unit.limits.memory_high)
+}
+
+/// The color the memory and the limit take as the memory nears the limit; none while it
+/// is far from it, or when there is no limit.
+fn proximity(used: Option<u64>, limit: Option<u64>) -> Option<Color> {
+    let ratio = used? as f64 / limit?.max(1) as f64;
+    match ratio {
+        r if r >= AT_THE_LIMIT => Some(palette::BAD),
+        r if r >= CLOSE => Some(palette::WARN),
+        _ => None,
+    }
+}
+
+/// The style of column `at` of a cgroup row.
+fn style_of(at: usize, close: Option<Color>) -> Style {
+    match (at, close) {
+        (TREND, _) => Style::new().fg(palette::ACCENT),
+        (MEMORY | LIMIT, Some(color)) => Style::new().fg(color),
+        _ => Style::new(),
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod columns_tests;

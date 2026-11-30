@@ -2,7 +2,10 @@
 
 use std::{fs, path::PathBuf};
 
-use super::{HostSnapshot, HostSource, parse};
+use super::{
+    HostSnapshot, HostSource, parse,
+    pressure::{self, Pressure, Stall},
+};
 
 pub struct ProcHost {
     root: PathBuf,
@@ -23,6 +26,19 @@ impl ProcHost {
         let path = self.root.join(name);
         fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
     }
+
+    /// The pressure on one resource. A kernel without PSI has no such file, or refuses to
+    /// read it, and that is not an error: the meters simply have nothing to say. A file
+    /// that is there and cannot be understood is one.
+    fn pressure_of(&self, resource: &str) -> Result<Option<Stall>, String> {
+        let path = self.root.join("pressure").join(resource);
+        match fs::read_to_string(&path) {
+            Ok(text) => pressure::parse(&text)
+                .map(Some)
+                .map_err(|e| format!("{}: {e}", path.display())),
+            Err(_) => Ok(None),
+        }
+    }
 }
 
 impl Default for ProcHost {
@@ -38,6 +54,11 @@ impl HostSource for ProcHost {
             memory: parse::meminfo(&self.read("meminfo")?)?,
             load: parse::loadavg(&self.read("loadavg")?)?,
             uptime: parse::uptime(&self.read("uptime")?)?,
+            pressure: Pressure {
+                cpu: self.pressure_of("cpu")?,
+                memory: self.pressure_of("memory")?,
+                io: self.pressure_of("io")?,
+            },
         })
     }
 }

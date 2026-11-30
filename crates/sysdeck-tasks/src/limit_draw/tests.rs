@@ -133,3 +133,19 @@ fn a_small_area_does_not_panic() {
         render(&typed("mem 2G"), width, height);
     }
 }
+
+#[test]
+fn the_current_values_line_up_in_one_column() {
+    let lines = lines(&prompt());
+
+    let columns: Vec<usize> = lines
+        .iter()
+        .take(5)
+        .map(|line| {
+            let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+            text.chars().position(|c| c == '[').expect("a value")
+        })
+        .collect();
+
+    assert!(columns.windows(2).all(|w| w[0] == w[1]), "{columns:?}");
+}

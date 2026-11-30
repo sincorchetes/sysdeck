@@ -21,6 +21,8 @@ sort:
 col:
   name: SERVICE
   cgroup: UNIT
+  trend: CPU 8 MIN
+  limit: LIMIT
   cpu: CPU
   memory: MEMORY
   tasks: TASKS
@@ -172,3 +174,9 @@ limit_prompt:
     missing: "%{kind} needs a value"
     bad: "\"%{text}\" is not a value for that limit"
     range: "That is out of range for %{kind}"
+pressure:
+  title: Pressure (10 s)
+  cpu: cpu
+  memory: mem
+  io: io
+  hint: "stalled: some (all)"

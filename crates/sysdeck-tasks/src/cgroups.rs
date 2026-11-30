@@ -17,6 +17,7 @@ use crate::{
     cgroup_procs::{is_placeable, order_processes},
     limit_prompt::LimitPrompt,
     sort::{self, SortKey},
+    trends::Trends,
     unit_action::{UnitMenu, UnitOutcome},
 };
 
@@ -35,6 +36,8 @@ pub struct CgroupView {
     pub menu: Option<UnitMenu>,
     /// The prompt for a limit on a unit, while it is open.
     pub limit: Option<LimitPrompt>,
+    /// The CPU each cgroup had at the readings so far.
+    pub trends: Trends,
     /// What came of the last action on a unit, until the next key.
     pub outcome: Option<UnitOutcome>,
 }
@@ -49,6 +52,7 @@ impl Default for CgroupView {
             show_processes: true,
             menu: None,
             limit: None,
+            trends: Trends::default(),
             outcome: None,
         }
     }
@@ -137,7 +141,10 @@ impl CgroupView {
     /// Takes a new reading, keeping what is folded.
     pub fn receive(&mut self, result: Result<CgroupReading, String>) {
         self.list = match result {
-            Ok(reading) => Load::Ready(reading),
+            Ok(reading) => {
+                self.trends.remember(&reading);
+                Load::Ready(reading)
+            }
             Err(reason) => Load::Failed(reason),
         };
     }
