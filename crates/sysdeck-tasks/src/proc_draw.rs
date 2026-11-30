@@ -12,6 +12,7 @@ use sysdeck_panel::{Load, human_bytes, palette};
 use crate::{
     procs::{self, ProcSort, ProcessView, Row},
     scope::{Scope, ScopeNote},
+    signal_text::outcome_line,
     table::fit,
 };
 
@@ -54,6 +55,9 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
             scope_note_text(reason),
             Style::new().fg(palette::WARN),
         ));
+    }
+    if let Some(outcome) = &view.outcome {
+        lines.push(outcome_line(outcome));
     }
     if matches!(&view.list, Load::Ready(list) if !list.is_empty()) {
         lines.push(Line::styled(

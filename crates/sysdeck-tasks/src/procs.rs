@@ -12,6 +12,8 @@ use sysdeck_panel::{Load, PAGE};
 use crate::{
     detail::Detail,
     scope::{Scope, ScopeNote},
+    signal_menu::SignalMenu,
+    signals::{Outcome, Target},
 };
 
 /// What the process list is sorted by. Biggest first, except `Pid` and `Name`, which
@@ -58,6 +60,10 @@ pub struct ProcessView {
     pub scope: Scope,
     /// Why the list is not every process, after asking for them.
     pub note: Option<ScopeNote>,
+    /// The menu of signals, while it is open.
+    pub menu: Option<SignalMenu>,
+    /// What came of the last signal, until the next key.
+    pub outcome: Option<Outcome>,
 }
 
 impl Default for ProcessView {
@@ -72,6 +78,8 @@ impl Default for ProcessView {
             detail: None,
             scope: Scope::default(),
             note: None,
+            menu: None,
+            outcome: None,
         }
     }
 }
@@ -113,6 +121,18 @@ impl ProcessView {
             .map(|row| Detail::open(row.usage));
         self.detail = opened;
         self.detail.is_some()
+    }
+
+    /// Opens the menu of signals for the highlighted process. `false` when there is none.
+    pub fn open_menu(&mut self) -> bool {
+        let rows = self.rows();
+        let target = rows.get(self.selected_index(rows.len())).map(|row| Target {
+            pid: row.usage.process.pid,
+            start_ticks: row.usage.process.start_ticks,
+            name: row.usage.process.name.clone(),
+        });
+        self.menu = target.map(SignalMenu::new);
+        self.menu.is_some()
     }
 
     /// Takes a new reading, feeding the open detail with it.

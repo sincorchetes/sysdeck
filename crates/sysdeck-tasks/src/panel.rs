@@ -18,6 +18,7 @@ use crate::{
     job,
     procs::ProcessView,
     scope::{Command, ScopeReport},
+    signals::{Kernel, SignalSender},
     sort::{self, SortKey},
 };
 
@@ -55,6 +56,8 @@ pub struct TasksPanel {
     pub(crate) scroll: Scroll,
     /// Where the keys that switch the processes shown go; set when the job starts.
     pub(crate) commands: Option<mpsc::Sender<Command>>,
+    /// How signals are sent: through the kernel, except in the tests.
+    pub(crate) sender: Box<dyn SignalSender>,
 }
 
 impl Default for TasksPanel {
@@ -74,6 +77,7 @@ impl TasksPanel {
             view: View::default(),
             scroll: Scroll::default(),
             commands: None,
+            sender: Box::new(Kernel),
         }
     }
 
@@ -161,6 +165,8 @@ impl PanelView for TasksPanel {
     fn help(&self) -> Cow<'static, str> {
         if self.processes.editing {
             t!("help_filter")
+        } else if self.processes.menu.is_some() {
+            t!("help_signal")
         } else if self.processes.detail.is_some() {
             t!("help_detail")
         } else {
@@ -168,10 +174,10 @@ impl PanelView for TasksPanel {
         }
     }
 
-    /// The filter takes typed text and the detail takes the back keys (`Esc`, `h`, `q`)
-    /// for itself, so the shell must not act on them.
+    /// The filter takes typed text, and the detail and the signal menu take the back
+    /// keys (`Esc`, `h`, `q`) for themselves, so the shell must not act on them.
     fn captures_text(&self) -> bool {
-        self.processes.editing || self.processes.detail.is_some()
+        self.processes.editing || self.processes.menu.is_some() || self.processes.detail.is_some()
     }
 
     /// Sampling starts when the panel is first shown, not at startup.
@@ -197,6 +203,10 @@ impl PanelView for TasksPanel {
         }
         if self.processes.editing {
             self.edit_filter(code);
+            return vec![];
+        }
+        if self.processes.menu.is_some() {
+            self.menu_key(code);
             return vec![];
         }
         if self.processes.detail.is_some() {
@@ -257,5 +267,7 @@ mod filter_tests;
 mod process_tests;
 #[cfg(test)]
 mod scope_tests;
+#[cfg(test)]
+mod signal_tests;
 #[cfg(test)]
 mod tests;

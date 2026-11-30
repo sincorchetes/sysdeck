@@ -1,0 +1,74 @@
+//! The words of the signal menu and of what came of a signal.
+
+use ratatui::{style::Style, text::Line};
+use rust_i18n::t;
+use sysdeck_core::host::signal::{Signal, SignalError};
+use sysdeck_panel::palette;
+
+use crate::signals::Outcome;
+
+/// What the signal does, in a few words.
+pub fn description(signal: Signal) -> String {
+    match signal {
+        Signal::Term => t!("signal.term"),
+        Signal::Kill => t!("signal.kill"),
+        Signal::Hup => t!("signal.hup"),
+        Signal::Int => t!("signal.int"),
+        Signal::Quit => t!("signal.quit"),
+        Signal::Stop => t!("signal.stop"),
+        Signal::Cont => t!("signal.cont"),
+        Signal::Usr1 => t!("signal.usr1"),
+        Signal::Usr2 => t!("signal.usr2"),
+    }
+    .into_owned()
+}
+
+/// The line above the table about the last signal: green when it was sent, red when not.
+pub fn outcome_line(outcome: &Outcome) -> Line<'static> {
+    let signal = outcome.signal.name();
+    let (pid, name) = (outcome.target.pid, outcome.target.name.as_str());
+    match &outcome.result {
+        Ok(()) => Line::styled(
+            t!(
+                "signal_outcome.sent",
+                signal = signal,
+                pid = pid,
+                name = name
+            )
+            .into_owned(),
+            Style::new().fg(palette::GOOD),
+        ),
+        Err(error) => {
+            let text = match error {
+                SignalError::Gone => t!(
+                    "signal_outcome.gone",
+                    signal = signal,
+                    pid = pid,
+                    name = name
+                ),
+                SignalError::NotPermitted => {
+                    t!(
+                        "signal_outcome.not_permitted",
+                        signal = signal,
+                        pid = pid,
+                        name = name
+                    )
+                }
+                SignalError::Protected => {
+                    t!("signal_outcome.protected", signal = signal, pid = pid)
+                }
+                SignalError::Failed(reason) => t!(
+                    "signal_outcome.failed",
+                    signal = signal,
+                    pid = pid,
+                    name = name,
+                    reason = reason
+                ),
+            };
+            Line::styled(text.into_owned(), Style::new().fg(palette::BAD))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

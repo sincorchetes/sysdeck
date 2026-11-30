@@ -9,6 +9,7 @@ mod cpu;
 mod parse;
 mod proc;
 pub mod process;
+pub mod signal;
 
 use std::time::Duration;
 

@@ -13,6 +13,7 @@ crossterm = "0.29.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 ratatui = "0.30.2"
 rust-i18n = "4.2.4"
+rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
 tokio = "1.54.1"
 zbus = "6.5.0"
 

@@ -1,6 +1,6 @@
 _version: 1
 title: Tareas
-help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · a: todos los procesos · o: solo los míos · t: árbol · /: filtrar · s: ordenar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · a: todos los procesos · o: solo los míos · t: árbol · /: filtrar · s: ordenar · h: volver · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -65,3 +65,24 @@ scope_note:
   denied: "Sin autorización para ver todos los procesos. Pulsa a para intentarlo de nuevo."
   unavailable: "El servicio sysdeckd no está en marcha, así que solo se muestran tus procesos."
   failed: "No se pudieron listar todos los procesos: %{reason}"
+help_signal: " j/k: mover · Intro: elegir · Esc: cancelar"
+signal:
+  title: "Enviar una señal a %{pid} (%{name})"
+  term: pedirle que termine
+  kill: terminarlo ya, no puede negarse
+  hup: colgar (muchos programas recargan)
+  int: interrumpir, como Ctrl-C
+  quit: salir y volcar el núcleo
+  stop: pausarlo
+  cont: reanudarlo
+  usr1: señal de usuario 1
+  usr2: señal de usuario 2
+  confirm: "¿Enviar %{signal} a %{pid} (%{name})?"
+  help_choose: "Intro: elegir · Esc: cancelar"
+  help_confirm: "y/Intro: enviar · n/Esc: volver"
+signal_outcome:
+  sent: "%{signal} enviada a %{pid} (%{name})"
+  gone: "%{signal} no enviada: el proceso %{pid} (%{name}) ya no existe"
+  not_permitted: "%{signal} no enviada: %{pid} (%{name}) es de otro usuario"
+  protected: "%{signal} no enviada: el proceso %{pid} nunca recibe señales"
+  failed: "%{signal} no enviada a %{pid} (%{name}): %{reason}"
