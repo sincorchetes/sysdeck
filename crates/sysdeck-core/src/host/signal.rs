@@ -131,7 +131,7 @@ pub fn send(pid: u32, start_ticks: u64, signal: Signal) -> Result<(), SignalErro
 }
 
 /// When the process `pid` started, in the ticks `/proc/<pid>/stat` gives.
-fn started_at(pid: u32) -> Option<u64> {
+pub(super) fn started_at(pid: u32) -> Option<u64> {
     let text = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     parse::stat(&text).ok().map(|stat| stat.start_ticks)
 }

@@ -1,4 +1,4 @@
-//! Draws the menu of signals over the work area.
+//! Draws the menu of choices (signals or nicenesses) over the work area.
 
 use ratatui::{
     Frame,
@@ -7,72 +7,54 @@ use ratatui::{
     text::Line,
     widgets::{Block, BorderType, Borders, Clear, Paragraph},
 };
-use rust_i18n::t;
-use sysdeck_core::host::signal::Signal;
 use sysdeck_panel::palette;
 
-use crate::{
-    signal_menu::{SignalMenu, Step},
-    signal_text::description,
-};
+use crate::menu::{Choice, Menu, Step};
 
 const BORDER: u16 = 2;
 /// Space left between the menu and the edges of a small work area.
 const MARGIN: u16 = 2;
 
-pub fn draw(frame: &mut Frame, area: Rect, menu: &SignalMenu) {
+pub fn draw<T: Choice>(frame: &mut Frame, area: Rect, menu: &Menu<T>) {
     let lines = lines(menu);
     let wanted = lines.iter().map(|line| line.width()).max().unwrap_or(0);
     let width = u16::try_from(wanted).unwrap_or(u16::MAX) + BORDER + 1;
     let width = width.min(area.width.saturating_sub(MARGIN));
     let height = (u16::try_from(lines.len()).unwrap_or(u16::MAX) + BORDER).min(area.height);
     let place = centered(area, width, height);
-    let title = t!(
-        "signal.title",
-        pid = menu.target.pid,
-        name = menu.target.name
-    )
-    .into_owned();
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(palette::ACCENT))
-        .title(title)
+        .title(T::title(&menu.target))
         .style(Style::new().bg(palette::SURFACE).fg(palette::TEXT));
     frame.render_widget(Clear, place);
     frame.render_widget(Paragraph::new(lines).block(block), place);
 }
 
-fn lines(menu: &SignalMenu) -> Vec<Line<'static>> {
+fn lines<T: Choice>(menu: &Menu<T>) -> Vec<Line<'static>> {
     let muted = Style::new().fg(palette::MUTED);
-    let mut lines: Vec<Line<'static>> = Signal::ALL
+    let mut lines: Vec<Line<'static>> = T::CHOICES
         .iter()
         .enumerate()
-        .map(|(at, signal)| {
-            let text = format!(" {:<8} {}", signal.name(), description(*signal));
+        .map(|(at, choice)| {
             let style = if at == menu.selected {
                 Style::new().add_modifier(Modifier::REVERSED)
             } else {
                 Style::new()
             };
-            Line::styled(text, style)
+            Line::styled(choice.label(), style)
         })
         .collect();
     lines.push(Line::default());
     match menu.step {
-        Step::Choosing => lines.push(Line::styled(t!("signal.help_choose").into_owned(), muted)),
-        Step::Confirming(signal) => {
-            let question = t!(
-                "signal.confirm",
-                signal = signal.name(),
-                pid = menu.target.pid,
-                name = menu.target.name
-            );
+        Step::Choosing => lines.push(Line::styled(T::help_choose(), muted)),
+        Step::Confirming(choice) => {
             lines.push(Line::styled(
-                question.into_owned(),
+                choice.question(&menu.target),
                 Style::new().fg(palette::WARN).add_modifier(Modifier::BOLD),
             ));
-            lines.push(Line::styled(t!("signal.help_confirm").into_owned(), muted));
+            lines.push(Line::styled(T::help_confirm(), muted));
         }
     }
     lines

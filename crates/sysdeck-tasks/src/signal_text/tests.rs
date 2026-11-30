@@ -50,7 +50,7 @@ fn each_failure_says_what_happened_in_red() {
         ),
         (
             SignalError::NotPermitted,
-            "SIGKILL not sent: 42 (sshd) belongs to another user",
+            "SIGKILL not sent: 42 (sshd) belongs to another user and the signals service is not available",
         ),
         (
             SignalError::Protected,

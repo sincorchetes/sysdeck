@@ -10,17 +10,19 @@ use sysdeck_core::host::process::ProcessUsage;
 use sysdeck_panel::{Load, human_bytes, palette};
 
 use crate::{
+    nice_text,
     procs::{self, ProcSort, ProcessView, Row},
     scope::{Scope, ScopeNote},
     signal_text::outcome_line,
     table::fit,
 };
 
-/// Width of each column before the command: PID, USER, state, CPU, memory, threads, unit.
-const WIDTHS: [usize; 7] = [7, 10, 1, 6, 9, 4, 22];
-const RIGHT: [bool; 7] = [true, false, false, true, true, true, false];
+/// Width of each column before the command: PID, USER, state, niceness, CPU, memory,
+/// threads, unit.
+const WIDTHS: [usize; 8] = [7, 10, 1, 3, 6, 9, 4, 22];
+const RIGHT: [bool; 8] = [true, false, false, true, true, true, true, false];
 const STATE_COLUMN: usize = 2;
-const CPU_COLUMN: usize = 3;
+const CPU_COLUMN: usize = 4;
 const MIN_COMMAND: usize = 10;
 const INDENT: usize = 2;
 const MISSING: &str = "-";
@@ -58,6 +60,9 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
     }
     if let Some(outcome) = &view.outcome {
         lines.push(outcome_line(outcome));
+    }
+    if let Some(outcome) = &view.nice_outcome {
+        lines.push(nice_text::outcome_line(outcome));
     }
     if matches!(&view.list, Load::Ready(list) if !list.is_empty()) {
         lines.push(Line::styled(
@@ -98,6 +103,7 @@ fn header_text(width: usize) -> String {
         t!("pcol.pid"),
         t!("pcol.user"),
         t!("pcol.state"),
+        t!("pcol.nice"),
         t!("pcol.cpu"),
         t!("pcol.memory"),
         t!("pcol.threads"),
@@ -117,6 +123,7 @@ fn row_line(row: &Row, width: usize) -> Line<'static> {
         process.pid.to_string(),
         process.user.clone(),
         process.state.to_string(),
+        process.nice.to_string(),
         row.usage
             .cpu_percent
             .map_or_else(|| MISSING.to_owned(), |p| format!("{p:.1}")),
