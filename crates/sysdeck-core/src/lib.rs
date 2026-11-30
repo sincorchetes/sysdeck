@@ -5,5 +5,6 @@ pub mod dbus;
 pub mod firewall;
 pub mod host;
 pub mod netfilter;
+pub mod process_wire;
 pub mod usage;
 pub mod wire;

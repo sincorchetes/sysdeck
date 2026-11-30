@@ -32,6 +32,7 @@ trait Authority {
     ) -> zbus::Result<Answer>;
 }
 
+#[derive(Clone)]
 pub struct PolkitAuthorizer {
     conn: Connection,
 }
