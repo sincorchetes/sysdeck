@@ -137,11 +137,20 @@ fn the_rules_load_message_is_drawn_while_waiting() {
 }
 
 #[test]
-fn a_denied_read_explains_who_may_read_the_rules() {
+fn a_refused_read_says_how_to_try_again() {
     let mut panel = FirewallPanel::new();
     panel.on_open();
     deliver(&mut panel, Message::Rules(Err(RulesFailure::Denied)));
-    assert!(render_sized(&mut panel, 100, 14).contains("wheel"));
+    assert!(render_sized(&mut panel, 100, 14).contains("Press a to try again"));
+}
+
+#[test]
+fn a_read_that_needs_a_password_says_to_press_a() {
+    let mut panel = FirewallPanel::new();
+    panel.on_open();
+    let failure = RulesFailure::AuthenticationRequired;
+    deliver(&mut panel, Message::Rules(Err(failure)));
+    assert!(render_sized(&mut panel, 100, 14).contains("Press a to authenticate"));
 }
 
 #[test]

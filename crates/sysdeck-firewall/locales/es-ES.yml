@@ -1,6 +1,6 @@
 _version: 1
 title: Cortafuegos
-help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · a: autenticar · h: volver · q: salir"
 unit:
   active: activo
   reloading: recargando
@@ -20,7 +20,8 @@ firewall:
   any_interface: cualquier interfaz
   rules_loading: Cargando reglas…
   rules_empty: Sin reglas.
-  rules_denied: "Acceso denegado: solo root y el grupo wheel pueden leer las reglas."
+  rules_auth_required: "Hace falta autenticarse para leer las reglas. Pulsa a para autenticarte."
+  rules_denied: "Sin autorización para leer las reglas. Pulsa a para intentarlo de nuevo."
   rules_unavailable: "El servicio sysdeckd no está en marcha o no está instalado."
   rules_error: "No se pudieron leer las reglas: %{reason}"
   out_interface: "sale por %{name}"

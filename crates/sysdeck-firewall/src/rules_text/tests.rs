@@ -96,8 +96,16 @@ fn nothing_is_said_once_there_are_rules_to_list() {
 
 #[test]
 fn every_failure_has_its_own_message() {
+    let asked = text(&notice(&Load::Failed(RulesFailure::AuthenticationRequired)));
+    assert!(
+        asked[0].contains("Authentication is required") && asked[0].contains("Press a"),
+        "{asked:?}"
+    );
     let denied = text(&notice(&Load::Failed(RulesFailure::Denied)));
-    assert!(denied[0].contains("wheel"), "{denied:?}");
+    assert!(
+        denied[0].contains("Not authorized") && denied[0].contains("Press a"),
+        "{denied:?}"
+    );
     let missing = text(&notice(&Load::Failed(RulesFailure::Unavailable)));
     assert!(missing[0].contains("sysdeckd"), "{missing:?}");
     let other = text(&notice(&Load::Failed(RulesFailure::Other("boom".into()))));

@@ -1,6 +1,6 @@
 _version: 1
 title: Firewall
-help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · a: authenticate · h: back · q: quit"
 unit:
   active: active
   reloading: reloading
@@ -20,7 +20,8 @@ firewall:
   any_interface: any interface
   rules_loading: Loading rules…
   rules_empty: No rules.
-  rules_denied: "Access denied: only root and the wheel group can read the rules."
+  rules_auth_required: "Authentication is required to read the rules. Press a to authenticate."
+  rules_denied: "Not authorized to read the rules. Press a to try again."
   rules_unavailable: "The sysdeckd service is not running or not installed."
   rules_error: "Could not read the rules: %{reason}"
   out_interface: "out %{name}"
