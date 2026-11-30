@@ -42,6 +42,7 @@ mod sparkline;
 mod table;
 mod trends;
 mod unit_action;
+mod unit_name;
 mod unit_text;
 
 pub use panel::{Message, TasksPanel, View};

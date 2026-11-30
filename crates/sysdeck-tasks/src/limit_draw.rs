@@ -13,7 +13,7 @@ use sysdeck_panel::{human_bytes, palette};
 
 use crate::{
     limit_prompt::{LimitPrompt, LimitStep},
-    menu_draw,
+    menu_draw, unit_name,
     unit_text::limit_words,
 };
 
@@ -21,7 +21,11 @@ use crate::{
 const NOT_SET: &str = "-";
 
 pub fn draw(frame: &mut Frame, area: Rect, prompt: &LimitPrompt) {
-    let title = t!("limit_prompt.title", name = prompt.target.name).into_owned();
+    let title = t!(
+        "limit_prompt.title",
+        name = unit_name::pretty(&prompt.target.name)
+    )
+    .into_owned();
     menu_draw::show(frame, area, title, lines(prompt));
 }
 
@@ -102,7 +106,7 @@ fn question(prompt: &LimitPrompt, limit: Limit) -> String {
     t!(
         "limit_prompt.confirm",
         what = limit_words(limit),
-        name = prompt.target.name
+        name = unit_name::pretty(&prompt.target.name)
     )
     .into_owned()
 }

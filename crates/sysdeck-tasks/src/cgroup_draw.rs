@@ -20,7 +20,7 @@ use crate::{
     proc_draw::{scope_label, scope_note_text},
     procs::ProcessView,
     signal_text::outcome_line,
-    sparkline, table, unit_text,
+    sparkline, table, unit_name, unit_text,
 };
 
 /// Spaces added to the name for each level the row sits down.
@@ -168,7 +168,7 @@ fn row_line(view: &CgroupView, row: &Row, width: usize) -> Line<'static> {
                 (true, true) => FOLDED,
                 (true, false) => UNFOLDED,
             };
-            let name = format!("{indent}{marker}{}", unit.name);
+            let name = format!("{indent}{marker}{}", unit_name::pretty(&unit.name));
             let cells = unit_cells(view, unit, name);
             let close = proximity(unit.memory_bytes, memory_limit(unit));
             let columns = table::columns(width, &cells, &WIDTHS);
@@ -176,7 +176,7 @@ fn row_line(view: &CgroupView, row: &Row, width: usize) -> Line<'static> {
                 columns
                     .into_iter()
                     .enumerate()
-                    .map(|(at, text)| Span::styled(text, style_of(at, close)))
+                    .flat_map(|(at, text)| spans_of(at, text, close))
                     .collect::<Vec<_>>(),
             )
         }
@@ -232,12 +232,26 @@ fn proximity(used: Option<u64>, limit: Option<u64>) -> Option<Color> {
     }
 }
 
-/// The style of column `at` of a cgroup row.
-fn style_of(at: usize, close: Option<Color>) -> Style {
+/// The spans of column `at` of a cgroup row. The memory and the limit take the color of
+/// how close the memory is to the limit. The trend colors its bars and nothing else: the
+/// selected row is drawn reversed, and a colored blank would show as a solid block.
+fn spans_of(at: usize, text: String, close: Option<Color>) -> Vec<Span<'static>> {
     match (at, close) {
-        (TREND, _) => Style::new().fg(palette::ACCENT),
-        (MEMORY | LIMIT, Some(color)) => Style::new().fg(color),
-        _ => Style::new(),
+        (TREND, _) => {
+            let chars: Vec<char> = text.chars().collect();
+            chars
+                .chunk_by(|a, b| (*a == ' ') == (*b == ' '))
+                .map(|run| {
+                    let run: String = run.iter().collect();
+                    match run.starts_with(' ') {
+                        true => Span::raw(run),
+                        false => Span::styled(run, Style::new().fg(palette::ACCENT)),
+                    }
+                })
+                .collect()
+        }
+        (MEMORY | LIMIT, Some(color)) => vec![Span::styled(text, Style::new().fg(color))],
+        _ => vec![Span::raw(text)],
     }
 }
 
