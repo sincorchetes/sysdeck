@@ -161,7 +161,7 @@ impl PanelView for TasksPanel {
         if self.processes.editing {
             t!("help_filter")
         } else if self.menu_open() {
-            t!("help_signal")
+            self.menu_help()
         } else if self.processes.detail.is_some() {
             t!("help_detail")
         } else if self.view == View::Cgroups {
@@ -201,6 +201,9 @@ impl PanelView for TasksPanel {
         if self.processes.editing {
             self.edit_filter(code);
             return vec![];
+        }
+        if self.cgroups.limit.is_some() {
+            return self.limit_key(code);
         }
         if self.cgroups.menu.is_some() {
             return self.unit_menu_key(code);

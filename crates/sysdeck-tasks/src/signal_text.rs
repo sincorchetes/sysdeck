@@ -13,7 +13,9 @@ use crate::{
 impl Choice for Signal {
     type Target = Target;
 
-    const CHOICES: &'static [Signal] = &Signal::ALL;
+    fn choices(_: &Target) -> Vec<Signal> {
+        Signal::ALL.to_vec()
+    }
 
     fn needs_confirmation(self) -> bool {
         Signal::needs_confirmation(self)

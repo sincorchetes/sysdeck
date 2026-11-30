@@ -10,7 +10,9 @@ use crate::{menu::Choice, nice::NiceOutcome, signals::Target};
 impl Choice for Nice {
     type Target = Target;
 
-    const CHOICES: &'static [Nice] = &Nice::ALL;
+    fn choices(_: &Target) -> Vec<Nice> {
+        Nice::ALL.to_vec()
+    }
 
     fn needs_confirmation(self) -> bool {
         Nice::needs_confirmation(self)

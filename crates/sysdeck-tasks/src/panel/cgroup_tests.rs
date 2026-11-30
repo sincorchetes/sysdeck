@@ -183,11 +183,8 @@ fn t_goes_to_the_tree_of_processes() {
 #[test]
 fn the_tree_has_its_own_help() {
     let mut panel = panel();
-    assert!(
-        panel
-            .help()
-            .contains("Enter: fold, or details of a process")
-    );
+    assert!(panel.help().contains("Enter: fold/details"));
+    assert!(panel.help().contains("L: limits"));
 
     panel.handle_key(KeyCode::Char('c'), Focus::Work);
     assert!(
@@ -242,5 +239,6 @@ fn a_long_tree_scrolls_to_keep_the_highlight_in_view() {
 }
 
 mod actions;
+mod limits;
 mod processes;
 mod units;

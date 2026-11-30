@@ -13,7 +13,7 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, cgroup_draw, cgroups, cpu_graph, detail_draw, menu_draw, meters,
+    cells, cgroup_draw, cgroups, cpu_graph, detail_draw, limit_draw, menu_draw, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
@@ -95,6 +95,9 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     }
     if let Some(menu) = &panel.cgroups.menu {
         menu_draw::draw(frame, area, menu);
+    }
+    if let Some(prompt) = &panel.cgroups.limit {
+        limit_draw::draw(frame, area, prompt);
     }
 }
 

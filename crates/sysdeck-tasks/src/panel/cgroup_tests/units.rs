@@ -8,10 +8,10 @@ use tokio::sync::mpsc;
 use super::*;
 use crate::{
     ID,
-    unit_action::{UnitController, UnitOutcome, UnitTarget},
+    unit_action::{Change, UnitController, UnitOutcome, UnitTarget},
 };
 
-type Asked = Arc<Mutex<Vec<(UnitTarget, UnitAction)>>>;
+type Asked = Arc<Mutex<Vec<(UnitTarget, Change)>>>;
 
 /// A systemd that answers `result` without any bus, and remembers the request.
 struct FakeSystemd {
@@ -20,13 +20,13 @@ struct FakeSystemd {
 }
 
 impl UnitController for FakeSystemd {
-    fn job(&self, target: UnitTarget, action: UnitAction) -> Job {
-        self.asked.lock().unwrap().push((target.clone(), action));
+    fn job(&self, target: UnitTarget, change: Change) -> Job {
+        self.asked.lock().unwrap().push((target.clone(), change));
         let result = self.result.clone();
         Job::new(ID, move |out| async move {
             out.send(Message::UnitActed(UnitOutcome {
                 target,
-                action,
+                change,
                 result,
             }))
             .await;
@@ -129,7 +129,7 @@ async fn confirming_an_action_asks_systemd_in_a_job_and_the_outcome_comes_later(
     assert_eq!(jobs.len(), 1);
     assert_eq!(
         *asked.lock().unwrap(),
-        [(target("nginx.service"), UnitAction::Restart)]
+        [(target("nginx.service"), Change::Action(UnitAction::Restart))]
     );
     assert!(panel.cgroups.menu.is_none());
     assert_eq!(panel.cgroups.outcome, None, "nothing is claimed yet");
@@ -146,7 +146,10 @@ fn an_action_that_interrupts_nothing_goes_at_once_and_one_that_does_asks_first()
     // Reload is the second action and needs no confirmation.
     let jobs = on_nginx(&mut panel, &[KeyCode::Down, KeyCode::Enter]);
     assert_eq!(jobs.len(), 1);
-    assert_eq!(asked.lock().unwrap()[0].1, UnitAction::Reload);
+    assert_eq!(
+        asked.lock().unwrap()[0].1,
+        Change::Action(UnitAction::Reload)
+    );
 
     // Stop is the third and asks first.
     let jobs = on_nginx_again(&mut panel);
@@ -195,7 +198,7 @@ fn what_came_of_an_action_goes_away_with_the_next_key() {
     let (mut panel, _asked) = with_systemd(Ok(()));
     panel.apply(Box::new(Message::UnitActed(UnitOutcome {
         target: target("nginx.service"),
-        action: UnitAction::Stop,
+        change: Change::Action(UnitAction::Stop),
         result: Ok(()),
     })));
     assert!(panel.cgroups.outcome.is_some());

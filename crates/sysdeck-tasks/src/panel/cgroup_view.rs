@@ -57,11 +57,13 @@ impl TasksPanel {
             }
             KeyCode::Char('U') => {
                 let unit = self.cgroups.selected_unit(processes);
-                let target = unit.map(|unit| UnitTarget {
-                    name: unit.name.clone(),
-                    user: unit.user,
-                });
+                let target = unit.map(UnitTarget::of);
                 self.open_unit_menu(target);
+            }
+            KeyCode::Char('L') => {
+                let unit = self.cgroups.selected_unit(processes);
+                let unit = unit.map(|unit| (UnitTarget::of(unit), unit.limits));
+                self.open_limit_prompt(unit);
             }
             KeyCode::Char('p') => self.cgroups.toggle_processes(),
             KeyCode::Char('a') => self.command(Command::ShowAll),

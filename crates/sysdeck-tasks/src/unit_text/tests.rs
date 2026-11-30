@@ -1,6 +1,7 @@
 use ratatui::text::Line;
 
 use super::*;
+use sysdeck_core::limit::Limit;
 
 fn target() -> UnitTarget {
     UnitTarget {
@@ -70,7 +71,7 @@ fn the_menu_asks_to_confirm_what_the_core_says_interrupts_something() {
 fn outcome(result: Result<(), UnitError>) -> UnitOutcome {
     UnitOutcome {
         target: target(),
-        action: UnitAction::Restart,
+        change: Change::Action(UnitAction::Restart),
         result,
     }
 }
@@ -125,4 +126,67 @@ fn the_words_come_in_spanish_too() {
         ),
         "x.service: parar solicitado"
     );
+}
+
+fn limit_outcome(text: &str, result: Result<(), UnitError>) -> UnitOutcome {
+    UnitOutcome {
+        target: target(),
+        change: Change::Limit(Limit::parse(text).unwrap()),
+        result,
+    }
+}
+
+#[test]
+fn a_limit_is_told_by_its_property_and_its_value() {
+    let words = |text| limit_words(Limit::parse(text).unwrap());
+
+    assert_eq!(words("mem 2G"), "MemoryMax set to 2.0 GiB");
+    assert_eq!(words("high 512M"), "MemoryHigh set to 512.0 MiB");
+    assert_eq!(words("cpu 200"), "CPUWeight set to 200");
+    assert_eq!(words("tasks 64"), "TasksMax set to 64");
+    assert_eq!(words("io none"), "IOWeight limit removed");
+}
+
+#[test]
+fn a_limit_systemd_took_says_it_lasts_until_the_next_reboot() {
+    let line = outcome_line(&limit_outcome("mem 2G", Ok(())));
+
+    assert_eq!(
+        text(&line),
+        "nginx.service: MemoryMax set to 2.0 GiB (until the next reboot)"
+    );
+    assert_eq!(line.style.fg, Some(palette::GOOD));
+}
+
+#[test]
+fn a_limit_that_was_refused_says_so_in_red() {
+    let line = outcome_line(&limit_outcome("cpu 50", Err(UnitError::Denied)));
+
+    assert_eq!(
+        text(&line),
+        "nginx.service: CPUWeight set to 50 not done, authentication refused or cancelled"
+    );
+    assert_eq!(line.style.fg, Some(palette::BAD));
+}
+
+#[test]
+fn a_menu_offers_only_what_applies_to_the_kind_of_unit() {
+    let offered = |name: &str| {
+        let target = UnitTarget {
+            name: name.into(),
+            user: false,
+        };
+        <UnitAction as Choice>::choices(&target)
+            .iter()
+            .map(|a| a.name())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        offered("a.service"),
+        ["restart", "reload", "stop", "freeze", "thaw", "kill"]
+    );
+    assert_eq!(offered("a.scope"), ["stop", "freeze", "thaw", "kill"]);
+    assert_eq!(offered("a.slice"), ["freeze", "thaw", "kill"]);
+    assert!(offered("a.socket").is_empty(), "no kind, nothing to offer");
 }
