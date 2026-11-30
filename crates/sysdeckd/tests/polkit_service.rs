@@ -5,13 +5,14 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use common::{Asked, Counting, serve_polkit};
+use common::Counting;
+use sysdeck_authz::PolkitAuthorizer;
 use sysdeck_core::{
     daemon::fetch_rules,
     wire::{ACTION_FIREWALL_READ, DAEMON_NAME, DAEMON_PATH},
 };
-use sysdeck_testutil::PrivateBus;
-use sysdeckd::{polkit::PolkitAuthorizer, service::FirewallService};
+use sysdeck_testutil::{Asked, PrivateBus, serve_polkit};
+use sysdeckd::service::FirewallService;
 use zbus::{Connection, fdo};
 
 /// The daemon on `bus`, asking polkit over its own connection; keep the result alive.

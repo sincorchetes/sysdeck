@@ -1,7 +1,8 @@
+use sysdeck_authz::PolkitAuthorizer;
 use sysdeck_core::wire::{DAEMON_NAME, DAEMON_PATH};
 use sysdeckd::{
-    netlink::NftablesNetlink, polkit::PolkitAuthorizer, process_service::ProcessesService,
-    processes::ProcFs, service::FirewallService,
+    netlink::NftablesNetlink, process_service::ProcessesService, processes::ProcFs,
+    service::FirewallService,
 };
 use tokio::runtime::Handle;
 use zbus::{Connection, connection::Builder};

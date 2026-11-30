@@ -5,18 +5,15 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use common::{AllowAll, CountingList, Scripted, serve_polkit};
+use common::{AllowAll, CountingList, Scripted};
+use sysdeck_authz::{AuthError, Authorizer, PolkitAuthorizer};
 use sysdeck_core::{
     daemon::fetch_processes,
     host::process::{ProcessSnapshot, RawProcess},
     wire::{ACTION_PROCESSES_LIST_ALL, DAEMON_NAME, DAEMON_PATH},
 };
-use sysdeck_testutil::PrivateBus;
-use sysdeckd::{
-    authorizer::{AuthError, Authorizer},
-    polkit::PolkitAuthorizer,
-    process_service::ProcessesService,
-};
+use sysdeck_testutil::{PrivateBus, serve_polkit};
+use sysdeckd::process_service::ProcessesService;
 use zbus::{Connection, fdo};
 
 fn snapshot() -> ProcessSnapshot {

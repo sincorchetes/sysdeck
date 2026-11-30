@@ -3,10 +3,9 @@
 use sysdeck_core::wire::{ACTION_FIREWALL_READ, RuleDto};
 use zbus::{fdo, interface, message::Header};
 
-use crate::{
-    authorizer::{Authorizer, require},
-    source::{RuleError, RuleSource},
-};
+use sysdeck_authz::{Authorizer, require};
+
+use crate::source::{RuleError, RuleSource};
 
 pub struct FirewallService<S, A> {
     source: S,
