@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use zbus::{ObjectPath, OwnedVariant, fdo::PropertiesProxy, names::InterfaceName};
 
 use super::{ManagerProxy, ZbusSystemd};
-use crate::usage::{UnitUsage, accounted};
+use crate::{
+    limit::Limits,
+    usage::{UnitUsage, accounted},
+};
 
 const SYSTEMD: &str = "org.freedesktop.systemd1";
 
@@ -71,6 +74,13 @@ impl ZbusSystemd {
         Ok(UnitUsage {
             name,
             cgroup: text(&props, "ControlGroup"),
+            limits: Limits::from_raw(
+                raw(&props, "CPUWeight"),
+                raw(&props, "IOWeight"),
+                raw(&props, "MemoryMax"),
+                raw(&props, "MemoryHigh"),
+                raw(&props, "TasksMax"),
+            ),
             cpu_nsec: number(&props, "CPUUsageNSec"),
             memory_bytes: number(&props, "MemoryCurrent"),
             tasks: number(&props, "TasksCurrent"),
@@ -82,10 +92,15 @@ impl ZbusSystemd {
 }
 
 fn number(props: &HashMap<String, OwnedVariant>, key: &str) -> Option<u64> {
+    accounted(raw(props, key))
+}
+
+/// A number property as systemd says it, `u64::MAX` (its "not set") when it has none.
+fn raw(props: &HashMap<String, OwnedVariant>, key: &str) -> u64 {
     props
         .get(key)
         .and_then(|v| v.downcast_ref::<u64>().ok())
-        .and_then(accounted)
+        .unwrap_or(u64::MAX)
 }
 
 /// A string property; empty when systemd does not have it.

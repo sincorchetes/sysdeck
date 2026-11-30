@@ -27,7 +27,7 @@ col:
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
-help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar, o detalle de un proceso · K: señal · N: prioridad · U: unidad · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
+help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · a/o: todos/míos · s: ordenar · c: servicios · h: volver · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
@@ -145,7 +145,30 @@ unit:
     kill: "¿Enviar SIGTERM a todos los procesos de %{name}?"
 unit_outcome:
   done: "%{name}: %{action} solicitado"
+  limit_done: "%{name}: %{limit} (hasta el próximo reinicio)"
   not_offered: "%{name}: %{action} no se aplica a este tipo de unidad"
   gone: "%{name}: %{action} no hecho, la unidad ya no existe"
   denied: "%{name}: %{action} no hecho, autenticación rechazada o cancelada"
   failed: "%{name}: %{action} no hecho: %{reason}"
+limit:
+  set: "%{kind} puesto a %{value}"
+  removed: "límite %{kind} quitado"
+help_limit: " Escribe un límite · Intro: continuar · Esc: cancelar"
+limit_prompt:
+  title: "Limitar %{name}"
+  hint: " p. ej. mem 2G · cpu 200 · tasks 512 · io none (lo quita) · hasta el próximo reinicio"
+  help_type: " Intro: continuar · Esc: cancelar"
+  help_confirm: " y/Intro: ponerlo · n/Esc: volver"
+  confirm: "%{what} para %{name}, hasta el próximo reinicio. ¿Aplicar?"
+  kind:
+    cpu: "reparto de CPU, 1-10000 (100 es el normal)"
+    io: "reparto de disco, 1-10000 (100 es el normal)"
+    mem: "memoria, límite duro: al pasarlo, se mata"
+    high: "memoria, límite blando: al pasarlo, se frena"
+    tasks: "máximo de procesos e hilos"
+  error:
+    empty: "Escribe un límite, como mem 2G"
+    unknown: "\"%{word}\" no es un límite que sysdeck ponga"
+    missing: "%{kind} necesita un valor"
+    bad: "\"%{text}\" no es un valor para ese límite"
+    range: "Eso está fuera de rango para %{kind}"

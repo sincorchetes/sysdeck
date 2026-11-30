@@ -5,7 +5,11 @@
 //! password, and the key press that confirmed it is the user's deliberate action, which
 //! is what lets polkit ask.
 
-use sysdeck_core::dbus::{UnitAction, UnitError, ZbusSystemd};
+use sysdeck_core::{
+    dbus::{UnitAction, UnitError, ZbusSystemd},
+    limit::Limit,
+    usage::UnitUsage,
+};
 use sysdeck_panel::Job;
 
 use crate::{ID, Message, menu::Menu};
@@ -18,36 +22,53 @@ pub struct UnitTarget {
     pub user: bool,
 }
 
-/// What came of the last action, shown above the tree until the next key.
+impl UnitTarget {
+    /// The target for acting on `unit`, in the systemd that has it.
+    pub fn of(unit: &UnitUsage) -> Self {
+        Self {
+            name: unit.name.clone(),
+            user: unit.user,
+        }
+    }
+}
+
+/// What is asked of a unit: something done to it, or a limit set on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    Action(UnitAction),
+    Limit(Limit),
+}
+
+/// What came of the last change, shown above the tree until the next key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnitOutcome {
     pub target: UnitTarget,
-    pub action: UnitAction,
+    pub change: Change,
     pub result: Result<(), UnitError>,
 }
 
 pub type UnitMenu = Menu<UnitAction>;
 
-/// Starts the work that asks systemd for an action. The program asks systemd; the tests
+/// Starts the work that asks systemd for a change. The program asks systemd; the tests
 /// answer by themselves.
 pub trait UnitController: Send {
-    /// A job that does `action` on `target` and reports the [`UnitOutcome`] to the panel.
-    fn job(&self, target: UnitTarget, action: UnitAction) -> Job;
+    /// A job that makes `change` on `target` and reports the [`UnitOutcome`] to the panel.
+    fn job(&self, target: UnitTarget, change: Change) -> Job;
 }
 
 /// Asks the system's systemd over the system bus, or the user's over the session bus.
 pub struct ViaSystemd;
 
 impl UnitController for ViaSystemd {
-    fn job(&self, target: UnitTarget, action: UnitAction) -> Job {
+    fn job(&self, target: UnitTarget, change: Change) -> Job {
         Job::new(ID, move |out| async move {
             let result = match connect(target.user).await {
-                Ok(systemd) => through(&systemd, &target, action).await,
+                Ok(systemd) => through(&systemd, &target, change).await,
                 Err(e) => Err(UnitError::Failed(e.to_string())),
             };
             out.send(Message::UnitActed(UnitOutcome {
                 target,
-                action,
+                change,
                 result,
             }))
             .await;
@@ -67,9 +88,12 @@ async fn connect(user: bool) -> zbus::Result<ZbusSystemd> {
 pub(crate) async fn through(
     systemd: &ZbusSystemd,
     target: &UnitTarget,
-    action: UnitAction,
+    change: Change,
 ) -> Result<(), UnitError> {
-    systemd.control(&target.name, action, true).await
+    match change {
+        Change::Action(action) => systemd.control(&target.name, action, true).await,
+        Change::Limit(limit) => systemd.limit(&target.name, limit, true).await,
+    }
 }
 
 #[cfg(test)]
