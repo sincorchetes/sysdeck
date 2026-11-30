@@ -4,7 +4,8 @@
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!-- The actions sysdeckd asks polkit about. Keep the ids in step with
      `sysdeck_core::wire` (a test checks it). Who counts as an administrator is
-     polkit's own configuration; sysdeck defines no group. -->
+     polkit's own configuration; sysdeck defines no group. The owner is the user the
+     service runs as (`sysdeck_core::wire::DAEMON_USER`). -->
 <policyconfig>
   <vendor>sysdeck</vendor>
   <vendor_url>https://github.com/sincorchetes/sysdeck</vendor_url>
@@ -17,5 +18,8 @@
       <allow_inactive>auth_admin_keep</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
+    <!-- sysdeckd asks about its callers, who are other users than the service. Polkit
+         lets only root or an owner of the action do that. -->
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeckd</annotate>
   </action>
 </policyconfig>
