@@ -98,6 +98,13 @@ impl ZbusSystemd {
     pub async fn system() -> zbus::Result<Self> {
         Ok(Self::new(Connection::system().await?))
     }
+
+    /// Connects to the session bus, where the systemd of the user's own session lives.
+    /// Its units (`app.slice`, the scopes of the user's programs) are not on the system
+    /// bus.
+    pub async fn session() -> zbus::Result<Self> {
+        Ok(Self::new(Connection::session().await?))
+    }
 }
 
 impl SystemdClient for ZbusSystemd {

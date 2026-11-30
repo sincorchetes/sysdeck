@@ -42,7 +42,12 @@ pub fn io_total(unit: &UnitUsage) -> Option<u64> {
 
 /// Sorts in place. Services without a value for the key go last; ties go by name.
 pub fn sort(units: &mut [UnitUsage], key: SortKey) {
-    units.sort_by(|a, b| compare(a, b, key).then_with(|| a.name.cmp(&b.name)));
+    units.sort_by(|a, b| order(a, b, key));
+}
+
+/// How two units compare under `key`, ties going by name.
+pub fn order(a: &UnitUsage, b: &UnitUsage, key: SortKey) -> Ordering {
+    compare(a, b, key).then_with(|| a.name.cmp(&b.name))
 }
 
 fn compare(a: &UnitUsage, b: &UnitUsage, key: SortKey) -> Ordering {

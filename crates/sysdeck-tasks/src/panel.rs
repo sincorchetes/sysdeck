@@ -5,50 +5,29 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::{
-    host::{HostUsage, process::ProcessUsage},
-    usage::UnitUsage,
-};
+use sysdeck_core::{host::HostUsage, usage::UnitUsage};
 use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll};
 use tokio::sync::mpsc;
 
 use crate::{
-    ID, cpu_graph, draw,
+    ID,
+    cgroups::CgroupView,
+    cpu_graph, draw,
     escalate::{Escalator, ViaService},
     history::History,
     job,
-    nice::{KernelNice, NiceOutcome, NiceSetter},
+    nice::{KernelNice, NiceSetter},
     nice_escalate::{NiceEscalator, ViaPriorityService},
     procs::ProcessView,
-    scope::{Command, ScopeReport},
-    signals::{Kernel, Outcome, SignalSender},
+    scope::Command,
+    signals::{Kernel, SignalSender},
     sort::{self, SortKey},
 };
 
 /// Orders to the process job that can wait for it at the same time.
 const COMMANDS_QUEUED: usize = 4;
 
-/// What the background jobs tell the panel.
-#[derive(Debug)]
-pub enum Message {
-    Usage(Result<Vec<UnitUsage>, String>),
-    Host(Result<HostUsage, String>),
-    Processes(Result<Vec<ProcessUsage>, String>),
-    /// The process job changed which processes it reads, or fell back to the user's own.
-    Scope(ScopeReport),
-    /// What came of a signal that went through the signals service.
-    Signalled(Outcome),
-    /// What came of a niceness that went through the priority service.
-    Reprioritized(NiceOutcome),
-}
-
-/// What the table shows: the systemd services, or every process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum View {
-    #[default]
-    Services,
-    Processes,
-}
+pub use types::{Message, View};
 
 pub struct TasksPanel {
     /// The machine-wide meters above the table.
@@ -59,6 +38,7 @@ pub struct TasksPanel {
     pub(crate) usage: Load<Vec<UnitUsage>>,
     pub(crate) sort: SortKey,
     pub(crate) processes: ProcessView,
+    pub(crate) cgroups: CgroupView,
     pub(crate) view: View,
     pub(crate) scroll: Scroll,
     /// Where the keys that switch the processes shown go; set when the job starts.
@@ -87,6 +67,7 @@ impl TasksPanel {
             usage: Load::Idle,
             sort: SortKey::default(),
             processes: ProcessView::default(),
+            cgroups: CgroupView::default(),
             view: View::default(),
             scroll: Scroll::default(),
             commands: None,
@@ -101,6 +82,7 @@ impl TasksPanel {
     fn reset_position(&mut self) {
         self.scroll.reset();
         self.processes.selected = 0;
+        self.cgroups.selected = 0;
     }
 
     /// Picks the next sort key of the current view and reorders what is already listed.
@@ -113,23 +95,16 @@ impl TasksPanel {
                 }
             }
             View::Processes => self.processes.sort = self.processes.sort.next(),
+            View::Cgroups => self.cgroups.sort = self.cgroups.sort.next(),
         }
         self.reset_position();
     }
 
-    fn toggle_view(&mut self) {
-        self.view = match self.view {
-            View::Services => View::Processes,
-            View::Processes => View::Services,
-        };
-        self.reset_position();
-    }
-
-    /// The tree only exists in the process view, so asking for it from the services
-    /// goes there with the tree on.
+    /// The tree of processes only exists in the process view, so asking for it from
+    /// another view goes there with the tree on.
     fn toggle_tree(&mut self) {
         match self.view {
-            View::Services => {
+            View::Services | View::Cgroups => {
                 self.view = View::Processes;
                 self.processes.tree = true;
             }
@@ -185,6 +160,8 @@ impl PanelView for TasksPanel {
             t!("help_signal")
         } else if self.processes.detail.is_some() {
             t!("help_detail")
+        } else if self.view == View::Cgroups {
+            t!("help_cgroups")
         } else {
             t!("help")
         }
@@ -231,9 +208,11 @@ impl PanelView for TasksPanel {
         match code {
             KeyCode::Char('/') => self.start_filter(),
             KeyCode::Char('s') => self.cycle_sort(),
-            KeyCode::Tab => self.toggle_view(),
+            KeyCode::Tab => return self.show(self.view.tabbed()),
+            KeyCode::Char('c') => return self.toggle_cgroups(),
             KeyCode::Char('t') => self.toggle_tree(),
             other if self.view == View::Processes => self.process_key(other),
+            other if self.view == View::Cgroups => self.cgroup_key(other),
             other => {
                 self.scroll.handle_key(other);
             }
@@ -251,6 +230,7 @@ impl PanelView for TasksPanel {
                 self.usage = Load::Ready(units);
             }
             Message::Usage(Err(reason)) => self.usage = Load::Failed(reason),
+            Message::Cgroups(result) => self.cgroups.receive(result),
             Message::Processes(result) => self.processes.receive(result),
             Message::Scope(report) => self.change_scope(report),
             Message::Signalled(outcome) => self.processes.outcome = Some(outcome),
@@ -274,8 +254,12 @@ impl PanelView for TasksPanel {
     }
 }
 
+mod cgroup_view;
 mod navigation;
+mod types;
 
+#[cfg(test)]
+mod cgroup_tests;
 #[cfg(test)]
 mod detail_tests;
 #[cfg(test)]
