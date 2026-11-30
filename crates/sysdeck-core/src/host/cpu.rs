@@ -22,6 +22,7 @@ impl CoreSampler {
             memory: snapshot.memory,
             load: snapshot.load,
             uptime: snapshot.uptime,
+            pressure: snapshot.pressure,
         }
     }
 }
@@ -44,6 +45,32 @@ mod tests {
                 .collect(),
             ..HostSnapshot::default()
         }
+    }
+
+    #[test]
+    fn the_pressure_goes_through_as_the_kernel_said_it() {
+        use crate::host::pressure::{Averages, Pressure, Stall};
+
+        let stall = Stall {
+            some: Averages {
+                ten_seconds: 9.5,
+                minute: 1.0,
+                five_minutes: 0.5,
+            },
+            full: None,
+        };
+        let reading = HostSnapshot {
+            pressure: Pressure {
+                io: Some(stall),
+                ..Pressure::default()
+            },
+            ..snapshot(&[(1, 2)])
+        };
+
+        let usage = CoreSampler::default().usage(reading);
+
+        assert_eq!(usage.pressure.io, Some(stall));
+        assert_eq!(usage.pressure.cpu, None);
     }
 
     #[test]

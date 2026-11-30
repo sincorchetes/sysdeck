@@ -7,6 +7,7 @@
 
 mod cpu;
 mod parse;
+pub mod pressure;
 pub mod priority;
 mod proc;
 pub mod process;
@@ -15,6 +16,7 @@ pub mod signal;
 use std::time::Duration;
 
 pub use cpu::CoreSampler;
+pub use pressure::Pressure;
 pub use proc::ProcHost;
 
 /// Cumulative CPU time of one core, in clock ticks.
@@ -58,6 +60,7 @@ pub struct HostSnapshot {
     pub memory: MemoryInfo,
     pub load: LoadAverage,
     pub uptime: Duration,
+    pub pressure: Pressure,
 }
 
 /// What the meters show. `cores` holds the use of each core since the previous
@@ -68,6 +71,7 @@ pub struct HostUsage {
     pub memory: MemoryInfo,
     pub load: LoadAverage,
     pub uptime: Duration,
+    pub pressure: Pressure,
 }
 
 /// Where the machine's figures come from.

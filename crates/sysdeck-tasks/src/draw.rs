@@ -58,7 +58,7 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
             )
         }
         View::Cgroups => {
-            let width = name_width(area.width);
+            let width = cgroup_draw::name_width(area.width);
             let processes = cgroups::listed(&panel.processes.list);
             (
                 cgroup_draw::head(&panel.cgroups, &panel.processes, width),

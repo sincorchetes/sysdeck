@@ -23,7 +23,35 @@ fn host(cores: Vec<Option<f64>>) -> HostUsage {
             fifteen: 3.0,
         },
         uptime: Duration::from_secs(269_379),
+        pressure: Default::default(),
     }
+}
+
+#[test]
+fn the_pressure_line_follows_the_summary_when_the_kernel_keeps_pressure() {
+    use sysdeck_core::host::{Pressure, pressure::Stall};
+
+    let with = HostUsage {
+        pressure: Pressure {
+            cpu: Some(Stall::default()),
+            ..Pressure::default()
+        },
+        ..host(vec![Some(1.0)])
+    };
+    let without = host(vec![Some(1.0)]);
+
+    let lines_with = ready(&with, 80);
+    let lines_without = ready(&without, 80);
+
+    assert_eq!(lines_with.len(), lines_without.len() + 1);
+    let last: String = lines_with
+        .last()
+        .unwrap()
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(last.starts_with("Pressure"), "{last}");
 }
 
 #[test]
