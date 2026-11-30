@@ -1885,6 +1885,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-audit"
+version = "0.1.0"
+dependencies = [
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-auth"
 version = "0.1.0"
 dependencies = [
@@ -1961,9 +1968,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-priorityd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-signalsd"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-audit",
  "sysdeck-authz",
  "sysdeck-core",
  "sysdeck-testutil",

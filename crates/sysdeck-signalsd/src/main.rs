@@ -1,6 +1,7 @@
+use sysdeck_audit::WriterJournal;
 use sysdeck_authz::PolkitAuthorizer;
 use sysdeck_core::wire::{SIGNALS_NAME, SIGNALS_PATH};
-use sysdeck_signalsd::{journal::WriterJournal, service::SignalsService, signaller::Kernel};
+use sysdeck_signalsd::{service::SignalsService, signaller::Kernel};
 use zbus::{Connection, connection::Builder};
 
 #[tokio::main]

@@ -5,6 +5,5 @@
 //! through polkit (`org.sysdeck.processes.signal`, which always asks for the password)
 //! and is written to the journal with who asked.
 
-pub mod journal;
 pub mod service;
 pub mod signaller;

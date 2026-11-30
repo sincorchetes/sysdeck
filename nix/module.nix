@@ -17,6 +17,13 @@ let
   signalsBusName = "org.sysdeck.Signals1";
   signalsUser = "sysdeck-signals";
 
+  # The service that changes the niceness of the processes of other users, or lowers it.
+  # Also a service of its own, so that CAP_SYS_NICE is held by nothing else.
+  priority = cfg.priority;
+  priorityDaemon = lib.getExe' cfg.package "sysdeck-priorityd";
+  priorityBusName = "org.sysdeck.Priority1";
+  priorityUser = "sysdeck-priority";
+
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
@@ -88,6 +95,13 @@ in
       (sysdeck-signalsd). It is a service of its own, with only CAP_KILL, and each
       signal asks an administrator for the password
     '';
+
+    priority.enable = lib.mkEnableOption ''
+      the sysdeck service that changes the niceness of processes of other users, or
+      lowers it, which raises the priority (sysdeck-priorityd). It is a service of its
+      own, with only CAP_SYS_NICE, and each change asks an administrator for the
+      password
+    '';
   };
 
   options.programs.sysdeck = {
@@ -106,7 +120,7 @@ in
       environment.systemPackages = [ tui.package ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
@@ -180,6 +194,43 @@ in
           # it lets the service signal processes of other users. It needs no network.
           CapabilityBoundingSet = [ "CAP_KILL" ];
           AmbientCapabilities = [ "CAP_KILL" ];
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
+    })
+
+    (lib.mkIf priority.enable {
+      users.users.${priorityUser} = {
+        isSystemUser = true;
+        group = priorityUser;
+        description = "sysdeck service that changes process priorities";
+      };
+      users.groups.${priorityUser} = { };
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeck-priorityd";
+          bus = priorityBusName;
+          serviceUser = priorityUser;
+          exec = priorityDaemon;
+          unit = "sysdeck-priorityd";
+        })
+      ];
+
+      systemd.services.sysdeck-priorityd = {
+        description = "sysdeck service that changes process priorities";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = priorityBusName;
+          ExecStart = priorityDaemon;
+          Restart = "on-failure";
+          User = priorityUser;
+
+          # CAP_SYS_NICE is the only capability, and this is the only service that has
+          # it: it lets the service set the niceness of any process. It needs no network.
+          # The sandbox's RestrictRealtime stays on: the service only calls setpriority.
+          CapabilityBoundingSet = [ "CAP_SYS_NICE" ];
+          AmbientCapabilities = [ "CAP_SYS_NICE" ];
           RestrictAddressFamilies = [ "AF_UNIX" ];
         };
       };

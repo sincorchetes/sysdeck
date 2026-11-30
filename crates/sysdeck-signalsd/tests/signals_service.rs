@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use sysdeck_audit::Journal;
 use sysdeck_authz::{
     AuthError, PolkitAuthorizer,
     testing::{AllowAll, Scripted},
@@ -23,7 +24,6 @@ use sysdeck_core::{
     wire::{ACTION_PROCESSES_SIGNAL, SIGNALS_NAME, SIGNALS_PATH},
 };
 use sysdeck_signalsd::{
-    journal::Journal,
     service::SignalsService,
     signaller::{Kernel, Signaller},
 };
@@ -131,7 +131,7 @@ async fn an_authorized_request_reaches_the_signaller_and_is_written_down() {
     assert_eq!(*rig.calls.lock().unwrap(), [(31337, 777, Signal::Hup)]);
     let lines = rig.lines.lock().unwrap().clone();
     assert_eq!(lines.len(), 1, "{lines:?}");
-    let want = format!("uid {} asked \"SIGHUP\" for pid 31337 (?): sent", own_uid());
+    let want = format!("uid {} asked \"SIGHUP\" for pid 31337 (?): done", own_uid());
     assert_eq!(lines[0], want);
 }
 
@@ -321,7 +321,7 @@ async fn through_the_kernel_the_signal_ends_the_process_and_the_journal_names_it
     assert_eq!(status.signal(), Some(15));
     let lines = lines.lock().unwrap().clone();
     let want = format!(
-        "uid {} asked \"SIGTERM\" for pid {pid} (sleep): sent",
+        "uid {} asked \"SIGTERM\" for pid {pid} (sleep): done",
         own_uid()
     );
     assert_eq!(lines, [want]);
