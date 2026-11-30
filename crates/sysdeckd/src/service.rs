@@ -1,24 +1,38 @@
 //! The `org.sysdeck.Firewall1` D-Bus object.
 
-use sysdeck_core::wire::RuleDto;
-use zbus::{fdo, interface};
+use sysdeck_core::wire::{ACTION_FIREWALL_READ, RuleDto};
+use zbus::{fdo, interface, message::Header};
 
-use crate::source::{RuleError, RuleSource};
+use crate::{
+    authorizer::{Authorizer, require},
+    source::{RuleError, RuleSource},
+};
 
-pub struct FirewallService<S> {
+pub struct FirewallService<S, A> {
     source: S,
+    authorizer: A,
 }
 
-impl<S> FirewallService<S> {
-    pub fn new(source: S) -> Self {
-        Self { source }
+impl<S, A> FirewallService<S, A> {
+    pub fn new(source: S, authorizer: A) -> Self {
+        Self { source, authorizer }
     }
 }
 
 #[interface(name = "org.sysdeck.Firewall1")]
-impl<S: RuleSource + Send + Sync + 'static> FirewallService<S> {
-    /// The active firewall rules.
-    async fn list_rules(&self) -> fdo::Result<Vec<RuleDto>> {
+impl<S, A> FirewallService<S, A>
+where
+    S: RuleSource + Send + Sync + 'static,
+    A: Authorizer + Send + Sync + 'static,
+{
+    /// The active firewall rules, for a caller that polkit lets read them.
+    /// `interactive` allows asking the user to authenticate.
+    async fn list_rules(
+        &self,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<Vec<RuleDto>> {
+        require(&self.authorizer, &header, ACTION_FIREWALL_READ, interactive).await?;
         let rules = self.source.rules().await.map_err(to_dbus_error)?;
         Ok(rules.iter().map(RuleDto::from).collect())
     }

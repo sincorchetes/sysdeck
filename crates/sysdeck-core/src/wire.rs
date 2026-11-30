@@ -12,6 +12,9 @@ pub const DAEMON_NAME: &str = "org.sysdeck.Daemon1";
 pub const DAEMON_PATH: &str = "/org/sysdeck/Daemon1";
 pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
 
+/// Polkit action that guards `Firewall1.ListRules`; it must match `data/polkit`.
+pub const ACTION_FIREWALL_READ: &str = "org.sysdeck.firewall.read";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {
     /// nftables family name: `ip`, `ip6`, `inet`...
