@@ -1,2 +1,8 @@
 _version: 1
 help_sidebar: " ↑/k ↓/j: navigate · Enter/l: open · q: quit"
+auth:
+  title: Authentication required
+  as_user: "Authenticating as %{user}"
+  waiting: Waiting for the system…
+  attempts_left: "Wrong password. Attempts left: %{count}"
+  help: "Enter: accept · Esc: cancel"

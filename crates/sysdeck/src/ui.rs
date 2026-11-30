@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, palette};
 
-use crate::app::App;
+use crate::{app::App, prompt_draw};
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(
@@ -25,6 +25,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_sidebar(frame, side, app, !work_focused);
     draw_work_area(frame, work, app, work_focused);
     draw_help(frame, work, app, work_focused);
+    prompt_draw::draw(frame, app.prompt());
 }
 
 fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focused: bool) {

@@ -3,8 +3,10 @@ use std::io;
 use crossterm::event::{Event, EventStream, KeyEventKind};
 use futures_util::StreamExt;
 use sysdeck::{app::App, ui};
+use sysdeck_auth::{Ask, SystemHelper};
 use sysdeck_panel::{Job, Update};
 use tokio::sync::mpsc;
+use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
@@ -19,6 +21,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
     let mut app = App::new();
     spawn_all(app.start(), &tx);
+    let mut agent = start_agent().await;
 
     let mut events = EventStream::new();
     while !app.should_quit {
@@ -32,9 +35,42 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
                 }
             }
             Some(update) = rx.recv() => app.apply(update),
+            Some(ask) = next_ask(&mut agent) => app.apply_ask(ask),
         }
     }
     Ok(())
+}
+
+/// The polkit agent of this terminal: it asks for a password when polkit needs one.
+struct Agent {
+    /// Keeps the agent on the bus for as long as the program runs.
+    _connection: Connection,
+    asks: mpsc::Receiver<Ask>,
+}
+
+/// Serves the agent on the system bus and registers it with polkit.
+///
+/// The agent is optional, so a failure is not an error: there may be no system bus or
+/// polkit, or a desktop agent may already serve this session and polkit will use it.
+/// Without an agent, what needs a password just fails with polkit's own answer.
+async fn start_agent() -> Option<Agent> {
+    let connection = Connection::system().await.ok()?;
+    let locale = sysdeck_auth::polkit_locale(sys_locale::get_locale().as_deref());
+    let asks = sysdeck_auth::serve(&connection, SystemHelper::default(), &locale)
+        .await
+        .ok()?;
+    Some(Agent {
+        _connection: connection,
+        asks,
+    })
+}
+
+/// The next thing the agent needs from the user; never ready when there is no agent.
+async fn next_ask(agent: &mut Option<Agent>) -> Option<Ask> {
+    match agent {
+        Some(agent) => agent.asks.recv().await,
+        None => std::future::pending().await,
+    }
 }
 
 /// Starts the background work the panels asked for.
