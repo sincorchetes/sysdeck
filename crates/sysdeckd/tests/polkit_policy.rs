@@ -2,8 +2,8 @@
 //! drift apart.
 
 use sysdeck_core::wire::{
-    ACTION_FIREWALL_READ, ACTION_PROCESSES_LIST_ALL, ACTION_PROCESSES_SIGNAL, DAEMON_USER,
-    SIGNALS_USER,
+    ACTION_FIREWALL_READ, ACTION_PROCESSES_LIST_ALL, ACTION_PROCESSES_SET_PRIORITY,
+    ACTION_PROCESSES_SIGNAL, DAEMON_USER, PRIORITY_USER, SIGNALS_USER,
 };
 
 const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
@@ -34,6 +34,7 @@ fn every_action_the_code_uses_is_declared() {
         ACTION_FIREWALL_READ,
         ACTION_PROCESSES_LIST_ALL,
         ACTION_PROCESSES_SIGNAL,
+        ACTION_PROCESSES_SET_PRIORITY,
     ] {
         action(id);
     }
@@ -48,10 +49,12 @@ fn reading_needs_an_administrator_and_remembers_it_for_a_while() {
 }
 
 #[test]
-fn signalling_asks_for_the_password_every_time() {
-    let declared = action(ACTION_PROCESSES_SIGNAL);
-    assert!(defaults(declared, "auth_admin"), "{declared}");
-    assert!(!declared.contains("_keep"), "{declared}");
+fn acting_on_a_process_asks_for_the_password_every_time() {
+    for id in [ACTION_PROCESSES_SIGNAL, ACTION_PROCESSES_SET_PRIORITY] {
+        let declared = action(id);
+        assert!(defaults(declared, "auth_admin"), "{id}: {declared}");
+        assert!(!declared.contains("_keep"), "{id}: {declared}");
+    }
 }
 
 #[test]
@@ -71,6 +74,7 @@ fn each_action_is_owned_by_the_service_that_asks_about_it() {
         (ACTION_FIREWALL_READ, DAEMON_USER),
         (ACTION_PROCESSES_LIST_ALL, DAEMON_USER),
         (ACTION_PROCESSES_SIGNAL, SIGNALS_USER),
+        (ACTION_PROCESSES_SET_PRIORITY, PRIORITY_USER),
     ];
     for (id, user) in owners {
         let declared = action(id);
@@ -81,7 +85,11 @@ fn each_action_is_owned_by_the_service_that_asks_about_it() {
 
 #[test]
 fn the_nixos_module_creates_the_users_the_actions_name() {
-    for (name, user) in [("user", DAEMON_USER), ("signalsUser", SIGNALS_USER)] {
+    for (name, user) in [
+        ("user", DAEMON_USER),
+        ("signalsUser", SIGNALS_USER),
+        ("priorityUser", PRIORITY_USER),
+    ] {
         assert!(
             NIX_MODULE.contains(&format!("{name} = \"{user}\";")),
             "nix/module.nix must set {name} = \"{user}\""
@@ -89,17 +97,21 @@ fn the_nixos_module_creates_the_users_the_actions_name() {
     }
 }
 
+/// Each service lists the one capability it needs, in its bounding set and as ambient,
+/// and no other line of the module may grant it: no service holds another's.
 #[test]
-fn only_the_signals_service_holds_the_capability_to_signal() {
-    // Each service lists the one capability it needs; no other line may grant it.
-    assert_eq!(
-        NIX_MODULE.matches("\"CAP_KILL\"").count(),
-        2,
-        "bounding set and ambient"
-    );
-    assert_eq!(NIX_MODULE.matches("\"CAP_NET_ADMIN\"").count(), 2);
-    assert!(
-        NIX_MODULE.contains("CapabilityBoundingSet = [ \"CAP_KILL\" ];"),
-        "the signals service has CAP_KILL and nothing else"
-    );
+fn each_capability_is_held_by_one_service_and_each_service_holds_only_its_own() {
+    for capability in ["CAP_KILL", "CAP_SYS_NICE", "CAP_NET_ADMIN"] {
+        assert_eq!(
+            NIX_MODULE.matches(&format!("\"{capability}\"")).count(),
+            2,
+            "{capability}: bounding set and ambient"
+        );
+    }
+    for capability in ["CAP_KILL", "CAP_SYS_NICE"] {
+        assert!(
+            NIX_MODULE.contains(&format!("CapabilityBoundingSet = [ \"{capability}\" ];")),
+            "the service of {capability} has it and nothing else"
+        );
+    }
 }

@@ -21,6 +21,14 @@ pub const SIGNALS_PATH: &str = "/org/sysdeck/Signals1";
 pub const SIGNALS_INTERFACE: &str = "org.sysdeck.Signals1";
 pub const SIGNALS_USER: &str = "sysdeck-signals";
 
+/// The service that changes the niceness of the processes of other users, or lowers it.
+/// Like the signals service it has a user of its own, so that the capability it needs
+/// (`CAP_SYS_NICE`) is held by no other part of sysdeck.
+pub const PRIORITY_NAME: &str = "org.sysdeck.Priority1";
+pub const PRIORITY_PATH: &str = "/org/sysdeck/Priority1";
+pub const PRIORITY_INTERFACE: &str = "org.sysdeck.Priority1";
+pub const PRIORITY_USER: &str = "sysdeck-priority";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -33,6 +41,9 @@ pub const ACTION_PROCESSES_LIST_ALL: &str = "org.sysdeck.processes.list-all";
 
 /// Polkit action that guards `Signals1.Send`. It always asks for the password.
 pub const ACTION_PROCESSES_SIGNAL: &str = "org.sysdeck.processes.signal";
+
+/// Polkit action that guards `Priority1.SetNice`. It always asks for the password.
+pub const ACTION_PROCESSES_SET_PRIORITY: &str = "org.sysdeck.processes.set-priority";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

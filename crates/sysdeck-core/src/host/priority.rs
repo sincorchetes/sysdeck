@@ -40,6 +40,12 @@ impl Nice {
         self.0
     }
 
+    /// The menu's niceness with this value, if there is one: what travels over D-Bus is
+    /// the number, and anything off the list is refused.
+    pub fn from_value(value: i32) -> Option<Nice> {
+        Nice::ALL.into_iter().find(|nice| nice.value() == value)
+    }
+
     /// Asking for more than the default share of the CPU is what needs privileges, so
     /// it is what asks "are you sure" first.
     pub fn needs_confirmation(self) -> bool {

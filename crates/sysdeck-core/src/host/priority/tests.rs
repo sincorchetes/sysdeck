@@ -34,7 +34,17 @@ impl Drop for Sleeper {
 }
 
 fn nice(value: i32) -> Nice {
-    Nice::ALL.into_iter().find(|n| n.value() == value).unwrap()
+    Nice::from_value(value).unwrap()
+}
+
+#[test]
+fn only_the_values_of_the_menu_are_niceness_values() {
+    for n in Nice::ALL {
+        assert_eq!(Nice::from_value(n.value()), Some(n));
+    }
+    for outside in [-21, -19, 1, 20, i32::MIN, i32::MAX] {
+        assert_eq!(Nice::from_value(outside), None, "{outside}");
+    }
 }
 
 #[test]
