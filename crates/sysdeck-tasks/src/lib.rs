@@ -16,12 +16,16 @@ mod draw;
 mod graph;
 mod history;
 pub mod job;
+mod menu_draw;
 mod meters;
 mod panel;
 mod proc_draw;
 mod procs;
 mod scope;
 mod scope_job;
+mod signal_menu;
+mod signal_text;
+mod signals;
 mod sort;
 mod table;
 
