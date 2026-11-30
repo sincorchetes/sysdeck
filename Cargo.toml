@@ -16,6 +16,7 @@ rust-i18n = "4.2.4"
 tokio = "1.54.1"
 zbus = "6.5.0"
 
+sysdeck-auth = { path = "crates/sysdeck-auth" }
 sysdeck-core = { path = "crates/sysdeck-core" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
