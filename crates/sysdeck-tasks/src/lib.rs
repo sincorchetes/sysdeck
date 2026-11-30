@@ -36,6 +36,8 @@ mod signal_text;
 mod signals;
 mod sort;
 mod table;
+mod unit_action;
+mod unit_text;
 
 pub use panel::{Message, TasksPanel, View};
 pub use procs::ProcSort;

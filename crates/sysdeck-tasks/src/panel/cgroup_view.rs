@@ -4,7 +4,7 @@ use crossterm::event::KeyCode;
 use sysdeck_panel::{Job, Load};
 
 use super::{TasksPanel, View};
-use crate::{cgroups::listed, job, scope::Command, signals::Target};
+use crate::{cgroups::listed, job, scope::Command, signals::Target, unit_action::UnitTarget};
 
 impl TasksPanel {
     /// Shows `view` from its top. The first time the tree is shown, its reading starts:
@@ -35,6 +35,7 @@ impl TasksPanel {
     /// scrolling keys move the highlight.
     pub(super) fn cgroup_key(&mut self, code: KeyCode) {
         self.processes.forget_outcomes();
+        self.cgroups.outcome = None;
         let processes = listed(&self.processes.list);
         let chosen = self.cgroups.selected_process(processes).cloned();
         match code {
@@ -53,6 +54,14 @@ impl TasksPanel {
             KeyCode::Char('N') => {
                 self.processes
                     .open_nice_menu_for(chosen.as_ref().map(Target::of));
+            }
+            KeyCode::Char('U') => {
+                let unit = self.cgroups.selected_unit(processes);
+                let target = unit.map(|unit| UnitTarget {
+                    name: unit.name.clone(),
+                    user: unit.user,
+                });
+                self.open_unit_menu(target);
             }
             KeyCode::Char('p') => self.cgroups.toggle_processes(),
             KeyCode::Char('a') => self.command(Command::ShowAll),

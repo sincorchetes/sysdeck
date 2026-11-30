@@ -17,7 +17,7 @@ use crate::{
     proc_draw::{scope_label, scope_note_text},
     procs::ProcessView,
     signal_text::outcome_line,
-    table,
+    table, unit_text,
 };
 
 /// Spaces added to the name for each level the row sits down.
@@ -46,6 +46,9 @@ pub fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Lin
     }
     if let Some(outcome) = &processes.nice_outcome {
         lines.push(nice_text::outcome_line(outcome));
+    }
+    if let Some(outcome) = &view.outcome {
+        lines.push(unit_text::outcome_line(outcome));
     }
     if let Load::Ready(reading) = &view.list {
         if !reading.user_manager {

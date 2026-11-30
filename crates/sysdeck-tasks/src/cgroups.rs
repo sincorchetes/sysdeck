@@ -16,6 +16,7 @@ use crate::{
     cgroup_job::CgroupReading,
     cgroup_procs::{is_placeable, order_processes},
     sort::{self, SortKey},
+    unit_action::{UnitMenu, UnitOutcome},
 };
 
 #[derive(Debug)]
@@ -29,6 +30,10 @@ pub struct CgroupView {
     pub folded: HashSet<String>,
     /// Whether the processes hang from their cgroups, or only the cgroups are shown.
     pub show_processes: bool,
+    /// The menu of actions on a unit, while it is open.
+    pub menu: Option<UnitMenu>,
+    /// What came of the last action on a unit, until the next key.
+    pub outcome: Option<UnitOutcome>,
 }
 
 impl Default for CgroupView {
@@ -39,6 +44,8 @@ impl Default for CgroupView {
             selected: 0,
             folded: HashSet::new(),
             show_processes: true,
+            menu: None,
+            outcome: None,
         }
     }
 }
@@ -115,6 +122,12 @@ impl CgroupView {
     ) -> Option<&'a ProcessUsage> {
         let rows = self.rows(processes);
         rows.get(self.selected_index(rows.len()))?.process()
+    }
+
+    /// The cgroup on the highlighted row, if it is one and not a process.
+    pub fn selected_unit<'a>(&'a self, processes: &'a [ProcessUsage]) -> Option<&'a UnitUsage> {
+        let rows = self.rows(processes);
+        rows.get(self.selected_index(rows.len()))?.unit()
     }
 
     /// Takes a new reading, keeping what is folded.

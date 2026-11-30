@@ -8,6 +8,8 @@ use sysdeck_panel::palette;
 use crate::{menu::Choice, nice::NiceOutcome, signals::Target};
 
 impl Choice for Nice {
+    type Target = Target;
+
     const CHOICES: &'static [Nice] = &Nice::ALL;
 
     fn needs_confirmation(self) -> bool {

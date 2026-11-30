@@ -13,6 +13,14 @@ fn names(units: &[UnitUsage]) -> Vec<&str> {
 }
 
 #[test]
+fn the_units_of_the_users_systemd_are_marked_and_the_others_are_not() {
+    let marked = of_the_user(vec![unit("app.slice", "/a"), unit("b.scope", "/b")]);
+
+    assert!(marked.iter().all(|u| u.user));
+    assert!(!unit("a.service", "/a").user);
+}
+
+#[test]
 fn the_units_of_both_systemds_are_listed_together() {
     let merged = merge(
         vec![unit("user.slice", "/user.slice")],

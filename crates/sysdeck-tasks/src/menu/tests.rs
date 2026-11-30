@@ -1,4 +1,5 @@
 use super::*;
+use crate::signals::Target;
 
 fn menu() -> SignalMenu {
     SignalMenu::new(Target {

@@ -22,6 +22,7 @@ use crate::{
     scope::Command,
     signals::{Kernel, SignalSender},
     sort::{self, SortKey},
+    unit_action::{UnitController, ViaSystemd},
 };
 
 /// Orders to the process job that can wait for it at the same time.
@@ -51,6 +52,8 @@ pub struct TasksPanel {
     pub(crate) nice_setter: Box<dyn NiceSetter>,
     /// Who sets what the kernel refused: the priority service, except in the tests.
     pub(crate) nice_escalator: Box<dyn NiceEscalator>,
+    /// Who does an action on a unit: systemd, except in the tests.
+    pub(crate) unit_controller: Box<dyn UnitController>,
 }
 
 impl Default for TasksPanel {
@@ -75,6 +78,7 @@ impl TasksPanel {
             escalator: Box::new(ViaService),
             nice_setter: Box::new(KernelNice),
             nice_escalator: Box::new(ViaPriorityService),
+            unit_controller: Box::new(ViaSystemd),
         }
     }
 
@@ -156,7 +160,7 @@ impl PanelView for TasksPanel {
     fn help(&self) -> Cow<'static, str> {
         if self.processes.editing {
             t!("help_filter")
-        } else if self.processes.menu_open() {
+        } else if self.menu_open() {
             t!("help_signal")
         } else if self.processes.detail.is_some() {
             t!("help_detail")
@@ -170,7 +174,7 @@ impl PanelView for TasksPanel {
     /// The filter takes typed text, and the detail and the signal menu take the back
     /// keys (`Esc`, `h`, `q`) for themselves, so the shell must not act on them.
     fn captures_text(&self) -> bool {
-        self.processes.editing || self.processes.menu_open() || self.processes.detail.is_some()
+        self.processes.editing || self.menu_open() || self.processes.detail.is_some()
     }
 
     /// Sampling starts when the panel is first shown, not at startup.
@@ -197,6 +201,9 @@ impl PanelView for TasksPanel {
         if self.processes.editing {
             self.edit_filter(code);
             return vec![];
+        }
+        if self.cgroups.menu.is_some() {
+            return self.unit_menu_key(code);
         }
         if self.processes.menu_open() {
             return self.menu_key(code);
@@ -235,6 +242,7 @@ impl PanelView for TasksPanel {
             Message::Scope(report) => self.change_scope(report),
             Message::Signalled(outcome) => self.processes.outcome = Some(outcome),
             Message::Reprioritized(outcome) => self.processes.nice_outcome = Some(outcome),
+            Message::UnitActed(outcome) => self.cgroups.outcome = Some(outcome),
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => {
@@ -257,6 +265,7 @@ impl PanelView for TasksPanel {
 mod cgroup_view;
 mod navigation;
 mod types;
+mod unit_menu;
 
 #[cfg(test)]
 mod cgroup_tests;

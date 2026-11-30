@@ -13,6 +13,9 @@ pub struct UnitUsage {
     /// The unit's cgroup, such as `/system.slice/sshd.service`; empty when systemd does
     /// not say. A cgroup lies inside its parent's, which is how the tree is built.
     pub cgroup: String,
+    /// Whether the unit belongs to the user's own systemd, not the system's. An action on
+    /// it goes to that systemd, over the session bus.
+    pub user: bool,
     pub cpu_nsec: Option<u64>,
     /// CPU use since the previous sample, where 100 is one full core. Filled by
     /// [`CpuSampler`]; `None` until a second sample exists.
