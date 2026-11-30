@@ -27,12 +27,17 @@ pub fn draw(frame: &mut Frame, area: Rect, prompt: &LimitPrompt) {
 
 fn lines(prompt: &LimitPrompt) -> Vec<Line<'static>> {
     let muted = Style::new().fg(palette::MUTED);
+    let words: Vec<String> = LimitKind::ALL
+        .iter()
+        .map(|kind| kind_words(*kind))
+        .collect();
+    let widest = words.iter().map(|w| w.chars().count()).max().unwrap_or(0);
     let mut lines: Vec<Line<'static>> = LimitKind::ALL
         .iter()
-        .map(|kind| {
+        .zip(&words)
+        .map(|(kind, words)| {
             let now = value(*kind, prompt.current.of(*kind));
-            let words = kind_words(*kind);
-            Line::from(format!(" {:<6} {words}  [{now}]", kind.word()))
+            Line::from(format!(" {:<6} {words:<widest$}  [{now}]", kind.word()))
         })
         .collect();
     lines.push(Line::styled(t!("limit_prompt.hint").into_owned(), muted));

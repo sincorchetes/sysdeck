@@ -30,6 +30,7 @@ mod nice;
 mod nice_escalate;
 mod nice_text;
 mod panel;
+mod pressure_meter;
 mod proc_draw;
 mod procs;
 mod scope;
@@ -37,7 +38,9 @@ mod scope_job;
 mod signal_text;
 mod signals;
 mod sort;
+mod sparkline;
 mod table;
+mod trends;
 mod unit_action;
 mod unit_text;
 

@@ -45,3 +45,28 @@ fn a_long_name_is_cut_with_an_ellipsis() {
 fn cutting_counts_characters_not_bytes() {
     assert_eq!(fit("ñandú-service", 5), "ñand…");
 }
+
+#[test]
+fn the_name_of_a_table_with_other_columns_takes_what_they_leave() {
+    // Two columns of 5 and 8 plus two gaps of 2.
+    assert_eq!(name_width_for(100, &[5, 8]), 100 - 17);
+    assert_eq!(name_width_for(10, &[5, 8]), MIN_NAME);
+}
+
+#[test]
+fn the_columns_of_a_row_come_apart_so_each_can_have_a_style() {
+    let cells = ["sshd", "1.0%", "x"].map(String::from);
+
+    let parts = columns(6, &cells, &[6, 3]);
+
+    assert_eq!(parts, ["sshd  ", "    1.0%", "    x"]);
+    assert_eq!(parts.concat().chars().count(), 6 + 2 + 6 + 2 + 3);
+}
+
+#[test]
+fn joined_they_are_the_row_the_services_draw() {
+    assert_eq!(
+        columns(8, &cells("sshd"), &WIDTHS).concat(),
+        line(8, &cells("sshd"))
+    );
+}
