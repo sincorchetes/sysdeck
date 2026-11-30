@@ -2,49 +2,74 @@
 
 let
   cfg = config.services.sysdeckd;
+  signals = cfg.signals;
   tui = config.programs.sysdeck;
-  # One package holds both programs, so the service and the dashboard are built once.
+  # One package holds every program, so the services and the dashboard are built once.
   defaultPackage = pkgs.callPackage ./package.nix { };
+
   daemon = lib.getExe' cfg.package "sysdeckd";
   busName = "org.sysdeck.Daemon1";
   user = "sysdeckd";
 
-  # The polkit actions `sysdeckd` asks about (`org.sysdeck.*`), installed where polkit
+  # The service that signals the processes of other users. It is a service of its own,
+  # with a user of its own, so that CAP_KILL is held by nothing else.
+  signalsDaemon = lib.getExe' cfg.package "sysdeck-signalsd";
+  signalsBusName = "org.sysdeck.Signals1";
+  signalsUser = "sysdeck-signals";
+
+  # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
     (builtins.readFile ../data/polkit/org.sysdeck.policy);
 
-  # D-Bus policy and activation file, installed under the paths that
+  # D-Bus policy and activation file of one service, installed under the paths that
   # `services.dbus.packages` reads (share/dbus-1/{system.d,system-services}).
-  dbusFiles = pkgs.symlinkJoin {
-    name = "sysdeckd-dbus";
+  dbusFilesOf = { name, bus, serviceUser, exec, unit }: pkgs.symlinkJoin {
+    name = "${name}-dbus";
     paths = [
-      (pkgs.writeTextDir "share/dbus-1/system.d/${busName}.conf" ''
+      (pkgs.writeTextDir "share/dbus-1/system.d/${bus}.conf" ''
         <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
          "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
         <busconfig>
           <policy user="root">
-            <allow own="${busName}"/>
+            <allow own="${bus}"/>
           </policy>
-          <policy user="${user}">
-            <allow own="${busName}"/>
+          <policy user="${serviceUser}">
+            <allow own="${bus}"/>
           </policy>
           <!-- Any local user may call the service. Who may do what is polkit's to decide:
-               every method asks it first, and the firewall rules (the service holds
-               CAP_NET_ADMIN to read them) need an administrator to authenticate. -->
+               every method asks it first. -->
           <policy context="default">
-            <allow send_destination="${busName}"/>
+            <allow send_destination="${bus}"/>
           </policy>
         </busconfig>
       '')
-      (pkgs.writeTextDir "share/dbus-1/system-services/${busName}.service" ''
+      (pkgs.writeTextDir "share/dbus-1/system-services/${bus}.service" ''
         [D-BUS Service]
-        Name=${busName}
-        Exec=${daemon}
-        User=${user}
-        SystemdService=sysdeckd.service
+        Name=${bus}
+        Exec=${exec}
+        User=${serviceUser}
+        SystemdService=${unit}.service
       '')
     ];
+  };
+
+  # What every service of sysdeck gets: no new privileges, a read-only system, no devices.
+  # The capabilities and the address families are each service's own.
+  sandbox = {
+    NoNewPrivileges = true;
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    PrivateTmp = true;
+    PrivateDevices = true;
+    ProtectKernelTunables = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    RestrictNamespaces = true;
+    RestrictRealtime = true;
+    LockPersonality = true;
+    MemoryDenyWriteExecute = true;
+    SystemCallArchitectures = "native";
   };
 in
 {
@@ -57,6 +82,12 @@ in
       defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
       description = "The sysdeck package whose `sysdeckd` program the service runs.";
     };
+
+    signals.enable = lib.mkEnableOption ''
+      the sysdeck service that sends signals to the processes of other users
+      (sysdeck-signalsd). It is a service of its own, with only CAP_KILL, and each
+      signal asks an administrator for the password
+    '';
   };
 
   options.programs.sysdeck = {
@@ -75,50 +106,83 @@ in
       environment.systemPackages = [ tui.package ];
     })
 
+    (lib.mkIf (cfg.enable || signals.enable) {
+      security.polkit.enable = true;
+      environment.systemPackages = [ polkitActions ];
+    })
+
     (lib.mkIf cfg.enable {
-    users.users.${user} = {
-      isSystemUser = true;
-      group = user;
-      description = "sysdeck system service";
-    };
-    users.groups.${user} = { };
-
-    services.dbus.packages = [ dbusFiles ];
-
-    security.polkit.enable = true;
-    environment.systemPackages = [ polkitActions ];
-
-    # Started on demand by D-Bus activation (SystemdService= above), so there is
-    # no wantedBy: a bus-activated unit must not carry an [Install] section.
-    systemd.services.sysdeckd = {
-      description = "sysdeck system service";
-      serviceConfig = {
-        Type = "dbus";
-        BusName = busName;
-        ExecStart = daemon;
-        Restart = "on-failure";
-        User = user;
-
-        # Least privilege. CAP_NET_ADMIN is the only capability: the kernel serves
-        # nftables dumps (read-only here) just to processes that hold it.
-        CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
-        AmbientCapabilities = [ "CAP_NET_ADMIN" ];
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" ];
-        RestrictNamespaces = true;
-        RestrictRealtime = true;
-        LockPersonality = true;
-        MemoryDenyWriteExecute = true;
-        SystemCallArchitectures = "native";
+      users.users.${user} = {
+        isSystemUser = true;
+        group = user;
+        description = "sysdeck system service";
       };
-    };
+      users.groups.${user} = { };
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeckd";
+          bus = busName;
+          serviceUser = user;
+          exec = daemon;
+          unit = "sysdeckd";
+        })
+      ];
+
+      # Started on demand by D-Bus activation (SystemdService= above), so there is
+      # no wantedBy: a bus-activated unit must not carry an [Install] section.
+      systemd.services.sysdeckd = {
+        description = "sysdeck system service";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = busName;
+          ExecStart = daemon;
+          Restart = "on-failure";
+          User = user;
+
+          # Least privilege. CAP_NET_ADMIN is the only capability: the kernel serves
+          # nftables dumps (read-only here) just to processes that hold it.
+          CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
+          AmbientCapabilities = [ "CAP_NET_ADMIN" ];
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" ];
+        };
+      };
+    })
+
+    (lib.mkIf signals.enable {
+      users.users.${signalsUser} = {
+        isSystemUser = true;
+        group = signalsUser;
+        description = "sysdeck service that signals processes";
+      };
+      users.groups.${signalsUser} = { };
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeck-signalsd";
+          bus = signalsBusName;
+          serviceUser = signalsUser;
+          exec = signalsDaemon;
+          unit = "sysdeck-signalsd";
+        })
+      ];
+
+      systemd.services.sysdeck-signalsd = {
+        description = "sysdeck service that signals processes";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = signalsBusName;
+          ExecStart = signalsDaemon;
+          Restart = "on-failure";
+          User = signalsUser;
+
+          # CAP_KILL is the only capability, and this is the only service that has it:
+          # it lets the service signal processes of other users. It needs no network.
+          CapabilityBoundingSet = [ "CAP_KILL" ];
+          AmbientCapabilities = [ "CAP_KILL" ];
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
     })
   ];
 }

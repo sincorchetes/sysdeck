@@ -3,7 +3,10 @@
 use zbus::Connection;
 
 use crate::{
-    host::process::ProcessSnapshot, netfilter::Rule, process_wire::SnapshotDto, wire::RuleDto,
+    host::{process::ProcessSnapshot, signal::Signal},
+    netfilter::Rule,
+    process_wire::SnapshotDto,
+    wire::RuleDto,
 };
 
 // The literals must match `wire::{DAEMON_NAME, DAEMON_PATH, FIREWALL_INTERFACE}`:
@@ -25,6 +28,34 @@ trait Firewall {
 )]
 trait Processes {
     fn list(&self, interactive: bool) -> zbus::Result<SnapshotDto>;
+}
+
+// Same as above: the literals must match `wire::{SIGNALS_NAME, SIGNALS_PATH,
+// SIGNALS_INTERFACE}`. This one is another service, with its own bus name.
+#[zbus::proxy(
+    interface = "org.sysdeck.Signals1",
+    default_service = "org.sysdeck.Signals1",
+    default_path = "/org/sysdeck/Signals1"
+)]
+trait Signals {
+    fn send(&self, pid: u32, start_ticks: u64, signal: &str, interactive: bool)
+    -> zbus::Result<()>;
+}
+
+/// Asks the signals service to send `signal` to the process `pid` that started at
+/// `start_ticks`, if it still is that process. `interactive` lets the service ask the
+/// user to authenticate.
+pub async fn send_signal(
+    conn: &Connection,
+    pid: u32,
+    start_ticks: u64,
+    signal: Signal,
+    interactive: bool,
+) -> zbus::Result<()> {
+    SignalsProxy::new(conn)
+        .await?
+        .send(pid, start_ticks, signal.name(), interactive)
+        .await
 }
 
 /// Asks `sysdeckd` for every process of the machine. `interactive` lets the service ask

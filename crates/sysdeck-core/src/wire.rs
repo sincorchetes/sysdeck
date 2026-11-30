@@ -13,6 +13,14 @@ pub const DAEMON_PATH: &str = "/org/sysdeck/Daemon1";
 pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
 pub const PROCESSES_INTERFACE: &str = "org.sysdeck.Processes1";
 
+/// The service that signals the processes of other users. It is a service of its own,
+/// with a user of its own, so that the capability it needs (`CAP_KILL`) is held by no
+/// other part of sysdeck.
+pub const SIGNALS_NAME: &str = "org.sysdeck.Signals1";
+pub const SIGNALS_PATH: &str = "/org/sysdeck/Signals1";
+pub const SIGNALS_INTERFACE: &str = "org.sysdeck.Signals1";
+pub const SIGNALS_USER: &str = "sysdeck-signals";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -22,6 +30,9 @@ pub const ACTION_FIREWALL_READ: &str = "org.sysdeck.firewall.read";
 
 /// Polkit action that guards `Processes1.List`, the processes of the whole machine.
 pub const ACTION_PROCESSES_LIST_ALL: &str = "org.sysdeck.processes.list-all";
+
+/// Polkit action that guards `Signals1.Send`. It always asks for the password.
+pub const ACTION_PROCESSES_SIGNAL: &str = "org.sysdeck.processes.signal";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {
