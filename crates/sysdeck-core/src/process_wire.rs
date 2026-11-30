@@ -25,6 +25,7 @@ pub struct ProcessDto {
     pub nice: i32,
     pub resident_bytes: u64,
     pub unit: String,
+    pub cgroup: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -49,6 +50,7 @@ impl From<&RawProcess> for ProcessDto {
             nice: process.nice,
             resident_bytes: process.resident_bytes,
             unit: process.unit.clone().unwrap_or_default(),
+            cgroup: process.cgroup.clone(),
         }
     }
 }
@@ -68,6 +70,7 @@ impl From<ProcessDto> for RawProcess {
             nice: dto.nice,
             resident_bytes: dto.resident_bytes,
             unit: (!dto.unit.is_empty()).then_some(dto.unit),
+            cgroup: dto.cgroup,
         }
     }
 }
@@ -110,6 +113,7 @@ mod tests {
             nice: -5,
             resident_bytes: 4096,
             unit: Some("sshd.service".into()),
+            cgroup: "/system.slice/sshd.service".into(),
         }
     }
 

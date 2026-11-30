@@ -42,7 +42,7 @@ impl TasksPanel {
 
     /// Tells the process job what to read. If it is not running, or is not keeping up,
     /// the key does nothing: the user can press it again.
-    fn command(&self, command: Command) {
+    pub(super) fn command(&self, command: Command) {
         if let Some(commands) = &self.commands {
             let _ = commands.try_send(command);
         }
