@@ -12,7 +12,8 @@ pub trait Choice: Copy + PartialEq + 'static {
     /// What the menu is about: the process or the unit the choice will act on.
     type Target: Clone + Debug + Eq;
 
-    const CHOICES: &'static [Self];
+    /// What the menu offers for `target`, in the order it is shown.
+    fn choices(target: &Self::Target) -> Vec<Self>;
 
     fn needs_confirmation(self) -> bool;
     /// The row of the list for this choice.
@@ -34,7 +35,9 @@ pub enum Step<T> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Menu<T: Choice> {
     pub target: T::Target,
-    /// The highlighted entry of [`Choice::CHOICES`].
+    /// What the menu offers: [`Choice::choices`] of its target.
+    pub items: Vec<T>,
+    /// The highlighted entry of `items`.
     pub selected: usize,
     pub step: Step<T>,
 }
@@ -54,6 +57,7 @@ impl<T: Choice> Menu<T> {
     /// A menu for `target`, on the first choice.
     pub fn new(target: T::Target) -> Self {
         Self {
+            items: T::choices(&target),
             target,
             selected: 0,
             step: Step::Choosing,
@@ -61,7 +65,7 @@ impl<T: Choice> Menu<T> {
     }
 
     pub fn highlighted(&self) -> T {
-        T::CHOICES[self.selected]
+        self.items[self.selected]
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Key<T> {
@@ -74,7 +78,7 @@ impl<T: Choice> Menu<T> {
     fn choose(&mut self, code: KeyCode) -> Key<T> {
         match code {
             KeyCode::Down | KeyCode::Char('j') => {
-                self.selected = (self.selected + 1).min(T::CHOICES.len() - 1);
+                self.selected = (self.selected + 1).min(self.items.len() - 1);
             }
             KeyCode::Up | KeyCode::Char('k') => self.selected = self.selected.saturating_sub(1),
             KeyCode::Enter => {

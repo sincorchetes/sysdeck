@@ -3,9 +3,10 @@
 //! (`org.freedesktop.systemd1.manage-units`), so sysdeck needs no service of its own for
 //! this: the call carries the flag that lets polkit ask the user for a password.
 
-use zbus::{Error, OwnedObjectPath, fdo, proxy::MethodFlags};
+use zbus::{Error, OwnedObjectPath, Variant, fdo, proxy::MethodFlags};
 
 use super::{ManagerProxy, ZbusSystemd};
+use crate::limit::Limit;
 
 /// How a start, stop or restart is queued: a job that replaces any queued for the unit.
 const MODE: &str = "replace";
@@ -126,11 +127,7 @@ impl ZbusSystemd {
         if !offered {
             return Err(UnitError::NotOffered);
         }
-        let flags = if interactive {
-            MethodFlags::ALLOW_INTERACTIVE_AUTH
-        } else {
-            MethodFlags::empty()
-        };
+        let flags = flags_for(interactive);
         let manager = ManagerProxy::new(&self.conn).await.map_err(error_of)?;
         let manager = manager.inner();
         let sent = match action {
@@ -142,6 +139,45 @@ impl ZbusSystemd {
             UnitAction::Kill => nothing(manager, "KillUnit", flags, &(name, WHO, SIGTERM)).await,
         };
         sent.map_err(error_of)
+    }
+}
+
+impl ZbusSystemd {
+    /// Sets `limit` on the unit `name` **until the next reboot**: the change is made to
+    /// the running unit and written nowhere, so a configuration that is declarative (as on
+    /// NixOS) stays the source of what is permanent. Like [`ZbusSystemd::control`], with
+    /// `interactive` polkit may ask the user for a password.
+    pub async fn limit(
+        &self,
+        name: &str,
+        limit: Limit,
+        interactive: bool,
+    ) -> Result<(), UnitError> {
+        if UnitKind::of(name).is_none() {
+            return Err(UnitError::NotOffered);
+        }
+        let manager = ManagerProxy::new(&self.conn).await.map_err(error_of)?;
+        let properties = vec![(limit.kind.property(), Variant::from(limit.raw()))];
+        let body = (name, RUNTIME_ONLY, properties);
+        nothing(
+            manager.inner(),
+            "SetUnitProperties",
+            flags_for(interactive),
+            &body,
+        )
+        .await
+        .map_err(error_of)
+    }
+}
+
+/// `SetUnitProperties` writes to the running unit alone, not to a drop-in file.
+const RUNTIME_ONLY: bool = true;
+
+fn flags_for(interactive: bool) -> MethodFlags {
+    if interactive {
+        MethodFlags::ALLOW_INTERACTIVE_AUTH
+    } else {
+        MethodFlags::empty()
     }
 }
 

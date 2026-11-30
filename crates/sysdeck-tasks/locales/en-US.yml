@@ -27,7 +27,7 @@ col:
   read: IO READ
   write: IO WRITE
 tree: Tree
-help_cgroups: " j/k PgUp/PgDn: move · Enter: fold, or details of a process · K: signal · N: priority · U: unit · p: processes · a: all processes · o: only mine · s: sort · Tab/c: services · h: back · q: quit"
+help_cgroups: " j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · a/o: all/mine · s: sort · c: services · h: back · q: quit"
 cgroup_loading: Loading cgroups…
 cgroup_error: "Could not read the cgroups: %{reason}"
 cgroup_empty: No cgroups.
@@ -145,7 +145,30 @@ unit:
     kill: "Send SIGTERM to every process in %{name}?"
 unit_outcome:
   done: "%{name}: %{action} requested"
+  limit_done: "%{name}: %{limit} (until the next reboot)"
   not_offered: "%{name}: %{action} does not apply to this kind of unit"
   gone: "%{name}: %{action} not done, the unit is gone"
   denied: "%{name}: %{action} not done, authentication refused or cancelled"
   failed: "%{name}: %{action} not done: %{reason}"
+limit:
+  set: "%{kind} set to %{value}"
+  removed: "%{kind} limit removed"
+help_limit: " Type a limit · Enter: continue · Esc: cancel"
+limit_prompt:
+  title: "Limit %{name}"
+  hint: " e.g. mem 2G · cpu 200 · tasks 512 · io none (takes it off) · until the next reboot"
+  help_type: " Enter: continue · Esc: cancel"
+  help_confirm: " y/Enter: set it · n/Esc: back"
+  confirm: "%{what} for %{name}, until the next reboot. Apply?"
+  kind:
+    cpu: "CPU share, 1-10000 (100 is the default)"
+    io: "disk share, 1-10000 (100 is the default)"
+    mem: "memory, hard limit: past it, it is killed"
+    high: "memory, soft limit: past it, it is slowed down"
+    tasks: "most processes and threads"
+  error:
+    empty: "Type a limit, such as mem 2G"
+    unknown: "\"%{word}\" is not a limit sysdeck sets"
+    missing: "%{kind} needs a value"
+    bad: "\"%{text}\" is not a value for that limit"
+    range: "That is out of range for %{kind}"

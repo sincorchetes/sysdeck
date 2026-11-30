@@ -5,6 +5,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::limit::Limits;
+
 /// Accounting values of one running service. A value is `None` when systemd does not
 /// account for it (it reports `u64::MAX` then).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -16,6 +18,8 @@ pub struct UnitUsage {
     /// Whether the unit belongs to the user's own systemd, not the system's. An action on
     /// it goes to that systemd, over the session bus.
     pub user: bool,
+    /// What the unit is limited to now.
+    pub limits: Limits,
     pub cpu_nsec: Option<u64>,
     /// CPU use since the previous sample, where 100 is one full core. Filled by
     /// [`CpuSampler`]; `None` until a second sample exists.

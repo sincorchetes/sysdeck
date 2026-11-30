@@ -2,18 +2,26 @@
 
 use ratatui::{style::Style, text::Line};
 use rust_i18n::t;
-use sysdeck_core::dbus::{UnitAction, UnitError};
-use sysdeck_panel::palette;
+use sysdeck_core::{
+    dbus::{UnitAction, UnitError, UnitKind},
+    limit::Limit,
+};
+use sysdeck_panel::{human_bytes, palette};
 
 use crate::{
     menu::Choice,
-    unit_action::{UnitOutcome, UnitTarget},
+    unit_action::{Change, UnitOutcome, UnitTarget},
 };
 
 impl Choice for UnitAction {
     type Target = UnitTarget;
 
-    const CHOICES: &'static [UnitAction] = &UnitAction::ALL;
+    /// Only what applies to the kind of unit: a slice is not offered a restart.
+    fn choices(target: &UnitTarget) -> Vec<UnitAction> {
+        let kind = UnitKind::of(&target.name);
+        let offered = |action: &UnitAction| kind.is_some_and(|kind| action.offered_for(kind));
+        UnitAction::ALL.into_iter().filter(offered).collect()
+    }
 
     fn needs_confirmation(self) -> bool {
         UnitAction::needs_confirmation(self)
@@ -75,14 +83,34 @@ fn description(action: UnitAction) -> String {
     .into_owned()
 }
 
-/// The line above the tree about the last action: green when systemd took the request,
+/// What a limit does, as it is told in the outcome: `MemoryMax set to 2.0 GiB`.
+pub fn limit_words(limit: Limit) -> String {
+    let kind = limit.kind.property();
+    match limit.value {
+        None => t!("limit.removed", kind = kind),
+        Some(value) if limit.kind.is_memory() => {
+            t!("limit.set", kind = kind, value = human_bytes(value))
+        }
+        Some(value) => t!("limit.set", kind = kind, value = value),
+    }
+    .into_owned()
+}
+
+/// The line above the tree about the last change: green when systemd took the request,
 /// red when not.
 pub fn outcome_line(outcome: &UnitOutcome) -> Line<'static> {
     let name = outcome.target.name.as_str();
-    let action = verb(outcome.action);
+    let action = match outcome.change {
+        Change::Action(action) => verb(action),
+        Change::Limit(limit) => limit_words(limit),
+    };
     match &outcome.result {
         Ok(()) => Line::styled(
-            t!("unit_outcome.done", name = name, action = action).into_owned(),
+            match outcome.change {
+                Change::Action(_) => t!("unit_outcome.done", name = name, action = action),
+                Change::Limit(_) => t!("unit_outcome.limit_done", name = name, limit = action),
+            }
+            .into_owned(),
             Style::new().fg(palette::GOOD),
         ),
         Err(error) => {

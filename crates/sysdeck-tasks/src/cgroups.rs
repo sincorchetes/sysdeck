@@ -15,6 +15,7 @@ pub use crate::cgroup_procs::{listed, placeable};
 use crate::{
     cgroup_job::CgroupReading,
     cgroup_procs::{is_placeable, order_processes},
+    limit_prompt::LimitPrompt,
     sort::{self, SortKey},
     unit_action::{UnitMenu, UnitOutcome},
 };
@@ -32,6 +33,8 @@ pub struct CgroupView {
     pub show_processes: bool,
     /// The menu of actions on a unit, while it is open.
     pub menu: Option<UnitMenu>,
+    /// The prompt for a limit on a unit, while it is open.
+    pub limit: Option<LimitPrompt>,
     /// What came of the last action on a unit, until the next key.
     pub outcome: Option<UnitOutcome>,
 }
@@ -45,6 +48,7 @@ impl Default for CgroupView {
             folded: HashSet::new(),
             show_processes: true,
             menu: None,
+            limit: None,
             outcome: None,
         }
     }

@@ -16,7 +16,11 @@ const BORDER: u16 = 2;
 const MARGIN: u16 = 2;
 
 pub fn draw<T: Choice>(frame: &mut Frame, area: Rect, menu: &Menu<T>) {
-    let lines = lines(menu);
+    show(frame, area, T::title(&menu.target), lines(menu));
+}
+
+/// A box with `title` and `lines` over the middle of `area`, as wide as its longest line.
+pub(crate) fn show(frame: &mut Frame, area: Rect, title: String, lines: Vec<Line<'static>>) {
     let wanted = lines.iter().map(|line| line.width()).max().unwrap_or(0);
     let width = u16::try_from(wanted).unwrap_or(u16::MAX) + BORDER + 1;
     let width = width.min(area.width.saturating_sub(MARGIN));
@@ -26,7 +30,7 @@ pub fn draw<T: Choice>(frame: &mut Frame, area: Rect, menu: &Menu<T>) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(palette::ACCENT))
-        .title(T::title(&menu.target))
+        .title(title)
         .style(Style::new().bg(palette::SURFACE).fg(palette::TEXT));
     frame.render_widget(Clear, place);
     frame.render_widget(Paragraph::new(lines).block(block), place);
@@ -34,7 +38,8 @@ pub fn draw<T: Choice>(frame: &mut Frame, area: Rect, menu: &Menu<T>) {
 
 fn lines<T: Choice>(menu: &Menu<T>) -> Vec<Line<'static>> {
     let muted = Style::new().fg(palette::MUTED);
-    let mut lines: Vec<Line<'static>> = T::CHOICES
+    let mut lines: Vec<Line<'static>> = menu
+        .items
         .iter()
         .enumerate()
         .map(|(at, choice)| {
