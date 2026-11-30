@@ -59,6 +59,8 @@ pub enum PriorityError {
     Gone,
     /// The kernel does not let this user give that process that niceness.
     NotPermitted,
+    /// The priority service refused: the user cancelled the password or polkit said no.
+    Denied,
     Failed(String),
 }
 
@@ -67,6 +69,7 @@ impl std::fmt::Display for PriorityError {
         match self {
             Self::Gone => f.write_str("the process is gone"),
             Self::NotPermitted => f.write_str("not permitted to change the process"),
+            Self::Denied => f.write_str("the authorization was refused"),
             Self::Failed(reason) => write!(f, "could not change the process: {reason}"),
         }
     }

@@ -74,7 +74,11 @@ fn each_failure_says_what_happened_in_red() {
         ),
         (
             PriorityError::NotPermitted,
-            "Niceness of 42 (sshd) not changed: a lower niceness, or another user's process, needs privileges",
+            "Niceness of 42 (sshd) not changed: a lower niceness, or another user's process, needs the priority service, which is not available",
+        ),
+        (
+            PriorityError::Denied,
+            "Niceness of 42 (sshd) not changed: authentication refused or cancelled",
         ),
         (
             PriorityError::Failed("boom".into()),

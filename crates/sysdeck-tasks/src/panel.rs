@@ -17,7 +17,8 @@ use crate::{
     escalate::{Escalator, ViaService},
     history::History,
     job,
-    nice::{KernelNice, NiceSetter},
+    nice::{KernelNice, NiceOutcome, NiceSetter},
+    nice_escalate::{NiceEscalator, ViaPriorityService},
     procs::ProcessView,
     scope::{Command, ScopeReport},
     signals::{Kernel, Outcome, SignalSender},
@@ -37,6 +38,8 @@ pub enum Message {
     Scope(ScopeReport),
     /// What came of a signal that went through the signals service.
     Signalled(Outcome),
+    /// What came of a niceness that went through the priority service.
+    Reprioritized(NiceOutcome),
 }
 
 /// What the table shows: the systemd services, or every process.
@@ -66,6 +69,8 @@ pub struct TasksPanel {
     pub(crate) escalator: Box<dyn Escalator>,
     /// How nicenesses are changed: through the kernel, except in the tests.
     pub(crate) nice_setter: Box<dyn NiceSetter>,
+    /// Who sets what the kernel refused: the priority service, except in the tests.
+    pub(crate) nice_escalator: Box<dyn NiceEscalator>,
 }
 
 impl Default for TasksPanel {
@@ -88,6 +93,7 @@ impl TasksPanel {
             sender: Box::new(Kernel),
             escalator: Box::new(ViaService),
             nice_setter: Box::new(KernelNice),
+            nice_escalator: Box::new(ViaPriorityService),
         }
     }
 
@@ -248,6 +254,7 @@ impl PanelView for TasksPanel {
             Message::Processes(result) => self.processes.receive(result),
             Message::Scope(report) => self.change_scope(report),
             Message::Signalled(outcome) => self.processes.outcome = Some(outcome),
+            Message::Reprioritized(outcome) => self.processes.nice_outcome = Some(outcome),
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => {
@@ -275,6 +282,8 @@ mod detail_tests;
 mod escalate_tests;
 #[cfg(test)]
 mod filter_tests;
+#[cfg(test)]
+mod nice_escalate_tests;
 #[cfg(test)]
 mod nice_tests;
 #[cfg(test)]
