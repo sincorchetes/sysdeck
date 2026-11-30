@@ -1,21 +1,25 @@
-//! A menu over a fixed list of choices for one process: pick one, confirm it. Acting on
-//! it is up to the panel. The choices are signals or nicenesses; the words are theirs.
+//! A menu over a fixed list of choices for one process or unit: pick one, confirm it.
+//! Acting on it is up to the panel. The choices are signals, nicenesses or actions on a
+//! unit; the words are theirs.
+
+use std::fmt::Debug;
 
 use crossterm::event::KeyCode;
 use sysdeck_core::host::{priority::Nice, signal::Signal};
 
-use crate::signals::Target;
-
 /// What a menu offers: a fixed list, in the order it is shown, and the words around it.
 pub trait Choice: Copy + PartialEq + 'static {
+    /// What the menu is about: the process or the unit the choice will act on.
+    type Target: Clone + Debug + Eq;
+
     const CHOICES: &'static [Self];
 
     fn needs_confirmation(self) -> bool;
     /// The row of the list for this choice.
     fn label(self) -> String;
-    fn title(target: &Target) -> String;
+    fn title(target: &Self::Target) -> String;
     /// The question asked before acting on `self` for `target`.
-    fn question(self, target: &Target) -> String;
+    fn question(self, target: &Self::Target) -> String;
     fn help_choose() -> String;
     fn help_confirm() -> String;
 }
@@ -29,7 +33,7 @@ pub enum Step<T> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Menu<T: Choice> {
-    pub target: Target,
+    pub target: T::Target,
     /// The highlighted entry of [`Choice::CHOICES`].
     pub selected: usize,
     pub step: Step<T>,
@@ -48,7 +52,7 @@ pub enum Key<T> {
 
 impl<T: Choice> Menu<T> {
     /// A menu for `target`, on the first choice.
-    pub fn new(target: Target) -> Self {
+    pub fn new(target: T::Target) -> Self {
         Self {
             target,
             selected: 0,

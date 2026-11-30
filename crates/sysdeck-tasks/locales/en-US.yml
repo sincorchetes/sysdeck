@@ -27,7 +27,7 @@ col:
   read: IO READ
   write: IO WRITE
 tree: Tree
-help_cgroups: " j/k PgUp/PgDn: move · Enter: fold, or details of a process · K: signal · N: priority · p: processes · a: all processes · o: only mine · s: sort · Tab/c: services · h: back · q: quit"
+help_cgroups: " j/k PgUp/PgDn: move · Enter: fold, or details of a process · K: signal · N: priority · U: unit · p: processes · a: all processes · o: only mine · s: sort · Tab/c: services · h: back · q: quit"
 cgroup_loading: Loading cgroups…
 cgroup_error: "Could not read the cgroups: %{reason}"
 cgroup_empty: No cgroups.
@@ -118,3 +118,34 @@ signal_outcome:
   denied: "%{signal} not sent to %{pid} (%{name}): authentication refused or cancelled"
   protected: "%{signal} not sent: process %{pid} is never signalled"
   failed: "%{signal} not sent to %{pid} (%{name}): %{reason}"
+unit:
+  title: "Act on %{name}"
+  help_choose: "Enter: choose · Esc: cancel"
+  help_confirm: "y/Enter: do it · n/Esc: back"
+  verb:
+    restart: restart
+    reload: reload
+    stop: stop
+    freeze: freeze
+    thaw: thaw
+    kill: kill
+  what:
+    restart: stop it and start it again
+    reload: ask it to reload its configuration
+    stop: stop it
+    freeze: pause every process in it
+    thaw: let it run again
+    kill: send SIGTERM to every process in it
+  ask:
+    restart: "Restart %{name}?"
+    reload: "Reload %{name}?"
+    stop: "Stop %{name}?"
+    freeze: "Freeze every process in %{name}?"
+    thaw: "Let %{name} run again?"
+    kill: "Send SIGTERM to every process in %{name}?"
+unit_outcome:
+  done: "%{name}: %{action} requested"
+  not_offered: "%{name}: %{action} does not apply to this kind of unit"
+  gone: "%{name}: %{action} not done, the unit is gone"
+  denied: "%{name}: %{action} not done, authentication refused or cancelled"
+  failed: "%{name}: %{action} not done: %{reason}"

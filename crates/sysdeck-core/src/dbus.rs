@@ -1,8 +1,10 @@
 //! D-Bus access layer. Everything talks to systemd and friends over D-Bus:
 //! no external APIs and no spawned processes.
 
+pub use control::{UnitAction, UnitError, UnitKind};
 use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
+mod control;
 mod usage;
 mod watch;
 

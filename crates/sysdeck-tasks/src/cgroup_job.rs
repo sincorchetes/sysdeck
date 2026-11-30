@@ -79,7 +79,7 @@ async fn read(
 ) -> Result<CgroupReading, String> {
     let system_units = system.cgroup_usage().await.map_err(|e| e.to_string())?;
     let user_units = match session {
-        Some(session) => session.cgroup_usage().await.ok(),
+        Some(session) => session.cgroup_usage().await.ok().map(of_the_user),
         None => None,
     };
     let user_manager = user_units.is_some();
@@ -89,6 +89,14 @@ async fn read(
         units,
         user_manager,
     })
+}
+
+/// Marks the units as the user's own systemd's, so that an action on one goes there.
+fn of_the_user(units: Vec<UnitUsage>) -> Vec<UnitUsage> {
+    units
+        .into_iter()
+        .map(|unit| UnitUsage { user: true, ..unit })
+        .collect()
 }
 
 /// The units of both systemds, once per cgroup. The user's systemd has a `-.slice` of its
