@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use sysdeck_auth::{AGENT_PATH, RegisterError, register, unregister};
+use sysdeck_auth::{AGENT_PATH, RegisterError, SystemHelper, register, serve, unregister};
 use sysdeck_testutil::PrivateBus;
 use zbus::{Connection, OwnedVariant, fdo, interface};
 
@@ -178,4 +178,49 @@ async fn unregistering_without_polkit_fails() {
         unregister(&client).await,
         Err(RegisterError::Failed(_))
     ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serving_puts_the_agent_on_the_bus_and_registers_it() {
+    let bus = PrivateBus::start();
+    let (_polkit, calls) = polkit(&bus, false).await;
+    let agent = bus.connect().await;
+
+    let _asks = serve(&agent, SystemHelper::default(), "es_ES.UTF-8")
+        .await
+        .unwrap();
+
+    let first = {
+        let calls = calls.lock().unwrap();
+        (calls[0].method, calls[0].locale.clone())
+    };
+    assert_eq!(first, ("register", "es_ES.UTF-8".to_owned()));
+    // The object answers on the bus: cancelling a request nobody is serving is a no-op.
+    let polkit_side = bus.connect().await;
+    polkit_side
+        .call_method(
+            Some(agent.unique_name().unwrap().to_string()),
+            AGENT_PATH,
+            Some("org.freedesktop.PolicyKit1.AuthenticationAgent"),
+            "CancelAuthentication",
+            &("nothing",),
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serving_next_to_a_desktop_agent_reports_it() {
+    let bus = PrivateBus::start();
+    let (_polkit, _calls) = polkit(&bus, true).await;
+    let agent = bus.connect().await;
+
+    let error = serve(&agent, SystemHelper::default(), "en_US.UTF-8")
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(error, RegisterError::AlreadyRegistered(_)),
+        "{error:?}"
+    );
 }

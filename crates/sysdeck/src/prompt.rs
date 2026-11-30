@@ -1,0 +1,124 @@
+//! The password prompt: what the polkit agent asks of the user and what they have
+//! typed so far. While a request is being served it takes every key, so a `q` typed
+//! in a password does not quit the program.
+
+use crossterm::event::KeyCode;
+use sysdeck_auth::{Ask, Challenge};
+use tokio::sync::oneshot;
+
+/// How many messages from PAM stay on screen.
+const NOTICES_SHOWN: usize = 3;
+
+/// A question from PAM waiting for text.
+#[derive(Debug)]
+pub struct Question {
+    pub text: String,
+    /// Whether what is typed may be shown.
+    pub echo: bool,
+    reply: oneshot::Sender<Option<String>>,
+}
+
+/// A message from PAM for the user to read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub text: String,
+    pub error: bool,
+}
+
+/// One authentication request polkit asked for.
+#[derive(Debug)]
+pub struct Request {
+    pub challenge: Challenge,
+    /// `None` while the helper has not asked anything yet, or is checking the answer.
+    pub question: Option<Question>,
+    pub typed: String,
+    pub notices: Vec<Notice>,
+    /// Set after a wrong answer.
+    pub attempts_left: Option<usize>,
+}
+
+#[derive(Debug, Default)]
+pub struct Prompt {
+    request: Option<Request>,
+}
+
+impl Prompt {
+    pub fn request(&self) -> Option<&Request> {
+        self.request.as_ref()
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.request.is_some()
+    }
+
+    /// Takes what the agent says it needs.
+    pub fn apply(&mut self, ask: Ask) {
+        match (ask, &mut self.request) {
+            (Ask::Begin(challenge), _) => {
+                self.request = Some(Request {
+                    challenge,
+                    question: None,
+                    typed: String::new(),
+                    notices: vec![],
+                    attempts_left: None,
+                });
+            }
+            (Ask::Prompt { text, echo, reply }, Some(request)) => {
+                request.typed.clear();
+                request.question = Some(Question { text, echo, reply });
+            }
+            // A question nobody can see cannot be answered: that is giving up.
+            (Ask::Prompt { reply, .. }, None) => {
+                let _ = reply.send(None);
+            }
+            (Ask::Notice { text, error }, Some(request)) => {
+                request.notices.push(Notice { text, error });
+                let surplus = request.notices.len().saturating_sub(NOTICES_SHOWN);
+                request.notices.drain(..surplus);
+            }
+            (Ask::Failed { attempts_left }, Some(request)) => {
+                request.attempts_left = Some(attempts_left);
+                request.notices.clear();
+            }
+            (Ask::Notice { .. } | Ask::Failed { .. }, None) => {}
+            (Ask::End, _) => self.request = None,
+        }
+    }
+
+    /// Handles a key if a request is on screen; `false` means it was not for the prompt.
+    /// Enter answers, Esc gives up (or hides the prompt if nothing is being asked).
+    pub fn handle_key(&mut self, code: KeyCode) -> bool {
+        let Some(request) = &mut self.request else {
+            return false;
+        };
+        let mut hide = false;
+        match code {
+            KeyCode::Char(c) if request.question.is_some() => request.typed.push(c),
+            KeyCode::Backspace => {
+                request.typed.pop();
+            }
+            KeyCode::Enter => {
+                if let Some(question) = request.question.take() {
+                    let _ = question
+                        .reply
+                        .send(Some(std::mem::take(&mut request.typed)));
+                }
+            }
+            KeyCode::Esc => match request.question.take() {
+                Some(question) => {
+                    request.typed.clear();
+                    let _ = question.reply.send(None);
+                }
+                None => hide = true,
+            },
+            _ => {}
+        }
+        if hide {
+            self.request = None;
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests;
