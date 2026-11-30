@@ -4,10 +4,9 @@
 use sysdeck_core::{process_wire::SnapshotDto, wire::ACTION_PROCESSES_LIST_ALL};
 use zbus::{fdo, interface, message::Header};
 
-use crate::{
-    authorizer::{Authorizer, require},
-    processes::ProcessList,
-};
+use sysdeck_authz::{Authorizer, require};
+
+use crate::processes::ProcessList;
 
 pub struct ProcessesService<L, A> {
     list: L,

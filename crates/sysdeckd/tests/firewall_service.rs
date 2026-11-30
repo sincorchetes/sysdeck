@@ -6,6 +6,7 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use common::{AllowAll, Counting, Scripted};
+use sysdeck_authz::{AuthError, Authorizer};
 use sysdeck_core::{
     daemon::fetch_rules,
     netfilter::{Rule, Verdict},
@@ -13,7 +14,6 @@ use sysdeck_core::{
 };
 use sysdeck_testutil::PrivateBus;
 use sysdeckd::{
-    authorizer::{AuthError, Authorizer},
     service::FirewallService,
     source::{RuleError, RuleSource},
 };

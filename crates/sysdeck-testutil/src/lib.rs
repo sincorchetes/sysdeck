@@ -8,8 +8,10 @@ use std::{
 use zbus::{Connection, connection::Builder};
 
 mod locale;
+mod polkit;
 
 pub use locale::{assert_same_keys, locale_keys};
+pub use polkit::{Asked, FakePolkit, serve_polkit};
 
 const CAP_NET_ADMIN: u32 = 12;
 

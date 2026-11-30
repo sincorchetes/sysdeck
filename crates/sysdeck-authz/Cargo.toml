@@ -1,0 +1,12 @@
+[package]
+name = "sysdeck-authz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1895,6 +1895,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-authz"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-bluetooth"
 version = "0.1.0"
 dependencies = [
@@ -1995,6 +2004,7 @@ version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
  "rustables",
+ "sysdeck-authz",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",

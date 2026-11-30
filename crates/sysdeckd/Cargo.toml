@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 rustables = "0.9.0"
+sysdeck-authz.workspace = true
 sysdeck-core.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 zbus.workspace = true

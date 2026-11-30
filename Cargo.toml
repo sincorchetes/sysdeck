@@ -18,6 +18,7 @@ tokio = "1.54.1"
 zbus = "6.5.0"
 
 sysdeck-auth = { path = "crates/sysdeck-auth" }
+sysdeck-authz = { path = "crates/sysdeck-authz" }
 sysdeck-core = { path = "crates/sysdeck-core" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
