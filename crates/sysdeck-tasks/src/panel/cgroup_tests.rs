@@ -1,10 +1,13 @@
 //! The cgroup tree in the panel: how it is reached, what the keys do in it, how it draws.
 
 use ratatui::{Terminal, backend::TestBackend};
-use sysdeck_core::usage::UnitUsage;
+use sysdeck_core::{
+    host::process::{ProcessUsage, RawProcess},
+    usage::UnitUsage,
+};
 
 use super::*;
-use crate::{cgroup_job::CgroupReading, sort::SortKey};
+use crate::{cgroup_job::CgroupReading, cgroups::Item, scope::Command, sort::SortKey};
 
 fn unit(name: &str, cgroup: &str, memory: u64) -> UnitUsage {
     UnitUsage {
@@ -48,13 +51,37 @@ fn render(panel: &mut TasksPanel) -> String {
     term.backend().to_string()
 }
 
-fn shown(panel: &TasksPanel) -> Vec<&str> {
+/// The names of the units and the pids of the processes, in the order they are drawn.
+fn shown(panel: &TasksPanel) -> Vec<String> {
+    let processes = crate::cgroups::listed(&panel.processes.list);
     panel
         .cgroups
-        .rows()
+        .rows(processes)
         .iter()
-        .map(|row| row.usage.name.as_str())
+        .map(|row| match row.item {
+            Item::Unit(unit) => unit.name.clone(),
+            Item::Process(usage) => format!("pid {}", usage.process.pid),
+        })
         .collect()
+}
+
+/// The processes `bash` (7) in `user.slice` and `sshd` (9) in its service.
+fn with_processes(panel: &mut TasksPanel) {
+    let in_cgroup = |pid, name: &str, cgroup: &str| ProcessUsage {
+        process: RawProcess {
+            pid,
+            parent: 1,
+            name: name.into(),
+            cgroup: cgroup.into(),
+            ..RawProcess::default()
+        },
+        cpu_percent: Some(1.0),
+    };
+    let list = vec![
+        in_cgroup(7, "bash", "/user.slice"),
+        in_cgroup(9, "sshd", "/system.slice/sshd.service"),
+    ];
+    panel.apply(Box::new(Message::Processes(Ok(list))));
 }
 
 #[test]
@@ -209,3 +236,5 @@ fn a_long_tree_scrolls_to_keep_the_highlight_in_view() {
     );
     assert!(!out.contains("u00.service"), "{out}");
 }
+
+mod processes;

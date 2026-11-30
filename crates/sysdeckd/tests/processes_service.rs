@@ -30,6 +30,7 @@ fn snapshot() -> ProcessSnapshot {
         nice: 0,
         resident_bytes: 4096,
         unit: unit.map(str::to_owned),
+        cgroup: unit.map_or_else(String::new, |unit| format!("/system.slice/{unit}")),
     };
     ProcessSnapshot {
         processes: vec![

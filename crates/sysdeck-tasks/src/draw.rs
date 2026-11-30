@@ -13,7 +13,7 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, cgroup_draw, cpu_graph, detail_draw, menu_draw, meters,
+    cells, cgroup_draw, cgroups, cpu_graph, detail_draw, menu_draw, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
@@ -59,9 +59,10 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
         }
         View::Cgroups => {
             let width = name_width(area.width);
+            let processes = cgroups::listed(&panel.processes.list);
             (
-                cgroup_draw::head(&panel.cgroups, width),
-                cgroup_draw::body(&panel.cgroups, width),
+                cgroup_draw::head(&panel.cgroups, &panel.processes, width),
+                cgroup_draw::body(&panel.cgroups, processes, width),
             )
         }
     };

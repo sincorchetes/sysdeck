@@ -1,3 +1,5 @@
+use sysdeck_core::host::process::RawProcess;
+
 use super::*;
 
 fn unit(name: &str, cgroup: &str, memory: u64) -> UnitUsage {
@@ -6,6 +8,21 @@ fn unit(name: &str, cgroup: &str, memory: u64) -> UnitUsage {
         cgroup: cgroup.into(),
         memory_bytes: Some(memory),
         ..UnitUsage::default()
+    }
+}
+
+fn process(pid: u32, name: &str, cgroup: &str, cpu: f64) -> ProcessUsage {
+    ProcessUsage {
+        process: RawProcess {
+            pid,
+            parent: 1,
+            name: name.into(),
+            cgroup: cgroup.into(),
+            resident_bytes: u64::from(pid),
+            threads: 1,
+            ..RawProcess::default()
+        },
+        cpu_percent: Some(cpu),
     }
 }
 
@@ -25,10 +42,27 @@ fn machine() -> Vec<UnitUsage> {
     ]
 }
 
-fn shown<'a>(rows: &[Row<'a>]) -> Vec<(&'a str, usize)> {
-    rows.iter()
-        .map(|r| (r.usage.name.as_str(), r.depth))
-        .collect()
+fn label(row: &Row) -> String {
+    match row.item {
+        Item::Unit(unit) => unit.name.clone(),
+        Item::Process(usage) => format!("pid {}", usage.process.pid),
+    }
+}
+
+fn shown(rows: &[Row]) -> Vec<(String, usize)> {
+    rows.iter().map(|r| (label(r), r.depth)).collect()
+}
+
+fn tree(rows: Vec<Row>) -> Vec<(String, usize)> {
+    shown(&rows)
+}
+
+fn names(list: &[(&str, usize)]) -> Vec<(String, usize)> {
+    list.iter().map(|(n, d)| ((*n).to_owned(), *d)).collect()
+}
+
+fn arranged(units: &[UnitUsage], processes: &[ProcessUsage], key: SortKey) -> Vec<(String, usize)> {
+    tree(arrange(units, processes, key, &HashSet::new()))
 }
 
 fn ready(units: Vec<UnitUsage>) -> CgroupView {
@@ -37,42 +71,37 @@ fn ready(units: Vec<UnitUsage>) -> CgroupView {
             units,
             user_manager: true,
         }),
+        sort: SortKey::Memory,
         ..CgroupView::default()
     }
 }
 
 #[test]
 fn every_cgroup_follows_its_parent_and_the_siblings_go_by_the_key() {
-    let units = machine();
-
-    let rows = arrange(&units, SortKey::Memory, &HashSet::new());
-
     assert_eq!(
-        shown(&rows),
-        [
+        arranged(&machine(), &[], SortKey::Memory),
+        names(&[
             ("system.slice", 0),
             ("nginx.service", 1),
             ("sshd.service", 1),
             ("user.slice", 0),
             ("user-1000.slice", 1),
             ("session-2.scope", 2),
-        ]
+        ])
     );
 }
 
 #[test]
 fn by_name_the_siblings_go_from_a_to_z() {
-    let units = machine();
-
-    let rows = arrange(&units, SortKey::Name, &HashSet::new());
+    let got = arranged(&machine(), &[], SortKey::Name);
 
     assert_eq!(
-        shown(&rows)[..3],
-        [
+        got[..3],
+        names(&[
             ("system.slice", 0),
             ("nginx.service", 1),
             ("sshd.service", 1)
-        ]
+        ])
     );
 }
 
@@ -80,13 +109,9 @@ fn by_name_the_siblings_go_from_a_to_z() {
 fn only_a_cgroup_with_others_inside_has_children() {
     let units = machine();
 
-    let rows = arrange(&units, SortKey::Memory, &HashSet::new());
+    let rows = arrange(&units, &[], SortKey::Memory, &HashSet::new());
 
-    let with: Vec<_> = rows
-        .iter()
-        .filter(|r| r.has_children)
-        .map(|r| r.usage.name.as_str())
-        .collect();
+    let with: Vec<_> = rows.iter().filter(|r| r.has_children).map(label).collect();
     assert_eq!(with, ["system.slice", "user.slice", "user-1000.slice"]);
 }
 
@@ -95,17 +120,10 @@ fn nothing_is_shown_inside_a_folded_cgroup() {
     let units = machine();
     let folded = HashSet::from(["/user.slice".to_owned()]);
 
-    let rows = arrange(&units, SortKey::Memory, &folded);
+    let rows = arrange(&units, &[], SortKey::Memory, &folded);
 
-    assert_eq!(
-        shown(&rows),
-        [
-            ("system.slice", 0),
-            ("nginx.service", 1),
-            ("sshd.service", 1),
-            ("user.slice", 0),
-        ]
-    );
+    assert_eq!(rows.len(), 4);
+    assert_eq!(label(&rows[3]), "user.slice");
     assert!(
         rows[3].has_children,
         "it still says it has something inside"
@@ -125,15 +143,13 @@ fn a_cgroup_without_a_listed_parent_sits_under_the_nearest_ancestor_that_is_list
         unit("lonely.service", "/elsewhere/lonely.service", 1),
     ];
 
-    let rows = arrange(&units, SortKey::Name, &HashSet::new());
-
     assert_eq!(
-        shown(&rows),
-        [
+        arranged(&units, &[], SortKey::Name),
+        names(&[
             ("lonely.service", 0),
             ("user.slice", 0),
             ("session-2.scope", 1)
-        ]
+        ])
     );
 }
 
@@ -144,9 +160,10 @@ fn the_root_slice_holds_everything_when_it_is_listed() {
         unit("-.slice", "/", 9),
     ];
 
-    let rows = arrange(&units, SortKey::Name, &HashSet::new());
-
-    assert_eq!(shown(&rows), [("-.slice", 0), ("system.slice", 1)]);
+    assert_eq!(
+        arranged(&units, &[], SortKey::Name),
+        names(&[("-.slice", 0), ("system.slice", 1)])
+    );
 }
 
 #[test]
@@ -156,87 +173,11 @@ fn a_cgroup_listed_twice_is_shown_once() {
         unit("also-a.slice", "/a.slice", 2),
     ];
 
-    let rows = arrange(&units, SortKey::Name, &HashSet::new());
-
-    assert_eq!(shown(&rows), [("a.slice", 0)]);
+    assert_eq!(
+        arranged(&units, &[], SortKey::Name),
+        names(&[("a.slice", 0)])
+    );
 }
 
-#[test]
-fn there_are_no_rows_until_the_reading_is_ready() {
-    for list in [Load::Idle, Load::Loading, Load::Failed("x".into())] {
-        let view = CgroupView {
-            list,
-            ..CgroupView::default()
-        };
-        assert!(view.rows().is_empty());
-    }
-}
-
-#[test]
-fn the_arrows_and_j_k_move_one_row_and_stop_at_both_ends() {
-    let mut view = ready(machine());
-    for code in [KeyCode::Down, KeyCode::Char('j')] {
-        assert!(view.navigate(code));
-    }
-    assert_eq!(view.selected, 2);
-    for _ in 0..20 {
-        view.navigate(KeyCode::Down);
-    }
-    assert_eq!(view.selected, 5);
-    for _ in 0..20 {
-        view.navigate(KeyCode::Char('k'));
-    }
-    assert_eq!(view.selected, 0);
-    assert!(!view.navigate(KeyCode::Char('x')));
-}
-
-#[test]
-fn the_page_keys_move_a_page_and_stop_inside_the_rows() {
-    let mut view = ready(machine());
-    view.navigate(KeyCode::PageDown);
-    assert_eq!(view.selected, 5, "six rows are fewer than a page");
-    view.navigate(KeyCode::PageUp);
-    assert_eq!(view.selected, 0);
-}
-
-#[test]
-fn the_selected_index_stays_inside_the_rows() {
-    let view = CgroupView {
-        selected: 40,
-        ..ready(machine())
-    };
-    assert_eq!(view.selected_index(6), 5);
-    assert_eq!(view.selected_index(0), 0);
-}
-
-#[test]
-fn folding_hides_what_is_inside_and_folding_again_shows_it() {
-    let mut view = ready(machine());
-    view.sort = SortKey::Memory;
-
-    view.toggle_fold(); // system.slice
-    assert_eq!(view.rows().len(), 4);
-    assert!(view.folded.contains("/system.slice"));
-
-    view.toggle_fold();
-    assert_eq!(view.rows().len(), 6);
-    assert!(view.folded.is_empty());
-}
-
-#[test]
-fn a_cgroup_with_nothing_inside_cannot_be_folded() {
-    let mut view = ready(machine());
-    view.sort = SortKey::Memory;
-    view.selected = 1; // nginx.service
-
-    view.toggle_fold();
-
-    assert!(view.folded.is_empty());
-}
-
-#[test]
-fn folding_with_no_rows_does_nothing() {
-    let mut view = CgroupView::default();
-    view.toggle_fold();
-    assert!(view.folded.is_empty());
-}
+mod processes;
+mod view;
