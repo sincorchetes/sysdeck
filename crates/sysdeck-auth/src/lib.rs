@@ -16,10 +16,12 @@ mod connect;
 mod identity;
 mod line;
 mod register;
+mod serve;
 mod session;
 
 pub use agent::{AGENT_PATH, Agent, AgentError, Ask, Challenge, MAX_ATTEMPTS};
 pub use connect::{HELPER_SOCKET, SystemHelper};
 pub use line::Event;
 pub use register::{RegisterError, register, unregister};
+pub use serve::{polkit_locale, serve};
 pub use session::Session;

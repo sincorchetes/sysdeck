@@ -1862,6 +1862,7 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-audio",
+ "sysdeck-auth",
  "sysdeck-bluetooth",
  "sysdeck-ethernet",
  "sysdeck-firewall",
@@ -1871,6 +1872,7 @@ dependencies = [
  "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",
+ "zbus",
 ]
 
 [[package]]

@@ -2,9 +2,10 @@
 //! the shell itself. Everything else is the selected panel's business.
 
 use crossterm::event::KeyCode;
+use sysdeck_auth::Ask;
 use sysdeck_panel::{Focus, Job, PanelView, Update};
 
-use crate::registry;
+use crate::{prompt::Prompt, registry};
 
 pub struct App {
     panels: Vec<Box<dyn PanelView>>,
@@ -12,6 +13,8 @@ pub struct App {
     focus: Focus,
     /// Panels that were already selected once, so `on_open` runs only the first time.
     opened: Vec<bool>,
+    /// The password prompt of the polkit agent, over everything while it is on screen.
+    prompt: Prompt,
     pub should_quit: bool,
 }
 
@@ -30,6 +33,7 @@ impl App {
     pub fn with_panels(panels: Vec<Box<dyn PanelView>>) -> Self {
         Self {
             opened: vec![false; panels.len()],
+            prompt: Prompt::default(),
             panels,
             selected: 0,
             focus: Focus::Sidebar,
@@ -86,11 +90,24 @@ impl App {
         }
     }
 
-    /// Applies a key press. The shell takes quitting, moving between the sidebar and the
+    pub fn prompt(&self) -> &Prompt {
+        &self.prompt
+    }
+
+    /// Takes what the polkit agent needs from the user.
+    pub fn apply_ask(&mut self, ask: Ask) {
+        self.prompt.apply(ask);
+    }
+
+    /// Applies a key press. While the password prompt is on screen it takes every key.
+    /// Otherwise the shell takes quitting, moving between the sidebar and the
     /// work area, and choosing a panel; any other key goes to the selected panel. A
     /// panel that is taking typed text gets every key while it has the focus.
     /// Returns the work to start.
     pub fn handle_key(&mut self, code: KeyCode) -> Vec<Job> {
+        if self.prompt.handle_key(code) {
+            return vec![];
+        }
         if self.focus == Focus::Work
             && let Some(panel) = self.selected_panel_mut().filter(|p| p.captures_text())
         {

@@ -1,2 +1,8 @@
 _version: 1
 help_sidebar: " ↑/k ↓/j: navegar · Enter/l: abrir · q: salir"
+auth:
+  title: Autenticación necesaria
+  as_user: "Autenticando como %{user}"
+  waiting: Esperando al sistema…
+  attempts_left: "Contraseña incorrecta. Intentos restantes: %{count}"
+  help: "Intro: aceptar · Esc: cancelar"
