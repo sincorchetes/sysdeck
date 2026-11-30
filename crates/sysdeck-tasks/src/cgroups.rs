@@ -3,17 +3,24 @@
 //! A cgroup lies inside its parent's, so the tree comes from the paths alone:
 //! `/user.slice/user-1000.slice` is the parent of `/user.slice/user-1000.slice/session-2.scope`.
 //! The values of a cgroup already include those inside it, so nothing is added up here.
+//! Each process hangs from the cgroup it runs in, before the cgroups that are inside it.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+};
 
 use crossterm::event::KeyCode;
-use sysdeck_core::usage::UnitUsage;
+use sysdeck_core::{host::process::ProcessUsage, usage::UnitUsage};
 use sysdeck_panel::{Load, PAGE};
 
 use crate::{
     cgroup_job::CgroupReading,
     sort::{self, SortKey},
 };
+
+/// The kernel's own threads all descend from `kthreadd`, which is process 2.
+const KTHREADD: u32 = 2;
 
 #[derive(Debug)]
 pub struct CgroupView {
@@ -24,6 +31,8 @@ pub struct CgroupView {
     pub selected: usize,
     /// The cgroups whose insides are hidden.
     pub folded: HashSet<String>,
+    /// Whether the processes hang from their cgroups, or only the cgroups are shown.
+    pub show_processes: bool,
 }
 
 impl Default for CgroupView {
@@ -33,23 +42,52 @@ impl Default for CgroupView {
             sort: SortKey::default(),
             selected: 0,
             folded: HashSet::new(),
+            show_processes: true,
         }
     }
 }
 
-/// A cgroup to show, how deep it sits, and whether it has others inside.
+/// What a row of the tree is: a cgroup or a process in one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Item<'a> {
+    Unit(&'a UnitUsage),
+    Process(&'a ProcessUsage),
+}
+
+/// A row to show, how deep it sits, and whether it has others inside.
 #[derive(Debug, PartialEq)]
 pub struct Row<'a> {
-    pub usage: &'a UnitUsage,
+    pub item: Item<'a>,
     pub depth: usize,
     pub has_children: bool,
 }
 
+impl<'a> Row<'a> {
+    /// The cgroup, if this row is one.
+    pub fn unit(&self) -> Option<&'a UnitUsage> {
+        match self.item {
+            Item::Unit(unit) => Some(unit),
+            Item::Process(_) => None,
+        }
+    }
+}
+
+/// The processes the panel has listed so far; none until the list is ready.
+pub fn listed(list: &Load<Vec<ProcessUsage>>) -> &[ProcessUsage] {
+    match list {
+        Load::Ready(processes) => processes,
+        _ => &[],
+    }
+}
+
 impl CgroupView {
     /// The rows to show now, none until the reading is ready.
-    pub fn rows(&self) -> Vec<Row<'_>> {
+    pub fn rows<'a>(&'a self, processes: &'a [ProcessUsage]) -> Vec<Row<'a>> {
         match &self.list {
-            Load::Ready(reading) => arrange(&reading.units, self.sort, &self.folded),
+            Load::Ready(reading) => {
+                let processes = if self.show_processes { processes } else { &[] };
+                arrange(&reading.units, processes, self.sort, &self.folded)
+            }
             _ => vec![],
         }
     }
@@ -60,8 +98,8 @@ impl CgroupView {
     }
 
     /// Moves the highlight by a scrolling key. `false` if `code` is not one.
-    pub fn navigate(&mut self, code: KeyCode) -> bool {
-        let rows = self.rows().len();
+    pub fn navigate(&mut self, code: KeyCode, processes: &[ProcessUsage]) -> bool {
+        let rows = self.rows(processes).len();
         let at = self.selected_index(rows);
         let to = match code {
             KeyCode::Down | KeyCode::Char('j') => at + 1,
@@ -88,20 +126,36 @@ impl CgroupView {
     }
 
     /// Hides the insides of the highlighted cgroup, or shows them again. Does nothing
-    /// for one with nothing inside.
-    pub fn toggle_fold(&mut self) {
-        let rows = self.rows();
+    /// for a process, or for a cgroup with nothing inside.
+    pub fn toggle_fold(&mut self, processes: &[ProcessUsage]) {
+        let rows = self.rows(processes);
         let Some(row) = rows.get(self.selected_index(rows.len())) else {
             return;
         };
-        if !row.has_children {
+        let Some(unit) = row.unit().filter(|_| row.has_children) else {
             return;
-        }
-        let path = path_of(row.usage).to_owned();
+        };
+        let path = path_of(unit).to_owned();
         if !self.folded.remove(&path) {
             self.folded.insert(path);
         }
     }
+
+    /// Shows the processes in their cgroups, or only the cgroups.
+    pub fn toggle_processes(&mut self) {
+        self.show_processes = !self.show_processes;
+    }
+}
+
+/// How many processes the tree can place: those with a cgroup, without the kernel's.
+pub fn placeable(processes: &[ProcessUsage]) -> usize {
+    processes.iter().filter(|p| is_placeable(p)).count()
+}
+
+fn is_placeable(usage: &ProcessUsage) -> bool {
+    let process = &usage.process;
+    let kernel = process.pid == KTHREADD || process.parent == KTHREADD;
+    !kernel && !process.cgroup.is_empty()
 }
 
 /// The cgroup without a trailing slash; the root is the empty path.
@@ -109,11 +163,23 @@ fn path_of(unit: &UnitUsage) -> &str {
     unit.cgroup.trim_end_matches('/')
 }
 
-/// The units in display order: every cgroup right after its parent, the siblings sorted
-/// by `key`, and nothing inside a folded one. A cgroup whose parent is not listed (a
-/// unit that is not running, or a directory that is no unit) sits under the nearest
-/// ancestor that is, or at the top.
-pub fn arrange<'a>(units: &'a [UnitUsage], key: SortKey, folded: &HashSet<String>) -> Vec<Row<'a>> {
+/// Where a row of the tree comes from, with how deep it sits.
+enum Pending<'a> {
+    Unit(usize, usize),
+    Process(&'a ProcessUsage, usize),
+}
+
+/// The tree in display order: every cgroup right after its parent, the processes of a
+/// cgroup before the cgroups inside it, the siblings of each kind sorted by `key`, and
+/// nothing inside a folded cgroup. A cgroup whose parent is not listed (a unit that is
+/// not running, or a directory that is no unit) sits under the nearest ancestor that is,
+/// or at the top; so does a process.
+pub fn arrange<'a>(
+    units: &'a [UnitUsage],
+    processes: &'a [ProcessUsage],
+    key: SortKey,
+    folded: &HashSet<String>,
+) -> Vec<Row<'a>> {
     let mut by_path: HashMap<&str, usize> = HashMap::new();
     for (at, unit) in units.iter().enumerate() {
         by_path.entry(path_of(unit)).or_insert(at);
@@ -129,26 +195,82 @@ pub fn arrange<'a>(units: &'a [UnitUsage], key: SortKey, folded: &HashSet<String
             None => roots.push(at),
         }
     }
+    let mut inside: HashMap<usize, Vec<&ProcessUsage>> = HashMap::new();
+    let mut loose = Vec::new();
+    for usage in processes.iter().filter(|p| is_placeable(p)) {
+        let path = usage.process.cgroup.trim_end_matches('/');
+        match by_path
+            .get(path)
+            .copied()
+            .or_else(|| nearest_parent(path, &by_path))
+        {
+            Some(unit) => inside.entry(unit).or_default().push(usage),
+            None => loose.push(usage),
+        }
+    }
     let by_key = |a: &usize, b: &usize| sort::order(&units[*a], &units[*b], key);
     roots.sort_by(by_key);
-    for siblings in children.values_mut() {
-        siblings.sort_by(by_key);
-    }
-    let mut rows = Vec::with_capacity(units.len());
-    let mut stack: Vec<(usize, usize)> = roots.into_iter().rev().map(|at| (at, 0)).collect();
-    while let Some((at, depth)) = stack.pop() {
-        let unit = &units[at];
-        let inside = children.remove(&at).unwrap_or_default();
-        rows.push(Row {
-            usage: unit,
-            depth,
-            has_children: !inside.is_empty(),
-        });
-        if !folded.contains(path_of(unit)) {
-            stack.extend(inside.into_iter().rev().map(|kid| (kid, depth + 1)));
+    children.values_mut().for_each(|kids| kids.sort_by(by_key));
+    let by_process = |a: &&ProcessUsage, b: &&ProcessUsage| order_processes(a, b, key);
+    loose.sort_by(by_process);
+    inside.values_mut().for_each(|own| own.sort_by(by_process));
+
+    let mut rows = Vec::with_capacity(units.len() + processes.len());
+    let mut stack: Vec<Pending> = loose
+        .into_iter()
+        .rev()
+        .map(|usage| Pending::Process(usage, 0))
+        .chain(roots.into_iter().rev().map(|at| Pending::Unit(at, 0)))
+        .collect();
+    while let Some(next) = stack.pop() {
+        match next {
+            Pending::Process(usage, depth) => rows.push(Row {
+                item: Item::Process(usage),
+                depth,
+                has_children: false,
+            }),
+            Pending::Unit(at, depth) => {
+                let unit = &units[at];
+                let kids = children.remove(&at).unwrap_or_default();
+                let own = inside.remove(&at).unwrap_or_default();
+                rows.push(Row {
+                    item: Item::Unit(unit),
+                    depth,
+                    has_children: !kids.is_empty() || !own.is_empty(),
+                });
+                if !folded.contains(path_of(unit)) {
+                    // The stack pops the last pushed first: processes, then cgroups.
+                    stack.extend(
+                        kids.into_iter()
+                            .rev()
+                            .map(|kid| Pending::Unit(kid, depth + 1)),
+                    );
+                    stack.extend(
+                        own.into_iter()
+                            .rev()
+                            .map(|usage| Pending::Process(usage, depth + 1)),
+                    );
+                }
+            }
         }
     }
     rows
+}
+
+/// How two processes compare under `key`, ties going by pid. Biggest first, except by
+/// name; the I/O of a process is not read, so that key leaves them as they are.
+fn order_processes(a: &ProcessUsage, b: &ProcessUsage, key: SortKey) -> Ordering {
+    let by_key = match key {
+        SortKey::Cpu => {
+            let cpu = |usage: &ProcessUsage| usage.cpu_percent.unwrap_or(0.0);
+            cpu(b).total_cmp(&cpu(a))
+        }
+        SortKey::Memory => b.process.resident_bytes.cmp(&a.process.resident_bytes),
+        SortKey::Tasks => b.process.threads.cmp(&a.process.threads),
+        SortKey::Io => Ordering::Equal,
+        SortKey::Name => a.process.name.cmp(&b.process.name),
+    };
+    by_key.then(a.process.pid.cmp(&b.process.pid))
 }
 
 /// The unit of the nearest enclosing cgroup of `path` that is listed.

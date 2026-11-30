@@ -16,6 +16,7 @@ struct Fixed {
     command: String,
     user: String,
     unit: Option<String>,
+    cgroup: String,
 }
 
 pub struct ProcFsProcesses {
@@ -88,6 +89,7 @@ impl ProcFsProcesses {
             nice: stat.nice,
             resident_bytes: parse::resident_bytes(&status),
             unit: fixed.unit,
+            cgroup: fixed.cgroup,
         })
     }
 
@@ -103,6 +105,7 @@ impl ProcFsProcesses {
             command: parse::command(&text("cmdline"), name),
             user,
             unit: parse::unit(&text("cgroup")),
+            cgroup: parse::cgroup(&text("cgroup")).unwrap_or_default(),
         }
     }
 

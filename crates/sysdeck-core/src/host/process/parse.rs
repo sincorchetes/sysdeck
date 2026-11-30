@@ -84,9 +84,16 @@ pub fn command(cmdline: &str, name: &str) -> String {
     }
 }
 
+/// The cgroup v2 path of a process, from the `0::/path` line of `/proc/<pid>/cgroup`.
+pub fn cgroup(text: &str) -> Option<String> {
+    text.lines()
+        .find_map(|line| line.strip_prefix("0::"))
+        .map(str::to_owned)
+}
+
 /// The innermost service or scope of the cgroup v2 line (`0::/path`).
 pub fn unit(cgroup: &str) -> Option<String> {
-    let path = cgroup.lines().find_map(|line| line.strip_prefix("0::"))?;
+    let path = self::cgroup(cgroup)?;
     path.rsplit('/')
         .find(|part| part.ends_with(".service") || part.ends_with(".scope"))
         .map(str::to_owned)
@@ -160,6 +167,22 @@ mod tests {
         assert_eq!(command("sshd\0-D\0-e\0", "sshd"), "sshd -D -e");
         assert_eq!(command("", "kworker/0:1"), "[kworker/0:1]");
         assert_eq!(command("\0\0", "x"), "[x]");
+    }
+
+    #[test]
+    fn the_cgroup_is_the_path_of_the_unified_hierarchy_line() {
+        assert_eq!(
+            cgroup("0::/system.slice/sshd.service\n").as_deref(),
+            Some("/system.slice/sshd.service")
+        );
+        assert_eq!(cgroup("0::/\n").as_deref(), Some("/"));
+        assert_eq!(
+            cgroup("12:cpu:/old\n0::/new\n").as_deref(),
+            Some("/new"),
+            "only the cgroup v2 line counts"
+        );
+        assert_eq!(cgroup("12:cpu:/old\n"), None);
+        assert_eq!(cgroup(""), None);
     }
 
     #[test]

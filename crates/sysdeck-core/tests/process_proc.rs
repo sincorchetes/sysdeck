@@ -68,6 +68,7 @@ fn it_reads_each_process_and_the_machine_ticks() {
     assert_eq!(sshd.user, "ann");
     assert_eq!(sshd.command, "sshd -D");
     assert_eq!(sshd.unit.as_deref(), Some("sshd.service"));
+    assert_eq!(sshd.cgroup, "/system.slice/sshd.service");
     assert_eq!(
         (sshd.cpu_ticks, sshd.resident_bytes, sshd.threads),
         (10, 102_400, 2)
@@ -81,6 +82,7 @@ fn it_reads_each_process_and_the_machine_ticks() {
         ),
         ("[kthreadd]", "root", 0)
     );
+    assert_eq!(kernel.cgroup, "/", "the root cgroup, with no unit");
 }
 
 #[test]

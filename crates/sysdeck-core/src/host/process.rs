@@ -32,6 +32,9 @@ pub struct RawProcess {
     pub resident_bytes: u64,
     /// The systemd service or scope it runs in, if any.
     pub unit: Option<String>,
+    /// The cgroup it runs in, such as `/system.slice/sshd.service`; empty when unknown.
+    /// With it the process is placed in the tree of cgroups.
+    pub cgroup: String,
 }
 
 /// Every process plus the CPU time the whole machine has had, to scale percentages.

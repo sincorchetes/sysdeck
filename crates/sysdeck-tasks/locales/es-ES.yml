@@ -27,11 +27,12 @@ col:
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
-help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/desplegar · s: ordenar · Tab/c: servicios · h: volver · q: salir"
+help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/desplegar · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
 cgroup_summary: "%{total} cgroups"
+cgroup_processes: "%{total} procesos"
 cgroup_note:
   no_session: "No se pudo leer el systemd de tu sesión, así que el árbol termina en tu gestor de usuario."
 proc_loading: Cargando procesos…

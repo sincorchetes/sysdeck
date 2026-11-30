@@ -187,7 +187,7 @@ fn state_color(state: char) -> Color {
     }
 }
 
-fn scope_label(scope: Scope) -> String {
+pub(crate) fn scope_label(scope: Scope) -> String {
     match scope {
         Scope::Own => t!("scope.own").into_owned(),
         Scope::All => t!("scope.all").into_owned(),
@@ -195,7 +195,7 @@ fn scope_label(scope: Scope) -> String {
 }
 
 /// Why every process is not shown, and what to do about it.
-fn scope_note_text(note: &ScopeNote) -> String {
+pub(crate) fn scope_note_text(note: &ScopeNote) -> String {
     match note {
         ScopeNote::AuthenticationRequired => t!("scope_note.auth_required").into_owned(),
         ScopeNote::Denied => t!("scope_note.denied").into_owned(),
