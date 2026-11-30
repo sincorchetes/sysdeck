@@ -47,6 +47,7 @@ pub fn tab_label(tab: &Tab) -> String {
 
 fn failure_message(failure: &RulesFailure) -> String {
     match failure {
+        RulesFailure::AuthenticationRequired => t!("firewall.rules_auth_required").into_owned(),
         RulesFailure::Denied => t!("firewall.rules_denied").into_owned(),
         RulesFailure::Unavailable => t!("firewall.rules_unavailable").into_owned(),
         RulesFailure::Other(reason) => t!("firewall.rules_error", reason = reason).into_owned(),

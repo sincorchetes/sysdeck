@@ -23,11 +23,12 @@ pub fn status_job() -> Job {
     })
 }
 
-/// The job that reads the rules from `sysdeckd` once, on the system bus.
-pub fn rules_job() -> Job {
-    Job::new(ID, |out| async move {
+/// The job that reads the rules from `sysdeckd` once, on the system bus. With
+/// `interactive` polkit may ask the user to authenticate; a plain read never does.
+pub fn rules_job(interactive: bool) -> Job {
+    Job::new(ID, move |out| async move {
         match Connection::system().await {
-            Ok(conn) => rules(conn, out).await,
+            Ok(conn) => rules(conn, out, interactive).await,
             Err(e) => {
                 let failure = RulesFailure::Other(e.to_string());
                 out.send(Message::Rules(Err(failure))).await;
@@ -62,8 +63,8 @@ async fn watch_status(client: &ZbusSystemd, out: &Outbox) -> zbus::Result<()> {
 }
 
 /// Asks `sysdeckd` for the firewall rules once and sends the result to the panel.
-pub async fn rules(conn: Connection, out: Outbox) {
-    let result = fetch_rules(&conn, false).await.map_err(rules_failure);
+pub async fn rules(conn: Connection, out: Outbox, interactive: bool) {
+    let result = fetch_rules(&conn, interactive).await.map_err(rules_failure);
     // `send` fails only when the UI is shutting down.
     out.send(Message::Rules(result)).await;
 }
@@ -72,6 +73,7 @@ pub async fn rules(conn: Connection, out: Outbox) {
 pub fn rules_failure(error: zbus::Error) -> RulesFailure {
     match &error {
         zbus::Error::FDO(e) => match **e {
+            fdo::Error::InteractiveAuthorizationRequired(_) => RulesFailure::AuthenticationRequired,
             fdo::Error::AccessDenied(_) => RulesFailure::Denied,
             // D-Bus activation found no `sysdeckd` to start.
             fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => {
@@ -95,6 +97,14 @@ mod tests {
     fn access_denied_means_the_user_may_not_read_the_rules() {
         let got = rules_failure(fdo_error(fdo::Error::AccessDenied("no".into())));
         assert_eq!(got, RulesFailure::Denied);
+    }
+
+    #[test]
+    fn needing_to_authenticate_is_told_apart_from_being_refused() {
+        let got = rules_failure(fdo_error(fdo::Error::InteractiveAuthorizationRequired(
+            "ask".into(),
+        )));
+        assert_eq!(got, RulesFailure::AuthenticationRequired);
     }
 
     #[test]

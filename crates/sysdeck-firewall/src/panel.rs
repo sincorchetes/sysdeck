@@ -86,13 +86,15 @@ impl FirewallPanel {
         self.scroll.reset();
     }
 
-    /// Asks for a (re)load of the rules, unless one is already running.
-    fn request_rules(&mut self) -> Vec<Job> {
+    /// Asks for a (re)load of the rules, unless one is already running. Only a read the
+    /// user asked for with a key may be `interactive`, that is, let polkit ask for a
+    /// password.
+    fn request_rules(&mut self, interactive: bool) -> Vec<Job> {
         if self.rules == Load::Loading {
             return vec![];
         }
         self.rules = Load::Loading;
-        vec![tasks::rules_job()]
+        vec![tasks::rules_job(interactive)]
     }
 }
 
@@ -121,19 +123,20 @@ impl PanelView for FirewallPanel {
     /// is only started (by D-Bus activation) when someone looks at them.
     fn on_open(&mut self) -> Vec<Job> {
         if self.rules == Load::Idle {
-            return self.request_rules();
+            return self.request_rules(false);
         }
         vec![]
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if code == KeyCode::Char('r') {
-            return self.request_rules();
+            return self.request_rules(false);
         }
         if focus != Focus::Work {
             return vec![];
         }
         match code {
+            KeyCode::Char('a') => return self.request_rules(true),
             KeyCode::Tab => self.step_tab(1),
             KeyCode::BackTab => self.step_tab(-1),
             KeyCode::Char(digit @ '1'..='9') => self.jump_tab(usize::from(digit as u8 - b'1')),

@@ -108,3 +108,46 @@ fn r_retries_after_a_failure() {
     panel.rules = Load::Failed(RulesFailure::Unavailable);
     assert_eq!(panel.handle_key(KeyCode::Char('r'), Focus::Work).len(), 1);
 }
+
+#[test]
+fn a_reads_the_rules_again_so_that_polkit_can_ask_for_a_password() {
+    for state in [
+        Load::Failed(RulesFailure::AuthenticationRequired),
+        Load::Failed(RulesFailure::Denied),
+        Load::Ready(vec![a_rule()]),
+    ] {
+        let mut panel = FirewallPanel::new();
+        panel.rules = state;
+        let jobs = panel.handle_key(KeyCode::Char('a'), Focus::Work);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].panel(), "firewall");
+        assert_eq!(panel.rules, Load::Loading);
+    }
+}
+
+#[test]
+fn a_does_nothing_from_the_sidebar_so_a_stray_key_never_opens_a_prompt() {
+    let mut panel = FirewallPanel::new();
+    panel.rules = Load::Failed(RulesFailure::AuthenticationRequired);
+    assert!(
+        panel
+            .handle_key(KeyCode::Char('a'), Focus::Sidebar)
+            .is_empty()
+    );
+    assert_eq!(
+        panel.rules,
+        Load::Failed(RulesFailure::AuthenticationRequired)
+    );
+}
+
+#[test]
+fn a_while_loading_is_ignored() {
+    let mut panel = FirewallPanel::new();
+    panel.rules = Load::Loading;
+    assert!(panel.handle_key(KeyCode::Char('a'), Focus::Work).is_empty());
+}
+
+#[test]
+fn the_help_mentions_the_key_that_authenticates() {
+    assert!(FirewallPanel::new().help().contains("a: authenticate"));
+}
