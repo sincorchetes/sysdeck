@@ -99,7 +99,8 @@ nice:
 nice_outcome:
   set: "Nice de %{pid} (%{name}) cambiado a %{nice}"
   gone: "Nice no cambiado: el proceso %{pid} (%{name}) ya no existe"
-  not_permitted: "Nice de %{pid} (%{name}) no cambiado: un nice menor, o el proceso de otro usuario, necesita privilegios"
+  not_permitted: "Nice de %{pid} (%{name}) no cambiado: un nice menor, o el proceso de otro usuario, necesita el servicio de prioridades, que no está disponible"
+  denied: "Nice de %{pid} (%{name}) no cambiado: autenticación rechazada o cancelada"
   failed: "Nice de %{pid} (%{name}) no cambiado: %{reason}"
 signal_outcome:
   sent: "%{signal} enviada a %{pid} (%{name})"

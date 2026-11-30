@@ -87,7 +87,9 @@ fn to_dbus_error(error: PriorityError) -> fdo::Error {
     let message = error.to_string();
     match error {
         PriorityError::Gone => fdo::Error::UnixProcessIdUnknown(message),
-        PriorityError::NotPermitted | PriorityError::Failed(_) => fdo::Error::Failed(message),
+        PriorityError::NotPermitted | PriorityError::Denied | PriorityError::Failed(_) => {
+            fdo::Error::Failed(message)
+        }
     }
 }
 

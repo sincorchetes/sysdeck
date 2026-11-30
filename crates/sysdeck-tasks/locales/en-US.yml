@@ -99,7 +99,8 @@ nice:
 nice_outcome:
   set: "Niceness of %{pid} (%{name}) set to %{nice}"
   gone: "Niceness not changed: process %{pid} (%{name}) is gone"
-  not_permitted: "Niceness of %{pid} (%{name}) not changed: a lower niceness, or another user's process, needs privileges"
+  not_permitted: "Niceness of %{pid} (%{name}) not changed: a lower niceness, or another user's process, needs the priority service, which is not available"
+  denied: "Niceness of %{pid} (%{name}) not changed: authentication refused or cancelled"
   failed: "Niceness of %{pid} (%{name}) not changed: %{reason}"
 signal_outcome:
   sent: "%{signal} sent to %{pid} (%{name})"

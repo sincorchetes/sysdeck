@@ -77,6 +77,7 @@ pub fn outcome_line(outcome: &NiceOutcome) -> Line<'static> {
                 PriorityError::NotPermitted => {
                     t!("nice_outcome.not_permitted", pid = pid, name = name)
                 }
+                PriorityError::Denied => t!("nice_outcome.denied", pid = pid, name = name),
                 PriorityError::Failed(reason) => {
                     t!(
                         "nice_outcome.failed",

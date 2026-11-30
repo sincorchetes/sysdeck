@@ -54,20 +54,44 @@ pub(crate) async fn through(
         .map_err(|e| error_of(&e))
 }
 
-/// What a D-Bus error from the service means for the user.
-pub(crate) fn error_of(error: &Error) -> SignalError {
+/// What a D-Bus error from one of the privileged services means, whichever it is. Each
+/// service turns it into its own error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// The process is gone, or its pid now belongs to another process.
+    Gone,
+    /// The service did not take what it was asked.
+    InvalidArgs,
+    /// polkit said no, or the user cancelled the password.
+    Denied,
+    /// No service: the machine is not set up for it.
+    Unavailable,
+    Failed(String),
+}
+
+pub(crate) fn refusal(error: &Error) -> Refusal {
     let Error::FDO(e) = error else {
-        return SignalError::Failed(error.to_string());
+        return Refusal::Failed(error.to_string());
     };
     match **e {
-        fdo::Error::UnixProcessIdUnknown(_) => SignalError::Gone,
-        fdo::Error::InvalidArgs(_) => SignalError::Protected,
+        fdo::Error::UnixProcessIdUnknown(_) => Refusal::Gone,
+        fdo::Error::InvalidArgs(_) => Refusal::InvalidArgs,
         fdo::Error::AccessDenied(_) | fdo::Error::InteractiveAuthorizationRequired(_) => {
-            SignalError::Denied
+            Refusal::Denied
         }
-        // No service: the machine is not set up to signal other users' processes.
-        fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => SignalError::NotPermitted,
-        _ => SignalError::Failed(error.to_string()),
+        fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => Refusal::Unavailable,
+        _ => Refusal::Failed(error.to_string()),
+    }
+}
+
+/// What a D-Bus error from the signals service means for the user.
+pub(crate) fn error_of(error: &Error) -> SignalError {
+    match refusal(error) {
+        Refusal::Gone => SignalError::Gone,
+        Refusal::InvalidArgs => SignalError::Protected,
+        Refusal::Denied => SignalError::Denied,
+        Refusal::Unavailable => SignalError::NotPermitted,
+        Refusal::Failed(reason) => SignalError::Failed(reason),
     }
 }
 

@@ -149,13 +149,13 @@ fn escape_closes_the_menu_without_changing_anything() {
 
 #[test]
 fn a_refusal_is_kept_for_the_outcome_line() {
-    let (mut panel, _changed) = panel(Err(PriorityError::NotPermitted));
+    let (mut panel, _changed) = panel(Err(PriorityError::Failed("boom".into())));
     press(&mut panel, &[KeyCode::Char('N'), KeyCode::Enter]);
     press(&mut panel, &[KeyCode::Char('y')]);
 
     let outcome = panel.processes.nice_outcome.as_ref().unwrap();
-    assert_eq!(outcome.result, Err(PriorityError::NotPermitted));
-    assert!(render(&mut panel).contains("needs privileges"));
+    assert_eq!(outcome.result, Err(PriorityError::Failed("boom".into())));
+    assert!(render(&mut panel).contains("not changed: boom"));
 }
 
 #[test]

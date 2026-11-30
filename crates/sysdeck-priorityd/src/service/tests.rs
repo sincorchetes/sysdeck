@@ -12,6 +12,7 @@ fn a_gone_process_is_an_unknown_process_id() {
 fn the_other_failures_are_plain_failures_that_keep_their_reason() {
     for error in [
         PriorityError::NotPermitted,
+        PriorityError::Denied,
         PriorityError::Failed("boom".into()),
     ] {
         let reason = error.to_string();
