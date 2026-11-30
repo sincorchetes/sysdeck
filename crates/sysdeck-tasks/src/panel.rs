@@ -14,11 +14,12 @@ use tokio::sync::mpsc;
 
 use crate::{
     ID, cpu_graph, draw,
+    escalate::{Escalator, ViaService},
     history::History,
     job,
     procs::ProcessView,
     scope::{Command, ScopeReport},
-    signals::{Kernel, SignalSender},
+    signals::{Kernel, Outcome, SignalSender},
     sort::{self, SortKey},
 };
 
@@ -33,6 +34,8 @@ pub enum Message {
     Processes(Result<Vec<ProcessUsage>, String>),
     /// The process job changed which processes it reads, or fell back to the user's own.
     Scope(ScopeReport),
+    /// What came of a signal that went through the signals service.
+    Signalled(Outcome),
 }
 
 /// What the table shows: the systemd services, or every process.
@@ -58,6 +61,8 @@ pub struct TasksPanel {
     pub(crate) commands: Option<mpsc::Sender<Command>>,
     /// How signals are sent: through the kernel, except in the tests.
     pub(crate) sender: Box<dyn SignalSender>,
+    /// Who sends what the kernel refused: the signals service, except in the tests.
+    pub(crate) escalator: Box<dyn Escalator>,
 }
 
 impl Default for TasksPanel {
@@ -78,6 +83,7 @@ impl TasksPanel {
             scroll: Scroll::default(),
             commands: None,
             sender: Box::new(Kernel),
+            escalator: Box::new(ViaService),
         }
     }
 
@@ -206,8 +212,7 @@ impl PanelView for TasksPanel {
             return vec![];
         }
         if self.processes.menu.is_some() {
-            self.menu_key(code);
-            return vec![];
+            return self.menu_key(code);
         }
         if self.processes.detail.is_some() {
             self.detail_key(code);
@@ -238,6 +243,7 @@ impl PanelView for TasksPanel {
             Message::Usage(Err(reason)) => self.usage = Load::Failed(reason),
             Message::Processes(result) => self.processes.receive(result),
             Message::Scope(report) => self.change_scope(report),
+            Message::Signalled(outcome) => self.processes.outcome = Some(outcome),
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => {
@@ -261,6 +267,8 @@ mod navigation;
 
 #[cfg(test)]
 mod detail_tests;
+#[cfg(test)]
+mod escalate_tests;
 #[cfg(test)]
 mod filter_tests;
 #[cfg(test)]

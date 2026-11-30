@@ -176,6 +176,7 @@ fn every_failure_explains_itself() {
             "not permitted to signal the process",
         ),
         (SignalError::Protected, "process 1 is never signalled"),
+        (SignalError::Denied, "the authorization was refused"),
         (
             SignalError::Failed("boom".into()),
             "could not signal the process: boom",
