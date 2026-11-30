@@ -9,7 +9,7 @@ use sysdeck_core::host::{
 use super::*;
 use crate::{
     menu::Step,
-    scope::Scope,
+    scope::{Scope, ScopeReport},
     signals::{Outcome, Target},
 };
 

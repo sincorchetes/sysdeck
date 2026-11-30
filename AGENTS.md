@@ -65,7 +65,7 @@ Every panel of the TUI is **its own crate** (`sysdeck-bluetooth`, `sysdeck-wifi`
   - VPN
   - Audio (WirePlumber and PipeWire)
   - Firewall: the active rules, **grouped by network interface**
-  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Built as `sysdeck-tasks`. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) was added later, see the exceptions below
+  - Tasks and resources: a viewer of running tasks and their resource consumption (CPU, memory, I/O). Built as `sysdeck-tasks`. First phase is **per systemd unit**, using the accounting properties over D-Bus (`CPUUsageNSec`, `MemoryCurrent`, `TasksCurrent`, `IOReadBytes`...). Per-process detail (needs `/proc`) was added later, see the exceptions below. A **cgroup tree** (key `c`, decided 2026-11-30) was added too, with **no exception**: every running service, scope and slice, with its `ControlGroup` and accounting, comes from systemd over D-Bus, never from cgroupfs. The system's systemd has `system.slice`, `user.slice` and the services; the programs of the user's session live in units of the user's own systemd (`app.slice`, one scope per application), read over the session bus. The hierarchy is read from the cgroup paths (a cgroup lies inside its parent's), and a cgroup's values already include those inside it. If the session's systemd cannot be read, the tree says so and stops at the user's manager
 - **Right**: selecting an option shows a large **work area**.
 
 **Integration rule:** everything goes through **D-Bus and systemd**. No external APIs or process forks.
@@ -81,7 +81,7 @@ Any other exception needs the same explicit decision recorded here.
 ## Roadmap
 
 - Now: design and build the **console** (TUI).
-- Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is read from `/proc` (see Design); polkit authorization comes first (see Architecture, Authorization), then signalling processes, changing their niceness and a cgroup tree in the tasks panel, each with its own decision recorded here.
+- Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is read from `/proc` (see Design); polkit authorization comes first (see Architecture, Authorization), then signalling processes, changing their niceness and a cgroup tree in the tasks panel (all three exist now), each with its own decision recorded here.
 - **Firewall management** (later, a submenu of the Firewall panel). It must respect how the distribution manages the firewall: on **NixOS** the firewall is declarative, so the panel only points the user to `configuration.nix` or their flake and does not change rules; on imperative distributions (Ubuntu, Fedora, AlmaLinux...) the rules can be managed from sysdeck.
 - **Authorization** (decided 2026-11-30, see Architecture, Authorization): privileged methods must not depend on membership of `wheel` or `sudo`, which are distribution conventions.
 - Future: a **desktop terminal** (Wayland session, wlroots…). Later; not in current scope.
