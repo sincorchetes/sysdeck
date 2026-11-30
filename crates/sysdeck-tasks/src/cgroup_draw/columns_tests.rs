@@ -6,6 +6,8 @@ use super::*;
 use crate::{cgroup_job::CgroupReading, sort::SortKey};
 
 const GIB: u64 = 1 << 30;
+/// The width the names are given in these tests.
+const NAME: usize = 30;
 
 fn unit_with(memory: u64, limits: Limits) -> UnitUsage {
     UnitUsage {
@@ -43,8 +45,51 @@ fn limited(memory: u64, max: Option<u64>, high: Option<u64>) -> CgroupView {
     view_of(unit_with(memory, limits))
 }
 
+/// A view that has read the CPU of its unit at each of `cpus`.
+fn with_history(cpus: &[f64]) -> CgroupView {
+    let mut view = CgroupView::default();
+    for cpu in cpus {
+        let unit = UnitUsage {
+            cpu_percent: Some(*cpu),
+            ..unit_with(GIB, Limits::default())
+        };
+        view.receive(Ok(reading(unit)));
+    }
+    view
+}
+
 fn text(line: &Line<'_>) -> String {
     line.spans.iter().map(|s| s.content.as_ref()).collect()
+}
+
+/// Where the cell at index `at` of a row ends, counting characters from the left.
+fn column_end(at: usize) -> usize {
+    NAME + WIDTHS[..at].iter().map(|width| 2 + width).sum::<usize>()
+}
+
+/// The spans of the line that lie between two offsets.
+fn between<'a>(line: &'a Line<'static>, from: usize, to: usize) -> Vec<&'a Span<'static>> {
+    let mut start = 0;
+    let mut found = vec![];
+    for span in &line.spans {
+        let end = start + span.content.chars().count();
+        if start < to && end > from {
+            found.push(span);
+        }
+        start = end;
+    }
+    found
+}
+
+/// The span that holds the last character of the cell at index `at`: its number.
+fn cell<'a>(line: &'a Line<'static>, at: usize) -> &'a Span<'static> {
+    let last = column_end(at) - 1;
+    between(line, last, last + 1)[0]
+}
+
+/// The spans of the trend, whatever number of them it takes.
+fn trend<'a>(line: &'a Line<'static>) -> Vec<&'a Span<'static>> {
+    between(line, column_end(TREND) - TREND_WIDTH, column_end(TREND))
 }
 
 #[test]
@@ -80,83 +125,47 @@ fn the_name_takes_what_the_eight_columns_leave() {
 }
 
 #[test]
-fn a_cgroup_with_history_shows_its_trend_in_its_own_color() {
-    let mut view = view_of(unit_with(GIB, Limits::default()));
-    for cpu in [10.0, 90.0, 40.0] {
-        let busy = UnitUsage {
-            cpu_percent: Some(cpu),
-            ..unit_with(GIB, Limits::default())
-        };
-        view.receive(Ok(reading(busy)));
-    }
-
-    let line = &body(&view, &[], 30)[0];
-
-    let trend = &line.spans[TREND];
-    assert!(trend.content.contains('█'), "{:?}", trend.content);
-    assert_eq!(
-        trend.content.trim().chars().count(),
-        1,
-        "four readings are less than one stretch of ten, so one bar"
-    );
-    assert_eq!(trend.style.fg, Some(palette::ACCENT));
-}
-
-#[test]
-fn a_cgroup_without_history_has_a_blank_trend() {
-    let mut view = CgroupView::default();
-    view.receive(Ok(reading(UnitUsage {
-        cpu_percent: None,
-        ..unit_with(GIB, Limits::default())
-    })));
-
-    let line = &body(&view, &[], 30)[0];
-
-    assert_eq!(line.spans[TREND].content.trim(), "");
-}
-
-#[test]
 fn the_limit_is_shown_next_to_the_memory() {
-    let line = &body(&limited(GIB, Some(2 * GIB), None), &[], 30)[0];
+    let line = &body(&limited(GIB, Some(2 * GIB), None), &[], NAME)[0];
 
-    assert_eq!(line.spans[MEMORY].content.trim(), "1.0 GiB");
-    assert_eq!(line.spans[LIMIT].content.trim(), "2.0 GiB");
+    assert_eq!(cell(line, MEMORY).content.trim(), "1.0 GiB");
+    assert_eq!(cell(line, LIMIT).content.trim(), "2.0 GiB");
 }
 
 #[test]
 fn a_unit_with_no_limit_shows_a_dash_and_no_color() {
-    let line = &body(&limited(GIB, None, None), &[], 30)[0];
+    let line = &body(&limited(GIB, None, None), &[], NAME)[0];
 
-    assert_eq!(line.spans[LIMIT].content.trim(), "-");
-    assert_eq!(line.spans[MEMORY].style.fg, None);
-    assert_eq!(line.spans[LIMIT].style.fg, None);
+    assert_eq!(cell(line, LIMIT).content.trim(), "-");
+    assert_eq!(cell(line, MEMORY).style.fg, None);
+    assert_eq!(cell(line, LIMIT).style.fg, None);
 }
 
 #[test]
 fn the_soft_limit_is_shown_when_there_is_no_hard_one_and_the_hard_one_wins() {
-    let soft = &body(&limited(GIB, None, Some(4 * GIB)), &[], 30)[0];
-    let both = &body(&limited(GIB, Some(8 * GIB), Some(4 * GIB)), &[], 30)[0];
+    let soft = &body(&limited(GIB, None, Some(4 * GIB)), &[], NAME)[0];
+    let both = &body(&limited(GIB, Some(8 * GIB), Some(4 * GIB)), &[], NAME)[0];
 
-    assert_eq!(soft.spans[LIMIT].content.trim(), "4.0 GiB");
-    assert_eq!(both.spans[LIMIT].content.trim(), "8.0 GiB");
+    assert_eq!(cell(soft, LIMIT).content.trim(), "4.0 GiB");
+    assert_eq!(cell(both, LIMIT).content.trim(), "8.0 GiB");
 }
 
 #[test]
 fn memory_far_from_its_limit_has_no_color() {
-    let line = &body(&limited(GIB, Some(10 * GIB), None), &[], 30)[0];
+    let line = &body(&limited(GIB, Some(10 * GIB), None), &[], NAME)[0];
 
-    assert_eq!(line.spans[MEMORY].style.fg, None);
-    assert_eq!(line.spans[LIMIT].style.fg, None);
+    assert_eq!(cell(line, MEMORY).style.fg, None);
+    assert_eq!(cell(line, LIMIT).style.fg, None);
 }
 
 #[test]
 fn memory_near_its_limit_turns_yellow_and_at_it_red_in_both_columns() {
-    let near = &body(&limited(85 * GIB / 100, Some(GIB), None), &[], 30)[0];
-    let at = &body(&limited(99 * GIB / 100, Some(GIB), None), &[], 30)[0];
+    let near = &body(&limited(85 * GIB / 100, Some(GIB), None), &[], NAME)[0];
+    let at = &body(&limited(99 * GIB / 100, Some(GIB), None), &[], NAME)[0];
 
     for (line, color) in [(near, palette::WARN), (at, palette::BAD)] {
-        assert_eq!(line.spans[MEMORY].style.fg, Some(color));
-        assert_eq!(line.spans[LIMIT].style.fg, Some(color));
+        assert_eq!(cell(line, MEMORY).style.fg, Some(color));
+        assert_eq!(cell(line, LIMIT).style.fg, Some(color));
         assert_eq!(line.spans[0].style.fg, None, "the name keeps its color");
     }
 }
@@ -200,7 +209,7 @@ fn a_process_has_no_trend_and_no_limit_and_stays_muted() {
         cpu_percent: Some(3.0),
     };
 
-    let lines = body(&view, &[process], 30);
+    let lines = body(&view, &[process], NAME);
 
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[1].style.fg, Some(palette::MUTED));
@@ -216,12 +225,29 @@ fn a_process_has_no_trend_and_no_limit_and_stays_muted() {
 #[test]
 fn every_row_is_as_long_as_the_others() {
     let view = limited(GIB, Some(2 * GIB), None);
-    let lines = body(&view, &[], 30);
+    let lines = body(&view, &[], NAME);
 
-    let header = head(&view, &ProcessView::default(), 30);
+    let header = head(&view, &ProcessView::default(), NAME);
 
     assert_eq!(
         text(&lines[0]).chars().count(),
         text(&header[1]).chars().count()
     );
 }
+
+#[test]
+fn the_name_of_a_unit_is_shown_without_systemds_escapes() {
+    let mut view = CgroupView::default();
+    view.receive(Ok(reading(UnitUsage {
+        name: "app-gnome\\x2dsession\\x2dmanager.slice".into(),
+        cgroup: "/user.slice/app-gnome\\x2dsession\\x2dmanager.slice".into(),
+        ..UnitUsage::default()
+    })));
+
+    let line = &body(&view, &[], 40)[0];
+
+    assert!(text(line).contains("app-gnome-session-manager.slice"));
+    assert!(!text(line).contains("\\x2d"));
+}
+
+mod trend;

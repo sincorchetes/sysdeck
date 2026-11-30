@@ -11,6 +11,7 @@ use sysdeck_panel::{human_bytes, palette};
 use crate::{
     menu::Choice,
     unit_action::{Change, UnitOutcome, UnitTarget},
+    unit_name,
 };
 
 impl Choice for UnitAction {
@@ -32,11 +33,12 @@ impl Choice for UnitAction {
     }
 
     fn title(target: &UnitTarget) -> String {
-        t!("unit.title", name = target.name).into_owned()
+        t!("unit.title", name = unit_name::pretty(&target.name)).into_owned()
     }
 
     fn question(self, target: &UnitTarget) -> String {
-        let name = target.name.as_str();
+        let name = unit_name::pretty(&target.name);
+        let name = name.as_str();
         match self {
             UnitAction::Restart => t!("unit.ask.restart", name = name),
             UnitAction::Reload => t!("unit.ask.reload", name = name),
@@ -99,7 +101,8 @@ pub fn limit_words(limit: Limit) -> String {
 /// The line above the tree about the last change: green when systemd took the request,
 /// red when not.
 pub fn outcome_line(outcome: &UnitOutcome) -> Line<'static> {
-    let name = outcome.target.name.as_str();
+    let name = unit_name::pretty(&outcome.target.name);
+    let name = name.as_str();
     let action = match outcome.change {
         Change::Action(action) => verb(action),
         Change::Limit(limit) => limit_words(limit),
