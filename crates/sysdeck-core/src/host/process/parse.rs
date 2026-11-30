@@ -11,7 +11,12 @@ pub struct Stat {
     pub cpu_ticks: u64,
     pub threads: u32,
     pub start_ticks: u64,
+    /// The scheduling niceness: -20 (greedy) to 19 (polite).
+    pub nice: i32,
 }
+
+/// Where `nice` sits among the fields after the name (it is signed, unlike the rest).
+const NICE: usize = 16;
 
 /// `pid (comm) state ppid ...`. The name may hold spaces and parentheses, so the
 /// fields are counted from the last `)`.
@@ -20,10 +25,14 @@ pub fn stat(text: &str) -> Result<Stat, String> {
     let close = text.rfind(')').ok_or("stat has no name")?;
     let name = text.get(open + 1..close).ok_or("stat has no name")?;
     let fields: Vec<&str> = text[close + 1..].split_whitespace().collect();
-    let number = |at: usize| -> Result<u64, String> {
+    let field = |at: usize| -> Result<&str, String> {
         fields
             .get(at)
-            .ok_or_else(|| "stat has too few fields".to_owned())?
+            .copied()
+            .ok_or_else(|| "stat has too few fields".to_owned())
+    };
+    let number = |at: usize| -> Result<u64, String> {
+        field(at)?
             .parse()
             .map_err(|e| format!("stat field {at}: {e}"))
     };
@@ -37,6 +46,9 @@ pub fn stat(text: &str) -> Result<Stat, String> {
         cpu_ticks: number(11)? + number(12)?,
         threads: number(17)? as u32,
         start_ticks: number(19)?,
+        nice: field(NICE)?
+            .parse()
+            .map_err(|e| format!("stat field {NICE}: {e}"))?,
     })
 }
 
@@ -96,7 +108,7 @@ pub fn passwd(text: &str) -> HashMap<u32, String> {
 mod tests {
     use super::*;
 
-    const STAT: &str = "42 (my (odd) app) S 1 42 42 0 -1 4194304 100 0 0 0 7 3 0 0 20 0 5 0 9000 1000 50 18446744073709551615";
+    const STAT: &str = "42 (my (odd) app) S 1 42 42 0 -1 4194304 100 0 0 0 7 3 0 0 30 10 5 0 9000 1000 50 18446744073709551615";
 
     #[test]
     fn stat_reads_the_fields_counting_from_the_last_parenthesis() {
@@ -109,6 +121,7 @@ mod tests {
                 cpu_ticks: 10,
                 threads: 5,
                 start_ticks: 9000,
+                nice: 10,
             }
         );
     }
@@ -119,6 +132,14 @@ mod tests {
         assert!(stat("42 ) x (").is_err());
         assert!(stat("42 (a) S 1 2").unwrap_err().contains("too few"));
         assert!(stat("42 (a) S x 2").is_err());
+        let nice_broken = STAT.replace("30 10 5", "30 ten 5");
+        assert!(stat(&nice_broken).unwrap_err().contains("field 16"));
+    }
+
+    #[test]
+    fn a_negative_nice_is_read_with_its_sign() {
+        let greedy = STAT.replace("30 10 5", "0 -20 5");
+        assert_eq!(stat(&greedy).unwrap().nice, -20);
     }
 
     #[test]

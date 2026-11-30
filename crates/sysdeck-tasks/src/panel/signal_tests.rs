@@ -8,8 +8,8 @@ use sysdeck_core::host::{
 
 use super::*;
 use crate::{
+    menu::Step,
     scope::Scope,
-    signal_menu::Step,
     signals::{Outcome, Target},
 };
 

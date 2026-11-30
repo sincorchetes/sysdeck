@@ -8,7 +8,7 @@ fn menu() -> SignalMenu {
     })
 }
 
-fn press(menu: &mut SignalMenu, codes: &[KeyCode]) -> Key {
+fn press(menu: &mut SignalMenu, codes: &[KeyCode]) -> Key<Signal> {
     let mut last = Key::Nothing;
     for code in codes {
         last = menu.handle_key(*code);

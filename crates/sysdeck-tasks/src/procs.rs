@@ -11,8 +11,9 @@ use sysdeck_panel::{Load, PAGE};
 
 use crate::{
     detail::Detail,
+    menu::{NiceMenu, SignalMenu},
+    nice::NiceOutcome,
     scope::{Scope, ScopeNote},
-    signal_menu::SignalMenu,
     signals::{Outcome, Target},
 };
 
@@ -64,6 +65,10 @@ pub struct ProcessView {
     pub menu: Option<SignalMenu>,
     /// What came of the last signal, until the next key.
     pub outcome: Option<Outcome>,
+    /// The menu of nicenesses, while it is open.
+    pub nice_menu: Option<NiceMenu>,
+    /// What came of the last niceness change, until the next key.
+    pub nice_outcome: Option<NiceOutcome>,
 }
 
 impl Default for ProcessView {
@@ -80,6 +85,8 @@ impl Default for ProcessView {
             note: None,
             menu: None,
             outcome: None,
+            nice_menu: None,
+            nice_outcome: None,
         }
     }
 }
@@ -125,14 +132,34 @@ impl ProcessView {
 
     /// Opens the menu of signals for the highlighted process. `false` when there is none.
     pub fn open_menu(&mut self) -> bool {
+        self.menu = self.highlighted_target().map(SignalMenu::new);
+        self.menu.is_some()
+    }
+
+    /// Opens the menu of nicenesses for the highlighted process. `false` when there is none.
+    pub fn open_nice_menu(&mut self) -> bool {
+        self.nice_menu = self.highlighted_target().map(NiceMenu::new);
+        self.nice_menu.is_some()
+    }
+
+    /// Whether a menu has the keyboard.
+    pub fn menu_open(&self) -> bool {
+        self.menu.is_some() || self.nice_menu.is_some()
+    }
+
+    /// Forgets what came of the last signal or niceness change.
+    pub fn forget_outcomes(&mut self) {
+        self.outcome = None;
+        self.nice_outcome = None;
+    }
+
+    fn highlighted_target(&self) -> Option<Target> {
         let rows = self.rows();
-        let target = rows.get(self.selected_index(rows.len())).map(|row| Target {
+        rows.get(self.selected_index(rows.len())).map(|row| Target {
             pid: row.usage.process.pid,
             start_ticks: row.usage.process.start_ticks,
             name: row.usage.process.name.clone(),
-        });
-        self.menu = target.map(SignalMenu::new);
-        self.menu.is_some()
+        })
     }
 
     /// Takes a new reading, feeding the open detail with it.

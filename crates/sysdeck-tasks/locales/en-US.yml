@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -36,6 +36,7 @@ pcol:
   pid: PID
   user: USER
   state: S
+  nice: NI
   cpu: CPU%
   memory: MEM
   threads: THR
@@ -80,6 +81,26 @@ signal:
   confirm: "Send %{signal} to %{pid} (%{name})?"
   help_choose: "Enter: choose · Esc: cancel"
   help_confirm: "y/Enter: send · n/Esc: back"
+nice:
+  title: "Set the priority of %{pid} (%{name})"
+  confirm: "Set niceness %{nice} on %{pid} (%{name})?"
+  help_choose: "Enter: choose · Esc: cancel"
+  help_confirm: "y/Enter: apply · n/Esc: back"
+  level:
+    highest: takes the CPU before anything else
+    very_high: very high
+    high: high
+    above_normal: above normal
+    normal: normal (the default)
+    below_normal: below normal
+    low: low
+    very_low: very low
+    lowest: lowest, only when the CPU is idle
+nice_outcome:
+  set: "Niceness of %{pid} (%{name}) set to %{nice}"
+  gone: "Niceness not changed: process %{pid} (%{name}) is gone"
+  not_permitted: "Niceness of %{pid} (%{name}) not changed: a lower niceness, or another user's process, needs privileges"
+  failed: "Niceness of %{pid} (%{name}) not changed: %{reason}"
 signal_outcome:
   sent: "%{signal} sent to %{pid} (%{name})"
   gone: "%{signal} not sent: process %{pid} (%{name}) is gone"

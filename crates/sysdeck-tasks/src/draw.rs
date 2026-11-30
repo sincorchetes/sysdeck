@@ -78,6 +78,9 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     if let Some(menu) = &panel.processes.menu {
         menu_draw::draw(frame, area, menu);
     }
+    if let Some(menu) = &panel.processes.nice_menu {
+        menu_draw::draw(frame, area, menu);
+    }
 }
 
 /// The sort line, then the column names once there are services to name them for.

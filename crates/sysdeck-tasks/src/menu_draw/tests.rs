@@ -1,8 +1,10 @@
 use crossterm::event::KeyCode;
 use ratatui::{Terminal, backend::TestBackend, style::Modifier};
 
+use sysdeck_core::host::signal::Signal;
+
 use super::*;
-use crate::signals::Target;
+use crate::{menu::SignalMenu, signal_text::description, signals::Target};
 
 fn menu() -> SignalMenu {
     SignalMenu::new(Target {

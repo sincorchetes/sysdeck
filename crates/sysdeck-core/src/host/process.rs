@@ -27,6 +27,8 @@ pub struct RawProcess {
     /// When the process started, in ticks since boot. With the pid it identifies it,
     /// since pids are reused.
     pub start_ticks: u64,
+    /// The scheduling niceness, -20 to 19: the higher, the more it yields the CPU.
+    pub nice: i32,
     pub resident_bytes: u64,
     /// The systemd service or scope it runs in, if any.
     pub unit: Option<String>,

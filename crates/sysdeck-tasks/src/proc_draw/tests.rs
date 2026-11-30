@@ -93,7 +93,7 @@ fn the_state_cell_of_a_row_has_the_color_of_its_state_and_the_others_have_none()
     process.process.state = 'R';
     let line = &body(&view(Load::Ready(vec![process])), 100)[0];
     assert_eq!(line.spans[STATE_COLUMN].style.fg, Some(palette::GOOD));
-    for column in [0, 1, 4, 5, 6] {
+    for column in [0, 1, 3, 5, 6, 7] {
         assert_eq!(line.spans[column].style.fg, None, "column {column}");
     }
 }
