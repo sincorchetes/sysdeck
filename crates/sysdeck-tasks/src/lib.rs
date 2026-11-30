@@ -21,6 +21,7 @@ mod menu;
 mod menu_draw;
 mod meters;
 mod nice;
+mod nice_escalate;
 mod nice_text;
 mod panel;
 mod proc_draw;

@@ -2,7 +2,10 @@
 
 use crossterm::event::KeyCode;
 
-use sysdeck_core::host::signal::{Signal, SignalError};
+use sysdeck_core::host::{
+    priority::{Nice, PriorityError},
+    signal::{Signal, SignalError},
+};
 use sysdeck_panel::Job;
 
 use super::TasksPanel;
@@ -48,8 +51,7 @@ impl TasksPanel {
     /// A key while the menu of signals is open: it moves, closes, or sends.
     pub(super) fn menu_key(&mut self, code: KeyCode) -> Vec<Job> {
         let Some(menu) = &mut self.processes.menu else {
-            self.nice_menu_key(code);
-            return vec![];
+            return self.nice_menu_key(code);
         };
         match menu.handle_key(code) {
             Key::Nothing => vec![],
@@ -81,26 +83,38 @@ impl TasksPanel {
     }
 
     /// A key while the menu of nicenesses is open: it moves, closes, or changes the
-    /// niceness. The kernel answers at once, so there is no job to wait for.
-    fn nice_menu_key(&mut self, code: KeyCode) {
+    /// niceness.
+    fn nice_menu_key(&mut self, code: KeyCode) -> Vec<Job> {
         let Some(menu) = &mut self.processes.nice_menu else {
-            return;
+            return vec![];
         };
         match menu.handle_key(code) {
-            Key::Nothing => {}
-            Key::Close => self.processes.nice_menu = None,
-            Key::Send(nice) => {
-                let Some(menu) = self.processes.nice_menu.take() else {
-                    return;
-                };
-                let result = self.nice_setter.set(&menu.target, nice);
-                self.processes.nice_outcome = Some(NiceOutcome {
-                    target: menu.target,
-                    nice,
-                    result,
-                });
+            Key::Nothing => vec![],
+            Key::Close => {
+                self.processes.nice_menu = None;
+                vec![]
             }
+            Key::Send(nice) => self.set_nice(nice),
         }
+    }
+
+    /// Sets `nice` on the process the menu is open for, and shows what came of it. If the
+    /// kernel refuses (a lower niceness, or another user's process), the priority service
+    /// is asked instead (a job: it may wait for the password) and tells the panel later.
+    fn set_nice(&mut self, nice: Nice) -> Vec<Job> {
+        let Some(menu) = self.processes.nice_menu.take() else {
+            return vec![];
+        };
+        let result = self.nice_setter.set(&menu.target, nice);
+        if result == Err(PriorityError::NotPermitted) {
+            return vec![self.nice_escalator.job(menu.target, nice)];
+        }
+        self.processes.nice_outcome = Some(NiceOutcome {
+            target: menu.target,
+            nice,
+            result,
+        });
+        vec![]
     }
 
     /// The job reads other processes now: what the list and the detail showed is old.

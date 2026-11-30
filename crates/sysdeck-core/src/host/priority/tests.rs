@@ -126,6 +126,7 @@ fn every_failure_explains_itself() {
             PriorityError::NotPermitted,
             "not permitted to change the process",
         ),
+        (PriorityError::Denied, "the authorization was refused"),
         (
             PriorityError::Failed("boom".into()),
             "could not change the process: boom",
