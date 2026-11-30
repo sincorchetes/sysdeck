@@ -13,7 +13,7 @@ use sysdeck_core::usage::UnitUsage;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    cells, cpu_graph, detail_draw, meters,
+    cells, cpu_graph, detail_draw, menu_draw, meters,
     panel::{TasksPanel, View},
     proc_draw,
     sort::SortKey,
@@ -75,6 +75,9 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(meter_lines), top);
     frame.render_widget(Paragraph::new(head_lines), head);
     panel.scroll.show(frame, content, lines);
+    if let Some(menu) = &panel.processes.menu {
+        menu_draw::draw(frame, area, menu);
+    }
 }
 
 /// The sort line, then the column names once there are services to name them for.

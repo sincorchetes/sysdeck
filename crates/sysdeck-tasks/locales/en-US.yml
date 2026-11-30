@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -65,3 +65,24 @@ scope_note:
   denied: "Not authorized to see every process. Press a to try again."
   unavailable: "The sysdeckd service is not running, so only your processes are shown."
   failed: "Could not list every process: %{reason}"
+help_signal: " j/k: move · Enter: choose · Esc: cancel"
+signal:
+  title: "Send a signal to %{pid} (%{name})"
+  term: ask it to end
+  kill: end it now, it cannot refuse
+  hup: hang up (many programs reload)
+  int: interrupt, like Ctrl-C
+  quit: quit and dump core
+  stop: pause it
+  cont: resume it
+  usr1: user-defined signal 1
+  usr2: user-defined signal 2
+  confirm: "Send %{signal} to %{pid} (%{name})?"
+  help_choose: "Enter: choose · Esc: cancel"
+  help_confirm: "y/Enter: send · n/Esc: back"
+signal_outcome:
+  sent: "%{signal} sent to %{pid} (%{name})"
+  gone: "%{signal} not sent: process %{pid} (%{name}) is gone"
+  not_permitted: "%{signal} not sent: %{pid} (%{name}) belongs to another user"
+  protected: "%{signal} not sent: process %{pid} is never signalled"
+  failed: "%{signal} not sent to %{pid} (%{name}): %{reason}"

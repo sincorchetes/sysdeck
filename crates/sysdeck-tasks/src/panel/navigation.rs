@@ -2,17 +2,27 @@
 
 use crossterm::event::KeyCode;
 
+use sysdeck_core::host::signal::Signal;
+
 use super::TasksPanel;
-use crate::scope::{Command, ScopeReport};
+use crate::{
+    scope::{Command, ScopeReport},
+    signal_menu::Key,
+    signals::Outcome,
+};
 
 impl TasksPanel {
     /// A key in the process view while neither the filter nor a detail has the keyboard.
     pub(super) fn process_key(&mut self, code: KeyCode) {
+        self.processes.outcome = None;
         match code {
             KeyCode::Enter => {
                 if self.processes.open_detail() {
                     self.scroll.reset();
                 }
+            }
+            KeyCode::Char('K') => {
+                self.processes.open_menu();
             }
             KeyCode::Char('a') => self.command(Command::ShowAll),
             KeyCode::Char('o') => self.command(Command::ShowOwn),
@@ -30,11 +40,38 @@ impl TasksPanel {
         }
     }
 
+    /// A key while the menu of signals is open: it moves, closes, or sends.
+    pub(super) fn menu_key(&mut self, code: KeyCode) {
+        let Some(menu) = &mut self.processes.menu else {
+            return;
+        };
+        match menu.handle_key(code) {
+            Key::Nothing => {}
+            Key::Close => self.processes.menu = None,
+            Key::Send(signal) => self.send_signal(signal),
+        }
+    }
+
+    /// Sends `signal` to the process the menu is open for, and shows what came of it.
+    fn send_signal(&mut self, signal: Signal) {
+        let Some(menu) = self.processes.menu.take() else {
+            return;
+        };
+        let result = self.sender.send(&menu.target, signal);
+        self.processes.outcome = Some(Outcome {
+            target: menu.target,
+            signal,
+            result,
+        });
+    }
+
     /// The job reads other processes now: what the list and the detail showed is old.
     pub(super) fn change_scope(&mut self, report: ScopeReport) {
         self.processes.scope = report.scope;
         self.processes.note = report.note;
         self.processes.detail = None;
+        self.processes.menu = None;
+        self.processes.outcome = None;
         self.reset_position();
     }
 
