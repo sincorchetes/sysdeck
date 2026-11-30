@@ -27,7 +27,7 @@ col:
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
-help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/desplegar · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
+help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar, o detalle de un proceso · K: señal · N: prioridad · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.

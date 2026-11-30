@@ -5,22 +5,18 @@
 //! The values of a cgroup already include those inside it, so nothing is added up here.
 //! Each process hangs from the cgroup it runs in, before the cgroups that are inside it.
 
-use std::{
-    cmp::Ordering,
-    collections::{HashMap, HashSet},
-};
+use std::collections::{HashMap, HashSet};
 
 use crossterm::event::KeyCode;
 use sysdeck_core::{host::process::ProcessUsage, usage::UnitUsage};
 use sysdeck_panel::{Load, PAGE};
 
+pub use crate::cgroup_procs::{listed, placeable};
 use crate::{
     cgroup_job::CgroupReading,
+    cgroup_procs::{is_placeable, order_processes},
     sort::{self, SortKey},
 };
-
-/// The kernel's own threads all descend from `kthreadd`, which is process 2.
-const KTHREADD: u32 = 2;
 
 #[derive(Debug)]
 pub struct CgroupView {
@@ -70,13 +66,13 @@ impl<'a> Row<'a> {
             Item::Process(_) => None,
         }
     }
-}
 
-/// The processes the panel has listed so far; none until the list is ready.
-pub fn listed(list: &Load<Vec<ProcessUsage>>) -> &[ProcessUsage] {
-    match list {
-        Load::Ready(processes) => processes,
-        _ => &[],
+    /// The process, if this row is one.
+    pub fn process(&self) -> Option<&'a ProcessUsage> {
+        match self.item {
+            Item::Process(usage) => Some(usage),
+            Item::Unit(_) => None,
+        }
     }
 }
 
@@ -112,6 +108,15 @@ impl CgroupView {
         true
     }
 
+    /// The process on the highlighted row, if it is one and not a cgroup.
+    pub fn selected_process<'a>(
+        &'a self,
+        processes: &'a [ProcessUsage],
+    ) -> Option<&'a ProcessUsage> {
+        let rows = self.rows(processes);
+        rows.get(self.selected_index(rows.len()))?.process()
+    }
+
     /// Takes a new reading, keeping what is folded.
     pub fn receive(&mut self, result: Result<CgroupReading, String>) {
         self.list = match result {
@@ -145,17 +150,6 @@ impl CgroupView {
     pub fn toggle_processes(&mut self) {
         self.show_processes = !self.show_processes;
     }
-}
-
-/// How many processes the tree can place: those with a cgroup, without the kernel's.
-pub fn placeable(processes: &[ProcessUsage]) -> usize {
-    processes.iter().filter(|p| is_placeable(p)).count()
-}
-
-fn is_placeable(usage: &ProcessUsage) -> bool {
-    let process = &usage.process;
-    let kernel = process.pid == KTHREADD || process.parent == KTHREADD;
-    !kernel && !process.cgroup.is_empty()
 }
 
 /// The cgroup without a trailing slash; the root is the empty path.
@@ -255,22 +249,6 @@ pub fn arrange<'a>(
         }
     }
     rows
-}
-
-/// How two processes compare under `key`, ties going by pid. Biggest first, except by
-/// name; the I/O of a process is not read, so that key leaves them as they are.
-fn order_processes(a: &ProcessUsage, b: &ProcessUsage, key: SortKey) -> Ordering {
-    let by_key = match key {
-        SortKey::Cpu => {
-            let cpu = |usage: &ProcessUsage| usage.cpu_percent.unwrap_or(0.0);
-            cpu(b).total_cmp(&cpu(a))
-        }
-        SortKey::Memory => b.process.resident_bytes.cmp(&a.process.resident_bytes),
-        SortKey::Tasks => b.process.threads.cmp(&a.process.threads),
-        SortKey::Io => Ordering::Equal,
-        SortKey::Name => a.process.name.cmp(&b.process.name),
-    };
-    by_key.then(a.process.pid.cmp(&b.process.pid))
 }
 
 /// The unit of the nearest enclosing cgroup of `path` that is listed.

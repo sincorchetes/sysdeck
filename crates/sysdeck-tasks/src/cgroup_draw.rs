@@ -13,8 +13,10 @@ use crate::{
     cells::{self, Cells},
     cgroups::{self, CgroupView, Item, Row},
     draw::sort_label,
+    nice_text,
     proc_draw::{scope_label, scope_note_text},
     procs::ProcessView,
+    signal_text::outcome_line,
     table,
 };
 
@@ -38,6 +40,12 @@ pub fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Lin
             scope_note_text(note),
             Style::new().fg(palette::WARN),
         ));
+    }
+    if let Some(outcome) = &processes.outcome {
+        lines.push(outcome_line(outcome));
+    }
+    if let Some(outcome) = &processes.nice_outcome {
+        lines.push(nice_text::outcome_line(outcome));
     }
     if let Load::Ready(reading) = &view.list {
         if !reading.user_manager {

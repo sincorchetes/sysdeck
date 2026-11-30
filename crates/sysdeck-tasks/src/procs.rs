@@ -132,14 +132,30 @@ impl ProcessView {
 
     /// Opens the menu of signals for the highlighted process. `false` when there is none.
     pub fn open_menu(&mut self) -> bool {
-        self.menu = self.highlighted_target().map(SignalMenu::new);
-        self.menu.is_some()
+        self.open_menu_for(self.highlighted_target())
     }
 
     /// Opens the menu of nicenesses for the highlighted process. `false` when there is none.
     pub fn open_nice_menu(&mut self) -> bool {
-        self.nice_menu = self.highlighted_target().map(NiceMenu::new);
+        self.open_nice_menu_for(self.highlighted_target())
+    }
+
+    /// Opens the menu of signals for `target`, a process chosen elsewhere (the cgroup
+    /// tree). `false` when there is none.
+    pub fn open_menu_for(&mut self, target: Option<Target>) -> bool {
+        self.menu = target.map(SignalMenu::new);
+        self.menu.is_some()
+    }
+
+    /// Opens the menu of nicenesses for `target`. `false` when there is none.
+    pub fn open_nice_menu_for(&mut self, target: Option<Target>) -> bool {
+        self.nice_menu = target.map(NiceMenu::new);
         self.nice_menu.is_some()
+    }
+
+    /// Opens the detail of `usage`, a process chosen elsewhere.
+    pub fn open_detail_of(&mut self, usage: &ProcessUsage) {
+        self.detail = Some(Detail::open(usage));
     }
 
     /// Whether a menu has the keyboard.
@@ -155,11 +171,8 @@ impl ProcessView {
 
     fn highlighted_target(&self) -> Option<Target> {
         let rows = self.rows();
-        rows.get(self.selected_index(rows.len())).map(|row| Target {
-            pid: row.usage.process.pid,
-            start_ticks: row.usage.process.start_ticks,
-            name: row.usage.process.name.clone(),
-        })
+        let row = rows.get(self.selected_index(rows.len()))?;
+        Some(Target::of(row.usage))
     }
 
     /// Takes a new reading, feeding the open detail with it.
