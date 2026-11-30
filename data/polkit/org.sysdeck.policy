@@ -33,4 +33,17 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeckd</annotate>
   </action>
+
+  <!-- Destructive, so the password is asked every time (auth_admin, never _keep). The
+       owner is the service that sends the signal, which has a user of its own. -->
+  <action id="org.sysdeck.processes.signal">
+    <description>Send a signal to a process of another user</description>
+    <message>Authentication is required to send a signal to a process of another user</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-signals</annotate>
+  </action>
 </policyconfig>

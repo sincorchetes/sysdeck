@@ -166,3 +166,22 @@ fn the_kernels_refusals_are_told_apart() {
 fn the_start_time_of_a_process_that_does_not_exist_is_unknown() {
     assert_eq!(started_at(u32::MAX), None);
 }
+
+#[test]
+fn every_failure_explains_itself() {
+    let cases = [
+        (SignalError::Gone, "the process is gone"),
+        (
+            SignalError::NotPermitted,
+            "not permitted to signal the process",
+        ),
+        (SignalError::Protected, "process 1 is never signalled"),
+        (
+            SignalError::Failed("boom".into()),
+            "could not signal the process: boom",
+        ),
+    ];
+    for (error, want) in cases {
+        assert_eq!(error.to_string(), want);
+    }
+}

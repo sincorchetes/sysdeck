@@ -1,11 +1,13 @@
 # NixOS module for sysdeck
 
-`package.nix` builds both programs from this repository: `sysdeck` (the terminal
-dashboard) and `sysdeckd` (the system service). `module.nix` has two independent
-options:
+`package.nix` builds the programs from this repository: `sysdeck` (the terminal
+dashboard), `sysdeckd` and `sysdeck-signalsd` (the system services). `module.nix` has
+three independent options:
 
 - `services.sysdeckd.enable`: runs `sysdeckd` as a D-Bus-activated system service
   with least privilege.
+- `services.sysdeckd.signals.enable`: runs `sysdeck-signalsd`, which sends signals to
+  the processes of other users (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
 
 They are separate on purpose: the dashboard works without the service (it only
@@ -45,6 +47,17 @@ With `services.sysdeckd.enable`:
 - The polkit actions (`share/polkit-1/actions/org.sysdeck.policy`) and
   `security.polkit.enable`. `sysdeckd` asks polkit before it answers, with the
   `org.sysdeck.*` actions: `org.sysdeck.firewall.read` for the rules.
+
+With `services.sysdeckd.signals.enable`:
+
+- The `sysdeck-signals` system user and group.
+- The D-Bus policy and activation file for `org.sysdeck.Signals1`.
+- `sysdeck-signalsd.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-signals`
+  with **only `CAP_KILL`** (it lets the service signal processes of other users; no
+  other sysdeck service has it), no network and the same sandbox as `sysdeckd`.
+- The polkit action `org.sysdeck.processes.signal`, `auth_admin` (the password is
+  asked **every time**, never remembered). Every request, refused ones too, is written
+  to the journal: `journalctl -u sysdeck-signalsd`.
 
 **Who may do what is polkit's to decide.** The D-Bus policy lets every local user
 reach the service, and each method asks polkit first. Reading the firewall rules needs

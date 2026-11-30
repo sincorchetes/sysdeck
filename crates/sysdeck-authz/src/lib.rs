@@ -6,6 +6,8 @@
 
 mod authorizer;
 mod polkit;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use authorizer::{AuthError, Authorizer, require};
 pub use polkit::PolkitAuthorizer;
