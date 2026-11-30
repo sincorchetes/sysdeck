@@ -46,11 +46,13 @@ With `services.sysdeckd.enable`:
   `security.polkit.enable`. `sysdeckd` asks polkit before it answers, with the
   `org.sysdeck.*` actions: `org.sysdeck.firewall.read` for the rules.
 
-**Temporary rules until the terminal can ask for a password.** The D-Bus policy
-still limits who can reach the service to root and the `wheel` group, and a polkit
-rule lets `wheel` read the firewall rules without authenticating, so this behaves
-as before. Both go away when the polkit agent of `sysdeck` lands; then polkit alone
-decides and asks administrators for their password (`auth_admin_keep`).
+**Who may do what is polkit's to decide.** The D-Bus policy lets every local user
+reach the service, and each method asks polkit first. Reading the firewall rules needs
+an administrator to authenticate (`auth_admin_keep`: the authorization is remembered
+for a few minutes). In the dashboard, the Firewall panel says so and `a` asks for the
+password; `sysdeck` registers its own polkit agent, so the prompt appears in the
+terminal. If a desktop agent already serves the session, polkit uses it for requests
+it has no terminal agent for.
 
 ## Check it
 
@@ -58,11 +60,12 @@ decides and asks administrators for their password (`auth_admin_keep`).
 # Not running yet: D-Bus starts it on demand.
 systemctl status sysdeckd
 
-# Activates the service and returns the active rules, one struct per rule
-# (run it as a member of `wheel`). The `b false` is `interactive`: the call does
-# not open a password prompt.
+# Activates the service and asks for the active rules, one struct per rule.
+# `b true` is `interactive`: polkit may ask for a password through the agent of
+# your session. With `b false` it never does, and answers
+# InteractiveAuthorizationRequired unless you authenticated a moment ago.
 busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 \
-  org.sysdeck.Firewall1 ListRules b false
+  org.sysdeck.Firewall1 ListRules b true
 
 systemctl status sysdeckd
 journalctl -u sysdeckd -b
@@ -74,9 +77,10 @@ cannot decode (for example `nixos-fw-log-refuse`, which uses `meta pkttype`) are
 skipped and named in the journal as `sysdeckd: skipping chain ...`.
 
 If something fails:
-- `AccessDenied` from D-Bus: you are not in `wheel`, or polkit refused the action.
+- `AccessDenied` from D-Bus: polkit refused the action, or the password prompt was
+  cancelled.
 - `InteractiveAuthorizationRequired`: polkit wants a password and the call was not
-  interactive. Not expected for `wheel` while the temporary rule is in place.
+  interactive. Ask again with `b true`, or press `a` in the Firewall panel.
 - `Failed` mentioning the authorization: polkit is not running.
 - `ServiceUnknown`: the activation file or the unit name needs a fix.
 - A failed unit or `Operation not permitted`: the sandbox or the capability.

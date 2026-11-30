@@ -29,10 +29,10 @@ let
           <policy user="${user}">
             <allow own="${busName}"/>
           </policy>
-          <!-- Polkit now decides what each caller may do. Until the terminal can ask for
-               a password, this policy also keeps the service reachable to administrators
-               only: it holds CAP_NET_ADMIN and returns the firewall rules. -->
-          <policy group="wheel">
+          <!-- Any local user may call the service. Who may do what is polkit's to decide:
+               every method asks it first, and the firewall rules (the service holds
+               CAP_NET_ADMIN to read them) need an administrator to authenticate. -->
+          <policy context="default">
             <allow send_destination="${busName}"/>
           </policy>
         </busconfig>
@@ -87,15 +87,6 @@ in
 
     security.polkit.enable = true;
     environment.systemPackages = [ polkitActions ];
-    # TEMPORARY: the terminal cannot ask for a password yet, so administrators are let
-    # through without one. Remove it when the polkit agent of `sysdeck` lands.
-    security.polkit.extraConfig = ''
-      polkit.addRule(function(action, subject) {
-        if (action.id == "org.sysdeck.firewall.read" && subject.isInGroup("wheel")) {
-          return polkit.Result.YES;
-        }
-      });
-    '';
 
     # Started on demand by D-Bus activation (SystemdService= above), so there is
     # no wantedBy: a bus-activated unit must not carry an [Install] section.
