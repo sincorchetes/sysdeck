@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- The actions sysdeckd asks polkit about. Keep the ids in step with
+     `sysdeck_core::wire` (a test checks it). Who counts as an administrator is
+     polkit's own configuration; sysdeck defines no group. -->
+<policyconfig>
+  <vendor>sysdeck</vendor>
+  <vendor_url>https://github.com/sincorchetes/sysdeck</vendor_url>
+
+  <action id="org.sysdeck.firewall.read">
+    <description>Read the firewall rules</description>
+    <message>Authentication is required to read the firewall rules</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

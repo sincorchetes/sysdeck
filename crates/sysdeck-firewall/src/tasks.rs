@@ -63,7 +63,7 @@ async fn watch_status(client: &ZbusSystemd, out: &Outbox) -> zbus::Result<()> {
 
 /// Asks `sysdeckd` for the firewall rules once and sends the result to the panel.
 pub async fn rules(conn: Connection, out: Outbox) {
-    let result = fetch_rules(&conn).await.map_err(rules_failure);
+    let result = fetch_rules(&conn, false).await.map_err(rules_failure);
     // `send` fails only when the UI is shutting down.
     out.send(Message::Rules(result)).await;
 }

@@ -24,7 +24,7 @@ struct FakeFirewall(Reply);
 
 #[interface(name = "org.sysdeck.Firewall1")]
 impl FakeFirewall {
-    fn list_rules(&self) -> fdo::Result<Vec<RuleDto>> {
+    fn list_rules(&self, _interactive: bool) -> fdo::Result<Vec<RuleDto>> {
         match &self.0 {
             Reply::Rules(rules) => Ok(rules.iter().map(RuleDto::from).collect()),
             Reply::Denied => Err(fdo::Error::AccessDenied("not in wheel".into())),

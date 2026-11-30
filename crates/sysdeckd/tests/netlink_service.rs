@@ -5,6 +5,8 @@
 //! ("there is no reactor running"), so clients only saw a timeout. Testing the
 //! reader alone, or the service with a fake source, cannot catch that.
 
+mod common;
+
 use std::time::Duration;
 
 use sysdeck_core::{
@@ -23,14 +25,14 @@ async fn the_netlink_reader_answers_over_dbus() {
         .name(DAEMON_NAME)
         .serve_at(
             DAEMON_PATH,
-            FirewallService::new(NftablesNetlink::new(Handle::current())),
+            FirewallService::new(NftablesNetlink::new(Handle::current()), common::AllowAll),
         )
         .build()
         .await
         .unwrap();
     let client = bus.connect().await;
 
-    let answer = timeout(Duration::from_secs(10), fetch_rules(&client))
+    let answer = timeout(Duration::from_secs(10), fetch_rules(&client, false))
         .await
         .expect("the service did not answer: did the method panic?");
 
