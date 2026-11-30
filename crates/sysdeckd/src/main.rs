@@ -1,5 +1,8 @@
 use sysdeck_core::wire::{DAEMON_NAME, DAEMON_PATH};
-use sysdeckd::{netlink::NftablesNetlink, polkit::PolkitAuthorizer, service::FirewallService};
+use sysdeckd::{
+    netlink::NftablesNetlink, polkit::PolkitAuthorizer, process_service::ProcessesService,
+    processes::ProcFs, service::FirewallService,
+};
 use tokio::runtime::Handle;
 use zbus::{Connection, connection::Builder};
 
@@ -10,7 +13,11 @@ async fn main() -> zbus::Result<()> {
         .name(DAEMON_NAME)
         .serve_at(
             DAEMON_PATH,
-            FirewallService::new(NftablesNetlink::new(Handle::current()), polkit),
+            FirewallService::new(NftablesNetlink::new(Handle::current()), polkit.clone()),
+        )
+        .serve_at(
+            DAEMON_PATH,
+            ProcessesService::new(ProcFs::new(Handle::current()), polkit),
         )
         .build()
         .await?;

@@ -1,6 +1,6 @@
 //! The polkit actions file and the action ids in the code must not drift apart.
 
-use sysdeck_core::wire::{ACTION_FIREWALL_READ, DAEMON_USER};
+use sysdeck_core::wire::{ACTION_FIREWALL_READ, ACTION_PROCESSES_LIST_ALL, DAEMON_USER};
 
 const POLICY: &str = include_str!("../../../data/polkit/org.sysdeck.policy");
 const NIX_MODULE: &str = include_str!("../../../nix/module.nix");
@@ -17,6 +17,7 @@ fn action(id: &str) -> &'static str {
 #[test]
 fn every_action_the_code_uses_is_declared() {
     action(ACTION_FIREWALL_READ);
+    action(ACTION_PROCESSES_LIST_ALL);
 }
 
 #[test]
