@@ -1,8 +1,19 @@
 _version: 1
-help_sidebar: " ↑/k ↓/j: navegar · Enter/l: abrir · q: salir"
+help_sidebar: " ?: ayuda · ↑/k ↓/j: navegar · Enter/l: abrir · q: salir"
 auth:
   title: Autenticación necesaria
   as_user: "Autenticando como %{user}"
   waiting: Esperando al sistema…
   attempts_left: "Contraseña incorrecta. Intentos restantes: %{count}"
   help: "Intro: aceptar · Esc: cancelar"
+help_modal:
+  title: "Ayuda · %{panel}"
+  footer: " j/k RePág/AvPág: desplazar · Esc/?: cerrar"
+  none: Este módulo aún no tiene atajos.
+  shell:
+    title: En todas partes
+    help: Mostrar u ocultar esta ayuda
+    choose: Elegir un módulo (con la lista de módulos enfocada)
+    open: Abrir el módulo
+    back: Volver a la lista de módulos
+    quit: Salir de sysdeck

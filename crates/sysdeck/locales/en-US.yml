@@ -1,8 +1,19 @@
 _version: 1
-help_sidebar: " ↑/k ↓/j: navigate · Enter/l: open · q: quit"
+help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · q: quit"
 auth:
   title: Authentication required
   as_user: "Authenticating as %{user}"
   waiting: Waiting for the system…
   attempts_left: "Wrong password. Attempts left: %{count}"
   help: "Enter: accept · Esc: cancel"
+help_modal:
+  title: "Help · %{panel}"
+  footer: " j/k PgUp/PgDn: scroll · Esc/?: close"
+  none: This module has no shortcuts yet.
+  shell:
+    title: Everywhere
+    help: Show or hide this help
+    choose: Choose a module (with the module list focused)
+    open: Open the module
+    back: Back to the module list
+    quit: Quit sysdeck

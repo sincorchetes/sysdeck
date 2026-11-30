@@ -6,7 +6,7 @@ use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::{host::HostUsage, usage::UnitUsage};
-use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll};
+use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -157,6 +157,10 @@ impl PanelView for TasksPanel {
         "\u{f0e4}"
     }
 
+    fn shortcuts(&self) -> Vec<ShortcutGroup> {
+        self.shortcut_groups()
+    }
+
     fn help(&self) -> Cow<'static, str> {
         if self.processes.editing {
             t!("help_filter")
@@ -267,6 +271,7 @@ impl PanelView for TasksPanel {
 
 mod cgroup_view;
 mod navigation;
+mod shortcuts;
 mod types;
 mod unit_menu;
 
@@ -286,6 +291,8 @@ mod nice_tests;
 mod process_tests;
 #[cfg(test)]
 mod scope_tests;
+#[cfg(test)]
+mod shortcut_tests;
 #[cfg(test)]
 mod signal_tests;
 #[cfg(test)]
