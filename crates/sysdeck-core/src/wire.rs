@@ -11,6 +11,7 @@ use crate::netfilter::{Rule, Verdict};
 pub const DAEMON_NAME: &str = "org.sysdeck.Daemon1";
 pub const DAEMON_PATH: &str = "/org/sysdeck/Daemon1";
 pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
+pub const PROCESSES_INTERFACE: &str = "org.sysdeck.Processes1";
 
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
@@ -18,6 +19,9 @@ pub const DAEMON_USER: &str = "sysdeckd";
 
 /// Polkit action that guards `Firewall1.ListRules`; it must match `data/polkit`.
 pub const ACTION_FIREWALL_READ: &str = "org.sysdeck.firewall.read";
+
+/// Polkit action that guards `Processes1.List`, the processes of the whole machine.
+pub const ACTION_PROCESSES_LIST_ALL: &str = "org.sysdeck.processes.list-all";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

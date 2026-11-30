@@ -6,10 +6,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use sysdeck_core::netfilter::Rule;
+use sysdeck_core::{host::process::ProcessSnapshot, netfilter::Rule};
 use sysdeck_testutil::PrivateBus;
 use sysdeckd::{
     authorizer::{AuthError, Authorizer},
+    processes::{ProcessError, ProcessList},
     source::{RuleError, RuleSource},
 };
 use zbus::{Connection, OwnedVariant, interface};
@@ -59,6 +60,16 @@ impl RuleSource for Counting {
     async fn rules(&self) -> Result<Vec<Rule>, RuleError> {
         *self.0.lock().unwrap() += 1;
         Ok(vec![])
+    }
+}
+
+/// A process list that counts how often it is read, like [`Counting`] for the rules.
+pub struct CountingList(pub Arc<Mutex<usize>>, pub ProcessSnapshot);
+
+impl ProcessList for CountingList {
+    async fn snapshot(&self) -> Result<ProcessSnapshot, ProcessError> {
+        *self.0.lock().unwrap() += 1;
+        Ok(self.1.clone())
     }
 }
 

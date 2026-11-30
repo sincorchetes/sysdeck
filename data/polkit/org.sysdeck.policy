@@ -22,4 +22,15 @@
          lets only root or an owner of the action do that. -->
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeckd</annotate>
   </action>
+
+  <action id="org.sysdeck.processes.list-all">
+    <description>List the processes of every user</description>
+    <message>Authentication is required to list the processes of every user</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeckd</annotate>
+  </action>
 </policyconfig>
