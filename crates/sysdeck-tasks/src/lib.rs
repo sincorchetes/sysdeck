@@ -20,11 +20,14 @@ mod meters;
 mod panel;
 mod proc_draw;
 mod procs;
+mod scope;
+mod scope_job;
 mod sort;
 mod table;
 
 pub use panel::{Message, TasksPanel, View};
 pub use procs::ProcSort;
+pub use scope::{Command, Scope, ScopeNote, ScopeReport};
 pub use sort::SortKey;
 
 /// Id that routes messages to this panel.

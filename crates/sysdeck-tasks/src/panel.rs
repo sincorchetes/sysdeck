@@ -10,14 +10,19 @@ use sysdeck_core::{
     usage::UnitUsage,
 };
 use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll};
+use tokio::sync::mpsc;
 
 use crate::{
     ID, cpu_graph, draw,
     history::History,
     job,
     procs::ProcessView,
+    scope::{Command, ScopeReport},
     sort::{self, SortKey},
 };
+
+/// Orders to the process job that can wait for it at the same time.
+const COMMANDS_QUEUED: usize = 4;
 
 /// What the background jobs tell the panel.
 #[derive(Debug)]
@@ -25,6 +30,8 @@ pub enum Message {
     Usage(Result<Vec<UnitUsage>, String>),
     Host(Result<HostUsage, String>),
     Processes(Result<Vec<ProcessUsage>, String>),
+    /// The process job changed which processes it reads, or fell back to the user's own.
+    Scope(ScopeReport),
 }
 
 /// What the table shows: the systemd services, or every process.
@@ -46,6 +53,8 @@ pub struct TasksPanel {
     pub(crate) processes: ProcessView,
     pub(crate) view: View,
     pub(crate) scroll: Scroll,
+    /// Where the keys that switch the processes shown go; set when the job starts.
+    pub(crate) commands: Option<mpsc::Sender<Command>>,
 }
 
 impl Default for TasksPanel {
@@ -64,6 +73,7 @@ impl TasksPanel {
             processes: ProcessView::default(),
             view: View::default(),
             scroll: Scroll::default(),
+            commands: None,
         }
     }
 
@@ -172,7 +182,13 @@ impl PanelView for TasksPanel {
         self.usage = Load::Loading;
         self.host = Load::Loading;
         self.processes.list = Load::Loading;
-        vec![job::usage_job(), job::host_job(), job::process_job()]
+        let (commands, receiver) = mpsc::channel(COMMANDS_QUEUED);
+        self.commands = Some(commands);
+        vec![
+            job::usage_job(),
+            job::host_job(),
+            job::process_job(receiver),
+        ]
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -211,6 +227,7 @@ impl PanelView for TasksPanel {
             }
             Message::Usage(Err(reason)) => self.usage = Load::Failed(reason),
             Message::Processes(result) => self.processes.receive(result),
+            Message::Scope(report) => self.change_scope(report),
             Message::Host(result) => {
                 self.host = match result {
                     Ok(host) => {
@@ -238,5 +255,7 @@ mod detail_tests;
 mod filter_tests;
 #[cfg(test)]
 mod process_tests;
+#[cfg(test)]
+mod scope_tests;
 #[cfg(test)]
 mod tests;

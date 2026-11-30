@@ -1,6 +1,6 @@
 _version: 1
 title: Tareas
-help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle del proceso · t: árbol de procesos · /: filtrar · s: ordenar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · a: todos los procesos · o: solo los míos · t: árbol · /: filtrar · s: ordenar · h: volver · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -57,3 +57,11 @@ field:
   command: Comando
 filter_label: "Filtro: %{text}"
 proc_no_match: Ningún proceso coincide con el filtro.
+scope:
+  own: tus procesos
+  all: todos los procesos
+scope_note:
+  auth_required: "Hace falta autenticarse para ver todos los procesos. Pulsa a."
+  denied: "Sin autorización para ver todos los procesos. Pulsa a para intentarlo de nuevo."
+  unavailable: "El servicio sysdeckd no está en marcha, así que solo se muestran tus procesos."
+  failed: "No se pudieron listar todos los procesos: %{reason}"

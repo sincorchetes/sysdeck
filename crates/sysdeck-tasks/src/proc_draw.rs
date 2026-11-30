@@ -11,6 +11,7 @@ use sysdeck_panel::{Load, human_bytes, palette};
 
 use crate::{
     procs::{self, ProcSort, ProcessView, Row},
+    scope::{Scope, ScopeNote},
     table::fit,
 };
 
@@ -26,6 +27,7 @@ const MISSING: &str = "-";
 /// The two lines above the table.
 pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
     let mut note = t!("sorted_by", key = sort_label(view.sort)).into_owned();
+    note.push_str(&format!(" · {}", scope_label(view.scope)));
     if view.tree {
         note.push_str(&format!(" · {}", t!("tree")));
     }
@@ -47,6 +49,12 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
         ));
     }
     let mut lines = vec![Line::styled(note, Style::new().fg(palette::MUTED))];
+    if let Some(reason) = &view.note {
+        lines.push(Line::styled(
+            scope_note_text(reason),
+            Style::new().fg(palette::WARN),
+        ));
+    }
     if matches!(&view.list, Load::Ready(list) if !list.is_empty()) {
         lines.push(Line::styled(
             header_text(width),
@@ -165,6 +173,23 @@ fn state_color(state: char) -> Color {
         'D' => palette::WARN,
         'Z' | 'T' | 't' => palette::BAD,
         _ => palette::MUTED,
+    }
+}
+
+fn scope_label(scope: Scope) -> String {
+    match scope {
+        Scope::Own => t!("scope.own").into_owned(),
+        Scope::All => t!("scope.all").into_owned(),
+    }
+}
+
+/// Why every process is not shown, and what to do about it.
+fn scope_note_text(note: &ScopeNote) -> String {
+    match note {
+        ScopeNote::AuthenticationRequired => t!("scope_note.auth_required").into_owned(),
+        ScopeNote::Denied => t!("scope_note.denied").into_owned(),
+        ScopeNote::Unavailable => t!("scope_note.unavailable").into_owned(),
+        ScopeNote::Failed(reason) => t!("scope_note.failed", reason = reason).into_owned(),
     }
 }
 

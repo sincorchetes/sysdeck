@@ -23,6 +23,9 @@ use crate::{
 /// Below this height the graph would crowd out the table, so it is left out.
 const MIN_HEIGHT_FOR_GRAPH: u16 = 24;
 
+/// Lines kept above the table even when there is less to say.
+const MIN_HEAD_LINES: usize = 2;
+
 pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     let width = usize::from(area.width);
     if let Some(detail) = &panel.processes.detail {
@@ -42,13 +45,6 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     // stay visible.
     let meter_room = (area.height - graph_height) / 2;
     let meter_height = meter_lines.len().min(usize::from(meter_room)) as u16;
-    let [graph, top, head, content] = Layout::vertical([
-        Constraint::Length(graph_height),
-        Constraint::Length(meter_height),
-        Constraint::Length(2),
-        Constraint::Min(0),
-    ])
-    .areas(area);
     let (head_lines, lines) = match panel.view {
         View::Services => {
             let width = name_width(area.width);
@@ -62,6 +58,15 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
             )
         }
     };
+    // The sort line and the column names, plus a line when there is something to warn of.
+    let head_height = head_lines.len().max(MIN_HEAD_LINES) as u16;
+    let [graph, top, head, content] = Layout::vertical([
+        Constraint::Length(graph_height),
+        Constraint::Length(meter_height),
+        Constraint::Length(head_height),
+        Constraint::Min(0),
+    ])
+    .areas(area);
     if panel.view == View::Processes {
         let selected = panel.processes.selected_index(lines.len());
         panel.scroll.reveal(selected, usize::from(content.height));

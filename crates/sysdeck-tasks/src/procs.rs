@@ -9,7 +9,10 @@ use crossterm::event::KeyCode;
 use sysdeck_core::host::process::ProcessUsage;
 use sysdeck_panel::{Load, PAGE};
 
-use crate::detail::Detail;
+use crate::{
+    detail::Detail,
+    scope::{Scope, ScopeNote},
+};
 
 /// What the process list is sorted by. Biggest first, except `Pid` and `Name`, which
 /// go upwards.
@@ -51,6 +54,10 @@ pub struct ProcessView {
     pub selected: usize,
     /// The process whose detail is open, if any.
     pub detail: Option<Detail>,
+    /// Whose processes the list holds.
+    pub scope: Scope,
+    /// Why the list is not every process, after asking for them.
+    pub note: Option<ScopeNote>,
 }
 
 impl Default for ProcessView {
@@ -63,6 +70,8 @@ impl Default for ProcessView {
             editing: false,
             selected: 0,
             detail: None,
+            scope: Scope::default(),
+            note: None,
         }
     }
 }
