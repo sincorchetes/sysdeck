@@ -9,6 +9,11 @@ let
   busName = "org.sysdeck.Daemon1";
   user = "sysdeckd";
 
+  # The polkit actions `sysdeckd` asks about (`org.sysdeck.*`), installed where polkit
+  # looks for them (share/polkit-1/actions of the system profile).
+  polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
+    (builtins.readFile ../data/polkit/org.sysdeck.policy);
+
   # D-Bus policy and activation file, installed under the paths that
   # `services.dbus.packages` reads (share/dbus-1/{system.d,system-services}).
   dbusFiles = pkgs.symlinkJoin {
@@ -24,8 +29,9 @@ let
           <policy user="${user}">
             <allow own="${busName}"/>
           </policy>
-          <!-- Until the polkit authorization check lands, only administrators may call
-               the service: it holds CAP_NET_ADMIN and returns the firewall rules. -->
+          <!-- Polkit now decides what each caller may do. Until the terminal can ask for
+               a password, this policy also keeps the service reachable to administrators
+               only: it holds CAP_NET_ADMIN and returns the firewall rules. -->
           <policy group="wheel">
             <allow send_destination="${busName}"/>
           </policy>
@@ -78,6 +84,18 @@ in
     users.groups.${user} = { };
 
     services.dbus.packages = [ dbusFiles ];
+
+    security.polkit.enable = true;
+    environment.systemPackages = [ polkitActions ];
+    # TEMPORARY: the terminal cannot ask for a password yet, so administrators are let
+    # through without one. Remove it when the polkit agent of `sysdeck` lands.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (action.id == "org.sysdeck.firewall.read" && subject.isInGroup("wheel")) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
 
     # Started on demand by D-Bus activation (SystemdService= above), so there is
     # no wantedBy: a bus-activated unit must not carry an [Install] section.
