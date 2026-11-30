@@ -194,3 +194,43 @@ fn the_head_shows_the_filter_with_a_cursor_only_while_typing() {
     v.filter.clear();
     assert!(text(&head(&v, 100)[0]).contains("Filter: ▏"));
 }
+
+#[test]
+fn the_head_names_the_scope() {
+    let mut v = view(Load::Ready(vec![usage(1, 0, Some(1.0))]));
+    assert!(text(&head(&v, 100)[0]).contains("your processes"));
+    v.scope = Scope::All;
+    let first = text(&head(&v, 100)[0]);
+    assert!(
+        first.contains("all processes") && !first.contains("your processes"),
+        "{first}"
+    );
+}
+
+#[test]
+fn a_scope_note_takes_its_own_line_between_the_sort_line_and_the_columns() {
+    let mut v = view(Load::Ready(vec![usage(1, 0, Some(1.0))]));
+    assert_eq!(head(&v, 100).len(), 2);
+    for (note, want) in [
+        (
+            ScopeNote::AuthenticationRequired,
+            "Authentication is required",
+        ),
+        (ScopeNote::Denied, "Not authorized"),
+        (ScopeNote::Unavailable, "sysdeckd service is not running"),
+        (
+            ScopeNote::Failed("boom".into()),
+            "Could not list every process: boom",
+        ),
+    ] {
+        v.note = Some(note);
+        let lines = head(&v, 100);
+        assert_eq!(lines.len(), 3);
+        assert!(
+            text(&lines[1]).contains(want),
+            "{want}: {:?}",
+            text(&lines[1])
+        );
+        assert!(text(&lines[2]).contains("PID"), "the columns come last");
+    }
+}

@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: process details · t: process tree · /: filter · s: sort · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · a: all processes · o: only mine · t: tree · /: filter · s: sort · h: back · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -57,3 +57,11 @@ field:
   command: Command
 filter_label: "Filter: %{text}"
 proc_no_match: No process matches the filter.
+scope:
+  own: your processes
+  all: all processes
+scope_note:
+  auth_required: "Authentication is required to see every process. Press a."
+  denied: "Not authorized to see every process. Press a to try again."
+  unavailable: "The sysdeckd service is not running, so only your processes are shown."
+  failed: "Could not list every process: %{reason}"

@@ -10,9 +10,9 @@ ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
 zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
-tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros", "sync"] }

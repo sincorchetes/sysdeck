@@ -4,16 +4,15 @@ use std::time::{Duration, Instant};
 
 use sysdeck_core::{
     dbus::ZbusSystemd,
-    host::{
-        CoreSampler, HostSource, ProcHost,
-        process::{ProcFsProcesses, ProcessSampler, ProcessSource},
-    },
+    host::{CoreSampler, HostSource, ProcHost, process::ProcFsProcesses},
     usage::CpuSampler,
 };
 use sysdeck_panel::{Job, Outbox};
+use tokio::sync::mpsc;
 use zbus::Connection;
 
-use crate::{ID, Message};
+pub use crate::scope_job::{DbusMachine, Machine, watch_processes};
+use crate::{ID, Message, scope::Command};
 
 /// How often the list is refreshed.
 pub const REFRESH: Duration = Duration::from_secs(3);
@@ -24,26 +23,19 @@ pub const HOST_REFRESH: Duration = Duration::from_secs(1);
 /// How often the process list is refreshed.
 pub const PROCESS_REFRESH: Duration = Duration::from_secs(2);
 
-/// The job that reads every process from `/proc` every [`PROCESS_REFRESH`].
-pub fn process_job() -> Job {
-    Job::new(ID, |out| {
-        watch_processes(ProcFsProcesses::new(), out, PROCESS_REFRESH)
+/// The job that reads the processes every [`PROCESS_REFRESH`]: those of the user from
+/// `/proc`, or, when `commands` asks for it, every process of the machine from
+/// `sysdeckd` (see [`watch_processes`]).
+pub fn process_job(commands: mpsc::Receiver<Command>) -> Job {
+    Job::new(ID, move |out| {
+        watch_processes(
+            ProcFsProcesses::for_current_user(),
+            DbusMachine::default(),
+            commands,
+            out,
+            PROCESS_REFRESH,
+        )
     })
-}
-
-/// Reads `source` now and then every `every`, sending each result to the panel.
-///
-/// A failed reading is reported and the next one tries again. Returns when the UI is
-/// gone. Reading `/proc` is a few thousand tiny files, so it is done inline too.
-pub async fn watch_processes(source: impl ProcessSource, out: Outbox, every: Duration) {
-    let mut sampler = ProcessSampler::default();
-    loop {
-        let result = source.snapshot().map(|reading| sampler.usage(reading));
-        if !out.send(Message::Processes(result)).await {
-            return;
-        }
-        tokio::time::sleep(every).await;
-    }
 }
 
 /// The job that reads the machine's CPU, memory and load every [`HOST_REFRESH`].
