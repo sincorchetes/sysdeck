@@ -5,7 +5,10 @@ use sysdeck_core::{
     usage::UnitUsage,
 };
 
-use crate::{cgroup_job::CgroupReading, nice::NiceOutcome, scope::ScopeReport, signals::Outcome};
+use crate::{
+    cgroup_job::CgroupReading, nice::NiceOutcome, scope::ScopeReport, signals::Outcome,
+    unit_action::UnitOutcome,
+};
 
 /// What the background jobs tell the panel.
 #[derive(Debug)]
@@ -21,6 +24,8 @@ pub enum Message {
     Signalled(Outcome),
     /// What came of a niceness that went through the priority service.
     Reprioritized(NiceOutcome),
+    /// What came of an action on a unit, asked of systemd.
+    UnitActed(UnitOutcome),
 }
 
 /// What the table shows: the systemd services, every process, or the tree of cgroups.

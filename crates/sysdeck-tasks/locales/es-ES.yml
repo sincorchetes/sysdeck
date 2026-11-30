@@ -27,7 +27,7 @@ col:
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
-help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar, o detalle de un proceso · K: señal · N: prioridad · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
+help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar, o detalle de un proceso · K: señal · N: prioridad · U: unidad · p: procesos · a: todos los procesos · o: solo los míos · s: ordenar · Tab/c: servicios · h: volver · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
@@ -118,3 +118,34 @@ signal_outcome:
   denied: "%{signal} no enviada a %{pid} (%{name}): autenticación rechazada o cancelada"
   protected: "%{signal} no enviada: el proceso %{pid} nunca recibe señales"
   failed: "%{signal} no enviada a %{pid} (%{name}): %{reason}"
+unit:
+  title: "Actuar sobre %{name}"
+  help_choose: "Intro: elegir · Esc: cancelar"
+  help_confirm: "y/Intro: hacerlo · n/Esc: volver"
+  verb:
+    restart: reiniciar
+    reload: recargar
+    stop: parar
+    freeze: congelar
+    thaw: reanudar
+    kill: matar
+  what:
+    restart: pararla y volver a arrancarla
+    reload: pedirle que recargue su configuración
+    stop: pararla
+    freeze: pausar todos sus procesos
+    thaw: dejarla correr de nuevo
+    kill: enviar SIGTERM a todos sus procesos
+  ask:
+    restart: "¿Reiniciar %{name}?"
+    reload: "¿Recargar %{name}?"
+    stop: "¿Parar %{name}?"
+    freeze: "¿Congelar todos los procesos de %{name}?"
+    thaw: "¿Dejar que %{name} corra de nuevo?"
+    kill: "¿Enviar SIGTERM a todos los procesos de %{name}?"
+unit_outcome:
+  done: "%{name}: %{action} solicitado"
+  not_offered: "%{name}: %{action} no se aplica a este tipo de unidad"
+  gone: "%{name}: %{action} no hecho, la unidad ya no existe"
+  denied: "%{name}: %{action} no hecho, autenticación rechazada o cancelada"
+  failed: "%{name}: %{action} no hecho: %{reason}"

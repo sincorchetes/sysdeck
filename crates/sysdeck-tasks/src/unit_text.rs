@@ -1,0 +1,108 @@
+//! The words of the menu of actions on a unit and of what came of one.
+
+use ratatui::{style::Style, text::Line};
+use rust_i18n::t;
+use sysdeck_core::dbus::{UnitAction, UnitError};
+use sysdeck_panel::palette;
+
+use crate::{
+    menu::Choice,
+    unit_action::{UnitOutcome, UnitTarget},
+};
+
+impl Choice for UnitAction {
+    type Target = UnitTarget;
+
+    const CHOICES: &'static [UnitAction] = &UnitAction::ALL;
+
+    fn needs_confirmation(self) -> bool {
+        UnitAction::needs_confirmation(self)
+    }
+
+    fn label(self) -> String {
+        format!(" {:<8} {}", verb(self), description(self))
+    }
+
+    fn title(target: &UnitTarget) -> String {
+        t!("unit.title", name = target.name).into_owned()
+    }
+
+    fn question(self, target: &UnitTarget) -> String {
+        let name = target.name.as_str();
+        match self {
+            UnitAction::Restart => t!("unit.ask.restart", name = name),
+            UnitAction::Reload => t!("unit.ask.reload", name = name),
+            UnitAction::Stop => t!("unit.ask.stop", name = name),
+            UnitAction::Freeze => t!("unit.ask.freeze", name = name),
+            UnitAction::Thaw => t!("unit.ask.thaw", name = name),
+            UnitAction::Kill => t!("unit.ask.kill", name = name),
+        }
+        .into_owned()
+    }
+
+    fn help_choose() -> String {
+        t!("unit.help_choose").into_owned()
+    }
+
+    fn help_confirm() -> String {
+        t!("unit.help_confirm").into_owned()
+    }
+}
+
+/// The action as one word.
+fn verb(action: UnitAction) -> String {
+    match action {
+        UnitAction::Restart => t!("unit.verb.restart"),
+        UnitAction::Reload => t!("unit.verb.reload"),
+        UnitAction::Stop => t!("unit.verb.stop"),
+        UnitAction::Freeze => t!("unit.verb.freeze"),
+        UnitAction::Thaw => t!("unit.verb.thaw"),
+        UnitAction::Kill => t!("unit.verb.kill"),
+    }
+    .into_owned()
+}
+
+/// What the action does, in a few words.
+fn description(action: UnitAction) -> String {
+    match action {
+        UnitAction::Restart => t!("unit.what.restart"),
+        UnitAction::Reload => t!("unit.what.reload"),
+        UnitAction::Stop => t!("unit.what.stop"),
+        UnitAction::Freeze => t!("unit.what.freeze"),
+        UnitAction::Thaw => t!("unit.what.thaw"),
+        UnitAction::Kill => t!("unit.what.kill"),
+    }
+    .into_owned()
+}
+
+/// The line above the tree about the last action: green when systemd took the request,
+/// red when not.
+pub fn outcome_line(outcome: &UnitOutcome) -> Line<'static> {
+    let name = outcome.target.name.as_str();
+    let action = verb(outcome.action);
+    match &outcome.result {
+        Ok(()) => Line::styled(
+            t!("unit_outcome.done", name = name, action = action).into_owned(),
+            Style::new().fg(palette::GOOD),
+        ),
+        Err(error) => {
+            let text = match error {
+                UnitError::NotOffered => {
+                    t!("unit_outcome.not_offered", name = name, action = action)
+                }
+                UnitError::Gone => t!("unit_outcome.gone", name = name, action = action),
+                UnitError::Denied => t!("unit_outcome.denied", name = name, action = action),
+                UnitError::Failed(reason) => t!(
+                    "unit_outcome.failed",
+                    name = name,
+                    action = action,
+                    reason = reason
+                ),
+            };
+            Line::styled(text.into_owned(), Style::new().fg(palette::BAD))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
