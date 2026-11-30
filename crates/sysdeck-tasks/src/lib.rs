@@ -13,6 +13,7 @@ mod cpu_graph;
 mod detail;
 mod detail_draw;
 mod draw;
+mod escalate;
 mod graph;
 mod history;
 pub mod job;

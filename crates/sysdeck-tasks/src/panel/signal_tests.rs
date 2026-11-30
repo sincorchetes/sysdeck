@@ -138,7 +138,7 @@ fn choosing_confirming_and_sending_reaches_the_sender_once_and_shows_the_outcome
 
 #[test]
 fn a_refused_signal_says_why_above_the_table() {
-    let (mut panel, _sent) = panel(Err(SignalError::NotPermitted));
+    let (mut panel, _sent) = panel(Err(SignalError::Protected));
     press(
         &mut panel,
         &[KeyCode::Char('K'), KeyCode::Enter, KeyCode::Char('y')],
@@ -147,7 +147,7 @@ fn a_refused_signal_says_why_above_the_table() {
     let out = render(&mut panel, 100, 14);
 
     assert!(
-        out.contains("SIGTERM not sent: 1 (p1) belongs to another user"),
+        out.contains("SIGTERM not sent: process 1 is never signalled"),
         "{out}"
     );
     assert!(out.contains("/bin/p5"), "the table stays: {out}");

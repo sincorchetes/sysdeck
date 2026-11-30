@@ -83,6 +83,7 @@ signal:
 signal_outcome:
   sent: "%{signal} enviada a %{pid} (%{name})"
   gone: "%{signal} no enviada: el proceso %{pid} (%{name}) ya no existe"
-  not_permitted: "%{signal} no enviada: %{pid} (%{name}) es de otro usuario"
+  not_permitted: "%{signal} no enviada: %{pid} (%{name}) es de otro usuario y el servicio de señales no está disponible"
+  denied: "%{signal} no enviada a %{pid} (%{name}): autenticación rechazada o cancelada"
   protected: "%{signal} no enviada: el proceso %{pid} nunca recibe señales"
   failed: "%{signal} no enviada a %{pid} (%{name}): %{reason}"

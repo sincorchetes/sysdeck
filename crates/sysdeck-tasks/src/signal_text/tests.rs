@@ -57,6 +57,10 @@ fn each_failure_says_what_happened_in_red() {
             "SIGKILL not sent: process 42 is never signalled",
         ),
         (
+            SignalError::Denied,
+            "SIGKILL not sent to 42 (sshd): authentication refused or cancelled",
+        ),
+        (
             SignalError::Failed("boom".into()),
             "SIGKILL not sent to 42 (sshd): boom",
         ),

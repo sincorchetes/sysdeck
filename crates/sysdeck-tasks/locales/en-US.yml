@@ -83,6 +83,7 @@ signal:
 signal_outcome:
   sent: "%{signal} sent to %{pid} (%{name})"
   gone: "%{signal} not sent: process %{pid} (%{name}) is gone"
-  not_permitted: "%{signal} not sent: %{pid} (%{name}) belongs to another user"
+  not_permitted: "%{signal} not sent: %{pid} (%{name}) belongs to another user and the signals service is not available"
+  denied: "%{signal} not sent to %{pid} (%{name}): authentication refused or cancelled"
   protected: "%{signal} not sent: process %{pid} is never signalled"
   failed: "%{signal} not sent to %{pid} (%{name}): %{reason}"
