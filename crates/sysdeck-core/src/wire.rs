@@ -12,6 +12,10 @@ pub const DAEMON_NAME: &str = "org.sysdeck.Daemon1";
 pub const DAEMON_PATH: &str = "/org/sysdeck/Daemon1";
 pub const FIREWALL_INTERFACE: &str = "org.sysdeck.Firewall1";
 
+/// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
+/// actions name it as their owner; tests keep the three in step.
+pub const DAEMON_USER: &str = "sysdeckd";
+
 /// Polkit action that guards `Firewall1.ListRules`; it must match `data/polkit`.
 pub const ACTION_FIREWALL_READ: &str = "org.sysdeck.firewall.read";
 
