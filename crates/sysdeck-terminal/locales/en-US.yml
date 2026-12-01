@@ -1,6 +1,6 @@
 _version: 1
 title: Terminal
-help_live: " Ctrl+B then: h leave · c tab · n/p switch · - | split · o pane · x close"
+help_live: " Ctrl+B then: h/j/k/l pane · c tab · n/p switch · - | split · x close · Esc leave"
 ended: "The program ended. Press Enter to start it again."
 failed: "The program could not be started: %{error}. Press Enter to try again."
 keys_terminal: Terminal
@@ -15,6 +15,7 @@ key_new_tab: New tab
 key_switch_tab: Next and previous tab
 key_split_rows: Split the pane, one above the other
 key_split_columns: Split the pane, side by side
-key_next_pane: Move to the next pane
+key_move: Move to the pane on the left, below, above or on the right (or the arrows); to the left of the first, leave the terminal
+key_next_pane: Move to the next pane, in order
 key_close_pane: Close the pane
 key_restart: Start the program again

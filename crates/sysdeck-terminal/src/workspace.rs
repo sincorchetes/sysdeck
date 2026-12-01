@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use ratatui::{
     Frame,
-    layout::{Position, Rect},
+    layout::Rect,
     style::Style,
     widgets::{Block, Borders},
 };
@@ -17,6 +17,10 @@ use crate::{
     session::Spawner,
     tab_bar,
 };
+
+mod placement;
+
+pub use placement::Heading;
 
 /// Most tabs and most panes in all, so that opening them cannot use memory without
 /// bound: each pane holds its own screen and scrollback.
@@ -49,32 +53,6 @@ impl Workspace {
             panes: HashMap::new(),
             next_id: 1,
             placed: Vec::new(),
-        }
-    }
-
-    fn pane_at(&self, column: u16, row: u16) -> Option<PaneId> {
-        let at = Position::new(column, row);
-        self.placed
-            .iter()
-            .find(|(_, rect)| rect.contains(at))
-            .map(|(id, _)| *id)
-    }
-
-    /// Gives the focus to the pane under the mouse, if there is one.
-    pub fn focus_at(&mut self, column: u16, row: u16) {
-        if let Some(id) = self.pane_at(column, row)
-            && let Some(tab) = self.tabs.get_mut(self.active)
-        {
-            tab.focused = id;
-        }
-    }
-
-    /// Moves the history of the pane under the mouse, whether it has the focus or not.
-    pub fn scroll_at(&mut self, column: u16, row: u16, up: bool, lines: usize) {
-        if let Some(id) = self.pane_at(column, row)
-            && let Some(pane) = self.panes.get_mut(&id)
-        {
-            pane.scroll_by(up, lines);
         }
     }
 
@@ -151,18 +129,36 @@ impl Workspace {
     /// Closes the focused pane (its program ends). The last pane of the last tab stays:
     /// there is always something to show.
     pub fn close_focused(&mut self) {
-        let Some(tab) = self.tabs.get_mut(self.active) else {
+        if let Some(id) = self.tabs.get(self.active).map(|tab| tab.focused) {
+            self.close(id);
+        }
+    }
+
+    /// Closes a pane of any tab, and its tab if it was the only one in it. The sibling
+    /// takes the space, and the focus if the pane had it.
+    fn close(&mut self, closing: PaneId) {
+        let only_tab = self.tabs.len() == 1;
+        let Some(at) = self
+            .tabs
+            .iter()
+            .position(|tab| tab.root.leaves().contains(&closing))
+        else {
             return;
         };
-        let closing = tab.focused;
+        let tab = &mut self.tabs[at];
         let root = std::mem::replace(&mut tab.root, Node::Leaf(closing));
         match root.without(closing) {
             Some(rest) => {
-                tab.focused = rest.leaves()[0];
+                if tab.focused == closing {
+                    tab.focused = rest.leaves()[0];
+                }
                 tab.root = rest;
             }
-            None if self.tabs.len() > 1 => {
-                self.tabs.remove(self.active);
+            None if !only_tab => {
+                self.tabs.remove(at);
+                if at < self.active {
+                    self.active -= 1;
+                }
                 self.active = self.active.min(self.tabs.len() - 1);
             }
             None => return,
@@ -203,10 +199,21 @@ impl Workspace {
         }
     }
 
-    pub fn apply(&mut self, event: Event) {
-        if let Some(pane) = self.panes.get_mut(&event.pane) {
-            pane.apply(event.generation, event.kind);
+    /// Output or the end of a program. A pane whose program ended closes by itself; the
+    /// only one left stays to say so, and `true` tells the caller that nothing else is
+    /// left to show.
+    pub fn apply(&mut self, event: Event) -> bool {
+        let Some(pane) = self.panes.get_mut(&event.pane) else {
+            return false;
+        };
+        if !pane.apply(event.generation, event.kind) {
+            return false;
         }
+        if self.panes.len() > 1 {
+            self.close(event.pane);
+            return false;
+        }
+        true
     }
 
     pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
