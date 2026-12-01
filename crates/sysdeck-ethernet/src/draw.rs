@@ -12,7 +12,7 @@ use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    model::{Link, LinkState},
+    model::{Link, LinkKind, LinkState},
     nm::Failure,
     panel::EthernetPanel,
 };
@@ -21,7 +21,7 @@ const NAME: usize = 16;
 const STATE: usize = 15;
 const CABLE: usize = 13;
 const SPEED: usize = 12;
-const DETAIL: u16 = 5;
+const DETAIL: u16 = 6;
 
 pub fn draw(panel: &mut EthernetPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
@@ -59,12 +59,16 @@ fn show(panel: &mut EthernetPanel, frame: &mut Frame, area: Rect) {
     if let Some(link) = panel.current() {
         frame.render_widget(Paragraph::new(details(link)), detail);
     }
+    let deleting = panel
+        .deleting
+        .as_ref()
+        .map(|name| (t!("confirm_delete_bond", name = name), palette::WARN));
     let working = (panel.pending > 0).then(|| (t!("working"), palette::MUTED));
     let failed = panel
         .notice
         .as_ref()
         .map(|n| (n.as_str().into(), palette::BAD));
-    if let Some((text, color)) = failed.or(working) {
+    if let Some((text, color)) = deleting.or(failed).or(working) {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
     }
@@ -155,6 +159,7 @@ fn details(link: &Link) -> Vec<Line<'static>> {
         (t!("detail_gateway"), gateways),
         (t!("detail_dns"), dns),
         (t!("detail_profile"), profile.into_owned()),
+        (t!("detail_bond"), bond_text(link)),
     ]
     .into_iter()
     .map(|(label, value)| {
@@ -167,6 +172,23 @@ fn details(link: &Link) -> Vec<Line<'static>> {
         ])
     })
     .collect()
+}
+
+/// What a bond is made of, or which bond an interface is part of; a dash for the rest.
+fn bond_text(link: &Link) -> String {
+    match (&link.kind, &link.master) {
+        (LinkKind::Bond, _) => {
+            let mode = link.bond_mode.as_deref().unwrap_or("-");
+            let members = if link.members.is_empty() {
+                "-".to_owned()
+            } else {
+                link.members.join(", ")
+            };
+            t!("bond_summary", mode = mode, members = members).into_owned()
+        }
+        (LinkKind::Wired, Some(bond)) => t!("bond_member_of", bond = bond).into_owned(),
+        (LinkKind::Wired, None) => "-".to_owned(),
+    }
 }
 
 /// `text` cut or padded to `width` characters, with a `…` where it was cut.

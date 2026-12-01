@@ -3,18 +3,18 @@ use zbus::Variant;
 use super::*;
 use crate::model::tests::link as blank;
 
-fn value<'a, T>(v: T) -> OwnedVariant
+pub(super) fn value<'a, T>(v: T) -> OwnedVariant
 where
     Variant<'a>: From<T>,
 {
     Variant::from(v).try_to_owned().unwrap()
 }
 
-fn props(list: Vec<(&str, OwnedVariant)>) -> Properties {
+pub(super) fn props(list: Vec<(&str, OwnedVariant)>) -> Properties {
     list.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
-fn device(kind: u32, state: u32) -> Properties {
+pub(super) fn device(kind: u32, state: u32) -> Properties {
     props(vec![
         ("DeviceType", value(kind)),
         ("State", value(state)),
@@ -22,7 +22,7 @@ fn device(kind: u32, state: u32) -> Properties {
     ])
 }
 
-fn wired(carrier: bool, speed: u32) -> Properties {
+pub(super) fn wired(carrier: bool, speed: u32) -> Properties {
     props(vec![
         ("Carrier", value(carrier)),
         ("Speed", value(speed)),

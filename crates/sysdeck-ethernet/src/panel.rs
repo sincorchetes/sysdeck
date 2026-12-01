@@ -9,9 +9,11 @@ use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, Shortcut, Short
 use tokio::sync::mpsc;
 
 use crate::{
-    ID, draw,
+    ID,
+    bond_form::BondForm,
+    bond_form_draw, draw,
     job::{self, Message},
-    model::{Link, LinkState, Snapshot},
+    model::{Link, LinkKind, LinkState, Snapshot},
     nm::{Command, Failure},
 };
 
@@ -41,6 +43,10 @@ pub struct EthernetPanel {
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// The form where a bond is made.
+    pub(crate) bond_form: Option<BondForm>,
+    /// The bond waiting for a yes to be deleted, by name.
+    pub(crate) deleting: Option<String>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -63,6 +69,8 @@ impl EthernetPanel {
             notice: None,
             editing: None,
             editor: None,
+            bond_form: None,
+            deleting: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -109,25 +117,35 @@ impl EthernetPanel {
         }
     }
 
-    /// Connects the interface under the cursor, if it is down and has a cable.
+    /// Connects the interface under the cursor, if it is down and has a cable. A bond has
+    /// no cable of its own, so it is only connected if it is down.
     fn connect(&mut self) {
         let Some(link) = self.current() else {
             return;
         };
-        match (link.state, link.carrier) {
-            (LinkState::Disconnected, true) => {
-                let command = Command::Connect {
-                    interface: link.path.clone(),
-                    name: link.name.clone(),
-                    profile: link.profile.clone(),
-                };
-                self.send(command);
+        let is_bond = link.kind == LinkKind::Bond;
+        match (link.state, link.carrier || is_bond) {
+            (LinkState::Disconnected | LinkState::Unavailable, true) if is_bond => {
+                self.send_connect();
             }
+            (LinkState::Disconnected, true) => self.send_connect(),
             (LinkState::Disconnected | LinkState::Unavailable, false) => {
                 self.notice = Some(t!("no_cable").into_owned());
             }
             _ => {}
         }
+    }
+
+    fn send_connect(&mut self) {
+        let Some(link) = self.current() else {
+            return;
+        };
+        let command = Command::Connect {
+            interface: link.path.clone(),
+            name: link.name.clone(),
+            profile: link.profile.clone(),
+        };
+        self.send(command);
     }
 
     fn disconnect(&mut self) {
@@ -155,6 +173,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
             Shortcut::new("e", t!("key_edit")),
+            Shortcut::new("b", t!("key_bond")),
+            Shortcut::new("x", t!("key_delete_bond")),
             Shortcut::new("d", t!("key_disconnect")),
         ],
     )]
@@ -192,11 +212,21 @@ impl PanelView for EthernetPanel {
 
     /// While the form is open every key is for it.
     fn captures_text(&self) -> bool {
-        self.editor.is_some()
+        self.editor.is_some() || self.bond_form.is_some() || self.deleting.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.bond_form.is_some() {
+            self.answer_bond_form(code);
+            return vec![];
+        }
+        if let Some(name) = self.deleting.take() {
+            if code == KeyCode::Char('y') {
+                self.delete_bond(name);
+            }
             return vec![];
         }
         if self.editor.is_some() {
@@ -210,6 +240,8 @@ impl PanelView for EthernetPanel {
             KeyCode::Enter | KeyCode::Char('c') => self.connect(),
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('e') => self.edit(),
+            KeyCode::Char('b') => self.new_bond(),
+            KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
         }
         vec![]
@@ -229,14 +261,20 @@ impl PanelView for EthernetPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(form) = &self.bond_form {
+            bond_form_draw::draw(form, frame, area);
+        }
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
     }
 }
 
+mod bonds;
 mod editing;
 
+#[cfg(test)]
+mod bond_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

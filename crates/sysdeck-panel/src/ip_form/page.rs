@@ -78,7 +78,8 @@ impl Page {
             .iter()
             .position(|m| *m == self.method)
             .unwrap_or(0);
-        let next = at.wrapping_add_signed(delta) % A::METHODS.len();
+        let len = A::METHODS.len();
+        let next = (at + len).saturating_add_signed(delta) % len;
         self.method = A::METHODS[next];
     }
 

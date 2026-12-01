@@ -15,7 +15,11 @@ impl NetworkManager {
         name: &str,
         profile: Option<&str>,
     ) -> Result<(), String> {
-        let interface = object(interface)?;
+        // A bond that has no device yet is activated with no device: NetworkManager makes it.
+        let interface = match (interface.is_empty(), profile) {
+            (true, Some(_)) => ObjectPath::try_from("/").map_err(|e| e.to_string())?,
+            _ => object(interface)?,
+        };
         let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
         let manager = self.proxy(ROOT, MANAGER).await.map_err(|e| describe(&e))?;
         let reply = match profile {
