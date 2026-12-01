@@ -1,2 +1,30 @@
 _version: 1
 title: WiFi
+help: " j/k: elegir · s: buscar · d: desconectar · p: encendido · h: volver"
+keys_wifi: WiFi
+key_select: Elegir una red
+key_scan: Volver a buscar redes
+key_disconnect: Salir de la red a la que está conectada la interfaz
+key_power: Encender o apagar el WiFi
+loading: Buscando WiFi...
+unavailable: "El WiFi no está disponible: NetworkManager no está en marcha."
+failed: "No se pudo leer el WiFi: %{error}"
+no_interface: No se encontró ninguna interfaz WiFi.
+radio_off: El WiFi está apagado. Pulsa p para encenderlo.
+no_networks: No se encontraron redes. Pulsa s para buscar de nuevo.
+power_on: "Encendido"
+power_off: "Apagado"
+working: Trabajando...
+state_unavailable: No disponible
+state_disconnected: Sin conexión
+state_connecting: Conectando
+state_connected: Conectado
+col_name: Red
+col_security: Seguridad
+col_signal: Señal
+col_band: Banda
+security_open: Abierta
+security_enterprise: Empresarial
+busy: Demasiadas peticiones a la vez; espera un momento.
+turn_on_first: Enciende primero el WiFi (p).
+hardware_off: El WiFi está apagado por un interruptor físico.

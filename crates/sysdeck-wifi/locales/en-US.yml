@@ -1,2 +1,30 @@
 _version: 1
 title: WiFi
+help: " j/k: select · s: scan · d: disconnect · p: power · h: back"
+keys_wifi: WiFi
+key_select: Select a network
+key_scan: Look for networks again
+key_disconnect: Leave the network the interface is connected to
+key_power: Turn WiFi on or off
+loading: Looking for WiFi...
+unavailable: "WiFi is not available: NetworkManager is not running."
+failed: "WiFi could not be read: %{error}"
+no_interface: No WiFi interface found.
+radio_off: WiFi is off. Press p to turn it on.
+no_networks: No networks found. Press s to look again.
+power_on: "On"
+power_off: "Off"
+working: Working...
+state_unavailable: Unavailable
+state_disconnected: Not connected
+state_connecting: Connecting
+state_connected: Connected
+col_name: Network
+col_security: Security
+col_signal: Signal
+col_band: Band
+security_open: Open
+security_enterprise: Enterprise
+busy: Too many requests at once; wait a moment.
+turn_on_first: Turn WiFi on first (p).
+hardware_off: WiFi is turned off by a hardware switch.
