@@ -1,6 +1,6 @@
 _version: 1
 title: Tasks
-help: " j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · c: cgroups · /: filter · s: sort · h: back · q: quit"
+help: " ?: help · j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · c: cgroups · /: filter · s: sort · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -29,7 +29,7 @@ col:
   read: IO READ
   write: IO WRITE
 tree: Tree
-help_cgroups: " j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · a/o: all/mine · s: sort · c: services · h: back · q: quit"
+help_cgroups: " ?: help · j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · a/o: all/mine · s: sort · c: services · q: quit"
 cgroup_loading: Loading cgroups…
 cgroup_error: "Could not read the cgroups: %{reason}"
 cgroup_empty: No cgroups.
@@ -180,3 +180,40 @@ pressure:
   memory: mem
   io: io
   hint: "stalled: some (all)"
+shortcuts:
+  services:
+    title: Services
+    scroll: Scroll the list
+  processes:
+    title: Processes
+    move: Move the highlight
+    details: Details of the process, with its history
+    signal: Send a signal to the process
+    priority: Change the priority (niceness) of the process
+    all: Show every process (asks for the password)
+    mine: Show only my processes
+  cgroups:
+    title: Cgroup tree
+    move: Move the highlight
+    enter: Fold a cgroup, or open the details of a process
+    fold: Fold or unfold a cgroup
+    unit: "Act on the unit: restart, reload, stop, freeze, thaw, kill"
+    limit: "Limit the unit: CPU, disk, memory, tasks (until the next reboot)"
+    signal: Send a signal to the highlighted process
+    priority: Change the priority of the highlighted process
+    processes: Show or hide the processes in the tree
+    all: Show every process (asks for the password)
+    mine: Show only my processes
+  views:
+    title: Changing the view
+    tab: Switch between the services and the processes
+    cgroups: "The tree of cgroups (again: back to the services)"
+    tree: Show the processes as a tree
+    filter: Filter the processes by text
+    sort: Change what the list is sorted by
+  menus:
+    title: In menus and prompts
+    move: Move
+    choose: Choose
+    confirm: Confirm
+    back: Go back, or cancel

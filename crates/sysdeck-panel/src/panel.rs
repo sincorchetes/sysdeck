@@ -4,7 +4,10 @@ use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 
-use crate::job::{Job, Message};
+use crate::{
+    job::{Job, Message},
+    shortcuts::ShortcutGroup,
+};
 
 /// Which part of the screen receives the navigation keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +33,13 @@ pub trait PanelView {
     /// The help line shown while the work area has the focus.
     fn help(&self) -> Cow<'static, str> {
         t!("help_work")
+    }
+
+    /// Every key the panel answers to right now, grouped, for the help modal (`?`). The
+    /// line at the bottom stays the short version; this is the whole list, and it may
+    /// depend on what the panel is showing. A panel that says nothing is told so.
+    fn shortcuts(&self) -> Vec<ShortcutGroup> {
+        vec![]
     }
 
     /// Work to start when the program starts.
@@ -92,6 +102,11 @@ mod tests {
         for key in ["j/k", "h: back", "q: quit"] {
             assert!(help.contains(key), "{key:?} missing in {help:?}");
         }
+    }
+
+    #[test]
+    fn by_default_a_panel_lists_no_shortcuts() {
+        assert!(Bare.shortcuts().is_empty());
     }
 
     #[test]
