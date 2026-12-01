@@ -38,6 +38,9 @@ pub struct TasksPanel {
     /// The services, already sorted by `sort`.
     pub(crate) usage: Load<Vec<UnitUsage>>,
     pub(crate) sort: SortKey,
+    /// The highlighted service. It can point past the end when the list shrinks, so read
+    /// it through [`TasksPanel::selected_service`].
+    pub(crate) services_selected: usize,
     pub(crate) processes: ProcessView,
     pub(crate) cgroups: CgroupView,
     pub(crate) view: View,
@@ -69,6 +72,7 @@ impl TasksPanel {
             cpu_history: History::default(),
             usage: Load::Idle,
             sort: SortKey::default(),
+            services_selected: 0,
             processes: ProcessView::default(),
             cgroups: CgroupView::default(),
             view: View::default(),
@@ -86,6 +90,7 @@ impl TasksPanel {
     fn reset_position(&mut self) {
         self.scroll.reset();
         self.processes.selected = 0;
+        self.services_selected = 0;
         self.cgroups.selected = 0;
     }
 
@@ -144,6 +149,8 @@ impl PanelView for TasksPanel {
             t!("help_detail")
         } else if self.view == View::Cgroups {
             t!("help_cgroups")
+        } else if self.view == View::Services {
+            t!("help_services")
         } else {
             t!("help")
         }
@@ -201,9 +208,7 @@ impl PanelView for TasksPanel {
             KeyCode::Char('t') => self.toggle_tree(),
             other if self.view == View::Processes => self.process_key(other),
             other if self.view == View::Cgroups => self.cgroup_key(other),
-            other => {
-                self.scroll.handle_key(other);
-            }
+            other => self.services_key(other),
         }
         vec![]
     }
@@ -246,6 +251,7 @@ impl PanelView for TasksPanel {
 mod cgroup_view;
 mod filter;
 mod navigation;
+mod services_view;
 mod shortcuts;
 mod types;
 mod unit_menu;
@@ -266,6 +272,8 @@ mod nice_tests;
 mod process_tests;
 #[cfg(test)]
 mod scope_tests;
+#[cfg(test)]
+mod services_tests;
 #[cfg(test)]
 mod shortcut_tests;
 #[cfg(test)]

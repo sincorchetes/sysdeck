@@ -19,9 +19,7 @@ impl TasksPanel {
             View::Cgroups => cgroups(),
         }];
         groups.push(views());
-        if self.view != View::Services {
-            groups.push(menus());
-        }
+        groups.push(menus());
         groups
     }
 }
@@ -29,10 +27,11 @@ impl TasksPanel {
 fn services() -> ShortcutGroup {
     ShortcutGroup::new(
         t!("shortcuts.services.title"),
-        vec![Shortcut::new(
-            "j/k PgUp/PgDn",
-            t!("shortcuts.services.scroll"),
-        )],
+        vec![
+            Shortcut::new("j/k PgUp/PgDn", t!("shortcuts.services.move")),
+            Shortcut::new("U", t!("shortcuts.services.unit")),
+            Shortcut::new("L", t!("shortcuts.services.limit")),
+        ],
     )
 }
 

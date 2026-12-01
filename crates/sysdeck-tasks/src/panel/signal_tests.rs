@@ -237,5 +237,7 @@ fn a_change_of_scope_closes_the_menu_and_forgets_the_outcome() {
 
 #[test]
 fn the_help_names_the_key_for_signals() {
-    assert!(TasksPanel::new().help().contains("K: signal"));
+    let mut panel = TasksPanel::new();
+    panel.view = View::Processes;
+    assert!(panel.help().contains("K: signal"));
 }

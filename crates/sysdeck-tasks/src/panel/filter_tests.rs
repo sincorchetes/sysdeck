@@ -104,11 +104,12 @@ fn slash_again_edits_the_kept_filter() {
 #[test]
 fn typing_scrolls_back_to_the_top() {
     let mut panel = panel();
-    // Page keys scroll the services; in the processes they move the highlight.
-    type_keys(&mut panel, &[KeyCode::PageDown]);
+    panel.scroll.handle_key(KeyCode::PageDown);
+    panel.services_selected = 2;
     assert_eq!(panel.scroll.offset(), 10);
     type_keys(&mut panel, &[KeyCode::Char('/'), KeyCode::Char('a')]);
     assert_eq!(panel.scroll.offset(), 0);
+    assert_eq!(panel.services_selected, 0);
 }
 
 #[test]
