@@ -1,9 +1,10 @@
 _version: 1
 title: WiFi
-help: " j/k: select · Enter: connect · x: forget · s: scan · d: disconnect · p: power · h: back"
+help: " j/k: select · Enter: connect · e: edit · x: forget · s: scan · d: disconnect · p: power · h: back"
 keys_wifi: WiFi
 key_select: Select a network
 key_connect: Join the network (it asks for the password when it needs one)
+key_edit: Edit the IPv4 settings (DHCP or manual address, gateway, DNS, routes) of the saved network
 key_forget: Forget the saved network, after asking
 key_scan: Look for networks again
 key_disconnect: Leave the network the interface is connected to
@@ -40,3 +41,6 @@ join_title: "Join %{name}"
 password_ask: "Password of the network:"
 password_refused: "A password has 8 to 63 characters, or 64 hexadecimal digits."
 hint_input: "Enter: join · Esc: cancel"
+no_profile_to_edit: This network has no saved profile yet. Join it first (Enter).
+needs_login: This profile logs in (802.1X) and cannot be edited here.
+not_valid: Those settings are not valid.

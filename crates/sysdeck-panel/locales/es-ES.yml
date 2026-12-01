@@ -1,3 +1,31 @@
 _version: 1
 not_implemented: Sin implementar todavía.
 help_work: " ?: ayuda · j/k RePág/AvPág: desplazar · h: volver · q: salir"
+edit_title: "IPv4 de %{name}"
+edit_hint: "Tab: siguiente campo · Espacio: cambiar · Enter: revisar · Esc: cancelar"
+edit_confirm: "¿Guardar en el perfil de %{name} y aplicarlo ya si está conectada? y: sí · otra tecla: volver"
+field_method: Método
+field_addresses: Direcciones
+field_gateway: Puerta de enlace
+field_dns: Servidores DNS
+field_ignore_auto_dns: Ignorar el DNS de DHCP
+field_routes: Rutas
+field_never_default: No es la ruta por defecto
+method_auto: Automático (DHCP)
+method_manual: Manual
+method_link_local: Solo enlace local
+method_disabled: Desactivado
+issue_too_long: "%{field}: el texto es demasiado largo."
+issue_address: "%{field}: no es una dirección IPv4 válida."
+issue_prefix: "%{field}: escribe también el prefijo, de 0 a 32 (192.168.1.5/24)."
+issue_route: "%{field}: escríbela como 10.1.0.0/16 via 192.168.1.254 [metric 100], separadas por ;"
+issue_no_address: El método manual necesita al menos una dirección.
+issue_not_manual: Las direcciones y la puerta de enlace necesitan el método Manual.
+issue_too_many_addresses: Demasiadas direcciones.
+issue_too_many_dns: Demasiados servidores DNS.
+issue_too_many_routes: Demasiadas rutas.
+issue_bad_prefix: "El prefijo %{prefix} no vale para una dirección (de 1 a 32)."
+issue_unusable: "%{address} no se puede usar aquí."
+issue_gateway_own: "La puerta de enlace %{address} es una dirección de la propia interfaz."
+issue_gateway_off_link: "La puerta de enlace %{address} no está en la red de ninguna dirección."
+issue_bad_destination: Una ruta debe empezar en una red (sin bits de equipo) y no puede ser la ruta por defecto.

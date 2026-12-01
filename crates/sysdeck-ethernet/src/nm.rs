@@ -44,12 +44,13 @@ pub enum Command {
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { profile: String },
-    /// Saves IPv4 settings in the profile and connects the interface with it again, so
-    /// they apply now.
+    /// Saves IPv4 settings in the profile and, when `reapply` is set (the interface is
+    /// connected with it), connects the interface again so they apply now.
     Save {
         interface: String,
         profile: String,
         ipv4: Ipv4Settings,
+        reapply: bool,
     },
 }
 
@@ -150,8 +151,9 @@ impl NetworkManager {
                 interface,
                 profile,
                 ipv4,
+                reapply,
             } => self
-                .save(interface, profile, ipv4)
+                .save(interface, profile, ipv4, *reapply)
                 .await
                 .map(|()| Reply::Done),
             Command::Disconnect { interface } => {

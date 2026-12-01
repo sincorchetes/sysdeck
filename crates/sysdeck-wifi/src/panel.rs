@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Focus, Ipv4Form, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -18,10 +18,20 @@ use crate::{
 };
 
 mod actions;
+mod editing;
 
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
 const QUEUED_COMMANDS: usize = 16;
+
+/// The network whose settings are edited, and the profile that holds them.
+struct Target {
+    interface: String,
+    name: String,
+    profile: String,
+    /// Whether it is the network connected now, so the settings are applied again.
+    reapply: bool,
+}
 
 pub struct WifiPanel {
     pub(crate) status: Load<Snapshot, Failure>,
@@ -36,6 +46,10 @@ pub struct WifiPanel {
     pub(crate) forgetting: Option<String>,
     /// The password being typed to join a network.
     pub(crate) prompt: Option<Prompt>,
+    /// The network whose settings were asked for, from the key press until the form closes.
+    editing: Option<Target>,
+    /// The form where the IPv4 settings are edited.
+    pub(crate) editor: Option<Ipv4Form>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -58,6 +72,8 @@ impl WifiPanel {
             notice: None,
             forgetting: None,
             prompt: None,
+            editing: None,
+            editor: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -159,6 +175,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         vec![
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
+            Shortcut::new("e", t!("key_edit")),
             Shortcut::new("x", t!("key_forget")),
             Shortcut::new("s", t!("key_scan")),
             Shortcut::new("d", t!("key_disconnect")),
@@ -200,11 +217,15 @@ impl PanelView for WifiPanel {
     /// While the password is typed, or a network waits for a yes to be forgotten, every
     /// key is an answer.
     fn captures_text(&self) -> bool {
-        self.prompt.is_some() || self.forgetting.is_some()
+        self.prompt.is_some() || self.forgetting.is_some() || self.editor.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.editor.is_some() {
+            self.answer_editor(code);
             return vec![];
         }
         if self.prompt.is_some() {
@@ -223,6 +244,7 @@ impl PanelView for WifiPanel {
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.connect_selected(),
             KeyCode::Char('x') => self.ask_to_forget(),
+            KeyCode::Char('e') => self.edit(),
             KeyCode::Char('s') => self.scan(),
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('p') => self.toggle_radio(),
@@ -239,11 +261,15 @@ impl PanelView for WifiPanel {
             Message::Snapshot(Ok(snapshot)) => self.status = Load::Ready(snapshot),
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
+            Message::Loaded(result) => self.loaded(result),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(form) = &self.editor {
+            form.draw(frame, area);
+        }
         if let Some(prompt) = &self.prompt {
             prompt_draw::draw(prompt, frame, area);
         }
@@ -252,5 +278,7 @@ impl PanelView for WifiPanel {
 
 #[cfg(test)]
 mod connect_tests;
+#[cfg(test)]
+mod edit_tests;
 #[cfg(test)]
 pub(crate) mod tests;

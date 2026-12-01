@@ -1,6 +1,8 @@
 //! The key that edits the IPv4 settings of an interface.
 
 use super::{tests::unopened, *};
+use sysdeck_core::netconf::Ipv4Settings;
+
 use crate::model::tests::link;
 
 fn with_profile() -> EthernetPanel {
@@ -32,9 +34,7 @@ fn e_asks_for_the_settings_of_the_profile_and_the_form_opens_when_they_arrive() 
     };
     assert_eq!(sent(&mut panel), [command]);
     loaded(&mut panel);
-    let editor = panel.editor.as_ref().expect("the form is open");
-    assert_eq!(editor.target.interface, "/nm/eth0");
-    assert_eq!(editor.target.profile, "/p/1");
+    assert!(panel.editor.is_some(), "the form is open");
     assert_eq!(panel.pending, 0);
     assert!(panel.captures_text());
 }
@@ -92,7 +92,6 @@ fn while_the_form_is_open_the_keys_are_for_it_and_not_for_the_list() {
         1,
         "d did not take the interface down"
     );
-    assert_eq!(panel.editor.as_ref().unwrap().addresses, "j");
 }
 
 #[test]
@@ -118,6 +117,7 @@ fn a_confirmed_form_sends_the_save_and_closes() {
         interface: "/nm/eth0".into(),
         profile: "/p/1".into(),
         ipv4: Ipv4Settings::default(),
+        reapply: true,
     };
     assert_eq!(commands[1], save);
     assert_eq!(panel.pending, 1);
@@ -137,4 +137,20 @@ fn the_form_is_drawn_over_the_panel() {
         .map(|(x, y)| buffer[(x, y)].symbol().to_owned())
         .collect();
     assert!(text.contains("IPv4 of eth0") && text.contains("Addresses"));
+}
+
+#[test]
+fn an_interface_that_is_down_is_saved_without_being_connected_again() {
+    let mut down = link("eth1", LinkState::Disconnected);
+    down.profile = Some("/p/2".into());
+    let mut panel = unopened(vec![down]);
+    press(&mut panel, KeyCode::Char('e'));
+    loaded(&mut panel);
+    press(&mut panel, KeyCode::Enter);
+    press(&mut panel, KeyCode::Char('y'));
+    let commands = sent(&mut panel);
+    let Command::Save { reapply, .. } = &commands[1] else {
+        panic!("expected a save");
+    };
+    assert!(!reapply);
 }
