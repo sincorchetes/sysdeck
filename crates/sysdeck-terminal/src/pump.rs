@@ -11,7 +11,7 @@ use std::{io::Read, thread};
 use sysdeck_panel::Job;
 use tokio::sync::mpsc;
 
-use crate::ID;
+use crate::{ID, layout::PaneId};
 
 /// Bytes per `read`.
 const CHUNK: usize = 32 * 1024;
@@ -24,6 +24,7 @@ const BATCH_MAX: usize = 256 * 1024;
 /// comes from, so the end of an old one cannot be taken for the end of the new one.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Event {
+    pub pane: PaneId,
     pub generation: u64,
     pub kind: Kind,
 }
@@ -35,7 +36,7 @@ pub enum Kind {
 }
 
 /// The job that reads `output` until the program closes it.
-pub fn job(output: Box<dyn Read + Send>, generation: u64) -> Job {
+pub fn job(output: Box<dyn Read + Send>, pane: PaneId, generation: u64) -> Job {
     Job::new(ID, move |outbox| async move {
         let (tx, mut rx) = mpsc::channel(QUEUE);
         let reader = thread::Builder::new()
@@ -46,6 +47,7 @@ pub fn job(output: Box<dyn Read + Send>, generation: u64) -> Job {
         {
             if !outbox
                 .send(Event {
+                    pane,
                     generation,
                     kind: Kind::Output(batch),
                 })
@@ -56,6 +58,7 @@ pub fn job(output: Box<dyn Read + Send>, generation: u64) -> Job {
         }
         outbox
             .send(Event {
+                pane,
                 generation,
                 kind: Kind::Ended,
             })
@@ -110,6 +113,23 @@ mod tests {
     }
 
     #[test]
+    fn a_read_is_at_most_32_kib() {
+        let (tx, mut rx) = mpsc::channel(QUEUE);
+        read_chunks(Cursor::new(vec![7_u8; 40_000]), &tx);
+        assert_eq!(rx.try_recv().unwrap().len(), 32 * 1024);
+    }
+
+    #[tokio::test]
+    async fn a_batch_holds_at_most_256_kib() {
+        let (tx, mut rx) = mpsc::channel(16);
+        for _ in 0..9 {
+            tx.send(vec![1_u8; 32 * 1024]).await.unwrap();
+        }
+        assert_eq!(next_batch(&mut rx).await.unwrap().len(), 256 * 1024);
+        assert_eq!(next_batch(&mut rx).await.unwrap().len(), 32 * 1024);
+    }
+
+    #[test]
     fn the_reader_stops_when_the_job_is_gone() {
         let (tx, rx) = mpsc::channel(QUEUE);
         drop(rx);
@@ -142,14 +162,14 @@ mod tests {
     #[tokio::test]
     async fn the_job_reports_the_output_and_then_the_end() {
         let (tx, mut rx) = mpsc::channel(16);
-        job(Box::new(Cursor::new(b"hello".to_vec())), 3)
+        job(Box::new(Cursor::new(b"hello".to_vec())), 5, 3)
             .into_future(tx)
             .await;
         let mut kinds = Vec::new();
         while let Ok(update) = rx.try_recv() {
             assert_eq!(update.panel, ID);
             let event = update.message.downcast::<Event>().unwrap();
-            assert_eq!(event.generation, 3);
+            assert_eq!((event.pane, event.generation), (5, 3));
             kinds.push(event.kind);
         }
         assert_eq!(kinds, [Kind::Output(b"hello".to_vec()), Kind::Ended]);
