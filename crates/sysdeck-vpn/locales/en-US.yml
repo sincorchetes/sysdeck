@@ -1,2 +1,25 @@
 _version: 1
 title: VPN
+help: " j/k: select · Enter: connect or disconnect · e: edit IP · x: delete · h: back"
+keys_vpn: VPN
+key_select: Select a VPN
+key_toggle: Connect the VPN, or disconnect it if it is connected
+key_edit: Edit the IP settings (addresses, DNS, routes) of the VPN profile
+key_delete: Delete the VPN profile, after asking
+loading: Looking for VPNs...
+unavailable: "VPN is not available: NetworkManager is not running."
+failed: "VPNs could not be read: %{error}"
+no_vpns: No VPNs saved. Add one with NetworkManager (nm-connection-editor, or importing its file).
+working: Working...
+busy: Too many requests at once; wait a moment.
+col_name: VPN
+col_kind: Kind
+col_state: State
+kind_other: Other
+state_inactive: Not connected
+state_connecting: Connecting
+state_connected: Connected
+state_disconnecting: Disconnecting
+confirm_delete: "Delete %{name}, with its keys and passwords? y: yes · any other key: cancel"
+needs_login: This profile logs in (802.1X) and cannot be edited here.
+not_valid: Those settings are not valid.

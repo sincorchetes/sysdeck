@@ -1,0 +1,243 @@
+//! The conversation with NetworkManager over the system bus.
+//!
+//! NetworkManager asks polkit itself when a call needs it (connecting, deleting a profile,
+//! saving one), so the panel talks to it directly from the unprivileged TUI, with no
+//! service of ours. The VPN itself is up to NetworkManager and the plugin of each VPN.
+
+use std::{collections::HashMap, num::NonZeroUsize};
+
+use sysdeck_core::netconf::IpConfig;
+use zbus::{
+    Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, fdo, message::Type,
+};
+
+use crate::{
+    model::{Snapshot, VpnState, arrange},
+    parse::{self, MAX_ACTIVE, MAX_PROFILES, Properties, Settings},
+};
+
+const SERVICE: &str = "org.freedesktop.NetworkManager";
+const ROOT: &str = "/org/freedesktop/NetworkManager";
+const MANAGER: &str = "org.freedesktop.NetworkManager";
+const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
+const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
+const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
+const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+/// Every object of NetworkManager lives under here; a path outside it is never sent a call.
+const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
+/// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
+const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
+
+/// What the user can ask NetworkManager to do. Paths are its own object paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Connects a saved VPN.
+    Connect { profile: String },
+    /// Takes down a VPN that is up, by its active connection.
+    Disconnect { active: String },
+    /// Deletes a saved VPN, with its keys and passwords.
+    Delete { profile: String },
+    /// Reads the IP settings of a profile, to edit them. The job answers with
+    /// [`crate::job::Message::Loaded`], not with a plain result.
+    Load { profile: String },
+    /// Saves IP settings in the profile and, when `reapply` is set (the VPN is up), connects
+    /// it again so they apply now.
+    Save {
+        profile: String,
+        ip: Box<IpConfig>,
+        reapply: bool,
+    },
+}
+
+/// What a command that worked has to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    /// It was done; there is nothing to show.
+    Done,
+    /// The IP settings a [`Command::Load`] asked for.
+    Loaded(Box<IpConfig>),
+}
+
+/// Why the state could not be read, in terms the user can act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// NetworkManager is not running (or not installed).
+    Unavailable,
+    Other(String),
+}
+
+#[derive(Clone)]
+pub struct NetworkManager {
+    connection: Connection,
+}
+
+impl NetworkManager {
+    pub fn new(connection: Connection) -> Self {
+        Self { connection }
+    }
+
+    /// The saved VPNs and which are up, read now.
+    pub async fn snapshot(&self) -> Result<Snapshot, Failure> {
+        self.read().await.map_err(|e| failure(&e))
+    }
+
+    async fn read(&self) -> zbus::Result<Snapshot> {
+        let active = self.active_vpns().await?;
+        let mut paths: Vec<OwnedObjectPath> = self
+            .proxy(SETTINGS_PATH, SETTINGS)
+            .await?
+            .call("ListConnections", &())
+            .await?;
+        paths.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        let mut vpns = Vec::new();
+        for path in paths.iter().take(MAX_PROFILES) {
+            // A profile can vanish between the list and the reading of it.
+            let Ok(settings) = self.settings_of(path.as_str()).await else {
+                continue;
+            };
+            let Some(mut vpn) = parse::profile(path.as_str(), &settings) else {
+                continue;
+            };
+            if let Some((active_path, state)) = active.get(path.as_str()) {
+                (vpn.active, vpn.state) = (Some(active_path.clone()), *state);
+            }
+            vpns.push(vpn);
+        }
+        Ok(Snapshot {
+            vpns: arrange(vpns),
+        })
+    }
+
+    /// The VPN connections that exist now, by the profile each is of.
+    async fn active_vpns(&self) -> zbus::Result<HashMap<String, (String, VpnState)>> {
+        let manager = self.all(ROOT, MANAGER).await?;
+        let mut found = HashMap::new();
+        for path in parse::paths(&manager, "ActiveConnections", MAX_ACTIVE) {
+            if let Ok(properties) = self.all(&path, ACTIVE).await
+                && let Some((profile, active, state)) = parse::active(&path, &properties)
+            {
+                found.insert(profile, (active, state));
+            }
+        }
+        Ok(found)
+    }
+
+    async fn settings_of(&self, path: &str) -> zbus::Result<Settings> {
+        self.proxy(path, PROFILE)
+            .await?
+            .call("GetSettings", &())
+            .await
+    }
+
+    /// Everything NetworkManager announces: connections coming up and going down, and
+    /// profiles saved and deleted.
+    pub async fn changes(&self) -> zbus::Result<MessageStream> {
+        let rule = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(SERVICE)
+            .build()?;
+        MessageStream::for_match_rule(rule, &self.connection, Some(QUEUED_SIGNALS)).await
+    }
+
+    /// Carries out a command. The error is a sentence for the user.
+    pub async fn run(&self, command: &Command) -> Result<Reply, String> {
+        let done = |result: Result<(), String>| result.map(|()| Reply::Done);
+        match command {
+            Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
+            Command::Save {
+                profile,
+                ip,
+                reapply,
+            } => done(self.save(profile, ip, *reapply).await),
+            Command::Connect { profile } => done(self.activate(profile).await),
+            Command::Disconnect { active } => done(self.deactivate(active).await),
+            Command::Delete { profile } => done(self.delete(profile).await),
+        }
+    }
+
+    /// NetworkManager takes the request and does it in the background: whether it worked
+    /// shows in the state of the connection.
+    pub(crate) async fn activate(&self, profile: &str) -> Result<(), String> {
+        let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
+        let call = (object(profile)?, any.clone(), any);
+        self.proxy(ROOT, MANAGER)
+            .await
+            .map_err(|e| describe(&e))?
+            .call::<_, _, OwnedObjectPath>("ActivateConnection", &call)
+            .await
+            .map(|_| ())
+            .map_err(|e| describe(&e))
+    }
+
+    async fn deactivate(&self, active: &str) -> Result<(), String> {
+        self.proxy(ROOT, MANAGER)
+            .await
+            .map_err(|e| describe(&e))?
+            .call::<_, _, ()>("DeactivateConnection", &(object(active)?,))
+            .await
+            .map_err(|e| describe(&e))
+    }
+
+    async fn delete(&self, profile: &str) -> Result<(), String> {
+        object(profile)?;
+        self.proxy(profile, PROFILE)
+            .await
+            .map_err(|e| describe(&e))?
+            .call::<_, _, ()>("Delete", &())
+            .await
+            .map_err(|e| describe(&e))
+    }
+
+    async fn proxy(&self, path: &str, interface: &'static str) -> zbus::Result<Proxy<'_>> {
+        Proxy::new(&self.connection, SERVICE, path.to_owned(), interface).await
+    }
+
+    async fn all(&self, path: &str, interface: &str) -> zbus::Result<Properties> {
+        self.proxy(path, PROPERTIES)
+            .await?
+            .call("GetAll", &(interface,))
+            .await
+    }
+}
+
+/// A path NetworkManager could own: valid, and under its own tree.
+fn object(path: &str) -> Result<ObjectPath<'_>, String> {
+    let valid = ObjectPath::try_from(path).map_err(|e| e.to_string())?;
+    if path.starts_with(OBJECTS) {
+        Ok(valid)
+    } else {
+        Err(format!("not a NetworkManager object: {path}"))
+    }
+}
+
+/// Sorts a failed reading into what the user can do about it.
+pub fn failure(error: &zbus::Error) -> Failure {
+    match error {
+        zbus::Error::FDO(e) => match **e {
+            fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => Failure::Unavailable,
+            _ => Failure::Other(error.to_string()),
+        },
+        _ => Failure::Other(error.to_string()),
+    }
+}
+
+/// The reason NetworkManager gave, or the name of its error when it gave none.
+pub fn describe(error: &zbus::Error) -> String {
+    match error {
+        zbus::Error::MethodError(_, Some(message), _) if !message.is_empty() => message.clone(),
+        zbus::Error::MethodError(name, _, _) => {
+            name.rsplit('.').next().unwrap_or(name.as_str()).to_owned()
+        }
+        other => other.to_string(),
+    }
+}
+
+mod edit;
+
+#[cfg(test)]
+mod edit_tests;
+#[cfg(test)]
+mod flow_tests;
+#[cfg(test)]
+mod tests;

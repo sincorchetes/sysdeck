@@ -1,0 +1,100 @@
+//! The saved profiles of the fake NetworkManager: they keep what they are given, like
+//! NetworkManager does, and keep their secrets apart, where `GetSettings` does not show them.
+
+use std::{collections::HashMap, sync::Mutex};
+
+use zbus::{OwnedObjectPath, OwnedVariant, interface};
+
+use super::{Calls, ETHERNET, HOME, WORK, dict, path};
+
+pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
+
+pub struct FakeSettings;
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings")]
+impl FakeSettings {
+    fn list_connections(&self) -> Vec<OwnedObjectPath> {
+        vec![path(HOME), path(ETHERNET), path(WORK)]
+    }
+}
+
+/// A saved profile. It keeps what it is given, like NetworkManager does, and keeps its
+/// secrets apart, where `GetSettings` does not show them.
+pub struct FakeProfile {
+    settings: Mutex<Settings>,
+    secrets: Settings,
+    calls: Calls,
+}
+
+impl FakeProfile {
+    pub fn new(
+        settings: Vec<(&str, Vec<(&str, OwnedVariant)>)>,
+        secrets: Settings,
+        calls: Calls,
+    ) -> Self {
+        let settings = settings
+            .into_iter()
+            .map(|(name, entries)| (name.to_owned(), dict(entries)))
+            .collect();
+        Self {
+            settings: Mutex::new(settings),
+            secrets,
+            calls,
+        }
+    }
+
+    fn id(&self) -> String {
+        let settings = self.settings.lock().unwrap();
+        settings["connection"]["id"]
+            .downcast_ref::<&str>()
+            .unwrap_or("-")
+            .to_owned()
+    }
+}
+
+fn copy(settings: &Settings) -> Settings {
+    settings
+        .iter()
+        .map(|(name, section)| {
+            let copy = section
+                .iter()
+                .map(|(k, v)| (k.clone(), v.try_clone().expect("a copy")))
+                .collect();
+            (name.clone(), copy)
+        })
+        .collect()
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl FakeProfile {
+    fn get_settings(&self) -> Settings {
+        copy(&self.settings.lock().unwrap())
+    }
+
+    fn get_secrets(&self, section: String) -> Settings {
+        copy(&self.secrets)
+            .into_iter()
+            .filter(|(name, _)| *name == section)
+            .collect()
+    }
+
+    /// Logs the secrets the new settings carry, which is what must not be lost.
+    fn update(&self, settings: Settings) {
+        let secrets = settings
+            .get("vpn")
+            .and_then(|vpn| vpn.get("secrets"))
+            .and_then(|v| v.downcast_ref::<&str>().ok())
+            .unwrap_or("-")
+            .to_owned();
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("Update {} secrets={secrets}", self.id()));
+        *self.settings.lock().unwrap() = settings;
+    }
+
+    fn delete(&self) {
+        let line = format!("Delete {}", self.id());
+        self.calls.lock().unwrap().push(line);
+    }
+}
