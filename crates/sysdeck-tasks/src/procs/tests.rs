@@ -4,6 +4,7 @@ use super::*;
 
 fn usage(pid: u32, parent: u32, name: &str, cpu: Option<f64>, rss: u64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent,
@@ -97,6 +98,7 @@ fn the_sort_key_wraps_around() {
     let mut key = ProcSort::Cpu;
     for want in [
         ProcSort::Memory,
+        ProcSort::Io,
         ProcSort::Pid,
         ProcSort::Name,
         ProcSort::Cpu,
@@ -154,4 +156,22 @@ fn a_filtered_tree_makes_the_children_of_a_hidden_parent_roots() {
     assert_eq!((rows[0].depth, rows[1].depth), (0, 1));
     let rows = arrange(&list, ProcSort::Pid, true, "worker");
     assert_eq!((pids(&rows), rows[0].depth), (vec![3], 0));
+}
+
+#[test]
+fn sorting_by_io_puts_the_process_moving_the_most_data_first_and_the_unknown_last() {
+    use sysdeck_core::host::process::IoRate;
+
+    let moving = |pid, read, write| ProcessUsage {
+        io_rate: Some(IoRate { read, write }),
+        ..usage(pid, 0, "p", None, 0)
+    };
+    let list = vec![
+        usage(1, 0, "unknown", None, 0),
+        moving(2, 10.0, 0.0),
+        moving(3, 5.0, 50.0),
+        moving(4, 0.0, 20.0),
+    ];
+
+    assert_eq!(pids(&arrange(&list, ProcSort::Io, false, "")), [3, 4, 2, 1]);
 }

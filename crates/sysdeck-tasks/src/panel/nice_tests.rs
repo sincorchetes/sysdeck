@@ -30,6 +30,7 @@ impl NiceSetter for Fake {
 
 fn usage(pid: u32) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             name: format!("p{pid}"),

@@ -51,6 +51,7 @@ impl NiceEscalator for FakeService {
 
 fn process(pid: u32) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             name: format!("p{pid}"),

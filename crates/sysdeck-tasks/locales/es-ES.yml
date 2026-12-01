@@ -56,6 +56,8 @@ pcol:
   nice: NI
   cpu: CPU%
   memory: MEM
+  io_read: E/S L/s
+  io_write: E/S E/s
   threads: HIL
   unit: UNIDAD
   command: COMANDO

@@ -4,6 +4,7 @@ use super::*;
 
 fn usage(pid: u32, parent: u32, cpu: Option<f64>) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent,
@@ -233,4 +234,49 @@ fn a_scope_note_takes_its_own_line_between_the_sort_line_and_the_columns() {
         );
         assert!(text(&lines[2]).contains("PID"), "the columns come last");
     }
+}
+
+fn with_io(read: f64, write: f64) -> ProcessUsage {
+    ProcessUsage {
+        io_rate: Some(sysdeck_core::host::process::IoRate { read, write }),
+        ..usage(1, 0, Some(1.0))
+    }
+}
+
+#[test]
+fn a_wide_terminal_shows_how_fast_a_process_reads_and_writes_the_disk() {
+    let v = view(Load::Ready(vec![with_io(1536.0, 5.0 * 1024.0 * 1024.0)]));
+
+    let row = text(&body(&v, 140)[0]);
+    let header = text(&head(&v, 140)[1]);
+
+    assert!(
+        row.contains("1.5 KiB/s") && row.contains("5.0 MiB/s"),
+        "{row:?}"
+    );
+    assert!(
+        header.contains("IO R/s") && header.contains("IO W/s"),
+        "{header:?}"
+    );
+}
+
+#[test]
+fn a_process_whose_io_is_unknown_shows_dashes_in_the_disk_columns() {
+    let v = view(Load::Ready(vec![usage(1, 0, Some(1.0))]));
+
+    let row = text(&body(&v, 140)[0]);
+
+    assert!(row.contains("-          -"), "{row:?}");
+}
+
+#[test]
+fn a_narrow_terminal_leaves_the_disk_columns_out_and_the_command_keeps_its_room() {
+    let v = view(Load::Ready(vec![with_io(1536.0, 0.0)]));
+
+    let row = text(&body(&v, 100)[0]);
+    let header = text(&head(&v, 100)[1]);
+
+    assert!(!row.contains("KiB/s"), "{row:?}");
+    assert!(!header.contains("IO R/s"), "{header:?}");
+    assert!(row.contains("sshd"), "{row:?}");
 }

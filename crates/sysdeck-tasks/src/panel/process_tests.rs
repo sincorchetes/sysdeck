@@ -5,6 +5,7 @@ use crate::procs::ProcSort;
 
 fn usage(pid: u32, cpu: f64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             ..RawProcess::default()

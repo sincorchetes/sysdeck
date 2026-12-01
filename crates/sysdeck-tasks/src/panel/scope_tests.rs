@@ -7,6 +7,7 @@ use crate::scope::{Scope, ScopeNote, ScopeReport};
 
 fn usage(pid: u32) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             name: format!("p{pid}"),

@@ -18,6 +18,7 @@ use zbus::{Connection, fdo};
 
 fn snapshot() -> ProcessSnapshot {
     let process = |pid, user: &str, unit: Option<&str>| RawProcess {
+        io: None,
         pid,
         parent: 1,
         name: format!("p{pid}"),

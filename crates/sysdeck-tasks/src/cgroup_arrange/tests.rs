@@ -24,6 +24,7 @@ fn running(name: &str, cgroup: &str, cpu: f64) -> UnitUsage {
 
 fn process(pid: u32, cgroup: &str, cpu: f64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent: 1,

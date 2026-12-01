@@ -2,6 +2,8 @@
 
 use std::collections::HashMap;
 
+use super::IoCounters;
+
 /// The fields of `/proc/<pid>/stat` the panel needs.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Stat {
@@ -66,6 +68,17 @@ pub fn resident_bytes(status: &str) -> u64 {
     field(status, "VmRSS")
         .and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok())
         .map_or(0, |kib| kib.saturating_mul(1024))
+}
+
+/// The bytes that really went to or came from the storage, from the text of
+/// `/proc/<pid>/io` (`read_bytes` and `write_bytes`, not the `rchar` that counts the
+/// cache too). `None` when either is missing or not a number.
+pub fn io(text: &str) -> Option<IoCounters> {
+    let number = |key: &str| field(text, key)?.trim().parse().ok();
+    Some(IoCounters {
+        read_bytes: number("read_bytes")?,
+        write_bytes: number("write_bytes")?,
+    })
 }
 
 fn field<'a>(status: &'a str, key: &str) -> Option<&'a str> {
@@ -206,5 +219,30 @@ mod tests {
         assert_eq!(users.get(&0).map(String::as_str), Some("root"));
         assert_eq!(users.get(&1000).map(String::as_str), Some("ann"));
         assert_eq!(users.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod io_tests {
+    use super::*;
+
+    const IO: &str = "rchar: 323934931\nwchar: 323929600\nsyscr: 632687\nsyscw: 632675\nread_bytes: 4096\nwrite_bytes: 8192\ncancelled_write_bytes: 999\n";
+
+    #[test]
+    fn the_bytes_that_reached_the_storage_are_read_not_the_cached_ones() {
+        assert_eq!(
+            io(IO),
+            Some(IoCounters {
+                read_bytes: 4096,
+                write_bytes: 8192
+            })
+        );
+    }
+
+    #[test]
+    fn a_file_with_a_missing_or_broken_counter_gives_nothing() {
+        assert_eq!(io("read_bytes: 1\n"), None);
+        assert_eq!(io("read_bytes: lots\nwrite_bytes: 1\n"), None);
+        assert_eq!(io(""), None);
     }
 }

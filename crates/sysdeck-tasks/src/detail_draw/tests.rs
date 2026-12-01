@@ -4,6 +4,7 @@ use super::*;
 
 fn usage(cpu: Option<f64>, rss: u64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid: 42,
             parent: 7,
