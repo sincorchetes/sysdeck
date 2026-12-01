@@ -18,6 +18,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_firewall::panel(),
         #[cfg(feature = "tasks")]
         sysdeck_tasks::panel(),
+        #[cfg(feature = "terminal")]
+        sysdeck_terminal::panel(),
     ])
 }
 
@@ -49,7 +51,8 @@ mod tests {
         feature = "vpn",
         feature = "audio",
         feature = "firewall",
-        feature = "tasks"
+        feature = "tasks",
+        feature = "terminal"
     ))]
     #[test]
     fn the_full_build_lists_the_panels_in_order() {
@@ -63,7 +66,8 @@ mod tests {
                 "VPN",
                 "Audio",
                 "Firewall",
-                "Tasks"
+                "Tasks",
+                "Terminal"
             ]
         );
     }
@@ -75,7 +79,8 @@ mod tests {
         feature = "vpn",
         feature = "audio",
         feature = "firewall",
-        feature = "tasks"
+        feature = "tasks",
+        feature = "terminal"
     )))]
     #[test]
     fn a_build_without_panels_has_none() {

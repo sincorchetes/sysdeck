@@ -31,7 +31,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
                 if let Event::Key(key) = event?
                     && key.kind == KeyEventKind::Press
                 {
-                    spawn_all(app.handle_key(key.code), &tx);
+                    spawn_all(app.handle_key_event(key), &tx);
                 }
             }
             Some(update) = rx.recv() => app.apply(update),

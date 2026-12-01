@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 
@@ -64,6 +64,20 @@ pub trait PanelView {
         vec![]
     }
 
+    /// The same key press with its modifiers, for a panel that needs them (a terminal
+    /// forwards `Ctrl+C` to its program). Most panels do not, so by default the
+    /// modifiers are dropped and the key goes to [`PanelView::handle_key`].
+    fn handle_key_event(&mut self, key: KeyEvent, focus: Focus) -> Vec<Job> {
+        self.handle_key(key.code, focus)
+    }
+
+    /// Whether the panel asked, with the last key it got, to give the focus back to the
+    /// sidebar. A panel that takes every key (a terminal) has no other way to leave, as
+    /// the shell no longer sees `Esc` or `h`. Reading it clears the request.
+    fn take_focus_release(&mut self) -> bool {
+        false
+    }
+
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 
@@ -109,12 +123,48 @@ mod tests {
         assert!(Bare.shortcuts().is_empty());
     }
 
+    /// Records the plain key it gets, to see where a key event ends up.
+    #[derive(Default)]
+    struct Recorder(Vec<KeyCode>);
+
+    impl PanelView for Recorder {
+        fn id(&self) -> &'static str {
+            "recorder"
+        }
+
+        fn title(&self) -> Cow<'static, str> {
+            Cow::Borrowed("Recorder")
+        }
+
+        fn icon(&self) -> &'static str {
+            "*"
+        }
+
+        fn handle_key(&mut self, code: KeyCode, _focus: Focus) -> Vec<Job> {
+            self.0.push(code);
+            vec![]
+        }
+
+        fn draw(&mut self, _frame: &mut Frame, _area: Rect) {}
+    }
+
+    #[test]
+    fn by_default_a_key_event_reaches_handle_key_without_its_modifiers() {
+        use crossterm::event::KeyModifiers;
+
+        let mut panel = Recorder::default();
+        let key = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        panel.handle_key_event(key, Focus::Work);
+        assert_eq!(panel.0, [KeyCode::Char('c')]);
+    }
+
     #[test]
     fn by_default_a_panel_starts_no_work_and_ignores_keys_and_messages() {
         let mut bare = Bare;
         assert!(bare.on_start().is_empty());
         assert!(bare.on_open().is_empty());
         assert!(!bare.captures_text());
+        assert!(!bare.take_focus_release());
         assert!(bare.handle_key(KeyCode::Char('r'), Focus::Work).is_empty());
         bare.apply(Box::new(1_u8));
         let mut term = Terminal::new(TestBackend::new(4, 2)).unwrap();
