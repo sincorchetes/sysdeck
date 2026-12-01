@@ -211,6 +211,12 @@ impl App {
                 .is_some_and(|p| p.wants_mouse())
     }
 
+    /// What the selected panel asked to copy, if anything, for the host terminal's
+    /// clipboard. Only the panel on screen is asked.
+    pub fn take_clipboard(&mut self) -> Option<String> {
+        self.selected_panel_mut()?.take_clipboard()
+    }
+
     /// A mouse event, for the selected panel when the mouse is captured for it.
     pub fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
         if !self.wants_mouse() {

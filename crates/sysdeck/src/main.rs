@@ -1,11 +1,11 @@
-use std::io;
+use std::io::{self, Write};
 
 use crossterm::{
     event::{DisableMouseCapture, EnableMouseCapture, Event, EventStream, KeyEventKind},
     execute,
 };
 use futures_util::StreamExt;
-use sysdeck::{app::App, ui};
+use sysdeck::{app::App, clipboard::osc52, ui};
 use sysdeck_auth::{Ask, SystemHelper};
 use sysdeck_panel::{Job, Update};
 use tokio::sync::mpsc;
@@ -30,6 +30,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let mut mouse = MouseCapture::default();
     while !app.should_quit {
         mouse.set(app.wants_mouse())?;
+        copy_requested(&mut app)?;
         terminal.draw(|f| ui::draw(f, &mut app))?;
         tokio::select! {
             Some(event) = events.next() => match event? {
@@ -42,6 +43,16 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
             Some(update) = rx.recv() => app.apply(update),
             Some(ask) = next_ask(&mut agent) => app.apply_ask(ask),
         }
+    }
+    Ok(())
+}
+
+/// Puts on the host terminal's clipboard what the panel on screen was asked to copy.
+fn copy_requested(app: &mut App) -> io::Result<()> {
+    if let Some(text) = app.take_clipboard() {
+        let mut out = io::stdout();
+        out.write_all(osc52(&text).as_bytes())?;
+        out.flush()?;
     }
     Ok(())
 }

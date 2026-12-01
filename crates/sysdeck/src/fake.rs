@@ -23,6 +23,8 @@ pub struct Log {
     pub mouse_wanted: bool,
     /// The mouse events the panel got.
     pub mice: Vec<MouseEvent>,
+    /// What the panel hands over, once, to `take_clipboard`.
+    pub clipboard: Option<String>,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -101,6 +103,10 @@ impl PanelView for Fake {
 
     fn wants_mouse(&self) -> bool {
         self.log.borrow().mouse_wanted
+    }
+
+    fn take_clipboard(&mut self) -> Option<String> {
+        self.log.borrow_mut().clipboard.take()
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {

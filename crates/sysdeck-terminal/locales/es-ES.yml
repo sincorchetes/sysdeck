@@ -1,6 +1,6 @@
 _version: 1
 title: Terminal
-help_live: " Ctrl+B y luego: h/j/k/l panel · c pestaña · n/p cambiar · - | dividir · x cerrar · Esc salir"
+help_live: " Ctrl+B y luego: h/j/k/l panel · c pestaña · n/p cambiar · - | dividir · x cerrar · y copiar · Esc salir"
 ended: "El programa terminó. Pulsa Enter para iniciarlo de nuevo."
 failed: "No se pudo iniciar el programa: %{error}. Pulsa Enter para reintentar."
 keys_terminal: Terminal
@@ -11,6 +11,8 @@ key_literal: Enviar un Ctrl+B literal al programa
 key_scroll: Desplazarse por el historial
 key_wheel: Desplazar el historial del panel bajo el puntero
 key_click: Dar el foco al panel bajo el puntero
+key_select: Seleccionar texto con el ratón (se quita cuando el programa imprime o escribes)
+key_copy: Copiar la selección al portapapeles
 key_new_tab: Nueva pestaña
 key_switch_tab: Pestaña siguiente y anterior
 key_split_rows: Dividir el panel, uno encima del otro

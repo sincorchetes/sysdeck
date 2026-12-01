@@ -42,6 +42,9 @@ pub struct Workspace {
     /// Where each pane of the active tab was drawn last, borders included, to find the
     /// one under the mouse.
     placed: Vec<(PaneId, Rect)>,
+    /// The pane where the mouse button went down and has not come up: it is the one that
+    /// keeps selecting, wherever the pointer goes.
+    dragging: Option<PaneId>,
 }
 
 impl Workspace {
@@ -53,6 +56,7 @@ impl Workspace {
             panes: HashMap::new(),
             next_id: 1,
             placed: Vec::new(),
+            dragging: None,
         }
     }
 

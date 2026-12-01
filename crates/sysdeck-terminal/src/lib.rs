@@ -13,6 +13,7 @@ mod pane;
 mod panel;
 mod pump;
 mod screen;
+mod selection;
 mod session;
 mod system;
 mod tab_bar;
