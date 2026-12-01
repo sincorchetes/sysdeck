@@ -239,6 +239,7 @@ fn a_long_tree_scrolls_to_keep_the_highlight_in_view() {
 }
 
 mod actions;
+mod filter;
 mod limits;
 mod processes;
 mod rates;

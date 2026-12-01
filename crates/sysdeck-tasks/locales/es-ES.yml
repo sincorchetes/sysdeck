@@ -32,13 +32,14 @@ col:
   net_in: RED ↓
   net_out: RED ↑
 tree: Árbol
-help_cgroups: " ?: ayuda · j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · i: activos · a/o: todos/míos · s: ordenar · c: servicios · q: salir"
+help_cgroups: " ?: ayuda · j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · /: filtro · U: unidad · L: límites · p: procesos · i: activos · a/o: todos/míos · s: ordenar · c: servicios · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
 cgroup_summary: "%{total} cgroups"
 cgroup_active_only: solo lo activo
 cgroup_idle: "No hay nada activo ahora mismo. Pulsa i para verlo todo."
+cgroup_no_match: "Nada coincide con el filtro. Pulsa / y Esc para quitarlo."
 cgroup_processes: "%{total} procesos"
 cgroup_note:
   no_session: "No se pudo leer el systemd de tu sesión, así que el árbol termina en tu gestor de usuario."
@@ -218,7 +219,7 @@ shortcuts:
     tab: Alternar entre servicios y procesos
     cgroups: "El árbol de cgroups (otra vez: vuelve a servicios)"
     tree: Mostrar los procesos como árbol
-    filter: Filtrar los procesos por texto
+    filter: Filtrar los procesos o los cgroups por texto
     sort: Cambiar el criterio de orden
   menus:
     title: En menús y avisos

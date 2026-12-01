@@ -45,7 +45,7 @@ fn shown(rows: &[Row]) -> Vec<String> {
 }
 
 fn active_only(units: &[UnitUsage], processes: &[ProcessUsage]) -> Vec<String> {
-    let rows = arrange_with(units, processes, SortKey::Name, &HashSet::new(), true);
+    let rows = arrange_with(units, processes, SortKey::Name, &HashSet::new(), true, "");
     shown(&rows)
 }
 
@@ -56,7 +56,7 @@ fn without_the_filter_everything_is_shown() {
         idle("b.service", "/a.slice/b.service"),
     ];
 
-    let rows = arrange_with(&units, &[], SortKey::Name, &HashSet::new(), false);
+    let rows = arrange_with(&units, &[], SortKey::Name, &HashSet::new(), false, "");
 
     assert_eq!(shown(&rows), ["a.slice", "b.service"]);
 }
@@ -186,7 +186,7 @@ fn what_is_left_still_says_whether_a_cgroup_has_something_inside() {
         idle("idle.service", "/busy.slice/idle.service"),
     ];
 
-    let rows = arrange_with(&units, &[], SortKey::Name, &HashSet::new(), true);
+    let rows = arrange_with(&units, &[], SortKey::Name, &HashSet::new(), true, "");
 
     assert_eq!(shown(&rows), ["busy.slice"]);
     assert!(
@@ -203,7 +203,7 @@ fn a_folded_cgroup_stays_folded_with_the_filter_on() {
     ];
     let folded = HashSet::from(["/busy.slice".to_owned()]);
 
-    let rows = arrange_with(&units, &[], SortKey::Name, &folded, true);
+    let rows = arrange_with(&units, &[], SortKey::Name, &folded, true, "");
 
     assert_eq!(shown(&rows), ["busy.slice"]);
     assert!(rows[0].has_children);
@@ -217,7 +217,7 @@ fn the_siblings_that_are_left_keep_their_order() {
         idle("c.service", "/c.service"),
     ];
 
-    let rows = arrange_with(&units, &[], SortKey::Cpu, &HashSet::new(), true);
+    let rows = arrange_with(&units, &[], SortKey::Cpu, &HashSet::new(), true, "");
 
     assert_eq!(shown(&rows), ["b.service", "a.service"]);
 }

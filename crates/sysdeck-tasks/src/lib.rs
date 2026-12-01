@@ -11,6 +11,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 mod cells;
 mod cgroup_arrange;
 mod cgroup_draw;
+mod cgroup_filter;
 mod cgroup_job;
 mod cgroup_layout;
 mod cgroup_procs;

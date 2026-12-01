@@ -36,6 +36,9 @@ pub struct CgroupView {
     pub show_processes: bool,
     /// Whether what is doing nothing is left out, to see what is working.
     pub only_active: bool,
+    /// The text the tree is narrowed to; empty shows everything. Its own, apart from the
+    /// process view's.
+    pub filter: String,
     /// The menu of actions on a unit, while it is open.
     pub menu: Option<UnitMenu>,
     /// The prompt for a limit on a unit, while it is open.
@@ -55,6 +58,7 @@ impl Default for CgroupView {
             folded: HashSet::new(),
             show_processes: true,
             only_active: false,
+            filter: String::new(),
             menu: None,
             limit: None,
             trends: Trends::default(),
@@ -108,6 +112,7 @@ impl CgroupView {
                     self.sort,
                     &self.folded,
                     self.only_active,
+                    &self.filter,
                 )
             }
             _ => vec![],

@@ -32,13 +32,14 @@ col:
   net_in: NET ↓
   net_out: NET ↑
 tree: Tree
-help_cgroups: " ?: help · j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · i: active · a/o: all/mine · s: sort · c: services · q: quit"
+help_cgroups: " ?: help · j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · /: filter · U: unit · L: limits · p: processes · i: active · a/o: all/mine · s: sort · c: services · q: quit"
 cgroup_loading: Loading cgroups…
 cgroup_error: "Could not read the cgroups: %{reason}"
 cgroup_empty: No cgroups.
 cgroup_summary: "%{total} cgroups"
 cgroup_active_only: active only
 cgroup_idle: "Nothing is active right now. Press i to show everything."
+cgroup_no_match: "Nothing matches the filter. Press / and Esc to clear it."
 cgroup_processes: "%{total} processes"
 cgroup_note:
   no_session: "Your session's systemd could not be read, so the tree stops at your user manager."
@@ -218,7 +219,7 @@ shortcuts:
     tab: Switch between the services and the processes
     cgroups: "The tree of cgroups (again: back to the services)"
     tree: Show the processes as a tree
-    filter: Filter the processes by text
+    filter: Filter the processes or the cgroups by text
     sort: Change what the list is sorted by
   menus:
     title: In menus and prompts

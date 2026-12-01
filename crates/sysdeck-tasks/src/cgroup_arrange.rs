@@ -8,8 +8,10 @@ use std::collections::{HashMap, HashSet};
 use sysdeck_core::{host::process::ProcessUsage, usage::UnitUsage};
 
 use crate::{
+    cgroup_filter,
     cgroup_procs::{is_placeable, order_processes},
     cgroups::{Item, Row},
+    procs::matches as process_matches,
     sort::{self, SortKey},
 };
 
@@ -40,10 +42,10 @@ pub fn arrange<'a>(
     key: SortKey,
     folded: &HashSet<String>,
 ) -> Vec<Row<'a>> {
-    arrange_with(units, processes, key, folded, false)
+    arrange_with(units, processes, key, folded, false, "")
 }
 
-/// Like [`arrange`], and with `only_active` leaves out whatever is doing nothing: a
+/// Like [`arrange`], with only what matches `filter` (when not empty), and with `only_active` leaves out whatever is doing nothing: a
 /// process under 0.1 % of a core, and a cgroup that neither uses CPU nor moves data over
 /// the disk or the network and has nothing active inside. The cgroups above an active
 /// one stay, however quiet they are, so that the tree still leads to it.
@@ -53,6 +55,7 @@ pub fn arrange_with<'a>(
     key: SortKey,
     folded: &HashSet<String>,
     only_active: bool,
+    filter: &str,
 ) -> Vec<Row<'a>> {
     let mut by_path: HashMap<&str, usize> = HashMap::new();
     for (at, unit) in units.iter().enumerate() {
@@ -85,6 +88,20 @@ pub fn arrange_with<'a>(
             Some(unit) => inside.entry(unit).or_default().push(usage),
             None => loose.push(usage),
         }
+    }
+    if !filter.is_empty() {
+        let needle = filter.to_lowercase();
+        let kept = cgroup_filter::kept(units, &inside, &parent_of, &needle);
+        roots.retain(|at| kept.shown[*at]);
+        children
+            .values_mut()
+            .for_each(|kids| kids.retain(|at| kept.shown[*at]));
+        for (at, own) in inside.iter_mut() {
+            if !kept.whole[*at] {
+                own.retain(|usage| process_matches(usage, &needle));
+            }
+        }
+        loose.retain(|usage| process_matches(usage, &needle));
     }
     if only_active {
         let active = active_units(units, &inside, &parent_of);
