@@ -10,6 +10,7 @@ use zbus::{Connection, MatchRule, MessageStream, ObjectPath, Proxy, fdo, message
 use crate::{
     agent::{self, Agent},
     model::Snapshot,
+    network::Network,
     parse,
 };
 
@@ -58,6 +59,20 @@ pub enum Command {
     CancelPairing {
         device: String,
     },
+    /// Starts or stops sharing this machine's connection with devices that connect over
+    /// Bluetooth.
+    Share {
+        adapter: String,
+        on: bool,
+    },
+    /// Connects to the network of a phone (or leaves it). `address` and `name` are the
+    /// phone's, which NetworkManager knows it by.
+    UseNetwork {
+        device: String,
+        address: String,
+        name: String,
+        on: bool,
+    },
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -81,7 +96,12 @@ impl Bluez {
     /// The adapter and its devices, read now.
     pub async fn snapshot(&self) -> Result<Snapshot, Failure> {
         let objects = self.managed_objects().await.map_err(|e| failure(&e))?;
-        Ok(parse::snapshot(&objects))
+        let mut snapshot = parse::snapshot(&objects);
+        if let Some(adapter) = snapshot.adapter.as_mut() {
+            // Sharing lives in NetworkManager; without it, nothing is being shared.
+            adapter.sharing = Network::new(&self.connection).sharing().await;
+        }
+        Ok(snapshot)
     }
 
     async fn managed_objects(&self) -> zbus::Result<parse::Objects> {
@@ -118,6 +138,13 @@ impl Bluez {
             Command::Forget { adapter, device } => self.forget(adapter, device).await,
             Command::Pair { device } => self.pair(device).await,
             Command::CancelPairing { device } => self.call(device, DEVICE, "CancelPairing").await,
+            Command::Share { adapter, on } => self.share(adapter, *on).await,
+            Command::UseNetwork {
+                device,
+                address,
+                name,
+                on,
+            } => self.use_network(device, address, name, *on).await,
         }
     }
 
@@ -248,8 +275,12 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod net;
+
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod network_flow_tests;
 #[cfg(test)]
 mod pairing_flow_tests;
 #[cfg(test)]

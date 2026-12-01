@@ -1,12 +1,14 @@
 _version: 1
 title: Bluetooth
-help: " j/k: elegir · Enter: conectar · P: emparejar · t: confiar · s: buscar · p: encender · x: olvidar · h: volver"
+help: " j/k: elegir · Enter: conectar · P: emparejar · t: confiar · n: red · S: compartir · s: buscar · p: encendido · x: olvidar · h: volver"
 keys_bluetooth: Bluetooth
 key_select: Elegir un dispositivo
 key_connect: Conectar el dispositivo, o desconectarlo si está conectado
 key_pair: Emparejar con el dispositivo (pregunta lo que el dispositivo pida, y confía en él al terminar)
 key_trust: Confiar en el dispositivo o dejar de hacerlo (uno de confianza puede conectarse solo)
 key_forget: Olvidar el dispositivo, tras preguntar
+key_share: Compartir la conexión de este equipo con dispositivos que se conectan por Bluetooth (o dejar de compartir)
+key_network: Usar la red del dispositivo (un móvil con anclaje de red), o dejarla
 key_scan: Empezar o dejar de buscar dispositivos
 key_power: Encender o apagar el Bluetooth
 loading: Buscando el Bluetooth...
@@ -47,3 +49,12 @@ pair_progress: "%{entered} de %{total} escritos"
 hint_yes_no: "y: sí · n: no"
 hint_input: "Enter: enviar · Esc: cancelar"
 hint_cancel: "Esc: cancelar el emparejamiento"
+sharing: Compartiendo la conexión
+col_network: Red
+network_offered: Ofrecida
+network_in_use: En uso
+no_network: Este dispositivo no ofrece una red. Empárejalo y activa en él el anclaje de red.
+confirm_share: "¿Compartir la conexión de este equipo con los dispositivos que se conecten por Bluetooth? Solo se conectan los de confianza. y: sí · otra tecla: cancelar"
+bridge_not_up: El puente para compartir no llegó a activarse.
+bad_address: Esa no es una dirección Bluetooth.
+no_network_device: NetworkManager no tiene un dispositivo Bluetooth para él (¿está emparejado y ofrece una red?).
