@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cell::RefCell, rc::Rc};
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
 use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
@@ -11,10 +11,14 @@ pub struct Log {
     pub started: usize,
     pub opened: usize,
     pub keys: Vec<(KeyCode, Focus)>,
+    /// Whole key events, modifiers included, as `handle_key_event` got them.
+    pub events: Vec<KeyEvent>,
     pub messages: Vec<u32>,
     pub draws: usize,
     /// What the panel answers to `captures_text`.
     pub capturing: bool,
+    /// What the panel answers, once, to `take_focus_release`.
+    pub release: bool,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -80,6 +84,15 @@ impl PanelView for Fake {
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         self.log.borrow_mut().keys.push((code, focus));
         one_job(self.id)
+    }
+
+    fn handle_key_event(&mut self, key: KeyEvent, _focus: Focus) -> Vec<Job> {
+        self.log.borrow_mut().events.push(key);
+        one_job(self.id)
+    }
+
+    fn take_focus_release(&mut self) -> bool {
+        std::mem::take(&mut self.log.borrow_mut().release)
     }
 
     fn apply(&mut self, message: Message) {

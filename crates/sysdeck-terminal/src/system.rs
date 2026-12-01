@@ -1,0 +1,150 @@
+//! The real pseudo-terminal. This is the only place of the crate that starts a process
+//! (see the PTY exception in AGENTS.md): the user's own login shell, or the program a
+//! test asks for, never through `sh -c`, and never with more privileges than sysdeck has.
+
+use std::{
+    io::{self, Write},
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+};
+
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+
+use crate::session::{Session, Size, Spawned, Spawner};
+
+const FALLBACK_SHELL: &str = "/bin/sh";
+
+/// Starts a program in a new pseudo-terminal.
+pub struct SystemSpawner {
+    program: PathBuf,
+    args: Vec<String>,
+}
+
+impl SystemSpawner {
+    /// The user's shell, from `$SHELL` if it names an executable file, else `/bin/sh`.
+    pub fn login_shell() -> Self {
+        let shell = std::env::var_os("SHELL").map(PathBuf::from);
+        Self::command(
+            shell
+                .filter(|p| is_executable(p))
+                .unwrap_or_else(|| FALLBACK_SHELL.into()),
+            [],
+        )
+    }
+
+    /// A given program with its arguments, started directly.
+    pub fn command(program: impl Into<PathBuf>, args: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            program: program.into(),
+            args: args.into_iter().collect(),
+        }
+    }
+}
+
+fn is_executable(path: &Path) -> bool {
+    path.is_absolute()
+        && std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+fn pty_size(size: Size) -> PtySize {
+    PtySize {
+        rows: size.rows,
+        cols: size.cols,
+        pixel_width: 0,
+        pixel_height: 0,
+    }
+}
+
+fn io_error(error: impl std::fmt::Display) -> io::Error {
+    io::Error::other(error.to_string())
+}
+
+impl Spawner for SystemSpawner {
+    fn spawn(&self, size: Size) -> io::Result<Spawned> {
+        let pair = native_pty_system()
+            .openpty(pty_size(size))
+            .map_err(io_error)?;
+        let mut command = CommandBuilder::new(&self.program);
+        command.args(&self.args);
+        command.env("TERM", "xterm-256color");
+        command.env("COLORTERM", "truecolor");
+        let child = pair.slave.spawn_command(command).map_err(io_error)?;
+        // The child holds the slave end now; ours must close so the reader sees EOF.
+        drop(pair.slave);
+        let output = pair.master.try_clone_reader().map_err(io_error)?;
+        let writer = pair.master.take_writer().map_err(io_error)?;
+        Ok(Spawned {
+            session: Box::new(SystemSession {
+                master: pair.master,
+                writer,
+                child,
+            }),
+            output,
+        })
+    }
+}
+
+struct SystemSession {
+    master: Box<dyn MasterPty + Send>,
+    writer: Box<dyn Write + Send>,
+    child: Box<dyn Child + Send + Sync>,
+}
+
+impl Session for SystemSession {
+    fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.writer.write_all(bytes)?;
+        self.writer.flush()
+    }
+
+    fn resize(&mut self, size: Size) -> io::Result<()> {
+        self.master.resize(pty_size(size)).map_err(io_error)
+    }
+}
+
+impl Drop for SystemSession {
+    /// Closing the panel ends its program, and reaps it so no zombie is left behind.
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+
+    use super::*;
+
+    fn run(program: &str, args: &[&str]) -> String {
+        let spawner = SystemSpawner::command(program, args.iter().map(|a| a.to_string()));
+        let mut spawned = spawner.spawn(Size::DEFAULT).unwrap();
+        let mut out = String::new();
+        let _ = spawned.output.read_to_string(&mut out);
+        out
+    }
+
+    #[test]
+    fn it_runs_the_program_in_a_pty_and_reads_its_output() {
+        assert_eq!(run("/bin/sh", &["-c", "printf hi"]), "hi");
+    }
+
+    #[test]
+    fn the_program_sees_a_terminal_and_the_size() {
+        let out = run("/bin/sh", &["-c", "[ -t 1 ] && stty size && echo $TERM"]);
+        assert_eq!(out.replace("\r\n", " ").trim(), "24 80 xterm-256color");
+    }
+
+    #[test]
+    fn a_program_that_cannot_start_is_an_error() {
+        let spawner = SystemSpawner::command("/nonexistent/shell", []);
+        assert!(spawner.spawn(Size::DEFAULT).is_err());
+    }
+
+    #[test]
+    fn only_an_absolute_executable_file_is_a_shell() {
+        assert!(is_executable(Path::new("/bin/sh")));
+        assert!(!is_executable(Path::new("sh")));
+        assert!(!is_executable(Path::new("/etc/passwd")));
+        assert!(!is_executable(Path::new("/tmp")));
+    }
+}
