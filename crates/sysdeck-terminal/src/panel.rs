@@ -24,6 +24,8 @@ pub struct Terminal {
     workspace: Workspace,
     leader_pressed: bool,
     release_focus: bool,
+    /// What the user asked to copy, until the shell takes it.
+    clipboard: Option<String>,
 }
 
 impl Terminal {
@@ -32,6 +34,7 @@ impl Terminal {
             workspace: Workspace::new(spawner),
             leader_pressed: false,
             release_focus: false,
+            clipboard: None,
         }
     }
 
@@ -51,6 +54,11 @@ impl Terminal {
             KeyCode::Char('|' | '\\') => return self.workspace.split(Direction::Columns),
             KeyCode::Char('o') => self.workspace.next_pane(),
             KeyCode::Char('x') => self.workspace.close_focused(),
+            KeyCode::Char('y') => {
+                if let Some(text) = self.workspace.take_selection() {
+                    self.clipboard = Some(text);
+                }
+            }
             _ => {}
         }
         vec![]
@@ -104,6 +112,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Shift+PgUp/PgDn", t!("key_scroll")),
                 Shortcut::new("Wheel", t!("key_wheel")),
                 Shortcut::new("Click", t!("key_click")),
+                Shortcut::new("Drag", t!("key_select")),
+                Shortcut::new("Ctrl+B y", t!("key_copy")),
             ],
         ),
         ShortcutGroup::new(
@@ -175,7 +185,9 @@ impl PanelView for Terminal {
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
         let (column, row) = (mouse.column, mouse.row);
         match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => self.workspace.focus_at(column, row),
+            MouseEventKind::Down(MouseButton::Left) => self.workspace.press_at(column, row),
+            MouseEventKind::Drag(MouseButton::Left) => self.workspace.drag_to(column, row),
+            MouseEventKind::Up(MouseButton::Left) => self.workspace.release(),
             MouseEventKind::ScrollUp => {
                 self.workspace.scroll_at(column, row, true, WHEEL_LINES);
             }
@@ -189,6 +201,10 @@ impl PanelView for Terminal {
 
     fn take_focus_release(&mut self) -> bool {
         std::mem::take(&mut self.release_focus)
+    }
+
+    fn take_clipboard(&mut self) -> Option<String> {
+        self.clipboard.take()
     }
 
     fn apply(&mut self, message: Message) {
@@ -210,5 +226,7 @@ mod layout_tests;
 mod mouse_tests;
 #[cfg(test)]
 mod navigation_tests;
+#[cfg(test)]
+mod selection_tests;
 #[cfg(test)]
 mod tests;

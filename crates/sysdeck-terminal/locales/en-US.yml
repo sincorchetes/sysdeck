@@ -1,6 +1,6 @@
 _version: 1
 title: Terminal
-help_live: " Ctrl+B then: h/j/k/l pane · c tab · n/p switch · - | split · x close · Esc leave"
+help_live: " Ctrl+B then: h/j/k/l pane · c tab · n/p switch · - | split · x close · y copy · Esc leave"
 ended: "The program ended. Press Enter to start it again."
 failed: "The program could not be started: %{error}. Press Enter to try again."
 keys_terminal: Terminal
@@ -11,6 +11,8 @@ key_literal: Send a literal Ctrl+B to the program
 key_scroll: Scroll through the history
 key_wheel: Scroll the history of the pane under the pointer
 key_click: Give the focus to the pane under the pointer
+key_select: Select text with the mouse (it clears when the program prints or you type)
+key_copy: Copy the selection to the clipboard
 key_new_tab: New tab
 key_switch_tab: Next and previous tab
 key_split_rows: Split the pane, one above the other

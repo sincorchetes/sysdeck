@@ -10,6 +10,7 @@ use crate::{
     layout::PaneId,
     pump::{self, Kind},
     screen::Screen,
+    selection::{Cell, Selection},
     session::{Session, Size, Spawner},
 };
 
@@ -28,6 +29,7 @@ enum State {
 struct Live {
     session: Box<dyn Session>,
     screen: Screen,
+    selection: Option<Selection>,
 }
 
 pub struct Pane {
@@ -36,6 +38,18 @@ pub struct Pane {
     generation: u64,
     /// Size of the area last drawn, so a restart opens at the size it will have.
     size: Size,
+    /// The area last drawn, to tell which cell of the screen the mouse is on.
+    area: Rect,
+}
+
+/// The cell of a screen of `size` drawn at `area` that is under the mouse. What is
+/// outside the area counts as the nearest edge, so a drag that leaves the pane keeps
+/// selecting up to its border.
+fn cell_at(area: Rect, size: Size, column: u16, row: u16) -> Cell {
+    Cell {
+        row: row.saturating_sub(area.y).min(size.rows - 1),
+        col: column.saturating_sub(area.x).min(size.cols - 1),
+    }
 }
 
 impl Pane {
@@ -44,6 +58,7 @@ impl Pane {
             state: State::Idle,
             generation: 0,
             size: Size::DEFAULT,
+            area: Rect::default(),
         }
     }
 
@@ -59,6 +74,7 @@ impl Pane {
                 self.state = State::Live(Box::new(Live {
                     session: spawned.session,
                     screen: Screen::new(self.size),
+                    selection: None,
                 }));
                 vec![pump::job(spawned.output, id, self.generation)]
             }
@@ -76,7 +92,10 @@ impl Pane {
             return false;
         }
         match (kind, &mut self.state) {
-            (Kind::Output(bytes), State::Live(live)) => live.screen.feed(&bytes),
+            (Kind::Output(bytes), State::Live(live)) => {
+                live.selection = None;
+                live.screen.feed(&bytes);
+            }
             (Kind::Ended, State::Live(_)) => {
                 self.state = State::Ended;
                 return true;
@@ -88,6 +107,7 @@ impl Pane {
 
     pub fn send(&mut self, bytes: &[u8]) {
         if let State::Live(live) = &mut self.state {
+            live.selection = None;
             live.screen.follow();
             // A failed write means the program is gone; the reader reports that.
             let _ = live.session.write_all(bytes);
@@ -122,12 +142,14 @@ impl Pane {
             KeyCode::PageDown => live.screen.scroll_forward(page),
             _ => return false,
         }
+        live.selection = None;
         true
     }
 
     /// Moves through the history by `lines`, towards older output when `up`.
     pub fn scroll_by(&mut self, up: bool, lines: usize) {
         if let State::Live(live) = &mut self.state {
+            live.selection = None;
             if up {
                 live.screen.scroll_back(lines);
             } else {
@@ -136,16 +158,54 @@ impl Pane {
         }
     }
 
+    /// The mouse went down: a new selection starts there and the old one is gone.
+    pub fn begin_selection(&mut self, column: u16, row: u16) {
+        let area = self.area;
+        if let State::Live(live) = &mut self.state {
+            let at = cell_at(area, live.screen.size(), column, row);
+            live.selection = Some(Selection::start(at));
+        }
+    }
+
+    /// The mouse moved with the button down.
+    pub fn extend_selection(&mut self, column: u16, row: u16) {
+        let area = self.area;
+        if let State::Live(live) = &mut self.state
+            && let Some(selection) = &mut live.selection
+        {
+            selection.extend(cell_at(area, live.screen.size(), column, row));
+        }
+    }
+
+    pub fn clear_selection(&mut self) {
+        if let State::Live(live) = &mut self.state {
+            live.selection = None;
+        }
+    }
+
+    /// What is selected, as text.
+    pub fn selected_text(&self) -> Option<String> {
+        let State::Live(live) = &self.state else {
+            return None;
+        };
+        live.selection.as_ref()?.text(live.screen.view())
+    }
+
     pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
         self.size = Size::clamped(area.height, area.width);
+        self.area = area;
         match &mut self.state {
             State::Live(live) => {
                 if live.screen.size() != self.size {
                     // A refused resize means the program is gone; the reader says so.
                     let _ = live.session.resize(self.size);
                     live.screen.resize(self.size);
+                    live.selection = None;
                 }
                 draw::render(live.screen.view(), frame.buffer_mut(), area);
+                if let Some(selection) = &live.selection {
+                    selection.paint(frame.buffer_mut(), area, live.screen.size());
+                }
             }
             State::Idle => {}
             State::Ended => frame.render_widget(Paragraph::new(t!("ended")), area),

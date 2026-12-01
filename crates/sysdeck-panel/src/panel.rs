@@ -91,6 +91,12 @@ pub trait PanelView {
         vec![]
     }
 
+    /// Text the user asked the panel to copy, which the shell puts on the host terminal's
+    /// clipboard. Reading it clears it. Only what the user asked for comes this way.
+    fn take_clipboard(&mut self) -> Option<String> {
+        None
+    }
+
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 
@@ -179,6 +185,7 @@ mod tests {
         assert!(!bare.captures_text());
         assert!(!bare.take_focus_release());
         assert!(!bare.wants_mouse());
+        assert_eq!(bare.take_clipboard(), None);
         let click = MouseEvent {
             kind: crossterm::event::MouseEventKind::Moved,
             column: 0,

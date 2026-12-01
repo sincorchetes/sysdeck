@@ -6,7 +6,7 @@ use std::cmp::Reverse;
 use ratatui::layout::{Position, Rect};
 
 use super::Workspace;
-use crate::layout::PaneId;
+use crate::{layout::PaneId, pane::Pane};
 
 /// Where to look from the focused pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,13 +71,43 @@ impl Workspace {
             .map(|(id, _)| *id)
     }
 
-    /// Gives the focus to the pane under the mouse, if there is one.
-    pub fn focus_at(&mut self, column: u16, row: u16) {
-        if let Some(id) = self.pane_at(column, row)
-            && let Some(tab) = self.tabs.get_mut(self.active)
-        {
+    /// The mouse button went down: the pane under it takes the focus and starts a
+    /// selection, and no other pane keeps one.
+    pub fn press_at(&mut self, column: u16, row: u16) {
+        self.dragging = self.pane_at(column, row);
+        self.panes.values_mut().for_each(Pane::clear_selection);
+        let Some(id) = self.dragging else {
+            return;
+        };
+        if let Some(tab) = self.tabs.get_mut(self.active) {
             tab.focused = id;
         }
+        if let Some(pane) = self.panes.get_mut(&id) {
+            pane.begin_selection(column, row);
+        }
+    }
+
+    /// The mouse moved with the button down: the selection grows to the pointer, even
+    /// when it has left the pane.
+    pub fn drag_to(&mut self, column: u16, row: u16) {
+        if let Some(id) = self.dragging
+            && let Some(pane) = self.panes.get_mut(&id)
+        {
+            pane.extend_selection(column, row);
+        }
+    }
+
+    /// The mouse button came up; what was selected stays selected.
+    pub fn release(&mut self) {
+        self.dragging = None;
+    }
+
+    /// What is selected in the focused pane, which is then no longer selected.
+    pub fn take_selection(&mut self) -> Option<String> {
+        let pane = self.focused_pane()?;
+        let text = pane.selected_text()?;
+        pane.clear_selection();
+        Some(text)
     }
 
     /// Moves the history of the pane under the mouse, whether it has the focus or not.
