@@ -11,7 +11,7 @@ use zbus::{
 };
 
 use crate::{
-    model::{Interface, Network, Snapshot},
+    model::{Interface, Network, Secret, Security, Snapshot},
     parse::{self, MAX_ACCESS_POINTS, MAX_INTERFACES, Properties},
 };
 
@@ -36,6 +36,18 @@ pub enum Command {
     Scan { interface: String },
     /// Leaves the network the interface is connected to.
     Disconnect { interface: String },
+    /// Connects with a profile NetworkManager already has, so no password is needed.
+    Connect { interface: String, profile: String },
+    /// Connects to a network that has no profile yet, saving one. `password` is `None`
+    /// only for an open network.
+    Join {
+        interface: String,
+        access_point: String,
+        security: Security,
+        password: Option<Secret>,
+    },
+    /// Deletes a saved profile.
+    Forget { profile: String },
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -64,13 +76,19 @@ impl NetworkManager {
     async fn read(&self) -> zbus::Result<Snapshot> {
         let radio = self.all(ROOT, MANAGER).await?;
         let Some(interface) = self.first_interface().await? else {
-            return Ok(parse::snapshot(&radio, None, vec![]));
+            return Ok(parse::snapshot(&radio, None, vec![], &HashMap::new()));
         };
         let wireless = self.all(&interface.path, WIRELESS).await?;
         let active = parse::active_access_point(&wireless);
         let paths = parse::paths(&wireless, "AccessPoints", MAX_ACCESS_POINTS);
         let networks = self.networks(&paths, &active).await;
-        Ok(parse::snapshot(&radio, Some(interface), networks))
+        let profiles = self.profiles().await;
+        Ok(parse::snapshot(
+            &radio,
+            Some(interface),
+            networks,
+            &profiles,
+        ))
     }
 
     async fn first_interface(&self) -> zbus::Result<Option<Interface>> {
@@ -129,6 +147,18 @@ impl NetworkManager {
             Command::Disconnect { interface } => {
                 self.call(interface, DEVICE, "Disconnect", None).await
             }
+            Command::Connect { interface, profile } => self.activate(interface, profile).await,
+            Command::Join {
+                interface,
+                access_point,
+                security,
+                password,
+            } => {
+                let password = password.as_ref();
+                self.join(interface, access_point, *security, password)
+                    .await
+            }
+            Command::Forget { profile } => self.forget(profile).await,
         }
     }
 
@@ -195,6 +225,11 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod connect;
+mod profiles;
+
+#[cfg(test)]
+mod connect_tests;
 #[cfg(test)]
 mod flow_tests;
 #[cfg(test)]

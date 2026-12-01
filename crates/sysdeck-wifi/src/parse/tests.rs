@@ -148,8 +148,45 @@ fn the_snapshot_carries_the_radio_the_interface_and_the_arranged_networks() {
     ]);
     let weak = network("/ap/1", &access_point(b"a", 10, (0, 0, 0)), "").unwrap();
     let strong = network("/ap/2", &access_point(b"b", 80, (0, 0, 0)), "").unwrap();
-    let got = snapshot(&radio, None, vec![weak, strong]);
+    let got = snapshot(&radio, None, vec![weak, strong], &HashMap::new());
     assert!(got.enabled && got.hardware_enabled);
     assert_eq!(got.interface, None);
     assert_eq!(got.networks[0].ssid, "b");
+}
+
+#[test]
+fn a_network_with_a_saved_profile_carries_its_path() {
+    let net = |ssid: &str| network("/ap/1", &access_point(ssid.as_bytes(), 50, (0, 0, 0)), "");
+    let profiles = HashMap::from([("home".to_owned(), "/p/1".to_owned())]);
+    let got = snapshot(
+        &props(vec![]),
+        None,
+        vec![net("home").unwrap(), net("other").unwrap()],
+        &profiles,
+    );
+    let saved: Vec<_> = got.networks.iter().map(|n| n.saved.as_deref()).collect();
+    assert_eq!(saved, [Some("/p/1"), None]);
+}
+
+fn settings(kind: &str, ssid: &[u8]) -> Settings {
+    HashMap::from([
+        ("connection".to_owned(), props(vec![("type", value(kind))])),
+        (
+            "802-11-wireless".to_owned(),
+            props(vec![("ssid", value(ssid.to_vec()))]),
+        ),
+    ])
+}
+
+#[test]
+fn a_wifi_profile_is_known_by_its_name_and_path() {
+    let found = profile("/p/1", &settings("802-11-wireless", b"home"));
+    assert_eq!(found, Some(("home".to_owned(), "/p/1".to_owned())));
+}
+
+#[test]
+fn a_profile_that_is_not_wifi_or_has_no_name_is_left_out() {
+    assert_eq!(profile("/p/1", &settings("802-3-ethernet", b"home")), None);
+    assert_eq!(profile("/p/1", &settings("802-11-wireless", b"")), None);
+    assert_eq!(profile("/p/1", &Settings::new()), None);
 }

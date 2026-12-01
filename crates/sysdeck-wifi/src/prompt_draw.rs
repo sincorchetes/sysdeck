@@ -1,0 +1,66 @@
+//! The box over the panel where the user types the password of a network.
+
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Modifier, Style},
+    text::Line,
+    widgets::{Block, Clear, Paragraph},
+};
+use rust_i18n::t;
+use sysdeck_panel::palette;
+
+use crate::prompt::Prompt;
+
+const WIDTH: u16 = 58;
+const HEIGHT: u16 = 7;
+
+pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
+    let width = WIDTH.min(area.width);
+    let height = HEIGHT.min(area.height);
+    let rect = Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    let title = format!(" {} ", t!("join_title", name = prompt.network));
+    let block = Block::bordered()
+        .title(title)
+        .border_style(Style::new().fg(palette::ACCENT));
+    frame.render_widget(Clear, rect);
+    frame.render_widget(Paragraph::new(body(prompt)).block(block), rect);
+}
+
+fn body(prompt: &Prompt) -> Vec<Line<'static>> {
+    let hidden = "*".repeat(prompt.typed_len());
+    let refusal = if prompt.refused {
+        Line::styled(
+            format!(" {}", t!("password_refused")),
+            Style::new().fg(palette::BAD),
+        )
+    } else {
+        Line::raw("")
+    };
+    vec![
+        Line::styled(
+            format!(" {}", t!("password_ask")),
+            Style::new().fg(palette::TEXT),
+        ),
+        Line::raw(""),
+        Line::styled(
+            format!("  > {hidden}_"),
+            Style::new()
+                .fg(palette::ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ),
+        refusal,
+        Line::styled(
+            format!(" {}", t!("hint_input")),
+            Style::new().fg(palette::MUTED),
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests;

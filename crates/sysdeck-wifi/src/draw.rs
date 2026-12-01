@@ -18,6 +18,7 @@ use crate::{
 
 const NAME: usize = 34;
 const SECURITY: usize = 13;
+const SAVED: usize = 8;
 const SIGNAL: usize = 14;
 const BAR_CELLS: u8 = 5;
 
@@ -53,10 +54,25 @@ fn show(panel: &mut WifiPanel, frame: &mut Frame, area: Rect) {
         .scroll
         .reveal(panel.cursor(), usize::from(list.height));
     panel.scroll.show(frame, list, lines);
-    if let Some(notice) = &panel.notice {
-        let line = Line::styled(format!(" {notice}"), Style::new().fg(palette::BAD));
+    if let Some(line) = footer(panel) {
         frame.render_widget(Paragraph::new(line), foot);
     }
+}
+
+/// The question of whether to forget a network, or why the last command did not work.
+fn footer(panel: &WifiPanel) -> Option<Line<'static>> {
+    if let Some(name) = &panel.forgetting {
+        let question = t!("confirm_forget", name = name);
+        return Some(Line::styled(
+            format!(" {question}"),
+            Style::new().fg(palette::WARN),
+        ));
+    }
+    let notice = panel.notice.as_ref()?;
+    Some(Line::styled(
+        format!(" {notice}"),
+        Style::new().fg(palette::BAD),
+    ))
 }
 
 /// The interface and what it is doing, whether the radio is on, and the column titles.
@@ -99,9 +115,10 @@ fn state(interface: &Interface) -> String {
 
 fn titles() -> Line<'static> {
     let text = format!(
-        "    {}{}{}{}",
+        "    {}{}{}{}{}",
         fit(&t!("col_name"), NAME),
         fit(&t!("col_security"), SECURITY),
+        fit(&t!("col_saved"), SAVED),
         fit(&t!("col_signal"), SIGNAL),
         t!("col_band"),
     );
@@ -140,6 +157,7 @@ fn row(network: &Network, under_cursor: bool) -> Line<'static> {
         Span::raw(format!("{marker}{dot} ")),
         Span::styled(fit(&network.ssid, NAME), Style::new().fg(name_color)),
         Span::raw(fit(&security(network.security), SECURITY)),
+        Span::raw(fit(&saved(network), SAVED)),
         Span::styled(
             fit(&signal(network.strength), SIGNAL),
             Style::new().fg(signal_color(network.strength)),
@@ -150,6 +168,14 @@ fn row(network: &Network, under_cursor: bool) -> Line<'static> {
         line.style(Style::new().bg(palette::SURFACE))
     } else {
         line
+    }
+}
+
+fn saved(network: &Network) -> String {
+    if network.saved.is_some() {
+        t!("saved_yes").into_owned()
+    } else {
+        t!("saved_no").into_owned()
     }
 }
 

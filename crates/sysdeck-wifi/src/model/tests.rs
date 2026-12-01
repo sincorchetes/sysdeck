@@ -8,11 +8,37 @@ fn network(ssid: &str, strength: u8, active: bool) -> Network {
         security: Security::Wpa2,
         frequency_mhz: 2412,
         active,
+        saved: None,
     }
 }
 
 fn names(networks: &[Network]) -> Vec<&str> {
     networks.iter().map(|n| n.ssid.as_str()).collect()
+}
+
+#[test]
+fn a_passphrase_is_eight_to_sixty_three_characters_or_a_sixty_four_digit_key() {
+    assert!(!valid_passphrase("1234567"));
+    assert!(valid_passphrase("12345678"));
+    assert!(valid_passphrase(&"a b".repeat(21)));
+    assert!(!valid_passphrase(&"x".repeat(64)), "64 must be hexadecimal");
+    assert!(valid_passphrase(&"aF09".repeat(16)));
+    assert!(!valid_passphrase(&"x".repeat(65)));
+    assert!(!valid_passphrase(""));
+}
+
+#[test]
+fn a_passphrase_with_control_or_non_ascii_characters_is_refused() {
+    assert!(!valid_passphrase("password\n"));
+    assert!(!valid_passphrase("contrase\u{f1}a1"));
+}
+
+#[test]
+fn a_secret_only_exists_for_a_valid_passphrase_and_is_never_printed() {
+    assert_eq!(Secret::new("short"), None);
+    let secret = Secret::new("hunter2hunter2").unwrap();
+    assert_eq!(secret.expose(), "hunter2hunter2");
+    assert!(!format!("{secret:?}").contains("hunter2"));
 }
 
 #[test]

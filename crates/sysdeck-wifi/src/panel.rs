@@ -13,7 +13,11 @@ use crate::{
     job::{self, Message},
     model::{Interface, LinkState, Network, Snapshot},
     nm::{Command, Failure},
+    prompt::Prompt,
+    prompt_draw,
 };
+
+mod actions;
 
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
@@ -28,6 +32,10 @@ pub struct WifiPanel {
     pub(crate) pending: usize,
     /// Why the last command did not work.
     pub(crate) notice: Option<String>,
+    /// The network waiting for a yes to be forgotten, by name.
+    pub(crate) forgetting: Option<String>,
+    /// The password being typed to join a network.
+    pub(crate) prompt: Option<Prompt>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -48,6 +56,8 @@ impl WifiPanel {
             selected: None,
             pending: 0,
             notice: None,
+            forgetting: None,
+            prompt: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -148,6 +158,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         t!("keys_wifi"),
         vec![
             Shortcut::new("j/k", t!("key_select")),
+            Shortcut::new("Enter/c", t!("key_connect")),
+            Shortcut::new("x", t!("key_forget")),
             Shortcut::new("s", t!("key_scan")),
             Shortcut::new("d", t!("key_disconnect")),
             Shortcut::new("p", t!("key_power")),
@@ -185,14 +197,32 @@ impl PanelView for WifiPanel {
         vec![job::job(commands)]
     }
 
+    /// While the password is typed, or a network waits for a yes to be forgotten, every
+    /// key is an answer.
+    fn captures_text(&self) -> bool {
+        self.prompt.is_some() || self.forgetting.is_some()
+    }
+
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.prompt.is_some() {
+            self.answer_prompt(code);
+            return vec![];
+        }
+        if let Some(name) = self.forgetting.take() {
+            if code == KeyCode::Char('y') {
+                self.forget(&name);
+            }
             return vec![];
         }
         self.notice = None;
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
+            KeyCode::Enter | KeyCode::Char('c') => self.connect_selected(),
+            KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('s') => self.scan(),
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('p') => self.toggle_radio(),
@@ -214,8 +244,13 @@ impl PanelView for WifiPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(prompt) = &self.prompt {
+            prompt_draw::draw(prompt, frame, area);
+        }
     }
 }
 
+#[cfg(test)]
+mod connect_tests;
 #[cfg(test)]
 pub(crate) mod tests;

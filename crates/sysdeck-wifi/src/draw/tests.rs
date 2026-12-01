@@ -100,7 +100,7 @@ fn the_columns_are_titled_in_order_above_the_networks() {
     let buffer = render(&mut panel, 100, 8);
     let (name, title_row) = find(&buffer, "Network");
     let mut at = name;
-    for title in ["Security", "Signal", "Band"] {
+    for title in ["Security", "Saved", "Signal", "Band"] {
         let (x, y) = find(&buffer, title);
         assert_eq!(y, title_row, "{title} is on the same line");
         assert!(x > at, "{title} comes after the one before");
@@ -177,6 +177,54 @@ fn a_failed_command_is_shown_below_and_pending_work_in_the_header() {
     let text = screen(&mut panel, 80, 8);
     assert!(text.contains("Scanning not allowed"));
     assert!(text.contains("Working"));
+}
+
+#[test]
+fn a_network_with_a_profile_is_marked_as_saved() {
+    let mut saved = network("home", 80, true);
+    saved.saved = Some("/p/1".into());
+    let mut panel = ready(snapshot(true, LinkState::Connected, vec![saved]));
+    let text = screen(&mut panel, 100, 8);
+    let row = text.lines().find(|l| l.contains("home")).unwrap();
+    assert!(row.contains("yes"));
+    let mut other = ready(snapshot(
+        true,
+        LinkState::Connected,
+        vec![network("cafe", 80, false)],
+    ));
+    let text = screen(&mut other, 100, 8);
+    assert!(
+        text.lines()
+            .find(|l| l.contains("cafe"))
+            .unwrap()
+            .contains("no")
+    );
+}
+
+#[test]
+fn forgetting_asks_in_yellow_below_the_list() {
+    let mut panel = two_networks();
+    panel.forgetting = Some("home".into());
+    panel.notice = Some("ignored while asking".into());
+    let buffer = render(&mut panel, 80, 8);
+    let (x, y) = find(&buffer, "Forget home?");
+    assert_eq!((y, buffer[(x, y)].fg), (7, palette::WARN));
+    assert!(!rows(&buffer).join("\n").contains("ignored"));
+}
+
+#[test]
+fn the_password_box_is_drawn_over_the_panel_through_the_trait() {
+    use sysdeck_panel::PanelView;
+    let mut panel = two_networks();
+    panel.handle_key(KeyCode::Char('j'), Focus::Work);
+    panel.handle_key(KeyCode::Enter, Focus::Work);
+    let mut terminal = Terminal::new(TestBackend::new(100, 14)).unwrap();
+    terminal
+        .draw(|f| PanelView::draw(&mut panel, f, f.area()))
+        .unwrap();
+    let buffer = terminal.backend().buffer();
+    let text = rows(buffer).join("\n");
+    assert!(text.contains("Join cafe") && text.contains("Password"));
 }
 
 #[test]
