@@ -4,7 +4,7 @@ use std::{borrow::Cow, cell::RefCell, rc::Rc};
 
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
-use sysdeck_panel::{Focus, Job, Message, PanelView};
+use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
 #[derive(Debug, Default)]
 pub struct Log {
@@ -53,6 +53,14 @@ impl PanelView for Fake {
 
     fn help(&self) -> Cow<'static, str> {
         Cow::Borrowed("fake help")
+    }
+
+    /// One group, titled with the panel's id, so a test can tell whose keys are listed.
+    fn shortcuts(&self) -> Vec<ShortcutGroup> {
+        vec![ShortcutGroup::new(
+            format!("keys of {}", self.id),
+            vec![Shortcut::new("x", format!("does x in {}", self.id))],
+        )]
     }
 
     fn on_start(&mut self) -> Vec<Job> {

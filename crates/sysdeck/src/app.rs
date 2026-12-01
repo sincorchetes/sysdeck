@@ -3,9 +3,9 @@
 
 use crossterm::event::KeyCode;
 use sysdeck_auth::Ask;
-use sysdeck_panel::{Focus, Job, PanelView, Update};
+use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 
-use crate::{prompt::Prompt, registry};
+use crate::{help, help::HelpModal, prompt::Prompt, registry};
 
 pub struct App {
     panels: Vec<Box<dyn PanelView>>,
@@ -15,6 +15,8 @@ pub struct App {
     opened: Vec<bool>,
     /// The password prompt of the polkit agent, over everything while it is on screen.
     prompt: Prompt,
+    /// The list of keys, opened with `?` over the screen.
+    help: HelpModal,
     pub should_quit: bool,
 }
 
@@ -34,6 +36,7 @@ impl App {
         Self {
             opened: vec![false; panels.len()],
             prompt: Prompt::default(),
+            help: HelpModal::default(),
             panels,
             selected: 0,
             focus: Focus::Sidebar,
@@ -99,19 +102,44 @@ impl App {
         self.prompt.apply(ask);
     }
 
-    /// Applies a key press. While the password prompt is on screen it takes every key.
-    /// Otherwise the shell takes quitting, moving between the sidebar and the
-    /// work area, and choosing a panel; any other key goes to the selected panel. A
-    /// panel that is taking typed text gets every key while it has the focus.
+    /// The help modal, for the screen to draw.
+    pub fn help_modal_mut(&mut self) -> &mut HelpModal {
+        &mut self.help
+    }
+
+    /// What the help modal lists: the title of the selected panel, its keys and the
+    /// shell's.
+    pub fn help_content(&self) -> (String, Vec<ShortcutGroup>) {
+        let Some(panel) = self.panels.get(self.selected) else {
+            return (String::new(), help::groups("", vec![]));
+        };
+        let title = panel.title().into_owned();
+        let groups = help::groups(&title, panel.shortcuts());
+        (title, groups)
+    }
+
+    /// Applies a key press. While the password prompt is on screen it takes every key,
+    /// and while the help modal is, it takes them next. Otherwise the shell takes `?`,
+    /// quitting, moving between the sidebar and the work area, and choosing a panel; any
+    /// other key goes to the selected panel. A panel that is taking typed text gets every
+    /// key while it has the focus, `?` included: there it is text.
     /// Returns the work to start.
     pub fn handle_key(&mut self, code: KeyCode) -> Vec<Job> {
         if self.prompt.handle_key(code) {
+            return vec![];
+        }
+        if self.help.is_open() {
+            self.help.handle_key(code);
             return vec![];
         }
         if self.focus == Focus::Work
             && let Some(panel) = self.selected_panel_mut().filter(|p| p.captures_text())
         {
             return panel.handle_key(code, Focus::Work);
+        }
+        if code == KeyCode::Char('?') {
+            self.help.open();
+            return vec![];
         }
         match (self.focus, code) {
             (_, KeyCode::Char('q')) | (Focus::Sidebar, KeyCode::Esc) => self.quit(),
@@ -153,5 +181,7 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod help_tests;
 #[cfg(test)]
 mod tests;

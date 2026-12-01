@@ -1,6 +1,6 @@
 _version: 1
 title: Tareas
-help: " j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · N: prioridad · a: todos los procesos · o: solo los míos · t: árbol · c: cgroups · /: filtrar · s: ordenar · h: volver · q: salir"
+help: " ?: ayuda · j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · N: prioridad · a: todos los procesos · o: solo los míos · t: árbol · c: cgroups · /: filtrar · s: ordenar · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -29,7 +29,7 @@ col:
   read: LECTURA
   write: ESCRITURA
 tree: Árbol
-help_cgroups: " j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · a/o: todos/míos · s: ordenar · c: servicios · h: volver · q: salir"
+help_cgroups: " ?: ayuda · j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · a/o: todos/míos · s: ordenar · c: servicios · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
@@ -180,3 +180,40 @@ pressure:
   memory: mem
   io: io
   hint: "bloqueado: alguna (todas)"
+shortcuts:
+  services:
+    title: Servicios
+    scroll: Desplazar la lista
+  processes:
+    title: Procesos
+    move: Mover la selección
+    details: Detalle del proceso, con su historial
+    signal: Enviar una señal al proceso
+    priority: Cambiar la prioridad (nice) del proceso
+    all: Mostrar todos los procesos (pide la contraseña)
+    mine: Mostrar solo mis procesos
+  cgroups:
+    title: Árbol de cgroups
+    move: Mover la selección
+    enter: Plegar un cgroup, o abrir el detalle de un proceso
+    fold: Plegar o desplegar un cgroup
+    unit: "Actuar sobre la unidad: reiniciar, recargar, parar, congelar, reanudar, matar"
+    limit: "Limitar la unidad: CPU, disco, memoria, tareas (hasta el próximo reinicio)"
+    signal: Enviar una señal al proceso seleccionado
+    priority: Cambiar la prioridad del proceso seleccionado
+    processes: Mostrar u ocultar los procesos del árbol
+    all: Mostrar todos los procesos (pide la contraseña)
+    mine: Mostrar solo mis procesos
+  views:
+    title: Cambiar de vista
+    tab: Alternar entre servicios y procesos
+    cgroups: "El árbol de cgroups (otra vez: vuelve a servicios)"
+    tree: Mostrar los procesos como árbol
+    filter: Filtrar los procesos por texto
+    sort: Cambiar el criterio de orden
+  menus:
+    title: En menús y avisos
+    move: Mover
+    choose: Elegir
+    confirm: Confirmar
+    back: Volver, o cancelar

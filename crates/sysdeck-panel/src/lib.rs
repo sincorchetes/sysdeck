@@ -13,6 +13,7 @@ pub mod palette;
 mod panel;
 mod placeholder;
 mod scroll;
+mod shortcuts;
 
 pub use format::{human_bytes, human_duration};
 pub use job::{Job, Message, Outbox, Update};
@@ -20,3 +21,4 @@ pub use load::Load;
 pub use panel::{Focus, PanelView};
 pub use placeholder::Placeholder;
 pub use scroll::{PAGE, Scroll};
+pub use shortcuts::{Shortcut, ShortcutGroup};

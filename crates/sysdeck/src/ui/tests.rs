@@ -111,3 +111,40 @@ fn the_catalogs_have_the_same_keys() {
         include_str!("../../locales/es-ES.yml"),
     );
 }
+
+#[test]
+fn the_help_modal_is_drawn_over_the_screen_and_the_line_at_the_bottom_stays() {
+    let mut app = three();
+    app.handle_key(KeyCode::Enter); // the work area, so its help line is the one shown
+    app.handle_key(KeyCode::Char('?'));
+
+    let out = render_sized(&mut app, 100, 24);
+
+    assert!(out.contains("Help · a"), "{out}");
+    assert!(
+        out.contains("keys of a") && out.contains("does x in a"),
+        "{out}"
+    );
+    assert!(out.contains("Everywhere"), "{out}");
+    assert!(out.contains("Esc/?: close"), "{out}");
+    assert!(
+        out.contains("fake help"),
+        "the line at the bottom is still there: {out}"
+    );
+}
+
+#[test]
+fn closed_it_is_not_there() {
+    let mut app = three();
+
+    let out = render_sized(&mut app, 100, 24);
+
+    assert!(!out.contains("Help ·"), "{out}");
+}
+
+#[test]
+fn the_sidebar_line_tells_where_the_help_is() {
+    let out = render_sized(&mut three(), 100, 12);
+
+    assert!(out.contains("?: help"), "{out}");
+}

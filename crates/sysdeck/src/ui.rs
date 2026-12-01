@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, palette};
 
-use crate::{app::App, prompt_draw};
+use crate::{app::App, help_draw, prompt_draw};
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(
@@ -25,6 +25,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_sidebar(frame, side, app, !work_focused);
     draw_work_area(frame, work, app, work_focused);
     draw_help(frame, work, app, work_focused);
+    if app.help_modal_mut().is_open() {
+        let (title, groups) = app.help_content();
+        help_draw::draw(frame, &title, &groups, app.help_modal_mut());
+    }
     prompt_draw::draw(frame, app.prompt());
 }
 
