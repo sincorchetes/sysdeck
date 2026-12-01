@@ -5,17 +5,18 @@ use sysdeck_panel::{Focus, PanelView};
 use super::*;
 use crate::model::Snapshot;
 
-fn adapter(powered: bool, discovering: bool) -> Adapter {
+pub(super) fn adapter(powered: bool, discovering: bool) -> Adapter {
     Adapter {
         path: "/org/bluez/hci0".into(),
         alias: "laptop".into(),
         address: "00:11:22:33:44:55".into(),
         powered,
         discovering,
+        sharing: false,
     }
 }
 
-fn device(name: &str, paired: bool, connected: bool) -> Device {
+pub(super) fn device(name: &str, paired: bool, connected: bool) -> Device {
     Device {
         path: format!("/org/bluez/hci0/dev_{name}"),
         address: "AA:BB:CC:DD:EE:FF".into(),
@@ -25,10 +26,11 @@ fn device(name: &str, paired: bool, connected: bool) -> Device {
         trusted: false,
         rssi: None,
         battery: None,
+        network: None,
     }
 }
 
-fn panel_with(powered: bool, discovering: bool, devices: Vec<Device>) -> BluetoothPanel {
+pub(super) fn panel_with(powered: bool, discovering: bool, devices: Vec<Device>) -> BluetoothPanel {
     let mut panel = BluetoothPanel::new();
     panel.status = Load::Ready(Snapshot {
         adapter: Some(adapter(powered, discovering)),
@@ -37,7 +39,7 @@ fn panel_with(powered: bool, discovering: bool, devices: Vec<Device>) -> Bluetoo
     panel
 }
 
-fn render(panel: &mut BluetoothPanel, width: u16, height: u16) -> Buffer {
+pub(super) fn render(panel: &mut BluetoothPanel, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|f| draw(panel, f, f.area())).unwrap();
     terminal.backend().buffer().clone()
@@ -53,12 +55,12 @@ fn rows(buffer: &Buffer) -> Vec<String> {
         .collect()
 }
 
-fn screen(panel: &mut BluetoothPanel, width: u16, height: u16) -> String {
+pub(super) fn screen(panel: &mut BluetoothPanel, width: u16, height: u16) -> String {
     rows(&render(panel, width, height)).join("\n")
 }
 
 /// Where `needle` starts on the screen, as column and row.
-fn find(buffer: &Buffer, needle: &str) -> (u16, u16) {
+pub(super) fn find(buffer: &Buffer, needle: &str) -> (u16, u16) {
     for (y, row) in rows(buffer).iter().enumerate() {
         if let Some(byte) = row.find(needle) {
             let x = row[..byte].chars().count();

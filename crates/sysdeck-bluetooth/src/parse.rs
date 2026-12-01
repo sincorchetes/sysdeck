@@ -17,6 +17,7 @@ pub type Objects = HashMap<OwnedObjectPath, Interfaces>;
 const ADAPTER: &str = "org.bluez.Adapter1";
 const DEVICE: &str = "org.bluez.Device1";
 const BATTERY: &str = "org.bluez.Battery1";
+const NETWORK: &str = "org.bluez.Network1";
 
 fn text<'a>(properties: &'a Properties, name: &str) -> Option<&'a str> {
     properties.get(name)?.downcast_ref::<&str>().ok()
@@ -65,6 +66,7 @@ fn adapter(path: &str, properties: &Properties) -> Adapter {
         address: clean_name(text(properties, "Address").unwrap_or("")),
         powered: flag(properties, "Powered"),
         discovering: flag(properties, "Discovering"),
+        sharing: false,
     }
 }
 
@@ -89,8 +91,11 @@ fn device(path: &str, interfaces: &Interfaces) -> Option<Device> {
             .and_then(|b| b.get("Percentage"))
             .and_then(|v| v.downcast_ref::<u8>().ok())
             .map(|percent| percent.min(100)),
+        network: interfaces.get(NETWORK).map(|n| flag(n, "Connected")),
     })
 }
 
+#[cfg(test)]
+mod network_tests;
 #[cfg(test)]
 mod tests;

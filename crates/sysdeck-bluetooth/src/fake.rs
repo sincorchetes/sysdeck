@@ -6,8 +6,11 @@ use std::sync::{Arc, Mutex};
 use sysdeck_testutil::PrivateBus;
 use zbus::{Connection, ObjectPath, interface, message::Header, object_server::SignalEmitter};
 
+mod network;
 mod pairing;
 
+pub use network::{BRIDGE_DEVICE, PHONE_ADDRESS, PHONE_DEVICE, serve_nm};
+use network::{NetworkServer, PhoneNetwork};
 use pairing::{Agents, FakeAgentManager};
 pub use pairing::{Registered, Scenario};
 
@@ -239,6 +242,13 @@ impl Fake {
             .name("org.bluez")
             .serve_at("/", zbus::fdo::ObjectManager)
             .serve_at(ADAPTER, adapter)
+            .serve_at(
+                ADAPTER,
+                NetworkServer {
+                    calls: calls.clone(),
+                },
+            )
+            .serve_at(SPEAKER, PhoneNetwork)
             .serve_at("/org/bluez", manager)
             .serve_at(SPEAKER, device("Speaker", true, SPEAKER))
             .serve_at(NEW, device("Gadget", false, NEW))
