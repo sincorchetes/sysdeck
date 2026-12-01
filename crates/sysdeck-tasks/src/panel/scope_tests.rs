@@ -184,7 +184,9 @@ fn without_a_note_the_head_keeps_its_two_lines() {
 
 #[test]
 fn the_help_names_the_new_keys() {
-    let help = TasksPanel::new().help();
+    let mut panel = TasksPanel::new();
+    panel.view = View::Processes;
+    let help = panel.help();
     assert!(
         help.contains("a: all processes") && help.contains("o: only mine"),
         "{help}"
