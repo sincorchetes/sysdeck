@@ -80,6 +80,11 @@ fn bytes(properties: &Properties, name: &str) -> Vec<u8> {
         .collect()
 }
 
+/// The name of an access point exactly as it announces it, for a profile that must match it.
+pub fn raw_ssid(properties: &Properties) -> Vec<u8> {
+    bytes(properties, "Ssid")
+}
+
 /// Whether the radio is on as a program sets it, and whether a hardware switch allows it.
 pub fn radio(properties: &Properties) -> (bool, bool) {
     (
@@ -131,7 +136,28 @@ pub fn network(path: &str, properties: &Properties, active_path: &str) -> Option
         ),
         frequency_mhz: number(properties, "Frequency").unwrap_or(0),
         active: !active_path.is_empty() && path == active_path,
+        saved: None,
     })
+}
+
+/// What a saved profile holds, by section (`connection`, `802-11-wireless`...).
+pub type Settings = HashMap<String, Properties>;
+
+/// Most saved profiles looked at: each one is a call, so the number is bounded first.
+pub const MAX_PROFILES: usize = 512;
+
+/// The name and path of a saved profile, when it is one of a WiFi network.
+pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
+    let kind = settings
+        .get("connection")?
+        .get("type")?
+        .downcast_ref::<&str>()
+        .ok()?;
+    if kind != "802-11-wireless" {
+        return None;
+    }
+    let ssid = clean_name(&bytes(settings.get("802-11-wireless")?, "ssid"));
+    (!ssid.is_empty()).then(|| (ssid, path.to_owned()))
 }
 
 fn security(flags: u32, wpa: u32, rsn: u32) -> Security {
@@ -156,13 +182,17 @@ pub fn active_access_point(wireless: &Properties) -> String {
     path(wireless, "ActiveAccessPoint")
 }
 
-/// The state of WiFi from what was read.
+/// The state of WiFi from what was read; `profiles` maps a name to its saved profile.
 pub fn snapshot(
     radio: &Properties,
     interface: Option<Interface>,
-    networks: Vec<Network>,
+    mut networks: Vec<Network>,
+    profiles: &HashMap<String, String>,
 ) -> Snapshot {
     let (enabled, hardware_enabled) = self::radio(radio);
+    for network in &mut networks {
+        network.saved = profiles.get(&network.ssid).cloned();
+    }
     Snapshot {
         enabled,
         hardware_enabled,
