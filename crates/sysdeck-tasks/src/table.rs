@@ -2,8 +2,9 @@
 
 use crate::cells::Cells;
 
-/// Widths of the numeric columns: CPU, memory, tasks, I/O read, I/O write.
-const WIDTHS: [usize; 5] = [7, 10, 6, 10, 10];
+/// Widths of the numeric columns: CPU, memory, tasks, disk read, disk write, network in,
+/// network out. A rate such as `123.4 MiB/s` takes eleven.
+const WIDTHS: [usize; 7] = [7, 10, 6, 11, 11, 11, 11];
 const GAP: usize = 2;
 /// The service column never gets narrower than this, even on a tiny terminal.
 const MIN_NAME: usize = 12;

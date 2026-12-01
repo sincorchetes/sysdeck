@@ -17,6 +17,7 @@ sort:
   memory: memory
   tasks: tasks
   io: I/O
+  net: network
   name: name
 col:
   name: SERVICE
@@ -26,14 +27,18 @@ col:
   cpu: CPU
   memory: MEMORY
   tasks: TASKS
-  read: IO READ
-  write: IO WRITE
+  read: IO READ/s
+  write: IO WRITE/s
+  net_in: NET ↓
+  net_out: NET ↑
 tree: Tree
-help_cgroups: " ?: help · j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · a/o: all/mine · s: sort · c: services · q: quit"
+help_cgroups: " ?: help · j/k PgUp/PgDn: move · Enter: fold/details · K: signal · N: priority · U: unit · L: limits · p: processes · i: active · a/o: all/mine · s: sort · c: services · q: quit"
 cgroup_loading: Loading cgroups…
 cgroup_error: "Could not read the cgroups: %{reason}"
 cgroup_empty: No cgroups.
 cgroup_summary: "%{total} cgroups"
+cgroup_active_only: active only
+cgroup_idle: "Nothing is active right now. Press i to show everything."
 cgroup_processes: "%{total} processes"
 cgroup_note:
   no_session: "Your session's systemd could not be read, so the tree stops at your user manager."
@@ -202,6 +207,7 @@ shortcuts:
     signal: Send a signal to the highlighted process
     priority: Change the priority of the highlighted process
     processes: Show or hide the processes in the tree
+    active: Show only what is working, or everything again
     all: Show every process (asks for the password)
     mine: Show only my processes
   views:

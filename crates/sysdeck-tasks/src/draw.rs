@@ -58,11 +58,11 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
             )
         }
         View::Cgroups => {
-            let width = cgroup_draw::name_width(area.width);
+            let (layout, width) = cgroup_draw::name_width(area.width);
             let processes = cgroups::listed(&panel.processes.list);
             (
-                cgroup_draw::head(&panel.cgroups, &panel.processes, width),
-                cgroup_draw::body(&panel.cgroups, processes, width),
+                cgroup_draw::head(&panel.cgroups, &panel.processes, layout, width),
+                cgroup_draw::body(&panel.cgroups, processes, layout, width),
             )
         }
     };
@@ -134,6 +134,7 @@ pub(crate) fn sort_label(key: SortKey) -> String {
         SortKey::Memory => t!("sort.memory").into_owned(),
         SortKey::Tasks => t!("sort.tasks").into_owned(),
         SortKey::Io => t!("sort.io").into_owned(),
+        SortKey::Net => t!("sort.net").into_owned(),
         SortKey::Name => t!("sort.name").into_owned(),
     }
 }

@@ -62,6 +62,7 @@ fn cgroups() -> ShortcutGroup {
             Shortcut::new("K", t!("shortcuts.cgroups.signal")),
             Shortcut::new("N", t!("shortcuts.cgroups.priority")),
             Shortcut::new("p", t!("shortcuts.cgroups.processes")),
+            Shortcut::new("i", t!("shortcuts.cgroups.active")),
             Shortcut::new("a", t!("shortcuts.cgroups.all")),
             Shortcut::new("o", t!("shortcuts.cgroups.mine")),
         ],
