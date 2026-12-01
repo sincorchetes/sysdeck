@@ -1,2 +1,32 @@
 _version: 1
 title: Ethernet
+help: " j/k: elegir · Enter: conectar · d: desconectar · h: volver"
+keys_ethernet: Ethernet
+key_select: Elegir una interfaz
+key_connect: Conectar la interfaz (con su perfil guardado, o uno nuevo que pide dirección a la red)
+key_disconnect: Desactivar la interfaz
+loading: Buscando interfaces de red...
+unavailable: "Ethernet no está disponible: NetworkManager no está en marcha."
+failed: "No se pudo leer Ethernet: %{error}"
+no_interface: No se encontró ninguna interfaz de red cableada.
+working: Trabajando...
+busy: Demasiadas peticiones a la vez; espera un momento.
+no_cable: No hay ningún cable conectado.
+col_name: Interfaz
+col_state: Estado
+col_cable: Cable
+col_speed: Velocidad
+col_address: Dirección
+state_unavailable: No disponible
+state_disconnected: Sin conexión
+state_connecting: Conectando
+state_connected: Conectada
+cable_plugged: Conectado
+cable_unplugged: Desconectado
+detail_mac: MAC
+detail_addresses: Direcciones
+detail_gateway: Puerta de enlace
+detail_dns: DNS
+detail_profile: Perfil
+profile_saved: Guardado
+profile_none: Ninguno (se crea uno al conectar)
