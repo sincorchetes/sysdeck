@@ -144,7 +144,7 @@ async fn the_settings_of_a_profile_are_read_and_sent_as_such() {
     job.commands.send(load).await.unwrap();
     loop {
         if let Message::Loaded(result) = job.next().await {
-            assert_eq!(result, Ok(sysdeck_core::netconf::Ipv4Settings::default()));
+            assert_eq!(result, Ok(sysdeck_core::netconf::IpConfig::default()));
             return;
         }
     }

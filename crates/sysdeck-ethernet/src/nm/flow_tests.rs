@@ -31,6 +31,9 @@ async fn an_interface_is_read_with_its_cable_speed_and_addresses() {
     assert_eq!(eth0.addresses, ["192.168.1.5/24"]);
     assert_eq!(eth0.gateway.as_deref(), Some("192.168.1.1"));
     assert_eq!(eth0.dns, ["1.1.1.1"]);
+    assert_eq!(eth0.addresses6, ["fd00:1::5/64", "fe80::1/64"]);
+    assert_eq!(eth0.gateway6.as_deref(), Some("fe80::ffff"));
+    assert_eq!(eth0.dns6, ["fd00::53"]);
 }
 
 #[tokio::test]

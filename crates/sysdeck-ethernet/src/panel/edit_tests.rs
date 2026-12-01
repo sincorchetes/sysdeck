@@ -1,7 +1,7 @@
 //! The key that edits the IPv4 settings of an interface.
 
 use super::{tests::unopened, *};
-use sysdeck_core::netconf::Ipv4Settings;
+use sysdeck_core::netconf::IpConfig;
 
 use crate::model::tests::link;
 
@@ -21,7 +21,7 @@ fn sent(panel: &mut EthernetPanel) -> Vec<Command> {
 }
 
 fn loaded(panel: &mut EthernetPanel) {
-    panel.apply(Box::new(Message::Loaded(Ok(Ipv4Settings::default()))));
+    panel.apply(Box::new(Message::Loaded(Ok(IpConfig::default()))));
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn a_confirmed_form_sends_the_save_and_closes() {
     let save = Command::Save {
         interface: "/nm/eth0".into(),
         profile: "/p/1".into(),
-        ipv4: Ipv4Settings::default(),
+        ip: Box::default(),
         reapply: true,
     };
     assert_eq!(commands[1], save);
@@ -136,7 +136,7 @@ fn the_form_is_drawn_over_the_panel() {
         .flat_map(|y| (0..100).map(move |x| (x, y)))
         .map(|(x, y)| buffer[(x, y)].symbol().to_owned())
         .collect();
-    assert!(text.contains("IPv4 of eth0") && text.contains("Addresses"));
+    assert!(text.contains("IP of eth0") && text.contains("Addresses"));
 }
 
 #[test]

@@ -130,14 +130,20 @@ fn state(state: LinkState) -> (String, Color) {
 
 /// What is known about the interface under the cursor.
 fn details(link: &Link) -> Vec<Line<'static>> {
-    let list = |items: &[String]| {
+    let list = |items: Vec<&String>| {
         if items.is_empty() {
             "-".to_owned()
         } else {
-            items.join(", ")
+            items
+                .into_iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
         }
     };
-    let gateway = link.gateway.clone().unwrap_or_else(|| "-".to_owned());
+    let addresses = list(link.addresses.iter().chain(&link.addresses6).collect());
+    let gateways = list(link.gateway.iter().chain(&link.gateway6).collect());
+    let dns = list(link.dns.iter().chain(&link.dns6).collect());
     let profile = if link.profile.is_some() {
         t!("profile_saved")
     } else {
@@ -145,9 +151,9 @@ fn details(link: &Link) -> Vec<Line<'static>> {
     };
     [
         (t!("detail_mac"), link.mac.clone()),
-        (t!("detail_addresses"), list(&link.addresses)),
-        (t!("detail_gateway"), gateway),
-        (t!("detail_dns"), list(&link.dns)),
+        (t!("detail_addresses"), addresses),
+        (t!("detail_gateway"), gateways),
+        (t!("detail_dns"), dns),
         (t!("detail_profile"), profile.into_owned()),
     ]
     .into_iter()

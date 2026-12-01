@@ -1,0 +1,179 @@
+//! Reading and saving a profile against a NetworkManager on a private bus.
+//!
+//! Shared by the tests that use it; each one uses only part of it.
+#![allow(dead_code)]
+
+use std::{
+    net::{Ipv4Addr, Ipv6Addr},
+    sync::{Arc, Mutex},
+};
+
+#[allow(unused_imports)]
+use sysdeck_core::netconf::{
+    Cidr, ClientError, ConfigError, EditError, IpConfig, Ipv4Settings, Ipv6Settings, Method,
+    Settings, read, save,
+};
+use sysdeck_testutil::PrivateBus;
+use zbus::{Connection, OwnedVariant, Variant, interface};
+
+pub const PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
+pub const LOGIN: &str = "/org/freedesktop/NetworkManager/Settings/2";
+pub const WIFI: &str = "/org/freedesktop/NetworkManager/Settings/3";
+pub const LOCKED: &str = "/org/freedesktop/NetworkManager/Settings/4";
+
+pub type Stored = Arc<Mutex<Settings>>;
+
+pub fn owned(text: &str) -> OwnedVariant {
+    Variant::from(text.to_owned()).try_to_owned().unwrap()
+}
+
+pub fn wired() -> Settings {
+    Settings::from([
+        (
+            "connection".to_owned(),
+            [("type".to_owned(), owned("802-3-ethernet"))].into(),
+        ),
+        (
+            "ipv4".to_owned(),
+            [("method".to_owned(), owned("auto"))].into(),
+        ),
+    ])
+}
+
+pub fn copy(settings: &Settings) -> Settings {
+    settings
+        .iter()
+        .map(|(name, section)| {
+            let copy = section
+                .iter()
+                .map(|(k, v)| (k.clone(), v.try_clone().unwrap()))
+                .collect();
+            (name.clone(), copy)
+        })
+        .collect()
+}
+
+/// A saved profile. `secrets` is what `GetSecrets` gives, or `None` for a NetworkManager
+/// that refuses to give them.
+struct FakeProfile {
+    pub stored: Stored,
+    secrets: Option<Settings>,
+}
+
+impl FakeProfile {
+    fn plain(stored: Stored) -> Self {
+        Self {
+            stored,
+            secrets: Some(Settings::new()),
+        }
+    }
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl FakeProfile {
+    fn get_settings(&self) -> Settings {
+        copy(&self.stored.lock().unwrap())
+    }
+
+    fn get_secrets(&self, section: String) -> zbus::fdo::Result<Settings> {
+        let secrets = self
+            .secrets
+            .as_ref()
+            .ok_or_else(|| zbus::fdo::Error::Failed("secrets refused".into()))?;
+        Ok(copy(secrets)
+            .into_iter()
+            .filter(|(name, _)| *name == section)
+            .collect())
+    }
+
+    fn update(&self, settings: Settings) {
+        *self.stored.lock().unwrap() = settings;
+    }
+}
+
+pub struct Fixture {
+    pub bus: PrivateBus,
+    pub stored: Stored,
+    pub wifi: Stored,
+    pub locked: Stored,
+    _server: Connection,
+}
+
+/// A WiFi profile whose password is kept by NetworkManager, apart from the settings.
+pub fn wifi() -> Settings {
+    let mut settings = wired();
+    settings.insert(
+        "802-11-wireless-security".into(),
+        [("key-mgmt".to_owned(), owned("wpa-psk"))].into(),
+    );
+    settings
+}
+
+pub fn password() -> Settings {
+    Settings::from([(
+        "802-11-wireless-security".to_owned(),
+        [("psk".to_owned(), owned("hunter2hunter2"))].into(),
+    )])
+}
+
+pub async fn fixture() -> Fixture {
+    let bus = PrivateBus::start();
+    let stored: Stored = Arc::new(Mutex::new(wired()));
+    let wifi_stored: Stored = Arc::new(Mutex::new(wifi()));
+    let locked_stored: Stored = Arc::new(Mutex::new(wifi()));
+    let mut login = wired();
+    login.insert("802-1x".into(), Default::default());
+    let server = bus
+        .builder()
+        .name("org.freedesktop.NetworkManager")
+        .serve_at(PROFILE, FakeProfile::plain(stored.clone()))
+        .serve_at(LOGIN, FakeProfile::plain(Arc::new(Mutex::new(login))))
+        .serve_at(
+            WIFI,
+            FakeProfile {
+                stored: wifi_stored.clone(),
+                secrets: Some(password()),
+            },
+        )
+        .serve_at(
+            LOCKED,
+            FakeProfile {
+                stored: locked_stored.clone(),
+                secrets: None,
+            },
+        )
+        .build()
+        .await
+        .unwrap();
+    Fixture {
+        bus,
+        stored,
+        wifi: wifi_stored,
+        locked: locked_stored,
+        _server: server,
+    }
+}
+
+pub fn manual() -> IpConfig {
+    IpConfig {
+        v4: Ipv4Settings {
+            method: Method::Manual,
+            addresses: vec![Cidr {
+                address: Ipv4Addr::new(192, 168, 1, 5),
+                prefix: 24,
+            }],
+            gateway: Some(Ipv4Addr::new(192, 168, 1, 1)),
+            dns: vec![Ipv4Addr::new(1, 1, 1, 1)],
+            ..Ipv4Settings::default()
+        },
+        v6: Ipv6Settings {
+            method: Method::Manual,
+            addresses: vec![Cidr {
+                address: Ipv6Addr::new(0xfd00, 1, 0, 0, 0, 0, 0, 5),
+                prefix: 64,
+            }],
+            dns: vec![Ipv6Addr::new(0xfd00, 0, 0, 0, 0, 0, 0, 0x53)],
+            ..Ipv6Settings::default()
+        },
+    }
+}

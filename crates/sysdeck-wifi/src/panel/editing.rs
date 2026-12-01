@@ -3,8 +3,8 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_core::netconf::Ipv4Settings;
-use sysdeck_panel::{FormOutcome, Ipv4Form};
+use sysdeck_core::netconf::IpConfig;
+use sysdeck_panel::{FormOutcome, IpForm};
 
 use super::{Target, WifiPanel};
 use crate::nm::Command;
@@ -35,11 +35,11 @@ impl WifiPanel {
     }
 
     /// The settings arrived: the form opens with them.
-    pub(super) fn loaded(&mut self, result: Result<Ipv4Settings, String>) {
+    pub(super) fn loaded(&mut self, result: Result<IpConfig, String>) {
         self.pending = self.pending.saturating_sub(1);
         match (result, &self.editing) {
             (Ok(settings), Some(target)) => {
-                self.editor = Some(Ipv4Form::new(target.name.clone(), &settings));
+                self.editor = Some(IpForm::new(target.name.clone(), &settings));
             }
             (Err(reason), _) => {
                 self.editing = None;
@@ -58,12 +58,12 @@ impl WifiPanel {
             FormOutcome::Cancelled => {
                 self.close_editor();
             }
-            FormOutcome::Apply(ipv4) => {
+            FormOutcome::Apply(ip) => {
                 if let Some(target) = self.close_editor() {
                     self.send(Command::Save {
                         interface: target.interface,
                         profile: target.profile,
-                        ipv4,
+                        ip: Box::new(ip),
                         reapply: target.reapply,
                     });
                 }

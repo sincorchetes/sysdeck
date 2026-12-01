@@ -10,7 +10,7 @@ use zbus::{
     message::Type,
 };
 
-use sysdeck_core::netconf::Ipv4Settings;
+use sysdeck_core::netconf::IpConfig;
 
 use crate::{
     model::{Link, Snapshot, arrange, profile_for},
@@ -23,6 +23,7 @@ const MANAGER: &str = "org.freedesktop.NetworkManager";
 const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
 const WIRED: &str = "org.freedesktop.NetworkManager.Device.Wired";
 const IP4_CONFIG: &str = "org.freedesktop.NetworkManager.IP4Config";
+const IP6_CONFIG: &str = "org.freedesktop.NetworkManager.IP6Config";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 /// Every object of NetworkManager lives under here; a path outside it is never sent a call.
 const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
@@ -49,7 +50,7 @@ pub enum Command {
     Save {
         interface: String,
         profile: String,
-        ipv4: Ipv4Settings,
+        ip: Box<IpConfig>,
         reapply: bool,
     },
 }
@@ -60,7 +61,7 @@ pub enum Reply {
     /// It was done; there is nothing to show.
     Done,
     /// The IPv4 settings a [`Command::Load`] asked for.
-    Loaded(Ipv4Settings),
+    Loaded(IpConfig),
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -114,13 +115,27 @@ impl NetworkManager {
         let Some(mut link) = parse::link(path, &device, &wired) else {
             return Ok(None);
         };
-        let config = parse::ip_config_path(&device);
-        if !config.is_empty()
-            && let Ok(properties) = self.all(&config, IP4_CONFIG).await
-        {
+        if let Some(properties) = self.ip_config(&device, "Ip4Config", IP4_CONFIG).await {
             parse::apply_ip(&mut link, &properties);
         }
+        if let Some(properties) = self.ip_config(&device, "Ip6Config", IP6_CONFIG).await {
+            parse::apply_ip6(&mut link, &properties);
+        }
         Ok(Some(link))
+    }
+
+    /// The IP configuration an interface points to, if it has one and it can be read.
+    async fn ip_config(
+        &self,
+        device: &Properties,
+        property: &str,
+        interface: &str,
+    ) -> Option<Properties> {
+        let path = parse::ip_config_path(device, property);
+        if path.is_empty() {
+            return None;
+        }
+        self.all(&path, interface).await.ok()
     }
 
     /// Everything NetworkManager announces: interfaces coming and going, cables plugged
@@ -150,10 +165,10 @@ impl NetworkManager {
             Command::Save {
                 interface,
                 profile,
-                ipv4,
+                ip,
                 reapply,
             } => self
-                .save(interface, profile, ipv4, *reapply)
+                .save(interface, profile, ip, *reapply)
                 .await
                 .map(|()| Reply::Done),
             Command::Disconnect { interface } => {

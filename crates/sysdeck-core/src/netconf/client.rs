@@ -7,8 +7,8 @@
 use zbus::{Connection, ObjectPath, Proxy};
 
 use super::{
-    model::Ipv4Settings,
-    wire::{EditError, Settings, read_ipv4, write_ipv4},
+    model::IpConfig,
+    wire::{EditError, Settings, read_config, write_config},
 };
 
 const SERVICE: &str = "org.freedesktop.NetworkManager";
@@ -75,20 +75,20 @@ async fn with_secrets(proxy: &Proxy<'_>, mut settings: Settings) -> Result<Setti
     Ok(settings)
 }
 
-/// The IPv4 settings the profile holds now.
-pub async fn read(connection: &Connection, profile: &str) -> Result<Ipv4Settings, ClientError> {
+/// The IP settings the profile holds now.
+pub async fn read(connection: &Connection, profile: &str) -> Result<IpConfig, ClientError> {
     let proxy = proxy(connection, profile).await?;
-    Ok(read_ipv4(&settings_of(&proxy).await?))
+    Ok(read_config(&settings_of(&proxy).await?))
 }
 
-/// Saves `ipv4` in the profile, leaving the rest of it as it is.
+/// Saves `config` in the profile, leaving the rest of it as it is.
 pub async fn save(
     connection: &Connection,
     profile: &str,
-    ipv4: &Ipv4Settings,
+    config: &IpConfig,
 ) -> Result<(), ClientError> {
     let proxy = proxy(connection, profile).await?;
-    let settings = write_ipv4(settings_of(&proxy).await?, ipv4).map_err(ClientError::Edit)?;
+    let settings = write_config(settings_of(&proxy).await?, config).map_err(ClientError::Edit)?;
     let settings = with_secrets(&proxy, settings).await?;
     proxy
         .call::<_, _, ()>("Update", &(settings,))

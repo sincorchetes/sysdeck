@@ -14,7 +14,7 @@ fn explain(error: &ClientError) -> String {
 }
 
 impl NetworkManager {
-    pub(super) async fn load(&self, profile: &str) -> Result<Ipv4Settings, String> {
+    pub(super) async fn load(&self, profile: &str) -> Result<IpConfig, String> {
         netconf::read(&self.connection, profile)
             .await
             .map_err(|e| explain(&e))
@@ -26,10 +26,10 @@ impl NetworkManager {
         &self,
         interface: &str,
         profile: &str,
-        ipv4: &Ipv4Settings,
+        ip: &IpConfig,
         reapply: bool,
     ) -> Result<(), String> {
-        netconf::save(&self.connection, profile, ipv4)
+        netconf::save(&self.connection, profile, ip)
             .await
             .map_err(|e| explain(&e))?;
         if reapply {

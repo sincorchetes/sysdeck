@@ -1,9 +1,10 @@
 _version: 1
 not_implemented: Not implemented yet.
 help_work: " ?: help · j/k PgUp/PgDn: scroll · h: back · q: quit"
-edit_title: "IPv4 of %{name}"
-edit_hint: "Tab: next field · Space: change · Enter: review · Esc: cancel"
+edit_title: "IP of %{name}"
+edit_hint: "Tab: next field · Space or arrows: change · Enter: review · Esc: cancel"
 edit_confirm: "Save in the profile of %{name}, and apply it now if it is connected? y: yes · any other key: back"
+field_protocol: Protocol
 field_method: Method
 field_addresses: Addresses
 field_gateway: Gateway
@@ -12,20 +13,24 @@ field_ignore_auto_dns: Ignore DNS from DHCP
 field_routes: Routes
 field_never_default: Not the default route
 method_auto: Automatic (DHCP)
+method_dhcp: DHCPv6 only
 method_manual: Manual
 method_link_local: Link-local only
+method_ignore: Ignore (set nothing)
 method_disabled: Disabled
 issue_too_long: "%{field}: the text is too long."
-issue_address: "%{field}: not a valid IPv4 address."
-issue_prefix: "%{field}: write the prefix too, from 0 to 32 (192.168.1.5/24)."
+issue_address: "%{field}: not a valid address of this protocol."
+issue_prefix: "%{field}: write the prefix too (192.168.1.5/24 or fd00::5/64)."
 issue_route: "%{field}: write it as 10.1.0.0/16 via 192.168.1.254 [metric 100], separated by ;"
 issue_no_address: The manual method needs at least one address.
 issue_not_manual: Addresses and a gateway need the Manual method.
 issue_too_many_addresses: Too many addresses.
 issue_too_many_dns: Too many DNS servers.
 issue_too_many_routes: Too many routes.
-issue_bad_prefix: "The prefix %{prefix} is not valid for an address (1 to 32)."
+issue_bad_prefix: "The prefix %{prefix} is not valid for an address of this protocol."
 issue_unusable: "%{address} cannot be used here."
 issue_gateway_own: "The gateway %{address} is one of the interface's own addresses."
 issue_gateway_off_link: "The gateway %{address} is not on the network of any address."
 issue_bad_destination: A route must start at a network (no host bits) and cannot be the default route.
+issue_in: "%{family}: %{what}"
+issue_bad_method: That method does not exist for this protocol.

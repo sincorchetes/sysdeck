@@ -1,4 +1,28 @@
+use std::net::Ipv4Addr;
+
 use super::*;
+
+use crate::netconf::model::{Cidr, Route};
+
+fn parse_ip(text: &str) -> Result<Ipv4Addr, ParseError> {
+    super::parse_ip(text)
+}
+
+fn parse_cidr(text: &str) -> Result<Cidr, ParseError> {
+    super::parse_cidr(text)
+}
+
+fn parse_ips(text: &str) -> Result<Vec<Ipv4Addr>, ParseError> {
+    super::parse_ips(text)
+}
+
+fn parse_addresses(text: &str) -> Result<Vec<Cidr>, ParseError> {
+    super::parse_addresses(text)
+}
+
+fn parse_routes(text: &str) -> Result<Vec<Route>, ParseError> {
+    super::parse_routes(text)
+}
 
 fn ip(text: &str) -> Ipv4Addr {
     text.parse().unwrap()
@@ -109,7 +133,46 @@ fn what_is_shown_reads_back_the_same() {
 
 #[test]
 fn nothing_is_shown_as_an_empty_text() {
-    assert_eq!(format_addresses(&[]), "");
-    assert_eq!(format_ips(&[]), "");
-    assert_eq!(format_routes(&[]), "");
+    assert_eq!(format_addresses::<Ipv4Addr>(&[]), "");
+    assert_eq!(format_ips::<Ipv4Addr>(&[]), "");
+    assert_eq!(format_routes::<Ipv4Addr>(&[]), "");
+}
+
+#[test]
+fn ipv6_addresses_and_prefixes_up_to_a_hundred_and_twenty_eight_are_read() {
+    use std::net::Ipv6Addr;
+    let cidr: Cidr<Ipv6Addr> = super::parse_cidr("fd00:1::5/64").unwrap();
+    assert_eq!(
+        (cidr.address, cidr.prefix),
+        ("fd00:1::5".parse().unwrap(), 64)
+    );
+    assert!(super::parse_cidr::<Ipv6Addr>("fd00::1/128").is_ok());
+    assert_eq!(
+        super::parse_cidr::<Ipv6Addr>("fd00::1/129"),
+        Err(ParseError::Prefix)
+    );
+    assert_eq!(
+        super::parse_cidr::<Ipv6Addr>("10.0.0.1/24"),
+        Err(ParseError::Address)
+    );
+    assert_eq!(
+        super::parse_cidr::<Ipv4Addr>("fd00::1/64"),
+        Err(ParseError::Address)
+    );
+}
+
+#[test]
+fn ipv6_lists_and_routes_are_read_and_shown_the_same_way() {
+    use std::net::Ipv6Addr;
+    let servers: Vec<Ipv6Addr> = super::parse_ips("2606:4700:4700::1111, fd00::53").unwrap();
+    assert_eq!(
+        super::parse_ips::<Ipv6Addr>(&format_ips(&servers)),
+        Ok(servers)
+    );
+    let routes = super::parse_routes::<Ipv6Addr>("fd00:9::/48 via fd00:1::2 metric 5").unwrap();
+    assert_eq!(format_routes(&routes), "fd00:9::/48 via fd00:1::2 metric 5");
+    assert_eq!(
+        super::parse_routes::<Ipv6Addr>("fd00:9::/48 via 10.0.0.1"),
+        Err(ParseError::Address)
+    );
 }

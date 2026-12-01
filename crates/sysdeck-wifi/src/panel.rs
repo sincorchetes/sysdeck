@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, Ipv4Form, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -49,7 +49,7 @@ pub struct WifiPanel {
     /// The network whose settings were asked for, from the key press until the form closes.
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
-    pub(crate) editor: Option<Ipv4Form>,
+    pub(crate) editor: Option<IpForm>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,

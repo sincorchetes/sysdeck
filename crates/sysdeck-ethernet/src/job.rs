@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::netconf::Ipv4Settings;
+use sysdeck_core::netconf::IpConfig;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -31,7 +31,7 @@ pub enum Message {
     /// A command finished: `Ok`, or the reason it did not work.
     Done(Result<(), String>),
     /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
-    Loaded(Result<Ipv4Settings, String>),
+    Loaded(Result<IpConfig, String>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the

@@ -11,6 +11,9 @@ pub(crate) fn link(name: &str, state: LinkState) -> Link {
         addresses: vec![],
         gateway: None,
         dns: vec![],
+        addresses6: vec![],
+        gateway6: None,
+        dns6: vec![],
         profile: None,
     }
 }
