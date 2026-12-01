@@ -10,7 +10,6 @@ const FUNCTION_CODES: [u8; 8] = [15, 17, 18, 19, 20, 21, 23, 24];
 /// `application_cursor` is the program's request for `ESC O A` instead of `ESC [ A`.
 pub fn encode(key: KeyEvent, application_cursor: bool) -> Option<Vec<u8>> {
     let mods = key.modifiers;
-    let plain = !mods.intersects(KeyModifiers::SHIFT | KeyModifiers::ALT | KeyModifiers::CONTROL);
     let bytes = match key.code {
         KeyCode::Char(c) => return character(c, mods),
         KeyCode::Enter => vec![b'\r'],
@@ -18,12 +17,12 @@ pub fn encode(key: KeyEvent, application_cursor: bool) -> Option<Vec<u8>> {
         KeyCode::BackTab => b"\x1b[Z".to_vec(),
         KeyCode::Backspace => vec![0x7f],
         KeyCode::Esc => vec![ESC],
-        KeyCode::Up => cursor(b'A', mods, application_cursor && plain),
-        KeyCode::Down => cursor(b'B', mods, application_cursor && plain),
-        KeyCode::Right => cursor(b'C', mods, application_cursor && plain),
-        KeyCode::Left => cursor(b'D', mods, application_cursor && plain),
-        KeyCode::Home => cursor(b'H', mods, application_cursor && plain),
-        KeyCode::End => cursor(b'F', mods, application_cursor && plain),
+        KeyCode::Up => cursor(b'A', mods, application_cursor),
+        KeyCode::Down => cursor(b'B', mods, application_cursor),
+        KeyCode::Right => cursor(b'C', mods, application_cursor),
+        KeyCode::Left => cursor(b'D', mods, application_cursor),
+        KeyCode::Home => cursor(b'H', mods, application_cursor),
+        KeyCode::End => cursor(b'F', mods, application_cursor),
         KeyCode::Insert => tilde(2, mods),
         KeyCode::Delete => tilde(3, mods),
         KeyCode::PageUp => tilde(5, mods),
@@ -134,6 +133,7 @@ mod tests {
     #[test]
     fn editing_keys() {
         assert_eq!(key(KeyCode::Enter, NONE).unwrap(), b"\r");
+        assert_eq!(key(KeyCode::Tab, NONE).unwrap(), b"\t");
         assert_eq!(key(KeyCode::Backspace, NONE).unwrap(), [0x7f]);
         assert_eq!(key(KeyCode::BackTab, NONE).unwrap(), b"\x1b[Z");
         assert_eq!(key(KeyCode::Delete, NONE).unwrap(), b"\x1b[3~");
@@ -154,6 +154,49 @@ mod tests {
         assert_eq!(encode(ctrl, true).unwrap(), b"\x1b[1;5C");
         let shift_alt = KeyEvent::new(KeyCode::Left, KeyModifiers::SHIFT | KeyModifiers::ALT);
         assert_eq!(encode(shift_alt, false).unwrap(), b"\x1b[1;4D");
+    }
+
+    #[test]
+    fn escape_and_insert() {
+        assert_eq!(key(KeyCode::Esc, NONE).unwrap(), [ESC]);
+        assert_eq!(key(KeyCode::Insert, NONE).unwrap(), b"\x1b[2~");
+    }
+
+    #[test]
+    fn every_cursor_key_has_its_own_letter_in_both_modes() {
+        let keys = [
+            (KeyCode::Up, b'A'),
+            (KeyCode::Down, b'B'),
+            (KeyCode::Right, b'C'),
+            (KeyCode::Left, b'D'),
+            (KeyCode::Home, b'H'),
+            (KeyCode::End, b'F'),
+        ];
+        for (code, letter) in keys {
+            let event = KeyEvent::new(code, NONE);
+            assert_eq!(encode(event, false).unwrap(), [ESC, b'[', letter]);
+            assert_eq!(encode(event, true).unwrap(), [ESC, b'O', letter]);
+        }
+    }
+
+    #[test]
+    fn control_punctuation_gives_the_codes_of_the_ascii_table() {
+        let codes = [
+            ('@', 0),
+            (' ', 0),
+            ('\\', 0x1c),
+            (']', 0x1d),
+            ('^', 0x1e),
+            ('_', 0x1f),
+            ('/', 0x1f),
+            ('?', 0x7f),
+        ];
+        for (c, code) in codes {
+            assert_eq!(
+                key(KeyCode::Char(c), KeyModifiers::CONTROL).unwrap(),
+                [code]
+            );
+        }
     }
 
     #[test]

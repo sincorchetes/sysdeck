@@ -8,11 +8,14 @@ use sysdeck_panel::PanelView;
 
 mod draw;
 mod keys;
+mod layout;
+mod pane;
 mod panel;
 mod pump;
 mod screen;
 mod session;
 mod system;
+mod workspace;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

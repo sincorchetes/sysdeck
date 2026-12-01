@@ -6,17 +6,21 @@ use std::{
 use ratatui::{Terminal as Backend, backend::TestBackend};
 
 use super::*;
-use crate::session::Spawned;
+use crate::{
+    layout::PaneId,
+    pump::Kind,
+    session::{Session, Size, Spawned},
+};
 
 #[derive(Default)]
-struct Record {
-    written: Vec<u8>,
-    resizes: Vec<Size>,
-    spawns: Vec<Size>,
-    dropped: usize,
+pub(super) struct Record {
+    pub(super) written: Vec<u8>,
+    pub(super) resizes: Vec<Size>,
+    pub(super) spawns: Vec<Size>,
+    pub(super) dropped: usize,
 }
 
-type Shared = Arc<Mutex<Record>>;
+pub(super) type Shared = Arc<Mutex<Record>>;
 
 struct FakeSession(Shared);
 
@@ -54,27 +58,44 @@ impl Spawner for FakeSpawner {
     }
 }
 
-fn terminal(works: bool) -> (Terminal, Shared) {
+pub(super) fn terminal(works: bool) -> (Terminal, Shared) {
     let record = Shared::default();
     let terminal = Terminal::new(Box::new(FakeSpawner(Arc::clone(&record), works)));
     (terminal, record)
 }
 
-fn opened() -> (Terminal, Shared) {
+pub(super) fn opened() -> (Terminal, Shared) {
     let (mut terminal, record) = terminal(true);
     assert_eq!(terminal.on_open().len(), 1);
     (terminal, record)
 }
 
-fn press(terminal: &mut Terminal, code: KeyCode, mods: KeyModifiers) {
-    terminal.handle_key_event(KeyEvent::new(code, mods), Focus::Work);
+pub(super) fn press(terminal: &mut Terminal, code: KeyCode, mods: KeyModifiers) -> usize {
+    terminal
+        .handle_key_event(KeyEvent::new(code, mods), Focus::Work)
+        .len()
 }
 
-fn output(terminal: &mut Terminal, generation: u64, kind: Kind) {
-    terminal.apply(Box::new(Event { generation, kind }));
+/// The leader and then a key, as the user types them.
+pub(super) fn command(terminal: &mut Terminal, code: KeyCode) -> usize {
+    press(terminal, KeyCode::Char('b'), KeyModifiers::CONTROL);
+    press(terminal, code, KeyModifiers::NONE)
 }
 
-fn text(terminal: &mut Terminal, width: u16, height: u16) -> String {
+/// Output or the end of the first start of the first pane.
+pub(super) fn output(terminal: &mut Terminal, generation: u64, kind: Kind) {
+    output_of(terminal, 1, generation, kind);
+}
+
+pub(super) fn output_of(terminal: &mut Terminal, pane: PaneId, generation: u64, kind: Kind) {
+    terminal.apply(Box::new(Event {
+        pane,
+        generation,
+        kind,
+    }));
+}
+
+pub(super) fn text(terminal: &mut Terminal, width: u16, height: u16) -> String {
     let mut backend = Backend::new(TestBackend::new(width, height)).unwrap();
     backend.draw(|f| terminal.draw(f, f.area())).unwrap();
     let buffer = backend.backend().buffer();
@@ -157,15 +178,21 @@ fn output_is_drawn_and_a_resize_reaches_the_program() {
 
 #[test]
 fn shift_page_up_scrolls_the_history_and_typing_goes_back_to_the_screen() {
-    let (mut terminal, _) = opened();
+    let (mut terminal, record) = opened();
     let lines: String = (0..60).map(|n| format!("row{n}\r\n")).collect();
     output(&mut terminal, 1, Kind::Output(lines.into_bytes()));
     text(&mut terminal, 20, 5);
     press(&mut terminal, KeyCode::PageUp, KeyModifiers::SHIFT);
-    let scrolled = text(&mut terminal, 20, 5);
+    press(&mut terminal, KeyCode::PageUp, KeyModifiers::SHIFT);
+    let two_pages_up = text(&mut terminal, 20, 5);
+    assert!(!two_pages_up.contains("row59"), "{two_pages_up}");
+    press(&mut terminal, KeyCode::PageDown, KeyModifiers::SHIFT);
+    let one_page_up = text(&mut terminal, 20, 5);
+    assert_ne!(one_page_up, two_pages_up);
+    assert!(!one_page_up.contains("row59"), "{one_page_up}");
     assert!(
-        scrolled.contains("row5") || scrolled.contains("row4"),
-        "{scrolled}"
+        record.lock().unwrap().written.is_empty(),
+        "kept by the panel"
     );
     press(&mut terminal, KeyCode::Char('x'), KeyModifiers::NONE);
     assert!(text(&mut terminal, 20, 5).contains("row59"));
@@ -179,12 +206,21 @@ fn a_plain_page_up_belongs_to_the_program() {
 }
 
 #[test]
-fn when_the_program_ends_the_shell_gets_the_keyboard_back() {
+fn when_the_program_ends_its_session_is_released_and_the_panel_says_so() {
     let (mut terminal, record) = opened();
     output(&mut terminal, 1, Kind::Ended);
-    assert!(!terminal.captures_text());
     assert_eq!(record.lock().unwrap().dropped, 1, "the session is released");
     assert!(text(&mut terminal, 60, 2).contains("ended"));
+}
+
+#[test]
+fn an_ended_program_still_lets_the_user_leave_with_the_leader() {
+    let (mut terminal, _) = opened();
+    output(&mut terminal, 1, Kind::Ended);
+    assert!(terminal.captures_text());
+    press(&mut terminal, KeyCode::Char('b'), KeyModifiers::CONTROL);
+    press(&mut terminal, KeyCode::Char('h'), KeyModifiers::NONE);
+    assert!(terminal.take_focus_release());
 }
 
 #[test]
@@ -192,39 +228,33 @@ fn enter_or_r_restarts_a_finished_program_at_the_last_size() {
     let (mut terminal, record) = opened();
     text(&mut terminal, 30, 10);
     output(&mut terminal, 1, Kind::Ended);
-    assert_eq!(
-        terminal.handle_key(KeyCode::Char('r'), Focus::Work).len(),
-        1
-    );
+    press(&mut terminal, KeyCode::Char('r'), KeyModifiers::NONE);
     assert_eq!(
         record.lock().unwrap().spawns.last(),
         Some(&Size::clamped(10, 30))
     );
-    assert!(terminal.captures_text());
-    assert!(
-        terminal.handle_key(KeyCode::Enter, Focus::Work).is_empty(),
-        "already running"
-    );
+    press(&mut terminal, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(record.lock().unwrap().spawns.len(), 2, "already running");
 }
 
 #[test]
 fn the_end_of_an_old_run_does_not_end_the_new_one() {
-    let (mut terminal, _) = opened();
+    let (mut terminal, record) = opened();
     output(&mut terminal, 1, Kind::Ended);
-    terminal.handle_key(KeyCode::Enter, Focus::Work);
+    press(&mut terminal, KeyCode::Enter, KeyModifiers::NONE);
     output(&mut terminal, 1, Kind::Ended);
     output(&mut terminal, 1, Kind::Output(b"stale".to_vec()));
-    assert!(terminal.captures_text());
     assert!(!text(&mut terminal, 20, 3).contains("stale"));
+    press(&mut terminal, KeyCode::Char('a'), KeyModifiers::NONE);
+    assert_eq!(record.lock().unwrap().written, b"a", "the new run is alive");
 }
 
 #[test]
 fn a_program_that_cannot_start_says_why_and_can_be_retried() {
     let (mut terminal, record) = terminal(false);
     assert!(terminal.on_open().is_empty());
-    assert!(!terminal.captures_text());
     assert!(text(&mut terminal, 60, 2).contains("no shell"));
-    terminal.handle_key(KeyCode::Enter, Focus::Work);
+    press(&mut terminal, KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(record.lock().unwrap().spawns.len(), 2);
 }
 
@@ -236,10 +266,8 @@ fn messages_of_other_types_are_ignored() {
 }
 
 #[test]
-fn the_panel_lists_its_keys_and_changes_its_help_with_its_state() {
-    let (mut terminal, _) = opened();
-    assert!(!terminal.shortcuts().is_empty());
+fn the_panel_lists_its_keys_and_its_help_names_the_leader() {
+    let (terminal, _) = opened();
+    assert!(terminal.shortcuts().len() >= 2);
     assert!(terminal.help().contains("Ctrl+B"));
-    output(&mut terminal, 1, Kind::Ended);
-    assert!(terminal.help().contains("restart"));
 }
