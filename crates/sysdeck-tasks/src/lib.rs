@@ -26,6 +26,7 @@ mod limit_prompt;
 mod menu;
 mod menu_draw;
 mod meters;
+mod net_meter;
 mod nice;
 mod nice_escalate;
 mod nice_text;

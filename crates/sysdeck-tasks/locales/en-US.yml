@@ -180,6 +180,9 @@ pressure:
   memory: mem
   io: io
   hint: "stalled: some (all)"
+net_meter:
+  title: Network
+  since_boot: since boot
 shortcuts:
   services:
     title: Services

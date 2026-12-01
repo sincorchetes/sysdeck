@@ -24,7 +24,37 @@ fn host(cores: Vec<Option<f64>>) -> HostUsage {
         },
         uptime: Duration::from_secs(269_379),
         pressure: Default::default(),
+        net: vec![],
     }
+}
+
+#[test]
+fn the_network_line_comes_last_when_an_interface_has_moved_something() {
+    use sysdeck_core::host::InterfaceUsage;
+
+    let with = HostUsage {
+        net: vec![InterfaceUsage {
+            name: "eth0".into(),
+            rx_bytes: 10,
+            tx_bytes: 10,
+            ..InterfaceUsage::default()
+        }],
+        ..host(vec![Some(1.0)])
+    };
+    let without = host(vec![Some(1.0)]);
+
+    let lines_with = ready(&with, 120);
+    let lines_without = ready(&without, 120);
+
+    assert_eq!(lines_with.len(), lines_without.len() + 1);
+    let last: String = lines_with
+        .last()
+        .unwrap()
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(last.starts_with("Network"), "{last}");
 }
 
 #[test]
