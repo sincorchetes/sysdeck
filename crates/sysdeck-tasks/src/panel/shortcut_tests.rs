@@ -19,11 +19,14 @@ fn on(view: View) -> TasksPanel {
 }
 
 #[test]
-fn the_services_list_only_scrolls_and_has_no_menus() {
+fn the_services_list_what_can_be_done_to_a_service() {
     let groups = on(View::Services).shortcuts();
 
-    assert_eq!(titles(&groups), ["Services", "Changing the view"]);
-    assert_eq!(keys(&groups[0]), ["j/k PgUp/PgDn"]);
+    assert_eq!(
+        titles(&groups),
+        ["Services", "Changing the view", "In menus and prompts"]
+    );
+    assert_eq!(keys(&groups[0]), ["j/k PgUp/PgDn", "U", "L"]);
 }
 
 #[test]
@@ -118,6 +121,11 @@ fn the_letters_of_the_line_at_the_bottom_are_all_in_the_list_and_the_other_way_r
             &["K", "N", "a", "o", "t", "c", "/", "s"][..],
         ),
         (
+            View::Services,
+            t!("help_services").into_owned(),
+            &["U", "L", "c", "/", "s"][..],
+        ),
+        (
             View::Cgroups,
             t!("help_cgroups").into_owned(),
             &["K", "N", "U", "L", "p", "i", "s", "c", "a"][..],
@@ -144,7 +152,7 @@ fn the_letters_of_the_line_at_the_bottom_are_all_in_the_list_and_the_other_way_r
 
 #[test]
 fn the_bottom_line_points_to_the_help() {
-    for line in [t!("help"), t!("help_cgroups")] {
+    for line in [t!("help"), t!("help_cgroups"), t!("help_services")] {
         assert!(line.contains("?: help"), "{line}");
     }
 }

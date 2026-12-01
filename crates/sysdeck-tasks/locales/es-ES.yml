@@ -1,6 +1,7 @@
 _version: 1
 title: Tareas
 help: " ?: ayuda · j/k RePág/AvPág: desplazar · Tab: servicios/procesos · Intro: detalle · K: señal · N: prioridad · a: todos los procesos · o: solo los míos · t: árbol · c: cgroups · /: filtrar · s: ordenar · q: salir"
+help_services: " ?: ayuda · j/k RePág/AvPág: mover · U: unidad · L: límites · Tab: servicios/procesos · c: cgroups · /: filtrar · s: ordenar · q: salir"
 loading: Cargando servicios…
 error: "No se pudieron leer los servicios: %{reason}"
 empty: No hay servicios en ejecución.
@@ -194,7 +195,9 @@ net_meter:
 shortcuts:
   services:
     title: Servicios
-    scroll: Desplazar la lista
+    move: Mover la selección
+    unit: "Actuar sobre el servicio: reiniciar, recargar, parar, congelar, reanudar, matar"
+    limit: "Limitar el servicio: CPU, disco, memoria, tareas (hasta el próximo reinicio)"
   processes:
     title: Procesos
     move: Mover la selección

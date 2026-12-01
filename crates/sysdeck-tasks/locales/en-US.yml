@@ -1,6 +1,7 @@
 _version: 1
 title: Tasks
 help: " ?: help · j/k PgUp/PgDn: scroll · Tab: services/processes · Enter: details · K: signal · N: priority · a: all processes · o: only mine · t: tree · c: cgroups · /: filter · s: sort · q: quit"
+help_services: " ?: help · j/k PgUp/PgDn: move · U: unit · L: limits · Tab: services/processes · c: cgroups · /: filter · s: sort · q: quit"
 loading: Loading services…
 error: "Could not read the services: %{reason}"
 empty: No running services.
@@ -194,7 +195,9 @@ net_meter:
 shortcuts:
   services:
     title: Services
-    scroll: Scroll the list
+    move: Move the highlight
+    unit: "Act on the service: restart, reload, stop, freeze, thaw, kill"
+    limit: "Limit the service: CPU, disk, memory, tasks (until the next reboot)"
   processes:
     title: Processes
     move: Move the highlight

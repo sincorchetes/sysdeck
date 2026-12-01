@@ -18,6 +18,7 @@ use crate::{
     proc_draw,
     sort::SortKey,
     table::{self, name_width},
+    unit_text,
 };
 
 /// Below this height the graph would crowd out the table, so it is left out.
@@ -48,7 +49,8 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     let (head_lines, lines) = match panel.view {
         View::Services => {
             let width = name_width(area.width);
-            (header(panel, width), body(&panel.usage, width))
+            let selected = panel.selected_service_index();
+            (header(panel, width), body(&panel.usage, width, selected))
         }
         View::Processes => {
             let width = usize::from(area.width);
@@ -76,7 +78,7 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     ])
     .areas(area);
     let selected = match panel.view {
-        View::Services => None,
+        View::Services => Some(panel.selected_service_index()),
         View::Processes => Some(panel.processes.selected_index(lines.len())),
         View::Cgroups => Some(panel.cgroups.selected_index(lines.len())),
     };
@@ -105,6 +107,9 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
 fn header(panel: &TasksPanel, width: usize) -> Vec<Line<'static>> {
     let sorted_by = t!("sorted_by", key = sort_label(panel.sort)).into_owned();
     let mut lines = vec![Line::styled(sorted_by, Style::new().fg(palette::MUTED))];
+    if let Some(outcome) = &panel.cgroups.outcome {
+        lines.push(unit_text::outcome_line(outcome));
+    }
     if matches!(&panel.usage, Load::Ready(units) if !units.is_empty()) {
         lines.push(Line::styled(
             table::line(width, &cells::header()),
@@ -116,14 +121,26 @@ fn header(panel: &TasksPanel, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
-fn body(usage: &Load<Vec<UnitUsage>>, width: usize) -> Vec<Line<'static>> {
+pub(crate) fn body(
+    usage: &Load<Vec<UnitUsage>>,
+    width: usize,
+    selected: usize,
+) -> Vec<Line<'static>> {
     match usage {
         Load::Idle | Load::Loading => vec![Line::from(t!("loading").into_owned())],
         Load::Failed(reason) => vec![Line::from(t!("error", reason = reason).into_owned())],
         Load::Ready(units) if units.is_empty() => vec![Line::from(t!("empty").into_owned())],
         Load::Ready(units) => units
             .iter()
-            .map(|u| Line::from(table::line(width, &cells::row(u))))
+            .enumerate()
+            .map(|(i, u)| {
+                let line = Line::from(table::line(width, &cells::row(u)));
+                if i == selected {
+                    line.patch_style(Style::new().add_modifier(Modifier::REVERSED))
+                } else {
+                    line
+                }
+            })
             .collect(),
     }
 }

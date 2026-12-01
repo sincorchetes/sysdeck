@@ -94,12 +94,12 @@ fn sorting_before_the_data_arrives_only_changes_the_key() {
 }
 
 #[test]
-fn scroll_keys_move_the_list_and_sorting_goes_back_to_the_top() {
+fn scroll_keys_move_the_highlight_and_sorting_goes_back_to_the_top() {
     let mut panel = loaded();
     panel.handle_key(KeyCode::PageDown, Focus::Work);
-    assert_eq!(panel.scroll.offset(), 10);
+    assert_eq!(panel.services_selected, 2, "the last of three");
     panel.handle_key(KeyCode::Char('s'), Focus::Work);
-    assert_eq!(panel.scroll.offset(), 0);
+    assert_eq!(panel.services_selected, 0);
 }
 
 #[test]
