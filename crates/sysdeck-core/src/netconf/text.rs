@@ -1,11 +1,12 @@
 //! Reading what the user types: addresses, name servers and routes.
 //!
 //! Input is bounded before it is looked at, and anything that is not exactly what was
-//! asked for is an error, never a guess.
+//! asked for is an error, never a guess. Which family is read is up to the type asked for.
 
-use std::net::Ipv4Addr;
-
-use super::model::{Cidr, Route};
+use super::{
+    family::Family,
+    model::{Cidr, Route},
+};
 
 /// Longest text taken in one field, in bytes.
 const MAX_INPUT: usize = 512;
@@ -13,7 +14,7 @@ const MAX_INPUT: usize = 512;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParseError {
     TooLong,
-    /// Not an IPv4 address.
+    /// Not an address of the family.
     Address,
     /// A missing or impossible prefix (it must be written, `192.168.1.5/24`).
     Prefix,
@@ -21,22 +22,20 @@ pub enum ParseError {
     Route,
 }
 
-pub fn parse_ip(text: &str) -> Result<Ipv4Addr, ParseError> {
+pub fn parse_ip<A: Family>(text: &str) -> Result<A, ParseError> {
     text.trim().parse().map_err(|_| ParseError::Address)
 }
 
-pub fn parse_cidr(text: &str) -> Result<Cidr, ParseError> {
+pub fn parse_cidr<A: Family>(text: &str) -> Result<Cidr<A>, ParseError> {
     let (address, prefix) = text.trim().split_once('/').ok_or(ParseError::Prefix)?;
+    let address = parse_ip(address)?;
     let digits = !prefix.is_empty() && prefix.bytes().all(|b| b.is_ascii_digit());
     let prefix: u8 = digits
         .then(|| prefix.parse().ok())
         .flatten()
-        .filter(|prefix| *prefix <= 32)
+        .filter(|prefix| *prefix <= A::BITS)
         .ok_or(ParseError::Prefix)?;
-    Ok(Cidr {
-        address: parse_ip(address)?,
-        prefix,
-    })
+    Ok(Cidr { address, prefix })
 }
 
 fn words(text: &str) -> Result<impl Iterator<Item = &str>, ParseError> {
@@ -49,17 +48,17 @@ fn words(text: &str) -> Result<impl Iterator<Item = &str>, ParseError> {
 }
 
 /// Addresses separated by spaces or commas; nothing at all is an empty list.
-pub fn parse_ips(text: &str) -> Result<Vec<Ipv4Addr>, ParseError> {
+pub fn parse_ips<A: Family>(text: &str) -> Result<Vec<A>, ParseError> {
     words(text)?.map(parse_ip).collect()
 }
 
 /// Addresses with a prefix, separated by spaces or commas.
-pub fn parse_addresses(text: &str) -> Result<Vec<Cidr>, ParseError> {
+pub fn parse_addresses<A: Family>(text: &str) -> Result<Vec<Cidr<A>>, ParseError> {
     words(text)?.map(parse_cidr).collect()
 }
 
 /// Routes separated by `;`, each `destination/prefix via next-hop [metric n]`.
-pub fn parse_routes(text: &str) -> Result<Vec<Route>, ParseError> {
+pub fn parse_routes<A: Family>(text: &str) -> Result<Vec<Route<A>>, ParseError> {
     if text.len() > MAX_INPUT {
         return Err(ParseError::TooLong);
     }
@@ -70,7 +69,7 @@ pub fn parse_routes(text: &str) -> Result<Vec<Route>, ParseError> {
         .collect()
 }
 
-fn parse_route(text: &str) -> Result<Route, ParseError> {
+fn parse_route<A: Family>(text: &str) -> Result<Route<A>, ParseError> {
     let parts: Vec<&str> = text.split_whitespace().collect();
     let (destination, hop, metric) = match parts.as_slice() {
         [destination, "via", hop] => (destination, hop, None),
@@ -88,17 +87,17 @@ fn parse_route(text: &str) -> Result<Route, ParseError> {
 }
 
 /// Addresses as the user types them, separated by commas.
-pub fn format_addresses(addresses: &[Cidr]) -> String {
+pub fn format_addresses<A: Family>(addresses: &[Cidr<A>]) -> String {
     join(addresses)
 }
 
 /// Name servers as the user types them, separated by commas.
-pub fn format_ips(addresses: &[Ipv4Addr]) -> String {
+pub fn format_ips<A: Family>(addresses: &[A]) -> String {
     join(addresses)
 }
 
 /// Routes as the user types them, separated by `;`.
-pub fn format_routes(routes: &[Route]) -> String {
+pub fn format_routes<A: Family>(routes: &[Route<A>]) -> String {
     routes
         .iter()
         .map(|route| match route.metric {

@@ -101,13 +101,13 @@ fn the_ip_configuration_is_where_the_device_points_or_nowhere() {
         "Ip4Config",
         value(ObjectPath::try_from("/ip/1").unwrap()),
     )]);
-    assert_eq!(ip_config_path(&with), "/ip/1");
+    assert_eq!(ip_config_path(&with, "Ip4Config"), "/ip/1");
     let none = props(vec![(
         "Ip4Config",
         value(ObjectPath::try_from("/").unwrap()),
     )]);
-    assert_eq!(ip_config_path(&none), "");
-    assert_eq!(ip_config_path(&props(vec![])), "");
+    assert_eq!(ip_config_path(&none, "Ip4Config"), "");
+    assert_eq!(ip_config_path(&props(vec![]), "Ip4Config"), "");
 }
 
 #[test]
@@ -177,4 +177,58 @@ fn a_wired_profile_carries_its_interface_when_tied_to_one() {
 fn a_profile_that_is_not_wired_is_left_out() {
     assert_eq!(profile("/p/1", &settings("802-11-wireless", None)), None);
     assert_eq!(profile("/p/1", &Settings::new()), None);
+}
+
+fn config6(addresses: Vec<Properties>, gateway: &str, servers: Vec<&str>) -> Properties {
+    let dicts: Vec<std::collections::HashMap<String, OwnedVariant>> = addresses;
+    let servers: Vec<Vec<u8>> = servers
+        .into_iter()
+        .map(|s| s.parse::<std::net::Ipv6Addr>().unwrap().octets().to_vec())
+        .collect();
+    props(vec![
+        ("AddressData", value(dicts)),
+        ("Gateway", value(gateway)),
+        ("Nameservers", value(servers)),
+    ])
+}
+
+#[test]
+fn the_ipv6_configuration_fills_in_addresses_gateway_and_name_servers() {
+    let mut found = blank("eth0", LinkState::Connected);
+    let cfg = config6(
+        vec![entry("fd00:1::5", 64), entry("fe80::1", 64)],
+        "fe80::ffff",
+        vec!["2606:4700:4700::1111", "fd00::53"],
+    );
+    apply_ip6(&mut found, &cfg);
+    assert_eq!(found.addresses6, ["fd00:1::5/64", "fe80::1/64"]);
+    assert_eq!(found.gateway6.as_deref(), Some("fe80::ffff"));
+    assert_eq!(found.dns6, ["2606:4700:4700::1111", "fd00::53"]);
+    assert!(found.addresses.is_empty(), "the IPv4 side is not touched");
+}
+
+#[test]
+fn what_is_not_an_ipv6_address_or_has_an_impossible_prefix_is_left_out() {
+    let mut found = blank("eth0", LinkState::Connected);
+    let bad = vec![
+        entry("10.0.0.1", 24),
+        entry("fd00::1", 129),
+        entry("nope", 64),
+        entry("fd00::2", 128),
+    ];
+    apply_ip6(&mut found, &config6(bad, "10.0.0.1", vec![]));
+    assert_eq!(found.addresses6, ["fd00::2/128"]);
+    assert_eq!(found.gateway6, None);
+}
+
+#[test]
+fn a_missing_ipv6_configuration_leaves_nothing_and_the_number_of_addresses_is_bounded() {
+    let mut found = blank("eth0", LinkState::Connected);
+    apply_ip6(&mut found, &props(vec![]));
+    assert!(found.addresses6.is_empty() && found.dns6.is_empty());
+    let many = (0..20)
+        .map(|i| entry(&format!("fd00::{i:x}"), 64))
+        .collect();
+    apply_ip6(&mut found, &config6(many, "fe80::1", vec![]));
+    assert_eq!(found.addresses6.len(), MAX_ADDRESSES);
 }

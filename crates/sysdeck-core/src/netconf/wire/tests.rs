@@ -1,4 +1,7 @@
+use std::net::Ipv4Addr;
+
 use super::*;
+use crate::netconf::model::Ipv4Settings;
 
 fn ip(text: &str) -> Ipv4Addr {
     text.parse().unwrap()
@@ -49,40 +52,41 @@ fn profile() -> Settings {
 
 #[test]
 fn what_is_written_reads_back_the_same() {
-    let written = write_ipv4(profile(), &full()).unwrap();
-    assert_eq!(read_ipv4(&written), full());
+    let written = write_ip(profile(), &full()).unwrap();
+    assert_eq!(read_ip::<Ipv4Addr>(&written), full());
 }
 
 #[test]
 fn automatic_settings_round_trip_and_write_no_addresses() {
-    let written = write_ipv4(profile(), &Ipv4Settings::default()).unwrap();
-    assert_eq!(read_ipv4(&written), Ipv4Settings::default());
+    let written = write_ip(profile(), &Ipv4Settings::default()).unwrap();
+    assert_eq!(read_ip::<Ipv4Addr>(&written), Ipv4Settings::default());
     let section = &written["ipv4"];
     assert!(!section.contains_key("address-data") && !section.contains_key("gateway"));
 }
 
 #[test]
 fn other_sections_and_other_ipv4_keys_are_kept() {
-    let written = write_ipv4(profile(), &full()).unwrap();
+    let written = write_ip(profile(), &full()).unwrap();
     assert_eq!(text(&written["connection"], "type"), Some("802-3-ethernet"));
     assert_eq!(text(&written["ipv4"], "dhcp-hostname"), Some("box"));
 }
 
 #[test]
 fn what_was_set_before_and_is_no_longer_wanted_does_not_stay() {
-    let first = write_ipv4(profile(), &full()).unwrap();
-    let second = write_ipv4(first, &Ipv4Settings::default()).unwrap();
+    let first = write_ip(profile(), &full()).unwrap();
+    let second = write_ip(first, &Ipv4Settings::default()).unwrap();
     let section = &second["ipv4"];
     for key in ["address-data", "gateway", "dns", "route-data"] {
         assert!(!section.contains_key(key), "{key}");
     }
-    assert_eq!(read_ipv4(&second), Ipv4Settings::default());
+    assert_eq!(read_ip::<Ipv4Addr>(&second), Ipv4Settings::default());
 }
 
 #[test]
 fn name_servers_are_written_as_numbers_in_network_order() {
-    let written = write_ipv4(profile(), &full()).unwrap();
-    let first = array(&written["ipv4"], "dns")
+    let written = write_ip(profile(), &full()).unwrap();
+    let first = written["ipv4"]["dns"]
+        .downcast_ref::<zbus::Array>()
         .unwrap()
         .iter()
         .next()
@@ -98,7 +102,7 @@ fn settings_that_are_not_valid_are_refused_and_nothing_is_built() {
         ..Ipv4Settings::default()
     };
     assert_eq!(
-        write_ipv4(profile(), &bad),
+        write_ip(profile(), &bad),
         Err(EditError::Invalid(ConfigError::NoAddress))
     );
 }
@@ -107,12 +111,15 @@ fn settings_that_are_not_valid_are_refused_and_nothing_is_built() {
 fn a_profile_that_logs_in_is_not_touched() {
     let mut login = profile();
     login.insert("802-1x".into(), Section::new());
-    assert_eq!(write_ipv4(login, &full()), Err(EditError::NeedsLogin));
+    assert_eq!(write_ip(login, &full()), Err(EditError::NeedsLogin));
 }
 
 #[test]
 fn a_profile_without_an_ipv4_section_reads_as_automatic() {
-    assert_eq!(read_ipv4(&Settings::new()), Ipv4Settings::default());
+    assert_eq!(
+        read_ip::<Ipv4Addr>(&Settings::new()),
+        Ipv4Settings::default()
+    );
 }
 
 #[test]
@@ -142,7 +149,7 @@ fn entries_of_the_wrong_type_or_with_bad_values_are_left_out() {
         ("never-default", owned("yes".to_owned())),
     ]);
     let settings = Settings::from([("ipv4".to_owned(), section)]);
-    let read = read_ipv4(&settings);
+    let read = read_ip::<Ipv4Addr>(&settings);
     assert_eq!(read.method, Method::Auto);
     assert_eq!(read.gateway, None);
     assert_eq!(read.addresses, vec![cidr("10.0.0.4", 8)]);
@@ -156,7 +163,7 @@ fn the_newer_list_of_name_servers_is_used_when_the_old_one_is_missing() {
         owned(vec!["8.8.8.8".to_owned(), "nope".to_owned()]),
     )]);
     let settings = Settings::from([("ipv4".to_owned(), section)]);
-    assert_eq!(read_ipv4(&settings).dns, vec![ip("8.8.8.8")]);
+    assert_eq!(read_ip::<Ipv4Addr>(&settings).dns, vec![ip("8.8.8.8")]);
 }
 
 #[test]
@@ -173,5 +180,84 @@ fn what_a_profile_lists_is_bounded_when_read() {
         "ipv4".to_owned(),
         entry(vec![("address-data", owned(many))]),
     )]);
-    assert_eq!(read_ipv4(&settings).addresses.len(), MAX_ADDRESSES);
+    assert_eq!(
+        read_ip::<Ipv4Addr>(&settings).addresses.len(),
+        MAX_ADDRESSES
+    );
+}
+
+fn full6() -> crate::netconf::model::Ipv6Settings {
+    let ip6 = |t: &str| t.parse::<std::net::Ipv6Addr>().unwrap();
+    crate::netconf::model::Ipv6Settings {
+        method: Method::Manual,
+        addresses: vec![Cidr {
+            address: ip6("fd00:1::5"),
+            prefix: 64,
+        }],
+        gateway: Some(ip6("fd00:1::1")),
+        dns: vec![ip6("2606:4700:4700::1111"), ip6("fd00::53")],
+        ignore_auto_dns: true,
+        routes: vec![Route {
+            destination: Cidr {
+                address: ip6("fd00:9::"),
+                prefix: 48,
+            },
+            next_hop: ip6("fd00:1::2"),
+            metric: Some(7),
+        }],
+        never_default: true,
+    }
+}
+
+#[test]
+fn ipv6_settings_read_back_what_was_written() {
+    let written = write_ip(profile(), &full6()).unwrap();
+    assert_eq!(read_ip::<std::net::Ipv6Addr>(&written), full6());
+    assert!(written.contains_key("ipv6"));
+}
+
+#[test]
+fn both_families_are_written_and_read_together_without_touching_each_other() {
+    let config = IpConfig {
+        v4: full(),
+        v6: full6(),
+    };
+    let written = write_config(profile(), &config).unwrap();
+    assert_eq!(read_config(&written), config);
+    assert_eq!(text(&written["ipv4"], "dhcp-hostname"), Some("box"));
+}
+
+#[test]
+fn nothing_is_written_if_either_family_is_not_valid() {
+    let bad6 = crate::netconf::model::Ipv6Settings {
+        method: Method::Manual,
+        ..Default::default()
+    };
+    let config = IpConfig {
+        v4: full(),
+        v6: bad6,
+    };
+    assert_eq!(
+        write_config(profile(), &config),
+        Err(EditError::Invalid(ConfigError::NoAddress))
+    );
+}
+
+#[test]
+fn a_profile_that_logs_in_is_not_touched_in_either_family() {
+    let mut login = profile();
+    login.insert("802-1x".into(), Section::new());
+    assert_eq!(
+        write_config(login, &IpConfig::default()),
+        Err(EditError::NeedsLogin)
+    );
+}
+
+#[test]
+fn an_ipv4_only_profile_reads_as_automatic_ipv6() {
+    let written = write_ip(profile(), &full()).unwrap();
+    assert_eq!(
+        read_config(&written).v6,
+        crate::netconf::model::Ipv6Settings::default()
+    );
 }

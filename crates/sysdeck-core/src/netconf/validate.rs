@@ -1,9 +1,12 @@
-//! What makes IPv4 settings acceptable. Checked before anything is sent to NetworkManager,
+//! What makes IP settings acceptable. Checked before anything is sent to NetworkManager,
 //! so a mistake is told to the user and never reaches the machine's network.
 
-use std::net::Ipv4Addr;
+use std::net::IpAddr;
 
-use super::model::{Ipv4Settings, MAX_ADDRESSES, MAX_DNS, MAX_ROUTES, Method};
+use super::{
+    family::Family,
+    model::{IpSettings, MAX_ADDRESSES, MAX_DNS, MAX_ROUTES, Method},
+};
 
 /// Why settings were refused. The panels turn each into a sentence in their own words.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,15 +15,17 @@ pub enum ConfigError {
     NoAddress,
     /// Addresses and a gateway only make sense with the manual method.
     NotManual,
+    /// A method that does not exist for this family (DHCPv6 for IPv4, for example).
+    BadMethod,
     TooMany(Kind),
-    /// A prefix outside 1 to 32.
+    /// A prefix outside 1 to the size of an address.
     BadPrefix(u8),
     /// An address nobody can have: unspecified, loopback, multicast or broadcast.
-    Unusable(Ipv4Addr),
+    Unusable(IpAddr),
     /// The gateway is one of the machine's own addresses.
-    GatewayIsOwn(Ipv4Addr),
+    GatewayIsOwn(IpAddr),
     /// The gateway cannot be reached directly from any of the addresses.
-    GatewayOffLink(Ipv4Addr),
+    GatewayOffLink(IpAddr),
     /// A route destination with host bits set (`10.1.0.1/16`), or the default route.
     BadDestination,
 }
@@ -33,19 +38,18 @@ pub enum Kind {
     Routes,
 }
 
-fn usable(address: Ipv4Addr) -> Result<(), ConfigError> {
-    let unusable = address.is_unspecified()
-        || address.is_loopback()
-        || address.is_multicast()
-        || address.is_broadcast();
-    if unusable {
-        Err(ConfigError::Unusable(address))
-    } else {
+fn usable<A: Family>(address: A) -> Result<(), ConfigError> {
+    if address.usable() {
         Ok(())
+    } else {
+        Err(ConfigError::Unusable(address.into()))
     }
 }
 
-pub fn validate(settings: &Ipv4Settings) -> Result<(), ConfigError> {
+pub fn validate<A: Family>(settings: &IpSettings<A>) -> Result<(), ConfigError> {
+    if !A::METHODS.contains(&settings.method) {
+        return Err(ConfigError::BadMethod);
+    }
     let manual = settings.method == Method::Manual;
     if !manual && (!settings.addresses.is_empty() || settings.gateway.is_some()) {
         return Err(ConfigError::NotManual);
@@ -67,9 +71,9 @@ pub fn validate(settings: &Ipv4Settings) -> Result<(), ConfigError> {
     routes(settings)
 }
 
-fn addresses(settings: &Ipv4Settings) -> Result<(), ConfigError> {
+fn addresses<A: Family>(settings: &IpSettings<A>) -> Result<(), ConfigError> {
     for cidr in &settings.addresses {
-        if !(1..=32).contains(&cidr.prefix) {
+        if !(1..=A::BITS).contains(&cidr.prefix) {
             return Err(ConfigError::BadPrefix(cidr.prefix));
         }
         usable(cidr.address)?;
@@ -79,21 +83,21 @@ fn addresses(settings: &Ipv4Settings) -> Result<(), ConfigError> {
     };
     usable(gateway)?;
     if settings.addresses.iter().any(|c| c.address == gateway) {
-        return Err(ConfigError::GatewayIsOwn(gateway));
+        return Err(ConfigError::GatewayIsOwn(gateway.into()));
     }
-    if !settings.addresses.iter().any(|c| c.contains(gateway)) {
-        return Err(ConfigError::GatewayOffLink(gateway));
+    let reachable =
+        gateway.is_link_local() || settings.addresses.iter().any(|c| c.contains(gateway));
+    if reachable {
+        Ok(())
+    } else {
+        Err(ConfigError::GatewayOffLink(gateway.into()))
     }
-    Ok(())
 }
 
-fn routes(settings: &Ipv4Settings) -> Result<(), ConfigError> {
+fn routes<A: Family>(settings: &IpSettings<A>) -> Result<(), ConfigError> {
     for route in &settings.routes {
         let destination = route.destination;
-        if destination.prefix == 0 || destination.prefix > 32 {
-            return Err(ConfigError::BadDestination);
-        }
-        if !destination.is_network() {
+        if !(1..=A::BITS).contains(&destination.prefix) || !destination.is_network() {
             return Err(ConfigError::BadDestination);
         }
         usable(route.next_hop)?;

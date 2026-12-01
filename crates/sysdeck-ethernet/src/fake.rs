@@ -8,6 +8,10 @@ use std::{
 };
 
 use sysdeck_testutil::PrivateBus;
+
+mod ip;
+
+use ip::{Ip4Config, Ip6Config};
 use zbus::{
     Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Variant, interface,
     object_server::SignalEmitter,
@@ -20,6 +24,7 @@ pub const WLAN: &str = "/org/freedesktop/NetworkManager/Devices/3";
 pub const PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
 const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
 const IP4: &str = "/org/freedesktop/NetworkManager/IP4Config/1";
+const IP6: &str = "/org/freedesktop/NetworkManager/IP6Config/1";
 
 /// What the fake was asked to do, in order.
 pub type Calls = Arc<Mutex<Vec<String>>>;
@@ -115,6 +120,11 @@ impl Device {
         path(if self.state == 100 { IP4 } else { "/" })
     }
 
+    #[zbus(property)]
+    fn ip6_config(&self) -> OwnedObjectPath {
+        path(if self.state == 100 { IP6 } else { "/" })
+    }
+
     async fn disconnect(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         self.calls.lock().unwrap().push("Disconnect".into());
         self.state = 30;
@@ -142,29 +152,6 @@ impl Wired {
     #[zbus(property)]
     fn hw_address(&self) -> String {
         "AA:BB:CC:DD:EE:01".into()
-    }
-}
-
-struct Ip4Config;
-
-#[interface(name = "org.freedesktop.NetworkManager.IP4Config")]
-impl Ip4Config {
-    #[zbus(property)]
-    fn address_data(&self) -> Dicts {
-        vec![dict(vec![
-            ("address", owned("192.168.1.5")),
-            ("prefix", owned(24_u32)),
-        ])]
-    }
-
-    #[zbus(property)]
-    fn gateway(&self) -> String {
-        "192.168.1.1".into()
-    }
-
-    #[zbus(property)]
-    fn nameserver_data(&self) -> Dicts {
-        vec![dict(vec![("address", owned("1.1.1.1"))])]
     }
 }
 
@@ -267,6 +254,7 @@ impl Fake {
             )
             .serve_at(WLAN, device(2, "wlan0", 100))
             .serve_at(IP4, Ip4Config)
+            .serve_at(IP6, Ip6Config)
             .serve_at(SETTINGS, FakeSettings)
             .serve_at(PROFILE, FakeProfile::new(calls.clone()))
             .build()

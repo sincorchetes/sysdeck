@@ -1,6 +1,6 @@
 //! The key that edits the IPv4 settings of a saved network.
 
-use sysdeck_core::netconf::Ipv4Settings;
+use sysdeck_core::netconf::IpConfig;
 
 use super::{
     tests::{network, snapshot, unopened},
@@ -28,7 +28,7 @@ fn sent(panel: &mut WifiPanel) -> Vec<Command> {
 }
 
 fn loaded(panel: &mut WifiPanel) {
-    panel.apply(Box::new(Message::Loaded(Ok(Ipv4Settings::default()))));
+    panel.apply(Box::new(Message::Loaded(Ok(IpConfig::default()))));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_confirmed_form_for_the_connected_network_saves_and_applies_it_now() {
     let save = Command::Save {
         interface: "/nm/wlan0".into(),
         profile: "/p/home".into(),
-        ipv4: Ipv4Settings::default(),
+        ip: Box::default(),
         reapply: true,
     };
     assert_eq!(commands[1], save);
@@ -166,5 +166,5 @@ fn the_form_is_drawn_over_the_panel() {
         .flat_map(|y| (0..100).map(move |x| (x, y)))
         .map(|(x, y)| buffer[(x, y)].symbol().to_owned())
         .collect();
-    assert!(text.contains("IPv4 of home") && text.contains("Addresses"));
+    assert!(text.contains("IP of home") && text.contains("Addresses"));
 }
