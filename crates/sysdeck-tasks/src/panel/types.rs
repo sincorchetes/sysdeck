@@ -10,8 +10,10 @@ use crate::{
     unit_action::UnitOutcome,
 };
 
-/// What the background jobs tell the panel.
+/// What the background jobs tell the panel. A message always travels in a `Box<dyn Any>`,
+/// so the size of the largest variant (the machine's meters) costs nothing more.
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum Message {
     Usage(Result<Vec<UnitUsage>, String>),
     /// The tree of cgroups: every running unit that owns one.

@@ -1,15 +1,24 @@
 //! Per-core CPU percentages from the cumulative ticks of successive readings.
 
-use super::{CpuTimes, HostSnapshot, HostUsage};
+use std::time::Instant;
+
+use super::{CpuTimes, HostSnapshot, HostUsage, net::NetSampler};
 
 #[derive(Debug, Default)]
 pub struct CoreSampler {
     last: Vec<CpuTimes>,
+    net: NetSampler,
 }
 
 impl CoreSampler {
     /// Turns a reading into meter figures, using the difference with the previous call.
     pub fn usage(&mut self, snapshot: HostSnapshot) -> HostUsage {
+        self.usage_at(snapshot, Instant::now())
+    }
+
+    /// Like [`CoreSampler::usage`], for a reading taken at `now`. The network is the one
+    /// figure that needs the time: the CPU is told in ticks.
+    pub fn usage_at(&mut self, snapshot: HostSnapshot, now: Instant) -> HostUsage {
         let cores = snapshot
             .cores
             .iter()
@@ -23,6 +32,7 @@ impl CoreSampler {
             load: snapshot.load,
             uptime: snapshot.uptime,
             pressure: snapshot.pressure,
+            net: self.net.usage(snapshot.net, now),
         }
     }
 }
@@ -45,6 +55,31 @@ mod tests {
                 .collect(),
             ..HostSnapshot::default()
         }
+    }
+
+    #[test]
+    fn the_network_rates_come_from_the_time_between_the_readings() {
+        use std::time::Duration;
+
+        use crate::host::net::InterfaceCounters;
+
+        let counted = |rx, tx| HostSnapshot {
+            net: vec![InterfaceCounters {
+                name: "eth0".into(),
+                rx_bytes: rx,
+                tx_bytes: tx,
+            }],
+            ..snapshot(&[(1, 2)])
+        };
+        let t0 = Instant::now();
+        let mut sampler = CoreSampler::default();
+        let first = sampler.usage_at(counted(1000, 0), t0);
+        assert_eq!(first.net[0].rate(), None);
+
+        let second = sampler.usage_at(counted(5000, 1000), t0 + Duration::from_secs(2));
+
+        assert_eq!(second.net[0].rx_rate, Some(2000.0));
+        assert_eq!(second.net[0].tx_rate, Some(500.0));
     }
 
     #[test]

@@ -122,3 +122,46 @@ fn a_resource_whose_file_is_missing_among_the_others_has_none() {
     assert!(pressure.memory.is_some());
     assert!(pressure.cpu.is_none() && pressure.io.is_none());
 }
+
+const NET_DEV: &str = "\
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:   39918     231    0    0    0     0          0         0    39918     231    0    0    0     0       0          0
+wlp2s0: 5580308292 3923052    0 10307    0     0          0         0 116349665  260798    0    0    0     0       0          0
+";
+
+#[test]
+fn the_traffic_of_each_interface_is_read_from_net_dev() {
+    let mut files = FILES.to_vec();
+    files.push(("net/dev", NET_DEV));
+    let dir = fixture("host_proc_net", &files);
+
+    let net = ProcHost::at(dir).snapshot().unwrap().net;
+
+    let names: Vec<&str> = net.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, ["lo", "wlp2s0"]);
+    assert_eq!(
+        (net[1].rx_bytes, net[1].tx_bytes),
+        (5_580_308_292, 116_349_665)
+    );
+}
+
+#[test]
+fn a_kernel_without_net_dev_has_no_interfaces_and_it_is_not_an_error() {
+    let dir = fixture("host_proc_nonet", &FILES);
+
+    let snapshot = ProcHost::at(dir).snapshot().unwrap();
+
+    assert!(snapshot.net.is_empty());
+}
+
+#[test]
+fn a_net_dev_that_cannot_be_understood_is_reported_with_its_path() {
+    let mut files = FILES.to_vec();
+    files.push(("net/dev", "h1\nh2\neth0: 1 2 3\n"));
+    let dir = fixture("host_proc_badnet", &files);
+
+    let err = ProcHost::at(dir).snapshot().unwrap_err();
+
+    assert!(err.contains("net") && err.contains("eth0"), "{err}");
+}

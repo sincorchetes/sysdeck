@@ -9,7 +9,7 @@ use rust_i18n::t;
 use sysdeck_core::host::HostUsage;
 use sysdeck_panel::{Load, human_bytes, human_duration, palette};
 
-use crate::pressure_meter;
+use crate::{net_meter, pressure_meter};
 
 /// Width of the label before the `[`, so the bars line up.
 const LABEL: usize = 3;
@@ -56,6 +56,7 @@ fn ready(host: &HostUsage, width: usize) -> Vec<Line<'static>> {
     lines.extend(grid(memory, columns));
     lines.push(summary(host));
     lines.extend(pressure_meter::line(&host.pressure));
+    lines.extend(net_meter::line(&host.net));
     lines
 }
 

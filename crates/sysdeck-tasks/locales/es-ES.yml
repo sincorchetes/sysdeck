@@ -180,6 +180,9 @@ pressure:
   memory: mem
   io: io
   hint: "bloqueado: alguna (todas)"
+net_meter:
+  title: Red
+  since_boot: desde el arranque
 shortcuts:
   services:
     title: Servicios

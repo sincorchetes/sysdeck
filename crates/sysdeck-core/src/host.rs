@@ -6,6 +6,7 @@
 //! it sits behind [`HostSource`] so it can be replaced.
 
 mod cpu;
+pub mod net;
 mod parse;
 pub mod pressure;
 pub mod priority;
@@ -16,6 +17,7 @@ pub mod signal;
 use std::time::Duration;
 
 pub use cpu::CoreSampler;
+pub use net::{InterfaceCounters, InterfaceUsage};
 pub use pressure::Pressure;
 pub use proc::ProcHost;
 
@@ -61,6 +63,7 @@ pub struct HostSnapshot {
     pub load: LoadAverage,
     pub uptime: Duration,
     pub pressure: Pressure,
+    pub net: Vec<InterfaceCounters>,
 }
 
 /// What the meters show. `cores` holds the use of each core since the previous
@@ -72,6 +75,7 @@ pub struct HostUsage {
     pub load: LoadAverage,
     pub uptime: Duration,
     pub pressure: Pressure,
+    pub net: Vec<InterfaceUsage>,
 }
 
 /// Where the machine's figures come from.

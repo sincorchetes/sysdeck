@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use super::{
-    HostSnapshot, HostSource, parse,
+    HostSnapshot, HostSource, InterfaceCounters, net, parse,
     pressure::{self, Pressure, Stall},
 };
 
@@ -25,6 +25,17 @@ impl ProcHost {
     fn read(&self, name: &str) -> Result<String, String> {
         let path = self.root.join(name);
         fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The traffic of every interface. A kernel with no networking has no such file, and
+    /// that is not an error: there is nothing to show. A file that is there and cannot be
+    /// understood is one.
+    fn interfaces(&self) -> Result<Vec<InterfaceCounters>, String> {
+        let path = self.root.join("net").join("dev");
+        match fs::read_to_string(&path) {
+            Ok(text) => net::parse(&text).map_err(|e| format!("{}: {e}", path.display())),
+            Err(_) => Ok(vec![]),
+        }
     }
 
     /// The pressure on one resource. A kernel without PSI has no such file, or refuses to
@@ -54,6 +65,7 @@ impl HostSource for ProcHost {
             memory: parse::meminfo(&self.read("meminfo")?)?,
             load: parse::loadavg(&self.read("loadavg")?)?,
             uptime: parse::uptime(&self.read("uptime")?)?,
+            net: self.interfaces()?,
             pressure: Pressure {
                 cpu: self.pressure_of("cpu")?,
                 memory: self.pressure_of("memory")?,
