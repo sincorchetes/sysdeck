@@ -177,18 +177,49 @@ impl FakeSettings {
     }
 }
 
-struct FakeProfile;
+type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
 
-#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+/// The saved profile of `eth0`. It keeps what it is given, like NetworkManager does.
+struct FakeProfile {
+    settings: Mutex<Settings>,
+    calls: Calls,
+}
+
 impl FakeProfile {
-    fn get_settings(&self) -> HashMap<String, HashMap<String, OwnedVariant>> {
-        HashMap::from([(
+    fn new(calls: Calls) -> Self {
+        let settings = HashMap::from([(
             "connection".to_owned(),
             dict(vec![
                 ("type", owned("802-3-ethernet")),
                 ("interface-name", owned("eth0")),
             ]),
-        )])
+        )]);
+        Self {
+            settings: Mutex::new(settings),
+            calls,
+        }
+    }
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl FakeProfile {
+    fn get_settings(&self) -> Settings {
+        let settings = self.settings.lock().unwrap();
+        settings
+            .iter()
+            .map(|(name, section)| {
+                let copy = section
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.try_clone().expect("a copy")))
+                    .collect();
+                (name.clone(), copy)
+            })
+            .collect()
+    }
+
+    fn update(&self, settings: Settings) {
+        self.calls.lock().unwrap().push("Update".into());
+        *self.settings.lock().unwrap() = settings;
     }
 }
 
@@ -237,7 +268,7 @@ impl Fake {
             .serve_at(WLAN, device(2, "wlan0", 100))
             .serve_at(IP4, Ip4Config)
             .serve_at(SETTINGS, FakeSettings)
-            .serve_at(PROFILE, FakeProfile)
+            .serve_at(PROFILE, FakeProfile::new(calls.clone()))
             .build()
             .await
             .expect("serve the fake NetworkManager");

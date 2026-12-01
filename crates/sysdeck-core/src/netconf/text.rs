@@ -87,5 +87,38 @@ fn parse_route(text: &str) -> Result<Route, ParseError> {
     })
 }
 
+/// Addresses as the user types them, separated by commas.
+pub fn format_addresses(addresses: &[Cidr]) -> String {
+    join(addresses)
+}
+
+/// Name servers as the user types them, separated by commas.
+pub fn format_ips(addresses: &[Ipv4Addr]) -> String {
+    join(addresses)
+}
+
+/// Routes as the user types them, separated by `;`.
+pub fn format_routes(routes: &[Route]) -> String {
+    routes
+        .iter()
+        .map(|route| match route.metric {
+            Some(metric) => format!(
+                "{} via {} metric {metric}",
+                route.destination, route.next_hop
+            ),
+            None => format!("{} via {}", route.destination, route.next_hop),
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn join(items: &[impl ToString]) -> String {
+    items
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 #[cfg(test)]
 mod tests;

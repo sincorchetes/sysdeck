@@ -5,11 +5,14 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
+use sysdeck_core::netconf::Ipv4Settings;
 use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
     ID, draw,
+    editor::{Editor, Outcome, Target},
+    editor_draw,
     job::{self, Message},
     model::{Link, LinkState, Snapshot},
     nm::{Command, Failure},
@@ -28,6 +31,10 @@ pub struct EthernetPanel {
     pub(crate) pending: usize,
     /// Why the last command did not work.
     pub(crate) notice: Option<String>,
+    /// The interface whose settings were asked for and have not arrived yet.
+    editing: Option<Target>,
+    /// The form where the IPv4 settings are edited.
+    pub(crate) editor: Option<Editor>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -48,6 +55,8 @@ impl EthernetPanel {
             selected: None,
             pending: 0,
             notice: None,
+            editing: None,
+            editor: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -125,6 +134,54 @@ impl EthernetPanel {
         }
     }
 
+    /// Asks for the settings of the profile of the interface under the cursor, to edit.
+    fn edit(&mut self) {
+        let Some(link) = self.current() else {
+            return;
+        };
+        let Some(profile) = link.profile.clone() else {
+            self.notice = Some(t!("no_profile_to_edit").into_owned());
+            return;
+        };
+        if self.editing.is_some() {
+            return;
+        }
+        let target = Target {
+            interface: link.path.clone(),
+            name: link.name.clone(),
+            profile: profile.clone(),
+        };
+        self.send(Command::Load { profile });
+        if self.pending > 0 {
+            self.editing = Some(target);
+        }
+    }
+
+    /// The settings arrived: the form opens with them.
+    fn loaded(&mut self, result: Result<Ipv4Settings, String>) {
+        self.pending = self.pending.saturating_sub(1);
+        let target = self.editing.take();
+        match (result, target) {
+            (Ok(settings), Some(target)) => self.editor = Some(Editor::new(target, &settings)),
+            (Err(reason), _) => self.notice = Some(reason),
+            (Ok(_), None) => {}
+        }
+    }
+
+    fn answer_editor(&mut self, code: KeyCode) {
+        let Some(editor) = self.editor.as_mut() else {
+            return;
+        };
+        match editor.handle_key(code) {
+            Outcome::Open => {}
+            Outcome::Cancelled => self.editor = None,
+            Outcome::Apply(command) => {
+                self.editor = None;
+                self.send(command);
+            }
+        }
+    }
+
     fn finish(&mut self, result: Result<(), String>) {
         self.pending = self.pending.saturating_sub(1);
         if let Err(reason) = result {
@@ -139,6 +196,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         vec![
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
+            Shortcut::new("e", t!("key_edit")),
             Shortcut::new("d", t!("key_disconnect")),
         ],
     )]
@@ -174,8 +232,17 @@ impl PanelView for EthernetPanel {
         vec![job::job(commands)]
     }
 
+    /// While the form is open every key is for it.
+    fn captures_text(&self) -> bool {
+        self.editor.is_some()
+    }
+
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.editor.is_some() {
+            self.answer_editor(code);
             return vec![];
         }
         self.notice = None;
@@ -184,6 +251,7 @@ impl PanelView for EthernetPanel {
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.connect(),
             KeyCode::Char('d') => self.disconnect(),
+            KeyCode::Char('e') => self.edit(),
             _ => {}
         }
         vec![]
@@ -197,13 +265,19 @@ impl PanelView for EthernetPanel {
             Message::Snapshot(Ok(snapshot)) => self.status = Load::Ready(snapshot),
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
+            Message::Loaded(result) => self.loaded(result),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(editor) = &self.editor {
+            editor_draw::draw(editor, frame, area);
+        }
     }
 }
 
+#[cfg(test)]
+mod edit_tests;
 #[cfg(test)]
 pub(crate) mod tests;
