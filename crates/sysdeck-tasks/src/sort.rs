@@ -12,16 +12,20 @@ pub enum SortKey {
     Cpu,
     Memory,
     Tasks,
+    /// How fast it reads and writes the disk now, not how much it has since it started.
     Io,
+    /// How fast it sends and receives over the network now.
+    Net,
     Name,
 }
 
 impl SortKey {
-    pub const ALL: [SortKey; 5] = [
+    pub const ALL: [SortKey; 6] = [
         SortKey::Cpu,
         SortKey::Memory,
         SortKey::Tasks,
         SortKey::Io,
+        SortKey::Net,
         SortKey::Name,
     ];
 
@@ -29,14 +33,6 @@ impl SortKey {
     pub fn next(self) -> SortKey {
         let at = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
         Self::ALL[(at + 1) % Self::ALL.len()]
-    }
-}
-
-/// Bytes read plus written; `None` when systemd accounts for neither.
-pub fn io_total(unit: &UnitUsage) -> Option<u64> {
-    match (unit.io_read_bytes, unit.io_write_bytes) {
-        (None, None) => None,
-        (read, write) => Some(read.unwrap_or(0).saturating_add(write.unwrap_or(0))),
     }
 }
 
@@ -55,7 +51,8 @@ fn compare(a: &UnitUsage, b: &UnitUsage, key: SortKey) -> Ordering {
         SortKey::Cpu => biggest_first(a.cpu_percent, b.cpu_percent, |x, y| x.total_cmp(y)),
         SortKey::Memory => biggest_first(a.memory_bytes, b.memory_bytes, u64::cmp),
         SortKey::Tasks => biggest_first(a.tasks, b.tasks, u64::cmp),
-        SortKey::Io => biggest_first(io_total(a), io_total(b), u64::cmp),
+        SortKey::Io => biggest_first(a.rates.io(), b.rates.io(), f64::total_cmp),
+        SortKey::Net => biggest_first(a.rates.net(), b.rates.net(), f64::total_cmp),
         SortKey::Name => Ordering::Equal,
     }
 }

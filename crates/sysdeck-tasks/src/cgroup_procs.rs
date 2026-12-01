@@ -39,7 +39,7 @@ pub(crate) fn order_processes(a: &ProcessUsage, b: &ProcessUsage, key: SortKey) 
         }
         SortKey::Memory => b.process.resident_bytes.cmp(&a.process.resident_bytes),
         SortKey::Tasks => b.process.threads.cmp(&a.process.threads),
-        SortKey::Io => Ordering::Equal,
+        SortKey::Io | SortKey::Net => Ordering::Equal,
         SortKey::Name => a.process.name.cmp(&b.process.name),
     };
     by_key.then(a.process.pid.cmp(&b.process.pid))

@@ -13,7 +13,7 @@ use std::{
 
 use sysdeck_core::{
     dbus::ZbusSystemd,
-    usage::{CpuSampler, UnitUsage},
+    usage::{UnitSampler, UnitUsage},
 };
 use sysdeck_panel::{Job, Outbox};
 use zbus::Connection;
@@ -62,7 +62,7 @@ pub async fn watch_cgroups(
 ) {
     let system = ZbusSystemd::new(system);
     let session = session.map(ZbusSystemd::new);
-    let mut sampler = CpuSampler::default();
+    let mut sampler = UnitSampler::default();
     loop {
         let result = read(&system, session.as_ref(), &mut sampler).await;
         if !out.send(Message::Cgroups(result)).await {
@@ -75,7 +75,7 @@ pub async fn watch_cgroups(
 async fn read(
     system: &ZbusSystemd,
     session: Option<&ZbusSystemd>,
-    sampler: &mut CpuSampler,
+    sampler: &mut UnitSampler,
 ) -> Result<CgroupReading, String> {
     let system_units = system.cgroup_usage().await.map_err(|e| e.to_string())?;
     let user_units = match session {

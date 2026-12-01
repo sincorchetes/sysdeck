@@ -18,6 +18,17 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
+/// `0 B/s`, `1.5 KiB/s`, `16.9 MiB/s`: bytes a second as [`human_bytes`] says bytes. What
+/// is not a number, or is below zero, is nothing moving.
+pub fn human_rate(bytes_per_second: f64) -> String {
+    let bytes = if bytes_per_second.is_finite() && bytes_per_second > 0.0 {
+        bytes_per_second.round() as u64
+    } else {
+        0
+    };
+    format!("{}/s", human_bytes(bytes))
+}
+
 /// `02:49:39`, or `3d 02:49:39` from one day on.
 pub fn human_duration(duration: Duration) -> String {
     let secs = duration.as_secs();
@@ -62,6 +73,27 @@ mod tests {
             (u64::MAX, "16777216.0 TiB"),
         ] {
             assert_eq!(human_bytes(bytes), want, "{bytes}");
+        }
+    }
+
+    #[test]
+    fn a_rate_is_bytes_a_second_in_binary_units() {
+        for (rate, want) in [
+            (0.0, "0 B/s"),
+            (0.4, "0 B/s"),
+            (512.0, "512 B/s"),
+            (1536.0, "1.5 KiB/s"),
+            (5.0 * 1024.0 * 1024.0, "5.0 MiB/s"),
+            (3.0 * 1024.0_f64.powi(3), "3.0 GiB/s"),
+        ] {
+            assert_eq!(human_rate(rate), want, "{rate}");
+        }
+    }
+
+    #[test]
+    fn what_is_not_a_rate_is_nothing_moving() {
+        for rate in [-5.0, f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+            assert_eq!(human_rate(rate), "0 B/s", "{rate}");
         }
     }
 }

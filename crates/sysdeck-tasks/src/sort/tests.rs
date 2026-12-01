@@ -1,4 +1,5 @@
 use super::*;
+use sysdeck_core::rates::Rates;
 
 fn unit(name: &str) -> UnitUsage {
     UnitUsage {
@@ -27,28 +28,80 @@ fn the_keys_cycle_in_order_and_wrap() {
             SortKey::Memory,
             SortKey::Tasks,
             SortKey::Io,
+            SortKey::Net,
             SortKey::Name,
             SortKey::Cpu
         ]
     );
 }
 
+/// A unit moving `read` and `write` bytes a second over the disk, `inn` and `out` over the
+/// network; none for a figure that is not known.
+fn moving(
+    name: &str,
+    read: Option<f64>,
+    write: Option<f64>,
+    inn: Option<f64>,
+    out: Option<f64>,
+) -> UnitUsage {
+    UnitUsage {
+        rates: Rates {
+            io_read: read,
+            io_write: write,
+            net_in: inn,
+            net_out: out,
+        },
+        ..unit(name)
+    }
+}
+
 #[test]
-fn io_adds_reads_and_writes_and_is_missing_only_without_both() {
-    let mut u = unit("a");
-    assert_eq!(io_total(&u), None);
-    u.io_read_bytes = Some(5);
-    assert_eq!(io_total(&u), Some(5));
-    u.io_write_bytes = Some(7);
-    assert_eq!(io_total(&u), Some(12));
-    u.io_read_bytes = None;
-    assert_eq!(io_total(&u), Some(7));
-    u.io_read_bytes = Some(u64::MAX);
+fn the_disk_goes_by_how_fast_it_moves_now_reads_and_writes_together() {
+    let mut units = [
+        moving("slow", Some(1.0), Some(2.0), None, None),
+        moving("writer", None, Some(500.0), None, None),
+        moving("reader", Some(900.0), Some(0.0), None, None),
+        moving("unknown", None, None, None, None),
+    ];
+
+    sort(&mut units, SortKey::Io);
+
+    assert_eq!(names(&units), ["reader", "writer", "slow", "unknown"]);
+}
+
+#[test]
+fn the_network_goes_by_how_fast_it_moves_now_in_and_out_together() {
+    let mut units = [
+        moving("quiet", None, None, Some(1.0), Some(1.0)),
+        moving("downloader", None, None, Some(5000.0), None),
+        moving("both", None, None, Some(100.0), Some(100.0)),
+        moving("not-counted", Some(9999.0), None, None, None),
+    ];
+
+    sort(&mut units, SortKey::Net);
+
     assert_eq!(
-        io_total(&u),
-        Some(u64::MAX),
-        "saturates instead of wrapping"
+        names(&units),
+        ["downloader", "both", "quiet", "not-counted"]
     );
+}
+
+#[test]
+fn the_totals_since_boot_do_not_decide_the_order() {
+    let mut units = [
+        UnitUsage {
+            io_write_bytes: Some(1 << 40),
+            ..moving("old-hog", Some(0.0), Some(0.0), None, None)
+        },
+        UnitUsage {
+            io_write_bytes: Some(1),
+            ..moving("busy-now", Some(0.0), Some(1000.0), None, None)
+        },
+    ];
+
+    sort(&mut units, SortKey::Io);
+
+    assert_eq!(names(&units), ["busy-now", "old-hog"]);
 }
 
 #[test]
@@ -61,7 +114,7 @@ fn cpu_goes_from_the_busiest_and_unmeasured_services_go_last() {
 }
 
 #[test]
-fn memory_tasks_and_io_go_from_the_biggest() {
+fn memory_and_tasks_go_from_the_biggest() {
     let mut units = [unit("a"), unit("b"), unit("c")];
     units[0].memory_bytes = Some(10);
     units[1].memory_bytes = Some(30);
@@ -69,16 +122,11 @@ fn memory_tasks_and_io_go_from_the_biggest() {
     units[0].tasks = Some(9);
     units[1].tasks = Some(1);
     units[2].tasks = Some(5);
-    units[0].io_read_bytes = Some(1);
-    units[1].io_write_bytes = Some(2);
-    units[2].io_read_bytes = Some(100);
 
     sort(&mut units, SortKey::Memory);
     assert_eq!(names(&units), ["b", "a", "c"]);
     sort(&mut units, SortKey::Tasks);
     assert_eq!(names(&units), ["a", "c", "b"]);
-    sort(&mut units, SortKey::Io);
-    assert_eq!(names(&units), ["c", "b", "a"]);
 }
 
 #[test]

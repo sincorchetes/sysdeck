@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use sysdeck_core::{
     dbus::ZbusSystemd,
     host::{CoreSampler, HostSource, ProcHost, process::ProcFsProcesses},
-    usage::CpuSampler,
+    usage::UnitSampler,
 };
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
@@ -77,7 +77,7 @@ pub fn usage_job() -> Job {
 /// systemd does not end the job. Returns when the UI is gone.
 pub async fn watch(conn: Connection, out: Outbox, every: Duration) {
     let client = ZbusSystemd::new(conn);
-    let mut sampler = CpuSampler::default();
+    let mut sampler = UnitSampler::default();
     loop {
         let result = client
             .service_usage()

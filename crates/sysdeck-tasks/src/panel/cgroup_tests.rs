@@ -46,7 +46,7 @@ fn press(panel: &mut TasksPanel, codes: &[KeyCode]) {
 }
 
 fn render(panel: &mut TasksPanel) -> String {
-    let mut term = Terminal::new(TestBackend::new(100, 20)).unwrap();
+    let mut term = Terminal::new(TestBackend::new(150, 20)).unwrap();
     term.draw(|f| panel.draw(f, f.area())).unwrap();
     term.backend().to_string()
 }
@@ -241,4 +241,5 @@ fn a_long_tree_scrolls_to_keep_the_highlight_in_view() {
 mod actions;
 mod limits;
 mod processes;
+mod rates;
 mod units;

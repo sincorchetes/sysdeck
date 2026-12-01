@@ -1,8 +1,10 @@
 //! The lines of the cgroup tree: the sort line, the column names and one row per cgroup
 //! or process, indented by how deep it sits.
 //!
-//! Next to the CPU of a cgroup goes its trend over the last minutes, and next to its
-//! memory the limit it has, colored when the memory gets close to it.
+//! Next to the CPU of a cgroup goes its trend over the last minutes, next to its memory the
+//! limit it has (colored when the memory gets close to it), and after them how fast it
+//! reads and writes the disk and sends and receives over the network. Which of those
+//! columns are shown depends on the width, see [`crate::cgroup_layout`].
 
 use ratatui::{
     style::{Color, Modifier, Style},
@@ -14,6 +16,7 @@ use sysdeck_panel::{Load, palette};
 
 use crate::{
     cells,
+    cgroup_layout::{CELLS, LIMIT, Layout, MEMORY, TREND, TREND_WIDTH},
     cgroups::{self, CgroupView, Item, Row},
     draw::sort_label,
     nice_text,
@@ -29,31 +32,22 @@ const FOLDED: &str = "▸ ";
 const UNFOLDED: &str = "▾ ";
 const LEAF: &str = "  ";
 
-/// Bars in the trend, and readings to each: at one every three seconds, sixteen bars of
-/// ten readings show the last eight minutes.
-const TREND_WIDTH: usize = 16;
+/// Readings to each bar of the trend: at one every three seconds, ten make thirty seconds.
 const TREND_BUCKET: usize = 10;
-
-/// Widths of the columns after the name: CPU, trend, memory, limit, tasks, I/O read, I/O
-/// write.
-const WIDTHS: [usize; 7] = [7, TREND_WIDTH, 10, 10, 6, 10, 10];
-const TREND: usize = 2;
-const MEMORY: usize = 3;
-const LIMIT: usize = 4;
 
 /// From this much of its limit a unit's memory is worth a look, and from this it is about
 /// to hit it.
 const CLOSE: f64 = 0.8;
 const AT_THE_LIMIT: f64 = 0.95;
 
-/// Width left for the name in a tree `total` columns wide.
-pub fn name_width(total: u16) -> usize {
-    table::name_width_for(total, &WIDTHS)
-}
-
 /// The lines above the table: the sort line, what is said about the processes and the
 /// user's systemd, and the column names once there is something to name them for.
-pub fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Line<'static>> {
+pub fn head(
+    view: &CgroupView,
+    processes: &ProcessView,
+    layout: Layout,
+    width: usize,
+) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(
         summary(view, processes),
         Style::new().fg(palette::MUTED),
@@ -83,8 +77,9 @@ pub fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Lin
             ));
         }
         if !reading.units.is_empty() {
+            let names = layout.pick(&header());
             lines.push(Line::styled(
-                table::columns(width, &header(), &WIDTHS).concat(),
+                table::columns(width, &names, &layout.widths()).concat(),
                 Style::new()
                     .fg(palette::ACCENT)
                     .add_modifier(Modifier::BOLD),
@@ -101,6 +96,9 @@ fn summary(view: &CgroupView, processes: &ProcessView) -> String {
     if let Load::Ready(reading) = &view.list {
         let total = reading.units.len();
         text.push_str(&format!(" · {}", t!("cgroup_summary", total = total)));
+        if view.only_active {
+            text.push_str(&format!(" · {}", t!("cgroup_active_only")));
+        }
         if view.show_processes {
             let placed = cgroups::placeable(cgroups::listed(&processes.list));
             text.push_str(&format!(
@@ -113,7 +111,12 @@ fn summary(view: &CgroupView, processes: &ProcessView) -> String {
     text
 }
 
-pub fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<Line<'static>> {
+pub fn body(
+    view: &CgroupView,
+    processes: &[ProcessUsage],
+    layout: Layout,
+    width: usize,
+) -> Vec<Line<'static>> {
     match &view.list {
         Load::Idle | Load::Loading => vec![Line::from(t!("cgroup_loading").into_owned())],
         Load::Failed(reason) => {
@@ -124,12 +127,15 @@ pub fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<
         }
         Load::Ready(_) => {
             let rows = view.rows(processes);
+            if rows.is_empty() {
+                return vec![Line::from(t!("cgroup_idle").into_owned())];
+            }
             let selected = view.selected_index(rows.len());
             let highlight = Style::new().add_modifier(Modifier::REVERSED);
             rows.iter()
                 .enumerate()
                 .map(|(at, row)| {
-                    let line = row_line(view, row, width);
+                    let line = row_line(view, row, layout, width);
                     if at == selected {
                         line.patch_style(highlight)
                     } else {
@@ -141,26 +147,28 @@ pub fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<
     }
 }
 
-/// The column names: the services', with a trend and a limit among them, and the first
-/// one not a service.
-fn header() -> Vec<String> {
-    let names = cells::header();
+/// The column names of a full row: the services', with a trend and a limit among them, and
+/// the first one not a service.
+fn header() -> [String; CELLS] {
+    let [_, cpu, memory, tasks, read, write, net_in, net_out] = cells::header();
     [
         t!("col.cgroup").into_owned(),
-        names[1].clone(),
+        cpu,
         t!("col.trend").into_owned(),
-        names[2].clone(),
+        memory,
         t!("col.limit").into_owned(),
-        names[3].clone(),
-        names[4].clone(),
-        names[5].clone(),
+        tasks,
+        read,
+        write,
+        net_in,
+        net_out,
     ]
-    .to_vec()
 }
 
 /// One row as a line: a cgroup in the normal color, a process muted.
-fn row_line(view: &CgroupView, row: &Row, width: usize) -> Line<'static> {
+fn row_line(view: &CgroupView, row: &Row, layout: Layout, width: usize) -> Line<'static> {
     let indent = " ".repeat(row.depth * INDENT);
+    let widths = layout.widths();
     match row.item {
         Item::Unit(unit) => {
             let marker = match (row.has_children, view.is_folded(unit)) {
@@ -169,41 +177,43 @@ fn row_line(view: &CgroupView, row: &Row, width: usize) -> Line<'static> {
                 (true, false) => UNFOLDED,
             };
             let name = format!("{indent}{marker}{}", unit_name::pretty(&unit.name));
-            let cells = unit_cells(view, unit, name);
+            let cells = layout.pick(&unit_cells(view, unit, name));
             let close = proximity(unit.memory_bytes, memory_limit(unit));
-            let columns = table::columns(width, &cells, &WIDTHS);
+            let columns = table::columns(width, &cells, &widths);
             Line::from(
                 columns
                     .into_iter()
                     .enumerate()
-                    .flat_map(|(at, text)| spans_of(at, text, close))
+                    .flat_map(|(at, text)| spans_of(layout.cell_at(at), text, close))
                     .collect::<Vec<_>>(),
             )
         }
         Item::Process(usage) => {
             let process = &usage.process;
             let name = format!("{indent}{LEAF}{} {}", process.pid, process.name);
-            let cells = [
+            let missing = cells::bytes(None);
+            let full = [
                 name,
                 cells::percent(usage.cpu_percent),
                 String::new(),
                 cells::bytes(Some(process.resident_bytes)),
-                cells::bytes(None),
+                missing.clone(),
                 cells::count(Some(u64::from(process.threads))),
-                cells::bytes(None),
-                cells::bytes(None),
+                missing.clone(),
+                missing.clone(),
+                missing.clone(),
+                missing,
             ];
-            let text = table::columns(width, &cells, &WIDTHS).concat();
+            let text = table::columns(width, &layout.pick(&full), &widths).concat();
             Line::styled(text, Style::new().fg(palette::MUTED))
         }
     }
 }
 
 /// The cells of a cgroup: its numbers, with its trend and its limit among them.
-fn unit_cells(view: &CgroupView, unit: &UnitUsage, name: String) -> [String; 8] {
-    let numbers = cells::row(unit);
+fn unit_cells(view: &CgroupView, unit: &UnitUsage, name: String) -> [String; CELLS] {
+    let [_, cpu, memory, tasks, read, write, net_in, net_out] = cells::row(unit);
     let trend = sparkline::draw(view.trends.of(unit), TREND_WIDTH, TREND_BUCKET);
-    let [_, cpu, memory, tasks, read, write] = numbers;
     [
         name,
         cpu,
@@ -213,6 +223,8 @@ fn unit_cells(view: &CgroupView, unit: &UnitUsage, name: String) -> [String; 8] 
         tasks,
         read,
         write,
+        net_in,
+        net_out,
     ]
 }
 
@@ -232,11 +244,11 @@ fn proximity(used: Option<u64>, limit: Option<u64>) -> Option<Color> {
     }
 }
 
-/// The spans of column `at` of a cgroup row. The memory and the limit take the color of
+/// The spans of cell `cell` of a cgroup row. The memory and the limit take the color of
 /// how close the memory is to the limit. The trend colors its bars and nothing else: the
 /// selected row is drawn reversed, and a colored blank would show as a solid block.
-fn spans_of(at: usize, text: String, close: Option<Color>) -> Vec<Span<'static>> {
-    match (at, close) {
+fn spans_of(cell: usize, text: String, close: Option<Color>) -> Vec<Span<'static>> {
+    match (cell, close) {
         (TREND, _) => {
             let chars: Vec<char> = text.chars().collect();
             chars
@@ -253,6 +265,12 @@ fn spans_of(at: usize, text: String, close: Option<Color>) -> Vec<Span<'static>>
         (MEMORY | LIMIT, Some(color)) => vec![Span::styled(text, Style::new().fg(color))],
         _ => vec![Span::raw(text)],
     }
+}
+
+/// Width left for the name in a tree `total` columns wide, in the layout it gets.
+pub fn name_width(total: u16) -> (Layout, usize) {
+    let layout = Layout::for_width(total);
+    (layout, layout.name_width(total))
 }
 
 #[cfg(test)]
