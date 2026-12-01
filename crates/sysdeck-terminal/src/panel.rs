@@ -24,7 +24,7 @@ pub struct Terminal {
     workspace: Workspace,
     leader_pressed: bool,
     release_focus: bool,
-    /// What the user asked to copy, until the shell takes it.
+    /// What the user selected and let go of, until the shell takes it to the clipboard.
     clipboard: Option<String>,
 }
 
@@ -54,11 +54,6 @@ impl Terminal {
             KeyCode::Char('|' | '\\') => return self.workspace.split(Direction::Columns),
             KeyCode::Char('o') => self.workspace.next_pane(),
             KeyCode::Char('x') => self.workspace.close_focused(),
-            KeyCode::Char('y') => {
-                if let Some(text) = self.workspace.take_selection() {
-                    self.clipboard = Some(text);
-                }
-            }
             _ => {}
         }
         vec![]
@@ -113,7 +108,6 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Wheel", t!("key_wheel")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("Drag", t!("key_select")),
-                Shortcut::new("Ctrl+B y", t!("key_copy")),
             ],
         ),
         ShortcutGroup::new(
@@ -187,7 +181,11 @@ impl PanelView for Terminal {
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => self.workspace.press_at(column, row),
             MouseEventKind::Drag(MouseButton::Left) => self.workspace.drag_to(column, row),
-            MouseEventKind::Up(MouseButton::Left) => self.workspace.release(),
+            MouseEventKind::Up(MouseButton::Left) => {
+                if let Some(text) = self.workspace.release() {
+                    self.clipboard = Some(text);
+                }
+            }
             MouseEventKind::ScrollUp => {
                 self.workspace.scroll_at(column, row, true, WHEEL_LINES);
             }

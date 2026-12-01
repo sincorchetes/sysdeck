@@ -97,17 +97,12 @@ impl Workspace {
         }
     }
 
-    /// The mouse button came up; what was selected stays selected.
-    pub fn release(&mut self) {
-        self.dragging = None;
-    }
-
-    /// What is selected in the focused pane, which is then no longer selected.
-    pub fn take_selection(&mut self) -> Option<String> {
-        let pane = self.focused_pane()?;
-        let text = pane.selected_text()?;
-        pane.clear_selection();
-        Some(text)
+    /// The mouse button came up. What was selected stays selected, and its text is
+    /// returned so that it can be copied: `None` if the button was not being held in a
+    /// pane, or if it went down and up on the same cell, which selects nothing.
+    pub fn release(&mut self) -> Option<String> {
+        let id = self.dragging.take()?;
+        self.panes.get(&id)?.selected_text()
     }
 
     /// Moves the history of the pane under the mouse, whether it has the focus or not.
