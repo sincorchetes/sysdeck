@@ -5,6 +5,7 @@ pub mod dbus;
 pub mod firewall;
 pub mod host;
 pub mod limit;
+pub mod netconf;
 pub mod netfilter;
 pub mod process_wire;
 pub mod rates;
