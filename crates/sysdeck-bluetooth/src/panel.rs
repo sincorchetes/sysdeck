@@ -1,4 +1,5 @@
-//! The Bluetooth panel's state and keys. Drawing is in [`crate::draw`].
+//! The Bluetooth panel's state and keys. Drawing is in [`crate::draw`], and what the keys
+//! ask BlueZ to do is in [`actions`].
 
 use std::borrow::Cow;
 
@@ -14,7 +15,11 @@ use crate::{
     draw,
     job::{self, Message},
     model::{Adapter, Device, Snapshot},
+    prompt::Prompt,
+    prompt_draw,
 };
+
+mod actions;
 
 /// Commands that can wait for the job. A person does not press keys faster than BlueZ
 /// answers, so a full queue is a sign that something is stuck.
@@ -31,6 +36,10 @@ pub struct BluetoothPanel {
     pub(crate) notice: Option<String>,
     /// The device waiting for a yes to be forgotten.
     pub(crate) forgetting: Option<String>,
+    /// The device being paired, from the key press until BlueZ is done with it.
+    pairing: Option<String>,
+    /// What BlueZ is asking the user while it pairs.
+    pub(crate) prompt: Option<Prompt>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -52,6 +61,8 @@ impl BluetoothPanel {
             pending: 0,
             notice: None,
             forgetting: None,
+            pairing: None,
+            prompt: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -94,84 +105,6 @@ impl BluetoothPanel {
         let to = self.cursor().saturating_add_signed(delta).min(last);
         self.selected = Some(devices[to].path.clone());
     }
-
-    fn send(&mut self, command: Command) {
-        match self.commands.try_send(command) {
-            Ok(()) => self.pending += 1,
-            Err(_) => self.notice = Some(t!("busy").into_owned()),
-        }
-    }
-
-    fn toggle_power(&mut self) {
-        if let Some(adapter) = self.adapter() {
-            let command = Command::Power {
-                adapter: adapter.path.clone(),
-                on: !adapter.powered,
-            };
-            self.send(command);
-        }
-    }
-
-    fn toggle_scan(&mut self) {
-        let Some(adapter) = self.adapter() else {
-            return;
-        };
-        if !adapter.powered {
-            self.notice = Some(t!("turn_on_first").into_owned());
-            return;
-        }
-        let command = Command::Scan {
-            adapter: adapter.path.clone(),
-            on: !adapter.discovering,
-        };
-        self.send(command);
-    }
-
-    fn toggle_connection(&mut self) {
-        let Some(device) = self.current() else {
-            return;
-        };
-        let path = device.path.clone();
-        let command = if device.connected {
-            Command::Disconnect { device: path }
-        } else {
-            Command::Connect { device: path }
-        };
-        self.send(command);
-    }
-
-    fn toggle_trust(&mut self) {
-        if let Some(device) = self.current() {
-            let command = Command::Trust {
-                device: device.path.clone(),
-                on: !device.trusted,
-            };
-            self.send(command);
-        }
-    }
-
-    fn ask_to_forget(&mut self) {
-        self.forgetting = self.current().map(|d| d.path.clone());
-    }
-
-    fn forget(&mut self, device: String) {
-        if let Some(adapter) = self.adapter() {
-            let command = Command::Forget {
-                adapter: adapter.path.clone(),
-                device,
-            };
-            self.send(command);
-        }
-    }
-
-    /// The name of the device waiting to be forgotten, for the question.
-    pub(crate) fn forgetting_name(&self) -> Option<&str> {
-        let path = self.forgetting.as_ref()?;
-        self.devices()
-            .iter()
-            .find(|d| &d.path == path)
-            .map(|d| d.alias.as_str())
-    }
 }
 
 fn shortcut_groups() -> Vec<ShortcutGroup> {
@@ -180,6 +113,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         vec![
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
+            Shortcut::new("P", t!("key_pair")),
             Shortcut::new("t", t!("key_trust")),
             Shortcut::new("x", t!("key_forget")),
             Shortcut::new("s", t!("key_scan")),
@@ -218,13 +152,18 @@ impl PanelView for BluetoothPanel {
         vec![job::job(commands)]
     }
 
-    /// While a device waits for a yes, every key is an answer.
+    /// While BlueZ asks something, or a device waits for a yes to be forgotten, every key
+    /// is an answer.
     fn captures_text(&self) -> bool {
-        self.forgetting.is_some()
+        self.forgetting.is_some() || self.prompt.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.prompt.is_some() {
+            self.answer_prompt(code);
             return vec![];
         }
         if let Some(device) = self.forgetting.take() {
@@ -238,6 +177,7 @@ impl PanelView for BluetoothPanel {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.toggle_connection(),
+            KeyCode::Char('P') => self.start_pairing(),
             KeyCode::Char('t') => self.toggle_trust(),
             KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('s') => self.toggle_scan(),
@@ -254,22 +194,22 @@ impl PanelView for BluetoothPanel {
         match *message {
             Message::Snapshot(Ok(snapshot)) => self.status = Load::Ready(snapshot),
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
-            Message::Done(result) => {
-                self.pending = self.pending.saturating_sub(1);
-                if let Err(reason) = result {
-                    self.notice = Some(reason);
-                }
-            }
+            Message::Done(command, result) => self.finish(&command, result),
+            Message::Ask(request) => self.receive(request),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(prompt) = &self.prompt {
+            prompt_draw::draw(prompt, frame, area);
+        }
     }
 }
 
 #[cfg(test)]
-mod tests;
-
-#[cfg(test)]
 mod command_tests;
+#[cfg(test)]
+mod pairing_tests;
+#[cfg(test)]
+mod tests;

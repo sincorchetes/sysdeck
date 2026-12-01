@@ -13,6 +13,7 @@ use zbus::{Connection, MessageStream};
 
 use crate::{
     ID,
+    agent::Request,
     bluez::{Bluez, Command, Failure},
     model::Snapshot,
 };
@@ -29,7 +30,9 @@ pub const SETTLE: Duration = Duration::from_millis(250);
 pub enum Message {
     Snapshot(Result<Snapshot, Failure>),
     /// A command finished: `Ok`, or the reason it did not work.
-    Done(Result<(), String>),
+    Done(Command, Result<(), String>),
+    /// Something BlueZ wants from the user while a pairing goes on.
+    Ask(Request),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -54,6 +57,9 @@ pub async fn watch(
     out: Outbox,
     refresh: Duration,
 ) {
+    // Serving the agent only puts an object on our own connection; if that cannot be
+    // done, a pairing says so when it finds BlueZ cannot reach the agent.
+    let _ = bluez.serve_agent(out.clone()).await;
     // Subscribe before the first reading so that no change falls between the two.
     let mut changes = match bluez.changes().await {
         Ok(changes) => changes,
@@ -99,7 +105,8 @@ async fn settle(changes: &mut MessageStream) {
 }
 
 async fn act(bluez: Bluez, command: Command, out: Outbox) {
-    out.send(Message::Done(bluez.run(&command).await)).await;
+    let result = bluez.run(&command).await;
+    out.send(Message::Done(command, result)).await;
 }
 
 #[cfg(test)]

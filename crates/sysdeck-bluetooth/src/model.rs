@@ -66,6 +66,19 @@ pub fn clean_name(raw: &str) -> String {
         .collect()
 }
 
+/// What the user knows a device as: its name when it is on the list, and otherwise the
+/// address that BlueZ spells in its object path (`dev_AA_BB_...`).
+pub fn device_name(path: &str, devices: &[Device]) -> String {
+    if let Some(device) = devices.iter().find(|d| d.path == path) {
+        return device.alias.clone();
+    }
+    let tail = path.rsplit('/').next().unwrap_or(path);
+    match tail.strip_prefix("dev_") {
+        Some(address) => clean_name(&address.replace('_', ":")),
+        None => clean_name(tail),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +137,25 @@ mod tests {
     fn control_characters_in_a_name_are_replaced() {
         assert_eq!(clean_name("a\x1b[31mb\nc\u{7}"), "a?[31mb?c?");
         assert_eq!(clean_name("Sony \u{e9}\u{4e16}"), "Sony \u{e9}\u{4e16}");
+    }
+
+    #[test]
+    fn a_device_on_the_list_is_named_by_its_alias() {
+        let devices = vec![device("Speaker", "AA", true, false)];
+        assert_eq!(device_name("/dev/AA", &devices), "Speaker");
+    }
+
+    #[test]
+    fn one_that_is_not_on_the_list_is_named_by_the_address_in_its_path() {
+        let path = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01";
+        assert_eq!(device_name(path, &[]), "AA:BB:CC:DD:EE:01");
+    }
+
+    #[test]
+    fn a_path_that_is_not_a_device_is_named_by_its_last_part_and_cleaned() {
+        assert_eq!(device_name("/org/bluez/hci0", &[]), "hci0");
+        assert_eq!(device_name("/x/dev_A\u{1b}B", &[]), "A?B");
+        assert_eq!(device_name("", &[]), "");
     }
 
     #[test]

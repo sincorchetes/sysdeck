@@ -1,16 +1,26 @@
 //! The conversation with BlueZ over the system bus.
 
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, time::Duration};
 
+use rust_i18n::t;
+use sysdeck_panel::Outbox;
+use tokio::time::timeout;
 use zbus::{Connection, MatchRule, MessageStream, ObjectPath, Proxy, fdo, message::Type};
 
-use crate::{model::Snapshot, parse};
+use crate::{
+    agent::{self, Agent},
+    model::Snapshot,
+    parse,
+};
 
 const SERVICE: &str = "org.bluez";
 const ADAPTER: &str = "org.bluez.Adapter1";
 const DEVICE: &str = "org.bluez.Device1";
 /// Every object of BlueZ lives under here; a path outside it is never sent a call.
 const OBJECTS: &str = "/org/bluez/";
+/// How long a pairing may take before it is given up: BlueZ has its own limit, and this
+/// is the one that keeps the panel from waiting forever if it never answers.
+const PAIRING_TIME: Duration = Duration::from_secs(90);
 /// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
@@ -38,6 +48,14 @@ pub enum Command {
     /// Removes the device and what is known about it, pairing included.
     Forget {
         adapter: String,
+        device: String,
+    },
+    /// Pairs with the device, asking the user what BlueZ needs through the agent, and
+    /// trusts it once paired so that it can reconnect by itself.
+    Pair {
+        device: String,
+    },
+    CancelPairing {
         device: String,
     },
 }
@@ -98,6 +116,55 @@ impl Bluez {
             Command::Connect { device } => self.call(device, DEVICE, "Connect").await,
             Command::Disconnect { device } => self.call(device, DEVICE, "Disconnect").await,
             Command::Forget { adapter, device } => self.forget(adapter, device).await,
+            Command::Pair { device } => self.pair(device).await,
+            Command::CancelPairing { device } => self.call(device, DEVICE, "CancelPairing").await,
+        }
+    }
+
+    /// Starts serving the agent on this connection. Nothing reaches it until BlueZ is told
+    /// about it, which happens when a pairing starts.
+    pub async fn serve_agent(&self, out: Outbox) -> zbus::Result<()> {
+        let server = self.connection.object_server();
+        server.at(agent::PATH, Agent::new(out)).await.map(|_| ())
+    }
+
+    async fn pair(&self, device: &str) -> Result<(), String> {
+        self.pair_within(device, PAIRING_TIME).await
+    }
+
+    async fn pair_within(&self, device: &str, limit: Duration) -> Result<(), String> {
+        object(device)?;
+        self.register_agent().await?;
+        let proxy = self.proxy(device, DEVICE).await.map_err(|e| describe(&e))?;
+        let pairing = proxy.call::<_, _, ()>("Pair", &());
+        match timeout(limit, pairing).await {
+            Ok(result) => result.map_err(|e| describe(&e))?,
+            Err(_) => {
+                let _ = proxy.call::<_, _, ()>("CancelPairing", &()).await;
+                return Err(t!("pairing_timed_out").into_owned());
+            }
+        }
+        // Paired is what was asked for; a device that cannot be trusted is still paired.
+        let _ = self.set(device, DEVICE, "Trusted", true).await;
+        Ok(())
+    }
+
+    /// Tells BlueZ about the agent, so that it asks it, and not another, to carry out the
+    /// pairings this program starts. Done each time because BlueZ forgets agents when it
+    /// restarts, and BlueZ saying it already knows ours is fine.
+    async fn register_agent(&self) -> Result<(), String> {
+        let path = ObjectPath::try_from(agent::PATH).map_err(|e| e.to_string())?;
+        let manager = self
+            .proxy("/org/bluez", "org.bluez.AgentManager1")
+            .await
+            .map_err(|e| describe(&e))?;
+        let registered = manager
+            .call::<_, _, ()>("RegisterAgent", &(path, agent::CAPABILITY))
+            .await;
+        match registered {
+            Ok(()) => Ok(()),
+            Err(zbus::Error::MethodError(name, ..)) if name.ends_with(".AlreadyExists") => Ok(()),
+            Err(e) => Err(describe(&e)),
         }
     }
 
@@ -183,5 +250,7 @@ pub fn describe(error: &zbus::Error) -> String {
 
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod pairing_flow_tests;
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,10 @@ use sysdeck_panel::Update;
 use tokio::{sync::mpsc, time::timeout};
 
 use super::*;
-use crate::fake::{ADAPTER, Fake, SPEAKER};
+use crate::{
+    agent::{Answer, Ask},
+    fake::{ADAPTER, Fake, NEW, SPEAKER},
+};
 
 const LONG: Duration = Duration::from_secs(60);
 const WAIT: Duration = Duration::from_secs(5);
@@ -42,7 +45,7 @@ impl Watching {
     /// The next message, skipping the readings, which come in as many as BlueZ announces.
     async fn done(&mut self) -> Result<(), String> {
         loop {
-            if let Message::Done(result) = self.next().await {
+            if let Message::Done(_, result) = self.next().await {
                 return result;
             }
         }
@@ -155,6 +158,55 @@ async fn it_reads_again_after_the_refresh_time_even_if_nothing_was_announced() {
     let mut job = Watching::start(&fake, Duration::from_millis(100)).await;
     job.next().await;
     assert!(matches!(job.next().await, Message::Snapshot(Ok(_))));
+}
+
+impl Watching {
+    /// The next question BlueZ puts to the user, skipping the readings.
+    async fn question(&mut self) -> Request {
+        loop {
+            if let Message::Ask(request) = self.next().await {
+                return request;
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_pairing_asks_the_user_through_the_job_and_leaves_the_device_paired_and_trusted() {
+    let fake = Fake::start(None).await;
+    let mut job = Watching::start(&fake, LONG).await;
+    job.snapshot_where(powered).await;
+    job.commands
+        .send(Command::Pair { device: NEW.into() })
+        .await
+        .unwrap();
+    let request = job.question().await;
+    assert!(matches!(&request.ask, Ask::Confirm { passkey: 123_456, device } if device == NEW));
+    request.reply.unwrap().send(Answer::Yes).unwrap();
+    assert_eq!(job.done().await, Ok(()));
+    let paired = |s: &Snapshot| {
+        s.devices
+            .iter()
+            .any(|d| d.path == NEW && d.paired && d.trusted)
+    };
+    job.snapshot_where(paired).await;
+}
+
+#[tokio::test]
+async fn a_pairing_the_user_refuses_is_reported_as_refused() {
+    let fake = Fake::start(None).await;
+    let mut job = Watching::start(&fake, LONG).await;
+    job.commands
+        .send(Command::Pair { device: NEW.into() })
+        .await
+        .unwrap();
+    job.question()
+        .await
+        .reply
+        .unwrap()
+        .send(Answer::No)
+        .unwrap();
+    assert_eq!(job.done().await, Err("Authentication Rejected".to_owned()));
 }
 
 #[tokio::test]

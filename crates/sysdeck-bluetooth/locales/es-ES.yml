@@ -1,9 +1,10 @@
 _version: 1
 title: Bluetooth
-help: " j/k: elegir · Enter: conectar · t: confiar · s: buscar · p: encender · x: olvidar · h: volver · q: salir"
+help: " j/k: elegir · Enter: conectar · P: emparejar · t: confiar · s: buscar · p: encender · x: olvidar · h: volver"
 keys_bluetooth: Bluetooth
 key_select: Elegir un dispositivo
 key_connect: Conectar el dispositivo, o desconectarlo si está conectado
+key_pair: Emparejar con el dispositivo (pregunta lo que el dispositivo pida, y confía en él al terminar)
 key_trust: Confiar en el dispositivo o dejar de hacerlo (uno de confianza puede conectarse solo)
 key_forget: Olvidar el dispositivo, tras preguntar
 key_scan: Empezar o dejar de buscar dispositivos
@@ -32,3 +33,17 @@ trusted_no: "no"
 confirm_forget: "¿Olvidar %{name}? y: sí · otra tecla: cancelar"
 busy: Demasiadas peticiones a la vez; espera un momento.
 turn_on_first: Enciende antes el Bluetooth (p).
+already_paired: "%{name} ya está emparejado."
+pairing_busy: Ya hay un emparejamiento en curso.
+pairing_timed_out: El emparejamiento tardó demasiado y se abandonó.
+pair_title: "Emparejando con %{name}"
+pair_confirm: ¿El dispositivo muestra también este número?
+pair_authorize: "¿Permitir que %{name} se empareje?"
+pair_pin: "Escribe el PIN del dispositivo:"
+pair_passkey: "Escribe el código que muestra el dispositivo:"
+pair_show_pin: "Escribe este PIN en el dispositivo:"
+pair_show_passkey: "Escribe este código en el dispositivo:"
+pair_progress: "%{entered} de %{total} escritos"
+hint_yes_no: "y: sí · n: no"
+hint_input: "Enter: enviar · Esc: cancelar"
+hint_cancel: "Esc: cancelar el emparejamiento"
