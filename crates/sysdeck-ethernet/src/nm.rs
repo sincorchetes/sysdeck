@@ -1,0 +1,186 @@
+//! The conversation with NetworkManager over the system bus.
+//!
+//! NetworkManager asks polkit itself when a call needs it (connecting, disconnecting), so
+//! the panel talks to it directly from the unprivileged TUI, with no service of ours.
+
+use std::{collections::HashMap, num::NonZeroUsize};
+
+use zbus::{
+    Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, Variant, fdo,
+    message::Type,
+};
+
+use crate::{
+    model::{Link, Snapshot, arrange, profile_for},
+    parse::{self, MAX_DEVICES, Properties},
+};
+
+const SERVICE: &str = "org.freedesktop.NetworkManager";
+const ROOT: &str = "/org/freedesktop/NetworkManager";
+const MANAGER: &str = "org.freedesktop.NetworkManager";
+const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
+const WIRED: &str = "org.freedesktop.NetworkManager.Device.Wired";
+const IP4_CONFIG: &str = "org.freedesktop.NetworkManager.IP4Config";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+/// Every object of NetworkManager lives under here; a path outside it is never sent a call.
+const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
+/// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
+const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
+
+/// What the user can ask NetworkManager to do. Paths are its own object paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Connects the interface with its saved profile, or with a new one (the default,
+    /// asking the network for an address) that NetworkManager saves.
+    Connect {
+        interface: String,
+        name: String,
+        profile: Option<String>,
+    },
+    /// Takes the interface down.
+    Disconnect { interface: String },
+}
+
+/// Why the state could not be read, in terms the user can act on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// NetworkManager is not running (or not installed).
+    Unavailable,
+    Other(String),
+}
+
+#[derive(Clone)]
+pub struct NetworkManager {
+    connection: Connection,
+}
+
+impl NetworkManager {
+    pub fn new(connection: Connection) -> Self {
+        Self { connection }
+    }
+
+    /// The wired interfaces, read now.
+    pub async fn snapshot(&self) -> Result<Snapshot, Failure> {
+        self.read().await.map_err(|e| failure(&e))
+    }
+
+    async fn read(&self) -> zbus::Result<Snapshot> {
+        let manager = self.proxy(ROOT, MANAGER).await?;
+        let devices: Vec<OwnedObjectPath> = manager.call("GetDevices", &()).await?;
+        let mut links = Vec::new();
+        for path in devices.iter().take(MAX_DEVICES) {
+            // A device can vanish between the list and the reading of it.
+            if let Ok(Some(link)) = self.link(path.as_str()).await {
+                links.push(link);
+            }
+        }
+        let profiles = self.profiles().await;
+        for link in &mut links {
+            link.profile = profile_for(&link.name, &profiles);
+        }
+        Ok(Snapshot {
+            links: arrange(links),
+        })
+    }
+
+    async fn link(&self, path: &str) -> zbus::Result<Option<Link>> {
+        let device = self.all(path, DEVICE).await?;
+        if parse::link(path, &device, &Properties::new()).is_none() {
+            return Ok(None);
+        }
+        let wired = self.all(path, WIRED).await?;
+        let Some(mut link) = parse::link(path, &device, &wired) else {
+            return Ok(None);
+        };
+        let config = parse::ip_config_path(&device);
+        if !config.is_empty()
+            && let Ok(properties) = self.all(&config, IP4_CONFIG).await
+        {
+            parse::apply_ip(&mut link, &properties);
+        }
+        Ok(Some(link))
+    }
+
+    /// Everything NetworkManager announces: interfaces coming and going, cables plugged
+    /// and unplugged, and any change of one.
+    pub async fn changes(&self) -> zbus::Result<MessageStream> {
+        let rule = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(SERVICE)
+            .build()?;
+        MessageStream::for_match_rule(rule, &self.connection, Some(QUEUED_SIGNALS)).await
+    }
+
+    /// Carries out a command. The error is a sentence for the user.
+    pub async fn run(&self, command: &Command) -> Result<(), String> {
+        match command {
+            Command::Connect {
+                interface,
+                name,
+                profile,
+            } => self.connect(interface, name, profile.as_deref()).await,
+            Command::Disconnect { interface } => {
+                object(interface)?;
+                self.proxy(interface, DEVICE)
+                    .await
+                    .map_err(|e| describe(&e))?
+                    .call::<_, _, ()>("Disconnect", &())
+                    .await
+                    .map_err(|e| describe(&e))
+            }
+        }
+    }
+
+    async fn proxy(&self, path: &str, interface: &'static str) -> zbus::Result<Proxy<'_>> {
+        Proxy::new(&self.connection, SERVICE, path.to_owned(), interface).await
+    }
+
+    async fn all(&self, path: &str, interface: &str) -> zbus::Result<Properties> {
+        self.proxy(path, PROPERTIES)
+            .await?
+            .call("GetAll", &(interface,))
+            .await
+    }
+}
+
+/// A path NetworkManager could own: valid, and under its own tree.
+fn object(path: &str) -> Result<ObjectPath<'_>, String> {
+    let valid = ObjectPath::try_from(path).map_err(|e| e.to_string())?;
+    if path.starts_with(OBJECTS) {
+        Ok(valid)
+    } else {
+        Err(format!("not a NetworkManager object: {path}"))
+    }
+}
+
+/// Sorts a failed reading into what the user can do about it.
+pub fn failure(error: &zbus::Error) -> Failure {
+    match error {
+        zbus::Error::FDO(e) => match **e {
+            fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => Failure::Unavailable,
+            _ => Failure::Other(error.to_string()),
+        },
+        _ => Failure::Other(error.to_string()),
+    }
+}
+
+/// The reason NetworkManager gave, or the name of its error when it gave none.
+pub fn describe(error: &zbus::Error) -> String {
+    match error {
+        zbus::Error::MethodError(_, Some(message), _) if !message.is_empty() => message.clone(),
+        zbus::Error::MethodError(name, _, _) => {
+            name.rsplit('.').next().unwrap_or(name.as_str()).to_owned()
+        }
+        other => other.to_string(),
+    }
+}
+
+mod connect;
+mod profiles;
+
+#[cfg(test)]
+mod connect_tests;
+#[cfg(test)]
+mod flow_tests;
+#[cfg(test)]
+mod tests;
