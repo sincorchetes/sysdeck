@@ -91,3 +91,25 @@ fn a_route_written_any_other_way_is_refused() {
         Err(ParseError::Address)
     );
 }
+
+#[test]
+fn what_is_shown_reads_back_the_same() {
+    let addresses = parse_addresses("192.168.1.5/24, 10.0.0.2/8").unwrap();
+    assert_eq!(format_addresses(&addresses), "192.168.1.5/24, 10.0.0.2/8");
+    assert_eq!(
+        parse_addresses(&format_addresses(&addresses)),
+        Ok(addresses)
+    );
+    let servers = parse_ips("1.1.1.1 9.9.9.9").unwrap();
+    assert_eq!(format_ips(&servers), "1.1.1.1, 9.9.9.9");
+    let routes =
+        parse_routes("10.1.0.0/16 via 192.168.1.254 metric 100; 10.2.0.0/16 via 10.0.0.1").unwrap();
+    assert_eq!(parse_routes(&format_routes(&routes)), Ok(routes));
+}
+
+#[test]
+fn nothing_is_shown_as_an_empty_text() {
+    assert_eq!(format_addresses(&[]), "");
+    assert_eq!(format_ips(&[]), "");
+    assert_eq!(format_routes(&[]), "");
+}

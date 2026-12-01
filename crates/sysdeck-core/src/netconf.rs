@@ -12,6 +12,9 @@ mod wire;
 
 pub use client::{ClientError, read, save};
 pub use model::{Cidr, Ipv4Settings, MAX_ADDRESSES, MAX_DNS, MAX_ROUTES, Method, Route};
-pub use text::{ParseError, parse_addresses, parse_cidr, parse_ip, parse_ips, parse_routes};
+pub use text::{
+    ParseError, format_addresses, format_ips, format_routes, parse_addresses, parse_cidr, parse_ip,
+    parse_ips, parse_routes,
+};
 pub use validate::{ConfigError, Kind, validate};
 pub use wire::{EditError, Settings, read_ipv4, write_ipv4};

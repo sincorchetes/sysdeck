@@ -1,0 +1,87 @@
+//! Reading and saving the settings of a profile, against the fake NetworkManager.
+
+use std::net::Ipv4Addr;
+
+use sysdeck_core::netconf::{Cidr, Method};
+
+use super::*;
+use crate::fake::{ETH0, Fake, PROFILE};
+
+fn manual() -> Ipv4Settings {
+    Ipv4Settings {
+        method: Method::Manual,
+        addresses: vec![Cidr {
+            address: Ipv4Addr::new(192, 168, 1, 5),
+            prefix: 24,
+        }],
+        gateway: Some(Ipv4Addr::new(192, 168, 1, 1)),
+        dns: vec![Ipv4Addr::new(1, 1, 1, 1)],
+        ..Ipv4Settings::default()
+    }
+}
+
+fn save(ipv4: Ipv4Settings) -> Command {
+    Command::Save {
+        interface: ETH0.into(),
+        profile: PROFILE.into(),
+        ipv4,
+    }
+}
+
+fn load() -> Command {
+    Command::Load {
+        profile: PROFILE.into(),
+    }
+}
+
+async fn client(fake: &Fake) -> NetworkManager {
+    NetworkManager::new(fake.bus.connect().await)
+}
+
+#[tokio::test]
+async fn a_profile_without_settings_is_read_as_automatic() {
+    let fake = Fake::start().await;
+    let reply = client(&fake).await.run(&load()).await;
+    assert_eq!(reply, Ok(Reply::Loaded(Ipv4Settings::default())));
+}
+
+#[tokio::test]
+async fn saved_settings_are_kept_in_the_profile_and_the_interface_is_connected_again() {
+    let fake = Fake::start().await;
+    let nm = client(&fake).await;
+    assert_eq!(nm.run(&save(manual())).await, Ok(Reply::Done));
+    assert_eq!(
+        fake.log(),
+        ["Update".to_owned(), format!("Activate {PROFILE} {ETH0} /")]
+    );
+    assert_eq!(nm.run(&load()).await, Ok(Reply::Loaded(manual())));
+}
+
+#[tokio::test]
+async fn settings_that_do_not_pass_the_checks_are_not_saved_and_nothing_is_activated() {
+    let fake = Fake::start().await;
+    let bad = Ipv4Settings {
+        method: Method::Manual,
+        ..Ipv4Settings::default()
+    };
+    let result = client(&fake).await.run(&save(bad)).await;
+    assert!(result.is_err());
+    assert!(fake.log().is_empty());
+}
+
+#[tokio::test]
+async fn a_profile_outside_the_saved_ones_is_never_called() {
+    let fake = Fake::start().await;
+    let nm = client(&fake).await;
+    let outside = Command::Load {
+        profile: "/org/bluez/hci0".into(),
+    };
+    assert!(nm.run(&outside).await.is_err());
+    let device = Command::Save {
+        interface: ETH0.into(),
+        profile: ETH0.into(),
+        ipv4: Ipv4Settings::default(),
+    };
+    assert!(nm.run(&device).await.is_err());
+    assert!(fake.log().is_empty());
+}

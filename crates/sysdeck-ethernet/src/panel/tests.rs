@@ -14,7 +14,7 @@ pub(crate) fn ready(links: Vec<Link>) -> EthernetPanel {
 }
 
 /// A panel that has not been shown yet, so its commands can be read back.
-fn unopened(links: Vec<Link>) -> EthernetPanel {
+pub(crate) fn unopened(links: Vec<Link>) -> EthernetPanel {
     let mut panel = EthernetPanel::new();
     panel.status = Load::Ready(snapshot(links));
     panel
