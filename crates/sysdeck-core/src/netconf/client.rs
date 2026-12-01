@@ -52,7 +52,7 @@ async fn settings_of(proxy: &Proxy<'_>) -> Result<Settings, ClientError> {
 /// Sections whose secrets NetworkManager keeps apart. `GetSettings` leaves them out and
 /// `Update` replaces the whole profile, so they are read back and sent again: saving
 /// without them would erase the password of a network.
-const SECRET_SECTIONS: [&str; 1] = ["802-11-wireless-security"];
+const SECRET_SECTIONS: [&str; 3] = ["802-11-wireless-security", "vpn", "wireguard"];
 
 /// The settings with the secrets of the sections that have them. If NetworkManager will
 /// not give them, nothing is saved: a profile is never written with its password lost.

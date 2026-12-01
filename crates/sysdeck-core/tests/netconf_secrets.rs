@@ -58,3 +58,20 @@ async fn both_families_are_saved_in_the_same_update() {
     let stored = fixture.stored.lock().unwrap();
     assert!(stored.contains_key("ipv4") && stored.contains_key("ipv6"));
 }
+
+#[tokio::test]
+async fn saving_a_vpn_profile_keeps_its_secrets() {
+    let fixture = fixture().await;
+    let connection = fixture.bus.connect().await;
+    assert!(!fixture.vpn.lock().unwrap()["vpn"].contains_key("secrets"));
+    save(&connection, netconf_fake::VPN, &manual())
+        .await
+        .unwrap();
+    let stored = fixture.vpn.lock().unwrap();
+    let secrets: &str = stored["vpn"]["secrets"].downcast_ref().unwrap();
+    assert_eq!(secrets, "password=hunter2");
+    assert!(
+        stored["vpn"].contains_key("service-type"),
+        "the rest of the section stays"
+    );
+}

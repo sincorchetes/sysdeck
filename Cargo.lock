@@ -2122,9 +2122,15 @@ dependencies = [
 name = "sysdeck-vpn"
 version = "0.1.0"
 dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
  "rust-i18n",
+ "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]
