@@ -1,9 +1,10 @@
 _version: 1
 title: WiFi
-help: " j/k: elegir · Enter: conectar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
+help: " j/k: elegir · Enter: conectar · e: editar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
 keys_wifi: WiFi
 key_select: Elegir una red
 key_connect: Unirse a la red (pide la contraseña si hace falta)
+key_edit: Editar los ajustes IPv4 (DHCP o dirección manual, puerta de enlace, DNS, rutas) de la red guardada
 key_forget: Olvidar la red guardada, preguntando antes
 key_scan: Volver a buscar redes
 key_disconnect: Salir de la red a la que está conectada la interfaz
@@ -40,3 +41,6 @@ join_title: "Unirse a %{name}"
 password_ask: "Contraseña de la red:"
 password_refused: "Una contraseña tiene de 8 a 63 caracteres, o 64 dígitos hexadecimales."
 hint_input: "Enter: unirse · Esc: cancelar"
+no_profile_to_edit: Esta red aún no tiene perfil guardado. Únete primero (Enter).
+needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
+not_valid: Esos ajustes no son válidos.

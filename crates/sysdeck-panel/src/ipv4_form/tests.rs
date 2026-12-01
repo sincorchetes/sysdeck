@@ -4,23 +4,15 @@ use sysdeck_core::netconf::{Cidr, Route};
 
 use super::*;
 
-fn target() -> Target {
-    Target {
-        interface: "/nm/eth0".into(),
-        name: "eth0".into(),
-        profile: "/p/1".into(),
-    }
+fn editor() -> Ipv4Form {
+    Ipv4Form::new("eth0", &Ipv4Settings::default())
 }
 
-fn editor() -> Editor {
-    Editor::new(target(), &Ipv4Settings::default())
-}
-
-fn key(editor: &mut Editor, code: KeyCode) -> Outcome {
+fn key(editor: &mut Ipv4Form, code: KeyCode) -> Outcome {
     editor.handle_key(code)
 }
 
-fn go_to(editor: &mut Editor, field: Field) {
+fn go_to(editor: &mut Ipv4Form, field: Field) {
     let place = |field| FIELDS.iter().position(|f| *f == field).unwrap();
     while editor.focus != field {
         let way = if place(field) > place(editor.focus) {
@@ -32,14 +24,14 @@ fn go_to(editor: &mut Editor, field: Field) {
     }
 }
 
-fn type_in(editor: &mut Editor, field: Field, text: &str) {
+fn type_in(editor: &mut Ipv4Form, field: Field, text: &str) {
     go_to(editor, field);
     for c in text.chars() {
         key(editor, KeyCode::Char(c));
     }
 }
 
-fn manual(editor: &mut Editor) {
+fn manual(editor: &mut Ipv4Form) {
     go_to(editor, Field::Method);
     key(editor, KeyCode::Right);
     type_in(editor, Field::Addresses, "192.168.1.5/24");
@@ -68,7 +60,7 @@ fn the_form_starts_with_what_the_profile_has() {
         }],
         never_default: true,
     };
-    let editor = Editor::new(target(), &settings);
+    let editor = Ipv4Form::new("eth0", &settings);
     assert_eq!(editor.method, Method::Manual);
     assert_eq!(editor.text(Field::Addresses), Some("10.0.0.2/8"));
     assert_eq!(editor.text(Field::Gateway), Some("10.0.0.1"));
@@ -171,14 +163,7 @@ fn enter_with_good_settings_asks_for_a_yes_and_y_applies_them() {
     let asked = editor.confirming.clone().expect("it asks");
     assert_eq!(asked.method, Method::Manual);
     let outcome = key(&mut editor, KeyCode::Char('y'));
-    assert_eq!(
-        outcome,
-        Outcome::Apply(Command::Save {
-            interface: "/nm/eth0".into(),
-            profile: "/p/1".into(),
-            ipv4: asked,
-        })
-    );
+    assert_eq!(outcome, Outcome::Apply(asked));
     assert!(editor.confirming.is_none());
 }
 

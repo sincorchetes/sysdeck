@@ -20,17 +20,22 @@ impl NetworkManager {
             .map_err(|e| explain(&e))
     }
 
-    /// Saves the profile and activates it again. A profile that cannot be saved is not
-    /// activated.
+    /// Saves the profile and, if asked, activates it again so the settings apply now. A
+    /// profile that cannot be saved is not activated.
     pub(super) async fn save(
         &self,
         interface: &str,
         profile: &str,
         ipv4: &Ipv4Settings,
+        reapply: bool,
     ) -> Result<(), String> {
         netconf::save(&self.connection, profile, ipv4)
             .await
             .map_err(|e| explain(&e))?;
-        self.connect(interface, "", Some(profile)).await
+        if reapply {
+            self.connect(interface, "", Some(profile)).await
+        } else {
+            Ok(())
+        }
     }
 }

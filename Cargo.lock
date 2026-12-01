@@ -2054,6 +2054,7 @@ dependencies = [
  "crossterm",
  "ratatui",
  "rust-i18n",
+ "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
 ]
@@ -2134,6 +2135,7 @@ dependencies = [
  "futures-util",
  "ratatui",
  "rust-i18n",
+ "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",

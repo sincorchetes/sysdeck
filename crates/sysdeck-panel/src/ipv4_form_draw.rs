@@ -1,5 +1,6 @@
 //! The box over the panel where the IPv4 settings of an interface are edited.
 
+use crate::palette;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -9,15 +10,14 @@ use ratatui::{
 };
 use rust_i18n::t;
 use sysdeck_core::netconf::{ConfigError, Kind, Method, ParseError};
-use sysdeck_panel::palette;
 
-use crate::editor::{Editor, FIELDS, Field, Issue};
+use crate::ipv4_form::{FIELDS, Field, Ipv4Form, Issue};
 
 const WIDTH: u16 = 78;
 const HEIGHT: u16 = 12;
 const LABEL: usize = 24;
 
-pub fn draw(editor: &Editor, frame: &mut Frame, area: Rect) {
+pub(crate) fn draw(editor: &Ipv4Form, frame: &mut Frame, area: Rect) {
     let width = WIDTH.min(area.width);
     let height = HEIGHT.min(area.height);
     let rect = Rect {
@@ -26,7 +26,7 @@ pub fn draw(editor: &Editor, frame: &mut Frame, area: Rect) {
         width,
         height,
     };
-    let title = format!(" {} ", t!("edit_title", name = editor.target.name));
+    let title = format!(" {} ", t!("edit_title", name = editor.name));
     let block = Block::bordered()
         .title(title)
         .border_style(Style::new().fg(palette::ACCENT));
@@ -34,14 +34,14 @@ pub fn draw(editor: &Editor, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(body(editor)).block(block), rect);
 }
 
-fn body(editor: &Editor) -> Vec<Line<'static>> {
+fn body(editor: &Ipv4Form) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = FIELDS.iter().map(|f| row(editor, *f)).collect();
     lines.push(Line::raw(""));
     lines.push(status(editor));
     lines
 }
 
-fn row(editor: &Editor, field: Field) -> Line<'static> {
+fn row(editor: &Ipv4Form, field: Field) -> Line<'static> {
     let focused = editor.focus == field;
     let marker = if focused { "\u{25b8} " } else { "  " };
     let label = format!("{:<LABEL$}", label(field));
@@ -73,7 +73,7 @@ fn label(field: Field) -> String {
     .into_owned()
 }
 
-fn value(editor: &Editor, field: Field, focused: bool) -> String {
+fn value(editor: &Ipv4Form, field: Field, focused: bool) -> String {
     match field {
         Field::Method => format!("\u{2039} {} \u{203a}", method(editor.method)),
         Field::IgnoreAutoDns => switch(editor.ignore_auto_dns),
@@ -104,9 +104,9 @@ fn method(method: Method) -> String {
 }
 
 /// The question, the mistake, or the keys, in that order of importance.
-fn status(editor: &Editor) -> Line<'static> {
+fn status(editor: &Ipv4Form) -> Line<'static> {
     if editor.confirming.is_some() {
-        let question = t!("edit_confirm", name = editor.target.name);
+        let question = t!("edit_confirm", name = editor.name);
         return Line::styled(format!(" {question}"), Style::new().fg(palette::WARN));
     }
     if let Some(issue) = &editor.issue {
@@ -122,7 +122,7 @@ fn status(editor: &Editor) -> Line<'static> {
 }
 
 /// What is wrong, in words the user can act on.
-pub fn issue_text(issue: &Issue) -> String {
+pub(crate) fn issue_text(issue: &Issue) -> String {
     match issue {
         Issue::Parse(field, error) => {
             let field = label(*field);

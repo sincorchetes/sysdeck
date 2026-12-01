@@ -7,6 +7,7 @@ async fn run(fake: &Fake, command: Command) -> Result<(), String> {
     NetworkManager::new(fake.bus.connect().await)
         .run(&command)
         .await
+        .map(|_| ())
 }
 
 fn join(security: Security, password: Option<&str>) -> Command {

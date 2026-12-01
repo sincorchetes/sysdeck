@@ -7,6 +7,8 @@
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 mod format;
+mod ipv4_form;
+mod ipv4_form_draw;
 mod job;
 mod load;
 pub mod palette;
@@ -16,6 +18,7 @@ mod scroll;
 mod shortcuts;
 
 pub use format::{human_bytes, human_duration, human_rate};
+pub use ipv4_form::{Ipv4Form, Outcome as FormOutcome};
 pub use job::{Job, Message, Outbox, Update};
 pub use load::Load;
 pub use panel::{Focus, PanelView};
