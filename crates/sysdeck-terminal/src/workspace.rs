@@ -4,9 +4,8 @@ use std::collections::HashMap;
 
 use ratatui::{
     Frame,
-    layout::Rect,
+    layout::{Position, Rect},
     style::Style,
-    text::{Line, Span},
     widgets::{Block, Borders},
 };
 use sysdeck_panel::{Job, palette};
@@ -16,6 +15,7 @@ use crate::{
     pane::Pane,
     pump::Event,
     session::Spawner,
+    tab_bar,
 };
 
 /// Most tabs and most panes in all, so that opening them cannot use memory without
@@ -35,6 +35,9 @@ pub struct Workspace {
     panes: HashMap<PaneId, Pane>,
     /// Ids are never reused, so a message for a closed pane is never taken for a new one.
     next_id: PaneId,
+    /// Where each pane of the active tab was drawn last, borders included, to find the
+    /// one under the mouse.
+    placed: Vec<(PaneId, Rect)>,
 }
 
 impl Workspace {
@@ -45,6 +48,33 @@ impl Workspace {
             active: 0,
             panes: HashMap::new(),
             next_id: 1,
+            placed: Vec::new(),
+        }
+    }
+
+    fn pane_at(&self, column: u16, row: u16) -> Option<PaneId> {
+        let at = Position::new(column, row);
+        self.placed
+            .iter()
+            .find(|(_, rect)| rect.contains(at))
+            .map(|(id, _)| *id)
+    }
+
+    /// Gives the focus to the pane under the mouse, if there is one.
+    pub fn focus_at(&mut self, column: u16, row: u16) {
+        if let Some(id) = self.pane_at(column, row)
+            && let Some(tab) = self.tabs.get_mut(self.active)
+        {
+            tab.focused = id;
+        }
+    }
+
+    /// Moves the history of the pane under the mouse, whether it has the focus or not.
+    pub fn scroll_at(&mut self, column: u16, row: u16, up: bool, lines: usize) {
+        if let Some(id) = self.pane_at(column, row)
+            && let Some(pane) = self.panes.get_mut(&id)
+        {
+            pane.scroll_by(up, lines);
         }
     }
 
@@ -183,9 +213,10 @@ impl Workspace {
         if !self.is_open() {
             return;
         }
-        let area = self.draw_tab_bar(frame, area);
+        let area = tab_bar::draw(frame, area, self.tabs.len(), self.active);
         let tab = &self.tabs[self.active];
         let (focused, rects) = (tab.focused, tab.root.rects(area));
+        self.placed.clone_from(&rects);
         if let [(id, rect)] = rects[..] {
             self.draw_pane(frame, id, rect);
             return;
@@ -208,29 +239,6 @@ impl Workspace {
     fn draw_pane(&mut self, frame: &mut Frame, id: PaneId, area: Rect) {
         if let Some(pane) = self.panes.get_mut(&id) {
             pane.draw(frame, area);
-        }
-    }
-
-    /// With more than one tab, the first row names them; returns what is left below.
-    fn draw_tab_bar(&self, frame: &mut Frame, area: Rect) -> Rect {
-        if self.tabs.len() < 2 || area.height < 2 {
-            return area;
-        }
-        let spans: Vec<Span> = (0..self.tabs.len())
-            .map(|i| {
-                let style = if i == self.active {
-                    Style::new().bg(palette::SURFACE).fg(palette::ACCENT)
-                } else {
-                    Style::new().fg(palette::MUTED)
-                };
-                Span::styled(format!(" {} ", i + 1), style)
-            })
-            .collect();
-        frame.render_widget(Line::from(spans), area);
-        Rect {
-            y: area.y + 1,
-            height: area.height - 1,
-            ..area
         }
     }
 

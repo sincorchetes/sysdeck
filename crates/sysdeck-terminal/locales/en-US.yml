@@ -9,6 +9,8 @@ keys_ended: When the program has ended
 key_leave: Leave the terminal (back to the sidebar)
 key_literal: Send a literal Ctrl+B to the program
 key_scroll: Scroll through the history
+key_wheel: Scroll the history of the pane under the pointer
+key_click: Give the focus to the pane under the pointer
 key_new_tab: New tab
 key_switch_tab: Next and previous tab
 key_split_rows: Split the pane, one above the other

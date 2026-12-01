@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cell::RefCell, rc::Rc};
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
 use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
@@ -19,6 +19,10 @@ pub struct Log {
     pub capturing: bool,
     /// What the panel answers, once, to `take_focus_release`.
     pub release: bool,
+    /// What the panel answers to `wants_mouse`.
+    pub mouse_wanted: bool,
+    /// The mouse events the panel got.
+    pub mice: Vec<MouseEvent>,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -93,6 +97,15 @@ impl PanelView for Fake {
 
     fn take_focus_release(&mut self) -> bool {
         std::mem::take(&mut self.log.borrow_mut().release)
+    }
+
+    fn wants_mouse(&self) -> bool {
+        self.log.borrow().mouse_wanted
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        self.log.borrow_mut().mice.push(mouse);
+        one_job(self.id)
     }
 
     fn apply(&mut self, message: Message) {

@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 
@@ -76,6 +76,19 @@ pub trait PanelView {
     /// the shell no longer sees `Esc` or `h`. Reading it clears the request.
     fn take_focus_release(&mut self) -> bool {
         false
+    }
+
+    /// Whether the panel wants the mouse while the work area has the focus. The shell
+    /// captures the mouse only then, so every other panel keeps the terminal's own
+    /// selection.
+    fn wants_mouse(&self) -> bool {
+        false
+    }
+
+    /// A mouse event, in screen coordinates (the panel remembers where it drew). Only
+    /// sent while [`PanelView::wants_mouse`] is true.
+    fn handle_mouse(&mut self, _mouse: MouseEvent) -> Vec<Job> {
+        vec![]
     }
 
     /// A message from one of this panel's jobs.
@@ -165,6 +178,14 @@ mod tests {
         assert!(bare.on_open().is_empty());
         assert!(!bare.captures_text());
         assert!(!bare.take_focus_release());
+        assert!(!bare.wants_mouse());
+        let click = MouseEvent {
+            kind: crossterm::event::MouseEventKind::Moved,
+            column: 0,
+            row: 0,
+            modifiers: crossterm::event::KeyModifiers::NONE,
+        };
+        assert!(bare.handle_mouse(click).is_empty());
         assert!(bare.handle_key(KeyCode::Char('r'), Focus::Work).is_empty());
         bare.apply(Box::new(1_u8));
         let mut term = Terminal::new(TestBackend::new(4, 2)).unwrap();
