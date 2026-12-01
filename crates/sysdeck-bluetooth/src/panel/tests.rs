@@ -8,6 +8,7 @@ pub(super) fn adapter(powered: bool, discovering: bool) -> Adapter {
         address: "00:11:22:33:44:55".into(),
         powered,
         discovering,
+        sharing: false,
     }
 }
 
@@ -21,6 +22,7 @@ pub(super) fn device(name: &str, connected: bool, trusted: bool) -> Device {
         trusted,
         rssi: None,
         battery: None,
+        network: None,
     }
 }
 

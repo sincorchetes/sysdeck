@@ -21,6 +21,7 @@ const ADDRESS: usize = 19;
 const STATE: usize = 13;
 const TRUSTED: usize = 9;
 const BATTERY: usize = 9;
+const NETWORK: usize = 9;
 
 pub fn draw(panel: &mut BluetoothPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
@@ -67,6 +68,10 @@ fn header(panel: &BluetoothPanel) -> Vec<Line<'static>> {
     let name = format!(" {}  {}", adapter.alias, adapter.address);
     let mut status = vec![Span::raw(" ")];
     status.extend(power(adapter));
+    if adapter.sharing {
+        let sharing = format!("   {}", t!("sharing"));
+        status.push(Span::styled(sharing, Style::new().fg(palette::GOOD)));
+    }
     if adapter.discovering {
         let scanning = format!("   {}", t!("scanning"));
         status.push(Span::styled(scanning, Style::new().fg(palette::ACCENT)));
@@ -99,12 +104,13 @@ fn power(adapter: &Adapter) -> Vec<Span<'static>> {
 
 fn titles() -> Line<'static> {
     let text = format!(
-        "  {}{}{}{}{}{}",
+        "  {}{}{}{}{}{}{}",
         fit(&t!("col_name"), NAME),
         fit(&t!("col_address"), ADDRESS),
         fit(&t!("col_state"), STATE),
         fit(&t!("col_trusted"), TRUSTED),
         fit(&t!("col_battery"), BATTERY),
+        fit(&t!("col_network"), NETWORK),
         t!("col_signal"),
     );
     Line::styled(text, Style::new().fg(palette::MUTED))
@@ -158,12 +164,22 @@ fn row(device: &Device, under_cursor: bool) -> Line<'static> {
         Span::raw(fit(&state(device), STATE)),
         Span::raw(fit(&trusted, TRUSTED)),
         Span::raw(fit(&battery, BATTERY)),
+        Span::raw(fit(&network(device), NETWORK)),
         Span::raw(signal),
     ]);
     if under_cursor {
         line.style(Style::new().bg(palette::SURFACE))
     } else {
         line
+    }
+}
+
+/// Whether the device offers its network, and whether it is in use.
+fn network(device: &Device) -> String {
+    match device.network {
+        None => "-".to_owned(),
+        Some(false) => t!("network_offered").into_owned(),
+        Some(true) => t!("network_in_use").into_owned(),
     }
 }
 
@@ -179,6 +195,13 @@ fn state(device: &Device) -> String {
 
 /// A failure of the last command, or the question of whether to forget a device.
 fn footer(panel: &BluetoothPanel) -> Option<Line<'static>> {
+    if panel.sharing_question {
+        let question = t!("confirm_share");
+        return Some(Line::styled(
+            format!(" {question}"),
+            Style::new().fg(palette::WARN),
+        ));
+    }
     if let Some(name) = panel.forgetting_name() {
         let question = t!("confirm_forget", name = name);
         return Some(Line::styled(
@@ -204,5 +227,7 @@ fn fit(text: &str, width: usize) -> String {
     }
 }
 
+#[cfg(test)]
+mod network_tests;
 #[cfg(test)]
 mod tests;

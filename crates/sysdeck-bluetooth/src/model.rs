@@ -14,6 +14,8 @@ pub struct Adapter {
     pub address: String,
     pub powered: bool,
     pub discovering: bool,
+    /// Whether this machine is sharing its connection with devices that ask for it.
+    pub sharing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +30,8 @@ pub struct Device {
     pub rssi: Option<i16>,
     /// Battery charge in percent, for the devices that report it.
     pub battery: Option<u8>,
+    /// `Some(in use)` when the device offers its network (a phone with tethering on).
+    pub network: Option<bool>,
 }
 
 /// Everything about Bluetooth at one moment.
@@ -93,6 +97,7 @@ mod tests {
             trusted: false,
             rssi: None,
             battery: None,
+            network: None,
         }
     }
 

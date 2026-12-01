@@ -14,6 +14,7 @@ mod draw;
 mod fake;
 mod job;
 mod model;
+mod network;
 mod panel;
 mod parse;
 mod prompt;

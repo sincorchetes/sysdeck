@@ -1,12 +1,14 @@
 _version: 1
 title: Bluetooth
-help: " j/k: select · Enter: connect · P: pair · t: trust · s: scan · p: power · x: forget · h: back"
+help: " j/k: select · Enter: connect · P: pair · t: trust · n: network · S: share · s: scan · p: power · x: forget · h: back"
 keys_bluetooth: Bluetooth
 key_select: Select a device
 key_connect: Connect the device, or disconnect it if it is connected
 key_pair: Pair with the device (it asks what the device needs, and trusts it once paired)
 key_trust: Trust the device, or stop trusting it (a trusted device may connect on its own)
 key_forget: Forget the device, after asking
+key_share: Share this machine's connection with devices that connect over Bluetooth (or stop sharing)
+key_network: Use the network of the device (a phone with tethering), or leave it
 key_scan: Start or stop looking for devices
 key_power: Turn Bluetooth on or off
 loading: Looking for Bluetooth...
@@ -47,3 +49,12 @@ pair_progress: "%{entered} of %{total} typed"
 hint_yes_no: "y: yes · n: no"
 hint_input: "Enter: send · Esc: cancel"
 hint_cancel: "Esc: cancel the pairing"
+sharing: Sharing the connection
+col_network: Network
+network_offered: Offered
+network_in_use: In use
+no_network: This device does not offer a network. Pair it and turn tethering on in it.
+confirm_share: "Share this machine's connection with devices that connect over Bluetooth? Only trusted devices connect. y: yes · any other key: cancel"
+bridge_not_up: The bridge for sharing did not come up.
+bad_address: That is not a Bluetooth address.
+no_network_device: NetworkManager has no Bluetooth device for it (is it paired and does it offer a network?).

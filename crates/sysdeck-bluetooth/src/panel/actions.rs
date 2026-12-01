@@ -74,6 +74,50 @@ impl BluetoothPanel {
         }
     }
 
+    /// Stops sharing the connection at once; to start it, asks first, because it gives the
+    /// machine's connection to the devices that connect.
+    pub(super) fn toggle_sharing(&mut self) {
+        let Some(adapter) = self.adapter() else {
+            return;
+        };
+        if adapter.sharing {
+            self.share(false);
+        } else if adapter.powered {
+            self.sharing_question = true;
+        } else {
+            self.notice = Some(t!("turn_on_first").into_owned());
+        }
+    }
+
+    pub(super) fn share(&mut self, on: bool) {
+        if let Some(adapter) = self.adapter() {
+            let command = Command::Share {
+                adapter: adapter.path.clone(),
+                on,
+            };
+            self.send(command);
+        }
+    }
+
+    /// Uses the network of the device under the cursor, or leaves it. Only a paired device
+    /// that offers it can be used.
+    pub(super) fn toggle_network(&mut self) {
+        let Some(device) = self.current() else {
+            return;
+        };
+        let Some(in_use) = device.network else {
+            self.notice = Some(t!("no_network").into_owned());
+            return;
+        };
+        let command = Command::UseNetwork {
+            device: device.path.clone(),
+            address: device.address.clone(),
+            name: device.alias.clone(),
+            on: !in_use,
+        };
+        self.send(command);
+    }
+
     pub(super) fn ask_to_forget(&mut self) {
         self.forgetting = self.current().map(|d| d.path.clone());
     }

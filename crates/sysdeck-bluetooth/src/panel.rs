@@ -36,6 +36,8 @@ pub struct BluetoothPanel {
     pub(crate) notice: Option<String>,
     /// The device waiting for a yes to be forgotten.
     pub(crate) forgetting: Option<String>,
+    /// Whether the question of sharing the connection waits for a yes.
+    pub(crate) sharing_question: bool,
     /// The device being paired, from the key press until BlueZ is done with it.
     pairing: Option<String>,
     /// What BlueZ is asking the user while it pairs.
@@ -61,6 +63,7 @@ impl BluetoothPanel {
             pending: 0,
             notice: None,
             forgetting: None,
+            sharing_question: false,
             pairing: None,
             prompt: None,
             commands,
@@ -118,6 +121,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
             Shortcut::new("x", t!("key_forget")),
             Shortcut::new("s", t!("key_scan")),
             Shortcut::new("p", t!("key_power")),
+            Shortcut::new("S", t!("key_share")),
+            Shortcut::new("n", t!("key_network")),
         ],
     )]
 }
@@ -155,7 +160,7 @@ impl PanelView for BluetoothPanel {
     /// While BlueZ asks something, or a device waits for a yes to be forgotten, every key
     /// is an answer.
     fn captures_text(&self) -> bool {
-        self.forgetting.is_some() || self.prompt.is_some()
+        self.forgetting.is_some() || self.prompt.is_some() || self.sharing_question
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -172,6 +177,12 @@ impl PanelView for BluetoothPanel {
             }
             return vec![];
         }
+        if std::mem::take(&mut self.sharing_question) {
+            if code == KeyCode::Char('y') {
+                self.share(true);
+            }
+            return vec![];
+        }
         self.notice = None;
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
@@ -182,6 +193,8 @@ impl PanelView for BluetoothPanel {
             KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('s') => self.toggle_scan(),
             KeyCode::Char('p') => self.toggle_power(),
+            KeyCode::Char('S') => self.toggle_sharing(),
+            KeyCode::Char('n') => self.toggle_network(),
             _ => {}
         }
         vec![]
@@ -209,6 +222,8 @@ impl PanelView for BluetoothPanel {
 
 #[cfg(test)]
 mod command_tests;
+#[cfg(test)]
+mod network_tests;
 #[cfg(test)]
 mod pairing_tests;
 #[cfg(test)]

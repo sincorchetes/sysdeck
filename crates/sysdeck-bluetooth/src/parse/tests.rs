@@ -2,18 +2,18 @@ use zbus::Variant;
 
 use super::*;
 
-fn value<'a, T>(v: T) -> OwnedVariant
+pub(super) fn value<'a, T>(v: T) -> OwnedVariant
 where
     Variant<'a>: From<T>,
 {
     Variant::from(v).try_to_owned().unwrap()
 }
 
-fn props(list: Vec<(&str, OwnedVariant)>) -> Properties {
+pub(super) fn props(list: Vec<(&str, OwnedVariant)>) -> Properties {
     list.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
-fn add(objects: &mut Objects, path: &str, interfaces: Vec<(&str, Properties)>) {
+pub(super) fn add(objects: &mut Objects, path: &str, interfaces: Vec<(&str, Properties)>) {
     let interfaces = interfaces
         .into_iter()
         .map(|(name, p)| (name.to_owned(), p))
@@ -30,7 +30,7 @@ fn adapter_props(alias: &str, powered: bool, discovering: bool) -> Properties {
     ])
 }
 
-fn device_props(alias: &str, paired: bool, connected: bool) -> Properties {
+pub(super) fn device_props(alias: &str, paired: bool, connected: bool) -> Properties {
     props(vec![
         ("Alias", value(alias)),
         ("Address", value("AA:BB:CC:DD:EE:FF")),
@@ -40,7 +40,7 @@ fn device_props(alias: &str, paired: bool, connected: bool) -> Properties {
     ])
 }
 
-fn one_adapter() -> Objects {
+pub(super) fn one_adapter() -> Objects {
     let mut objects = Objects::new();
     add(
         &mut objects,
