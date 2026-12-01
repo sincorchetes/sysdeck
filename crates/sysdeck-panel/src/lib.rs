@@ -15,7 +15,7 @@ mod placeholder;
 mod scroll;
 mod shortcuts;
 
-pub use format::{human_bytes, human_duration};
+pub use format::{human_bytes, human_duration, human_rate};
 pub use job::{Job, Message, Outbox, Update};
 pub use load::Load;
 pub use panel::{Focus, PanelView};

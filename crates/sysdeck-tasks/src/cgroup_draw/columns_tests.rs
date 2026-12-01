@@ -9,6 +9,15 @@ const GIB: u64 = 1 << 30;
 /// The width the names are given in these tests.
 const NAME: usize = 30;
 
+/// The tree as it is drawn on a wide terminal, with the name this wide.
+fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<Line<'static>> {
+    super::body(view, processes, Layout::Full, width)
+}
+
+fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Line<'static>> {
+    super::head(view, processes, Layout::Full, width)
+}
+
 fn unit_with(memory: u64, limits: Limits) -> UnitUsage {
     UnitUsage {
         name: "nginx.service".into(),
@@ -64,7 +73,10 @@ fn text(line: &Line<'_>) -> String {
 
 /// Where the cell at index `at` of a row ends, counting characters from the left.
 fn column_end(at: usize) -> usize {
-    NAME + WIDTHS[..at].iter().map(|width| 2 + width).sum::<usize>()
+    NAME + Layout::Full.widths()[..at]
+        .iter()
+        .map(|width| 2 + width)
+        .sum::<usize>()
 }
 
 /// The spans of the line that lie between two offsets.
@@ -111,17 +123,24 @@ fn the_columns_are_the_services_with_a_trend_and_a_limit_among_them() {
             "MEMORY",
             "LIMIT",
             "TASKS",
-            "IO READ",
-            "IO WRITE"
+            "IO READ/s",
+            "IO WRITE/s",
+            "NET ↓",
+            "NET ↑"
         ]
     );
 }
 
 #[test]
-fn the_name_takes_what_the_eight_columns_leave() {
-    // 7 + 16 + 10 + 10 + 6 + 10 + 10 plus seven gaps of 2.
-    assert_eq!(name_width(200), 200 - 83);
-    assert_eq!(name_width(20), 12);
+fn the_name_takes_what_the_columns_leave_in_the_layout_the_width_gets() {
+    assert_eq!(name_width(200), (Layout::Full, 200 - 111));
+    assert_eq!(name_width(120), (Layout::NoNet, 120 - 85));
+    assert_eq!(name_width(80), (Layout::Compact, 80 - 67));
+    assert_eq!(
+        name_width(50),
+        (Layout::Compact, 12),
+        "never less than the minimum"
+    );
 }
 
 #[test]
@@ -217,8 +236,8 @@ fn a_process_has_no_trend_and_no_limit_and_stays_muted() {
     assert!(row.contains("9 nginx") && row.contains("5.0 MiB"), "{row}");
     assert_eq!(
         row.matches('-').count(),
-        3,
-        "no limit, no read, no write: {row}"
+        5,
+        "no limit, and neither disk nor network: {row}"
     );
 }
 

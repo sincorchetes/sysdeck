@@ -185,3 +185,67 @@ async fn the_job_stops_when_the_ui_is_gone() {
         .expect("the job did not stop")
         .unwrap();
 }
+
+/// A slice whose disk and network counters grow by a fixed amount on every read.
+struct GrowingSlice(std::sync::atomic::AtomicU64);
+
+#[interface(name = "org.freedesktop.systemd1.Slice")]
+impl GrowingSlice {
+    #[zbus(property, name = "ControlGroup")]
+    fn cgroup(&self) -> String {
+        "/grow.slice".into()
+    }
+    #[zbus(property, name = "IOWriteBytes")]
+    fn io_write(&self) -> u64 {
+        self.0
+            .fetch_add(1_000_000, std::sync::atomic::Ordering::SeqCst)
+    }
+    #[zbus(property, name = "IPIngressBytes")]
+    fn ip_in(&self) -> u64 {
+        500_000
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_second_reading_says_how_fast_the_counters_grew() {
+    let system_bus = PrivateBus::start();
+    let _system = system_bus
+        .builder()
+        .name("org.freedesktop.systemd1")
+        .serve_at(ROOT, FakeManager("grow.slice", "slice"))
+        .serve_at(
+            format!("{ROOT}/unit/slice"),
+            GrowingSlice(std::sync::atomic::AtomicU64::new(0)),
+        )
+        .build()
+        .await
+        .unwrap();
+    let (tx, mut rx) = mpsc::channel(16);
+    tokio::spawn(job::watch_cgroups(
+        system_bus.connect().await,
+        None,
+        Outbox::new(ID, tx),
+        EVERY,
+    ));
+
+    let first = next_reading(&mut rx).await.unwrap();
+    assert_eq!(
+        first.units[0].rates,
+        Default::default(),
+        "nothing to compare yet"
+    );
+    let second = next_reading(&mut rx).await.unwrap();
+
+    let rates = second.units[0].rates;
+    assert!(rates.io_write.is_some_and(|rate| rate > 0.0), "{rates:?}");
+    assert_eq!(rates.io_read, None, "systemd says nothing about reads");
+    assert_eq!(
+        rates.net_in,
+        Some(0.0),
+        "a counter that does not grow moves nothing"
+    );
+    assert_eq!(
+        rates.net_out, None,
+        "and one systemd does not give has no rate"
+    );
+}

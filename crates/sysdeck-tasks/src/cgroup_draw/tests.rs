@@ -8,6 +8,15 @@ use crate::{
     sort::SortKey,
 };
 
+/// The tree as it is drawn on a wide terminal, with the name this wide.
+fn body(view: &CgroupView, processes: &[ProcessUsage], width: usize) -> Vec<Line<'static>> {
+    super::body(view, processes, Layout::Full, width)
+}
+
+fn head(view: &CgroupView, processes: &ProcessView, width: usize) -> Vec<Line<'static>> {
+    super::head(view, processes, Layout::Full, width)
+}
+
 fn unit(name: &str, cgroup: &str, memory: u64) -> UnitUsage {
     UnitUsage {
         name: name.into(),

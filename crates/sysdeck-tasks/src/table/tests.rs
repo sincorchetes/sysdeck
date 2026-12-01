@@ -1,14 +1,14 @@
 use super::*;
 
 fn cells(name: &str) -> Cells {
-    [name, "1.0%", "2.0 KiB", "3", "-", "-"].map(String::from)
+    [name, "1.0%", "2.0 KiB", "3", "-", "-", "-", "-"].map(String::from)
 }
 
 #[test]
 fn the_name_takes_what_the_numbers_leave() {
-    // 7 + 10 + 6 + 10 + 10 plus five gaps of 2.
-    assert_eq!(name_width(100), 100 - 53);
-    assert_eq!(name_width(65), 12);
+    // 7 + 10 + 6 + 4 * 11 plus seven gaps of 2.
+    assert_eq!(name_width(100), 100 - 81);
+    assert_eq!(name_width(80), 12);
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn a_row_pads_the_name_and_right_aligns_the_numbers() {
     let got = line(8, &cells("sshd"));
     assert_eq!(
         got,
-        "sshd         1.0%     2.0 KiB       3           -           -"
+        "sshd         1.0%     2.0 KiB       3            -            -            -            -"
     );
 }
 
@@ -31,7 +31,7 @@ fn every_row_of_a_width_is_as_long_as_the_others() {
     let a = line(20, &cells("a"));
     let b = line(20, &cells("a-much-longer-name"));
     assert_eq!(a.chars().count(), b.chars().count());
-    assert_eq!(a.chars().count(), 20 + 53);
+    assert_eq!(a.chars().count(), 20 + 81);
 }
 
 #[test]

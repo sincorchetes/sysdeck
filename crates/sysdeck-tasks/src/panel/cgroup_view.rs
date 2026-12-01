@@ -66,6 +66,7 @@ impl TasksPanel {
                 self.open_limit_prompt(unit);
             }
             KeyCode::Char('p') => self.cgroups.toggle_processes(),
+            KeyCode::Char('i') => self.cgroups.toggle_active_only(),
             KeyCode::Char('a') => self.command(Command::ShowAll),
             KeyCode::Char('o') => self.command(Command::ShowOwn),
             other => {

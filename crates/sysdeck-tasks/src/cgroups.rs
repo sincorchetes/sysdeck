@@ -5,18 +5,20 @@
 //! The values of a cgroup already include those inside it, so nothing is added up here.
 //! Each process hangs from the cgroup it runs in, before the cgroups that are inside it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crossterm::event::KeyCode;
 use sysdeck_core::{host::process::ProcessUsage, usage::UnitUsage};
 use sysdeck_panel::{Load, PAGE};
 
+#[cfg(test)]
+pub use crate::cgroup_arrange::arrange;
 pub use crate::cgroup_procs::{listed, placeable};
 use crate::{
+    cgroup_arrange::{arrange_with, path_of},
     cgroup_job::CgroupReading,
-    cgroup_procs::{is_placeable, order_processes},
     limit_prompt::LimitPrompt,
-    sort::{self, SortKey},
+    sort::SortKey,
     trends::Trends,
     unit_action::{UnitMenu, UnitOutcome},
 };
@@ -32,6 +34,8 @@ pub struct CgroupView {
     pub folded: HashSet<String>,
     /// Whether the processes hang from their cgroups, or only the cgroups are shown.
     pub show_processes: bool,
+    /// Whether what is doing nothing is left out, to see what is working.
+    pub only_active: bool,
     /// The menu of actions on a unit, while it is open.
     pub menu: Option<UnitMenu>,
     /// The prompt for a limit on a unit, while it is open.
@@ -50,6 +54,7 @@ impl Default for CgroupView {
             selected: 0,
             folded: HashSet::new(),
             show_processes: true,
+            only_active: false,
             menu: None,
             limit: None,
             trends: Trends::default(),
@@ -97,7 +102,13 @@ impl CgroupView {
         match &self.list {
             Load::Ready(reading) => {
                 let processes = if self.show_processes { processes } else { &[] };
-                arrange(&reading.units, processes, self.sort, &self.folded)
+                arrange_with(
+                    &reading.units,
+                    processes,
+                    self.sort,
+                    &self.folded,
+                    self.only_active,
+                )
             }
             _ => vec![],
         }
@@ -174,117 +185,12 @@ impl CgroupView {
     pub fn toggle_processes(&mut self) {
         self.show_processes = !self.show_processes;
     }
-}
 
-/// The cgroup without a trailing slash; the root is the empty path.
-fn path_of(unit: &UnitUsage) -> &str {
-    unit.cgroup.trim_end_matches('/')
-}
-
-/// Where a row of the tree comes from, with how deep it sits.
-enum Pending<'a> {
-    Unit(usize, usize),
-    Process(&'a ProcessUsage, usize),
-}
-
-/// The tree in display order: every cgroup right after its parent, the processes of a
-/// cgroup before the cgroups inside it, the siblings of each kind sorted by `key`, and
-/// nothing inside a folded cgroup. A cgroup whose parent is not listed (a unit that is
-/// not running, or a directory that is no unit) sits under the nearest ancestor that is,
-/// or at the top; so does a process.
-pub fn arrange<'a>(
-    units: &'a [UnitUsage],
-    processes: &'a [ProcessUsage],
-    key: SortKey,
-    folded: &HashSet<String>,
-) -> Vec<Row<'a>> {
-    let mut by_path: HashMap<&str, usize> = HashMap::new();
-    for (at, unit) in units.iter().enumerate() {
-        by_path.entry(path_of(unit)).or_insert(at);
+    /// Leaves out what is doing nothing, or shows everything again.
+    pub fn toggle_active_only(&mut self) {
+        self.only_active = !self.only_active;
+        self.selected = 0;
     }
-    let mut children: HashMap<usize, Vec<usize>> = HashMap::new();
-    let mut roots = Vec::new();
-    for (at, unit) in units.iter().enumerate() {
-        if by_path.get(path_of(unit)) != Some(&at) {
-            continue; // the same cgroup twice: the first one stands for it
-        }
-        match nearest_parent(path_of(unit), &by_path) {
-            Some(parent) => children.entry(parent).or_default().push(at),
-            None => roots.push(at),
-        }
-    }
-    let mut inside: HashMap<usize, Vec<&ProcessUsage>> = HashMap::new();
-    let mut loose = Vec::new();
-    for usage in processes.iter().filter(|p| is_placeable(p)) {
-        let path = usage.process.cgroup.trim_end_matches('/');
-        match by_path
-            .get(path)
-            .copied()
-            .or_else(|| nearest_parent(path, &by_path))
-        {
-            Some(unit) => inside.entry(unit).or_default().push(usage),
-            None => loose.push(usage),
-        }
-    }
-    let by_key = |a: &usize, b: &usize| sort::order(&units[*a], &units[*b], key);
-    roots.sort_by(by_key);
-    children.values_mut().for_each(|kids| kids.sort_by(by_key));
-    let by_process = |a: &&ProcessUsage, b: &&ProcessUsage| order_processes(a, b, key);
-    loose.sort_by(by_process);
-    inside.values_mut().for_each(|own| own.sort_by(by_process));
-
-    let mut rows = Vec::with_capacity(units.len() + processes.len());
-    let mut stack: Vec<Pending> = loose
-        .into_iter()
-        .rev()
-        .map(|usage| Pending::Process(usage, 0))
-        .chain(roots.into_iter().rev().map(|at| Pending::Unit(at, 0)))
-        .collect();
-    while let Some(next) = stack.pop() {
-        match next {
-            Pending::Process(usage, depth) => rows.push(Row {
-                item: Item::Process(usage),
-                depth,
-                has_children: false,
-            }),
-            Pending::Unit(at, depth) => {
-                let unit = &units[at];
-                let kids = children.remove(&at).unwrap_or_default();
-                let own = inside.remove(&at).unwrap_or_default();
-                rows.push(Row {
-                    item: Item::Unit(unit),
-                    depth,
-                    has_children: !kids.is_empty() || !own.is_empty(),
-                });
-                if !folded.contains(path_of(unit)) {
-                    // The stack pops the last pushed first: processes, then cgroups.
-                    stack.extend(
-                        kids.into_iter()
-                            .rev()
-                            .map(|kid| Pending::Unit(kid, depth + 1)),
-                    );
-                    stack.extend(
-                        own.into_iter()
-                            .rev()
-                            .map(|usage| Pending::Process(usage, depth + 1)),
-                    );
-                }
-            }
-        }
-    }
-    rows
-}
-
-/// The unit of the nearest enclosing cgroup of `path` that is listed.
-fn nearest_parent(path: &str, by_path: &HashMap<&str, usize>) -> Option<usize> {
-    let mut above = path;
-    while let Some(cut) = above.rfind('/') {
-        above = &above[..cut];
-        if let Some(parent) = by_path.get(above) {
-            return Some(*parent);
-        }
-    }
-    None
 }
 
 #[cfg(test)]

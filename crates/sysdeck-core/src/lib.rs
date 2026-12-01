@@ -7,5 +7,6 @@ pub mod host;
 pub mod limit;
 pub mod netfilter;
 pub mod process_wire;
+pub mod rates;
 pub mod usage;
 pub mod wire;

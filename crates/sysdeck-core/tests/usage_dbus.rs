@@ -62,10 +62,20 @@ struct FakeService {
     cpu: u64,
     memory: u64,
     io_write: u64,
+    /// What `IPIngressBytes` says; the egress is twice that.
+    ip_in: u64,
 }
 
 #[interface(name = "org.freedesktop.systemd1.Service")]
 impl FakeService {
+    #[zbus(property, name = "IPIngressBytes")]
+    fn ip_in(&self) -> u64 {
+        self.ip_in
+    }
+    #[zbus(property, name = "IPEgressBytes")]
+    fn ip_out(&self) -> u64 {
+        self.ip_in.saturating_mul(2)
+    }
     #[zbus(property, name = "ControlGroup")]
     fn cgroup(&self) -> String {
         self.cgroup.into()
@@ -137,6 +147,7 @@ async fn client(bus: &PrivateBus) -> (zbus::Connection, ZbusSystemd) {
                 cpu: 2_000,
                 memory: 4096,
                 io_write: 300,
+                ip_in: 4096,
             },
         )
         .serve_at(
@@ -146,6 +157,7 @@ async fn client(bus: &PrivateBus) -> (zbus::Connection, ZbusSystemd) {
                 cpu: u64::MAX,
                 memory: u64::MAX,
                 io_write: u64::MAX,
+                ip_in: u64::MAX,
             },
         )
         .serve_at(
@@ -176,9 +188,18 @@ async fn reads_the_accounting_of_running_services_only() {
     assert_eq!(busy.tasks, Some(7));
     assert_eq!(busy.io_read_bytes, Some(100));
     assert_eq!(busy.io_write_bytes, Some(300));
+    assert_eq!(
+        (busy.ip_in_bytes, busy.ip_out_bytes),
+        (Some(4096), Some(8192))
+    );
     let bare = &got[0];
     assert_eq!((bare.cpu_nsec, bare.memory_bytes), (None, None));
     assert_eq!(bare.io_write_bytes, None);
+    assert_eq!(
+        (bare.ip_in_bytes, bare.ip_out_bytes),
+        (None, None),
+        "IP accounting is off"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

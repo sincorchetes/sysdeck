@@ -86,6 +86,8 @@ impl ZbusSystemd {
             tasks: number(&props, "TasksCurrent"),
             io_read_bytes: number(&props, "IOReadBytes"),
             io_write_bytes: number(&props, "IOWriteBytes"),
+            ip_in_bytes: number(&props, "IPIngressBytes"),
+            ip_out_bytes: number(&props, "IPEgressBytes"),
             ..UnitUsage::default()
         })
     }

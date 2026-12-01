@@ -5,7 +5,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::limit::Limits;
+use crate::{
+    limit::Limits,
+    rates::{RateSampler, Rates},
+};
 
 /// Accounting values of one running service. A value is `None` when systemd does not
 /// account for it (it reports `u64::MAX` then).
@@ -28,6 +31,14 @@ pub struct UnitUsage {
     pub tasks: Option<u64>,
     pub io_read_bytes: Option<u64>,
     pub io_write_bytes: Option<u64>,
+    /// Bytes the unit has received and sent over IP since it started. systemd counts them
+    /// only where `IPAccounting` is on, which it is by default on some machines and not
+    /// on others; `None` where it is not.
+    pub ip_in_bytes: Option<u64>,
+    pub ip_out_bytes: Option<u64>,
+    /// How fast the disk and the network moved since the previous reading. Filled by
+    /// [`crate::rates::RateSampler`].
+    pub rates: Rates,
 }
 
 /// Turns systemd's "not accounted" marker into `None`.
@@ -65,9 +76,25 @@ impl CpuSampler {
     }
 }
 
+/// Everything that is derived from two readings of a unit: its CPU use, and how fast it
+/// reads and writes the disk and sends and receives over the network.
+#[derive(Debug, Default)]
+pub struct UnitSampler {
+    cpu: CpuSampler,
+    rates: RateSampler,
+}
+
+impl UnitSampler {
+    /// Fills what depends on the previous reading of every unit.
+    pub fn fill(&mut self, units: &mut [UnitUsage], now: Instant) {
+        self.cpu.fill(units, now);
+        self.rates.fill(units, now);
+    }
+}
+
 /// What tells one unit from another: the cgroup, since the user's systemd and the
 /// system's both have a `dbus.service`; the name when there is none.
-fn identity(unit: &UnitUsage) -> &str {
+pub(crate) fn identity(unit: &UnitUsage) -> &str {
     if unit.cgroup.is_empty() {
         &unit.name
     } else {
@@ -129,6 +156,23 @@ mod tests {
         let mut units = [unit("a.service", Some(100))];
         sampler.fill(&mut units, t0 + Duration::from_secs(1));
         assert_eq!(units[0].cpu_percent, Some(0.0));
+    }
+
+    #[test]
+    fn one_sampler_fills_the_cpu_and_the_rates_together() {
+        let t0 = Instant::now();
+        let counted = |cpu: u64, written: u64| UnitUsage {
+            io_write_bytes: Some(written),
+            ..unit("a.service", Some(cpu))
+        };
+        let mut sampler = UnitSampler::default();
+        sampler.fill(&mut [counted(0, 0)], t0);
+
+        let mut units = [counted(500_000_000, 4096)];
+        sampler.fill(&mut units, t0 + Duration::from_secs(1));
+
+        assert_eq!(units[0].cpu_percent, Some(50.0));
+        assert_eq!(units[0].rates.io_write, Some(4096.0));
     }
 
     #[test]

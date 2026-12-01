@@ -1,3 +1,5 @@
+use sysdeck_core::rates::Rates;
+
 use super::*;
 
 fn unit(name: &str) -> UnitUsage {
@@ -30,27 +32,70 @@ fn the_service_suffix_is_dropped_only_at_the_end() {
 }
 
 #[test]
-fn a_row_lists_the_six_columns_in_order() {
+fn a_row_lists_the_eight_columns_in_order() {
     let u = UnitUsage {
         name: "busy.service".into(),
         cpu_nsec: Some(1),
         cpu_percent: Some(50.0),
         memory_bytes: Some(2048),
         tasks: Some(3),
-        io_read_bytes: Some(1024),
-        io_write_bytes: None,
+        // Totals since the start: the row shows how fast, not these.
+        io_read_bytes: Some(1 << 40),
+        rates: Rates {
+            io_read: Some(1024.0),
+            io_write: None,
+            net_in: Some(5.0 * 1024.0 * 1024.0),
+            net_out: Some(0.0),
+        },
         ..UnitUsage::default()
     };
     assert_eq!(
         row(&u),
-        ["busy", "50.0%", "2.0 KiB", "3", "1.0 KiB", "-"].map(String::from)
+        [
+            "busy",
+            "50.0%",
+            "2.0 KiB",
+            "3",
+            "1.0 KiB/s",
+            "-",
+            "5.0 MiB/s",
+            "0 B/s"
+        ]
+        .map(String::from)
     );
 }
 
 #[test]
-fn the_header_names_the_six_columns() {
+fn a_unit_with_no_rates_yet_shows_dashes_for_them() {
+    let u = UnitUsage {
+        name: "new.service".into(),
+        ..UnitUsage::default()
+    };
+
+    assert_eq!(row(&u)[4..], ["-", "-", "-", "-"].map(String::from));
+}
+
+#[test]
+fn a_rate_is_bytes_a_second_or_a_dash() {
+    assert_eq!(rate(Some(1536.0)), "1.5 KiB/s");
+    assert_eq!(rate(Some(0.0)), "0 B/s");
+    assert_eq!(rate(None), "-");
+}
+
+#[test]
+fn the_header_names_the_eight_columns() {
     assert_eq!(
         header(),
-        ["SERVICE", "CPU", "MEMORY", "TASKS", "IO READ", "IO WRITE"].map(String::from)
+        [
+            "SERVICE",
+            "CPU",
+            "MEMORY",
+            "TASKS",
+            "IO READ/s",
+            "IO WRITE/s",
+            "NET ↓",
+            "NET ↑"
+        ]
+        .map(String::from)
     );
 }

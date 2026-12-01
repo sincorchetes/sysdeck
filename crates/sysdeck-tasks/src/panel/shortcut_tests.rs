@@ -59,6 +59,7 @@ fn the_tree_lists_what_can_be_done_to_a_cgroup_and_to_a_process() {
             "K",
             "N",
             "p",
+            "i",
             "a",
             "o"
         ]
@@ -114,12 +115,12 @@ fn the_letters_of_the_line_at_the_bottom_are_all_in_the_list_and_the_other_way_r
         (
             View::Processes,
             t!("help").into_owned(),
-            ["K", "N", "a", "o", "t", "c", "/", "s"],
+            &["K", "N", "a", "o", "t", "c", "/", "s"][..],
         ),
         (
             View::Cgroups,
             t!("help_cgroups").into_owned(),
-            ["K", "N", "U", "L", "p", "s", "c", "a"],
+            &["K", "N", "U", "L", "p", "i", "s", "c", "a"][..],
         ),
     ];
     for (view, line, letters) in cases {

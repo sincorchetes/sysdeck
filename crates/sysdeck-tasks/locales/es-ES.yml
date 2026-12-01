@@ -17,6 +17,7 @@ sort:
   memory: memoria
   tasks: tareas
   io: E/S
+  net: red
   name: nombre
 col:
   name: SERVICIO
@@ -26,14 +27,18 @@ col:
   cpu: CPU
   memory: MEMORIA
   tasks: TAREAS
-  read: LECTURA
-  write: ESCRITURA
+  read: LECTURA/s
+  write: ESCRITURA/s
+  net_in: RED ↓
+  net_out: RED ↑
 tree: Árbol
-help_cgroups: " ?: ayuda · j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · a/o: todos/míos · s: ordenar · c: servicios · q: salir"
+help_cgroups: " ?: ayuda · j/k RePág/AvPág: mover · Intro: plegar/detalle · K: señal · N: prioridad · U: unidad · L: límites · p: procesos · i: activos · a/o: todos/míos · s: ordenar · c: servicios · q: salir"
 cgroup_loading: Cargando cgroups…
 cgroup_error: "No se pudieron leer los cgroups: %{reason}"
 cgroup_empty: No hay cgroups.
 cgroup_summary: "%{total} cgroups"
+cgroup_active_only: solo lo activo
+cgroup_idle: "No hay nada activo ahora mismo. Pulsa i para verlo todo."
 cgroup_processes: "%{total} procesos"
 cgroup_note:
   no_session: "No se pudo leer el systemd de tu sesión, así que el árbol termina en tu gestor de usuario."
@@ -205,6 +210,7 @@ shortcuts:
     signal: Enviar una señal al proceso seleccionado
     priority: Cambiar la prioridad del proceso seleccionado
     processes: Mostrar u ocultar los procesos del árbol
+    active: Mostrar solo lo que trabaja, o todo otra vez
     all: Mostrar todos los procesos (pide la contraseña)
     mine: Mostrar solo mis procesos
   views:
