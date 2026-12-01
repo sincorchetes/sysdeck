@@ -115,12 +115,67 @@ mod tests {
 
     use super::*;
 
+    fn run_sized(script: &str, size: Size, act: impl FnOnce(&mut dyn Session)) -> String {
+        let spawner = SystemSpawner::command("/bin/sh", ["-c".to_string(), script.to_string()]);
+        let mut spawned = spawner.spawn(size).unwrap();
+        act(spawned.session.as_mut());
+        let mut out = String::new();
+        let _ = spawned.output.read_to_string(&mut out);
+        out
+    }
+
     fn run(program: &str, args: &[&str]) -> String {
         let spawner = SystemSpawner::command(program, args.iter().map(|a| a.to_string()));
         let mut spawned = spawner.spawn(Size::DEFAULT).unwrap();
         let mut out = String::new();
         let _ = spawned.output.read_to_string(&mut out);
         out
+    }
+
+    #[test]
+    fn the_program_gets_the_size_that_was_asked_for() {
+        let out = run_sized("stty size", Size::clamped(10, 30), |_| {});
+        assert!(out.contains("10 30"), "{out:?}");
+    }
+
+    #[test]
+    fn what_is_written_reaches_the_program() {
+        let out = run_sized(
+            "read line; printf got:%s \"$line\"",
+            Size::DEFAULT,
+            |session| {
+                session.write_all(b"hi\n").unwrap();
+            },
+        );
+        assert!(out.contains("got:hi"), "{out:?}");
+    }
+
+    #[test]
+    fn a_resize_reaches_the_program() {
+        let out = run_sized("read line; stty size", Size::DEFAULT, |session| {
+            session.resize(Size::clamped(10, 30)).unwrap();
+            session.write_all(b"\n").unwrap();
+        });
+        assert!(out.contains("10 30"), "{out:?}");
+    }
+
+    #[test]
+    fn dropping_the_session_ends_the_program_and_reaps_it() {
+        let spawner = SystemSpawner::command(
+            "/bin/sh",
+            ["-c".to_string(), "echo $$; exec sleep 60".to_string()],
+        );
+        let mut spawned = spawner.spawn(Size::DEFAULT).unwrap();
+        let mut first_line = Vec::new();
+        let mut byte = [0_u8];
+        while spawned.output.read(&mut byte).unwrap() == 1 && byte[0] != b'\n' {
+            first_line.push(byte[0]);
+        }
+        let pid = String::from_utf8(first_line).unwrap().trim().to_string();
+        let process = std::path::PathBuf::from("/proc").join(pid);
+        assert!(process.exists());
+        drop(spawned.session);
+        assert!(!process.exists(), "killed and reaped, not left as a zombie");
     }
 
     #[test]
