@@ -1,6 +1,9 @@
 use std::io;
 
-use crossterm::event::{Event, EventStream, KeyEventKind};
+use crossterm::{
+    event::{DisableMouseCapture, EnableMouseCapture, Event, EventStream, KeyEventKind},
+    execute,
+};
 use futures_util::StreamExt;
 use sysdeck::{app::App, ui};
 use sysdeck_auth::{Ask, SystemHelper};
@@ -24,21 +27,52 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let mut agent = start_agent().await;
 
     let mut events = EventStream::new();
+    let mut mouse = MouseCapture::default();
     while !app.should_quit {
+        mouse.set(app.wants_mouse())?;
         terminal.draw(|f| ui::draw(f, &mut app))?;
         tokio::select! {
-            Some(event) = events.next() => {
-                if let Event::Key(key) = event?
-                    && key.kind == KeyEventKind::Press
-                {
+            Some(event) = events.next() => match event? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => {
                     spawn_all(app.handle_key_event(key), &tx);
                 }
-            }
+                Event::Mouse(event) => spawn_all(app.handle_mouse(event), &tx),
+                _ => {}
+            },
             Some(update) = rx.recv() => app.apply(update),
             Some(ask) = next_ask(&mut agent) => app.apply_ask(ask),
         }
     }
     Ok(())
+}
+
+/// Whether the host terminal is sending mouse events to sysdeck. It is switched on only
+/// while a panel asks for the mouse (see `App::wants_mouse`), and always off again when
+/// this is dropped, a panic included, so the user's terminal is never left capturing.
+#[derive(Default)]
+struct MouseCapture {
+    on: bool,
+}
+
+impl MouseCapture {
+    fn set(&mut self, on: bool) -> io::Result<()> {
+        if on == self.on {
+            return Ok(());
+        }
+        if on {
+            execute!(io::stdout(), EnableMouseCapture)?;
+        } else {
+            execute!(io::stdout(), DisableMouseCapture)?;
+        }
+        self.on = on;
+        Ok(())
+    }
+}
+
+impl Drop for MouseCapture {
+    fn drop(&mut self) {
+        let _ = self.set(false);
+    }
 }
 
 /// The polkit agent of this terminal: it asks for a password when polkit needs one.

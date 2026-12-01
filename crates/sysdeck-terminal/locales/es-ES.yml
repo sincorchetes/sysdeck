@@ -9,6 +9,8 @@ keys_ended: Cuando el programa ha terminado
 key_leave: Salir del terminal (volver a la barra lateral)
 key_literal: Enviar un Ctrl+B literal al programa
 key_scroll: Desplazarse por el historial
+key_wheel: Desplazar el historial del panel bajo el puntero
+key_click: Dar el foco al panel bajo el puntero
 key_new_tab: Nueva pestaña
 key_switch_tab: Pestaña siguiente y anterior
 key_split_rows: Dividir el panel, uno encima del otro

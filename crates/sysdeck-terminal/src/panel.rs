@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
@@ -11,6 +11,8 @@ use crate::{ID, layout::Direction, pump::Event, session::Spawner, workspace::Wor
 
 /// Typed first, it says the next key is for the panel and not for the program.
 const LEADER: char = 'b';
+/// Lines the history moves for each notch of the mouse wheel.
+const WHEEL_LINES: usize = 3;
 
 pub struct Terminal {
     workspace: Workspace,
@@ -82,6 +84,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Ctrl+B h/Esc", t!("key_leave")),
                 Shortcut::new("Ctrl+B Ctrl+B", t!("key_literal")),
                 Shortcut::new("Shift+PgUp/PgDn", t!("key_scroll")),
+                Shortcut::new("Wheel", t!("key_wheel")),
+                Shortcut::new("Click", t!("key_click")),
             ],
         ),
         ShortcutGroup::new(
@@ -145,6 +149,25 @@ impl PanelView for Terminal {
         self.type_into_pane(key)
     }
 
+    fn wants_mouse(&self) -> bool {
+        self.workspace.is_open()
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        let (column, row) = (mouse.column, mouse.row);
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => self.workspace.focus_at(column, row),
+            MouseEventKind::ScrollUp => {
+                self.workspace.scroll_at(column, row, true, WHEEL_LINES);
+            }
+            MouseEventKind::ScrollDown => {
+                self.workspace.scroll_at(column, row, false, WHEEL_LINES);
+            }
+            _ => {}
+        }
+        vec![]
+    }
+
     fn take_focus_release(&mut self) -> bool {
         std::mem::take(&mut self.release_focus)
     }
@@ -162,5 +185,7 @@ impl PanelView for Terminal {
 
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod mouse_tests;
 #[cfg(test)]
 mod tests;
