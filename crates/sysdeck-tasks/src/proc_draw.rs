@@ -7,7 +7,7 @@ use ratatui::{
 };
 use rust_i18n::t;
 use sysdeck_core::host::process::ProcessUsage;
-use sysdeck_panel::{Load, human_bytes, palette};
+use sysdeck_panel::{Load, human_bytes, human_rate, palette};
 
 use crate::{
     nice_text,
@@ -18,12 +18,18 @@ use crate::{
 };
 
 /// Width of each column before the command: PID, USER, state, niceness, CPU, memory,
-/// threads, unit.
-const WIDTHS: [usize; 8] = [7, 10, 1, 3, 6, 9, 4, 22];
-const RIGHT: [bool; 8] = [true, false, false, true, true, true, true, false];
+/// the disk read and write rates, threads, unit.
+const WIDTHS: [usize; 10] = [7, 10, 1, 3, 6, 9, 10, 10, 4, 22];
+const RIGHT: [bool; 10] = [
+    true, false, false, true, true, true, true, true, true, false,
+];
 const STATE_COLUMN: usize = 2;
 const CPU_COLUMN: usize = 4;
 const MIN_COMMAND: usize = 10;
+/// The disk read and write columns, which are left out of a narrow terminal.
+const IO_COLUMNS: [usize; 2] = [6, 7];
+/// What the command must have left for the disk columns to be worth showing.
+const ROOM_FOR_COMMAND: usize = 20;
 const INDENT: usize = 2;
 const MISSING: &str = "-";
 
@@ -106,11 +112,13 @@ fn header_text(width: usize) -> String {
         t!("pcol.nice"),
         t!("pcol.cpu"),
         t!("pcol.memory"),
+        t!("pcol.io_read"),
+        t!("pcol.io_write"),
         t!("pcol.threads"),
         t!("pcol.unit"),
     ];
     let mut out = String::new();
-    for (i, name) in names.iter().enumerate() {
+    for (i, name) in names.iter().enumerate().filter(|(i, _)| shown(width, *i)) {
         out.push_str(&cell(name, i));
     }
     out.push_str(&fit(&t!("pcol.command"), command_width(width)));
@@ -128,12 +136,15 @@ fn row_line(row: &Row, width: usize) -> Line<'static> {
             .cpu_percent
             .map_or_else(|| MISSING.to_owned(), |p| format!("{p:.1}")),
         human_bytes(process.resident_bytes),
+        io_cell(row.usage.io_rate.map(|io| io.read)),
+        io_cell(row.usage.io_rate.map(|io| io.write)),
         process.threads.to_string(),
         process.unit.clone().unwrap_or_else(|| MISSING.to_owned()),
     ];
     let mut spans: Vec<Span<'static>> = texts
         .iter()
         .enumerate()
+        .filter(|(i, _)| shown(width, *i))
         .map(|(i, text)| Span::styled(cell(text, i), column_style(i, row.usage)))
         .collect();
     let command = format!("{}{}", " ".repeat(row.depth * INDENT), process.command);
@@ -155,9 +166,28 @@ fn cell(text: &str, column: usize) -> String {
     }
 }
 
+/// A rate, or a dash where there is none: the first reading, or a process of another user,
+/// whose I/O only its owner may read.
+fn io_cell(rate: Option<f64>) -> String {
+    rate.map_or_else(|| MISSING.to_owned(), human_rate)
+}
+
+/// Whether `column` is shown at this width: the disk columns go first when the terminal
+/// is too narrow to leave the command room.
+fn shown(total: usize, column: usize) -> bool {
+    !IO_COLUMNS.contains(&column) || total >= fixed_width(true) + ROOM_FOR_COMMAND
+}
+
+fn fixed_width(with_io: bool) -> usize {
+    (0..WIDTHS.len())
+        .filter(|column| with_io || !IO_COLUMNS.contains(column))
+        .map(|column| WIDTHS[column] + 1)
+        .sum()
+}
+
 fn command_width(total: usize) -> usize {
-    let fixed: usize = WIDTHS.iter().map(|w| w + 1).sum();
-    total.saturating_sub(fixed).max(MIN_COMMAND)
+    let with_io = shown(total, IO_COLUMNS[0]);
+    total.saturating_sub(fixed_width(with_io)).max(MIN_COMMAND)
 }
 
 fn column_style(column: usize, usage: &ProcessUsage) -> Style {
@@ -209,6 +239,7 @@ fn sort_label(key: ProcSort) -> String {
         ProcSort::Cpu => t!("sort.cpu").into_owned(),
         ProcSort::Memory => t!("sort.memory").into_owned(),
         ProcSort::Pid => t!("psort.pid").into_owned(),
+        ProcSort::Io => t!("sort.io").into_owned(),
         ProcSort::Name => t!("sort.name").into_owned(),
     }
 }

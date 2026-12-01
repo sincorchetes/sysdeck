@@ -90,6 +90,9 @@ impl ProcFsProcesses {
             resident_bytes: parse::resident_bytes(&status),
             unit: fixed.unit,
             cgroup: fixed.cgroup,
+            io: fs::read_to_string(dir.join("io"))
+                .ok()
+                .and_then(|text| parse::io(&text)),
         })
     }
 
@@ -209,6 +212,30 @@ mod tests {
         let root = fake_proc(&[(1, "init", 0)]);
         let source = ProcFsProcesses::at(&root, "/nonexistent").owned_by(4242);
         assert!(names(&source).is_empty());
+    }
+
+    #[test]
+    fn the_io_of_a_process_is_read_when_the_file_can_be_and_missing_when_not() {
+        let root = fake_proc(&[(20, "mine", 1000), (30, "theirs", 1001)]);
+        fs::write(
+            root.join("20").join("io"),
+            "rchar: 9\nread_bytes: 4096\nwrite_bytes: 512\n",
+        )
+        .unwrap();
+        let snapshot = ProcFsProcesses::at(&root, "/nonexistent")
+            .snapshot()
+            .unwrap();
+
+        let io = |pid| snapshot.processes.iter().find(|p| p.pid == pid).unwrap().io;
+
+        assert_eq!(
+            io(20),
+            Some(crate::host::process::IoCounters {
+                read_bytes: 4096,
+                write_bytes: 512
+            })
+        );
+        assert_eq!(io(30), None, "no readable file, as for another user");
     }
 
     #[test]

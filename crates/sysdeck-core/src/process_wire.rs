@@ -71,6 +71,7 @@ impl From<ProcessDto> for RawProcess {
             resident_bytes: dto.resident_bytes,
             unit: (!dto.unit.is_empty()).then_some(dto.unit),
             cgroup: dto.cgroup,
+            io: None,
         }
     }
 }
@@ -113,6 +114,7 @@ mod tests {
             nice: -5,
             resident_bytes: 4096,
             unit: Some("sshd.service".into()),
+            io: None,
             cgroup: "/system.slice/sshd.service".into(),
         }
     }

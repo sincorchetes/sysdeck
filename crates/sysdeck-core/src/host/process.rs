@@ -35,6 +35,30 @@ pub struct RawProcess {
     /// The cgroup it runs in, such as `/system.slice/sshd.service`; empty when unknown.
     /// With it the process is placed in the tree of cgroups.
     pub cgroup: String,
+    /// What it has read from and written to the storage; `None` when `/proc/<pid>/io`
+    /// cannot be read, which is every process of another user: only the owner may.
+    pub io: Option<IoCounters>,
+}
+
+/// Bytes a process has made the disks move since it started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct IoCounters {
+    pub read_bytes: u64,
+    pub write_bytes: u64,
+}
+
+/// How fast a process reads from and writes to the storage, in bytes a second.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct IoRate {
+    pub read: f64,
+    pub write: f64,
+}
+
+impl IoRate {
+    /// Both directions together.
+    pub fn total(self) -> f64 {
+        self.read + self.write
+    }
 }
 
 /// Every process plus the CPU time the whole machine has had, to scale percentages.
@@ -52,6 +76,8 @@ pub struct ProcessUsage {
     pub process: RawProcess,
     /// 100 is one whole core, as in htop; `None` for a process seen for the first time.
     pub cpu_percent: Option<f64>,
+    /// `None` for a process seen for the first time, or whose I/O cannot be read.
+    pub io_rate: Option<IoRate>,
 }
 
 /// Where the processes come from.

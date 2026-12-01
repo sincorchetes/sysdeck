@@ -216,6 +216,7 @@ fn a_process_has_no_trend_and_no_limit_and_stays_muted() {
     let mut view = limited(GIB, None, None);
     view.sort = SortKey::Name;
     let process = ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid: 9,
             parent: 1,

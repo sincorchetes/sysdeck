@@ -5,6 +5,7 @@ use crate::procs::ProcSort;
 
 fn proc(pid: u32, command: &str) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             command: command.into(),
