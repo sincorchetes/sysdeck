@@ -4,7 +4,12 @@
 use std::sync::{Arc, Mutex};
 
 use sysdeck_testutil::PrivateBus;
-use zbus::{Connection, ObjectPath, interface, object_server::SignalEmitter};
+use zbus::{Connection, ObjectPath, interface, message::Header, object_server::SignalEmitter};
+
+mod pairing;
+
+use pairing::{Agents, FakeAgentManager};
+pub use pairing::{Registered, Scenario};
 
 pub const ADAPTER: &str = "/org/bluez/hci0";
 pub const SPEAKER: &str = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01";
@@ -19,6 +24,9 @@ pub enum BluezError {
     #[zbus(error)]
     ZBus(zbus::Error),
     Failed(String),
+    AlreadyExists(String),
+    AuthenticationRejected(String),
+    AuthenticationCanceled(String),
 }
 
 struct FakeAdapter {
@@ -77,11 +85,16 @@ impl FakeAdapter {
 
 struct FakeDevice {
     alias: &'static str,
-    paired: bool,
+    /// Behind a lock because pairing, which takes a long time, must let a cancel through.
+    paired: Mutex<bool>,
     connected: bool,
     trusted: bool,
     /// What `Connect` answers with, when it is to fail.
     refuses: Option<&'static str>,
+    /// Where this device lives, and what pairing with it asks the agent.
+    path: &'static str,
+    scenario: Scenario,
+    agents: Agents,
     calls: Calls,
 }
 
@@ -99,7 +112,7 @@ impl FakeDevice {
 
     #[zbus(property)]
     fn paired(&self) -> bool {
-        self.paired
+        *self.paired.lock().unwrap()
     }
 
     #[zbus(property)]
@@ -134,6 +147,29 @@ impl FakeDevice {
         Ok(())
     }
 
+    /// Pairs the way BlueZ does: asking the agent that whoever called has registered.
+    async fn pair(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), BluezError> {
+        self.calls.lock().unwrap().push("Pair".into());
+        let registered = self.agents.lock().unwrap().clone();
+        let sender = header.sender().map(ToString::to_string);
+        let Some(agent) = registered.filter(|a| Some(&a.sender) == sender.as_ref()) else {
+            return Err(BluezError::Failed("No agent is registered".into()));
+        };
+        pairing::ask(connection, &agent, self.scenario, self.path, &self.calls).await?;
+        *self.paired.lock().unwrap() = true;
+        let _ = self.paired_changed(&emitter).await;
+        Ok(())
+    }
+
+    fn cancel_pairing(&self) {
+        self.calls.lock().unwrap().push("CancelPairing".into());
+    }
+
     async fn disconnect(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         self.calls
             .lock()
@@ -148,6 +184,7 @@ impl FakeDevice {
 pub struct Fake {
     pub bus: PrivateBus,
     pub calls: Calls,
+    agents: Agents,
     _server: Connection,
 }
 
@@ -155,36 +192,70 @@ impl Fake {
     /// A powered adapter, a paired speaker that will not connect (`refuses`) or will, and
     /// a device that is not paired.
     pub async fn start(refuses: Option<&'static str>) -> Self {
+        Self::pairing(refuses, Scenario::Confirm(123_456)).await
+    }
+
+    /// The same, with the device that is not paired asking `scenario` when paired with.
+    pub async fn pairing(refuses: Option<&'static str>, scenario: Scenario) -> Self {
+        Self::build(refuses, scenario, None).await
+    }
+
+    /// A BlueZ that refuses every agent, for what happens when it cannot be told about ours.
+    pub async fn refusing_agents(reason: &'static str) -> Self {
+        Self::build(None, Scenario::Confirm(1), Some(reason)).await
+    }
+
+    async fn build(
+        refuses: Option<&'static str>,
+        scenario: Scenario,
+        refuses_agents: Option<&'static str>,
+    ) -> Self {
         let bus = PrivateBus::start();
         let calls = Calls::default();
+        let agents = Agents::default();
         let adapter = FakeAdapter {
             powered: true,
             discovering: false,
             calls: calls.clone(),
         };
-        let device = |alias, paired| FakeDevice {
+        let device = |alias, paired, path| FakeDevice {
             alias,
-            paired,
+            paired: Mutex::new(paired),
             connected: false,
             trusted: false,
             refuses,
+            path,
+            scenario,
+            agents: agents.clone(),
             calls: calls.clone(),
+        };
+        let manager = FakeAgentManager {
+            agents: agents.clone(),
+            calls: calls.clone(),
+            refuses: refuses_agents,
         };
         let server = bus
             .builder()
             .name("org.bluez")
             .serve_at("/", zbus::fdo::ObjectManager)
             .serve_at(ADAPTER, adapter)
-            .serve_at(SPEAKER, device("Speaker", true))
-            .serve_at(NEW, device("Gadget", false))
+            .serve_at("/org/bluez", manager)
+            .serve_at(SPEAKER, device("Speaker", true, SPEAKER))
+            .serve_at(NEW, device("Gadget", false, NEW))
             .build()
             .await
             .expect("serve the fake BlueZ");
         Self {
             bus,
             calls,
+            agents,
             _server: server,
         }
+    }
+
+    /// The agent that was registered, if one was.
+    pub fn agent(&self) -> Option<Registered> {
+        self.agents.lock().unwrap().clone()
     }
 
     /// What it has been asked, so far.

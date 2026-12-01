@@ -139,17 +139,20 @@ fn a_command_that_ends_clears_the_wait_and_a_failure_is_kept() {
     let mut panel = unopened_with(snapshot(true, false, vec![device("A", false, false)]));
     press(&mut panel, KeyCode::Enter);
     assert_eq!(panel.pending, 1);
-    panel.apply(Box::new(Message::Done(Err("Page timeout".into()))));
+    panel.apply(Box::new(Message::Done(
+        connect(),
+        Err("Page timeout".into()),
+    )));
     assert_eq!(panel.pending, 0);
     assert_eq!(panel.notice.as_deref(), Some("Page timeout"));
-    panel.apply(Box::new(Message::Done(Ok(()))));
+    panel.apply(Box::new(Message::Done(connect(), Ok(()))));
     assert_eq!(panel.pending, 0, "never below zero");
 }
 
 #[test]
 fn the_notice_goes_with_the_next_key() {
     let mut panel = unopened_with(snapshot(true, false, vec![device("A", false, false)]));
-    panel.apply(Box::new(Message::Done(Err("boom".into()))));
+    panel.apply(Box::new(Message::Done(connect(), Err("boom".into()))));
     press(&mut panel, KeyCode::Char('j'));
     assert_eq!(panel.notice, None);
 }
@@ -179,5 +182,12 @@ fn the_panel_lists_its_keys_and_names_itself() {
         .collect();
     for key in ["j/k", "Enter/c", "t", "x", "s", "p"] {
         assert!(keys.contains(key), "{key}");
+    }
+}
+
+/// Any command that finished, for the messages that say one did.
+fn connect() -> Command {
+    Command::Connect {
+        device: "/org/bluez/hci0/dev_A".into(),
     }
 }

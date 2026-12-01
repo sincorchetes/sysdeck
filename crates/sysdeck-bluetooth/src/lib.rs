@@ -7,6 +7,7 @@
 
 use sysdeck_panel::PanelView;
 
+mod agent;
 mod bluez;
 mod draw;
 #[cfg(test)]
@@ -15,6 +16,8 @@ mod job;
 mod model;
 mod panel;
 mod parse;
+mod prompt;
+mod prompt_draw;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

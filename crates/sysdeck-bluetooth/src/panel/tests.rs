@@ -151,13 +151,13 @@ fn the_cursor_goes_to_the_first_device_when_its_own_is_gone() {
 #[test]
 fn keys_with_nothing_to_act_on_do_nothing() {
     let mut panel = unopened_with(snapshot(true, false, vec![]));
-    for key in ['j', 'k', 'c', 't', 'x'] {
+    for key in ['j', 'k', 'c', 't', 'x', 'P'] {
         press(&mut panel, KeyCode::Char(key));
     }
     assert!(sent(&mut panel).is_empty());
     assert!(!panel.captures_text());
     let mut panel = BluetoothPanel::new();
-    for key in ['j', 'c', 't', 'x', 's', 'p'] {
+    for key in ['j', 'c', 't', 'x', 's', 'p', 'P'] {
         press(&mut panel, KeyCode::Char(key));
     }
     assert!(sent(&mut panel).is_empty());

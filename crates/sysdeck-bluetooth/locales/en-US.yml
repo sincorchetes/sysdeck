@@ -1,9 +1,10 @@
 _version: 1
 title: Bluetooth
-help: " j/k: select · Enter: connect · t: trust · s: scan · p: power · x: forget · h: back · q: quit"
+help: " j/k: select · Enter: connect · P: pair · t: trust · s: scan · p: power · x: forget · h: back"
 keys_bluetooth: Bluetooth
 key_select: Select a device
 key_connect: Connect the device, or disconnect it if it is connected
+key_pair: Pair with the device (it asks what the device needs, and trusts it once paired)
 key_trust: Trust the device, or stop trusting it (a trusted device may connect on its own)
 key_forget: Forget the device, after asking
 key_scan: Start or stop looking for devices
@@ -32,3 +33,17 @@ trusted_no: "no"
 confirm_forget: "Forget %{name}? y: yes · any other key: cancel"
 busy: Too many requests at once; wait a moment.
 turn_on_first: Turn Bluetooth on first (p).
+already_paired: "%{name} is already paired."
+pairing_busy: A pairing is already going on.
+pairing_timed_out: The pairing took too long and was given up.
+pair_title: "Pairing with %{name}"
+pair_confirm: Does the device show this number too?
+pair_authorize: "Allow %{name} to pair?"
+pair_pin: "Type the PIN of the device:"
+pair_passkey: "Type the code the device shows:"
+pair_show_pin: "Type this PIN on the device:"
+pair_show_passkey: "Type this code on the device:"
+pair_progress: "%{entered} of %{total} typed"
+hint_yes_no: "y: yes · n: no"
+hint_input: "Enter: send · Esc: cancel"
+hint_cancel: "Esc: cancel the pairing"
