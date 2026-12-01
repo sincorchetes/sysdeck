@@ -20,6 +20,7 @@ pub const PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
 pub const LOGIN: &str = "/org/freedesktop/NetworkManager/Settings/2";
 pub const WIFI: &str = "/org/freedesktop/NetworkManager/Settings/3";
 pub const LOCKED: &str = "/org/freedesktop/NetworkManager/Settings/4";
+pub const VPN: &str = "/org/freedesktop/NetworkManager/Settings/5";
 
 pub type Stored = Arc<Mutex<Settings>>;
 
@@ -96,6 +97,7 @@ pub struct Fixture {
     pub stored: Stored,
     pub wifi: Stored,
     pub locked: Stored,
+    pub vpn: Stored,
     _server: Connection,
 }
 
@@ -116,11 +118,33 @@ pub fn password() -> Settings {
     )])
 }
 
+/// A VPN profile, whose password NetworkManager also keeps apart.
+pub fn vpn() -> Settings {
+    let mut settings = wired();
+    settings.insert(
+        "vpn".into(),
+        [(
+            "service-type".to_owned(),
+            owned("org.freedesktop.NetworkManager.openvpn"),
+        )]
+        .into(),
+    );
+    settings
+}
+
+pub fn vpn_secrets() -> Settings {
+    Settings::from([(
+        "vpn".to_owned(),
+        [("secrets".to_owned(), owned("password=hunter2"))].into(),
+    )])
+}
+
 pub async fn fixture() -> Fixture {
     let bus = PrivateBus::start();
     let stored: Stored = Arc::new(Mutex::new(wired()));
     let wifi_stored: Stored = Arc::new(Mutex::new(wifi()));
     let locked_stored: Stored = Arc::new(Mutex::new(wifi()));
+    let vpn_stored: Stored = Arc::new(Mutex::new(vpn()));
     let mut login = wired();
     login.insert("802-1x".into(), Default::default());
     let server = bus
@@ -128,6 +152,13 @@ pub async fn fixture() -> Fixture {
         .name("org.freedesktop.NetworkManager")
         .serve_at(PROFILE, FakeProfile::plain(stored.clone()))
         .serve_at(LOGIN, FakeProfile::plain(Arc::new(Mutex::new(login))))
+        .serve_at(
+            VPN,
+            FakeProfile {
+                stored: vpn_stored.clone(),
+                secrets: Some(vpn_secrets()),
+            },
+        )
         .serve_at(
             WIFI,
             FakeProfile {
@@ -150,6 +181,7 @@ pub async fn fixture() -> Fixture {
         stored,
         wifi: wifi_stored,
         locked: locked_stored,
+        vpn: vpn_stored,
         _server: server,
     }
 }

@@ -1,2 +1,25 @@
 _version: 1
 title: VPN
+help: " j/k: elegir · Enter: conectar o desconectar · e: editar IP · x: borrar · h: volver"
+keys_vpn: VPN
+key_select: Elegir una VPN
+key_toggle: Conectar la VPN, o desconectarla si está conectada
+key_edit: Editar los ajustes IP (direcciones, DNS, rutas) del perfil de la VPN
+key_delete: Borrar el perfil de la VPN, preguntando antes
+loading: Buscando VPN...
+unavailable: "La VPN no está disponible: NetworkManager no está en marcha."
+failed: "No se pudieron leer las VPN: %{error}"
+no_vpns: No hay ninguna VPN guardada. Añade una con NetworkManager (nm-connection-editor, o importando su fichero).
+working: Trabajando...
+busy: Demasiadas peticiones a la vez; espera un momento.
+col_name: VPN
+col_kind: Tipo
+col_state: Estado
+kind_other: Otro
+state_inactive: Sin conexión
+state_connecting: Conectando
+state_connected: Conectada
+state_disconnecting: Desconectando
+confirm_delete: "¿Borrar %{name}, con sus claves y contraseñas? y: sí · otra tecla: cancelar"
+needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
+not_valid: Esos ajustes no son válidos.
