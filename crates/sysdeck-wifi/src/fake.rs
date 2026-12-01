@@ -5,8 +5,16 @@
 use std::sync::{Arc, Mutex};
 
 use sysdeck_testutil::PrivateBus;
-use zbus::{Connection, OwnedObjectPath, Variant, interface, object_server::SignalEmitter};
+use zbus::{
+    Connection, ObjectPath, OwnedObjectPath, Variant, interface, object_server::SignalEmitter,
+};
 
+mod profiles;
+
+pub use profiles::PROFILE;
+use profiles::{FakeProfile, FakeSettings, SETTINGS};
+
+const ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 pub const ROOT: &str = "/org/freedesktop/NetworkManager";
 pub const ETHERNET: &str = "/org/freedesktop/NetworkManager/Devices/1";
 pub const WLAN: &str = "/org/freedesktop/NetworkManager/Devices/2";
@@ -54,6 +62,28 @@ impl Manager {
 
     fn get_devices(&self) -> Vec<OwnedObjectPath> {
         vec![path(WLAN), path(ETHERNET)]
+    }
+
+    fn activate_connection(
+        &self,
+        profile: ObjectPath<'_>,
+        device: ObjectPath<'_>,
+        specific: ObjectPath<'_>,
+    ) -> OwnedObjectPath {
+        let line = format!("Activate {profile} {device} {specific}");
+        self.calls.lock().unwrap().push(line);
+        path(ACTIVE)
+    }
+
+    fn add_and_activate_connection(
+        &self,
+        settings: profiles::Settings,
+        device: ObjectPath<'_>,
+        specific: ObjectPath<'_>,
+    ) -> (OwnedObjectPath, OwnedObjectPath) {
+        let line = format!("Add {} {device} {specific}", profiles::describe(&settings));
+        self.calls.lock().unwrap().push(line);
+        (path(PROFILE), path(ACTIVE))
     }
 }
 
@@ -206,6 +236,13 @@ impl Fake {
                 WLAN,
                 Wireless {
                     refuses,
+                    calls: calls.clone(),
+                },
+            )
+            .serve_at(SETTINGS, FakeSettings)
+            .serve_at(
+                PROFILE,
+                FakeProfile {
                     calls: calls.clone(),
                 },
             )

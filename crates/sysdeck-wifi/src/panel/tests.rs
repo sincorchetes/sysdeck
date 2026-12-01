@@ -17,6 +17,7 @@ pub(crate) fn network(ssid: &str, strength: u8, active: bool) -> Network {
         security: Security::Wpa2,
         frequency_mhz: 5180,
         active,
+        saved: None,
     }
 }
 
@@ -61,7 +62,7 @@ fn sent(panel: &mut WifiPanel) -> Vec<Command> {
 }
 
 /// A panel that has not been shown yet, so its commands can be read back.
-fn unopened(snapshot: Snapshot) -> WifiPanel {
+pub(crate) fn unopened(snapshot: Snapshot) -> WifiPanel {
     let mut panel = WifiPanel::new();
     panel.status = Load::Ready(snapshot);
     panel

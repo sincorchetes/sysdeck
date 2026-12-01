@@ -1,8 +1,10 @@
 _version: 1
 title: WiFi
-help: " j/k: elegir · s: buscar · d: desconectar · p: encendido · h: volver"
+help: " j/k: elegir · Enter: conectar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
 keys_wifi: WiFi
 key_select: Elegir una red
+key_connect: Unirse a la red (pide la contraseña si hace falta)
+key_forget: Olvidar la red guardada, preguntando antes
 key_scan: Volver a buscar redes
 key_disconnect: Salir de la red a la que está conectada la interfaz
 key_power: Encender o apagar el WiFi
@@ -21,6 +23,7 @@ state_connecting: Conectando
 state_connected: Conectado
 col_name: Red
 col_security: Seguridad
+col_saved: Guardada
 col_signal: Señal
 col_band: Banda
 security_open: Abierta
@@ -28,3 +31,12 @@ security_enterprise: Empresarial
 busy: Demasiadas peticiones a la vez; espera un momento.
 turn_on_first: Enciende primero el WiFi (p).
 hardware_off: El WiFi está apagado por un interruptor físico.
+saved_yes: "sí"
+saved_no: "no"
+confirm_forget: "¿Olvidar %{name}? y: sí · otra tecla: cancelar"
+unsupported_security: Este tipo de red (WEP o con usuario) aún no se puede configurar desde aquí.
+password_needed: Esta red necesita una contraseña.
+join_title: "Unirse a %{name}"
+password_ask: "Contraseña de la red:"
+password_refused: "Una contraseña tiene de 8 a 63 caracteres, o 64 dígitos hexadecimales."
+hint_input: "Enter: unirse · Esc: cancelar"

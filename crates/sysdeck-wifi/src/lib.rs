@@ -2,7 +2,7 @@
 //!
 //! NetworkManager decides on its own, asking polkit, who may scan and who may switch the
 //! radio, so the panel talks to it directly from the unprivileged TUI: there is no service
-//! of ours in between. Connecting to a network (and asking for its password) comes later.
+//! of ours in between.
 
 use sysdeck_panel::PanelView;
 
@@ -14,6 +14,8 @@ mod model;
 mod nm;
 mod panel;
 mod parse;
+mod prompt;
+mod prompt_draw;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

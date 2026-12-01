@@ -1,8 +1,10 @@
 _version: 1
 title: WiFi
-help: " j/k: select · s: scan · d: disconnect · p: power · h: back"
+help: " j/k: select · Enter: connect · x: forget · s: scan · d: disconnect · p: power · h: back"
 keys_wifi: WiFi
 key_select: Select a network
+key_connect: Join the network (it asks for the password when it needs one)
+key_forget: Forget the saved network, after asking
 key_scan: Look for networks again
 key_disconnect: Leave the network the interface is connected to
 key_power: Turn WiFi on or off
@@ -21,6 +23,7 @@ state_connecting: Connecting
 state_connected: Connected
 col_name: Network
 col_security: Security
+col_saved: Saved
 col_signal: Signal
 col_band: Band
 security_open: Open
@@ -28,3 +31,12 @@ security_enterprise: Enterprise
 busy: Too many requests at once; wait a moment.
 turn_on_first: Turn WiFi on first (p).
 hardware_off: WiFi is turned off by a hardware switch.
+saved_yes: "yes"
+saved_no: "no"
+confirm_forget: "Forget %{name}? y: yes · any other key: cancel"
+unsupported_security: This kind of network (WEP or a login) cannot be set up from here yet.
+password_needed: This network needs a password.
+join_title: "Join %{name}"
+password_ask: "Password of the network:"
+password_refused: "A password has 8 to 63 characters, or 64 hexadecimal digits."
+hint_input: "Enter: join · Esc: cancel"
