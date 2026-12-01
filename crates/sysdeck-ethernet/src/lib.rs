@@ -1,7 +1,19 @@
-//! The Ethernet panel. Not implemented yet: it only shows its heading.
+//! The Ethernet panel: the wired interfaces, how each is set up, and what to do with them.
+//!
+//! NetworkManager decides on its own, asking polkit, who may connect or disconnect an
+//! interface, so the panel talks to it directly from the unprivileged TUI: there is no
+//! service of ours in between.
 
-use rust_i18n::t;
-use sysdeck_panel::{PanelView, Placeholder};
+use sysdeck_panel::PanelView;
+
+mod draw;
+#[cfg(test)]
+mod fake;
+mod job;
+mod model;
+mod nm;
+mod panel;
+mod parse;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -9,11 +21,12 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "ethernet";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(Placeholder::new(ID, || t!("title"), "\u{f6ff}"))
+    Box::new(panel::EthernetPanel::new())
 }
 
 #[cfg(test)]
 mod tests {
+    use rust_i18n::t;
     use sysdeck_testutil::assert_same_keys;
 
     use super::*;

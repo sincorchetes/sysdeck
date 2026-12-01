@@ -1,2 +1,32 @@
 _version: 1
 title: Ethernet
+help: " j/k: select · Enter: connect · d: disconnect · h: back"
+keys_ethernet: Ethernet
+key_select: Select an interface
+key_connect: Connect the interface (with its saved profile, or a new one that asks the network for an address)
+key_disconnect: Take the interface down
+loading: Looking for network interfaces...
+unavailable: "Ethernet is not available: NetworkManager is not running."
+failed: "Ethernet could not be read: %{error}"
+no_interface: No wired network interface found.
+working: Working...
+busy: Too many requests at once; wait a moment.
+no_cable: There is no cable plugged in.
+col_name: Interface
+col_state: State
+col_cable: Cable
+col_speed: Speed
+col_address: Address
+state_unavailable: Unavailable
+state_disconnected: Not connected
+state_connecting: Connecting
+state_connected: Connected
+cable_plugged: Plugged
+cable_unplugged: Unplugged
+detail_mac: MAC
+detail_addresses: Addresses
+detail_gateway: Gateway
+detail_dns: DNS
+detail_profile: Profile
+profile_saved: Saved
+profile_none: None (a new one is made when connecting)
