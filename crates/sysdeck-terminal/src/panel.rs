@@ -7,7 +7,13 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
-use crate::{ID, layout::Direction, pump::Event, session::Spawner, workspace::Workspace};
+use crate::{
+    ID,
+    layout::Direction,
+    pump::Event,
+    session::Spawner,
+    workspace::{Heading, Workspace},
+};
 
 /// Typed first, it says the next key is for the panel and not for the program.
 const LEADER: char = 'b';
@@ -32,7 +38,11 @@ impl Terminal {
     /// The key that follows the leader. Anything that is not a command is dropped.
     fn command(&mut self, key: KeyEvent) -> Vec<Job> {
         match key.code {
-            KeyCode::Char('h') | KeyCode::Left | KeyCode::Esc => self.release_focus = true,
+            KeyCode::Esc => self.release_focus = true,
+            KeyCode::Char('h') | KeyCode::Left => self.move_focus(Heading::Left),
+            KeyCode::Char('j') | KeyCode::Down => self.move_focus(Heading::Down),
+            KeyCode::Char('k') | KeyCode::Up => self.move_focus(Heading::Up),
+            KeyCode::Char('l') | KeyCode::Right => self.move_focus(Heading::Right),
             KeyCode::Char(LEADER) => self.send_to_program(&[0x02]),
             KeyCode::Char('c') => return self.workspace.new_tab(),
             KeyCode::Char('n') => self.workspace.next_tab(),
@@ -44,6 +54,14 @@ impl Terminal {
             _ => {}
         }
         vec![]
+    }
+
+    /// Moves to the pane next to this one. With none that way, going left leaves the
+    /// terminal for the sidebar, which is what is on its left.
+    fn move_focus(&mut self, heading: Heading) {
+        if !self.workspace.focus_toward(heading) && heading == Heading::Left {
+            self.release_focus = true;
+        }
     }
 
     fn send_to_program(&mut self, bytes: &[u8]) {
@@ -81,7 +99,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         ShortcutGroup::new(
             t!("keys_terminal"),
             vec![
-                Shortcut::new("Ctrl+B h/Esc", t!("key_leave")),
+                Shortcut::new("Ctrl+B Esc", t!("key_leave")),
                 Shortcut::new("Ctrl+B Ctrl+B", t!("key_literal")),
                 Shortcut::new("Shift+PgUp/PgDn", t!("key_scroll")),
                 Shortcut::new("Wheel", t!("key_wheel")),
@@ -95,6 +113,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Ctrl+B n/p", t!("key_switch_tab")),
                 Shortcut::new("Ctrl+B -", t!("key_split_rows")),
                 Shortcut::new("Ctrl+B |", t!("key_split_columns")),
+                Shortcut::new("Ctrl+B h/j/k/l", t!("key_move")),
                 Shortcut::new("Ctrl+B o", t!("key_next_pane")),
                 Shortcut::new("Ctrl+B x", t!("key_close_pane")),
             ],
@@ -173,8 +192,10 @@ impl PanelView for Terminal {
     }
 
     fn apply(&mut self, message: Message) {
-        if let Ok(event) = message.downcast::<Event>() {
-            self.workspace.apply(*event);
+        if let Ok(event) = message.downcast::<Event>()
+            && self.workspace.apply(*event)
+        {
+            self.release_focus = true;
         }
     }
 
@@ -187,5 +208,7 @@ impl PanelView for Terminal {
 mod layout_tests;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod navigation_tests;
 #[cfg(test)]
 mod tests;

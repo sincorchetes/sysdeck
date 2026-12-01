@@ -70,15 +70,20 @@ impl Pane {
     }
 
     /// Output or the end of the program. What comes from an earlier start is stale.
-    pub fn apply(&mut self, generation: u64, kind: Kind) {
+    /// Says whether this was the end of the running program.
+    pub fn apply(&mut self, generation: u64, kind: Kind) -> bool {
         if generation != self.generation {
-            return;
+            return false;
         }
         match (kind, &mut self.state) {
             (Kind::Output(bytes), State::Live(live)) => live.screen.feed(&bytes),
-            (Kind::Ended, State::Live(_)) => self.state = State::Ended,
+            (Kind::Ended, State::Live(_)) => {
+                self.state = State::Ended;
+                return true;
+            }
             _ => {}
         }
+        false
     }
 
     pub fn send(&mut self, bytes: &[u8]) {
