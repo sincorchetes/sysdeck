@@ -116,32 +116,6 @@ impl TasksPanel {
         }
         self.reset_position();
     }
-
-    /// The filter only exists in the process view, so asking for it from the services
-    /// goes there.
-    fn start_filter(&mut self) {
-        self.view = View::Processes;
-        self.processes.editing = true;
-        self.reset_position();
-    }
-
-    /// A key typed while the filter is being edited. Enter keeps the text, Esc drops it.
-    fn edit_filter(&mut self, code: KeyCode) {
-        let processes = &mut self.processes;
-        match code {
-            KeyCode::Char(c) => processes.filter.push(c),
-            KeyCode::Backspace => {
-                processes.filter.pop();
-            }
-            KeyCode::Enter => processes.editing = false,
-            KeyCode::Esc => {
-                processes.filter.clear();
-                processes.editing = false;
-            }
-            _ => return,
-        }
-        self.reset_position();
-    }
 }
 
 impl PanelView for TasksPanel {
@@ -270,6 +244,7 @@ impl PanelView for TasksPanel {
 }
 
 mod cgroup_view;
+mod filter;
 mod navigation;
 mod shortcuts;
 mod types;

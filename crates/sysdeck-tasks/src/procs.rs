@@ -191,7 +191,7 @@ impl ProcessView {
 
 /// Whether the process holds `needle` (already lowercase) in its pid, name, command,
 /// user or unit.
-fn matches(usage: &ProcessUsage, needle: &str) -> bool {
+pub(crate) fn matches(usage: &ProcessUsage, needle: &str) -> bool {
     let process = &usage.process;
     let unit = process.unit.as_deref().unwrap_or_default();
     [process.command.as_str(), &process.name, &process.user, unit]

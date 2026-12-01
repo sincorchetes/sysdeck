@@ -99,6 +99,11 @@ fn summary(view: &CgroupView, processes: &ProcessView) -> String {
         if view.only_active {
             text.push_str(&format!(" · {}", t!("cgroup_active_only")));
         }
+        if processes.editing || !view.filter.is_empty() {
+            let cursor = if processes.editing { "▏" } else { "" };
+            let typed = format!("{}{cursor}", view.filter);
+            text.push_str(&format!(" · {}", t!("filter_label", text = typed)));
+        }
         if view.show_processes {
             let placed = cgroups::placeable(cgroups::listed(&processes.list));
             text.push_str(&format!(
@@ -128,7 +133,12 @@ pub fn body(
         Load::Ready(_) => {
             let rows = view.rows(processes);
             if rows.is_empty() {
-                return vec![Line::from(t!("cgroup_idle").into_owned())];
+                let nothing = if view.filter.is_empty() {
+                    t!("cgroup_idle")
+                } else {
+                    t!("cgroup_no_match")
+                };
+                return vec![Line::from(nothing.into_owned())];
             }
             let selected = view.selected_index(rows.len());
             let highlight = Style::new().add_modifier(Modifier::REVERSED);
