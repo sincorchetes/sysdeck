@@ -4,6 +4,7 @@ use super::*;
 
 fn usage(pid: u32, start: u64, cpu: Option<f64>, rss: u64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             start_ticks: start,

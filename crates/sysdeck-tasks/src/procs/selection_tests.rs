@@ -4,6 +4,7 @@ use super::*;
 
 fn usage(pid: u32, name: &str, cpu: f64) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             name: name.into(),

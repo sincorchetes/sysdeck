@@ -30,6 +30,7 @@ fn unit(name: &str, cgroup: &str, memory: u64) -> UnitUsage {
 
 fn process(pid: u32, name: &str, cgroup: &str) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent: 1,

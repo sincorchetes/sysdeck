@@ -68,6 +68,7 @@ fn shown(panel: &TasksPanel) -> Vec<String> {
 /// The processes `bash` (7) in `user.slice` and `sshd` (9) in its service.
 fn with_processes(panel: &mut TasksPanel) {
     let in_cgroup = |pid, name: &str, cgroup: &str| ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent: 1,

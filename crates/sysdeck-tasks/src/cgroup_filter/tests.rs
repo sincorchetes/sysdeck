@@ -21,6 +21,7 @@ fn unit(name: &str, cgroup: &str) -> UnitUsage {
 
 fn process(pid: u32, name: &str, cgroup: &str) -> ProcessUsage {
     ProcessUsage {
+        io_rate: None,
         process: RawProcess {
             pid,
             parent: 1,

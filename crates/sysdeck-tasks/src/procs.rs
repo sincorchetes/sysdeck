@@ -24,14 +24,16 @@ pub enum ProcSort {
     #[default]
     Cpu,
     Memory,
+    Io,
     Pid,
     Name,
 }
 
 impl ProcSort {
-    const ALL: [ProcSort; 4] = [
+    const ALL: [ProcSort; 5] = [
         ProcSort::Cpu,
         ProcSort::Memory,
+        ProcSort::Io,
         ProcSort::Pid,
         ProcSort::Name,
     ];
@@ -250,9 +252,14 @@ fn compare(a: &ProcessUsage, b: &ProcessUsage, sort: ProcSort) -> Ordering {
     match sort {
         ProcSort::Cpu => cpu(b).total_cmp(&cpu(a)),
         ProcSort::Memory => b.process.resident_bytes.cmp(&a.process.resident_bytes),
+        ProcSort::Io => io(b).total_cmp(&io(a)),
         ProcSort::Pid => Ordering::Equal,
         ProcSort::Name => a.process.name.cmp(&b.process.name),
     }
+}
+
+fn io(usage: &ProcessUsage) -> f64 {
+    usage.io_rate.map_or(0.0, |rate| rate.total())
 }
 
 fn cpu(usage: &ProcessUsage) -> f64 {

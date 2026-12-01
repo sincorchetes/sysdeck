@@ -1,29 +1,44 @@
-//! CPU percentages of processes from the ticks of successive readings.
+//! CPU percentages and I/O rates of processes from successive readings.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Instant};
 
-use super::{ProcessSnapshot, ProcessUsage};
+use super::{IoCounters, IoRate, ProcessSnapshot, ProcessUsage};
+
+/// What a process was at a reading, keyed by pid and start time so a reused pid starts
+/// afresh.
+type Key = (u32, u64);
 
 #[derive(Debug, Default)]
 pub struct ProcessSampler {
     last_machine: u64,
-    /// Ticks per process, keyed by pid and start time so a reused pid starts afresh.
-    last: HashMap<(u32, u64), u64>,
+    last: HashMap<Key, u64>,
+    last_io: HashMap<Key, IoCounters>,
+    last_at: Option<Instant>,
 }
 
 impl ProcessSampler {
     /// Turns a reading into usages, using the difference with the previous call.
     pub fn usage(&mut self, snapshot: ProcessSnapshot) -> Vec<ProcessUsage> {
+        self.usage_at(snapshot, Instant::now())
+    }
+
+    /// Like [`ProcessSampler::usage`], for a reading taken at `now`: the I/O rates need the
+    /// time between readings, the CPU is told in ticks.
+    pub fn usage_at(&mut self, snapshot: ProcessSnapshot, now: Instant) -> Vec<ProcessUsage> {
         let per_core = snapshot.machine_ticks.saturating_sub(self.last_machine) as f64
             / snapshot.cores.max(1) as f64;
         let first = self.last.is_empty();
-        let mut now = HashMap::with_capacity(snapshot.processes.len());
+        let seconds = self
+            .last_at
+            .map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f64());
+        let mut now_ticks = HashMap::with_capacity(snapshot.processes.len());
+        let mut now_io = HashMap::new();
         let usages = snapshot
             .processes
             .into_iter()
             .map(|process| {
                 let key = (process.pid, process.start_ticks);
-                now.insert(key, process.cpu_ticks);
+                now_ticks.insert(key, process.cpu_ticks);
                 let cpu_percent = self
                     .last
                     .get(&key)
@@ -31,80 +46,33 @@ impl ProcessSampler {
                     .map(|before| {
                         process.cpu_ticks.saturating_sub(*before) as f64 / per_core * 100.0
                     });
+                let io_rate = process.io.and_then(|io| {
+                    now_io.insert(key, io);
+                    let before = self.last_io.get(&key).filter(|_| seconds > 0.0)?;
+                    Some(rate(before, &io, seconds))
+                });
                 ProcessUsage {
                     process,
                     cpu_percent,
+                    io_rate,
                 }
             })
             .collect();
-        self.last = now;
+        self.last = now_ticks;
+        self.last_io = now_io;
+        self.last_at = Some(now);
         self.last_machine = snapshot.machine_ticks;
         usages
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::host::process::RawProcess;
-
-    fn proc(pid: u32, start: u64, ticks: u64) -> RawProcess {
-        RawProcess {
-            pid,
-            start_ticks: start,
-            cpu_ticks: ticks,
-            ..RawProcess::default()
-        }
-    }
-
-    fn snap(machine: u64, cores: usize, procs: Vec<RawProcess>) -> ProcessSnapshot {
-        ProcessSnapshot {
-            processes: procs,
-            machine_ticks: machine,
-            cores,
-        }
-    }
-
-    #[test]
-    fn the_first_reading_has_no_percentages() {
-        let usage = ProcessSampler::default().usage(snap(400, 4, vec![proc(1, 0, 50)]));
-        assert_eq!(usage[0].cpu_percent, None);
-    }
-
-    #[test]
-    fn one_busy_core_is_one_hundred_percent() {
-        let mut sampler = ProcessSampler::default();
-        sampler.usage(snap(400, 4, vec![proc(1, 0, 10), proc(2, 0, 0)]));
-        // 4 cores x 100 ticks elapsed: 100 ticks per core.
-        let usage = sampler.usage(snap(800, 4, vec![proc(1, 0, 110), proc(2, 0, 25)]));
-        assert_eq!(usage[0].cpu_percent, Some(100.0));
-        assert_eq!(usage[1].cpu_percent, Some(25.0));
-    }
-
-    #[test]
-    fn a_new_process_or_a_reused_pid_starts_without_a_percentage() {
-        let mut sampler = ProcessSampler::default();
-        sampler.usage(snap(100, 1, vec![proc(1, 5, 10)]));
-        let usage = sampler.usage(snap(200, 1, vec![proc(1, 9, 90), proc(2, 9, 90)]));
-        assert_eq!(usage[0].cpu_percent, None);
-        assert_eq!(usage[1].cpu_percent, None);
-    }
-
-    #[test]
-    fn no_elapsed_machine_time_gives_no_percentage() {
-        let mut sampler = ProcessSampler::default();
-        sampler.usage(snap(100, 1, vec![proc(1, 0, 10)]));
-        assert_eq!(
-            sampler.usage(snap(100, 1, vec![proc(1, 0, 20)]))[0].cpu_percent,
-            None
-        );
-    }
-
-    #[test]
-    fn a_counter_that_went_backwards_reads_zero() {
-        let mut sampler = ProcessSampler::default();
-        sampler.usage(snap(100, 1, vec![proc(1, 0, 50)]));
-        let usage = sampler.usage(snap(200, 1, vec![proc(1, 0, 10)]));
-        assert_eq!(usage[0].cpu_percent, Some(0.0));
+/// A counter that went down is a process that started again; it moved nothing.
+fn rate(before: &IoCounters, now: &IoCounters, seconds: f64) -> IoRate {
+    IoRate {
+        read: now.read_bytes.saturating_sub(before.read_bytes) as f64 / seconds,
+        write: now.write_bytes.saturating_sub(before.write_bytes) as f64 / seconds,
     }
 }
+
+#[cfg(test)]
+mod tests;
