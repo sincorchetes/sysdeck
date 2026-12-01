@@ -120,6 +120,17 @@ impl Pane {
         true
     }
 
+    /// Moves through the history by `lines`, towards older output when `up`.
+    pub fn scroll_by(&mut self, up: bool, lines: usize) {
+        if let State::Live(live) = &mut self.state {
+            if up {
+                live.screen.scroll_back(lines);
+            } else {
+                live.screen.scroll_forward(lines);
+            }
+        }
+    }
+
     pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
         self.size = Size::clamped(area.height, area.width);
         match &mut self.state {
