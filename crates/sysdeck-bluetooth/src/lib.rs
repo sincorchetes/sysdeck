@@ -1,7 +1,20 @@
-//! The Bluetooth panel. Not implemented yet: it only shows its heading.
+//! The Bluetooth panel: the adapter and the devices around it, and what to do with them.
+//!
+//! BlueZ decides on its own, with its D-Bus policy, who may use it (in the usual policy
+//! any local user), so the panel talks to it directly from the unprivileged TUI: there is
+//! no service of ours in between and no polkit. Pairing a new device needs an agent of
+//! ours that answers PIN and confirmation requests, and comes later.
 
-use rust_i18n::t;
-use sysdeck_panel::{PanelView, Placeholder};
+use sysdeck_panel::PanelView;
+
+mod bluez;
+mod draw;
+#[cfg(test)]
+mod fake;
+mod job;
+mod model;
+mod panel;
+mod parse;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -9,11 +22,12 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "bluetooth";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(Placeholder::new(ID, || t!("title"), "\u{f293}"))
+    Box::new(panel::BluetoothPanel::new())
 }
 
 #[cfg(test)]
 mod tests {
+    use rust_i18n::t;
     use sysdeck_testutil::assert_same_keys;
 
     use super::*;
