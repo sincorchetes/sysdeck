@@ -1,6 +1,6 @@
 //! The saved profiles of the fake NetworkManager, and how it describes a new one in its log.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Mutex};
 
 use zbus::{OwnedObjectPath, OwnedVariant, Variant, interface};
 
@@ -29,14 +29,16 @@ impl FakeSettings {
     }
 }
 
+/// The saved profile of `home`. It keeps what it is given, like NetworkManager does, and
+/// keeps its password apart, where `GetSettings` does not show it.
 pub struct FakeProfile {
-    pub calls: Calls,
+    settings: Mutex<Settings>,
+    calls: Calls,
 }
 
-#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
 impl FakeProfile {
-    fn get_settings(&self) -> Settings {
-        HashMap::from([
+    pub fn new(calls: Calls) -> Self {
+        let settings = HashMap::from([
             (
                 "connection".to_owned(),
                 HashMap::from([("type".to_owned(), owned("802-11-wireless".to_owned()))]),
@@ -45,7 +47,58 @@ impl FakeProfile {
                 "802-11-wireless".to_owned(),
                 HashMap::from([("ssid".to_owned(), owned(b"home".to_vec()))]),
             ),
-        ])
+            (
+                "802-11-wireless-security".to_owned(),
+                HashMap::from([("key-mgmt".to_owned(), owned("wpa-psk".to_owned()))]),
+            ),
+        ]);
+        Self {
+            settings: Mutex::new(settings),
+            calls,
+        }
+    }
+}
+
+fn copy(settings: &Settings) -> Settings {
+    settings
+        .iter()
+        .map(|(name, section)| {
+            let copy = section
+                .iter()
+                .map(|(k, v)| (k.clone(), v.try_clone().expect("a copy")))
+                .collect();
+            (name.clone(), copy)
+        })
+        .collect()
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl FakeProfile {
+    fn get_settings(&self) -> Settings {
+        copy(&self.settings.lock().unwrap())
+    }
+
+    fn get_secrets(&self, section: String) -> Settings {
+        let secrets = HashMap::from([(
+            "802-11-wireless-security".to_owned(),
+            HashMap::from([("psk".to_owned(), owned("12345678".to_owned()))]),
+        )]);
+        secrets
+            .into_iter()
+            .filter(|(name, _)| *name == section)
+            .collect()
+    }
+
+    /// Logs the password the new settings carry, which is what must not be lost.
+    fn update(&self, settings: Settings) {
+        let psk = settings
+            .get("802-11-wireless-security")
+            .and_then(|section| section.get("psk"))
+            .and_then(|value| value.downcast_ref::<&str>().ok())
+            .unwrap_or("-")
+            .to_owned();
+        self.calls.lock().unwrap().push(format!("Update psk={psk}"));
+        *self.settings.lock().unwrap() = settings;
     }
 
     fn delete(&self) {

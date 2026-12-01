@@ -3,24 +3,18 @@ use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use sysdeck_core::netconf::Ipv4Settings;
 
 use super::*;
-use crate::editor::Target;
 
-fn editor() -> Editor {
-    let target = Target {
-        interface: "/nm/eth0".into(),
-        name: "eth0".into(),
-        profile: "/p/1".into(),
-    };
-    Editor::new(target, &Ipv4Settings::default())
+fn editor() -> Ipv4Form {
+    Ipv4Form::new("eth0", &Ipv4Settings::default())
 }
 
-fn render(editor: &Editor, width: u16, height: u16) -> Buffer {
+fn render(editor: &Ipv4Form, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|f| draw(editor, f, f.area())).unwrap();
     terminal.backend().buffer().clone()
 }
 
-fn screen(editor: &Editor, width: u16, height: u16) -> String {
+fn screen(editor: &Ipv4Form, width: u16, height: u16) -> String {
     let buffer = render(editor, width, height);
     (0..height)
         .map(|y| {
@@ -32,7 +26,7 @@ fn screen(editor: &Editor, width: u16, height: u16) -> String {
         .join("\n")
 }
 
-fn press(editor: &mut Editor, keys: &[KeyCode]) {
+fn press(editor: &mut Ipv4Form, keys: &[KeyCode]) {
     for key in keys {
         editor.handle_key(*key);
     }
@@ -120,7 +114,7 @@ fn a_mistake_is_told_in_red_and_the_question_in_yellow() {
 
     let mut fine = self::editor();
     press(&mut fine, &[KeyCode::Enter]);
-    assert!(screen(&fine, 100, 16).contains("connect eth0 again? y: yes"));
+    assert!(screen(&fine, 100, 16).contains("profile of eth0"));
 }
 
 #[test]

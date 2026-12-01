@@ -5,14 +5,11 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::netconf::Ipv4Settings;
-use sysdeck_panel::{Focus, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Focus, Ipv4Form, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
     ID, draw,
-    editor::{Editor, Outcome, Target},
-    editor_draw,
     job::{self, Message},
     model::{Link, LinkState, Snapshot},
     nm::{Command, Failure},
@@ -21,6 +18,15 @@ use crate::{
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
 const QUEUED_COMMANDS: usize = 16;
+
+/// The interface whose settings are edited, and the profile that holds them.
+struct Target {
+    interface: String,
+    name: String,
+    profile: String,
+    /// Whether the interface is connected with the profile, so it is applied again.
+    reapply: bool,
+}
 
 pub struct EthernetPanel {
     pub(crate) status: Load<Snapshot, Failure>,
@@ -34,7 +40,7 @@ pub struct EthernetPanel {
     /// The interface whose settings were asked for and have not arrived yet.
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
-    pub(crate) editor: Option<Editor>,
+    pub(crate) editor: Option<Ipv4Form>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -134,54 +140,6 @@ impl EthernetPanel {
         }
     }
 
-    /// Asks for the settings of the profile of the interface under the cursor, to edit.
-    fn edit(&mut self) {
-        let Some(link) = self.current() else {
-            return;
-        };
-        let Some(profile) = link.profile.clone() else {
-            self.notice = Some(t!("no_profile_to_edit").into_owned());
-            return;
-        };
-        if self.editing.is_some() {
-            return;
-        }
-        let target = Target {
-            interface: link.path.clone(),
-            name: link.name.clone(),
-            profile: profile.clone(),
-        };
-        self.send(Command::Load { profile });
-        if self.pending > 0 {
-            self.editing = Some(target);
-        }
-    }
-
-    /// The settings arrived: the form opens with them.
-    fn loaded(&mut self, result: Result<Ipv4Settings, String>) {
-        self.pending = self.pending.saturating_sub(1);
-        let target = self.editing.take();
-        match (result, target) {
-            (Ok(settings), Some(target)) => self.editor = Some(Editor::new(target, &settings)),
-            (Err(reason), _) => self.notice = Some(reason),
-            (Ok(_), None) => {}
-        }
-    }
-
-    fn answer_editor(&mut self, code: KeyCode) {
-        let Some(editor) = self.editor.as_mut() else {
-            return;
-        };
-        match editor.handle_key(code) {
-            Outcome::Open => {}
-            Outcome::Cancelled => self.editor = None,
-            Outcome::Apply(command) => {
-                self.editor = None;
-                self.send(command);
-            }
-        }
-    }
-
     fn finish(&mut self, result: Result<(), String>) {
         self.pending = self.pending.saturating_sub(1);
         if let Err(reason) = result {
@@ -272,10 +230,12 @@ impl PanelView for EthernetPanel {
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
         if let Some(editor) = &self.editor {
-            editor_draw::draw(editor, frame, area);
+            editor.draw(frame, area);
         }
     }
 }
+
+mod editing;
 
 #[cfg(test)]
 mod edit_tests;

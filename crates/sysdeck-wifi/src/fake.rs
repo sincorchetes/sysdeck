@@ -240,12 +240,7 @@ impl Fake {
                 },
             )
             .serve_at(SETTINGS, FakeSettings)
-            .serve_at(
-                PROFILE,
-                FakeProfile {
-                    calls: calls.clone(),
-                },
-            )
+            .serve_at(PROFILE, FakeProfile::new(calls.clone()))
             .serve_at(HOME, access_point(b"home", 80, 0x100))
             .serve_at(HOME_WEAK, access_point(b"home", 30, 0x100))
             .serve_at(CAFE, access_point(b"cafe", 55, 0))

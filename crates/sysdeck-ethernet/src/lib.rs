@@ -7,8 +7,6 @@
 use sysdeck_panel::PanelView;
 
 mod draw;
-mod editor;
-mod editor_draw;
 #[cfg(test)]
 mod fake;
 mod job;

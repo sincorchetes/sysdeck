@@ -20,11 +20,12 @@ fn manual() -> Ipv4Settings {
     }
 }
 
-fn save(ipv4: Ipv4Settings) -> Command {
+fn save_with(ipv4: Ipv4Settings, reapply: bool) -> Command {
     Command::Save {
         interface: ETH0.into(),
         profile: PROFILE.into(),
         ipv4,
+        reapply,
     }
 }
 
@@ -49,7 +50,7 @@ async fn a_profile_without_settings_is_read_as_automatic() {
 async fn saved_settings_are_kept_in_the_profile_and_the_interface_is_connected_again() {
     let fake = Fake::start().await;
     let nm = client(&fake).await;
-    assert_eq!(nm.run(&save(manual())).await, Ok(Reply::Done));
+    assert_eq!(nm.run(&save_with(manual(), true)).await, Ok(Reply::Done));
     assert_eq!(
         fake.log(),
         ["Update".to_owned(), format!("Activate {PROFILE} {ETH0} /")]
@@ -64,7 +65,7 @@ async fn settings_that_do_not_pass_the_checks_are_not_saved_and_nothing_is_activ
         method: Method::Manual,
         ..Ipv4Settings::default()
     };
-    let result = client(&fake).await.run(&save(bad)).await;
+    let result = client(&fake).await.run(&save_with(bad, true)).await;
     assert!(result.is_err());
     assert!(fake.log().is_empty());
 }
@@ -81,7 +82,16 @@ async fn a_profile_outside_the_saved_ones_is_never_called() {
         interface: ETH0.into(),
         profile: ETH0.into(),
         ipv4: Ipv4Settings::default(),
+        reapply: true,
     };
     assert!(nm.run(&device).await.is_err());
     assert!(fake.log().is_empty());
+}
+
+#[tokio::test]
+async fn an_interface_that_is_down_is_not_connected_just_because_its_profile_changed() {
+    let fake = Fake::start().await;
+    let nm = client(&fake).await;
+    assert_eq!(nm.run(&save_with(manual(), false)).await, Ok(Reply::Done));
+    assert_eq!(fake.log(), ["Update"]);
 }

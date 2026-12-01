@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
+use sysdeck_core::netconf::Ipv4Settings;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -13,7 +14,7 @@ use zbus::{Connection, MessageStream};
 use crate::{
     ID,
     model::Snapshot,
-    nm::{Command, Failure, NetworkManager},
+    nm::{Command, Failure, NetworkManager, Reply},
 };
 
 /// How often the state is read even when NetworkManager has said nothing, in case it
@@ -29,6 +30,8 @@ pub enum Message {
     Snapshot(Result<Snapshot, Failure>),
     /// A command finished: `Ok`, or the reason it did not work.
     Done(Result<(), String>),
+    /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
+    Loaded(Result<Ipv4Settings, String>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -95,8 +98,12 @@ async fn settle(changes: &mut MessageStream) {
 }
 
 async fn act(nm: NetworkManager, command: Command, out: Outbox) {
-    let result = nm.run(&command).await;
-    out.send(Message::Done(result)).await;
+    let message = match (nm.run(&command).await, command) {
+        (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
+        (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
+        (result, _) => Message::Done(result.map(|_| ())),
+    };
+    out.send(message).await;
 }
 
 #[cfg(test)]

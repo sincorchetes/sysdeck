@@ -1,5 +1,5 @@
 //! The form where the IPv4 settings of an interface are edited: what is typed, which field
-//! has the focus, and what each key does. Drawing is in [`crate::editor_draw`].
+//! has the focus, and what each key does. Drawing is in [`crate::ipv4_form_draw`].
 
 use crossterm::event::KeyCode;
 use sysdeck_core::netconf::{
@@ -7,13 +7,11 @@ use sysdeck_core::netconf::{
     format_routes,
 };
 
-use crate::nm::Command;
-
 /// Longest text taken in a field, in characters.
-pub const MAX_TEXT: usize = 512;
+pub(crate) const MAX_TEXT: usize = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Field {
+pub(crate) enum Field {
     Method,
     Addresses,
     Gateway,
@@ -23,7 +21,7 @@ pub enum Field {
     NeverDefault,
 }
 
-pub const FIELDS: [Field; 7] = [
+pub(crate) const FIELDS: [Field; 7] = [
     Field::Method,
     Field::Addresses,
     Field::Gateway,
@@ -41,17 +39,9 @@ const METHODS: [Method; 4] = [
     Method::Disabled,
 ];
 
-/// What is being edited: the interface, and the profile that holds its settings.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
-    pub interface: String,
-    pub name: String,
-    pub profile: String,
-}
-
 /// Why what was typed cannot be applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Issue {
+pub(crate) enum Issue {
     Parse(Field, ParseError),
     Config(ConfigError),
 }
@@ -62,29 +52,31 @@ pub enum Outcome {
     /// Still on screen.
     Open,
     Cancelled,
-    /// Confirmed: this is what to ask NetworkManager.
-    Apply(Command),
+    /// Confirmed: these are the settings to save.
+    Apply(Ipv4Settings),
 }
 
-pub struct Editor {
-    pub target: Target,
-    pub method: Method,
-    pub addresses: String,
-    pub gateway: String,
-    pub dns: String,
-    pub routes: String,
-    pub ignore_auto_dns: bool,
-    pub never_default: bool,
-    pub focus: Field,
-    pub issue: Option<Issue>,
+pub struct Ipv4Form {
+    /// What is being edited (an interface), for the title and the question.
+    pub(crate) name: String,
+    pub(crate) method: Method,
+    pub(crate) addresses: String,
+    pub(crate) gateway: String,
+    pub(crate) dns: String,
+    pub(crate) routes: String,
+    pub(crate) ignore_auto_dns: bool,
+    pub(crate) never_default: bool,
+    pub(crate) focus: Field,
+    pub(crate) issue: Option<Issue>,
     /// The settings that passed the checks and wait for a yes.
-    pub confirming: Option<Ipv4Settings>,
+    pub(crate) confirming: Option<Ipv4Settings>,
 }
 
-impl Editor {
-    pub fn new(target: Target, settings: &Ipv4Settings) -> Self {
+impl Ipv4Form {
+    /// A form for what is called `name`, filled in with `settings`.
+    pub fn new(name: impl Into<String>, settings: &Ipv4Settings) -> Self {
         Self {
-            target,
+            name: name.into(),
             method: settings.method,
             addresses: format_addresses(&settings.addresses),
             gateway: settings.gateway.map(|g| g.to_string()).unwrap_or_default(),
@@ -99,7 +91,7 @@ impl Editor {
     }
 
     /// The text of a field, for the ones that are typed.
-    pub fn text(&self, field: Field) -> Option<&str> {
+    pub(crate) fn text(&self, field: Field) -> Option<&str> {
         match field {
             Field::Addresses => Some(&self.addresses),
             Field::Gateway => Some(&self.gateway),
@@ -119,6 +111,11 @@ impl Editor {
         }
     }
 
+    /// Draws the form, in a box in the middle of `area`.
+    pub fn draw(&self, frame: &mut ratatui::Frame, area: ratatui::layout::Rect) {
+        crate::ipv4_form_draw::draw(self, frame, area);
+    }
+
     pub fn handle_key(&mut self, code: KeyCode) -> Outcome {
         if self.confirming.is_some() {
             return self.answer(code);
@@ -136,11 +133,7 @@ impl Editor {
     fn answer(&mut self, code: KeyCode) -> Outcome {
         let settings = self.confirming.take();
         match (code, settings) {
-            (KeyCode::Char('y'), Some(ipv4)) => Outcome::Apply(Command::Save {
-                interface: self.target.interface.clone(),
-                profile: self.target.profile.clone(),
-                ipv4,
-            }),
+            (KeyCode::Char('y'), Some(ipv4)) => Outcome::Apply(ipv4),
             _ => Outcome::Open,
         }
     }
@@ -192,7 +185,7 @@ impl Editor {
     }
 
     /// The settings the form stands for, checked.
-    pub fn build(&self) -> Result<Ipv4Settings, Issue> {
+    pub(crate) fn build(&self) -> Result<Ipv4Settings, Issue> {
         let gateway = match self.gateway.trim() {
             "" => None,
             text => Some(in_field(Field::Gateway, netconf::parse_ip(text))?),
