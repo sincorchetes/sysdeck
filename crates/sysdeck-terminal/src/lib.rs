@@ -1,0 +1,49 @@
+//! The Terminal panel: the user's shell in a pseudo-terminal, inside the TUI.
+//!
+//! The program's output is read on its own thread and arrives as batched messages, so a
+//! busy program never blocks the UI; memory is bounded by the size and scrollback limits
+//! (see [`session`] and [`screen`]). Only [`system`] starts a process.
+
+use sysdeck_panel::PanelView;
+
+mod draw;
+mod keys;
+mod panel;
+mod pump;
+mod screen;
+mod session;
+mod system;
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+/// Id that routes messages to this panel.
+pub const ID: &str = "terminal";
+
+/// The panel, running the user's login shell.
+pub fn panel() -> Box<dyn PanelView> {
+    Box::new(panel::Terminal::new(Box::new(
+        system::SystemSpawner::login_shell(),
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_testutil::assert_same_keys;
+
+    use super::*;
+
+    #[test]
+    fn the_panel_is_named_and_has_a_single_glyph_icon() {
+        let panel = panel();
+        assert_eq!(panel.id(), ID);
+        assert_eq!(panel.icon().chars().count(), 1);
+    }
+
+    #[test]
+    fn the_catalogs_have_the_same_keys() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
+}

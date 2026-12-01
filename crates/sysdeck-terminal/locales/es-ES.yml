@@ -1,0 +1,12 @@
+_version: 1
+title: Terminal
+help_live: " Ctrl+B h: salir · Ctrl+B Ctrl+B: enviar Ctrl+B · Mayús+RePág/AvPág: historial"
+help_ended: " ?: ayuda · Enter/r: reiniciar · h: volver · q: salir"
+ended: "El programa terminó. Pulsa Enter para iniciarlo de nuevo."
+failed: "No se pudo iniciar el programa: %{error}. Pulsa Enter para reintentar."
+keys_terminal: Terminal
+keys_ended: Cuando el programa ha terminado
+key_leave: Salir del terminal (volver a la barra lateral)
+key_literal: Enviar un Ctrl+B literal al programa
+key_scroll: Desplazarse por el historial
+key_restart: Iniciar el programa de nuevo

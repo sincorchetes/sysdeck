@@ -1,0 +1,12 @@
+_version: 1
+title: Terminal
+help_live: " Ctrl+B h: leave · Ctrl+B Ctrl+B: send Ctrl+B · Shift+PgUp/PgDn: history"
+help_ended: " ?: help · Enter/r: restart · h: back · q: quit"
+ended: "The program ended. Press Enter to start it again."
+failed: "The program could not be started: %{error}. Press Enter to try again."
+keys_terminal: Terminal
+keys_ended: When the program has ended
+key_leave: Leave the terminal (back to the sidebar)
+key_literal: Send a literal Ctrl+B to the program
+key_scroll: Scroll through the history
+key_restart: Start the program again

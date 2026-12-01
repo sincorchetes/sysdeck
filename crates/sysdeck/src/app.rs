@@ -1,7 +1,7 @@
 //! The shell: which panel is selected, where the focus is, and the keys that belong to
 //! the shell itself. Everything else is the selected panel's business.
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, KeyEvent};
 use sysdeck_auth::Ask;
 use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 
@@ -169,6 +169,27 @@ impl App {
         vec![]
     }
 
+    /// A key press with its modifiers. A panel that is taking over the keyboard gets the
+    /// whole event, so it can forward `Ctrl+C` and the like; anything else is handled as
+    /// a plain key, since only the panels that capture text care about modifiers.
+    pub fn handle_key_event(&mut self, key: KeyEvent) -> Vec<Job> {
+        let captured = self.focus == Focus::Work
+            && !self.prompt.is_active()
+            && !self.help.is_open()
+            && self.selected_panel_mut().is_some_and(|p| p.captures_text());
+        if !captured {
+            return self.handle_key(key.code);
+        }
+        let Some(panel) = self.selected_panel_mut() else {
+            return vec![];
+        };
+        let jobs = panel.handle_key_event(key, Focus::Work);
+        if panel.take_focus_release() {
+            self.focus = Focus::Sidebar;
+        }
+        jobs
+    }
+
     /// Runs the selected panel's `on_open` if this is its first visit.
     fn open_selected(&mut self) -> Vec<Job> {
         match self.opened.get_mut(self.selected) {
@@ -183,5 +204,7 @@ impl App {
 
 #[cfg(test)]
 mod help_tests;
+#[cfg(test)]
+mod key_event_tests;
 #[cfg(test)]
 mod tests;
