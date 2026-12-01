@@ -49,6 +49,32 @@ async fn settings_of(proxy: &Proxy<'_>) -> Result<Settings, ClientError> {
     proxy.call("GetSettings", &()).await.map_err(|e| bus(&e))
 }
 
+/// Sections whose secrets NetworkManager keeps apart. `GetSettings` leaves them out and
+/// `Update` replaces the whole profile, so they are read back and sent again: saving
+/// without them would erase the password of a network.
+const SECRET_SECTIONS: [&str; 1] = ["802-11-wireless-security"];
+
+/// The settings with the secrets of the sections that have them. If NetworkManager will
+/// not give them, nothing is saved: a profile is never written with its password lost.
+async fn with_secrets(proxy: &Proxy<'_>, mut settings: Settings) -> Result<Settings, ClientError> {
+    for name in SECRET_SECTIONS {
+        if !settings.contains_key(name) {
+            continue;
+        }
+        let secrets: Settings = proxy
+            .call("GetSecrets", &(name,))
+            .await
+            .map_err(|e| bus(&e))?;
+        if let Some(section) = secrets.into_iter().find(|(found, _)| found == name) {
+            settings
+                .entry(name.to_owned())
+                .or_default()
+                .extend(section.1);
+        }
+    }
+    Ok(settings)
+}
+
 /// The IPv4 settings the profile holds now.
 pub async fn read(connection: &Connection, profile: &str) -> Result<Ipv4Settings, ClientError> {
     let proxy = proxy(connection, profile).await?;
@@ -63,6 +89,7 @@ pub async fn save(
 ) -> Result<(), ClientError> {
     let proxy = proxy(connection, profile).await?;
     let settings = write_ipv4(settings_of(&proxy).await?, ipv4).map_err(ClientError::Edit)?;
+    let settings = with_secrets(&proxy, settings).await?;
     proxy
         .call::<_, _, ()>("Update", &(settings,))
         .await
