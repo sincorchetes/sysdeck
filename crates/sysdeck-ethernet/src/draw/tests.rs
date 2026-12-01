@@ -44,6 +44,9 @@ fn configured() -> Link {
         addresses: vec!["192.168.1.5/24".into(), "10.0.0.2/8".into()],
         gateway: Some("192.168.1.1".into()),
         dns: vec!["1.1.1.1".into(), "9.9.9.9".into()],
+        addresses6: vec!["fd00:1::5/64".into()],
+        gateway6: Some("fe80::ffff".into()),
+        dns6: vec!["fd00::53".into()],
         profile: Some("/p/1".into()),
         ..link("eth0", LinkState::Connected)
     }
@@ -135,9 +138,9 @@ fn the_detail_of_the_interface_under_the_cursor_is_below_the_list() {
     let text = rows(&buffer).join("\n");
     for part in [
         "AA:BB:CC:DD:EE:FF",
-        "192.168.1.5/24, 10.0.0.2/8",
-        "192.168.1.1",
-        "1.1.1.1, 9.9.9.9",
+        "192.168.1.5/24, 10.0.0.2/8, fd00:1::5/64",
+        "192.168.1.1, fe80::ffff",
+        "1.1.1.1, 9.9.9.9, fd00::53",
         "Saved",
     ] {
         assert!(text.contains(part), "{part}");

@@ -2,29 +2,39 @@
 
 use std::net::Ipv4Addr;
 
-use sysdeck_core::netconf::{Cidr, Method};
+use sysdeck_core::netconf::{Cidr, Ipv4Settings, Ipv6Settings, Method};
 
 use super::*;
 use crate::fake::{ETH0, Fake, PROFILE};
 
-fn manual() -> Ipv4Settings {
-    Ipv4Settings {
-        method: Method::Manual,
-        addresses: vec![Cidr {
-            address: Ipv4Addr::new(192, 168, 1, 5),
-            prefix: 24,
-        }],
-        gateway: Some(Ipv4Addr::new(192, 168, 1, 1)),
-        dns: vec![Ipv4Addr::new(1, 1, 1, 1)],
-        ..Ipv4Settings::default()
+fn manual() -> IpConfig {
+    IpConfig {
+        v4: Ipv4Settings {
+            method: Method::Manual,
+            addresses: vec![Cidr {
+                address: Ipv4Addr::new(192, 168, 1, 5),
+                prefix: 24,
+            }],
+            gateway: Some(Ipv4Addr::new(192, 168, 1, 1)),
+            dns: vec![Ipv4Addr::new(1, 1, 1, 1)],
+            ..Ipv4Settings::default()
+        },
+        v6: Ipv6Settings {
+            method: Method::Manual,
+            addresses: vec![Cidr {
+                address: "fd00:1::5".parse().unwrap(),
+                prefix: 64,
+            }],
+            ..Ipv6Settings::default()
+        },
     }
 }
 
-fn save_with(ipv4: Ipv4Settings, reapply: bool) -> Command {
+fn save_with(ip: IpConfig, reapply: bool) -> Command {
     Command::Save {
         interface: ETH0.into(),
         profile: PROFILE.into(),
-        ipv4,
+        ip: Box::new(ip),
         reapply,
     }
 }
@@ -43,7 +53,7 @@ async fn client(fake: &Fake) -> NetworkManager {
 async fn a_profile_without_settings_is_read_as_automatic() {
     let fake = Fake::start().await;
     let reply = client(&fake).await.run(&load()).await;
-    assert_eq!(reply, Ok(Reply::Loaded(Ipv4Settings::default())));
+    assert_eq!(reply, Ok(Reply::Loaded(IpConfig::default())));
 }
 
 #[tokio::test]
@@ -61,9 +71,12 @@ async fn saved_settings_are_kept_in_the_profile_and_the_interface_is_connected_a
 #[tokio::test]
 async fn settings_that_do_not_pass_the_checks_are_not_saved_and_nothing_is_activated() {
     let fake = Fake::start().await;
-    let bad = Ipv4Settings {
-        method: Method::Manual,
-        ..Ipv4Settings::default()
+    let bad = IpConfig {
+        v4: Ipv4Settings {
+            method: Method::Manual,
+            ..Ipv4Settings::default()
+        },
+        ..IpConfig::default()
     };
     let result = client(&fake).await.run(&save_with(bad, true)).await;
     assert!(result.is_err());
@@ -81,7 +94,7 @@ async fn a_profile_outside_the_saved_ones_is_never_called() {
     let device = Command::Save {
         interface: ETH0.into(),
         profile: ETH0.into(),
-        ipv4: Ipv4Settings::default(),
+        ip: Box::default(),
         reapply: true,
     };
     assert!(nm.run(&device).await.is_err());

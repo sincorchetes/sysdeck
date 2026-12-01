@@ -1,4 +1,7 @@
+use std::net::Ipv4Addr;
+
 use super::*;
+use crate::netconf::model::Ipv4Settings;
 use crate::netconf::model::{Cidr, Route};
 
 fn ip(text: &str) -> Ipv4Addr {
@@ -93,12 +96,16 @@ fn addresses_nobody_can_have_are_refused_everywhere() {
         address.gateway = None;
         assert_eq!(
             validate(&address),
-            Err(ConfigError::Unusable(ip(bad))),
+            Err(ConfigError::Unusable(ip(bad).into())),
             "{bad}"
         );
         let mut dns = manual();
         dns.dns = vec![ip(bad)];
-        assert_eq!(validate(&dns), Err(ConfigError::Unusable(ip(bad))), "{bad}");
+        assert_eq!(
+            validate(&dns),
+            Err(ConfigError::Unusable(ip(bad).into())),
+            "{bad}"
+        );
     }
 }
 
@@ -108,19 +115,19 @@ fn the_gateway_must_be_another_machine_on_the_same_network() {
     own.gateway = Some(ip("192.168.1.5"));
     assert_eq!(
         validate(&own),
-        Err(ConfigError::GatewayIsOwn(ip("192.168.1.5")))
+        Err(ConfigError::GatewayIsOwn(ip("192.168.1.5").into()))
     );
     let mut far = manual();
     far.gateway = Some(ip("10.9.9.9"));
     assert_eq!(
         validate(&far),
-        Err(ConfigError::GatewayOffLink(ip("10.9.9.9")))
+        Err(ConfigError::GatewayOffLink(ip("10.9.9.9").into()))
     );
     let mut unusable = manual();
     unusable.gateway = Some(ip("0.0.0.0"));
     assert_eq!(
         validate(&unusable),
-        Err(ConfigError::Unusable(ip("0.0.0.0")))
+        Err(ConfigError::Unusable(ip("0.0.0.0").into()))
     );
 }
 
@@ -165,5 +172,106 @@ fn a_route_needs_a_real_network_a_usable_next_hop_and_is_never_the_default_route
         assert_eq!(validate(&routes), Err(ConfigError::BadDestination));
     }
     routes.routes = vec![route(cidr("10.1.0.0", 16), "0.0.0.0")];
-    assert_eq!(validate(&routes), Err(ConfigError::Unusable(ip("0.0.0.0"))));
+    assert_eq!(
+        validate(&routes),
+        Err(ConfigError::Unusable(ip("0.0.0.0").into()))
+    );
+}
+
+fn ip6(text: &str) -> std::net::Ipv6Addr {
+    text.parse().unwrap()
+}
+
+fn manual6() -> crate::netconf::model::Ipv6Settings {
+    crate::netconf::model::Ipv6Settings {
+        method: Method::Manual,
+        addresses: vec![Cidr {
+            address: ip6("fd00:1::5"),
+            prefix: 64,
+        }],
+        gateway: Some(ip6("fd00:1::1")),
+        dns: vec![ip6("2606:4700:4700::1111")],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_complete_manual_ipv6_configuration_is_accepted() {
+    assert_eq!(validate(&manual6()), Ok(()));
+}
+
+#[test]
+fn ipv6_prefixes_go_up_to_a_hundred_and_twenty_eight() {
+    let mut settings = manual6();
+    settings.addresses[0].prefix = 128;
+    settings.gateway = None;
+    assert_eq!(validate(&settings), Ok(()));
+    settings.addresses[0].prefix = 129;
+    assert_eq!(validate(&settings), Err(ConfigError::BadPrefix(129)));
+}
+
+#[test]
+fn a_link_local_gateway_needs_no_shared_network_but_a_global_one_does() {
+    let mut settings = manual6();
+    settings.gateway = Some(ip6("fe80::1"));
+    assert_eq!(validate(&settings), Ok(()));
+    settings.gateway = Some(ip6("2001:db8::1"));
+    assert_eq!(
+        validate(&settings),
+        Err(ConfigError::GatewayOffLink(ip6("2001:db8::1").into()))
+    );
+    settings.gateway = Some(ip6("fd00:1::5"));
+    assert!(matches!(
+        validate(&settings),
+        Err(ConfigError::GatewayIsOwn(_))
+    ));
+}
+
+#[test]
+fn unusable_ipv6_addresses_are_refused() {
+    for bad in ["::", "::1", "ff02::1"] {
+        let mut settings = manual6();
+        settings.dns = vec![ip6(bad)];
+        assert_eq!(
+            validate(&settings),
+            Err(ConfigError::Unusable(ip6(bad).into())),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn each_family_has_the_methods_it_has() {
+    for method in [Method::Dhcp, Method::Ignore] {
+        let v6 = crate::netconf::model::Ipv6Settings {
+            method,
+            ..Default::default()
+        };
+        assert_eq!(validate(&v6), Ok(()), "{method:?}");
+        let v4 = Ipv4Settings {
+            method,
+            ..Default::default()
+        };
+        assert_eq!(validate(&v4), Err(ConfigError::BadMethod), "{method:?}");
+    }
+}
+
+#[test]
+fn ipv6_routes_start_at_a_network_and_are_never_the_default_route() {
+    let route = |destination, hop| crate::netconf::model::Route {
+        destination,
+        next_hop: ip6(hop),
+        metric: None,
+    };
+    let net = |text, prefix| Cidr {
+        address: ip6(text),
+        prefix,
+    };
+    let mut settings = manual6();
+    settings.routes = vec![route(net("fd00:9::", 48), "fd00:1::2")];
+    assert_eq!(validate(&settings), Ok(()));
+    for destination in [net("fd00:9::1", 48), net("::", 0), net("fd00:9::", 129)] {
+        settings.routes = vec![route(destination, "fd00:1::2")];
+        assert_eq!(validate(&settings), Err(ConfigError::BadDestination));
+    }
 }

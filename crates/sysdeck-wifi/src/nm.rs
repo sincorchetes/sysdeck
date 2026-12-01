@@ -5,7 +5,7 @@
 
 use std::{collections::HashMap, num::NonZeroUsize};
 
-use sysdeck_core::netconf::Ipv4Settings;
+use sysdeck_core::netconf::IpConfig;
 use zbus::{
     Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, Variant, fdo,
     message::Type,
@@ -57,7 +57,7 @@ pub enum Command {
     Save {
         interface: String,
         profile: String,
-        ipv4: Ipv4Settings,
+        ip: Box<IpConfig>,
         reapply: bool,
     },
 }
@@ -68,7 +68,7 @@ pub enum Reply {
     /// It was done; there is nothing to show.
     Done,
     /// The IPv4 settings a [`Command::Load`] asked for.
-    Loaded(Ipv4Settings),
+    Loaded(IpConfig),
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -159,9 +159,9 @@ impl NetworkManager {
             Command::Save {
                 interface,
                 profile,
-                ipv4,
+                ip,
                 reapply,
-            } => done(self.save(interface, profile, ipv4, *reapply).await),
+            } => done(self.save(interface, profile, ip, *reapply).await),
             Command::Radio { on } => done(self.radio(*on).await),
             Command::Scan { interface } => {
                 let options = Some(HashMap::new());

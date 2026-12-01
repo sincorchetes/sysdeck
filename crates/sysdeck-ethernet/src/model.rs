@@ -31,6 +31,10 @@ pub struct Link {
     pub addresses: Vec<String>,
     pub gateway: Option<String>,
     pub dns: Vec<String>,
+    /// IPv6 addresses with their prefix, as `fd00::5/64`.
+    pub addresses6: Vec<String>,
+    pub gateway6: Option<String>,
+    pub dns6: Vec<String>,
     /// The saved profile NetworkManager would use for this interface.
     pub profile: Option<String>,
 }
