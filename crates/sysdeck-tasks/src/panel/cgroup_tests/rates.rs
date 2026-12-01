@@ -6,7 +6,7 @@ use sysdeck_core::rates::Rates;
 use super::*;
 
 /// A tree of a busy unit, an idle one and a process in each.
-fn with_activity() -> TasksPanel {
+pub(super) fn with_activity() -> TasksPanel {
     let mut panel = TasksPanel::new();
     panel.handle_key(KeyCode::Char('c'), Focus::Work);
     let busy = UnitUsage {
@@ -31,7 +31,7 @@ fn with_activity() -> TasksPanel {
     panel
 }
 
-fn render_at(panel: &mut TasksPanel, width: u16) -> String {
+pub(super) fn render_at(panel: &mut TasksPanel, width: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(width, 20)).unwrap();
     term.draw(|f| panel.draw(f, f.area())).unwrap();
     term.backend().to_string()
