@@ -1,2 +1,34 @@
 _version: 1
 title: Bluetooth
+help: " j/k: select · Enter: connect · t: trust · s: scan · p: power · x: forget · h: back · q: quit"
+keys_bluetooth: Bluetooth
+key_select: Select a device
+key_connect: Connect the device, or disconnect it if it is connected
+key_trust: Trust the device, or stop trusting it (a trusted device may connect on its own)
+key_forget: Forget the device, after asking
+key_scan: Start or stop looking for devices
+key_power: Turn Bluetooth on or off
+loading: Looking for Bluetooth...
+unavailable: "Bluetooth is not available: the bluetooth service is not running."
+failed: "Bluetooth could not be read: %{error}"
+no_adapter: No Bluetooth adapter found.
+adapter_off: Bluetooth is off. Press p to turn it on.
+no_devices: No devices yet. Press s to look for them.
+power_on: "On"
+power_off: "Off"
+scanning: Looking for devices
+working: Working...
+col_name: Name
+col_address: Address
+col_state: State
+col_trusted: Trusted
+col_battery: Battery
+col_signal: Signal
+state_connected: Connected
+state_paired: Paired
+state_new: Not paired
+trusted_yes: "yes"
+trusted_no: "no"
+confirm_forget: "Forget %{name}? y: yes · any other key: cancel"
+busy: Too many requests at once; wait a moment.
+turn_on_first: Turn Bluetooth on first (p).
