@@ -13,7 +13,7 @@ use zbus::{
 use sysdeck_core::netconf::IpConfig;
 
 use crate::{
-    model::{Link, Snapshot, arrange, profile_for},
+    model::{Link, LinkKind, Member, Snapshot, arrange},
     parse::{self, MAX_DEVICES, Properties},
 };
 
@@ -22,6 +22,7 @@ const ROOT: &str = "/org/freedesktop/NetworkManager";
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
 const WIRED: &str = "org.freedesktop.NetworkManager.Device.Wired";
+const BOND: &str = "org.freedesktop.NetworkManager.Device.Bond";
 const IP4_CONFIG: &str = "org.freedesktop.NetworkManager.IP4Config";
 const IP6_CONFIG: &str = "org.freedesktop.NetworkManager.IP6Config";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
@@ -45,6 +46,14 @@ pub enum Command {
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { profile: String },
+    /// Makes a bond with these interfaces and brings it up (see `crate::bond`).
+    CreateBond {
+        name: String,
+        mode: String,
+        members: Vec<Member>,
+    },
+    /// Deletes a bond and the profiles that make interfaces members of it.
+    DeleteBond { name: String },
     /// Saves IPv4 settings in the profile and, when `reapply` is set (the interface is
     /// connected with it), connects the interface again so they apply now.
     Save {
@@ -90,29 +99,35 @@ impl NetworkManager {
     async fn read(&self) -> zbus::Result<Snapshot> {
         let manager = self.proxy(ROOT, MANAGER).await?;
         let devices: Vec<OwnedObjectPath> = manager.call("GetDevices", &()).await?;
-        let mut links = Vec::new();
+        let mut found = Vec::new();
         for path in devices.iter().take(MAX_DEVICES) {
             // A device can vanish between the list and the reading of it.
-            if let Ok(Some(link)) = self.link(path.as_str()).await {
-                links.push(link);
+            if let Ok(Some(entry)) = self.link(path.as_str()).await {
+                found.push(entry);
             }
         }
         let profiles = self.profiles().await;
-        for link in &mut links {
-            link.profile = profile_for(&link.name, &profiles);
-        }
         Ok(Snapshot {
-            links: arrange(links),
+            links: arrange(arrange::with_saved_bonds(
+                arrange::bonded(found, &profiles),
+                &profiles,
+            )),
         })
     }
 
-    async fn link(&self, path: &str) -> zbus::Result<Option<Link>> {
+    /// The interface at `path`, if it is a wired one or a bond, with the paths of the
+    /// interfaces in it when it is a bond.
+    async fn link(&self, path: &str) -> zbus::Result<Option<(Link, Vec<String>)>> {
         let device = self.all(path, DEVICE).await?;
-        if parse::link(path, &device, &Properties::new()).is_none() {
+        let Some(first) = parse::link(path, &device, &Properties::new()) else {
             return Ok(None);
-        }
-        let wired = self.all(path, WIRED).await?;
-        let Some(mut link) = parse::link(path, &device, &wired) else {
+        };
+        let interface = match first.kind {
+            LinkKind::Wired => WIRED,
+            LinkKind::Bond => BOND,
+        };
+        let specific = self.all(path, interface).await?;
+        let Some(mut link) = parse::link(path, &device, &specific) else {
             return Ok(None);
         };
         if let Some(properties) = self.ip_config(&device, "Ip4Config", IP4_CONFIG).await {
@@ -121,7 +136,8 @@ impl NetworkManager {
         if let Some(properties) = self.ip_config(&device, "Ip6Config", IP6_CONFIG).await {
             parse::apply_ip6(&mut link, &properties);
         }
-        Ok(Some(link))
+        let slaves = parse::slaves(&specific);
+        Ok(Some((link, slaves)))
     }
 
     /// The IP configuration an interface points to, if it has one and it can be read.
@@ -152,6 +168,15 @@ impl NetworkManager {
     pub async fn run(&self, command: &Command) -> Result<Reply, String> {
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
+            Command::CreateBond {
+                name,
+                mode,
+                members,
+            } => self
+                .create_bond(name, mode, members)
+                .await
+                .map(|()| Reply::Done),
+            Command::DeleteBond { name } => self.delete_bond(name).await.map(|()| Reply::Done),
             Command::Connect {
                 interface,
                 name,
@@ -231,6 +256,8 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod arrange;
+mod bond;
 mod connect;
 mod edit;
 mod profiles;

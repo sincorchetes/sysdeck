@@ -15,6 +15,10 @@ impl EthernetPanel {
         let Some(link) = self.current() else {
             return;
         };
+        if let Some(bond) = &link.master {
+            self.notice = Some(t!("member_of_a_bond", bond = bond).into_owned());
+            return;
+        }
         let Some(profile) = link.profile.clone() else {
             self.notice = Some(t!("no_profile_to_edit").into_owned());
             return;

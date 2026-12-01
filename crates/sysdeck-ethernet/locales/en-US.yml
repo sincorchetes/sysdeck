@@ -1,6 +1,6 @@
 _version: 1
 title: Ethernet
-help: " j/k: select · Enter: connect · e: edit · d: disconnect · h: back"
+help: " j/k: select · Enter: connect · e: edit · b: new bond · x: delete bond · d: disconnect · h: back"
 keys_ethernet: Ethernet
 key_select: Select an interface
 key_connect: Connect the interface (with its saved profile, or a new one that asks the network for an address)
@@ -34,3 +34,24 @@ profile_none: None (a new one is made when connecting)
 no_profile_to_edit: This interface has no saved profile yet. Connect it first (Enter).
 needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
+bond_title: New bond
+bond_field_name: Name
+bond_field_mode: Mode
+bond_field_member: Interface
+bond_hint: "Tab: next · Space: choose or change · Enter: review · Esc: cancel"
+bond_confirm: "Make %{name} and bring it up? Its interfaces leave their own connections. y: yes · any other key: back"
+bond_bad_name: "The name must be 1 to 15 letters, digits, - _ or ."
+bond_name_taken: That name is already used by an interface.
+bond_bad_mode: That mode does not exist.
+bond_no_members: Choose at least one interface.
+bond_too_many: Too many interfaces for one bond.
+bond_not_found: "There is no bond called %{name}."
+no_free_interfaces: There is no wired interface free to put in a bond.
+member_of_a_bond: "This interface is part of %{bond}: its settings are the bond's."
+confirm_delete_bond: "Delete %{name} and the connections of its members? y: yes · any other key: cancel"
+bond_no_device: This bond is not active.
+key_bond: Make a bond out of wired interfaces
+key_delete_bond: Delete the bond under the cursor and the connections of its members, after asking
+detail_bond: Bond
+bond_summary: "mode %{mode}, interfaces: %{members}"
+bond_member_of: "member of %{bond}"

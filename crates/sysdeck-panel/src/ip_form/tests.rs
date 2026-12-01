@@ -239,3 +239,21 @@ fn any_other_key_than_y_goes_back_to_the_form_without_applying() {
     assert!(form.confirming.is_none());
     assert_eq!(form.page().text(Field::Addresses), Some("192.168.1.5/24"));
 }
+
+#[test]
+fn going_back_from_the_first_method_wraps_to_the_last_in_both_families() {
+    let mut form = form();
+    go_to(&mut form, Field::Method);
+    key(&mut form, KeyCode::Left);
+    assert_eq!(form.page().method, Method::Disabled);
+    switch(&mut form);
+    go_to(&mut form, Field::Method);
+    key(&mut form, KeyCode::Left);
+    assert_eq!(
+        form.page().method,
+        Method::Disabled,
+        "IPv6 has six methods, not four"
+    );
+    key(&mut form, KeyCode::Right);
+    assert_eq!(form.page().method, Method::Auto);
+}

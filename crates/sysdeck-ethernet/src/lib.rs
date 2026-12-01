@@ -6,6 +6,9 @@
 
 use sysdeck_panel::PanelView;
 
+mod bond;
+mod bond_form;
+mod bond_form_draw;
 mod draw;
 #[cfg(test)]
 mod fake;
