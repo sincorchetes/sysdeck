@@ -1,7 +1,19 @@
-//! The WiFi panel. Not implemented yet: it only shows its heading.
+//! The WiFi panel: the radio, the interface and the networks around it.
+//!
+//! NetworkManager decides on its own, asking polkit, who may scan and who may switch the
+//! radio, so the panel talks to it directly from the unprivileged TUI: there is no service
+//! of ours in between. Connecting to a network (and asking for its password) comes later.
 
-use rust_i18n::t;
-use sysdeck_panel::{PanelView, Placeholder};
+use sysdeck_panel::PanelView;
+
+mod draw;
+#[cfg(test)]
+mod fake;
+mod job;
+mod model;
+mod nm;
+mod panel;
+mod parse;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -9,11 +21,12 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "wifi";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(Placeholder::new(ID, || t!("title"), "\u{f1eb}"))
+    Box::new(panel::WifiPanel::new())
 }
 
 #[cfg(test)]
 mod tests {
+    use rust_i18n::t;
     use sysdeck_testutil::assert_same_keys;
 
     use super::*;
