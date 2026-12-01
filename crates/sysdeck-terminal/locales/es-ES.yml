@@ -1,6 +1,6 @@
 _version: 1
 title: Terminal
-help_live: " Ctrl+B y luego: h salir · c pestaña · n/p cambiar · - | dividir · o panel · x cerrar"
+help_live: " Ctrl+B y luego: h/j/k/l panel · c pestaña · n/p cambiar · - | dividir · x cerrar · Esc salir"
 ended: "El programa terminó. Pulsa Enter para iniciarlo de nuevo."
 failed: "No se pudo iniciar el programa: %{error}. Pulsa Enter para reintentar."
 keys_terminal: Terminal
@@ -15,6 +15,7 @@ key_new_tab: Nueva pestaña
 key_switch_tab: Pestaña siguiente y anterior
 key_split_rows: Dividir el panel, uno encima del otro
 key_split_columns: Dividir el panel, lado a lado
-key_next_pane: Pasar al panel siguiente
+key_move: Pasar al panel de la izquierda, de abajo, de arriba o de la derecha (o las flechas); a la izquierda del primero, salir del terminal
+key_next_pane: Pasar al panel siguiente, por orden
 key_close_pane: Cerrar el panel
 key_restart: Iniciar el programa de nuevo

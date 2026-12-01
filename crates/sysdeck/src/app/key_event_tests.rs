@@ -62,6 +62,41 @@ fn a_capturing_panel_keeps_the_focus_unless_it_asks_otherwise() {
     assert_eq!(app.focus(), Focus::Work);
 }
 
+fn message_for(panel: &'static str) -> sysdeck_panel::Update {
+    sysdeck_panel::Update {
+        panel,
+        message: Box::new(1_u32),
+    }
+}
+
+#[test]
+fn a_panel_on_screen_can_give_the_focus_back_by_answering_a_message() {
+    let (mut app, log) = in_work_area();
+    log.borrow_mut().release = true;
+    app.apply(message_for("a"));
+    assert_eq!(app.focus(), Focus::Sidebar);
+    assert!(!log.borrow().release, "the request is spent");
+}
+
+#[test]
+fn without_a_request_a_message_leaves_the_focus_alone() {
+    let (mut app, _) = in_work_area();
+    app.apply(message_for("a"));
+    assert_eq!(app.focus(), Focus::Work);
+}
+
+#[test]
+fn a_request_from_a_panel_that_is_not_on_screen_is_dropped_and_moves_nothing() {
+    let (a, _) = fake("a");
+    let (b, log_b) = fake("b");
+    let mut app = App::with_panels(vec![a, b]);
+    app.handle_key(KeyCode::Enter);
+    log_b.borrow_mut().release = true;
+    app.apply(message_for("b"));
+    assert_eq!(app.focus(), Focus::Work);
+    assert!(!log_b.borrow().release, "it cannot fire on a later key");
+}
+
 #[test]
 fn the_help_modal_takes_the_keys_before_a_capturing_panel() {
     let (mut app, log) = in_work_area();

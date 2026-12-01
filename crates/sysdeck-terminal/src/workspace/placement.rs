@@ -1,0 +1,190 @@
+//! Where the panes of the active tab are on the screen: which one is under the pointer,
+//! and which one lies next to another in a given direction.
+
+use std::cmp::Reverse;
+
+use ratatui::layout::{Position, Rect};
+
+use super::Workspace;
+use crate::layout::PaneId;
+
+/// Where to look from the focused pane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heading {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// How much two ranges `start..end` overlap.
+fn overlap(a: (u16, u16), b: (u16, u16)) -> u16 {
+    a.1.min(b.1).saturating_sub(a.0.max(b.0))
+}
+
+/// Empty cells between `from` and `other` looking at `heading`, and how much of their
+/// sides face each other. `None` if `other` is not that way, or only touches a corner.
+fn gap_and_facing(from: Rect, other: Rect, heading: Heading) -> Option<(u16, u16)> {
+    let rows = (from.top(), from.bottom());
+    let cols = (from.left(), from.right());
+    let (gap, facing) = match heading {
+        Heading::Left => (
+            from.left().checked_sub(other.right())?,
+            overlap(rows, (other.top(), other.bottom())),
+        ),
+        Heading::Right => (
+            other.left().checked_sub(from.right())?,
+            overlap(rows, (other.top(), other.bottom())),
+        ),
+        Heading::Up => (
+            from.top().checked_sub(other.bottom())?,
+            overlap(cols, (other.left(), other.right())),
+        ),
+        Heading::Down => (
+            other.top().checked_sub(from.bottom())?,
+            overlap(cols, (other.left(), other.right())),
+        ),
+    };
+    (facing > 0).then_some((gap, facing))
+}
+
+/// The pane next to `from` in the direction of `heading`: the nearest one, and among
+/// those, the one that faces it the most (the first, if they tie).
+pub fn toward(placed: &[(PaneId, Rect)], from: PaneId, heading: Heading) -> Option<PaneId> {
+    let (_, here) = placed.iter().find(|(id, _)| *id == from)?;
+    placed
+        .iter()
+        .filter(|(id, _)| *id != from)
+        .filter_map(|(id, rect)| {
+            gap_and_facing(*here, *rect, heading).map(|(gap, facing)| (*id, gap, facing))
+        })
+        .min_by_key(|(_, gap, facing)| (*gap, Reverse(*facing)))
+        .map(|(id, _, _)| id)
+}
+
+impl Workspace {
+    fn pane_at(&self, column: u16, row: u16) -> Option<PaneId> {
+        let at = Position::new(column, row);
+        self.placed
+            .iter()
+            .find(|(_, rect)| rect.contains(at))
+            .map(|(id, _)| *id)
+    }
+
+    /// Gives the focus to the pane under the mouse, if there is one.
+    pub fn focus_at(&mut self, column: u16, row: u16) {
+        if let Some(id) = self.pane_at(column, row)
+            && let Some(tab) = self.tabs.get_mut(self.active)
+        {
+            tab.focused = id;
+        }
+    }
+
+    /// Moves the history of the pane under the mouse, whether it has the focus or not.
+    pub fn scroll_at(&mut self, column: u16, row: u16, up: bool, lines: usize) {
+        if let Some(id) = self.pane_at(column, row)
+            && let Some(pane) = self.panes.get_mut(&id)
+        {
+            pane.scroll_by(up, lines);
+        }
+    }
+
+    /// Moves the focus to the pane next to the focused one. `false` if there is none
+    /// that way, and the focus stays.
+    pub fn focus_toward(&mut self, heading: Heading) -> bool {
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return false;
+        };
+        match toward(&self.placed, tab.focused, heading) {
+            Some(id) => {
+                tab.focused = id;
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ```text
+    /// +---+---+
+    /// | 1 | 2 |
+    /// |   +---+
+    /// |   | 3 |
+    /// +---+---+
+    /// ```
+    fn grid() -> Vec<(PaneId, Rect)> {
+        vec![
+            (1, Rect::new(0, 0, 10, 10)),
+            (2, Rect::new(10, 0, 10, 5)),
+            (3, Rect::new(10, 5, 10, 5)),
+        ]
+    }
+
+    #[test]
+    fn the_pane_next_to_another_is_found_in_each_direction() {
+        let placed = grid();
+        assert_eq!(toward(&placed, 1, Heading::Right), Some(2));
+        assert_eq!(toward(&placed, 2, Heading::Left), Some(1));
+        assert_eq!(toward(&placed, 3, Heading::Left), Some(1));
+        assert_eq!(toward(&placed, 2, Heading::Down), Some(3));
+        assert_eq!(toward(&placed, 3, Heading::Up), Some(2));
+    }
+
+    #[test]
+    fn nothing_lies_beyond_an_edge() {
+        let placed = grid();
+        assert_eq!(toward(&placed, 1, Heading::Left), None);
+        assert_eq!(toward(&placed, 1, Heading::Up), None);
+        assert_eq!(toward(&placed, 1, Heading::Down), None);
+        assert_eq!(toward(&placed, 2, Heading::Right), None);
+        assert_eq!(toward(&placed, 2, Heading::Up), None);
+        assert_eq!(toward(&placed, 3, Heading::Down), None);
+    }
+
+    #[test]
+    fn of_two_candidates_the_one_that_faces_more_wins() {
+        let placed = vec![
+            (1, Rect::new(10, 3, 10, 10)),
+            (2, Rect::new(0, 0, 10, 5)),
+            (3, Rect::new(0, 5, 10, 8)),
+        ];
+        assert_eq!(toward(&placed, 1, Heading::Left), Some(3));
+    }
+
+    #[test]
+    fn of_two_candidates_that_face_the_same_the_first_wins() {
+        let placed = vec![
+            (1, Rect::new(10, 0, 10, 10)),
+            (2, Rect::new(0, 0, 10, 5)),
+            (3, Rect::new(0, 5, 10, 5)),
+        ];
+        assert_eq!(toward(&placed, 1, Heading::Left), Some(2));
+    }
+
+    #[test]
+    fn the_nearest_pane_wins_over_a_farther_one_that_faces_more() {
+        let placed = vec![
+            (1, Rect::new(20, 0, 10, 4)),
+            (2, Rect::new(0, 0, 10, 10)),
+            (3, Rect::new(12, 0, 8, 4)),
+        ];
+        assert_eq!(toward(&placed, 1, Heading::Left), Some(3));
+    }
+
+    #[test]
+    fn a_pane_that_only_touches_a_corner_is_not_next_to_it() {
+        let placed = vec![(1, Rect::new(0, 0, 10, 5)), (2, Rect::new(10, 5, 10, 5))];
+        assert_eq!(toward(&placed, 1, Heading::Right), None);
+        assert_eq!(toward(&placed, 1, Heading::Down), None);
+    }
+
+    #[test]
+    fn an_unknown_pane_has_no_neighbor() {
+        assert_eq!(toward(&grid(), 9, Heading::Left), None);
+        assert_eq!(toward(&[], 1, Heading::Left), None);
+    }
+}

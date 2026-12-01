@@ -87,9 +87,17 @@ impl App {
 
     /// Hands a job message to the panel it is addressed to. Messages for a panel that is
     /// not in this build are dropped.
+    ///
+    /// A panel may answer a message by asking to give the focus back (a terminal whose
+    /// program ended). The request is always taken, so it cannot linger and fire on a
+    /// later key; it only moves the focus when the panel is the one on screen.
     pub fn apply(&mut self, update: Update) {
+        let on_screen = self.panels.get(self.selected).map(|p| p.id());
         if let Some(panel) = self.panels.iter_mut().find(|p| p.id() == update.panel) {
             panel.apply(update.message);
+            if panel.take_focus_release() && Some(panel.id()) == on_screen {
+                self.focus = Focus::Sidebar;
+            }
         }
     }
 
