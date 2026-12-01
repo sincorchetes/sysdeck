@@ -10,6 +10,8 @@ use zbus::{
     message::Type,
 };
 
+use sysdeck_core::netconf::Ipv4Settings;
+
 use crate::{
     model::{Link, Snapshot, arrange, profile_for},
     parse::{self, MAX_DEVICES, Properties},
@@ -39,6 +41,25 @@ pub enum Command {
     },
     /// Takes the interface down.
     Disconnect { interface: String },
+    /// Reads the IPv4 settings of a profile, to edit them. The job answers with
+    /// [`crate::job::Message::Loaded`], not with a plain result.
+    Load { profile: String },
+    /// Saves IPv4 settings in the profile and connects the interface with it again, so
+    /// they apply now.
+    Save {
+        interface: String,
+        profile: String,
+        ipv4: Ipv4Settings,
+    },
+}
+
+/// What a command that worked has to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    /// It was done; there is nothing to show.
+    Done,
+    /// The IPv4 settings a [`Command::Load`] asked for.
+    Loaded(Ipv4Settings),
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -112,23 +133,41 @@ impl NetworkManager {
     }
 
     /// Carries out a command. The error is a sentence for the user.
-    pub async fn run(&self, command: &Command) -> Result<(), String> {
+    pub async fn run(&self, command: &Command) -> Result<Reply, String> {
         match command {
+            Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
             Command::Connect {
                 interface,
                 name,
                 profile,
-            } => self.connect(interface, name, profile.as_deref()).await,
+            } => {
+                let profile = profile.as_deref();
+                self.connect(interface, name, profile)
+                    .await
+                    .map(|()| Reply::Done)
+            }
+            Command::Save {
+                interface,
+                profile,
+                ipv4,
+            } => self
+                .save(interface, profile, ipv4)
+                .await
+                .map(|()| Reply::Done),
             Command::Disconnect { interface } => {
-                object(interface)?;
-                self.proxy(interface, DEVICE)
-                    .await
-                    .map_err(|e| describe(&e))?
-                    .call::<_, _, ()>("Disconnect", &())
-                    .await
-                    .map_err(|e| describe(&e))
+                self.disconnect(interface).await.map(|()| Reply::Done)
             }
         }
+    }
+
+    async fn disconnect(&self, interface: &str) -> Result<(), String> {
+        object(interface)?;
+        self.proxy(interface, DEVICE)
+            .await
+            .map_err(|e| describe(&e))?
+            .call::<_, _, ()>("Disconnect", &())
+            .await
+            .map_err(|e| describe(&e))
     }
 
     async fn proxy(&self, path: &str, interface: &'static str) -> zbus::Result<Proxy<'_>> {
@@ -176,10 +215,13 @@ pub fn describe(error: &zbus::Error) -> String {
 }
 
 mod connect;
+mod edit;
 mod profiles;
 
 #[cfg(test)]
 mod connect_tests;
+#[cfg(test)]
+mod edit_tests;
 #[cfg(test)]
 mod flow_tests;
 #[cfg(test)]

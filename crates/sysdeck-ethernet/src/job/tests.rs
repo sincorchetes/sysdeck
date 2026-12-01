@@ -146,3 +146,35 @@ async fn the_job_ends_when_the_panel_is_gone() {
     drop(commands);
     timeout(WAIT, task).await.expect("the job ends").unwrap();
 }
+
+#[tokio::test]
+async fn the_settings_of_a_profile_are_read_and_sent_as_such() {
+    let fake = Fake::start().await;
+    let mut job = Watching::start(&fake, LONG).await;
+    let load = Command::Load {
+        profile: crate::fake::PROFILE.into(),
+    };
+    job.commands.send(load).await.unwrap();
+    loop {
+        if let Message::Loaded(result) = job.next().await {
+            assert_eq!(result, Ok(sysdeck_core::netconf::Ipv4Settings::default()));
+            return;
+        }
+    }
+}
+
+#[tokio::test]
+async fn settings_that_cannot_be_read_are_sent_as_a_failed_reading() {
+    let fake = Fake::start().await;
+    let mut job = Watching::start(&fake, LONG).await;
+    let load = Command::Load {
+        profile: "/org/bluez/hci0".into(),
+    };
+    job.commands.send(load).await.unwrap();
+    loop {
+        if let Message::Loaded(result) = job.next().await {
+            assert!(result.is_err());
+            return;
+        }
+    }
+}
