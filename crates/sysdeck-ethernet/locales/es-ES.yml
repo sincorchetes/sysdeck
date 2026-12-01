@@ -1,6 +1,6 @@
 _version: 1
 title: Ethernet
-help: " j/k: elegir · Enter: conectar · e: editar · d: desconectar · h: volver"
+help: " j/k: elegir · Enter: conectar · e: editar · b: nuevo bond · x: borrar bond · d: desconectar · h: volver"
 keys_ethernet: Ethernet
 key_select: Elegir una interfaz
 key_connect: Conectar la interfaz (con su perfil guardado, o uno nuevo que pide dirección a la red)
@@ -34,3 +34,24 @@ profile_none: Ninguno (se crea uno al conectar)
 no_profile_to_edit: Esta interfaz aún no tiene perfil guardado. Conéctala primero (Enter).
 needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
+bond_title: Nuevo bond
+bond_field_name: Nombre
+bond_field_mode: Modo
+bond_field_member: Interfaz
+bond_hint: "Tab: siguiente · Espacio: elegir o cambiar · Enter: revisar · Esc: cancelar"
+bond_confirm: "¿Crear %{name} y activarlo? Sus interfaces dejan sus propias conexiones. y: sí · otra tecla: volver"
+bond_bad_name: "El nombre debe tener de 1 a 15 letras, números, - _ o ."
+bond_name_taken: Ese nombre ya lo usa una interfaz.
+bond_bad_mode: Ese modo no existe.
+bond_no_members: Elige al menos una interfaz.
+bond_too_many: Demasiadas interfaces para un solo bond.
+bond_not_found: "No hay ningún bond llamado %{name}."
+no_free_interfaces: No hay ninguna interfaz cableada libre para poner en un bond.
+member_of_a_bond: "Esta interfaz es parte de %{bond}: sus ajustes son los del bond."
+confirm_delete_bond: "¿Borrar %{name} y las conexiones de sus miembros? y: sí · otra tecla: cancelar"
+bond_no_device: Este bond no está activo.
+key_bond: Crear un bond con interfaces cableadas
+key_delete_bond: Borrar el bond bajo el cursor y las conexiones de sus miembros, preguntando antes
+detail_bond: Bond
+bond_summary: "modo %{mode}, interfaces: %{members}"
+bond_member_of: "miembro de %{bond}"

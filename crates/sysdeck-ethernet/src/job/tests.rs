@@ -64,7 +64,7 @@ async fn the_first_thing_it_says_is_the_state() {
     let Message::Snapshot(Ok(snapshot)) = job.next().await else {
         panic!("expected a reading");
     };
-    assert_eq!(snapshot.links.len(), 2);
+    assert_eq!(snapshot.links.len(), 3);
 }
 
 #[tokio::test]

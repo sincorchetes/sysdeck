@@ -188,3 +188,53 @@ fn a_long_name_is_cut_with_an_ellipsis_and_a_short_one_padded() {
     assert_eq!(fit("abcd", 4), "ab\u{2026} ");
     assert_eq!(fit("abc", 4), "abc ");
 }
+
+fn bond_link() -> Link {
+    Link {
+        kind: LinkKind::Bond,
+        members: vec!["eth1".into(), "eth2".into()],
+        bond_mode: Some("802.3ad".into()),
+        ..link("bond0", LinkState::Connected)
+    }
+}
+
+#[test]
+fn a_bond_shows_its_mode_and_its_interfaces_in_the_detail() {
+    let mut panel = ready(vec![bond_link()]);
+    let text = screen(&mut panel, 100, 16);
+    let row = text.lines().find(|l| l.contains("Bond")).unwrap();
+    assert!(
+        row.contains("mode 802.3ad, interfaces: eth1, eth2"),
+        "{row}"
+    );
+}
+
+#[test]
+fn a_member_shows_which_bond_it_is_part_of_and_the_rest_a_dash() {
+    let member = Link {
+        master: Some("bond0".into()),
+        ..link("eth1", LinkState::Connected)
+    };
+    let mut panel = ready(vec![member]);
+    assert!(screen(&mut panel, 100, 16).contains("member of bond0"));
+    let mut plain = ready(vec![link("eth0", LinkState::Connected)]);
+    let text = screen(&mut plain, 100, 16);
+    assert!(
+        text.lines()
+            .find(|l| l.contains("Bond"))
+            .unwrap()
+            .trim_end()
+            .ends_with('-')
+    );
+}
+
+#[test]
+fn deleting_a_bond_asks_in_yellow_below_the_list_before_any_notice() {
+    let mut panel = ready(vec![bond_link()]);
+    panel.deleting = Some("bond0".into());
+    panel.notice = Some("ignored while asking".into());
+    let buffer = render(&mut panel, 100, 16);
+    let (x, y) = find(&buffer, "Delete bond0");
+    assert_eq!(buffer[(x, y)].fg, palette::WARN);
+    assert!(!rows(&buffer).join("\n").contains("ignored"));
+}

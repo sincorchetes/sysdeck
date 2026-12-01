@@ -14,7 +14,9 @@ use sysdeck_core::netconf::Family;
 
 use zbus::{ObjectPath, OwnedVariant, Variant};
 
-use crate::model::{Link, LinkState, MAX_ADDRESSES, Profile, clean};
+use crate::model::{
+    Link, LinkKind, LinkState, MAX_ADDRESSES, MAX_LINKS, Profile, ProfileKind, clean,
+};
 
 pub type Properties = HashMap<String, OwnedVariant>;
 /// What a saved profile holds, by section (`connection`, `802-3-ethernet`...).
@@ -25,6 +27,7 @@ pub const MAX_DEVICES: usize = 64;
 pub const MAX_PROFILES: usize = 512;
 
 const DEVICE_TYPE_ETHERNET: u32 = 1;
+const DEVICE_TYPE_BOND: u32 = 10;
 
 fn number<T>(properties: &Properties, name: &str) -> Option<T>
 where
@@ -70,12 +73,15 @@ fn link_state(code: u32) -> LinkState {
     }
 }
 
-/// The interface, if it is a wired one. The addresses are read apart, from its IP
-/// configuration.
+/// The interface, if it is a wired one or a bond. The addresses are read apart, from its
+/// IP configuration, and so are the members of a bond. `wired` is what the `Wired` (or
+/// `Bond`) interface of the device says.
 pub fn link(path: &str, device: &Properties, wired: &Properties) -> Option<Link> {
-    if number::<u32>(device, "DeviceType")? != DEVICE_TYPE_ETHERNET {
-        return None;
-    }
+    let kind = match number::<u32>(device, "DeviceType")? {
+        DEVICE_TYPE_ETHERNET => LinkKind::Wired,
+        DEVICE_TYPE_BOND => LinkKind::Bond,
+        _ => return None,
+    };
     Some(Link {
         path: path.to_owned(),
         name: clean(text(device, "Interface").unwrap_or("")),
@@ -93,6 +99,10 @@ pub fn link(path: &str, device: &Properties, wired: &Properties) -> Option<Link>
         gateway6: None,
         dns6: vec![],
         profile: None,
+        kind,
+        members: vec![],
+        bond_mode: None,
+        master: None,
     })
 }
 
@@ -153,19 +163,52 @@ pub fn apply_ip6(link: &mut Link, config: &Properties) {
     (link.addresses6, link.gateway6, link.dns6) = (found.addresses, found.gateway, found.dns);
 }
 
-/// A saved wired profile, with the interface it is tied to when it is tied to one.
+/// The paths of the interfaces in a bond, from its `Slaves`, cut at the limit.
+pub fn slaves(bond: &Properties) -> Vec<String> {
+    let Some(list) = bond
+        .get("Slaves")
+        .and_then(|value| value.downcast_ref::<zbus::Array>().ok())
+    else {
+        return vec![];
+    };
+    list.iter()
+        .take(MAX_LINKS)
+        .filter_map(|item| item.downcast_ref::<ObjectPath>().ok())
+        .map(|path| path.to_string())
+        .collect()
+}
+
+/// A saved wired or bond profile, with the interface it is tied to when it is tied to
+/// one, the bond it makes the interface a member of, and the mode of a bond.
 pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
     let connection = settings.get("connection")?;
-    if text(connection, "type")? != "802-3-ethernet" {
-        return None;
-    }
+    let kind = match text(connection, "type")? {
+        "802-3-ethernet" => ProfileKind::Wired,
+        "bond" => ProfileKind::Bond,
+        _ => return None,
+    };
+    let member_of_a_bond = text(connection, "slave-type") == Some("bond");
     Some(Profile {
+        kind,
         interface: text(connection, "interface-name")
             .filter(|name| !name.is_empty())
             .map(clean),
         path: path.to_owned(),
+        master: text(connection, "master")
+            .filter(|master| member_of_a_bond && !master.is_empty())
+            .map(clean),
+        bond_mode: bond_mode(settings),
     })
 }
 
+/// The mode a bond profile asks for, from the options of its `bond` section.
+fn bond_mode(settings: &Settings) -> Option<String> {
+    let options = settings.get("bond")?.get("options")?.try_clone().ok()?;
+    let options = HashMap::<String, String>::try_from(options).ok()?;
+    options.get("mode").map(|mode| clean(mode))
+}
+
+#[cfg(test)]
+mod bond_tests;
 #[cfg(test)]
 mod tests;

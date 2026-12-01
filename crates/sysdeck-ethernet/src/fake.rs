@@ -10,8 +10,11 @@ use std::{
 use sysdeck_testutil::PrivateBus;
 
 mod ip;
+mod profiles;
 
 use ip::{Ip4Config, Ip6Config};
+pub use profiles::{BOND_PROFILE, PROFILE, SLAVE_PROFILE};
+use profiles::{FakeProfile, FakeSettings, SETTINGS};
 use zbus::{
     Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Variant, interface,
     object_server::SignalEmitter,
@@ -21,8 +24,7 @@ pub const ROOT: &str = "/org/freedesktop/NetworkManager";
 pub const ETH0: &str = "/org/freedesktop/NetworkManager/Devices/1";
 pub const ETH1: &str = "/org/freedesktop/NetworkManager/Devices/2";
 pub const WLAN: &str = "/org/freedesktop/NetworkManager/Devices/3";
-pub const PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
-const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
+pub const BOND: &str = "/org/freedesktop/NetworkManager/Devices/4";
 const IP4: &str = "/org/freedesktop/NetworkManager/IP4Config/1";
 const IP6: &str = "/org/freedesktop/NetworkManager/IP6Config/1";
 
@@ -52,7 +54,7 @@ struct Manager {
 #[interface(name = "org.freedesktop.NetworkManager")]
 impl Manager {
     fn get_devices(&self) -> Vec<OwnedObjectPath> {
-        vec![path(WLAN), path(ETH1), path(ETH0)]
+        vec![path(WLAN), path(BOND), path(ETH1), path(ETH0)]
     }
 
     fn activate_connection(
@@ -132,6 +134,27 @@ impl Device {
     }
 }
 
+/// The bond `bond0`, which has `eth1` in it.
+struct Bond;
+
+#[interface(name = "org.freedesktop.NetworkManager.Device.Bond")]
+impl Bond {
+    #[zbus(property)]
+    fn carrier(&self) -> bool {
+        false
+    }
+
+    #[zbus(property)]
+    fn hw_address(&self) -> String {
+        "AA:BB:CC:DD:EE:99".into()
+    }
+
+    #[zbus(property)]
+    fn slaves(&self) -> Vec<OwnedObjectPath> {
+        vec![path(ETH1)]
+    }
+}
+
 struct Wired {
     carrier: bool,
     speed: u32,
@@ -152,61 +175,6 @@ impl Wired {
     #[zbus(property)]
     fn hw_address(&self) -> String {
         "AA:BB:CC:DD:EE:01".into()
-    }
-}
-
-struct FakeSettings;
-
-#[interface(name = "org.freedesktop.NetworkManager.Settings")]
-impl FakeSettings {
-    fn list_connections(&self) -> Vec<OwnedObjectPath> {
-        vec![path(PROFILE)]
-    }
-}
-
-type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
-
-/// The saved profile of `eth0`. It keeps what it is given, like NetworkManager does.
-struct FakeProfile {
-    settings: Mutex<Settings>,
-    calls: Calls,
-}
-
-impl FakeProfile {
-    fn new(calls: Calls) -> Self {
-        let settings = HashMap::from([(
-            "connection".to_owned(),
-            dict(vec![
-                ("type", owned("802-3-ethernet")),
-                ("interface-name", owned("eth0")),
-            ]),
-        )]);
-        Self {
-            settings: Mutex::new(settings),
-            calls,
-        }
-    }
-}
-
-#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
-impl FakeProfile {
-    fn get_settings(&self) -> Settings {
-        let settings = self.settings.lock().unwrap();
-        settings
-            .iter()
-            .map(|(name, section)| {
-                let copy = section
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.try_clone().expect("a copy")))
-                    .collect();
-                (name.clone(), copy)
-            })
-            .collect()
-    }
-
-    fn update(&self, settings: Settings) {
-        self.calls.lock().unwrap().push("Update".into());
-        *self.settings.lock().unwrap() = settings;
     }
 }
 
@@ -255,8 +223,17 @@ impl Fake {
             .serve_at(WLAN, device(2, "wlan0", 100))
             .serve_at(IP4, Ip4Config)
             .serve_at(IP6, Ip6Config)
-            .serve_at(SETTINGS, FakeSettings)
-            .serve_at(PROFILE, FakeProfile::new(calls.clone()))
+            .serve_at(
+                SETTINGS,
+                FakeSettings {
+                    calls: calls.clone(),
+                },
+            )
+            .serve_at(BOND_PROFILE, FakeProfile::bond(calls.clone()))
+            .serve_at(SLAVE_PROFILE, FakeProfile::member(calls.clone()))
+            .serve_at(BOND, device(10, "bond0", 30))
+            .serve_at(BOND, Bond)
+            .serve_at(PROFILE, FakeProfile::wired(calls.clone()))
             .build()
             .await
             .expect("serve the fake NetworkManager");

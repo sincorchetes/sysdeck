@@ -8,7 +8,7 @@ use crate::{
 
 const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
-const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
+pub(super) const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 
 impl NetworkManager {
     /// The saved wired profiles. Saved profiles are a convenience, so what cannot be read
