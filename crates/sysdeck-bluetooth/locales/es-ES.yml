@@ -1,2 +1,34 @@
 _version: 1
 title: Bluetooth
+help: " j/k: elegir · Enter: conectar · t: confiar · s: buscar · p: encender · x: olvidar · h: volver · q: salir"
+keys_bluetooth: Bluetooth
+key_select: Elegir un dispositivo
+key_connect: Conectar el dispositivo, o desconectarlo si está conectado
+key_trust: Confiar en el dispositivo o dejar de hacerlo (uno de confianza puede conectarse solo)
+key_forget: Olvidar el dispositivo, tras preguntar
+key_scan: Empezar o dejar de buscar dispositivos
+key_power: Encender o apagar el Bluetooth
+loading: Buscando el Bluetooth...
+unavailable: "El Bluetooth no está disponible: el servicio bluetooth no se está ejecutando."
+failed: "No se pudo leer el Bluetooth: %{error}"
+no_adapter: No se encontró ningún adaptador Bluetooth.
+adapter_off: El Bluetooth está apagado. Pulsa p para encenderlo.
+no_devices: Todavía no hay dispositivos. Pulsa s para buscarlos.
+power_on: "Encendido"
+power_off: "Apagado"
+scanning: Buscando dispositivos
+working: Trabajando...
+col_name: Nombre
+col_address: Dirección
+col_state: Estado
+col_trusted: Confianza
+col_battery: Batería
+col_signal: Señal
+state_connected: Conectado
+state_paired: Emparejado
+state_new: Sin emparejar
+trusted_yes: "sí"
+trusted_no: "no"
+confirm_forget: "¿Olvidar %{name}? y: sí · otra tecla: cancelar"
+busy: Demasiadas peticiones a la vez; espera un momento.
+turn_on_first: Enciende antes el Bluetooth (p).

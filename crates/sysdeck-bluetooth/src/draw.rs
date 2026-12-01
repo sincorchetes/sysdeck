@@ -1,0 +1,208 @@
+//! Drawing the Bluetooth panel: the adapter, the table of devices and a line below.
+
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::Paragraph,
+};
+use rust_i18n::t;
+use sysdeck_panel::{Load, palette};
+
+use crate::{
+    bluez::Failure,
+    model::{Adapter, Device},
+    panel::BluetoothPanel,
+};
+
+const NAME: usize = 30;
+const ADDRESS: usize = 19;
+const STATE: usize = 13;
+const TRUSTED: usize = 9;
+const BATTERY: usize = 9;
+
+pub fn draw(panel: &mut BluetoothPanel, frame: &mut Frame, area: Rect) {
+    match &panel.status {
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Failed(Failure::Other(error)) => {
+            say(frame, area, &t!("failed", error = error), palette::BAD);
+        }
+        Load::Ready(snapshot) if snapshot.adapter.is_none() => {
+            say(frame, area, &t!("no_adapter"), palette::WARN);
+        }
+        Load::Ready(_) => show(panel, frame, area),
+    }
+}
+
+fn say(frame: &mut Frame, area: Rect, text: &str, color: Color) {
+    let line = Line::styled(format!(" {text}"), Style::new().fg(color));
+    frame.render_widget(Paragraph::new(line), area);
+}
+
+fn show(panel: &mut BluetoothPanel, frame: &mut Frame, area: Rect) {
+    let [head, list, foot] = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+    frame.render_widget(Paragraph::new(header(panel)), head);
+    let lines = rows(panel);
+    panel
+        .scroll
+        .reveal(panel.cursor(), usize::from(list.height));
+    panel.scroll.show(frame, list, lines);
+    if let Some(line) = footer(panel) {
+        frame.render_widget(Paragraph::new(line), foot);
+    }
+}
+
+/// The adapter, whether it is on and scanning, and the titles of the columns.
+fn header(panel: &BluetoothPanel) -> Vec<Line<'static>> {
+    let Some(adapter) = panel.adapter() else {
+        return vec![];
+    };
+    let name = format!(" {}  {}", adapter.alias, adapter.address);
+    let mut status = vec![Span::raw(" ")];
+    status.extend(power(adapter));
+    if adapter.discovering {
+        let scanning = format!("   {}", t!("scanning"));
+        status.push(Span::styled(scanning, Style::new().fg(palette::ACCENT)));
+    }
+    if panel.pending > 0 {
+        let working = format!("   {}", t!("working"));
+        status.push(Span::styled(working, Style::new().fg(palette::MUTED)));
+    }
+    vec![
+        Line::styled(
+            name,
+            Style::new().fg(palette::TEXT).add_modifier(Modifier::BOLD),
+        ),
+        Line::from(status),
+        titles(),
+    ]
+}
+
+fn power(adapter: &Adapter) -> Vec<Span<'static>> {
+    let (mark, word, color) = if adapter.powered {
+        ("\u{25cf}", t!("power_on"), palette::GOOD)
+    } else {
+        ("\u{25cb}", t!("power_off"), palette::MUTED)
+    };
+    vec![Span::styled(
+        format!("{mark} {word}"),
+        Style::new().fg(color),
+    )]
+}
+
+fn titles() -> Line<'static> {
+    let text = format!(
+        "  {}{}{}{}{}{}",
+        fit(&t!("col_name"), NAME),
+        fit(&t!("col_address"), ADDRESS),
+        fit(&t!("col_state"), STATE),
+        fit(&t!("col_trusted"), TRUSTED),
+        fit(&t!("col_battery"), BATTERY),
+        t!("col_signal"),
+    );
+    Line::styled(text, Style::new().fg(palette::MUTED))
+}
+
+fn rows(panel: &BluetoothPanel) -> Vec<Line<'static>> {
+    let Load::Ready(snapshot) = &panel.status else {
+        return vec![];
+    };
+    if snapshot.devices.is_empty() {
+        let (text, color) = match panel.adapter() {
+            Some(adapter) if !adapter.powered => (t!("adapter_off"), palette::WARN),
+            _ => (t!("no_devices"), palette::MUTED),
+        };
+        return vec![Line::styled(format!(" {text}"), Style::new().fg(color))];
+    }
+    let cursor = panel.cursor();
+    snapshot
+        .devices
+        .iter()
+        .enumerate()
+        .map(|(at, device)| row(device, at == cursor))
+        .collect()
+}
+
+fn row(device: &Device, under_cursor: bool) -> Line<'static> {
+    let marker = if under_cursor { "\u{25b8} " } else { "  " };
+    let name_color = match (device.connected, device.paired) {
+        (true, _) => palette::GOOD,
+        (false, true) => palette::TEXT,
+        (false, false) => palette::MUTED,
+    };
+    let trusted = if device.trusted {
+        t!("trusted_yes")
+    } else {
+        t!("trusted_no")
+    };
+    let battery = device
+        .battery
+        .map_or_else(|| "-".to_owned(), |percent| format!("{percent}%"));
+    let signal = device
+        .rssi
+        .map_or_else(|| "-".to_owned(), |dbm| format!("{dbm} dBm"));
+    let line = Line::from(vec![
+        Span::raw(marker),
+        Span::styled(fit(&device.alias, NAME), Style::new().fg(name_color)),
+        Span::styled(
+            fit(&device.address, ADDRESS),
+            Style::new().fg(palette::MUTED),
+        ),
+        Span::raw(fit(&state(device), STATE)),
+        Span::raw(fit(&trusted, TRUSTED)),
+        Span::raw(fit(&battery, BATTERY)),
+        Span::raw(signal),
+    ]);
+    if under_cursor {
+        line.style(Style::new().bg(palette::SURFACE))
+    } else {
+        line
+    }
+}
+
+fn state(device: &Device) -> String {
+    if device.connected {
+        t!("state_connected").into_owned()
+    } else if device.paired {
+        t!("state_paired").into_owned()
+    } else {
+        t!("state_new").into_owned()
+    }
+}
+
+/// A failure of the last command, or the question of whether to forget a device.
+fn footer(panel: &BluetoothPanel) -> Option<Line<'static>> {
+    if let Some(name) = panel.forgetting_name() {
+        let question = t!("confirm_forget", name = name);
+        return Some(Line::styled(
+            format!(" {question}"),
+            Style::new().fg(palette::WARN),
+        ));
+    }
+    let notice = panel.notice.as_ref()?;
+    Some(Line::styled(
+        format!(" {notice}"),
+        Style::new().fg(palette::BAD),
+    ))
+}
+
+/// `text` cut or padded to `width` characters, with a `…` where it was cut.
+fn fit(text: &str, width: usize) -> String {
+    let length = text.chars().count();
+    if length < width {
+        format!("{text}{}", " ".repeat(width - length))
+    } else {
+        let kept: String = text.chars().take(width.saturating_sub(2)).collect();
+        format!("{kept}\u{2026} ")
+    }
+}
+
+#[cfg(test)]
+mod tests;
