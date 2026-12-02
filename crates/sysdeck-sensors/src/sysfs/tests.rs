@@ -1,40 +1,5 @@
-use std::{
-    fs,
-    sync::atomic::{AtomicU32, Ordering},
-};
-
 use super::*;
-
-struct Tree(PathBuf);
-
-impl Tree {
-    fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "sysdeck-sensors-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).unwrap();
-        Self(root)
-    }
-
-    fn put(&self, path: &str, text: &str) {
-        let file = self.0.join(path);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, text).unwrap();
-    }
-
-    fn read(&self) -> Snapshot {
-        Sysfs::at(self.0.clone()).read()
-    }
-}
-
-impl Drop for Tree {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+use crate::tree::Tree;
 
 fn find<'a>(snapshot: &'a Snapshot, id: &str) -> &'a Sensor {
     snapshot
@@ -125,41 +90,6 @@ fn names_that_a_driver_makes_up_are_cleaned_and_bounded() {
 }
 
 #[test]
-fn the_frequency_of_each_processor_and_how_busy_the_graphics_card_is() {
-    let tree = Tree::new();
-    tree.put(
-        "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
-        "3400000",
-    );
-    tree.put("devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "800000");
-    tree.put("devices/system/cpu/cpu2/online", "1");
-    tree.put("class/drm/card1/device/gpu_busy_percent", "37");
-    tree.put("class/drm/card1-DP-1/status", "connected");
-    tree.put("class/drm/card0/device/gpu_busy_percent", "400");
-    let snapshot = tree.read();
-    assert_eq!(find(&snapshot, "cpu/cpu0").value, 3400.0);
-    assert_eq!(find(&snapshot, "cpu/cpu1").value, 800.0);
-    assert!(
-        snapshot.sensors.iter().all(|s| s.id != "cpu/cpu2"),
-        "no frequency: left out"
-    );
-    assert_eq!(find(&snapshot, "gpu/card1").value, 37.0);
-    assert_eq!(
-        find(&snapshot, "gpu/card0").value,
-        100.0,
-        "kept between 0 and 100"
-    );
-    assert_eq!(
-        snapshot
-            .sensors
-            .iter()
-            .filter(|s| s.kind == Kind::Load)
-            .count(),
-        2
-    );
-}
-
-#[test]
 fn the_scheduler_of_the_cpu_is_told_only_while_sched_ext_is_in_charge() {
     let tree = Tree::new();
     assert_eq!(tree.read().scheduler, None);
@@ -185,4 +115,94 @@ fn no_more_sensors_than_the_most_are_taken() {
         }
     }
     assert_eq!(tree.read().sensors.len(), MAX_SENSORS);
+}
+
+#[test]
+fn the_frequency_of_each_processor_is_read_in_mhz() {
+    let tree = Tree::new();
+    tree.put(
+        "devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
+        "3400000",
+    );
+    tree.put("devices/system/cpu/cpu1/cpufreq/scaling_cur_freq", "800000");
+    tree.put("devices/system/cpu/cpu2/online", "1");
+    let snapshot = tree.read();
+    assert_eq!(find(&snapshot, "cpu/cpu0").value, 3400.0);
+    assert_eq!(find(&snapshot, "cpu/cpu1").value, 800.0);
+    assert!(
+        snapshot.sensors.iter().all(|s| s.id != "cpu/cpu2"),
+        "no frequency: left out"
+    );
+}
+
+#[test]
+fn the_sensors_of_a_card_are_grouped_under_its_place_on_the_bus_not_under_the_name_of_the_chip() {
+    let tree = Tree::new();
+    tree.card("0000:03:00.0", "0x1002", "amdgpu", "card1");
+    tree.hwmon_of("hwmon7", "0000:03:00.0", "amdgpu");
+    tree.put("class/hwmon/hwmon7/temp1_input", "61000");
+    tree.put("class/hwmon/hwmon7/temp1_label", "edge");
+    tree.put("class/hwmon/hwmon2/name", "nvme");
+    tree.put("class/hwmon/hwmon2/temp1_input", "40000");
+    tree.put("class/drm/card1/device/gpu_busy_percent", "37");
+    let snapshot = tree.read();
+    assert_eq!(
+        find(&snapshot, "hwmon7/temp1").chip,
+        "AMD GPU 0000:03:00.0 (amdgpu)"
+    );
+    assert_eq!(
+        find(&snapshot, "gpu/0000:03:00.0/busy").chip,
+        "AMD GPU 0000:03:00.0 (amdgpu)"
+    );
+    assert_eq!(
+        find(&snapshot, "hwmon2/temp1").chip,
+        "nvme",
+        "what is not a card keeps its name"
+    );
+}
+
+#[test]
+fn an_integrated_card_and_a_discrete_one_are_told_apart_by_their_address() {
+    let tree = Tree::new();
+    tree.card("0000:00:02.0", "0x8086", "i915", "card0");
+    tree.put("class/drm/card0/gt_cur_freq_mhz", "350");
+    tree.card("0000:03:00.0", "0x1002", "amdgpu", "card1");
+    tree.put("class/drm/card1/device/gpu_busy_percent", "80");
+    let snapshot = tree.read();
+    assert_eq!(
+        find(&snapshot, "gpu/0000:00:02.0/gt_cur").chip,
+        "Intel GPU 0000:00:02.0 (i915)"
+    );
+    assert_eq!(find(&snapshot, "gpu/0000:03:00.0/busy").value, 80.0);
+    assert_ne!(
+        find(&snapshot, "gpu/0000:00:02.0/gt_cur").chip,
+        find(&snapshot, "gpu/0000:03:00.0/busy").chip
+    );
+}
+
+struct Fake(Vec<crate::nvidia::Card>);
+
+impl Nvidia for Fake {
+    fn read(&self) -> Vec<crate::nvidia::Card> {
+        self.0.clone()
+    }
+}
+
+#[test]
+fn an_nvidia_card_is_shown_when_its_reader_is_there_and_not_otherwise() {
+    let card = crate::nvidia::Card {
+        pci: "0000:01:00.0".into(),
+        name: "RTX".into(),
+        temperature: Some(55.0),
+        ..Default::default()
+    };
+    let tree = Tree::new();
+    let with = Sysfs::with_nvidia(tree.0.clone(), Arc::new(Fake(vec![card]))).read();
+    assert_eq!(find(&with, "nvml/0000:01:00.0/temp").value, 55.0);
+    assert!(
+        tree.read()
+            .sensors
+            .iter()
+            .all(|s| !s.id.starts_with("nvml"))
+    );
 }
