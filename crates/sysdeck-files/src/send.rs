@@ -60,8 +60,12 @@ pub enum Trouble {
     NoMailClient,
     /// The user stopped it.
     Cancelled,
-    /// The device did not take it, or never answered.
+    /// The device said no: its user refused the file, or it cannot take it.
     Refused,
+    /// Nobody on the device answered in time.
+    NoAnswer,
+    /// It started and then stopped moving.
+    Stalled,
     Other(String),
 }
 

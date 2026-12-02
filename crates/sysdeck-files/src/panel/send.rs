@@ -220,6 +220,8 @@ pub(crate) fn trouble_text(trouble: &Trouble) -> String {
         Trouble::NoMailClient => t!("send_no_mail_client").into_owned(),
         Trouble::Cancelled => t!("send_cancelled").into_owned(),
         Trouble::Refused => t!("send_refused").into_owned(),
+        Trouble::NoAnswer => t!("send_no_answer").into_owned(),
+        Trouble::Stalled => t!("send_stalled").into_owned(),
         Trouble::Other(error) => t!("send_failed", error = error).into_owned(),
     }
 }

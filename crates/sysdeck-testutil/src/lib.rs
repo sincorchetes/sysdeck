@@ -2,7 +2,9 @@
 
 use std::{
     io::{BufRead, BufReader},
+    path::PathBuf,
     process::{Child, Command, Stdio},
+    sync::atomic::{AtomicU32, Ordering},
 };
 
 use zbus::{Connection, connection::Builder};
@@ -27,6 +29,23 @@ pub fn has_cap_net_admin() -> bool {
     mask & (1 << CAP_NET_ADMIN) != 0
 }
 
+/// The configuration of the throwaway bus: like a session bus, but with no folder of
+/// services to start. A name nobody serves on it is just missing, so a test never starts the
+/// real obexd, portal or anything else that is installed on the machine.
+const CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+"#;
+
 /// A throwaway `dbus-daemon`, one per test, so tests never share a bus
 /// (and never touch the real session bus). Killed on drop.
 ///
@@ -35,12 +54,22 @@ pub fn has_cap_net_admin() -> bool {
 pub struct PrivateBus {
     child: Child,
     address: String,
+    config: PathBuf,
 }
 
 impl PrivateBus {
     pub fn start() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let config = std::env::temp_dir().join(format!(
+            "sysdeck-bus-{}-{}.conf",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::write(&config, CONFIG).expect("write the configuration of the private bus");
         let mut child = Command::new("dbus-daemon")
-            .args(["--session", "--nofork", "--print-address"])
+            .arg("--nofork")
+            .arg("--print-address")
+            .arg(format!("--config-file={}", config.display()))
             .stdout(Stdio::piped())
             .spawn()
             .expect("dbus-daemon must be on PATH (it is part of the devenv shell)");
@@ -50,7 +79,11 @@ impl PrivateBus {
             .expect("dbus-daemon prints its address");
         let address = address.trim().to_owned();
         assert!(!address.is_empty(), "dbus-daemon did not print an address");
-        Self { child, address }
+        Self {
+            child,
+            address,
+            config,
+        }
     }
 
     /// A builder for a connection to this bus.
@@ -71,5 +104,6 @@ impl Drop for PrivateBus {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.config);
     }
 }

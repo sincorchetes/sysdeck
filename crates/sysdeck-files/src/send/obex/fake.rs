@@ -21,6 +21,8 @@ pub(super) enum Scenario {
     Accepts,
     Refuses,
     Silent,
+    /// Starts, and then stops moving.
+    Stalls,
 }
 
 pub(super) type Calls = Arc<Mutex<Vec<String>>>;
@@ -153,6 +155,7 @@ async fn drive(server: ObjectServer, path: String, scenario: Scenario, size: u64
     }
     let steps: [(&str, u64); 3] = match scenario {
         Scenario::Refuses => [("error", 0), ("error", 0), ("error", 0)],
+        Scenario::Stalls => [("active", 10), ("active", 10), ("active", 10)],
         _ => [("active", 0), ("active", size / 2), ("complete", size)],
     };
     for (status, transferred) in steps {

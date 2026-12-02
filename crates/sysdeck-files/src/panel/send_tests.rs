@@ -164,7 +164,9 @@ fn no_device_or_no_bluetooth_is_told_inside_the_dialog() {
 #[test]
 fn a_sending_that_fails_closes_the_dialog_and_says_why() {
     for (trouble, said) in [
-        (Trouble::Refused, "did not take it"),
+        (Trouble::Refused, "said no"),
+        (Trouble::NoAnswer, "Look at its screen"),
+        (Trouble::Stalled, "stopped"),
         (Trouble::NoObex, "OBEX service"),
         (Trouble::Cancelled, "Cancelled"),
         (Trouble::Other("link lost".into()), "link lost"),
