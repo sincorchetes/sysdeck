@@ -77,11 +77,11 @@ pub async fn watch(
             }
             command = commands.recv() => {
                 let Some(command) = command else { return };
-                let refresh_only = command == Command::Refresh;
+                let reread = command.rereads();
                 tokio::spawn(act(power.clone(), command, out.clone()));
                 // The daemon announces what a change did: no reading of its own, unless
                 // the user asked for one.
-                reload = refresh_only;
+                reload = reread;
             }
             () = tokio::time::sleep(refresh) => {}
         }
