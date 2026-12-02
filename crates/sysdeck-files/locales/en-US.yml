@@ -99,3 +99,24 @@ empty_title: Empty the trash
 empty_question: "Delete everything in the trash for good? It cannot be undone. Type %{word} to confirm."
 done_restore: "%{count} put back"
 done_empty: "%{count} deleted for good"
+key_send: Send the marked files, or the one under the cursor, to another device
+send_title: Send
+send_files_one: "Send %{name} by:"
+send_files_many: "Send %{count} files by:"
+send_way_bluetooth: Bluetooth
+send_choose_hint: "j/k: choose · Enter: go on · Esc: close"
+send_looking: Looking for devices...
+send_no_devices: "No paired device takes files. Pair one in the Bluetooth module first."
+send_to: "To %{name}"
+send_progress: "File %{number} of %{total}: %{file}"
+send_waiting: Waiting for the device to accept it...
+send_cancel_hint: "Esc: cancel"
+send_cancelling: Cancelling...
+send_no_bluetooth: "Bluetooth is not available: BlueZ is not running."
+send_no_obex: "Sending is not available: the OBEX service of BlueZ is not running (it is a user service called obex)."
+send_cancelled: Cancelled
+send_refused: The device did not take it
+send_failed: "It could not be sent: %{error}"
+send_done: "%{count} sent to %{name}"
+only_files: Only files can be sent, not folders or links
+too_many_to_send: Too many files to send at once
