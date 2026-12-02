@@ -82,9 +82,11 @@ impl Source for Sysfs {
         }
         sensors.truncate(MAX_SENSORS);
         let fans = sysdeck_core::fan::sysfs::fans(&self.root);
+        let cards = sysdeck_core::gpu_power::sysfs::cards(&self.root);
         Snapshot {
             sensors,
             fans,
+            cards,
             scheduler: scheduler(&self.root.join("kernel/sched_ext")),
         }
     }

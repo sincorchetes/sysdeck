@@ -2142,6 +2142,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-gpud"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-mobile"
 version = "0.1.0"
 dependencies = [

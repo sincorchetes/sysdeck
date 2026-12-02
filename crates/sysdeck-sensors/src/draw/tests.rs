@@ -37,6 +37,7 @@ fn with(sensors: Vec<Sensor>, scheduler: Option<&str>) -> SensorsPanel {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors,
         scheduler: scheduler.map(str::to_owned),
+        cards: vec![],
         fans: vec![],
     })));
     panel
@@ -80,6 +81,7 @@ fn the_one_under_the_cursor_has_its_detail_limits_and_summary() {
         panel.history.push(&Snapshot {
             sensors: vec![sensor("k10temp", "Tctl", Kind::Temperature, v)],
             scheduler: None,
+            cards: vec![],
             fans: vec![],
         });
     }
@@ -175,6 +177,7 @@ fn a_fan_that_can_be_controlled_says_whether_the_chip_or_a_hand_decides_and_how_
         sensors: sensors.clone(),
         fans: vec![fan(Some(5), Some(50))],
         scheduler: None,
+        cards: vec![],
     })));
     let text = screen(&mut panel, 16);
     assert!(
@@ -185,6 +188,7 @@ fn a_fan_that_can_be_controlled_says_whether_the_chip_or_a_hand_decides_and_how_
         sensors,
         fans: vec![fan(Some(1), Some(60))],
         scheduler: None,
+        cards: vec![],
     })));
     assert!(screen(&mut panel, 16).contains("Held at 60 % by hand"));
 }
@@ -218,6 +222,7 @@ fn a_fan_that_follows_a_curve_says_which() {
         sensors,
         fans: vec![fan],
         scheduler: None,
+        cards: vec![],
     })));
     panel.apply(Box::new(Message::Following(vec![(
         "x:y:1".into(),

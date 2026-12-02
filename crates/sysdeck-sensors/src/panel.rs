@@ -10,11 +10,12 @@ use sysdeck_panel::{Focus, Job, LineForm, PanelView, Scroll, Shortcut, ShortcutG
 use tokio::sync::mpsc;
 
 mod curve;
+mod limit;
 mod speed;
 
 use crate::{
     ID,
-    control::{Bus, FanControl},
+    control::{Bus, Controls},
     draw,
     history::History,
     job::{self, Command, Message},
@@ -29,7 +30,7 @@ const QUEUED_COMMANDS: usize = 8;
 
 pub struct SensorsPanel {
     source: Arc<dyn Source>,
-    fans: Arc<dyn FanControl>,
+    fans: Arc<dyn Controls>,
     started: bool,
     pub(crate) snapshot: Option<Snapshot>,
     pub(crate) history: History,
@@ -44,6 +45,8 @@ pub struct SensorsPanel {
     pub(crate) form: Option<(String, LineForm)>,
     /// The box where the curve of a fan is chosen, with the fan it is for.
     pub(crate) curve_form: Option<(String, LineForm)>,
+    /// The box where the power limit of a card is typed, with the card it is for.
+    pub(crate) limit_form: Option<(String, LineForm)>,
     /// The fans that follow a curve, with its name, as the job last said.
     pub(crate) curves: Vec<(String, String)>,
     /// What the last command said, and whether it went well.
@@ -68,7 +71,7 @@ impl SensorsPanel {
         Self::with(source, Arc::new(Bus::default()))
     }
 
-    pub(crate) fn with(source: Arc<dyn Source>, fans: Arc<dyn FanControl>) -> Self {
+    pub(crate) fn with(source: Arc<dyn Source>, fans: Arc<dyn Controls>) -> Self {
         let (commands, waiting) = mpsc::channel(QUEUED_COMMANDS);
         Self {
             source,
@@ -82,6 +85,7 @@ impl SensorsPanel {
             scroll: Scroll::default(),
             form: None,
             curve_form: None,
+            limit_form: None,
             curves: vec![],
             notice: None,
             commands,
@@ -178,6 +182,7 @@ impl PanelView for SensorsPanel {
                 Shortcut::new("p", t!("key_pause")),
                 Shortcut::new("c", t!("key_fan")),
                 Shortcut::new("u", t!("key_curve")),
+                Shortcut::new("l", t!("key_limit")),
             ],
         )]
     }
@@ -199,11 +204,15 @@ impl PanelView for SensorsPanel {
 
     /// While the box for a speed is open, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.form.is_some() || self.curve_form.is_some()
+        self.form.is_some() || self.curve_form.is_some() || self.limit_form.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.limit_form.is_some() {
+            self.type_in_limit(code);
             return vec![];
         }
         if self.curve_form.is_some() {
@@ -226,6 +235,7 @@ impl PanelView for SensorsPanel {
             KeyCode::Char('p') => self.paused = !self.paused,
             KeyCode::Char('c') => self.ask_speed(),
             KeyCode::Char('u') => self.ask_curve(),
+            KeyCode::Char('l') => self.ask_limit(),
             _ => {}
         }
         vec![]
@@ -265,7 +275,12 @@ impl PanelView for SensorsPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
-        if let Some((_, form)) = self.form.as_ref().or(self.curve_form.as_ref()) {
+        if let Some((_, form)) = self
+            .form
+            .as_ref()
+            .or(self.curve_form.as_ref())
+            .or(self.limit_form.as_ref())
+        {
             form.draw(frame, area);
         }
     }

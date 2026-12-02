@@ -113,6 +113,36 @@ pub async fn release_fan(conn: &Connection, fan: &str) -> zbus::Result<()> {
     FansProxy::new(conn).await?.release(fan).await
 }
 
+// Same as above: the literals must match `wire::{GPU_NAME, GPU_PATH, GPU_INTERFACE}`.
+#[zbus::proxy(
+    interface = "org.sysdeck.Gpu1",
+    default_service = "org.sysdeck.Gpu1",
+    default_path = "/org/sysdeck/Gpu1"
+)]
+trait Gpu {
+    fn set_power_cap(&self, card: &str, watts: u32, interactive: bool) -> zbus::Result<()>;
+    fn reset_power_cap(&self, card: &str) -> zbus::Result<()>;
+}
+
+/// Asks the GPU service to limit the card at PCI address `card` to `watts`. `interactive` lets
+/// the service ask the user to authenticate.
+pub async fn set_gpu_power_cap(
+    conn: &Connection,
+    card: &str,
+    watts: u32,
+    interactive: bool,
+) -> zbus::Result<()> {
+    GpuProxy::new(conn)
+        .await?
+        .set_power_cap(card, watts, interactive)
+        .await
+}
+
+/// Gives the card its default limit back.
+pub async fn reset_gpu_power_cap(conn: &Connection, card: &str) -> zbus::Result<()> {
+    GpuProxy::new(conn).await?.reset_power_cap(card).await
+}
+
 /// Asks the priority service to give the process `pid` that started at `start_ticks` the
 /// niceness `nice`, if it still is that process. `interactive` lets the service ask the
 /// user to authenticate.

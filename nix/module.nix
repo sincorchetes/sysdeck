@@ -55,6 +55,27 @@ let
     done
   '';
 
+  # The service that limits the power of a graphics card. A user of its own and NO capability:
+  # a udev rule gives its group write access to the `power1_cap` file of the chips that belong
+  # to a display controller (PCI class 0x03), and to nothing else.
+  gpu = cfg.gpu;
+  gpuDaemon = lib.getExe' cfg.package "sysdeck-gpud";
+  gpuBusName = "org.sysdeck.Gpu1";
+  gpuUser = "sysdeck-gpu";
+  gpuPermissions = pkgs.writeShellScript "sysdeck-gpu-permissions" ''
+    for chip in /sys/class/hwmon/hwmon*; do
+      file="$chip/power1_cap"
+      [ -e "$file" ] || continue
+      class=$(${pkgs.coreutils}/bin/cat "$chip/device/class" 2>/dev/null) || continue
+      case "$class" in
+        0x03*)
+          ${pkgs.coreutils}/bin/chgrp ${gpuUser} "$file"
+          ${pkgs.coreutils}/bin/chmod g+w "$file"
+          ;;
+      esac
+    done
+  '';
+
   # The files a profile sets (the same list as `sysdeck_core::power_profile::sysfs`). They are
   # root's by default; the rule below makes them writable by the group of the service.
   powerFiles = [
@@ -164,6 +185,13 @@ in
       of the fans, a hold ends by itself after 90 seconds, nothing is held while the machine
       is hot, and each hold asks an administrator for the password
     '';
+
+    gpu.enable = lib.mkEnableOption ''
+      the sysdeck service that limits the power a graphics card may draw (sysdeck-gpud). It
+      has no capability: a udev rule lets its own user write the power1_cap file of the cards,
+      a limit stays inside what the chip itself says, and each limit asks an administrator for
+      the password
+    '';
   };
 
   options.programs.sysdeck = {
@@ -182,7 +210,7 @@ in
       environment.systemPackages = [ tui.package ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
@@ -385,6 +413,52 @@ in
           # Where it writes down what each chip did before, to give it back even after a restart.
           RuntimeDirectory = "sysdeck-fan";
           RuntimeDirectoryMode = "0700";
+
+          # No capability at all: the files are the group's, by the udev rule above. The
+          # sandbox makes /sys read-only, so only the places of those files are opened again.
+          CapabilityBoundingSet = [ "" ];
+          ProtectKernelTunables = false;
+          ReadWritePaths = [
+            "-/sys/class/hwmon"
+            "-/sys/devices"
+          ];
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
+    })
+
+    (lib.mkIf gpu.enable {
+      users.users.${gpuUser} = {
+        isSystemUser = true;
+        group = gpuUser;
+        description = "sysdeck service that limits the power of graphics cards";
+      };
+      users.groups.${gpuUser} = { };
+
+      # Gives the group of the service write access to `power1_cap` of the chips of display
+      # controllers, when the chips appear (and again when they change).
+      services.udev.extraRules = ''
+        ACTION=="add|change", SUBSYSTEM=="hwmon", RUN+="${gpuPermissions}"
+      '';
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeck-gpud";
+          bus = gpuBusName;
+          serviceUser = gpuUser;
+          exec = gpuDaemon;
+          unit = "sysdeck-gpud";
+        })
+      ];
+
+      systemd.services.sysdeck-gpud = {
+        description = "sysdeck service that limits the power of graphics cards";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = gpuBusName;
+          ExecStart = gpuDaemon;
+          Restart = "on-failure";
+          User = gpuUser;
 
           # No capability at all: the files are the group's, by the udev rule above. The
           # sandbox makes /sys read-only, so only the places of those files are opened again.

@@ -30,6 +30,7 @@ impl Source for Counting {
             }],
             fans: vec![],
             scheduler: None,
+            cards: vec![],
         }
     }
 }
@@ -41,7 +42,7 @@ struct Fans {
     refuse_renewal: AtomicBool,
 }
 
-impl FanControl for Fans {
+impl Controls for Fans {
     fn set(&self, fan: &str, percent: u8, interactive: bool) -> BoxFuture<'_, Result<(), String>> {
         self.calls
             .lock()
@@ -59,6 +60,19 @@ impl FanControl for Fans {
 
     fn release(&self, fan: &str) -> BoxFuture<'_, Result<(), String>> {
         self.calls.lock().unwrap().push(format!("release {fan}"));
+        Box::pin(async { Ok(()) })
+    }
+
+    fn limit(&self, card: &str, watts: u32) -> BoxFuture<'_, Result<(), String>> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("limit {card} {watts}"));
+        Box::pin(async { Ok(()) })
+    }
+
+    fn unlimit(&self, card: &str) -> BoxFuture<'_, Result<(), String>> {
+        self.calls.lock().unwrap().push(format!("unlimit {card}"));
         Box::pin(async { Ok(()) })
     }
 }
@@ -243,6 +257,7 @@ impl Source for Hot {
             }],
             fans: vec![],
             scheduler: None,
+            cards: vec![],
         }
     }
 }
@@ -400,4 +415,32 @@ async fn a_curve_whose_speed_cannot_be_asked_for_any_more_is_given_up_and_told()
         }
     }
     assert!(told && ended, "it was told and it stopped following");
+}
+
+#[tokio::test]
+async fn a_limit_is_asked_from_the_key_press_and_never_asked_again() {
+    let mut running = Running::start(Duration::from_millis(40));
+    running
+        .commands
+        .send(Command::Limit {
+            card: "0000:03:00.0".into(),
+            watts: 150,
+        })
+        .await
+        .unwrap();
+    assert_eq!(running.answer().await, Ok(()));
+    running
+        .commands
+        .send(Command::Unlimit {
+            card: "0000:03:00.0".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(running.answer().await, Ok(()));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        running.calls(),
+        ["limit 0000:03:00.0 150", "unlimit 0000:03:00.0"],
+        "a limit has no lease to renew"
+    );
 }
