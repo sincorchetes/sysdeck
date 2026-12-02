@@ -196,3 +196,54 @@ fn a_profile_that_is_not_wifi_or_has_no_name_is_left_out() {
     assert_eq!(profile("/p/1", &settings("802-11-wireless", b"")), None);
     assert_eq!(profile("/p/1", &Settings::new()), None);
 }
+
+#[test]
+fn connectivity_is_read_from_the_manager_and_unknown_when_it_says_nothing_sensible() {
+    for (code, expected) in [
+        (0, Connectivity::Unknown),
+        (1, Connectivity::None),
+        (2, Connectivity::Portal),
+        (3, Connectivity::Limited),
+        (4, Connectivity::Full),
+        (99, Connectivity::Unknown),
+    ] {
+        let manager = props(vec![("Connectivity", value(code as u32))]);
+        assert_eq!(connectivity(&manager), expected, "{code}");
+    }
+    assert_eq!(connectivity(&props(vec![])), Connectivity::Unknown);
+}
+
+#[test]
+fn only_a_connection_with_the_name_of_the_hotspot_and_up_is_the_hotspot() {
+    let active = |id: &str, state: u32| props(vec![("Id", value(id)), ("State", value(state))]);
+    assert!(is_hotspot(&active("sysdeck Hotspot", 2)));
+    assert!(
+        !is_hotspot(&active("sysdeck Hotspot", 1)),
+        "still coming up"
+    );
+    assert!(!is_hotspot(&active("home", 2)));
+    assert!(!is_hotspot(&props(vec![])));
+}
+
+#[test]
+fn the_profile_of_a_hotspot_is_not_a_saved_network_to_join() {
+    let settings = |mode: &str| {
+        let section = |pairs: Vec<(&str, OwnedVariant)>| props(pairs);
+        Settings::from([
+            (
+                "connection".to_owned(),
+                section(vec![("type", value("802-11-wireless")), ("id", value("x"))]),
+            ),
+            (
+                "802-11-wireless".to_owned(),
+                section(vec![
+                    ("ssid", value(b"lab".to_vec())),
+                    ("mode", value(mode)),
+                ]),
+            ),
+        ])
+    };
+    assert!(profile("/p/1", &settings("infrastructure")).is_some());
+    assert_eq!(profile("/p/1", &settings("ap")), None);
+    assert_eq!(profile_id(&settings("ap")), Some("x"));
+}

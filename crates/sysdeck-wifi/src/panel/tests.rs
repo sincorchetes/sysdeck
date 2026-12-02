@@ -27,6 +27,7 @@ pub(crate) fn snapshot(enabled: bool, state: LinkState, networks: Vec<Network>) 
         hardware_enabled: true,
         interface: Some(interface(state)),
         networks,
+        ..Snapshot::default()
     }
 }
 

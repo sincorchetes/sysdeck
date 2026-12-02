@@ -1,6 +1,6 @@
 _version: 1
 title: WiFi
-help: " j/k: select · Enter: connect · a: hidden · e: edit IP · o: settings · x: forget · s: scan · d: disconnect · p: power · h: back"
+help: " j/k: select · Enter: connect · a: hidden · H: hotspot · e: edit IP · o: settings · x: forget · s: scan · d: disconnect · p: power · h: back"
 keys_wifi: WiFi
 key_select: Select a network
 key_connect: Join the network (it asks for the password when it needs one)
@@ -97,3 +97,16 @@ settings_confirm: "Save and connect again if it is in use? y: yes · other key: 
 settings_bad_priority: "The priority is a number from -999 to 999."
 settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."
 settings_not_wifi: This is not a WiFi profile.
+key_hotspot: Share this machine's connection through a hotspot of its own (or stop it)
+key_internet: Check now whether the internet is reachable
+internet: "Internet: %{state}"
+internet_unknown: not checked
+internet_none: no network
+internet_portal: sign in at a web page first
+internet_limited: network without internet
+internet_full: reachable
+hotspot_on: Sharing a hotspot
+hotspot_title: Hotspot
+hotspot_hint: "Tab: field · ←/→: choose · Enter: start · Esc: cancel"
+hotspot_security: A hotspot is protected with WPA2 or WPA3.
+hotspot_bad_name: A hotspot needs a name of up to 32 bytes with no control characters.

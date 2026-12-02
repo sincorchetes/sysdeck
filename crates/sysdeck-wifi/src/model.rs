@@ -117,6 +117,32 @@ pub fn valid_wep_key(text: &str) -> bool {
     }
 }
 
+/// The name of the profile of the hotspot of this machine, which is how it is found again.
+pub const HOTSPOT_ID: &str = "sysdeck Hotspot";
+
+/// The band a hotspot is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotspotBand {
+    /// 2.4 GHz: reaches further and every device has it.
+    Ghz24,
+    /// 5 GHz: faster, if the card and the country allow it.
+    Ghz5,
+}
+
+/// What NetworkManager found out about reaching the internet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Connectivity {
+    #[default]
+    Unknown,
+    /// Not connected to any network.
+    None,
+    /// A page must be visited first to sign in (a captive portal).
+    Portal,
+    /// Connected to a network that does not reach the internet.
+    Limited,
+    Full,
+}
+
 /// Everything about WiFi at one moment.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Snapshot {
@@ -128,6 +154,10 @@ pub struct Snapshot {
     pub interface: Option<Interface>,
     /// The networks in range, the connected one first, then the strongest.
     pub networks: Vec<Network>,
+    /// Whether this machine can reach the internet, as NetworkManager checked.
+    pub connectivity: Connectivity,
+    /// Whether this machine is sharing its connection through a hotspot of its own.
+    pub hotspot: bool,
 }
 
 impl Network {

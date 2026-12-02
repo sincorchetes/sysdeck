@@ -1,0 +1,102 @@
+//! The box over the panel where the hotspot of this machine is set up.
+
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, Clear, Paragraph},
+};
+use rust_i18n::t;
+use sysdeck_panel::palette;
+
+use crate::{
+    draw::security as security_label,
+    hotspot::{FIELDS, Field, HotspotForm, Refusal},
+    model::HotspotBand,
+    prompt_draw::refused_text,
+};
+
+const WIDTH: u16 = 66;
+const LABEL: usize = 14;
+
+pub fn draw(form: &HotspotForm, frame: &mut Frame, area: Rect) {
+    let mut lines: Vec<Line<'static>> = FIELDS.iter().map(|f| row(form, *f)).collect();
+    lines.push(Line::raw(""));
+    lines.push(status(form));
+    let width = WIDTH.min(area.width);
+    let wanted = u16::try_from(lines.len())
+        .unwrap_or(u16::MAX)
+        .saturating_add(2);
+    let height = wanted.min(area.height);
+    let rect = Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    let block = Block::bordered()
+        .title(format!(" {} ", t!("hotspot_title")))
+        .border_style(Style::new().fg(palette::ACCENT));
+    frame.render_widget(Clear, rect);
+    frame.render_widget(Paragraph::new(lines).block(block), rect);
+}
+
+fn row(form: &HotspotForm, field: Field) -> Line<'static> {
+    let focused = form.focus == field;
+    let cursor = if focused { "_" } else { "" };
+    let (label, value) = match field {
+        Field::Name => (t!("hidden_field_name"), format!("{}{cursor}", form.name)),
+        Field::Security => (
+            t!("hidden_field_security"),
+            format!("\u{2039} {} \u{203a}", security_label(form.security)),
+        ),
+        Field::Password => (
+            t!("hidden_field_password"),
+            format!("{}{cursor}", "*".repeat(form.typed_len())),
+        ),
+        Field::Band => (
+            t!("settings_band"),
+            format!("\u{2039} {} \u{203a}", band(form.band)),
+        ),
+    };
+    let style = if focused {
+        Style::new()
+            .fg(palette::ACCENT)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::new().fg(palette::TEXT)
+    };
+    Line::from(vec![
+        Span::raw(if focused { "\u{25b8} " } else { "  " }),
+        Span::styled(format!("{label:<LABEL$}"), Style::new().fg(palette::MUTED)),
+        Span::styled(value, style),
+    ])
+}
+
+fn band(band: HotspotBand) -> &'static str {
+    match band {
+        HotspotBand::Ghz24 => "2.4 GHz",
+        HotspotBand::Ghz5 => "5 GHz",
+    }
+}
+
+fn status(form: &HotspotForm) -> Line<'static> {
+    match form.refusal {
+        Some(Refusal::BadName) => Line::styled(
+            format!(" {}", t!("hidden_bad_name")),
+            Style::new().fg(palette::BAD),
+        ),
+        Some(Refusal::BadPassword) => Line::styled(
+            format!(" {}", refused_text(form.security)),
+            Style::new().fg(palette::BAD),
+        ),
+        None => Line::styled(
+            format!(" {}", t!("hotspot_hint")),
+            Style::new().fg(palette::MUTED),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests;

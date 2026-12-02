@@ -65,12 +65,9 @@ impl NetworkManager {
         let paths = parse::paths(&wireless, "AccessPoints", MAX_ACCESS_POINTS);
         let networks = self.networks(&paths, &active).await;
         let profiles = self.profiles().await;
-        Ok(parse::snapshot(
-            &radio,
-            Some(interface),
-            networks,
-            &profiles,
-        ))
+        let mut snapshot = parse::snapshot(&radio, Some(interface), networks, &profiles);
+        snapshot.hotspot = self.hotspot_up(&radio).await;
+        Ok(snapshot)
     }
 
     async fn first_interface(&self) -> zbus::Result<Option<Interface>> {
@@ -181,6 +178,17 @@ impl NetworkManager {
                 self.save_settings(interface, profile, settings, *reapply)
                     .await,
             ),
+            Command::StartHotspot {
+                interface,
+                name,
+                security,
+                password,
+                band,
+            } => done(
+                self.start_hotspot(interface, name, *security, password, *band)
+                    .await,
+            ),
+            Command::CheckConnectivity => done(self.check_connectivity().await),
             Command::Forget { profile } => done(self.forget(profile).await),
         }
     }
@@ -262,6 +270,7 @@ mod command;
 mod connect;
 mod edit;
 mod enterprise;
+mod hotspot;
 mod profiles;
 mod security;
 
@@ -278,5 +287,7 @@ mod edit_tests;
 mod enterprise_tests;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod hotspot_tests;
 #[cfg(test)]
 mod tests;

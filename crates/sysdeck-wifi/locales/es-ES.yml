@@ -1,6 +1,6 @@
 _version: 1
 title: WiFi
-help: " j/k: elegir · Enter: conectar · a: oculta · e: editar IP · o: ajustes · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
+help: " j/k: elegir · Enter: conectar · a: oculta · H: punto de acceso · e: editar IP · o: ajustes · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
 keys_wifi: WiFi
 key_select: Elegir una red
 key_connect: Unirse a la red (pide la contraseña si hace falta)
@@ -97,3 +97,16 @@ settings_confirm: "¿Guardar y reconectar si está en uso? y: sí · otra tecla:
 settings_bad_priority: "La prioridad es un número de -999 a 999."
 settings_bad_address: "Una dirección son seis pares de dígitos hexadecimales, como aa:bb:cc:dd:ee:ff."
 settings_not_wifi: Este no es un perfil WiFi.
+key_hotspot: Compartir la conexión de este equipo con un punto de acceso propio (o detenerlo)
+key_internet: Comprobar ahora si hay acceso a internet
+internet: "Internet: %{state}"
+internet_unknown: sin comprobar
+internet_none: sin red
+internet_portal: hay que identificarse en una página web
+internet_limited: red sin internet
+internet_full: accesible
+hotspot_on: Compartiendo un punto de acceso
+hotspot_title: Punto de acceso
+hotspot_hint: "Tab: campo · ←/→: elegir · Enter: iniciar · Esc: cancelar"
+hotspot_security: Un punto de acceso se protege con WPA2 o WPA3.
+hotspot_bad_name: Un punto de acceso necesita un nombre de hasta 32 bytes sin caracteres de control.
