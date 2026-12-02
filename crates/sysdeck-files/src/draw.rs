@@ -48,6 +48,17 @@ fn header(panel: &FilesPanel) -> Line<'static> {
         Sort::Modified => t!("sort_modified"),
     };
     parts.push(t!("header_sort", by = sort).into_owned());
+    if !panel.work.marks.is_empty() {
+        parts.push(t!("header_marked", count = panel.work.marks.len()).into_owned());
+    }
+    if let Some(register) = &panel.work.register {
+        let count = register.count();
+        parts.push(if register.cut {
+            t!("header_cut", count = count).into_owned()
+        } else {
+            t!("header_copy", count = count).into_owned()
+        });
+    }
     if panel.show_hidden {
         parts.push(t!("header_hidden").into_owned());
     }
@@ -71,7 +82,7 @@ fn above_lines(panel: &FilesPanel, rows: usize) -> Vec<Line<'static>> {
         .into_iter()
         .skip(skip)
         .take(rows)
-        .map(|e| entry_line(e, Some(&e.name) == name.as_ref(), 0))
+        .map(|e| entry_line(e, Some(&e.name) == name.as_ref(), false, 0))
         .collect()
 }
 
@@ -92,7 +103,9 @@ fn here_lines(panel: &FilesPanel, width: usize) -> Vec<Line<'static>> {
             entries
                 .into_iter()
                 .enumerate()
-                .map(|(at, e)| entry_line(e, at == cursor, width))
+                .map(|(at, e)| {
+                    entry_line(e, at == cursor, panel.work.marks.contains(&e.name), width)
+                })
                 .collect()
         }
     }
@@ -107,7 +120,7 @@ fn colored(text: String, color: Color) -> Line<'static> {
 }
 
 /// One entry: its name in the color of its kind and, when there is room, its size and age.
-fn entry_line(entry: &Entry, under_cursor: bool, width: usize) -> Line<'static> {
+fn entry_line(entry: &Entry, under_cursor: bool, marked: bool, width: usize) -> Line<'static> {
     let (mark, color) = match entry.kind {
         Kind::Dir => ("/", palette::ACCENT),
         Kind::Symlink(Target::Dir) => ("/", palette::ACCENT),
@@ -121,7 +134,7 @@ fn entry_line(entry: &Entry, under_cursor: bool, width: usize) -> Line<'static> 
     } else {
         color
     };
-    let name = format!(" {}{mark}", entry.name);
+    let name = format!("{}{}{mark}", if marked { "*" } else { " " }, entry.name);
     let mut spans = vec![Span::styled(
         fit(&name, width.saturating_sub(SIZE + AGE + 2).max(8)),
         Style::new().fg(color),
@@ -188,7 +201,7 @@ fn folder_lines(listing: &Listing, show_hidden: bool, rows: usize) -> Vec<Line<'
     let mut lines: Vec<Line<'static>> = shown
         .iter()
         .take(rows)
-        .map(|e| entry_line(e, false, 0))
+        .map(|e| entry_line(e, false, false, 0))
         .collect();
     if listing.truncated {
         lines.push(muted(
@@ -202,6 +215,9 @@ fn folder_lines(listing: &Listing, show_hidden: bool, rows: usize) -> Vec<Line<'
 fn footer(panel: &FilesPanel) -> Line<'static> {
     if let Some(notice) = &panel.notice {
         return colored(notice.clone(), palette::BAD);
+    }
+    if let Some(info) = &panel.work.info {
+        return colored(info.clone(), palette::GOOD);
     }
     let Some(entry) = panel.current() else {
         return Line::raw("");
@@ -242,6 +258,9 @@ fn fit(text: &str, width: usize) -> String {
         format!("{kept}\u{2026} ")
     }
 }
+
+mod confirm;
+pub(crate) use confirm::confirm;
 
 #[cfg(test)]
 mod tests;

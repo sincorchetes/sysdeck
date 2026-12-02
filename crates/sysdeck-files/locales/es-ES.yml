@@ -38,3 +38,52 @@ goto_title: Ir a
 goto_question: "Ruta (~ es tu carpeta personal, una relativa parte de esta carpeta):"
 filter_title: Filtro
 filter_question: "Mostrar solo las entradas cuyo nombre tiene:"
+keys_operations: Operaciones
+key_mark: Marcar o desmarcar la entrada y bajar
+key_mark_all: Marcar todas las entradas que se ven
+key_unmark: Quitar las marcas
+key_copy: Copiar las entradas marcadas, o la que está bajo el cursor
+key_cut: Cortarlas, para moverlas
+key_paste: Pegar aquí (un nombre que ya existe recibe un número, no se reemplaza nada)
+key_new: Crear un archivo, o una carpeta si el nombre acaba en /
+key_rename: Renombrar la entrada bajo el cursor
+key_trash: Enviar a la papelera (pregunta antes)
+key_delete: Borrar definitivamente (pide escribir una palabra)
+header_marked: "%{count} marcadas"
+header_copy: "copiando %{count}"
+header_cut: "moviendo %{count}"
+new_title: Nuevo
+new_question: Nombre (termínalo en / para crear una carpeta)
+rename_title: Renombrar
+rename_question: "Nuevo nombre para %{name}"
+trash_title: Papelera
+trash_one: "¿Enviar %{name} a la papelera?"
+trash_many: "¿Enviar %{count} entradas a la papelera?"
+confirm_hint: "y: sí    cualquier otra tecla: no"
+delete_title: Borrar definitivamente
+delete_one: "¿Borrar %{name} definitivamente? No se puede deshacer. Escribe %{word} para confirmar."
+delete_many: "¿Borrar %{count} entradas definitivamente? No se puede deshacer. Escribe %{word} para confirmar."
+confirm_word: sí
+not_confirmed: No se borró nada
+nothing_here: Aquí no hay nada con lo que trabajar
+nothing_to_paste: No hay nada copiado ni cortado
+too_many: Demasiadas entradas a la vez
+inexact: Un nombre que no se puede mostrar exacto no se puede tocar
+operating: Todavía se está haciendo algo
+working: Trabajando...
+name_taken: "%{name} ya está aquí"
+name_empty: Hace falta un nombre
+name_reserved: Ese nombre es un lugar, no un archivo
+name_not_one_step: Un nombre no puede llevar barras
+name_control: Un nombre no puede llevar caracteres de control
+name_too_long: Ese nombre es demasiado largo
+refused: "No se hizo: %{error}"
+some_failed: "%{failed} no se pudieron hacer: %{why}"
+yanked_copy: "%{count} listas para copiar; ve a una carpeta y pulsa p"
+yanked_cut: "%{count} listas para mover; ve a una carpeta y pulsa p"
+done_create: Creado
+done_rename: Renombrado
+done_copy: "%{count} copiadas"
+done_move: "%{count} movidas"
+done_trash: "%{count} enviadas a la papelera"
+done_remove: "%{count} borradas"

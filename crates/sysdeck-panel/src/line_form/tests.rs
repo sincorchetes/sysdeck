@@ -67,3 +67,14 @@ fn escape_gives_up() {
         LineOutcome::Cancelled
     );
 }
+
+#[test]
+fn a_prefilled_form_starts_with_the_text_to_edit() {
+    let mut form = LineForm::new("t", "q").prefilled("old.txt");
+    form.handle_key(KeyCode::Backspace);
+    type_in(&mut form, "g");
+    assert_eq!(
+        form.handle_key(KeyCode::Enter),
+        LineOutcome::Submit("old.tx".to_owned() + "g")
+    );
+}

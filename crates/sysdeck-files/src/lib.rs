@@ -13,8 +13,11 @@ mod fake;
 mod fs;
 mod job;
 mod model;
+mod ops;
 mod panel;
 mod preview;
+#[cfg(test)]
+mod scratch;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

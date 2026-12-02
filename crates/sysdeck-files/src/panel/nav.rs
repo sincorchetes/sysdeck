@@ -21,6 +21,7 @@ impl FilesPanel {
             }
             self.remembered.insert(self.folder.clone(), name);
         }
+        self.work.marks.clear();
         self.selected = self.remembered.get(&folder).cloned();
         self.folder = folder;
         self.entries = Load::Loading;
@@ -41,11 +42,13 @@ impl FilesPanel {
         let id = self.id();
         self.wanted.above = id;
         match self.folder.parent().map(Path::to_path_buf) {
-            Some(path) => self.send(Command::List {
-                id,
-                path,
-                role: Role::Parent,
-            }),
+            Some(path) => {
+                self.send(Command::List {
+                    id,
+                    path,
+                    role: Role::Parent,
+                });
+            }
             None => self.above = None,
         }
     }

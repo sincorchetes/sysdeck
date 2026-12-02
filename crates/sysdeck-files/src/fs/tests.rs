@@ -1,37 +1,11 @@
 use std::{
     fs,
     os::unix::{fs::PermissionsExt, net::UnixListener},
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
+    path::Path,
 };
 
 use super::*;
-
-/// A folder of its own that is taken away when the test is over.
-struct Scratch(PathBuf);
-
-impl Scratch {
-    fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "sysdeck-files-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+use crate::scratch::Scratch;
 
 fn entry<'a>(listing: &'a Listing, name: &str) -> &'a Entry {
     listing.entries.iter().find(|e| e.name == name).expect(name)
@@ -47,7 +21,7 @@ fn files_folders_and_their_sizes_and_modes_are_listed() {
     fs::write(dir.path("a.txt"), "hello").unwrap();
     fs::create_dir(dir.path("sub")).unwrap();
     fs::set_permissions(dir.path("a.txt"), fs::Permissions::from_mode(0o640)).unwrap();
-    let listing = listed(&dir.0);
+    let listing = listed(dir.root());
     assert!(!listing.truncated);
     let file = entry(&listing, "a.txt");
     assert_eq!((file.kind, file.size, file.mode), (Kind::File, 5, 0o640));
@@ -64,7 +38,7 @@ fn a_link_says_where_it_leads_and_a_broken_one_says_so() {
     std::os::unix::fs::symlink(dir.path("real"), dir.path("to-dir")).unwrap();
     std::os::unix::fs::symlink(dir.path("file"), dir.path("to-file")).unwrap();
     std::os::unix::fs::symlink(dir.path("nowhere"), dir.path("broken")).unwrap();
-    let listing = listed(&dir.0);
+    let listing = listed(dir.root());
     assert_eq!(entry(&listing, "to-dir").kind, Kind::Symlink(Target::Dir));
     assert_eq!(entry(&listing, "to-file").kind, Kind::Symlink(Target::File));
     assert_eq!(
@@ -78,7 +52,7 @@ fn a_link_that_loops_on_itself_is_broken_and_nothing_hangs() {
     let dir = Scratch::new();
     std::os::unix::fs::symlink(dir.path("b"), dir.path("a")).unwrap();
     std::os::unix::fs::symlink(dir.path("a"), dir.path("b")).unwrap();
-    let listing = listed(&dir.0);
+    let listing = listed(dir.root());
     assert_eq!(entry(&listing, "a").kind, Kind::Symlink(Target::Broken));
 }
 
@@ -86,7 +60,7 @@ fn a_link_that_loops_on_itself_is_broken_and_nothing_hangs() {
 fn a_socket_is_something_that_is_never_opened() {
     let dir = Scratch::new();
     let _listener = UnixListener::bind(dir.path("sock")).unwrap();
-    let listing = listed(&dir.0);
+    let listing = listed(dir.root());
     assert_eq!(entry(&listing, "sock").kind, Kind::Other);
     let shown = Disk::default()
         .preview(&dir.path("sock"), Kind::Other)
@@ -98,7 +72,7 @@ fn a_socket_is_something_that_is_never_opened() {
 fn names_with_control_characters_are_cleaned() {
     let dir = Scratch::new();
     fs::write(dir.path("a\u{1b}[31mb"), "x").unwrap();
-    let listing = listed(&dir.0);
+    let listing = listed(dir.root());
     assert_eq!(listing.entries[0].name, "a?[31mb");
 }
 
@@ -108,9 +82,9 @@ fn a_folder_with_more_than_the_limit_is_cut_and_says_so() {
     for n in 0..8 {
         fs::write(dir.path(&format!("f{n}")), "").unwrap();
     }
-    let listing = Disk::limited(5).list(&dir.0).unwrap();
+    let listing = Disk::limited(5).list(dir.root()).unwrap();
     assert_eq!((listing.entries.len(), listing.truncated), (5, true));
-    let exact = Disk::limited(8).list(&dir.0).unwrap();
+    let exact = Disk::limited(8).list(dir.root()).unwrap();
     assert_eq!((exact.entries.len(), exact.truncated), (8, false));
 }
 
@@ -141,7 +115,7 @@ fn the_preview_of_a_folder_is_its_listing_and_of_a_text_file_its_first_lines() {
     let dir = Scratch::new();
     fs::write(dir.path("a.txt"), "one\ntwo\n").unwrap();
     let disk = Disk::default();
-    let Preview::Folder(listing) = disk.preview(&dir.0, Kind::Dir).unwrap() else {
+    let Preview::Folder(listing) = disk.preview(dir.root(), Kind::Dir).unwrap() else {
         panic!("a folder");
     };
     assert_eq!(listing.entries.len(), 1);

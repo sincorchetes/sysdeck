@@ -40,7 +40,7 @@ pub(crate) fn panel_on(disk: &Arc<MemoryFs>, folder: &str) -> FilesPanel {
 }
 
 /// Does what the panel asked of the disk, and gives it the answers, until it asks no more.
-pub(crate) fn pump(panel: &mut FilesPanel, disk: &MemoryFs) {
+pub(crate) fn pump(panel: &mut FilesPanel, disk: &dyn Filesystem) {
     loop {
         let commands: Vec<Command> =
             std::iter::from_fn(|| panel.waiting.as_mut()?.try_recv().ok()).collect();
@@ -53,14 +53,14 @@ pub(crate) fn pump(panel: &mut FilesPanel, disk: &MemoryFs) {
     }
 }
 
-pub(crate) fn press(panel: &mut FilesPanel, disk: &MemoryFs, keys: &[KeyCode]) {
+pub(crate) fn press(panel: &mut FilesPanel, disk: &dyn Filesystem, keys: &[KeyCode]) {
     for key in keys {
         assert!(panel.handle_key(*key, Focus::Work).is_empty());
         pump(panel, disk);
     }
 }
 
-pub(crate) fn typed(panel: &mut FilesPanel, disk: &MemoryFs, text: &str) {
+pub(crate) fn typed(panel: &mut FilesPanel, disk: &dyn Filesystem, text: &str) {
     for c in text.chars() {
         press(panel, disk, &[KeyCode::Char(c)]);
     }

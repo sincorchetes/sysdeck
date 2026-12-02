@@ -31,6 +31,13 @@ impl LineForm {
         }
     }
 
+    /// The form with `text` already typed, to be edited (the name of what is renamed).
+    #[must_use]
+    pub fn prefilled(mut self, text: &str) -> Self {
+        self.text = text.chars().take(MAX_LINE).collect();
+        self
+    }
+
     /// Draws the form, in a box in the middle of `area`.
     pub fn draw(&self, frame: &mut ratatui::Frame, area: ratatui::layout::Rect) {
         crate::line_form_draw::draw(self, frame, area);

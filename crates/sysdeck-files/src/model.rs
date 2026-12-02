@@ -40,6 +40,9 @@ pub struct Entry {
     pub age: Option<Duration>,
     /// The permission bits, as `chmod` writes them.
     pub mode: u32,
+    /// Whether `name` is exactly what the file is called: nothing was replaced or cut.
+    /// Only such an entry can be operated on, so a cleaned name never reaches another file.
+    pub exact: bool,
 }
 
 impl Entry {
