@@ -5,12 +5,9 @@
 //! address must really be one, counts are bounded, and a property of the wrong type is
 //! left out, never a panic.
 
-use std::{
-    collections::HashMap,
-    net::{Ipv4Addr, Ipv6Addr},
-};
+use std::collections::HashMap;
 
-use sysdeck_core::netconf::Family;
+use sysdeck_core::ip_state;
 
 use zbus::{ObjectPath, OwnedVariant, Variant};
 
@@ -47,21 +44,6 @@ pub fn path(properties: &Properties, name: &str) -> String {
         .and_then(|value| value.downcast_ref::<ObjectPath>().ok())
         .map(|path| path.to_string())
         .unwrap_or_default()
-}
-
-/// A property that is a list of dictionaries (`aa{sv}`), cut at `limit`.
-fn dicts(properties: &Properties, name: &str, limit: usize) -> Vec<Properties> {
-    let Some(array) = properties
-        .get(name)
-        .and_then(|value| value.downcast_ref::<zbus::Array>().ok())
-    else {
-        return vec![];
-    };
-    array
-        .iter()
-        .take(limit)
-        .filter_map(|item| Properties::try_from(item.try_to_owned().ok()?).ok())
-        .collect()
 }
 
 fn link_state(code: u32) -> LinkState {
@@ -113,53 +95,15 @@ pub fn ip_config_path(device: &Properties, property: &str) -> String {
     if found == "/" { String::new() } else { found }
 }
 
-/// What an IP configuration says, as text: the addresses with their prefix, the gateway
-/// and the name servers.
-struct Addressing {
-    addresses: Vec<String>,
-    gateway: Option<String>,
-    dns: Vec<String>,
-}
-
-/// Reads the addresses and the gateway, which are alike in both families. What is not an
-/// address of the family, or has an impossible prefix, is left out.
-fn addressing<A: Family>(config: &Properties, servers: &[A]) -> Addressing {
-    let addresses = dicts(config, "AddressData", MAX_ADDRESSES)
-        .iter()
-        .filter_map(|entry| {
-            let address = text(entry, "address")?.parse::<A>().ok()?;
-            let prefix = number::<u32>(entry, "prefix").filter(|p| *p <= u32::from(A::BITS))?;
-            Some(format!("{address}/{prefix}"))
-        })
-        .collect();
-    Addressing {
-        addresses,
-        gateway: text(config, "Gateway")
-            .and_then(|g| g.parse::<A>().ok())
-            .map(|g| g.to_string()),
-        dns: servers.iter().map(ToString::to_string).collect(),
-    }
-}
-
 /// Fills in what the IPv4 configuration says.
 pub fn apply_ip(link: &mut Link, config: &Properties) {
-    let servers: Vec<Ipv4Addr> = dicts(config, "NameserverData", MAX_ADDRESSES)
-        .iter()
-        .filter_map(|entry| text(entry, "address")?.parse().ok())
-        .collect();
-    let found = addressing(config, &servers);
+    let found = ip_state::ipv4(config, MAX_ADDRESSES);
     (link.addresses, link.gateway, link.dns) = (found.addresses, found.gateway, found.dns);
 }
 
-/// Fills in what the IPv6 configuration says. Its name servers are a list of 16-byte
-/// addresses (`Nameservers`), read the way a profile's are.
+/// Fills in what the IPv6 configuration says.
 pub fn apply_ip6(link: &mut Link, config: &Properties) {
-    let mut section = Properties::new();
-    if let Some(value) = config.get("Nameservers").and_then(|v| v.try_clone().ok()) {
-        section.insert("dns".to_owned(), value);
-    }
-    let servers = Ipv6Addr::dns_from_section(&section, MAX_ADDRESSES);
-    let found = addressing(config, &servers);
+    let found = ip_state::ipv6(config, MAX_ADDRESSES);
     (link.addresses6, link.gateway6, link.dns6) = (found.addresses, found.gateway, found.dns);
 }
 

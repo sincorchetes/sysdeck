@@ -1949,6 +1949,7 @@ dependencies = [
  "sysdeck-tasks",
  "sysdeck-terminal",
  "sysdeck-testutil",
+ "sysdeck-virtual",
  "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",
@@ -2115,6 +2116,21 @@ dependencies = [
 name = "sysdeck-testutil"
 version = "0.1.0"
 dependencies = [
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-virtual"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
  "zbus",
 ]
 
