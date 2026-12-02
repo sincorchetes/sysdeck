@@ -1,6 +1,6 @@
 //! What the panel can ask NetworkManager to do, and what comes back.
 
-use sysdeck_core::{netconf::IpConfig, wired_settings::WiredSettings};
+use sysdeck_core::{eap::Eap, netconf::IpConfig, wired_settings::WiredSettings};
 
 use crate::model::Member;
 
@@ -34,6 +34,14 @@ pub enum Command {
         interface: String,
         profile: String,
         settings: Box<WiredSettings>,
+        reapply: bool,
+    },
+    /// Makes the saved profile log in (802.1X) with this login and, when `reapply` is set
+    /// (the interface is connected with it), connects the interface again.
+    SaveLogin {
+        interface: String,
+        profile: String,
+        login: Box<Eap>,
         reapply: bool,
     },
     /// Deletes a bond and the profiles that make interfaces members of it.

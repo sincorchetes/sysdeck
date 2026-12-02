@@ -1,6 +1,6 @@
 _version: 1
 title: Ethernet
-help: " j/k: select · Enter: connect · e: edit IP · o: settings · b: new bond · x: delete bond · d: disconnect · h: back"
+help: " j/k: select · Enter: connect · e: edit IP · o: settings · L: login · b: new bond · x: delete bond · d: disconnect · h: back"
 keys_ethernet: Ethernet
 key_select: Select an interface
 key_connect: Connect the interface (with its saved profile, or a new one that asks the network for an address)
@@ -82,3 +82,6 @@ settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb
 settings_bad_mtu: "The MTU is a number from 68 to 65535, or empty for automatic."
 settings_bad_speed: "That speed cannot be forced."
 settings_not_wired: This is not a wired profile.
+key_login: "Make the profile log in (802.1X: user and password, or certificates), as networks that check who connects ask for"
+login_title: "Login of %{name}"
+eap_invalid: That login is not valid.

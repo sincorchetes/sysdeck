@@ -3,6 +3,7 @@
 pub mod behavior;
 pub mod daemon;
 pub mod dbus;
+pub mod eap;
 pub mod firewall;
 pub mod host;
 pub mod limit;

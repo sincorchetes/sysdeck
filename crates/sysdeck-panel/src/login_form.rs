@@ -2,17 +2,27 @@
 //! the method, the inner method, who logs in and what the network is checked against.
 
 use crossterm::event::KeyCode;
+use sysdeck_core::eap::{Eap, Inner, Invalid, MAX_PATH, MAX_TEXT, Method, Password, validate};
 
-use crate::{
-    eap::{Eap, Inner, Invalid, MAX_PATH, MAX_TEXT, Method, validate},
-    hidden::around,
-    model::{Secret, Security},
-    nm::{Command, Target},
-    prompt::Outcome,
-};
+/// What a key did to the form.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LoginOutcome {
+    /// Still on screen.
+    Open,
+    Cancelled,
+    /// A login that passed the checks.
+    Submit(Eap),
+}
+
+use LoginOutcome as Outcome;
+
+/// `at` moved by one step (`delta` is 1 or -1) in a ring of `len` places.
+fn around(at: usize, delta: isize, len: usize) -> usize {
+    (at + len).saturating_add_signed(delta) % len
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Field {
+pub(crate) enum Field {
     Method,
     Inner,
     Identity,
@@ -27,7 +37,7 @@ pub enum Field {
 
 impl Field {
     /// Whether what is typed there is secret.
-    pub fn is_secret(self) -> bool {
+    pub(crate) fn is_secret(self) -> bool {
         matches!(self, Self::Password | Self::KeyPassword)
     }
 
@@ -58,33 +68,31 @@ impl Field {
 }
 
 pub struct LoginForm {
-    /// The name of the network, for the title.
-    pub name: String,
-    interface: String,
-    target: Target,
-    security: Security,
-    pub method: Method,
-    pub inner: Option<Inner>,
-    pub identity: String,
-    pub anonymous: String,
+    /// What is being logged in to, for the title.
+    pub(crate) title: String,
+    certificate_only: bool,
+    pub(crate) method: Method,
+    pub(crate) inner: Option<Inner>,
+    pub(crate) identity: String,
+    pub(crate) anonymous: String,
     password: String,
-    pub ca_certificate: String,
-    pub domain: String,
-    pub client_certificate: String,
-    pub private_key: String,
+    pub(crate) ca_certificate: String,
+    pub(crate) domain: String,
+    pub(crate) client_certificate: String,
+    pub(crate) private_key: String,
     key_password: String,
-    pub focus: Field,
-    pub refusal: Option<Invalid>,
+    pub(crate) focus: Field,
+    pub(crate) refusal: Option<Invalid>,
 }
 
 impl LoginForm {
-    pub fn new(name: String, interface: String, target: Target, security: Security) -> Self {
-        let method = Self::methods_for(security)[0];
+    /// `title` names what is being logged in to; `certificate_only` offers only the method
+    /// that logs in with certificates.
+    pub fn new(title: String, certificate_only: bool) -> Self {
+        let method = Self::methods_for(certificate_only)[0];
         Self {
-            name,
-            interface,
-            target,
-            security,
+            title,
+            certificate_only,
             method,
             inner: method.inner().first().copied(),
             identity: String::new(),
@@ -100,9 +108,10 @@ impl LoginForm {
         }
     }
 
-    /// The methods that can be chosen: the 192-bit suite of WPA3 only works with certificates.
-    fn methods_for(security: Security) -> &'static [Method] {
-        if security == Security::Wpa3Enterprise {
+    /// The methods that can be chosen: with `certificate_only` (the 192-bit suite of WPA3)
+    /// only the one that logs in with certificates.
+    fn methods_for(certificate_only: bool) -> &'static [Method] {
+        if certificate_only {
             &[Method::Tls]
         } else {
             &Method::ALL
@@ -110,12 +119,12 @@ impl LoginForm {
     }
 
     /// How many characters of a secret field were typed; the secret itself is never shown.
-    pub fn secret_len(&self, field: Field) -> usize {
+    pub(crate) fn secret_len(&self, field: Field) -> usize {
         self.text_of(field).chars().count()
     }
 
     /// The rows on screen, which depend on the method.
-    pub fn fields(&self) -> Vec<Field> {
+    pub(crate) fn fields(&self) -> Vec<Field> {
         let mut fields = vec![Field::Method];
         if self.method.has_phase2() {
             fields.push(Field::Inner);
@@ -138,7 +147,7 @@ impl LoginForm {
         fields
     }
 
-    pub fn text_of(&self, field: Field) -> &str {
+    pub(crate) fn text_of(&self, field: Field) -> &str {
         match field {
             Field::Identity => &self.identity,
             Field::Anonymous => &self.anonymous,
@@ -164,6 +173,11 @@ impl LoginForm {
             Field::KeyPassword => &mut self.key_password,
             Field::Method | Field::Inner => return None,
         })
+    }
+
+    /// Draws the form, in a box in the middle of `area`.
+    pub fn draw(&self, frame: &mut ratatui::Frame, area: ratatui::layout::Rect) {
+        crate::login_form_draw::draw(self, frame, area);
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Outcome {
@@ -197,7 +211,7 @@ impl LoginForm {
     fn choose(&mut self, delta: isize) {
         match self.focus {
             Field::Method => {
-                let methods = Self::methods_for(self.security);
+                let methods = Self::methods_for(self.certificate_only);
                 let at = methods.iter().position(|m| *m == self.method).unwrap_or(0);
                 self.method = methods[around(at, delta, methods.len())];
                 self.inner = self.method.inner().first().copied();
@@ -231,7 +245,7 @@ impl LoginForm {
         login.inner = self.inner;
         login.identity.clone_from(&self.identity);
         login.anonymous_identity.clone_from(&self.anonymous);
-        login.password = Secret::login(&self.password);
+        login.password = Password::new(&self.password);
         login.ca_certificate.clone_from(&self.ca_certificate);
         login.domain_suffix.clone_from(&self.domain);
         if self.method == Method::Tls {
@@ -239,7 +253,7 @@ impl LoginForm {
                 .client_certificate
                 .clone_from(&self.client_certificate);
             login.private_key.clone_from(&self.private_key);
-            login.key_password = Secret::login(&self.key_password);
+            login.key_password = Password::new(&self.key_password);
         }
         if let Err(invalid) = validate(&login) {
             self.refusal = Some(invalid);
@@ -249,12 +263,7 @@ impl LoginForm {
         // What was typed is not kept once it has been sent.
         self.password.clear();
         self.key_password.clear();
-        Outcome::Submit(Command::JoinEnterprise {
-            interface: self.interface.clone(),
-            target: self.target.clone(),
-            security: self.security,
-            login: Box::new(login),
-        })
+        Outcome::Submit(login)
     }
 }
 

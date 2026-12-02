@@ -8,17 +8,16 @@ use ratatui::{
     widgets::{Block, Clear, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_panel::palette;
+use sysdeck_core::eap::{Inner, Invalid, Method};
 
 use crate::{
-    eap::{Inner, Invalid, Method},
-    login::{Field, LoginForm},
+    login_form::{Field, LoginForm},
+    palette,
 };
-
 const WIDTH: u16 = 72;
 const LABEL: usize = 24;
 
-pub fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
+pub(crate) fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
     let width = WIDTH.min(area.width);
     let room = usize::from(width).saturating_sub(LABEL + 6);
     let mut lines: Vec<Line<'static>> = form
@@ -39,7 +38,7 @@ pub fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
         height,
     };
     let block = Block::bordered()
-        .title(format!(" {} ", t!("login_title", name = form.name)))
+        .title(format!(" {} ", clean(&form.title)))
         .border_style(Style::new().fg(palette::ACCENT));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);

@@ -14,7 +14,6 @@ use crate::{
     hidden::HiddenForm,
     hotspot::HotspotForm,
     job::{self, Message},
-    login::LoginForm,
     model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
     prompt::Prompt,
@@ -30,6 +29,7 @@ mod forms;
 mod hotspot;
 mod keys;
 mod login;
+use login::Login;
 mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
@@ -63,7 +63,7 @@ pub struct WifiPanel {
     /// The form where the hotspot of this machine is set up.
     pub(crate) hotspot_form: Option<HotspotForm>,
     /// The form where the login of an 802.1X network is typed.
-    pub(crate) login: Option<LoginForm>,
+    pub(crate) login: Option<Login>,
     /// How the saved network behaves, being edited.
     behavior: behavior::Adjusting,
     /// The network whose settings were asked for, from the key press until the form closes.

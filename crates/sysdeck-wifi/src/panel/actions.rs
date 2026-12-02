@@ -3,10 +3,9 @@
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 
-use super::WifiPanel;
+use super::{WifiPanel, login::Login};
 use crate::{
     hidden::HiddenForm,
-    login::LoginForm,
     model::{LinkState, Network, Security},
     nm::{Command, Target},
     prompt::{Outcome, Prompt},
@@ -85,7 +84,7 @@ impl WifiPanel {
             }),
             security @ (Security::Enterprise | Security::Wpa3Enterprise) => {
                 let (name, target) = (network.ssid.clone(), Target::AccessPoint(access_point));
-                self.login = Some(LoginForm::new(name, interface, target, security));
+                self.login = Some(Login::new(name, interface, target, security));
             }
             security => {
                 let name = network.ssid.clone();
@@ -140,7 +139,7 @@ impl WifiPanel {
             } => {
                 self.hidden = None;
                 let target = Target::Hidden(name.clone());
-                self.login = Some(LoginForm::new(name, interface, target, security));
+                self.login = Some(Login::new(name, interface, target, security));
             }
         }
     }
