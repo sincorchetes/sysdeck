@@ -100,7 +100,7 @@ async fn a_command_is_carried_out_and_its_result_reported() {
     };
     job.commands.send(scan).await.unwrap();
     assert_eq!(job.done().await, Ok(()));
-    assert_eq!(fake.log(), ["RequestScan 0"]);
+    assert!(fake.log().contains(&"RequestScan 0".to_owned()));
 }
 
 #[tokio::test]
@@ -164,4 +164,73 @@ async fn settings_that_cannot_be_read_are_sent_as_a_failed_reading() {
             return;
         }
     }
+}
+
+#[tokio::test]
+async fn the_job_registers_the_agent_and_sends_what_networkmanager_asks_to_the_panel() {
+    use std::collections::HashMap;
+
+    use sysdeck_core::secrets;
+    use zbus::{ObjectPath, Proxy, Variant};
+
+    let fake = Fake::start().await;
+    let (commands, command_rx) = mpsc::channel(8);
+    let (tx, mut updates) = mpsc::channel(32);
+    let connection = fake.bus.connect().await;
+    let name = connection.unique_name().unwrap().to_string();
+    tokio::spawn(watch(
+        NetworkManager::new(connection),
+        command_rx,
+        Outbox::new(ID, tx),
+        LONG,
+    ));
+    let _keep = commands;
+    let caller = fake.bus.connect().await;
+    let call = tokio::spawn(async move {
+        let proxy = Proxy::new(
+            &caller,
+            name,
+            secrets::PATH,
+            "org.freedesktop.NetworkManager.SecretAgent",
+        )
+        .await?;
+        let connection = HashMap::from([(
+            "connection".to_owned(),
+            HashMap::from([(
+                "id".to_owned(),
+                Variant::from("home".to_owned()).try_to_owned().unwrap(),
+            )]),
+        )]);
+        let path = ObjectPath::try_from("/org/freedesktop/NetworkManager/Settings/1").unwrap();
+        let hints: Vec<String> = vec![];
+        proxy
+            .call::<_, _, HashMap<String, HashMap<String, zbus::OwnedVariant>>>(
+                "GetSecrets",
+                &(connection, path, "802-11-wireless-security", hints, 1_u32),
+            )
+            .await
+    });
+    let question = loop {
+        let update = timeout(WAIT, updates.recv())
+            .await
+            .expect("a message")
+            .unwrap();
+        if let Message::Ask(question) = *update.message.downcast::<Message>().unwrap() {
+            break question;
+        }
+    };
+    assert_eq!(
+        (question.connection.as_str(), question.fields.as_slice()),
+        ("home", ["psk".to_owned()].as_slice())
+    );
+    question.answer(vec!["hunter2hunter2".into()]);
+    let reply = call.await.unwrap().unwrap();
+    let psk: &str = reply["802-11-wireless-security"]["psk"]
+        .downcast_ref()
+        .unwrap();
+    assert_eq!(psk, "hunter2hunter2");
+    assert!(
+        fake.log()
+            .contains(&"RegisterAgent org.sysdeck.secrets 1".to_owned())
+    );
 }

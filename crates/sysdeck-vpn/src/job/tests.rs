@@ -111,7 +111,7 @@ async fn a_command_is_carried_out_and_its_result_reported() {
         .await
         .unwrap();
     assert_eq!(job.done().await, Ok(()));
-    assert_eq!(fake.log(), [format!("Activate {HOME} / /")]);
+    assert!(fake.log().contains(&format!("Activate {HOME} / /")));
 }
 
 #[tokio::test]
@@ -186,4 +186,79 @@ async fn the_job_ends_when_the_panel_is_gone() {
     let task = tokio::spawn(watch(nm, command_rx, Outbox::new(ID, tx), LONG));
     drop(commands);
     timeout(WAIT, task).await.expect("the job ends").unwrap();
+}
+
+mod agent {
+    use std::collections::HashMap;
+
+    use sysdeck_core::secrets;
+    use zbus::{ObjectPath, OwnedVariant, Proxy, Variant};
+
+    use super::*;
+
+    /// Asks the job's agent for the secrets of `vpn`, as NetworkManager does.
+    async fn ask(
+        fake: &Fake,
+        name: String,
+    ) -> tokio::task::JoinHandle<zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>> {
+        let caller = fake.bus.connect().await;
+        tokio::spawn(async move {
+            let proxy = Proxy::new(
+                &caller,
+                name,
+                secrets::PATH,
+                "org.freedesktop.NetworkManager.SecretAgent",
+            )
+            .await?;
+            let connection = HashMap::from([(
+                "connection".to_owned(),
+                HashMap::from([(
+                    "id".to_owned(),
+                    Variant::from("work".to_owned()).try_to_owned().unwrap(),
+                )]),
+            )]);
+            let path = ObjectPath::try_from(WORK).unwrap();
+            proxy
+                .call(
+                    "GetSecrets",
+                    &(connection, path, "vpn", vec!["password"], 1_u32),
+                )
+                .await
+        })
+    }
+
+    #[tokio::test]
+    async fn the_job_registers_the_agent_and_sends_what_networkmanager_asks_to_the_panel() {
+        let fake = Fake::start().await;
+        let (commands, command_rx) = mpsc::channel(8);
+        let (tx, mut updates) = mpsc::channel(32);
+        let connection = fake.bus.connect().await;
+        let name = connection.unique_name().unwrap().to_string();
+        let nm = NetworkManager::new(connection);
+        tokio::spawn(watch(nm, command_rx, Outbox::new(ID, tx), LONG));
+        let _keep = commands;
+        let call = ask(&fake, name).await;
+        let question = loop {
+            let update = timeout(WAIT, updates.recv())
+                .await
+                .expect("a message")
+                .unwrap();
+            if let Message::Ask(question) = *update.message.downcast::<Message>().unwrap() {
+                break question;
+            }
+        };
+        assert_eq!(question.fields, ["password"]);
+        question.answer(vec!["hunter2".into()]);
+        let reply = call.await.unwrap().unwrap();
+        let secrets =
+            HashMap::<String, String>::try_from(reply["vpn"]["secrets"].try_clone().unwrap())
+                .unwrap();
+        assert_eq!(secrets["password"], "hunter2");
+        assert!(
+            fake.log()
+                .contains(&"RegisterAgent org.sysdeck.secrets 1".to_owned()),
+            "{:?}",
+            fake.log()
+        );
+    }
 }

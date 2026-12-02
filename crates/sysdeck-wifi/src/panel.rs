@@ -1,24 +1,31 @@
 //! The WiFi panel's state and keys. Drawing is in [`crate::draw`].
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::VecDeque};
 
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_core::secrets::Question;
+use sysdeck_panel::{
+    Focus, IpForm, Job, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
+};
 use tokio::sync::mpsc;
 
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Interface, LinkState, Network, Snapshot},
+    model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
     prompt::Prompt,
     prompt_draw,
 };
 
+#[cfg(test)]
+use crate::model::LinkState;
+
 mod actions;
 mod editing;
+mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
@@ -50,6 +57,10 @@ pub struct WifiPanel {
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// What NetworkManager asks for, waiting its turn.
+    asking: VecDeque<Question>,
+    /// The question on screen and the box where it is answered.
+    pub(crate) secret: Option<(Question, SecretForm)>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -74,6 +85,8 @@ impl WifiPanel {
             prompt: None,
             editing: None,
             editor: None,
+            asking: VecDeque::new(),
+            secret: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -121,50 +134,6 @@ impl WifiPanel {
         match self.commands.try_send(command) {
             Ok(()) => self.pending += 1,
             Err(_) => self.notice = Some(t!("busy").into_owned()),
-        }
-    }
-
-    fn toggle_radio(&mut self) {
-        let Some(snapshot) = self.snapshot() else {
-            return;
-        };
-        if !snapshot.hardware_enabled {
-            self.notice = Some(t!("hardware_off").into_owned());
-            return;
-        }
-        let on = !snapshot.enabled;
-        self.send(Command::Radio { on });
-    }
-
-    fn scan(&mut self) {
-        let (Some(snapshot), Some(interface)) = (self.snapshot(), self.interface()) else {
-            return;
-        };
-        if !snapshot.enabled {
-            self.notice = Some(t!("turn_on_first").into_owned());
-            return;
-        }
-        let interface = interface.path.clone();
-        self.send(Command::Scan { interface });
-    }
-
-    fn disconnect(&mut self) {
-        let Some(interface) = self.interface() else {
-            return;
-        };
-        if matches!(
-            interface.state,
-            LinkState::Connected | LinkState::Connecting
-        ) {
-            let interface = interface.path.clone();
-            self.send(Command::Disconnect { interface });
-        }
-    }
-
-    fn finish(&mut self, result: Result<(), String>) {
-        self.pending = self.pending.saturating_sub(1);
-        if let Err(reason) = result {
-            self.notice = Some(reason);
         }
     }
 }
@@ -217,11 +186,19 @@ impl PanelView for WifiPanel {
     /// While the password is typed, or a network waits for a yes to be forgotten, every
     /// key is an answer.
     fn captures_text(&self) -> bool {
-        self.prompt.is_some() || self.forgetting.is_some() || self.editor.is_some()
+        self.secret.is_some()
+            || self.prompt.is_some()
+            || self.forgetting.is_some()
+            || self.editor.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        self.next_question();
+        if self.secret.is_some() {
+            self.answer_secret(code);
             return vec![];
         }
         if self.editor.is_some() {
@@ -262,16 +239,21 @@ impl PanelView for WifiPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
+            Message::Ask(question) => self.ask(question),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        self.next_question();
         draw::draw(self, frame, area);
         if let Some(form) = &self.editor {
             form.draw(frame, area);
         }
         if let Some(prompt) = &self.prompt {
             prompt_draw::draw(prompt, frame, area);
+        }
+        if let Some((_, form)) = &self.secret {
+            form.draw(frame, area);
         }
     }
 }
@@ -280,5 +262,7 @@ impl PanelView for WifiPanel {
 mod connect_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod secret_tests;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -87,6 +87,19 @@ impl Manager {
     }
 }
 
+/// Where secret agents are told about, which logs the agent that registers.
+struct AgentManager {
+    calls: Calls,
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.AgentManager")]
+impl AgentManager {
+    fn register_with_capabilities(&self, identifier: String, capabilities: u32) {
+        let line = format!("RegisterAgent {identifier} {capabilities}");
+        self.calls.lock().unwrap().push(line);
+    }
+}
+
 struct Device {
     kind: u32,
     name: &'static str,
@@ -236,6 +249,12 @@ impl Fake {
                 WLAN,
                 Wireless {
                     refuses,
+                    calls: calls.clone(),
+                },
+            )
+            .serve_at(
+                "/org/freedesktop/NetworkManager/AgentManager",
+                AgentManager {
                     calls: calls.clone(),
                 },
             )

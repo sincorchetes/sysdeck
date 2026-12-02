@@ -5,7 +5,11 @@
 
 use std::{collections::HashMap, num::NonZeroUsize};
 
-use sysdeck_core::netconf::IpConfig;
+use sysdeck_core::{
+    netconf::IpConfig,
+    secrets::{self, Question},
+};
+use tokio::sync::mpsc;
 use zbus::{
     Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, Variant, fdo,
     message::Type,
@@ -139,6 +143,12 @@ impl NetworkManager {
             }
         }
         networks
+    }
+
+    /// Starts answering for NetworkManager when a connection needs a password: each
+    /// request comes out of `questions`.
+    pub async fn serve_agent(&self, questions: mpsc::Sender<Question>) -> Result<(), String> {
+        secrets::serve(&self.connection, questions).await
     }
 
     /// Everything NetworkManager announces: access points appearing and going away, and
