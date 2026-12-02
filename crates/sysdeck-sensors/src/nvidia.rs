@@ -93,10 +93,24 @@ mod real {
 
     struct Library(Nvml);
 
+    /// Where distributions put the driver's library when the loader's own search does not find
+    /// it (NixOS keeps it out of the default path). Fixed places only: nothing comes from the
+    /// environment, so what is loaded cannot be chosen by whoever sets a variable.
+    const LIBRARIES: [&str; 4] = [
+        "/run/opengl-driver/lib/libnvidia-ml.so.1",
+        "/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1",
+        "/usr/lib64/libnvidia-ml.so.1",
+        "/usr/lib/libnvidia-ml.so.1",
+    ];
+
     pub fn open() -> Option<Arc<dyn Nvidia>> {
-        Nvml::init()
-            .ok()
-            .map(|nvml| Arc::new(Library(nvml)) as Arc<dyn Nvidia>)
+        let nvml = Nvml::init().ok().or_else(|| {
+            LIBRARIES
+                .iter()
+                .filter(|path| std::path::Path::new(path).exists())
+                .find_map(|path| Nvml::builder().lib_path(path.as_ref()).init().ok())
+        })?;
+        Some(Arc::new(Library(nvml)) as Arc<dyn Nvidia>)
     }
 
     impl Nvidia for Library {

@@ -6,7 +6,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Sparkline},
+    widgets::{Block, Borders, Paragraph, RenderDirection, Sparkline},
 };
 use rust_i18n::t;
 use sysdeck_panel::palette;
@@ -16,13 +16,34 @@ use crate::{
     panel::SensorsPanel,
 };
 
-/// How tall the graph is, at most, in rows of the terminal.
-const GRAPH_ROWS: u16 = 8;
+/// Cells of the bar that sits between the name of a sensor and its value.
+const BAR: usize = 12;
+
+/// A box with a muted border, as the blocks of a monitor have.
+fn framed(title: Option<String>) -> Block<'static> {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::new().fg(palette::muted()));
+    match title {
+        Some(title) => block.title(Span::styled(
+            format!(" {title} "),
+            Style::new()
+                .fg(palette::accent())
+                .add_modifier(Modifier::BOLD),
+        )),
+        None => block,
+    }
+}
 
 pub fn draw(panel: &mut SensorsPanel, frame: &mut Frame, area: Rect) {
     let [body, foot] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
     let [list, detail] =
         Layout::horizontal([Constraint::Percentage(48), Constraint::Percentage(52)]).areas(body);
+    let inner = framed(None).inner(list);
+    if panel.snapshot.is_some() && !panel.visible().is_empty() {
+        frame.render_widget(framed(None), list);
+    }
+    let list = inner;
     if panel.snapshot.is_none() {
         frame.render_widget(Paragraph::new(muted(&t!("loading"))), body);
     } else if panel.visible().is_empty() {
@@ -50,16 +71,17 @@ fn rows(panel: &SensorsPanel) -> (Vec<Line<'static>>, usize) {
                     .add_modifier(Modifier::BOLD),
             ));
         }
-        let line = Line::from(vec![
-            Span::styled(
-                format!("   {:<22}", fit(&sensor.label, 22)),
-                Style::new().fg(palette::text()),
-            ),
-            Span::styled(
-                format!("{:>9} {}", value(sensor), sensor.kind.unit()),
-                Style::new().fg(color(sensor)),
-            ),
-        ]);
+        let fraction = fraction(sensor, panel.history.summary(&sensor.id).map(|s| s.1));
+        let mut spans = vec![Span::styled(
+            format!("   {:<20} ", fit(&sensor.label, 20)),
+            Style::new().fg(palette::text()),
+        )];
+        spans.extend(bar(fraction, BAR, bar_color(sensor)));
+        spans.push(Span::styled(
+            format!(" {:>8} {}", value(sensor), sensor.kind.unit()),
+            Style::new().fg(color(sensor)),
+        ));
+        let line = Line::from(spans);
         if at == cursor {
             cursor_line = lines.len();
             lines.push(line.style(Style::new().bg(palette::surface())));
@@ -74,18 +96,20 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
     let Some(sensor) = panel.current() else {
         return;
     };
-    let mut lines = vec![
-        Line::styled(
-            format!(" {} \u{b7} {}", sensor.chip, sensor.label),
-            Style::new()
-                .fg(palette::accent())
-                .add_modifier(Modifier::BOLD),
-        ),
-        Line::styled(
-            format!(" {} {}", value(sensor), sensor.kind.unit()),
-            Style::new().fg(color(sensor)).add_modifier(Modifier::BOLD),
-        ),
-    ];
+    let block = framed(Some(format!("{} \u{b7} {}", sensor.chip, sensor.label)));
+    let area = {
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        inner
+    };
+    let fraction = fraction(sensor, panel.history.summary(&sensor.id).map(|s| s.1));
+    let mut gauge = vec![Span::styled(
+        format!(" {:>8} {}  ", value(sensor), sensor.kind.unit()),
+        Style::new().fg(color(sensor)).add_modifier(Modifier::BOLD),
+    )];
+    let width = usize::from(area.width).saturating_sub(16).max(4);
+    gauge.extend(bar(fraction, width, bar_color(sensor)));
+    let mut lines = vec![Line::from(gauge)];
     if let Some((low, high, average)) = panel.history.summary(&sensor.id) {
         let unit = sensor.kind.unit();
         lines.push(muted(&t!(
@@ -127,25 +151,58 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
     let [text, graph] =
         Layout::vertical([Constraint::Length(used), Constraint::Min(0)]).areas(area);
     frame.render_widget(Paragraph::new(lines), text);
-    let graph = Rect {
-        height: graph.height.min(GRAPH_ROWS),
-        ..graph
-    };
-    let (data, max) = scaled(
-        &panel.history.series(&sensor.id),
-        usize::from(graph.width.saturating_sub(2)),
-    );
+    let block = framed(Some(t!("history").into_owned()));
+    let inner = block.inner(graph);
+    frame.render_widget(block, graph);
+    let (mut data, max) = scaled(&panel.history.series(&sensor.id), usize::from(inner.width));
+    // Newest at the right edge, as a monitor draws it: the line grows from there to the left.
+    data.reverse();
     frame.render_widget(
         Sparkline::default()
             .data(&data)
             .max(max)
+            .direction(RenderDirection::RightToLeft)
             .style(Style::new().fg(palette::accent())),
-        Rect {
-            x: graph.x + 1,
-            width: graph.width.saturating_sub(2),
-            ..graph
-        },
+        inner,
     );
+}
+
+/// How far the reading is along its scale, from 0 to 1: the limit where the driver gives one,
+/// 100 for a load, or else the highest reading kept.
+fn fraction(sensor: &Sensor, highest: Option<f64>) -> f64 {
+    let scale = match sensor.kind {
+        Kind::Load => Some(100.0),
+        _ => sensor.critical.or(sensor.high),
+    };
+    let scale = scale.unwrap_or_else(|| highest.unwrap_or(sensor.value).max(sensor.value));
+    if scale <= 0.0 || !sensor.value.is_finite() {
+        return 0.0;
+    }
+    (sensor.value / scale).clamp(0.0, 1.0)
+}
+
+/// A bar of `width` cells, filled up to `fraction`.
+fn bar(fraction: f64, width: usize, fill: ratatui::style::Color) -> Vec<Span<'static>> {
+    let filled = ((fraction * width as f64).round() as usize).min(width);
+    vec![
+        Span::styled("\u{2588}".repeat(filled), Style::new().fg(fill)),
+        Span::styled(
+            "\u{2591}".repeat(width - filled),
+            Style::new().fg(palette::surface()),
+        ),
+    ]
+}
+
+/// Red past the critical limit, yellow past the high one, else green for what heats and works,
+/// the accent for the rest.
+fn bar_color(sensor: &Sensor) -> ratatui::style::Color {
+    match color(sensor) {
+        c if c == palette::text() => match sensor.kind {
+            Kind::Temperature | Kind::Power | Kind::Load => palette::good(),
+            _ => palette::accent(),
+        },
+        c => c,
+    }
 }
 
 /// The last `width` readings as the whole numbers a graph is drawn from, each a distance
