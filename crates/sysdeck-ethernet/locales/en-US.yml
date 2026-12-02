@@ -1,6 +1,6 @@
 _version: 1
 title: Ethernet
-help: " j/k: select · Enter: connect · e: edit · b: new bond · x: delete bond · d: disconnect · h: back"
+help: " j/k: select · Enter: connect · e: edit IP · o: settings · b: new bond · x: delete bond · d: disconnect · h: back"
 keys_ethernet: Ethernet
 key_select: Select an interface
 key_connect: Connect the interface (with its saved profile, or a new one that asks the network for an address)
@@ -55,3 +55,30 @@ key_delete_bond: Delete the bond under the cursor and the connections of its mem
 detail_bond: Bond
 bond_summary: "mode %{mode}, interfaces: %{members}"
 bond_member_of: "member of %{bond}"
+key_settings: Edit how the saved profile behaves (automatic connection, priority, metered, hardware address, MTU, speed and duplex, Wake-on-LAN)
+settings_title: "Settings of %{name}"
+settings_autoconnect: Connect automatically
+settings_priority: Priority
+settings_metered: Metered
+settings_mac: Hardware address
+settings_mtu: MTU (bytes)
+settings_link: Speed and duplex
+settings_wol: Wake-on-LAN
+settings_auto: automatic
+settings_negotiate: negotiate the best
+settings_full: full duplex
+settings_half: half duplex
+settings_mac_permanent: the hardware's own
+settings_mac_preserve: the one it has now
+settings_mac_random: random each time
+settings_mac_stable: random, the same for this network
+settings_wol_ignore: leave as it is
+settings_wol_off: off
+settings_wol_magic: magic packet
+settings_wol_any: any packet
+settings_confirm: "Save and connect again if it is in use? y: yes · other key: back"
+settings_bad_priority: "The priority is a number from -999 to 999."
+settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."
+settings_bad_mtu: "The MTU is a number from 68 to 65535, or empty for automatic."
+settings_bad_speed: "That speed cannot be forced."
+settings_not_wired: This is not a wired profile.

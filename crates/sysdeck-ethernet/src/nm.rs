@@ -10,10 +10,8 @@ use zbus::{
     message::Type,
 };
 
-use sysdeck_core::netconf::IpConfig;
-
 use crate::{
-    model::{Link, LinkKind, Member, Snapshot, arrange},
+    model::{Link, LinkKind, Snapshot, arrange},
     parse::{self, MAX_DEVICES, Properties},
 };
 
@@ -30,48 +28,6 @@ const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
 /// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
-
-/// What the user can ask NetworkManager to do. Paths are its own object paths.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Command {
-    /// Connects the interface with its saved profile, or with a new one (the default,
-    /// asking the network for an address) that NetworkManager saves.
-    Connect {
-        interface: String,
-        name: String,
-        profile: Option<String>,
-    },
-    /// Takes the interface down.
-    Disconnect { interface: String },
-    /// Reads the IPv4 settings of a profile, to edit them. The job answers with
-    /// [`crate::job::Message::Loaded`], not with a plain result.
-    Load { profile: String },
-    /// Makes a bond with these interfaces and brings it up (see `crate::bond`).
-    CreateBond {
-        name: String,
-        mode: String,
-        members: Vec<Member>,
-    },
-    /// Deletes a bond and the profiles that make interfaces members of it.
-    DeleteBond { name: String },
-    /// Saves IPv4 settings in the profile and, when `reapply` is set (the interface is
-    /// connected with it), connects the interface again so they apply now.
-    Save {
-        interface: String,
-        profile: String,
-        ip: Box<IpConfig>,
-        reapply: bool,
-    },
-}
-
-/// What a command that worked has to say.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reply {
-    /// It was done; there is nothing to show.
-    Done,
-    /// The IPv4 settings a [`Command::Load`] asked for.
-    Loaded(IpConfig),
-}
 
 /// Why the state could not be read, in terms the user can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,6 +124,19 @@ impl NetworkManager {
     pub async fn run(&self, command: &Command) -> Result<Reply, String> {
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
+            Command::LoadSettings { profile } => self
+                .load_settings(profile)
+                .await
+                .map(|s| Reply::Behavior(Box::new(s))),
+            Command::SaveSettings {
+                interface,
+                profile,
+                settings,
+                reapply,
+            } => self
+                .save_settings(interface, profile, settings, *reapply)
+                .await
+                .map(|()| Reply::Done),
             Command::CreateBond {
                 name,
                 mode,
@@ -257,11 +226,17 @@ pub fn describe(error: &zbus::Error) -> String {
 }
 
 mod arrange;
+mod behavior;
 mod bond;
+mod command;
 mod connect;
 mod edit;
 mod profiles;
 
+pub use command::{Command, Reply};
+
+#[cfg(test)]
+mod behavior_tests;
 #[cfg(test)]
 mod connect_tests;
 #[cfg(test)]

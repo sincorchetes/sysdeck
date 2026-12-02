@@ -2,7 +2,7 @@
 
 use std::net::Ipv4Addr;
 
-use sysdeck_core::netconf::{Cidr, Ipv4Settings, Ipv6Settings, Method};
+use sysdeck_core::netconf::{Cidr, IpConfig, Ipv4Settings, Ipv6Settings, Method};
 
 use super::*;
 use crate::fake::{ETH0, Fake, PROFILE};

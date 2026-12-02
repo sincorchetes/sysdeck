@@ -8,7 +8,7 @@ use super::*;
 fn explain(error: &SettingsError) -> String {
     match error {
         SettingsError::Bus(reason) => reason.clone(),
-        SettingsError::NotWifi => rust_i18n::t!("settings_not_wifi").into_owned(),
+        SettingsError::WrongKind => rust_i18n::t!("settings_not_wifi").into_owned(),
         SettingsError::Invalid(Invalid::Priority) => {
             rust_i18n::t!("settings_bad_priority").into_owned()
         }
