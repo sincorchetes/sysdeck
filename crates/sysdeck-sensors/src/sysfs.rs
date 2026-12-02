@@ -7,13 +7,19 @@
 //! left out, and the number of sensors is bounded.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
 
-use crate::model::{Kind, MAX_SENSORS, Sensor, Snapshot, clean};
+use std::sync::{Arc, OnceLock};
+
+use crate::{
+    gpu,
+    model::{Kind, MAX_SENSORS, Sensor, Snapshot, clean},
+    nvidia::{self, Nvidia},
+};
 
 /// The longest chip name or label taken.
 const MAX_NAME: usize = 40;
@@ -30,25 +36,50 @@ pub trait Source: Send + Sync + 'static {
 /// The `/sys` of this machine, or a tree laid out like it.
 pub struct Sysfs {
     root: PathBuf,
+    /// NVIDIA's proprietary driver, when it is loaded: it has nothing in `/sys` to read.
+    nvidia: OnceLock<Option<Arc<dyn Nvidia>>>,
 }
 
 impl Default for Sysfs {
     fn default() -> Self {
-        Self::at("/sys".into())
+        Self {
+            root: "/sys".into(),
+            nvidia: OnceLock::new(),
+        }
     }
 }
 
 impl Sysfs {
+    #[cfg(test)]
+    /// A tree laid out like `/sys`, with no NVIDIA driver.
     pub fn at(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            nvidia: OnceLock::from(None),
+        }
+    }
+
+    /// The same, with a reader of NVIDIA cards.
+    #[cfg(test)]
+    pub fn with_nvidia(root: PathBuf, nvidia: Arc<dyn Nvidia>) -> Self {
+        Self {
+            root,
+            nvidia: OnceLock::from(Some(nvidia)),
+        }
     }
 }
 
 impl Source for Sysfs {
     fn read(&self) -> Snapshot {
-        let mut sensors = hwmon(&self.root.join("class/hwmon"));
+        let gpus = gpu::detect(&self.root);
+        let owners = gpu::hwmon_owners(&self.root, &gpus);
+        let mut sensors = hwmon(&self.root.join("class/hwmon"), &owners);
         sensors.extend(frequencies(&self.root.join("devices/system/cpu")));
-        sensors.extend(graphics(&self.root.join("class/drm")));
+        sensors.extend(gpus.iter().flat_map(|g| gpu::sensors(&self.root, g)));
+        // NVML is opened the first time, on the job's own thread, and only if the driver is loaded.
+        if let Some(cards) = self.nvidia.get_or_init(|| nvidia::open(&self.root)) {
+            sensors.extend(nvidia::sensors(&cards.read()));
+        }
         sensors.truncate(MAX_SENSORS);
         Snapshot {
             sensors,
@@ -58,7 +89,7 @@ impl Source for Sysfs {
 }
 
 /// A number in a file, if it holds one.
-fn number(path: &Path) -> Option<i64> {
+pub(crate) fn number(path: &Path) -> Option<i64> {
     let mut text = String::new();
     File::open(path)
         .ok()?
@@ -68,7 +99,7 @@ fn number(path: &Path) -> Option<i64> {
     text.trim().parse().ok()
 }
 
-fn word(path: &Path) -> Option<String> {
+pub(crate) fn word(path: &Path) -> Option<String> {
     let mut text = String::new();
     File::open(path)
         .ok()?
@@ -109,14 +140,18 @@ const KINDS: [(&str, Kind, f64); 6] = [
     ("freq", Kind::Frequency, 1_000_000.0),
 ];
 
-fn hwmon(dir: &Path) -> Vec<Sensor> {
+fn hwmon(dir: &Path, owners: &HashMap<String, String>) -> Vec<Sensor> {
     let mut sensors = vec![];
     for chip_dir in numbered(dir, "hwmon") {
         let id = chip_dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let chip = word(&chip_dir.join("name")).unwrap_or_else(|| id.clone());
+        let chip = owners
+            .get(&id)
+            .cloned()
+            .or_else(|| word(&chip_dir.join("name")))
+            .unwrap_or_else(|| id.clone());
         let names: HashSet<String> = fs::read_dir(&chip_dir)
             .into_iter()
             .flatten()
@@ -181,26 +216,6 @@ fn frequencies(cpu: &Path) -> Vec<Sensor> {
                 label: name,
                 kind: Kind::Frequency,
                 value: kilohertz as f64 / 1000.0,
-                high: None,
-                critical: None,
-            })
-        })
-        .collect()
-}
-
-/// How busy each graphics card is, for the drivers that say (amdgpu).
-fn graphics(drm: &Path) -> Vec<Sensor> {
-    numbered(drm, "card")
-        .into_iter()
-        .filter_map(|dir| {
-            let busy = number(&dir.join("device/gpu_busy_percent"))?;
-            let name = dir.file_name()?.to_string_lossy().into_owned();
-            Some(Sensor {
-                id: format!("gpu/{name}"),
-                chip: "gpu".into(),
-                label: format!("{name} busy"),
-                kind: Kind::Load,
-                value: busy.clamp(0, 100) as f64,
                 high: None,
                 critical: None,
             })

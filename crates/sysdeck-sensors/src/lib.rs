@@ -8,11 +8,15 @@
 use sysdeck_panel::PanelView;
 
 mod draw;
+mod gpu;
 mod history;
 mod job;
 mod model;
+mod nvidia;
 mod panel;
 mod sysfs;
+#[cfg(test)]
+mod tree;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
