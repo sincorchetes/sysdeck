@@ -1,15 +1,14 @@
 //! The profile of a network that logs in, on its own and against the fake NetworkManager.
 
+use sysdeck_core::eap::{Eap, Method, Password};
+
 use super::{enterprise::sections, security::Section, *};
-use crate::{
-    eap::{Eap, Inner, Method},
-    fake::{Fake, HOME_WEAK, WLAN},
-};
+use crate::fake::{Fake, HOME_WEAK, WLAN};
 
 fn peap() -> Eap {
     let mut eap = Eap::new(Method::Peap);
     eap.identity = "ana".into();
-    eap.password = Secret::login("hunter2");
+    eap.password = Password::new("hunter2");
     eap
 }
 
@@ -18,7 +17,7 @@ fn tls() -> Eap {
     eap.identity = "ana".into();
     eap.client_certificate = "/etc/ana.pem".into();
     eap.private_key = "/etc/ana.key".into();
-    eap.key_password = Secret::login("unlock");
+    eap.key_password = Password::new("unlock");
     eap.ca_certificate = "/etc/ca.pem".into();
     eap
 }
@@ -29,60 +28,6 @@ fn named<'a>(list: &'a [(&'static str, Section)], name: &str) -> &'a Section {
 
 fn text<'a>(section: &'a Section, key: &str) -> &'a str {
     (&section[key]).try_into().unwrap()
-}
-
-fn flag(section: &Section, key: &str) -> bool {
-    (&section[key]).try_into().unwrap()
-}
-
-fn path_of(section: &Section, key: &str) -> String {
-    let array: zbus::Array = section[key].downcast_ref().unwrap();
-    let bytes: Vec<u8> = array.iter().map(|b| b.downcast_ref().unwrap()).collect();
-    assert_eq!(bytes.last(), Some(&0), "a file is a URI ending in NUL");
-    String::from_utf8(bytes[..bytes.len() - 1].to_vec()).unwrap()
-}
-
-#[test]
-fn a_peap_login_names_the_method_the_inner_one_and_keeps_the_password_in_the_profile() {
-    let list = sections(Security::Enterprise, &peap()).unwrap();
-    assert_eq!(
-        text(named(&list, "802-11-wireless-security"), "key-mgmt"),
-        "wpa-eap"
-    );
-    let login = named(&list, "802-1x");
-    let eap: zbus::Array = login["eap"].downcast_ref().unwrap();
-    assert_eq!(eap.len(), 1);
-    assert_eq!(text(login, "identity"), "ana");
-    assert_eq!(text(login, "phase2-auth"), Inner::MsChapV2.nm_name());
-    assert_eq!(text(login, "password"), "hunter2");
-    let flags: u32 = (&login["password-flags"]).try_into().unwrap();
-    assert_eq!(flags, 0);
-}
-
-#[test]
-fn without_a_ca_file_the_system_certificates_are_used_and_never_none_at_all() {
-    let list = sections(Security::Enterprise, &peap()).unwrap();
-    let login = named(&list, "802-1x");
-    assert!(flag(login, "system-ca-certs"));
-    assert!(!login.contains_key("ca-cert"));
-    let mut with_ca = peap();
-    with_ca.ca_certificate = "/etc/ca.pem".into();
-    with_ca.domain_suffix = "corp.example.org".into();
-    let list = sections(Security::Enterprise, &with_ca).unwrap();
-    let login = named(&list, "802-1x");
-    assert_eq!(path_of(login, "ca-cert"), "file:///etc/ca.pem");
-    assert!(!login.contains_key("system-ca-certs"));
-    assert_eq!(text(login, "domain-suffix-match"), "corp.example.org");
-}
-
-#[test]
-fn a_certificate_login_points_at_the_files_and_has_no_password() {
-    let list = sections(Security::Enterprise, &tls()).unwrap();
-    let login = named(&list, "802-1x");
-    assert_eq!(path_of(login, "client-cert"), "file:///etc/ana.pem");
-    assert_eq!(path_of(login, "private-key"), "file:///etc/ana.key");
-    assert_eq!(text(login, "private-key-password"), "unlock");
-    assert!(!login.contains_key("password") && !login.contains_key("phase2-auth"));
 }
 
 #[test]
@@ -155,4 +100,14 @@ async fn an_invalid_login_or_a_path_outside_networkmanager_sends_nothing() {
     let outside = Target::AccessPoint("/org/bluez/hci0".into());
     assert!(run(&fake, join(outside, peap())).await.is_err());
     assert!(fake.log().is_empty());
+}
+
+#[test]
+fn a_login_makes_the_two_sections_with_wpa_eap_and_the_login() {
+    let list = sections(Security::Enterprise, &peap()).unwrap();
+    assert_eq!(
+        text(named(&list, "802-11-wireless-security"), "key-mgmt"),
+        "wpa-eap"
+    );
+    assert_eq!(text(named(&list, "802-1x"), "identity"), "ana");
 }

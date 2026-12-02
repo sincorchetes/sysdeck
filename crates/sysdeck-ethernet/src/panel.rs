@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID,
     bond_form::BondForm,
-    bond_form_draw, draw,
+    draw,
     job::{self, Message},
     model::{Link, LinkKind, LinkState, Snapshot},
     nm::{Command, Failure},
@@ -42,6 +42,8 @@ pub struct EthernetPanel {
     pub(crate) notice: Option<String>,
     /// The interface whose settings were asked for and have not arrived yet.
     editing: Option<Target>,
+    /// The login (802.1X) of the profile of an interface, being typed.
+    login: Option<Login>,
     /// How the saved profile of an interface behaves, being edited.
     behavior: behavior::Adjusting,
     /// The form where the IPv4 settings are edited.
@@ -70,6 +72,7 @@ impl EthernetPanel {
             selected: None,
             pending: 0,
             notice: None,
+            login: None,
             behavior: behavior::Adjusting::default(),
             editing: None,
             editor: None,
@@ -204,6 +207,7 @@ impl PanelView for EthernetPanel {
     fn captures_text(&self) -> bool {
         self.editor.is_some()
             || self.behavior.form.is_some()
+            || self.login.is_some()
             || self.bond_form.is_some()
             || self.deleting.is_some()
     }
@@ -212,22 +216,13 @@ impl PanelView for EthernetPanel {
         if focus != Focus::Work {
             return vec![];
         }
-        if self.bond_form.is_some() {
-            self.answer_bond_form(code);
-            return vec![];
-        }
         if let Some(name) = self.deleting.take() {
             if code == KeyCode::Char('y') {
                 self.delete_bond(name);
             }
             return vec![];
         }
-        if self.behavior.form.is_some() {
-            self.answer_behavior(code);
-            return vec![];
-        }
-        if self.editor.is_some() {
-            self.answer_editor(code);
+        if self.answer_open_form(code) {
             return vec![];
         }
         self.notice = None;
@@ -238,6 +233,7 @@ impl PanelView for EthernetPanel {
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('o') => self.adjust(),
+            KeyCode::Char('L') => self.ask_for_login(),
             KeyCode::Char('b') => self.new_bond(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
@@ -260,22 +256,17 @@ impl PanelView for EthernetPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
-        if let Some(form) = &self.bond_form {
-            bond_form_draw::draw(form, frame, area);
-        }
-        if let Some(form) = &self.behavior.form {
-            form.draw(frame, area);
-        }
-        if let Some(editor) = &self.editor {
-            editor.draw(frame, area);
-        }
+        self.draw_forms(frame, area);
     }
 }
 
 mod behavior;
 mod bonds;
 mod editing;
+mod forms;
 mod keys;
+mod login;
+use login::Login;
 
 #[cfg(test)]
 mod behavior_tests;
@@ -283,5 +274,7 @@ mod behavior_tests;
 mod bond_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod login_tests;
 #[cfg(test)]
 pub(crate) mod tests;

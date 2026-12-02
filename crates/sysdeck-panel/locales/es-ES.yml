@@ -46,3 +46,21 @@ line_hint: "Enter: aceptar · Esc: cancelar"
 option_on: "sí"
 option_off: "no"
 option_hint: "Tab: siguiente · ←/→/Espacio: elegir · Enter: guardar · Esc: cancelar"
+login_field_method: Método
+login_field_inner: Método interno
+login_field_identity: Identidad
+login_field_anonymous: Identidad anónima
+login_field_password: Contraseña
+login_field_ca: Certificado de la CA
+login_field_domain: Dominio del servidor
+login_field_client: Certificado de cliente
+login_field_key: Clave privada
+login_field_key_password: Contraseña de la clave
+login_system_ca: (los certificados que el sistema ya confía)
+login_optional: (opcional)
+login_hint: "Tab: siguiente · ←/→: elegir · Enter: unirse · Esc: cancelar"
+login_bad_identity: Hace falta la identidad (hasta 256 caracteres).
+login_bad_text: Ese texto es demasiado largo o tiene caracteres de control.
+login_bad_password: Hace falta una contraseña.
+login_bad_inner: Ese método interno no va con este método.
+login_bad_path: Un certificado o clave es una ruta absoluta a un fichero, sin "..".

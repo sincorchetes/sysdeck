@@ -1,12 +1,9 @@
 //! What the panel can ask NetworkManager to do, and what comes back.
 
-use sysdeck_core::{netconf::IpConfig, wifi_settings::WifiSettings};
+use sysdeck_core::{eap::Eap, netconf::IpConfig, wifi_settings::WifiSettings};
 
 use super::Target;
-use crate::{
-    eap::Eap,
-    model::{HotspotBand, Secret, Security},
-};
+use crate::model::{HotspotBand, Secret, Security};
 
 /// What the user can ask NetworkManager to do. Paths are its own object paths.
 #[derive(Debug, Clone, PartialEq, Eq)]

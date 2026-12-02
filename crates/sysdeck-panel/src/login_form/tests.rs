@@ -1,12 +1,7 @@
 use super::*;
 
-fn form(security: Security) -> LoginForm {
-    LoginForm::new(
-        "corp".into(),
-        "/i".into(),
-        Target::AccessPoint("/ap/1".into()),
-        security,
-    )
+fn form(certificate_only: bool) -> LoginForm {
+    LoginForm::new("corp".into(), certificate_only)
 }
 
 fn type_in(form: &mut LoginForm, text: &str) {
@@ -32,7 +27,7 @@ fn fill(form: &mut LoginForm, field: Field, text: &str) {
 
 #[test]
 fn it_starts_on_peap_with_mschapv2_and_the_cursor_on_the_identity() {
-    let form = form(Security::Enterprise);
+    let form = form(false);
     assert_eq!(
         (form.method, form.inner),
         (Method::Peap, Some(Inner::MsChapV2))
@@ -42,7 +37,7 @@ fn it_starts_on_peap_with_mschapv2_and_the_cursor_on_the_identity() {
 
 #[test]
 fn the_rows_follow_the_method() {
-    let mut form = form(Security::Enterprise);
+    let mut form = form(false);
     assert_eq!(
         form.fields(),
         [
@@ -70,7 +65,7 @@ fn the_rows_follow_the_method() {
 
 #[test]
 fn the_inner_method_is_chosen_among_the_ones_the_method_carries() {
-    let mut form = form(Security::Enterprise);
+    let mut form = form(false);
     go_to(&mut form, Field::Inner);
     form.handle_key(KeyCode::Right);
     assert_eq!(form.inner, Some(Inner::Gtc));
@@ -84,7 +79,7 @@ fn the_inner_method_is_chosen_among_the_ones_the_method_carries() {
 
 #[test]
 fn the_192_bit_suite_only_offers_certificates() {
-    let mut form = form(Security::Wpa3Enterprise);
+    let mut form = form(true);
     assert_eq!(form.method, Method::Tls);
     go_to(&mut form, Field::Method);
     form.handle_key(KeyCode::Right);
@@ -93,7 +88,7 @@ fn the_192_bit_suite_only_offers_certificates() {
 
 #[test]
 fn text_is_bounded_clean_and_edited_with_backspace() {
-    let mut form = form(Security::Enterprise);
+    let mut form = form(false);
     type_in(&mut form, "ana\u{1b}");
     assert_eq!(form.identity, "ana");
     form.handle_key(KeyCode::Backspace);
@@ -104,22 +99,13 @@ fn text_is_bounded_clean_and_edited_with_backspace() {
 
 #[test]
 fn enter_with_a_good_login_sends_it_and_forgets_the_passwords() {
-    let mut form = form(Security::Enterprise);
+    let mut form = form(false);
     fill(&mut form, Field::Identity, "ana");
     fill(&mut form, Field::Password, "hunter2");
     fill(&mut form, Field::Domain, "corp.example.org");
-    let Outcome::Submit(Command::JoinEnterprise {
-        interface,
-        target,
-        security,
-        login,
-    }) = form.handle_key(KeyCode::Enter)
-    else {
-        panic!("expected a join");
+    let Outcome::Submit(login) = form.handle_key(KeyCode::Enter) else {
+        panic!("expected a login");
     };
-    assert_eq!(interface, "/i");
-    assert_eq!(target, Target::AccessPoint("/ap/1".into()));
-    assert_eq!(security, Security::Enterprise);
     assert_eq!(login.identity, "ana");
     assert_eq!(login.password.unwrap().expose(), "hunter2");
     assert_eq!(login.domain_suffix, "corp.example.org");
@@ -128,14 +114,13 @@ fn enter_with_a_good_login_sends_it_and_forgets_the_passwords() {
 
 #[test]
 fn a_certificate_login_sends_its_files() {
-    let mut form = form(Security::Wpa3Enterprise);
+    let mut form = form(true);
     fill(&mut form, Field::Identity, "ana");
     fill(&mut form, Field::ClientCertificate, "/etc/ana.pem");
     fill(&mut form, Field::PrivateKey, "/etc/ana.key");
     fill(&mut form, Field::KeyPassword, "unlock");
-    let Outcome::Submit(Command::JoinEnterprise { login, .. }) = form.handle_key(KeyCode::Enter)
-    else {
-        panic!("expected a join");
+    let Outcome::Submit(login) = form.handle_key(KeyCode::Enter) else {
+        panic!("expected a login");
     };
     assert_eq!(login.client_certificate, "/etc/ana.pem");
     assert_eq!(login.private_key, "/etc/ana.key");
@@ -144,7 +129,7 @@ fn a_certificate_login_sends_its_files() {
 
 #[test]
 fn what_is_wrong_is_said_and_the_cursor_goes_to_it() {
-    let mut form = form(Security::Enterprise);
+    let mut form = form(false);
     assert_eq!(form.handle_key(KeyCode::Enter), Outcome::Open);
     assert_eq!(form.refusal, Some(Invalid::Identity));
     fill(&mut form, Field::Identity, "ana");
@@ -166,25 +151,5 @@ fn what_is_wrong_is_said_and_the_cursor_goes_to_it() {
 
 #[test]
 fn escape_gives_up() {
-    assert_eq!(
-        form(Security::Enterprise).handle_key(KeyCode::Esc),
-        Outcome::Cancelled
-    );
-}
-
-#[test]
-fn a_hidden_network_is_joined_by_its_name() {
-    let mut form = LoginForm::new(
-        "secret".into(),
-        "/i".into(),
-        Target::Hidden("secret".into()),
-        Security::Enterprise,
-    );
-    fill(&mut form, Field::Identity, "ana");
-    fill(&mut form, Field::Password, "x");
-    let Outcome::Submit(Command::JoinEnterprise { target, .. }) = form.handle_key(KeyCode::Enter)
-    else {
-        panic!("expected a join");
-    };
-    assert_eq!(target, Target::Hidden("secret".into()));
+    assert_eq!(form(false).handle_key(KeyCode::Esc), Outcome::Cancelled);
 }

@@ -1,6 +1,6 @@
 _version: 1
 title: Ethernet
-help: " j/k: elegir · Enter: conectar · e: editar IP · o: ajustes · b: nuevo bond · x: borrar bond · d: desconectar · h: volver"
+help: " j/k: elegir · Enter: conectar · e: editar IP · o: ajustes · L: acceso · b: nuevo bond · x: borrar bond · d: desconectar · h: volver"
 keys_ethernet: Ethernet
 key_select: Elegir una interfaz
 key_connect: Conectar la interfaz (con su perfil guardado, o uno nuevo que pide dirección a la red)
@@ -82,3 +82,6 @@ settings_bad_address: "Una dirección son seis pares de dígitos hexadecimales, 
 settings_bad_mtu: "La MTU es un número de 68 a 65535, o vacío para automática."
 settings_bad_speed: "Esa velocidad no se puede forzar."
 settings_not_wired: Este no es un perfil cableado.
+key_login: "Hacer que el perfil se identifique (802.1X: usuario y contraseña, o certificados), como piden las redes que comprueban quién se conecta"
+login_title: "Acceso de %{name}"
+eap_invalid: Ese acceso no es válido.
