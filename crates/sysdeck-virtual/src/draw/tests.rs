@@ -117,3 +117,16 @@ fn names_are_cut_to_their_column() {
     let mut panel = ready(vec![long], vec![]);
     assert!(screen(&mut panel, 120, 12).contains('\u{2026}'));
 }
+
+#[test]
+fn a_pppoe_connection_shows_what_it_goes_over_and_who_it_logs_in_as() {
+    let mut pppoe = link("Movistar", Kind::Pppoe, LinkState::Connected);
+    pppoe.parent = Some("eth0".into());
+    pppoe.user = "ana@isp".into();
+    let mut panel = ready(vec![pppoe], vec![]);
+    let text = screen(&mut panel, 120, 12);
+    assert!(
+        text.contains("PPPoE") && text.contains("eth0 \u{b7} ana@isp"),
+        "{text}"
+    );
+}

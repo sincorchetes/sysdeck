@@ -119,6 +119,7 @@ fn kind(kind: Kind) -> String {
     match kind {
         Kind::Bridge => t!("kind_bridge").into_owned(),
         Kind::Vlan => t!("kind_vlan").into_owned(),
+        Kind::Pppoe => t!("kind_pppoe").into_owned(),
     }
 }
 
@@ -138,6 +139,12 @@ fn made_of(link: &Link) -> String {
         Kind::Bridge => t!("made_bridge", members = link.members.join(", ")).into_owned(),
         Kind::Vlan => match (&link.parent, link.vlan_id) {
             (Some(parent), Some(id)) => t!("made_vlan", parent = parent, id = id).into_owned(),
+            _ => "-".to_owned(),
+        },
+        Kind::Pppoe => match (&link.parent, link.user.is_empty()) {
+            (Some(parent), false) => {
+                t!("made_pppoe", parent = parent, user = link.user).into_owned()
+            }
             _ => "-".to_owned(),
         },
     }

@@ -6,8 +6,8 @@ use std::{collections::HashMap, sync::Mutex};
 use zbus::{OwnedObjectPath, OwnedVariant, Variant, interface};
 
 use super::{
-    ADDED, BRIDGE_PROFILE, Calls, ETHERNET_PROFILE, MEMBER_PROFILE, MEMBER9_PROFILE, SAVED_PROFILE,
-    VLAN_PROFILE, path,
+    ADDED, BRIDGE_PROFILE, Calls, ETHERNET_PROFILE, MEMBER_PROFILE, MEMBER9_PROFILE, PPPOE_PROFILE,
+    SAVED_PROFILE, VLAN_PROFILE, path,
 };
 
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
@@ -52,6 +52,7 @@ impl FakeSettings {
             MEMBER_PROFILE,
             SAVED_PROFILE,
             MEMBER9_PROFILE,
+            PPPOE_PROFILE,
         ]
         .iter()
         .map(|p| path(p))
@@ -73,12 +74,22 @@ impl FakeSettings {
         if id.contains("boom") {
             return Err(zbus::fdo::Error::Failed("boom".into()));
         }
-        let line = format!(
-            "AddConnection {} {id} master={} parent={}",
-            text("connection", "type"),
-            text("connection", "master"),
-            text("vlan", "parent"),
-        );
+        let line = if text("connection", "type") == "pppoe" {
+            format!(
+                "AddConnection pppoe {id} parent={} user={} password={} service={}",
+                text("pppoe", "parent"),
+                text("pppoe", "username"),
+                text("pppoe", "password"),
+                text("pppoe", "service"),
+            )
+        } else {
+            format!(
+                "AddConnection {} {id} master={} parent={}",
+                text("connection", "type"),
+                text("connection", "master"),
+                text("vlan", "parent"),
+            )
+        };
         self.calls.lock().unwrap().push(line);
         Ok(path(ADDED))
     }

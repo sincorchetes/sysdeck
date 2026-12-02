@@ -1,6 +1,6 @@
 _version: 1
 title: Virtuales
-help: " j/k: elegir · Enter: conectar · n: nuevo bridge · v: nueva VLAN · e: editar IP · x: borrar · d: desconectar · h: volver"
+help: " j/k: elegir · Enter: conectar · n: nuevo bridge · v: nueva VLAN · p: nueva PPPoE · e: editar IP · x: borrar · d: desconectar · h: volver"
 keys_virtual: Interfaces virtuales
 key_select: Elegir una interfaz
 key_connect: Conectar la interfaz con su perfil guardado
@@ -57,3 +57,18 @@ vlan_name: Nombre
 vlan_auto: "automático (interfaz.id)"
 make_confirm_bridge: "¿Hacer %{name} y levantarlo? Sus interfaces dejan su propia conexión. y: sí · otra tecla: volver"
 make_confirm_vlan: "¿Hacer %{name} y levantarla? y: sí · otra tecla: volver"
+kind_pppoe: PPPoE
+made_pppoe: "%{parent} · %{user}"
+make_bad_label: Un nombre tiene de 1 a 32 caracteres, sin caracteres de control.
+make_no_user: Una conexión PPPoE necesita un usuario.
+make_bad_text: Un usuario, contraseña o servicio tiene como mucho 64 caracteres, sin caracteres de control.
+pppoe_title: Nueva conexión PPPoE
+pppoe_name: Nombre
+pppoe_on: Sobre
+pppoe_user: Usuario
+pppoe_password: Contraseña
+pppoe_service: Servicio
+pppoe_any: cualquiera
+pppoe_none: ninguna
+make_confirm_pppoe: "¿Hacer %{name} y conectarla? y: sí · otra tecla: volver"
+key_pppoe: Hacer una conexión PPPoE sobre una interfaz cableada (ADSL, fibra de algunos operadores)

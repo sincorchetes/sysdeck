@@ -7,7 +7,7 @@ use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 use super::VirtualPanel;
 use crate::{
     make::{self, MAX_NAME, Refusal},
-    model::{Base, Member},
+    model::{Base, Member, Secret},
     nm::{Command, create_refusal},
 };
 
@@ -23,6 +23,12 @@ pub(crate) enum Maker {
         form: OptionForm,
         parents: Vec<Member>,
     },
+    /// A PPPoE connection: rows are its name, the interface it goes over (one of `wired`), the
+    /// user, the password and the service.
+    Pppoe {
+        form: OptionForm,
+        wired: Vec<Member>,
+    },
 }
 
 const NAME: usize = 0;
@@ -31,11 +37,21 @@ const FIRST_MEMBER: usize = 2;
 const PARENT: usize = 0;
 const ID: usize = 1;
 const VLAN_NAME: usize = 2;
+const PPPOE_NAME: usize = 0;
+const PPPOE_ON: usize = 1;
+const USER: usize = 2;
+const PASSWORD: usize = 3;
+const SERVICE: usize = 4;
 /// Longest id typed: 4094 has four digits.
 const MAX_ID_DIGITS: usize = 4;
 
 fn name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')
+}
+
+/// Anything printable: a connection's name, a user, a service.
+fn label_char(c: char) -> bool {
+    !c.is_control()
 }
 
 fn digit(c: char) -> bool {
@@ -45,13 +61,13 @@ fn digit(c: char) -> bool {
 impl Maker {
     pub(crate) fn form(&self) -> &OptionForm {
         match self {
-            Self::Bridge { form, .. } | Self::Vlan { form, .. } => form,
+            Self::Bridge { form, .. } | Self::Vlan { form, .. } | Self::Pppoe { form, .. } => form,
         }
     }
 
     fn form_mut(&mut self) -> &mut OptionForm {
         match self {
-            Self::Bridge { form, .. } | Self::Vlan { form, .. } => form,
+            Self::Bridge { form, .. } | Self::Vlan { form, .. } | Self::Pppoe { form, .. } => form,
         }
     }
 
@@ -72,6 +88,29 @@ impl Maker {
                     name,
                     stp: form.toggled(STP),
                     members,
+                })
+            }
+            Self::Pppoe { form, wired } => {
+                let parent = wired
+                    .get(form.chosen(PPPOE_ON))
+                    .cloned()
+                    .ok_or((PPPOE_ON, t!("no_free_interfaces").into_owned()))?;
+                let (name, user) = (form.typed(PPPOE_NAME), form.typed(USER));
+                let (password, service) = (form.typed(PASSWORD), form.typed(SERVICE));
+                make::check_pppoe(name, user, password, service, taken).map_err(|r| {
+                    let row = match r {
+                        Refusal::NoUser => USER,
+                        Refusal::BadText => PASSWORD,
+                        _ => PPPOE_NAME,
+                    };
+                    (row, create_refusal(r))
+                })?;
+                Ok(Command::CreatePppoe {
+                    name: name.to_owned(),
+                    parent,
+                    user: user.to_owned(),
+                    password: Some(password).filter(|p| !p.is_empty()).map(Secret::new),
+                    service: service.to_owned(),
                 })
             }
             Self::Vlan { form, parents } => {
@@ -100,6 +139,7 @@ impl Maker {
         match command {
             Command::CreateBridge { name, .. } => t!("make_confirm_bridge", name = name),
             Command::CreateVlan { name, .. } => t!("make_confirm_vlan", name = name),
+            Command::CreatePppoe { name, .. } => t!("make_confirm_pppoe", name = name),
             _ => return String::new(),
         }
         .into_owned()
@@ -153,6 +193,34 @@ impl VirtualPanel {
         self.maker = Some(Maker::Bridge { form, wired });
     }
 
+    /// Opens the form to make a PPPoE connection over one of the wired interfaces. A
+    /// connection that logs in is made over an interface that is not in a bridge or bond.
+    pub(super) fn new_pppoe(&mut self) {
+        let wired = self.candidates(|c| c.base == Base::Wired && !c.taken);
+        if wired.is_empty() {
+            self.notice = Some(t!("no_free_interfaces").into_owned());
+            return;
+        }
+        let rows = vec![
+            OptionRow::text(t!("pppoe_name"), "", label_char, make::MAX_LABEL, ""),
+            OptionRow::choice(
+                t!("pppoe_on"),
+                wired.iter().map(|m| m.name.clone()).collect(),
+                0,
+            ),
+            OptionRow::text(t!("pppoe_user"), "", label_char, make::MAX_TEXT, ""),
+            OptionRow::secret(t!("pppoe_password"), make::MAX_TEXT, t!("pppoe_none")),
+            OptionRow::text(
+                t!("pppoe_service"),
+                "",
+                label_char,
+                make::MAX_TEXT,
+                t!("pppoe_any"),
+            ),
+        ];
+        let form = OptionForm::new(t!("pppoe_title"), rows);
+        self.maker = Some(Maker::Pppoe { form, wired });
+    }
     /// Opens the form to make a VLAN on one of the interfaces that are free.
     pub(super) fn new_vlan(&mut self) {
         let parents = self.candidates(|c| !c.taken);

@@ -19,6 +19,12 @@ pub enum Refusal {
     NoMembers,
     TooManyMembers,
     BadId,
+    /// A name of a connection is empty, too long or has control characters.
+    BadLabel,
+    /// A user name is empty.
+    NoUser,
+    /// A user, password or service is too long or has control characters.
+    BadText,
 }
 
 /// Whether `name` can be the name of an interface: letters, digits, `_`, `-` and `.`, up
@@ -61,6 +67,38 @@ pub fn check_vlan(name: &str, id: u32, taken: &[String]) -> Result<(), Refusal> 
     } else {
         Err(Refusal::BadId)
     }
+}
+
+/// Longest name of a connection, and longest user, password or service.
+pub const MAX_LABEL: usize = 32;
+pub const MAX_TEXT: usize = 64;
+
+fn plain(text: &str, longest: usize) -> bool {
+    text.chars().count() <= longest && !text.chars().any(char::is_control)
+}
+
+/// Checks a PPPoE connection: its name (which is not the name of an interface), who it logs
+/// in as and the rest of what it says. `taken` are the names of connections in use.
+pub fn check_pppoe(
+    name: &str,
+    user: &str,
+    password: &str,
+    service: &str,
+    taken: &[String],
+) -> Result<(), Refusal> {
+    if name.is_empty() || !plain(name, MAX_LABEL) {
+        return Err(Refusal::BadLabel);
+    }
+    if taken.iter().any(|used| used == name) {
+        return Err(Refusal::NameTaken);
+    }
+    if user.is_empty() {
+        return Err(Refusal::NoUser);
+    }
+    if ![user, password, service].iter().all(|t| plain(t, MAX_TEXT)) {
+        return Err(Refusal::BadText);
+    }
+    Ok(())
 }
 
 /// The name a VLAN gets when none is chosen: the interface it is on and its id.

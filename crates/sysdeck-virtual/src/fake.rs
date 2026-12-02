@@ -8,9 +8,11 @@ use std::sync::{Arc, Mutex};
 use sysdeck_testutil::PrivateBus;
 use zbus::{Connection, ObjectPath, OwnedObjectPath, interface, object_server::SignalEmitter};
 
+mod devices;
 mod ip;
 mod profiles;
 
+use devices::{Bridge, PppConnection, Vlan};
 use ip::Ip4Config;
 use profiles::{FakeProfile, FakeSettings, Settings, number, settings, text};
 
@@ -20,6 +22,8 @@ pub const ETH1: &str = "/org/freedesktop/NetworkManager/Devices/2";
 pub const BR0: &str = "/org/freedesktop/NetworkManager/Devices/3";
 pub const VLAN10: &str = "/org/freedesktop/NetworkManager/Devices/4";
 pub const WLAN: &str = "/org/freedesktop/NetworkManager/Devices/5";
+pub const PPP0: &str = "/org/freedesktop/NetworkManager/Devices/6";
+const PPP_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 const IP4: &str = "/org/freedesktop/NetworkManager/IP4Config/1";
 pub const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
 pub const ETHERNET_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
@@ -28,6 +32,7 @@ pub const VLAN_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/3";
 pub const MEMBER_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/4";
 pub const SAVED_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/5";
 pub const MEMBER9_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/6";
+pub const PPPOE_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/7";
 /// What `AddConnection` answers with.
 pub const ADDED: &str = "/org/freedesktop/NetworkManager/Settings/9";
 
@@ -45,7 +50,7 @@ struct Manager {
 #[interface(name = "org.freedesktop.NetworkManager")]
 impl Manager {
     fn get_devices(&self) -> Vec<OwnedObjectPath> {
-        [WLAN, VLAN10, BR0, ETH1, ETH0]
+        [PPP0, WLAN, VLAN10, BR0, ETH1, ETH0]
             .iter()
             .map(|p| path(p))
             .collect()
@@ -89,7 +94,11 @@ impl Device {
 
     #[zbus(property)]
     fn ip4_config(&self) -> OwnedObjectPath {
-        path(if self.name == "br0" { IP4 } else { "/" })
+        path(if matches!(self.name, "br0" | "ppp0") {
+            IP4
+        } else {
+            "/"
+        })
     }
 
     #[zbus(property)]
@@ -97,48 +106,16 @@ impl Device {
         path("/")
     }
 
+    #[zbus(property)]
+    fn active_connection(&self) -> OwnedObjectPath {
+        path(if self.name == "ppp0" { PPP_ACTIVE } else { "/" })
+    }
+
     async fn disconnect(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         let line = format!("Disconnect {}", self.name);
         self.calls.lock().unwrap().push(line);
         self.state = 30;
         let _ = self.state_changed(&emitter).await;
-    }
-}
-
-/// The bridge `br0`, which has `eth1` in it.
-struct Bridge;
-
-#[interface(name = "org.freedesktop.NetworkManager.Device.Bridge")]
-impl Bridge {
-    #[zbus(property)]
-    fn hw_address(&self) -> String {
-        "AA:BB:CC:DD:EE:99".into()
-    }
-
-    #[zbus(property)]
-    fn slaves(&self) -> Vec<OwnedObjectPath> {
-        vec![path(ETH1)]
-    }
-}
-
-/// The VLAN `eth0.10`, on `eth0`.
-struct Vlan;
-
-#[interface(name = "org.freedesktop.NetworkManager.Device.Vlan")]
-impl Vlan {
-    #[zbus(property)]
-    fn hw_address(&self) -> String {
-        "AA:BB:CC:DD:EE:01".into()
-    }
-
-    #[zbus(property)]
-    fn vlan_id(&self) -> u32 {
-        10
-    }
-
-    #[zbus(property)]
-    fn parent(&self) -> OwnedObjectPath {
-        path(ETH0)
     }
 }
 
@@ -175,6 +152,21 @@ impl Fake {
             calls: calls.clone(),
         };
         let profile = |s: Settings| FakeProfile::new(s, calls.clone());
+        let pppoe = {
+            let mut s = settings(vec![(
+                "connection",
+                vec![("type", text("pppoe")), ("id", text("Movistar"))],
+            )]);
+            s.insert(
+                "pppoe".into(),
+                [
+                    ("parent".to_owned(), text("eth0")),
+                    ("username".to_owned(), text("ana@isp")),
+                ]
+                .into(),
+            );
+            s
+        };
         let vlan = {
             let mut s = settings(vec![(
                 "connection",
@@ -206,6 +198,8 @@ impl Fake {
             .serve_at(VLAN10, device(11, "eth0.10", 30))
             .serve_at(VLAN10, Vlan)
             .serve_at(WLAN, device(2, "wlan0", 100))
+            .serve_at(PPP0, device(23, "ppp0", 100))
+            .serve_at(PPP_ACTIVE, PppConnection)
             .serve_at(IP4, Ip4Config)
             .serve_at(
                 SETTINGS,
@@ -237,6 +231,7 @@ impl Fake {
                 )])),
             )
             .serve_at(MEMBER9_PROFILE, profile(member("br9", "eth5")))
+            .serve_at(PPPOE_PROFILE, profile(pppoe))
             .serve_at(
                 ADDED,
                 profile(settings(vec![(
