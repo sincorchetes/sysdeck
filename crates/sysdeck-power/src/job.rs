@@ -22,9 +22,14 @@ pub const REFRESH: Duration = Duration::from_secs(15);
 /// How long to wait after a change before reading, so that a burst of signals (a battery
 /// that reports every percent) costs one reading.
 pub const SETTLE: Duration = Duration::from_millis(500);
+/// How long after a command that changes the kernel or a unit the state is read again: the time
+/// for a scheduler that was restarted to be back.
+pub const AFTER_COMMAND: Duration = Duration::from_secs(1);
 
 /// What the job tells the panel.
 #[derive(Debug)]
+// A reading is sent once in a while and moved once: boxing it would only add noise.
+#[allow(clippy::large_enum_variant)]
 pub enum Message {
     Snapshot(Result<Snapshot, Failure>),
     /// A command finished: `Ok`, or the reason it did not work.
@@ -63,6 +68,9 @@ pub async fn watch(
         }
     };
     let mut reload = true;
+    // What a command did to the kernel or to systemd is not announced by a signal: a command that
+    // says so is followed by a reading once it is done, after a moment for the change to settle.
+    let (done, mut finished) = mpsc::channel::<()>(8);
     loop {
         if reload && !out.send(Message::Snapshot(power.snapshot().await)).await {
             return;
@@ -77,11 +85,15 @@ pub async fn watch(
             }
             command = commands.recv() => {
                 let Some(command) = command else { return };
-                let reread = command.rereads();
-                tokio::spawn(act(power.clone(), command, out.clone()));
+                let asked_to_read = command == Command::Refresh;
+                let follow_up = command.rereads().then(|| done.clone());
+                tokio::spawn(act(power.clone(), command, out.clone(), follow_up));
                 // The daemon announces what a change did: no reading of its own, unless
                 // the user asked for one.
-                reload = reread;
+                reload = asked_to_read;
+            }
+            Some(()) = finished.recv() => {
+                tokio::time::sleep(AFTER_COMMAND).await;
             }
             () = tokio::time::sleep(refresh) => {}
         }
@@ -94,8 +106,13 @@ async fn settle(changes: &mut Changes) {
     while changes.next().now_or_never().flatten().is_some() {}
 }
 
-async fn act(power: Power, command: Command, out: Outbox) {
-    out.send(Message::Done(power.run(&command).await)).await;
+async fn act(power: Power, command: Command, out: Outbox, follow_up: Option<mpsc::Sender<()>>) {
+    let result = power.run(&command).await;
+    let ok = result.is_ok();
+    out.send(Message::Done(result)).await;
+    if let (true, Some(done)) = (ok, follow_up) {
+        let _ = done.send(()).await;
+    }
 }
 
 #[cfg(test)]

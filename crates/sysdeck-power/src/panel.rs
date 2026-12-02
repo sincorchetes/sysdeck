@@ -8,6 +8,7 @@ use ratatui::{
     layout::{Position, Rect},
 };
 use rust_i18n::t;
+use sysdeck_core::dbus::UnitAction;
 use sysdeck_panel::{Focus, Job, Load, PanelView, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
@@ -150,6 +151,18 @@ impl PowerPanel {
         }
     }
 
+    /// Restarts or stops the systemd unit that runs the scheduler of the CPU, if one does.
+    fn scheduler_unit(&mut self, action: UnitAction) {
+        let unit = self
+            .snapshot()
+            .and_then(|s| s.scheduler.as_ref())
+            .and_then(|s| s.unit.clone());
+        match unit {
+            Some(unit) => self.send(Command::Scheduler { unit, action }),
+            None => self.notice = Some(t!("scheduler_no_unit").into_owned()),
+        }
+    }
+
     fn send(&mut self, command: Command) {
         match self.commands.try_send(command) {
             Ok(()) => {
@@ -204,6 +217,8 @@ impl PanelView for PowerPanel {
                 Shortcut::new("Enter/Space/l", t!("key_use")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("r", t!("key_refresh")),
+                Shortcut::new("R", t!("key_scheduler_restart")),
+                Shortcut::new("X", t!("key_scheduler_stop")),
             ],
         )]
     }
@@ -229,6 +244,8 @@ impl PanelView for PowerPanel {
             KeyCode::End => self.selected = self.rows().last().cloned(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => self.choose(),
             KeyCode::Char('r') => self.send(Command::Refresh),
+            KeyCode::Char('R') => self.scheduler_unit(UnitAction::Restart),
+            KeyCode::Char('X') => self.scheduler_unit(UnitAction::Stop),
             _ => {}
         }
         vec![]

@@ -1,6 +1,6 @@
 _version: 1
 title: Power
-help: " j/k: select · Enter/Space: use the profile · r: read again · h: back"
+help: " j/k: select · Enter/Space: use the profile · R/X: scheduler · r: read again · h: back"
 keys_power: Power
 key_select: Select a profile
 key_use: Use the profile under the cursor
@@ -60,3 +60,16 @@ needs_mains_short: needs the mains
 not_here_short: not on this machine
 needs_mains: A laptop needs to be on the mains for full performance
 not_here: This profile changes nothing on this machine
+key_scheduler_restart: Restart the unit that runs the CPU scheduler
+key_scheduler_stop: "Stop it: the kernel's own scheduler takes over (until it is started again)"
+scheduler_title: CPU scheduler
+scheduler_none: This kernel has no sched_ext, so the scheduler is the kernel's own
+scheduler_kernel: "The kernel's own scheduler is in charge (no sched_ext scheduler is loaded)"
+scheduler_ext: sched_ext
+scheduler_args: "started with %{args}"
+scheduler_rejected: "%{count} tasks turned away"
+scheduler_partial: only some tasks
+scheduler_unit: "run by %{unit}"
+scheduler_declarative: "The machine is configured declaratively: what lasts is chosen in its configuration (on NixOS, services.scx). Here a change lasts until the next boot or rebuild."
+scheduler_keys: "R: restart · X: stop"
+scheduler_no_unit: It is not run by a systemd unit that sysdeck can find, so it is not restarted or stopped from here
