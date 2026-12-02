@@ -1,0 +1,143 @@
+//! The keys of the panel.
+
+use std::path::PathBuf;
+
+use crossterm::event::KeyCode;
+use rust_i18n::t;
+use sysdeck_panel::{LineForm, Shortcut, ShortcutGroup};
+
+use super::{FilesPanel, Typing, typed};
+use crate::model::start_folder;
+
+/// How many entries a page is.
+const PAGE: isize = 10;
+
+pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
+    vec![ShortcutGroup::new(
+        t!("keys_files"),
+        vec![
+            Shortcut::new("j/k", t!("key_select")),
+            Shortcut::new("PgUp/PgDn", t!("key_page")),
+            Shortcut::new("Home/End", t!("key_ends")),
+            Shortcut::new("Enter/l/\u{2192}", t!("key_enter")),
+            Shortcut::new("Backspace/-", t!("key_up")),
+            Shortcut::new("g", t!("key_goto")),
+            Shortcut::new("~", t!("key_home")),
+            Shortcut::new("/", t!("key_filter")),
+            Shortcut::new("f", t!("key_clear")),
+            Shortcut::new(".", t!("key_hidden")),
+            Shortcut::new("s", t!("key_sort")),
+            Shortcut::new("r", t!("key_reload")),
+        ],
+    )]
+}
+
+impl FilesPanel {
+    pub(super) fn press(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Down | KeyCode::Char('j') => self.step(1),
+            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
+            KeyCode::PageDown => self.step(PAGE),
+            KeyCode::PageUp => self.step(-PAGE),
+            KeyCode::Home => self.jump(false),
+            KeyCode::End => self.jump(true),
+            KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => self.down(),
+            KeyCode::Backspace | KeyCode::Char('-') => self.up(),
+            KeyCode::Char('g') => self.ask(Typing::Path),
+            KeyCode::Char('/') => self.ask(Typing::Filter),
+            KeyCode::Char('~') => self.enter(start_folder()),
+            KeyCode::Char('f') => self.filter_by(String::new()),
+            KeyCode::Char('.') => self.toggle_hidden(),
+            KeyCode::Char('s') => {
+                self.sort = self.sort.next();
+                self.resort();
+                self.preview_current();
+            }
+            KeyCode::Char('r') => self.reload(),
+            _ => {}
+        }
+    }
+
+    /// Opens the box where a path or a filter is typed.
+    fn ask(&mut self, what: Typing) {
+        let (title, question) = match what {
+            Typing::Path => (t!("goto_title"), t!("goto_question")),
+            Typing::Filter => (t!("filter_title"), t!("filter_question")),
+        };
+        self.typing = Some((what, LineForm::new(title, question)));
+    }
+
+    /// A key while a line is being typed.
+    pub(super) fn type_in(&mut self, code: KeyCode) {
+        let Some((what, form)) = self.typing.as_mut() else {
+            return;
+        };
+        let what = *what;
+        let outcome = form.handle_key(code);
+        if matches!(outcome, sysdeck_panel::LineOutcome::Cancelled) {
+            self.typing = None;
+        }
+        if let Some(text) = typed(outcome) {
+            self.typing = None;
+            match what {
+                Typing::Filter => self.filter_by(text),
+                Typing::Path => self.go_to(&text),
+            }
+        }
+    }
+
+    /// Shows only the entries with `text` in their name (nothing typed shows them all).
+    pub(super) fn filter_by(&mut self, text: String) {
+        self.filter = text;
+        let names: Vec<String> = self.visible().iter().map(|e| e.name.clone()).collect();
+        let on = self.selected.clone().filter(|n| names.contains(n));
+        match on.or_else(|| names.first().cloned()) {
+            Some(name) => self.select(name),
+            None => self.preview_current(),
+        }
+    }
+
+    fn toggle_hidden(&mut self) {
+        self.show_hidden = !self.show_hidden;
+        self.filter_by(self.filter.clone());
+    }
+
+    /// Goes to a path the user typed: `~` is the home folder, and one that is not absolute
+    /// is from the folder this is.
+    fn go_to(&mut self, typed: &str) {
+        let path = if let Some(rest) = typed.strip_prefix('~') {
+            start_folder().join(rest.trim_start_matches('/'))
+        } else {
+            let path = PathBuf::from(typed);
+            if path.is_absolute() {
+                path
+            } else {
+                self.folder.join(path)
+            }
+        };
+        self.enter(lexical(&path));
+    }
+}
+
+/// A path with its `.` and `..` worked out as words, without asking the disk: `/a/b/../c` is
+/// `/a/c`, and going up from the root stays at the root.
+pub(super) fn lexical(path: &std::path::Path) -> PathBuf {
+    use std::path::Component;
+    let mut clean = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::ParentDir => {
+                if clean.parent().is_some() {
+                    clean.pop();
+                }
+            }
+            Component::CurDir => {}
+            other => clean.push(other),
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        PathBuf::from("/")
+    } else {
+        clean
+    }
+}
