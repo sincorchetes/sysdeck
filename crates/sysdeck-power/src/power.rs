@@ -8,13 +8,15 @@ use std::{num::NonZeroUsize, path::PathBuf};
 use futures_util::stream::{Select, select};
 use sysdeck_core::{
     daemon::apply_power_profile,
+    dbus::{UnitAction, UnitKind, ZbusSystemd},
     power_profile::{detect, plan, sysfs},
 };
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
 
 use crate::{
-    model::{Refusal, Snapshot, Supply, System, SystemProfile},
+    model::{Refusal, Scheduler, Snapshot, Supply, System, SystemProfile},
     parse::{self, Properties},
+    scheduler,
 };
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -23,6 +25,12 @@ const UPOWER: &str = "org.freedesktop.UPower";
 const UPOWER_PATH: &str = "/org/freedesktop/UPower";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+const SYSTEMD: &str = "org.freedesktop.systemd1";
+const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
+const MANAGER: &str = "org.freedesktop.systemd1.Manager";
+const UNIT: &str = "org.freedesktop.systemd1.Unit";
+/// Every unit of systemd lives under here; one outside it is never asked.
+const UNITS: &str = "/org/freedesktop/systemd1/unit/";
 /// Every device of UPower lives under here; one outside it is never read.
 const DEVICES: &str = "/org/freedesktop/UPower/devices/";
 /// Most devices looked at, whatever UPower lists.
@@ -47,12 +55,17 @@ pub enum Command {
     Refresh,
     /// Apply a system profile through `sysdeck-powerd`.
     ApplySystem(SystemProfile),
+    /// Do something to the systemd unit that runs the scheduler of the CPU.
+    Scheduler { unit: String, action: UnitAction },
 }
 
 impl Command {
     /// Whether what it does is not announced by a signal, so the state is read again after it.
     pub fn rereads(&self) -> bool {
-        matches!(self, Command::Refresh | Command::ApplySystem(_))
+        matches!(
+            self,
+            Command::Refresh | Command::ApplySystem(_) | Command::Scheduler { .. }
+        )
     }
 }
 
@@ -63,15 +76,71 @@ pub struct Power {
     connection: Connection,
     /// Where the kernel's files are: `/sys`, or a tree laid out like it in the tests.
     sys: PathBuf,
+    proc: PathBuf,
+    /// A file that is there on NixOS and on nothing else: its configuration is declarative.
+    declarative: PathBuf,
 }
 
 impl Power {
     pub fn new(connection: Connection) -> Self {
-        Self::reading(connection, "/sys".into())
+        Self::reading(
+            connection,
+            "/sys".into(),
+            "/proc".into(),
+            "/etc/NIXOS".into(),
+        )
     }
 
-    pub fn reading(connection: Connection, sys: PathBuf) -> Self {
-        Self { connection, sys }
+    pub fn reading(
+        connection: Connection,
+        sys: PathBuf,
+        proc: PathBuf,
+        declarative: PathBuf,
+    ) -> Self {
+        Self {
+            connection,
+            sys,
+            proc,
+            declarative,
+        }
+    }
+
+    /// The scheduler of the CPU, and the systemd unit that runs it when there is one.
+    async fn scheduler(&self) -> Option<Scheduler> {
+        let (sys, proc) = (self.sys.clone(), self.proc.clone());
+        let found = tokio::task::spawn_blocking(move || scheduler::read(&sys, &proc))
+            .await
+            .ok()??;
+        let unit = match found.pid {
+            Some(pid) => self.unit_of(pid).await,
+            None => None,
+        };
+        Some(Scheduler {
+            name: found.name,
+            running: found.running,
+            switch_all: found.switch_all,
+            rejected: found.rejected,
+            args: found.args,
+            unit,
+            declarative: self.declarative.exists(),
+        })
+    }
+
+    /// The unit of a process, which systemd knows and anyone may ask. It is only taken if it
+    /// is a service, scope or slice by its name.
+    async fn unit_of(&self, pid: u32) -> Option<String> {
+        let manager = Proxy::new(&self.connection, SYSTEMD, SYSTEMD_PATH, MANAGER)
+            .await
+            .ok()?;
+        let path: OwnedObjectPath = manager.call("GetUnitByPID", &(pid,)).await.ok()?;
+        if !path.as_str().starts_with(UNITS) {
+            return None;
+        }
+        let unit = Proxy::new(&self.connection, SYSTEMD, path.as_str().to_owned(), UNIT)
+            .await
+            .ok()?;
+        let name: String = unit.get_property("Id").await.ok()?;
+        UnitKind::of(&name).map(|_| name)
     }
 
     /// The system profiles, read from `/sys` on a blocking task (a few small files).
@@ -130,6 +199,7 @@ impl Power {
             battery_aware: daemon.get_property("BatteryAware").await.ok(),
             supply: self.supply().await,
             system: self.system().await,
+            scheduler: self.scheduler().await,
         })
     }
 
@@ -181,7 +251,17 @@ impl Power {
             Command::Refresh => Ok(()),
             Command::Set(name) => self.set(name).await,
             Command::ApplySystem(profile) => self.apply_system(*profile).await,
+            Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
+    }
+
+    /// Restarts or stops the unit of the scheduler through systemd, which asks polkit itself.
+    /// It is a key press that asks, so polkit may ask the user to authenticate.
+    async fn control_unit(&self, unit: &str, action: UnitAction) -> Result<(), String> {
+        ZbusSystemd::new(self.connection.clone())
+            .control(unit, action, true)
+            .await
+            .map_err(|e| e.to_string())
     }
 
     /// Asks `sysdeck-powerd` to apply the profile. It is a key press that asks, so polkit may

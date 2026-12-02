@@ -1,6 +1,6 @@
 _version: 1
 title: Energía
-help: " j/k: elegir · Enter/Espacio: usar el perfil · r: volver a leer · h: volver"
+help: " j/k: elegir · Enter/Espacio: usar el perfil · R/X: scheduler · r: volver a leer · h: volver"
 keys_power: Energía
 key_select: Elegir un perfil
 key_use: Usar el perfil bajo el cursor
@@ -60,3 +60,16 @@ needs_mains_short: necesita corriente
 not_here_short: no en esta máquina
 needs_mains: Un portátil necesita estar con corriente para el máximo rendimiento
 not_here: Este perfil no cambia nada en esta máquina
+key_scheduler_restart: Reiniciar la unidad que ejecuta el scheduler de la CPU
+key_scheduler_stop: "Pararla: el scheduler del propio kernel toma el mando (hasta que se vuelva a arrancar)"
+scheduler_title: Scheduler de la CPU
+scheduler_none: Este kernel no tiene sched_ext, así que el scheduler es el del propio kernel
+scheduler_kernel: "Manda el scheduler del propio kernel (no hay ninguno de sched_ext cargado)"
+scheduler_ext: sched_ext
+scheduler_args: "arrancado con %{args}"
+scheduler_rejected: "%{count} tareas rechazadas"
+scheduler_partial: solo algunas tareas
+scheduler_unit: "lo ejecuta %{unit}"
+scheduler_declarative: "La máquina se configura de forma declarativa: lo que dura se elige en su configuración (en NixOS, services.scx). Aquí un cambio dura hasta el próximo arranque o reconstrucción."
+scheduler_keys: "R: reiniciar · X: parar"
+scheduler_no_unit: No lo ejecuta una unidad de systemd que sysdeck encuentre, así que no se reinicia ni se para desde aquí

@@ -35,6 +35,7 @@ fn snapshot() -> Snapshot {
             batteries: vec![],
         }),
         system: None,
+        scheduler: None,
     }
 }
 
@@ -236,4 +237,59 @@ fn a_machine_with_nothing_for_a_system_profile_to_change_says_so() {
         text.contains("offers no setting for a system profile"),
         "{text}"
     );
+}
+
+fn with_scheduler(scheduler: Option<crate::model::Scheduler>) -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot.scheduler = scheduler;
+    snapshot
+}
+
+fn lavd(unit: Option<&str>, declarative: bool) -> crate::model::Scheduler {
+    crate::model::Scheduler {
+        name: "lavd_1.1.4".into(),
+        running: true,
+        switch_all: Some(false),
+        rejected: Some(7),
+        args: Some("--autopower".into()),
+        unit: unit.map(str::to_owned),
+        declarative,
+    }
+}
+
+#[test]
+fn the_scheduler_in_charge_is_shown_with_how_it_was_started_who_runs_it_and_the_keys() {
+    let text = screen(
+        &mut panel_with(with_scheduler(Some(lavd(Some("scx.service"), true)))),
+        40,
+    );
+    for part in [
+        "CPU scheduler",
+        "lavd_1.1.4",
+        "sched_ext",
+        "started with --autopower",
+        "7 tasks turned away",
+        "only some tasks",
+        "run by scx.service",
+        "R: restart",
+        "services.scx",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+}
+
+#[test]
+fn a_scheduler_with_no_unit_says_it_cannot_be_restarted_from_here_and_the_kernels_own_is_told() {
+    let text = screen(&mut panel_with(with_scheduler(Some(lavd(None, false)))), 40);
+    assert!(
+        text.contains("not run by a systemd unit") && !text.contains("R: restart"),
+        "{text}"
+    );
+    let mut own = lavd(None, false);
+    own.running = false;
+    assert!(
+        screen(&mut panel_with(with_scheduler(Some(own))), 40)
+            .contains("kernel's own scheduler is in charge")
+    );
+    assert!(screen(&mut panel_with(snapshot()), 40).contains("no sched_ext"));
 }
