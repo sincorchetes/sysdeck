@@ -90,4 +90,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-fan</annotate>
   </action>
+
+  <!-- Lowering the power a graphics card may draw only slows it down, inside the least and
+       the most its own chip gives, and the kernel forgets it at reboot; still it changes how
+       the machine behaves, so an administrator is asked. Giving the default back asks for
+       nothing. The owner is the service that does it. -->
+  <action id="org.sysdeck.gpu.power-cap">
+    <description>Limit the power of a graphics card</description>
+    <message>Authentication is required to limit the power of a graphics card</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-gpu</annotate>
+  </action>
 </policyconfig>

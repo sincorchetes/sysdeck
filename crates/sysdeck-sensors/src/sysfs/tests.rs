@@ -206,3 +206,24 @@ fn an_nvidia_card_is_shown_when_its_reader_is_there_and_not_otherwise() {
             .all(|s| !s.id.starts_with("nvml"))
     );
 }
+
+#[test]
+fn the_cards_that_take_a_power_limit_are_in_the_snapshot() {
+    let tree = Tree::new();
+    tree.put("bus/pci/devices/0000:03:00.0/class", "0x030000\n");
+    tree.hwmon_of("hwmon7", "0000:03:00.0", "amdgpu");
+    for (file, watts) in [
+        ("power1_cap", 200),
+        ("power1_cap_min", 100),
+        ("power1_cap_max", 250),
+        ("power1_cap_default", 220),
+    ] {
+        tree.put(
+            &format!("class/hwmon/hwmon7/{file}"),
+            &format!("{}\n", watts * 1_000_000),
+        );
+    }
+    let cards = tree.read().cards;
+    assert_eq!(cards.len(), 1);
+    assert_eq!((cards[0].min, cards[0].max), (100, 250));
+}

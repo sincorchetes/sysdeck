@@ -7,6 +7,7 @@ pub mod dbus;
 pub mod eap;
 pub mod fan;
 pub mod firewall;
+pub mod gpu_power;
 pub mod gsm_profile;
 pub mod host;
 pub mod ip_state;

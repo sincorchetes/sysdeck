@@ -43,6 +43,13 @@ pub const FANS_PATH: &str = "/org/sysdeck/Fans1";
 pub const FANS_INTERFACE: &str = "org.sysdeck.Fans1";
 pub const FANS_USER: &str = "sysdeck-fan";
 
+/// The service that sets the power limit of a graphics card. A user of its own and no
+/// capability: udev lets that user write the `power1_cap` file of the cards, and nothing else.
+pub const GPU_NAME: &str = "org.sysdeck.Gpu1";
+pub const GPU_PATH: &str = "/org/sysdeck/Gpu1";
+pub const GPU_INTERFACE: &str = "org.sysdeck.Gpu1";
+pub const GPU_USER: &str = "sysdeck-gpu";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -60,6 +67,7 @@ pub const ACTION_PROCESSES_SIGNAL: &str = "org.sysdeck.processes.signal";
 pub const ACTION_PROCESSES_SET_PRIORITY: &str = "org.sysdeck.processes.set-priority";
 pub const ACTION_POWER_APPLY: &str = "org.sysdeck.power.apply";
 pub const ACTION_FANS_CONTROL: &str = "org.sysdeck.fans.control";
+pub const ACTION_GPU_POWER_CAP: &str = "org.sysdeck.gpu.power-cap";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

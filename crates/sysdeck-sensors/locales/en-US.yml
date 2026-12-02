@@ -27,7 +27,7 @@ fan_title: Fan speed
 fan_question: "Speed of %{fan}, in percent (%{min} to 100), or auto to give it back to the chip"
 fan_range: "A speed is a whole percent from %{min} to 100, or auto"
 fan_done: Done
-fan_failed: "The fan could not be set: %{error}"
+fan_failed: "No change was made: %{error}"
 no_fan_control: "This is not a fan the machine lets software control"
 busy: Something is still being done
 fan_by_hand: "Held at %{percent} % by hand (the chip takes it back if sysdeck stops asking)"
@@ -38,3 +38,12 @@ curve_title: Fan curve
 curve_question: "Curve for %{fan}: %{names}, or auto to give it back to the chip"
 curve_unknown: "That is not a curve: choose %{names}, or auto"
 fan_follows: "Follows the %{curve} curve of the hottest temperature (the chip takes it back if sysdeck stops)"
+key_limit: "Limit the power of the graphics card under the cursor (or give its default back)"
+limit_title: Power limit
+limit_question: "Power limit of the card, in watts (%{min} to %{max}), or auto for its default"
+limit_range: "A limit is a whole number of watts from %{min} to %{max}, or auto"
+no_card_control: "This is not the power of a card the machine lets software limit"
+limit_now: "Limited to %{watts} W now"
+limit_unknown: "The limit now is not known"
+limit_bounds: "the chip takes %{min} to %{max} W"
+limit_hint: "l: limit the power"

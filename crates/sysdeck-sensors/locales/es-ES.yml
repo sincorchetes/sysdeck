@@ -27,7 +27,7 @@ fan_title: Velocidad del ventilador
 fan_question: "Velocidad de %{fan}, en porcentaje (de %{min} a 100), o auto para devolverlo al chip"
 fan_range: "Una velocidad es un porcentaje entero de %{min} a 100, o auto"
 fan_done: Hecho
-fan_failed: "No se pudo ajustar el ventilador: %{error}"
+fan_failed: "No se hizo el cambio: %{error}"
 no_fan_control: "Este ventilador no se puede controlar por software en esta máquina"
 busy: Todavía se está haciendo algo
 fan_by_hand: "Fijado al %{percent} % a mano (el chip lo recupera si sysdeck deja de pedirlo)"
@@ -38,3 +38,12 @@ curve_title: Curva del ventilador
 curve_question: "Curva para %{fan}: %{names}, o auto para devolverlo al chip"
 curve_unknown: "Eso no es una curva: elige %{names}, o auto"
 fan_follows: "Sigue la curva %{curve} de la temperatura más alta (el chip lo recupera si sysdeck se detiene)"
+key_limit: "Limitar la potencia de la tarjeta gráfica bajo el cursor (o devolverle la de fábrica)"
+limit_title: Límite de potencia
+limit_question: "Límite de potencia de la tarjeta, en vatios (de %{min} a %{max}), o auto para el de fábrica"
+limit_range: "Un límite es un número entero de vatios de %{min} a %{max}, o auto"
+no_card_control: "Esta no es la potencia de una tarjeta que la máquina deje limitar por software"
+limit_now: "Limitada ahora a %{watts} W"
+limit_unknown: "No se sabe el límite actual"
+limit_bounds: "el chip admite de %{min} a %{max} W"
+limit_hint: "l: limitar la potencia"

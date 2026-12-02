@@ -33,6 +33,7 @@ sysdeck-settings = { path = "crates/sysdeck-settings" }
 sysdeck-power = { path = "crates/sysdeck-power" }
 sysdeck-powerd = { path = "crates/sysdeck-powerd" }
 sysdeck-fand = { path = "crates/sysdeck-fand" }
+sysdeck-gpud = { path = "crates/sysdeck-gpud" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }

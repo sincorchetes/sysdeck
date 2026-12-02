@@ -20,7 +20,7 @@ use sysdeck_core::fan::{
 
 use crate::{
     ID,
-    control::FanControl,
+    control::Controls,
     model::{Kind, Snapshot},
     sysfs::Source,
 };
@@ -47,6 +47,15 @@ pub enum Command {
     Release {
         fan: String,
     },
+    /// Limit the power of a graphics card, by its PCI address. Also a key press.
+    Limit {
+        card: String,
+        watts: u32,
+    },
+    /// Give the card the default limit of its chip back.
+    Unlimit {
+        card: String,
+    },
 }
 
 #[derive(Debug)]
@@ -61,7 +70,7 @@ pub enum Message {
 /// The job, to be started once. It ends when the panel or the UI is gone.
 pub fn job(
     source: Arc<dyn Source>,
-    fans: Arc<dyn FanControl>,
+    fans: Arc<dyn Controls>,
     commands: mpsc::Receiver<Command>,
 ) -> Job {
     Job::new(ID, move |out| {
@@ -88,7 +97,7 @@ fn hottest(snapshot: &Snapshot) -> Option<f64> {
 
 pub async fn run(
     source: Arc<dyn Source>,
-    fans: Arc<dyn FanControl>,
+    fans: Arc<dyn Controls>,
     mut commands: mpsc::Receiver<Command>,
     out: Outbox,
     every: Duration,
@@ -147,7 +156,7 @@ fn names(following: &HashMap<String, Following>) -> Vec<(String, String)> {
 /// Does what the panel asked, from a key press (so polkit may ask for the password).
 async fn obey(
     command: &Command,
-    fans: &Arc<dyn FanControl>,
+    fans: &Arc<dyn Controls>,
     held: &mut HashMap<String, u8>,
     following: &mut HashMap<String, Following>,
     hottest_now: Option<f64>,
@@ -164,6 +173,8 @@ async fn obey(
             held.remove(fan);
             fans.release(fan).await
         }
+        Command::Limit { card, watts } => fans.limit(card, *watts).await,
+        Command::Unlimit { card } => fans.unlimit(card).await,
         Command::Curve { fan, preset: name } => {
             let curve = preset(name).ok_or_else(|| format!("{name} is not a curve of sysdeck"))?;
             let now =
@@ -188,7 +199,7 @@ async fn obey(
 /// Asks for the new speed of every fan that follows a curve, when it is worth it. A request
 /// that fails ends the following of that fan. What failed is the answer.
 async fn follow(
-    fans: &Arc<dyn FanControl>,
+    fans: &Arc<dyn Controls>,
     following: &mut HashMap<String, Following>,
     held: &mut HashMap<String, u8>,
     hottest_now: Option<f64>,
