@@ -1,0 +1,160 @@
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    sync::atomic::{AtomicU32, Ordering},
+};
+
+use super::*;
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "sysdeck-config-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn store(&self) -> Store {
+        Store::at(self.0.join("sysdeck/config.toml"))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn there_is_no_file_at_first_and_that_is_not_a_problem() {
+    let loaded = Scratch::new().store().load();
+    assert_eq!(loaded.config, Config::default());
+    assert_eq!(loaded.problem, None);
+}
+
+#[test]
+fn what_is_saved_is_read_back_and_the_file_is_private() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    store
+        .update(|c| {
+            c.profile = Some("latte".into());
+            c.ascii_icons = Some(true);
+            c.folded = true;
+            c.set_enabled("firewall", false);
+        })
+        .unwrap();
+    let loaded = store.load();
+    assert_eq!(loaded.problem, None);
+    assert_eq!(loaded.config.profile.as_deref(), Some("latte"));
+    assert_eq!(loaded.config.ascii_icons, Some(true));
+    assert!(loaded.config.folded);
+    assert!(!loaded.config.is_enabled("firewall") && loaded.config.is_enabled("wifi"));
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(store.path()), 0o600);
+    assert_eq!(mode(store.path().parent().unwrap()), 0o700);
+}
+
+#[test]
+fn an_update_keeps_what_another_writer_saved() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    store.update(|c| c.set_enabled("vpn", false)).unwrap();
+    store.update(|c| c.folded = true).unwrap();
+    let config = store.load().config;
+    assert!(config.folded && !config.is_enabled("vpn"));
+}
+
+#[test]
+fn a_file_that_cannot_be_understood_is_the_defaults_and_is_kept_when_replaced() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    fs::create_dir_all(store.path().parent().unwrap()).unwrap();
+    fs::write(store.path(), "folded = [oops").unwrap();
+    let loaded = store.load();
+    assert_eq!(loaded.config, Config::default());
+    assert!(loaded.problem.is_some());
+    store.update(|c| c.folded = true).unwrap();
+    assert!(store.load().problem.is_none());
+    let kept = store.path().with_extension("toml.broken");
+    assert_eq!(fs::read_to_string(kept).unwrap(), "folded = [oops");
+}
+
+#[test]
+fn a_file_that_is_too_long_or_not_a_file_is_refused_before_it_is_parsed() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    fs::create_dir_all(store.path().parent().unwrap()).unwrap();
+    fs::write(
+        store.path(),
+        "#".repeat(usize::try_from(MAX_BYTES).unwrap() + 1),
+    )
+    .unwrap();
+    assert!(store.load().problem.unwrap().contains("longer"));
+    fs::remove_file(store.path()).unwrap();
+    fs::create_dir(store.path()).unwrap();
+    assert!(store.load().problem.is_some());
+}
+
+#[test]
+fn values_that_cannot_be_right_are_dropped_and_the_rest_is_kept() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    fs::create_dir_all(store.path().parent().unwrap()).unwrap();
+    fs::write(
+        store.path(),
+        "profile = \"Not A Key!\"\nfolded = true\nunknown = 3\ndisabled = [\"wifi\", \"WiFi\", \"settings\", \"wifi\", \"\", \"a/b\"]\n",
+    )
+    .unwrap();
+    let config = store.load().config;
+    assert_eq!(config.profile, None);
+    assert!(config.folded);
+    assert_eq!(config.disabled, ["wifi"]);
+}
+
+#[test]
+fn the_settings_module_cannot_be_turned_off() {
+    let mut config = Config::default();
+    config.set_enabled(SETTINGS_ID, false);
+    assert!(config.is_enabled(SETTINGS_ID));
+}
+
+#[test]
+fn turning_a_module_off_twice_or_on_again_leaves_one_clean_list() {
+    let mut config = Config::default();
+    config.set_enabled("b", false);
+    config.set_enabled("a", false);
+    config.set_enabled("b", false);
+    assert_eq!(config.disabled, ["a", "b"]);
+    config.set_enabled("a", true);
+    assert_eq!(config.disabled, ["b"]);
+}
+
+#[test]
+fn only_so_many_modules_can_be_listed_as_off() {
+    let mut config = Config::default();
+    for n in 0..100 {
+        config.set_enabled(&format!("m{n:03}"), false);
+    }
+    assert_eq!(config.disabled.len(), MAX_DISABLED);
+}
+
+#[test]
+fn a_link_to_the_file_is_followed_so_a_dotfile_manager_keeps_its_link() {
+    let scratch = Scratch::new();
+    let real = scratch.0.join("dotfiles/config.toml");
+    fs::create_dir_all(real.parent().unwrap()).unwrap();
+    fs::write(&real, "folded = false\n").unwrap();
+    let store = scratch.store();
+    fs::create_dir_all(store.path().parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&real, store.path()).unwrap();
+    store.update(|c| c.folded = true).unwrap();
+    assert!(fs::symlink_metadata(store.path()).unwrap().is_symlink());
+    assert!(fs::read_to_string(&real).unwrap().contains("folded = true"));
+}

@@ -5,7 +5,12 @@ use crossterm::{
     execute,
 };
 use futures_util::StreamExt;
-use sysdeck::{app::App, clipboard::osc52, ui};
+use sysdeck::{
+    app::App,
+    clipboard::osc52,
+    startup::{Startup, on_console},
+    ui,
+};
 use sysdeck_auth::{Ask, SystemHelper};
 use sysdeck_panel::{Job, Update};
 use tokio::sync::mpsc;
@@ -22,7 +27,9 @@ async fn main() -> io::Result<()> {
 
 async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
-    let mut app = App::new();
+    let startup = Startup::load();
+    startup.apply(on_console());
+    let mut app = App::configured(startup);
     spawn_all(app.start(), &tx);
     let mut agent = start_agent().await;
 

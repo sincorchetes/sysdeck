@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, PanelView, palette};
 
-use crate::{app::App, help_draw, prompt_draw};
+use crate::{app::App, help_draw, icons, prompt_draw};
 
 /// Columns of the module list with the names, and with only the icons.
 const SIDEBAR_WIDTH: u16 = 20;
@@ -63,9 +63,9 @@ fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focus
 /// A row of the module list: the icon and the name, or only the icon when folded.
 fn row(panel: &dyn PanelView, folded: bool) -> String {
     if folded {
-        format!(" {} ", panel.icon())
+        format!(" {} ", icons::icon(panel))
     } else {
-        format!(" {}  {}", panel.icon(), panel.title())
+        format!(" {}  {}", icons::icon(panel), panel.title())
     }
 }
 
