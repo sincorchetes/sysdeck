@@ -12,6 +12,7 @@ use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Variant, inter
 
 pub const ROOT: &str = "/org/freedesktop/NetworkManager";
 pub const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
+const AGENTS: &str = "/org/freedesktop/NetworkManager/AgentManager";
 pub const WORK: &str = "/org/freedesktop/NetworkManager/Settings/1";
 pub const HOME: &str = "/org/freedesktop/NetworkManager/Settings/2";
 pub const ETHERNET: &str = "/org/freedesktop/NetworkManager/Settings/3";
@@ -90,6 +91,19 @@ impl Manager {
             .push(format!("Deactivate {active}"));
         self.up.lock().unwrap().retain(|p| *p != active.as_str());
         let _ = self.active_connections_changed(&emitter).await;
+    }
+}
+
+/// Where secret agents are told about, which logs the agent that registers.
+struct AgentManager {
+    calls: Calls,
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.AgentManager")]
+impl AgentManager {
+    fn register_with_capabilities(&self, identifier: String, capabilities: u32) {
+        let line = format!("RegisterAgent {identifier} {capabilities}");
+        self.calls.lock().unwrap().push(line);
     }
 }
 
@@ -172,6 +186,12 @@ impl Fake {
                 ROOT,
                 Manager {
                     up: Mutex::new(vec![LAN_ACTIVE, WORK_ACTIVE]),
+                    calls: calls.clone(),
+                },
+            )
+            .serve_at(
+                AGENTS,
+                AgentManager {
                     calls: calls.clone(),
                 },
             )

@@ -46,7 +46,7 @@ fn connected() -> WifiPanel {
     ))
 }
 
-fn press(panel: &mut WifiPanel, code: KeyCode) {
+pub(crate) fn press(panel: &mut WifiPanel, code: KeyCode) {
     assert!(panel.handle_key(code, Focus::Work).is_empty());
 }
 

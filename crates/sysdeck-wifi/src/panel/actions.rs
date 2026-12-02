@@ -5,12 +5,56 @@ use rust_i18n::t;
 
 use super::WifiPanel;
 use crate::{
-    model::{Network, Security},
+    model::{LinkState, Network, Security},
     nm::Command,
     prompt::{Outcome, Prompt},
 };
 
 impl WifiPanel {
+    pub(super) fn toggle_radio(&mut self) {
+        let Some(snapshot) = self.snapshot() else {
+            return;
+        };
+        if !snapshot.hardware_enabled {
+            self.notice = Some(t!("hardware_off").into_owned());
+            return;
+        }
+        let on = !snapshot.enabled;
+        self.send(Command::Radio { on });
+    }
+
+    pub(super) fn scan(&mut self) {
+        let (Some(snapshot), Some(interface)) = (self.snapshot(), self.interface()) else {
+            return;
+        };
+        if !snapshot.enabled {
+            self.notice = Some(t!("turn_on_first").into_owned());
+            return;
+        }
+        let interface = interface.path.clone();
+        self.send(Command::Scan { interface });
+    }
+
+    pub(super) fn disconnect(&mut self) {
+        let Some(interface) = self.interface() else {
+            return;
+        };
+        if matches!(
+            interface.state,
+            LinkState::Connected | LinkState::Connecting
+        ) {
+            let interface = interface.path.clone();
+            self.send(Command::Disconnect { interface });
+        }
+    }
+
+    pub(super) fn finish(&mut self, result: Result<(), String>) {
+        self.pending = self.pending.saturating_sub(1);
+        if let Err(reason) = result {
+            self.notice = Some(reason);
+        }
+    }
+
     pub(crate) fn current(&self) -> Option<&Network> {
         self.networks().get(self.cursor())
     }

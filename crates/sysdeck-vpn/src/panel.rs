@@ -1,11 +1,14 @@
 //! The VPN panel's state and keys. Drawing is in [`crate::draw`].
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::VecDeque};
 
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_core::secrets::Question;
+use sysdeck_panel::{
+    Focus, IpForm, Job, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
+};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -16,6 +19,7 @@ use crate::{
 };
 
 mod editing;
+mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
@@ -44,6 +48,10 @@ pub struct VpnPanel {
     editing: Option<Target>,
     /// The form where the IP settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// What NetworkManager asks for, waiting its turn.
+    asking: VecDeque<Question>,
+    /// The question on screen and the box where it is answered.
+    pub(crate) secret: Option<(Question, SecretForm)>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -67,6 +75,8 @@ impl VpnPanel {
             deleting: None,
             editing: None,
             editor: None,
+            asking: VecDeque::new(),
+            secret: None,
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
@@ -199,11 +209,16 @@ impl PanelView for VpnPanel {
 
     /// While the form is open, or a VPN waits for a yes to be deleted, every key is an answer.
     fn captures_text(&self) -> bool {
-        self.editor.is_some() || self.deleting.is_some()
+        self.secret.is_some() || self.editor.is_some() || self.deleting.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        self.next_question();
+        if self.secret.is_some() {
+            self.answer_secret(code);
             return vec![];
         }
         if self.editor.is_some() {
@@ -237,18 +252,25 @@ impl PanelView for VpnPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
+            Message::Ask(question) => self.ask(question),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        self.next_question();
         draw::draw(self, frame, area);
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
+        }
+        if let Some((_, form)) = &self.secret {
+            form.draw(frame, area);
         }
     }
 }
 
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod secret_tests;
 #[cfg(test)]
 pub(crate) mod tests;
