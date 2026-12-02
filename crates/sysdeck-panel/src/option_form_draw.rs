@@ -65,9 +65,14 @@ fn line(row: &OptionRow, focused: bool, label: usize) -> Line<'static> {
             false,
         ),
         Setting::Text { value, empty, .. } if value.is_empty() && !focused => (clean(empty), true),
-        Setting::Text { value, .. } => {
+        Setting::Text { value, hidden, .. } => {
             let cursor = if focused { "_" } else { "" };
-            (format!("{}{cursor}", clean(value)), false)
+            let shown = if *hidden {
+                "*".repeat(value.chars().count())
+            } else {
+                clean(value)
+            };
+            (format!("{shown}{cursor}"), false)
         }
     };
     let style = if focused {

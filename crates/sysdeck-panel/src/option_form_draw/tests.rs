@@ -84,3 +84,19 @@ fn control_characters_never_reach_the_screen() {
 fn the_box_fits_a_small_area() {
     assert!(screen(&form(), 30, 5).contains("Settings"));
 }
+
+#[test]
+fn a_secret_is_shown_as_stars_and_says_what_empty_means() {
+    let rows = vec![
+        OptionRow::toggle("On", true),
+        OptionRow::secret("Password", 20, "unchanged"),
+    ];
+    let mut form = OptionForm::new("x", rows);
+    assert!(screen(&form, 100, 8).contains("unchanged"));
+    form.focus = 1;
+    for c in "hunter2".chars() {
+        form.handle_key(crossterm::event::KeyCode::Char(c));
+    }
+    let text = screen(&form, 100, 8);
+    assert!(text.contains("*******_") && !text.contains("hunter2"));
+}

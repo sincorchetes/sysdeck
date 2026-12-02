@@ -1,0 +1,71 @@
+_version: 1
+title: Mobile
+help: " j/k: select · Enter: connect · d: disconnect · u: unlock SIM · n: new profile · e: edit · x: delete · h: back"
+keys_mobile: Mobile broadband
+key_select: Select a modem or a profile
+key_connect: Connect (a modem with the first profile, a profile on the first modem that is free)
+key_disconnect: Take the modem down
+key_unlock: Give the SIM its PIN
+key_new: Make a profile (APN, user, password, PIN)
+key_edit: Edit the profile under the cursor
+key_delete: Delete the profile with its password and PIN, after asking
+loading: Looking for modems...
+unavailable: "Mobile broadband is not available: NetworkManager is not running."
+failed: "Mobile broadband could not be read: %{error}"
+no_modems_no_profiles: No modems and no profiles. Plug in a modem, or press n to make a profile.
+no_modems: No modems found. ModemManager must be running and the modem plugged in.
+working: Working...
+state_unavailable: Unavailable
+state_disconnected: Not connected
+state_connecting: Connecting
+state_connected: Connected
+col_modem: Modem
+col_state: State
+col_operator: Operator
+col_network: Net
+col_signal: Signal
+col_sim: SIM
+col_address: Address
+col_profile: Profile
+col_apn: APN
+col_user: User
+col_roaming: Roaming
+roaming_on: allowed
+roaming_off: not allowed
+sim_ready: ready
+sim_pin: wants PIN
+sim_puk: wants PUK
+sim_locked_other: locked
+detail_address: Addresses
+detail_sim: SIM
+detail_number: Number
+detail_secrets: Password and PIN
+secrets_kept: kept in the profile, never shown
+busy: Too many requests at once; wait a moment.
+no_profiles: There is no profile to connect with. Press n to make one.
+sim_locked: The SIM is locked. Press u to give it its PIN.
+sim_needs_puk: The SIM wants its PUK, which only the operator can give; it cannot be unlocked here.
+sim_unknown: The SIM of this modem is not known to ModemManager.
+sim_not_locked: This SIM does not want a PIN.
+pin_label: PIN of the SIM
+confirm_delete: "Delete %{name} with its password and PIN? y: yes · any other key: cancel"
+profile_new_title: New profile
+profile_edit_title: "Profile %{name}"
+profile_name: Name
+profile_apn: APN
+profile_user: User
+profile_password: Password
+profile_pin: PIN
+profile_home_only: Do not roam
+profile_number: Number to dial
+profile_from_operator: from the operator
+profile_none: none
+profile_default: default
+profile_unchanged: unchanged
+profile_confirm: "Save this profile? y: yes · other key: back"
+profile_not_gsm: This is not a mobile broadband profile.
+profile_bad_name: A profile needs a name of up to 64 characters.
+profile_bad_apn: "An APN is letters, digits, . - _ or : only, up to 100 characters."
+profile_bad_text: That text is too long or has control characters.
+profile_bad_pin: A PIN is 4 to 8 digits.
+profile_bad_number: "A number is digits and * # +, up to 32."

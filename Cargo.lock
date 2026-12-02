@@ -1945,6 +1945,7 @@ dependencies = [
  "sysdeck-bluetooth",
  "sysdeck-ethernet",
  "sysdeck-firewall",
+ "sysdeck-mobile",
  "sysdeck-panel",
  "sysdeck-tasks",
  "sysdeck-terminal",
@@ -2035,6 +2036,21 @@ dependencies = [
 
 [[package]]
 name = "sysdeck-firewall"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-mobile"
 version = "0.1.0"
 dependencies = [
  "crossterm",
