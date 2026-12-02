@@ -1,6 +1,6 @@
 //! What the panel can ask NetworkManager to do, and what comes back.
 
-use sysdeck_core::netconf::IpConfig;
+use sysdeck_core::{netconf::IpConfig, wifi_settings::WifiSettings};
 
 use super::Target;
 use crate::{
@@ -41,6 +41,17 @@ pub enum Command {
         security: Security,
         login: Box<Eap>,
     },
+    /// Reads how a saved profile behaves, to edit it. The job answers with
+    /// [`crate::job::Message::Behavior`], not with a plain result.
+    LoadSettings { profile: String },
+    /// Saves how a profile behaves and, when `reapply` is set (the network is the one
+    /// connected), connects with it again so the settings apply now.
+    SaveSettings {
+        interface: String,
+        profile: String,
+        settings: Box<WifiSettings>,
+        reapply: bool,
+    },
     /// Deletes a saved profile.
     Forget { profile: String },
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with
@@ -63,4 +74,6 @@ pub enum Reply {
     Done,
     /// The IPv4 settings a [`Command::Load`] asked for.
     Loaded(IpConfig),
+    /// The behavior a [`Command::LoadSettings`] asked for.
+    Behavior(Box<WifiSettings>),
 }
