@@ -84,8 +84,22 @@ impl FakeManager {
                 "/org/freedesktop/systemd1/unit/broken_2eservice",
             ),
             row("fstrim.timer", "active", TIMER_PATH),
+            row(
+                "graphical.target",
+                "active",
+                "/org/freedesktop/systemd1/unit/graphical_2etarget",
+            ),
+            row(
+                "multi-user.target",
+                "active",
+                "/org/freedesktop/systemd1/unit/multi_2duser_2etarget",
+            ),
             row("bad name.service", "active", "/x"),
         ]
+    }
+
+    fn get_default_target(&self) -> String {
+        "graphical.target".into()
     }
 
     fn list_unit_files(&self) -> Vec<(String, String)> {
@@ -246,4 +260,12 @@ async fn a_name_that_is_not_a_unit_is_not_sent_and_a_refusal_of_systemd_says_why
         matches!(&error, UnitError::Failed(m) if m.contains("Read-only")),
         "{error:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_default_target_and_the_one_reached_are_told() {
+    let (_bus, _server, client, _calls) = rig().await;
+    let targets = client.targets().await.unwrap();
+    assert_eq!(targets.default, "graphical.target");
+    assert_eq!(targets.current.as_deref(), Some("graphical.target"));
 }

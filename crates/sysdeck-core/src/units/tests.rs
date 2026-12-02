@@ -90,3 +90,27 @@ fn masking_and_disabling_are_asked_to_confirm() {
     assert!(!Enablement::Enable.needs_confirmation());
     assert!(!Enablement::Unmask.needs_confirmation());
 }
+
+#[test]
+fn the_current_target_is_the_furthest_usual_one_that_is_active() {
+    let active = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        current_target(&active(&[
+            "multi-user.target",
+            "graphical.target",
+            "sysinit.target"
+        ]))
+        .as_deref(),
+        Some("graphical.target")
+    );
+    assert_eq!(
+        current_target(&active(&["multi-user.target", "basic.target"])).as_deref(),
+        Some("multi-user.target")
+    );
+    assert_eq!(
+        current_target(&active(&["rescue.target"])).as_deref(),
+        Some("rescue.target")
+    );
+    assert_eq!(current_target(&active(&["basic.target"])), None);
+    assert_eq!(current_target(&[]), None);
+}

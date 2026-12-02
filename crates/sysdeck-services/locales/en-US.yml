@@ -14,7 +14,7 @@ key_mask: Mask it (so nothing can start it) or unmask it
 loading: Reading the services...
 unreadable: "Cannot read systemd: %{error}"
 none: No service matches.
-show_all: All the services
+show_all: Any state
 show_running: Only running
 show_failed: Only failed
 show_enabled: Only enabled at boot
@@ -46,3 +46,40 @@ timers_title: Timers
 no_timers: No timer is loaded.
 in_time: "in %{time}"
 ago_time: "%{time} ago"
+key_scope: "Switch between your own services, the system's and all of them"
+key_new: "Make a service (n) or a timer (N) for your own manager"
+scope_user: "Your own services"
+scope_system: "The system's services"
+scope_all: "All the services"
+tag_user: user
+tag_system: system
+default_target: "Starts into"
+current_target: "Now in"
+no_target: "unknown"
+new_service_title: New service (your own manager)
+new_timer_title: New timer (your own manager)
+f_name: Name
+f_description: Description
+f_command: "Command (full path)"
+f_type: Kind
+f_restart: Restart
+f_working_dir: Working directory
+f_start_now: Enable and start now
+f_starts: Starts the service
+f_when: Runs
+f_time: Time
+f_persistent: Catch up if missed
+f_required: required
+f_none: none
+f_default: default
+f_same_name: the one with the same name
+type_simple: keeps running
+type_oneshot: does a job and ends
+restart_no: never
+restart_on_failure: on failure
+restart_always: always
+when_calendar: at a time of the calendar
+when_boot: after the machine starts
+when_every: every so often
+create_question: "Make %{file} in your units folder? (y/n)"
+created: "Made %{path}"
