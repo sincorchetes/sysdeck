@@ -1,0 +1,191 @@
+//! What the user chose for sysdeck itself (the colors, the icons, which modules are on),
+//! kept in `config.toml` of their own configuration folder.
+//!
+//! Part of the documented exception for files (see AGENTS.md): it reads and writes one small
+//! file of the user's own, unprivileged, with no process spawned. What is in the file is
+//! untrusted: it is bounded in size and every value is checked before it is used, and a file
+//! that cannot be understood is an error told to the user, never a panic.
+
+use std::{
+    fs::{self, DirBuilder, File, OpenOptions},
+    io::{self, Read, Write},
+    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+
+/// The most bytes of the file that are read: a configuration is a few lines.
+pub const MAX_BYTES: u64 = 16 * 1024;
+/// The most modules that can be turned off, and the longest id of one.
+const MAX_DISABLED: usize = 64;
+const MAX_ID: usize = 32;
+/// The module that turns the others on and off: it cannot be turned off itself.
+pub const SETTINGS_ID: &str = "settings";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    /// The color profile, by key. Nothing chosen means the one that suits the terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// Whether the icons are plain letters. Nothing chosen means whatever suits the terminal.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ascii_icons: Option<bool>,
+    /// Whether the module list is folded to its icons.
+    pub folded: bool,
+    /// The ids of the modules that are turned off.
+    pub disabled: Vec<String>,
+}
+
+impl Config {
+    /// The same configuration with every value checked: what cannot be right is dropped.
+    fn sanitized(mut self) -> Self {
+        self.profile = self.profile.filter(|key| is_id(key));
+        self.disabled.retain(|id| is_id(id) && id != SETTINGS_ID);
+        self.disabled.sort();
+        self.disabled.dedup();
+        self.disabled.truncate(MAX_DISABLED);
+        self
+    }
+
+    pub fn is_enabled(&self, id: &str) -> bool {
+        !self.disabled.iter().any(|d| d == id)
+    }
+
+    /// Turns a module on or off. The settings module stays on.
+    pub fn set_enabled(&mut self, id: &str, on: bool) {
+        self.disabled.retain(|d| d != id);
+        if !on && id != SETTINGS_ID && is_id(id) {
+            self.disabled.push(id.to_owned());
+            self.disabled.sort();
+            self.disabled.truncate(MAX_DISABLED);
+        }
+    }
+}
+
+/// An id of a module or a profile: lowercase letters, digits and `-`, short.
+fn is_id(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= MAX_ID
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// What was found in the file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Loaded {
+    pub config: Config,
+    /// Why the file could not be used, if it could not: the defaults are used then.
+    pub problem: Option<String>,
+}
+
+/// The configuration file.
+#[derive(Debug, Clone)]
+pub struct Store {
+    path: PathBuf,
+}
+
+impl Store {
+    pub fn at(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// `config.toml` in `$XDG_CONFIG_HOME/sysdeck` or `~/.config/sysdeck`, if there is a
+    /// home to put it in.
+    pub fn of_user() -> Option<Self> {
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(|| {
+                let home = PathBuf::from(std::env::var_os("HOME")?);
+                home.is_absolute().then(|| home.join(".config"))
+            })?;
+        Some(Self::at(base.join("sysdeck").join("config.toml")))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Reads the file. One that is not there is the defaults, with nothing wrong.
+    pub fn load(&self) -> Loaded {
+        match read(&self.path) {
+            Ok(None) => Loaded::default(),
+            Ok(Some(config)) => Loaded {
+                config: config.sanitized(),
+                problem: None,
+            },
+            Err(problem) => Loaded {
+                config: Config::default(),
+                problem: Some(problem),
+            },
+        }
+    }
+
+    /// Applies `change` to what is in the file now and writes it back, so two writers do
+    /// not undo each other. A file that cannot be understood is kept as `config.toml.broken`
+    /// before it is replaced.
+    pub fn update(&self, change: impl FnOnce(&mut Config)) -> io::Result<()> {
+        let loaded = self.load();
+        let target = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+        if loaded.problem.is_some() {
+            let _ = fs::rename(&target, target.with_extension("toml.broken"));
+        }
+        let mut config = loaded.config;
+        change(&mut config);
+        let text = toml::to_string(&config.sanitized()).map_err(io::Error::other)?;
+        write(&target, &text)
+    }
+}
+
+/// The file as a configuration; `None` if there is no file.
+fn read(path: &Path) -> Result<Option<Config>, String> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
+        return Err("it is not a regular file".to_owned());
+    }
+    let mut text = String::new();
+    file.take(MAX_BYTES + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| e.to_string())?;
+    if text.len() as u64 > MAX_BYTES {
+        return Err(format!("it is longer than {MAX_BYTES} bytes"));
+    }
+    toml::from_str(&text)
+        .map(Some)
+        .map_err(|e| e.message().to_owned())
+}
+
+/// Writes `text` to `target` through a file of its own that is then renamed over it, so a
+/// crash never leaves half a file. Only the user can read it.
+fn write(target: &Path, text: &str) -> io::Result<()> {
+    let folder = target
+        .parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
+    let temporary = folder.join(format!(".config.toml.{}", std::process::id()));
+    let result = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temporary)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .and_then(|()| fs::rename(&temporary, target));
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests;
