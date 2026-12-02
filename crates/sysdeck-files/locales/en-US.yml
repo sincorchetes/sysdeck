@@ -109,13 +109,15 @@ send_looking: Looking for devices...
 send_no_devices: "No paired device takes files. Pair one in the Bluetooth module first."
 send_to: "To %{name}"
 send_progress: "File %{number} of %{total}: %{file}"
-send_waiting: Waiting for the device to accept it...
+send_waiting: "Waiting for the device: look at its screen or notifications and accept the file"
 send_cancel_hint: "Esc: cancel"
 send_cancelling: Cancelling...
 send_no_bluetooth: "Bluetooth is not available: BlueZ is not running."
 send_no_obex: "Sending is not available: the OBEX service of BlueZ is not running (it is a user service called obex)."
 send_cancelled: Cancelled
-send_refused: The device did not take it
+send_refused: "The device said no: its user refused the file, or it cannot take it"
+send_no_answer: "Nobody answered on the device in time. Look at its screen or its notifications: it asks to accept the file"
+send_stalled: The transfer started and then stopped
 send_failed: "It could not be sent: %{error}"
 send_done: "%{count} sent to %{name}"
 only_files: Only files can be sent, not folders or links
