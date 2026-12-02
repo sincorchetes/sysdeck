@@ -1,0 +1,25 @@
+_version: 1
+title: Ajustes
+help: " j/k: elegir · Enter/Espacio: cambiar · h: volver"
+keys_settings: Ajustes
+key_select: Elegir un ajuste o un módulo
+key_page: Mover una página
+key_ends: Ir al primero o al último
+key_change: "Cambiarlo: el siguiente perfil de color, letras o iconos, un módulo activado o no"
+key_click: Elegir y cambiar
+file: "Archivo: %{path}"
+file_problem: "No se pudo usar el archivo de ajustes (se usan los de fábrica): %{error}"
+no_file: No hay dónde guardar los ajustes (no hay carpeta personal), así que no se recuerdan
+row_profile: Perfil de color
+row_icons: Iconos
+modules_title: "Módulos (un cambio se aplica la próxima vez que arranque sysdeck)"
+profile_mocha: Catppuccin Mocha (oscuro)
+profile_latte: Catppuccin Latte (claro)
+profile_gruvbox: Gruvbox (oscuro)
+profile_basic16: 16 colores (para una consola)
+icons_glyphs: Iconos (necesita una Nerd Font)
+icons_letters: Letras
+working: Guardando...
+saved: Guardado
+save_failed: "No se pudo guardar: %{error}"
+restart_needed: Guardado; la lista de módulos cambia la próxima vez que arranque sysdeck

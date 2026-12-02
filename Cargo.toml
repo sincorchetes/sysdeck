@@ -29,6 +29,7 @@ sysdeck-audio = { path = "crates/sysdeck-audio" }
 sysdeck-bluetooth = { path = "crates/sysdeck-bluetooth" }
 sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
 sysdeck-files = { path = "crates/sysdeck-files" }
+sysdeck-settings = { path = "crates/sysdeck-settings" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
 sysdeck-firewall = { path = "crates/sysdeck-firewall" }
