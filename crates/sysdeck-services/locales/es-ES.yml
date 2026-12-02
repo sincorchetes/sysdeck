@@ -14,7 +14,7 @@ key_mask: Enmascararlo (nada podrá arrancarlo) o quitarle la máscara
 loading: Leyendo los servicios...
 unreadable: "No se puede leer systemd: %{error}"
 none: Ningún servicio coincide.
-show_all: Todos los servicios
+show_all: Cualquier estado
 show_running: Solo en marcha
 show_failed: Solo fallidos
 show_enabled: Solo habilitados en el arranque
@@ -46,3 +46,40 @@ timers_title: Timers
 no_timers: No hay ningún timer cargado.
 in_time: "en %{time}"
 ago_time: "hace %{time}"
+key_scope: "Cambiar entre tus servicios, los del sistema y todos"
+key_new: "Crear un servicio (n) o un timer (N) para tu propio gestor"
+scope_user: "Tus servicios"
+scope_system: "Los servicios del sistema"
+scope_all: "Todos los servicios"
+tag_user: usuario
+tag_system: sistema
+default_target: "Arranca en"
+current_target: "Ahora en"
+no_target: "desconocido"
+new_service_title: Nuevo servicio (tu propio gestor)
+new_timer_title: Nuevo timer (tu propio gestor)
+f_name: Nombre
+f_description: Descripción
+f_command: "Comando (ruta completa)"
+f_type: Tipo
+f_restart: Reinicio
+f_working_dir: Directorio de trabajo
+f_start_now: Habilitar y arrancar ahora
+f_starts: Arranca el servicio
+f_when: Se ejecuta
+f_time: Cuándo
+f_persistent: Recuperar si se perdió
+f_required: obligatorio
+f_none: ninguna
+f_default: el de por defecto
+f_same_name: el que se llama igual
+type_simple: se queda en marcha
+type_oneshot: hace una tarea y termina
+restart_no: nunca
+restart_on_failure: si falla
+restart_always: siempre
+when_calendar: a una hora del calendario
+when_boot: tras arrancar la máquina
+when_every: cada cierto tiempo
+create_question: "¿Crear %{file} en tu carpeta de unidades? (y/n)"
+created: "Creado %{path}"

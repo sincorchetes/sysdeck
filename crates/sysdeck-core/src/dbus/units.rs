@@ -15,7 +15,8 @@ use super::{
     control::{error_of, flags_for},
 };
 use crate::units::{
-    Enablement, Listed, MAX_TIMERS, ServiceEntry, TimerEntry, clean, is_unit_name, merge,
+    Enablement, Listed, MAX_TIMERS, ServiceEntry, Targets, TimerEntry, clean, current_target,
+    is_unit_name, merge,
 };
 
 const SYSTEMD: &str = "org.freedesktop.systemd1";
@@ -63,6 +64,47 @@ impl ZbusSystemd {
             })
             .collect();
         Ok(merge(listed, files))
+    }
+
+    /// The target this manager starts into and the one it has reached.
+    pub async fn targets(&self) -> zbus::Result<Targets> {
+        let default: String = self.manager().await?.call("GetDefaultTarget", &()).await?;
+        let active: Vec<String> = self
+            .rows()
+            .await?
+            .into_iter()
+            .filter(|r| r.name.ends_with(".target") && r.active == "active")
+            .map(|r| r.name)
+            .collect();
+        Ok(Targets {
+            default: clean(&default),
+            current: current_target(&active),
+        })
+    }
+
+    /// Starts the service or timer `name`, as `systemctl start` does.
+    pub async fn start(&self, name: &str, interactive: bool) -> Result<(), UnitError> {
+        if !is_unit_name(name) {
+            return Err(UnitError::NotOffered);
+        }
+        let manager = self.manager().await.map_err(error_of)?;
+        call::<_, OwnedObjectPath>(
+            &manager,
+            "StartUnit",
+            flags_for(interactive),
+            &(name, "replace"),
+        )
+        .await
+        .map(|_| ())
+        .map_err(error_of)
+    }
+
+    /// Has the manager read its unit files again, as after a unit file was written.
+    pub async fn reload(&self, interactive: bool) -> Result<(), UnitError> {
+        let manager = self.manager().await.map_err(error_of)?;
+        call::<_, ()>(&manager, "Reload", flags_for(interactive), &())
+            .await
+            .map_err(error_of)
     }
 
     /// The timers loaded now, with when each fires next and last, soonest first.
@@ -113,6 +155,7 @@ impl ZbusSystemd {
             activates,
             next: micros("NextElapseUSecRealtime"),
             last: micros("LastTriggerUSec"),
+            user: false,
         })
     }
 

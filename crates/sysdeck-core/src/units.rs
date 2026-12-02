@@ -32,6 +32,8 @@ pub struct ServiceEntry {
     /// What the unit file says about starting at boot: `enabled`, `disabled`, `static`,
     /// `masked`... (`UnitFileState`). None for a unit with no file, such as a transient one.
     pub enabled: Option<String>,
+    /// Whether it belongs to the user's own manager and not to the system's.
+    pub user: bool,
 }
 
 impl ServiceEntry {
@@ -58,6 +60,7 @@ pub struct TimerEntry {
     /// When it fires next and when it fired last, in microseconds since the epoch.
     pub next: Option<u64>,
     pub last: Option<u64>,
+    pub user: bool,
 }
 
 /// What changes whether a unit starts at boot.
@@ -118,6 +121,7 @@ pub fn merge(listed: Vec<Listed>, files: Vec<(String, String)>) -> Vec<ServiceEn
         .filter(|l| is_unit_name(&l.name) && l.name.ends_with(".service"))
         .map(|l| ServiceEntry {
             enabled: states.remove(&l.name).map(|s| clean(&s)),
+            user: false,
             description: clean(&l.description),
             active: UnitState::parse(&l.active),
             load: clean(&l.load),
@@ -132,10 +136,34 @@ pub fn merge(listed: Vec<Listed>, files: Vec<(String, String)>) -> Vec<ServiceEn
         active: UnitState::Inactive,
         sub: "dead".into(),
         enabled: Some(clean(&state)),
+        user: false,
     }));
     entries.sort_by(|a, b| (rank(a), &a.name).cmp(&(rank(b), &b.name)));
     entries.truncate(MAX_UNITS);
     entries
+}
+
+/// The target a machine starts into, and the one it is in now.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Targets {
+    pub default: String,
+    pub current: Option<String>,
+}
+
+/// Which of the targets a machine reaches it is in, from the targets that are active: the
+/// furthest of the usual ones (graphical, then multi-user, then rescue and emergency).
+pub fn current_target(active: &[String]) -> Option<String> {
+    const ORDER: [&str; 5] = [
+        "graphical.target",
+        "multi-user.target",
+        "rescue.target",
+        "emergency.target",
+        "default.target",
+    ];
+    ORDER
+        .iter()
+        .find(|known| active.iter().any(|a| a == *known))
+        .map(|known| (*known).to_owned())
 }
 
 fn rank(entry: &ServiceEntry) -> u8 {
