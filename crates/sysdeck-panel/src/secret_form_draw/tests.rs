@@ -86,7 +86,10 @@ fn a_missing_secret_is_told_in_red() {
         .unwrap();
     let x = line.find("Every one").unwrap();
     let column = u16::try_from(line[..x].chars().count()).unwrap();
-    assert_eq!(buffer[(column, u16::try_from(y).unwrap())].fg, palette::BAD);
+    assert_eq!(
+        buffer[(column, u16::try_from(y).unwrap())].fg,
+        palette::bad()
+    );
 }
 
 #[test]

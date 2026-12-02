@@ -22,7 +22,7 @@ pub fn lines(history: &History, width: usize) -> Vec<Line<'static>> {
     let percent = format!("{:.1}", history.latest().unwrap_or_default());
     let mut lines = vec![Line::styled(
         t!("graph.cpu", percent = percent).into_owned(),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )];
     lines.extend(graph::lines(
         history.values(),

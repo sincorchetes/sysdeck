@@ -76,12 +76,12 @@ fn the_selected_row_is_the_only_one_reversed() {
 #[test]
 fn the_cpu_cell_is_colored_by_load() {
     for (cpu, color) in [
-        (None, palette::MUTED),
-        (Some(5.0), palette::GOOD),
-        (Some(30.0), palette::WARN),
-        (Some(69.9), palette::WARN),
-        (Some(70.0), palette::BAD),
-        (Some(250.0), palette::BAD),
+        (None, palette::muted()),
+        (Some(5.0), palette::good()),
+        (Some(30.0), palette::warn()),
+        (Some(69.9), palette::warn()),
+        (Some(70.0), palette::bad()),
+        (Some(250.0), palette::bad()),
     ] {
         let line = &body(&view(Load::Ready(vec![usage(1, 0, cpu)])), 100)[0];
         assert_eq!(line.spans[CPU_COLUMN].style.fg, Some(color), "{cpu:?}");
@@ -93,7 +93,7 @@ fn the_state_cell_of_a_row_has_the_color_of_its_state_and_the_others_have_none()
     let mut process = usage(1, 0, None);
     process.process.state = 'R';
     let line = &body(&view(Load::Ready(vec![process])), 100)[0];
-    assert_eq!(line.spans[STATE_COLUMN].style.fg, Some(palette::GOOD));
+    assert_eq!(line.spans[STATE_COLUMN].style.fg, Some(palette::good()));
     for column in [0, 1, 3, 5, 6, 7] {
         assert_eq!(line.spans[column].style.fg, None, "column {column}");
     }
@@ -102,11 +102,11 @@ fn the_state_cell_of_a_row_has_the_color_of_its_state_and_the_others_have_none()
 #[test]
 fn the_state_is_colored() {
     for (state, color) in [
-        ('R', palette::GOOD),
-        ('D', palette::WARN),
-        ('Z', palette::BAD),
-        ('T', palette::BAD),
-        ('S', palette::MUTED),
+        ('R', palette::good()),
+        ('D', palette::warn()),
+        ('Z', palette::bad()),
+        ('T', palette::bad()),
+        ('S', palette::muted()),
     ] {
         assert_eq!(state_color(state), color);
     }

@@ -25,13 +25,13 @@ const NETWORK: usize = 9;
 
 pub fn draw(panel: &mut BluetoothPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
-        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
-        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::muted()),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::warn()),
         Load::Failed(Failure::Other(error)) => {
-            say(frame, area, &t!("failed", error = error), palette::BAD);
+            say(frame, area, &t!("failed", error = error), palette::bad());
         }
         Load::Ready(snapshot) if snapshot.adapter.is_none() => {
-            say(frame, area, &t!("no_adapter"), palette::WARN);
+            say(frame, area, &t!("no_adapter"), palette::warn());
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -70,20 +70,22 @@ fn header(panel: &BluetoothPanel) -> Vec<Line<'static>> {
     status.extend(power(adapter));
     if adapter.sharing {
         let sharing = format!("   {}", t!("sharing"));
-        status.push(Span::styled(sharing, Style::new().fg(palette::GOOD)));
+        status.push(Span::styled(sharing, Style::new().fg(palette::good())));
     }
     if adapter.discovering {
         let scanning = format!("   {}", t!("scanning"));
-        status.push(Span::styled(scanning, Style::new().fg(palette::ACCENT)));
+        status.push(Span::styled(scanning, Style::new().fg(palette::accent())));
     }
     if panel.pending > 0 {
         let working = format!("   {}", t!("working"));
-        status.push(Span::styled(working, Style::new().fg(palette::MUTED)));
+        status.push(Span::styled(working, Style::new().fg(palette::muted())));
     }
     vec![
         Line::styled(
             name,
-            Style::new().fg(palette::TEXT).add_modifier(Modifier::BOLD),
+            Style::new()
+                .fg(palette::text())
+                .add_modifier(Modifier::BOLD),
         ),
         Line::from(status),
         titles(),
@@ -92,9 +94,9 @@ fn header(panel: &BluetoothPanel) -> Vec<Line<'static>> {
 
 fn power(adapter: &Adapter) -> Vec<Span<'static>> {
     let (mark, word, color) = if adapter.powered {
-        ("\u{25cf}", t!("power_on"), palette::GOOD)
+        ("\u{25cf}", t!("power_on"), palette::good())
     } else {
-        ("\u{25cb}", t!("power_off"), palette::MUTED)
+        ("\u{25cb}", t!("power_off"), palette::muted())
     };
     vec![Span::styled(
         format!("{mark} {word}"),
@@ -113,7 +115,7 @@ fn titles() -> Line<'static> {
         fit(&t!("col_network"), NETWORK),
         t!("col_signal"),
     );
-    Line::styled(text, Style::new().fg(palette::MUTED))
+    Line::styled(text, Style::new().fg(palette::muted()))
 }
 
 fn rows(panel: &BluetoothPanel) -> Vec<Line<'static>> {
@@ -122,8 +124,8 @@ fn rows(panel: &BluetoothPanel) -> Vec<Line<'static>> {
     };
     if snapshot.devices.is_empty() {
         let (text, color) = match panel.adapter() {
-            Some(adapter) if !adapter.powered => (t!("adapter_off"), palette::WARN),
-            _ => (t!("no_devices"), palette::MUTED),
+            Some(adapter) if !adapter.powered => (t!("adapter_off"), palette::warn()),
+            _ => (t!("no_devices"), palette::muted()),
         };
         return vec![Line::styled(format!(" {text}"), Style::new().fg(color))];
     }
@@ -139,9 +141,9 @@ fn rows(panel: &BluetoothPanel) -> Vec<Line<'static>> {
 fn row(device: &Device, under_cursor: bool) -> Line<'static> {
     let marker = if under_cursor { "\u{25b8} " } else { "  " };
     let name_color = match (device.connected, device.paired) {
-        (true, _) => palette::GOOD,
-        (false, true) => palette::TEXT,
-        (false, false) => palette::MUTED,
+        (true, _) => palette::good(),
+        (false, true) => palette::text(),
+        (false, false) => palette::muted(),
     };
     let trusted = if device.trusted {
         t!("trusted_yes")
@@ -159,7 +161,7 @@ fn row(device: &Device, under_cursor: bool) -> Line<'static> {
         Span::styled(fit(&device.alias, NAME), Style::new().fg(name_color)),
         Span::styled(
             fit(&device.address, ADDRESS),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
         Span::raw(fit(&state(device), STATE)),
         Span::raw(fit(&trusted, TRUSTED)),
@@ -168,7 +170,7 @@ fn row(device: &Device, under_cursor: bool) -> Line<'static> {
         Span::raw(signal),
     ]);
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -199,20 +201,20 @@ fn footer(panel: &BluetoothPanel) -> Option<Line<'static>> {
         let question = t!("confirm_share");
         return Some(Line::styled(
             format!(" {question}"),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     if let Some(name) = panel.forgetting_name() {
         let question = t!("confirm_forget", name = name);
         return Some(Line::styled(
             format!(" {question}"),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     let notice = panel.notice.as_ref()?;
     Some(Line::styled(
         format!(" {notice}"),
-        Style::new().fg(palette::BAD),
+        Style::new().fg(palette::bad()),
     ))
 }
 

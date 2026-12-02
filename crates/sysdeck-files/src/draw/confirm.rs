@@ -27,16 +27,16 @@ pub(crate) fn confirm(confirm: &Confirm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", t!("trash_title")))
-        .border_style(Style::new().fg(palette::WARN));
+        .border_style(Style::new().fg(palette::warn()));
     let body = vec![
         Line::styled(
             format!(" {}", sanitize(&confirm.question)),
-            Style::new().fg(palette::TEXT),
+            Style::new().fg(palette::text()),
         ),
         Line::raw(""),
         Line::styled(
             format!(" {}", t!("confirm_hint")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
     ];
     frame.render_widget(Clear, rect);

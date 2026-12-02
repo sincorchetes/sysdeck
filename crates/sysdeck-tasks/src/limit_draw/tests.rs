@@ -70,7 +70,7 @@ fn what_is_wrong_with_the_line_is_said_in_red() {
         .iter()
         .position(|l| l.contains("\"swap\" is not a limit"))
         .expect("the complaint");
-    assert_eq!(lines[at].style.fg, Some(palette::BAD));
+    assert_eq!(lines[at].style.fg, Some(palette::bad()));
 }
 
 #[test]

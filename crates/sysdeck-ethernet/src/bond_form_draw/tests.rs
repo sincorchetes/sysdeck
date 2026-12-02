@@ -80,7 +80,7 @@ fn the_row_with_the_focus_is_marked_and_in_the_accent_color() {
     let row = text.lines().find(|l| l.contains("Mode")).unwrap();
     assert!(row.contains('\u{25b8}'));
     let (x, y) = find(&text, "active-backup");
-    assert_eq!(buffer[(x, y)].fg, palette::ACCENT);
+    assert_eq!(buffer[(x, y)].fg, palette::accent());
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn a_refusal_is_told_in_red_and_the_question_in_yellow() {
     let buffer = render(&form, 80, 16);
     let text = screen(&form, 80, 16);
     let (x, y) = find(&text, "Choose at least one");
-    assert_eq!(buffer[(x, y)].fg, palette::BAD);
+    assert_eq!(buffer[(x, y)].fg, palette::bad());
 
     press(
         &mut form,
@@ -104,7 +104,7 @@ fn a_refusal_is_told_in_red_and_the_question_in_yellow() {
     let buffer = render(&form, 80, 16);
     let text = screen(&form, 80, 16);
     let (x, y) = find(&text, "Make bond0");
-    assert_eq!(buffer[(x, y)].fg, palette::WARN);
+    assert_eq!(buffer[(x, y)].fg, palette::warn());
 }
 
 #[test]

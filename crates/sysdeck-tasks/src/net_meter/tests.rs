@@ -119,8 +119,8 @@ fn the_names_are_in_the_accent_color_and_the_totals_are_muted() {
     let line = line(&[interface("eth0", 1, 1, Some(0.0), Some(0.0))]).unwrap();
 
     let name = line.spans.iter().find(|s| s.content == "eth0").unwrap();
-    assert_eq!(name.style.fg, Some(palette::ACCENT));
-    assert_eq!(line.spans.last().unwrap().style.fg, Some(palette::MUTED));
+    assert_eq!(name.style.fg, Some(palette::accent()));
+    assert_eq!(line.spans.last().unwrap().style.fg, Some(palette::muted()));
 }
 
 #[test]

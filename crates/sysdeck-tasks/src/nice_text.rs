@@ -73,7 +73,7 @@ pub fn outcome_line(outcome: &NiceOutcome) -> Line<'static> {
                 name = name
             )
             .into_owned(),
-            Style::new().fg(palette::GOOD),
+            Style::new().fg(palette::good()),
         ),
         Err(error) => {
             let text = match error {
@@ -91,7 +91,7 @@ pub fn outcome_line(outcome: &NiceOutcome) -> Line<'static> {
                     )
                 }
             };
-            Line::styled(text.into_owned(), Style::new().fg(palette::BAD))
+            Line::styled(text.into_owned(), Style::new().fg(palette::bad()))
         }
     }
 }

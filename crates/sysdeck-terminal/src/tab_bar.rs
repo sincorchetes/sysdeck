@@ -18,9 +18,9 @@ pub fn draw(frame: &mut Frame, area: Rect, tabs: usize, active: usize) -> Rect {
     let spans: Vec<Span> = (0..tabs)
         .map(|i| {
             let style = if i == active {
-                Style::new().bg(palette::SURFACE).fg(palette::ACCENT)
+                Style::new().bg(palette::surface()).fg(palette::accent())
             } else {
-                Style::new().fg(palette::MUTED)
+                Style::new().fg(palette::muted())
             };
             Span::styled(format!(" {} ", i + 1), style)
         })

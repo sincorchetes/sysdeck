@@ -31,9 +31,9 @@ pub fn draw(frame: &mut Frame, prompt: &Prompt) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(palette::ACCENT))
+        .border_style(Style::new().fg(palette::accent()))
         .title(t!("auth.title").into_owned())
-        .style(Style::new().bg(palette::SURFACE).fg(palette::TEXT));
+        .style(Style::new().bg(palette::surface()).fg(palette::text()));
     frame.render_widget(Clear, area);
     frame.render_widget(
         Paragraph::new(lines)
@@ -49,7 +49,7 @@ fn lines(request: &Request) -> Vec<Line<'static>> {
         "" => challenge.action_id.clone(),
         message => message.to_owned(),
     };
-    let muted = Style::new().fg(palette::MUTED);
+    let muted = Style::new().fg(palette::muted());
     let mut lines = vec![
         Line::styled(what, Style::new().add_modifier(Modifier::BOLD)),
         Line::styled(
@@ -60,16 +60,16 @@ fn lines(request: &Request) -> Vec<Line<'static>> {
     ];
     for notice in &request.notices {
         let color = if notice.error {
-            palette::BAD
+            palette::bad()
         } else {
-            palette::MUTED
+            palette::muted()
         };
         lines.push(Line::styled(notice.text.clone(), Style::new().fg(color)));
     }
     if let Some(count) = request.attempts_left {
         lines.push(Line::styled(
             t!("auth.attempts_left", count = count).into_owned(),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     lines.push(match &request.question {

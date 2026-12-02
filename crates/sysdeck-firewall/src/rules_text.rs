@@ -61,7 +61,7 @@ fn row_line(row: &Row) -> Line<'static> {
                 .clone()
                 .unwrap_or_else(|| t!("firewall.any_interface").into_owned()),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ),
         Row::Rule(rule) => Line::from(rule_text(rule)),

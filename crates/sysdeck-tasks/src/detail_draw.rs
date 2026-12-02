@@ -24,7 +24,7 @@ pub fn lines(detail: &Detail, width: usize) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(
         title,
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD),
     )];
     lines.extend(fields(detail));
@@ -42,7 +42,7 @@ pub fn lines(detail: &Detail, width: usize) -> Vec<Line<'static>> {
         &detail.memory,
         peak(&detail.memory).max(1.0),
         width,
-        |_| palette::ACCENT,
+        |_| palette::accent(),
     ));
     lines
 }
@@ -73,7 +73,7 @@ fn block(
     width: usize,
     paint: fn(f64) -> ratatui::style::Color,
 ) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::styled(title, Style::new().fg(palette::MUTED))];
+    let mut lines = vec![Line::styled(title, Style::new().fg(palette::muted()))];
     lines.extend(graph::lines(
         history.values(),
         max,

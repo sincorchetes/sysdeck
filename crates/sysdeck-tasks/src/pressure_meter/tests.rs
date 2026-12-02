@@ -54,12 +54,12 @@ fn a_resource_the_kernel_does_not_keep_is_left_out() {
 
 #[test]
 fn the_color_changes_at_a_tenth_and_at_two_fifths_of_the_time() {
-    assert_eq!(color(0.0), palette::GOOD);
-    assert_eq!(color(9.9), palette::GOOD);
-    assert_eq!(color(10.0), palette::WARN);
-    assert_eq!(color(39.9), palette::WARN);
-    assert_eq!(color(40.0), palette::BAD);
-    assert_eq!(color(100.0), palette::BAD);
+    assert_eq!(color(0.0), palette::good());
+    assert_eq!(color(9.9), palette::good());
+    assert_eq!(color(10.0), palette::warn());
+    assert_eq!(color(39.9), palette::warn());
+    assert_eq!(color(40.0), palette::bad());
+    assert_eq!(color(100.0), palette::bad());
 }
 
 #[test]
@@ -80,7 +80,11 @@ fn each_resource_has_the_color_of_its_own_pressure() {
         .collect();
     assert_eq!(
         colors,
-        [Some(palette::GOOD), Some(palette::WARN), Some(palette::BAD)]
+        [
+            Some(palette::good()),
+            Some(palette::warn()),
+            Some(palette::bad())
+        ]
     );
 }
 

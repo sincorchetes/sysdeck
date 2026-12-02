@@ -94,12 +94,12 @@ fn the_cpu_graph_spans_at_least_one_core_and_grows_with_the_peak() {
     let paint = |detail: &Detail| lines(detail, 4)[9].spans[3].style.fg;
     // 50 % of a core is half the graph, so a lone reading is colored warn, not bad.
     let low = Detail::open(&usage(Some(50.0), 10));
-    assert_eq!(paint(&low), Some(palette::WARN));
+    assert_eq!(paint(&low), Some(palette::warn()));
     // After a 400 % peak the same 100 % is a quarter of the graph: good.
     let mut high = Detail::open(&usage(Some(400.0), 10));
     high.cpu.push(100.0);
     high.cpu.push(100.0);
-    assert_eq!(paint(&high), Some(palette::GOOD));
+    assert_eq!(paint(&high), Some(palette::good()));
 }
 
 #[test]

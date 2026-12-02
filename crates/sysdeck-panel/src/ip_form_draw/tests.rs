@@ -114,7 +114,7 @@ fn the_field_with_the_focus_is_marked_and_shows_the_place_of_the_typing() {
     let other = text.lines().find(|l| l.contains("Gateway")).unwrap();
     assert!(!other.contains('_') && !other.contains("\u{25b8}"));
     let (x, y) = find(&text, "10_");
-    assert_eq!(buffer[(x, y)].fg, palette::ACCENT);
+    assert_eq!(buffer[(x, y)].fg, palette::accent());
 }
 
 #[test]
@@ -144,14 +144,14 @@ fn a_mistake_is_told_in_red_with_the_family_and_the_question_in_yellow() {
     let text = screen(&form, 100, 18);
     assert!(text.contains("IPv4: Addresses: write the prefix too"));
     let (x, y) = find(&text, "IPv4: Addresses");
-    assert_eq!(buffer[(x, y)].fg, palette::BAD);
+    assert_eq!(buffer[(x, y)].fg, palette::bad());
 
     let mut fine = self::form();
     press(&mut fine, &[KeyCode::Enter]);
     let text = screen(&fine, 100, 18);
     assert!(text.contains("profile of eth0"));
     let (x, y) = find(&text, "Save in the profile");
-    assert_eq!(render(&fine, 100, 18)[(x, y)].fg, palette::WARN);
+    assert_eq!(render(&fine, 100, 18)[(x, y)].fg, palette::warn());
 }
 
 #[test]

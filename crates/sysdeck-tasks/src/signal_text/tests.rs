@@ -38,7 +38,7 @@ fn every_signal_is_described() {
 fn a_sent_signal_is_reported_in_green() {
     let line = outcome_line(&outcome(Ok(())));
     assert_eq!(text(&line), "SIGKILL sent to 42 (sshd)");
-    assert_eq!(line.style.fg, Some(palette::GOOD));
+    assert_eq!(line.style.fg, Some(palette::good()));
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn each_failure_says_what_happened_in_red() {
     for (error, want) in cases {
         let line = outcome_line(&outcome(Err(error)));
         assert_eq!(text(&line), want);
-        assert_eq!(line.style.fg, Some(palette::BAD));
+        assert_eq!(line.style.fg, Some(palette::bad()));
     }
 }
 

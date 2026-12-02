@@ -42,7 +42,7 @@ fn buffer(terminal: &mut super::Terminal, width: u16, height: u16) -> Buffer {
 }
 
 fn marked(buffer: &Buffer, x: u16, y: u16) -> bool {
-    buffer[(x, y)].bg == palette::ACCENT
+    buffer[(x, y)].bg == palette::accent()
 }
 
 /// What the panel asks the shell to put on the clipboard.
