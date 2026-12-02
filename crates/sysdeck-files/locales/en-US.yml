@@ -14,6 +14,9 @@ key_clear: Clear the filter
 key_hidden: Show or hide the files that start with a dot
 key_sort: Change the order (name, size, newest first)
 key_reload: Read the folder again
+key_click: Select an entry; on the folder above or on the preview, go there
+key_double_click: Go into the folder
+key_wheel: Move the cursor three entries
 busy: Too many requests at once; wait a moment.
 loading: Reading the folder...
 failed: "The folder could not be read: %{error}"
