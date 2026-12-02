@@ -42,3 +42,21 @@ holds_title: Held by programs
 hold: "%{application} keeps %{profile} (%{reason})"
 battery_aware_on: Goes to Power saver by itself when the battery is low
 battery_aware_off: Does not go to Power saver by itself when the battery is low
+system_title: System profile
+system_title_with: "System profile (%{kind})"
+kind_desktop_short: desktop
+kind_laptop_ac: laptop on the mains
+kind_laptop_battery: laptop on battery
+no_system: This machine offers no setting for a system profile to change
+sys_full_performance: Full performance
+sys_performance: Performance
+sys_balanced: Balanced
+sys_power_save: Power save
+what_full_performance: "Everything at the top: for work that must not wait"
+what_sys_performance: "Fast, with the energy preference at balance performance"
+what_sys_balanced: "The usual settings of the CPU and the platform"
+what_sys_power_save: "The lowest: no boost, power preference"
+needs_mains_short: needs the mains
+not_here_short: not on this machine
+needs_mains: A laptop needs to be on the mains for full performance
+not_here: This profile changes nothing on this machine

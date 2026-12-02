@@ -42,3 +42,21 @@ holds_title: Retenido por programas
 hold: "%{application} mantiene %{profile} (%{reason})"
 battery_aware_on: Pasa a Ahorro solo cuando la batería está baja
 battery_aware_off: No pasa a Ahorro solo cuando la batería está baja
+system_title: Perfil del sistema
+system_title_with: "Perfil del sistema (%{kind})"
+kind_desktop_short: sobremesa
+kind_laptop_ac: portátil con corriente
+kind_laptop_battery: portátil con batería
+no_system: Esta máquina no ofrece ningún ajuste que un perfil del sistema pueda cambiar
+sys_full_performance: Máximo rendimiento
+sys_performance: Rendimiento
+sys_balanced: Equilibrado
+sys_power_save: Ahorro
+what_full_performance: "Todo al máximo: para trabajo que no puede esperar"
+what_sys_performance: "Rápido, con la preferencia de energía en equilibrio-rendimiento"
+what_sys_balanced: "Los ajustes de siempre de la CPU y la plataforma"
+what_sys_power_save: "Lo mínimo: sin boost, preferencia de ahorro"
+needs_mains_short: necesita corriente
+not_here_short: no en esta máquina
+needs_mains: Un portátil necesita estar con corriente para el máximo rendimiento
+not_here: Este perfil no cambia nada en esta máquina

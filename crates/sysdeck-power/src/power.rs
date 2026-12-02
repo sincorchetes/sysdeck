@@ -3,13 +3,17 @@
 //! The daemon asks polkit itself when a profile is changed (an active local session may do
 //! it without a password), so the panel talks to it directly from the unprivileged TUI.
 
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, path::PathBuf};
 
 use futures_util::stream::{Select, select};
+use sysdeck_core::{
+    daemon::apply_power_profile,
+    power_profile::{detect, plan, sysfs},
+};
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
 
 use crate::{
-    model::{Snapshot, Supply},
+    model::{Refusal, Snapshot, Supply, System, SystemProfile},
     parse::{self, Properties},
 };
 
@@ -41,6 +45,15 @@ pub enum Command {
     Set(String),
     /// Read everything again.
     Refresh,
+    /// Apply a system profile through `sysdeck-powerd`.
+    ApplySystem(SystemProfile),
+}
+
+impl Command {
+    /// Whether what it does is not announced by a signal, so the state is read again after it.
+    pub fn rereads(&self) -> bool {
+        matches!(self, Command::Refresh | Command::ApplySystem(_))
+    }
 }
 
 pub type Changes = Select<MessageStream, MessageStream>;
@@ -48,11 +61,46 @@ pub type Changes = Select<MessageStream, MessageStream>;
 #[derive(Clone)]
 pub struct Power {
     connection: Connection,
+    /// Where the kernel's files are: `/sys`, or a tree laid out like it in the tests.
+    sys: PathBuf,
 }
 
 impl Power {
     pub fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self::reading(connection, "/sys".into())
+    }
+
+    pub fn reading(connection: Connection, sys: PathBuf) -> Self {
+        Self { connection, sys }
+    }
+
+    /// The system profiles, read from `/sys` on a blocking task (a few small files).
+    async fn system(&self) -> Option<System> {
+        let root = self.sys.clone();
+        tokio::task::spawn_blocking(move || {
+            let offered = sysfs::available(&root);
+            let (supply, current) = (sysfs::supply(&root), sysfs::current(&root));
+            let profiles: Vec<_> = SystemProfile::ALL
+                .iter()
+                .map(|p| (*p, plan(*p, supply, &offered).err()))
+                .collect();
+            // Nothing to change on this machine: no section for it.
+            if profiles
+                .iter()
+                .all(|(_, why)| *why == Some(Refusal::NothingToSet))
+            {
+                return None;
+            }
+            Some(System {
+                machine: supply.machine,
+                on_battery: supply.on_battery,
+                active: detect(supply, &offered, &current),
+                profiles,
+            })
+        })
+        .await
+        .ok()
+        .flatten()
     }
 
     /// The profiles and where the power comes from, read now.
@@ -81,6 +129,7 @@ impl Power {
             holds: parse::holds(&holds),
             battery_aware: daemon.get_property("BatteryAware").await.ok(),
             supply: self.supply().await,
+            system: self.system().await,
         })
     }
 
@@ -131,6 +180,19 @@ impl Power {
         match command {
             Command::Refresh => Ok(()),
             Command::Set(name) => self.set(name).await,
+            Command::ApplySystem(profile) => self.apply_system(*profile).await,
+        }
+    }
+
+    /// Asks `sysdeck-powerd` to apply the profile. It is a key press that asks, so polkit may
+    /// ask the user to authenticate.
+    async fn apply_system(&self, profile: SystemProfile) -> Result<(), String> {
+        match apply_power_profile(&self.connection, profile, true).await {
+            Ok(()) => Ok(()),
+            Err(e) if failure(&e) == Failure::Unavailable => {
+                Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())
+            }
+            Err(e) => Err(describe(&e)),
         }
     }
 

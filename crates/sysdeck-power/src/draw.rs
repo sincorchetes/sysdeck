@@ -11,8 +11,10 @@ use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    model::{Battery, Charge, Profile, Snapshot, Supply, clean},
-    panel::PowerPanel,
+    model::{
+        Battery, Charge, Machine, Profile, Refusal, Snapshot, Supply, System, SystemProfile, clean,
+    },
+    panel::{PowerPanel, Row},
     power::Failure,
 };
 
@@ -26,30 +28,50 @@ pub fn draw(panel: &mut PowerPanel, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(lines), area);
 }
 
-/// Everything, once it has been read. The place of the profiles is kept for the clicks.
+/// Everything, once it has been read. Where each row is drawn is kept for the clicks.
 fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
     let Some(snapshot) = panel.snapshot().cloned() else {
         return vec![];
     };
     let mut lines = supply_lines(snapshot.supply.as_ref());
+    let cursor = panel.rows().get(panel.cursor()).cloned();
+    let mut hits = vec![];
+    let mut place = |lines: &Vec<Line<'static>>, row: Row| {
+        let y = area
+            .y
+            .saturating_add(u16::try_from(lines.len()).unwrap_or(u16::MAX));
+        hits.push((y, row));
+    };
     lines.push(Line::raw(""));
     lines.push(heading(&t!("profiles_title")));
-    let top = u16::try_from(lines.len()).unwrap_or(u16::MAX);
-    let profiles = panel.profiles();
-    let cursor = panel.cursor();
-    lines.extend(
-        profiles
-            .iter()
-            .enumerate()
-            .map(|(at, p)| profile_line(p, &snapshot, at == cursor)),
-    );
-    let height = u16::try_from(profiles.len()).unwrap_or(u16::MAX);
-    panel.area = Rect {
-        x: area.x,
-        y: area.y.saturating_add(top),
-        width: area.width,
-        height,
-    };
+    for profile in panel.profiles() {
+        let row = Row::Daemon(profile.name.clone());
+        place(&lines, row.clone());
+        lines.push(profile_line(
+            profile,
+            &snapshot,
+            cursor.as_ref() == Some(&row),
+        ));
+    }
+    lines.push(Line::raw(""));
+    lines.push(heading(&system_title(snapshot.system.as_ref())));
+    match &snapshot.system {
+        None => lines.push(muted(&t!("no_system"))),
+        Some(system) => {
+            for (profile, why) in &system.profiles {
+                let row = Row::System(*profile);
+                place(&lines, row.clone());
+                lines.push(system_line(
+                    *profile,
+                    *why,
+                    system.active,
+                    cursor.as_ref() == Some(&row),
+                ));
+            }
+        }
+    }
+    panel.hits = hits;
+    panel.columns = (area.x, area.x.saturating_add(area.width));
     lines.extend(tail_lines(&snapshot));
     if let Some(notice) = &panel.notice {
         lines.push(Line::raw(""));
@@ -59,6 +81,61 @@ fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
         lines.push(muted(&t!("working")));
     }
     lines
+}
+
+/// The title of the system profiles, with what kind of machine it is and what it runs on.
+fn system_title(system: Option<&System>) -> String {
+    let Some(system) = system else {
+        return t!("system_title").into_owned();
+    };
+    let kind = match (system.machine, system.on_battery) {
+        (Machine::Desktop, _) => t!("kind_desktop_short"),
+        (Machine::Laptop, false) => t!("kind_laptop_ac"),
+        (Machine::Laptop, true) => t!("kind_laptop_battery"),
+    };
+    t!("system_title_with", kind = kind).into_owned()
+}
+
+fn system_line(
+    profile: SystemProfile,
+    refusal: Option<Refusal>,
+    active: Option<SystemProfile>,
+    under_cursor: bool,
+) -> Line<'static> {
+    let on = active == Some(profile);
+    let mark = if on { "\u{25cf}" } else { "\u{25cb}" };
+    let (label, what) = match profile {
+        SystemProfile::FullPerformance => (t!("sys_full_performance"), t!("what_full_performance")),
+        SystemProfile::Performance => (t!("sys_performance"), t!("what_sys_performance")),
+        SystemProfile::Balanced => (t!("sys_balanced"), t!("what_sys_balanced")),
+        SystemProfile::PowerSave => (t!("sys_power_save"), t!("what_sys_power_save")),
+    };
+    let held = match refusal {
+        Some(Refusal::NeedsMains) => format!("  ({})", t!("needs_mains_short")),
+        Some(Refusal::NothingToSet) => format!("  ({})", t!("not_here_short")),
+        None => String::new(),
+    };
+    let color = match (on, refusal.is_some()) {
+        (true, _) => palette::accent(),
+        (false, true) => palette::muted(),
+        (false, false) => palette::text(),
+    };
+    let line = Line::from(vec![
+        Span::styled(
+            format!(" {mark} {label:<18}"),
+            Style::new().fg(color).add_modifier(if on {
+                Modifier::BOLD
+            } else {
+                Modifier::empty()
+            }),
+        ),
+        Span::styled(format!("{what}{held}"), Style::new().fg(palette::muted())),
+    ]);
+    if under_cursor {
+        line.style(Style::new().bg(palette::surface()))
+    } else {
+        line
+    }
 }
 
 fn supply_lines(supply: Option<&Supply>) -> Vec<Line<'static>> {

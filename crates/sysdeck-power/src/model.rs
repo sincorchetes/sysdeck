@@ -2,6 +2,8 @@
 //! and is cleaned and bounded on the way in (see `parse`).
 
 /// Most profiles, holds and batteries taken from the bus.
+pub use sysdeck_core::power_profile::{Machine, Profile as SystemProfile, Refusal};
+
 pub const MAX_PROFILES: usize = 8;
 pub const MAX_HOLDS: usize = 32;
 pub const MAX_BATTERIES: usize = 4;
@@ -46,6 +48,18 @@ pub struct Battery {
     pub health: Option<u8>,
 }
 
+/// The system profiles (applied by `sysdeck-powerd`): which one is in use, and which this
+/// machine takes. Read from `/sys`, which anyone may read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct System {
+    pub machine: Machine,
+    pub on_battery: bool,
+    /// The profile whose settings are exactly what is set now, if there is one.
+    pub active: Option<SystemProfile>,
+    /// Each profile, with why it is not taken here when it is not.
+    pub profiles: Vec<(SystemProfile, Option<Refusal>)>,
+}
+
 /// Where the power comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Supply {
@@ -64,6 +78,8 @@ pub struct Snapshot {
     pub holds: Vec<Hold>,
     /// Whether the daemon goes to power saving by itself when the battery is low.
     pub battery_aware: Option<bool>,
+    /// `None` when the kernel offers no setting for a system profile to change.
+    pub system: Option<System>,
     /// `None` when UPower is not there.
     pub supply: Option<Supply>,
 }
