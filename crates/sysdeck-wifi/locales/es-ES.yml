@@ -1,6 +1,6 @@
 _version: 1
 title: WiFi
-help: " j/k: elegir · Enter: conectar · a: oculta · e: editar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
+help: " j/k: elegir · Enter: conectar · a: oculta · e: editar IP · o: ajustes · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
 keys_wifi: WiFi
 key_select: Elegir una red
 key_connect: Unirse a la red (pide la contraseña si hace falta)
@@ -74,3 +74,26 @@ login_bad_inner: Ese método interno no va con este método.
 login_bad_path: Un certificado o clave es una ruta absoluta a un fichero, sin "..".
 eap_invalid: Ese acceso no es válido.
 suite_b_needs_tls: WPA3 Enterprise de 192 bits entra con un certificado (TLS).
+key_settings: Editar cómo se comporta la red guardada (conexión automática, prioridad, de pago por uso, dirección física, punto de acceso, banda, ahorro de energía)
+settings_title: "Ajustes de %{name}"
+settings_autoconnect: Conectar automáticamente
+settings_priority: Prioridad
+settings_metered: De pago por uso
+settings_mac: Dirección física
+settings_bssid: Punto de acceso
+settings_band: Banda
+settings_power: Ahorro de energía
+settings_auto: automático
+settings_any: cualquiera
+settings_mac_permanent: la propia del hardware
+settings_mac_preserve: la que tiene ahora
+settings_mac_random: aleatoria cada vez
+settings_mac_stable: aleatoria, la misma en esta red
+settings_power_ignore: dejarlo como está
+settings_power_disable: apagado
+settings_power_enable: encendido
+settings_hint: "Tab: siguiente · ←/→/Espacio: elegir · Enter: guardar · Esc: cancelar"
+settings_confirm: "¿Guardar y reconectar si está en uso? y: sí · otra tecla: volver"
+settings_bad_priority: "La prioridad es un número de -999 a 999."
+settings_bad_address: "Una dirección son seis pares de dígitos hexadecimales, como aa:bb:cc:dd:ee:ff."
+settings_not_wifi: Este no es un perfil WiFi.

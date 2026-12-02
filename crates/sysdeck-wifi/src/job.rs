@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::{netconf::IpConfig, secrets::Question};
+use sysdeck_core::{netconf::IpConfig, secrets::Question, wifi_settings::WifiSettings};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -34,6 +34,8 @@ pub enum Message {
     Done(Result<(), String>),
     /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
     Loaded(Result<IpConfig, String>),
+    /// How a saved network behaves, read to be edited, or why it could not be read.
+    Behavior(Result<Box<WifiSettings>, String>),
     /// NetworkManager needs a password the user has to give.
     Ask(Question),
 }
@@ -124,6 +126,8 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
     let message = match (nm.run(&command).await, command) {
         (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
         (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
+        (Ok(Reply::Behavior(settings)), _) => Message::Behavior(Ok(settings)),
+        (Err(reason), Command::LoadSettings { .. }) => Message::Behavior(Err(reason)),
         (result, _) => Message::Done(result.map(|_| ())),
     };
     out.send(message).await;
