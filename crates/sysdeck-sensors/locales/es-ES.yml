@@ -1,6 +1,6 @@
 _version: 1
 title: Sensores
-help: " j/k: elegir · f: tipo · p: pausa · h: volver"
+help: " j/k: elegir · f: tipo · p: pausa · c: ventilador · h: volver"
 keys_sensors: Sensores
 key_select: Elegir un sensor
 key_page: Mover una página
@@ -22,3 +22,14 @@ kind_current: Corrientes
 kind_power: Potencia
 kind_frequency: Frecuencias
 kind_load: Carga
+key_fan: "Fijar el ventilador bajo el cursor a una velocidad (o devolverlo al chip)"
+fan_title: Velocidad del ventilador
+fan_question: "Velocidad de %{fan}, en porcentaje (de %{min} a 100), o auto para devolverlo al chip"
+fan_range: "Una velocidad es un porcentaje entero de %{min} a 100, o auto"
+fan_done: Hecho
+fan_failed: "No se pudo ajustar el ventilador: %{error}"
+no_fan_control: "Este ventilador no se puede controlar por software en esta máquina"
+busy: Todavía se está haciendo algo
+fan_by_hand: "Fijado al %{percent} % a mano (el chip lo recupera si sysdeck deja de pedirlo)"
+fan_chip: El chip decide su velocidad
+fan_hint: "c: fijar a una velocidad o devolverlo"

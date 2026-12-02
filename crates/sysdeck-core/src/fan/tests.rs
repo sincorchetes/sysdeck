@@ -57,6 +57,8 @@ fn a_lease_is_minutes_not_hours_and_a_fan_is_by_hand_only_when_the_chip_says_one
     let fan = |enable| Fan {
         id: "x".into(),
         chip: "c".into(),
+        hwmon: "hwmon0".into(),
+        index: 1,
         rpm: None,
         enable,
         percent: None,
