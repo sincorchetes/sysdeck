@@ -161,3 +161,23 @@ fn a_long_name_is_cut_with_an_ellipsis_and_a_short_one_padded() {
     assert_eq!(fit("abcd", 4), "ab\u{2026} ");
     assert_eq!(fit("abc", 4), "abc ");
 }
+
+#[test]
+fn a_vpn_that_is_up_shows_its_address_after_the_state_and_more_are_counted() {
+    let up = Vpn {
+        addresses: vec!["10.8.0.2/24".into()],
+        ..vpn("work", VpnState::Connected)
+    };
+    let two = Vpn {
+        addresses: vec!["10.9.0.2/24".into(), "fd00::2/64".into()],
+        ..vpn("lab", VpnState::Connected)
+    };
+    let mut panel = ready(vec![up, two]);
+    let buffer = render(&mut panel, 120, 6);
+    let (title, title_row) = find(&buffer, "IP in the VPN");
+    let (address, row) = find(&buffer, "10.8.0.2/24");
+    assert!(row > title_row);
+    assert_eq!(address, title, "the address is under its title");
+    assert!(find(&buffer, "10.9.0.2/24 +1").1 > title_row);
+    assert!(address > find(&buffer, "Connected").0);
+}

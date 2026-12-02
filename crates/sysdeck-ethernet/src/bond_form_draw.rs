@@ -19,11 +19,11 @@ const WIDTH: u16 = 64;
 const LABEL: usize = 18;
 
 pub fn draw(form: &BondForm, frame: &mut Frame, area: Rect) {
-    let lines = body(form);
+    let width = WIDTH.min(area.width);
+    let lines = body(form, usize::from(width.saturating_sub(2)));
     let wanted = u16::try_from(lines.len())
         .unwrap_or(u16::MAX)
         .saturating_add(2);
-    let width = WIDTH.min(area.width);
     let height = wanted.min(area.height);
     let rect = Rect {
         x: area.x + (area.width - width) / 2,
@@ -38,10 +38,10 @@ pub fn draw(form: &BondForm, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 
-fn body(form: &BondForm) -> Vec<Line<'static>> {
+fn body(form: &BondForm, inner: usize) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = form.rows().iter().map(|r| row(form, *r)).collect();
     lines.push(Line::raw(""));
-    lines.push(status(form));
+    lines.extend(status(form, inner));
     lines
 }
 
@@ -82,22 +82,38 @@ fn row(form: &BondForm, row: Row) -> Line<'static> {
     ])
 }
 
-/// The question, the reason it was refused, or the keys.
-fn status(form: &BondForm) -> Line<'static> {
-    if form.confirming {
-        let text = t!("bond_confirm", name = form.name);
-        return Line::styled(format!(" {text}"), Style::new().fg(palette::WARN));
+/// The question, the reason it was refused, or the keys, wrapped to the box.
+fn status(form: &BondForm, inner: usize) -> Vec<Line<'static>> {
+    let (text, color) = if form.confirming {
+        (
+            t!("bond_confirm", name = form.name).into_owned(),
+            palette::WARN,
+        )
+    } else if let Some(refusal) = form.refusal {
+        (refusal_text(refusal), palette::BAD)
+    } else {
+        (t!("bond_hint").into_owned(), palette::MUTED)
+    };
+    wrap(&text, inner.saturating_sub(1))
+        .into_iter()
+        .map(|line| Line::styled(format!(" {line}"), Style::new().fg(color)))
+        .collect()
+}
+
+/// Breaks `text` at spaces into lines of at most `width` characters (a longer word
+/// keeps a line of its own).
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(line) if line.chars().count() + 1 + word.chars().count() <= width => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_owned()),
+        }
     }
-    if let Some(refusal) = form.refusal {
-        return Line::styled(
-            format!(" {}", refusal_text(refusal)),
-            Style::new().fg(palette::BAD),
-        );
-    }
-    Line::styled(
-        format!(" {}", t!("bond_hint")),
-        Style::new().fg(palette::MUTED),
-    )
+    lines
 }
 
 pub(crate) fn refusal_text(refusal: Refusal) -> String {

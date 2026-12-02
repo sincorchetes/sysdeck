@@ -58,11 +58,11 @@ fn hello() -> super::Terminal {
     terminal
 }
 
-/// A selection of `hello`, already copied.
-fn hello_selected() -> super::Terminal {
+/// A selection of `hello` that the button is still holding.
+fn hello_held() -> super::Terminal {
     let mut terminal = hello();
-    select(&mut terminal, (0, 0), (4, 0));
-    assert_eq!(copied(&mut terminal).as_deref(), Some("hello"));
+    down(&mut terminal, 0, 0);
+    drag(&mut terminal, 4, 0);
     assert!(marked(&buffer(&mut terminal, 40, 5), 0, 0));
     terminal
 }
@@ -81,12 +81,12 @@ fn dragging_marks_the_text_and_letting_go_copies_it() {
 }
 
 #[test]
-fn the_selection_stays_marked_after_it_is_copied_and_is_handed_over_once() {
+fn the_selection_is_dropped_once_copied_and_is_handed_over_once() {
     let mut terminal = hello();
     select(&mut terminal, (0, 0), (4, 0));
     assert!(copied(&mut terminal).is_some());
     assert_eq!(copied(&mut terminal), None);
-    assert!(marked(&buffer(&mut terminal, 40, 5), 2, 0));
+    assert!(!marked(&buffer(&mut terminal, 40, 5), 2, 0));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn moving_or_letting_go_with_no_button_held_changes_nothing() {
         "a stray button up copies nothing"
     );
     let screen = buffer(&mut terminal, 40, 5);
-    assert!(marked(&screen, 2, 0) && !marked(&screen, 5, 0));
+    assert!(!marked(&screen, 2, 0) && !marked(&screen, 5, 0));
 }
 
 #[test]
@@ -202,9 +202,11 @@ fn pressing_in_another_pane_drops_the_selection_of_the_first_and_moves_the_focus
     command(&mut terminal, KeyCode::Char('|'));
     output_of(&mut terminal, 1, 1, Kind::Output(b"left text".to_vec()));
     text(&mut terminal, 40, 6);
-    select(&mut terminal, (1, 1), (5, 1));
-    assert!(copied(&mut terminal).is_some());
+    down(&mut terminal, 1, 1);
+    drag(&mut terminal, 5, 1);
     assert!(marked(&buffer(&mut terminal, 40, 6), 2, 1));
+    up(&mut terminal, 5, 1);
+    assert!(copied(&mut terminal).is_some());
     down(&mut terminal, 30, 2);
     up(&mut terminal, 30, 2);
     assert!(!marked(&buffer(&mut terminal, 40, 6), 2, 1));
@@ -214,32 +216,32 @@ fn pressing_in_another_pane_drops_the_selection_of_the_first_and_moves_the_focus
 
 #[test]
 fn the_selection_goes_when_the_program_prints() {
-    let mut terminal = hello_selected();
+    let mut terminal = hello_held();
     output_of(&mut terminal, 1, 1, Kind::Output(b"!".to_vec()));
     assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
 }
 
 #[test]
 fn the_selection_goes_when_the_user_types() {
-    let mut terminal = hello_selected();
+    let mut terminal = hello_held();
     press(&mut terminal, KeyCode::Char('x'), KeyModifiers::NONE);
     assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
 }
 
 #[test]
 fn the_selection_goes_when_the_history_moves() {
-    let mut terminal = hello_selected();
+    let mut terminal = hello_held();
     terminal.handle_mouse(mouse(MouseEventKind::ScrollUp, 2, 0));
     assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
 
-    let mut terminal = hello_selected();
+    let mut terminal = hello_held();
     press(&mut terminal, KeyCode::PageUp, KeyModifiers::SHIFT);
     assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
 }
 
 #[test]
 fn the_selection_goes_when_the_pane_changes_size() {
-    let mut terminal = hello_selected();
+    let mut terminal = hello_held();
     assert!(!marked(&buffer(&mut terminal, 30, 5), 0, 0));
 }
 

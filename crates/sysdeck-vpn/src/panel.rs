@@ -14,12 +14,18 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Snapshot, Vpn, VpnState},
+    model::{Snapshot, Vpn},
     nm::{Command, Failure},
+    options_draw,
 };
 
+#[cfg(test)]
+use crate::model::VpnState;
+
+mod actions;
 mod editing;
 mod importing;
+mod options;
 mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
@@ -49,6 +55,8 @@ pub struct VpnPanel {
     editing: Option<Target>,
     /// The form where the IP settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// The options of the plugin being edited.
+    options: options::Editing,
     /// The box where the path of a VPN file is typed.
     pub(crate) importing: Option<LineForm>,
     /// What the last action did, when it went well.
@@ -80,6 +88,7 @@ impl VpnPanel {
             deleting: None,
             editing: None,
             editor: None,
+            options: options::Editing::default(),
             importing: None,
             info: None,
             asking: VecDeque::new(),
@@ -138,38 +147,6 @@ impl VpnPanel {
             Err(_) => self.notice = Some(t!("busy").into_owned()),
         }
     }
-
-    /// Connects the VPN under the cursor, or takes it down if it is up.
-    fn toggle(&mut self) {
-        let Some(vpn) = self.current() else {
-            return;
-        };
-        let command = match (vpn.state, &vpn.active) {
-            (VpnState::Inactive, _) => Command::Connect {
-                profile: vpn.profile.clone(),
-            },
-            (VpnState::Connected | VpnState::Connecting, Some(active)) => Command::Disconnect {
-                active: active.clone(),
-            },
-            _ => return,
-        };
-        self.send(command);
-    }
-
-    fn ask_to_delete(&mut self) {
-        self.deleting = self.current().map(|v| v.profile.clone());
-    }
-
-    fn delete(&mut self, profile: String) {
-        self.send(Command::Delete { profile });
-    }
-
-    fn finish(&mut self, result: Result<(), String>) {
-        self.pending = self.pending.saturating_sub(1);
-        if let Err(reason) = result {
-            self.notice = Some(reason);
-        }
-    }
 }
 
 fn shortcut_groups() -> Vec<ShortcutGroup> {
@@ -180,6 +157,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
             Shortcut::new("Enter/c", t!("key_toggle")),
             Shortcut::new("i", t!("key_import")),
             Shortcut::new("e", t!("key_edit")),
+            Shortcut::new("o", t!("key_options")),
             Shortcut::new("x", t!("key_delete")),
         ],
     )]
@@ -218,6 +196,7 @@ impl PanelView for VpnPanel {
     /// While the form is open, or a VPN waits for a yes to be deleted, every key is an answer.
     fn captures_text(&self) -> bool {
         self.secret.is_some()
+            || self.options.form.is_some()
             || self.importing.is_some()
             || self.editor.is_some()
             || self.deleting.is_some()
@@ -234,6 +213,10 @@ impl PanelView for VpnPanel {
         }
         if self.importing.is_some() {
             self.answer_path(code);
+            return vec![];
+        }
+        if self.options.form.is_some() {
+            self.answer_options(code);
             return vec![];
         }
         if self.editor.is_some() {
@@ -254,6 +237,7 @@ impl PanelView for VpnPanel {
             KeyCode::Enter | KeyCode::Char('c') => self.toggle(),
             KeyCode::Char('i') => self.ask_for_file(),
             KeyCode::Char('e') => self.edit(),
+            KeyCode::Char('o') => self.edit_options(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
         }
@@ -269,6 +253,7 @@ impl PanelView for VpnPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
+            Message::Options(result) => self.options_loaded(result),
             Message::Ask(question) => self.ask(question),
             Message::Imported(result) => self.imported(result),
         }
@@ -283,6 +268,9 @@ impl PanelView for VpnPanel {
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
+        if let Some(form) = &self.options.form {
+            options_draw::draw(form, frame, area);
+        }
         if let Some((_, form)) = &self.secret {
             form.draw(frame, area);
         }
@@ -293,6 +281,8 @@ impl PanelView for VpnPanel {
 mod edit_tests;
 #[cfg(test)]
 mod import_tests;
+#[cfg(test)]
+mod options_tests;
 #[cfg(test)]
 mod secret_tests;
 #[cfg(test)]

@@ -1,6 +1,9 @@
 //! Joining and forgetting networks, against the fake NetworkManager and on their own.
 
-use super::{connect::new_profile, *};
+use super::{
+    connect::{new_hidden_profile, new_profile},
+    *,
+};
 use crate::fake::{Fake, HOME_WEAK, PROFILE, WLAN};
 
 async fn run(fake: &Fake, command: Command) -> Result<(), String> {
@@ -130,4 +133,24 @@ fn the_name_of_the_profile_is_cleaned_but_the_ssid_keeps_its_bytes() {
     let array: zbus::Array = profile["802-11-wireless"]["ssid"].downcast_ref().unwrap();
     let ssid: Vec<u8> = array.iter().map(|b| b.downcast_ref().unwrap()).collect();
     assert_eq!(ssid, b"a\x1b\xffb");
+}
+
+#[test]
+fn a_hidden_profile_is_marked_hidden_and_keeps_the_name_bytes() {
+    let profile = new_hidden_profile(b"secret", Security::Open, None).unwrap();
+    let hidden: bool = (&profile["802-11-wireless"]["hidden"]).try_into().unwrap();
+    assert!(hidden);
+    assert!(!profile.contains_key("802-11-wireless-security"));
+}
+
+#[test]
+fn a_visible_profile_is_not_marked_hidden() {
+    let profile = new_profile(b"cafe", Security::Open, None).unwrap();
+    assert!(!profile["802-11-wireless"].contains_key("hidden"));
+}
+
+#[test]
+fn a_hidden_network_that_needs_a_password_and_has_none_is_refused() {
+    assert!(new_hidden_profile(b"secret", Security::Wpa2, None).is_err());
+    assert!(new_hidden_profile(b"secret", Security::Wep, None).is_err());
 }

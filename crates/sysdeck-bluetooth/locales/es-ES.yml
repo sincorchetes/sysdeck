@@ -38,6 +38,8 @@ turn_on_first: Enciende antes el Bluetooth (p).
 already_paired: "%{name} ya está emparejado."
 pairing_busy: Ya hay un emparejamiento en curso.
 pairing_timed_out: El emparejamiento tardó demasiado y se abandonó.
+pairing_stale_removed: Las claves del emparejamiento anterior estaban caducadas y se eliminaron. Olvida este equipo en el dispositivo, vuelve a buscar y empareja de nuevo.
+pairing_stale: Las claves del emparejamiento anterior están caducadas. Olvida el dispositivo aquí con x y en el propio dispositivo, y luego busca y empareja de nuevo.
 pair_title: "Emparejando con %{name}"
 pair_confirm: ¿El dispositivo muestra también este número?
 pair_authorize: "¿Permitir que %{name} se empareje?"

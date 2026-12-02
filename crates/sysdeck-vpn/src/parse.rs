@@ -4,11 +4,11 @@
 //! are chosen by whoever saved it. So text is cleaned, counts are bounded, and a property
 //! of the wrong type is left out, never a panic.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, net::IpAddr};
 
 use zbus::{Array, ObjectPath, OwnedVariant};
 
-use crate::model::{Kind, Vpn, VpnState, clean};
+use crate::model::{Kind, MAX_ADDRESSES, Vpn, VpnState, clean};
 
 pub type Properties = HashMap<String, OwnedVariant>;
 /// What a saved profile holds, by section (`connection`, `vpn`...).
@@ -73,7 +73,51 @@ pub fn profile(path: &str, settings: &Settings) -> Option<Vpn> {
         kind: kind(settings)?,
         state: VpnState::Inactive,
         active: None,
+        addresses: vec![],
     })
+}
+
+/// A property that is a list of dictionaries (`aa{sv}`), cut at `limit`.
+fn dicts(properties: &Properties, name: &str, limit: usize) -> Vec<Properties> {
+    let Some(array) = properties
+        .get(name)
+        .and_then(|value| value.downcast_ref::<Array>().ok())
+    else {
+        return vec![];
+    };
+    array
+        .iter()
+        .take(limit)
+        .filter_map(|item| Properties::try_from(item.try_to_owned().ok()?).ok())
+        .collect()
+}
+
+/// Where the IP configurations of an active connection are (`Ip4Config`, `Ip6Config`):
+/// the ones it has.
+pub fn ip_config_paths(active: &Properties) -> Vec<String> {
+    ["Ip4Config", "Ip6Config"]
+        .iter()
+        .map(|name| path(active, name))
+        .filter(|found| !found.is_empty() && found != "/")
+        .collect()
+}
+
+/// The addresses an IP configuration gives, with their prefix. What is not an address, has
+/// an impossible prefix or is IPv6 link-local (every interface has one, and it says nothing
+/// about the VPN) is left out.
+pub fn addresses(config: &Properties) -> Vec<String> {
+    dicts(config, "AddressData", MAX_ADDRESSES)
+        .iter()
+        .filter_map(|entry| {
+            let address: IpAddr = text(entry, "address")?.parse().ok()?;
+            let prefix = entry.get("prefix")?.downcast_ref::<u32>().ok()?;
+            let (bits, local) = match address {
+                IpAddr::V4(_) => (32, false),
+                IpAddr::V6(v6) => (128, v6.segments()[0] & 0xffc0 == 0xfe80),
+            };
+            (prefix <= bits && !local).then(|| format!("{address}/{prefix}"))
+        })
+        .collect()
 }
 
 fn state(code: u32) -> VpnState {

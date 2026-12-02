@@ -9,6 +9,8 @@ use sysdeck_panel::PanelView;
 mod draw;
 #[cfg(test)]
 mod fake;
+mod hidden;
+mod hidden_draw;
 mod job;
 mod model;
 mod nm;

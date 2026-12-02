@@ -165,6 +165,9 @@ impl Bluez {
         let proxy = self.proxy(device, DEVICE).await.map_err(|e| describe(&e))?;
         let pairing = proxy.call::<_, _, ()>("Pair", &());
         match timeout(limit, pairing).await {
+            Ok(Err(e)) if stale::is_stale_bond(&e) => {
+                return Err(self.drop_stale_bond(device).await);
+            }
             Ok(result) => result.map_err(|e| describe(&e))?,
             Err(_) => {
                 let _ = proxy.call::<_, _, ()>("CancelPairing", &()).await;
@@ -276,6 +279,7 @@ pub fn describe(error: &zbus::Error) -> String {
 }
 
 mod net;
+mod stale;
 
 #[cfg(test)]
 mod flow_tests;
