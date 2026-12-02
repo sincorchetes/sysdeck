@@ -121,7 +121,9 @@ pub const MAX_BODY: usize = 2000;
 /// The message the mail client opens with, before the user adds to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mail {
-    pub addresses: Vec<String>,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub bcc: Vec<String>,
     pub subject: String,
     pub body: String,
 }

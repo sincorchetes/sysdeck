@@ -104,7 +104,11 @@ fn status(form: &OptionForm) -> Line<'static> {
     } else if let Some(reason) = &form.refusal {
         (reason.clone(), palette::bad())
     } else {
-        (t!("option_hint").into_owned(), palette::muted())
+        let hint = form.hint.clone();
+        (
+            hint.unwrap_or_else(|| t!("option_hint").into_owned()),
+            palette::muted(),
+        )
     };
     Line::styled(format!(" {}", clean(&text)), Style::new().fg(color))
 }

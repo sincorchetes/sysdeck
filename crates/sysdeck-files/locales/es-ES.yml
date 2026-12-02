@@ -126,12 +126,15 @@ send_way_email: Correo electrónico
 send_wait_hint: Espera...
 send_no_portal: "El correo no está disponible: necesita una sesión gráfica con el portal del escritorio (xdg-desktop-portal)."
 send_no_mail_client: El portal no pudo abrir un cliente de correo. ¿Hay uno instalado?
-mail_title: Correo electrónico
+mail_title: "Correo · adjuntando %{files}"
+mail_attached_many: "%{count} archivos"
+mail_cc: Cc
+mail_bcc: Cco
+mail_hint: "Tab: siguiente campo · Enter: abrir el cliente de correo · Esc: cancelar"
 mail_to: Para
 mail_to_empty: "(nadie todavía: el cliente de correo lo preguntará)"
 mail_subject: Asunto
 mail_body: Mensaje
 mail_bad_address: "Eso no son direcciones: escríbelas como nombre@ejemplo.com, separadas por comas"
-mail_subject_many: "%{count} archivos"
 mail_opening: Abriendo el cliente de correo...
 mail_opened: Se abrió el cliente de correo con los archivos adjuntos; no se envía nada hasta que lo envíes

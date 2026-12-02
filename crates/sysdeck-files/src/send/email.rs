@@ -114,8 +114,14 @@ fn options(
         ("body", Variant::from(mail.body.clone())),
         ("attachment_fds", Variant::from(fds)),
     ]);
-    if !mail.addresses.is_empty() {
-        options.insert("addresses", Variant::from(mail.addresses.clone()));
+    for (name, list) in [
+        ("addresses", &mail.to),
+        ("cc", &mail.cc),
+        ("bcc", &mail.bcc),
+    ] {
+        if !list.is_empty() {
+            options.insert(name, Variant::from(list.clone()));
+        }
     }
     options
 }
