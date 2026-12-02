@@ -68,6 +68,22 @@ pub struct Supply {
     pub laptop: bool,
     pub batteries: Vec<Battery>,
 }
+/// The scheduler of the CPU: the one of the kernel, or one loaded through sched_ext (scx).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Scheduler {
+    /// The name sched_ext gives it (`lavd_1.1.4_...`); empty when the kernel's own is in charge.
+    pub name: String,
+    pub running: bool,
+    /// Whether it takes every task, and how many it turned away.
+    pub switch_all: Option<bool>,
+    pub rejected: Option<u64>,
+    /// How it was started, without the program: `--autopower`.
+    pub args: Option<String>,
+    /// The systemd unit that runs it, when it is one.
+    pub unit: Option<String>,
+    /// The machine's configuration is declarative (NixOS): what is permanent is chosen there.
+    pub declarative: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
@@ -78,6 +94,8 @@ pub struct Snapshot {
     pub holds: Vec<Hold>,
     /// Whether the daemon goes to power saving by itself when the battery is low.
     pub battery_aware: Option<bool>,
+    /// `None` when the kernel has no sched_ext.
+    pub scheduler: Option<Scheduler>,
     /// `None` when the kernel offers no setting for a system profile to change.
     pub system: Option<System>,
     /// `None` when UPower is not there.
