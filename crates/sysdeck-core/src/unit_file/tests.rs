@@ -1,0 +1,126 @@
+use super::*;
+
+fn service() -> ServiceSpec {
+    ServiceSpec {
+        name: "backup".into(),
+        description: "Nightly backup".into(),
+        command: "/usr/bin/rsync -a /home /mnt/backup".into(),
+        kind: Kind::Oneshot,
+        restart: Restart::No,
+        working_dir: String::new(),
+    }
+}
+
+fn timer() -> TimerSpec {
+    TimerSpec {
+        name: "backup".into(),
+        activates: String::new(),
+        when: When::Calendar("*-*-* 03:00:00".into()),
+        persistent: true,
+    }
+}
+
+#[test]
+fn a_service_is_a_file_for_the_users_own_manager() {
+    let text = service().render();
+    assert_eq!(
+        text,
+        "[Unit]\nDescription=Nightly backup\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/rsync -a /home /mnt/backup\n\n[Install]\nWantedBy=default.target\n"
+    );
+    let mut daemon = service();
+    daemon.kind = Kind::Simple;
+    daemon.restart = Restart::OnFailure;
+    daemon.working_dir = "/srv/app".into();
+    let text = daemon.render();
+    assert!(text.contains("Type=simple\n") && text.contains("Restart=on-failure\n"));
+    assert!(text.contains("WorkingDirectory=/srv/app\n"));
+    assert_eq!(daemon.file_name(), "backup.service");
+}
+
+#[test]
+fn a_value_that_could_add_a_line_to_the_file_is_refused() {
+    let mut bad = service();
+    bad.description = "x\nExecStartPre=/bin/evil".into();
+    assert_eq!(bad.check(), Err(SpecError::Description));
+    let mut bad = service();
+    bad.command = "/bin/true\nExecStartPost=/bin/evil".into();
+    assert_eq!(bad.check(), Err(SpecError::Command));
+    let mut bad = service();
+    bad.working_dir = "/srv\n[Install]".into();
+    assert_eq!(bad.check(), Err(SpecError::WorkingDir));
+}
+
+#[test]
+fn names_and_commands_must_be_plain_and_full_paths() {
+    assert!(service().check().is_ok());
+    for name in ["", ".hidden", "a b", "../x", "a/b", &"a".repeat(65)] {
+        let mut bad = service();
+        bad.name = name.into();
+        assert_eq!(bad.check(), Err(SpecError::Name), "{name:?}");
+    }
+    for command in ["", "rsync -a", "relative/path", "/usr/../bin/x", "   "] {
+        let mut bad = service();
+        bad.command = command.into();
+        assert_eq!(bad.check(), Err(SpecError::Command), "{command:?}");
+    }
+    let mut bad = service();
+    bad.working_dir = "relative".into();
+    assert_eq!(bad.check(), Err(SpecError::WorkingDir));
+}
+
+#[test]
+fn a_timer_starts_the_service_of_its_name_unless_told_another() {
+    let text = timer().render();
+    assert_eq!(
+        text,
+        "[Unit]\nDescription=Timer for backup.service\n\n[Timer]\nOnCalendar=*-*-* 03:00:00\nPersistent=true\nUnit=backup.service\n\n[Install]\nWantedBy=timers.target\n"
+    );
+    let mut other = timer();
+    other.activates = "clean.service".into();
+    assert_eq!(other.service(), "clean.service");
+    assert!(other.render().contains("Unit=clean.service\n"));
+    assert_eq!(timer().file_name(), "backup.timer");
+}
+
+#[test]
+fn timers_of_the_three_kinds_say_what_each_means() {
+    let mut boot = timer();
+    boot.when = When::AfterBoot("15min".into());
+    boot.persistent = true;
+    let text = boot.render();
+    assert!(
+        text.contains("OnBootSec=15min\n") && !text.contains("Persistent"),
+        "{text}"
+    );
+    let mut every = timer();
+    every.when = When::Every("1h".into());
+    let text = every.render();
+    assert!(
+        text.contains("OnUnitActiveSec=1h\n") && text.contains("OnBootSec=1min\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_time_is_plain_words_or_a_span_and_the_service_a_name() {
+    for good in ["daily", "Mon,Tue *-*-* 08:00:00", "*-*-01 00:00", "weekly"] {
+        let mut ok = timer();
+        ok.when = When::Calendar(good.into());
+        assert_eq!(ok.check(), Ok(()), "{good}");
+    }
+    for bad in ["", "   ", "daily\nUnit=x", "$(reboot)", &"d".repeat(101)] {
+        let mut no = timer();
+        no.when = When::Calendar(bad.into());
+        assert_eq!(no.check(), Err(SpecError::When), "{bad:?}");
+    }
+    for bad in ["", "soon", "1h\n", "-5min"] {
+        let mut no = timer();
+        no.when = When::Every(bad.into());
+        assert_eq!(no.check(), Err(SpecError::When), "{bad:?}");
+    }
+    let mut no = timer();
+    no.activates = "../x.service".into();
+    assert_eq!(no.check(), Err(SpecError::Activates));
+    no.activates = "x.timer".into();
+    assert_eq!(no.check(), Err(SpecError::Activates));
+}

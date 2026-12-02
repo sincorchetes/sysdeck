@@ -3,7 +3,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use sysdeck_core::{dbus::UnitAction, units::Enablement};
+use sysdeck_core::{dbus::UnitAction, unit_file::NewUnit, units::Enablement};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 
@@ -14,15 +14,25 @@ pub const EVERY: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    Control { unit: String, action: UnitAction },
-    Enablement { unit: String, change: Enablement },
+    Control {
+        unit: String,
+        action: UnitAction,
+        user: bool,
+    },
+    Enablement {
+        unit: String,
+        change: Enablement,
+        user: bool,
+    },
+    /// Make a unit file for the user's manager; `start` also enables it and starts it.
+    Create { unit: NewUnit, start: bool },
 }
 
 #[derive(Debug)]
 pub enum Message {
     Snapshot(Result<Snapshot, String>),
-    /// A command was done, or why not.
-    Done(Result<(), String>),
+    /// A command was done (and where a file was made, if one was), or why not.
+    Done(Result<Option<String>, String>),
 }
 
 /// The job, to be started once. It ends when the panel or the UI is gone.
@@ -44,15 +54,25 @@ pub async fn run(
             }
             command = commands.recv() => {
                 let Some(command) = command else { return };
-                let result = match &command {
-                    Command::Control { unit, action } => systemd.control(unit, *action).await,
-                    Command::Enablement { unit, change } => systemd.enablement(unit, *change).await,
-                };
+                let result = obey(systemd.as_ref(), &command).await;
                 if !out.send(Message::Done(result)).await { return }
                 // What changed is read at once instead of waiting for the next turn.
                 if !out.send(Message::Snapshot(systemd.read().await)).await { return }
             }
         }
+    }
+}
+
+async fn obey(systemd: &dyn Systemd, command: &Command) -> Result<Option<String>, String> {
+    match command {
+        Command::Control { unit, action, user } => {
+            systemd.control(unit, *action, *user).await.map(|()| None)
+        }
+        Command::Enablement { unit, change, user } => systemd
+            .enablement(unit, *change, *user)
+            .await
+            .map(|()| None),
+        Command::Create { unit, start } => systemd.create(unit.clone(), *start).await.map(Some),
     }
 }
 

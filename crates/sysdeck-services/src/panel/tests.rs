@@ -1,6 +1,10 @@
 use std::sync::Arc;
 
-use sysdeck_core::{dbus::UnitState, units::ServiceEntry};
+use sysdeck_core::{
+    dbus::UnitState,
+    unit_file::{NewUnit, When},
+    units::ServiceEntry,
+};
 
 use super::*;
 use crate::job::tests_support::Fake;
@@ -13,6 +17,7 @@ pub(crate) fn service(name: &str, active: UnitState, enabled: Option<&str>) -> S
         active,
         sub: "running".into(),
         enabled: enabled.map(str::to_owned),
+        user: true,
     }
 }
 
@@ -26,6 +31,7 @@ pub(crate) fn panel() -> ServicesPanel {
             service("evil.service", UnitState::Inactive, Some("masked")),
         ],
         timers: vec![],
+        ..Snapshot::default()
     }))));
     panel
 }
@@ -118,7 +124,8 @@ fn what_interrupts_something_asks_first_and_only_a_yes_sends_it() {
         sent(&mut panel),
         [Command::Control {
             unit: "broken.service".into(),
-            action: UnitAction::Stop
+            action: UnitAction::Stop,
+            user: true
         }]
     );
 }
@@ -133,11 +140,13 @@ fn reloading_and_enabling_interrupt_nothing_and_are_sent_at_once() {
         [
             Command::Control {
                 unit: "broken.service".into(),
-                action: UnitAction::Reload
+                action: UnitAction::Reload,
+                user: true
             },
             Command::Enablement {
                 unit: "broken.service".into(),
-                change: Enablement::Enable
+                change: Enablement::Enable,
+                user: true
             },
         ]
     );
@@ -157,15 +166,18 @@ fn disabling_and_masking_ask_and_m_on_a_masked_unit_unmasks_it() {
         [
             Command::Enablement {
                 unit: "broken.service".into(),
-                change: Enablement::Disable
+                change: Enablement::Disable,
+                user: true
             },
             Command::Enablement {
                 unit: "broken.service".into(),
-                change: Enablement::Mask
+                change: Enablement::Mask,
+                user: true
             },
             Command::Enablement {
                 unit: "evil.service".into(),
-                change: Enablement::Unmask
+                change: Enablement::Unmask,
+                user: true
             },
         ]
     );
@@ -189,6 +201,7 @@ fn a_masked_unit_cannot_be_enabled_and_an_unloaded_one_cannot_be_stopped() {
     panel.apply(Box::new(Message::Snapshot(Ok(Snapshot {
         services: vec![only],
         timers: vec![],
+        ..Snapshot::default()
     }))));
     press(&mut panel, KeyCode::Char('l'));
     assert!(sent(&mut panel).is_empty());
@@ -211,7 +224,7 @@ fn t_switches_to_the_timers_where_the_service_keys_do_nothing() {
 #[test]
 fn the_answer_of_the_job_is_shown_and_a_read_only_refusal_says_where_it_is_decided() {
     let mut panel = panel();
-    panel.apply(Box::new(Message::Done(Ok(()))));
+    panel.apply(Box::new(Message::Done(Ok(None))));
     assert_eq!(panel.notice.as_ref().map(|n| n.1), Some(true));
     panel.apply(Box::new(Message::Done(Err("Read-only file system".into()))));
     let (text, good) = panel.notice.clone().unwrap();
@@ -253,4 +266,151 @@ fn the_keys_are_in_the_help() {
     for wanted in ["j/k", "f", "/", "t", "r", "x", "l", "m"] {
         assert!(keys.iter().any(|k| k == wanted), "{wanted}");
     }
+}
+
+fn with_both_scopes() -> ServicesPanel {
+    let mut panel = ServicesPanel::with(Arc::new(Fake::default()));
+    let mut system = service("sshd.service", UnitState::Active, Some("enabled"));
+    system.user = false;
+    let mut backup = service("backup.service", UnitState::Inactive, Some("disabled"));
+    backup.user = true;
+    let mut same = service("sshd.service", UnitState::Failed, Some("disabled"));
+    same.user = true;
+    panel.apply(Box::new(Message::Snapshot(Ok(Snapshot {
+        services: vec![same, system, backup],
+        ..Snapshot::default()
+    }))));
+    panel
+}
+
+#[test]
+fn the_users_own_services_come_first_and_u_goes_to_the_systems_then_to_all() {
+    let mut panel = with_both_scopes();
+    assert_eq!(panel.scope, Scope::User);
+    assert_eq!(names(&panel), ["sshd.service", "backup.service"]);
+    assert!(panel.visible().iter().all(|s| s.user));
+    press(&mut panel, KeyCode::Char('u'));
+    assert_eq!(panel.scope, Scope::System);
+    assert_eq!(names(&panel), ["sshd.service"]);
+    assert!(panel.visible().iter().all(|s| !s.user));
+    press(&mut panel, KeyCode::Char('u'));
+    assert_eq!(panel.scope, Scope::All);
+    assert_eq!(names(&panel).len(), 3);
+    press(&mut panel, KeyCode::Char('u'));
+    assert_eq!(panel.scope, Scope::User);
+}
+
+#[test]
+fn a_command_goes_to_the_manager_the_service_belongs_to_and_the_cursor_tells_twins_apart() {
+    let mut panel = with_both_scopes();
+    press(&mut panel, KeyCode::Char('u'));
+    press(&mut panel, KeyCode::Char('u'));
+    press(&mut panel, KeyCode::Char('j'));
+    assert!(
+        !panel.current().unwrap().user,
+        "the system's sshd, not the user's"
+    );
+    press(&mut panel, KeyCode::Char('l'));
+    assert_eq!(
+        sent(&mut panel),
+        [Command::Control {
+            unit: "sshd.service".into(),
+            action: UnitAction::Reload,
+            user: false
+        }]
+    );
+}
+
+fn open_service_form(panel: &mut ServicesPanel) {
+    press(panel, KeyCode::Char('n'));
+    assert!(panel.captures_text());
+}
+
+fn fill(panel: &mut ServicesPanel, text: &str) {
+    type_text(panel, text);
+    press(panel, KeyCode::Tab);
+}
+
+#[test]
+fn n_opens_the_form_of_a_service_and_a_good_one_asks_then_is_sent() {
+    let mut panel = with_both_scopes();
+    open_service_form(&mut panel);
+    fill(&mut panel, "mytool");
+    fill(&mut panel, "My tool");
+    fill(&mut panel, "/usr/bin/mytool --serve");
+    press(&mut panel, KeyCode::Enter);
+    assert!(sent(&mut panel).is_empty(), "it asks first");
+    press(&mut panel, KeyCode::Char('y'));
+    let sent = sent(&mut panel);
+    match &sent[..] {
+        [
+            Command::Create {
+                unit: NewUnit::Service(spec),
+                start: true,
+            },
+        ] => {
+            assert_eq!(spec.file_name(), "mytool.service");
+            assert_eq!(spec.command, "/usr/bin/mytool --serve");
+            assert!(spec.description == "My tool");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(!panel.captures_text());
+}
+
+#[test]
+fn a_form_with_a_mistake_says_it_in_the_row_and_sends_nothing() {
+    let mut panel = with_both_scopes();
+    open_service_form(&mut panel);
+    fill(&mut panel, "mytool");
+    fill(&mut panel, "d");
+    fill(&mut panel, "mytool --serve");
+    press(&mut panel, KeyCode::Enter);
+    press(&mut panel, KeyCode::Char('y'));
+    assert!(sent(&mut panel).is_empty());
+    assert!(panel.captures_text(), "the form stays open to be fixed");
+    press(&mut panel, KeyCode::Esc);
+    assert!(!panel.captures_text());
+}
+
+#[test]
+fn a_timer_for_the_service_of_its_name_is_made_with_the_time_typed() {
+    let mut panel = with_both_scopes();
+    press(&mut panel, KeyCode::Char('N'));
+    fill(&mut panel, "backup");
+    press(&mut panel, KeyCode::Tab);
+    press(&mut panel, KeyCode::Tab);
+    for _ in 0.."daily".len() {
+        press(&mut panel, KeyCode::Backspace);
+    }
+    type_text(&mut panel, "Mon *-*-* 08:00");
+    press(&mut panel, KeyCode::Enter);
+    press(&mut panel, KeyCode::Char('y'));
+    match &sent(&mut panel)[..] {
+        [
+            Command::Create {
+                unit: NewUnit::Timer(spec),
+                start: true,
+            },
+        ] => {
+            assert_eq!(spec.file_name(), "backup.timer");
+            assert_eq!(spec.service(), "backup.service");
+            assert_eq!(spec.when, When::Calendar("Mon *-*-* 08:00".into()));
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_answer_of_a_made_unit_says_where_it_is() {
+    let mut panel = panel();
+    panel.apply(Box::new(Message::Done(Ok(Some(
+        "/h/.config/systemd/user/a.service".into(),
+    )))));
+    assert!(
+        panel
+            .notice
+            .as_ref()
+            .is_some_and(|(m, ok)| *ok && m.contains("a.service"))
+    );
 }

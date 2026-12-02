@@ -32,7 +32,7 @@ fn the_list_shows_each_service_with_its_state_and_the_detail_the_one_under_the_c
         "disabled",
         "The broken.service daemon",
         "At boot",
-        "All the services",
+        "Any state",
     ] {
         assert!(screen.contains(wanted), "{wanted}\n{screen}");
     }
@@ -76,14 +76,17 @@ fn the_timers_say_what_they_start_and_when() {
                 activates: "fstrim.service".into(),
                 next: Some(now + 2 * hour),
                 last: Some(now - 26 * hour),
+                user: true,
             },
             TimerEntry {
                 name: "never.timer".into(),
                 activates: "never.service".into(),
                 next: None,
                 last: None,
+                user: true,
             },
         ],
+        ..Snapshot::default()
     }))));
     panel.handle_key(
         crossterm::event::KeyCode::Char('t'),
@@ -118,5 +121,64 @@ fn a_span_is_rounded_to_the_unit_a_person_says() {
         (400_000.0, "5d"),
     ] {
         assert_eq!(span_text(Duration::from_secs_f64(seconds)), expected);
+    }
+}
+
+#[test]
+fn the_header_says_the_default_target_and_the_one_the_machine_is_in() {
+    use sysdeck_core::units::Targets;
+    let mut panel = panel();
+    panel.apply(Box::new(Message::Snapshot(Ok(Snapshot {
+        system: Some(Targets {
+            default: "graphical.target".into(),
+            current: Some("multi-user.target".into()),
+        }),
+        user: Some(Targets {
+            default: "default.target".into(),
+            current: None,
+        }),
+        ..panel.snapshot.clone().unwrap()
+    }))));
+    let screen = text(&mut panel, 100, 12);
+    assert!(screen.contains("Starts into: default.target"), "{screen}");
+    assert!(screen.contains("Now in: unknown"), "{screen}");
+    panel.handle_key(
+        crossterm::event::KeyCode::Char('u'),
+        sysdeck_panel::Focus::Work,
+    );
+    let screen = text(&mut panel, 100, 12);
+    assert!(screen.contains("Starts into: graphical.target"), "{screen}");
+    assert!(screen.contains("Now in: multi-user.target"), "{screen}");
+}
+
+#[test]
+fn in_the_list_of_all_each_service_says_whose_it_is_and_the_footer_the_scope() {
+    let mut panel = panel();
+    assert!(text(&mut panel, 100, 12).contains("Your own services"));
+    panel.handle_key(
+        crossterm::event::KeyCode::Char('u'),
+        sysdeck_panel::Focus::Work,
+    );
+    panel.handle_key(
+        crossterm::event::KeyCode::Char('u'),
+        sysdeck_panel::Focus::Work,
+    );
+    let screen = text(&mut panel, 100, 12);
+    assert!(
+        screen.contains("All the services") && screen.contains("user"),
+        "{screen}"
+    );
+}
+
+#[test]
+fn the_form_of_a_new_service_is_drawn_over_the_list() {
+    let mut panel = panel();
+    panel.handle_key(
+        crossterm::event::KeyCode::Char('n'),
+        sysdeck_panel::Focus::Work,
+    );
+    let screen = text(&mut panel, 100, 24);
+    for wanted in ["New service", "Command (full path)", "Enable and start now"] {
+        assert!(screen.contains(wanted), "{wanted}\n{screen}");
     }
 }

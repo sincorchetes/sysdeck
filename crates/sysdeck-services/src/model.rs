@@ -1,11 +1,49 @@
 //! What the panel shows.
 
-use sysdeck_core::units::{ServiceEntry, TimerEntry};
+use sysdeck_core::units::{ServiceEntry, Targets, TimerEntry};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Snapshot {
+    /// The services of the system's manager and of the user's, each marked.
     pub services: Vec<ServiceEntry>,
     pub timers: Vec<TimerEntry>,
+    pub system: Option<Targets>,
+    pub user: Option<Targets>,
+}
+
+/// Whose services are listed. The user's own are what a person meets first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scope {
+    #[default]
+    User,
+    System,
+    All,
+}
+
+impl Scope {
+    pub fn next(self) -> Scope {
+        match self {
+            Scope::User => Scope::System,
+            Scope::System => Scope::All,
+            Scope::All => Scope::User,
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Scope::User => "scope_user",
+            Scope::System => "scope_system",
+            Scope::All => "scope_all",
+        }
+    }
+
+    pub fn takes(self, user: bool) -> bool {
+        match self {
+            Scope::User => user,
+            Scope::System => !user,
+            Scope::All => true,
+        }
+    }
 }
 
 /// Which services are listed.

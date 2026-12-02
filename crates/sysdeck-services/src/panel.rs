@@ -14,13 +14,16 @@ use sysdeck_panel::{
 };
 use tokio::sync::mpsc;
 
+mod create;
+
 use crate::{
     ID,
     bus::{Bus, Systemd},
     draw,
     job::{self, Command, Message},
-    model::{Show, Snapshot},
+    model::{Scope, Show, Snapshot},
 };
+pub use create::Creating;
 
 /// Rows a page key moves.
 const PAGE: isize = 10;
@@ -46,11 +49,14 @@ pub struct ServicesPanel {
     /// Why the last reading failed, if it did.
     pub(crate) error: Option<String>,
     pub(crate) view: View,
+    pub(crate) scope: Scope,
     pub(crate) show: Show,
     pub(crate) search: String,
     search_form: Option<LineForm>,
-    /// The service the cursor is on, by name, so that it stays on it as the readings come.
-    selected: Option<String>,
+    pub(crate) creating: Option<Creating>,
+    /// The service the cursor is on (whose it is, and its name), so that it stays on it as the
+    /// readings come.
+    selected: Option<(bool, String)>,
     pub(crate) scroll: Scroll,
     pub(crate) pending: Option<Pending>,
     /// What the last command said, and whether it went well.
@@ -78,9 +84,11 @@ impl ServicesPanel {
             snapshot: None,
             error: None,
             view: View::Services,
+            scope: Scope::User,
             show: Show::All,
             search: String::new(),
             search_form: None,
+            creating: None,
             selected: None,
             scroll: Scroll::default(),
             pending: None,
@@ -95,7 +103,7 @@ impl ServicesPanel {
         self.snapshot.as_ref().map_or(vec![], |s| {
             s.services
                 .iter()
-                .filter(|x| self.show.takes(x))
+                .filter(|x| self.scope.takes(x.user) && self.show.takes(x))
                 .filter(|x| {
                     needle.is_empty()
                         || x.name.to_lowercase().contains(&needle)
@@ -106,10 +114,10 @@ impl ServicesPanel {
     }
 
     pub(crate) fn cursor(&self) -> usize {
-        let chosen = self.selected.as_deref();
+        let chosen = self.selected.as_ref();
         self.visible()
             .iter()
-            .position(|s| Some(s.name.as_str()) == chosen)
+            .position(|s| Some(&(s.user, s.name.clone())) == chosen)
             .unwrap_or(0)
     }
 
@@ -118,15 +126,19 @@ impl ServicesPanel {
     }
 
     fn step(&mut self, delta: isize) {
-        let names: Vec<String> = self.visible().iter().map(|s| s.name.clone()).collect();
-        if names.is_empty() {
+        let keys: Vec<(bool, String)> = self
+            .visible()
+            .iter()
+            .map(|s| (s.user, s.name.clone()))
+            .collect();
+        if keys.is_empty() {
             return;
         }
         let to = self
             .cursor()
             .saturating_add_signed(delta)
-            .min(names.len() - 1);
-        self.selected = Some(names[to].clone());
+            .min(keys.len() - 1);
+        self.selected = Some(keys[to].clone());
     }
 
     /// Asks for `command`, or sends it at once when it interrupts nothing.
@@ -137,14 +149,14 @@ impl ServicesPanel {
         }
     }
 
-    fn send(&mut self, command: Command) {
+    pub(super) fn send(&mut self, command: Command) {
         if self.commands.try_send(command).is_err() {
             self.notice = Some((t!("busy").into_owned(), false));
         }
     }
 
     fn control(&mut self, action: UnitAction) {
-        let Some(unit) = self.current().map(|s| s.name.clone()) else {
+        let Some((unit, user)) = self.current().map(|s| (s.name.clone(), s.user)) else {
             return;
         };
         if self.current().is_some_and(|s| s.load == "not-loaded") && action != UnitAction::Restart {
@@ -154,14 +166,14 @@ impl ServicesPanel {
         let question = action
             .needs_confirmation()
             .then(|| t!("confirm_action", action = t!(action.name()), unit = unit).into_owned());
-        self.ask(Command::Control { unit, action }, question);
+        self.ask(Command::Control { unit, action, user }, question);
     }
 
     fn enablement(&mut self, change: Enablement) {
         let Some(service) = self.current() else {
             return;
         };
-        let (unit, masked) = (service.name.clone(), service.is_masked());
+        let (unit, user, masked) = (service.name.clone(), service.user, service.is_masked());
         let change = match (change, masked) {
             (Enablement::Mask, true) => Enablement::Unmask,
             (Enablement::Enable | Enablement::Disable, true) => {
@@ -173,7 +185,7 @@ impl ServicesPanel {
         let question = change
             .needs_confirmation()
             .then(|| t!("confirm_change", change = t!(change.name()), unit = unit).into_owned());
-        self.ask(Command::Enablement { unit, change }, question);
+        self.ask(Command::Enablement { unit, change, user }, question);
     }
 
     /// A key while the question waits for a yes.
@@ -224,6 +236,7 @@ impl PanelView for ServicesPanel {
             t!("keys_services"),
             vec![
                 Shortcut::new("j/k", t!("key_select")),
+                Shortcut::new("u", t!("key_scope")),
                 Shortcut::new("f", t!("key_filter")),
                 Shortcut::new("/", t!("key_search")),
                 Shortcut::new("t", t!("key_timers")),
@@ -232,6 +245,7 @@ impl PanelView for ServicesPanel {
                 Shortcut::new("l", t!("key_reload")),
                 Shortcut::new("e / d", t!("key_enable")),
                 Shortcut::new("m", t!("key_mask")),
+                Shortcut::new("n / N", t!("key_new")),
             ],
         )]
     }
@@ -249,7 +263,7 @@ impl PanelView for ServicesPanel {
 
     /// While a box or a question is open, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.search_form.is_some() || self.pending.is_some()
+        self.search_form.is_some() || self.pending.is_some() || self.creating.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -258,6 +272,10 @@ impl PanelView for ServicesPanel {
         }
         if self.pending.is_some() {
             self.answer(code);
+            return vec![];
+        }
+        if self.creating.is_some() {
+            self.type_in_form(code);
             return vec![];
         }
         if self.search_form.is_some() {
@@ -272,6 +290,8 @@ impl PanelView for ServicesPanel {
                     View::Timers => View::Services,
                 };
             }
+            KeyCode::Char('n') => self.new_service(),
+            KeyCode::Char('N') => self.new_timer(),
             _ if self.view == View::Timers => {}
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
@@ -279,6 +299,10 @@ impl PanelView for ServicesPanel {
             KeyCode::PageUp => self.step(-PAGE),
             KeyCode::Home => self.step(isize::MIN / 2),
             KeyCode::End => self.step(isize::MAX / 2),
+            KeyCode::Char('u') => {
+                self.scope = self.scope.next();
+                self.selected = None;
+            }
             KeyCode::Char('f') => {
                 self.show = self.show.next();
                 self.selected = None;
@@ -321,7 +345,10 @@ impl PanelView for ServicesPanel {
                 self.error = None;
             }
             Message::Snapshot(Err(reason)) => self.error = Some(reason),
-            Message::Done(Ok(())) => self.notice = Some((t!("done").into_owned(), true)),
+            Message::Done(Ok(None)) => self.notice = Some((t!("done").into_owned(), true)),
+            Message::Done(Ok(Some(path))) => {
+                self.notice = Some((t!("created", path = path).into_owned(), true));
+            }
             Message::Done(Err(reason)) => {
                 self.notice = Some((hint(&t!("failed", error = reason)), false));
             }
@@ -332,6 +359,9 @@ impl PanelView for ServicesPanel {
         draw::draw(self, frame, area);
         if let Some(form) = &self.search_form {
             form.draw(frame, area);
+        }
+        if let Some(creating) = &self.creating {
+            creating.form().draw(frame, area);
         }
     }
 }
