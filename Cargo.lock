@@ -2009,6 +2009,7 @@ dependencies = [
  "sysdeck-panel",
  "sysdeck-power",
  "sysdeck-sensors",
+ "sysdeck-services",
  "sysdeck-settings",
  "sysdeck-tasks",
  "sysdeck-terminal",
@@ -2226,6 +2227,21 @@ dependencies = [
  "crossterm",
  "futures-util",
  "nvml-wrapper",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-services"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
  "ratatui",
  "rust-i18n",
  "sysdeck-core",

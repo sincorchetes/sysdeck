@@ -35,6 +35,7 @@ sysdeck-powerd = { path = "crates/sysdeck-powerd" }
 sysdeck-fand = { path = "crates/sysdeck-fand" }
 sysdeck-gpud = { path = "crates/sysdeck-gpud" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
+sysdeck-services = { path = "crates/sysdeck-services" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
 sysdeck-firewall = { path = "crates/sysdeck-firewall" }

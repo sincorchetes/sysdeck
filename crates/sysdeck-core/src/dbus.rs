@@ -5,6 +5,7 @@ pub use control::{UnitAction, UnitError, UnitKind};
 use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
 mod control;
+mod units;
 mod usage;
 mod watch;
 

@@ -173,7 +173,7 @@ impl ZbusSystemd {
 /// `SetUnitProperties` writes to the running unit alone, not to a drop-in file.
 const RUNTIME_ONLY: bool = true;
 
-fn flags_for(interactive: bool) -> MethodFlags {
+pub(super) fn flags_for(interactive: bool) -> MethodFlags {
     if interactive {
         MethodFlags::ALLOW_INTERACTIVE_AUTH
     } else {
@@ -213,7 +213,7 @@ where
 const NO_SUCH_UNIT: &str = "org.freedesktop.systemd1.NoSuchUnit";
 
 /// What a D-Bus error from systemd means for the user.
-fn error_of(error: Error) -> UnitError {
+pub(super) fn error_of(error: Error) -> UnitError {
     match &error {
         Error::FDO(e) if matches!(**e, fdo::Error::AccessDenied(_)) => UnitError::Denied,
         Error::FDO(e) if matches!(**e, fdo::Error::InteractiveAuthorizationRequired(_)) => {

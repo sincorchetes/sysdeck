@@ -1,0 +1,48 @@
+_version: 1
+title: Servicios
+help: " j/k: elegir · f: filtro · /: buscar · r/x/l: reiniciar/parar/recargar · e/d/m: arranque · t: timers · h: volver"
+keys_services: Servicios
+key_select: Elegir un servicio
+key_filter: Ver todos, en marcha, fallidos, habilitados o deshabilitados
+key_search: Buscar por nombre o descripción
+key_timers: Cambiar entre servicios y timers
+key_restart: Reiniciar el servicio (lo arranca si está parado)
+key_stop: Parar el servicio
+key_reload: Pedir al servicio que recargue su configuración
+key_enable: Habilitarlo o deshabilitarlo en el arranque
+key_mask: Enmascararlo (nada podrá arrancarlo) o quitarle la máscara
+loading: Leyendo los servicios...
+unreadable: "No se puede leer systemd: %{error}"
+none: Ningún servicio coincide.
+show_all: Todos los servicios
+show_running: Solo en marcha
+show_failed: Solo fallidos
+show_enabled: Solo habilitados en el arranque
+show_disabled: Solo deshabilitados en el arranque
+searching: "Búsqueda: %{text}"
+search_title: Buscar
+search_question: "Parte del nombre o de la descripción (vacío muestra todos)"
+state: Estado
+load: Cargado
+boot: Arranque
+masked_note: "Enmascarado: nada puede arrancarlo hasta quitarle la máscara (m)"
+actions_hint: "r: reiniciar · x: parar · l: recargar · e/d: habilitar/deshabilitar · m: enmascarar"
+restart: reiniciar
+stop: parar
+reload: recargar
+enable: habilitar
+disable: deshabilitar
+mask: enmascarar
+unmask: quitar la máscara a
+confirm_action: "¿%{action} %{unit}?"
+confirm_change: "¿%{change} %{unit}?"
+not_loaded: "Solo está instalado, no cargado: reinícialo para arrancarlo"
+is_masked: "Está enmascarado: quítale la máscara primero (m)"
+done: Hecho
+failed: "No se hizo: %{error}"
+read_only_hint: "Donde los ficheros de unidad son de solo lectura (NixOS) esto se decide en la configuración."
+busy: Todavía se está haciendo algo
+timers_title: Timers
+no_timers: No hay ningún timer cargado.
+in_time: "en %{time}"
+ago_time: "hace %{time}"

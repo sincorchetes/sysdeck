@@ -1,0 +1,48 @@
+_version: 1
+title: Services
+help: " j/k: select · f: filter · /: search · r/x/l: restart/stop/reload · e/d/m: boot · t: timers · h: back"
+keys_services: Services
+key_select: Select a service
+key_filter: Show all, running, failed, enabled or disabled services
+key_search: Search by name or description
+key_timers: Switch between services and timers
+key_restart: Restart the service (starts it if it is stopped)
+key_stop: Stop the service
+key_reload: Ask the service to reload its configuration
+key_enable: Enable or disable it at boot
+key_mask: Mask it (so nothing can start it) or unmask it
+loading: Reading the services...
+unreadable: "Cannot read systemd: %{error}"
+none: No service matches.
+show_all: All the services
+show_running: Only running
+show_failed: Only failed
+show_enabled: Only enabled at boot
+show_disabled: Only disabled at boot
+searching: "Search: %{text}"
+search_title: Search
+search_question: "Part of the name or of the description (empty shows all)"
+state: State
+load: Loaded
+boot: At boot
+masked_note: "Masked: nothing can start it until it is unmasked (m)"
+actions_hint: "r: restart · x: stop · l: reload · e/d: enable/disable · m: mask"
+restart: restart
+stop: stop
+reload: reload
+enable: enable
+disable: disable
+mask: mask
+unmask: unmask
+confirm_action: "%{action} %{unit}?"
+confirm_change: "%{change} %{unit}?"
+not_loaded: "It is only installed, not loaded: restart it to start it"
+is_masked: "It is masked: unmask it first (m)"
+done: Done
+failed: "Not done: %{error}"
+read_only_hint: "Where the unit files are read-only (NixOS) this is decided in the configuration."
+busy: Something is still being done
+timers_title: Timers
+no_timers: No timer is loaded.
+in_time: "in %{time}"
+ago_time: "%{time} ago"
