@@ -59,6 +59,29 @@ trait Priority {
     ) -> zbus::Result<()>;
 }
 
+// Same as above: the literals must match `wire::{POWER_NAME, POWER_PATH, POWER_INTERFACE}`.
+#[zbus::proxy(
+    interface = "org.sysdeck.Power1",
+    default_service = "org.sysdeck.Power1",
+    default_path = "/org/sysdeck/Power1"
+)]
+trait Power {
+    fn apply_profile(&self, profile: &str, interactive: bool) -> zbus::Result<()>;
+}
+
+/// Asks the power service to apply `profile` to the CPU and the platform. `interactive`
+/// lets the service ask the user to authenticate.
+pub async fn apply_power_profile(
+    conn: &Connection,
+    profile: crate::power_profile::Profile,
+    interactive: bool,
+) -> zbus::Result<()> {
+    PowerProxy::new(conn)
+        .await?
+        .apply_profile(profile.key(), interactive)
+        .await
+}
+
 /// Asks the priority service to give the process `pid` that started at `start_ticks` the
 /// niceness `nice`, if it still is that process. `interactive` lets the service ask the
 /// user to authenticate.

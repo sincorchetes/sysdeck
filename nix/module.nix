@@ -24,6 +24,32 @@ let
   priorityBusName = "org.sysdeck.Priority1";
   priorityUser = "sysdeck-priority";
 
+  # The service that applies a power profile. It has a user of its own and NO capability:
+  # a udev rule gives the group of that user write access to the few files a profile sets,
+  # and to nothing else.
+  power = cfg.power;
+  powerDaemon = lib.getExe' cfg.package "sysdeck-powerd";
+  powerBusName = "org.sysdeck.Power1";
+  powerUser = "sysdeck-power";
+
+  # The files a profile sets (the same list as `sysdeck_core::power_profile::sysfs`). They are
+  # root's by default; the rule below makes them writable by the group of the service.
+  powerFiles = [
+    "/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor"
+    "/sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference"
+    "/sys/devices/system/cpu/cpufreq/boost"
+    "/sys/devices/system/cpu/intel_pstate/no_turbo"
+    "/sys/class/platform-profile/platform-profile-*/profile"
+    "/sys/firmware/acpi/platform_profile"
+  ];
+  powerPermissions = pkgs.writeShellScript "sysdeck-power-permissions" ''
+    for file in ${lib.concatStringsSep " " powerFiles}; do
+      [ -e "$file" ] || continue
+      ${pkgs.coreutils}/bin/chgrp ${powerUser} "$file"
+      ${pkgs.coreutils}/bin/chmod g+w "$file"
+    done
+  '';
+
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
@@ -102,6 +128,12 @@ in
       own, with only CAP_SYS_NICE, and each change asks an administrator for the
       password
     '';
+
+    power.enable = lib.mkEnableOption ''
+      the sysdeck service that applies a power profile to the CPU and the platform
+      (sysdeck-powerd). It has no capability: a udev rule lets its own user write the few
+      files a profile sets, and each change asks an administrator for the password
+    '';
   };
 
   options.programs.sysdeck = {
@@ -120,7 +152,7 @@ in
       environment.systemPackages = [ tui.package ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
@@ -231,6 +263,55 @@ in
           # The sandbox's RestrictRealtime stays on: the service only calls setpriority.
           CapabilityBoundingSet = [ "CAP_SYS_NICE" ];
           AmbientCapabilities = [ "CAP_SYS_NICE" ];
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
+    })
+
+    (lib.mkIf power.enable {
+      users.users.${powerUser} = {
+        isSystemUser = true;
+        group = powerUser;
+        description = "sysdeck service that applies power profiles";
+      };
+      users.groups.${powerUser} = { };
+
+      # Gives the group of the service write access to the files of `powerFiles`, when the
+      # processors and the platform profile appear (and again when they change).
+      services.udev.extraRules = ''
+        ACTION=="add|change", SUBSYSTEM=="cpu", RUN+="${powerPermissions}"
+        ACTION=="add|change", SUBSYSTEM=="platform-profile", RUN+="${powerPermissions}"
+      '';
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeck-powerd";
+          bus = powerBusName;
+          serviceUser = powerUser;
+          exec = powerDaemon;
+          unit = "sysdeck-powerd";
+        })
+      ];
+
+      systemd.services.sysdeck-powerd = {
+        description = "sysdeck service that applies power profiles";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = powerBusName;
+          ExecStart = powerDaemon;
+          Restart = "on-failure";
+          User = powerUser;
+
+          # No capability at all: the files are the group's, by the udev rule above. The
+          # sandbox makes /sys read-only, so only the places of those files are opened again
+          # (a place that does not exist on this machine is skipped).
+          CapabilityBoundingSet = [ "" ];
+          ProtectKernelTunables = false;
+          ReadWritePaths = [
+            "-/sys/devices/system/cpu"
+            "-/sys/class/platform-profile"
+            "-/sys/firmware/acpi"
+          ];
           RestrictAddressFamilies = [ "AF_UNIX" ];
         };
       };

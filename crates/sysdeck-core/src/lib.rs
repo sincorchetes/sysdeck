@@ -12,6 +12,7 @@ pub mod ip_state;
 pub mod limit;
 pub mod netconf;
 pub mod netfilter;
+pub mod power_profile;
 pub mod process_wire;
 pub mod rates;
 pub mod secrets;
