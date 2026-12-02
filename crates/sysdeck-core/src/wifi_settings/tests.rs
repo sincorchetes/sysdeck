@@ -54,7 +54,9 @@ fn good_settings_pass_and_each_fault_is_told_apart() {
 
 #[test]
 fn a_refused_edit_of_the_client_is_not_wifi_and_a_bus_reason_is_kept() {
-    let edit = ClientError::Edit(crate::netconf::EditError::NeedsLogin);
+    let edit = ClientError::Edit(crate::netconf::EditError::Invalid(
+        crate::netconf::ConfigError::NoAddress,
+    ));
     assert_eq!(SettingsError::from(edit), SettingsError::WrongKind);
     let bus = ClientError::Bus("denied".into());
     assert_eq!(

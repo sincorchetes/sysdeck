@@ -37,8 +37,6 @@ const MANAGED: [&str; 10] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditError {
     Invalid(ConfigError),
-    /// The profile logs in (802.1X), whose secrets this code does not handle.
-    NeedsLogin,
 }
 
 fn text<'a>(section: &'a Section, name: &str) -> Option<&'a str> {
@@ -138,9 +136,6 @@ pub fn write_ip<A: Family>(
     ip: &IpSettings<A>,
 ) -> Result<Settings, EditError> {
     validate(ip).map_err(EditError::Invalid)?;
-    if settings.contains_key("802-1x") {
-        return Err(EditError::NeedsLogin);
-    }
     let mut section = settings.remove(A::SECTION).unwrap_or_default();
     section.retain(|key, _| !MANAGED.contains(&key.as_str()));
     section.insert("method".into(), owned(ip.method.name().to_owned()));

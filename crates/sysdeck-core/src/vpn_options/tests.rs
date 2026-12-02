@@ -65,7 +65,9 @@ fn only_so_many_options_are_accepted() {
 
 #[test]
 fn a_refused_edit_of_the_client_is_not_a_plugin_and_a_bus_reason_is_kept() {
-    let edit = ClientError::Edit(crate::netconf::EditError::NeedsLogin);
+    let edit = ClientError::Edit(crate::netconf::EditError::Invalid(
+        crate::netconf::ConfigError::NoAddress,
+    ));
     assert_eq!(OptionsError::from(edit), OptionsError::NotPlugin);
     let bus = ClientError::Bus("denied".into());
     assert_eq!(OptionsError::from(bus), OptionsError::Bus("denied".into()));

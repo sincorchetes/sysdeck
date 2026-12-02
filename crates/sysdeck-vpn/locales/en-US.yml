@@ -23,7 +23,6 @@ state_connecting: Connecting
 state_connected: Connected
 state_disconnecting: Disconnecting
 confirm_delete: "Delete %{name}, with its keys and passwords? y: yes · any other key: cancel"
-needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
 import_title: Import a VPN
 import_question: "Where is the file? (a WireGuard .conf or an OpenVPN .ovpn)"

@@ -43,7 +43,6 @@ password_ask: "Contraseña de la red:"
 password_refused: "Una contraseña tiene de 8 a 63 caracteres, o 64 dígitos hexadecimales."
 hint_input: "Enter: unirse · Esc: cancelar"
 no_profile_to_edit: Esta red aún no tiene perfil guardado. Únete primero (Enter).
-needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
 key_hidden: Unirse a una red oculta (que no anuncia su nombre)
 hidden_title: Red oculta
@@ -58,23 +57,13 @@ eap_invalid: Ese acceso no es válido.
 suite_b_needs_tls: WPA3 Enterprise de 192 bits entra con un certificado (TLS).
 key_settings: Editar cómo se comporta la red guardada (conexión automática, prioridad, de pago por uso, dirección física, punto de acceso, banda, ahorro de energía)
 settings_title: "Ajustes de %{name}"
-settings_autoconnect: Conectar automáticamente
-settings_priority: Prioridad
-settings_metered: De pago por uso
-settings_mac: Dirección física
 settings_bssid: Punto de acceso
 settings_band: Banda
 settings_power: Ahorro de energía
-settings_auto: automático
 settings_any: cualquiera
-settings_mac_permanent: la propia del hardware
-settings_mac_preserve: la que tiene ahora
-settings_mac_random: aleatoria cada vez
-settings_mac_stable: aleatoria, la misma en esta red
 settings_power_ignore: dejarlo como está
 settings_power_disable: apagado
 settings_power_enable: encendido
-settings_hint: "Tab: siguiente · ←/→/Espacio: elegir · Enter: guardar · Esc: cancelar"
 settings_confirm: "¿Guardar y reconectar si está en uso? y: sí · otra tecla: volver"
 settings_bad_priority: "La prioridad es un número de -999 a 999."
 settings_bad_address: "Una dirección son seis pares de dígitos hexadecimales, como aa:bb:cc:dd:ee:ff."

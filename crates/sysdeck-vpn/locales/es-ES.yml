@@ -23,7 +23,6 @@ state_connecting: Conectando
 state_connected: Conectada
 state_disconnecting: Desconectando
 confirm_delete: "¿Borrar %{name}, con sus claves y contraseñas? y: sí · otra tecla: cancelar"
-needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
 import_title: Importar una VPN
 import_question: "¿Dónde está el fichero? (un .conf de WireGuard o un .ovpn de OpenVPN)"
