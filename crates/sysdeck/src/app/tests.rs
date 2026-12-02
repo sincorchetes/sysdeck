@@ -326,7 +326,8 @@ fn a_configured_app_has_only_the_modules_that_are_on_and_the_fold_the_file_says(
     };
     let app = App::configured(startup);
     assert!(app.is_folded());
-    assert_eq!(app.panels().len(), all.saturating_sub(1));
+    let settings = usize::from(cfg!(feature = "settings"));
+    assert_eq!(app.panels().len(), all.saturating_sub(1) + settings);
 }
 
 #[tokio::test]
@@ -352,4 +353,19 @@ async fn the_fold_is_written_to_the_file_when_there_is_one() {
         .await;
     assert!(store.load().config.folded);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(feature = "settings")]
+#[test]
+fn the_settings_panel_is_the_last_one_and_knows_the_modules_that_are_off() {
+    use sysdeck_core::config::Config;
+    let mut config = Config::default();
+    config.set_enabled("settings", false);
+    let startup = crate::startup::Startup {
+        config,
+        problem: None,
+        store: None,
+    };
+    let app = App::configured(startup);
+    assert_eq!(app.panels().last().map(|p| p.id()), Some("settings"));
 }

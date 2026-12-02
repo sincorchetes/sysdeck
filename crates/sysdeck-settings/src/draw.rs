@@ -1,0 +1,128 @@
+//! Drawing the Settings panel: the file, then the choices and the modules, then a line that
+//! says how the last change went.
+
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::{Modifier, Style},
+    text::{Line, Span},
+    widgets::Paragraph,
+};
+use rust_i18n::t;
+use sysdeck_panel::{palette, palette::Profile};
+
+use crate::panel::SettingsPanel;
+
+pub fn draw(panel: &mut SettingsPanel, frame: &mut Frame, area: Rect) {
+    let [head, body, foot] = Layout::vertical([
+        Constraint::Length(2),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+    panel.area = body;
+    frame.render_widget(Paragraph::new(header(panel)), head);
+    let cursor_line = panel.rows().get(panel.cursor).map_or(0, |row| row.line());
+    panel.scroll.reveal(cursor_line, usize::from(body.height));
+    let lines = lines(panel);
+    panel.scroll.show(frame, body, lines);
+    frame.render_widget(Paragraph::new(footer(panel)), foot);
+}
+
+fn header(panel: &SettingsPanel) -> Vec<Line<'static>> {
+    let first = match (&panel.problem, panel.path()) {
+        (Some(problem), _) => Line::styled(
+            format!(" {}", t!("file_problem", error = problem)),
+            Style::new().fg(palette::bad()),
+        ),
+        (None, Some(path)) => Line::styled(
+            format!(" {}", t!("file", path = path)),
+            Style::new().fg(palette::muted()),
+        ),
+        (None, None) => Line::styled(
+            format!(" {}", t!("no_file")),
+            Style::new().fg(palette::warn()),
+        ),
+    };
+    vec![first, Line::raw("")]
+}
+
+fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
+    let mut lines = vec![
+        choice(&t!("row_profile"), &profile_name(panel.profile)),
+        choice(&t!("row_icons"), &icons_name(panel.ascii_icons)),
+        Line::styled(
+            format!(" {}", t!("modules_title")),
+            Style::new()
+                .fg(palette::muted())
+                .add_modifier(Modifier::BOLD),
+        ),
+    ];
+    lines.extend(panel.modules.iter().map(|module| {
+        let on = panel.config.is_enabled(&module.id);
+        let mark = if on { "[x]" } else { "[ ]" };
+        let color = if on {
+            palette::text()
+        } else {
+            palette::muted()
+        };
+        Line::styled(
+            format!("   {mark} {}", clean(&module.title)),
+            Style::new().fg(color),
+        )
+    }));
+    let cursor = panel.rows().get(panel.cursor).map(|row| row.line());
+    if let Some(line) = cursor.and_then(|at| lines.get_mut(at)) {
+        *line = std::mem::take(line).style(Style::new().bg(palette::surface()));
+    }
+    lines
+}
+
+/// A choice: what it is, and what it is now.
+fn choice(label: &str, value: &str) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(format!(" {label:<18}"), Style::new().fg(palette::text())),
+        Span::styled(
+            value.to_owned(),
+            Style::new()
+                .fg(palette::accent())
+                .add_modifier(Modifier::BOLD),
+        ),
+    ])
+}
+
+fn footer(panel: &SettingsPanel) -> Line<'static> {
+    match &panel.notice {
+        Some((text, true)) => Line::styled(format!(" {text}"), Style::new().fg(palette::good())),
+        Some((text, false)) => Line::styled(format!(" {text}"), Style::new().fg(palette::bad())),
+        None => Line::raw(""),
+    }
+}
+
+pub(crate) fn profile_name(profile: Profile) -> String {
+    match profile {
+        Profile::Mocha => t!("profile_mocha"),
+        Profile::Latte => t!("profile_latte"),
+        Profile::Gruvbox => t!("profile_gruvbox"),
+        Profile::Basic16 => t!("profile_basic16"),
+    }
+    .into_owned()
+}
+
+fn icons_name(ascii: bool) -> String {
+    if ascii {
+        t!("icons_letters").into_owned()
+    } else {
+        t!("icons_glyphs").into_owned()
+    }
+}
+
+/// A title that came from a panel: control characters are not drawn.
+fn clean(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

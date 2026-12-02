@@ -1,0 +1,25 @@
+_version: 1
+title: Settings
+help: " j/k: select · Enter/Space: change · h: back"
+keys_settings: Settings
+key_select: Select a setting or a module
+key_page: Move a page
+key_ends: Go to the first or the last one
+key_change: "Change it: the next color profile, plain letters or icons, a module on or off"
+key_click: Select and change
+file: "File: %{path}"
+file_problem: "The settings file could not be used (the defaults are in use): %{error}"
+no_file: There is no place to keep the settings (no home folder), so they are not remembered
+row_profile: Color profile
+row_icons: Icons
+modules_title: "Modules (a change applies the next time sysdeck starts)"
+profile_mocha: Catppuccin Mocha (dark)
+profile_latte: Catppuccin Latte (light)
+profile_gruvbox: Gruvbox (dark)
+profile_basic16: 16 colors (for a console)
+icons_glyphs: Icons (needs a Nerd Font)
+icons_letters: Plain letters
+working: Saving...
+saved: Saved
+save_failed: "It could not be saved: %{error}"
+restart_needed: Saved; the module list changes the next time sysdeck starts

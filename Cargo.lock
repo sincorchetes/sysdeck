@@ -1949,6 +1949,7 @@ dependencies = [
  "sysdeck-firewall",
  "sysdeck-mobile",
  "sysdeck-panel",
+ "sysdeck-settings",
  "sysdeck-tasks",
  "sysdeck-terminal",
  "sysdeck-testutil",
@@ -2104,6 +2105,19 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-settings"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
