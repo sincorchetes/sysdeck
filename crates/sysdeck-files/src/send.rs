@@ -18,6 +18,7 @@ use tokio::sync::mpsc;
 
 mod bluetooth;
 mod bus;
+mod email;
 mod obex;
 
 pub use bus::Bus;
@@ -53,6 +54,10 @@ pub enum Trouble {
     NoBluetooth,
     /// BlueZ's OBEX service is not running (a user service called `obex`).
     NoObex,
+    /// The email portal is not there (it needs a graphical session).
+    NoPortal,
+    /// The portal could not open a mail client.
+    NoMailClient,
     /// The user stopped it.
     Cancelled,
     /// The device did not take it, or never answered.
@@ -96,6 +101,49 @@ pub trait Courier: Send + Sync + 'static {
         steps: mpsc::Sender<Step>,
         cancel: Cancel,
     ) -> BoxFuture<'_, Result<usize, Trouble>>;
+
+    /// Opens the user's mail client with `mail` ready and `files` attached.
+    fn email(&self, mail: Mail, files: Vec<PathBuf>) -> BoxFuture<'_, Result<(), Trouble>>;
+}
+
+/// Most addresses a message is addressed to.
+pub const MAX_ADDRESSES: usize = 10;
+/// The longest address, as the standard has it.
+const MAX_ADDRESS: usize = 254;
+/// The longest subject and body taken.
+pub const MAX_SUBJECT: usize = 200;
+pub const MAX_BODY: usize = 2000;
+
+/// The message the mail client opens with, before the user adds to it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mail {
+    pub addresses: Vec<String>,
+    pub subject: String,
+    pub body: String,
+}
+
+/// The addresses in what the user typed, separated by commas, semicolons or spaces. `None` if
+/// one of them cannot be an address or there are too many.
+pub fn parse_addresses(text: &str) -> Option<Vec<String>> {
+    let found: Vec<String> = text
+        .split([',', ';', ' '])
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect();
+    (found.len() <= MAX_ADDRESSES && found.iter().all(|a| valid_email(a))).then_some(found)
+}
+
+/// Whether `text` can be an address: something, an `@` and something, with nothing that is
+/// not printable and no more than one `@`.
+pub(crate) fn valid_email(text: &str) -> bool {
+    let Some((name, domain)) = text.split_once('@') else {
+        return false;
+    };
+    text.len() <= MAX_ADDRESS
+        && !name.is_empty()
+        && !domain.is_empty()
+        && !domain.contains('@')
+        && text.chars().all(|c| c.is_ascii_graphic())
 }
 
 /// Whether `text` is six pairs of hexadecimal digits separated by colons.

@@ -26,3 +26,39 @@ fn a_cancel_is_shared_by_its_clones_and_equal_only_to_them() {
     assert_eq!(one, same);
     assert_ne!(one, Cancel::default());
 }
+
+#[test]
+fn addresses_are_taken_apart_by_commas_semicolons_and_spaces() {
+    assert_eq!(parse_addresses(""), Some(vec![]));
+    assert_eq!(
+        parse_addresses("ana@example.com, bob@example.org;eve@x.io  zed@y.es"),
+        Some(vec![
+            "ana@example.com".into(),
+            "bob@example.org".into(),
+            "eve@x.io".into(),
+            "zed@y.es".into()
+        ])
+    );
+}
+
+#[test]
+fn what_cannot_be_an_address_makes_the_whole_list_wrong() {
+    for bad in [
+        "ana",
+        "@example.com",
+        "ana@",
+        "a@b@c",
+        "ana@exa\u{7}mple.com",
+        "ñ@example.com",
+        "ana@example.com, nobody",
+    ] {
+        assert_eq!(parse_addresses(bad), None, "{bad:?}");
+    }
+    let many = (0..=MAX_ADDRESSES)
+        .map(|n| format!("a{n}@x.io"))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(parse_addresses(&many), None);
+    let long = format!("{}@x.io", "a".repeat(260));
+    assert_eq!(parse_addresses(&long), None);
+}

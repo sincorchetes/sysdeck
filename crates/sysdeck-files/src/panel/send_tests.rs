@@ -13,13 +13,13 @@ use crate::{
     send::{MAX_FILES, Trouble},
 };
 
-fn ch(c: char) -> KeyCode {
+pub(super) fn ch(c: char) -> KeyCode {
     KeyCode::Char(c)
 }
 
 const PHONE: (&str, &str) = ("Phone", "AA:BB:CC:DD:EE:01");
 
-fn with_courier(courier: FakeCourier) -> (FilesPanel, Arc<MemoryFs>, Arc<FakeCourier>) {
+pub(super) fn with_courier(courier: FakeCourier) -> (FilesPanel, Arc<MemoryFs>, Arc<FakeCourier>) {
     let disk = Arc::new(disk());
     let courier = Arc::new(courier);
     let mut panel = panel_on(&disk, "/home/ana");
@@ -27,7 +27,7 @@ fn with_courier(courier: FakeCourier) -> (FilesPanel, Arc<MemoryFs>, Arc<FakeCou
     (panel, disk, courier)
 }
 
-fn screen(panel: &mut FilesPanel) -> String {
+pub(super) fn screen(panel: &mut FilesPanel) -> String {
     let mut terminal = Terminal::new(TestBackend::new(100, 24)).unwrap();
     terminal.draw(|f| panel.draw(f, f.area())).unwrap();
     terminal.backend().to_string()

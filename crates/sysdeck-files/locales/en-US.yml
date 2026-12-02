@@ -120,3 +120,16 @@ send_failed: "It could not be sent: %{error}"
 send_done: "%{count} sent to %{name}"
 only_files: Only files can be sent, not folders or links
 too_many_to_send: Too many files to send at once
+send_way_email: Email
+send_wait_hint: Please wait...
+send_no_portal: "Email is not available: it needs a graphical session with the desktop portal (xdg-desktop-portal)."
+send_no_mail_client: The portal could not open a mail client. Is one installed?
+mail_title: Email
+mail_to: To
+mail_to_empty: "(nobody yet: the mail client will ask)"
+mail_subject: Subject
+mail_body: Message
+mail_bad_address: "These are not addresses: write them like name@example.com, separated by commas"
+mail_subject_many: "%{count} files"
+mail_opening: Opening the mail client...
+mail_opened: The mail client was opened with the files attached; nothing is sent until you send it
