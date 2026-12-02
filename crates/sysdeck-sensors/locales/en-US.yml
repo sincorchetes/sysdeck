@@ -1,0 +1,24 @@
+_version: 1
+title: Sensors
+help: " j/k: select · f: kind · p: pause · h: back"
+keys_sensors: Sensors
+key_select: Select a sensor
+key_page: Move a page
+key_filter: Show only one kind of sensor (temperatures, fans, voltages...)
+key_pause: Pause or go on (the graphs stand still)
+loading: Reading the sensors...
+none: "No sensors found: the drivers of this machine expose none in /sys."
+summary: "low %{low} · high %{high} · average %{average} %{unit}"
+limit_high: "gets hot at %{value} %{unit}"
+limit_critical: "critical at %{value} %{unit}"
+scheduler: "CPU scheduler: %{name} (sched_ext)"
+filter_all: All the sensors
+filter_kind: "Only: %{kind}"
+paused: Paused
+kind_temperature: Temperatures
+kind_fan: Fans
+kind_voltage: Voltages
+kind_current: Currents
+kind_power: Power
+kind_frequency: Frequencies
+kind_load: Load
