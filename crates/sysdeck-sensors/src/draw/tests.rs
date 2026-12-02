@@ -144,6 +144,11 @@ fn a_graph_starts_at_zero_and_a_flat_line_stays_where_it_is() {
         "past the ceiling it is the ceiling"
     );
     assert!(scaled(&[], 10, 100.0).0.is_empty());
+    assert_eq!(
+        scaled(&[0.0], 10, 100.0).0,
+        [BASELINE],
+        "zero is still a line"
+    );
 }
 
 #[test]
