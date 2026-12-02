@@ -1,0 +1,59 @@
+_version: 1
+title: Virtuales
+help: " j/k: elegir · Enter: conectar · n: nuevo bridge · v: nueva VLAN · e: editar IP · x: borrar · d: desconectar · h: volver"
+keys_virtual: Interfaces virtuales
+key_select: Elegir una interfaz
+key_connect: Conectar la interfaz con su perfil guardado
+key_bridge: Hacer un bridge con interfaces cableadas (actúan como en un mismo switch)
+key_vlan: Hacer una VLAN sobre una interfaz (una red virtual que se distingue por un id)
+key_edit: Editar los ajustes IP (DHCP o dirección manual, puerta de enlace, DNS, rutas) del perfil de la interfaz
+key_delete: Borrar el bridge o la VLAN con su perfil, tras preguntar
+key_disconnect: Bajar la interfaz
+loading: Buscando interfaces virtuales...
+unavailable: "Las interfaces virtuales no están disponibles: NetworkManager no se está ejecutando."
+failed: "No se pudieron leer las interfaces virtuales: %{error}"
+no_interface: No hay bridges ni VLAN. Pulsa n para hacer un bridge, o v para una VLAN.
+working: Trabajando...
+state_unavailable: No disponible
+state_disconnected: Sin conexión
+state_connecting: Conectando
+state_connected: Conectada
+col_name: Interfaz
+col_kind: Tipo
+col_state: Estado
+col_made: Formada por
+col_address: Dirección
+kind_bridge: Bridge
+kind_vlan: VLAN
+made_bridge: "%{members}"
+made_vlan: "%{parent} · id %{id}"
+detail_mac: Hardware
+detail_addresses: Direcciones
+detail_gateway: Puerta de enlace
+detail_dns: Servidores DNS
+detail_profile: Perfil
+profile_saved: guardado
+profile_none: ninguno (NetworkManager no la gestiona)
+busy: Demasiadas peticiones a la vez; espera un momento.
+no_free_interfaces: No hay interfaces cableadas libres para hacer un bridge.
+no_parents: No hay interfaces libres para hacer una VLAN.
+no_profile: Esta interfaz no tiene un perfil de NetworkManager que usar.
+no_profile_to_edit: Esta interfaz no tiene un perfil guardado que editar.
+not_found: "%{name} no tiene un perfil de NetworkManager."
+not_valid: Esos ajustes no son válidos.
+confirm_delete: "¿Borrar %{name} y su perfil? y: sí · otra tecla: cancelar"
+make_bad_name: "Un nombre tiene de 1 a 15 letras, dígitos, - _ o . solamente."
+make_name_taken: Ya existe una interfaz con ese nombre.
+make_no_members: Elige al menos una interfaz para el bridge.
+make_too_many: Hay demasiadas interfaces para un solo bridge.
+make_bad_id: "El id de una VLAN es un número de 1 a 4094."
+bridge_title: Nuevo bridge
+bridge_name: Nombre
+bridge_stp: Árbol de expansión
+vlan_title: Nueva VLAN
+vlan_parent: Sobre
+vlan_id: Id de la VLAN
+vlan_name: Nombre
+vlan_auto: "automático (interfaz.id)"
+make_confirm_bridge: "¿Hacer %{name} y levantarlo? Sus interfaces dejan su propia conexión. y: sí · otra tecla: volver"
+make_confirm_vlan: "¿Hacer %{name} y levantarla? y: sí · otra tecla: volver"

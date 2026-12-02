@@ -1,0 +1,72 @@
+//! What makes a bridge or a VLAN acceptable: its name, its id and how many interfaces it
+//! has. Checked when the user asks for it and again before anything is sent to
+//! NetworkManager.
+
+/// Longest name of a network interface in Linux.
+pub const MAX_NAME: usize = 15;
+/// Most interfaces in one bridge.
+pub const MAX_MEMBERS: usize = 16;
+/// The ids a VLAN can have (0 and 4095 are reserved).
+pub const VLAN_IDS: std::ops::RangeInclusive<u32> = 1..=4094;
+
+/// Why a bridge or a VLAN was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// Empty, too long, or with characters an interface name cannot have.
+    BadName,
+    /// An interface with that name exists already.
+    NameTaken,
+    NoMembers,
+    TooManyMembers,
+    BadId,
+}
+
+/// Whether `name` can be the name of an interface: letters, digits, `_`, `-` and `.`, up
+/// to 15 characters, and not `.` or `..`. Narrower than Linux allows on purpose: the name
+/// ends up in a profile and in what is shown.
+pub fn valid_name(name: &str) -> bool {
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.');
+    !name.is_empty()
+        && name.len() <= MAX_NAME
+        && name != "."
+        && name != ".."
+        && name.bytes().all(allowed)
+}
+
+fn name_free(name: &str, taken: &[String]) -> Result<(), Refusal> {
+    if !valid_name(name) {
+        return Err(Refusal::BadName);
+    }
+    if taken.iter().any(|used| used == name) {
+        return Err(Refusal::NameTaken);
+    }
+    Ok(())
+}
+
+/// Checks a bridge: `taken` are the names already in use.
+pub fn check_bridge(name: &str, members: usize, taken: &[String]) -> Result<(), Refusal> {
+    name_free(name, taken)?;
+    match members {
+        0 => Err(Refusal::NoMembers),
+        1..=MAX_MEMBERS => Ok(()),
+        _ => Err(Refusal::TooManyMembers),
+    }
+}
+
+/// Checks a VLAN.
+pub fn check_vlan(name: &str, id: u32, taken: &[String]) -> Result<(), Refusal> {
+    name_free(name, taken)?;
+    if VLAN_IDS.contains(&id) {
+        Ok(())
+    } else {
+        Err(Refusal::BadId)
+    }
+}
+
+/// The name a VLAN gets when none is chosen: the interface it is on and its id.
+pub fn default_vlan_name(parent: &str, id: u32) -> String {
+    format!("{parent}.{id}")
+}
+
+#[cfg(test)]
+mod tests;
