@@ -11,7 +11,7 @@ use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
-    model::{Interface, LinkState, Network, Security},
+    model::{Connectivity, Interface, LinkState, Network, Security, Snapshot},
     nm::Failure,
     panel::WifiPanel,
 };
@@ -89,6 +89,7 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
         format!(" {mark} {word}"),
         Style::new().fg(color),
     )];
+    radio.extend(status_spans(snapshot));
     if panel.pending > 0 {
         let working = format!("   {}", t!("working"));
         radio.push(Span::styled(working, Style::new().fg(palette::MUTED)));
@@ -101,6 +102,26 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
         Line::from(radio),
         titles(),
     ]
+}
+
+/// Whether the internet is reachable, and whether this machine is sharing its connection.
+fn status_spans(snapshot: &Snapshot) -> Vec<Span<'static>> {
+    let (word, color) = match snapshot.connectivity {
+        Connectivity::Unknown => (t!("internet_unknown"), palette::MUTED),
+        Connectivity::None => (t!("internet_none"), palette::BAD),
+        Connectivity::Portal => (t!("internet_portal"), palette::WARN),
+        Connectivity::Limited => (t!("internet_limited"), palette::WARN),
+        Connectivity::Full => (t!("internet_full"), palette::GOOD),
+    };
+    let mut spans = vec![Span::styled(
+        format!("   {}", t!("internet", state = word)),
+        Style::new().fg(color),
+    )];
+    if snapshot.hotspot {
+        let sharing = format!("   {}", t!("hotspot_on"));
+        spans.push(Span::styled(sharing, Style::new().fg(palette::GOOD)));
+    }
+    spans
 }
 
 fn state(interface: &Interface) -> String {

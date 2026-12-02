@@ -12,14 +12,12 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     hidden::HiddenForm,
-    hidden_draw,
+    hotspot::HotspotForm,
     job::{self, Message},
     login::LoginForm,
-    login_draw,
     model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
     prompt::Prompt,
-    prompt_draw, settings_draw,
 };
 
 #[cfg(test)]
@@ -28,6 +26,8 @@ use crate::model::LinkState;
 mod actions;
 mod behavior;
 mod editing;
+mod forms;
+mod hotspot;
 mod keys;
 mod login;
 mod secrets;
@@ -60,6 +60,8 @@ pub struct WifiPanel {
     pub(crate) prompt: Option<Prompt>,
     /// The form where a network that hides its name is joined.
     pub(crate) hidden: Option<HiddenForm>,
+    /// The form where the hotspot of this machine is set up.
+    pub(crate) hotspot_form: Option<HotspotForm>,
     /// The form where the login of an 802.1X network is typed.
     pub(crate) login: Option<LoginForm>,
     /// How the saved network behaves, being edited.
@@ -95,6 +97,7 @@ impl WifiPanel {
             forgetting: None,
             prompt: None,
             hidden: None,
+            hotspot_form: None,
             login: None,
             behavior: behavior::Adjusting::default(),
             editing: None,
@@ -189,6 +192,7 @@ impl PanelView for WifiPanel {
             || self.prompt.is_some()
             || self.hidden.is_some()
             || self.login.is_some()
+            || self.hotspot_form.is_some()
             || self.behavior.form.is_some()
             || self.forgetting.is_some()
             || self.editor.is_some()
@@ -199,28 +203,7 @@ impl PanelView for WifiPanel {
             return vec![];
         }
         self.next_question();
-        if self.secret.is_some() {
-            self.answer_secret(code);
-            return vec![];
-        }
-        if self.editor.is_some() {
-            self.answer_editor(code);
-            return vec![];
-        }
-        if self.prompt.is_some() {
-            self.answer_prompt(code);
-            return vec![];
-        }
-        if self.behavior.form.is_some() {
-            self.answer_behavior(code);
-            return vec![];
-        }
-        if self.login.is_some() {
-            self.answer_login(code);
-            return vec![];
-        }
-        if self.hidden.is_some() {
-            self.answer_hidden(code);
+        if self.answer_open_form(code) {
             return vec![];
         }
         if let Some(name) = self.forgetting.take() {
@@ -236,6 +219,8 @@ impl PanelView for WifiPanel {
             KeyCode::Enter | KeyCode::Char('c') => self.connect_selected(),
             KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('a') => self.add_hidden(),
+            KeyCode::Char('H') => self.toggle_hotspot(),
+            KeyCode::Char('r') => self.check_connectivity(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('o') => self.adjust(),
             KeyCode::Char('s') => self.scan(),
@@ -263,24 +248,7 @@ impl PanelView for WifiPanel {
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         self.next_question();
         draw::draw(self, frame, area);
-        if let Some(form) = &self.editor {
-            form.draw(frame, area);
-        }
-        if let Some(prompt) = &self.prompt {
-            prompt_draw::draw(prompt, frame, area);
-        }
-        if let Some(form) = &self.behavior.form {
-            settings_draw::draw(form, frame, area);
-        }
-        if let Some(form) = &self.login {
-            login_draw::draw(form, frame, area);
-        }
-        if let Some(form) = &self.hidden {
-            hidden_draw::draw(form, frame, area);
-        }
-        if let Some((_, form)) = &self.secret {
-            form.draw(frame, area);
-        }
+        self.draw_forms(frame, area);
     }
 }
 
@@ -292,6 +260,8 @@ mod connect_tests;
 mod edit_tests;
 #[cfg(test)]
 mod hidden_tests;
+#[cfg(test)]
+mod hotspot_tests;
 #[cfg(test)]
 mod login_tests;
 #[cfg(test)]

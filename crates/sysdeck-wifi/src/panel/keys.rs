@@ -10,6 +10,8 @@ pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
             Shortcut::new("a", t!("key_hidden")),
+            Shortcut::new("H", t!("key_hotspot")),
+            Shortcut::new("r", t!("key_internet")),
             Shortcut::new("e", t!("key_edit")),
             Shortcut::new("o", t!("key_settings")),
             Shortcut::new("x", t!("key_forget")),

@@ -27,14 +27,14 @@ impl NetworkManager {
         found
     }
 
-    async fn profile_paths(&self) -> zbus::Result<Vec<OwnedObjectPath>> {
+    pub(super) async fn profile_paths(&self) -> zbus::Result<Vec<OwnedObjectPath>> {
         self.proxy(SETTINGS_PATH, SETTINGS)
             .await?
             .call("ListConnections", &())
             .await
     }
 
-    async fn settings_of(&self, path: &str) -> zbus::Result<Settings> {
+    pub(super) async fn settings_of(&self, path: &str) -> zbus::Result<Settings> {
         self.proxy(path, PROFILE)
             .await?
             .call("GetSettings", &())
