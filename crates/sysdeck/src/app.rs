@@ -55,10 +55,16 @@ impl App {
     /// An app as the configuration file says: only the modules that are on, and the module
     /// list folded or not. The colors and icons are put by [`Startup::apply`].
     pub fn configured(startup: Startup) -> Self {
-        let panels = registry::panels()
+        let every = registry::panels();
+        let all = every
+            .iter()
+            .map(|panel| (panel.id().to_owned(), panel.title().into_owned()))
+            .collect();
+        let mut panels: Vec<_> = every
             .into_iter()
             .filter(|panel| startup.config.is_enabled(panel.id()))
             .collect();
+        registry::add_settings(&mut panels, all, &startup);
         let mut app = Self::with_panels(panels);
         app.folded = startup.config.folded;
         app.store = startup.store;

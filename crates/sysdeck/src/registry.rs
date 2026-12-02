@@ -2,6 +2,8 @@
 
 use sysdeck_panel::PanelView;
 
+use crate::startup::Startup;
+
 pub fn panels() -> Vec<Box<dyn PanelView>> {
     Vec::from([
         #[cfg(feature = "bluetooth")]
@@ -29,6 +31,28 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
     ])
 }
 
+/// Adds the Settings panel at the end of the list. It is always on, and knows every module of
+/// this build (`all`: id and title, those that are off too) and what the file says.
+#[cfg(feature = "settings")]
+pub fn add_settings(
+    panels: &mut Vec<Box<dyn PanelView>>,
+    all: Vec<(String, String)>,
+    startup: &Startup,
+) {
+    panels.push(sysdeck_settings::panel(sysdeck_settings::Setup {
+        modules: all
+            .into_iter()
+            .map(|(id, title)| sysdeck_settings::Module { id, title })
+            .collect(),
+        config: startup.config.clone(),
+        store: startup.store.clone(),
+        problem: startup.problem.clone(),
+    }));
+}
+
+/// A build without the Settings panel has nothing to add.
+#[cfg(not(feature = "settings"))]
+pub fn add_settings(_: &mut Vec<Box<dyn PanelView>>, _: Vec<(String, String)>, _: &Startup) {}
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
