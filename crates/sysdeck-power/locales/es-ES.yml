@@ -1,0 +1,44 @@
+_version: 1
+title: Energía
+help: " j/k: elegir · Enter/Espacio: usar el perfil · r: volver a leer · h: volver"
+keys_power: Energía
+key_select: Elegir un perfil
+key_use: Usar el perfil bajo el cursor
+key_click: Usar el perfil bajo el puntero
+key_refresh: Volver a leer todo
+loading: Leyendo los perfiles de energía...
+unavailable: "Los perfiles de energía no están disponibles: power-profiles-daemon no está en marcha."
+failed: "No se pudieron leer los perfiles de energía: %{error}"
+failed_set: "No se pudo cambiar el perfil: %{error}"
+busy: Todavía se está haciendo algo
+working: Trabajando...
+no_upower: UPower no está en marcha, así que no se sabe de dónde viene la energía
+source_title: Alimentación
+on_ac: Corriente
+on_battery: Batería
+kind_laptop: portátil
+kind_desktop: sobremesa, sin batería
+charging: cargando
+discharging: descargando
+empty: vacía
+full: llena
+unknown_charge: estado desconocido
+left: "quedan %{time}"
+until_full: "%{time} hasta llenarse"
+health: "salud %{percent} %"
+hours_minutes: "%{hours} h %{minutes} min"
+only_minutes: "%{minutes} min"
+profiles_title: Perfil
+profile_performance: Rendimiento
+profile_balanced: Equilibrado
+profile_power_saver: Ahorro
+what_performance: "A toda velocidad: más calor, ruido y consumo"
+what_balanced: "El de siempre: velocidad cuando hace falta"
+what_power_saver: "Menos velocidad, menos calor, más tiempo con batería"
+degraded: "El rendimiento está limitado: %{reason}"
+reason_lap: el equipo está sobre las piernas (se calentaría demasiado)
+reason_hot: el equipo está demasiado caliente
+holds_title: Retenido por programas
+hold: "%{application} mantiene %{profile} (%{reason})"
+battery_aware_on: Pasa a Ahorro solo cuando la batería está baja
+battery_aware_off: No pasa a Ahorro solo cuando la batería está baja
