@@ -5,7 +5,7 @@ use sysdeck_core::{netconf::IpConfig, wifi_settings::WifiSettings};
 use super::Target;
 use crate::{
     eap::Eap,
-    model::{Secret, Security},
+    model::{HotspotBand, Secret, Security},
 };
 
 /// What the user can ask NetworkManager to do. Paths are its own object paths.
@@ -52,6 +52,16 @@ pub enum Command {
         settings: Box<WifiSettings>,
         reapply: bool,
     },
+    /// Shares this machine's connection through a hotspot of its own, with this name and password.
+    StartHotspot {
+        interface: String,
+        name: String,
+        security: Security,
+        password: Secret,
+        band: HotspotBand,
+    },
+    /// Asks NetworkManager to check now whether the internet is reachable.
+    CheckConnectivity,
     /// Deletes a saved profile.
     Forget { profile: String },
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with

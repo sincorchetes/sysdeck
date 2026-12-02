@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use zbus::{Array, ObjectPath, OwnedVariant, Variant};
 
 use crate::model::{
-    Interface, LinkState, MAX_NETWORKS, Network, Security, Snapshot, arrange, clean_name,
+    Connectivity, HOTSPOT_ID, Interface, LinkState, MAX_NETWORKS, Network, Security, Snapshot,
+    arrange, clean_name,
 };
 
 pub type Properties = HashMap<String, OwnedVariant>;
@@ -20,6 +21,8 @@ pub type Properties = HashMap<String, OwnedVariant>;
 pub const MAX_ACCESS_POINTS: usize = MAX_NETWORKS * 2;
 /// Most interfaces looked at to find the first WiFi one.
 pub const MAX_INTERFACES: usize = 32;
+/// Most active connections looked at: each one is a call.
+pub const MAX_ACTIVE: usize = 64;
 
 const DEVICE_TYPE_WIFI: u32 = 2;
 const PRIVACY: u32 = 0x1;
@@ -96,6 +99,26 @@ pub fn radio(properties: &Properties) -> (bool, bool) {
     )
 }
 
+/// What NetworkManager last found out about reaching the internet.
+pub fn connectivity(properties: &Properties) -> Connectivity {
+    match number::<u32>(properties, "Connectivity") {
+        Some(1) => Connectivity::None,
+        Some(2) => Connectivity::Portal,
+        Some(3) => Connectivity::Limited,
+        Some(4) => Connectivity::Full,
+        _ => Connectivity::Unknown,
+    }
+}
+
+/// Whether an active connection is the hotspot of this machine, and up.
+pub fn is_hotspot(properties: &Properties) -> bool {
+    let named = properties
+        .get("Id")
+        .and_then(|v| v.downcast_ref::<&str>().ok())
+        == Some(HOTSPOT_ID);
+    named && number::<u32>(properties, "State") == Some(2)
+}
+
 /// The interface, if it is a WiFi one.
 pub fn interface(path: &str, properties: &Properties) -> Option<Interface> {
     if number::<u32>(properties, "DeviceType")? != DEVICE_TYPE_WIFI {
@@ -149,6 +172,15 @@ pub type Settings = HashMap<String, Properties>;
 /// Most saved profiles looked at: each one is a call, so the number is bounded first.
 pub const MAX_PROFILES: usize = 512;
 
+/// The name a profile was given (the `id` of its connection).
+pub fn profile_id(settings: &Settings) -> Option<&str> {
+    settings
+        .get("connection")?
+        .get("id")?
+        .downcast_ref::<&str>()
+        .ok()
+}
+
 /// The name and path of a saved profile, when it is one of a WiFi network.
 pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
     let kind = settings
@@ -159,7 +191,16 @@ pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
     if kind != "802-11-wireless" {
         return None;
     }
-    let ssid = clean_name(&bytes(settings.get("802-11-wireless")?, "ssid"));
+    let wireless = settings.get("802-11-wireless")?;
+    // A hotspot of ours is not a network to join: it is this machine being one.
+    if wireless
+        .get("mode")
+        .and_then(|v| v.downcast_ref::<&str>().ok())
+        == Some("ap")
+    {
+        return None;
+    }
+    let ssid = clean_name(&bytes(wireless, "ssid"));
     (!ssid.is_empty()).then(|| (ssid, path.to_owned()))
 }
 
@@ -205,6 +246,8 @@ pub fn snapshot(
         hardware_enabled,
         interface,
         networks: arrange(networks),
+        connectivity: connectivity(radio),
+        hotspot: false,
     }
 }
 

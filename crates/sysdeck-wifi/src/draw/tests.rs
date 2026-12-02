@@ -4,7 +4,7 @@ use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
 use crate::{
-    model::Snapshot,
+    model::{Connectivity, Snapshot},
     panel::tests::{network, ready, snapshot},
 };
 
@@ -245,4 +245,38 @@ fn a_long_name_is_cut_with_an_ellipsis_and_a_short_one_padded() {
     assert_eq!(fit("abcdef", 4), "ab\u{2026} ");
     assert_eq!(fit("abcd", 4), "ab\u{2026} ");
     assert_eq!(fit("abc", 4), "abc ");
+}
+
+#[test]
+fn the_header_says_how_connected_the_machine_is_in_a_color_that_fits() {
+    for (connectivity, words, color) in [
+        (Connectivity::Full, "reachable", palette::GOOD),
+        (Connectivity::Portal, "sign in at a web page", palette::WARN),
+        (
+            Connectivity::Limited,
+            "network without internet",
+            palette::WARN,
+        ),
+        (Connectivity::None, "no network", palette::BAD),
+        (Connectivity::Unknown, "not checked", palette::MUTED),
+    ] {
+        let mut panel = ready(Snapshot {
+            connectivity,
+            ..snapshot(true, LinkState::Connected, vec![network("cafe", 50, true)])
+        });
+        let buffer = render(&mut panel, 100, 8);
+        let (x, y) = find(&buffer, words);
+        assert_eq!(buffer[(x, y)].fg, color, "{words}");
+    }
+}
+
+#[test]
+fn the_header_says_when_this_machine_is_sharing_a_hotspot() {
+    let mut panel = ready(snapshot(true, LinkState::Connected, vec![]));
+    assert!(!screen(&mut panel, 100, 8).contains("Sharing a hotspot"));
+    let mut sharing = ready(Snapshot {
+        hotspot: true,
+        ..snapshot(true, LinkState::Connected, vec![])
+    });
+    assert!(screen(&mut sharing, 100, 8).contains("Sharing a hotspot"));
 }

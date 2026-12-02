@@ -12,6 +12,8 @@ mod eap;
 mod fake;
 mod hidden;
 mod hidden_draw;
+mod hotspot;
+mod hotspot_draw;
 mod job;
 mod login;
 mod login_draw;

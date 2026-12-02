@@ -9,8 +9,11 @@ use zbus::{
     Connection, ObjectPath, OwnedObjectPath, Variant, interface, object_server::SignalEmitter,
 };
 
+mod access_point;
+mod hotspot;
 mod profiles;
 
+use access_point::AccessPoint;
 pub use profiles::PROFILE;
 use profiles::{FakeProfile, FakeSettings, SETTINGS};
 
@@ -39,6 +42,8 @@ fn path(text: &str) -> OwnedObjectPath {
 
 struct Manager {
     enabled: bool,
+    /// Whether the hotspot of this machine is up.
+    sharing: bool,
     calls: Calls,
 }
 
@@ -58,6 +63,21 @@ impl Manager {
     #[zbus(property)]
     fn wireless_hardware_enabled(&self) -> bool {
         true
+    }
+
+    #[zbus(property)]
+    fn connectivity(&self) -> u32 {
+        3
+    }
+
+    #[zbus(property)]
+    fn active_connections(&self) -> Vec<OwnedObjectPath> {
+        self.sharing.then(|| path(ACTIVE)).into_iter().collect()
+    }
+
+    fn check_connectivity(&self) -> u32 {
+        self.calls.lock().unwrap().push("CheckConnectivity".into());
+        4
     }
 
     fn get_devices(&self) -> Vec<OwnedObjectPath> {
@@ -163,45 +183,6 @@ impl Wireless {
     }
 }
 
-struct AccessPoint {
-    ssid: &'static [u8],
-    strength: u8,
-    rsn: u32,
-}
-
-#[interface(name = "org.freedesktop.NetworkManager.AccessPoint")]
-impl AccessPoint {
-    #[zbus(property)]
-    fn ssid(&self) -> Vec<u8> {
-        self.ssid.to_vec()
-    }
-
-    #[zbus(property)]
-    fn strength(&self) -> u8 {
-        self.strength
-    }
-
-    #[zbus(property)]
-    fn flags(&self) -> u32 {
-        1
-    }
-
-    #[zbus(property)]
-    fn wpa_flags(&self) -> u32 {
-        0
-    }
-
-    #[zbus(property)]
-    fn rsn_flags(&self) -> u32 {
-        self.rsn
-    }
-
-    #[zbus(property)]
-    fn frequency(&self) -> u32 {
-        5180
-    }
-}
-
 /// The fake, with the bus it lives on and what it was asked.
 pub struct Fake {
     pub bus: PrivateBus,
@@ -211,15 +192,20 @@ pub struct Fake {
 
 impl Fake {
     pub async fn start() -> Self {
-        Self::build(None).await
+        Self::build(None, false).await
     }
 
     /// A NetworkManager that refuses to scan, for what the user sees when it does.
     pub async fn refusing_scans(reason: &'static str) -> Self {
-        Self::build(Some(reason)).await
+        Self::build(Some(reason), false).await
     }
 
-    async fn build(refuses: Option<&'static str>) -> Self {
+    /// A NetworkManager whose machine is sharing its connection through a hotspot.
+    pub async fn sharing() -> Self {
+        Self::build(None, true).await
+    }
+
+    async fn build(refuses: Option<&'static str>, sharing: bool) -> Self {
         let bus = PrivateBus::start();
         let calls = Calls::default();
         let device = |kind, name, state| Device {
@@ -240,6 +226,7 @@ impl Fake {
                 ROOT,
                 Manager {
                     enabled: true,
+                    sharing,
                     calls: calls.clone(),
                 },
             )
@@ -263,6 +250,7 @@ impl Fake {
             .serve_at(HOME, access_point(b"home", 80, 0x100))
             .serve_at(HOME_WEAK, access_point(b"home", 30, 0x100))
             .serve_at(CAFE, access_point(b"cafe", 55, 0))
+            .serve_at(ACTIVE, hotspot::HotspotConnection)
             .build()
             .await
             .expect("serve the fake NetworkManager");
