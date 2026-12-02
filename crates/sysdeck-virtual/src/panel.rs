@@ -19,6 +19,7 @@ mod editing;
 mod forms;
 mod keys;
 mod make;
+mod tunnel;
 
 use make::Maker;
 
@@ -223,6 +224,7 @@ impl PanelView for VirtualPanel {
             KeyCode::Char('n') => self.new_bridge(),
             KeyCode::Char('v') => self.new_vlan(),
             KeyCode::Char('p') => self.new_pppoe(),
+            KeyCode::Char('t') => self.new_tunnel(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
         }
@@ -255,3 +257,5 @@ mod make_tests;
 mod pppoe_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod tunnel_tests;

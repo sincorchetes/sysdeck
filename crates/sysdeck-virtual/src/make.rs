@@ -2,6 +2,8 @@
 //! has. Checked when the user asks for it and again before anything is sent to
 //! NetworkManager.
 
+use crate::model::Tunnel;
+
 /// Longest name of a network interface in Linux.
 pub const MAX_NAME: usize = 15;
 /// Most interfaces in one bridge.
@@ -25,6 +27,12 @@ pub enum Refusal {
     NoUser,
     /// A user, password or service is too long or has control characters.
     BadText,
+    /// An address that is not a usable IPv4 one for this end of a tunnel.
+    BadAddress,
+    /// A GRE or IPIP tunnel has no other end to go to.
+    NoRemote,
+    /// A VXLAN id outside the 24 bits it has.
+    BadVni,
 }
 
 /// Whether `name` can be the name of an interface: letters, digits, `_`, `-` and `.`, up
@@ -97,6 +105,48 @@ pub fn check_pppoe(
     }
     if ![user, password, service].iter().all(|t| plain(t, MAX_TEXT)) {
         return Err(Refusal::BadText);
+    }
+    Ok(())
+}
+
+/// The ids a VXLAN can have (0 is reserved).
+pub const VNIS: std::ops::RangeInclusive<u32> = 1..=16_777_215;
+
+/// Whether `text` is an IPv4 address a machine can be at: not the unspecified one, loopback
+/// or broadcast, and multicast only where `multicast` says (the group a VXLAN joins).
+fn usable(text: &str, multicast: bool) -> bool {
+    text.parse::<std::net::Ipv4Addr>().is_ok_and(|a| {
+        !a.is_unspecified()
+            && !a.is_loopback()
+            && !a.is_broadcast()
+            && (multicast || !a.is_multicast())
+    })
+}
+
+/// Checks a tunnel: its name, the address it starts from (optional) and the other end
+/// (needed by GRE and IPIP, optional for a VXLAN, whose `id` must be one it can have).
+pub fn check_tunnel(
+    tunnel: Tunnel,
+    name: &str,
+    local: &str,
+    remote: &str,
+    id: u32,
+    taken: &[String],
+) -> Result<(), Refusal> {
+    name_free(name, taken)?;
+    let vxlan = tunnel == Tunnel::Vxlan;
+    if !local.is_empty() && !usable(local, false) {
+        return Err(Refusal::BadAddress);
+    }
+    if remote.is_empty() {
+        if !vxlan {
+            return Err(Refusal::NoRemote);
+        }
+    } else if !usable(remote, vxlan) {
+        return Err(Refusal::BadAddress);
+    }
+    if vxlan && !VNIS.contains(&id) {
+        return Err(Refusal::BadVni);
     }
     Ok(())
 }

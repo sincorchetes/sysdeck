@@ -26,6 +26,8 @@ const BRIDGE: &str = "org.freedesktop.NetworkManager.Device.Bridge";
 const BOND: &str = "org.freedesktop.NetworkManager.Device.Bond";
 const VLAN: &str = "org.freedesktop.NetworkManager.Device.Vlan";
 const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
+const IP_TUNNEL: &str = "org.freedesktop.NetworkManager.Device.IPTunnel";
+const VXLAN: &str = "org.freedesktop.NetworkManager.Device.Vxlan";
 const IP4_CONFIG: &str = "org.freedesktop.NetworkManager.IP4Config";
 const IP6_CONFIG: &str = "org.freedesktop.NetworkManager.IP6Config";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
@@ -94,6 +96,7 @@ impl NetworkManager {
                 self.create_pppoe(name, parent, user, password.as_ref(), service)
                     .await,
             ),
+            Command::CreateTunnel(spec) => done(self.create_tunnel(spec).await),
             Command::Delete { name, kind } => done(self.delete(name, *kind).await),
             Command::Connect { interface, profile } => {
                 done(self.activate(profile, interface).await)
@@ -175,13 +178,14 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod builders;
 mod command;
 mod create;
 mod edit;
 mod profiles;
 mod read;
 
-pub use command::{Command, Reply};
+pub use command::{Command, Reply, TunnelSpec};
 pub use create::refusal_text as create_refusal;
 
 #[cfg(test)]
@@ -191,4 +195,8 @@ mod edit_tests;
 #[cfg(test)]
 mod flow_tests;
 #[cfg(test)]
+mod pppoe_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tunnel_tests;

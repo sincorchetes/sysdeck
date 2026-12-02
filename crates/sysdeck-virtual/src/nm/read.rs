@@ -58,6 +58,8 @@ impl NetworkManager {
         let specific = match kind {
             Kind::Bridge => self.all(path, BRIDGE).await?,
             Kind::Vlan => self.all(path, VLAN).await?,
+            Kind::Gre | Kind::Ipip => self.all(path, IP_TUNNEL).await?,
+            Kind::Vxlan => self.all(path, VXLAN).await?,
             // The device a PPPoE connection makes has nothing of its own to say.
             Kind::Pppoe => Properties::new(),
         };
