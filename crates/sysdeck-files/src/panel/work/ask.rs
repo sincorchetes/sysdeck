@@ -140,7 +140,7 @@ impl FilesPanel {
         }
     }
 
-    fn chosen(&self) -> Result<Vec<String>, &'static str> {
+    pub(in crate::panel) fn chosen(&self) -> Result<Vec<String>, &'static str> {
         let listing = self.listing().ok_or("nothing_here")?;
         let marked = &self.work.marks;
         let entries: Vec<&Entry> = if marked.is_empty() {

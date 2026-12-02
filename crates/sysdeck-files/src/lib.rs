@@ -18,6 +18,7 @@ mod panel;
 mod preview;
 #[cfg(test)]
 mod scratch;
+mod send;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

@@ -99,3 +99,24 @@ empty_title: Vaciar la papelera
 empty_question: "¿Borrar todo lo que hay en la papelera para siempre? No se puede deshacer. Escribe %{word} para confirmar."
 done_restore: "%{count} devueltas a su sitio"
 done_empty: "%{count} borradas para siempre"
+key_send: Enviar los archivos marcados, o el que está bajo el cursor, a otro dispositivo
+send_title: Enviar
+send_files_one: "Enviar %{name} por:"
+send_files_many: "Enviar %{count} archivos por:"
+send_way_bluetooth: Bluetooth
+send_choose_hint: "j/k: elegir · Enter: seguir · Esc: cerrar"
+send_looking: Buscando dispositivos...
+send_no_devices: "Ningún dispositivo emparejado acepta archivos. Empareja uno antes en el módulo Bluetooth."
+send_to: "A %{name}"
+send_progress: "Archivo %{number} de %{total}: %{file}"
+send_waiting: Esperando a que el dispositivo lo acepte...
+send_cancel_hint: "Esc: cancelar"
+send_cancelling: Cancelando...
+send_no_bluetooth: "Bluetooth no está disponible: BlueZ no está en marcha."
+send_no_obex: "No se puede enviar: el servicio OBEX de BlueZ no está en marcha (es un servicio de usuario llamado obex)."
+send_cancelled: Cancelado
+send_refused: El dispositivo no lo aceptó
+send_failed: "No se pudo enviar: %{error}"
+send_done: "%{count} enviados a %{name}"
+only_files: Solo se pueden enviar archivos, no carpetas ni enlaces
+too_many_to_send: Demasiados archivos para enviar a la vez

@@ -48,8 +48,36 @@ pub(crate) fn pump(panel: &mut FilesPanel, disk: &dyn Filesystem) {
             return;
         }
         for command in commands {
-            panel.apply(Box::new(answer(disk, command)));
+            for message in respond(panel, disk, command) {
+                panel.apply(Box::new(message));
+            }
         }
+    }
+}
+
+/// The answer of something that is ready at once, as the fake courier is.
+fn ready<T>(future: futures_util::future::BoxFuture<'_, T>) -> T {
+    futures_util::FutureExt::now_or_never(future).expect("the fake courier answers at once")
+}
+
+/// What the job would answer, with the courier of the panel answering at once.
+fn respond(panel: &FilesPanel, disk: &dyn Filesystem, command: Command) -> Vec<Message> {
+    match command {
+        Command::Devices => vec![Message::Devices(ready(panel.courier.devices()))],
+        Command::Send {
+            peer,
+            files,
+            cancel,
+        } => {
+            let (steps, mut seen) = tokio::sync::mpsc::channel(64);
+            let result = ready(panel.courier.send(peer, files, steps, cancel));
+            let mut messages: Vec<Message> = std::iter::from_fn(|| seen.try_recv().ok())
+                .map(Message::Progress)
+                .collect();
+            messages.push(Message::Sent(result));
+            messages
+        }
+        other => answer(disk, other).into_iter().collect(),
     }
 }
 

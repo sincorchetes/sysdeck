@@ -13,15 +13,19 @@ use crate::{
     fs::{Disk, Filesystem},
     job::{self, Command, Message},
     model::{Listing, Preview, Sort, start_folder},
+    send::{Bus, Courier},
 };
 
 mod keys;
 mod mouse;
 mod nav;
+pub(crate) mod send;
+
 mod trash;
 mod view;
 mod work;
 
+pub(crate) use send::Dialog;
 pub(crate) use work::{Confirm, Work};
 
 /// Commands that can wait for the job. Moving the cursor asks for a preview each time, so a
@@ -73,6 +77,9 @@ pub struct FilesPanel {
     pub(crate) last_click: Option<(String, Instant)>,
     /// Marks, what was copied or cut, and what is being done to files.
     pub(crate) work: Work,
+    /// The dialog for sending files, while it is open.
+    pub(crate) send: Option<Dialog>,
+    courier: Arc<dyn Courier>,
 }
 
 /// The screen area of each column, as last drawn.
@@ -129,6 +136,8 @@ impl FilesPanel {
             areas: Areas::default(),
             last_click: None,
             work: Work::default(),
+            send: None,
+            courier: Arc::new(Bus::new()),
         }
     }
 
@@ -182,16 +191,24 @@ impl PanelView for FilesPanel {
         };
         let folder = self.folder.clone();
         self.enter(folder);
-        vec![job::job(commands, Arc::clone(&self.disk))]
+        vec![job::job(
+            commands,
+            Arc::clone(&self.disk),
+            Arc::clone(&self.courier),
+        )]
     }
 
     /// While a line is typed, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.typing.is_some() || self.work.confirm.is_some()
+        self.typing.is_some() || self.work.confirm.is_some() || self.send.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.send.is_some() {
+            self.send_key(code);
             return vec![];
         }
         if self.typing.is_some() {
@@ -213,7 +230,7 @@ impl PanelView for FilesPanel {
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
-        if self.typing.is_none() && self.work.confirm.is_none() {
+        if self.typing.is_none() && self.work.confirm.is_none() && self.send.is_none() {
             self.mouse(mouse);
         }
         vec![]
@@ -227,6 +244,9 @@ impl PanelView for FilesPanel {
             Message::Listed { id, role, result } => self.listed(id, role, result),
             Message::Previewed { id, result } => self.previewed(id, result),
             Message::Operated { result } => self.operated(result),
+            Message::Devices(result) => self.devices_came(result),
+            Message::Progress(step) => self.progress(step),
+            Message::Sent(result) => self.sent(result),
         }
     }
 
@@ -234,6 +254,8 @@ impl PanelView for FilesPanel {
         draw::draw(self, frame, area);
         if let Some((_, form)) = &self.typing {
             form.draw(frame, area);
+        } else if let Some(dialog) = &self.send {
+            draw::send(dialog, frame, area);
         } else if let Some(confirm) = &self.work.confirm {
             draw::confirm(confirm, frame, area);
         }
@@ -252,6 +274,8 @@ pub(crate) fn typed(outcome: LineOutcome) -> Option<String> {
 mod edge_tests;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod send_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
