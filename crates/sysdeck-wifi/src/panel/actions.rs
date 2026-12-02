@@ -6,8 +6,9 @@ use rust_i18n::t;
 use super::WifiPanel;
 use crate::{
     hidden::HiddenForm,
+    login::LoginForm,
     model::{LinkState, Network, Security},
-    nm::Command,
+    nm::{Command, Target},
     prompt::{Outcome, Prompt},
 };
 
@@ -76,16 +77,17 @@ impl WifiPanel {
         }
         let access_point = network.path.clone();
         match network.security {
-            Security::Open => self.send(Command::Join {
+            security @ (Security::Open | Security::Owe) => self.send(Command::Join {
                 interface,
                 access_point,
-                security: Security::Open,
+                security,
                 password: None,
             }),
-            Security::Wep | Security::Enterprise => {
-                self.notice = Some(t!("unsupported_security").into_owned());
+            security @ (Security::Enterprise | Security::Wpa3Enterprise) => {
+                let (name, target) = (network.ssid.clone(), Target::AccessPoint(access_point));
+                self.login = Some(LoginForm::new(name, interface, target, security));
             }
-            security @ (Security::Wpa | Security::Wpa2 | Security::Wpa3) => {
+            security => {
                 let name = network.ssid.clone();
                 self.prompt = Some(Prompt::new(name, interface, access_point, security));
             }
@@ -97,7 +99,7 @@ impl WifiPanel {
             return;
         };
         match prompt.handle_key(code) {
-            Outcome::Open => {}
+            Outcome::Open | Outcome::NeedsLogin { .. } => {}
             Outcome::Cancelled => self.prompt = None,
             Outcome::Submit(command) => {
                 self.prompt = None;
@@ -130,6 +132,15 @@ impl WifiPanel {
             Outcome::Submit(command) => {
                 self.hidden = None;
                 self.send(command);
+            }
+            Outcome::NeedsLogin {
+                interface,
+                name,
+                security,
+            } => {
+                self.hidden = None;
+                let target = Target::Hidden(name.clone());
+                self.login = Some(LoginForm::new(name, interface, target, security));
             }
         }
     }

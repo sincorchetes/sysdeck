@@ -67,24 +67,31 @@ fn the_network_already_connected_is_left_alone() {
 }
 
 #[test]
-fn what_cannot_be_set_up_says_so_and_asks_nothing() {
-    for security in [Security::Wep, Security::Enterprise] {
+fn a_network_that_logs_in_opens_the_login_form_and_not_the_password_box() {
+    for security in [Security::Enterprise, Security::Wpa3Enterprise] {
         let mut panel = with(security, None, false);
         press(&mut panel, &[KeyCode::Enter]);
-        assert!(sent(&mut panel).is_empty() && panel.prompt.is_none());
-        assert!(
-            panel
-                .notice
-                .as_deref()
-                .unwrap()
-                .contains("cannot be set up")
-        );
+        assert!(panel.login.is_some() && panel.prompt.is_none());
+        assert!(sent(&mut panel).is_empty());
     }
 }
 
 #[test]
+fn an_owe_network_is_joined_at_once_like_an_open_one() {
+    let mut panel = with(Security::Owe, None, false);
+    press(&mut panel, &[KeyCode::Enter]);
+    let command = Command::Join {
+        interface: "/nm/wlan0".into(),
+        access_point: "/ap/cafe".into(),
+        security: Security::Owe,
+        password: None,
+    };
+    assert_eq!(sent(&mut panel), [command]);
+}
+
+#[test]
 fn a_protected_network_without_a_profile_asks_for_the_password_first() {
-    for security in [Security::Wpa, Security::Wpa2, Security::Wpa3] {
+    for security in [Security::Wpa, Security::Wpa2, Security::Wpa3, Security::Wep] {
         let mut panel = with(security, None, false);
         press(&mut panel, &[KeyCode::Enter]);
         assert_eq!(panel.prompt.as_ref().unwrap().network, "cafe");
@@ -104,7 +111,7 @@ fn the_password_typed_is_sent_with_the_join_and_the_question_closes() {
         interface: "/nm/wlan0".into(),
         access_point: "/ap/cafe".into(),
         security: Security::Wpa3,
-        password: Secret::new("12345678"),
+        password: Secret::for_security(Security::Wpa2, "12345678"),
     };
     assert_eq!(sent(&mut panel), [command]);
     assert_eq!(panel.pending, 1);

@@ -1,12 +1,10 @@
 //! Joining a network, with a saved profile or by saving a new one, and forgetting one.
 
-use rust_i18n::t;
-
 use super::{profiles::PROFILE, *};
 use crate::model::clean_name;
 
-type Section = HashMap<&'static str, Variant<'static>>;
-type NewProfile = HashMap<&'static str, Section>;
+pub(super) use super::security::Section;
+pub(super) type NewProfile = HashMap<&'static str, Section>;
 
 impl NetworkManager {
     /// Connects with a profile that exists. NetworkManager takes the request and does it
@@ -32,22 +30,14 @@ impl NetworkManager {
         security: Security,
         password: Option<&Secret>,
     ) -> Result<(), String> {
-        let (interface, access_point) = (object(interface)?, object(access_point)?);
+        let access_point = object(access_point)?;
         let announced = self
             .all(access_point.as_str(), ACCESS_POINT)
             .await
             .map_err(|e| describe(&e))?;
         let profile = new_profile(&parse::raw_ssid(&announced), security, password)?;
-        self.proxy(ROOT, MANAGER)
+        self.add_and_activate(profile, interface, access_point)
             .await
-            .map_err(|e| describe(&e))?
-            .call::<_, _, (OwnedObjectPath, OwnedObjectPath)>(
-                "AddAndActivateConnection",
-                &(profile, interface, access_point),
-            )
-            .await
-            .map(|_| ())
-            .map_err(|e| describe(&e))
     }
 
     /// Saves a new profile for a network that does not announce its name and connects
@@ -59,15 +49,26 @@ impl NetworkManager {
         security: Security,
         password: Option<&Secret>,
     ) -> Result<(), String> {
-        let interface = object(interface)?;
         let profile = new_hidden_profile(name.as_bytes(), security, password)?;
         let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
+        self.add_and_activate(profile, interface, any).await
+    }
+
+    /// Hands NetworkManager a profile to save and connect with. It takes the request and
+    /// does it in the background: whether it worked shows in the state of the interface.
+    pub(super) async fn add_and_activate(
+        &self,
+        profile: NewProfile,
+        interface: &str,
+        specific: ObjectPath<'_>,
+    ) -> Result<(), String> {
+        let interface = object(interface)?;
         self.proxy(ROOT, MANAGER)
             .await
             .map_err(|e| describe(&e))?
             .call::<_, _, (OwnedObjectPath, OwnedObjectPath)>(
                 "AddAndActivateConnection",
-                &(profile, interface, any),
+                &(profile, interface, specific),
             )
             .await
             .map(|_| ())
@@ -80,33 +81,37 @@ impl NetworkManager {
     }
 }
 
-/// The settings of a new profile for a network with a hidden name: the same as any, marked
-/// so that NetworkManager probes for the name instead of waiting to see it announced.
+/// Marks a profile as being of a network with a hidden name, so that NetworkManager probes
+/// for the name instead of waiting to see it announced.
+pub(super) fn hidden(mut profile: NewProfile) -> NewProfile {
+    if let Some(wireless) = profile.get_mut("802-11-wireless") {
+        wireless.insert("hidden", Variant::from(true));
+    }
+    profile
+}
+
+/// The settings of a new profile for a network with a hidden name.
 pub(super) fn new_hidden_profile(
     ssid: &[u8],
     security: Security,
     password: Option<&Secret>,
 ) -> Result<NewProfile, String> {
-    let mut profile = new_profile(ssid, security, password)?;
-    if let Some(wireless) = profile.get_mut("802-11-wireless") {
-        wireless.insert("hidden", Variant::from(true));
-    }
-    Ok(profile)
+    new_profile(ssid, security, password).map(hidden)
 }
 
-/// The settings of a new profile. What needs a password and does not have one, and what
-/// this panel cannot set up (WEP, a login), is an error and nothing is sent.
+/// The settings of a new profile. What needs a password and does not have one, and a login
+/// (which has its own form), is an error and nothing is sent.
 pub(super) fn new_profile(
     ssid: &[u8],
     security: Security,
     password: Option<&Secret>,
 ) -> Result<NewProfile, String> {
-    let key_management = match security {
-        Security::Open => None,
-        Security::Wpa | Security::Wpa2 => Some("wpa-psk"),
-        Security::Wpa3 => Some("sae"),
-        Security::Wep | Security::Enterprise => return Err(t!("unsupported_security").into()),
-    };
+    let sections = super::security::sections(security, password)?;
+    Ok(profile_with(ssid, sections))
+}
+
+/// A profile for the name, with the sections that secure it.
+pub(super) fn profile_with(ssid: &[u8], sections: Vec<(&'static str, Section)>) -> NewProfile {
     let mut profile = NewProfile::new();
     profile.insert(
         "connection",
@@ -122,15 +127,6 @@ pub(super) fn new_profile(
             ("mode", Variant::from("infrastructure".to_owned())),
         ]),
     );
-    if let Some(key_management) = key_management {
-        let password = password.ok_or_else(|| t!("password_needed").into_owned())?;
-        profile.insert(
-            "802-11-wireless-security",
-            Section::from([
-                ("key-mgmt", Variant::from(key_management.to_owned())),
-                ("psk", Variant::from(password.expose().to_owned())),
-            ]),
-        );
-    }
-    Ok(profile)
+    profile.extend(sections);
+    profile
 }

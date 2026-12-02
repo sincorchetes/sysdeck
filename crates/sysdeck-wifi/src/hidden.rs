@@ -11,8 +11,16 @@ use crate::{
 
 /// Longest name WiFi allows, in bytes.
 pub const MAX_SSID: usize = 32;
-/// What can be chosen: a hidden network with a login (802.1X) or WEP is not set up here.
-const SECURITIES: [Security; 3] = [Security::Wpa2, Security::Wpa3, Security::Open];
+/// What can be chosen. The ones that log in (802.1X) go on to the form of the login.
+const SECURITIES: [Security; 7] = [
+    Security::Wpa2,
+    Security::Wpa3,
+    Security::Wep,
+    Security::Owe,
+    Security::Open,
+    Security::Enterprise,
+    Security::Wpa3Enterprise,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -54,12 +62,12 @@ impl HiddenForm {
         self.typed.len()
     }
 
-    /// The fields on screen: an open network has no password.
+    /// The fields on screen: a network that asks for no password has no such row.
     pub fn fields(&self) -> &'static [Field] {
-        if self.security == Security::Open {
-            &[Field::Name, Field::Security]
-        } else {
+        if self.security.needs_secret() {
             &[Field::Name, Field::Security, Field::Password]
+        } else {
+            &[Field::Name, Field::Security]
         }
     }
 
@@ -124,15 +132,25 @@ impl HiddenForm {
             self.focus = Field::Name;
             return Outcome::Open;
         }
-        let password = if self.security == Security::Open {
-            None
-        } else {
-            let Some(password) = Secret::new(&self.typed) else {
+        if matches!(
+            self.security,
+            Security::Enterprise | Security::Wpa3Enterprise
+        ) {
+            return Outcome::NeedsLogin {
+                interface: self.interface.clone(),
+                name: self.name.clone(),
+                security: self.security,
+            };
+        }
+        let password = if self.security.needs_secret() {
+            let Some(password) = Secret::for_security(self.security, &self.typed) else {
                 self.refusal = Some(Refusal::BadPassword);
                 self.focus = Field::Password;
                 return Outcome::Open;
             };
             Some(password)
+        } else {
+            None
         };
         self.typed.clear();
         Outcome::Submit(Command::JoinHidden {
@@ -145,7 +163,7 @@ impl HiddenForm {
 }
 
 /// `at` moved by one step (`delta` is 1 or -1) in a ring of `len` places.
-fn around(at: usize, delta: isize, len: usize) -> usize {
+pub(crate) fn around(at: usize, delta: isize, len: usize) -> usize {
     (at + len).saturating_add_signed(delta) % len
 }
 
