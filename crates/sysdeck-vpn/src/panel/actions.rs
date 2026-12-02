@@ -1,0 +1,38 @@
+//! What the keys that connect and delete do.
+
+use super::VpnPanel;
+use crate::{model::VpnState, nm::Command};
+
+impl VpnPanel {
+    /// Connects the VPN under the cursor, or takes it down if it is up.
+    pub(super) fn toggle(&mut self) {
+        let Some(vpn) = self.current() else {
+            return;
+        };
+        let command = match (vpn.state, &vpn.active) {
+            (VpnState::Inactive, _) => Command::Connect {
+                profile: vpn.profile.clone(),
+            },
+            (VpnState::Connected | VpnState::Connecting, Some(active)) => Command::Disconnect {
+                active: active.clone(),
+            },
+            _ => return,
+        };
+        self.send(command);
+    }
+
+    pub(super) fn ask_to_delete(&mut self) {
+        self.deleting = self.current().map(|v| v.profile.clone());
+    }
+
+    pub(super) fn delete(&mut self, profile: String) {
+        self.send(Command::Delete { profile });
+    }
+
+    pub(super) fn finish(&mut self, result: Result<(), String>) {
+        self.pending = self.pending.saturating_sub(1);
+        if let Err(reason) = result {
+            self.notice = Some(reason);
+        }
+    }
+}

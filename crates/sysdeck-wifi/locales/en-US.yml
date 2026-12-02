@@ -1,6 +1,6 @@
 _version: 1
 title: WiFi
-help: " j/k: select · Enter: connect · e: edit · x: forget · s: scan · d: disconnect · p: power · h: back"
+help: " j/k: select · Enter: connect · a: hidden · e: edit · x: forget · s: scan · d: disconnect · p: power · h: back"
 keys_wifi: WiFi
 key_select: Select a network
 key_connect: Join the network (it asks for the password when it needs one)
@@ -41,6 +41,13 @@ join_title: "Join %{name}"
 password_ask: "Password of the network:"
 password_refused: "A password has 8 to 63 characters, or 64 hexadecimal digits."
 hint_input: "Enter: join · Esc: cancel"
+key_hidden: Join a hidden network (one that does not announce its name)
+hidden_title: Hidden network
+hidden_field_name: Name
+hidden_field_security: Security
+hidden_field_password: Password
+hidden_bad_name: A hidden network needs a name.
+hidden_hint: "Tab: field · ←/→: security · Enter: join · Esc: cancel"
 no_profile_to_edit: This network has no saved profile yet. Join it first (Enter).
 needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.

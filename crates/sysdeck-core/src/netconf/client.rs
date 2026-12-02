@@ -24,7 +24,7 @@ pub enum ClientError {
     Bus(String),
 }
 
-fn bus(error: &zbus::Error) -> ClientError {
+pub(crate) fn bus(error: &zbus::Error) -> ClientError {
     let reason = match error {
         zbus::Error::MethodError(_, Some(message), _) if !message.is_empty() => message.clone(),
         zbus::Error::MethodError(name, _, _) => {
@@ -35,7 +35,10 @@ fn bus(error: &zbus::Error) -> ClientError {
     ClientError::Bus(reason)
 }
 
-async fn proxy<'a>(connection: &'a Connection, profile: &str) -> Result<Proxy<'a>, ClientError> {
+pub(crate) async fn proxy<'a>(
+    connection: &'a Connection,
+    profile: &str,
+) -> Result<Proxy<'a>, ClientError> {
     let valid = ObjectPath::try_from(profile).map_err(|e| ClientError::Bus(e.to_string()))?;
     if !profile.starts_with(PROFILES) {
         return Err(ClientError::Bus(format!("not a saved profile: {profile}")));
@@ -45,7 +48,7 @@ async fn proxy<'a>(connection: &'a Connection, profile: &str) -> Result<Proxy<'a
         .map_err(|e| bus(&e))
 }
 
-async fn settings_of(proxy: &Proxy<'_>) -> Result<Settings, ClientError> {
+pub(crate) async fn settings_of(proxy: &Proxy<'_>) -> Result<Settings, ClientError> {
     proxy.call("GetSettings", &()).await.map_err(|e| bus(&e))
 }
 
@@ -56,7 +59,10 @@ const SECRET_SECTIONS: [&str; 3] = ["802-11-wireless-security", "vpn", "wireguar
 
 /// The settings with the secrets of the sections that have them. If NetworkManager will
 /// not give them, nothing is saved: a profile is never written with its password lost.
-async fn with_secrets(proxy: &Proxy<'_>, mut settings: Settings) -> Result<Settings, ClientError> {
+pub(crate) async fn with_secrets(
+    proxy: &Proxy<'_>,
+    mut settings: Settings,
+) -> Result<Settings, ClientError> {
     for name in SECRET_SECTIONS {
         if !settings.contains_key(name) {
             continue;

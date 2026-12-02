@@ -5,7 +5,7 @@
 //! It is shared by the network panels (WiFi, Ethernet) so the rules live in one place.
 //! Nothing here draws or asks the user anything: the panels do, in their own words.
 
-mod client;
+pub(crate) mod client;
 mod family;
 mod model;
 mod text;

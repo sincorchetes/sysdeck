@@ -13,6 +13,8 @@ use tokio::sync::mpsc;
 
 use crate::{
     ID, draw,
+    hidden::HiddenForm,
+    hidden_draw,
     job::{self, Message},
     model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
@@ -53,6 +55,8 @@ pub struct WifiPanel {
     pub(crate) forgetting: Option<String>,
     /// The password being typed to join a network.
     pub(crate) prompt: Option<Prompt>,
+    /// The form where a network that hides its name is joined.
+    pub(crate) hidden: Option<HiddenForm>,
     /// The network whose settings were asked for, from the key press until the form closes.
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
@@ -83,6 +87,7 @@ impl WifiPanel {
             notice: None,
             forgetting: None,
             prompt: None,
+            hidden: None,
             editing: None,
             editor: None,
             asking: VecDeque::new(),
@@ -144,6 +149,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         vec![
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_connect")),
+            Shortcut::new("a", t!("key_hidden")),
             Shortcut::new("e", t!("key_edit")),
             Shortcut::new("x", t!("key_forget")),
             Shortcut::new("s", t!("key_scan")),
@@ -188,6 +194,7 @@ impl PanelView for WifiPanel {
     fn captures_text(&self) -> bool {
         self.secret.is_some()
             || self.prompt.is_some()
+            || self.hidden.is_some()
             || self.forgetting.is_some()
             || self.editor.is_some()
     }
@@ -209,6 +216,10 @@ impl PanelView for WifiPanel {
             self.answer_prompt(code);
             return vec![];
         }
+        if self.hidden.is_some() {
+            self.answer_hidden(code);
+            return vec![];
+        }
         if let Some(name) = self.forgetting.take() {
             if code == KeyCode::Char('y') {
                 self.forget(&name);
@@ -221,6 +232,7 @@ impl PanelView for WifiPanel {
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.connect_selected(),
             KeyCode::Char('x') => self.ask_to_forget(),
+            KeyCode::Char('a') => self.add_hidden(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('s') => self.scan(),
             KeyCode::Char('d') => self.disconnect(),
@@ -252,6 +264,9 @@ impl PanelView for WifiPanel {
         if let Some(prompt) = &self.prompt {
             prompt_draw::draw(prompt, frame, area);
         }
+        if let Some(form) = &self.hidden {
+            hidden_draw::draw(form, frame, area);
+        }
         if let Some((_, form)) = &self.secret {
             form.draw(frame, area);
         }
@@ -262,6 +277,8 @@ impl PanelView for WifiPanel {
 mod connect_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod hidden_tests;
 #[cfg(test)]
 mod secret_tests;
 #[cfg(test)]

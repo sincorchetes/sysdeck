@@ -13,6 +13,8 @@ mod fake;
 mod job;
 mod model;
 mod nm;
+mod options;
+mod options_draw;
 mod panel;
 mod parse;
 

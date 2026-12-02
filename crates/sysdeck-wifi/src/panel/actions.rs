@@ -5,6 +5,7 @@ use rust_i18n::t;
 
 use super::WifiPanel;
 use crate::{
+    hidden::HiddenForm,
     model::{LinkState, Network, Security},
     nm::Command,
     prompt::{Outcome, Prompt},
@@ -100,6 +101,34 @@ impl WifiPanel {
             Outcome::Cancelled => self.prompt = None,
             Outcome::Submit(command) => {
                 self.prompt = None;
+                self.send(command);
+            }
+        }
+    }
+
+    /// Opens the form for a network that does not announce its name.
+    pub(super) fn add_hidden(&mut self) {
+        let Some(snapshot) = self.snapshot() else {
+            return;
+        };
+        if !snapshot.enabled {
+            self.notice = Some(t!("turn_on_first").into_owned());
+            return;
+        }
+        if let Some(interface) = self.interface() {
+            self.hidden = Some(HiddenForm::new(interface.path.clone()));
+        }
+    }
+
+    pub(super) fn answer_hidden(&mut self, code: KeyCode) {
+        let Some(form) = self.hidden.as_mut() else {
+            return;
+        };
+        match form.handle_key(code) {
+            Outcome::Open => {}
+            Outcome::Cancelled => self.hidden = None,
+            Outcome::Submit(command) => {
+                self.hidden = None;
                 self.send(command);
             }
         }

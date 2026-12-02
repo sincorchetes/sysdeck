@@ -179,7 +179,7 @@ fn saved(network: &Network) -> String {
     }
 }
 
-fn security(security: Security) -> String {
+pub(crate) fn security(security: Security) -> String {
     match security {
         Security::Open => t!("security_open").into_owned(),
         Security::Wep => "WEP".into(),

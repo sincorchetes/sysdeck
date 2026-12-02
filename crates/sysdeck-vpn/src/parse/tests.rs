@@ -144,3 +144,54 @@ fn lists_of_paths_are_cut_at_the_limit_and_a_wrong_type_gives_none() {
     assert!(paths(&properties, "Other", 3).is_empty());
     assert!(paths(&properties, "Missing", 3).is_empty());
 }
+
+fn address(text: &str, prefix: u32) -> Properties {
+    props(vec![("address", value(text)), ("prefix", value(prefix))])
+}
+
+fn config(entries: Vec<Properties>) -> Properties {
+    let list: Vec<HashMap<String, OwnedVariant>> = entries;
+    props(vec![("AddressData", value(list))])
+}
+
+#[test]
+fn the_addresses_of_a_vpn_come_with_their_prefix() {
+    let found = addresses(&config(vec![
+        address("10.8.0.2", 24),
+        address("fd00::2", 64),
+    ]));
+    assert_eq!(found, ["10.8.0.2/24", "fd00::2/64"]);
+}
+
+#[test]
+fn what_is_not_an_address_or_has_an_impossible_prefix_or_is_link_local_is_left_out() {
+    let found = addresses(&config(vec![
+        address("not an address", 24),
+        address("10.8.0.2", 33),
+        address("fe80::1", 64),
+        address("10.8.0.3", 32),
+    ]));
+    assert_eq!(found, ["10.8.0.3/32"]);
+    assert!(addresses(&props(vec![])).is_empty());
+}
+
+#[test]
+fn only_a_few_addresses_are_read() {
+    let many = (1..=20)
+        .map(|n| address(&format!("10.0.0.{n}"), 24))
+        .collect();
+    assert_eq!(addresses(&config(many)).len(), MAX_ADDRESSES);
+}
+
+#[test]
+fn the_ip_configurations_of_a_connection_are_where_it_points_and_nowhere_else() {
+    let path = |p: &str| value(ObjectPath::try_from(p.to_owned()).unwrap());
+    let both = props(vec![
+        ("Ip4Config", path("/ip/4")),
+        ("Ip6Config", path("/ip/6")),
+    ]);
+    assert_eq!(ip_config_paths(&both), ["/ip/4", "/ip/6"]);
+    let none = props(vec![("Ip4Config", path("/")), ("Ip6Config", path("/"))]);
+    assert!(ip_config_paths(&none).is_empty());
+    assert!(ip_config_paths(&props(vec![])).is_empty());
+}

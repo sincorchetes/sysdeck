@@ -1,6 +1,6 @@
 _version: 1
 title: WiFi
-help: " j/k: elegir · Enter: conectar · e: editar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
+help: " j/k: elegir · Enter: conectar · a: oculta · e: editar · x: olvidar · s: buscar · d: desconectar · p: encendido · h: volver"
 keys_wifi: WiFi
 key_select: Elegir una red
 key_connect: Unirse a la red (pide la contraseña si hace falta)
@@ -44,3 +44,10 @@ hint_input: "Enter: unirse · Esc: cancelar"
 no_profile_to_edit: Esta red aún no tiene perfil guardado. Únete primero (Enter).
 needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
+key_hidden: Unirse a una red oculta (que no anuncia su nombre)
+hidden_title: Red oculta
+hidden_field_name: Nombre
+hidden_field_security: Seguridad
+hidden_field_password: Contraseña
+hidden_bad_name: Una red oculta necesita un nombre.
+hidden_hint: "Tab: campo · ←/→: seguridad · Enter: unirse · Esc: cancelar"

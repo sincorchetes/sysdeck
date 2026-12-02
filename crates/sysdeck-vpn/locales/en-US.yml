@@ -1,6 +1,6 @@
 _version: 1
 title: VPN
-help: " j/k: select · Enter: connect or disconnect · i: import · e: edit IP · x: delete · h: back"
+help: " j/k: select · Enter: connect or disconnect · i: import · e: edit IP · o: options · x: delete · h: back"
 keys_vpn: VPN
 key_select: Select a VPN
 key_toggle: Connect the VPN, or disconnect it if it is connected
@@ -16,6 +16,7 @@ busy: Too many requests at once; wait a moment.
 col_name: VPN
 col_kind: Kind
 col_state: State
+col_ip: IP in the VPN
 kind_other: Other
 state_inactive: Not connected
 state_connecting: Connecting
@@ -48,3 +49,16 @@ import_word_value: value
 import_word_section: section
 import_word_line: line
 import_word_before_a_section: setting outside a section
+key_options: Edit all the options of the VPN's plugin (gateway, user, certificates, and the rest)
+options_title: "Options of %{name}"
+options_empty: No options. Press a to add one.
+options_hint: "j/k: select · Enter: edit value · a: add · d: remove · s: save · Esc: cancel"
+options_hint_value: "Enter: keep · Esc: leave it as it was"
+options_new_key: "New option, its name: %{typed}_"
+options_new_value: "New option %{key}, its value: %{typed}_"
+options_confirm: "Save these options and connect again if the VPN is up? y: yes · any other key: back"
+options_not_plugin: This VPN has no plugin options to edit here.
+options_bad_key: "An option name has 1 to 64 letters, digits, - _ or . only."
+options_bad_value: A value is at most 1024 characters, with no control characters.
+options_too_many: There are too many options.
+options_duplicate: Two options have the same name.

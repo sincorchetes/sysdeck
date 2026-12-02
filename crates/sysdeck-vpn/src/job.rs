@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::{netconf::IpConfig, secrets::Question};
+use sysdeck_core::{netconf::IpConfig, secrets::Question, vpn_options::Options};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -35,6 +35,8 @@ pub enum Message {
     Done(Result<(), String>),
     /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
     Loaded(Result<Box<IpConfig>, String>),
+    /// The options of the plugin of a profile, read to be edited, or why they could not be.
+    Options(Result<Options, String>),
     /// NetworkManager needs a password the user has to give.
     Ask(Question),
     /// The result of making a VPN out of a file.
@@ -127,6 +129,8 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
     let message = match (nm.run(&command).await, command) {
         (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
         (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
+        (Ok(Reply::Options(options)), _) => Message::Options(Ok(options)),
+        (Err(reason), Command::LoadOptions { .. }) => Message::Options(Err(reason)),
         (Ok(Reply::Imported(report)), _) => Message::Imported(Ok(report)),
         (Err(reason), Command::Import { .. }) => Message::Imported(Err(reason)),
         (result, _) => Message::Done(result.map(|_| ())),

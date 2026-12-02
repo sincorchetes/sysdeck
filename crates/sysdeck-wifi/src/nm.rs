@@ -51,6 +51,13 @@ pub enum Command {
         security: Security,
         password: Option<Secret>,
     },
+    /// Connects to a network that does not announce its name, saving a profile for it.
+    JoinHidden {
+        interface: String,
+        name: String,
+        security: Security,
+        password: Option<Secret>,
+    },
     /// Deletes a saved profile.
     Forget { profile: String },
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with
@@ -191,6 +198,15 @@ impl NetworkManager {
             } => {
                 let password = password.as_ref();
                 let joined = self.join(interface, access_point, *security, password);
+                done(joined.await)
+            }
+            Command::JoinHidden {
+                interface,
+                name,
+                security,
+                password,
+            } => {
+                let joined = self.join_hidden(interface, name, *security, password.as_ref());
                 done(joined.await)
             }
             Command::Forget { profile } => done(self.forget(profile).await),

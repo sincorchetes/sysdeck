@@ -38,6 +38,8 @@ turn_on_first: Turn Bluetooth on first (p).
 already_paired: "%{name} is already paired."
 pairing_busy: A pairing is already going on.
 pairing_timed_out: The pairing took too long and was given up.
+pairing_stale_removed: The old pairing keys were out of date and were removed. Forget this computer on the device, scan again and pair once more.
+pairing_stale: The old pairing keys are out of date. Forget the device here with x and on the device itself, then scan and pair again.
 pair_title: "Pairing with %{name}"
 pair_confirm: Does the device show this number too?
 pair_authorize: "Allow %{name} to pair?"

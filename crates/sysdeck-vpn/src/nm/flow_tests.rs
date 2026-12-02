@@ -156,3 +156,17 @@ async fn changes_are_announced() {
         .unwrap();
     assert!(changes.next().await.is_some());
 }
+
+#[tokio::test]
+async fn a_vpn_that_is_up_shows_its_address_inside_the_network_and_no_link_local_one() {
+    let fake = Fake::start().await;
+    let vpns = client(&fake).await.snapshot().await.unwrap().vpns;
+    assert_eq!(vpns[0].addresses, ["10.8.0.2/24"]);
+}
+
+#[tokio::test]
+async fn a_vpn_that_is_not_up_has_no_address() {
+    let fake = Fake::start().await;
+    let vpns = client(&fake).await.snapshot().await.unwrap().vpns;
+    assert!(vpns[1].addresses.is_empty());
+}
