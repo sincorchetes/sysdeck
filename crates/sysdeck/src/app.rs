@@ -17,6 +17,8 @@ pub struct App {
     prompt: Prompt,
     /// The list of keys, opened with `?` over the screen.
     help: HelpModal,
+    /// Whether the module list shows only the icons, to leave more room for the work area.
+    folded: bool,
     pub should_quit: bool,
 }
 
@@ -40,6 +42,7 @@ impl App {
             panels,
             selected: 0,
             focus: Focus::Sidebar,
+            folded: false,
             should_quit: false,
         }
     }
@@ -79,6 +82,15 @@ impl App {
         if !self.panels.is_empty() {
             self.selected = (self.selected + self.panels.len() - 1) % self.panels.len();
         }
+    }
+
+    pub fn is_folded(&self) -> bool {
+        self.folded
+    }
+
+    /// Folds the module list to its icons, or unfolds it.
+    pub fn toggle_fold(&mut self) {
+        self.folded = !self.folded;
     }
 
     pub fn quit(&mut self) {
@@ -159,6 +171,7 @@ impl App {
                 self.prev();
                 return self.open_selected();
             }
+            (Focus::Sidebar, KeyCode::Char('b')) => self.toggle_fold(),
             (Focus::Sidebar, KeyCode::Enter | KeyCode::Right | KeyCode::Char('l')) => {
                 if !self.panels.is_empty() {
                     self.focus = Focus::Work;
