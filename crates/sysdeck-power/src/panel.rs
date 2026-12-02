@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Profile, Snapshot, order},
+    model::{Profile, Refusal, Snapshot, SystemProfile, order},
     power::{Command, Failure},
 };
 
@@ -22,10 +22,17 @@ use crate::{
 /// answers, so a full queue is a sign that something is stuck.
 const QUEUED_COMMANDS: usize = 8;
 
+/// A line the cursor can be on: a profile of the daemon, or a system profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Row {
+    Daemon(String),
+    System(SystemProfile),
+}
+
 pub struct PowerPanel {
     pub(crate) status: Load<Snapshot, Failure>,
-    /// The profile the cursor is on, by its name, so that it stays on it when the list changes.
-    selected: Option<String>,
+    /// The row the cursor is on, so that it stays on it when the list changes.
+    selected: Option<Row>,
     /// Commands sent and not answered yet.
     pub(crate) pending: usize,
     /// Why the last command did not work.
@@ -33,8 +40,10 @@ pub struct PowerPanel {
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
-    /// Where the profiles were drawn, to tell what a click is on.
-    pub(crate) area: Rect,
+    /// Where each row was drawn (the line of the screen), to tell what a click is on.
+    pub(crate) hits: Vec<(u16, Row)>,
+    /// The columns the rows were drawn in.
+    pub(crate) columns: (u16, u16),
 }
 
 impl Default for PowerPanel {
@@ -53,7 +62,8 @@ impl PowerPanel {
             notice: None,
             commands,
             waiting: Some(waiting),
-            area: Rect::default(),
+            hits: vec![],
+            columns: (0, 0),
         }
     }
 
@@ -64,7 +74,7 @@ impl PowerPanel {
         }
     }
 
-    /// The profiles in the order they are shown.
+    /// The profiles of the daemon, in the order they are shown.
     pub(crate) fn profiles(&self) -> Vec<&Profile> {
         let mut profiles: Vec<&Profile> = self
             .snapshot()
@@ -73,40 +83,71 @@ impl PowerPanel {
         profiles
     }
 
-    /// Where the cursor is: the profile chosen, or the one in use, or the first.
+    /// Every row, in the order they are drawn: the daemon's profiles, then the system's.
+    pub(crate) fn rows(&self) -> Vec<Row> {
+        let daemon = self
+            .profiles()
+            .into_iter()
+            .map(|p| Row::Daemon(p.name.clone()));
+        let system = self
+            .snapshot()
+            .and_then(|s| s.system.as_ref())
+            .into_iter()
+            .flat_map(|s| s.profiles.iter().map(|(p, _)| Row::System(*p)));
+        daemon.chain(system).collect()
+    }
+
+    /// The row in use in each of the two lists, where the cursor starts.
+    fn in_use(&self) -> Option<Row> {
+        let snapshot = self.snapshot()?;
+        Some(Row::Daemon(snapshot.active.clone()))
+    }
+
+    /// Where the cursor is: the row chosen, or the profile in use, or the first.
     pub(crate) fn cursor(&self) -> usize {
-        let profiles = self.profiles();
-        let chosen = self
-            .selected
-            .as_deref()
-            .or_else(|| self.snapshot().map(|s| s.active.as_str()));
-        profiles
-            .iter()
-            .position(|p| Some(p.name.as_str()) == chosen)
+        let rows = self.rows();
+        let chosen = self.selected.clone().or_else(|| self.in_use());
+        rows.iter()
+            .position(|r| Some(r) == chosen.as_ref())
             .unwrap_or(0)
     }
 
     fn step(&mut self, delta: isize) {
-        let profiles = self.profiles();
-        if profiles.is_empty() {
+        let rows = self.rows();
+        if rows.is_empty() {
             return;
         }
         let to = self
             .cursor()
             .saturating_add_signed(delta)
-            .min(profiles.len() - 1);
-        self.selected = Some(profiles[to].name.clone());
+            .min(rows.len() - 1);
+        self.selected = Some(rows[to].clone());
     }
 
     /// Uses the profile under the cursor, if it is not the one in use.
     fn choose(&mut self) {
-        let Some(name) = self.profiles().get(self.cursor()).map(|p| p.name.clone()) else {
+        let Some(row) = self.rows().get(self.cursor()).cloned() else {
             return;
         };
-        if self.snapshot().is_some_and(|s| s.active == name) {
+        let Some(snapshot) = self.snapshot() else {
             return;
+        };
+        match row {
+            Row::Daemon(name) if snapshot.active != name => self.send(Command::Set(name)),
+            Row::System(profile) => {
+                let system = snapshot.system.as_ref();
+                let state = system.and_then(|s| s.profiles.iter().find(|(p, _)| *p == profile));
+                match (state, system.map(|s| s.active)) {
+                    (Some((_, Some(Refusal::NeedsMains))), _) => {
+                        self.notice = Some(t!("needs_mains").into_owned());
+                    }
+                    (Some((_, Some(_))), _) => self.notice = Some(t!("not_here").into_owned()),
+                    (_, Some(Some(active))) if active == profile => {}
+                    _ => self.send(Command::ApplySystem(profile)),
+                }
+            }
+            Row::Daemon(_) => {}
         }
-        self.send(Command::Set(name));
     }
 
     fn send(&mut self, command: Command) {
@@ -127,12 +168,12 @@ impl PowerPanel {
     }
 
     fn click(&mut self, at: Position) {
-        if !self.area.contains(at) {
+        let (from, to) = self.columns;
+        if at.x < from || at.x >= to {
             return;
         }
-        let line = usize::from(at.y - self.area.y);
-        if line < self.profiles().len() {
-            self.selected = self.profiles().get(line).map(|p| p.name.clone());
+        if let Some((_, row)) = self.hits.iter().find(|(y, _)| *y == at.y).cloned() {
+            self.selected = Some(row);
             self.choose();
         }
     }
@@ -184,8 +225,8 @@ impl PanelView for PowerPanel {
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
-            KeyCode::Home => self.selected = self.profiles().first().map(|p| p.name.clone()),
-            KeyCode::End => self.selected = self.profiles().last().map(|p| p.name.clone()),
+            KeyCode::Home => self.selected = self.rows().first().cloned(),
+            KeyCode::End => self.selected = self.rows().last().cloned(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => self.choose(),
             KeyCode::Char('r') => self.send(Command::Refresh),
             _ => {}

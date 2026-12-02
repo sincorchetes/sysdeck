@@ -3,7 +3,9 @@ use sysdeck_panel::PanelView;
 
 use crate::{
     job::Message,
-    model::{Battery, Charge, Hold, Profile, Snapshot, Supply},
+    model::{
+        Battery, Charge, Hold, Machine, Profile, Refusal, Snapshot, Supply, System, SystemProfile,
+    },
     panel::PowerPanel,
     power::Failure,
 };
@@ -32,6 +34,7 @@ fn snapshot() -> Snapshot {
             laptop: false,
             batteries: vec![],
         }),
+        system: None,
     }
 }
 
@@ -163,9 +166,74 @@ fn a_pending_change_and_a_refusal_are_told_at_the_bottom() {
 }
 
 #[test]
-fn the_place_of_the_profiles_is_kept_for_the_clicks() {
+fn the_place_of_each_row_is_kept_for_the_clicks() {
     let mut panel = panel_with(snapshot());
-    screen(&mut panel, 14);
-    assert_eq!(panel.area.height, 3);
-    assert!(panel.area.y >= 2);
+    screen(&mut panel, 20);
+    let rows: Vec<_> = panel.hits.iter().map(|(_, r)| r.clone()).collect();
+    assert_eq!(rows.len(), 3, "the three profiles of the daemon");
+    assert!(
+        panel.hits.windows(2).all(|w| w[0].0 < w[1].0),
+        "in the order they are drawn"
+    );
+    assert_eq!(panel.columns.1 - panel.columns.0, 110);
+}
+
+fn with_system(machine: Machine, on_battery: bool, active: Option<SystemProfile>) -> Snapshot {
+    let mut snapshot = snapshot();
+    snapshot.system = Some(System {
+        machine,
+        on_battery,
+        active,
+        profiles: SystemProfile::ALL
+            .iter()
+            .map(|p| {
+                let why = (on_battery
+                    && machine == Machine::Laptop
+                    && *p == SystemProfile::FullPerformance)
+                    .then_some(Refusal::NeedsMains);
+                (*p, why)
+            })
+            .collect(),
+    });
+    snapshot
+}
+
+#[test]
+fn the_system_profiles_are_a_section_with_the_one_in_use_marked_and_the_kind_of_machine() {
+    let mut panel = panel_with(with_system(
+        Machine::Desktop,
+        false,
+        Some(SystemProfile::Balanced),
+    ));
+    let text = screen(&mut panel, 24);
+    assert!(text.contains("System profile (desktop)"), "{text}");
+    for name in ["Full performance", "Power save"] {
+        assert!(text.contains(name), "{name}: {text}");
+    }
+    assert!(
+        text.contains("\u{25cf} Balanced      ") || text.contains("\u{25cf} Balanced"),
+        "{text}"
+    );
+    assert_eq!(
+        panel.hits.len(),
+        7,
+        "three of the daemon and four of the system"
+    );
+}
+
+#[test]
+fn a_laptop_on_battery_shows_that_full_performance_needs_the_mains() {
+    let mut panel = panel_with(with_system(Machine::Laptop, true, None));
+    let text = screen(&mut panel, 24);
+    assert!(text.contains("laptop on battery"), "{text}");
+    assert!(text.contains("(needs the mains)"), "{text}");
+}
+
+#[test]
+fn a_machine_with_nothing_for_a_system_profile_to_change_says_so() {
+    let text = screen(&mut panel_with(snapshot()), 24);
+    assert!(
+        text.contains("offers no setting for a system profile"),
+        "{text}"
+    );
 }

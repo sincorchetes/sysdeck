@@ -2106,6 +2106,7 @@ dependencies = [
  "futures-util",
  "ratatui",
  "rust-i18n",
+ "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
