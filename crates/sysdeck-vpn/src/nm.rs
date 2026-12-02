@@ -33,40 +33,8 @@ const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
 /// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
-/// What the user can ask NetworkManager to do. Paths are its own object paths.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Command {
-    /// Connects a saved VPN.
-    Connect { profile: String },
-    /// Takes down a VPN that is up, by its active connection.
-    Disconnect { active: String },
-    /// Deletes a saved VPN, with its keys and passwords.
-    Delete { profile: String },
-    /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
-    /// [`crate::job::Message::Imported`].
-    Import { path: String },
-    /// Reads the IP settings of a profile, to edit them. The job answers with
-    /// [`crate::job::Message::Loaded`], not with a plain result.
-    Load { profile: String },
-    /// Saves IP settings in the profile and, when `reapply` is set (the VPN is up), connects
-    /// it again so they apply now.
-    Save {
-        profile: String,
-        ip: Box<IpConfig>,
-        reapply: bool,
-    },
-}
-
-/// What a command that worked has to say.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reply {
-    /// It was done; there is nothing to show.
-    Done,
-    /// The IP settings a [`Command::Load`] asked for.
-    Loaded(Box<IpConfig>),
-    /// The VPN a file made.
-    Imported(Report),
-}
+/// The connection that is up, its state and its addresses.
+type ActiveVpn = (String, VpnState, Vec<String>);
 
 /// Why the state could not be read, in terms the user can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,8 +76,9 @@ impl NetworkManager {
             let Some(mut vpn) = parse::profile(path.as_str(), &settings) else {
                 continue;
             };
-            if let Some((active_path, state)) = active.get(path.as_str()) {
-                (vpn.active, vpn.state) = (Some(active_path.clone()), *state);
+            if let Some((active_path, state, addresses)) = active.get(path.as_str()) {
+                vpn.active = Some(active_path.clone());
+                (vpn.state, vpn.addresses) = (*state, addresses.clone());
             }
             vpns.push(vpn);
         }
@@ -118,15 +87,20 @@ impl NetworkManager {
         })
     }
 
-    /// The VPN connections that exist now, by the profile each is of.
-    async fn active_vpns(&self) -> zbus::Result<HashMap<String, (String, VpnState)>> {
+    /// The VPN connections that exist now, by the profile each is of, with the addresses
+    /// each has inside its network once it is up.
+    async fn active_vpns(&self) -> zbus::Result<HashMap<String, ActiveVpn>> {
         let manager = self.all(ROOT, MANAGER).await?;
         let mut found = HashMap::new();
         for path in parse::paths(&manager, "ActiveConnections", MAX_ACTIVE) {
             if let Ok(properties) = self.all(&path, ACTIVE).await
                 && let Some((profile, active, state)) = parse::active(&path, &properties)
             {
-                found.insert(profile, (active, state));
+                let addresses = match state {
+                    VpnState::Connected => self.vpn_addresses(&properties).await,
+                    _ => vec![],
+                };
+                found.insert(profile, (active, state, addresses));
             }
         }
         Ok(found)
@@ -166,6 +140,14 @@ impl NetworkManager {
                 ip,
                 reapply,
             } => done(self.save(profile, ip, *reapply).await),
+            Command::LoadOptions { profile } => {
+                self.load_options(profile).await.map(Reply::Options)
+            }
+            Command::SaveOptions {
+                profile,
+                options,
+                reapply,
+            } => done(self.save_options(profile, options, *reapply).await),
             Command::Connect { profile } => done(self.activate(profile).await),
             Command::Disconnect { active } => done(self.deactivate(active).await),
             Command::Delete { profile } => done(self.delete(profile).await),
@@ -249,9 +231,13 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod addresses;
+mod command;
 mod edit;
 mod import;
+mod options;
 
+pub use command::{Command, Reply};
 pub use import::Report;
 
 #[cfg(test)]
@@ -260,5 +246,7 @@ mod edit_tests;
 mod flow_tests;
 #[cfg(test)]
 mod import_tests;
+#[cfg(test)]
+mod options_tests;
 #[cfg(test)]
 mod tests;

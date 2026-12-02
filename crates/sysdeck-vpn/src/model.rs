@@ -5,6 +5,8 @@ pub const MAX_VPNS: usize = 128;
 /// Longest name kept, in characters. Names come from the profiles, which anyone who can
 /// save one chooses.
 pub const MAX_NAME: usize = 64;
+/// Most addresses kept for one VPN.
+pub const MAX_ADDRESSES: usize = 4;
 
 /// What kind of VPN a profile is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +36,9 @@ pub struct Vpn {
     pub state: VpnState,
     /// The connection that is up, which is what is taken down to disconnect.
     pub active: Option<String>,
+    /// The addresses it has inside the VPN's network, with their prefix; empty while it
+    /// is not up.
+    pub addresses: Vec<String>,
 }
 
 /// Everything about VPNs at one moment.

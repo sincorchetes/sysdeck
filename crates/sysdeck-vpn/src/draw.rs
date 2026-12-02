@@ -18,6 +18,7 @@ use crate::{
 
 const NAME: usize = 34;
 const KIND: usize = 14;
+const STATE: usize = 15;
 
 pub fn draw(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
@@ -71,10 +72,11 @@ fn show(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
 
 fn titles() -> Line<'static> {
     let text = format!(
-        "  {}{}{}",
+        "  {}{}{}{}",
         fit(&t!("col_name"), NAME),
         fit(&t!("col_kind"), KIND),
-        t!("col_state"),
+        fit(&t!("col_state"), STATE),
+        t!("col_ip"),
     );
     Line::styled(text, Style::new().fg(palette::MUTED))
 }
@@ -96,12 +98,22 @@ fn row(vpn: &Vpn, under_cursor: bool) -> Line<'static> {
         Span::raw(marker),
         Span::styled(fit(&vpn.name, NAME), Style::new().fg(palette::TEXT)),
         Span::styled(fit(&kind(&vpn.kind), KIND), Style::new().fg(palette::MUTED)),
-        Span::styled(word, Style::new().fg(color)),
+        Span::styled(fit(&word, STATE), Style::new().fg(color)),
+        Span::styled(inside(&vpn.addresses), Style::new().fg(palette::TEXT)),
     ]);
     if under_cursor {
         line.style(Style::new().bg(palette::SURFACE))
     } else {
         line
+    }
+}
+
+/// The first address the VPN has, and how many more there are.
+fn inside(addresses: &[String]) -> String {
+    match addresses {
+        [] => String::new(),
+        [only] => only.clone(),
+        [first, rest @ ..] => format!("{first} +{}", rest.len()),
     }
 }
 

@@ -1,6 +1,6 @@
 _version: 1
 title: VPN
-help: " j/k: elegir · Enter: conectar o desconectar · i: importar · e: editar IP · x: borrar · h: volver"
+help: " j/k: elegir · Enter: conectar o desconectar · i: importar · e: editar IP · o: opciones · x: borrar · h: volver"
 keys_vpn: VPN
 key_select: Elegir una VPN
 key_toggle: Conectar la VPN, o desconectarla si está conectada
@@ -16,6 +16,7 @@ busy: Demasiadas peticiones a la vez; espera un momento.
 col_name: VPN
 col_kind: Tipo
 col_state: Estado
+col_ip: IP en la VPN
 kind_other: Otro
 state_inactive: Sin conexión
 state_connecting: Conectando
@@ -48,3 +49,16 @@ import_word_value: valor
 import_word_section: sección
 import_word_line: línea
 import_word_before_a_section: ajuste fuera de una sección
+key_options: Editar todas las opciones del plugin de la VPN (pasarela, usuario, certificados y el resto)
+options_title: "Opciones de %{name}"
+options_empty: No hay opciones. Pulsa a para añadir una.
+options_hint: "j/k: elegir · Enter: editar valor · a: añadir · d: quitar · s: guardar · Esc: cancelar"
+options_hint_value: "Enter: aceptar · Esc: dejarlo como estaba"
+options_new_key: "Nueva opción, su nombre: %{typed}_"
+options_new_value: "Nueva opción %{key}, su valor: %{typed}_"
+options_confirm: "¿Guardar estas opciones y reconectar si la VPN está activa? y: sí · otra tecla: volver"
+options_not_plugin: Esta VPN no tiene opciones de plugin que editar aquí.
+options_bad_key: "El nombre de una opción tiene de 1 a 64 letras, dígitos, - _ o . solamente."
+options_bad_value: Un valor tiene como mucho 1024 caracteres, sin caracteres de control.
+options_too_many: Hay demasiadas opciones.
+options_duplicate: Dos opciones tienen el mismo nombre.

@@ -7,6 +7,7 @@ pub(crate) fn vpn(name: &str, state: VpnState) -> Vpn {
         kind: Kind::OpenVpn,
         state,
         active: (state != VpnState::Inactive).then(|| format!("/a/{name}")),
+        addresses: vec![],
     }
 }
 

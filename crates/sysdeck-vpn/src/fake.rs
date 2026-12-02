@@ -19,6 +19,8 @@ pub const ETHERNET: &str = "/org/freedesktop/NetworkManager/Settings/3";
 pub const WORK_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 pub const LAN_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/2";
 pub const HOME_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/3";
+/// The IPv4 configuration of the work VPN: an address inside its network.
+const WORK_IP4: &str = "/org/freedesktop/NetworkManager/IP4Config/1";
 /// What `AddConnection` answers with.
 pub const ADDED: &str = "/org/freedesktop/NetworkManager/Settings/9";
 
@@ -114,6 +116,29 @@ struct Active {
     kind: &'static str,
     state: u32,
     profile: &'static str,
+    /// Where its IPv4 configuration is; `/` when it has none, as NetworkManager says.
+    ip4: &'static str,
+}
+
+/// What a VPN got inside its network: a private address, and a link-local one that must
+/// not be shown.
+struct Ip4Config;
+
+#[interface(name = "org.freedesktop.NetworkManager.IP4Config")]
+impl Ip4Config {
+    #[zbus(property)]
+    fn address_data(&self) -> Vec<HashMap<String, OwnedVariant>> {
+        vec![
+            dict(vec![
+                ("address", owned("10.8.0.2")),
+                ("prefix", owned(24_u32)),
+            ]),
+            dict(vec![
+                ("address", owned("fe80::1")),
+                ("prefix", owned(64_u32)),
+            ]),
+        ]
+    }
 }
 
 #[interface(name = "org.freedesktop.NetworkManager.Connection.Active")]
@@ -131,6 +156,11 @@ impl Active {
     #[zbus(property)]
     fn connection(&self) -> OwnedObjectPath {
         path(self.profile)
+    }
+
+    #[zbus(property)]
+    fn ip4_config(&self) -> OwnedObjectPath {
+        path(self.ip4)
     }
 }
 
@@ -153,10 +183,20 @@ impl Fake {
                 ),
                 (
                     "vpn",
-                    vec![(
-                        "service-type",
-                        owned("org.freedesktop.NetworkManager.openvpn"),
-                    )],
+                    vec![
+                        (
+                            "service-type",
+                            owned("org.freedesktop.NetworkManager.openvpn"),
+                        ),
+                        ("user-name", owned("ana")),
+                        (
+                            "data",
+                            owned(HashMap::from([
+                                ("remote".to_owned(), "vpn.example.org".to_owned()),
+                                ("ca".to_owned(), "/etc/ca.pem".to_owned()),
+                            ])),
+                        ),
+                    ],
                 ),
             ],
             Settings::from([(
@@ -203,6 +243,7 @@ impl Fake {
                     calls: calls.clone(),
                 },
             )
+            .serve_at(WORK_IP4, Ip4Config)
             .serve_at(WORK, work)
             .serve_at(HOME, home)
             .serve_at(ETHERNET, lan)
@@ -212,6 +253,7 @@ impl Fake {
                     kind: "vpn",
                     state: 2,
                     profile: WORK,
+                    ip4: WORK_IP4,
                 },
             )
             .serve_at(
@@ -220,6 +262,7 @@ impl Fake {
                     kind: "802-3-ethernet",
                     state: 2,
                     profile: ETHERNET,
+                    ip4: "/",
                 },
             )
             .serve_at(
@@ -228,6 +271,7 @@ impl Fake {
                     kind: "wireguard",
                     state: 2,
                     profile: HOME,
+                    ip4: "/",
                 },
             )
             .build()
