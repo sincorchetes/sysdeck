@@ -20,6 +20,8 @@ pub enum Setting {
         allowed: fn(char) -> bool,
         max: usize,
         empty: String,
+        /// Whether what is typed is secret: it is shown as stars.
+        hidden: bool,
     },
 }
 
@@ -42,6 +44,15 @@ impl OptionRow {
             setting: Setting::Choice { options, at },
         }
     }
+    /// A secret (a password, a PIN): anything printable up to `max` bytes, shown as stars.
+    /// `empty` is what leaving it empty means ("unchanged", for example).
+    pub fn secret(label: impl Into<String>, max: usize, empty: impl Into<String>) -> Self {
+        let mut row = Self::text(label, "", |c| !c.is_control(), max, empty);
+        if let Setting::Text { hidden, .. } = &mut row.setting {
+            *hidden = true;
+        }
+        row
+    }
 
     pub fn text(
         label: impl Into<String>,
@@ -57,6 +68,7 @@ impl OptionRow {
                 allowed,
                 max,
                 empty: empty.into(),
+                hidden: false,
             },
         }
     }

@@ -1,0 +1,71 @@
+_version: 1
+title: Móvil
+help: " j/k: elegir · Enter: conectar · d: desconectar · u: desbloquear SIM · n: nuevo perfil · e: editar · x: borrar · h: volver"
+keys_mobile: Banda ancha móvil
+key_select: Elegir un módem o un perfil
+key_connect: Conectar (un módem con el primer perfil, un perfil en el primer módem libre)
+key_disconnect: Bajar el módem
+key_unlock: Dar a la SIM su PIN
+key_new: Hacer un perfil (APN, usuario, contraseña, PIN)
+key_edit: Editar el perfil bajo el cursor
+key_delete: Borrar el perfil con su contraseña y PIN, tras preguntar
+loading: Buscando módems...
+unavailable: "La banda ancha móvil no está disponible: NetworkManager no se está ejecutando."
+failed: "No se pudo leer la banda ancha móvil: %{error}"
+no_modems_no_profiles: No hay módems ni perfiles. Conecta un módem, o pulsa n para hacer un perfil.
+no_modems: No se encontró ningún módem. ModemManager debe estar en marcha y el módem conectado.
+working: Trabajando...
+state_unavailable: No disponible
+state_disconnected: Sin conexión
+state_connecting: Conectando
+state_connected: Conectado
+col_modem: Módem
+col_state: Estado
+col_operator: Operador
+col_network: Red
+col_signal: Señal
+col_sim: SIM
+col_address: Dirección
+col_profile: Perfil
+col_apn: APN
+col_user: Usuario
+col_roaming: Itinerancia
+roaming_on: permitida
+roaming_off: no permitida
+sim_ready: lista
+sim_pin: pide PIN
+sim_puk: pide PUK
+sim_locked_other: bloqueada
+detail_address: Direcciones
+detail_sim: SIM
+detail_number: Número
+detail_secrets: Contraseña y PIN
+secrets_kept: guardados en el perfil, nunca se muestran
+busy: Demasiadas peticiones a la vez; espera un momento.
+no_profiles: No hay ningún perfil con el que conectar. Pulsa n para hacer uno.
+sim_locked: La SIM está bloqueada. Pulsa u para darle su PIN.
+sim_needs_puk: La SIM pide su PUK, que solo da el operador; no se puede desbloquear aquí.
+sim_unknown: ModemManager no conoce la SIM de este módem.
+sim_not_locked: Esta SIM no pide PIN.
+pin_label: PIN de la SIM
+confirm_delete: "¿Borrar %{name} con su contraseña y PIN? y: sí · otra tecla: cancelar"
+profile_new_title: Nuevo perfil
+profile_edit_title: "Perfil %{name}"
+profile_name: Nombre
+profile_apn: APN
+profile_user: Usuario
+profile_password: Contraseña
+profile_pin: PIN
+profile_home_only: No usar itinerancia
+profile_number: Número a marcar
+profile_from_operator: el del operador
+profile_none: ninguno
+profile_default: por defecto
+profile_unchanged: sin cambios
+profile_confirm: "¿Guardar este perfil? y: sí · otra tecla: volver"
+profile_not_gsm: Este no es un perfil de banda ancha móvil.
+profile_bad_name: Un perfil necesita un nombre de hasta 64 caracteres.
+profile_bad_apn: "Un APN son letras, dígitos, . - _ o : solamente, hasta 100 caracteres."
+profile_bad_text: Ese texto es demasiado largo o tiene caracteres de control.
+profile_bad_pin: Un PIN son de 4 a 8 dígitos.
+profile_bad_number: "Un número son dígitos y * # +, hasta 32."
