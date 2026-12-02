@@ -18,6 +18,7 @@ pub mod power_profile;
 pub mod process_wire;
 pub mod rates;
 pub mod secrets;
+pub mod units;
 pub mod usage;
 pub mod vpn_import;
 pub mod vpn_options;
