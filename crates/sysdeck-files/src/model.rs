@@ -29,6 +29,14 @@ pub enum Target {
     File,
     Broken,
 }
+/// What the trash remembers of something it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    /// The path it had, cleaned to be shown.
+    pub path: String,
+    /// When it was deleted, as the record says.
+    pub deleted: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -43,6 +51,8 @@ pub struct Entry {
     /// Whether `name` is exactly what the file is called: nothing was replaced or cut.
     /// Only such an entry can be operated on, so a cleaned name never reaches another file.
     pub exact: bool,
+    /// Where it came from and when it was deleted, for what is in the trash.
+    pub origin: Option<Origin>,
 }
 
 impl Entry {

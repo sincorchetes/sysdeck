@@ -130,7 +130,7 @@ impl FilesPanel {
     }
 
     /// The marked entries, or the one under the cursor, if they can be operated on.
-    pub(super) fn targets(&mut self) -> Option<Vec<String>> {
+    pub(in crate::panel) fn targets(&mut self) -> Option<Vec<String>> {
         match self.chosen() {
             Ok(names) => Some(names),
             Err(reason) => {

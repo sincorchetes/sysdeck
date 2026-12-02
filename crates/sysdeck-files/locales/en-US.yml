@@ -87,3 +87,15 @@ done_copy: "%{count} copied"
 done_move: "%{count} moved"
 done_trash: "%{count} sent to the trash"
 done_remove: "%{count} deleted"
+key_trash_open: Open the trash
+key_restore: "In the trash: put the entry back where it came from"
+key_empty: "In the trash: delete everything in it for good (asks to type a word)"
+header_trash: trash
+trash_from: "from %{path} · deleted %{deleted}"
+no_trash: This disk has no trash
+only_in_trash: This is for the trash; press T to open it
+not_in_trash: "Not in the trash: put it back with U, or delete it for good with D"
+empty_title: Empty the trash
+empty_question: "Delete everything in the trash for good? It cannot be undone. Type %{word} to confirm."
+done_restore: "%{count} put back"
+done_empty: "%{count} deleted for good"

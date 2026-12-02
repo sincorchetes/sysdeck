@@ -59,6 +59,9 @@ fn header(panel: &FilesPanel) -> Line<'static> {
             t!("header_copy", count = count).into_owned()
         });
     }
+    if panel.in_trash() {
+        parts.push(t!("header_trash").into_owned());
+    }
     if panel.show_hidden {
         parts.push(t!("header_hidden").into_owned());
     }
@@ -228,12 +231,11 @@ fn footer(panel: &FilesPanel) -> Line<'static> {
         return Line::raw("");
     };
     let count = panel.visible().len();
-    let mut text = format!(
-        "{}  {}/{}",
-        mode_text(entry.mode),
-        panel.cursor() + 1,
-        count
-    );
+    let place = match &entry.origin {
+        Some(origin) => t!("trash_from", path = origin.path, deleted = origin.deleted).into_owned(),
+        None => mode_text(entry.mode),
+    };
+    let mut text = format!("{place}  {}/{count}", panel.cursor() + 1);
     if panel.listing().is_some_and(|l| l.truncated) {
         text.push_str(&format!(
             "  {}",

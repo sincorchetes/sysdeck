@@ -12,10 +12,12 @@ use std::{
 
 mod copy;
 mod names;
+mod restore;
 mod transfer;
 mod trash;
 
 pub use names::{NameProblem, check_name};
+pub(crate) use restore::origin;
 pub use trash::Places;
 
 /// Most entries one operation names, so a flood of marks cannot become a flood of work.
@@ -50,6 +52,12 @@ pub enum Operation {
         folder: PathBuf,
         names: Vec<String>,
     },
+    /// Puts things of the trash back where they were.
+    Restore {
+        names: Vec<String>,
+    },
+    /// Deletes everything in the trash for good.
+    Empty,
 }
 
 /// How an operation went: what was done, and what was not and why.
@@ -96,8 +104,14 @@ pub fn run(places: &Places, operation: &Operation) -> Result<Report, String> {
         }),
         Operation::Remove { folder, names } => each(names, |name| {
             let path = target(places, folder, name)?;
-            remove(&path)
+            remove(&path)?;
+            if *folder == places.files() {
+                restore::forget(places, name);
+            }
+            Ok(())
         }),
+        Operation::Restore { names } => each(names, |name| restore::restore(places, name)),
+        Operation::Empty => restore::empty(places),
     }
     .map_err(|e| e.to_string())
 }

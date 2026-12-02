@@ -47,6 +47,9 @@ pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("R", t!("key_rename")),
                 Shortcut::new("d", t!("key_trash")),
                 Shortcut::new("D", t!("key_delete")),
+                Shortcut::new("T", t!("key_trash_open")),
+                Shortcut::new("U", t!("key_restore")),
+                Shortcut::new("E", t!("key_empty")),
             ],
         ),
     ]
@@ -80,10 +83,17 @@ impl FilesPanel {
 
     /// The keys that act on files.
     fn operate(&mut self, code: KeyCode) {
+        let makes_changes_here = matches!(code, KeyCode::Char('x' | 'p' | 'a' | 'R' | 'd'));
+        if makes_changes_here && self.refuse_in_trash() {
+            return;
+        }
         match code {
             KeyCode::Char(' ') => self.toggle_mark(),
             KeyCode::Char('*') => self.mark_all(),
             KeyCode::Char('u') => self.clear_marks(),
+            KeyCode::Char('T') => self.open_trash(),
+            KeyCode::Char('U') => self.restore(),
+            KeyCode::Char('E') => self.ask_empty(),
             KeyCode::Char('y') => self.yank(false),
             KeyCode::Char('x') => self.yank(true),
             KeyCode::Char('p') => self.paste(),

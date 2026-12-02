@@ -35,6 +35,15 @@ impl Places {
         Self::new(home, data.join("Trash"))
     }
 
+    /// Where what was sent to the trash is kept, and where its records are.
+    pub fn files(&self) -> PathBuf {
+        self.trash.join("files")
+    }
+
+    pub fn info(&self) -> PathBuf {
+        self.trash.join("info")
+    }
+
     /// Whether `path` is the home folder or holds it: those are never taken away.
     pub(super) fn protects(&self, path: &Path) -> bool {
         self.home.starts_with(path)
@@ -54,7 +63,7 @@ pub(super) fn send(places: &Places, path: &Path) -> io::Result<()> {
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| refusal("this name cannot be recorded in the trash"))?;
-    let (files, info) = (places.trash.join("files"), places.trash.join("info"));
+    let (files, info) = (places.files(), places.info());
     for folder in [&files, &info] {
         DirBuilder::new()
             .recursive(true)

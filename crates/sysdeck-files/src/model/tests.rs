@@ -8,6 +8,7 @@ fn entry(name: &str, kind: Kind, size: u64, age: u64) -> Entry {
         age: Some(Duration::from_secs(age)),
         mode: 0o644,
         exact: true,
+        origin: None,
     }
 }
 
