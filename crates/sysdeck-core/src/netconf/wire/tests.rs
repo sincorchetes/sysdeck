@@ -108,10 +108,11 @@ fn settings_that_are_not_valid_are_refused_and_nothing_is_built() {
 }
 
 #[test]
-fn a_profile_that_logs_in_is_not_touched() {
+fn a_profile_that_logs_in_keeps_its_login_when_its_addresses_are_written() {
     let mut login = profile();
     login.insert("802-1x".into(), Section::new());
-    assert_eq!(write_ip(login, &full()), Err(EditError::NeedsLogin));
+    let written = write_ip(login, &full()).unwrap();
+    assert!(written.contains_key("802-1x") && written.contains_key("ipv4"));
 }
 
 #[test]
@@ -244,13 +245,11 @@ fn nothing_is_written_if_either_family_is_not_valid() {
 }
 
 #[test]
-fn a_profile_that_logs_in_is_not_touched_in_either_family() {
+fn a_profile_that_logs_in_keeps_its_login_in_either_family() {
     let mut login = profile();
     login.insert("802-1x".into(), Section::new());
-    assert_eq!(
-        write_config(login, &IpConfig::default()),
-        Err(EditError::NeedsLogin)
-    );
+    let written = write_config(login, &IpConfig::default()).unwrap();
+    assert!(written.contains_key("802-1x"));
 }
 
 #[test]

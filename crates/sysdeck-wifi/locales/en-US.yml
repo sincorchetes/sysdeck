@@ -50,7 +50,6 @@ hidden_field_password: Password
 hidden_bad_name: A hidden network needs a name.
 hidden_hint: "Tab: field · ←/→: security · Enter: join · Esc: cancel"
 no_profile_to_edit: This network has no saved profile yet. Join it first (Enter).
-needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
 wep_refused: "A WEP key has 5 or 13 characters, or 10 or 26 hexadecimal digits."
 login_title: "Login to %{name}"
@@ -58,23 +57,13 @@ eap_invalid: That login is not valid.
 suite_b_needs_tls: WPA3 Enterprise 192-bit logs in with a certificate (TLS).
 key_settings: Edit how the saved network behaves (automatic connection, priority, metered, hardware address, access point, band, power saving)
 settings_title: "Settings of %{name}"
-settings_autoconnect: Connect automatically
-settings_priority: Priority
-settings_metered: Metered
-settings_mac: Hardware address
 settings_bssid: Access point
 settings_band: Band
 settings_power: Power saving
-settings_auto: automatic
 settings_any: any
-settings_mac_permanent: the hardware's own
-settings_mac_preserve: the one it has now
-settings_mac_random: random each time
-settings_mac_stable: random, the same for this network
 settings_power_ignore: leave as it is
 settings_power_disable: off
 settings_power_enable: on
-settings_hint: "Tab: next · ←/→/Space: choose · Enter: save · Esc: cancel"
 settings_confirm: "Save and connect again if it is in use? y: yes · other key: back"
 settings_bad_priority: "The priority is a number from -999 to 999."
 settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."

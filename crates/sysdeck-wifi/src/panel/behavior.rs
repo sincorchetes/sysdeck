@@ -4,18 +4,17 @@
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::wifi_settings::WifiSettings;
+use sysdeck_panel::{OptionForm, OptionOutcome};
 
 use super::{Target, WifiPanel};
-use crate::{
-    nm::Command,
-    settings::{Outcome, SettingsForm},
-};
+use crate::{nm::Command, settings};
 
 /// The network being adjusted: first the profile asked for, then the form.
 #[derive(Default)]
 pub(super) struct Adjusting {
     target: Option<Target>,
-    pub(super) form: Option<SettingsForm>,
+    original: Option<WifiSettings>,
+    pub(super) form: Option<OptionForm>,
 }
 
 impl WifiPanel {
@@ -47,8 +46,9 @@ impl WifiPanel {
     pub(super) fn behavior_loaded(&mut self, result: Result<Box<WifiSettings>, String>) {
         self.pending = self.pending.saturating_sub(1);
         match (result, &self.behavior.target) {
-            (Ok(settings), Some(target)) => {
-                self.behavior.form = Some(SettingsForm::new(target.name.clone(), &settings));
+            (Ok(found), Some(target)) => {
+                self.behavior.form = Some(settings::form(&target.name, &found));
+                self.behavior.original = Some(*found);
             }
             (Err(reason), _) => {
                 self.behavior.target = None;
@@ -59,20 +59,26 @@ impl WifiPanel {
     }
 
     pub(super) fn answer_behavior(&mut self, code: KeyCode) {
-        let Some(form) = self.behavior.form.as_mut() else {
+        let (Some(form), Some(original)) = (self.behavior.form.as_mut(), &self.behavior.original)
+        else {
             return;
         };
         match form.handle_key(code) {
-            Outcome::Open => {}
-            Outcome::Cancelled => {
-                self.close_behavior();
-            }
-            Outcome::Apply(settings) => {
-                if let Some(target) = self.close_behavior() {
+            OptionOutcome::Open => {}
+            OptionOutcome::Cancelled => self.close_behavior(),
+            OptionOutcome::Review => match settings::read(form, original) {
+                Ok(_) => form.ask(t!("settings_confirm").into_owned()),
+                Err((row, reason)) => form.refuse(row, reason),
+            },
+            OptionOutcome::Apply => {
+                if let Ok(chosen) = settings::read(form, original)
+                    && let Some(target) = self.behavior.target.clone()
+                {
+                    self.close_behavior();
                     self.send(Command::SaveSettings {
                         interface: target.interface,
                         profile: target.profile,
-                        settings: Box::new(settings),
+                        settings: Box::new(chosen),
                         reapply: target.reapply,
                     });
                 }
@@ -80,9 +86,7 @@ impl WifiPanel {
         }
     }
 
-    /// Closes the form, giving back what it was adjusting.
-    fn close_behavior(&mut self) -> Option<Target> {
-        self.behavior.form = None;
-        self.behavior.target.take()
+    fn close_behavior(&mut self) {
+        self.behavior = Adjusting::default();
     }
 }

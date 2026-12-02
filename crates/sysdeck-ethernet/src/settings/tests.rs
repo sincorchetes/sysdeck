@@ -1,4 +1,5 @@
 use crossterm::event::KeyCode;
+use sysdeck_core::behavior::{MacMode, Metered};
 use sysdeck_panel::OptionOutcome;
 
 use super::*;
@@ -76,7 +77,7 @@ fn what_is_typed_and_chosen_is_what_is_read() {
     let original = defaults();
     let mut form = form("lan", &original);
     press(&mut form, &[KeyCode::Char(' ')]);
-    go_to(&mut form, PRIORITY);
+    go_to(&mut form, PRIORITY_ROW);
     press(&mut form, &[KeyCode::Backspace]);
     for c in "-3".chars() {
         press(&mut form, &[KeyCode::Char(c)]);
@@ -108,11 +109,11 @@ fn an_empty_mtu_is_automatic_and_a_wrong_number_blames_its_row() {
     go_to(&mut form, MTU);
     press(&mut form, &[KeyCode::Char('9')]);
     assert_eq!(read(&form, &original).unwrap_err().0, MTU, "9 is below 68");
-    go_to(&mut form, PRIORITY);
+    go_to(&mut form, PRIORITY_ROW);
     press(&mut form, &[KeyCode::Char('-'), KeyCode::Char('-')]);
     assert_eq!(
         read(&form, &original).unwrap_err().0,
-        PRIORITY,
+        PRIORITY_ROW,
         "not a number"
     );
 }

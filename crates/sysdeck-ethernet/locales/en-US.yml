@@ -32,7 +32,6 @@ detail_profile: Profile
 profile_saved: Saved
 profile_none: None (a new one is made when connecting)
 no_profile_to_edit: This interface has no saved profile yet. Connect it first (Enter).
-needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
 bond_title: New bond
 bond_field_name: Name
@@ -57,21 +56,12 @@ bond_summary: "mode %{mode}, interfaces: %{members}"
 bond_member_of: "member of %{bond}"
 key_settings: Edit how the saved profile behaves (automatic connection, priority, metered, hardware address, MTU, speed and duplex, Wake-on-LAN)
 settings_title: "Settings of %{name}"
-settings_autoconnect: Connect automatically
-settings_priority: Priority
-settings_metered: Metered
-settings_mac: Hardware address
 settings_mtu: MTU (bytes)
 settings_link: Speed and duplex
 settings_wol: Wake-on-LAN
-settings_auto: automatic
 settings_negotiate: negotiate the best
 settings_full: full duplex
 settings_half: half duplex
-settings_mac_permanent: the hardware's own
-settings_mac_preserve: the one it has now
-settings_mac_random: random each time
-settings_mac_stable: random, the same for this network
 settings_wol_ignore: leave as it is
 settings_wol_off: off
 settings_wol_magic: magic packet
