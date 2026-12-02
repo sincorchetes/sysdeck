@@ -247,6 +247,7 @@ impl PanelView for FilesPanel {
             Message::Devices(result) => self.devices_came(result),
             Message::Progress(step) => self.progress(step),
             Message::Sent(result) => self.sent(result),
+            Message::Emailed(result) => self.emailed(result),
         }
     }
 
@@ -272,6 +273,8 @@ pub(crate) fn typed(outcome: LineOutcome) -> Option<String> {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod mail_tests;
 #[cfg(test)]
 mod mouse_tests;
 #[cfg(test)]

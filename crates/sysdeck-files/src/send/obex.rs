@@ -17,7 +17,10 @@ use zbus::{
     message::{Message, Type},
 };
 
-use super::{Cancel, Peer, Step, Trouble, bus::trouble};
+use super::{
+    Cancel, Peer, Step, Trouble,
+    bus::{Service, trouble},
+};
 use crate::model::clean;
 
 const SERVICE: &str = "org.bluez.obex";
@@ -85,7 +88,7 @@ async fn open_session(connection: &Connection, address: &str) -> Result<String, 
         .await?
         .call("CreateSession", &(address, arguments))
         .await
-        .map_err(|e| trouble(&e, true))?;
+        .map_err(|e| trouble(&e, Service::Obex))?;
     object(path.as_str()).map(str::to_owned)
 }
 
@@ -103,12 +106,12 @@ async fn push(
     let rule = rule_for(session).map_err(|e| Trouble::Other(e.to_string()))?;
     let mut changes = MessageStream::for_match_rule(rule, connection, Some(QUEUED_SIGNALS))
         .await
-        .map_err(|e| trouble(&e, true))?;
+        .map_err(|e| trouble(&e, Service::Obex))?;
     let (transfer, first): (OwnedObjectPath, Properties) = proxy(connection, session, PUSH)
         .await?
         .call("SendFile", &(text,))
         .await
-        .map_err(|e| trouble(&e, true))?;
+        .map_err(|e| trouble(&e, Service::Obex))?;
     let transfer = object(transfer.as_str())?.to_owned();
     let name: String = clean(&file.file_name().unwrap_or_default().to_string_lossy());
     let mut now = Now::default();
@@ -231,7 +234,7 @@ async fn proxy<'a>(
 ) -> Result<Proxy<'a>, Trouble> {
     Proxy::new(connection, SERVICE, path.to_owned(), interface)
         .await
-        .map_err(|e| trouble(&e, true))
+        .map_err(|e| trouble(&e, Service::Obex))
 }
 
 async fn remove_session(connection: &Connection, session: &str) -> Result<(), Trouble> {
@@ -240,7 +243,7 @@ async fn remove_session(connection: &Connection, session: &str) -> Result<(), Tr
         .await?
         .call::<_, _, ()>("RemoveSession", &(path,))
         .await
-        .map_err(|e| trouble(&e, true))
+        .map_err(|e| trouble(&e, Service::Obex))
 }
 
 async fn cancel_transfer(connection: &Connection, transfer: &str) -> Result<(), Trouble> {
@@ -248,7 +251,7 @@ async fn cancel_transfer(connection: &Connection, transfer: &str) -> Result<(), 
         .await?
         .call::<_, _, ()>("Cancel", &())
         .await
-        .map_err(|e| trouble(&e, true))
+        .map_err(|e| trouble(&e, Service::Obex))
 }
 
 #[cfg(test)]

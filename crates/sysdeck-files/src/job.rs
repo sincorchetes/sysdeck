@@ -13,7 +13,7 @@ use crate::{
     fs::Filesystem,
     model::{Kind, Listing, Preview},
     ops::{Operation, Report},
-    send::{Cancel, Courier, Peer, Step, Trouble},
+    send::{Cancel, Courier, Mail, Peer, Step, Trouble},
 };
 
 /// What a listing is for.
@@ -48,6 +48,10 @@ pub enum Command {
         files: Vec<PathBuf>,
         cancel: Cancel,
     },
+    Email {
+        mail: Mail,
+        files: Vec<PathBuf>,
+    },
 }
 
 /// What the job tells the panel.
@@ -70,6 +74,8 @@ pub enum Message {
     Progress(Step),
     /// The sending is over: how many files arrived, or why not.
     Sent(Result<usize, Trouble>),
+    /// The mail client was opened with the message, or why not.
+    Emailed(Result<(), Trouble>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -100,6 +106,10 @@ pub async fn serve(
                     files,
                     cancel,
                 } => deliver(courier.as_ref(), &out, (peer, files, cancel)).await,
+                Command::Email { mail, files } => {
+                    out.send(Message::Emailed(courier.email(mail, files).await))
+                        .await;
+                }
                 command => on_disk(disk, command, &out).await,
             }
         });
@@ -154,7 +164,7 @@ pub(crate) fn answer(disk: &dyn Filesystem, command: Command) -> Option<Message>
         Command::Operate { operation } => Message::Operated {
             result: disk.operate(&operation),
         },
-        Command::Devices | Command::Send { .. } => return None,
+        Command::Devices | Command::Send { .. } | Command::Email { .. } => return None,
     })
 }
 

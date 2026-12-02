@@ -49,22 +49,22 @@ fn method_error(name: &str, message: Option<&str>) -> zbus::Error {
 #[test]
 fn a_missing_service_is_told_by_which_one_it_was() {
     let gone = || zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown("x".into())));
-    assert_eq!(trouble(&gone(), true), Trouble::NoObex);
-    assert_eq!(trouble(&gone(), false), Trouble::NoBluetooth);
+    assert_eq!(trouble(&gone(), Service::Obex), Trouble::NoObex);
+    assert_eq!(trouble(&gone(), Service::Bluez), Trouble::NoBluetooth);
     let owner = zbus::Error::FDO(Box::new(fdo::Error::NameHasNoOwner("x".into())));
-    assert_eq!(trouble(&owner, true), Trouble::NoObex);
+    assert_eq!(trouble(&owner, Service::Obex), Trouble::NoObex);
 }
 
 #[test]
 fn a_reason_from_the_service_is_what_the_user_reads_or_else_the_name_of_the_error() {
     let with = method_error("org.bluez.obex.Error.Failed", Some("Device unreachable"));
     assert_eq!(
-        trouble(&with, true),
+        trouble(&with, Service::Obex),
         Trouble::Other("Device unreachable".into())
     );
     let without = method_error("org.bluez.obex.Error.NotAuthorized", None);
     assert_eq!(
-        trouble(&without, true),
+        trouble(&without, Service::Obex),
         Trouble::Other("NotAuthorized".into())
     );
 }
@@ -75,6 +75,12 @@ fn a_missing_service_that_comes_as_a_plain_answer_of_the_bus_is_told_the_same() 
         "org.freedesktop.DBus.Error.ServiceUnknown",
         Some("Unable to find it"),
     );
-    assert_eq!(trouble(&unknown, true), Trouble::NoObex);
-    assert_eq!(trouble(&unknown, false), Trouble::NoBluetooth);
+    assert_eq!(trouble(&unknown, Service::Obex), Trouble::NoObex);
+    assert_eq!(trouble(&unknown, Service::Bluez), Trouble::NoBluetooth);
+}
+
+#[test]
+fn a_portal_that_is_not_there_is_told_as_such() {
+    let gone = zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown("x".into())));
+    assert_eq!(trouble(&gone, Service::Portal), Trouble::NoPortal);
 }
