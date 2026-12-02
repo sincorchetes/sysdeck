@@ -8,8 +8,9 @@ license.workspace = true
 futures-util.workspace = true
 rustix.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
+tokio = { workspace = true, features = ["sync"] }
 zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

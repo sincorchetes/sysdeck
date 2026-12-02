@@ -9,5 +9,6 @@ pub mod netconf;
 pub mod netfilter;
 pub mod process_wire;
 pub mod rates;
+pub mod secrets;
 pub mod usage;
 pub mod wire;

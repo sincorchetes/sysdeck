@@ -15,6 +15,8 @@ pub mod palette;
 mod panel;
 mod placeholder;
 mod scroll;
+mod secret_form;
+mod secret_form_draw;
 mod shortcuts;
 
 pub use format::{human_bytes, human_duration, human_rate};
@@ -24,4 +26,5 @@ pub use load::Load;
 pub use panel::{Focus, PanelView};
 pub use placeholder::Placeholder;
 pub use scroll::{PAGE, Scroll};
+pub use secret_form::{MAX_SECRET, SecretForm, SecretOutcome};
 pub use shortcuts::{Shortcut, ShortcutGroup};

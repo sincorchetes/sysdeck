@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::netconf::IpConfig;
+use sysdeck_core::{netconf::IpConfig, secrets::Question};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -23,6 +23,8 @@ pub const REFRESH: Duration = Duration::from_secs(15);
 /// How long to wait after a change before reading, so that the burst of signals that a
 /// scan makes (every access point reports its signal strength) costs one reading.
 pub const SETTLE: Duration = Duration::from_millis(500);
+/// Questions waiting for the panel.
+const QUEUED_QUESTIONS: usize = 4;
 
 /// What the job tells the panel.
 #[derive(Debug)]
@@ -32,6 +34,8 @@ pub enum Message {
     Done(Result<(), String>),
     /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
     Loaded(Result<IpConfig, String>),
+    /// NetworkManager needs a password the user has to give.
+    Ask(Question),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -58,6 +62,9 @@ pub async fn watch(
     out: Outbox,
     refresh: Duration,
 ) {
+    // Answering for NetworkManager is best effort: without it, a network whose password
+    // the session keeps fails to connect, and everything else works.
+    forward_questions(&nm, out.clone()).await;
     // Subscribe before the first reading so that no change falls between the two.
     let mut changes = match nm.changes().await {
         Ok(changes) => changes,
@@ -89,6 +96,22 @@ pub async fn watch(
             () = tokio::time::sleep(refresh) => {}
         }
     }
+}
+
+/// Serves the secret agent and sends each of its questions to the panel, which shows them.
+async fn forward_questions(nm: &NetworkManager, out: Outbox) {
+    let (questions, mut received) = mpsc::channel(QUEUED_QUESTIONS);
+    // Registering can fail (NetworkManager is not there yet); the questions would never come.
+    if nm.serve_agent(questions).await.is_err() {
+        return;
+    }
+    tokio::spawn(async move {
+        while let Some(question) = received.recv().await {
+            if !out.send(Message::Ask(question)).await {
+                return;
+            }
+        }
+    });
 }
 
 /// Lets a burst of changes pass, and forgets the ones that came with it.

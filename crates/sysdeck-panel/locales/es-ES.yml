@@ -34,3 +34,11 @@ issue_gateway_off_link: "La puerta de enlace %{address} no está en la red de ni
 issue_bad_destination: Una ruta debe empezar en una red (sin bits de equipo) y no puede ser la ruta por defecto.
 issue_in: "%{family}: %{what}"
 issue_bad_method: Ese método no existe para este protocolo.
+secret_title: "Secretos de %{name}"
+secret_password: Contraseña
+secret_private_key: Clave privada
+secret_certificate_password: Contraseña del certificado
+secret_pin: PIN
+secret_wep_key: Clave WEP
+secret_hint: "Enter: siguiente o enviar · Tab: mover · Esc: cancelar"
+secret_missing: Hay que rellenarlos todos.

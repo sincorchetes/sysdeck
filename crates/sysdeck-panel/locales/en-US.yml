@@ -34,3 +34,11 @@ issue_gateway_off_link: "The gateway %{address} is not on the network of any add
 issue_bad_destination: A route must start at a network (no host bits) and cannot be the default route.
 issue_in: "%{family}: %{what}"
 issue_bad_method: That method does not exist for this protocol.
+secret_title: "Secrets for %{name}"
+secret_password: Password
+secret_private_key: Private key
+secret_certificate_password: Certificate password
+secret_pin: PIN
+secret_wep_key: WEP key
+secret_hint: "Enter: next or send · Tab: move · Esc: cancel"
+secret_missing: Every one has to be filled in.
