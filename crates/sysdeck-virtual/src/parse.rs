@@ -24,6 +24,7 @@ const DEVICE_TYPE_ETHERNET: u32 = 1;
 const DEVICE_TYPE_BOND: u32 = 10;
 const DEVICE_TYPE_VLAN: u32 = 11;
 const DEVICE_TYPE_BRIDGE: u32 = 13;
+const DEVICE_TYPE_PPP: u32 = 23;
 
 fn number<T>(properties: &Properties, name: &str) -> Option<T>
 where
@@ -74,6 +75,7 @@ pub fn kind(device: &Properties) -> Option<Kind> {
     match number::<u32>(device, "DeviceType")? {
         DEVICE_TYPE_BRIDGE => Some(Kind::Bridge),
         DEVICE_TYPE_VLAN => Some(Kind::Vlan),
+        DEVICE_TYPE_PPP => Some(Kind::Pppoe),
         _ => None,
     }
 }
@@ -118,25 +120,36 @@ pub fn ip_config_path(device: &Properties, property: &str) -> String {
     if found == "/" { String::new() } else { found }
 }
 
-/// A saved bridge or VLAN profile, if it is one.
+/// A saved bridge, VLAN or PPPoE profile, if it is one. A PPPoE connection is known by
+/// its name: the device it makes (`ppp0`) is not the name of anything saved.
 pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
     let connection = settings.get("connection")?;
     let kind = match text(connection, "type")? {
         "bridge" => Kind::Bridge,
         "vlan" => Kind::Vlan,
+        "pppoe" => Kind::Pppoe,
         _ => return None,
     };
-    let interface = clean(text(connection, "interface-name")?);
+    let key = if kind == Kind::Pppoe {
+        "id"
+    } else {
+        "interface-name"
+    };
+    let interface = clean(text(connection, key)?);
     if interface.is_empty() {
         return None;
     }
-    let vlan = settings.get("vlan");
+    let section = settings.get(if kind == Kind::Pppoe { "pppoe" } else { "vlan" });
     Some(Profile {
         kind,
         path: path.to_owned(),
         interface,
-        parent: vlan.and_then(|v| text(v, "parent")).map(clean),
-        vlan_id: vlan.and_then(|v| number(v, "id")),
+        parent: section.and_then(|v| text(v, "parent")).map(clean),
+        vlan_id: section.and_then(|v| number(v, "id")),
+        user: section
+            .and_then(|v| text(v, "username"))
+            .map(clean)
+            .unwrap_or_default(),
     })
 }
 

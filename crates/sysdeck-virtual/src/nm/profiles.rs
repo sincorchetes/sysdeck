@@ -23,7 +23,16 @@ impl Saved {
     /// device because it is not active.
     pub(super) fn attach(&self, mut live: Vec<Link>) -> Vec<Link> {
         for link in &mut live {
-            link.profile = self.of(&link.name, link.kind).map(|p| p.path.clone());
+            if link.profile.is_none() {
+                link.profile = self.of(&link.name, link.kind).map(|p| p.path.clone());
+            }
+            if link.kind == Kind::Pppoe
+                && let Some(profile) = self.at(link.profile.as_deref())
+            {
+                link.name.clone_from(&profile.interface);
+                link.parent.clone_from(&profile.parent);
+                link.user.clone_from(&profile.user);
+            }
         }
         for profile in &self.virtuals {
             if live
@@ -37,10 +46,17 @@ impl Saved {
             link.profile = Some(profile.path.clone());
             link.parent.clone_from(&profile.parent);
             link.vlan_id = profile.vlan_id;
+            link.user.clone_from(&profile.user);
             link.members = self.members_of(&profile.interface);
             live.push(link);
         }
         live
+    }
+
+    /// The saved profile at `path`.
+    fn at(&self, path: Option<&str>) -> Option<&Profile> {
+        let path = path?;
+        self.virtuals.iter().find(|p| p.path == path)
     }
 
     fn of(&self, name: &str, kind: Kind) -> Option<&Profile> {

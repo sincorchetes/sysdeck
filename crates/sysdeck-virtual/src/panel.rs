@@ -222,6 +222,7 @@ impl PanelView for VirtualPanel {
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('n') => self.new_bridge(),
             KeyCode::Char('v') => self.new_vlan(),
+            KeyCode::Char('p') => self.new_pppoe(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
         }
@@ -250,5 +251,7 @@ impl PanelView for VirtualPanel {
 mod edit_tests;
 #[cfg(test)]
 mod make_tests;
+#[cfg(test)]
+mod pppoe_tests;
 #[cfg(test)]
 pub(crate) mod tests;
