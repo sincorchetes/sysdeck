@@ -10,6 +10,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_wifi::panel(),
         #[cfg(feature = "ethernet")]
         sysdeck_ethernet::panel(),
+        #[cfg(feature = "virtual")]
+        sysdeck_virtual::panel(),
         #[cfg(feature = "vpn")]
         sysdeck_vpn::panel(),
         #[cfg(feature = "audio")]
@@ -48,6 +50,7 @@ mod tests {
         feature = "bluetooth",
         feature = "wifi",
         feature = "ethernet",
+        feature = "virtual",
         feature = "vpn",
         feature = "audio",
         feature = "firewall",
@@ -63,6 +66,7 @@ mod tests {
                 "Bluetooth",
                 "WiFi",
                 "Ethernet",
+                "Virtual",
                 "VPN",
                 "Audio",
                 "Firewall",
@@ -76,6 +80,7 @@ mod tests {
         feature = "bluetooth",
         feature = "wifi",
         feature = "ethernet",
+        feature = "virtual",
         feature = "vpn",
         feature = "audio",
         feature = "firewall",

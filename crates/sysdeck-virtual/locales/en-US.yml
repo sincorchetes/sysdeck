@@ -1,0 +1,59 @@
+_version: 1
+title: Virtual
+help: " j/k: select · Enter: connect · n: new bridge · v: new VLAN · e: edit IP · x: delete · d: disconnect · h: back"
+keys_virtual: Virtual interfaces
+key_select: Select an interface
+key_connect: Connect the interface with its saved profile
+key_bridge: Make a bridge of wired interfaces (they act as if on one switch)
+key_vlan: Make a VLAN on an interface (a virtual network told apart by an id)
+key_edit: Edit the IP settings (DHCP or manual address, gateway, DNS, routes) of the interface profile
+key_delete: Delete the bridge or VLAN with its profile, after asking
+key_disconnect: Take the interface down
+loading: Looking for virtual interfaces...
+unavailable: "Virtual interfaces are not available: NetworkManager is not running."
+failed: "Virtual interfaces could not be read: %{error}"
+no_interface: No bridges or VLANs. Press n to make a bridge, or v for a VLAN.
+working: Working...
+state_unavailable: Unavailable
+state_disconnected: Not connected
+state_connecting: Connecting
+state_connected: Connected
+col_name: Interface
+col_kind: Kind
+col_state: State
+col_made: Made of
+col_address: Address
+kind_bridge: Bridge
+kind_vlan: VLAN
+made_bridge: "%{members}"
+made_vlan: "%{parent} · id %{id}"
+detail_mac: Hardware
+detail_addresses: Addresses
+detail_gateway: Gateway
+detail_dns: Name servers
+detail_profile: Profile
+profile_saved: saved
+profile_none: none (NetworkManager does not manage it)
+busy: Too many requests at once; wait a moment.
+no_free_interfaces: There are no wired interfaces free to make a bridge of.
+no_parents: There are no interfaces free to make a VLAN on.
+no_profile: This interface has no profile of NetworkManager to use.
+no_profile_to_edit: This interface has no saved profile to edit.
+not_found: "%{name} has no profile of NetworkManager."
+not_valid: Those settings are not valid.
+confirm_delete: "Delete %{name} and its profile? y: yes · any other key: cancel"
+make_bad_name: "A name has 1 to 15 letters, digits, - _ or . only."
+make_name_taken: An interface with that name exists already.
+make_no_members: Choose at least one interface for the bridge.
+make_too_many: There are too many interfaces for one bridge.
+make_bad_id: "A VLAN id is a number from 1 to 4094."
+bridge_title: New bridge
+bridge_name: Name
+bridge_stp: Spanning tree
+vlan_title: New VLAN
+vlan_parent: On
+vlan_id: VLAN id
+vlan_name: Name
+vlan_auto: "automatic (interface.id)"
+make_confirm_bridge: "Make %{name} and bring it up? Its interfaces leave their own connection. y: yes · other key: back"
+make_confirm_vlan: "Make %{name} and bring it up? y: yes · other key: back"

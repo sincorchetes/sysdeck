@@ -1,0 +1,138 @@
+//! The saved profiles of the fake NetworkManager: they keep what they are given, like
+//! NetworkManager does, and say in the log what is done to them.
+
+use std::{collections::HashMap, sync::Mutex};
+
+use zbus::{OwnedObjectPath, OwnedVariant, Variant, interface};
+
+use super::{
+    ADDED, BRIDGE_PROFILE, Calls, ETHERNET_PROFILE, MEMBER_PROFILE, MEMBER9_PROFILE, SAVED_PROFILE,
+    VLAN_PROFILE, path,
+};
+
+pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
+
+fn owned<'a, T>(value: T) -> OwnedVariant
+where
+    Variant<'a>: From<T>,
+{
+    Variant::from(value).try_to_owned().expect("an owned value")
+}
+
+/// Settings made of text and numbers, by section.
+pub fn settings(sections: Vec<(&str, Vec<(&str, OwnedVariant)>)>) -> Settings {
+    sections
+        .into_iter()
+        .map(|(name, pairs)| {
+            let section = pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
+            (name.to_owned(), section)
+        })
+        .collect()
+}
+
+pub fn text(value: &str) -> OwnedVariant {
+    owned(value.to_owned())
+}
+
+pub fn number(value: u32) -> OwnedVariant {
+    owned(value)
+}
+
+pub struct FakeSettings {
+    pub calls: Calls,
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings")]
+impl FakeSettings {
+    fn list_connections(&self) -> Vec<OwnedObjectPath> {
+        [
+            ETHERNET_PROFILE,
+            BRIDGE_PROFILE,
+            VLAN_PROFILE,
+            MEMBER_PROFILE,
+            SAVED_PROFILE,
+            MEMBER9_PROFILE,
+        ]
+        .iter()
+        .map(|p| path(p))
+        .collect()
+    }
+
+    /// Logs what is saved: its type, its name and what it is a member of. A profile with
+    /// "boom" in its name is refused, for what happens when a step fails.
+    fn add_connection(&self, settings: Settings) -> zbus::fdo::Result<OwnedObjectPath> {
+        let text = |section: &str, key: &str| {
+            settings
+                .get(section)
+                .and_then(|s| s.get(key))
+                .and_then(|v| v.downcast_ref::<&str>().ok())
+                .unwrap_or("-")
+                .to_owned()
+        };
+        let id = text("connection", "id");
+        if id.contains("boom") {
+            return Err(zbus::fdo::Error::Failed("boom".into()));
+        }
+        let line = format!(
+            "AddConnection {} {id} master={} parent={}",
+            text("connection", "type"),
+            text("connection", "master"),
+            text("vlan", "parent"),
+        );
+        self.calls.lock().unwrap().push(line);
+        Ok(path(ADDED))
+    }
+}
+
+/// A saved profile. It keeps what it is given and logs what is done to it.
+pub struct FakeProfile {
+    settings: Mutex<Settings>,
+    calls: Calls,
+}
+
+impl FakeProfile {
+    pub fn new(settings: Settings, calls: Calls) -> Self {
+        Self {
+            settings: Mutex::new(settings),
+            calls,
+        }
+    }
+
+    fn id(&self) -> String {
+        self.settings.lock().unwrap()["connection"]
+            .get("id")
+            .and_then(|v| v.downcast_ref::<&str>().ok())
+            .unwrap_or("-")
+            .to_owned()
+    }
+}
+
+fn copy(settings: &Settings) -> Settings {
+    settings
+        .iter()
+        .map(|(name, section)| {
+            let copy = section
+                .iter()
+                .map(|(k, v)| (k.clone(), v.try_clone().expect("a copy")))
+                .collect();
+            (name.clone(), copy)
+        })
+        .collect()
+}
+
+#[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
+impl FakeProfile {
+    fn get_settings(&self) -> Settings {
+        copy(&self.settings.lock().unwrap())
+    }
+
+    fn update(&self, settings: Settings) {
+        self.calls.lock().unwrap().push("Update".into());
+        *self.settings.lock().unwrap() = settings;
+    }
+
+    fn delete(&self) {
+        let line = format!("Delete {}", self.id());
+        self.calls.lock().unwrap().push(line);
+    }
+}

@@ -1,0 +1,122 @@
+//! Reading the state against the fake NetworkManager.
+
+use super::*;
+use crate::{
+    fake::{BR0, ETH0, ETH1, Fake, MEMBER_PROFILE},
+    model::{Base, LinkState},
+};
+
+async fn snapshot(fake: &Fake) -> Snapshot {
+    NetworkManager::new(fake.bus.connect().await)
+        .snapshot()
+        .await
+        .unwrap()
+}
+
+fn link<'a>(snapshot: &'a Snapshot, name: &str) -> &'a Link {
+    snapshot.links.iter().find(|l| l.name == name).expect(name)
+}
+
+#[tokio::test]
+async fn only_bridges_and_vlans_are_listed_the_connected_one_first() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let names: Vec<_> = snapshot.links.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["br0", "br9", "eth0.10"],
+        "wired and WiFi are left out"
+    );
+}
+
+#[tokio::test]
+async fn a_bridge_says_what_it_is_made_of_and_its_address() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let bridge = link(&snapshot, "br0");
+    assert_eq!(
+        (bridge.kind, bridge.state),
+        (Kind::Bridge, LinkState::Connected)
+    );
+    assert_eq!(bridge.members, ["eth1"]);
+    assert_eq!(bridge.addresses, ["192.168.5.2/24"]);
+    assert_eq!(bridge.gateway.as_deref(), Some("192.168.5.1"));
+    assert_eq!(bridge.mac, "AA:BB:CC:DD:EE:99");
+    assert!(bridge.profile.is_some());
+}
+
+#[tokio::test]
+async fn a_vlan_says_what_it_is_on_and_its_id() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let vlan = link(&snapshot, "eth0.10");
+    assert_eq!(
+        (vlan.kind, vlan.state),
+        (Kind::Vlan, LinkState::Disconnected)
+    );
+    assert_eq!(
+        (vlan.parent.as_deref(), vlan.vlan_id),
+        (Some("eth0"), Some(10))
+    );
+    assert!(vlan.profile.is_some());
+}
+
+#[tokio::test]
+async fn a_bridge_that_is_saved_but_not_active_is_listed_from_its_profile() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let saved = link(&snapshot, "br9");
+    assert_eq!(
+        (saved.path.as_str(), saved.state),
+        ("", LinkState::Disconnected)
+    );
+    assert_eq!(
+        saved.members,
+        ["eth5"],
+        "the interfaces its profiles put in it"
+    );
+    assert!(saved.profile.is_some());
+}
+
+#[tokio::test]
+async fn what_a_bridge_or_vlan_can_be_made_of_is_read_and_what_is_taken_is_marked() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let find = |name: &str| snapshot.candidates.iter().find(|c| c.member.name == name);
+    let eth0 = find("eth0").unwrap();
+    assert_eq!(
+        (eth0.base, eth0.taken, eth0.member.path.as_str()),
+        (Base::Wired, false, ETH0)
+    );
+    let eth1 = find("eth1").unwrap();
+    assert_eq!(
+        (eth1.taken, eth1.member.path.as_str()),
+        (true, ETH1),
+        "it is in br0"
+    );
+    let br0 = find("br0").unwrap();
+    assert_eq!(
+        (br0.base, br0.taken, br0.member.path.as_str()),
+        (Base::Bridge, false, BR0)
+    );
+    assert!(find("wlan0").is_none() && find("eth0.10").is_none());
+}
+
+#[tokio::test]
+async fn the_profile_that_makes_eth1_a_member_is_not_taken_for_a_bridge() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    assert!(
+        snapshot
+            .links
+            .iter()
+            .all(|l| l.profile.as_deref() != Some(MEMBER_PROFILE))
+    );
+}
+
+#[tokio::test]
+async fn without_networkmanager_it_says_so() {
+    let bus = sysdeck_testutil::PrivateBus::start();
+    let nm = NetworkManager::new(bus.connect().await);
+    assert_eq!(nm.snapshot().await, Err(Failure::Unavailable));
+}

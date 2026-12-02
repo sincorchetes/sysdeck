@@ -1,0 +1,165 @@
+//! Turns what NetworkManager answers into the panel's own model.
+//!
+//! Everything in the answer is untrusted: names are chosen by whoever made the interface or
+//! saved the profile. So text is cleaned, counts are bounded, and a property of the wrong
+//! type is left out, never a panic.
+
+use std::collections::HashMap;
+
+use zbus::{Array, ObjectPath, OwnedVariant, Variant};
+
+use crate::model::{Base, Candidate, Kind, Link, LinkState, Member, MemberProfile, Profile, clean};
+
+pub type Properties = HashMap<String, OwnedVariant>;
+/// What a saved profile holds, by section (`connection`, `vlan`...).
+pub type Settings = HashMap<String, Properties>;
+
+/// Most interfaces and saved profiles looked at: each is a call.
+pub const MAX_DEVICES: usize = 64;
+pub const MAX_PROFILES: usize = 512;
+/// Most interfaces read from the members of a bridge or a bond.
+pub const MAX_SLAVES: usize = 64;
+
+const DEVICE_TYPE_ETHERNET: u32 = 1;
+const DEVICE_TYPE_BOND: u32 = 10;
+const DEVICE_TYPE_VLAN: u32 = 11;
+const DEVICE_TYPE_BRIDGE: u32 = 13;
+
+fn number<T>(properties: &Properties, name: &str) -> Option<T>
+where
+    T: for<'a> TryFrom<&'a Variant<'a>, Error = zbus::Error>,
+{
+    properties.get(name)?.downcast_ref::<T>().ok()
+}
+
+fn text<'a>(properties: &'a Properties, name: &str) -> Option<&'a str> {
+    properties.get(name)?.downcast_ref::<&str>().ok()
+}
+
+/// A property that is an object path, or the empty string when it is not one.
+pub fn path(properties: &Properties, name: &str) -> String {
+    properties
+        .get(name)
+        .and_then(|value| value.downcast_ref::<ObjectPath>().ok())
+        .map(|path| path.to_string())
+        .unwrap_or_default()
+}
+
+/// The paths in a list of object paths (`Slaves`), cut at the limit.
+pub fn slaves(properties: &Properties) -> Vec<String> {
+    let Some(list) = properties
+        .get("Slaves")
+        .and_then(|value| value.downcast_ref::<Array>().ok())
+    else {
+        return vec![];
+    };
+    list.iter()
+        .take(MAX_SLAVES)
+        .filter_map(|item| item.downcast_ref::<ObjectPath>().ok())
+        .map(|path| path.to_string())
+        .collect()
+}
+
+fn link_state(code: u32) -> LinkState {
+    match code {
+        30 | 110 | 120 => LinkState::Disconnected,
+        40..=90 => LinkState::Connecting,
+        100 => LinkState::Connected,
+        _ => LinkState::Unavailable,
+    }
+}
+
+/// The kind of virtual interface a device is, if it is one.
+pub fn kind(device: &Properties) -> Option<Kind> {
+    match number::<u32>(device, "DeviceType")? {
+        DEVICE_TYPE_BRIDGE => Some(Kind::Bridge),
+        DEVICE_TYPE_VLAN => Some(Kind::Vlan),
+        _ => None,
+    }
+}
+
+/// The interface, if it is a bridge or a VLAN. `specific` is what its own interface
+/// (`Device.Bridge`, `Device.Vlan`) says; the members and the parent are read apart.
+pub fn link(path: &str, device: &Properties, specific: &Properties) -> Option<Link> {
+    let mut link = Link::new(
+        path,
+        &clean(text(device, "Interface").unwrap_or("")),
+        kind(device)?,
+    );
+    link.state = link_state(number(device, "State").unwrap_or(0));
+    link.mac = clean(text(specific, "HwAddress").unwrap_or(""));
+    link.vlan_id = number::<u32>(specific, "VlanId");
+    Some(link)
+}
+
+/// The interface, if it is one a bridge or a VLAN can be made of.
+pub fn candidate(path: &str, device: &Properties) -> Option<Candidate> {
+    let base = match number::<u32>(device, "DeviceType")? {
+        DEVICE_TYPE_ETHERNET => Base::Wired,
+        DEVICE_TYPE_BOND => Base::Bond,
+        DEVICE_TYPE_BRIDGE => Base::Bridge,
+        _ => return None,
+    };
+    let name = clean(text(device, "Interface").unwrap_or(""));
+    (!name.is_empty()).then(|| Candidate {
+        member: Member {
+            name,
+            path: path.to_owned(),
+        },
+        base,
+        taken: false,
+    })
+}
+
+/// Where the IP configuration of an interface is (`Ip4Config` or `Ip6Config`), or empty
+/// when it has none.
+pub fn ip_config_path(device: &Properties, property: &str) -> String {
+    let found = path(device, property);
+    if found == "/" { String::new() } else { found }
+}
+
+/// A saved bridge or VLAN profile, if it is one.
+pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
+    let connection = settings.get("connection")?;
+    let kind = match text(connection, "type")? {
+        "bridge" => Kind::Bridge,
+        "vlan" => Kind::Vlan,
+        _ => return None,
+    };
+    let interface = clean(text(connection, "interface-name")?);
+    if interface.is_empty() {
+        return None;
+    }
+    let vlan = settings.get("vlan");
+    Some(Profile {
+        kind,
+        path: path.to_owned(),
+        interface,
+        parent: vlan.and_then(|v| text(v, "parent")).map(clean),
+        vlan_id: vlan.and_then(|v| number(v, "id")),
+    })
+}
+
+/// A saved profile that makes an interface a member of a bridge, if it is one.
+pub fn member_profile(path: &str, settings: &Settings) -> Option<MemberProfile> {
+    let connection = settings.get("connection")?;
+    if text(connection, "slave-type") != Some("bridge") {
+        return None;
+    }
+    Some(MemberProfile {
+        path: path.to_owned(),
+        interface: text(connection, "interface-name").map(clean),
+        master: master(settings)?,
+    })
+}
+
+/// The `master` a profile makes its interface a member of, if it has one.
+pub fn master(settings: &Settings) -> Option<String> {
+    let connection = settings.get("connection")?;
+    text(connection, "master")
+        .filter(|m| !m.is_empty())
+        .map(clean)
+}
+
+#[cfg(test)]
+mod tests;

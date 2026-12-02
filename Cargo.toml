@@ -28,6 +28,7 @@ sysdeck-testutil = { path = "crates/sysdeck-testutil" }
 sysdeck-audio = { path = "crates/sysdeck-audio" }
 sysdeck-bluetooth = { path = "crates/sysdeck-bluetooth" }
 sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
+sysdeck-virtual = { path = "crates/sysdeck-virtual" }
 sysdeck-firewall = { path = "crates/sysdeck-firewall" }
 sysdeck-tasks = { path = "crates/sysdeck-tasks" }
 sysdeck-terminal = { path = "crates/sysdeck-terminal" }

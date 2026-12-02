@@ -6,6 +6,7 @@ pub mod dbus;
 pub mod eap;
 pub mod firewall;
 pub mod host;
+pub mod ip_state;
 pub mod limit;
 pub mod netconf;
 pub mod netfilter;
