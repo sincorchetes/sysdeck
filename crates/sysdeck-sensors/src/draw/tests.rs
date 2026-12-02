@@ -132,12 +132,18 @@ fn before_the_first_reading_and_with_nothing_to_read_the_panel_says_so() {
 }
 
 #[test]
-fn a_graph_shows_the_last_readings_from_the_lowest_and_a_flat_line_stays_low() {
-    let (data, max) = scaled(&[10.0, 20.0, 30.0, 40.0], 3);
+fn a_graph_starts_at_zero_and_a_flat_line_stays_where_it_is() {
+    let (data, max) = scaled(&[10.0, 20.0, 30.0, 40.0], 3, 40.0);
     assert_eq!((data.len(), max), (3, 1000));
-    assert_eq!((data[0], data[2]), (0, 1000));
-    assert!(scaled(&[5.0, 5.0, 5.0], 10).0.iter().all(|v| *v == 0));
-    assert!(scaled(&[], 10).0.is_empty());
+    assert_eq!((data[0], data[2]), (500, 1000));
+    let flat = scaled(&[35.0, 35.0, 35.0], 10, 100.0).0;
+    assert!(flat.iter().all(|v| *v == 350), "{flat:?}");
+    assert_eq!(
+        scaled(&[200.0], 10, 100.0).0,
+        [1000],
+        "past the ceiling it is the ceiling"
+    );
+    assert!(scaled(&[], 10, 100.0).0.is_empty());
 }
 
 #[test]
