@@ -168,6 +168,19 @@ impl NetworkManager {
                 self.join_enterprise(interface, target, *security, login)
                     .await,
             ),
+            Command::LoadSettings { profile } => self
+                .load_settings(profile)
+                .await
+                .map(|s| Reply::Behavior(Box::new(s))),
+            Command::SaveSettings {
+                interface,
+                profile,
+                settings,
+                reapply,
+            } => done(
+                self.save_settings(interface, profile, settings, *reapply)
+                    .await,
+            ),
             Command::Forget { profile } => done(self.forget(profile).await),
         }
     }
@@ -244,6 +257,7 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+mod behavior;
 mod command;
 mod connect;
 mod edit;
@@ -254,6 +268,8 @@ mod security;
 pub use command::{Command, Reply};
 pub use enterprise::Target;
 
+#[cfg(test)]
+mod behavior_tests;
 #[cfg(test)]
 mod connect_tests;
 #[cfg(test)]

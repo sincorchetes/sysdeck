@@ -13,4 +13,5 @@ pub mod secrets;
 pub mod usage;
 pub mod vpn_import;
 pub mod vpn_options;
+pub mod wifi_settings;
 pub mod wire;

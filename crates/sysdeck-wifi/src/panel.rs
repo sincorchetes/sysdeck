@@ -19,13 +19,14 @@ use crate::{
     model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
     prompt::Prompt,
-    prompt_draw,
+    prompt_draw, settings_draw,
 };
 
 #[cfg(test)]
 use crate::model::LinkState;
 
 mod actions;
+mod behavior;
 mod editing;
 mod keys;
 mod login;
@@ -61,6 +62,8 @@ pub struct WifiPanel {
     pub(crate) hidden: Option<HiddenForm>,
     /// The form where the login of an 802.1X network is typed.
     pub(crate) login: Option<LoginForm>,
+    /// How the saved network behaves, being edited.
+    behavior: behavior::Adjusting,
     /// The network whose settings were asked for, from the key press until the form closes.
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
@@ -93,6 +96,7 @@ impl WifiPanel {
             prompt: None,
             hidden: None,
             login: None,
+            behavior: behavior::Adjusting::default(),
             editing: None,
             editor: None,
             asking: VecDeque::new(),
@@ -185,6 +189,7 @@ impl PanelView for WifiPanel {
             || self.prompt.is_some()
             || self.hidden.is_some()
             || self.login.is_some()
+            || self.behavior.form.is_some()
             || self.forgetting.is_some()
             || self.editor.is_some()
     }
@@ -204,6 +209,10 @@ impl PanelView for WifiPanel {
         }
         if self.prompt.is_some() {
             self.answer_prompt(code);
+            return vec![];
+        }
+        if self.behavior.form.is_some() {
+            self.answer_behavior(code);
             return vec![];
         }
         if self.login.is_some() {
@@ -228,6 +237,7 @@ impl PanelView for WifiPanel {
             KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('a') => self.add_hidden(),
             KeyCode::Char('e') => self.edit(),
+            KeyCode::Char('o') => self.adjust(),
             KeyCode::Char('s') => self.scan(),
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('p') => self.toggle_radio(),
@@ -245,6 +255,7 @@ impl PanelView for WifiPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
+            Message::Behavior(result) => self.behavior_loaded(result),
             Message::Ask(question) => self.ask(question),
         }
     }
@@ -258,6 +269,9 @@ impl PanelView for WifiPanel {
         if let Some(prompt) = &self.prompt {
             prompt_draw::draw(prompt, frame, area);
         }
+        if let Some(form) = &self.behavior.form {
+            settings_draw::draw(form, frame, area);
+        }
         if let Some(form) = &self.login {
             login_draw::draw(form, frame, area);
         }
@@ -270,6 +284,8 @@ impl PanelView for WifiPanel {
     }
 }
 
+#[cfg(test)]
+mod behavior_tests;
 #[cfg(test)]
 mod connect_tests;
 #[cfg(test)]
