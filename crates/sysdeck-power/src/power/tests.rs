@@ -1,0 +1,157 @@
+use futures_util::StreamExt;
+use sysdeck_testutil::PrivateBus;
+use zbus::{message::Message, names::OwnedErrorName};
+
+use super::*;
+use crate::{
+    fake::{Fake, Machine},
+    model::Charge,
+};
+
+fn laptop() -> Machine {
+    Machine {
+        laptop: true,
+        on_battery: true,
+        ..Machine::default()
+    }
+}
+
+#[tokio::test]
+async fn a_desktop_has_the_profiles_and_no_battery() {
+    let fake = Fake::start(Machine::default()).await;
+    let snapshot = Power::new(fake.client().await).snapshot().await.unwrap();
+    let names: Vec<&str> = snapshot.profiles.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["power-saver", "balanced", "performance"]);
+    assert_eq!(snapshot.active, "balanced");
+    assert_eq!(snapshot.battery_aware, Some(true));
+    assert_eq!(snapshot.degraded, None);
+    assert_eq!(snapshot.holds.len(), 1);
+    assert_eq!(snapshot.holds[0].application, "org.game.Play");
+    let supply = snapshot.supply.unwrap();
+    assert!(!supply.laptop && !supply.on_battery && supply.batteries.is_empty());
+}
+
+#[tokio::test]
+async fn a_laptop_on_battery_says_what_is_left_and_what_it_draws() {
+    let fake = Fake::start(laptop()).await;
+    let supply = Power::new(fake.client().await)
+        .snapshot()
+        .await
+        .unwrap()
+        .supply
+        .unwrap();
+    assert!(supply.laptop && supply.on_battery);
+    assert_eq!(supply.batteries.len(), 1);
+    let battery = &supply.batteries[0];
+    assert_eq!(battery.percentage, 67);
+    assert_eq!(battery.charge, Charge::Discharging);
+    assert_eq!(
+        (battery.minutes, battery.milliwatts, battery.health),
+        (Some(130), Some(8200), Some(91))
+    );
+}
+
+#[tokio::test]
+async fn a_reason_for_holding_the_performance_back_is_told() {
+    let fake = Fake::start(Machine {
+        degraded: "high-operating-temperature",
+        ..Machine::default()
+    })
+    .await;
+    let snapshot = Power::new(fake.client().await).snapshot().await.unwrap();
+    assert_eq!(
+        snapshot.degraded.as_deref(),
+        Some("high-operating-temperature")
+    );
+}
+
+#[tokio::test]
+async fn a_profile_is_changed_through_the_daemon_and_the_next_reading_shows_it() {
+    let fake = Fake::start(Machine::default()).await;
+    let power = Power::new(fake.client().await);
+    power
+        .run(&Command::Set("performance".into()))
+        .await
+        .unwrap();
+    assert_eq!(*fake.calls.lock().unwrap(), ["Set performance"]);
+    assert_eq!(power.snapshot().await.unwrap().active, "performance");
+}
+
+#[tokio::test]
+async fn when_the_daemon_says_no_the_user_reads_why() {
+    let fake = Fake::start(Machine {
+        refuses: true,
+        ..Machine::default()
+    })
+    .await;
+    let reason = Power::new(fake.client().await)
+        .run(&Command::Set("performance".into()))
+        .await
+        .unwrap_err();
+    assert!(reason.contains("not allowed"), "{reason}");
+}
+
+#[tokio::test]
+async fn a_name_that_is_not_a_profile_is_never_sent() {
+    let fake = Fake::start(Machine::default()).await;
+    let power = Power::new(fake.client().await);
+    for bad in ["", "Performance", "a b", "../x"] {
+        assert!(
+            power.run(&Command::Set(bad.into())).await.is_err(),
+            "{bad:?}"
+        );
+    }
+    assert!(fake.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn without_the_daemon_the_user_is_told_it_is_not_running() {
+    let bus = PrivateBus::start();
+    let result = Power::new(bus.connect().await).snapshot().await;
+    assert_eq!(result.unwrap_err(), Failure::Unavailable);
+}
+
+#[tokio::test]
+async fn a_change_is_announced_to_whoever_listens() {
+    let fake = Fake::start(Machine::default()).await;
+    let power = Power::new(fake.client().await);
+    let mut changes = power.changes().await.unwrap();
+    power
+        .run(&Command::Set("performance".into()))
+        .await
+        .unwrap();
+    let news = tokio::time::timeout(std::time::Duration::from_secs(5), changes.next()).await;
+    assert!(news.is_ok(), "a signal came");
+}
+
+fn method_error(name: &str, message: Option<&str>) -> zbus::Error {
+    let reply = Message::method_call("/", "Anything").build(&()).unwrap();
+    zbus::Error::MethodError(
+        OwnedErrorName::try_from(name).unwrap(),
+        message.map(str::to_owned),
+        reply,
+    )
+}
+
+#[test]
+fn a_missing_service_is_told_in_both_of_the_ways_the_bus_has() {
+    let typed = zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown("x".into())));
+    assert_eq!(failure(&typed), Failure::Unavailable);
+    let plain = method_error("org.freedesktop.DBus.Error.NameHasNoOwner", None);
+    assert_eq!(failure(&plain), Failure::Unavailable);
+    assert!(
+        matches!(failure(&zbus::Error::Failure("odd".into())), Failure::Other(m) if m.contains("odd"))
+    );
+}
+
+#[test]
+fn the_reason_of_the_daemon_is_what_the_user_reads_or_else_the_name_of_the_error() {
+    assert_eq!(
+        describe(&method_error("org.x.Error.Denied", Some("Not allowed"))),
+        "Not allowed"
+    );
+    assert_eq!(
+        describe(&method_error("org.x.Error.Denied", None)),
+        "Denied"
+    );
+}

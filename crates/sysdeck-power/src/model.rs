@@ -1,0 +1,90 @@
+//! What the panel shows, in its own terms. Everything that comes from the bus is untrusted
+//! and is cleaned and bounded on the way in (see `parse`).
+
+/// Most profiles, holds and batteries taken from the bus.
+pub const MAX_PROFILES: usize = 8;
+pub const MAX_HOLDS: usize = 32;
+pub const MAX_BATTERIES: usize = 4;
+/// The longest text taken from the bus.
+pub const MAX_TEXT: usize = 120;
+
+/// A power profile the daemon offers. `name` is the daemon's own (`performance`,
+/// `balanced`, `power-saver`) and is what is sent back to choose it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    pub name: String,
+    pub driver: String,
+}
+
+/// A program that asked to keep a profile while it runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hold {
+    pub profile: String,
+    pub application: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Charge {
+    Charging,
+    Discharging,
+    Empty,
+    Full,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Battery {
+    pub model: String,
+    pub percentage: u8,
+    pub charge: Charge,
+    /// Minutes until it is empty (discharging) or full (charging), when UPower knows.
+    pub minutes: Option<u32>,
+    /// What it draws or takes, in milliwatts.
+    pub milliwatts: Option<u32>,
+    /// How much of its design capacity it still holds, in percent.
+    pub health: Option<u8>,
+}
+
+/// Where the power comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Supply {
+    pub on_battery: bool,
+    /// A laptop has a lid or a battery; a desktop has neither.
+    pub laptop: bool,
+    pub batteries: Vec<Battery>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub profiles: Vec<Profile>,
+    pub active: String,
+    /// Why the performance profile is being held back, if it is.
+    pub degraded: Option<String>,
+    pub holds: Vec<Hold>,
+    /// Whether the daemon goes to power saving by itself when the battery is low.
+    pub battery_aware: Option<bool>,
+    /// `None` when UPower is not there.
+    pub supply: Option<Supply>,
+}
+
+/// The order the profiles are shown in: the most power first.
+pub fn order(name: &str) -> usize {
+    match name {
+        "performance" => 0,
+        "balanced" => 1,
+        "power-saver" => 2,
+        _ => 3,
+    }
+}
+
+/// A text from the bus: control characters replaced, and bounded.
+pub fn clean(text: &str) -> String {
+    text.chars()
+        .take(MAX_TEXT)
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

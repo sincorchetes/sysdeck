@@ -1,0 +1,44 @@
+_version: 1
+title: Power
+help: " j/k: select · Enter/Space: use the profile · r: read again · h: back"
+keys_power: Power
+key_select: Select a profile
+key_use: Use the profile under the cursor
+key_click: Use the profile under the pointer
+key_refresh: Read everything again
+loading: Reading the power profiles...
+unavailable: "Power profiles are not available: power-profiles-daemon is not running."
+failed: "Power profiles could not be read: %{error}"
+failed_set: "The profile could not be changed: %{error}"
+busy: Something is still being done
+working: Working...
+no_upower: UPower is not running, so where the power comes from is not known
+source_title: Power source
+on_ac: AC power
+on_battery: Battery
+kind_laptop: laptop
+kind_desktop: desktop, no battery
+charging: charging
+discharging: discharging
+empty: empty
+full: full
+unknown_charge: state unknown
+left: "%{time} left"
+until_full: "%{time} until full"
+health: "health %{percent} %"
+hours_minutes: "%{hours} h %{minutes} min"
+only_minutes: "%{minutes} min"
+profiles_title: Profile
+profile_performance: Performance
+profile_balanced: Balanced
+profile_power_saver: Power saver
+what_performance: "Full speed: more heat, noise and power draw"
+what_balanced: "The usual: speed when it is needed"
+what_power_saver: "Less speed, less heat, more time on battery"
+degraded: "Performance is being held back: %{reason}"
+reason_lap: the machine is on a lap (it would be too hot)
+reason_hot: the machine is too hot
+holds_title: Held by programs
+hold: "%{application} keeps %{profile} (%{reason})"
+battery_aware_on: Goes to Power saver by itself when the battery is low
+battery_aware_off: Does not go to Power saver by itself when the battery is low
