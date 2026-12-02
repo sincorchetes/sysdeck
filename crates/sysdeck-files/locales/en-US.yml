@@ -1,0 +1,37 @@
+_version: 1
+title: Files
+help: " j/k: select · Enter: open folder · Backspace: up · g: go to · /: filter · .: hidden · s: sort · h: back"
+keys_files: Files
+key_select: Move the cursor
+key_page: Move a page
+key_ends: Go to the first or the last entry
+key_enter: Go into the folder under the cursor
+key_up: Go up to the folder above
+key_goto: Go to a path (~ is your home)
+key_home: Go to your home folder
+key_filter: Show only the entries with some text in their name
+key_clear: Clear the filter
+key_hidden: Show or hide the files that start with a dot
+key_sort: Change the order (name, size, newest first)
+key_reload: Read the folder again
+busy: Too many requests at once; wait a moment.
+loading: Reading the folder...
+failed: "The folder could not be read: %{error}"
+empty: Empty
+at_the_root: "This is the root: there is nothing above."
+sort_name: name
+sort_size: size
+sort_modified: newest
+header_sort: "order: %{by}"
+header_hidden: hidden shown
+header_filter: "filter: %{text}"
+preview_failed: "It could not be read: %{error}"
+preview_more: "…"
+preview_binary: "A file that is not text (%{size})"
+preview_special: A socket, a pipe or a device, which is never opened here
+preview_broken: A link that leads nowhere
+truncated: "Only the first %{count} are shown"
+goto_title: Go to
+goto_question: "Path (~ is your home, a relative one is from this folder):"
+filter_title: Filter
+filter_question: "Show only the entries whose name has:"

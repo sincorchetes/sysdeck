@@ -22,6 +22,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_firewall::panel(),
         #[cfg(feature = "tasks")]
         sysdeck_tasks::panel(),
+        #[cfg(feature = "files")]
+        sysdeck_files::panel(),
         #[cfg(feature = "terminal")]
         sysdeck_terminal::panel(),
     ])
@@ -58,6 +60,7 @@ mod tests {
         feature = "audio",
         feature = "firewall",
         feature = "tasks",
+        feature = "files",
         feature = "terminal"
     ))]
     #[test]
@@ -75,6 +78,7 @@ mod tests {
                 "Audio",
                 "Firewall",
                 "Tasks",
+                "Files",
                 "Terminal"
             ]
         );
@@ -90,6 +94,7 @@ mod tests {
         feature = "audio",
         feature = "firewall",
         feature = "tasks",
+        feature = "files",
         feature = "terminal"
     )))]
     #[test]

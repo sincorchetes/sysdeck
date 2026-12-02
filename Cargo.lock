@@ -1944,6 +1944,7 @@ dependencies = [
  "sysdeck-auth",
  "sysdeck-bluetooth",
  "sysdeck-ethernet",
+ "sysdeck-files",
  "sysdeck-firewall",
  "sysdeck-mobile",
  "sysdeck-panel",
@@ -2032,6 +2033,20 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-files"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
