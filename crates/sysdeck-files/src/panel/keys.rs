@@ -28,6 +28,9 @@ pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
             Shortcut::new(".", t!("key_hidden")),
             Shortcut::new("s", t!("key_sort")),
             Shortcut::new("r", t!("key_reload")),
+            Shortcut::new("Click", t!("key_click")),
+            Shortcut::new("2\u{d7}Click", t!("key_double_click")),
+            Shortcut::new("Wheel", t!("key_wheel")),
         ],
     )]
 }

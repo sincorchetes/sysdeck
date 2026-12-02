@@ -13,7 +13,7 @@ use sysdeck_panel::{Load, human_bytes, palette};
 
 use crate::{
     model::{Entry, Kind, Listing, Preview, Sort, Target, age_text, mode_text},
-    panel::FilesPanel,
+    panel::{Areas, FilesPanel},
 };
 
 /// The width of the columns, in percent of the area: the folder above, this one, the preview.
@@ -30,6 +30,7 @@ pub fn draw(panel: &mut FilesPanel, frame: &mut Frame, area: Rect) {
     .areas(area);
     frame.render_widget(Paragraph::new(header(panel)), head);
     let [above, here, there] = Layout::horizontal(COLUMNS.map(Constraint::Percentage)).areas(body);
+    panel.areas = Areas { above, here, there };
     let rows = usize::from(here.height);
     frame.render_widget(Paragraph::new(above_lines(panel, rows)), above);
     panel.scroll.reveal(panel.cursor(), rows);
@@ -61,23 +62,11 @@ fn header(panel: &FilesPanel) -> Line<'static> {
 
 /// The folder above: what is in it, with the one this folder is in marked.
 fn above_lines(panel: &FilesPanel, rows: usize) -> Vec<Line<'static>> {
-    let Some(listing) = &panel.above else {
-        return vec![];
-    };
     let name = panel
         .folder
         .file_name()
         .map(|n| n.to_string_lossy().into_owned());
-    let shown: Vec<&Entry> = listing
-        .entries
-        .iter()
-        .filter(|e| panel.show_hidden || !e.hidden())
-        .collect();
-    let here = shown
-        .iter()
-        .position(|e| Some(&e.name) == name.as_ref())
-        .unwrap_or(0);
-    let skip = here.saturating_sub(rows / 2);
+    let (skip, shown) = panel.above_view(rows);
     shown
         .into_iter()
         .skip(skip)
