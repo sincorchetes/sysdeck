@@ -5,6 +5,7 @@ pub mod config;
 pub mod daemon;
 pub mod dbus;
 pub mod eap;
+pub mod fan;
 pub mod firewall;
 pub mod gsm_profile;
 pub mod host;

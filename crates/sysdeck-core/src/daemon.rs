@@ -82,6 +82,37 @@ pub async fn apply_power_profile(
         .await
 }
 
+// Same as above: the literals must match `wire::{FANS_NAME, FANS_PATH, FANS_INTERFACE}`.
+#[zbus::proxy(
+    interface = "org.sysdeck.Fans1",
+    default_service = "org.sysdeck.Fans1",
+    default_path = "/org/sysdeck/Fans1"
+)]
+trait Fans {
+    fn set_speed(&self, fan: &str, percent: u32, interactive: bool) -> zbus::Result<()>;
+    fn release(&self, fan: &str) -> zbus::Result<()>;
+}
+
+/// Asks the fan service to hold the fan called `fan` at `percent` for a while (it must be asked
+/// again before the lease ends, or the chip takes the fan back). `interactive` lets the
+/// service ask the user to authenticate.
+pub async fn set_fan_speed(
+    conn: &Connection,
+    fan: &str,
+    percent: u8,
+    interactive: bool,
+) -> zbus::Result<()> {
+    FansProxy::new(conn)
+        .await?
+        .set_speed(fan, u32::from(percent), interactive)
+        .await
+}
+
+/// Gives the fan back to the chip at once.
+pub async fn release_fan(conn: &Connection, fan: &str) -> zbus::Result<()> {
+    FansProxy::new(conn).await?.release(fan).await
+}
+
 /// Asks the priority service to give the process `pid` that started at `start_ticks` the
 /// niceness `nice`, if it still is that process. `interactive` lets the service ask the
 /// user to authenticate.

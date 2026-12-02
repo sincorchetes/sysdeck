@@ -32,6 +32,29 @@ let
   powerBusName = "org.sysdeck.Power1";
   powerUser = "sysdeck-power";
 
+  # The service that holds a fan at a speed, for a while at a time. A user of its own and NO
+  # capability: a udev rule gives its group write access to the `pwmN` files of the fans.
+  fans = cfg.fans;
+  fansDaemon = lib.getExe' cfg.package "sysdeck-fand";
+  fansBusName = "org.sysdeck.Fans1";
+  fansUser = "sysdeck-fan";
+
+  # The files of a fan (the same as `sysdeck_core::fan::sysfs`: `pwmN` and `pwmN_enable`, N up
+  # to 16). Nothing else of a chip is given.
+  fanFiles = [
+    "/sys/class/hwmon/hwmon*/pwm[0-9]"
+    "/sys/class/hwmon/hwmon*/pwm[0-9][0-9]"
+    "/sys/class/hwmon/hwmon*/pwm[0-9]_enable"
+    "/sys/class/hwmon/hwmon*/pwm[0-9][0-9]_enable"
+  ];
+  fanPermissions = pkgs.writeShellScript "sysdeck-fan-permissions" ''
+    for file in ${lib.concatStringsSep " " fanFiles}; do
+      [ -e "$file" ] || continue
+      ${pkgs.coreutils}/bin/chgrp ${fansUser} "$file"
+      ${pkgs.coreutils}/bin/chmod g+w "$file"
+    done
+  '';
+
   # The files a profile sets (the same list as `sysdeck_core::power_profile::sysfs`). They are
   # root's by default; the rule below makes them writable by the group of the service.
   powerFiles = [
@@ -134,6 +157,13 @@ in
       (sysdeck-powerd). It has no capability: a udev rule lets its own user write the few
       files a profile sets, and each change asks an administrator for the password
     '';
+
+    fans.enable = lib.mkEnableOption ''
+      the sysdeck service that holds a fan at a speed, for a while at a time
+      (sysdeck-fand). It has no capability: a udev rule lets its own user write the pwm files
+      of the fans, a hold ends by itself after 90 seconds, nothing is held while the machine
+      is hot, and each hold asks an administrator for the password
+    '';
   };
 
   options.programs.sysdeck = {
@@ -152,7 +182,7 @@ in
       environment.systemPackages = [ tui.package ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
@@ -311,6 +341,58 @@ in
             "-/sys/devices/system/cpu"
             "-/sys/class/platform-profile"
             "-/sys/firmware/acpi"
+          ];
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+        };
+      };
+    })
+
+    (lib.mkIf fans.enable {
+      users.users.${fansUser} = {
+        isSystemUser = true;
+        group = fansUser;
+        description = "sysdeck service that controls fans";
+      };
+      users.groups.${fansUser} = { };
+
+      # Gives the group of the service write access to the files of `fanFiles`, when the
+      # chips appear (and again when they change).
+      services.udev.extraRules = ''
+        ACTION=="add|change", SUBSYSTEM=="hwmon", RUN+="${fanPermissions}"
+      '';
+
+      services.dbus.packages = [
+        (dbusFilesOf {
+          name = "sysdeck-fand";
+          bus = fansBusName;
+          serviceUser = fansUser;
+          exec = fansDaemon;
+          unit = "sysdeck-fand";
+        })
+      ];
+
+      systemd.services.sysdeck-fand = {
+        description = "sysdeck service that controls fans";
+        serviceConfig = sandbox // {
+          Type = "dbus";
+          BusName = fansBusName;
+          ExecStart = fansDaemon;
+          # However the service ends (stopped, crashed, killed), every fan it took goes back to
+          # what its chip was doing, so a fan is never left at a speed chosen by hand.
+          ExecStopPost = "${fansDaemon} --restore";
+          Restart = "on-failure";
+          User = fansUser;
+          # Where it writes down what each chip did before, to give it back even after a restart.
+          RuntimeDirectory = "sysdeck-fan";
+          RuntimeDirectoryMode = "0700";
+
+          # No capability at all: the files are the group's, by the udev rule above. The
+          # sandbox makes /sys read-only, so only the places of those files are opened again.
+          CapabilityBoundingSet = [ "" ];
+          ProtectKernelTunables = false;
+          ReadWritePaths = [
+            "-/sys/class/hwmon"
+            "-/sys/devices"
           ];
           RestrictAddressFamilies = [ "AF_UNIX" ];
         };

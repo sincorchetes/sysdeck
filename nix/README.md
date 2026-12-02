@@ -12,6 +12,8 @@ services). `module.nix` has four independent options:
   niceness of the processes of other users, or lowers it (see below). Off by default.
 - `services.sysdeckd.power.enable`: runs `sysdeck-powerd`, which applies a power profile to
   the CPU and the platform with **no capability** (see below). Off by default.
+- `services.sysdeckd.fans.enable`: runs `sysdeck-fand`, which holds a fan at a speed, for a
+  while at a time, with **no capability** (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
 
 They are separate on purpose: the dashboard works without the service (it only
@@ -99,6 +101,28 @@ offer is never written. A laptop on its battery is refused `full-performance`, a
 boost from `performance`. If the udev rule did not run (the processors were set up before
 the rule existed), `udevadm trigger --subsystem-match=cpu --action=add` runs it again; the
 error the service gives says which files could not be written.
+
+With `services.sysdeckd.fans.enable`:
+
+- The `sysdeck-fan` system user and group.
+- A **udev rule** (`SUBSYSTEM=="hwmon"`, on `add` and `change`) that runs a small script as root,
+  as udev does for any rule: it gives the group `sysdeck-fan` write access to the `pwmN` and
+  `pwmN_enable` files of the fans (N up to 16) and to nothing else of a chip.
+- The D-Bus policy and activation file for `org.sysdeck.Fans1`.
+- `sysdeck-fand.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-fan` with **no
+  capability at all**, no network, and `/sys` opened for writing only under `class/hwmon` and
+  `devices`. `ExecStopPost` runs `sysdeck-fand --restore`, so however the service ends (stopped,
+  crashed, killed) every fan it took goes back to what its chip was doing; what the chip did
+  before is kept in `/run/sysdeck-fan`, which lasts as long as the machine is up.
+- The polkit action `org.sysdeck.fans.control`, `auth_admin_keep`. Every request, refused ones
+  too, is written to the journal: `journalctl -u sysdeck-fand`.
+
+What the service allows is narrow on purpose. A speed is a whole percent from 25 to 100 (a fan
+is never asked to stop). A hold is a **lease** of 90 seconds: it ends by itself unless it is
+asked for again, so a panel that is closed or has crashed leaves the fans back under the chip's
+control. Nothing is held when any sensor of the machine reads 85 degrees or more, and the fans
+that were held are given back at once. Giving a fan back needs no password and always works. A
+fan is named by its chip and place (`nct6775:nct6775.656:1`), never by a path.
 
 **Who may do what is polkit's to decide.** The D-Bus policy lets every local user
 reach the service, and each method asks polkit first. Reading the firewall rules needs

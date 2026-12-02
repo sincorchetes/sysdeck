@@ -75,4 +75,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
   </action>
+
+  <!-- Holding a fan at a speed can overheat the machine if it is forgotten, so an
+       administrator is asked (and the authorization kept for a while, because the panel asks
+       again every few seconds to keep the fan: a hold ends by itself after 90 seconds). The
+       owner is the service that does it, which has a user of its own. -->
+  <action id="org.sysdeck.fans.control">
+    <description>Hold a fan at a speed</description>
+    <message>Authentication is required to control the fans of the machine</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-fan</annotate>
+  </action>
 </policyconfig>
