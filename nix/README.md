@@ -10,6 +10,8 @@ services). `module.nix` has four independent options:
   the processes of other users (see below). Off by default.
 - `services.sysdeckd.priority.enable`: runs `sysdeck-priorityd`, which changes the
   niceness of the processes of other users, or lowers it (see below). Off by default.
+- `services.sysdeckd.power.enable`: runs `sysdeck-powerd`, which applies a power profile to
+  the CPU and the platform with **no capability** (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
 
 They are separate on purpose: the dashboard works without the service (it only
@@ -71,6 +73,32 @@ With `services.sysdeckd.priority.enable`:
 - The polkit action `org.sysdeck.processes.set-priority`, `auth_admin` (the password
   is asked **every time**). Every request, refused ones too, is written to the
   journal: `journalctl -u sysdeck-priorityd`.
+
+With `services.sysdeckd.power.enable`:
+
+- The `sysdeck-power` system user and group.
+- **udev rules** (`SUBSYSTEM=="cpu"` and `"platform-profile"`, on `add` and `change`) that run
+  a small script as root, as udev does for any rule: it gives the group `sysdeck-power`
+  write access (`chgrp` and `chmod g+w`) to the files a profile sets and to nothing else:
+  the governor and the energy preference of each processor, boost (`cpufreq/boost` or
+  `intel_pstate/no_turbo`) and the platform profile. The list is the one of
+  `sysdeck_core::power_profile::sysfs`, and the service writes exactly those.
+- The D-Bus policy and activation file for `org.sysdeck.Power1`.
+- `sysdeck-powerd.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-power` with
+  **no capability at all** (`CapabilityBoundingSet=` empty), no network, and the same
+  sandbox as the others except that `/sys` is opened for writing in the places of those
+  files (`ProtectKernelTunables=false` and a short `ReadWritePaths`).
+- The polkit action `org.sysdeck.power.apply`, `auth_admin_keep` (the authorization is kept
+  for a few minutes; it can be undone by applying another profile). Every request,
+  refused ones too, is written to the journal: `journalctl -u sysdeck-powerd`.
+
+The service takes **no path and no value** from its caller, only the name of a profile
+(`full-performance`, `performance`, `balanced`, `power-save`). What each one writes is
+worked out from what the kernel offers on that machine, and a value the kernel does not
+offer is never written. A laptop on its battery is refused `full-performance`, and gets no
+boost from `performance`. If the udev rule did not run (the processors were set up before
+the rule existed), `udevadm trigger --subsystem-match=cpu --action=add` runs it again; the
+error the service gives says which files could not be written.
 
 **Who may do what is polkit's to decide.** The D-Bus policy lets every local user
 reach the service, and each method asks polkit first. Reading the firewall rules needs
