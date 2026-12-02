@@ -42,7 +42,7 @@ pub enum Command {
     Disconnect { active: String },
     /// Deletes a saved VPN, with its keys and passwords.
     Delete { profile: String },
-    /// Makes a VPN out of the file at this path (a WireGuard `.conf`). The job answers with
+    /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
     /// [`crate::job::Message::Imported`].
     Import { path: String },
     /// Reads the IP settings of a profile, to edit them. The job answers with

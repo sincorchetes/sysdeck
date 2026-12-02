@@ -46,6 +46,7 @@ pub fn explain(error: &ImportError) -> String {
         ImportError::Missing(what) => t!("import_missing", what = clean(what)),
         ImportError::Bad(line, what) => t!("import_bad", line = line, what = word(what)),
         ImportError::Forbidden(name) => t!("import_forbidden", name = clean(name)),
+        ImportError::Unsupported(what) => t!("import_unsupported", what = clean(what)),
         ImportError::TooMany(what) => t!("import_too_many", what = clean(what)),
         ImportError::Invalid => t!("import_invalid"),
     }
@@ -61,6 +62,8 @@ fn word(token: &str) -> String {
         "port" => t!("import_word_port"),
         "number" => t!("import_word_number"),
         "endpoint" => t!("import_word_endpoint"),
+        "path" => t!("import_word_path"),
+        "value" => t!("import_word_value"),
         "section" => t!("import_word_section"),
         "line" => t!("import_word_line"),
         "before a section" => t!("import_word_before_a_section"),
