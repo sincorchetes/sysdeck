@@ -2113,6 +2113,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-powerd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-priorityd"
 version = "0.1.0"
 dependencies = [

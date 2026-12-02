@@ -1,7 +1,7 @@
 { lib, rustPlatform }:
 
 rustPlatform.buildRustPackage {
-  # One package, four programs: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd` and `sysdeck-priorityd` (the services).
+  # One package, five programs: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd` and `sysdeck-powerd` (the services).
   pname = "sysdeck";
   version = "0.1.0";
 
@@ -17,7 +17,7 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../Cargo.lock;
 
-  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" ];
+  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" ];
 
   # rustables generates its netlink bindings with bindgen at build time.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];

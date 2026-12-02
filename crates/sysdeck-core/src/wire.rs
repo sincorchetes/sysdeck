@@ -29,6 +29,13 @@ pub const PRIORITY_PATH: &str = "/org/sysdeck/Priority1";
 pub const PRIORITY_INTERFACE: &str = "org.sysdeck.Priority1";
 pub const PRIORITY_USER: &str = "sysdeck-priority";
 
+/// The service that applies a power profile to the CPU and the platform. It has a user of its
+/// own and no capability: udev lets that user write the few files a profile sets.
+pub const POWER_NAME: &str = "org.sysdeck.Power1";
+pub const POWER_PATH: &str = "/org/sysdeck/Power1";
+pub const POWER_INTERFACE: &str = "org.sysdeck.Power1";
+pub const POWER_USER: &str = "sysdeck-power";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -44,6 +51,7 @@ pub const ACTION_PROCESSES_SIGNAL: &str = "org.sysdeck.processes.signal";
 
 /// Polkit action that guards `Priority1.SetNice`. It always asks for the password.
 pub const ACTION_PROCESSES_SET_PRIORITY: &str = "org.sysdeck.processes.set-priority";
+pub const ACTION_POWER_APPLY: &str = "org.sysdeck.power.apply";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

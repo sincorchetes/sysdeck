@@ -31,6 +31,7 @@ sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
 sysdeck-files = { path = "crates/sysdeck-files" }
 sysdeck-settings = { path = "crates/sysdeck-settings" }
 sysdeck-power = { path = "crates/sysdeck-power" }
+sysdeck-powerd = { path = "crates/sysdeck-powerd" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }

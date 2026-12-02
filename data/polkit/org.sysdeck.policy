@@ -60,4 +60,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-priority</annotate>
   </action>
+
+  <!-- Applying a power profile changes the speed of the CPU and the fans policy of the
+       machine, and can be undone by applying another, so an administrator is asked and the
+       authorization is kept for a while. The owner is the service that does it, which has
+       a user of its own. -->
+  <action id="org.sysdeck.power.apply">
+    <description>Apply a power profile</description>
+    <message>Authentication is required to change the power profile of the machine</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
+  </action>
 </policyconfig>
