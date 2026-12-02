@@ -38,3 +38,52 @@ goto_title: Go to
 goto_question: "Path (~ is your home, a relative one is from this folder):"
 filter_title: Filter
 filter_question: "Show only the entries whose name has:"
+keys_operations: Operations
+key_mark: Mark or unmark the entry and go down
+key_mark_all: Mark every entry that is shown
+key_unmark: Clear the marks
+key_copy: Copy the marked entries, or the one under the cursor
+key_cut: Cut them, to move them
+key_paste: Paste here (a name that is taken gets a number, nothing is replaced)
+key_new: Make a file, or a folder if the name ends with /
+key_rename: Rename the entry under the cursor
+key_trash: Send to the trash (asks first)
+key_delete: Delete for good (asks to type a word)
+header_marked: "%{count} marked"
+header_copy: "copying %{count}"
+header_cut: "moving %{count}"
+new_title: New
+new_question: Name (end it with / to make a folder)
+rename_title: Rename
+rename_question: "New name for %{name}"
+trash_title: Trash
+trash_one: "Send %{name} to the trash?"
+trash_many: "Send %{count} entries to the trash?"
+confirm_hint: "y: yes    any other key: no"
+delete_title: Delete for good
+delete_one: "Delete %{name} for good? It cannot be undone. Type %{word} to confirm."
+delete_many: "Delete %{count} entries for good? It cannot be undone. Type %{word} to confirm."
+confirm_word: "yes"
+not_confirmed: Nothing was deleted
+nothing_here: There is nothing here to work on
+nothing_to_paste: Nothing was copied or cut
+too_many: Too many entries at once
+inexact: A name that cannot be shown exactly cannot be worked on
+operating: Something is being done still
+working: Working...
+name_taken: "%{name} is already here"
+name_empty: A name is needed
+name_reserved: That name means a place, not a file
+name_not_one_step: A name cannot have a slash in it
+name_control: A name cannot have control characters
+name_too_long: That name is too long
+refused: "Not done: %{error}"
+some_failed: "%{failed} could not be done: %{why}"
+yanked_copy: "%{count} ready to copy; go to a folder and press p"
+yanked_cut: "%{count} ready to move; go to a folder and press p"
+done_create: Made
+done_rename: Renamed
+done_copy: "%{count} copied"
+done_move: "%{count} moved"
+done_trash: "%{count} sent to the trash"
+done_remove: "%{count} deleted"

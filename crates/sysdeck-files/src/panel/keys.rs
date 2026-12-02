@@ -13,26 +13,43 @@ use crate::model::start_folder;
 const PAGE: isize = 10;
 
 pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
-    vec![ShortcutGroup::new(
-        t!("keys_files"),
-        vec![
-            Shortcut::new("j/k", t!("key_select")),
-            Shortcut::new("PgUp/PgDn", t!("key_page")),
-            Shortcut::new("Home/End", t!("key_ends")),
-            Shortcut::new("Enter/l/\u{2192}", t!("key_enter")),
-            Shortcut::new("Backspace/-", t!("key_up")),
-            Shortcut::new("g", t!("key_goto")),
-            Shortcut::new("~", t!("key_home")),
-            Shortcut::new("/", t!("key_filter")),
-            Shortcut::new("f", t!("key_clear")),
-            Shortcut::new(".", t!("key_hidden")),
-            Shortcut::new("s", t!("key_sort")),
-            Shortcut::new("r", t!("key_reload")),
-            Shortcut::new("Click", t!("key_click")),
-            Shortcut::new("2\u{d7}Click", t!("key_double_click")),
-            Shortcut::new("Wheel", t!("key_wheel")),
-        ],
-    )]
+    vec![
+        ShortcutGroup::new(
+            t!("keys_files"),
+            vec![
+                Shortcut::new("j/k", t!("key_select")),
+                Shortcut::new("PgUp/PgDn", t!("key_page")),
+                Shortcut::new("Home/End", t!("key_ends")),
+                Shortcut::new("Enter/l/\u{2192}", t!("key_enter")),
+                Shortcut::new("Backspace/-", t!("key_up")),
+                Shortcut::new("g", t!("key_goto")),
+                Shortcut::new("~", t!("key_home")),
+                Shortcut::new("/", t!("key_filter")),
+                Shortcut::new("f", t!("key_clear")),
+                Shortcut::new(".", t!("key_hidden")),
+                Shortcut::new("s", t!("key_sort")),
+                Shortcut::new("r", t!("key_reload")),
+                Shortcut::new("Click", t!("key_click")),
+                Shortcut::new("2\u{d7}Click", t!("key_double_click")),
+                Shortcut::new("Wheel", t!("key_wheel")),
+            ],
+        ),
+        ShortcutGroup::new(
+            t!("keys_operations"),
+            vec![
+                Shortcut::new("Space", t!("key_mark")),
+                Shortcut::new("*", t!("key_mark_all")),
+                Shortcut::new("u", t!("key_unmark")),
+                Shortcut::new("y", t!("key_copy")),
+                Shortcut::new("x", t!("key_cut")),
+                Shortcut::new("p", t!("key_paste")),
+                Shortcut::new("a", t!("key_new")),
+                Shortcut::new("R", t!("key_rename")),
+                Shortcut::new("d", t!("key_trash")),
+                Shortcut::new("D", t!("key_delete")),
+            ],
+        ),
+    ]
 }
 
 impl FilesPanel {
@@ -57,6 +74,23 @@ impl FilesPanel {
                 self.preview_current();
             }
             KeyCode::Char('r') => self.reload(),
+            code => self.operate(code),
+        }
+    }
+
+    /// The keys that act on files.
+    fn operate(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Char(' ') => self.toggle_mark(),
+            KeyCode::Char('*') => self.mark_all(),
+            KeyCode::Char('u') => self.clear_marks(),
+            KeyCode::Char('y') => self.yank(false),
+            KeyCode::Char('x') => self.yank(true),
+            KeyCode::Char('p') => self.paste(),
+            KeyCode::Char('a') => self.ask_new(),
+            KeyCode::Char('R') => self.ask_rename(),
+            KeyCode::Char('d') => self.ask_trash(),
+            KeyCode::Char('D') => self.ask_delete(),
             _ => {}
         }
     }
@@ -64,8 +98,8 @@ impl FilesPanel {
     /// Opens the box where a path or a filter is typed.
     fn ask(&mut self, what: Typing) {
         let (title, question) = match what {
-            Typing::Path => (t!("goto_title"), t!("goto_question")),
             Typing::Filter => (t!("filter_title"), t!("filter_question")),
+            _ => (t!("goto_title"), t!("goto_question")),
         };
         self.typing = Some((what, LineForm::new(title, question)));
     }
@@ -79,12 +113,16 @@ impl FilesPanel {
         let outcome = form.handle_key(code);
         if matches!(outcome, sysdeck_panel::LineOutcome::Cancelled) {
             self.typing = None;
+            self.drop_waiting();
         }
         if let Some(text) = typed(outcome) {
             self.typing = None;
             match what {
                 Typing::Filter => self.filter_by(text),
                 Typing::Path => self.go_to(&text),
+                Typing::Create => self.created(&text),
+                Typing::Rename => self.renamed(&text),
+                Typing::Delete => self.deleted(&text),
             }
         }
     }

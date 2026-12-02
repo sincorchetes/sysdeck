@@ -2,6 +2,7 @@ use std::{io, sync::Arc};
 
 use crossterm::event::KeyCode;
 use ratatui::{Terminal, backend::TestBackend};
+use sysdeck_panel::PanelView;
 
 use super::*;
 use crate::{
@@ -11,7 +12,7 @@ use crate::{
 
 fn screen(panel: &mut FilesPanel, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-    terminal.draw(|f| draw(panel, f, f.area())).unwrap();
+    terminal.draw(|f| panel.draw(f, f.area())).unwrap();
     let buffer = terminal.backend().buffer();
     (0..height)
         .map(|y| {
@@ -161,4 +162,38 @@ fn control_characters_never_reach_the_screen() {
 fn a_long_name_is_cut_with_an_ellipsis_and_a_short_one_is_padded() {
     assert_eq!(fit("abc", 5), "abc  ");
     assert_eq!(fit("abcdefgh", 5), "abc\u{2026} ");
+}
+
+#[test]
+fn marked_entries_start_with_a_star_and_the_header_counts_them_and_what_waits_to_be_pasted() {
+    let (mut panel, disk) = home();
+    press(
+        &mut panel,
+        &disk,
+        &[KeyCode::Char(' '), KeyCode::Char('y'), KeyCode::Char(' ')],
+    );
+    let text = screen(&mut panel, 120, 10);
+    let header = text.lines().next().unwrap();
+    assert!(
+        header.contains("1 marked") && header.contains("copying 1"),
+        "{header}"
+    );
+    assert!(text.contains("*bob/"), "{text}");
+    assert!(text.contains(" ana/"));
+}
+
+#[test]
+fn what_went_well_is_told_in_the_line_below_and_what_waits_for_a_yes_is_in_a_box() {
+    let (mut panel, disk) = home();
+    press(&mut panel, &disk, &[KeyCode::Char('y')]);
+    let last = screen(&mut panel, 120, 10)
+        .lines()
+        .last()
+        .unwrap()
+        .to_owned();
+    assert!(last.contains("ready to copy"), "{last}");
+    press(&mut panel, &disk, &[KeyCode::Char('d')]);
+    let text = screen(&mut panel, 120, 10);
+    assert!(text.contains("Send ana to the trash?"), "{text}");
+    assert!(text.contains("any other key: no"));
 }
