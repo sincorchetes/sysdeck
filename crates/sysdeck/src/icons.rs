@@ -25,6 +25,7 @@ pub fn letter(id: &str) -> &'static str {
         "tasks" => "T",
         "power" => "O",
         "sensors" => "H",
+        "services" => "U",
         "files" => "D",
         "terminal" => ">",
         "settings" => "S",
