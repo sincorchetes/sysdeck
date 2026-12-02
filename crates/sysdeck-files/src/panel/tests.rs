@@ -64,6 +64,9 @@ fn ready<T>(future: futures_util::future::BoxFuture<'_, T>) -> T {
 fn respond(panel: &FilesPanel, disk: &dyn Filesystem, command: Command) -> Vec<Message> {
     match command {
         Command::Devices => vec![Message::Devices(ready(panel.courier.devices()))],
+        Command::Email { mail, files } => {
+            vec![Message::Emailed(ready(panel.courier.email(mail, files)))]
+        }
         Command::Send {
             peer,
             files,

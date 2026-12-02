@@ -25,6 +25,10 @@ const HEIGHT: u16 = 14;
 const BAR: usize = 30;
 
 pub(crate) fn send(dialog: &Dialog, frame: &mut Frame, area: Rect) {
+    if let Stage::Mail(form) = &dialog.stage {
+        form.draw(frame, area);
+        return;
+    }
     let width = WIDTH.min(area.width);
     let height = HEIGHT.min(area.height);
     let rect = Rect {
@@ -48,10 +52,16 @@ fn lines(dialog: &Dialog, rows: usize) -> Vec<Line<'static>> {
     };
     let mut lines = vec![plain(&what), Line::raw("")];
     let hint = match &dialog.stage {
-        Stage::Way => {
-            lines.push(choice(&t!("send_way_bluetooth"), true));
+        Stage::Way(cursor) => {
+            lines.push(choice(&t!("send_way_bluetooth"), *cursor == 0));
+            lines.push(choice(&t!("send_way_email"), *cursor == 1));
             "send_choose_hint"
         }
+        Stage::Composing => {
+            lines.push(muted(&t!("mail_opening")));
+            "send_wait_hint"
+        }
+        Stage::Mail(_) => "send_wait_hint",
         Stage::Devices { list, cursor } => {
             lines.extend(devices(list, *cursor, rows));
             "send_choose_hint"

@@ -8,7 +8,10 @@ use futures_util::future::BoxFuture;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo};
 
-use super::{Cancel, Courier, MAX_FILES, Peer, Step, Trouble, bluetooth, obex, valid_address};
+use super::{
+    Cancel, Courier, MAX_ADDRESSES, MAX_BODY, MAX_FILES, MAX_SUBJECT, Mail, Peer, Step, Trouble,
+    bluetooth, email, obex, valid_address, valid_email,
+};
 
 #[derive(Default)]
 pub struct Bus {
@@ -55,15 +58,27 @@ impl Courier for Bus {
             obex::send(session, &peer, &files, &steps, &cancel, &patience).await
         })
     }
+
+    fn email(&self, mail: Mail, files: Vec<PathBuf>) -> BoxFuture<'_, Result<(), Trouble>> {
+        Box::pin(async move {
+            check_files(&files)?;
+            check_mail(&mail)?;
+            let session = self.session().await?;
+            email::compose(email::TO_ANSWER, session, &mail, &files).await
+        })
+    }
 }
 
 /// What is asked is checked again here, whatever the panel did: the address is what is
 /// handed to BlueZ, and every file must be a regular file with a full path.
 fn check(peer: &Peer, files: &[PathBuf]) -> Result<(), Trouble> {
-    let invalid = |reason: &str| Trouble::Other(reason.to_owned());
     if !valid_address(&peer.address) {
         return Err(invalid("the address of the device is not valid"));
     }
+    check_files(files)
+}
+
+fn check_files(files: &[PathBuf]) -> Result<(), Trouble> {
     if files.is_empty() || files.len() > MAX_FILES {
         return Err(invalid("there are too many files, or none"));
     }
@@ -76,14 +91,37 @@ fn check(peer: &Peer, files: &[PathBuf]) -> Result<(), Trouble> {
     Ok(())
 }
 
-/// Sorts a failure of D-Bus into what the user can do about it. `obex` says which of the two
-/// services was being talked to.
-pub(super) fn trouble(error: &zbus::Error, obex: bool) -> Trouble {
+/// The message is bounded, and what is written in it is text.
+fn check_mail(mail: &Mail) -> Result<(), Trouble> {
+    let fits = |text: &str, most: usize| text.len() <= most && !text.chars().any(char::is_control);
+    let addresses =
+        mail.addresses.len() <= MAX_ADDRESSES && mail.addresses.iter().all(|a| valid_email(a));
+    if addresses && fits(&mail.subject, MAX_SUBJECT) && fits(&mail.body, MAX_BODY) {
+        Ok(())
+    } else {
+        Err(invalid("the message is not valid"))
+    }
+}
+
+fn invalid(reason: &str) -> Trouble {
+    Trouble::Other(reason.to_owned())
+}
+
+/// The service that was being talked to.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Service {
+    Bluez,
+    Obex,
+    Portal,
+}
+
+/// Sorts a failure of D-Bus into what the user can do about it.
+pub(super) fn trouble(error: &zbus::Error, service: Service) -> Trouble {
     if service_is_missing(error) {
-        return if obex {
-            Trouble::NoObex
-        } else {
-            Trouble::NoBluetooth
+        return match service {
+            Service::Bluez => Trouble::NoBluetooth,
+            Service::Obex => Trouble::NoObex,
+            Service::Portal => Trouble::NoPortal,
         };
     }
     match error {

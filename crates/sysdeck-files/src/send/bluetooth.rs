@@ -6,7 +6,11 @@ use std::collections::HashMap;
 
 use zbus::{Connection, OwnedObjectPath, OwnedVariant, Proxy};
 
-use super::{MAX_PEERS, Peer, Trouble, bus::trouble, valid_address};
+use super::{
+    MAX_PEERS, Peer, Trouble,
+    bus::{Service, trouble},
+    valid_address,
+};
 use crate::model::clean;
 
 const SERVICE: &str = "org.bluez";
@@ -29,11 +33,11 @@ pub(super) async fn devices(connection: &Connection) -> Result<Vec<Peer>, Troubl
         "org.freedesktop.DBus.ObjectManager",
     )
     .await
-    .map_err(|e| trouble(&e, false))?;
+    .map_err(|e| trouble(&e, Service::Bluez))?;
     let objects: Objects = manager
         .call("GetManagedObjects", &())
         .await
-        .map_err(|e| trouble(&e, false))?;
+        .map_err(|e| trouble(&e, Service::Bluez))?;
     Ok(peers(&objects))
 }
 

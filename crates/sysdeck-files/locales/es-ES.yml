@@ -120,3 +120,16 @@ send_failed: "No se pudo enviar: %{error}"
 send_done: "%{count} enviados a %{name}"
 only_files: Solo se pueden enviar archivos, no carpetas ni enlaces
 too_many_to_send: Demasiados archivos para enviar a la vez
+send_way_email: Correo electrónico
+send_wait_hint: Espera...
+send_no_portal: "El correo no está disponible: necesita una sesión gráfica con el portal del escritorio (xdg-desktop-portal)."
+send_no_mail_client: El portal no pudo abrir un cliente de correo. ¿Hay uno instalado?
+mail_title: Correo electrónico
+mail_to: Para
+mail_to_empty: "(nadie todavía: el cliente de correo lo preguntará)"
+mail_subject: Asunto
+mail_body: Mensaje
+mail_bad_address: "Eso no son direcciones: escríbelas como nombre@ejemplo.com, separadas por comas"
+mail_subject_many: "%{count} archivos"
+mail_opening: Abriendo el cliente de correo...
+mail_opened: Se abrió el cliente de correo con los archivos adjuntos; no se envía nada hasta que lo envíes

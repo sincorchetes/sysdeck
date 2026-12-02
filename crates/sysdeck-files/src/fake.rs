@@ -183,6 +183,7 @@ pub struct FakeCourier {
     pub peers: Result<Vec<crate::send::Peer>, crate::send::Trouble>,
     pub outcome: Option<crate::send::Trouble>,
     pub sent: Mutex<Vec<(crate::send::Peer, Vec<PathBuf>)>>,
+    pub mails: Mutex<Vec<(crate::send::Mail, Vec<PathBuf>)>>,
 }
 
 impl FakeCourier {
@@ -197,6 +198,7 @@ impl FakeCourier {
                 .collect()),
             outcome: None,
             sent: Mutex::default(),
+            mails: Mutex::default(),
         }
     }
 }
@@ -229,6 +231,20 @@ impl crate::send::Courier for FakeCourier {
             match &self.outcome {
                 Some(trouble) => Err(trouble.clone()),
                 None => Ok(count),
+            }
+        })
+    }
+
+    fn email(
+        &self,
+        mail: crate::send::Mail,
+        files: Vec<PathBuf>,
+    ) -> futures_util::future::BoxFuture<'_, Result<(), crate::send::Trouble>> {
+        Box::pin(async move {
+            self.mails.lock().unwrap().push((mail, files));
+            match &self.outcome {
+                Some(trouble) => Err(trouble.clone()),
+                None => Ok(()),
             }
         })
     }

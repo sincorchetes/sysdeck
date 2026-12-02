@@ -1,11 +1,11 @@
-//! Sending files to another device: choose the way, choose the device, and watch it go.
-//! The dialog takes every key while it is open.
+//! Sending files to another device or by email: choose the way, then the device or the
+//! message, and watch it go. The dialog takes every key while it is open.
 
 use std::path::PathBuf;
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_panel::Load;
+use sysdeck_panel::{Load, OptionForm};
 
 use super::FilesPanel;
 use crate::{
@@ -14,10 +14,15 @@ use crate::{
     send::{Cancel, MAX_FILES, Peer, Step, Trouble},
 };
 
+/// The ways to send there are: Bluetooth and email.
+pub(crate) const WAYS: usize = 2;
+
+mod mail;
+
 /// What the dialog is doing.
 pub(crate) enum Stage {
-    /// Choosing the way: only Bluetooth for now, so there is one choice.
-    Way,
+    /// Choosing the way, the cursor on one.
+    Way(usize),
     /// Choosing the device, once the list has come.
     Devices {
         list: Load<Vec<Peer>, Trouble>,
@@ -29,6 +34,10 @@ pub(crate) enum Stage {
         step: Option<Step>,
         cancel: Cancel,
     },
+    /// Writing the message the mail client will open with.
+    Mail(OptionForm),
+    /// The portal is opening the mail client.
+    Composing,
 }
 
 pub(crate) struct Dialog {
@@ -46,7 +55,7 @@ impl FilesPanel {
                 self.send = Some(Dialog {
                     names,
                     files,
-                    stage: Stage::Way,
+                    stage: Stage::Way(0),
                 });
             }
             Err(reason) => self.notice = Some(t!(reason).into_owned()),
@@ -80,17 +89,24 @@ impl FilesPanel {
         };
         let leaving = matches!(code, KeyCode::Esc | KeyCode::Char('q'));
         match &mut dialog.stage {
+            Stage::Mail(form) => {
+                let outcome = form.handle_key(code);
+                self.mail_outcome(outcome);
+            }
             Stage::Sending { cancel, .. } => {
                 if leaving {
                     cancel.cancel();
                 }
             }
+            Stage::Composing => {}
             _ if leaving => self.send = None,
-            Stage::Way => {
-                if code == KeyCode::Enter {
-                    self.look_for_devices();
-                }
-            }
+            Stage::Way(cursor) => match code {
+                KeyCode::Down | KeyCode::Char('j') => *cursor = (*cursor + 1).min(WAYS - 1),
+                KeyCode::Up | KeyCode::Char('k') => *cursor = cursor.saturating_sub(1),
+                KeyCode::Enter if *cursor == 0 => self.look_for_devices(),
+                KeyCode::Enter => self.write_mail(),
+                _ => {}
+            },
             Stage::Devices { list, cursor } => {
                 let count = match list {
                     Load::Ready(peers) => peers.len(),
@@ -200,6 +216,8 @@ pub(crate) fn trouble_text(trouble: &Trouble) -> String {
     match trouble {
         Trouble::NoBluetooth => t!("send_no_bluetooth").into_owned(),
         Trouble::NoObex => t!("send_no_obex").into_owned(),
+        Trouble::NoPortal => t!("send_no_portal").into_owned(),
+        Trouble::NoMailClient => t!("send_no_mail_client").into_owned(),
         Trouble::Cancelled => t!("send_cancelled").into_owned(),
         Trouble::Refused => t!("send_refused").into_owned(),
         Trouble::Other(error) => t!("send_failed", error = error).into_owned(),
