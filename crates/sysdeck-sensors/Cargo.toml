@@ -4,9 +4,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["nvidia"]
+# NVIDIA's proprietary driver is read through NVML, which is loaded at run time and only if
+# the driver is there; without this feature that exception is not built.
+nvidia = ["dep:nvml-wrapper"]
+
 [dependencies]
 crossterm.workspace = true
 ratatui.workspace = true
+nvml-wrapper = { version = "0.13.0", optional = true }
 rust-i18n.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
