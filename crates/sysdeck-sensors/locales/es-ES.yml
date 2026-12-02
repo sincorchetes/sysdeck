@@ -1,0 +1,24 @@
+_version: 1
+title: Sensores
+help: " j/k: elegir · f: tipo · p: pausa · h: volver"
+keys_sensors: Sensores
+key_select: Elegir un sensor
+key_page: Mover una página
+key_filter: Mostrar solo un tipo de sensor (temperaturas, ventiladores, voltajes...)
+key_pause: Pausar o seguir (las gráficas se quedan quietas)
+loading: Leyendo los sensores...
+none: "No hay sensores: los controladores de esta máquina no exponen ninguno en /sys."
+summary: "mínimo %{low} · máximo %{high} · media %{average} %{unit}"
+limit_high: "se calienta a %{value} %{unit}"
+limit_critical: "crítico a %{value} %{unit}"
+scheduler: "Scheduler de la CPU: %{name} (sched_ext)"
+filter_all: Todos los sensores
+filter_kind: "Solo: %{kind}"
+paused: En pausa
+kind_temperature: Temperaturas
+kind_fan: Ventiladores
+kind_voltage: Voltajes
+kind_current: Corrientes
+kind_power: Potencia
+kind_frequency: Frecuencias
+kind_load: Carga
