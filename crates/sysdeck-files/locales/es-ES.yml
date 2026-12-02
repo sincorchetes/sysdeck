@@ -1,0 +1,37 @@
+_version: 1
+title: Archivos
+help: " j/k: elegir · Enter: abrir carpeta · Retroceso: subir · g: ir a · /: filtrar · .: ocultos · s: orden · h: volver"
+keys_files: Archivos
+key_select: Mover el cursor
+key_page: Mover una página
+key_ends: Ir a la primera o a la última entrada
+key_enter: Entrar en la carpeta bajo el cursor
+key_up: Subir a la carpeta de arriba
+key_goto: Ir a una ruta (~ es tu carpeta personal)
+key_home: Ir a tu carpeta personal
+key_filter: Mostrar solo las entradas con cierto texto en el nombre
+key_clear: Quitar el filtro
+key_hidden: Mostrar u ocultar los archivos que empiezan por punto
+key_sort: Cambiar el orden (nombre, tamaño, más nuevos primero)
+key_reload: Volver a leer la carpeta
+busy: Demasiadas peticiones a la vez; espera un momento.
+loading: Leyendo la carpeta...
+failed: "No se pudo leer la carpeta: %{error}"
+empty: Vacía
+at_the_root: "Esta es la raíz: no hay nada más arriba."
+sort_name: nombre
+sort_size: tamaño
+sort_modified: más nuevos
+header_sort: "orden: %{by}"
+header_hidden: ocultos a la vista
+header_filter: "filtro: %{text}"
+preview_failed: "No se pudo leer: %{error}"
+preview_more: "…"
+preview_binary: "Un archivo que no es texto (%{size})"
+preview_special: Un socket, una tubería o un dispositivo, que aquí nunca se abren
+preview_broken: Un enlace que no lleva a nada
+truncated: "Solo se muestran los primeros %{count}"
+goto_title: Ir a
+goto_question: "Ruta (~ es tu carpeta personal, una relativa parte de esta carpeta):"
+filter_title: Filtro
+filter_question: "Mostrar solo las entradas cuyo nombre tiene:"
