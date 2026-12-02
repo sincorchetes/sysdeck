@@ -199,3 +199,33 @@ fn what_a_command_said_replaces_the_footer_and_is_cleaned() {
         "{last}"
     );
 }
+
+#[test]
+fn a_fan_that_follows_a_curve_says_which() {
+    let fan = sysdeck_core::fan::Fan {
+        id: "x:y:1".into(),
+        chip: "x".into(),
+        hwmon: "hwmon3".into(),
+        index: 1,
+        rpm: Some(900),
+        enable: Some(1),
+        percent: Some(45),
+    };
+    let mut sensors = vec![sensor("x", "fan1", Kind::Fan, 900.0)];
+    sensors[0].id = "hwmon3/fan1".into();
+    let mut panel = SensorsPanel::reading(Arc::new(Nothing));
+    panel.apply(Box::new(Message::Snapshot(Snapshot {
+        sensors,
+        fans: vec![fan],
+        scheduler: None,
+    })));
+    panel.apply(Box::new(Message::Following(vec![(
+        "x:y:1".into(),
+        "quiet".into(),
+    )])));
+    let text = screen(&mut panel, 16);
+    assert!(
+        text.contains("Follows the quiet curve") && text.contains("u: follow a curve"),
+        "{text}"
+    );
+}

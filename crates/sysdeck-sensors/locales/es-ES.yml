@@ -32,4 +32,9 @@ no_fan_control: "Este ventilador no se puede controlar por software en esta máq
 busy: Todavía se está haciendo algo
 fan_by_hand: "Fijado al %{percent} % a mano (el chip lo recupera si sysdeck deja de pedirlo)"
 fan_chip: El chip decide su velocidad
-fan_hint: "c: fijar a una velocidad o devolverlo"
+fan_hint: "c: fijar a una velocidad · u: seguir una curva"
+key_curve: "Hacer que el ventilador bajo el cursor siga una curva de la temperatura"
+curve_title: Curva del ventilador
+curve_question: "Curva para %{fan}: %{names}, o auto para devolverlo al chip"
+curve_unknown: "Eso no es una curva: elige %{names}, o auto"
+fan_follows: "Sigue la curva %{curve} de la temperatura más alta (el chip lo recupera si sysdeck se detiene)"

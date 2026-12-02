@@ -114,6 +114,9 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
             _ => t!("fan_chip"),
         };
         lines.push(muted(&state));
+        if let Some(curve) = panel.curve_of_fan() {
+            lines.push(muted(&t!("fan_follows", curve = curve)));
+        }
         lines.push(muted(&t!("fan_hint")));
     }
     let used = u16::try_from(lines.len()).unwrap_or(u16::MAX) + 1;
