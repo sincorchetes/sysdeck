@@ -5,7 +5,9 @@ use crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use sysdeck_auth::Ask;
 use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 
-use crate::{help, help::HelpModal, prompt::Prompt, registry};
+use sysdeck_core::config::Store;
+
+use crate::{help, help::HelpModal, prompt::Prompt, registry, startup::Startup};
 
 pub struct App {
     panels: Vec<Box<dyn PanelView>>,
@@ -19,6 +21,8 @@ pub struct App {
     help: HelpModal,
     /// Whether the module list shows only the icons, to leave more room for the work area.
     folded: bool,
+    /// The configuration file, where the fold is remembered; none in tests.
+    store: Option<Store>,
     pub should_quit: bool,
 }
 
@@ -43,8 +47,22 @@ impl App {
             selected: 0,
             focus: Focus::Sidebar,
             folded: false,
+            store: None,
             should_quit: false,
         }
+    }
+
+    /// An app as the configuration file says: only the modules that are on, and the module
+    /// list folded or not. The colors and icons are put by [`Startup::apply`].
+    pub fn configured(startup: Startup) -> Self {
+        let panels = registry::panels()
+            .into_iter()
+            .filter(|panel| startup.config.is_enabled(panel.id()))
+            .collect();
+        let mut app = Self::with_panels(panels);
+        app.folded = startup.config.folded;
+        app.store = startup.store;
+        app
     }
 
     /// The work to start when the program starts: every panel's start-up jobs, and the
@@ -171,7 +189,10 @@ impl App {
                 self.prev();
                 return self.open_selected();
             }
-            (Focus::Sidebar, KeyCode::Char('b')) => self.toggle_fold(),
+            (Focus::Sidebar, KeyCode::Char('b')) => {
+                self.toggle_fold();
+                return self.remember_fold();
+            }
             (Focus::Sidebar, KeyCode::Enter | KeyCode::Right | KeyCode::Char('l')) => {
                 if !self.panels.is_empty() {
                     self.focus = Focus::Work;
@@ -238,6 +259,18 @@ impl App {
         self.selected_panel_mut()
             .map(|panel| panel.handle_mouse(mouse))
             .unwrap_or_default()
+    }
+
+    /// Writes the fold to the configuration file, on its own task. It is a preference: if the
+    /// file cannot be written the module list is still folded, only not remembered.
+    fn remember_fold(&self) -> Vec<Job> {
+        let Some(store) = self.store.clone() else {
+            return vec![];
+        };
+        let folded = self.folded;
+        vec![Job::new("shell", move |_| async move {
+            let _ = tokio::task::spawn_blocking(move || store.update(|c| c.folded = folded)).await;
+        })]
     }
 
     /// Runs the selected panel's `on_open` if this is its first visit.

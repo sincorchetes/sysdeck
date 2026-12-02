@@ -1943,6 +1943,7 @@ dependencies = [
  "sysdeck-audio",
  "sysdeck-auth",
  "sysdeck-bluetooth",
+ "sysdeck-core",
  "sysdeck-ethernet",
  "sysdeck-files",
  "sysdeck-firewall",
@@ -2017,6 +2018,7 @@ dependencies = [
  "serde",
  "sysdeck-testutil",
  "tokio",
+ "toml",
  "zbus",
 ]
 

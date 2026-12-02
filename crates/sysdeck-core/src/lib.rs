@@ -1,6 +1,7 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
 pub mod behavior;
+pub mod config;
 pub mod daemon;
 pub mod dbus;
 pub mod eap;

@@ -9,6 +9,7 @@ futures-util.workspace = true
 rustix.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { workspace = true, features = ["sync"] }
+toml = "0.8.23"
 zbus.workspace = true
 
 [dev-dependencies]

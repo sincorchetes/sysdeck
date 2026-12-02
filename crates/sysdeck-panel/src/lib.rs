@@ -16,6 +16,7 @@ mod line_form_draw;
 mod load;
 mod login_form;
 mod login_form_draw;
+pub mod look;
 mod option_form;
 mod option_form_draw;
 pub mod palette;
