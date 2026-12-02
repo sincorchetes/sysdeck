@@ -1,6 +1,6 @@
 _version: 1
 title: Sensors
-help: " j/k: select · f: kind · p: pause · h: back"
+help: " j/k: select · f: kind · p: pause · c: fan speed · h: back"
 keys_sensors: Sensors
 key_select: Select a sensor
 key_page: Move a page
@@ -22,3 +22,14 @@ kind_current: Currents
 kind_power: Power
 kind_frequency: Frequencies
 kind_load: Load
+key_fan: "Hold the fan under the cursor at a speed (or give it back to the chip)"
+fan_title: Fan speed
+fan_question: "Speed of %{fan}, in percent (%{min} to 100), or auto to give it back to the chip"
+fan_range: "A speed is a whole percent from %{min} to 100, or auto"
+fan_done: Done
+fan_failed: "The fan could not be set: %{error}"
+no_fan_control: "This is not a fan the machine lets software control"
+busy: Something is still being done
+fan_by_hand: "Held at %{percent} % by hand (the chip takes it back if sysdeck stops asking)"
+fan_chip: The chip decides its speed
+fan_hint: "c: hold at a speed or give it back"

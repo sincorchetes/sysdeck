@@ -84,6 +84,10 @@ pub fn is_fan_id(id: &str) -> bool {
 pub struct Fan {
     pub id: String,
     pub chip: String,
+    /// The folder of its chip in `class/hwmon` (`hwmon3`) and its number there, which is how the
+    /// sensor of its speed (`hwmon3/fan1`) is told to be the same fan.
+    pub hwmon: String,
+    pub index: u32,
     /// What it does now, if the chip says.
     pub rpm: Option<u32>,
     /// What `pwmN_enable` says: 1 is by hand, anything above is the chip's.

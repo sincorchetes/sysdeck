@@ -37,6 +37,7 @@ fn with(sensors: Vec<Sensor>, scheduler: Option<&str>) -> SensorsPanel {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors,
         scheduler: scheduler.map(str::to_owned),
+        fans: vec![],
     })));
     panel
 }
@@ -79,6 +80,7 @@ fn the_one_under_the_cursor_has_its_detail_limits_and_summary() {
         panel.history.push(&Snapshot {
             sensors: vec![sensor("k10temp", "Tctl", Kind::Temperature, v)],
             scheduler: None,
+            fans: vec![],
         });
     }
     let text = screen(&mut panel, 16);
@@ -152,4 +154,48 @@ fn many_sensors_scroll_to_keep_the_cursor_in_view() {
     let mut panel = with(many, None);
     panel.handle_key(crossterm::event::KeyCode::End, sysdeck_panel::Focus::Work);
     assert!(screen(&mut panel, 10).contains("s39"));
+}
+
+#[test]
+fn a_fan_that_can_be_controlled_says_whether_the_chip_or_a_hand_decides_and_how_to_change_it() {
+    let fan = |enable, percent| sysdeck_core::fan::Fan {
+        id: "x:y:1".into(),
+        chip: "x".into(),
+        hwmon: "hwmon3".into(),
+        index: 1,
+        rpm: Some(900),
+        enable,
+        percent,
+    };
+    let sensors = vec![sensor("x", "fan1", Kind::Fan, 900.0)];
+    let mut sensors = sensors;
+    sensors[0].id = "hwmon3/fan1".into();
+    let mut panel = SensorsPanel::reading(Arc::new(Nothing));
+    panel.apply(Box::new(Message::Snapshot(Snapshot {
+        sensors: sensors.clone(),
+        fans: vec![fan(Some(5), Some(50))],
+        scheduler: None,
+    })));
+    let text = screen(&mut panel, 16);
+    assert!(
+        text.contains("The chip decides its speed") && text.contains("c: hold at a speed"),
+        "{text}"
+    );
+    panel.apply(Box::new(Message::Snapshot(Snapshot {
+        sensors,
+        fans: vec![fan(Some(1), Some(60))],
+        scheduler: None,
+    })));
+    assert!(screen(&mut panel, 16).contains("Held at 60 % by hand"));
+}
+
+#[test]
+fn what_a_command_said_replaces_the_footer_and_is_cleaned() {
+    let mut panel = with(vec![sensor("a", "x", Kind::Fan, 1.0)], Some("lavd"));
+    panel.notice = Some(("boom\u{1b}[2J".into(), false));
+    let last = screen(&mut panel, 8).lines().last().unwrap().to_owned();
+    assert!(
+        last.contains("boom?[2J") && !last.contains("lavd"),
+        "{last}"
+    );
 }

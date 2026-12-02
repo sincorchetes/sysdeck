@@ -13,10 +13,13 @@ nvidia = ["dep:nvml-wrapper"]
 [dependencies]
 crossterm.workspace = true
 ratatui.workspace = true
+futures-util.workspace = true
 nvml-wrapper = { version = "0.13.0", optional = true }
 rust-i18n.workspace = true
+sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

@@ -107,3 +107,11 @@ fn the_hottest_reading_is_found_and_a_probe_that_says_nonsense_is_not_one() {
 fn a_machine_without_hwmon_has_no_fans() {
     assert!(fans(&Tree::new().0).is_empty());
 }
+
+#[test]
+fn a_fan_says_which_chip_folder_and_number_it_is_so_its_speed_sensor_can_be_told() {
+    let tree = Tree::chip();
+    let found = fans(&tree.0);
+    assert_eq!((found[0].hwmon.as_str(), found[0].index), ("hwmon3", 1));
+    assert_eq!((found[1].hwmon.as_str(), found[1].index), ("hwmon3", 2));
+}

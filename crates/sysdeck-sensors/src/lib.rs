@@ -7,6 +7,7 @@
 
 use sysdeck_panel::PanelView;
 
+mod control;
 mod draw;
 mod gpu;
 mod history;

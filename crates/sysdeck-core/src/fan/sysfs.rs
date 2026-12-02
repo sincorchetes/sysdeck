@@ -96,6 +96,11 @@ pub fn fans(root: &Path) -> Vec<Fan> {
             Fan {
                 id,
                 chip,
+                hwmon: folder
+                    .file_name()
+                    .map(|f| f.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                index: n.parse().unwrap_or(0),
                 rpm: number(&folder.join(format!("fan{n}_input")))
                     .and_then(|v| u32::try_from(v).ok()),
                 enable: number(&controls.enable).and_then(|v| u32::try_from(v).ok()),

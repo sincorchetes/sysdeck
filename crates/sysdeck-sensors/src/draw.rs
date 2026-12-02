@@ -108,6 +108,14 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
             )));
         }
     }
+    if let Some(fan) = panel.fan() {
+        let state = match (fan.by_hand(), fan.percent) {
+            (true, Some(percent)) => t!("fan_by_hand", percent = percent),
+            _ => t!("fan_chip"),
+        };
+        lines.push(muted(&state));
+        lines.push(muted(&t!("fan_hint")));
+    }
     let used = u16::try_from(lines.len()).unwrap_or(u16::MAX) + 1;
     let [text, graph] =
         Layout::vertical([Constraint::Length(used), Constraint::Min(0)]).areas(area);
@@ -155,6 +163,14 @@ pub(crate) fn scaled(series: &[f64], width: usize) -> (Vec<u64>, u64) {
 }
 
 fn footer(panel: &SensorsPanel) -> Line<'static> {
+    if let Some((text, good)) = &panel.notice {
+        let color = if *good {
+            palette::good()
+        } else {
+            palette::bad()
+        };
+        return Line::styled(format!(" {}", sanitize(text)), Style::new().fg(color));
+    }
     let mut parts = vec![];
     if let Some(name) = panel.snapshot.as_ref().and_then(|s| s.scheduler.as_deref()) {
         parts.push(t!("scheduler", name = fit(name, 40)).into_owned());
@@ -211,6 +227,12 @@ fn fit(text: &str, width: usize) -> String {
 
 fn muted(text: &str) -> Line<'static> {
     Line::styled(format!(" {text}"), Style::new().fg(palette::muted()))
+}
+/// A text from the bus: control characters are not drawn.
+fn sanitize(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
 }
 
 #[cfg(test)]

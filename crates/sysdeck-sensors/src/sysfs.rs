@@ -81,8 +81,10 @@ impl Source for Sysfs {
             sensors.extend(nvidia::sensors(&cards.read()));
         }
         sensors.truncate(MAX_SENSORS);
+        let fans = sysdeck_core::fan::sysfs::fans(&self.root);
         Snapshot {
             sensors,
+            fans,
             scheduler: scheduler(&self.root.join("kernel/sched_ext")),
         }
     }
