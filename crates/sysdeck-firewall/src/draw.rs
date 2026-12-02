@@ -24,10 +24,10 @@ fn tab_bar(panel: &FirewallPanel) -> Tabs<'static> {
     let selected = tabs.iter().position(|t| *t == active).unwrap_or(0);
     Tabs::new(tabs.iter().map(rules_text::tab_label))
         .select(selected)
-        .style(Style::new().fg(palette::MUTED))
+        .style(Style::new().fg(palette::muted()))
         .highlight_style(
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         )
         .divider("│")

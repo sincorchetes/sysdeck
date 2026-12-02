@@ -27,7 +27,7 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     let title = format!(" {} ", t!("join_title", name = prompt.network));
     let block = Block::bordered()
         .title(title)
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(body(prompt)).block(block), rect);
 }
@@ -46,7 +46,7 @@ fn body(prompt: &Prompt) -> Vec<Line<'static>> {
     let refusal = if prompt.refused {
         Line::styled(
             format!(" {}", refused_text(prompt.security())),
-            Style::new().fg(palette::BAD),
+            Style::new().fg(palette::bad()),
         )
     } else {
         Line::raw("")
@@ -54,19 +54,19 @@ fn body(prompt: &Prompt) -> Vec<Line<'static>> {
     vec![
         Line::styled(
             format!(" {}", t!("password_ask")),
-            Style::new().fg(palette::TEXT),
+            Style::new().fg(palette::text()),
         ),
         Line::raw(""),
         Line::styled(
             format!("  > {hidden}_"),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ),
         refusal,
         Line::styled(
             format!(" {}", t!("hint_input")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
     ]
 }

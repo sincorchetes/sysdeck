@@ -29,15 +29,15 @@ pub(crate) fn show(frame: &mut Frame, area: Rect, title: String, lines: Vec<Line
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(palette::ACCENT))
+        .border_style(Style::new().fg(palette::accent()))
         .title(title)
-        .style(Style::new().bg(palette::SURFACE).fg(palette::TEXT));
+        .style(Style::new().bg(palette::surface()).fg(palette::text()));
     frame.render_widget(Clear, place);
     frame.render_widget(Paragraph::new(lines).block(block), place);
 }
 
 fn lines<T: Choice>(menu: &Menu<T>) -> Vec<Line<'static>> {
-    let muted = Style::new().fg(palette::MUTED);
+    let muted = Style::new().fg(palette::muted());
     let mut lines: Vec<Line<'static>> = menu
         .items
         .iter()
@@ -57,7 +57,9 @@ fn lines<T: Choice>(menu: &Menu<T>) -> Vec<Line<'static>> {
         Step::Confirming(choice) => {
             lines.push(Line::styled(
                 choice.question(&menu.target),
-                Style::new().fg(palette::WARN).add_modifier(Modifier::BOLD),
+                Style::new()
+                    .fg(palette::warn())
+                    .add_modifier(Modifier::BOLD),
             ));
             lines.push(Line::styled(T::help_confirm(), muted));
         }

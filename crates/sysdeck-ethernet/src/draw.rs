@@ -25,13 +25,13 @@ const DETAIL: u16 = 6;
 
 pub fn draw(panel: &mut EthernetPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
-        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
-        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::muted()),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::warn()),
         Load::Failed(Failure::Other(error)) => {
-            say(frame, area, &t!("failed", error = error), palette::BAD);
+            say(frame, area, &t!("failed", error = error), palette::bad());
         }
         Load::Ready(snapshot) if snapshot.links.is_empty() => {
-            say(frame, area, &t!("no_interface"), palette::WARN);
+            say(frame, area, &t!("no_interface"), palette::warn());
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -62,12 +62,12 @@ fn show(panel: &mut EthernetPanel, frame: &mut Frame, area: Rect) {
     let deleting = panel
         .deleting
         .as_ref()
-        .map(|name| (t!("confirm_delete_bond", name = name), palette::WARN));
-    let working = (panel.pending > 0).then(|| (t!("working"), palette::MUTED));
+        .map(|name| (t!("confirm_delete_bond", name = name), palette::warn()));
+    let working = (panel.pending > 0).then(|| (t!("working"), palette::muted()));
     let failed = panel
         .notice
         .as_ref()
-        .map(|n| (n.as_str().into(), palette::BAD));
+        .map(|n| (n.as_str().into(), palette::bad()));
     if let Some((text, color)) = deleting.or(failed).or(working) {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
@@ -83,7 +83,7 @@ fn titles() -> Line<'static> {
         fit(&t!("col_speed"), SPEED),
         t!("col_address"),
     );
-    Line::styled(text, Style::new().fg(palette::MUTED))
+    Line::styled(text, Style::new().fg(palette::muted()))
 }
 
 fn rows(panel: &EthernetPanel) -> Vec<Line<'static>> {
@@ -110,14 +110,14 @@ fn row(link: &Link, under_cursor: bool) -> Line<'static> {
     let address = link.addresses.first().map_or("-", String::as_str);
     let line = Line::from(vec![
         Span::raw(marker),
-        Span::styled(fit(&link.name, NAME), Style::new().fg(palette::TEXT)),
+        Span::styled(fit(&link.name, NAME), Style::new().fg(palette::text())),
         Span::styled(fit(&word, STATE), Style::new().fg(color)),
         Span::raw(fit(&cable, CABLE)),
         Span::raw(fit(&speed, SPEED)),
-        Span::styled(address.to_owned(), Style::new().fg(palette::MUTED)),
+        Span::styled(address.to_owned(), Style::new().fg(palette::muted())),
     ]);
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -125,10 +125,10 @@ fn row(link: &Link, under_cursor: bool) -> Line<'static> {
 
 fn state(state: LinkState) -> (String, Color) {
     match state {
-        LinkState::Unavailable => (t!("state_unavailable").into_owned(), palette::MUTED),
-        LinkState::Disconnected => (t!("state_disconnected").into_owned(), palette::TEXT),
-        LinkState::Connecting => (t!("state_connecting").into_owned(), palette::WARN),
-        LinkState::Connected => (t!("state_connected").into_owned(), palette::GOOD),
+        LinkState::Unavailable => (t!("state_unavailable").into_owned(), palette::muted()),
+        LinkState::Disconnected => (t!("state_disconnected").into_owned(), palette::text()),
+        LinkState::Connecting => (t!("state_connecting").into_owned(), palette::warn()),
+        LinkState::Connected => (t!("state_connected").into_owned(), palette::good()),
     }
 }
 
@@ -166,9 +166,9 @@ fn details(link: &Link) -> Vec<Line<'static>> {
         Line::from(vec![
             Span::styled(
                 format!(" {}", fit(&label, 12)),
-                Style::new().fg(palette::MUTED),
+                Style::new().fg(palette::muted()),
             ),
-            Span::styled(value, Style::new().fg(palette::TEXT)),
+            Span::styled(value, Style::new().fg(palette::text())),
         ])
     })
     .collect()

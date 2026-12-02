@@ -23,7 +23,7 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     let title = format!(" {} ", t!("pair_title", name = prompt.device));
     let block = Block::bordered()
         .title(title)
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -72,7 +72,7 @@ fn body(prompt: &Prompt) -> Vec<Line<'static>> {
                     "  {}",
                     t!("pair_progress", entered = entered, total = PASSKEY_DIGITS)
                 ),
-                Style::new().fg(palette::MUTED),
+                Style::new().fg(palette::muted()),
             ),
             Line::raw(""),
             hint(t!("hint_cancel")),
@@ -88,7 +88,7 @@ fn asking(question: impl AsRef<str>, typed: &str) -> Vec<Line<'static>> {
         Line::styled(
             format!("  > {typed}_"),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ),
         Line::raw(""),
@@ -99,7 +99,7 @@ fn asking(question: impl AsRef<str>, typed: &str) -> Vec<Line<'static>> {
 fn text(text: impl AsRef<str>) -> Line<'static> {
     Line::styled(
         format!(" {}", text.as_ref()),
-        Style::new().fg(palette::TEXT),
+        Style::new().fg(palette::text()),
     )
 }
 
@@ -107,7 +107,7 @@ fn code(code: String) -> Line<'static> {
     Line::styled(
         format!("    {code}"),
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD),
     )
 }
@@ -115,7 +115,7 @@ fn code(code: String) -> Line<'static> {
 fn hint(text: impl AsRef<str>) -> Line<'static> {
     Line::styled(
         format!(" {}", text.as_ref()),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 

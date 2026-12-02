@@ -33,7 +33,7 @@ pub(crate) fn draw(form: &IpForm, frame: &mut Frame, area: Rect) {
     let title = format!(" {} ", t!("edit_title", name = form.name));
     let block = Block::bordered()
         .title(title)
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(body(form)).block(block), rect);
 }
@@ -51,14 +51,14 @@ fn row(form: &IpForm, field: Field) -> Line<'static> {
     let label = format!("{:<LABEL$}", label(field));
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(marker),
-        Span::styled(label, Style::new().fg(palette::MUTED)),
+        Span::styled(label, Style::new().fg(palette::muted())),
         Span::styled(value(form, field, focused), style),
     ])
 }
@@ -122,15 +122,15 @@ fn method(method: Method) -> String {
 fn status(form: &IpForm) -> Line<'static> {
     if form.confirming.is_some() {
         let question = t!("edit_confirm", name = form.name);
-        return Line::styled(format!(" {question}"), Style::new().fg(palette::WARN));
+        return Line::styled(format!(" {question}"), Style::new().fg(palette::warn()));
     }
     if let Some(issue) = &form.issue {
         let text = format!(" {}", issue_text(issue));
-        return Line::styled(text, Style::new().fg(palette::BAD));
+        return Line::styled(text, Style::new().fg(palette::bad()));
     }
     Line::styled(
         format!(" {}", t!("edit_hint")),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 

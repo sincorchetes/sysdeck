@@ -29,13 +29,13 @@ const DETAIL: u16 = 4;
 
 pub fn draw(panel: &mut MobilePanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
-        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
-        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::muted()),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::warn()),
         Load::Failed(Failure::Other(error)) => {
-            say(frame, area, &t!("failed", error = error), palette::BAD);
+            say(frame, area, &t!("failed", error = error), palette::bad());
         }
         Load::Ready(snapshot) if snapshot.modems.is_empty() && snapshot.profiles.is_empty() => {
-            say(frame, area, &t!("no_modems_no_profiles"), palette::MUTED);
+            say(frame, area, &t!("no_modems_no_profiles"), palette::muted());
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -60,12 +60,12 @@ fn show(panel: &mut MobilePanel, frame: &mut Frame, area: Rect) {
     let deleting = panel
         .deleting
         .as_ref()
-        .map(|(_, name)| (t!("confirm_delete", name = name), palette::WARN));
-    let working = (panel.pending > 0).then(|| (t!("working"), palette::MUTED));
+        .map(|(_, name)| (t!("confirm_delete", name = name), palette::warn()));
+    let working = (panel.pending > 0).then(|| (t!("working"), palette::muted()));
     let failed = panel
         .notice
         .as_ref()
-        .map(|n| (n.as_str().into(), palette::BAD));
+        .map(|n| (n.as_str().into(), palette::bad()));
     if let Some((text, color)) = deleting.or(failed).or(working) {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
@@ -73,7 +73,7 @@ fn show(panel: &mut MobilePanel, frame: &mut Frame, area: Rect) {
 }
 
 fn heading(text: String) -> Line<'static> {
-    Line::styled(format!("  {text}"), Style::new().fg(palette::MUTED))
+    Line::styled(format!("  {text}"), Style::new().fg(palette::muted()))
 }
 
 /// The lines of the list, and which of them the cursor is on: the titles of the modems, the
@@ -130,7 +130,7 @@ fn profile_titles() -> String {
 
 fn marked(line: Line<'static>, under_cursor: bool) -> Line<'static> {
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -147,13 +147,13 @@ fn modem_row(modem: &Modem, under_cursor: bool) -> Line<'static> {
     marked(
         Line::from(vec![
             Span::raw(marker),
-            Span::styled(fit(&modem.name, NAME), Style::new().fg(palette::TEXT)),
+            Span::styled(fit(&modem.name, NAME), Style::new().fg(palette::text())),
             Span::styled(fit(&word, STATE), Style::new().fg(color)),
             Span::raw(fit(modem.operator.as_deref().unwrap_or("-"), OPERATOR)),
             Span::raw(fit(&technology(modem.technology), TECH)),
             Span::raw(fit(&signal, SIGNAL)),
             Span::styled(fit(&sim, SIM), Style::new().fg(sim_color)),
-            Span::styled(address.to_owned(), Style::new().fg(palette::MUTED)),
+            Span::styled(address.to_owned(), Style::new().fg(palette::muted())),
         ]),
         under_cursor,
     )
@@ -180,10 +180,10 @@ fn profile_row(profile: &Profile, under_cursor: bool) -> Line<'static> {
     marked(
         Line::from(vec![
             Span::raw(marker),
-            Span::styled(fit(&gsm.name, NAME), Style::new().fg(palette::TEXT)),
+            Span::styled(fit(&gsm.name, NAME), Style::new().fg(palette::text())),
             Span::raw(fit(&apn, APN)),
             Span::raw(fit(&user, USER)),
-            Span::styled(roaming.into_owned(), Style::new().fg(palette::MUTED)),
+            Span::styled(roaming.into_owned(), Style::new().fg(palette::muted())),
         ]),
         under_cursor,
     )
@@ -191,20 +191,20 @@ fn profile_row(profile: &Profile, under_cursor: bool) -> Line<'static> {
 
 fn state(state: LinkState) -> (String, Color) {
     match state {
-        LinkState::Unavailable => (t!("state_unavailable").into_owned(), palette::MUTED),
-        LinkState::Disconnected => (t!("state_disconnected").into_owned(), palette::TEXT),
-        LinkState::Connecting => (t!("state_connecting").into_owned(), palette::WARN),
-        LinkState::Connected => (t!("state_connected").into_owned(), palette::GOOD),
+        LinkState::Unavailable => (t!("state_unavailable").into_owned(), palette::muted()),
+        LinkState::Disconnected => (t!("state_disconnected").into_owned(), palette::text()),
+        LinkState::Connecting => (t!("state_connecting").into_owned(), palette::warn()),
+        LinkState::Connected => (t!("state_connected").into_owned(), palette::good()),
     }
 }
 
 fn sim(lock: Lock) -> (String, Color) {
     match lock {
-        Lock::Unknown => ("-".to_owned(), palette::MUTED),
-        Lock::None => (t!("sim_ready").into_owned(), palette::GOOD),
-        Lock::Pin => (t!("sim_pin").into_owned(), palette::WARN),
-        Lock::Puk => (t!("sim_puk").into_owned(), palette::BAD),
-        Lock::Other => (t!("sim_locked_other").into_owned(), palette::WARN),
+        Lock::Unknown => ("-".to_owned(), palette::muted()),
+        Lock::None => (t!("sim_ready").into_owned(), palette::good()),
+        Lock::Pin => (t!("sim_pin").into_owned(), palette::warn()),
+        Lock::Puk => (t!("sim_puk").into_owned(), palette::bad()),
+        Lock::Other => (t!("sim_locked_other").into_owned(), palette::warn()),
     }
 }
 
@@ -254,9 +254,9 @@ fn details(panel: &MobilePanel) -> Vec<Line<'static>> {
             Line::from(vec![
                 Span::styled(
                     format!(" {}", fit(&label, 14)),
-                    Style::new().fg(palette::MUTED),
+                    Style::new().fg(palette::muted()),
                 ),
-                Span::styled(value, Style::new().fg(palette::TEXT)),
+                Span::styled(value, Style::new().fg(palette::text())),
             ])
         })
         .collect()

@@ -22,7 +22,7 @@ pub fn line(pressure: &Pressure) -> Option<Line<'static>> {
         (t!("pressure.memory"), pressure.memory),
         (t!("pressure.io"), pressure.io),
     ];
-    let muted = Style::new().fg(palette::MUTED);
+    let muted = Style::new().fg(palette::muted());
     let mut spans = vec![Span::styled(t!("pressure.title").into_owned(), muted)];
     let mut any = false;
     for (name, stall) in resources {
@@ -50,9 +50,9 @@ fn words(stall: &Stall) -> String {
 
 pub(crate) fn color(percent: f64) -> Color {
     match percent {
-        p if p < NOTICEABLE => palette::GOOD,
-        p if p < HEAVY => palette::WARN,
-        _ => palette::BAD,
+        p if p < NOTICEABLE => palette::good(),
+        p if p < HEAVY => palette::warn(),
+        _ => palette::bad(),
     }
 }
 

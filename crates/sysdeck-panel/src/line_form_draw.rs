@@ -25,7 +25,7 @@ pub(crate) fn draw(form: &LineForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", form.title))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(body(form, width)).block(block), rect);
 }
@@ -38,19 +38,19 @@ fn body(form: &LineForm, width: u16) -> Vec<Line<'static>> {
     vec![
         Line::styled(
             format!(" {}", form.question),
-            Style::new().fg(palette::TEXT),
+            Style::new().fg(palette::text()),
         ),
         Line::raw(""),
         Line::styled(
             format!("  > {shown}_"),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ),
         Line::raw(""),
         Line::styled(
             format!(" {}", t!("line_hint")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
     ]
 }

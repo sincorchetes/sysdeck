@@ -37,7 +37,7 @@ pub fn draw(form: &HotspotForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", t!("hotspot_title")))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -62,14 +62,17 @@ fn row(form: &HotspotForm, field: Field) -> Line<'static> {
     };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
-        Span::styled(format!("{label:<LABEL$}"), Style::new().fg(palette::MUTED)),
+        Span::styled(
+            format!("{label:<LABEL$}"),
+            Style::new().fg(palette::muted()),
+        ),
         Span::styled(value, style),
     ])
 }
@@ -85,15 +88,15 @@ fn status(form: &HotspotForm) -> Line<'static> {
     match form.refusal {
         Some(Refusal::BadName) => Line::styled(
             format!(" {}", t!("hidden_bad_name")),
-            Style::new().fg(palette::BAD),
+            Style::new().fg(palette::bad()),
         ),
         Some(Refusal::BadPassword) => Line::styled(
             format!(" {}", refused_text(form.security)),
-            Style::new().fg(palette::BAD),
+            Style::new().fg(palette::bad()),
         ),
         None => Line::styled(
             format!(" {}", t!("hotspot_hint")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
     }
 }

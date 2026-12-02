@@ -23,7 +23,7 @@ pub fn lines(host: &Load<HostUsage>, width: usize) -> Vec<Line<'static>> {
         Load::Idle | Load::Loading => vec![],
         Load::Failed(reason) => vec![Line::styled(
             t!("host_error", reason = reason).into_owned(),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         )],
         Load::Ready(host) => ready(host, width),
     }
@@ -101,7 +101,7 @@ fn summary(host: &HostUsage) -> Line<'static> {
             uptime = human_duration(host.uptime)
         )
         .into_owned(),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 
@@ -120,20 +120,20 @@ fn meter(label: String, fraction: Option<f64>, text: String, width: usize) -> Ve
     }
     let bar: String = cells[..filled].iter().collect();
     let rest: String = cells[filled..].iter().collect();
-    let frame = Style::new().fg(palette::ACCENT);
+    let frame = Style::new().fg(palette::accent());
     vec![
         Span::styled(format!("{label:>LABEL$}["), frame),
         Span::styled(bar, Style::new().fg(level(fraction))),
-        Span::styled(rest, Style::new().fg(palette::TEXT)),
+        Span::styled(rest, Style::new().fg(palette::text())),
         Span::styled("]", frame),
     ]
 }
 
 pub(crate) fn level(fraction: f64) -> Color {
     match fraction {
-        f if f < 0.5 => palette::GOOD,
-        f if f < 0.8 => palette::WARN,
-        _ => palette::BAD,
+        f if f < 0.5 => palette::good(),
+        f if f < 0.8 => palette::warn(),
+        _ => palette::bad(),
     }
 }
 

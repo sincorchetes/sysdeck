@@ -97,12 +97,12 @@ fn the_adapter_is_named_with_its_address_and_whether_it_is_on() {
     let text = rows(&buffer).join("\n");
     assert!(text.contains("laptop  00:11:22:33:44:55"));
     let (x, y) = find(&buffer, "On");
-    assert_eq!(buffer[(x, y)].fg, palette::GOOD);
+    assert_eq!(buffer[(x, y)].fg, palette::good());
 
     let mut off = panel_with(false, false, vec![]);
     let buffer = render(&mut off, 80, 8);
     let (x, y) = find(&buffer, "Off");
-    assert_eq!(buffer[(x, y)].fg, palette::MUTED);
+    assert_eq!(buffer[(x, y)].fg, palette::muted());
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn the_columns_are_titled_in_order_above_the_devices() {
         assert!(x > at, "{title} comes after the one before");
         at = x;
     }
-    assert_eq!(buffer[(name, title_row)].fg, palette::MUTED);
+    assert_eq!(buffer[(name, title_row)].fg, palette::muted());
     assert!(find(&buffer, "A  ").1 > title_row, "the devices are below");
 }
 
@@ -180,9 +180,9 @@ fn the_names_are_colored_by_how_connected_they_are() {
         let (x, y) = find(&buffer, name);
         buffer[(x, y)].fg
     };
-    assert_eq!(color("Live"), palette::GOOD);
-    assert_eq!(color("Known"), palette::TEXT);
-    assert_eq!(color("Stranger"), palette::MUTED);
+    assert_eq!(color("Live"), palette::good());
+    assert_eq!(color("Known"), palette::text());
+    assert_eq!(color("Stranger"), palette::muted());
 }
 
 #[test]
@@ -196,9 +196,9 @@ fn the_cursor_marks_one_row_and_follows_the_keys() {
     let (_, first) = find(&buffer, "First");
     let (marker, at) = find(&buffer, "\u{25b8}");
     assert_eq!(at, first);
-    assert_eq!(buffer[(marker, at)].bg, palette::SURFACE);
+    assert_eq!(buffer[(marker, at)].bg, palette::surface());
     let (x, second) = find(&buffer, "Second");
-    assert_ne!(buffer[(x, second)].bg, palette::SURFACE);
+    assert_ne!(buffer[(x, second)].bg, palette::surface());
 
     panel.handle_key(KeyCode::Char('j'), Focus::Work);
     let buffer = render(&mut panel, 100, 8);
@@ -214,7 +214,7 @@ fn an_empty_list_says_what_to_do_depending_on_the_adapter() {
     let buffer = render(&mut off, 80, 8);
     assert!(rows(&buffer).join("\n").contains("Press p to turn it on"));
     let (x, y) = find(&buffer, "Bluetooth is off");
-    assert_eq!(buffer[(x, y)].fg, palette::WARN);
+    assert_eq!(buffer[(x, y)].fg, palette::warn());
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn a_failed_command_is_told_below_the_list_in_red() {
     let buffer = render(&mut panel, 80, 8);
     let (x, y) = find(&buffer, "Page timeout");
     assert_eq!(y, 7, "the last line");
-    assert_eq!(buffer[(x, y)].fg, palette::BAD);
+    assert_eq!(buffer[(x, y)].fg, palette::bad());
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn forgetting_asks_by_name_and_the_question_comes_before_a_notice() {
     panel.forgetting = Some("/org/bluez/hci0/dev_Speaker".into());
     let buffer = render(&mut panel, 80, 8);
     let (x, y) = find(&buffer, "Forget Speaker?");
-    assert_eq!(buffer[(x, y)].fg, palette::WARN);
+    assert_eq!(buffer[(x, y)].fg, palette::warn());
     assert!(!rows(&buffer).join("\n").contains("old news"));
 }
 

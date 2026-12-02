@@ -182,8 +182,8 @@ fn the_focused_pane_has_the_accent_border_and_the_others_the_muted_one() {
     let (mut terminal, _) = opened();
     command(&mut terminal, KeyCode::Char('|'));
     let screen = buffer(&mut terminal, 40, 6);
-    assert_eq!(screen[(0, 0)].fg, palette::MUTED);
-    assert_eq!(screen[(20, 0)].fg, palette::ACCENT);
+    assert_eq!(screen[(0, 0)].fg, palette::muted());
+    assert_eq!(screen[(20, 0)].fg, palette::accent());
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn the_tab_bar_marks_the_active_tab() {
     let (mut terminal, _) = opened();
     command(&mut terminal, KeyCode::Char('c'));
     let screen = buffer(&mut terminal, 20, 3);
-    assert_eq!(screen[(4, 0)].bg, palette::SURFACE);
-    assert_ne!(screen[(1, 0)].bg, palette::SURFACE);
+    assert_eq!(screen[(4, 0)].bg, palette::surface());
+    assert_ne!(screen[(1, 0)].bg, palette::surface());
 }
 
 #[test]

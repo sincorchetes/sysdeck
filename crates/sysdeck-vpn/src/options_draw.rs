@@ -33,7 +33,7 @@ pub fn draw(form: &OptionsForm, frame: &mut Frame, area: Rect) {
     lines.push(status(form));
     let block = Block::bordered()
         .title(format!(" {} ", t!("options_title", name = form.name)))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -43,7 +43,7 @@ fn rows(form: &OptionsForm, visible: usize, room: usize) -> Vec<Line<'static>> {
     if form.options.is_empty() {
         return vec![Line::styled(
             format!(" {}", t!("options_empty")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         )];
     }
     let first = (form.cursor + 1).saturating_sub(visible);
@@ -64,16 +64,16 @@ fn row(form: &OptionsForm, at: usize, key: &str, value: &str, room: usize) -> Li
     };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
         Span::styled(
             format!("{:<KEY$}", cut(key, KEY - 1)),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
         Span::styled(tail(&shown, room), style),
     ])
@@ -81,17 +81,17 @@ fn row(form: &OptionsForm, at: usize, key: &str, value: &str, room: usize) -> Li
 
 fn status(form: &OptionsForm) -> Line<'static> {
     if let Some(refusal) = form.refusal {
-        return say(&refusal_text(refusal), palette::BAD);
+        return say(&refusal_text(refusal), palette::bad());
     }
     match &form.mode {
-        Mode::Browse => say(&t!("options_hint"), palette::MUTED),
-        Mode::Value(_) => say(&t!("options_hint_value"), palette::MUTED),
-        Mode::NewKey(typed) => say(&t!("options_new_key", typed = typed), palette::ACCENT),
+        Mode::Browse => say(&t!("options_hint"), palette::muted()),
+        Mode::Value(_) => say(&t!("options_hint_value"), palette::muted()),
+        Mode::NewKey(typed) => say(&t!("options_new_key", typed = typed), palette::accent()),
         Mode::NewValue { key, typed } => {
             let text = t!("options_new_value", key = key, typed = clean(typed));
-            say(&text, palette::ACCENT)
+            say(&text, palette::accent())
         }
-        Mode::Confirm => say(&t!("options_confirm"), palette::WARN),
+        Mode::Confirm => say(&t!("options_confirm"), palette::warn()),
     }
 }
 

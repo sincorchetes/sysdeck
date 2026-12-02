@@ -70,8 +70,8 @@ impl Selection {
             for col in 0..size.cols.min(area.width) {
                 if self.contains(Cell { row, col }) {
                     buffer[(area.x + col, area.y + row)]
-                        .set_bg(palette::ACCENT)
-                        .set_fg(palette::BASE);
+                        .set_bg(palette::accent())
+                        .set_fg(palette::base());
                 }
             }
         }
@@ -181,12 +181,12 @@ mod tests {
         let area = Rect::new(2, 1, 6, 3);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 5));
         selecting(cell(0, 1), cell(1, 2)).paint(&mut buffer, area, Size::clamped(3, 6));
-        let marked = |x, y| buffer[(x, y)].bg == palette::ACCENT;
+        let marked = |x, y| buffer[(x, y)].bg == palette::accent();
         assert!(marked(3, 1) && marked(7, 1) && marked(2, 2) && marked(4, 2));
         assert!(!marked(2, 1), "before the start");
         assert!(!marked(5, 2), "after the end");
         assert!(!marked(2, 3), "a later line");
-        assert_eq!(buffer[(3, 1)].fg, palette::BASE);
+        assert_eq!(buffer[(3, 1)].fg, palette::base());
     }
 
     #[test]
@@ -195,8 +195,8 @@ mod tests {
         let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 3));
         let everything = selecting(cell(0, 0), cell(2, 9));
         everything.paint(&mut buffer, area, Size::clamped(3, 10));
-        assert_eq!(buffer[(2, 0)].bg, palette::ACCENT);
-        assert_ne!(buffer[(3, 0)].bg, palette::ACCENT);
-        assert_ne!(buffer[(0, 1)].bg, palette::ACCENT);
+        assert_eq!(buffer[(2, 0)].bg, palette::accent());
+        assert_ne!(buffer[(3, 0)].bg, palette::accent());
+        assert_ne!(buffer[(0, 1)].bg, palette::accent());
     }
 }

@@ -33,7 +33,7 @@ pub fn draw(form: &BondForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", t!("bond_title")))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -70,14 +70,17 @@ fn row(form: &BondForm, row: Row) -> Line<'static> {
     };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
-        Span::styled(format!("{label:<LABEL$}"), Style::new().fg(palette::MUTED)),
+        Span::styled(
+            format!("{label:<LABEL$}"),
+            Style::new().fg(palette::muted()),
+        ),
         Span::styled(value, style),
     ])
 }
@@ -87,12 +90,12 @@ fn status(form: &BondForm, inner: usize) -> Vec<Line<'static>> {
     let (text, color) = if form.confirming {
         (
             t!("bond_confirm", name = form.name).into_owned(),
-            palette::WARN,
+            palette::warn(),
         )
     } else if let Some(refusal) = form.refusal {
-        (refusal_text(refusal), palette::BAD)
+        (refusal_text(refusal), palette::bad())
     } else {
-        (t!("bond_hint").into_owned(), palette::MUTED)
+        (t!("bond_hint").into_owned(), palette::muted())
     };
     wrap(&text, inner.saturating_sub(1))
         .into_iter()

@@ -234,9 +234,9 @@ impl Workspace {
         }
         for (id, rect) in rects {
             let color = if id == focused {
-                palette::ACCENT
+                palette::accent()
             } else {
-                palette::MUTED
+                palette::muted()
             };
             let block = Block::new()
                 .borders(Borders::ALL)

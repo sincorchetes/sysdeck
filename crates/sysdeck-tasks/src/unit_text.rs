@@ -114,7 +114,7 @@ pub fn outcome_line(outcome: &UnitOutcome) -> Line<'static> {
                 Change::Limit(_) => t!("unit_outcome.limit_done", name = name, limit = action),
             }
             .into_owned(),
-            Style::new().fg(palette::GOOD),
+            Style::new().fg(palette::good()),
         ),
         Err(error) => {
             let text = match error {
@@ -130,7 +130,7 @@ pub fn outcome_line(outcome: &UnitOutcome) -> Line<'static> {
                     reason = reason
                 ),
             };
-            Line::styled(text.into_owned(), Style::new().fg(palette::BAD))
+            Line::styled(text.into_owned(), Style::new().fg(palette::bad()))
         }
     }
 }
