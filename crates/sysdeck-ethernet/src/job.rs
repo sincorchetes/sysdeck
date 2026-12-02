@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::netconf::IpConfig;
+use sysdeck_core::{netconf::IpConfig, wired_settings::WiredSettings};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -32,6 +32,8 @@ pub enum Message {
     Done(Result<(), String>),
     /// The IPv4 settings of a profile, read to be edited, or why they could not be read.
     Loaded(Result<IpConfig, String>),
+    /// How a saved profile behaves, read to be edited, or why it could not be read.
+    Behavior(Result<Box<WiredSettings>, String>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -101,6 +103,8 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
     let message = match (nm.run(&command).await, command) {
         (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
         (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
+        (Ok(Reply::Behavior(settings)), _) => Message::Behavior(Ok(settings)),
+        (Err(reason), Command::LoadSettings { .. }) => Message::Behavior(Err(reason)),
         (result, _) => Message::Done(result.map(|_| ())),
     };
     out.send(message).await;

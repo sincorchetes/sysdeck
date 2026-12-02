@@ -1,5 +1,6 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
+pub mod behavior;
 pub mod daemon;
 pub mod dbus;
 pub mod firewall;
@@ -15,3 +16,4 @@ pub mod vpn_import;
 pub mod vpn_options;
 pub mod wifi_settings;
 pub mod wire;
+pub mod wired_settings;

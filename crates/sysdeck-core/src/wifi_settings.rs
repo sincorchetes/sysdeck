@@ -8,39 +8,11 @@
 
 use zbus::Connection;
 
-use crate::netconf::{
-    ClientError,
-    client::{bus, proxy, settings_of, with_secrets},
+pub use crate::behavior::{MacMode, Metered, PRIORITY, is_mac};
+use crate::{
+    behavior::ProfileError,
+    netconf::client::{bus, proxy, settings_of, with_secrets},
 };
-
-/// Lowest and highest priority of automatic connection NetworkManager accepts.
-pub const PRIORITY: std::ops::RangeInclusive<i32> = -999..=999;
-
-/// Whether the connection is paid by the amount of data, as NetworkManager understands it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Metered {
-    /// NetworkManager decides (a phone's hotspot is guessed to be metered).
-    Unknown,
-    Yes,
-    No,
-}
-
-/// Which hardware address is shown to the network.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MacMode {
-    /// What the NetworkManager configuration says.
-    Default,
-    /// The one of the hardware.
-    Permanent,
-    /// The one the interface has now.
-    Preserve,
-    /// A new random one at each connection.
-    Random,
-    /// One that is random but always the same for this network.
-    Stable,
-    /// An address someone set by hand, kept as it is.
-    Fixed(String),
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Band {
@@ -79,32 +51,7 @@ pub enum Invalid {
     Mac,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SettingsError {
-    /// The profile is not a WiFi one.
-    NotWifi,
-    Invalid(Invalid),
-    /// NetworkManager's own reason, or the name of its error.
-    Bus(String),
-}
-
-impl From<ClientError> for SettingsError {
-    fn from(error: ClientError) -> Self {
-        match error {
-            ClientError::Bus(reason) => Self::Bus(reason),
-            ClientError::Edit(_) => Self::NotWifi,
-        }
-    }
-}
-
-/// A hardware address: six pairs of hexadecimal digits separated by colons.
-pub fn is_mac(text: &str) -> bool {
-    let parts: Vec<&str> = text.split(':').collect();
-    parts.len() == 6
-        && parts
-            .iter()
-            .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
-}
+pub type SettingsError = ProfileError<Invalid>;
 
 /// Checks the settings before anything is sent.
 pub fn validate(settings: &WifiSettings) -> Result<(), Invalid> {
@@ -127,7 +74,7 @@ use wire::{read_settings, write_settings};
 /// What the profile holds now.
 pub async fn read(connection: &Connection, profile: &str) -> Result<WifiSettings, SettingsError> {
     let proxy = proxy(connection, profile).await?;
-    read_settings(&settings_of(&proxy).await?).ok_or(SettingsError::NotWifi)
+    read_settings(&settings_of(&proxy).await?).ok_or(SettingsError::WrongKind)
 }
 
 /// Saves `settings` in the profile, leaving the rest of it (and its secrets) as it is.
@@ -139,7 +86,7 @@ pub async fn save(
     validate(settings).map_err(SettingsError::Invalid)?;
     let proxy = proxy(connection, profile).await?;
     let current = settings_of(&proxy).await?;
-    let written = write_settings(current, settings).ok_or(SettingsError::NotWifi)?;
+    let written = write_settings(current, settings).ok_or(SettingsError::WrongKind)?;
     let written = with_secrets(&proxy, written).await?;
     proxy
         .call::<_, _, ()>("Update", &(written,))

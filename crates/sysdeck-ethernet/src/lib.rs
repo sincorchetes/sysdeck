@@ -17,6 +17,7 @@ mod model;
 mod nm;
 mod panel;
 mod parse;
+mod settings;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::behavior::{MacMode, Metered};
 
 fn owned<'a, T>(value: T) -> zbus::OwnedVariant
 where
