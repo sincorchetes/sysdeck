@@ -18,6 +18,7 @@ pub mod power_profile;
 pub mod process_wire;
 pub mod rates;
 pub mod secrets;
+pub mod systemd_time;
 pub mod unit_file;
 pub mod units;
 pub mod usage;

@@ -8,6 +8,7 @@
 use sysdeck_panel::PanelView;
 
 mod bus;
+mod check;
 mod draw;
 mod files;
 mod job;

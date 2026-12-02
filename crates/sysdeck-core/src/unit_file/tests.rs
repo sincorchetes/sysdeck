@@ -102,25 +102,78 @@ fn timers_of_the_three_kinds_say_what_each_means() {
 }
 
 #[test]
-fn a_time_is_plain_words_or_a_span_and_the_service_a_name() {
-    for good in ["daily", "Mon,Tue *-*-* 08:00:00", "*-*-01 00:00", "weekly"] {
+fn a_time_must_be_one_systemd_takes_and_the_service_a_name() {
+    for good in [
+        "daily",
+        "Mon,Tue *-*-* 08:00:00",
+        "*-*-01 00:00",
+        "weekly",
+        "Mon..Fri 07:30",
+    ] {
         let mut ok = timer();
         ok.when = When::Calendar(good.into());
         assert_eq!(ok.check(), Ok(()), "{good}");
     }
-    for bad in ["", "   ", "daily\nUnit=x", "$(reboot)", &"d".repeat(101)] {
+    for bad in [
+        "",
+        "   ",
+        "daily\nUnit=x",
+        "$(reboot)",
+        "blabla",
+        "25:00",
+        &"d".repeat(101),
+    ] {
         let mut no = timer();
         no.when = When::Calendar(bad.into());
-        assert_eq!(no.check(), Err(SpecError::When), "{bad:?}");
+        assert_eq!(no.check(), Err(SpecError::Calendar), "{bad:?}");
     }
-    for bad in ["", "soon", "1h\n", "-5min"] {
+    for bad in ["", "soon", "1h\n", "-5min", "5 parsecs"] {
         let mut no = timer();
         no.when = When::Every(bad.into());
-        assert_eq!(no.check(), Err(SpecError::When), "{bad:?}");
+        assert_eq!(no.check(), Err(SpecError::Span), "{bad:?}");
     }
+    let mut boot = timer();
+    boot.when = When::AfterBoot("1h 30min".into());
+    assert_eq!(boot.check(), Ok(()));
     let mut no = timer();
     no.activates = "../x.service".into();
     assert_eq!(no.check(), Err(SpecError::Activates));
     no.activates = "x.timer".into();
     assert_eq!(no.check(), Err(SpecError::Activates));
+}
+
+#[test]
+fn the_program_of_a_command_is_its_first_word_without_the_signs_before_it() {
+    let mut spec = service();
+    for (command, program) in [
+        ("/bin/true", "/bin/true"),
+        ("-/bin/true --x", "/bin/true"),
+        ("@+/usr/bin/x arg", "/usr/bin/x"),
+    ] {
+        spec.command = command.into();
+        assert_eq!(spec.program(), program);
+        assert_eq!(spec.check(), Ok(()), "{command}");
+    }
+}
+
+#[test]
+fn quotes_in_a_command_must_close() {
+    let mut spec = service();
+    for good in [
+        "/bin/sh -c 'echo hi'",
+        "/bin/echo \"it's fine\"",
+        "/bin/echo \\\"escaped",
+        "/bin/echo plain",
+    ] {
+        spec.command = good.into();
+        assert_eq!(spec.check(), Ok(()), "{good}");
+    }
+    for bad in [
+        "/bin/sh -c 'echo hi",
+        "/bin/echo \"open",
+        "/bin/echo ends\\",
+    ] {
+        spec.command = bad.into();
+        assert_eq!(spec.check(), Err(SpecError::CommandQuotes), "{bad}");
+    }
 }

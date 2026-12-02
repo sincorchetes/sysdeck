@@ -83,3 +83,11 @@ when_boot: after the machine starts
 when_every: every so often
 create_question: "Make %{file} in your units folder? (y/n)"
 created: "Made %{path}"
+check_exists: "%{file} already exists in your units folder"
+check_no_program: "%{path} does not exist"
+check_not_file: "%{path} is not a file"
+check_not_executable: "%{path} cannot be run: it has no permission to execute"
+check_no_dir: "%{path} is not a folder"
+check_listed: "Your manager already has a unit called %{file}"
+check_no_service: "Your manager has no service called %{service}: make it first (n)"
+check_refused: "systemd refused %{file} (%{reason}); the file was removed"

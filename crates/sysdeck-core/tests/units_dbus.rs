@@ -154,6 +154,15 @@ impl FakeManager {
         Self::verdict(&names).map(|()| vec![])
     }
 
+    fn load_unit(&self, name: String) -> OwnedObjectPath {
+        let leaf = if name.starts_with("bad") {
+            "bad"
+        } else {
+            "good"
+        };
+        OwnedObjectPath::try_from(format!("/org/freedesktop/systemd1/unit/{leaf}")).unwrap()
+    }
+
     fn reload(&self, #[zbus(header)] header: Header<'_>) {
         self.note("Reload", &[], &header);
     }
@@ -268,4 +277,60 @@ async fn the_default_target_and_the_one_reached_are_told() {
     let targets = client.targets().await.unwrap();
     assert_eq!(targets.default, "graphical.target");
     assert_eq!(targets.current.as_deref(), Some("graphical.target"));
+}
+
+struct FakeUnit {
+    state: &'static str,
+    error: &'static str,
+}
+
+#[interface(name = "org.freedesktop.systemd1.Unit")]
+impl FakeUnit {
+    #[zbus(property, name = "LoadState")]
+    fn load_state(&self) -> String {
+        self.state.into()
+    }
+
+    #[zbus(property, name = "LoadError")]
+    fn load_error(&self) -> (String, String) {
+        (String::new(), self.error.into())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_unit_systemd_did_not_take_says_why_and_one_it_took_says_nothing() {
+    let (bus, _server, _client, _calls) = rig().await;
+    // A second service on the same bus is not possible, so the fake units live on a second rig.
+    drop(bus);
+    let calls = Calls::default();
+    let bus = PrivateBus::start();
+    let _server = bus
+        .builder()
+        .name("org.freedesktop.systemd1")
+        .serve_at(ROOT, FakeManager(calls))
+        .serve_at(
+            "/org/freedesktop/systemd1/unit/good",
+            FakeUnit {
+                state: "loaded",
+                error: "",
+            },
+        )
+        .serve_at(
+            "/org/freedesktop/systemd1/unit/bad",
+            FakeUnit {
+                state: "bad-setting",
+                error: "Unit has a bad setting: no ExecStart=",
+            },
+        )
+        .build()
+        .await
+        .unwrap();
+    let client = ZbusSystemd::new(bus.connect().await);
+    assert_eq!(client.load_problem("good.service").await.unwrap(), None);
+    let problem = client.load_problem("bad.service").await.unwrap().unwrap();
+    assert!(problem.contains("no ExecStart"), "{problem}");
+    assert_eq!(
+        client.load_problem("../x.service").await.unwrap_err(),
+        UnitError::NotOffered
+    );
 }
