@@ -19,6 +19,8 @@ pub const ETHERNET: &str = "/org/freedesktop/NetworkManager/Settings/3";
 pub const WORK_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 pub const LAN_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/2";
 pub const HOME_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/3";
+/// What `AddConnection` answers with.
+pub const ADDED: &str = "/org/freedesktop/NetworkManager/Settings/9";
 
 /// What the fake was asked to do, in order.
 pub type Calls = Arc<Mutex<Vec<String>>>;
@@ -195,7 +197,12 @@ impl Fake {
                     calls: calls.clone(),
                 },
             )
-            .serve_at(SETTINGS, FakeSettings)
+            .serve_at(
+                SETTINGS,
+                FakeSettings {
+                    calls: calls.clone(),
+                },
+            )
             .serve_at(WORK, work)
             .serve_at(HOME, home)
             .serve_at(ETHERNET, lan)

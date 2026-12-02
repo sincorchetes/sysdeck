@@ -42,3 +42,4 @@ secret_pin: PIN
 secret_wep_key: WEP key
 secret_hint: "Enter: next or send · Tab: move · Esc: cancel"
 secret_missing: Every one has to be filled in.
+line_hint: "Enter: accept · Esc: cancel"

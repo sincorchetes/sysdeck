@@ -262,3 +262,21 @@ mod agent {
         );
     }
 }
+
+#[tokio::test]
+async fn a_file_that_cannot_be_used_is_sent_as_a_failed_import() {
+    let fake = Fake::start().await;
+    let mut job = Watching::start(&fake, LONG).await;
+    job.commands
+        .send(Command::Import {
+            path: "/nonexistent/vpn.conf".into(),
+        })
+        .await
+        .unwrap();
+    loop {
+        if let Message::Imported(result) = job.next().await {
+            assert!(result.is_err());
+            return;
+        }
+    }
+}

@@ -14,7 +14,7 @@ use zbus::{Connection, MessageStream};
 use crate::{
     ID,
     model::Snapshot,
-    nm::{Command, Failure, NetworkManager, Reply},
+    nm::{Command, Failure, NetworkManager, Reply, Report},
 };
 
 /// How often the state is read even when NetworkManager has said nothing, in case it
@@ -37,6 +37,8 @@ pub enum Message {
     Loaded(Result<Box<IpConfig>, String>),
     /// NetworkManager needs a password the user has to give.
     Ask(Question),
+    /// The result of making a VPN out of a file.
+    Imported(Result<Report, String>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -125,6 +127,8 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
     let message = match (nm.run(&command).await, command) {
         (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
         (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
+        (Ok(Reply::Imported(report)), _) => Message::Imported(Ok(report)),
+        (Err(reason), Command::Import { .. }) => Message::Imported(Err(reason)),
         (result, _) => Message::Done(result.map(|_| ())),
     };
     out.send(message).await;
