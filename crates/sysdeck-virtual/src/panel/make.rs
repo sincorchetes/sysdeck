@@ -23,6 +23,12 @@ pub(crate) enum Maker {
         form: OptionForm,
         parents: Vec<Member>,
     },
+    /// A tunnel: rows are its kind, name, the two addresses, the id of a VXLAN and the
+    /// interface it goes over (none, or one of `parents`).
+    Tunnel {
+        form: OptionForm,
+        parents: Vec<Member>,
+    },
     /// A PPPoE connection: rows are its name, the interface it goes over (one of `wired`), the
     /// user, the password and the service.
     Pppoe {
@@ -61,13 +67,19 @@ fn digit(c: char) -> bool {
 impl Maker {
     pub(crate) fn form(&self) -> &OptionForm {
         match self {
-            Self::Bridge { form, .. } | Self::Vlan { form, .. } | Self::Pppoe { form, .. } => form,
+            Self::Bridge { form, .. }
+            | Self::Vlan { form, .. }
+            | Self::Pppoe { form, .. }
+            | Self::Tunnel { form, .. } => form,
         }
     }
 
     fn form_mut(&mut self) -> &mut OptionForm {
         match self {
-            Self::Bridge { form, .. } | Self::Vlan { form, .. } | Self::Pppoe { form, .. } => form,
+            Self::Bridge { form, .. }
+            | Self::Vlan { form, .. }
+            | Self::Pppoe { form, .. }
+            | Self::Tunnel { form, .. } => form,
         }
     }
 
@@ -90,6 +102,7 @@ impl Maker {
                     members,
                 })
             }
+            Self::Tunnel { form, parents } => super::tunnel::command(form, parents, taken),
             Self::Pppoe { form, wired } => {
                 let parent = wired
                     .get(form.chosen(PPPOE_ON))
@@ -140,6 +153,7 @@ impl Maker {
             Command::CreateBridge { name, .. } => t!("make_confirm_bridge", name = name),
             Command::CreateVlan { name, .. } => t!("make_confirm_vlan", name = name),
             Command::CreatePppoe { name, .. } => t!("make_confirm_pppoe", name = name),
+            Command::CreateTunnel(spec) => t!("make_confirm_tunnel", name = spec.name),
             _ => return String::new(),
         }
         .into_owned()
@@ -164,7 +178,10 @@ impl VirtualPanel {
             .collect()
     }
 
-    fn candidates(&self, wanted: impl Fn(&crate::model::Candidate) -> bool) -> Vec<Member> {
+    pub(super) fn candidates(
+        &self,
+        wanted: impl Fn(&crate::model::Candidate) -> bool,
+    ) -> Vec<Member> {
         let all = self.snapshot().map_or(&[][..], |s| &s.candidates[..]);
         all.iter()
             .filter(|c| !c.member.path.is_empty() && wanted(c))

@@ -6,8 +6,8 @@ use std::{collections::HashMap, sync::Mutex};
 use zbus::{OwnedObjectPath, OwnedVariant, Variant, interface};
 
 use super::{
-    ADDED, BRIDGE_PROFILE, Calls, ETHERNET_PROFILE, MEMBER_PROFILE, MEMBER9_PROFILE, PPPOE_PROFILE,
-    SAVED_PROFILE, VLAN_PROFILE, path,
+    ADDED, BRIDGE_PROFILE, Calls, ETHERNET_PROFILE, GRE_PROFILE, MEMBER_PROFILE, MEMBER9_PROFILE,
+    PPPOE_PROFILE, SAVED_PROFILE, VLAN_PROFILE, VXLAN_PROFILE, path,
 };
 
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
@@ -53,6 +53,8 @@ impl FakeSettings {
             SAVED_PROFILE,
             MEMBER9_PROFILE,
             PPPOE_PROFILE,
+            GRE_PROFILE,
+            VXLAN_PROFILE,
         ]
         .iter()
         .map(|p| path(p))
@@ -74,7 +76,28 @@ impl FakeSettings {
         if id.contains("boom") {
             return Err(zbus::fdo::Error::Failed("boom".into()));
         }
-        let line = if text("connection", "type") == "pppoe" {
+        let number = |section: &str, key: &str| {
+            settings
+                .get(section)
+                .and_then(|s| s.get(key))
+                .and_then(|v| v.downcast_ref::<u32>().ok())
+                .map_or_else(|| "-".to_owned(), |n| n.to_string())
+        };
+        let kind = text("connection", "type");
+        let line = if kind == "ip-tunnel" || kind == "vxlan" {
+            let (section, key) = if kind == "vxlan" {
+                ("vxlan", "id")
+            } else {
+                ("ip-tunnel", "mode")
+            };
+            format!(
+                "AddConnection {kind} {id} {key}={} local={} remote={} parent={}",
+                number(section, key),
+                text(section, "local"),
+                text(section, "remote"),
+                text(section, "parent"),
+            )
+        } else if kind == "pppoe" {
             format!(
                 "AddConnection pppoe {id} parent={} user={} password={} service={}",
                 text("pppoe", "parent"),

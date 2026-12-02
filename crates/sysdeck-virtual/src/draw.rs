@@ -120,6 +120,9 @@ fn kind(kind: Kind) -> String {
         Kind::Bridge => t!("kind_bridge").into_owned(),
         Kind::Vlan => t!("kind_vlan").into_owned(),
         Kind::Pppoe => t!("kind_pppoe").into_owned(),
+        Kind::Gre => "GRE".into(),
+        Kind::Ipip => "IPIP".into(),
+        Kind::Vxlan => "VXLAN".into(),
     }
 }
 
@@ -146,6 +149,20 @@ fn made_of(link: &Link) -> String {
                 t!("made_pppoe", parent = parent, user = link.user).into_owned()
             }
             _ => "-".to_owned(),
+        },
+        Kind::Gre | Kind::Ipip if link.remote.is_empty() => "-".to_owned(),
+        Kind::Gre | Kind::Ipip => {
+            let local = if link.local.is_empty() {
+                "*"
+            } else {
+                &link.local
+            };
+            t!("made_tunnel", local = local, remote = link.remote).into_owned()
+        }
+        Kind::Vxlan => match link.vlan_id {
+            Some(id) if link.remote.is_empty() => t!("made_vxlan_alone", id = id).into_owned(),
+            Some(id) => t!("made_vxlan", id = id, remote = link.remote).into_owned(),
+            None => "-".to_owned(),
         },
     }
 }

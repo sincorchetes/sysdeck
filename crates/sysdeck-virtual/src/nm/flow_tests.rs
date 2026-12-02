@@ -24,7 +24,7 @@ async fn only_virtual_interfaces_are_listed_the_connected_ones_first() {
     let names: Vec<_> = snapshot.links.iter().map(|l| l.name.as_str()).collect();
     assert_eq!(
         names,
-        ["br0", "Movistar", "br9", "eth0.10"],
+        ["br0", "Movistar", "br9", "eth0.10", "gre1", "vx10"],
         "wired and WiFi are left out"
     );
 }
@@ -147,4 +147,34 @@ async fn a_pppoe_connection_that_is_up_is_listed_by_the_name_of_its_profile_once
     assert_eq!(link.profile.as_deref(), Some(PPPOE_PROFILE));
     assert_eq!(link.path, PPP0, "it is the device ppp0 that is taken down");
     assert_eq!(link.addresses, ["192.168.5.2/24"]);
+}
+
+#[tokio::test]
+async fn a_gre_tunnel_says_its_two_ends_and_a_vxlan_its_id_and_group() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let gre = link(&snapshot, "gre1");
+    assert_eq!((gre.kind, gre.state), (Kind::Gre, LinkState::Disconnected));
+    assert_eq!(
+        (gre.local.as_str(), gre.remote.as_str()),
+        ("10.0.0.1", "10.0.0.2")
+    );
+    assert!(
+        gre.profile.is_some(),
+        "its profile is matched by name, not listed twice"
+    );
+    let vxlan = link(&snapshot, "vx10");
+    assert_eq!(vxlan.kind, Kind::Vxlan);
+    assert_eq!(
+        (vxlan.vlan_id, vxlan.remote.as_str()),
+        (Some(10), "239.1.1.1")
+    );
+    assert_eq!(
+        (vxlan.local.as_str(), vxlan.parent.as_deref()),
+        ("10.0.0.1", Some("eth0"))
+    );
+    assert_eq!(
+        snapshot.links.iter().filter(|l| l.name == "gre1").count(),
+        1
+    );
 }

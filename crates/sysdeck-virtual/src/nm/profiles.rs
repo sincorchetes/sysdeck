@@ -46,6 +46,8 @@ impl Saved {
             link.profile = Some(profile.path.clone());
             link.parent.clone_from(&profile.parent);
             link.vlan_id = profile.vlan_id;
+            link.local.clone_from(&profile.local);
+            link.remote.clone_from(&profile.remote);
             link.user.clone_from(&profile.user);
             link.members = self.members_of(&profile.interface);
             live.push(link);

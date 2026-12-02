@@ -77,3 +77,54 @@ fn a_pppoe_needs_a_name_a_user_and_text_without_control_characters() {
     );
     assert_eq!(free("Movistar", "ana", "", "s\u{7}"), Err(Refusal::BadText));
 }
+
+#[test]
+fn a_gre_or_ipip_tunnel_needs_a_usable_other_end_and_a_vxlan_needs_an_id() {
+    use crate::model::Tunnel;
+    let check = |tunnel, local: &str, remote: &str, id| {
+        check_tunnel(tunnel, "tun0", local, remote, id, &taken())
+    };
+    assert_eq!(check(Tunnel::Gre, "", "10.0.0.2", 0), Ok(()));
+    assert_eq!(check(Tunnel::Ipip, "10.0.0.1", "10.0.0.2", 0), Ok(()));
+    assert_eq!(check(Tunnel::Gre, "", "", 0), Err(Refusal::NoRemote));
+    assert_eq!(
+        check(Tunnel::Gre, "", "224.0.0.1", 0),
+        Err(Refusal::BadAddress),
+        "no multicast"
+    );
+    for bad in [
+        "0.0.0.0",
+        "127.0.0.1",
+        "255.255.255.255",
+        "nope",
+        "::1",
+        "1.2.3",
+    ] {
+        assert_eq!(
+            check(Tunnel::Gre, "", bad, 0),
+            Err(Refusal::BadAddress),
+            "{bad}"
+        );
+        assert_eq!(
+            check(Tunnel::Gre, bad, "10.0.0.2", 0),
+            Err(Refusal::BadAddress),
+            "{bad}"
+        );
+    }
+    assert_eq!(check(Tunnel::Vxlan, "", "", 10), Ok(()));
+    assert_eq!(check(Tunnel::Vxlan, "", "239.1.1.1", 10), Ok(()), "a group");
+    assert_eq!(check(Tunnel::Vxlan, "", "", 0), Err(Refusal::BadVni));
+    assert_eq!(check(Tunnel::Vxlan, "", "", 16_777_215), Ok(()));
+    assert_eq!(
+        check(Tunnel::Vxlan, "", "", 16_777_216),
+        Err(Refusal::BadVni)
+    );
+    assert_eq!(
+        check_tunnel(Tunnel::Gre, "eth0", "", "10.0.0.2", 0, &taken()),
+        Err(Refusal::NameTaken)
+    );
+    assert_eq!(
+        check_tunnel(Tunnel::Gre, "bad name", "", "10.0.0.2", 0, &taken()),
+        Err(Refusal::BadName)
+    );
+}

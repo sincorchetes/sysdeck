@@ -3,13 +3,14 @@
 
 use rust_i18n::t;
 
+use super::*;
 use super::{
-    profiles::{NewProfile, Section},
-    *,
+    builders::{bridge_profile, member_profile, pppoe_profile, tunnel_profile, vlan_profile},
+    command::TunnelSpec,
 };
 use crate::{
     make::{self, Refusal, valid_name},
-    model::{Member, Secret, clean},
+    model::{Member, Secret},
 };
 
 /// The sentence for a refusal.
@@ -23,6 +24,9 @@ pub fn refusal_text(refusal: Refusal) -> String {
         Refusal::BadLabel => t!("make_bad_label"),
         Refusal::NoUser => t!("make_no_user"),
         Refusal::BadText => t!("make_bad_text"),
+        Refusal::BadAddress => t!("make_bad_address"),
+        Refusal::NoRemote => t!("make_no_remote"),
+        Refusal::BadVni => t!("make_bad_vni"),
     }
     .into_owned()
 }
@@ -93,6 +97,38 @@ impl NetworkManager {
         self.undo_if_failed(&result, vec![profile]).await;
         result
     }
+
+    /// Makes a tunnel, saves its profile and brings it up. NetworkManager makes the device.
+    pub(super) async fn create_tunnel(&self, spec: &TunnelSpec) -> Result<(), String> {
+        make::check_tunnel(
+            spec.tunnel,
+            &spec.name,
+            &spec.local,
+            &spec.remote,
+            spec.id,
+            &[],
+        )
+        .map_err(refusal_text)?;
+        if let Some(parent) = &spec.parent {
+            object(&parent.path)?;
+            if !valid_name(&parent.name) {
+                return Err(refusal_text(Refusal::BadName));
+            }
+        }
+        let parent = spec.parent.as_ref().map(|p| p.name.as_str());
+        let profile = tunnel_profile(
+            spec.tunnel,
+            &spec.name,
+            parent,
+            &spec.local,
+            &spec.remote,
+            spec.id,
+        );
+        let profile = self.add_profile(profile).await?;
+        let result = self.activate(&profile, "").await;
+        self.undo_if_failed(&result, vec![profile]).await;
+        result
+    }
     /// Makes the VLAN `name` with id `id` on `parent` and brings it up.
     pub(super) async fn create_vlan(
         &self,
@@ -153,108 +189,4 @@ impl NetworkManager {
         }
         Ok(())
     }
-}
-
-fn text(value: &str) -> Variant<'static> {
-    Variant::from(value.to_owned())
-}
-
-/// The bridge itself: its name and the default of taking an address from the network, as a
-/// new connection to an interface does.
-fn bridge_profile(name: &str, stp: bool) -> NewProfile {
-    let name = clean(name);
-    NewProfile::from([
-        (
-            "connection",
-            Section::from([
-                ("id", text(&name)),
-                ("type", text("bridge")),
-                ("interface-name", text(&name)),
-                ("autoconnect", Variant::from(true)),
-            ]),
-        ),
-        ("bridge", Section::from([("stp", Variant::from(stp))])),
-        ("ipv4", Section::from([("method", text("auto"))])),
-        ("ipv6", Section::from([("method", text("auto"))])),
-    ])
-}
-
-/// What makes the interface `member` a member of the bridge `master`.
-fn member_profile(master: &str, member: &str) -> NewProfile {
-    let (master, member) = (clean(master), clean(member));
-    NewProfile::from([
-        (
-            "connection",
-            Section::from([
-                ("id", text(&format!("{master} slave {member}"))),
-                ("type", text("802-3-ethernet")),
-                ("interface-name", text(&member)),
-                ("master", text(&master)),
-                ("slave-type", text("bridge")),
-                ("autoconnect", Variant::from(true)),
-            ]),
-        ),
-        ("802-3-ethernet", Section::new()),
-    ])
-}
-
-/// A VLAN: its name, the interface it is on (by name) and its id. The headers are
-/// reordered as the kernel does by default.
-fn vlan_profile(name: &str, parent: &str, id: u32) -> NewProfile {
-    let (name, parent) = (clean(name), clean(parent));
-    NewProfile::from([
-        (
-            "connection",
-            Section::from([
-                ("id", text(&name)),
-                ("type", text("vlan")),
-                ("interface-name", text(&name)),
-                ("autoconnect", Variant::from(true)),
-            ]),
-        ),
-        (
-            "vlan",
-            Section::from([
-                ("parent", text(&parent)),
-                ("id", Variant::from(id)),
-                ("flags", Variant::from(1_u32)),
-            ]),
-        ),
-        ("ipv4", Section::from([("method", text("auto"))])),
-        ("ipv6", Section::from([("method", text("auto"))])),
-    ])
-}
-
-/// A PPPoE connection: its name, the interface it goes over (by name) and who it logs in as.
-/// The password is kept in the profile (flags 0), so nothing has to ask for it each time.
-fn pppoe_profile(
-    name: &str,
-    parent: &str,
-    user: &str,
-    password: Option<&Secret>,
-    service: &str,
-) -> NewProfile {
-    let (name, parent) = (clean(name), clean(parent));
-    let mut pppoe = Section::from([("parent", text(&parent)), ("username", text(user))]);
-    if let Some(password) = password.filter(|p| !p.expose().is_empty()) {
-        pppoe.insert("password", text(password.expose()));
-        pppoe.insert("password-flags", Variant::from(0_u32));
-    }
-    if !service.is_empty() {
-        pppoe.insert("service", text(service));
-    }
-    NewProfile::from([
-        (
-            "connection",
-            Section::from([
-                ("id", text(&name)),
-                ("type", text("pppoe")),
-                ("autoconnect", Variant::from(false)),
-            ]),
-        ),
-        ("pppoe", pppoe),
-        ("802-3-ethernet", Section::new()),
-        ("ipv4", Section::from([("method", text("auto"))])),
-        ("ipv6", Section::from([("method", text("auto"))])),
-    ])
 }

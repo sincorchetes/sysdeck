@@ -12,7 +12,7 @@ mod devices;
 mod ip;
 mod profiles;
 
-use devices::{Bridge, PppConnection, Vlan};
+use devices::{Bridge, IpTunnel, PppConnection, Vlan, Vxlan};
 use ip::Ip4Config;
 use profiles::{FakeProfile, FakeSettings, Settings, number, settings, text};
 
@@ -23,6 +23,8 @@ pub const BR0: &str = "/org/freedesktop/NetworkManager/Devices/3";
 pub const VLAN10: &str = "/org/freedesktop/NetworkManager/Devices/4";
 pub const WLAN: &str = "/org/freedesktop/NetworkManager/Devices/5";
 pub const PPP0: &str = "/org/freedesktop/NetworkManager/Devices/6";
+pub const GRE1: &str = "/org/freedesktop/NetworkManager/Devices/7";
+pub const VX10: &str = "/org/freedesktop/NetworkManager/Devices/8";
 const PPP_ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 const IP4: &str = "/org/freedesktop/NetworkManager/IP4Config/1";
 pub const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
@@ -33,6 +35,8 @@ pub const MEMBER_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/4";
 pub const SAVED_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/5";
 pub const MEMBER9_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/6";
 pub const PPPOE_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/7";
+pub const GRE_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/10";
+pub const VXLAN_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/11";
 /// What `AddConnection` answers with.
 pub const ADDED: &str = "/org/freedesktop/NetworkManager/Settings/9";
 
@@ -50,7 +54,7 @@ struct Manager {
 #[interface(name = "org.freedesktop.NetworkManager")]
 impl Manager {
     fn get_devices(&self) -> Vec<OwnedObjectPath> {
-        [PPP0, WLAN, VLAN10, BR0, ETH1, ETH0]
+        [GRE1, VX10, PPP0, WLAN, VLAN10, BR0, ETH1, ETH0]
             .iter()
             .map(|p| path(p))
             .collect()
@@ -152,6 +156,26 @@ impl Fake {
             calls: calls.clone(),
         };
         let profile = |s: Settings| FakeProfile::new(s, calls.clone());
+        let tunnel =
+            |kind: &str, name: &str, section: &str, extra: Vec<(&str, zbus::OwnedVariant)>| {
+                let mut s = settings(vec![(
+                    "connection",
+                    vec![
+                        ("type", text(kind)),
+                        ("id", text(name)),
+                        ("interface-name", text(name)),
+                    ],
+                )]);
+                let mut values = vec![("local", text("10.0.0.1")), ("remote", text("10.0.0.2"))];
+                values.extend(extra);
+                s.insert(
+                    section.into(),
+                    values.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(),
+                );
+                s
+            };
+        let gre = tunnel("ip-tunnel", "gre1", "ip-tunnel", vec![("mode", number(2))]);
+        let vxlan = tunnel("vxlan", "vx10", "vxlan", vec![("id", number(10))]);
         let pppoe = {
             let mut s = settings(vec![(
                 "connection",
@@ -199,6 +223,12 @@ impl Fake {
             .serve_at(VLAN10, Vlan)
             .serve_at(WLAN, device(2, "wlan0", 100))
             .serve_at(PPP0, device(23, "ppp0", 100))
+            .serve_at(GRE1, device(17, "gre1", 30))
+            .serve_at(GRE1, IpTunnel)
+            .serve_at(VX10, device(19, "vx10", 30))
+            .serve_at(VX10, Vxlan)
+            .serve_at(GRE_PROFILE, profile(gre))
+            .serve_at(VXLAN_PROFILE, profile(vxlan))
             .serve_at(PPP_ACTIVE, PppConnection)
             .serve_at(IP4, Ip4Config)
             .serve_at(
