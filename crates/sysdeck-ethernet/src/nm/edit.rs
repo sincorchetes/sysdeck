@@ -1,6 +1,6 @@
 //! Reading and saving the IPv4 settings of a profile, through the shared `netconf`.
 
-use sysdeck_core::netconf::{self, ClientError, EditError};
+use sysdeck_core::netconf::{self, ClientError, EditError, IpConfig};
 
 use super::*;
 

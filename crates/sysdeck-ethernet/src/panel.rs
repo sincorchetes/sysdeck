@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -22,6 +22,7 @@ use crate::{
 const QUEUED_COMMANDS: usize = 16;
 
 /// The interface whose settings are edited, and the profile that holds them.
+#[derive(Clone)]
 struct Target {
     interface: String,
     name: String,
@@ -41,6 +42,8 @@ pub struct EthernetPanel {
     pub(crate) notice: Option<String>,
     /// The interface whose settings were asked for and have not arrived yet.
     editing: Option<Target>,
+    /// How the saved profile of an interface behaves, being edited.
+    behavior: behavior::Adjusting,
     /// The form where the IPv4 settings are edited.
     pub(crate) editor: Option<IpForm>,
     /// The form where a bond is made.
@@ -67,6 +70,7 @@ impl EthernetPanel {
             selected: None,
             pending: 0,
             notice: None,
+            behavior: behavior::Adjusting::default(),
             editing: None,
             editor: None,
             bond_form: None,
@@ -166,20 +170,6 @@ impl EthernetPanel {
     }
 }
 
-fn shortcut_groups() -> Vec<ShortcutGroup> {
-    vec![ShortcutGroup::new(
-        t!("keys_ethernet"),
-        vec![
-            Shortcut::new("j/k", t!("key_select")),
-            Shortcut::new("Enter/c", t!("key_connect")),
-            Shortcut::new("e", t!("key_edit")),
-            Shortcut::new("b", t!("key_bond")),
-            Shortcut::new("x", t!("key_delete_bond")),
-            Shortcut::new("d", t!("key_disconnect")),
-        ],
-    )]
-}
-
 impl PanelView for EthernetPanel {
     fn id(&self) -> &'static str {
         ID
@@ -198,7 +188,7 @@ impl PanelView for EthernetPanel {
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
-        shortcut_groups()
+        keys::shortcut_groups()
     }
 
     /// NetworkManager is only talked to once someone looks at the panel.
@@ -212,7 +202,10 @@ impl PanelView for EthernetPanel {
 
     /// While the form is open every key is for it.
     fn captures_text(&self) -> bool {
-        self.editor.is_some() || self.bond_form.is_some() || self.deleting.is_some()
+        self.editor.is_some()
+            || self.behavior.form.is_some()
+            || self.bond_form.is_some()
+            || self.deleting.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -229,6 +222,10 @@ impl PanelView for EthernetPanel {
             }
             return vec![];
         }
+        if self.behavior.form.is_some() {
+            self.answer_behavior(code);
+            return vec![];
+        }
         if self.editor.is_some() {
             self.answer_editor(code);
             return vec![];
@@ -240,6 +237,7 @@ impl PanelView for EthernetPanel {
             KeyCode::Enter | KeyCode::Char('c') => self.connect(),
             KeyCode::Char('d') => self.disconnect(),
             KeyCode::Char('e') => self.edit(),
+            KeyCode::Char('o') => self.adjust(),
             KeyCode::Char('b') => self.new_bond(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
@@ -256,6 +254,7 @@ impl PanelView for EthernetPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
+            Message::Behavior(result) => self.behavior_loaded(result),
         }
     }
 
@@ -264,15 +263,22 @@ impl PanelView for EthernetPanel {
         if let Some(form) = &self.bond_form {
             bond_form_draw::draw(form, frame, area);
         }
+        if let Some(form) = &self.behavior.form {
+            form.draw(frame, area);
+        }
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
     }
 }
 
+mod behavior;
 mod bonds;
 mod editing;
+mod keys;
 
+#[cfg(test)]
+mod behavior_tests;
 #[cfg(test)]
 mod bond_tests;
 #[cfg(test)]

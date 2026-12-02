@@ -43,3 +43,6 @@ secret_wep_key: WEP key
 secret_hint: "Enter: next or send · Tab: move · Esc: cancel"
 secret_missing: Every one has to be filled in.
 line_hint: "Enter: accept · Esc: cancel"
+option_on: "yes"
+option_off: "no"
+option_hint: "Tab: next · ←/→/Space: choose · Enter: save · Esc: cancel"
