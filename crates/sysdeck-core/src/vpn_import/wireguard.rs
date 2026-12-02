@@ -10,6 +10,7 @@ mod values;
 use lines::{Peer, read};
 #[cfg(test)]
 pub(super) use values::is_key;
+pub(super) use values::{is_host, number};
 
 use super::{ImportError, Imported, interface_name, name_from};
 use crate::netconf::{self, Cidr, IpConfig, IpSettings, Method, Settings};

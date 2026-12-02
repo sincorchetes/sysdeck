@@ -128,6 +128,7 @@ fn every_way_a_file_can_be_wrong_has_its_own_sentence() {
         (ImportError::Missing("PrivateKey"), "no PrivateKey"),
         (ImportError::Bad(7, "key"), "Line 7"),
         (ImportError::Forbidden("PostUp"), "PostUp"),
+        (ImportError::Unsupported("static key"), "static key"),
         (ImportError::TooMany("peers"), "too many peers"),
         (ImportError::Invalid, "can be saved"),
     ] {

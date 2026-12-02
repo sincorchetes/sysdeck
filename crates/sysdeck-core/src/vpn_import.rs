@@ -7,6 +7,7 @@
 
 use crate::netconf::Settings;
 
+mod openvpn;
 mod wireguard;
 
 /// Largest file taken, in bytes. A VPN file is a few kilobytes.
@@ -46,6 +47,8 @@ pub enum ImportError {
     Missing(&'static str),
     /// A value that is not what the setting takes, on this line.
     Bad(usize, &'static str),
+    /// Something a file of this kind can have that is not read here, and so is refused.
+    Unsupported(&'static str),
     /// A setting that makes the VPN run commands: it is refused.
     Forbidden(&'static str),
     /// More of something than is taken.
@@ -95,7 +98,15 @@ pub fn import(stem: &str, text: &str) -> Result<Imported, ImportError> {
     if looks_like_wireguard(text) {
         return wireguard(stem, text);
     }
+    if openvpn::looks_like_openvpn(text) {
+        return openvpn::parse(stem, text);
+    }
     Err(ImportError::NotRecognized)
+}
+
+/// Reads an OpenVPN configuration. `stem` is the name of its file without the extension.
+pub fn openvpn(stem: &str, text: &str) -> Result<Imported, ImportError> {
+    openvpn::parse(stem, text)
 }
 
 /// Whether the text looks like a WireGuard configuration.
