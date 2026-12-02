@@ -1,0 +1,155 @@
+use std::sync::Arc;
+
+use ratatui::{Terminal, backend::TestBackend};
+use sysdeck_panel::PanelView;
+
+use super::*;
+use crate::{job::Message, model::Snapshot, sysfs::Source};
+
+struct Nothing;
+
+impl Source for Nothing {
+    fn read(&self) -> Snapshot {
+        Snapshot::default()
+    }
+}
+
+fn sensor(chip: &str, label: &str, kind: Kind, value: f64) -> Sensor {
+    Sensor {
+        id: format!("{chip}/{label}"),
+        chip: chip.into(),
+        label: label.into(),
+        kind,
+        value,
+        high: None,
+        critical: None,
+    }
+}
+
+fn screen(panel: &mut SensorsPanel, height: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(110, height)).unwrap();
+    terminal.draw(|f| panel.draw(f, f.area())).unwrap();
+    terminal.backend().to_string()
+}
+
+fn with(sensors: Vec<Sensor>, scheduler: Option<&str>) -> SensorsPanel {
+    let mut panel = SensorsPanel::reading(Arc::new(Nothing));
+    panel.apply(Box::new(Message::Snapshot(Snapshot {
+        sensors,
+        scheduler: scheduler.map(str::to_owned),
+    })));
+    panel
+}
+
+#[test]
+fn the_sensors_are_grouped_by_chip_with_their_values_and_units() {
+    let mut panel = with(
+        vec![
+            sensor("k10temp", "Tctl", Kind::Temperature, 45.25),
+            sensor("asus", "cpu_fan", Kind::Fan, 1200.0),
+            sensor("asus", "vcore", Kind::Voltage, 1.212),
+        ],
+        None,
+    );
+    let text = screen(&mut panel, 14);
+    for part in [
+        "k10temp",
+        "Tctl",
+        "45.2 \u{b0}C",
+        "asus",
+        "1200 RPM",
+        "1.212 V",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert_eq!(
+        text.matches("asus").count(),
+        1,
+        "one heading for the chip: {text}"
+    );
+}
+
+#[test]
+fn the_one_under_the_cursor_has_its_detail_limits_and_summary() {
+    let mut hot = sensor("k10temp", "Tctl", Kind::Temperature, 90.0);
+    hot.high = Some(85.0);
+    hot.critical = Some(105.0);
+    let mut panel = with(vec![hot], None);
+    for v in [60.0, 70.0] {
+        panel.history.push(&Snapshot {
+            sensors: vec![sensor("k10temp", "Tctl", Kind::Temperature, v)],
+            scheduler: None,
+        });
+    }
+    let text = screen(&mut panel, 16);
+    assert!(text.contains("k10temp \u{b7} Tctl"), "{text}");
+    assert!(
+        text.contains("85.0 \u{b0}C") && text.contains("105.0 \u{b0}C"),
+        "{text}"
+    );
+    assert!(text.contains("low") && text.contains("average"), "{text}");
+}
+
+#[test]
+fn past_the_limits_the_color_goes_yellow_and_then_red() {
+    let mut s = sensor("c", "t", Kind::Temperature, 50.0);
+    s.high = Some(60.0);
+    s.critical = Some(80.0);
+    assert_eq!(color(&s), palette::text());
+    s.value = 65.0;
+    assert_eq!(color(&s), palette::warn());
+    s.value = 85.0;
+    assert_eq!(color(&s), palette::bad());
+}
+
+#[test]
+fn the_footer_names_the_scheduler_the_filter_and_a_pause() {
+    let mut panel = with(vec![sensor("a", "x", Kind::Fan, 1.0)], Some("lavd_1.0"));
+    let text = screen(&mut panel, 8);
+    assert!(
+        text.lines()
+            .last()
+            .unwrap()
+            .contains("CPU scheduler: lavd_1.0"),
+        "{text}"
+    );
+    panel.filter = Some(Kind::Fan);
+    panel.paused = true;
+    let last = screen(&mut panel, 8).lines().last().unwrap().to_owned();
+    assert!(last.contains("Fans") && last.contains("Paused"), "{last}");
+}
+
+#[test]
+fn before_the_first_reading_and_with_nothing_to_read_the_panel_says_so() {
+    let mut waiting = SensorsPanel::reading(Arc::new(Nothing));
+    assert!(screen(&mut waiting, 6).contains("Reading"));
+    let mut empty = with(vec![], None);
+    assert!(screen(&mut empty, 6).contains("No sensors"));
+}
+
+#[test]
+fn a_graph_shows_the_last_readings_from_the_lowest_and_a_flat_line_stays_low() {
+    let (data, max) = scaled(&[10.0, 20.0, 30.0, 40.0], 3);
+    assert_eq!((data.len(), max), (3, 1000));
+    assert_eq!((data[0], data[2]), (0, 1000));
+    assert!(scaled(&[5.0, 5.0, 5.0], 10).0.iter().all(|v| *v == 0));
+    assert!(scaled(&[], 10).0.is_empty());
+}
+
+#[test]
+fn numbers_have_the_digits_that_mean_something_for_their_kind() {
+    assert_eq!(number(Kind::Voltage, 1.2), "1.200");
+    assert_eq!(number(Kind::Current, 2.5), "2.50");
+    assert_eq!(number(Kind::Power, 65.04), "65.0");
+    assert_eq!(number(Kind::Fan, 1200.4), "1200");
+}
+
+#[test]
+fn many_sensors_scroll_to_keep_the_cursor_in_view() {
+    let many: Vec<Sensor> = (0..40)
+        .map(|n| sensor("c", &format!("s{n:02}"), Kind::Fan, 1.0))
+        .collect();
+    let mut panel = with(many, None);
+    panel.handle_key(crossterm::event::KeyCode::End, sysdeck_panel::Focus::Work);
+    assert!(screen(&mut panel, 10).contains("s39"));
+}
