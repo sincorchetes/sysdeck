@@ -42,6 +42,9 @@ pub enum Command {
     Disconnect { active: String },
     /// Deletes a saved VPN, with its keys and passwords.
     Delete { profile: String },
+    /// Makes a VPN out of the file at this path (a WireGuard `.conf`). The job answers with
+    /// [`crate::job::Message::Imported`].
+    Import { path: String },
     /// Reads the IP settings of a profile, to edit them. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { profile: String },
@@ -61,6 +64,8 @@ pub enum Reply {
     Done,
     /// The IP settings a [`Command::Load`] asked for.
     Loaded(Box<IpConfig>),
+    /// The VPN a file made.
+    Imported(Report),
 }
 
 /// Why the state could not be read, in terms the user can act on.
@@ -155,6 +160,7 @@ impl NetworkManager {
         let done = |result: Result<(), String>| result.map(|()| Reply::Done);
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
+            Command::Import { path } => self.import(path).await.map(Reply::Imported),
             Command::Save {
                 profile,
                 ip,
@@ -244,10 +250,15 @@ pub fn describe(error: &zbus::Error) -> String {
 }
 
 mod edit;
+mod import;
+
+pub use import::Report;
 
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod tests;

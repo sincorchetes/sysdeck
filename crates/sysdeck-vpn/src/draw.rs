@@ -58,8 +58,12 @@ fn show(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
         .notice
         .as_ref()
         .map(|n| (n.as_str().into(), palette::BAD));
+    let info = panel
+        .info
+        .as_ref()
+        .map(|i| (i.as_str().into(), palette::GOOD));
     let working = (panel.pending > 0).then(|| (t!("working"), palette::MUTED));
-    if let Some((text, color)) = deleting.or(failed).or(working) {
+    if let Some((text, color)) = deleting.or(failed).or(info).or(working) {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
     }

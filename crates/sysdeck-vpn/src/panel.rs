@@ -7,7 +7,7 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::secrets::Question;
 use sysdeck_panel::{
-    Focus, IpForm, Job, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
+    Focus, IpForm, Job, LineForm, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
 };
 use tokio::sync::mpsc;
 
@@ -19,6 +19,7 @@ use crate::{
 };
 
 mod editing;
+mod importing;
 mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
@@ -48,6 +49,10 @@ pub struct VpnPanel {
     editing: Option<Target>,
     /// The form where the IP settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// The box where the path of a VPN file is typed.
+    pub(crate) importing: Option<LineForm>,
+    /// What the last action did, when it went well.
+    pub(crate) info: Option<String>,
     /// What NetworkManager asks for, waiting its turn.
     asking: VecDeque<Question>,
     /// The question on screen and the box where it is answered.
@@ -75,6 +80,8 @@ impl VpnPanel {
             deleting: None,
             editing: None,
             editor: None,
+            importing: None,
+            info: None,
             asking: VecDeque::new(),
             secret: None,
             commands,
@@ -171,6 +178,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
         vec![
             Shortcut::new("j/k", t!("key_select")),
             Shortcut::new("Enter/c", t!("key_toggle")),
+            Shortcut::new("i", t!("key_import")),
             Shortcut::new("e", t!("key_edit")),
             Shortcut::new("x", t!("key_delete")),
         ],
@@ -209,7 +217,10 @@ impl PanelView for VpnPanel {
 
     /// While the form is open, or a VPN waits for a yes to be deleted, every key is an answer.
     fn captures_text(&self) -> bool {
-        self.secret.is_some() || self.editor.is_some() || self.deleting.is_some()
+        self.secret.is_some()
+            || self.importing.is_some()
+            || self.editor.is_some()
+            || self.deleting.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -219,6 +230,10 @@ impl PanelView for VpnPanel {
         self.next_question();
         if self.secret.is_some() {
             self.answer_secret(code);
+            return vec![];
+        }
+        if self.importing.is_some() {
+            self.answer_path(code);
             return vec![];
         }
         if self.editor.is_some() {
@@ -232,10 +247,12 @@ impl PanelView for VpnPanel {
             return vec![];
         }
         self.notice = None;
+        self.info = None;
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.toggle(),
+            KeyCode::Char('i') => self.ask_for_file(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
@@ -253,12 +270,16 @@ impl PanelView for VpnPanel {
             Message::Done(result) => self.finish(result),
             Message::Loaded(result) => self.loaded(result),
             Message::Ask(question) => self.ask(question),
+            Message::Imported(result) => self.imported(result),
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         self.next_question();
         draw::draw(self, frame, area);
+        if let Some(form) = &self.importing {
+            form.draw(frame, area);
+        }
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
@@ -270,6 +291,8 @@ impl PanelView for VpnPanel {
 
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod secret_tests;
 #[cfg(test)]
