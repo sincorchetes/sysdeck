@@ -2099,6 +2099,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-fand"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-files"
 version = "0.1.0"
 dependencies = [
