@@ -8,6 +8,11 @@ use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use super::ServicesPanel;
 use crate::job::Command;
+use crate::{
+    check::{self, Field, Problem},
+    files::UnitDir,
+    model::Snapshot,
+};
 
 /// The form that is open.
 pub enum Creating {
@@ -119,15 +124,19 @@ impl ServicesPanel {
             return;
         };
         let (unit, _) = build(creating);
-        match unit.check() {
+        let found = unit
+            .check()
+            .map_err(|e| (row_of(creating, &e), e.to_string()))
+            .and_then(|()| look_around(self.snapshot.as_ref(), &unit));
+        let Some(creating) = self.creating.as_mut() else {
+            return;
+        };
+        match found {
             Ok(()) => {
                 let question = t!("create_question", file = unit.file_name());
                 creating.form_mut().ask(question);
             }
-            Err(error) => {
-                let row = row_of(creating, &error);
-                creating.form_mut().refuse(row, error.to_string());
-            }
+            Err((row, text)) => creating.form_mut().refuse(row, text),
         }
     }
 
@@ -184,9 +193,25 @@ fn row_of(creating: &Creating, error: &SpecError) -> usize {
     match (creating, error) {
         (_, SpecError::Name) => NAME,
         (_, SpecError::Description) => DESCRIPTION,
-        (_, SpecError::Command) => COMMAND,
+        (_, SpecError::Command | SpecError::CommandQuotes) => COMMAND,
         (_, SpecError::WorkingDir) => WORKING_DIR,
         (_, SpecError::Activates) => TIMER_STARTS,
-        (_, SpecError::When) => TIMER_TIME,
+        (_, SpecError::Calendar | SpecError::Span) => TIMER_TIME,
     }
+}
+
+/// What the disk and the services listed say about the unit, with the row a problem is in.
+fn look_around(snapshot: Option<&Snapshot>, unit: &NewUnit) -> Result<(), (usize, String)> {
+    let at = |p: Problem| {
+        let row = match p.field {
+            Field::Name => NAME,
+            Field::Command => COMMAND,
+            Field::WorkingDir => WORKING_DIR,
+            Field::Starts => TIMER_STARTS,
+        };
+        (row, p.text)
+    };
+    let dir = UnitDir::of_user().map_err(|text| (NAME, text))?;
+    check::host(unit, &dir).map_err(at)?;
+    snapshot.map_or(Ok(()), |s| check::against(unit, s).map_err(at))
 }

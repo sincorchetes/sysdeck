@@ -6,10 +6,11 @@
 
 use std::fmt;
 
+use crate::systemd_time;
+
 const MAX_NAME: usize = 64;
 const MAX_COMMAND: usize = 1024;
 const MAX_TEXT: usize = 200;
-const MAX_WHEN: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -65,9 +66,11 @@ pub enum SpecError {
     Name,
     Description,
     Command,
+    CommandQuotes,
     WorkingDir,
     Activates,
-    When,
+    Calendar,
+    Span,
 }
 
 impl fmt::Display for SpecError {
@@ -76,9 +79,13 @@ impl fmt::Display for SpecError {
             Self::Name => "a name is 1 to 64 letters, digits, - _ . or @",
             Self::Description => "the description is one line, up to 200 characters",
             Self::Command => "the command starts with the full path of a program",
+            Self::CommandQuotes => "a quote in the command is not closed",
             Self::WorkingDir => "the working directory is a full path",
             Self::Activates => "the service to start is a name like backup.service",
-            Self::When => "that is not a time: use words like daily, or 15min",
+            Self::Calendar => {
+                "that is not a calendar time: try daily, Mon..Fri 08:30 or *-*-* 03:00"
+            }
+            Self::Span => "that is not a length of time: try 15min, 2h or 1h 30min",
         })
     }
 }
@@ -103,19 +110,30 @@ fn is_full_path(text: &str) -> bool {
     text.starts_with('/') && !text.contains("..") && is_line(text, MAX_COMMAND)
 }
 
-fn is_calendar(text: &str) -> bool {
-    let plain = |c: char| c.is_ascii_alphanumeric() || " :*,./~+-".contains(c);
-    !text.trim().is_empty() && text.len() <= MAX_WHEN && text.chars().all(plain)
-}
-
-fn is_span(text: &str) -> bool {
-    let plain = |c: char| c.is_ascii_alphanumeric() || c == ' ' || c == '.';
-    text.chars().next().is_some_and(|c| c.is_ascii_digit())
-        && text.len() <= 40
-        && text.chars().all(plain)
+/// Whether every quote that opens in a command closes, as systemd reads them (a quote of the other
+/// kind inside one is plain, and a backslash keeps the next character from counting).
+fn balanced_quotes(command: &str) -> bool {
+    let (mut open, mut escaped) = (None::<char>, false);
+    for c in command.chars() {
+        match (escaped, open, c) {
+            (true, _, _) => escaped = false,
+            (false, _, '\\') => escaped = true,
+            (false, None, '"' | '\'') => open = Some(c),
+            (false, Some(q), c) if c == q => open = None,
+            _ => {}
+        }
+    }
+    open.is_none() && !escaped
 }
 
 impl ServiceSpec {
+    /// The program the command runs: its first word, without the signs systemd lets come before
+    /// it (`-` to ignore a failure, `@`, `+`, `!`, `:`).
+    pub fn program(&self) -> &str {
+        let first = self.command.split_whitespace().next().unwrap_or("");
+        first.trim_start_matches(['@', '-', '+', '!', ':'])
+    }
+
     pub fn file_name(&self) -> String {
         format!("{}.service", self.name)
     }
@@ -127,9 +145,11 @@ impl ServiceSpec {
         if !is_line(&self.description, MAX_TEXT) {
             return Err(SpecError::Description);
         }
-        let program = self.command.split_whitespace().next().unwrap_or("");
-        if !is_full_path(program) || !is_line(&self.command, MAX_COMMAND) {
+        if !is_line(&self.command, MAX_COMMAND) || !is_full_path(self.program()) {
             return Err(SpecError::Command);
+        }
+        if !balanced_quotes(&self.command) {
+            return Err(SpecError::CommandQuotes);
         }
         if !self.working_dir.is_empty() && !is_full_path(&self.working_dir) {
             return Err(SpecError::WorkingDir);
@@ -186,11 +206,15 @@ impl TimerSpec {
         if !named {
             return Err(SpecError::Activates);
         }
-        let good = match &self.when {
-            When::Calendar(text) => is_calendar(text),
-            When::AfterBoot(text) | When::Every(text) => is_span(text),
-        };
-        good.then_some(()).ok_or(SpecError::When)
+        match &self.when {
+            When::Calendar(text) if !systemd_time::is_calendar(text) => Err(SpecError::Calendar),
+            When::AfterBoot(text) | When::Every(text)
+                if systemd_time::timespan_seconds(text).is_none() =>
+            {
+                Err(SpecError::Span)
+            }
+            _ => Ok(()),
+        }
     }
 
     pub fn render(&self) -> String {
