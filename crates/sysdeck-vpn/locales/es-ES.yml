@@ -1,9 +1,10 @@
 _version: 1
 title: VPN
-help: " j/k: elegir · Enter: conectar o desconectar · e: editar IP · x: borrar · h: volver"
+help: " j/k: elegir · Enter: conectar o desconectar · i: importar · e: editar IP · x: borrar · h: volver"
 keys_vpn: VPN
 key_select: Elegir una VPN
 key_toggle: Conectar la VPN, o desconectarla si está conectada
+key_import: Crear una VPN a partir del fichero con el que viene (un .conf de WireGuard)
 key_edit: Editar los ajustes IP (direcciones, DNS, rutas) del perfil de la VPN
 key_delete: Borrar el perfil de la VPN, preguntando antes
 loading: Buscando VPN...
@@ -23,3 +24,24 @@ state_disconnecting: Desconectando
 confirm_delete: "¿Borrar %{name}, con sus claves y contraseñas? y: sí · otra tecla: cancelar"
 needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
+import_title: Importar una VPN
+import_question: "¿Dónde está el fichero? (un .conf de WireGuard)"
+imported: "Importada %{name}."
+imported_but: "Importada %{name}. Se dejó fuera: %{ignored}."
+import_not_a_file: Eso no es un fichero.
+import_too_large: El fichero es demasiado grande para ser de una VPN.
+import_not_recognized: Este no es un fichero de VPN que sysdeck lea (un .conf de WireGuard).
+import_missing: "Al fichero le falta %{what}."
+import_bad: "Línea %{line}: valor no válido (%{what})."
+import_forbidden: "El fichero ejecuta órdenes (%{name}), y sysdeck no las importa."
+import_too_many: "El fichero tiene demasiados %{what}."
+import_invalid: Los ajustes del fichero no forman un perfil que se pueda guardar.
+import_exists: "Ya hay una VPN llamada %{name}."
+import_word_key: clave
+import_word_address: dirección
+import_word_port: puerto
+import_word_number: número
+import_word_endpoint: destino
+import_word_section: sección
+import_word_line: línea
+import_word_before_a_section: ajuste fuera de una sección

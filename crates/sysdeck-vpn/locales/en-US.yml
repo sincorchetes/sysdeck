@@ -1,9 +1,10 @@
 _version: 1
 title: VPN
-help: " j/k: select · Enter: connect or disconnect · e: edit IP · x: delete · h: back"
+help: " j/k: select · Enter: connect or disconnect · i: import · e: edit IP · x: delete · h: back"
 keys_vpn: VPN
 key_select: Select a VPN
 key_toggle: Connect the VPN, or disconnect it if it is connected
+key_import: Make a VPN out of the file it came with (a WireGuard .conf)
 key_edit: Edit the IP settings (addresses, DNS, routes) of the VPN profile
 key_delete: Delete the VPN profile, after asking
 loading: Looking for VPNs...
@@ -23,3 +24,24 @@ state_disconnecting: Disconnecting
 confirm_delete: "Delete %{name}, with its keys and passwords? y: yes · any other key: cancel"
 needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
+import_title: Import a VPN
+import_question: "Where is the file? (a WireGuard .conf)"
+imported: "Imported %{name}."
+imported_but: "Imported %{name}. Left out: %{ignored}."
+import_not_a_file: That is not a file.
+import_too_large: The file is too large to be a VPN file.
+import_not_recognized: This is not a VPN file sysdeck reads (a WireGuard .conf).
+import_missing: "The file has no %{what}."
+import_bad: "Line %{line}: not a valid value (%{what})."
+import_forbidden: "The file runs commands (%{name}), which sysdeck does not import."
+import_too_many: "The file has too many %{what}."
+import_invalid: The settings in the file do not make a profile that can be saved.
+import_exists: "There is a VPN called %{name} already."
+import_word_key: key
+import_word_address: address
+import_word_port: port
+import_word_number: number
+import_word_endpoint: endpoint
+import_word_section: section
+import_word_line: line
+import_word_before_a_section: setting outside a section

@@ -5,16 +5,32 @@ use std::{collections::HashMap, sync::Mutex};
 
 use zbus::{OwnedObjectPath, OwnedVariant, interface};
 
-use super::{Calls, ETHERNET, HOME, WORK, dict, path};
+use super::{ADDED, Calls, ETHERNET, HOME, WORK, dict, path};
 
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
 
-pub struct FakeSettings;
+pub struct FakeSettings {
+    pub calls: Calls,
+}
 
 #[interface(name = "org.freedesktop.NetworkManager.Settings")]
 impl FakeSettings {
     fn list_connections(&self) -> Vec<OwnedObjectPath> {
         vec![path(HOME), path(ETHERNET), path(WORK)]
+    }
+
+    /// Logs the kind and the name of what is saved.
+    fn add_connection(&self, settings: Settings) -> OwnedObjectPath {
+        let text = |key: &str| {
+            settings["connection"]
+                .get(key)
+                .and_then(|v| v.downcast_ref::<&str>().ok())
+                .unwrap_or("-")
+                .to_owned()
+        };
+        let line = format!("AddConnection {} {}", text("type"), text("id"));
+        self.calls.lock().unwrap().push(line);
+        path(ADDED)
     }
 }
 
