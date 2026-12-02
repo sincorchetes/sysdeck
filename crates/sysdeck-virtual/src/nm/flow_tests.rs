@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    fake::{BR0, ETH0, ETH1, Fake, MEMBER_PROFILE},
+    fake::{BR0, ETH0, ETH1, Fake, MEMBER_PROFILE, PPP0, PPPOE_PROFILE},
     model::{Base, LinkState},
 };
 
@@ -18,13 +18,13 @@ fn link<'a>(snapshot: &'a Snapshot, name: &str) -> &'a Link {
 }
 
 #[tokio::test]
-async fn only_bridges_and_vlans_are_listed_the_connected_one_first() {
+async fn only_virtual_interfaces_are_listed_the_connected_ones_first() {
     let fake = Fake::start().await;
     let snapshot = snapshot(&fake).await;
     let names: Vec<_> = snapshot.links.iter().map(|l| l.name.as_str()).collect();
     assert_eq!(
         names,
-        ["br0", "br9", "eth0.10"],
+        ["br0", "Movistar", "br9", "eth0.10"],
         "wired and WiFi are left out"
     );
 }
@@ -119,4 +119,32 @@ async fn without_networkmanager_it_says_so() {
     let bus = sysdeck_testutil::PrivateBus::start();
     let nm = NetworkManager::new(bus.connect().await);
     assert_eq!(nm.snapshot().await, Err(Failure::Unavailable));
+}
+
+#[tokio::test]
+async fn a_pppoe_connection_that_is_up_is_listed_by_the_name_of_its_profile_once() {
+    let fake = Fake::start().await;
+    let snapshot = snapshot(&fake).await;
+    let pppoe: Vec<_> = snapshot
+        .links
+        .iter()
+        .filter(|l| l.kind == Kind::Pppoe)
+        .collect();
+    assert_eq!(
+        pppoe.len(),
+        1,
+        "the profile is not listed again for having no device"
+    );
+    let link = pppoe[0];
+    assert_eq!(
+        (link.name.as_str(), link.state),
+        ("Movistar", LinkState::Connected)
+    );
+    assert_eq!(
+        (link.parent.as_deref(), link.user.as_str()),
+        (Some("eth0"), "ana@isp")
+    );
+    assert_eq!(link.profile.as_deref(), Some(PPPOE_PROFILE));
+    assert_eq!(link.path, PPP0, "it is the device ppp0 that is taken down");
+    assert_eq!(link.addresses, ["192.168.5.2/24"]);
 }

@@ -15,6 +15,8 @@ pub enum Kind {
     Bridge,
     /// A virtual network on top of another interface, told apart by an id in each frame.
     Vlan,
+    /// A connection that logs in over an Ethernet interface (DSL, fibre of some operators).
+    Pppoe,
 }
 
 /// What the interface is doing, in the four ways the user needs to tell apart.
@@ -52,6 +54,8 @@ pub struct Link {
     pub parent: Option<String>,
     /// For a VLAN, its id.
     pub vlan_id: Option<u32>,
+    /// For a PPPoE connection, the user it logs in as.
+    pub user: String,
 }
 
 impl Link {
@@ -73,6 +77,7 @@ impl Link {
             members: vec![],
             parent: None,
             vlan_id: None,
+            user: String::new(),
         }
     }
 }
@@ -119,6 +124,8 @@ pub struct Profile {
     pub interface: String,
     pub parent: Option<String>,
     pub vlan_id: Option<u32>,
+    /// For a PPPoE connection, the user it logs in as.
+    pub user: String,
 }
 
 /// A saved profile that makes an interface a member of a bridge.
@@ -129,6 +136,25 @@ pub struct MemberProfile {
     pub master: String,
 }
 
+/// A password. It never shows in `Debug`, so it cannot end up in a log or a panic message.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn new(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(..)")
+    }
+}
 /// Sorts into the order of the list and drops what is past the limit.
 pub fn arrange(mut links: Vec<Link>) -> Vec<Link> {
     links.sort_by_key(|link| (link.state != LinkState::Connected, link.name.to_lowercase()));

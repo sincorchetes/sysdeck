@@ -50,3 +50,30 @@ fn a_vlan_needs_a_good_free_name_and_an_id_that_exists() {
 fn a_vlan_without_a_name_is_named_after_its_interface_and_id() {
     assert_eq!(default_vlan_name("eth0", 20), "eth0.20");
 }
+
+#[test]
+fn a_pppoe_needs_a_name_a_user_and_text_without_control_characters() {
+    let free = |name: &str, user: &str, password: &str, service: &str| {
+        check_pppoe(name, user, password, service, &taken())
+    };
+    assert_eq!(free("Movistar", "ana@isp", "secret", ""), Ok(()));
+    assert_eq!(
+        free("Movistar", "ana", "", ""),
+        Ok(()),
+        "some need no password"
+    );
+    assert_eq!(free("", "ana", "", ""), Err(Refusal::BadLabel));
+    assert_eq!(
+        free(&"n".repeat(MAX_LABEL + 1), "ana", "", ""),
+        Err(Refusal::BadLabel)
+    );
+    assert_eq!(free("a\u{1b}", "ana", "", ""), Err(Refusal::BadLabel));
+    assert_eq!(free("br0", "ana", "", ""), Err(Refusal::NameTaken));
+    assert_eq!(free("Movistar", "", "", ""), Err(Refusal::NoUser));
+    assert_eq!(free("Movistar", "a\nb", "", ""), Err(Refusal::BadText));
+    assert_eq!(
+        free("Movistar", "ana", &"p".repeat(MAX_TEXT + 1), ""),
+        Err(Refusal::BadText)
+    );
+    assert_eq!(free("Movistar", "ana", "", "s\u{7}"), Err(Refusal::BadText));
+}

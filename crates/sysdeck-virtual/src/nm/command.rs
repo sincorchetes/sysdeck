@@ -2,7 +2,7 @@
 
 use sysdeck_core::netconf::IpConfig;
 
-use crate::model::{Kind, Member};
+use crate::model::{Kind, Member, Secret};
 
 /// What the user can ask NetworkManager to do. Paths are its own object paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +23,15 @@ pub enum Command {
         name: String,
         parent: Member,
         id: u32,
+    },
+    /// Makes a PPPoE connection over an interface and brings it up. Without a password the
+    /// connection logs in with the user alone.
+    CreatePppoe {
+        name: String,
+        parent: Member,
+        user: String,
+        password: Option<Secret>,
+        service: String,
     },
     /// Deletes a bridge (and the profiles that make interfaces members of it) or a VLAN.
     Delete { name: String, kind: Kind },
