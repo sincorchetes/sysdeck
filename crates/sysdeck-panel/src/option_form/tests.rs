@@ -116,3 +116,11 @@ fn a_secret_takes_anything_printable_up_to_its_limit_and_keeps_it_apart_from_the
         "bounded in bytes, no control characters"
     );
 }
+
+#[test]
+fn a_form_can_say_its_own_keys_in_the_line_below() {
+    let plain = form();
+    assert!(plain.hint.is_none());
+    let said = form().with_hint("Enter: send it");
+    assert_eq!(said.hint.as_deref(), Some("Enter: send it"));
+}

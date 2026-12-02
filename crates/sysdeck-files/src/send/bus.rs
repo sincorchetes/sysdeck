@@ -94,8 +94,9 @@ fn check_files(files: &[PathBuf]) -> Result<(), Trouble> {
 /// The message is bounded, and what is written in it is text.
 fn check_mail(mail: &Mail) -> Result<(), Trouble> {
     let fits = |text: &str, most: usize| text.len() <= most && !text.chars().any(char::is_control);
-    let addresses =
-        mail.addresses.len() <= MAX_ADDRESSES && mail.addresses.iter().all(|a| valid_email(a));
+    let addresses = [&mail.to, &mail.cc, &mail.bcc]
+        .iter()
+        .all(|list| list.len() <= MAX_ADDRESSES && list.iter().all(|a| valid_email(a)));
     if addresses && fits(&mail.subject, MAX_SUBJECT) && fits(&mail.body, MAX_BODY) {
         Ok(())
     } else {
