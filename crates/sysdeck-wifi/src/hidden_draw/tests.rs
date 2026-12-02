@@ -42,6 +42,8 @@ fn an_open_network_has_no_password_row() {
     form.handle_key(KeyCode::Tab);
     form.handle_key(KeyCode::Right);
     form.handle_key(KeyCode::Right);
+    form.handle_key(KeyCode::Right);
+    form.handle_key(KeyCode::Right);
     assert!(!screen(&form, 80, 12).contains("Password"));
 }
 

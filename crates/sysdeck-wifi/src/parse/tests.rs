@@ -112,6 +112,12 @@ fn the_security_comes_from_the_strongest_scheme_announced() {
         ((1, 0, KEY_MGMT_PSK | KEY_MGMT_SAE), Security::Wpa3),
         ((1, 0, KEY_MGMT_802_1X), Security::Enterprise),
         ((1, KEY_MGMT_802_1X, KEY_MGMT_SAE), Security::Enterprise),
+        (
+            (1, 0, KEY_MGMT_SUITE_B_192 | KEY_MGMT_802_1X),
+            Security::Wpa3Enterprise,
+        ),
+        ((1, 0, KEY_MGMT_OWE), Security::Owe),
+        ((1, 0, KEY_MGMT_OWE_TM), Security::Owe),
     ];
     for ((flags, wpa, rsn), expected) in cases {
         assert_eq!(security(flags, wpa, rsn), expected, "{flags} {wpa} {rsn}");

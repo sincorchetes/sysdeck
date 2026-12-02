@@ -62,7 +62,7 @@ fn a_filled_form_sends_the_join_and_closes() {
         interface: "/nm/wlan0".into(),
         name: "secret-net".into(),
         security: Security::Wpa2,
-        password: Secret::new("hunter2hunter2"),
+        password: Secret::for_security(Security::Wpa2, "hunter2hunter2"),
     };
     assert_eq!(sent(&mut panel), [command]);
 }

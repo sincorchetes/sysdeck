@@ -69,14 +69,18 @@ fn the_security_is_chosen_with_the_arrows_or_space_and_an_open_one_has_no_passwo
     let mut form = form();
     form.handle_key(KeyCode::Tab);
     assert_eq!(form.security, Security::Wpa2);
-    form.handle_key(KeyCode::Right);
-    assert_eq!(form.security, Security::Wpa3);
+    for expected in [Security::Wpa3, Security::Wep, Security::Owe] {
+        form.handle_key(KeyCode::Right);
+        assert_eq!(form.security, expected);
+    }
     form.handle_key(KeyCode::Char(' '));
     assert_eq!(form.security, Security::Open);
     assert_eq!(form.fields(), [Field::Name, Field::Security]);
     form.handle_key(KeyCode::Left);
-    assert_eq!(form.security, Security::Wpa3);
-    assert_eq!(form.fields().len(), 3);
+    assert_eq!(form.security, Security::Owe);
+    assert_eq!(form.fields().len(), 2, "OWE has no password either");
+    form.handle_key(KeyCode::Left);
+    assert_eq!(form.fields().len(), 3, "WEP has a key");
 }
 
 #[test]
@@ -110,6 +114,8 @@ fn an_open_network_joins_without_a_password() {
     let mut form = form();
     type_in(&mut form, "cafe");
     form.handle_key(KeyCode::Tab);
+    form.handle_key(KeyCode::Right);
+    form.handle_key(KeyCode::Right);
     form.handle_key(KeyCode::Right);
     form.handle_key(KeyCode::Right);
     let outcome = form.handle_key(KeyCode::Enter);
@@ -160,4 +166,46 @@ fn the_password_is_printable_ascii_only() {
     assert_eq!(form.typed_len(), 0);
     type_in(&mut form, &"a".repeat(MAX_PASSPHRASE + 3));
     assert_eq!(form.typed_len(), MAX_PASSPHRASE);
+}
+
+#[test]
+fn a_wep_network_takes_a_wep_key_and_not_a_wpa_passphrase() {
+    let mut form = form();
+    type_in(&mut form, "old");
+    form.handle_key(KeyCode::Tab);
+    form.handle_key(KeyCode::Right);
+    form.handle_key(KeyCode::Right);
+    form.handle_key(KeyCode::Tab);
+    type_in(&mut form, "12345678");
+    assert_eq!(form.handle_key(KeyCode::Enter), Outcome::Open);
+    assert_eq!(form.refusal, Some(Refusal::BadPassword));
+    for _ in 0..3 {
+        form.handle_key(KeyCode::Backspace);
+    }
+    let Outcome::Submit(Command::JoinHidden {
+        security, password, ..
+    }) = form.handle_key(KeyCode::Enter)
+    else {
+        panic!("a five character key is a WEP key");
+    };
+    assert_eq!(security, Security::Wep);
+    assert_eq!(password.unwrap().expose(), "12345");
+}
+
+#[test]
+fn an_owe_network_joins_without_a_password() {
+    let mut form = form();
+    type_in(&mut form, "enhanced");
+    form.handle_key(KeyCode::Tab);
+    for _ in 0..3 {
+        form.handle_key(KeyCode::Right);
+    }
+    assert!(matches!(
+        form.handle_key(KeyCode::Enter),
+        Outcome::Submit(Command::JoinHidden {
+            security: Security::Owe,
+            password: None,
+            ..
+        })
+    ));
 }

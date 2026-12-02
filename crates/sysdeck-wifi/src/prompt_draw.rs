@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::palette;
 
-use crate::prompt::Prompt;
+use crate::{model::Security, prompt::Prompt};
 
 const WIDTH: u16 = 58;
 const HEIGHT: u16 = 7;
@@ -32,11 +32,20 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(body(prompt)).block(block), rect);
 }
 
+/// Why a password or key was not accepted, in the terms of the security it is for.
+pub fn refused_text(security: Security) -> String {
+    match security {
+        Security::Wep => t!("wep_refused"),
+        _ => t!("password_refused"),
+    }
+    .into_owned()
+}
+
 fn body(prompt: &Prompt) -> Vec<Line<'static>> {
     let hidden = "*".repeat(prompt.typed_len());
     let refusal = if prompt.refused {
         Line::styled(
-            format!(" {}", t!("password_refused")),
+            format!(" {}", refused_text(prompt.security())),
             Style::new().fg(palette::BAD),
         )
     } else {

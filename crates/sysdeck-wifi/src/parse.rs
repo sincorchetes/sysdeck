@@ -26,6 +26,9 @@ const PRIVACY: u32 = 0x1;
 const KEY_MGMT_PSK: u32 = 0x100;
 const KEY_MGMT_802_1X: u32 = 0x200;
 const KEY_MGMT_SAE: u32 = 0x400;
+const KEY_MGMT_OWE: u32 = 0x800;
+const KEY_MGMT_OWE_TM: u32 = 0x1000;
+const KEY_MGMT_SUITE_B_192: u32 = 0x2000;
 
 fn flag(properties: &Properties, name: &str) -> bool {
     properties
@@ -161,8 +164,12 @@ pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
 }
 
 fn security(flags: u32, wpa: u32, rsn: u32) -> Security {
-    if (wpa | rsn) & KEY_MGMT_802_1X != 0 {
+    if rsn & KEY_MGMT_SUITE_B_192 != 0 {
+        Security::Wpa3Enterprise
+    } else if (wpa | rsn) & KEY_MGMT_802_1X != 0 {
         Security::Enterprise
+    } else if rsn & (KEY_MGMT_OWE | KEY_MGMT_OWE_TM) != 0 {
+        Security::Owe
     } else if rsn & KEY_MGMT_SAE != 0 {
         Security::Wpa3
     } else if rsn & KEY_MGMT_PSK != 0 {

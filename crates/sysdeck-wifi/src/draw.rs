@@ -187,6 +187,8 @@ pub(crate) fn security(security: Security) -> String {
         Security::Wpa2 => "WPA2".into(),
         Security::Wpa3 => "WPA3".into(),
         Security::Enterprise => t!("security_enterprise").into_owned(),
+        Security::Wpa3Enterprise => t!("security_wpa3_enterprise").into_owned(),
+        Security::Owe => "OWE".into(),
     }
 }
 

@@ -6,9 +6,7 @@ use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::secrets::Question;
-use sysdeck_panel::{
-    Focus, IpForm, Job, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
-};
+use sysdeck_panel::{Focus, IpForm, Job, Load, PanelView, Scroll, SecretForm, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -16,6 +14,8 @@ use crate::{
     hidden::HiddenForm,
     hidden_draw,
     job::{self, Message},
+    login::LoginForm,
+    login_draw,
     model::{Interface, Network, Snapshot},
     nm::{Command, Failure},
     prompt::Prompt,
@@ -27,6 +27,8 @@ use crate::model::LinkState;
 
 mod actions;
 mod editing;
+mod keys;
+mod login;
 mod secrets;
 
 /// Commands that can wait for the job. A person does not press keys faster than
@@ -57,6 +59,8 @@ pub struct WifiPanel {
     pub(crate) prompt: Option<Prompt>,
     /// The form where a network that hides its name is joined.
     pub(crate) hidden: Option<HiddenForm>,
+    /// The form where the login of an 802.1X network is typed.
+    pub(crate) login: Option<LoginForm>,
     /// The network whose settings were asked for, from the key press until the form closes.
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
@@ -88,6 +92,7 @@ impl WifiPanel {
             forgetting: None,
             prompt: None,
             hidden: None,
+            login: None,
             editing: None,
             editor: None,
             asking: VecDeque::new(),
@@ -143,22 +148,6 @@ impl WifiPanel {
     }
 }
 
-fn shortcut_groups() -> Vec<ShortcutGroup> {
-    vec![ShortcutGroup::new(
-        t!("keys_wifi"),
-        vec![
-            Shortcut::new("j/k", t!("key_select")),
-            Shortcut::new("Enter/c", t!("key_connect")),
-            Shortcut::new("a", t!("key_hidden")),
-            Shortcut::new("e", t!("key_edit")),
-            Shortcut::new("x", t!("key_forget")),
-            Shortcut::new("s", t!("key_scan")),
-            Shortcut::new("d", t!("key_disconnect")),
-            Shortcut::new("p", t!("key_power")),
-        ],
-    )]
-}
-
 impl PanelView for WifiPanel {
     fn id(&self) -> &'static str {
         ID
@@ -177,7 +166,7 @@ impl PanelView for WifiPanel {
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
-        shortcut_groups()
+        keys::shortcut_groups()
     }
 
     /// NetworkManager is only talked to once someone looks at the panel.
@@ -195,6 +184,7 @@ impl PanelView for WifiPanel {
         self.secret.is_some()
             || self.prompt.is_some()
             || self.hidden.is_some()
+            || self.login.is_some()
             || self.forgetting.is_some()
             || self.editor.is_some()
     }
@@ -214,6 +204,10 @@ impl PanelView for WifiPanel {
         }
         if self.prompt.is_some() {
             self.answer_prompt(code);
+            return vec![];
+        }
+        if self.login.is_some() {
+            self.answer_login(code);
             return vec![];
         }
         if self.hidden.is_some() {
@@ -264,6 +258,9 @@ impl PanelView for WifiPanel {
         if let Some(prompt) = &self.prompt {
             prompt_draw::draw(prompt, frame, area);
         }
+        if let Some(form) = &self.login {
+            login_draw::draw(form, frame, area);
+        }
         if let Some(form) = &self.hidden {
             hidden_draw::draw(form, frame, area);
         }
@@ -279,6 +276,8 @@ mod connect_tests;
 mod edit_tests;
 #[cfg(test)]
 mod hidden_tests;
+#[cfg(test)]
+mod login_tests;
 #[cfg(test)]
 mod secret_tests;
 #[cfg(test)]
