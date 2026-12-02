@@ -92,6 +92,7 @@ impl FilesPanel {
             KeyCode::Char('*') => self.mark_all(),
             KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('T') => self.open_trash(),
+            KeyCode::Char('S') => self.ask_send(),
             KeyCode::Char('U') => self.restore(),
             KeyCode::Char('E') => self.ask_empty(),
             KeyCode::Char('y') => self.yank(false),

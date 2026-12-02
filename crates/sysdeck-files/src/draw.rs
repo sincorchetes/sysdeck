@@ -267,7 +267,9 @@ fn fit(text: &str, width: usize) -> String {
 }
 
 mod confirm;
+mod send;
 pub(crate) use confirm::confirm;
+pub(crate) use send::send;
 
 #[cfg(test)]
 mod tests;

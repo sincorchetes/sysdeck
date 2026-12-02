@@ -176,3 +176,60 @@ impl<D: Filesystem> Filesystem for std::sync::Arc<D> {
         self.as_ref().operate(operation)
     }
 }
+
+/// A courier that answers at once, for the tests: which devices there are, how the sending
+/// goes, and a record of what it was asked to send.
+pub struct FakeCourier {
+    pub peers: Result<Vec<crate::send::Peer>, crate::send::Trouble>,
+    pub outcome: Option<crate::send::Trouble>,
+    pub sent: Mutex<Vec<(crate::send::Peer, Vec<PathBuf>)>>,
+}
+
+impl FakeCourier {
+    pub fn with(peers: Vec<(&str, &str)>) -> Self {
+        Self {
+            peers: Ok(peers
+                .into_iter()
+                .map(|(name, address)| crate::send::Peer {
+                    name: name.into(),
+                    address: address.into(),
+                })
+                .collect()),
+            outcome: None,
+            sent: Mutex::default(),
+        }
+    }
+}
+
+impl crate::send::Courier for FakeCourier {
+    fn devices(
+        &self,
+    ) -> futures_util::future::BoxFuture<'_, Result<Vec<crate::send::Peer>, crate::send::Trouble>>
+    {
+        Box::pin(async move { self.peers.clone() })
+    }
+
+    fn send(
+        &self,
+        peer: crate::send::Peer,
+        files: Vec<PathBuf>,
+        steps: tokio::sync::mpsc::Sender<crate::send::Step>,
+        _cancel: crate::send::Cancel,
+    ) -> futures_util::future::BoxFuture<'_, Result<usize, crate::send::Trouble>> {
+        Box::pin(async move {
+            let count = files.len();
+            let _ = steps.try_send(crate::send::Step {
+                file: "f".into(),
+                number: 1,
+                total: count,
+                sent: 5,
+                size: 10,
+            });
+            self.sent.lock().unwrap().push((peer, files));
+            match &self.outcome {
+                Some(trouble) => Err(trouble.clone()),
+                None => Ok(count),
+            }
+        })
+    }
+}
