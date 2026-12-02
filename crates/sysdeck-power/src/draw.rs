@@ -1,0 +1,268 @@
+//! Drawing the Power panel: where the power comes from, the profiles, and what holds them back.
+
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Modifier, Style},
+    text::{Line, Span},
+    widgets::Paragraph,
+};
+use rust_i18n::t;
+use sysdeck_panel::{Load, palette};
+
+use crate::{
+    model::{Battery, Charge, Profile, Snapshot, Supply, clean},
+    panel::PowerPanel,
+    power::Failure,
+};
+
+pub fn draw(panel: &mut PowerPanel, frame: &mut Frame, area: Rect) {
+    let lines = match &panel.status {
+        Load::Idle | Load::Loading => vec![muted(&t!("loading"))],
+        Load::Failed(Failure::Unavailable) => vec![bad(&t!("unavailable"))],
+        Load::Failed(Failure::Other(error)) => vec![bad(&t!("failed", error = error))],
+        Load::Ready(_) => ready(panel, area),
+    };
+    frame.render_widget(Paragraph::new(lines), area);
+}
+
+/// Everything, once it has been read. The place of the profiles is kept for the clicks.
+fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
+    let Some(snapshot) = panel.snapshot().cloned() else {
+        return vec![];
+    };
+    let mut lines = supply_lines(snapshot.supply.as_ref());
+    lines.push(Line::raw(""));
+    lines.push(heading(&t!("profiles_title")));
+    let top = u16::try_from(lines.len()).unwrap_or(u16::MAX);
+    let profiles = panel.profiles();
+    let cursor = panel.cursor();
+    lines.extend(
+        profiles
+            .iter()
+            .enumerate()
+            .map(|(at, p)| profile_line(p, &snapshot, at == cursor)),
+    );
+    let height = u16::try_from(profiles.len()).unwrap_or(u16::MAX);
+    panel.area = Rect {
+        x: area.x,
+        y: area.y.saturating_add(top),
+        width: area.width,
+        height,
+    };
+    lines.extend(tail_lines(&snapshot));
+    if let Some(notice) = &panel.notice {
+        lines.push(Line::raw(""));
+        lines.push(bad(notice));
+    } else if panel.pending > 0 {
+        lines.push(Line::raw(""));
+        lines.push(muted(&t!("working")));
+    }
+    lines
+}
+
+fn supply_lines(supply: Option<&Supply>) -> Vec<Line<'static>> {
+    let Some(supply) = supply else {
+        return vec![muted(&t!("no_upower"))];
+    };
+    let kind = if supply.laptop {
+        t!("kind_laptop")
+    } else {
+        t!("kind_desktop")
+    };
+    let source = if supply.on_battery {
+        t!("on_battery")
+    } else {
+        t!("on_ac")
+    };
+    let color = if supply.on_battery {
+        palette::warn()
+    } else {
+        palette::good()
+    };
+    let mut lines = vec![Line::from(vec![
+        Span::styled(
+            format!(" {:<16}", t!("source_title")),
+            Style::new().fg(palette::muted()),
+        ),
+        Span::styled(
+            source.to_string(),
+            Style::new().fg(color).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!("  ({kind})"), Style::new().fg(palette::muted())),
+    ])];
+    lines.extend(supply.batteries.iter().map(battery_line));
+    lines
+}
+
+fn battery_line(battery: &Battery) -> Line<'static> {
+    let state = match battery.charge {
+        Charge::Charging => t!("charging"),
+        Charge::Discharging => t!("discharging"),
+        Charge::Empty => t!("empty"),
+        Charge::Full => t!("full"),
+        Charge::Unknown => t!("unknown_charge"),
+    };
+    let mut parts = vec![format!("{} %", battery.percentage), state.to_string()];
+    if let Some(minutes) = battery.minutes {
+        let key = if battery.charge == Charge::Charging {
+            "until_full"
+        } else {
+            "left"
+        };
+        parts.push(t!(key, time = duration(minutes)).into_owned());
+    }
+    if let Some(milliwatts) = battery.milliwatts {
+        parts.push(format!(
+            "{}.{} W",
+            milliwatts / 1000,
+            milliwatts % 1000 / 100
+        ));
+    }
+    if let Some(health) = battery.health {
+        parts.push(t!("health", percent = health).into_owned());
+    }
+    muted_line(&format!(
+        "   {}  {}",
+        clean(&battery.model),
+        parts.join(" \u{b7} ")
+    ))
+}
+
+/// `2 h 10 min`, or `45 min`.
+fn duration(minutes: u32) -> String {
+    if minutes >= 60 {
+        t!(
+            "hours_minutes",
+            hours = minutes / 60,
+            minutes = minutes % 60
+        )
+        .into_owned()
+    } else {
+        t!("only_minutes", minutes = minutes).into_owned()
+    }
+}
+
+fn profile_line(profile: &Profile, snapshot: &Snapshot, under_cursor: bool) -> Line<'static> {
+    let active = snapshot.active == profile.name;
+    let mark = if active { "\u{25cf}" } else { "\u{25cb}" };
+    let (label, what) = describe(&profile.name);
+    let mut spans = vec![
+        Span::styled(
+            format!(" {mark} {label:<14}"),
+            Style::new()
+                .fg(if active {
+                    palette::accent()
+                } else {
+                    palette::text()
+                })
+                .add_modifier(if active {
+                    Modifier::BOLD
+                } else {
+                    Modifier::empty()
+                }),
+        ),
+        Span::styled(what, Style::new().fg(palette::muted())),
+    ];
+    if !profile.driver.is_empty() {
+        spans.push(Span::styled(
+            format!("  [{}]", clean(&profile.driver)),
+            Style::new().fg(palette::muted()),
+        ));
+    }
+    let line = Line::from(spans);
+    if under_cursor {
+        line.style(Style::new().bg(palette::surface()))
+    } else {
+        line
+    }
+}
+
+/// The name of a profile for the user, and what it is for.
+fn describe(name: &str) -> (String, String) {
+    match name {
+        "performance" => (
+            t!("profile_performance").into_owned(),
+            t!("what_performance").into_owned(),
+        ),
+        "balanced" => (
+            t!("profile_balanced").into_owned(),
+            t!("what_balanced").into_owned(),
+        ),
+        "power-saver" => (
+            t!("profile_power_saver").into_owned(),
+            t!("what_power_saver").into_owned(),
+        ),
+        other => (clean(other), String::new()),
+    }
+}
+
+/// What holds the profile back, who is holding it, and what the daemon does by itself.
+fn tail_lines(snapshot: &Snapshot) -> Vec<Line<'static>> {
+    let mut lines = vec![];
+    if let Some(reason) = &snapshot.degraded {
+        lines.push(Line::raw(""));
+        lines.push(warn(&t!("degraded", reason = degraded_reason(reason))));
+    }
+    if !snapshot.holds.is_empty() {
+        lines.push(Line::raw(""));
+        lines.push(heading(&t!("holds_title")));
+        for hold in &snapshot.holds {
+            let (profile, _) = describe(&hold.profile);
+            let text = t!(
+                "hold",
+                application = clean(&hold.application),
+                profile = profile,
+                reason = clean(&hold.reason)
+            );
+            lines.push(muted_line(&format!("   {text}")));
+        }
+    }
+    if let Some(aware) = snapshot.battery_aware {
+        lines.push(Line::raw(""));
+        let key = if aware {
+            "battery_aware_on"
+        } else {
+            "battery_aware_off"
+        };
+        lines.push(muted(&t!(key)));
+    }
+    lines
+}
+
+/// The reasons the daemon gives for holding the performance profile back.
+fn degraded_reason(reason: &str) -> String {
+    match reason {
+        "lap-detected" => t!("reason_lap").into_owned(),
+        "high-operating-temperature" => t!("reason_hot").into_owned(),
+        other => clean(other),
+    }
+}
+
+fn heading(text: &str) -> Line<'static> {
+    Line::styled(
+        format!(" {text}"),
+        Style::new()
+            .fg(palette::muted())
+            .add_modifier(Modifier::BOLD),
+    )
+}
+
+fn muted(text: &str) -> Line<'static> {
+    muted_line(&format!(" {text}"))
+}
+
+fn muted_line(text: &str) -> Line<'static> {
+    Line::styled(text.to_owned(), Style::new().fg(palette::muted()))
+}
+
+fn bad(text: &str) -> Line<'static> {
+    Line::styled(format!(" {text}"), Style::new().fg(palette::bad()))
+}
+
+fn warn(text: &str) -> Line<'static> {
+    Line::styled(format!(" {text}"), Style::new().fg(palette::warn()))
+}
+
+#[cfg(test)]
+mod tests;
