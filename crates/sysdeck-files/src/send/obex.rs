@@ -143,10 +143,10 @@ async fn push(
         };
         if cancel.is_cancelled() || since.elapsed() > limit {
             let _ = cancel_transfer(connection, &transfer).await;
-            return Err(if cancel.is_cancelled() {
-                Trouble::Cancelled
-            } else {
-                Trouble::Refused
+            return Err(match () {
+                () if cancel.is_cancelled() => Trouble::Cancelled,
+                () if now.status == "active" => Trouble::Stalled,
+                () => Trouble::NoAnswer,
             });
         }
         tokio::select! {

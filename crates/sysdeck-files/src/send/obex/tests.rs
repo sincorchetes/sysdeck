@@ -87,7 +87,7 @@ async fn a_device_whose_user_never_answers_is_given_up_and_the_transfer_is_cance
     let files = files(&scratch, 1);
     let fake = fake(Scenario::Silent).await;
     let (result, _) = run(&fake, &files, &Cancel::default(), &quick()).await;
-    assert_eq!(result, Err(Trouble::Refused));
+    assert_eq!(result, Err(Trouble::NoAnswer));
     assert!(fake.calls.lock().unwrap().contains(&"Cancel".to_owned()));
 }
 
@@ -141,4 +141,36 @@ fn what_changed_in_a_transfer_is_taken_and_a_change_that_is_nothing_is_not_news(
     assert!(now.apply(&props("complete", 100)));
     assert_eq!((now.status.as_str(), now.sent), ("complete", 100));
     assert!(!now.apply(&HashMap::new()));
+}
+
+#[tokio::test]
+async fn a_transfer_that_starts_and_then_stops_is_told_apart_from_one_nobody_accepted() {
+    let scratch = crate::scratch::Scratch::new();
+    let files = files(&scratch, 1);
+    let fake = fake(Scenario::Stalls).await;
+    let (result, steps) = run(&fake, &files, &Cancel::default(), &quick()).await;
+    assert_eq!(result, Err(Trouble::Stalled));
+    assert!(steps.iter().any(|s| s.sent == 10));
+    assert!(fake.calls.lock().unwrap().contains(&"Cancel".to_owned()));
+}
+
+/// Nothing installed on the machine may start on the private bus: a test that asks for a
+/// service that is not there must find it missing, not the real one (a real `obexd` started
+/// by a test once took the place of the user's own profiles).
+#[tokio::test]
+async fn the_private_bus_has_no_services_to_start() {
+    let bus = sysdeck_testutil::PrivateBus::start();
+    let client = bus.connect().await;
+    let names: Vec<String> = zbus::Proxy::new(
+        &client,
+        "org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+    )
+    .await
+    .unwrap()
+    .call("ListActivatableNames", &())
+    .await
+    .unwrap();
+    assert_eq!(names, ["org.freedesktop.DBus"]);
 }
