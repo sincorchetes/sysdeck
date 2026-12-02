@@ -14,6 +14,8 @@ services). `module.nix` has four independent options:
   the CPU and the platform with **no capability** (see below). Off by default.
 - `services.sysdeckd.fans.enable`: runs `sysdeck-fand`, which holds a fan at a speed, for a
   while at a time, with **no capability** (see below). Off by default.
+- `services.sysdeckd.gpu.enable`: runs `sysdeck-gpud`, which limits the power a graphics card may
+  draw, with **no capability** (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
 
 They are separate on purpose: the dashboard works without the service (it only
@@ -123,6 +125,26 @@ asked for again, so a panel that is closed or has crashed leaves the fans back u
 control. Nothing is held when any sensor of the machine reads 85 degrees or more, and the fans
 that were held are given back at once. Giving a fan back needs no password and always works. A
 fan is named by its chip and place (`nct6775:nct6775.656:1`), never by a path.
+
+With `services.sysdeckd.gpu.enable`:
+
+- The `sysdeck-gpu` system user and group.
+- A **udev rule** (`SUBSYSTEM=="hwmon"`, on `add` and `change`) that runs a small script as root:
+  for each chip with a `power1_cap` whose device is a display controller (PCI class `0x03`) it
+  gives the group `sysdeck-gpu` write access to that file and to nothing else.
+- The D-Bus policy and activation file for `org.sysdeck.Gpu1`.
+- `sysdeck-gpud.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-gpu` with **no
+  capability at all**, no network, and `/sys` opened for writing only under `class/hwmon` and
+  `devices`.
+- The polkit action `org.sysdeck.gpu.power-cap`, `auth_admin_keep`. Every request, refused ones
+  too, is written to the journal: `journalctl -u sysdeck-gpud`.
+
+A limit is a whole number of watts between the least and the most the chip itself says
+(`power1_cap_min` and `power1_cap_max`, read each time), and a card is named by its PCI address
+(`0000:03:00.0`), never by a path. The kernel forgets the limit at reboot, and giving the chip's
+default back needs no password. Only drivers that offer `power1_cap` are covered (amdgpu);
+NVIDIA's proprietary driver needs root to change its limit, and Intel gives no bounds, so neither
+is touched.
 
 **Who may do what is polkit's to decide.** The D-Bus policy lets every local user
 reach the service, and each method asks polkit first. Reading the firewall rules needs

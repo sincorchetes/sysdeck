@@ -1,0 +1,17 @@
+[package]
+name = "sysdeck-gpud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sysdeck-audit.workspace = true
+sysdeck-authz.workspace = true
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "time", "sync"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-authz = { workspace = true, features = ["testing"] }
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

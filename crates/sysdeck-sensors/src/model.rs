@@ -58,6 +58,8 @@ pub struct Snapshot {
     pub sensors: Vec<Sensor>,
     /// The fans the machine lets software control, with what they do now.
     pub fans: Vec<sysdeck_core::fan::Fan>,
+    /// The graphics cards whose power limit software may change, with what the chip says.
+    pub cards: Vec<sysdeck_core::gpu_power::Card>,
     /// The scheduler of the CPU, when it is not the one of the kernel (sched_ext).
     pub scheduler: Option<String>,
 }

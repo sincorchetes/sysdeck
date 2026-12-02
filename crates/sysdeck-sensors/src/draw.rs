@@ -119,6 +119,10 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
         }
         lines.push(muted(&t!("fan_hint")));
     }
+    if let Some(limit) = panel.limit_line() {
+        lines.push(muted(&limit));
+        lines.push(muted(&t!("limit_hint")));
+    }
     let used = u16::try_from(lines.len()).unwrap_or(u16::MAX) + 1;
     let [text, graph] =
         Layout::vertical([Constraint::Length(used), Constraint::Min(0)]).areas(area);
