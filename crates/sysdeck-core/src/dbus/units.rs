@@ -23,6 +23,7 @@ const SYSTEMD: &str = "org.freedesktop.systemd1";
 const ROOT: &str = "/org/freedesktop/systemd1";
 const MANAGER: &str = "org.freedesktop.systemd1.Manager";
 const TIMER: &str = "org.freedesktop.systemd1.Timer";
+const UNIT: &str = "org.freedesktop.systemd1.Unit";
 
 #[derive(Debug, Deserialize, Type)]
 struct Row {
@@ -97,6 +98,42 @@ impl ZbusSystemd {
         .await
         .map(|_| ())
         .map_err(error_of)
+    }
+
+    /// Whether systemd took the unit `name` once it has read its file: None if it is loaded, else
+    /// why it is not (a setting it does not understand, a missing program or service...). This
+    /// is the check only systemd can do, after the ones sysdeck does before writing.
+    pub async fn load_problem(&self, name: &str) -> Result<Option<String>, UnitError> {
+        if !is_unit_name(name) {
+            return Err(UnitError::NotOffered);
+        }
+        let manager = self.manager().await.map_err(error_of)?;
+        let path: OwnedObjectPath = manager.call("LoadUnit", &(name,)).await.map_err(error_of)?;
+        let all = PropertiesProxy::builder(&self.conn)
+            .destination(SYSTEMD)
+            .path(path.as_ref())
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await
+            .map_err(error_of)?
+            .get_all(InterfaceName::from_static_str_unchecked(UNIT))
+            .await
+            .map_err(|e| error_of(e.into()))?;
+        let state = all
+            .get("LoadState")
+            .and_then(|v| <&str>::try_from(&**v).ok())
+            .unwrap_or("unknown");
+        if state == "loaded" {
+            return Ok(None);
+        }
+        let error = all
+            .get("LoadError")
+            .and_then(|v| <(String, String)>::try_from(&**v).ok())
+            .map(|(_, message)| clean(&message))
+            .filter(|m| !m.is_empty());
+        Ok(Some(error.unwrap_or_else(|| {
+            format!("systemd loaded it as {}", clean(state))
+        })))
     }
 
     /// Has the manager read its unit files again, as after a unit file was written.

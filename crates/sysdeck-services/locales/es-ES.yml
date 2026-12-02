@@ -83,3 +83,11 @@ when_boot: tras arrancar la máquina
 when_every: cada cierto tiempo
 create_question: "¿Crear %{file} en tu carpeta de unidades? (y/n)"
 created: "Creado %{path}"
+check_exists: "%{file} ya existe en tu carpeta de unidades"
+check_no_program: "%{path} no existe"
+check_not_file: "%{path} no es un fichero"
+check_not_executable: "%{path} no se puede ejecutar: no tiene permiso de ejecución"
+check_no_dir: "%{path} no es una carpeta"
+check_listed: "Tu gestor ya tiene una unidad llamada %{file}"
+check_no_service: "Tu gestor no tiene ningún servicio llamado %{service}: créalo primero (n)"
+check_refused: "systemd rechazó %{file} (%{reason}); se borró el fichero"

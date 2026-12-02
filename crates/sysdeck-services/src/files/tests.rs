@@ -49,3 +49,15 @@ fn a_name_that_is_not_one_step_of_plain_characters_is_refused() {
     }
     assert!(!dir.exists(), "nothing was made");
 }
+
+#[test]
+fn a_file_is_looked_for_and_taken_away_by_its_plain_name_only() {
+    let dir = scratch("remove");
+    let units = UnitDir::at(&dir);
+    units.write("a.service", "x").unwrap();
+    assert!(units.has("a.service") && !units.has("b.service") && !units.has("../a.service"));
+    units.remove("a.service").unwrap();
+    assert!(!units.has("a.service"));
+    assert!(units.remove("../x").is_err() && units.remove("").is_err());
+    let _ = fs::remove_dir_all(dir);
+}

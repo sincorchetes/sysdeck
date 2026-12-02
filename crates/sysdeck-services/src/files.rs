@@ -31,10 +31,22 @@ impl UnitDir {
         Self(path.to_path_buf())
     }
 
+    /// Whether a file of that name is there.
+    pub fn has(&self, name: &str) -> bool {
+        is_plain(name) && self.0.join(name).symlink_metadata().is_ok()
+    }
+
+    /// Takes away a file that was just made, as when systemd did not accept it.
+    pub fn remove(&self, name: &str) -> Result<(), String> {
+        if !is_plain(name) {
+            return Err("that is not the name of a unit file".into());
+        }
+        fs::remove_file(self.0.join(name)).map_err(|e| format!("cannot remove {name}: {e}"))
+    }
+
     /// Makes the file `name` with `text`, and says where it is. It is an error if it exists.
     pub fn write(&self, name: &str, text: &str) -> Result<PathBuf, String> {
-        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
-        if name.is_empty() || name.starts_with('.') || !name.chars().all(plain) {
+        if !is_plain(name) {
             return Err("that is not the name of a unit file".into());
         }
         fs::create_dir_all(&self.0).map_err(|e| format!("cannot make the folder: {e}"))?;
@@ -54,6 +66,12 @@ impl UnitDir {
         }
         Ok(path)
     }
+}
+
+/// One step of plain characters: no folder, no hidden file.
+fn is_plain(name: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
+    !name.is_empty() && !name.starts_with('.') && name.chars().all(plain)
 }
 
 #[cfg(test)]
