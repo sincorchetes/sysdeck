@@ -8,9 +8,13 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_panel::{Focus, palette};
+use sysdeck_panel::{Focus, PanelView, palette};
 
 use crate::{app::App, help_draw, prompt_draw};
+
+/// Columns of the module list with the names, and with only the icons.
+const SIDEBAR_WIDTH: u16 = 20;
+const FOLDED_WIDTH: u16 = 5;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(
@@ -18,8 +22,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame.area(),
     );
 
-    let [side, work] =
-        Layout::horizontal([Constraint::Length(20), Constraint::Min(0)]).areas(frame.area());
+    let sidebar_width = if app.is_folded() {
+        FOLDED_WIDTH
+    } else {
+        SIDEBAR_WIDTH
+    };
+    let [side, work] = Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(0)])
+        .areas(frame.area());
     let work_focused = app.focus() == Focus::Work;
 
     draw_sidebar(frame, side, app, !work_focused);
@@ -36,12 +45,12 @@ fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focus
     let items: Vec<ListItem> = app
         .panels()
         .iter()
-        .map(|p| ListItem::new(format!(" {}  {}", p.icon(), p.title())))
+        .map(|p| ListItem::new(row(p.as_ref(), app.is_folded())))
         .collect();
     let selected = (!items.is_empty()).then_some(app.selected());
     let mut state = ListState::default().with_selected(selected);
     let list = List::new(items)
-        .block(panel_block("sysdeck".to_owned(), focused))
+        .block(panel_block(sidebar_title(app.is_folded()), focused))
         .highlight_style(
             Style::new()
                 .bg(palette::SURFACE)
@@ -51,6 +60,23 @@ fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focus
     frame.render_stateful_widget(list, area, &mut state);
 }
 
+/// A row of the module list: the icon and the name, or only the icon when folded.
+fn row(panel: &dyn PanelView, folded: bool) -> String {
+    if folded {
+        format!(" {} ", panel.icon())
+    } else {
+        format!(" {}  {}", panel.icon(), panel.title())
+    }
+}
+
+/// The title of the module list, which has no room for it when folded.
+fn sidebar_title(folded: bool) -> String {
+    if folded {
+        String::new()
+    } else {
+        "sysdeck".to_owned()
+    }
+}
 /// The right-hand block, titled with the selected panel, with the panel inside.
 fn draw_work_area(frame: &mut Frame, area: ratatui::layout::Rect, app: &mut App, focused: bool) {
     let title = app

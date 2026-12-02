@@ -45,6 +45,7 @@ pub fn shell_group() -> ShortcutGroup {
         vec![
             Shortcut::new("?", t!("help_modal.shell.help")),
             Shortcut::new("↑/k ↓/j", t!("help_modal.shell.choose")),
+            Shortcut::new("b", t!("help_modal.shell.fold")),
             Shortcut::new("Enter/l", t!("help_modal.shell.open")),
             Shortcut::new("Esc/h/←", t!("help_modal.shell.back")),
             Shortcut::new("q", t!("help_modal.shell.quit")),

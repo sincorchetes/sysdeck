@@ -1,5 +1,5 @@
 _version: 1
-help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · q: quit"
+help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · b: fold · q: quit"
 auth:
   title: Authentication required
   as_user: "Authenticating as %{user}"
@@ -14,6 +14,7 @@ help_modal:
     title: Everywhere
     help: Show or hide this help
     choose: Choose a module (with the module list focused)
+    fold: Fold the module list to its icons, or unfold it (with the module list focused)
     open: Open the module
     back: Back to the module list
     quit: Quit sysdeck

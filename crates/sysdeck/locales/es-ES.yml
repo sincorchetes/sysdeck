@@ -1,5 +1,5 @@
 _version: 1
-help_sidebar: " ?: ayuda · ↑/k ↓/j: navegar · Enter/l: abrir · q: salir"
+help_sidebar: " ?: ayuda · ↑/k ↓/j: navegar · Enter/l: abrir · b: plegar · q: salir"
 auth:
   title: Autenticación necesaria
   as_user: "Autenticando como %{user}"
@@ -14,6 +14,7 @@ help_modal:
     title: En todas partes
     help: Mostrar u ocultar esta ayuda
     choose: Elegir un módulo (con la lista de módulos enfocada)
+    fold: Plegar la lista de módulos a sus iconos, o desplegarla (con la lista de módulos enfocada)
     open: Abrir el módulo
     back: Volver a la lista de módulos
     quit: Salir de sysdeck

@@ -284,3 +284,26 @@ fn an_app_without_panels_does_nothing_and_does_not_crash() {
 fn the_default_app_has_the_registry_panels() {
     assert_eq!(App::new().panels().len(), crate::registry::panels().len());
 }
+
+#[test]
+fn b_folds_and_unfolds_the_module_list_only_while_it_has_the_focus() {
+    let mut app = App::with_panels(vec![fake("a").0, fake("b").0]);
+    assert!(!app.is_folded());
+    app.handle_key(KeyCode::Char('b'));
+    assert!(app.is_folded());
+    app.handle_key(KeyCode::Char('b'));
+    assert!(!app.is_folded());
+    app.handle_key(KeyCode::Enter);
+    app.handle_key(KeyCode::Char('b'));
+    assert!(!app.is_folded(), "in the work area the key is the panel's");
+}
+
+#[test]
+fn the_fold_key_is_in_the_help() {
+    let keys: Vec<String> = crate::help::shell_group()
+        .shortcuts
+        .iter()
+        .map(|s| s.keys.to_string())
+        .collect();
+    assert!(keys.iter().any(|k| k == "b"));
+}

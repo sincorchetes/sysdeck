@@ -148,3 +148,37 @@ fn the_sidebar_line_tells_where_the_help_is() {
 
     assert!(out.contains("?: help"), "{out}");
 }
+
+#[test]
+fn a_folded_sidebar_shows_only_the_icons_and_leaves_the_room_to_the_work_area() {
+    let mut app = three();
+    app.toggle_fold();
+    let out = render(&mut app);
+    assert!(!out.contains("sysdeck") && !out.contains("*  a"), "{out}");
+    assert_eq!(out.matches('*').count(), 3, "{out}");
+    let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
+    term.draw(|f| draw(f, &mut app)).unwrap();
+    let buf = term.backend().buffer();
+    assert_eq!(
+        buf[(5, 0)].symbol(),
+        "\u{256d}",
+        "the work area starts after 5 columns"
+    );
+    assert_eq!(
+        buf[(6, 0)].symbol(),
+        "a",
+        "and it is still titled by the panel"
+    );
+}
+
+#[test]
+fn the_highlight_still_follows_the_selection_when_folded() {
+    let mut app = three();
+    app.toggle_fold();
+    app.handle_key(KeyCode::Down);
+    let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
+    term.draw(|f| draw(f, &mut app)).unwrap();
+    let buf = term.backend().buffer();
+    assert_eq!(buf[(2, 1)].bg, palette::BASE);
+    assert_eq!(buf[(2, 2)].bg, palette::SURFACE);
+}
