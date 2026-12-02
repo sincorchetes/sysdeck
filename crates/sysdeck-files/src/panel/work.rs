@@ -109,7 +109,7 @@ impl FilesPanel {
     }
 
     /// Asks the job to do `operation`; only one at a time.
-    fn begin(&mut self, operation: Operation, after: Option<String>) {
+    pub(in crate::panel) fn begin(&mut self, operation: Operation, after: Option<String>) {
         if self.work.inflight.is_some() {
             self.notice = Some(t!("operating").into_owned());
             return;
@@ -162,5 +162,7 @@ fn done_text(operation: &Operation, done: usize) -> String {
         Operation::Paste { cut: true, .. } => t!("done_move", count = done).into_owned(),
         Operation::Trash { .. } => t!("done_trash", count = done).into_owned(),
         Operation::Remove { .. } => t!("done_remove", count = done).into_owned(),
+        Operation::Restore { .. } => t!("done_restore", count = done).into_owned(),
+        Operation::Empty => t!("done_empty", count = done).into_owned(),
     }
 }
