@@ -51,3 +51,50 @@ impl Vlan {
         path(ETH0)
     }
 }
+
+/// The tunnel `gre1`, a GRE one from `10.0.0.1` to `10.0.0.2`.
+pub struct IpTunnel;
+
+#[interface(name = "org.freedesktop.NetworkManager.Device.IPTunnel")]
+impl IpTunnel {
+    #[zbus(property)]
+    fn mode(&self) -> u32 {
+        2
+    }
+
+    #[zbus(property)]
+    fn local(&self) -> String {
+        "10.0.0.1".into()
+    }
+
+    #[zbus(property)]
+    fn remote(&self) -> String {
+        "10.0.0.2".into()
+    }
+}
+
+/// The VXLAN `vx10`, id 10, joining a group over `eth0`.
+pub struct Vxlan;
+
+#[interface(name = "org.freedesktop.NetworkManager.Device.Vxlan")]
+impl Vxlan {
+    #[zbus(property)]
+    fn id(&self) -> u32 {
+        10
+    }
+
+    #[zbus(property)]
+    fn group(&self) -> String {
+        "239.1.1.1".into()
+    }
+
+    #[zbus(property)]
+    fn local(&self) -> String {
+        "10.0.0.1".into()
+    }
+
+    #[zbus(property)]
+    fn parent(&self) -> OwnedObjectPath {
+        path(ETH0)
+    }
+}

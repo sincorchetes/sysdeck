@@ -1,6 +1,6 @@
 _version: 1
 title: Virtuales
-help: " j/k: elegir · Enter: conectar · n: nuevo bridge · v: nueva VLAN · p: nueva PPPoE · e: editar IP · x: borrar · d: desconectar · h: volver"
+help: " j/k: elegir · Enter: conectar · n: nuevo bridge · v: nueva VLAN · p: nueva PPPoE · t: nuevo túnel · e: editar IP · x: borrar · d: desconectar · h: volver"
 keys_virtual: Interfaces virtuales
 key_select: Elegir una interfaz
 key_connect: Conectar la interfaz con su perfil guardado
@@ -72,3 +72,21 @@ pppoe_any: cualquiera
 pppoe_none: ninguna
 make_confirm_pppoe: "¿Hacer %{name} y conectarla? y: sí · otra tecla: volver"
 key_pppoe: Hacer una conexión PPPoE sobre una interfaz cableada (ADSL, fibra de algunos operadores)
+made_tunnel: "%{local} → %{remote}"
+made_vxlan: "id %{id} · %{remote}"
+made_vxlan_alone: "id %{id}"
+make_bad_address: "Una dirección es una IPv4 utilizable, como 192.0.2.1."
+make_no_remote: Un túnel GRE o IPIP necesita la dirección de su otro extremo.
+make_bad_vni: "El id de una VXLAN es un número de 1 a 16777215."
+tunnel_title: Nuevo túnel
+tunnel_kind: Tipo
+tunnel_name: Nombre
+tunnel_local: Desde
+tunnel_remote: Hasta
+tunnel_vni: Id de VXLAN
+tunnel_over: Sobre
+tunnel_no_parent: ninguna (según la ruta)
+tunnel_by_route: la que usa la ruta hasta el otro extremo
+tunnel_vxlan_only: solo para VXLAN
+make_confirm_tunnel: "¿Hacer %{name} y levantarlo? No recibe direcciones: ponlas con e. y: sí · otra tecla: volver"
+key_tunnel: Hacer un túnel (GRE, IPIP o VXLAN) entre dos direcciones

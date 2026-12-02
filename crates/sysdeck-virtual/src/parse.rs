@@ -25,6 +25,11 @@ const DEVICE_TYPE_BOND: u32 = 10;
 const DEVICE_TYPE_VLAN: u32 = 11;
 const DEVICE_TYPE_BRIDGE: u32 = 13;
 const DEVICE_TYPE_PPP: u32 = 23;
+const DEVICE_TYPE_IP_TUNNEL: u32 = 17;
+const DEVICE_TYPE_VXLAN: u32 = 19;
+/// `Mode` of an IP tunnel in NetworkManager.
+const MODE_IPIP: u32 = 1;
+const MODE_GRE: u32 = 2;
 
 fn number<T>(properties: &Properties, name: &str) -> Option<T>
 where
@@ -76,6 +81,9 @@ pub fn kind(device: &Properties) -> Option<Kind> {
         DEVICE_TYPE_BRIDGE => Some(Kind::Bridge),
         DEVICE_TYPE_VLAN => Some(Kind::Vlan),
         DEVICE_TYPE_PPP => Some(Kind::Pppoe),
+        // What kind of tunnel it is says its own interface: see [`link`].
+        DEVICE_TYPE_IP_TUNNEL => Some(Kind::Gre),
+        DEVICE_TYPE_VXLAN => Some(Kind::Vxlan),
         _ => None,
     }
 }
@@ -83,14 +91,25 @@ pub fn kind(device: &Properties) -> Option<Kind> {
 /// The interface, if it is a bridge or a VLAN. `specific` is what its own interface
 /// (`Device.Bridge`, `Device.Vlan`) says; the members and the parent are read apart.
 pub fn link(path: &str, device: &Properties, specific: &Properties) -> Option<Link> {
-    let mut link = Link::new(
-        path,
-        &clean(text(device, "Interface").unwrap_or("")),
-        kind(device)?,
-    );
+    let kind = match kind(device)? {
+        // A tunnel is of the kind its mode says; one of another kind (SIT, VTI...) is left out.
+        Kind::Gre => match number::<u32>(specific, "Mode")? {
+            MODE_GRE => Kind::Gre,
+            MODE_IPIP => Kind::Ipip,
+            _ => return None,
+        },
+        other => other,
+    };
+    let mut link = Link::new(path, &clean(text(device, "Interface").unwrap_or("")), kind);
     link.state = link_state(number(device, "State").unwrap_or(0));
     link.mac = clean(text(specific, "HwAddress").unwrap_or(""));
-    link.vlan_id = number::<u32>(specific, "VlanId");
+    link.vlan_id = number::<u32>(specific, "VlanId").or(number(specific, "Id"));
+    link.local = clean(text(specific, "Local").unwrap_or(""));
+    link.remote = clean(
+        text(specific, "Remote")
+            .or(text(specific, "Group"))
+            .unwrap_or(""),
+    );
     Some(link)
 }
 
@@ -120,16 +139,27 @@ pub fn ip_config_path(device: &Properties, property: &str) -> String {
     if found == "/" { String::new() } else { found }
 }
 
-/// A saved bridge, VLAN or PPPoE profile, if it is one. A PPPoE connection is known by
-/// its name: the device it makes (`ppp0`) is not the name of anything saved.
+/// The kind a saved profile is of and the section that holds what is particular to it.
+fn profile_kind(connection: &Properties, settings: &Settings) -> Option<(Kind, &'static str)> {
+    Some(match text(connection, "type")? {
+        "bridge" => (Kind::Bridge, "bridge"),
+        "vlan" => (Kind::Vlan, "vlan"),
+        "pppoe" => (Kind::Pppoe, "pppoe"),
+        "vxlan" => (Kind::Vxlan, "vxlan"),
+        "ip-tunnel" => match number::<u32>(settings.get("ip-tunnel")?, "mode")? {
+            MODE_GRE => (Kind::Gre, "ip-tunnel"),
+            MODE_IPIP => (Kind::Ipip, "ip-tunnel"),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// A saved bridge, VLAN, PPPoE or tunnel profile, if it is one. A PPPoE connection is known
+/// by its name: the device it makes (`ppp0`) is not the name of anything saved.
 pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
     let connection = settings.get("connection")?;
-    let kind = match text(connection, "type")? {
-        "bridge" => Kind::Bridge,
-        "vlan" => Kind::Vlan,
-        "pppoe" => Kind::Pppoe,
-        _ => return None,
-    };
+    let (kind, section) = profile_kind(connection, settings)?;
     let key = if kind == Kind::Pppoe {
         "id"
     } else {
@@ -139,17 +169,22 @@ pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
     if interface.is_empty() {
         return None;
     }
-    let section = settings.get(if kind == Kind::Pppoe { "pppoe" } else { "vlan" });
+    let section = settings.get(section);
+    let read = |name: &str| {
+        section
+            .and_then(|s| text(s, name))
+            .map(clean)
+            .unwrap_or_default()
+    };
     Some(Profile {
         kind,
         path: path.to_owned(),
         interface,
         parent: section.and_then(|v| text(v, "parent")).map(clean),
         vlan_id: section.and_then(|v| number(v, "id")),
-        user: section
-            .and_then(|v| text(v, "username"))
-            .map(clean)
-            .unwrap_or_default(),
+        user: read("username"),
+        local: read("local"),
+        remote: read("remote"),
     })
 }
 

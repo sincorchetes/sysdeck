@@ -1,6 +1,6 @@
 _version: 1
 title: Virtual
-help: " j/k: select · Enter: connect · n: new bridge · v: new VLAN · p: new PPPoE · e: edit IP · x: delete · d: disconnect · h: back"
+help: " j/k: select · Enter: connect · n: new bridge · v: new VLAN · p: new PPPoE · t: new tunnel · e: edit IP · x: delete · d: disconnect · h: back"
 keys_virtual: Virtual interfaces
 key_select: Select an interface
 key_connect: Connect the interface with its saved profile
@@ -72,3 +72,21 @@ pppoe_any: any
 pppoe_none: none
 make_confirm_pppoe: "Make %{name} and connect it? y: yes · other key: back"
 key_pppoe: Make a PPPoE connection over a wired interface (DSL, fibre of some operators)
+made_tunnel: "%{local} → %{remote}"
+made_vxlan: "id %{id} · %{remote}"
+made_vxlan_alone: "id %{id}"
+make_bad_address: "An address is a usable IPv4 one, like 192.0.2.1."
+make_no_remote: A GRE or IPIP tunnel needs the address of its other end.
+make_bad_vni: "A VXLAN id is a number from 1 to 16777215."
+tunnel_title: New tunnel
+tunnel_kind: Kind
+tunnel_name: Name
+tunnel_local: From
+tunnel_remote: To
+tunnel_vni: VXLAN id
+tunnel_over: Over
+tunnel_no_parent: none (by the route)
+tunnel_by_route: the one the route to the other end uses
+tunnel_vxlan_only: only for VXLAN
+make_confirm_tunnel: "Make %{name} and bring it up? It gets no addresses: set them with e. y: yes · other key: back"
+key_tunnel: Make a tunnel (GRE, IPIP or VXLAN) between two addresses

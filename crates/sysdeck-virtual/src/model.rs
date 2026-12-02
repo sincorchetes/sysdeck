@@ -17,6 +17,12 @@ pub enum Kind {
     Vlan,
     /// A connection that logs in over an Ethernet interface (DSL, fibre of some operators).
     Pppoe,
+    /// A tunnel of the kind GRE, which carries any packet inside another.
+    Gre,
+    /// A tunnel of the kind IPIP, which carries IPv4 packets inside IPv4 ones.
+    Ipip,
+    /// A virtual network carried over UDP, told apart by a 24 bit id.
+    Vxlan,
 }
 
 /// What the interface is doing, in the four ways the user needs to tell apart.
@@ -56,6 +62,11 @@ pub struct Link {
     pub vlan_id: Option<u32>,
     /// For a PPPoE connection, the user it logs in as.
     pub user: String,
+    /// For a tunnel, the address it starts from (empty when it takes the one the route to the
+    /// other end would).
+    pub local: String,
+    /// For a tunnel, the other end; for a VXLAN, the other end or the group it joins.
+    pub remote: String,
 }
 
 impl Link {
@@ -78,6 +89,8 @@ impl Link {
             parent: None,
             vlan_id: None,
             user: String::new(),
+            local: String::new(),
+            remote: String::new(),
         }
     }
 }
@@ -126,6 +139,11 @@ pub struct Profile {
     pub vlan_id: Option<u32>,
     /// For a PPPoE connection, the user it logs in as.
     pub user: String,
+    /// For a tunnel, the address it starts from (empty when it takes the one the route to the
+    /// other end would).
+    pub local: String,
+    /// For a tunnel, the other end; for a VXLAN, the other end or the group it joins.
+    pub remote: String,
 }
 
 /// A saved profile that makes an interface a member of a bridge.
@@ -136,6 +154,17 @@ pub struct MemberProfile {
     pub master: String,
 }
 
+/// The kinds of tunnel that can be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tunnel {
+    Gre,
+    Ipip,
+    Vxlan,
+}
+
+impl Tunnel {
+    pub const ALL: [Self; 3] = [Self::Gre, Self::Ipip, Self::Vxlan];
+}
 /// A password. It never shows in `Debug`, so it cannot end up in a log or a panic message.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(String);

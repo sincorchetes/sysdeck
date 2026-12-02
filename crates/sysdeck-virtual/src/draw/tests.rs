@@ -130,3 +130,31 @@ fn a_pppoe_connection_shows_what_it_goes_over_and_who_it_logs_in_as() {
         "{text}"
     );
 }
+
+#[test]
+fn tunnels_show_their_two_ends_and_a_vxlan_its_id_and_group() {
+    let mut gre = link("tun0", Kind::Gre, LinkState::Connected);
+    gre.local = "10.0.0.1".into();
+    gre.remote = "10.0.0.2".into();
+    let mut open = link("tun1", Kind::Ipip, LinkState::Connected);
+    open.remote = "10.0.0.3".into();
+    let mut vxlan = link("vx0", Kind::Vxlan, LinkState::Connected);
+    vxlan.vlan_id = Some(10);
+    vxlan.remote = "239.1.1.1".into();
+    let mut alone = link("vx1", Kind::Vxlan, LinkState::Connected);
+    alone.vlan_id = Some(11);
+    let unknown = link("tun2", Kind::Gre, LinkState::Connected);
+    let mut panel = ready(vec![gre, open, vxlan, alone, unknown], vec![]);
+    let text = screen(&mut panel, 120, 14);
+    for part in [
+        "GRE",
+        "IPIP",
+        "VXLAN",
+        "10.0.0.1 \u{2192} 10.0.0.2",
+        "* \u{2192} 10.0.0.3",
+        "id 10 \u{b7} 239.1.1.1",
+        "id 11",
+    ] {
+        assert!(text.contains(part), "{part}:\n{text}");
+    }
+}
