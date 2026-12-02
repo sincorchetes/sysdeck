@@ -1,5 +1,6 @@
 //! Joining and forgetting networks, against the fake NetworkManager and on their own.
 
+use super::connect::{NewProfile, Section};
 use super::{
     connect::{new_hidden_profile, new_profile},
     *,
@@ -18,7 +19,7 @@ fn join(security: Security, password: Option<&str>) -> Command {
         interface: WLAN.into(),
         access_point: HOME_WEAK.into(),
         security,
-        password: password.map(|text| Secret::new(text).unwrap()),
+        password: password.map(|text| Secret::for_security(Security::Wpa2, text).unwrap()),
     }
 }
 
@@ -79,7 +80,8 @@ async fn a_profile_is_deleted() {
 async fn what_cannot_be_set_up_or_lacks_a_password_sends_nothing() {
     let fake = Fake::start().await;
     for command in [
-        join(Security::Wep, Some("12345678")),
+        join(Security::Wpa3Enterprise, None),
+        join(Security::Wep, None),
         join(Security::Enterprise, None),
         join(Security::Wpa2, None),
     ] {
@@ -153,4 +155,32 @@ fn a_visible_profile_is_not_marked_hidden() {
 fn a_hidden_network_that_needs_a_password_and_has_none_is_refused() {
     assert!(new_hidden_profile(b"secret", Security::Wpa2, None).is_err());
     assert!(new_hidden_profile(b"secret", Security::Wep, None).is_err());
+}
+
+fn wireless_security(profile: &NewProfile) -> &Section {
+    &profile["802-11-wireless-security"]
+}
+
+fn text_of<'a>(section: &'a Section, key: &str) -> &'a str {
+    (&section[key]).try_into().unwrap()
+}
+
+#[test]
+fn a_wep_profile_carries_its_key_as_a_key_and_uses_open_authentication() {
+    let key = Secret::for_security(Security::Wep, "abcde").unwrap();
+    let profile = new_profile(b"old", Security::Wep, Some(&key)).unwrap();
+    let section = wireless_security(&profile);
+    assert_eq!(text_of(section, "key-mgmt"), "none");
+    assert_eq!(text_of(section, "wep-key0"), "abcde");
+    assert_eq!(text_of(section, "auth-alg"), "open");
+    let kind: u32 = (&section["wep-key-type"]).try_into().unwrap();
+    assert_eq!(kind, 1);
+}
+
+#[test]
+fn an_owe_profile_is_encrypted_with_no_secret() {
+    let profile = new_profile(b"enhanced", Security::Owe, None).unwrap();
+    let section = wireless_security(&profile);
+    assert_eq!(text_of(section, "key-mgmt"), "owe");
+    assert!(!section.contains_key("psk"));
 }

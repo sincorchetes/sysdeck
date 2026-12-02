@@ -16,6 +16,12 @@ pub enum Outcome {
     Cancelled,
     /// A password that WPA accepts was given: this is what to ask NetworkManager.
     Submit(Command),
+    /// The network logs in (802.1X): the form of the login comes next, for this name.
+    NeedsLogin {
+        interface: String,
+        name: String,
+        security: Security,
+    },
 }
 
 pub struct Prompt {
@@ -46,6 +52,10 @@ impl Prompt {
         }
     }
 
+    pub fn security(&self) -> Security {
+        self.security
+    }
+
     /// How many characters were typed; the password itself is never shown.
     pub fn typed_len(&self) -> usize {
         self.typed.len()
@@ -69,7 +79,7 @@ impl Prompt {
     }
 
     fn submit(&mut self) -> Outcome {
-        let Some(password) = Secret::new(&self.typed) else {
+        let Some(password) = Secret::for_security(self.security, &self.typed) else {
             self.refused = true;
             return Outcome::Open;
         };

@@ -13,6 +13,7 @@ use sysdeck_panel::palette;
 use crate::{
     draw::security as security_label,
     hidden::{Field, HiddenForm, Refusal},
+    prompt_draw::refused_text,
 };
 
 const WIDTH: u16 = 64;
@@ -42,7 +43,7 @@ fn body(form: &HiddenForm) -> Vec<Line<'static>> {
     lines.push(Line::raw(""));
     lines.push(match form.refusal {
         Some(refusal) => Line::styled(
-            format!(" {}", refusal_text(refusal)),
+            format!(" {}", refusal_text(form, refusal)),
             Style::new().fg(palette::BAD),
         ),
         None => Line::styled(
@@ -81,10 +82,10 @@ fn row(form: &HiddenForm, field: Field) -> Line<'static> {
     ])
 }
 
-fn refusal_text(refusal: Refusal) -> String {
+fn refusal_text(form: &HiddenForm, refusal: Refusal) -> String {
     match refusal {
         Refusal::BadName => t!("hidden_bad_name"),
-        Refusal::BadPassword => t!("password_refused"),
+        Refusal::BadPassword => return refused_text(form.security),
     }
     .into_owned()
 }

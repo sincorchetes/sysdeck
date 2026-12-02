@@ -29,13 +29,14 @@ col_signal: Signal
 col_band: Band
 security_open: Open
 security_enterprise: Enterprise
+security_wpa3_enterprise: WPA3 Enterprise
 busy: Too many requests at once; wait a moment.
 turn_on_first: Turn WiFi on first (p).
 hardware_off: WiFi is turned off by a hardware switch.
 saved_yes: "yes"
 saved_no: "no"
 confirm_forget: "Forget %{name}? y: yes · any other key: cancel"
-unsupported_security: This kind of network (WEP or a login) cannot be set up from here yet.
+unsupported_security: This kind of network cannot be set up this way.
 password_needed: This network needs a password.
 join_title: "Join %{name}"
 password_ask: "Password of the network:"
@@ -51,3 +52,25 @@ hidden_hint: "Tab: field · ←/→: security · Enter: join · Esc: cancel"
 no_profile_to_edit: This network has no saved profile yet. Join it first (Enter).
 needs_login: This profile logs in (802.1X) and cannot be edited here.
 not_valid: Those settings are not valid.
+wep_refused: "A WEP key has 5 or 13 characters, or 10 or 26 hexadecimal digits."
+login_title: "Login to %{name}"
+login_field_method: Method
+login_field_inner: Inner method
+login_field_identity: Identity
+login_field_anonymous: Anonymous identity
+login_field_password: Password
+login_field_ca: CA certificate
+login_field_domain: Server domain
+login_field_client: Client certificate
+login_field_key: Private key
+login_field_key_password: Key password
+login_system_ca: (the certificates the system trusts)
+login_optional: (optional)
+login_hint: "Tab: next · ←/→: choose · Enter: join · Esc: cancel"
+login_bad_identity: The identity is needed (up to 256 characters).
+login_bad_text: That text is too long or has control characters.
+login_bad_password: A password is needed.
+login_bad_inner: That inner method does not go with this method.
+login_bad_path: A certificate or key is an absolute path to a file, with no "..".
+eap_invalid: That login is not valid.
+suite_b_needs_tls: WPA3 Enterprise 192-bit logs in with a certificate (TLS).

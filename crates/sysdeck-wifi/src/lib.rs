@@ -7,11 +7,14 @@
 use sysdeck_panel::PanelView;
 
 mod draw;
+mod eap;
 #[cfg(test)]
 mod fake;
 mod hidden;
 mod hidden_draw;
 mod job;
+mod login;
+mod login_draw;
 mod model;
 mod nm;
 mod panel;

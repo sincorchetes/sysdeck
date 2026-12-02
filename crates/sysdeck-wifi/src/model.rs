@@ -16,6 +16,17 @@ pub enum Security {
     Wpa3,
     /// WPA with a login (802.1X) instead of a shared password.
     Enterprise,
+    /// WPA3 with a login and the 192-bit suite (Suite B).
+    Wpa3Enterprise,
+    /// Opportunistic Wireless Encryption ("Enhanced Open"): encrypted, with no password.
+    Owe,
+}
+
+impl Security {
+    /// Whether joining needs a password or key typed by the user.
+    pub fn needs_secret(self) -> bool {
+        matches!(self, Self::Wep | Self::Wpa | Self::Wpa2 | Self::Wpa3)
+    }
 }
 
 /// What the interface is doing, in the four ways the user needs to tell apart.
@@ -56,9 +67,20 @@ pub struct Network {
 pub struct Secret(String);
 
 impl Secret {
-    /// `None` unless it is a passphrase WPA accepts.
-    pub fn new(text: &str) -> Option<Self> {
-        valid_passphrase(text).then(|| Self(text.to_owned()))
+    /// `None` unless it is a password of a login (802.1X): anything printable, bounded.
+    pub fn login(text: &str) -> Option<Self> {
+        crate::eap::is_secret(text).then(|| Self(text.to_owned()))
+    }
+
+    /// `None` unless it is a secret the security accepts: a WEP key for WEP, a WPA
+    /// passphrase otherwise.
+    pub fn for_security(security: Security, text: &str) -> Option<Self> {
+        let valid = if security == Security::Wep {
+            valid_wep_key(text)
+        } else {
+            valid_passphrase(text)
+        };
+        valid.then(|| Self(text.to_owned()))
     }
 
     pub fn expose(&self) -> &str {
@@ -81,6 +103,16 @@ pub fn valid_passphrase(text: &str) -> bool {
     match text.len() {
         8..=63 => printable,
         MAX_PASSPHRASE => text.bytes().all(|b| b.is_ascii_hexdigit()),
+        _ => false,
+    }
+}
+
+/// What WEP accepts: 5 or 13 printable ASCII characters, or 10 or 26 hexadecimal digits
+/// (a 40 or 104 bit key).
+pub fn valid_wep_key(text: &str) -> bool {
+    match text.len() {
+        5 | 13 => text.bytes().all(|b| b.is_ascii_graphic() || b == b' '),
+        10 | 26 => text.bytes().all(|b| b.is_ascii_hexdigit()),
         _ => false,
     }
 }
