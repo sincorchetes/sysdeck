@@ -42,9 +42,9 @@ pub fn draw(frame: &mut Frame, title: &str, groups: &[ShortcutGroup], modal: &mu
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(palette::ACCENT))
+        .border_style(Style::new().fg(palette::accent()))
         .title(format!(" {} ", t!("help_modal.title", panel = title)))
-        .style(Style::new().bg(palette::SURFACE).fg(palette::TEXT));
+        .style(Style::new().bg(palette::surface()).fg(palette::text()));
     let inner = block.inner(place);
     frame.render_widget(Clear, place);
     frame.render_widget(block, place);
@@ -52,7 +52,8 @@ pub fn draw(frame: &mut Frame, title: &str, groups: &[ShortcutGroup], modal: &mu
         Layout::vertical([Constraint::Min(0), Constraint::Length(FOOTER)]).areas(inner);
     modal.scroll_mut().show(frame, content, lines);
     frame.render_widget(
-        Paragraph::new(t!("help_modal.footer").into_owned()).style(Style::new().fg(palette::MUTED)),
+        Paragraph::new(t!("help_modal.footer").into_owned())
+            .style(Style::new().fg(palette::muted())),
         footer,
     );
 }
@@ -67,7 +68,7 @@ fn lines(groups: &[ShortcutGroup]) -> Vec<Line<'static>> {
         .unwrap_or(0)
         .min(KEYS_MAX);
     let title = Style::new()
-        .fg(palette::ACCENT)
+        .fg(palette::accent())
         .add_modifier(Modifier::BOLD);
     let keys = Style::new().add_modifier(Modifier::BOLD);
     let mut lines = vec![];

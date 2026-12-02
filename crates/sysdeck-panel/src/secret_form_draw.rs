@@ -29,7 +29,7 @@ pub(crate) fn draw(form: &SecretForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", t!("secret_title", name = form.name)))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -39,7 +39,7 @@ fn body(form: &SecretForm) -> Vec<Line<'static>> {
     if let Some(message) = &form.message {
         lines.push(Line::styled(
             format!(" {message}"),
-            Style::new().fg(palette::TEXT),
+            Style::new().fg(palette::text()),
         ));
         lines.push(Line::raw(""));
     }
@@ -55,15 +55,15 @@ fn row(form: &SecretForm, at: usize) -> Line<'static> {
     let value = if focused { format!("{stars}_") } else { stars };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     let label = format!("{:<LABEL$}", label(&form.keys[at]));
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
-        Span::styled(label, Style::new().fg(palette::MUTED)),
+        Span::styled(label, Style::new().fg(palette::muted())),
         Span::styled(value, style),
     ])
 }
@@ -87,12 +87,12 @@ fn status(form: &SecretForm) -> Line<'static> {
     if form.missing {
         return Line::styled(
             format!(" {}", t!("secret_missing")),
-            Style::new().fg(palette::BAD),
+            Style::new().fg(palette::bad()),
         );
     }
     Line::styled(
         format!(" {}", t!("secret_hint")),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 

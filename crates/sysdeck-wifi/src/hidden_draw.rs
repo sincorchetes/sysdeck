@@ -33,7 +33,7 @@ pub fn draw(form: &HiddenForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", t!("hidden_title")))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -44,11 +44,11 @@ fn body(form: &HiddenForm) -> Vec<Line<'static>> {
     lines.push(match form.refusal {
         Some(refusal) => Line::styled(
             format!(" {}", refusal_text(form, refusal)),
-            Style::new().fg(palette::BAD),
+            Style::new().fg(palette::bad()),
         ),
         None => Line::styled(
             format!(" {}", t!("hidden_hint")),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
     });
     lines
@@ -70,14 +70,17 @@ fn row(form: &HiddenForm, field: Field) -> Line<'static> {
     };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
-        Span::styled(format!("{label:<LABEL$}"), Style::new().fg(palette::MUTED)),
+        Span::styled(
+            format!("{label:<LABEL$}"),
+            Style::new().fg(palette::muted()),
+        ),
         Span::styled(value, style),
     ])
 }

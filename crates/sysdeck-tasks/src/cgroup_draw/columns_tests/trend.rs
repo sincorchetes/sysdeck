@@ -19,7 +19,7 @@ fn a_cgroup_with_history_shows_its_bars_in_the_accent_color() {
         1,
         "three readings are less than one stretch of ten, so one bar"
     );
-    assert_eq!(bars[0].style.fg, Some(palette::ACCENT));
+    assert_eq!(bars[0].style.fg, Some(palette::accent()));
 }
 
 #[test]

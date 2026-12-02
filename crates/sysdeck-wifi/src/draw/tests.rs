@@ -73,12 +73,12 @@ fn the_interface_is_named_with_its_state_and_whether_the_radio_is_on() {
     let buffer = render(&mut panel, 90, 8);
     assert!(rows(&buffer).join("\n").contains("wlan0  Connected"));
     let (x, y) = find(&buffer, "On");
-    assert_eq!(buffer[(x, y)].fg, palette::GOOD);
+    assert_eq!(buffer[(x, y)].fg, palette::good());
 
     let mut off = ready(snapshot(false, LinkState::Unavailable, vec![]));
     let buffer = render(&mut off, 90, 8);
     let (x, y) = find(&buffer, "Off");
-    assert_eq!(buffer[(x, y)].fg, palette::MUTED);
+    assert_eq!(buffer[(x, y)].fg, palette::muted());
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn the_columns_are_titled_in_order_above_the_networks() {
         assert!(x > at, "{title} comes after the one before");
         at = x;
     }
-    assert_eq!(buffer[(name, title_row)].fg, palette::MUTED);
+    assert_eq!(buffer[(name, title_row)].fg, palette::muted());
     assert!(
         find(&buffer, "home").1 > title_row,
         "the networks are below"
@@ -118,13 +118,13 @@ fn the_connected_network_is_marked_and_green_and_the_cursor_row_is_highlighted()
     let mut panel = two_networks();
     let buffer = render(&mut panel, 100, 8);
     let (x, y) = find(&buffer, "home");
-    assert_eq!(buffer[(x, y)].fg, palette::GOOD);
-    assert_eq!(buffer[(x, y)].bg, palette::SURFACE);
+    assert_eq!(buffer[(x, y)].fg, palette::good());
+    assert_eq!(buffer[(x, y)].bg, palette::surface());
     let (dot, _) = find(&buffer, "\u{25cf} home");
     assert!(dot < x);
     let (cx, cy) = find(&buffer, "cafe");
-    assert_eq!(buffer[(cx, cy)].fg, palette::TEXT);
-    assert_ne!(buffer[(cx, cy)].bg, palette::SURFACE);
+    assert_eq!(buffer[(cx, cy)].fg, palette::text());
+    assert_ne!(buffer[(cx, cy)].bg, palette::surface());
 }
 
 #[test]
@@ -133,10 +133,10 @@ fn the_signal_is_a_bar_a_percentage_and_a_color() {
     assert_eq!(signal(1), "\u{2588}\u{2591}\u{2591}\u{2591}\u{2591} 1%");
     assert_eq!(signal(50), "\u{2588}\u{2588}\u{2588}\u{2591}\u{2591} 50%");
     assert_eq!(signal(100), "\u{2588}\u{2588}\u{2588}\u{2588}\u{2588} 100%");
-    assert_eq!(signal_color(60), palette::GOOD);
-    assert_eq!(signal_color(59), palette::WARN);
-    assert_eq!(signal_color(30), palette::WARN);
-    assert_eq!(signal_color(29), palette::BAD);
+    assert_eq!(signal_color(60), palette::good());
+    assert_eq!(signal_color(59), palette::warn());
+    assert_eq!(signal_color(30), palette::warn());
+    assert_eq!(signal_color(29), palette::bad());
 }
 
 #[test]
@@ -208,7 +208,7 @@ fn forgetting_asks_in_yellow_below_the_list() {
     panel.notice = Some("ignored while asking".into());
     let buffer = render(&mut panel, 80, 8);
     let (x, y) = find(&buffer, "Forget home?");
-    assert_eq!((y, buffer[(x, y)].fg), (7, palette::WARN));
+    assert_eq!((y, buffer[(x, y)].fg), (7, palette::warn()));
     assert!(!rows(&buffer).join("\n").contains("ignored"));
 }
 
@@ -250,15 +250,19 @@ fn a_long_name_is_cut_with_an_ellipsis_and_a_short_one_padded() {
 #[test]
 fn the_header_says_how_connected_the_machine_is_in_a_color_that_fits() {
     for (connectivity, words, color) in [
-        (Connectivity::Full, "reachable", palette::GOOD),
-        (Connectivity::Portal, "sign in at a web page", palette::WARN),
+        (Connectivity::Full, "reachable", palette::good()),
+        (
+            Connectivity::Portal,
+            "sign in at a web page",
+            palette::warn(),
+        ),
         (
             Connectivity::Limited,
             "network without internet",
-            palette::WARN,
+            palette::warn(),
         ),
-        (Connectivity::None, "no network", palette::BAD),
-        (Connectivity::Unknown, "not checked", palette::MUTED),
+        (Connectivity::None, "no network", palette::bad()),
+        (Connectivity::Unknown, "not checked", palette::muted()),
     ] {
         let mut panel = ready(Snapshot {
             connectivity,

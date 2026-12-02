@@ -89,14 +89,14 @@ fn the_maximum_scales_the_readings() {
 #[test]
 fn a_cell_is_colored_by_the_taller_of_its_two_readings() {
     let color = |values: &[f64]| lines(values, 100.0, 1, 1, level)[0].spans[0].style.fg;
-    assert_eq!(color(&[10.0, 0.0]), Some(palette::GOOD));
-    assert_eq!(color(&[0.0, 10.0]), Some(palette::GOOD));
-    assert_eq!(color(&[60.0, 0.0]), Some(palette::WARN));
-    assert_eq!(color(&[0.0, 90.0]), Some(palette::BAD));
+    assert_eq!(color(&[10.0, 0.0]), Some(palette::good()));
+    assert_eq!(color(&[0.0, 10.0]), Some(palette::good()));
+    assert_eq!(color(&[60.0, 0.0]), Some(palette::warn()));
+    assert_eq!(color(&[0.0, 90.0]), Some(palette::bad()));
 }
 
 #[test]
 fn the_given_paint_colors_the_cells() {
-    let line = &lines(&[100.0, 0.0], 100.0, 1, 1, |_| palette::ACCENT)[0];
-    assert_eq!(line.spans[0].style.fg, Some(palette::ACCENT));
+    let line = &lines(&[100.0, 0.0], 100.0, 1, 1, |_| palette::accent())[0];
+    assert_eq!(line.spans[0].style.fg, Some(palette::accent()));
 }

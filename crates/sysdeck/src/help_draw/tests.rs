@@ -94,7 +94,7 @@ fn the_groups_are_told_apart_by_a_blank_line() {
 fn a_title_is_in_the_accent_color_and_a_key_is_bold() {
     let lines = lines(&groups());
 
-    assert_eq!(lines[0].style.fg, Some(palette::ACCENT));
+    assert_eq!(lines[0].style.fg, Some(palette::accent()));
     assert!(
         lines[1].spans[0]
             .style

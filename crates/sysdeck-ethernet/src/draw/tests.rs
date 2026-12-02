@@ -91,7 +91,7 @@ fn the_columns_are_titled_in_order_above_the_interfaces() {
         assert!(x > at, "{title} comes after the one before");
         at = x;
     }
-    assert_eq!(buffer[(name, title_row)].fg, palette::MUTED);
+    assert_eq!(buffer[(name, title_row)].fg, palette::muted());
 }
 
 #[test]
@@ -118,14 +118,14 @@ fn the_state_is_colored_and_the_cursor_row_is_highlighted() {
     let mut panel = panel();
     let buffer = render(&mut panel, 100, 14);
     let (x, y) = find(&buffer, "Connected");
-    assert_eq!(buffer[(x, y)].fg, palette::GOOD);
-    assert_eq!(buffer[(x, y)].bg, palette::SURFACE);
+    assert_eq!(buffer[(x, y)].fg, palette::good());
+    assert_eq!(buffer[(x, y)].bg, palette::surface());
     let (ux, uy) = find(&buffer, "Unavailable");
-    assert_eq!(buffer[(ux, uy)].fg, palette::MUTED);
-    assert_ne!(buffer[(ux, uy)].bg, palette::SURFACE);
+    assert_eq!(buffer[(ux, uy)].fg, palette::muted());
+    assert_ne!(buffer[(ux, uy)].bg, palette::surface());
     for (state, color) in [
-        (LinkState::Disconnected, palette::TEXT),
-        (LinkState::Connecting, palette::WARN),
+        (LinkState::Disconnected, palette::text()),
+        (LinkState::Connecting, palette::warn()),
     ] {
         assert_eq!(super::state(state).1, color);
     }
@@ -235,6 +235,6 @@ fn deleting_a_bond_asks_in_yellow_below_the_list_before_any_notice() {
     panel.notice = Some("ignored while asking".into());
     let buffer = render(&mut panel, 100, 16);
     let (x, y) = find(&buffer, "Delete bond0");
-    assert_eq!(buffer[(x, y)].fg, palette::WARN);
+    assert_eq!(buffer[(x, y)].fg, palette::warn());
     assert!(!rows(&buffer).join("\n").contains("ignored"));
 }

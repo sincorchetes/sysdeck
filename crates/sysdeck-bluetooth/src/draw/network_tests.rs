@@ -18,7 +18,7 @@ fn the_header_says_when_the_connection_is_shared() {
     });
     let buffer = render(&mut on, 100, 8);
     let (x, y) = find(&buffer, "Sharing the connection");
-    assert_eq!(buffer[(x, y)].fg, palette::GOOD);
+    assert_eq!(buffer[(x, y)].fg, palette::good());
 }
 
 #[test]
@@ -45,5 +45,5 @@ fn the_question_of_sharing_is_asked_in_yellow_below_the_list() {
     panel.sharing_question = true;
     let buffer = render(&mut panel, 160, 8);
     let (x, y) = find(&buffer, "Share this machine's connection");
-    assert_eq!((y, buffer[(x, y)].fg), (7, palette::WARN));
+    assert_eq!((y, buffer[(x, y)].fg), (7, palette::warn()));
 }

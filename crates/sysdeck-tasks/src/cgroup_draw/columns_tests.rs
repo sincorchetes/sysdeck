@@ -182,7 +182,7 @@ fn memory_near_its_limit_turns_yellow_and_at_it_red_in_both_columns() {
     let near = &body(&limited(85 * GIB / 100, Some(GIB), None), &[], NAME)[0];
     let at = &body(&limited(99 * GIB / 100, Some(GIB), None), &[], NAME)[0];
 
-    for (line, color) in [(near, palette::WARN), (at, palette::BAD)] {
+    for (line, color) in [(near, palette::warn()), (at, palette::bad())] {
         assert_eq!(cell(line, MEMORY).style.fg, Some(color));
         assert_eq!(cell(line, LIMIT).style.fg, Some(color));
         assert_eq!(line.spans[0].style.fg, None, "the name keeps its color");
@@ -194,10 +194,10 @@ fn the_color_changes_at_four_fifths_and_at_nineteen_twentieths() {
     let ratio = |used: u64| proximity(Some(used), Some(100));
 
     assert_eq!(ratio(79), None);
-    assert_eq!(ratio(80), Some(palette::WARN));
-    assert_eq!(ratio(94), Some(palette::WARN));
-    assert_eq!(ratio(95), Some(palette::BAD));
-    assert_eq!(ratio(500), Some(palette::BAD), "past the limit");
+    assert_eq!(ratio(80), Some(palette::warn()));
+    assert_eq!(ratio(94), Some(palette::warn()));
+    assert_eq!(ratio(95), Some(palette::bad()));
+    assert_eq!(ratio(500), Some(palette::bad()), "past the limit");
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn there_is_no_color_without_a_memory_figure_or_a_limit() {
     assert_eq!(proximity(Some(100), None), None);
     assert_eq!(
         proximity(Some(1), Some(0)),
-        Some(palette::BAD),
+        Some(palette::bad()),
         "a limit of zero is nothing to divide by"
     );
 }
@@ -232,7 +232,7 @@ fn a_process_has_no_trend_and_no_limit_and_stays_muted() {
     let lines = body(&view, &[process], NAME);
 
     assert_eq!(lines.len(), 2);
-    assert_eq!(lines[1].style.fg, Some(palette::MUTED));
+    assert_eq!(lines[1].style.fg, Some(palette::muted()));
     let row = text(&lines[1]);
     assert!(row.contains("9 nginx") && row.contains("5.0 MiB"), "{row}");
     assert_eq!(

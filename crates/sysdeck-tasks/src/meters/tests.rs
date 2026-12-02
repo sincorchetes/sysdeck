@@ -95,20 +95,20 @@ fn a_meter_fills_its_fraction_and_puts_the_text_at_the_right() {
 fn a_full_meter_is_red_and_an_empty_one_is_green() {
     assert_eq!(
         meter("1".into(), Some(1.0), String::new(), 14)[1].style.fg,
-        Some(palette::BAD)
+        Some(palette::bad())
     );
     assert_eq!(
         meter("1".into(), Some(0.0), String::new(), 14)[1].style.fg,
-        Some(palette::GOOD)
+        Some(palette::good())
     );
 }
 
 #[test]
 fn the_color_changes_at_half_and_at_four_fifths() {
-    assert_eq!(level(0.49), palette::GOOD);
-    assert_eq!(level(0.5), palette::WARN);
-    assert_eq!(level(0.79), palette::WARN);
-    assert_eq!(level(0.8), palette::BAD);
+    assert_eq!(level(0.49), palette::good());
+    assert_eq!(level(0.5), palette::warn());
+    assert_eq!(level(0.79), palette::warn());
+    assert_eq!(level(0.8), palette::bad());
 }
 
 #[test]

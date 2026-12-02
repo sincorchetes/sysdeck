@@ -33,13 +33,13 @@ pub fn line(interfaces: &[InterfaceUsage]) -> Option<Line<'static>> {
         let by_total = (b.rx_bytes + b.tx_bytes).cmp(&(a.rx_bytes + a.tx_bytes));
         by_rate.then(by_total).then_with(|| a.name.cmp(&b.name))
     });
-    let muted = Style::new().fg(palette::MUTED);
+    let muted = Style::new().fg(palette::muted());
     let mut spans = vec![Span::styled(t!("net_meter.title").into_owned(), muted)];
     for interface in real.iter().take(SHOWN) {
         spans.push(Span::raw("  "));
         spans.push(Span::styled(
             interface.name.clone(),
-            Style::new().fg(palette::ACCENT),
+            Style::new().fg(palette::accent()),
         ));
         spans.push(Span::raw(format!(
             " ↓ {} ↑ {}",

@@ -30,7 +30,7 @@ pub fn draw(frame: &mut Frame, area: Rect, prompt: &LimitPrompt) {
 }
 
 fn lines(prompt: &LimitPrompt) -> Vec<Line<'static>> {
-    let muted = Style::new().fg(palette::MUTED);
+    let muted = Style::new().fg(palette::muted());
     let words: Vec<String> = LimitKind::ALL
         .iter()
         .map(|kind| kind_words(*kind))
@@ -61,7 +61,7 @@ fn lines(prompt: &LimitPrompt) -> Vec<Line<'static>> {
         LimitStep::Typing(Some(error)) => {
             lines.push(Line::styled(
                 error_text(error),
-                Style::new().fg(palette::BAD),
+                Style::new().fg(palette::bad()),
             ));
             lines.push(Line::styled(
                 t!("limit_prompt.help_type").into_owned(),
@@ -71,7 +71,9 @@ fn lines(prompt: &LimitPrompt) -> Vec<Line<'static>> {
         LimitStep::Confirming(limit) => {
             lines.push(Line::styled(
                 question(prompt, *limit),
-                Style::new().fg(palette::WARN).add_modifier(Modifier::BOLD),
+                Style::new()
+                    .fg(palette::warn())
+                    .add_modifier(Modifier::BOLD),
             ));
             lines.push(Line::styled(
                 t!("limit_prompt.help_confirm").into_owned(),

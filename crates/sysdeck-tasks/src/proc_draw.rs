@@ -57,11 +57,11 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
             )
         ));
     }
-    let mut lines = vec![Line::styled(note, Style::new().fg(palette::MUTED))];
+    let mut lines = vec![Line::styled(note, Style::new().fg(palette::muted()))];
     if let Some(reason) = &view.note {
         lines.push(Line::styled(
             scope_note_text(reason),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     if let Some(outcome) = &view.outcome {
@@ -74,7 +74,7 @@ pub fn head(view: &ProcessView, width: usize) -> Vec<Line<'static>> {
         lines.push(Line::styled(
             header_text(width),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ));
     }
@@ -201,19 +201,19 @@ fn column_style(column: usize, usage: &ProcessUsage) -> Style {
 /// Green when idle-ish, yellow when busy, red when a core or more is taken.
 fn heat(percent: Option<f64>) -> Color {
     match percent {
-        None => palette::MUTED,
-        Some(p) if p < 30.0 => palette::GOOD,
-        Some(p) if p < 70.0 => palette::WARN,
-        Some(_) => palette::BAD,
+        None => palette::muted(),
+        Some(p) if p < 30.0 => palette::good(),
+        Some(p) if p < 70.0 => palette::warn(),
+        Some(_) => palette::bad(),
     }
 }
 
 fn state_color(state: char) -> Color {
     match state {
-        'R' => palette::GOOD,
-        'D' => palette::WARN,
-        'Z' | 'T' | 't' => palette::BAD,
-        _ => palette::MUTED,
+        'R' => palette::good(),
+        'D' => palette::warn(),
+        'Z' | 'T' | 't' => palette::bad(),
+        _ => palette::muted(),
     }
 }
 

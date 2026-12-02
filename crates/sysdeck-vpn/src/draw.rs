@@ -22,13 +22,13 @@ const STATE: usize = 15;
 
 pub fn draw(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
-        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
-        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::muted()),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::warn()),
         Load::Failed(Failure::Other(error)) => {
-            say(frame, area, &t!("failed", error = error), palette::BAD);
+            say(frame, area, &t!("failed", error = error), palette::bad());
         }
         Load::Ready(snapshot) if snapshot.vpns.is_empty() => {
-            say(frame, area, &t!("no_vpns"), palette::MUTED);
+            say(frame, area, &t!("no_vpns"), palette::muted());
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -54,16 +54,16 @@ fn show(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
     panel.scroll.show(frame, list, lines);
     let deleting = panel
         .deleting_name()
-        .map(|name| (t!("confirm_delete", name = name), palette::WARN));
+        .map(|name| (t!("confirm_delete", name = name), palette::warn()));
     let failed = panel
         .notice
         .as_ref()
-        .map(|n| (n.as_str().into(), palette::BAD));
+        .map(|n| (n.as_str().into(), palette::bad()));
     let info = panel
         .info
         .as_ref()
-        .map(|i| (i.as_str().into(), palette::GOOD));
-    let working = (panel.pending > 0).then(|| (t!("working"), palette::MUTED));
+        .map(|i| (i.as_str().into(), palette::good()));
+    let working = (panel.pending > 0).then(|| (t!("working"), palette::muted()));
     if let Some((text, color)) = deleting.or(failed).or(info).or(working) {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
@@ -78,7 +78,7 @@ fn titles() -> Line<'static> {
         fit(&t!("col_state"), STATE),
         t!("col_ip"),
     );
-    Line::styled(text, Style::new().fg(palette::MUTED))
+    Line::styled(text, Style::new().fg(palette::muted()))
 }
 
 fn rows(panel: &VpnPanel) -> Vec<Line<'static>> {
@@ -96,13 +96,16 @@ fn row(vpn: &Vpn, under_cursor: bool) -> Line<'static> {
     let (word, color) = state(vpn.state);
     let line = Line::from(vec![
         Span::raw(marker),
-        Span::styled(fit(&vpn.name, NAME), Style::new().fg(palette::TEXT)),
-        Span::styled(fit(&kind(&vpn.kind), KIND), Style::new().fg(palette::MUTED)),
+        Span::styled(fit(&vpn.name, NAME), Style::new().fg(palette::text())),
+        Span::styled(
+            fit(&kind(&vpn.kind), KIND),
+            Style::new().fg(palette::muted()),
+        ),
         Span::styled(fit(&word, STATE), Style::new().fg(color)),
-        Span::styled(inside(&vpn.addresses), Style::new().fg(palette::TEXT)),
+        Span::styled(inside(&vpn.addresses), Style::new().fg(palette::text())),
     ]);
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -128,10 +131,10 @@ fn kind(kind: &Kind) -> String {
 
 fn state(state: VpnState) -> (String, Color) {
     match state {
-        VpnState::Inactive => (t!("state_inactive").into_owned(), palette::MUTED),
-        VpnState::Connecting => (t!("state_connecting").into_owned(), palette::WARN),
-        VpnState::Connected => (t!("state_connected").into_owned(), palette::GOOD),
-        VpnState::Disconnecting => (t!("state_disconnecting").into_owned(), palette::WARN),
+        VpnState::Inactive => (t!("state_inactive").into_owned(), palette::muted()),
+        VpnState::Connecting => (t!("state_connecting").into_owned(), palette::warn()),
+        VpnState::Connected => (t!("state_connected").into_owned(), palette::good()),
+        VpnState::Disconnecting => (t!("state_disconnecting").into_owned(), palette::warn()),
     }
 }
 

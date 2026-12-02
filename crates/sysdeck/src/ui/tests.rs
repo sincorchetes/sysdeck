@@ -32,8 +32,8 @@ fn only_the_selected_row_is_highlighted() {
     term.draw(|f| draw(f, &mut three())).unwrap();
     let buf = term.backend().buffer();
     // Items start below the top border; x=3 is inside the sidebar.
-    assert_eq!(buf[(3, 1)].bg, palette::SURFACE);
-    assert_eq!(buf[(3, 2)].bg, palette::BASE);
+    assert_eq!(buf[(3, 1)].bg, palette::surface());
+    assert_eq!(buf[(3, 2)].bg, palette::base());
 }
 
 #[test]
@@ -43,8 +43,8 @@ fn the_highlight_follows_the_selection() {
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
     term.draw(|f| draw(f, &mut app)).unwrap();
     let buf = term.backend().buffer();
-    assert_eq!(buf[(3, 1)].bg, palette::BASE);
-    assert_eq!(buf[(3, 2)].bg, palette::SURFACE);
+    assert_eq!(buf[(3, 1)].bg, palette::base());
+    assert_eq!(buf[(3, 2)].bg, palette::surface());
 }
 
 #[test]
@@ -72,13 +72,13 @@ fn the_focused_block_gets_the_accent_border() {
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
     term.draw(|f| draw(f, &mut app)).unwrap();
     // (0, 0) is the sidebar's corner and (20, 0) the work area's.
-    assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::ACCENT);
-    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::MUTED);
+    assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::accent());
+    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::muted());
 
     app.handle_key(KeyCode::Enter);
     term.draw(|f| draw(f, &mut app)).unwrap();
-    assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::MUTED);
-    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::ACCENT);
+    assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::muted());
+    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::accent());
 }
 
 #[test]
@@ -179,6 +179,6 @@ fn the_highlight_still_follows_the_selection_when_folded() {
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
     term.draw(|f| draw(f, &mut app)).unwrap();
     let buf = term.backend().buffer();
-    assert_eq!(buf[(2, 1)].bg, palette::BASE);
-    assert_eq!(buf[(2, 2)].bg, palette::SURFACE);
+    assert_eq!(buf[(2, 1)].bg, palette::base());
+    assert_eq!(buf[(2, 2)].bg, palette::surface());
 }

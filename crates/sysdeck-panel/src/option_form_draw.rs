@@ -45,7 +45,7 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", clean(&form.title)))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -77,18 +77,18 @@ fn line(row: &OptionRow, focused: bool, label: usize) -> Line<'static> {
     };
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else if muted {
-        Style::new().fg(palette::MUTED)
+        Style::new().fg(palette::muted())
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
         Span::styled(
             format!("{:<label$}", clean(&row.label)),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
         Span::styled(value, style),
     ])
@@ -100,11 +100,11 @@ fn choice(name: &str) -> String {
 
 fn status(form: &OptionForm) -> Line<'static> {
     let (text, color) = if let Some(question) = &form.question {
-        (question.clone(), palette::WARN)
+        (question.clone(), palette::warn())
     } else if let Some(reason) = &form.refusal {
-        (reason.clone(), palette::BAD)
+        (reason.clone(), palette::bad())
     } else {
-        (t!("option_hint").into_owned(), palette::MUTED)
+        (t!("option_hint").into_owned(), palette::muted())
     };
     Line::styled(format!(" {}", clean(&text)), Style::new().fg(color))
 }

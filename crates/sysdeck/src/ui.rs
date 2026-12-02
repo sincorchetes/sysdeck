@@ -18,7 +18,7 @@ const FOLDED_WIDTH: u16 = 5;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     frame.render_widget(
-        Block::default().style(Style::new().bg(palette::BASE).fg(palette::TEXT)),
+        Block::default().style(Style::new().bg(palette::base()).fg(palette::text())),
         frame.area(),
     );
 
@@ -53,8 +53,8 @@ fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focus
         .block(panel_block(sidebar_title(app.is_folded()), focused))
         .highlight_style(
             Style::new()
-                .bg(palette::SURFACE)
-                .fg(palette::ACCENT)
+                .bg(palette::surface())
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         );
     frame.render_stateful_widget(list, area, &mut state);
@@ -97,7 +97,7 @@ fn draw_help(frame: &mut Frame, work: ratatui::layout::Rect, app: &App, work_foc
         Some(panel) if work_focused => panel.help(),
         _ => t!("help_sidebar"),
     };
-    let help = Paragraph::new(help).style(Style::new().fg(palette::MUTED));
+    let help = Paragraph::new(help).style(Style::new().fg(palette::muted()));
     let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);
     frame.render_widget(help, footer);
 }
@@ -105,9 +105,9 @@ fn draw_help(frame: &mut Frame, work: ratatui::layout::Rect, app: &App, work_foc
 /// A rounded block; the one that has the focus gets the accent color.
 fn panel_block(title: String, focused: bool) -> Block<'static> {
     let border: Color = if focused {
-        palette::ACCENT
+        palette::accent()
     } else {
-        palette::MUTED
+        palette::muted()
     };
     Block::default()
         .borders(Borders::ALL)

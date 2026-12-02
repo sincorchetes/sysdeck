@@ -59,7 +59,7 @@ impl PanelView for Placeholder {
             Line::from(""),
             Line::styled(
                 t!("not_implemented").into_owned(),
-                Style::new().fg(palette::MUTED),
+                Style::new().fg(palette::muted()),
             ),
         ];
         self.scroll.show(frame, area, lines);

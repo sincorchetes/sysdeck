@@ -67,7 +67,7 @@ fn header(panel: &FilesPanel) -> Line<'static> {
     }
     Line::styled(
         sanitize(&parts.join("  \u{b7}  ")),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 
@@ -92,7 +92,7 @@ fn here_lines(panel: &FilesPanel, width: usize) -> Vec<Line<'static>> {
         Load::Idle | Load::Loading => vec![muted(t!("loading").into_owned())],
         Load::Failed(reason) => vec![colored(
             t!("failed", error = reason).into_owned(),
-            palette::BAD,
+            palette::bad(),
         )],
         Load::Ready(_) => {
             let entries = panel.visible();
@@ -112,7 +112,7 @@ fn here_lines(panel: &FilesPanel, width: usize) -> Vec<Line<'static>> {
 }
 
 fn muted(text: String) -> Line<'static> {
-    colored(text, palette::MUTED)
+    colored(text, palette::muted())
 }
 
 fn colored(text: String, color: Color) -> Line<'static> {
@@ -122,15 +122,15 @@ fn colored(text: String, color: Color) -> Line<'static> {
 /// One entry: its name in the color of its kind and, when there is room, its size and age.
 fn entry_line(entry: &Entry, under_cursor: bool, marked: bool, width: usize) -> Line<'static> {
     let (mark, color) = match entry.kind {
-        Kind::Dir => ("/", palette::ACCENT),
-        Kind::Symlink(Target::Dir) => ("/", palette::ACCENT),
-        Kind::Symlink(Target::Broken) => ("!", palette::BAD),
-        Kind::Symlink(Target::File) => ("@", palette::WARN),
-        Kind::Other => ("?", palette::WARN),
-        Kind::File => ("", palette::TEXT),
+        Kind::Dir => ("/", palette::accent()),
+        Kind::Symlink(Target::Dir) => ("/", palette::accent()),
+        Kind::Symlink(Target::Broken) => ("!", palette::bad()),
+        Kind::Symlink(Target::File) => ("@", palette::warn()),
+        Kind::Other => ("?", palette::warn()),
+        Kind::File => ("", palette::text()),
     };
     let color = if entry.hidden() {
-        palette::MUTED
+        palette::muted()
     } else {
         color
     };
@@ -148,12 +148,12 @@ fn entry_line(entry: &Entry, under_cursor: bool, marked: bool, width: usize) -> 
         let age = entry.age.map(age_text).unwrap_or_default();
         spans.push(Span::styled(
             format!("{size:>SIZE$} {age:>AGE$}"),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ));
     }
     let line = Line::from(spans);
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -164,7 +164,7 @@ fn preview_lines(panel: &FilesPanel, rows: usize) -> Vec<Line<'static>> {
     if let Some(reason) = &panel.preview_error {
         return vec![colored(
             t!("preview_failed", error = reason).into_owned(),
-            palette::BAD,
+            palette::bad(),
         )];
     }
     match &panel.preview {
@@ -174,7 +174,12 @@ fn preview_lines(panel: &FilesPanel, rows: usize) -> Vec<Line<'static>> {
             let mut shown: Vec<Line<'static>> = lines
                 .iter()
                 .take(rows)
-                .map(|l| Line::styled(format!(" {}", sanitize(l)), Style::new().fg(palette::TEXT)))
+                .map(|l| {
+                    Line::styled(
+                        format!(" {}", sanitize(l)),
+                        Style::new().fg(palette::text()),
+                    )
+                })
                 .collect();
             if *more && lines.len() <= rows {
                 shown.push(muted(t!("preview_more").into_owned()));
@@ -185,7 +190,7 @@ fn preview_lines(panel: &FilesPanel, rows: usize) -> Vec<Line<'static>> {
             t!("preview_binary", size = human_bytes(*size)).into_owned(),
         )],
         Preview::Special => vec![muted(t!("preview_special").into_owned())],
-        Preview::Broken => vec![colored(t!("preview_broken").into_owned(), palette::BAD)],
+        Preview::Broken => vec![colored(t!("preview_broken").into_owned(), palette::bad())],
     }
 }
 
@@ -214,10 +219,10 @@ fn folder_lines(listing: &Listing, show_hidden: bool, rows: usize) -> Vec<Line<'
 /// The line below: a notice, or what is known of the entry under the cursor.
 fn footer(panel: &FilesPanel) -> Line<'static> {
     if let Some(notice) = &panel.notice {
-        return colored(notice.clone(), palette::BAD);
+        return colored(notice.clone(), palette::bad());
     }
     if let Some(info) = &panel.work.info {
-        return colored(info.clone(), palette::GOOD);
+        return colored(info.clone(), palette::good());
     }
     let Some(entry) = panel.current() else {
         return Line::raw("");
@@ -237,7 +242,7 @@ fn footer(panel: &FilesPanel) -> Line<'static> {
     }
     Line::styled(
         format!(" {}", sanitize(&text)),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )
 }
 

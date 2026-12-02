@@ -39,7 +39,7 @@ pub(crate) fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
     };
     let block = Block::bordered()
         .title(format!(" {} ", clean(&form.title)))
-        .border_style(Style::new().fg(palette::ACCENT));
+        .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
@@ -49,18 +49,18 @@ fn row(form: &LoginForm, field: Field, room: usize) -> Line<'static> {
     let (shown, muted) = value(form, field, focused);
     let style = if focused {
         Style::new()
-            .fg(palette::ACCENT)
+            .fg(palette::accent())
             .add_modifier(Modifier::BOLD)
     } else if muted {
-        Style::new().fg(palette::MUTED)
+        Style::new().fg(palette::muted())
     } else {
-        Style::new().fg(palette::TEXT)
+        Style::new().fg(palette::text())
     };
     Line::from(vec![
         Span::raw(if focused { "\u{25b8} " } else { "  " }),
         Span::styled(
             format!("{:<LABEL$}", label(field)),
-            Style::new().fg(palette::MUTED),
+            Style::new().fg(palette::muted()),
         ),
         Span::styled(tail(&shown, room), style),
     ])
@@ -134,8 +134,8 @@ fn inner_name(inner: Inner) -> String {
 
 fn status(form: &LoginForm) -> Line<'static> {
     let (text, color): (String, Color) = match form.refusal {
-        Some(refusal) => (refusal_text(refusal), palette::BAD),
-        None => (t!("login_hint").into_owned(), palette::MUTED),
+        Some(refusal) => (refusal_text(refusal), palette::bad()),
+        None => (t!("login_hint").into_owned(), palette::muted()),
     };
     Line::styled(format!(" {text}"), Style::new().fg(color))
 }

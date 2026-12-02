@@ -50,14 +50,14 @@ pub fn head(
 ) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(
         summary(view, processes),
-        Style::new().fg(palette::MUTED),
+        Style::new().fg(palette::muted()),
     )];
     if view.show_processes
         && let Some(note) = &processes.note
     {
         lines.push(Line::styled(
             scope_note_text(note),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     if let Some(outcome) = &processes.outcome {
@@ -73,7 +73,7 @@ pub fn head(
         if !reading.user_manager {
             lines.push(Line::styled(
                 t!("cgroup_note.no_session").into_owned(),
-                Style::new().fg(palette::WARN),
+                Style::new().fg(palette::warn()),
             ));
         }
         if !reading.units.is_empty() {
@@ -81,7 +81,7 @@ pub fn head(
             lines.push(Line::styled(
                 table::columns(width, &names, &layout.widths()).concat(),
                 Style::new()
-                    .fg(palette::ACCENT)
+                    .fg(palette::accent())
                     .add_modifier(Modifier::BOLD),
             ));
         }
@@ -215,7 +215,7 @@ fn row_line(view: &CgroupView, row: &Row, layout: Layout, width: usize) -> Line<
                 missing,
             ];
             let text = table::columns(width, &layout.pick(&full), &widths).concat();
-            Line::styled(text, Style::new().fg(palette::MUTED))
+            Line::styled(text, Style::new().fg(palette::muted()))
         }
     }
 }
@@ -248,8 +248,8 @@ fn memory_limit(unit: &UnitUsage) -> Option<u64> {
 fn proximity(used: Option<u64>, limit: Option<u64>) -> Option<Color> {
     let ratio = used? as f64 / limit?.max(1) as f64;
     match ratio {
-        r if r >= AT_THE_LIMIT => Some(palette::BAD),
-        r if r >= CLOSE => Some(palette::WARN),
+        r if r >= AT_THE_LIMIT => Some(palette::bad()),
+        r if r >= CLOSE => Some(palette::warn()),
         _ => None,
     }
 }
@@ -267,7 +267,7 @@ fn spans_of(cell: usize, text: String, close: Option<Color>) -> Vec<Span<'static
                     let run: String = run.iter().collect();
                     match run.starts_with(' ') {
                         true => Span::raw(run),
-                        false => Span::styled(run, Style::new().fg(palette::ACCENT)),
+                        false => Span::styled(run, Style::new().fg(palette::accent())),
                     }
                 })
                 .collect()

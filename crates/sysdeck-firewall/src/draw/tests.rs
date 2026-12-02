@@ -87,13 +87,13 @@ fn only_the_active_tab_is_highlighted() {
     let mut panel = with_rules(vec![rule("lo", "a")]);
     let mut term = Terminal::new(TestBackend::new(90, 20)).unwrap();
     term.draw(|f| draw(&mut panel, f, f.area())).unwrap();
-    assert_eq!(tab_fg(&term, "Status"), palette::ACCENT);
-    assert_eq!(tab_fg(&term, "All"), palette::MUTED);
+    assert_eq!(tab_fg(&term, "Status"), palette::accent());
+    assert_eq!(tab_fg(&term, "All"), palette::muted());
 
     open_tab(&mut panel, '2');
     term.draw(|f| draw(&mut panel, f, f.area())).unwrap();
-    assert_eq!(tab_fg(&term, "Status"), palette::MUTED);
-    assert_eq!(tab_fg(&term, "All"), palette::ACCENT);
+    assert_eq!(tab_fg(&term, "Status"), palette::muted());
+    assert_eq!(tab_fg(&term, "All"), palette::accent());
 }
 
 #[test]

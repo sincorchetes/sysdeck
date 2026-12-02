@@ -126,7 +126,7 @@ fn a_process_is_a_muted_row_with_its_pid_and_its_own_numbers() {
     let row = text(&lines[2]);
     assert!(row.starts_with("      42 sshd"), "{row}");
     assert!(row.contains("3.0%") && row.contains("5.0 MiB"), "{row}");
-    assert_eq!(lines[2].style.fg, Some(palette::MUTED));
+    assert_eq!(lines[2].style.fg, Some(palette::muted()));
     assert_eq!(lines[1].style.fg, None, "a cgroup keeps the normal color");
 }
 
@@ -185,7 +185,7 @@ fn what_stops_every_process_from_showing_is_said_in_the_head() {
     let lines = head(&machine(), &processes, 30);
 
     assert_eq!(lines.len(), 3);
-    assert_eq!(lines[1].style.fg, Some(palette::WARN));
+    assert_eq!(lines[1].style.fg, Some(palette::warn()));
     assert!(text(&lines[1]).contains("Authentication is required"));
 }
 
@@ -196,7 +196,7 @@ fn a_session_that_could_not_be_read_is_said_in_the_head() {
     let lines = head(&view, &ProcessView::default(), 30);
 
     assert_eq!(lines.len(), 3);
-    assert_eq!(lines[1].style.fg, Some(palette::WARN));
+    assert_eq!(lines[1].style.fg, Some(palette::warn()));
     assert!(text(&lines[1]).contains("stops at your user manager"));
 }
 

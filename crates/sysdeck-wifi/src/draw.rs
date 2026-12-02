@@ -24,13 +24,13 @@ const BAR_CELLS: u8 = 5;
 
 pub fn draw(panel: &mut WifiPanel, frame: &mut Frame, area: Rect) {
     match &panel.status {
-        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::MUTED),
-        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::WARN),
+        Load::Idle | Load::Loading => say(frame, area, &t!("loading"), palette::muted()),
+        Load::Failed(Failure::Unavailable) => say(frame, area, &t!("unavailable"), palette::warn()),
         Load::Failed(Failure::Other(error)) => {
-            say(frame, area, &t!("failed", error = error), palette::BAD);
+            say(frame, area, &t!("failed", error = error), palette::bad());
         }
         Load::Ready(snapshot) if snapshot.interface.is_none() => {
-            say(frame, area, &t!("no_interface"), palette::WARN);
+            say(frame, area, &t!("no_interface"), palette::warn());
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -65,13 +65,13 @@ fn footer(panel: &WifiPanel) -> Option<Line<'static>> {
         let question = t!("confirm_forget", name = name);
         return Some(Line::styled(
             format!(" {question}"),
-            Style::new().fg(palette::WARN),
+            Style::new().fg(palette::warn()),
         ));
     }
     let notice = panel.notice.as_ref()?;
     Some(Line::styled(
         format!(" {notice}"),
-        Style::new().fg(palette::BAD),
+        Style::new().fg(palette::bad()),
     ))
 }
 
@@ -81,9 +81,9 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
         return vec![];
     };
     let (mark, word, color) = if snapshot.enabled {
-        ("\u{25cf}", t!("power_on"), palette::GOOD)
+        ("\u{25cf}", t!("power_on"), palette::good())
     } else {
-        ("\u{25cb}", t!("power_off"), palette::MUTED)
+        ("\u{25cb}", t!("power_off"), palette::muted())
     };
     let mut radio = vec![Span::styled(
         format!(" {mark} {word}"),
@@ -92,12 +92,14 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
     radio.extend(status_spans(snapshot));
     if panel.pending > 0 {
         let working = format!("   {}", t!("working"));
-        radio.push(Span::styled(working, Style::new().fg(palette::MUTED)));
+        radio.push(Span::styled(working, Style::new().fg(palette::muted())));
     }
     vec![
         Line::styled(
             format!(" {}  {}", interface.name, state(interface)),
-            Style::new().fg(palette::TEXT).add_modifier(Modifier::BOLD),
+            Style::new()
+                .fg(palette::text())
+                .add_modifier(Modifier::BOLD),
         ),
         Line::from(radio),
         titles(),
@@ -107,11 +109,11 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
 /// Whether the internet is reachable, and whether this machine is sharing its connection.
 fn status_spans(snapshot: &Snapshot) -> Vec<Span<'static>> {
     let (word, color) = match snapshot.connectivity {
-        Connectivity::Unknown => (t!("internet_unknown"), palette::MUTED),
-        Connectivity::None => (t!("internet_none"), palette::BAD),
-        Connectivity::Portal => (t!("internet_portal"), palette::WARN),
-        Connectivity::Limited => (t!("internet_limited"), palette::WARN),
-        Connectivity::Full => (t!("internet_full"), palette::GOOD),
+        Connectivity::Unknown => (t!("internet_unknown"), palette::muted()),
+        Connectivity::None => (t!("internet_none"), palette::bad()),
+        Connectivity::Portal => (t!("internet_portal"), palette::warn()),
+        Connectivity::Limited => (t!("internet_limited"), palette::warn()),
+        Connectivity::Full => (t!("internet_full"), palette::good()),
     };
     let mut spans = vec![Span::styled(
         format!("   {}", t!("internet", state = word)),
@@ -119,7 +121,7 @@ fn status_spans(snapshot: &Snapshot) -> Vec<Span<'static>> {
     )];
     if snapshot.hotspot {
         let sharing = format!("   {}", t!("hotspot_on"));
-        spans.push(Span::styled(sharing, Style::new().fg(palette::GOOD)));
+        spans.push(Span::styled(sharing, Style::new().fg(palette::good())));
     }
     spans
 }
@@ -143,7 +145,7 @@ fn titles() -> Line<'static> {
         fit(&t!("col_signal"), SIGNAL),
         t!("col_band"),
     );
-    Line::styled(text, Style::new().fg(palette::MUTED))
+    Line::styled(text, Style::new().fg(palette::muted()))
 }
 
 fn rows(panel: &WifiPanel) -> Vec<Line<'static>> {
@@ -152,9 +154,9 @@ fn rows(panel: &WifiPanel) -> Vec<Line<'static>> {
     };
     if snapshot.networks.is_empty() {
         let (text, color) = if snapshot.enabled {
-            (t!("no_networks"), palette::MUTED)
+            (t!("no_networks"), palette::muted())
         } else {
-            (t!("radio_off"), palette::WARN)
+            (t!("radio_off"), palette::warn())
         };
         return vec![Line::styled(format!(" {text}"), Style::new().fg(color))];
     }
@@ -170,9 +172,9 @@ fn rows(panel: &WifiPanel) -> Vec<Line<'static>> {
 fn row(network: &Network, under_cursor: bool) -> Line<'static> {
     let marker = if under_cursor { "\u{25b8}" } else { " " };
     let (dot, name_color) = if network.active {
-        ("\u{25cf}", palette::GOOD)
+        ("\u{25cf}", palette::good())
     } else {
-        (" ", palette::TEXT)
+        (" ", palette::text())
     };
     let line = Line::from(vec![
         Span::raw(format!("{marker}{dot} ")),
@@ -183,10 +185,13 @@ fn row(network: &Network, under_cursor: bool) -> Line<'static> {
             fit(&signal(network.strength), SIGNAL),
             Style::new().fg(signal_color(network.strength)),
         ),
-        Span::styled(band(network.frequency_mhz), Style::new().fg(palette::MUTED)),
+        Span::styled(
+            band(network.frequency_mhz),
+            Style::new().fg(palette::muted()),
+        ),
     ]);
     if under_cursor {
-        line.style(Style::new().bg(palette::SURFACE))
+        line.style(Style::new().bg(palette::surface()))
     } else {
         line
     }
@@ -230,9 +235,9 @@ fn signal(strength: u8) -> String {
 
 fn signal_color(strength: u8) -> Color {
     match strength {
-        60.. => palette::GOOD,
-        30..=59 => palette::WARN,
-        _ => palette::BAD,
+        60.. => palette::good(),
+        30..=59 => palette::warn(),
+        _ => palette::bad(),
     }
 }
 

@@ -62,7 +62,7 @@ fn the_box_is_titled_with_the_device_and_has_a_border_in_the_accent_color() {
     let (x, y) = find(&buffer, "Pairing with Speaker");
     let (corner_x, corner_y) = (x - 2, y);
     assert_eq!(buffer[(corner_x, corner_y)].symbol(), "\u{250c}");
-    assert_eq!(buffer[(corner_x, corner_y)].fg, palette::ACCENT);
+    assert_eq!(buffer[(corner_x, corner_y)].fg, palette::accent());
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn a_number_to_compare_is_shown_with_six_digits_and_the_keys_to_answer() {
 fn the_number_stands_out() {
     let buffer = render(&confirm(), 80, 20);
     let (x, y) = find(&buffer, "000042");
-    assert_eq!(buffer[(x, y)].fg, palette::ACCENT);
+    assert_eq!(buffer[(x, y)].fg, palette::accent());
 }
 
 #[test]

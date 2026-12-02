@@ -81,7 +81,7 @@ fn a_request_systemd_took_is_reported_in_green() {
     let line = outcome_line(&outcome(Ok(())));
 
     assert_eq!(text(&line), "nginx.service: restart requested");
-    assert_eq!(line.style.fg, Some(palette::GOOD));
+    assert_eq!(line.style.fg, Some(palette::good()));
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn each_failure_says_what_happened_in_red() {
     for (error, want) in cases {
         let line = outcome_line(&outcome(Err(error)));
         assert_eq!(text(&line), want);
-        assert_eq!(line.style.fg, Some(palette::BAD));
+        assert_eq!(line.style.fg, Some(palette::bad()));
     }
 }
 
@@ -155,7 +155,7 @@ fn a_limit_systemd_took_says_it_lasts_until_the_next_reboot() {
         text(&line),
         "nginx.service: MemoryMax set to 2.0 GiB (until the next reboot)"
     );
-    assert_eq!(line.style.fg, Some(palette::GOOD));
+    assert_eq!(line.style.fg, Some(palette::good()));
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn a_limit_that_was_refused_says_so_in_red() {
         text(&line),
         "nginx.service: CPUWeight set to 50 not done, authentication refused or cancelled"
     );
-    assert_eq!(line.style.fg, Some(palette::BAD));
+    assert_eq!(line.style.fg, Some(palette::bad()));
 }
 
 #[test]

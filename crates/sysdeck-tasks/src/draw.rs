@@ -106,7 +106,7 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
 /// The sort line, then the column names once there are services to name them for.
 fn header(panel: &TasksPanel, width: usize) -> Vec<Line<'static>> {
     let sorted_by = t!("sorted_by", key = sort_label(panel.sort)).into_owned();
-    let mut lines = vec![Line::styled(sorted_by, Style::new().fg(palette::MUTED))];
+    let mut lines = vec![Line::styled(sorted_by, Style::new().fg(palette::muted()))];
     if let Some(outcome) = &panel.cgroups.outcome {
         lines.push(unit_text::outcome_line(outcome));
     }
@@ -114,7 +114,7 @@ fn header(panel: &TasksPanel, width: usize) -> Vec<Line<'static>> {
         lines.push(Line::styled(
             table::line(width, &cells::header()),
             Style::new()
-                .fg(palette::ACCENT)
+                .fg(palette::accent())
                 .add_modifier(Modifier::BOLD),
         ));
     }

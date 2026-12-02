@@ -83,7 +83,7 @@ fn the_columns_are_titled_in_order_above_the_vpns() {
         assert!(x > at, "{title} comes after the one before");
         at = x;
     }
-    assert_eq!(buffer[(name, title_row)].fg, palette::MUTED);
+    assert_eq!(buffer[(name, title_row)].fg, palette::muted());
     assert!(find(&buffer, "work").1 > title_row);
 }
 
@@ -96,9 +96,9 @@ fn each_row_shows_its_kind_and_its_state_in_its_own_color() {
         assert!(text.contains(part), "{part}");
     }
     for (word, color) in [
-        ("Connected", palette::GOOD),
-        ("Connecting", palette::WARN),
-        ("Not connected", palette::MUTED),
+        ("Connected", palette::good()),
+        ("Connecting", palette::warn()),
+        ("Not connected", palette::muted()),
     ] {
         let (x, y) = find(&buffer, word);
         assert_eq!(buffer[(x, y)].fg, color, "{word}");
@@ -110,9 +110,9 @@ fn the_row_under_the_cursor_is_highlighted_and_marked() {
     let mut panel = panel();
     let buffer = render(&mut panel, 100, 8);
     let (x, y) = find(&buffer, "work");
-    assert_eq!(buffer[(x, y)].bg, palette::SURFACE);
+    assert_eq!(buffer[(x, y)].bg, palette::surface());
     let (ox, oy) = find(&buffer, "office");
-    assert_ne!(buffer[(ox, oy)].bg, palette::SURFACE);
+    assert_ne!(buffer[(ox, oy)].bg, palette::surface());
     assert!(rows(&buffer)[usize::from(y)].contains('\u{25b8}'));
 }
 
@@ -128,7 +128,7 @@ fn deleting_asks_in_yellow_below_the_list_before_any_notice() {
     panel.notice = Some("ignored while asking".into());
     let buffer = render(&mut panel, 100, 8);
     let (x, y) = find(&buffer, "Delete work");
-    assert_eq!((y, buffer[(x, y)].fg), (7, palette::WARN));
+    assert_eq!((y, buffer[(x, y)].fg), (7, palette::warn()));
     assert!(!rows(&buffer).join("\n").contains("ignored"));
 }
 
