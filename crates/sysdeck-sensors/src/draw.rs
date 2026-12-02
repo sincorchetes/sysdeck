@@ -154,7 +154,12 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
     let block = framed(Some(t!("history").into_owned()));
     let inner = block.inner(graph);
     frame.render_widget(block, graph);
-    let (mut data, max) = scaled(&panel.history.series(&sensor.id), usize::from(inner.width));
+    let ceiling = scale_of(sensor, panel.history.summary(&sensor.id).map(|s| s.1));
+    let (mut data, max) = scaled(
+        &panel.history.series(&sensor.id),
+        usize::from(inner.width),
+        ceiling,
+    );
     // Newest at the right edge, as a monitor draws it: the line grows from there to the left.
     data.reverse();
     frame.render_widget(
@@ -167,14 +172,24 @@ fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {
     );
 }
 
-/// How far the reading is along its scale, from 0 to 1: the limit where the driver gives one,
-/// 100 for a load, or else the highest reading kept.
+/// What a full bar or graph stands for: the limit where the driver gives one, 100 for a load or
+/// a temperature without one, or else the highest reading kept.
+fn scale_of(sensor: &Sensor, highest: Option<f64>) -> f64 {
+    match sensor.kind {
+        Kind::Load => 100.0,
+        _ => sensor.critical.or(sensor.high).unwrap_or_else(|| {
+            if sensor.kind == Kind::Temperature {
+                100.0
+            } else {
+                highest.unwrap_or(sensor.value).max(sensor.value)
+            }
+        }),
+    }
+}
+
+/// How far the reading is along its scale, from 0 to 1.
 fn fraction(sensor: &Sensor, highest: Option<f64>) -> f64 {
-    let scale = match sensor.kind {
-        Kind::Load => Some(100.0),
-        _ => sensor.critical.or(sensor.high),
-    };
-    let scale = scale.unwrap_or_else(|| highest.unwrap_or(sensor.value).max(sensor.value));
+    let scale = scale_of(sensor, highest);
     if scale <= 0.0 || !sensor.value.is_finite() {
         return 0.0;
     }
@@ -185,9 +200,9 @@ fn fraction(sensor: &Sensor, highest: Option<f64>) -> f64 {
 fn bar(fraction: f64, width: usize, fill: ratatui::style::Color) -> Vec<Span<'static>> {
     let filled = ((fraction * width as f64).round() as usize).min(width);
     vec![
-        Span::styled("\u{2588}".repeat(filled), Style::new().fg(fill)),
+        Span::styled("\u{2501}".repeat(filled), Style::new().fg(fill)),
         Span::styled(
-            "\u{2591}".repeat(width - filled),
+            "\u{2500}".repeat(width - filled),
             Style::new().fg(palette::surface()),
         ),
     ]
@@ -205,22 +220,18 @@ fn bar_color(sensor: &Sensor) -> ratatui::style::Color {
     }
 }
 
-/// The last `width` readings as the whole numbers a graph is drawn from, each a distance
-/// from the lowest, and the highest of them.
-pub(crate) fn scaled(series: &[f64], width: usize) -> (Vec<u64>, u64) {
+/// The last `width` readings as the whole numbers a graph is drawn from: each is its share of
+/// `ceiling` (or of the highest reading, if that is more) in thousandths, so a graph starts at
+/// zero like the bars do and a wobble of a degree does not look like a climb.
+pub(crate) fn scaled(series: &[f64], width: usize, ceiling: f64) -> (Vec<u64>, u64) {
     let tail = &series[series.len().saturating_sub(width)..];
-    let low = tail.iter().copied().fold(f64::MAX, f64::min);
-    let high = tail.iter().copied().fold(f64::MIN, f64::max);
-    let range = (high - low).max(f64::EPSILON);
-    // A flat line is drawn at the bottom of the graph, not as a full bar.
-    let steps = if (high - low).abs() < f64::EPSILON {
-        0.0
-    } else {
-        1000.0
-    };
+    let high = tail
+        .iter()
+        .copied()
+        .fold(ceiling.max(f64::EPSILON), f64::max);
     (
         tail.iter()
-            .map(|v| ((v - low) / range * steps) as u64)
+            .map(|v| (v.max(0.0) / high * 1000.0) as u64)
             .collect(),
         1000,
     )
