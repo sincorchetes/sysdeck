@@ -95,6 +95,8 @@ pub struct OptionForm {
     pub(crate) refusal: Option<String>,
     /// The question waiting for a yes.
     pub(crate) question: Option<String>,
+    /// What the line below says when there is nothing else to say, if not the usual keys.
+    pub(crate) hint: Option<String>,
 }
 
 impl OptionForm {
@@ -105,7 +107,16 @@ impl OptionForm {
             focus: 0,
             refusal: None,
             question: None,
+            hint: None,
         }
+    }
+
+    /// Says in the line below what the keys do here, where the usual words would not fit
+    /// (a form whose Enter does not save).
+    #[must_use]
+    pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
     }
 
     /// The row the cursor is on.

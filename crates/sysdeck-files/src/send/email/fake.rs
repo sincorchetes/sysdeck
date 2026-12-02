@@ -14,7 +14,9 @@ use zbus::{Connection, Fd, OwnedObjectPath, OwnedVariant, interface, message::He
 /// What the portal was asked for.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Seen {
-    pub(super) addresses: Option<Vec<String>>,
+    pub(super) to: Option<Vec<String>>,
+    pub(super) cc: Option<Vec<String>>,
+    pub(super) bcc: Option<Vec<String>>,
     pub(super) subject: String,
     pub(super) body: String,
     /// What each attached file held.
@@ -44,16 +46,21 @@ impl FakePortal {
                 .get(name)
                 .and_then(|v| v.downcast_ref::<&str>().ok().map(str::to_owned))
         };
+        let list = |name: &str| {
+            options
+                .get(name)
+                .and_then(|v| v.try_clone().ok())
+                .and_then(|v| Vec::<String>::try_from(v).ok())
+        };
         let fds: Vec<Fd<'_>> = options
             .get("attachment_fds")
             .and_then(|v| v.try_clone().ok())
             .and_then(|v| Vec::<Fd<'_>>::try_from(v).ok())
             .unwrap_or_default();
         self.seen.lock().unwrap().push(Seen {
-            addresses: options
-                .get("addresses")
-                .and_then(|v| v.try_clone().ok())
-                .and_then(|v| Vec::<String>::try_from(v).ok()),
+            to: list("addresses"),
+            cc: list("cc"),
+            bcc: list("bcc"),
             subject: text("subject").unwrap_or_default(),
             body: text("body").unwrap_or_default(),
             attachments: fds

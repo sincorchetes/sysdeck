@@ -14,28 +14,30 @@ use crate::{
 const MAX_TYPED_ADDRESSES: usize = 1024;
 
 impl FilesPanel {
-    /// Opens the form for the message: to whom, about what, and a few words.
+    /// Opens the form for the message: to whom (and copies), about what, and a few words.
+    /// The files are named in its title, since they are not something to type.
     pub(super) fn write_mail(&mut self) {
         let Some(dialog) = self.send.as_mut() else {
             return;
         };
-        let subject = match dialog.names.as_slice() {
+        let attached = match dialog.names.as_slice() {
             [name] => name.clone(),
-            names => t!("mail_subject_many", count = names.len()).into_owned(),
+            names => t!("mail_attached_many", count = names.len()).into_owned(),
         };
         let printable = |c: char| !c.is_control();
+        let who = |label: String, empty: String| {
+            OptionRow::text(label, "", printable, MAX_TYPED_ADDRESSES, empty)
+        };
         let rows = vec![
-            OptionRow::text(
-                t!("mail_to"),
-                "",
-                printable,
-                MAX_TYPED_ADDRESSES,
-                t!("mail_to_empty"),
-            ),
-            OptionRow::text(t!("mail_subject"), subject, printable, MAX_SUBJECT, ""),
+            who(t!("mail_to").into_owned(), t!("mail_to_empty").into_owned()),
+            who(t!("mail_cc").into_owned(), String::new()),
+            who(t!("mail_bcc").into_owned(), String::new()),
+            OptionRow::text(t!("mail_subject"), "", printable, MAX_SUBJECT, ""),
             OptionRow::text(t!("mail_body"), "", printable, MAX_BODY, ""),
         ];
-        dialog.stage = Stage::Mail(OptionForm::new(t!("mail_title"), rows));
+        let title = t!("mail_title", files = attached).into_owned();
+        let form = OptionForm::new(title, rows).with_hint(t!("mail_hint"));
+        dialog.stage = Stage::Mail(form);
     }
 
     /// What a key did to the message form.
@@ -55,14 +57,21 @@ impl FilesPanel {
         let Stage::Mail(form) = &mut dialog.stage else {
             return;
         };
-        let Some(addresses) = parse_addresses(form.typed(0)) else {
-            form.refuse(0, t!("mail_bad_address"));
-            return;
-        };
+        let mut lists = Vec::new();
+        for row in 0..3 {
+            let Some(list) = parse_addresses(form.typed(row)) else {
+                form.refuse(row, t!("mail_bad_address"));
+                return;
+            };
+            lists.push(list);
+        }
+        let mut lists = lists.into_iter();
         let mail = Mail {
-            addresses,
-            subject: form.typed(1).to_owned(),
-            body: form.typed(2).to_owned(),
+            to: lists.next().unwrap_or_default(),
+            cc: lists.next().unwrap_or_default(),
+            bcc: lists.next().unwrap_or_default(),
+            subject: form.typed(3).to_owned(),
+            body: form.typed(4).to_owned(),
         };
         let files = dialog.files.clone();
         dialog.stage = Stage::Composing;

@@ -84,3 +84,35 @@ fn a_portal_that_is_not_there_is_told_as_such() {
     let gone = zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown("x".into())));
     assert_eq!(trouble(&gone, Service::Portal), Trouble::NoPortal);
 }
+
+fn message() -> Mail {
+    Mail {
+        to: vec!["ana@example.com".into()],
+        cc: vec!["bob@example.org".into()],
+        bcc: vec![],
+        subject: "Pictures".into(),
+        body: "Hello".into(),
+    }
+}
+
+#[test]
+fn a_message_with_good_addresses_and_text_is_fine() {
+    assert_eq!(check_mail(&message()), Ok(()));
+}
+
+#[test]
+fn every_list_every_address_and_every_text_of_the_message_is_checked() {
+    let with = |change: fn(&mut Mail)| {
+        let mut mail = message();
+        change(&mut mail);
+        check_mail(&mail)
+    };
+    assert!(with(|m| m.to = vec!["nobody".into()]).is_err());
+    assert!(with(|m| m.cc = vec!["a@b@c".into()]).is_err());
+    assert!(with(|m| m.bcc = vec!["x".into()]).is_err());
+    assert!(with(|m| m.bcc = vec!["a@x.io".into(); MAX_ADDRESSES + 1]).is_err());
+    assert!(with(|m| m.subject = "a\u{1b}b".into()).is_err());
+    assert!(with(|m| m.subject = "x".repeat(MAX_SUBJECT + 1)).is_err());
+    assert!(with(|m| m.body = "x".repeat(MAX_BODY + 1)).is_err());
+    assert!(with(|m| m.body = "a\nb".into()).is_err());
+}

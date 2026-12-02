@@ -6,9 +6,11 @@ use super::{
 };
 use crate::scratch::Scratch;
 
-fn mail(addresses: &[&str]) -> Mail {
+fn mail(to: &[&str]) -> Mail {
     Mail {
-        addresses: addresses.iter().map(|a| (*a).to_owned()).collect(),
+        to: to.iter().map(|a| (*a).to_owned()).collect(),
+        cc: vec!["cc@example.com".into()],
+        bcc: vec![],
         subject: "Pictures".into(),
         body: "Here they are".into(),
     }
@@ -36,7 +38,9 @@ async fn the_mail_client_is_opened_with_the_message_and_the_files_that_were_open
     assert_eq!(
         seen,
         [Seen {
-            addresses: Some(vec!["ana@example.com".into(), "bob@example.org".into()]),
+            to: Some(vec!["ana@example.com".into(), "bob@example.org".into()]),
+            cc: Some(vec!["cc@example.com".into()]),
+            bcc: None,
             subject: "Pictures".into(),
             body: "Here they are".into(),
             attachments: vec!["first".into(), "second".into()],
@@ -51,7 +55,7 @@ async fn a_message_to_nobody_yet_sends_no_addresses() {
     compose(SOON, &fake.client, &mail(&[]), &[scratch.file("a", "x")])
         .await
         .unwrap();
-    assert_eq!(fake.seen.lock().unwrap()[0].addresses, None);
+    assert_eq!(fake.seen.lock().unwrap()[0].to, None);
 }
 
 #[tokio::test]
