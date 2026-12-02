@@ -16,6 +16,9 @@ use crate::{
     panel::SensorsPanel,
 };
 
+/// The least a point of a graph is drawn at, in thousandths of its height.
+const BASELINE: u64 = 10;
+
 /// Cells of the bar that sits between the name of a sensor and its value.
 const BAR: usize = 12;
 
@@ -231,7 +234,8 @@ pub(crate) fn scaled(series: &[f64], width: usize, ceiling: f64) -> (Vec<u64>, u
         .fold(ceiling.max(f64::EPSILON), f64::max);
     (
         tail.iter()
-            .map(|v| (v.max(0.0) / high * 1000.0) as u64)
+            // Never less than a thin line, so a reading of zero is still drawn.
+            .map(|v| ((v.max(0.0) / high * 1000.0) as u64).max(BASELINE))
             .collect(),
         1000,
     )
