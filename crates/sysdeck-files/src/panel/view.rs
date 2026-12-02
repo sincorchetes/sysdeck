@@ -63,4 +63,23 @@ impl FilesPanel {
         self.selected = Some(name);
         self.preview_current();
     }
+
+    /// The folder above as the left column shows it: how many entries are scrolled out of
+    /// sight, and the entries that are not hidden. The one this folder is in is kept in view.
+    pub(crate) fn above_view(&self, rows: usize) -> (usize, Vec<&Entry>) {
+        let Some(listing) = &self.above else {
+            return (0, vec![]);
+        };
+        let shown: Vec<&Entry> = listing
+            .entries
+            .iter()
+            .filter(|e| self.show_hidden || !e.hidden())
+            .collect();
+        let name = self.folder.file_name().map(|n| n.to_string_lossy());
+        let here = shown
+            .iter()
+            .position(|e| Some(e.name.as_str()) == name.as_deref())
+            .unwrap_or(0);
+        (here.saturating_sub(rows / 2), shown)
+    }
 }

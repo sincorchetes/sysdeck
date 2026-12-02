@@ -1,8 +1,8 @@
 //! The Files panel's state and keys. Drawing is in [`crate::draw`].
 
-use std::{borrow::Cow, collections::HashMap, path::PathBuf, sync::Arc};
+use std::{borrow::Cow, collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
-use crossterm::event::KeyCode;
+use crossterm::event::{KeyCode, MouseEvent};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{Focus, Job, LineForm, LineOutcome, Load, PanelView, Scroll, ShortcutGroup};
@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod keys;
+mod mouse;
 mod nav;
 mod view;
 
@@ -59,6 +60,18 @@ pub struct FilesPanel {
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
     pub(crate) scroll: Scroll,
+    /// Where the three columns were drawn, to tell what a click is on.
+    pub(crate) areas: Areas,
+    /// The entry last clicked and when, to tell a double click.
+    pub(crate) last_click: Option<(String, Instant)>,
+}
+
+/// The screen area of each column, as last drawn.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Areas {
+    pub(crate) above: Rect,
+    pub(crate) here: Rect,
+    pub(crate) there: Rect,
 }
 
 /// The ids of the answers that are still wanted.
@@ -104,6 +117,8 @@ impl FilesPanel {
             commands,
             waiting: Some(waiting),
             scroll: Scroll::default(),
+            areas: Areas::default(),
+            last_click: None,
         }
     }
 
@@ -176,6 +191,17 @@ impl PanelView for FilesPanel {
         vec![]
     }
 
+    fn wants_mouse(&self) -> bool {
+        true
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        if self.typing.is_none() {
+            self.mouse(mouse);
+        }
+        vec![]
+    }
+
     fn apply(&mut self, message: sysdeck_panel::Message) {
         let Ok(message) = message.downcast::<Message>() else {
             return;
@@ -204,6 +230,8 @@ pub(crate) fn typed(outcome: LineOutcome) -> Option<String> {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod mouse_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]
