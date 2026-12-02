@@ -32,4 +32,9 @@ no_fan_control: "This is not a fan the machine lets software control"
 busy: Something is still being done
 fan_by_hand: "Held at %{percent} % by hand (the chip takes it back if sysdeck stops asking)"
 fan_chip: The chip decides its speed
-fan_hint: "c: hold at a speed or give it back"
+fan_hint: "c: hold at a speed · u: follow a curve"
+key_curve: "Make the fan under the cursor follow a curve of the temperature"
+curve_title: Fan curve
+curve_question: "Curve for %{fan}: %{names}, or auto to give it back to the chip"
+curve_unknown: "That is not a curve: choose %{names}, or auto"
+fan_follows: "Follows the %{curve} curve of the hottest temperature (the chip takes it back if sysdeck stops)"

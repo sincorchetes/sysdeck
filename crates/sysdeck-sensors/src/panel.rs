@@ -5,11 +5,12 @@ use std::{borrow::Cow, sync::Arc};
 use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::fan::{Fan, MIN_PERCENT};
-use sysdeck_panel::{
-    Focus, Job, LineForm, LineOutcome, PanelView, Scroll, Shortcut, ShortcutGroup,
-};
+use sysdeck_core::fan::Fan;
+use sysdeck_panel::{Focus, Job, LineForm, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
+
+mod curve;
+mod speed;
 
 use crate::{
     ID,
@@ -41,9 +42,13 @@ pub struct SensorsPanel {
     pub(crate) scroll: Scroll,
     /// The box where the speed of a fan is typed, with the fan it is for.
     pub(crate) form: Option<(String, LineForm)>,
+    /// The box where the curve of a fan is chosen, with the fan it is for.
+    pub(crate) curve_form: Option<(String, LineForm)>,
+    /// The fans that follow a curve, with its name, as the job last said.
+    pub(crate) curves: Vec<(String, String)>,
     /// What the last command said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
-    commands: mpsc::Sender<Command>,
+    pub(super) commands: mpsc::Sender<Command>,
     waiting: Option<mpsc::Receiver<Command>>,
 }
 
@@ -76,6 +81,8 @@ impl SensorsPanel {
             paused: false,
             scroll: Scroll::default(),
             form: None,
+            curve_form: None,
+            curves: vec![],
             notice: None,
             commands,
             waiting: Some(waiting),
@@ -142,53 +149,6 @@ impl SensorsPanel {
             _ => None,
         };
     }
-
-    /// Opens the box for the speed of the fan under the cursor.
-    fn ask_speed(&mut self) {
-        let Some(fan) = self.fan() else {
-            self.notice = Some((t!("no_fan_control").into_owned(), false));
-            return;
-        };
-        let label = self.current().map(|s| s.label.clone()).unwrap_or_default();
-        let question = t!("fan_question", fan = label, min = MIN_PERCENT);
-        self.form = Some((fan.id.clone(), LineForm::new(t!("fan_title"), question)));
-    }
-
-    /// A key while the box is open.
-    fn type_in(&mut self, code: KeyCode) {
-        let Some((fan, form)) = self.form.as_mut() else {
-            return;
-        };
-        let fan = fan.clone();
-        match form.handle_key(code) {
-            LineOutcome::Open => {}
-            LineOutcome::Cancelled => self.form = None,
-            LineOutcome::Submit(text) => {
-                self.form = None;
-                self.order(fan, &text);
-            }
-        }
-    }
-
-    /// What was typed: a speed in percent, or `auto` to give the fan back to the chip.
-    fn order(&mut self, fan: String, text: &str) {
-        let command = if matches!(text.to_lowercase().as_str(), "auto" | "a") {
-            Command::Release { fan }
-        } else {
-            match text.trim_end_matches('%').trim().parse::<u8>() {
-                Ok(percent) if (MIN_PERCENT..=100).contains(&percent) => {
-                    Command::Speed { fan, percent }
-                }
-                _ => {
-                    self.notice = Some((t!("fan_range", min = MIN_PERCENT).into_owned(), false));
-                    return;
-                }
-            }
-        };
-        if self.commands.try_send(command).is_err() {
-            self.notice = Some((t!("busy").into_owned(), false));
-        }
-    }
 }
 
 impl PanelView for SensorsPanel {
@@ -217,6 +177,7 @@ impl PanelView for SensorsPanel {
                 Shortcut::new("f", t!("key_filter")),
                 Shortcut::new("p", t!("key_pause")),
                 Shortcut::new("c", t!("key_fan")),
+                Shortcut::new("u", t!("key_curve")),
             ],
         )]
     }
@@ -238,11 +199,15 @@ impl PanelView for SensorsPanel {
 
     /// While the box for a speed is open, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.form.is_some()
+        self.form.is_some() || self.curve_form.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.curve_form.is_some() {
+            self.type_in_curve(code);
             return vec![];
         }
         if self.form.is_some() {
@@ -260,6 +225,7 @@ impl PanelView for SensorsPanel {
             KeyCode::Char('f') => self.next_filter(),
             KeyCode::Char('p') => self.paused = !self.paused,
             KeyCode::Char('c') => self.ask_speed(),
+            KeyCode::Char('u') => self.ask_curve(),
             _ => {}
         }
         vec![]
@@ -290,6 +256,7 @@ impl PanelView for SensorsPanel {
                 }
             }
             Message::Done(Ok(())) => self.notice = Some((t!("fan_done").into_owned(), true)),
+            Message::Following(curves) => self.curves = curves,
             Message::Done(Err(reason)) => {
                 self.notice = Some((t!("fan_failed", error = reason).into_owned(), false));
             }
@@ -298,7 +265,7 @@ impl PanelView for SensorsPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
-        if let Some((_, form)) = &self.form {
+        if let Some((_, form)) = self.form.as_ref().or(self.curve_form.as_ref()) {
             form.draw(frame, area);
         }
     }

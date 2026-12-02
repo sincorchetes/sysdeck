@@ -7,6 +7,7 @@
 //! back under the chip's own control, and nothing is done while the machine is hot
 //! ([`HOT`]). A fan is named by the chip it belongs to, never by a path.
 
+pub mod curve;
 pub mod sysfs;
 
 use std::time::Duration;
