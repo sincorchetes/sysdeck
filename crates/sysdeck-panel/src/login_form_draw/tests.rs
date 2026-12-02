@@ -2,7 +2,6 @@ use crossterm::event::KeyCode;
 use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
-use crate::{model::Security, nm::Target};
 
 fn screen(form: &LoginForm, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
@@ -19,12 +18,7 @@ fn screen(form: &LoginForm, width: u16, height: u16) -> String {
 }
 
 fn form() -> LoginForm {
-    LoginForm::new(
-        "corp".into(),
-        "/i".into(),
-        Target::AccessPoint("/ap".into()),
-        Security::Enterprise,
-    )
+    LoginForm::new("Login to corp".into(), false)
 }
 
 #[test]
@@ -73,7 +67,7 @@ fn passwords_are_hidden_behind_stars() {
     for _ in 0..3 {
         form.handle_key(KeyCode::Tab);
         form.handle_key(KeyCode::Tab);
-        if form.focus == crate::login::Field::Password {
+        if form.focus == Field::Password {
             break;
         }
     }

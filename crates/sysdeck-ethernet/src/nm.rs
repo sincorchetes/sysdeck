@@ -124,6 +124,15 @@ impl NetworkManager {
     pub async fn run(&self, command: &Command) -> Result<Reply, String> {
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
+            Command::SaveLogin {
+                interface,
+                profile,
+                login,
+                reapply,
+            } => self
+                .save_login(interface, profile, login, *reapply)
+                .await
+                .map(|()| Reply::Done),
             Command::LoadSettings { profile } => self
                 .load_settings(profile)
                 .await
@@ -231,6 +240,7 @@ mod bond;
 mod command;
 mod connect;
 mod edit;
+mod login;
 mod profiles;
 
 pub use command::{Command, Reply};
@@ -243,5 +253,7 @@ mod connect_tests;
 mod edit_tests;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod login_tests;
 #[cfg(test)]
 mod tests;

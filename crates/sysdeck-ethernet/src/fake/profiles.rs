@@ -142,7 +142,14 @@ impl FakeProfile {
     }
 
     fn update(&self, settings: Settings) {
-        self.calls.lock().unwrap().push("Update".into());
+        let login = settings
+            .get("802-1x")
+            .and_then(|section| section.get("identity")?.downcast_ref::<&str>().ok())
+            .map(|identity| format!("Update login={identity}"));
+        self.calls
+            .lock()
+            .unwrap()
+            .push(login.unwrap_or_else(|| "Update".into()));
         *self.settings.lock().unwrap() = settings;
     }
 

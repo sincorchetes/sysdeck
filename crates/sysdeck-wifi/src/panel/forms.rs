@@ -4,7 +4,7 @@ use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 
 use super::WifiPanel;
-use crate::{hidden_draw, hotspot_draw, login_draw, prompt_draw, settings_draw};
+use crate::{hidden_draw, hotspot_draw, prompt_draw, settings_draw};
 
 impl WifiPanel {
     /// Gives the key to the box that is open, if there is one. Only one is open at a time.
@@ -39,8 +39,8 @@ impl WifiPanel {
         if let Some(form) = &self.behavior.form {
             settings_draw::draw(form, frame, area);
         }
-        if let Some(form) = &self.login {
-            login_draw::draw(form, frame, area);
+        if let Some(login) = &self.login {
+            login.form.draw(frame, area);
         }
         if let Some(form) = &self.hidden {
             hidden_draw::draw(form, frame, area);

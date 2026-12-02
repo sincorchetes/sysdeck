@@ -67,11 +67,6 @@ pub struct Network {
 pub struct Secret(String);
 
 impl Secret {
-    /// `None` unless it is a password of a login (802.1X): anything printable, bounded.
-    pub fn login(text: &str) -> Option<Self> {
-        crate::eap::is_secret(text).then(|| Self(text.to_owned()))
-    }
-
     /// `None` unless it is a secret the security accepts: a WEP key for WEP, a WPA
     /// passphrase otherwise.
     pub fn for_security(security: Security, text: &str) -> Option<Self> {

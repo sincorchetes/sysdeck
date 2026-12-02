@@ -2,6 +2,7 @@
 //! reached (`802-11-wireless-security`) and how to log in to it (`802-1x`).
 
 use rust_i18n::t;
+use sysdeck_core::eap::{self, Eap, Method};
 use zbus::Variant;
 
 use super::{
@@ -9,20 +10,10 @@ use super::{
     security::Section,
     *,
 };
-use crate::{
-    eap::{self, Eap, Method},
-    model::Security,
-};
+use crate::model::Security;
 
 /// `pmf` value that makes protected management frames required, which WPA3 asks for.
 const PMF_REQUIRED: u32 = 3;
-
-/// A file as NetworkManager is told about it: its URI as bytes, ending in NUL.
-fn file(path: &str) -> Variant<'static> {
-    let mut bytes = format!("file://{path}").into_bytes();
-    bytes.push(0);
-    Variant::from(bytes)
-}
 
 fn text(value: &str) -> Variant<'static> {
     Variant::from(value.to_owned())
@@ -34,7 +25,7 @@ pub(super) fn sections(
     security: Security,
     login: &Eap,
 ) -> Result<Vec<(&'static str, Section)>, String> {
-    eap::validate(login).map_err(|_| t!("eap_invalid").into_owned())?;
+    let values = eap::login_values(login).map_err(|_| t!("eap_invalid").into_owned())?;
     let suite_b = security == Security::Wpa3Enterprise;
     if suite_b && login.method != Method::Tls {
         return Err(t!("suite_b_needs_tls").into_owned());
@@ -52,46 +43,8 @@ pub(super) fn sections(
     }
     Ok(vec![
         ("802-11-wireless-security", wireless),
-        ("802-1x", login_section(login)),
+        ("802-1x", values.into_iter().collect()),
     ])
-}
-
-fn login_section(login: &Eap) -> Section {
-    let mut section = Section::from([
-        (
-            "eap",
-            Variant::from(vec![login.method.nm_name().to_owned()]),
-        ),
-        ("identity", text(&login.identity)),
-    ]);
-    if !login.anonymous_identity.is_empty() {
-        section.insert("anonymous-identity", text(&login.anonymous_identity));
-    }
-    if let Some(inner) = login.inner {
-        section.insert("phase2-auth", text(inner.nm_name()));
-    }
-    if let Some(password) = &login.password {
-        section.insert("password", text(password.expose()));
-        // 0: the system keeps it in the profile, so nothing has to ask for it each time.
-        section.insert("password-flags", Variant::from(0_u32));
-    }
-    if login.ca_certificate.is_empty() {
-        section.insert("system-ca-certs", Variant::from(true));
-    } else {
-        section.insert("ca-cert", file(&login.ca_certificate));
-    }
-    if !login.domain_suffix.is_empty() {
-        section.insert("domain-suffix-match", text(&login.domain_suffix));
-    }
-    if login.method == Method::Tls {
-        section.insert("client-cert", file(&login.client_certificate));
-        section.insert("private-key", file(&login.private_key));
-        if let Some(password) = &login.key_password {
-            section.insert("private-key-password", text(password.expose()));
-            section.insert("private-key-password-flags", Variant::from(0_u32));
-        }
-    }
-    section
 }
 
 /// Where a network that logs in is: seen in the air, or named by the user because it

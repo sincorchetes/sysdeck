@@ -46,3 +46,21 @@ line_hint: "Enter: accept · Esc: cancel"
 option_on: "yes"
 option_off: "no"
 option_hint: "Tab: next · ←/→/Space: choose · Enter: save · Esc: cancel"
+login_field_method: Method
+login_field_inner: Inner method
+login_field_identity: Identity
+login_field_anonymous: Anonymous identity
+login_field_password: Password
+login_field_ca: CA certificate
+login_field_domain: Server domain
+login_field_client: Client certificate
+login_field_key: Private key
+login_field_key_password: Key password
+login_system_ca: (the certificates the system trusts)
+login_optional: (optional)
+login_hint: "Tab: next · ←/→: choose · Enter: join · Esc: cancel"
+login_bad_identity: The identity is needed (up to 256 characters).
+login_bad_text: That text is too long or has control characters.
+login_bad_password: A password is needed.
+login_bad_inner: That inner method does not go with this method.
+login_bad_path: A certificate or key is an absolute path to a file, with no "..".
