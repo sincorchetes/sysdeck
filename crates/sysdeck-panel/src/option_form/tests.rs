@@ -103,3 +103,16 @@ fn only_a_yes_to_the_question_applies_and_any_other_key_goes_back() {
         "not a give up while asked"
     );
 }
+
+#[test]
+fn a_secret_takes_anything_printable_up_to_its_limit_and_keeps_it_apart_from_the_screen() {
+    let mut form = OptionForm::new("x", vec![OptionRow::secret("PIN", 6, "unchanged")]);
+    for c in "p\u{e9}ss\u{1b}word".chars() {
+        press(&mut form, &[KeyCode::Char(c)]);
+    }
+    assert_eq!(
+        form.typed(0),
+        "p\u{e9}ssword"[..6].to_owned(),
+        "bounded in bytes, no control characters"
+    );
+}
