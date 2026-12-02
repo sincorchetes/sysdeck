@@ -64,3 +64,14 @@ login_bad_text: That text is too long or has control characters.
 login_bad_password: A password is needed.
 login_bad_inner: That inner method does not go with this method.
 login_bad_path: A certificate or key is an absolute path to a file, with no "..".
+behavior_autoconnect: Connect automatically
+behavior_priority: Priority
+behavior_metered: Metered
+behavior_mac: Hardware address
+behavior_auto: automatic
+behavior_mac_permanent: the hardware's own
+behavior_mac_preserve: the one it has now
+behavior_mac_random: random each time
+behavior_mac_stable: random, the same for this network
+behavior_bad_priority: "The priority is a number from -999 to 999."
+behavior_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."

@@ -32,7 +32,6 @@ detail_profile: Perfil
 profile_saved: Guardado
 profile_none: Ninguno (se crea uno al conectar)
 no_profile_to_edit: Esta interfaz aún no tiene perfil guardado. Conéctala primero (Enter).
-needs_login: Este perfil inicia sesión (802.1X) y no se puede editar aquí.
 not_valid: Esos ajustes no son válidos.
 bond_title: Nuevo bond
 bond_field_name: Nombre
@@ -57,21 +56,12 @@ bond_summary: "modo %{mode}, interfaces: %{members}"
 bond_member_of: "miembro de %{bond}"
 key_settings: Editar cómo se comporta el perfil guardado (conexión automática, prioridad, de pago por uso, dirección física, MTU, velocidad y dúplex, Wake-on-LAN)
 settings_title: "Ajustes de %{name}"
-settings_autoconnect: Conectar automáticamente
-settings_priority: Prioridad
-settings_metered: De pago por uso
-settings_mac: Dirección física
 settings_mtu: MTU (bytes)
 settings_link: Velocidad y dúplex
 settings_wol: Wake-on-LAN
-settings_auto: automático
 settings_negotiate: negociar lo mejor
 settings_full: dúplex completo
 settings_half: semidúplex
-settings_mac_permanent: la propia del hardware
-settings_mac_preserve: la que tiene ahora
-settings_mac_random: aleatoria cada vez
-settings_mac_stable: aleatoria, la misma en esta red
 settings_wol_ignore: dejarlo como está
 settings_wol_off: apagado
 settings_wol_magic: paquete mágico

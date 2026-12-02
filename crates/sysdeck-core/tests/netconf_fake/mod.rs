@@ -98,6 +98,7 @@ pub struct Fixture {
     pub wifi: Stored,
     pub locked: Stored,
     pub vpn: Stored,
+    pub login: Stored,
     _server: Connection,
 }
 
@@ -138,6 +139,13 @@ pub fn vpn_secrets() -> Settings {
         [("secrets".to_owned(), owned("password=hunter2"))].into(),
     )])
 }
+/// The password of a login, which NetworkManager keeps apart too.
+pub fn login_secrets() -> Settings {
+    Settings::from([(
+        "802-1x".to_owned(),
+        [("password".to_owned(), owned("hunter2"))].into(),
+    )])
+}
 
 pub async fn fixture() -> Fixture {
     let bus = PrivateBus::start();
@@ -146,12 +154,22 @@ pub async fn fixture() -> Fixture {
     let locked_stored: Stored = Arc::new(Mutex::new(wifi()));
     let vpn_stored: Stored = Arc::new(Mutex::new(vpn()));
     let mut login = wired();
-    login.insert("802-1x".into(), Default::default());
+    login.insert(
+        "802-1x".into(),
+        [("identity".to_owned(), owned("ana"))].into(),
+    );
+    let login_stored: Stored = Arc::new(Mutex::new(login));
     let server = bus
         .builder()
         .name("org.freedesktop.NetworkManager")
         .serve_at(PROFILE, FakeProfile::plain(stored.clone()))
-        .serve_at(LOGIN, FakeProfile::plain(Arc::new(Mutex::new(login))))
+        .serve_at(
+            LOGIN,
+            FakeProfile {
+                stored: login_stored.clone(),
+                secrets: Some(login_secrets()),
+            },
+        )
         .serve_at(
             VPN,
             FakeProfile {
@@ -182,6 +200,7 @@ pub async fn fixture() -> Fixture {
         wifi: wifi_stored,
         locked: locked_stored,
         vpn: vpn_stored,
+        login: login_stored,
         _server: server,
     }
 }

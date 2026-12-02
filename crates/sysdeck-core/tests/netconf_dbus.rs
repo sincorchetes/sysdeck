@@ -57,11 +57,19 @@ async fn settings_that_are_not_valid_are_refused_before_anything_is_sent() {
 }
 
 #[tokio::test]
-async fn a_profile_that_logs_in_is_refused() {
+async fn a_profile_that_logs_in_is_saved_with_its_password_and_its_login() {
     let fixture = fixture().await;
     let connection = fixture.bus.connect().await;
-    let result = save(&connection, LOGIN, &manual()).await;
-    assert_eq!(result, Err(ClientError::Edit(EditError::NeedsLogin)));
+    save(&connection, LOGIN, &manual()).await.unwrap();
+    let stored = fixture.login.lock().unwrap();
+    assert!(
+        stored["ipv4"].contains_key("address-data"),
+        "the addresses were written"
+    );
+    let login = &stored["802-1x"];
+    assert!(login.contains_key("identity"), "the login stays");
+    let password: &str = login["password"].downcast_ref().unwrap();
+    assert_eq!(password, "hunter2", "its password is sent again, not lost");
 }
 
 #[tokio::test]

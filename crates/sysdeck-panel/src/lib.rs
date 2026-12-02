@@ -6,6 +6,7 @@
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
+mod behavior_rows;
 mod format;
 mod ip_form;
 mod ip_form_draw;
@@ -25,6 +26,9 @@ mod secret_form;
 mod secret_form_draw;
 mod shortcuts;
 
+pub use behavior_rows::{
+    BEHAVIOR_ROWS, Behavior, MAC_ROW, PRIORITY_ROW, automatic, behavior_rows, read_behavior,
+};
 pub use format::{human_bytes, human_duration, human_rate};
 pub use ip_form::{IpForm, Outcome as FormOutcome};
 pub use job::{Job, Message, Outbox, Update};

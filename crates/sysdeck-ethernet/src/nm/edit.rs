@@ -8,7 +8,6 @@ use super::*;
 fn explain(error: &ClientError) -> String {
     match error {
         ClientError::Bus(reason) => reason.clone(),
-        ClientError::Edit(EditError::NeedsLogin) => rust_i18n::t!("needs_login").into_owned(),
         ClientError::Edit(EditError::Invalid(_)) => rust_i18n::t!("not_valid").into_owned(),
     }
 }

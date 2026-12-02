@@ -37,6 +37,7 @@ mod secrets;
 const QUEUED_COMMANDS: usize = 16;
 
 /// The network whose settings are edited, and the profile that holds them.
+#[derive(Clone)]
 struct Target {
     interface: String,
     name: String,
