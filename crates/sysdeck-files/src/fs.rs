@@ -16,6 +16,7 @@ use std::{
 
 use crate::{
     model::{Entry, Kind, Listing, MAX_ENTRIES, Preview, Target, clean},
+    ops::{self, Operation, Places, Report},
     preview::{self, MAX_BYTES},
 };
 
@@ -25,24 +26,43 @@ pub trait Filesystem: Send + Sync + 'static {
 
     /// What to show for something of this `kind` at `path`.
     fn preview(&self, path: &Path, kind: Kind) -> io::Result<Preview>;
+
+    /// Does `operation` to the files, and says how it went.
+    fn operate(&self, operation: &Operation) -> Result<Report, String>;
 }
 
 /// The disk of this machine.
 pub struct Disk {
     limit: usize,
+    places: Places,
 }
 
 impl Default for Disk {
     fn default() -> Self {
-        Self { limit: MAX_ENTRIES }
+        Self {
+            limit: MAX_ENTRIES,
+            places: Places::of_user(),
+        }
     }
 }
 
 impl Disk {
+    /// A disk whose trash and home folder are `places`.
+    #[cfg(test)]
+    pub fn in_places(places: Places) -> Self {
+        Self {
+            limit: MAX_ENTRIES,
+            places,
+        }
+    }
+
     /// A disk that lists no more than `limit` entries of a folder.
     #[cfg(test)]
     pub fn limited(limit: usize) -> Self {
-        Self { limit }
+        Self {
+            limit,
+            places: Places::of_user(),
+        }
     }
 }
 
@@ -84,9 +104,12 @@ impl Filesystem for Disk {
                 break;
             }
             let path = found.path();
+            let raw = found.file_name();
+            let name = clean(&raw.to_string_lossy());
+            let exact = raw.to_str() == Some(name.as_str());
             let kind = kind_of(metadata.file_type(), &path);
             entries.push(Entry {
-                name: clean(&found.file_name().to_string_lossy()),
+                name,
                 kind,
                 size: if kind == Kind::File {
                     metadata.len()
@@ -95,6 +118,7 @@ impl Filesystem for Disk {
                 },
                 age: age(metadata.modified()),
                 mode: metadata.permissions().mode() & 0o7777,
+                exact,
             });
         }
         Ok(Listing { entries, truncated })
@@ -107,6 +131,10 @@ impl Filesystem for Disk {
             Kind::Other => Ok(Preview::Special),
             Kind::File | Kind::Symlink(Target::File) => read_file(path),
         }
+    }
+
+    fn operate(&self, operation: &Operation) -> Result<Report, String> {
+        ops::run(&self.places, operation)
     }
 }
 

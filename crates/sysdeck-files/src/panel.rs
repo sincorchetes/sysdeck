@@ -19,6 +19,9 @@ mod keys;
 mod mouse;
 mod nav;
 mod view;
+mod work;
+
+pub(crate) use work::{Confirm, Work};
 
 /// Commands that can wait for the job. Moving the cursor asks for a preview each time, so a
 /// full queue only means the disk is slow: the answers that are no longer wanted are dropped.
@@ -31,6 +34,9 @@ const REMEMBERED: usize = 256;
 pub(crate) enum Typing {
     Filter,
     Path,
+    Create,
+    Rename,
+    Delete,
 }
 
 pub struct FilesPanel {
@@ -64,6 +70,8 @@ pub struct FilesPanel {
     pub(crate) areas: Areas,
     /// The entry last clicked and when, to tell a double click.
     pub(crate) last_click: Option<(String, Instant)>,
+    /// Marks, what was copied or cut, and what is being done to files.
+    pub(crate) work: Work,
 }
 
 /// The screen area of each column, as last drawn.
@@ -119,6 +127,7 @@ impl FilesPanel {
             scroll: Scroll::default(),
             areas: Areas::default(),
             last_click: None,
+            work: Work::default(),
         }
     }
 
@@ -129,11 +138,13 @@ impl FilesPanel {
         }
     }
 
-    /// Queues a command for the job; says so when the queue is full.
-    fn send(&mut self, command: Command) {
-        if self.commands.try_send(command).is_err() {
+    /// Queues a command for the job; says so, and returns `false`, when the queue is full.
+    fn send(&mut self, command: Command) -> bool {
+        let queued = self.commands.try_send(command).is_ok();
+        if !queued {
             self.notice = Some(t!("busy").into_owned());
         }
+        queued
     }
 
     fn id(&mut self) -> u64 {
@@ -175,7 +186,7 @@ impl PanelView for FilesPanel {
 
     /// While a line is typed, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.typing.is_some()
+        self.typing.is_some() || self.work.confirm.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -186,7 +197,12 @@ impl PanelView for FilesPanel {
             self.type_in(code);
             return vec![];
         }
+        if self.work.confirm.is_some() {
+            self.confirm_key(code);
+            return vec![];
+        }
         self.notice = None;
+        self.work.forget_info();
         self.press(code);
         vec![]
     }
@@ -196,7 +212,7 @@ impl PanelView for FilesPanel {
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
-        if self.typing.is_none() {
+        if self.typing.is_none() && self.work.confirm.is_none() {
             self.mouse(mouse);
         }
         vec![]
@@ -209,6 +225,7 @@ impl PanelView for FilesPanel {
         match *message {
             Message::Listed { id, role, result } => self.listed(id, role, result),
             Message::Previewed { id, result } => self.previewed(id, result),
+            Message::Operated { result } => self.operated(result),
         }
     }
 
@@ -216,6 +233,8 @@ impl PanelView for FilesPanel {
         draw::draw(self, frame, area);
         if let Some((_, form)) = &self.typing {
             form.draw(frame, area);
+        } else if let Some(confirm) = &self.work.confirm {
+            draw::confirm(confirm, frame, area);
         }
     }
 }
@@ -236,3 +255,7 @@ mod mouse_tests;
 pub(crate) mod tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod work_disk_tests;
+#[cfg(test)]
+mod work_tests;

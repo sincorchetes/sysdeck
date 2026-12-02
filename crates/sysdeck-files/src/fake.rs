@@ -12,6 +12,7 @@ use std::{
 use crate::{
     fs::Filesystem,
     model::{Entry, Kind, Listing, Preview, Target},
+    ops::{Operation, Report},
 };
 
 #[derive(Default)]
@@ -19,6 +20,8 @@ pub struct MemoryFs {
     folders: HashMap<PathBuf, Listing>,
     previews: HashMap<PathBuf, Preview>,
     failing: HashMap<PathBuf, io::ErrorKind>,
+    /// Why every operation is refused, when it is to be.
+    refusal: Option<String>,
     log: Mutex<Vec<String>>,
 }
 
@@ -29,12 +32,14 @@ pub fn entry(name: &str, kind: Kind, size: u64, age: u64) -> Entry {
         size,
         age: Some(Duration::from_secs(age)),
         mode: 0o644,
+        exact: true,
     }
 }
 
 pub fn dir(name: &str) -> Entry {
     Entry {
         mode: 0o755,
+        exact: true,
         ..entry(name, Kind::Dir, 0, 100)
     }
 }
@@ -82,6 +87,12 @@ impl MemoryFs {
         self
     }
 
+    /// Every operation is refused with `reason`.
+    pub fn refusing(mut self, reason: &str) -> Self {
+        self.refusal = Some(reason.into());
+        self
+    }
+
     /// What was read, in order.
     pub fn log(&self) -> Vec<String> {
         self.log.lock().unwrap().clone()
@@ -119,5 +130,31 @@ impl Filesystem for MemoryFs {
                 .cloned()
                 .ok_or_else(|| io::ErrorKind::NotFound.into()),
         }
+    }
+
+    fn operate(&self, operation: &Operation) -> Result<Report, String> {
+        self.note(format!("operate {operation:?}"));
+        match &self.refusal {
+            Some(reason) => Err(reason.clone()),
+            None => Ok(Report {
+                done: 1,
+                ..Report::default()
+            }),
+        }
+    }
+}
+
+/// A shared disk is a disk, so tests can keep a handle on the one the panel uses.
+impl<D: Filesystem> Filesystem for std::sync::Arc<D> {
+    fn list(&self, folder: &Path) -> io::Result<Listing> {
+        self.as_ref().list(folder)
+    }
+
+    fn preview(&self, path: &Path, kind: Kind) -> io::Result<Preview> {
+        self.as_ref().preview(path, kind)
+    }
+
+    fn operate(&self, operation: &Operation) -> Result<Report, String> {
+        self.as_ref().operate(operation)
     }
 }

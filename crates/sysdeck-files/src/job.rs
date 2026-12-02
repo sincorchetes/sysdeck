@@ -12,6 +12,7 @@ use crate::{
     ID,
     fs::Filesystem,
     model::{Kind, Listing, Preview},
+    ops::{Operation, Report},
 };
 
 /// What a listing is for.
@@ -28,6 +29,7 @@ pub enum Role {
 pub enum Command {
     List { id: u64, path: PathBuf, role: Role },
     Preview { id: u64, path: PathBuf, kind: Kind },
+    Operate { operation: Operation },
 }
 
 /// What the job tells the panel.
@@ -42,6 +44,9 @@ pub enum Message {
         id: u64,
         result: Result<Preview, String>,
     },
+    Operated {
+        result: Result<Report, String>,
+    },
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -54,9 +59,10 @@ pub async fn serve(mut commands: mpsc::Receiver<Command>, disk: Arc<dyn Filesyst
     while let Some(command) = commands.recv().await {
         let (disk, out) = (Arc::clone(&disk), out.clone());
         tokio::spawn(async move {
+            let operating = matches!(command, Command::Operate { .. });
             let message = task::spawn_blocking(move || answer(disk.as_ref(), command))
                 .await
-                .unwrap_or_else(|e| panic_message(&e));
+                .unwrap_or_else(|e| panic_message(&e, operating));
             out.send(message).await;
         });
     }
@@ -74,14 +80,25 @@ pub(crate) fn answer(disk: &dyn Filesystem, command: Command) -> Message {
             id,
             result: disk.preview(&path, kind).map_err(|e| e.to_string()),
         },
+        Command::Operate { operation } => Message::Operated {
+            result: disk.operate(&operation),
+        },
     }
 }
 
-/// A task that died is told as a failed preview: the panel drops it as stale if it is.
-fn panic_message(error: &task::JoinError) -> Message {
-    Message::Previewed {
-        id: 0,
-        result: Err(error.to_string()),
+/// A task that died is told as a failed operation, which the panel is waiting for, or as a
+/// failed preview, which it drops as stale if it is.
+fn panic_message(error: &task::JoinError, operating: bool) -> Message {
+    let reason = error.to_string();
+    if operating {
+        Message::Operated {
+            result: Err(reason),
+        }
+    } else {
+        Message::Previewed {
+            id: 0,
+            result: Err(reason),
+        }
     }
 }
 
