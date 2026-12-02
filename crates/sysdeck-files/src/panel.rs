@@ -18,6 +18,7 @@ use crate::{
 mod keys;
 mod mouse;
 mod nav;
+mod trash;
 mod view;
 mod work;
 
@@ -253,6 +254,8 @@ mod edge_tests;
 mod mouse_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod trash_tests;
 #[cfg(test)]
 mod view_tests;
 #[cfg(test)]

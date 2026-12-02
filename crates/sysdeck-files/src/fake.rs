@@ -20,6 +20,8 @@ pub struct MemoryFs {
     folders: HashMap<PathBuf, Listing>,
     previews: HashMap<PathBuf, Preview>,
     failing: HashMap<PathBuf, io::ErrorKind>,
+    /// Where the trash is, if this disk has one.
+    trash: Option<PathBuf>,
     /// Why every operation is refused, when it is to be.
     refusal: Option<String>,
     log: Mutex<Vec<String>>,
@@ -33,6 +35,7 @@ pub fn entry(name: &str, kind: Kind, size: u64, age: u64) -> Entry {
         age: Some(Duration::from_secs(age)),
         mode: 0o644,
         exact: true,
+        origin: None,
     }
 }
 
@@ -40,6 +43,7 @@ pub fn dir(name: &str) -> Entry {
     Entry {
         mode: 0o755,
         exact: true,
+        origin: None,
         ..entry(name, Kind::Dir, 0, 100)
     }
 }
@@ -84,6 +88,12 @@ impl MemoryFs {
     /// A path that cannot be read, for `kind` of reason.
     pub fn failing(mut self, path: &str, kind: io::ErrorKind) -> Self {
         self.failing.insert(path.into(), kind);
+        self
+    }
+
+    /// The trash of this disk keeps what it holds in `folder`.
+    pub fn trash(mut self, folder: &str) -> Self {
+        self.trash = Some(folder.into());
         self
     }
 
@@ -132,6 +142,10 @@ impl Filesystem for MemoryFs {
         }
     }
 
+    fn trash_folder(&self) -> Option<PathBuf> {
+        self.trash.clone()
+    }
+
     fn operate(&self, operation: &Operation) -> Result<Report, String> {
         self.note(format!("operate {operation:?}"));
         match &self.refusal {
@@ -152,6 +166,10 @@ impl<D: Filesystem> Filesystem for std::sync::Arc<D> {
 
     fn preview(&self, path: &Path, kind: Kind) -> io::Result<Preview> {
         self.as_ref().preview(path, kind)
+    }
+
+    fn trash_folder(&self) -> Option<PathBuf> {
+        self.as_ref().trash_folder()
     }
 
     fn operate(&self, operation: &Operation) -> Result<Report, String> {

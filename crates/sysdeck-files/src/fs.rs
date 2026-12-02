@@ -1,16 +1,16 @@
 //! Reading the disk, behind a trait so that the panel does not depend on the real one.
 //!
 //! This is the **documented exception** to the rule that everything goes through D-Bus and
-//! systemd: files have no such API. It is read-only (nothing is created, changed or
-//! deleted), runs unprivileged as the user of the TUI, spawns no process and has no
-//! `unsafe` of ours. Everything it reads comes from whoever made the files, so counts,
-//! sizes and lengths are bounded before anything is allocated.
+//! systemd: files have no such API. It runs unprivileged as the user of the TUI, spawns no
+//! process and has no `unsafe` of ours. Everything it reads comes from whoever made the
+//! files, so counts, sizes and lengths are bounded before anything is allocated. What can be
+//! done to the files is in [`crate::ops`].
 
 use std::{
     fs::{self, File},
     io::{self, Read},
     os::unix::fs::PermissionsExt,
-    path::Path,
+    path::{Path, PathBuf},
     time::SystemTime,
 };
 
@@ -26,6 +26,9 @@ pub trait Filesystem: Send + Sync + 'static {
 
     /// What to show for something of this `kind` at `path`.
     fn preview(&self, path: &Path, kind: Kind) -> io::Result<Preview>;
+
+    /// The folder where the trash keeps what it holds, if there is one.
+    fn trash_folder(&self) -> Option<PathBuf>;
 
     /// Does `operation` to the files, and says how it went.
     fn operate(&self, operation: &Operation) -> Result<Report, String>;
@@ -93,7 +96,15 @@ impl Filesystem for Disk {
     fn list(&self, folder: &Path) -> io::Result<Listing> {
         let mut entries = Vec::new();
         let mut truncated = false;
-        for found in fs::read_dir(folder)? {
+        // A trash that has never been used has no folder yet: it is empty.
+        let in_trash = folder == self.places.files();
+        let found = match fs::read_dir(folder) {
+            Err(error) if in_trash && error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Listing { entries, truncated });
+            }
+            read => read?,
+        };
+        for found in found {
             // An entry can vanish between the list and the reading of it.
             let Ok(found) = found else { continue };
             let Ok(metadata) = found.metadata() else {
@@ -119,7 +130,13 @@ impl Filesystem for Disk {
                 age: age(metadata.modified()),
                 mode: metadata.permissions().mode() & 0o7777,
                 exact,
+                origin: None,
             });
+        }
+        if in_trash {
+            for entry in &mut entries {
+                entry.origin = ops::origin(&self.places, &entry.name);
+            }
         }
         Ok(Listing { entries, truncated })
     }
@@ -131,6 +148,10 @@ impl Filesystem for Disk {
             Kind::Other => Ok(Preview::Special),
             Kind::File | Kind::Symlink(Target::File) => read_file(path),
         }
+    }
+
+    fn trash_folder(&self) -> Option<PathBuf> {
+        Some(self.places.files())
     }
 
     fn operate(&self, operation: &Operation) -> Result<Report, String> {

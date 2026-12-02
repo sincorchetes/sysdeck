@@ -87,3 +87,15 @@ done_copy: "%{count} copiadas"
 done_move: "%{count} movidas"
 done_trash: "%{count} enviadas a la papelera"
 done_remove: "%{count} borradas"
+key_trash_open: Abrir la papelera
+key_restore: "En la papelera: devolver la entrada a donde estaba"
+key_empty: "En la papelera: borrar todo lo que hay para siempre (pide escribir una palabra)"
+header_trash: papelera
+trash_from: "de %{path} · borrado %{deleted}"
+no_trash: Este disco no tiene papelera
+only_in_trash: Esto es para la papelera; pulsa T para abrirla
+not_in_trash: "En la papelera no: devuélvelo con U, o bórralo para siempre con D"
+empty_title: Vaciar la papelera
+empty_question: "¿Borrar todo lo que hay en la papelera para siempre? No se puede deshacer. Escribe %{word} para confirmar."
+done_restore: "%{count} devueltas a su sitio"
+done_empty: "%{count} borradas para siempre"
