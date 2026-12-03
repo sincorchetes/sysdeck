@@ -1,8 +1,10 @@
 //! The source against the real PackageKit daemon with its `dummy` backend.
 
+use sysdeck_packagekit::Change;
 use sysdeck_testutil::{PrivateBus, RealPackageKit};
 
 use super::*;
+use crate::act::Act;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_list_a_search_and_what_a_package_is_about() {
@@ -23,7 +25,7 @@ async fn the_list_a_search_and_what_a_package_is_about() {
     let about = live.about(id.clone()).await.unwrap();
     assert!(!about.details.summary.is_empty());
     assert!(about.versions.iter().all(|p| p.id.name() == id.name()));
-    live.plan(Change::Remove(vec![installed[0].id.clone()]))
+    live.plan(Act::Packages(Change::Remove(vec![installed[0].id.clone()])))
         .await
         .unwrap();
 }

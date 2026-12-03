@@ -3,9 +3,12 @@
 
 use zbus::OwnedVariant;
 
-use crate::model::{
-    Details, Exit, Info, MAX_LONG, MAX_PACKAGES, MAX_SUMMARY, MAX_URL, MAX_URLS, Package,
-    PackageId, Progress, Restart, Status, UpdateDetail, clean,
+use crate::{
+    model::{
+        Details, Exit, Info, MAX_LONG, MAX_PACKAGES, MAX_SUMMARY, MAX_URL, MAX_URLS, Package,
+        PackageId, Progress, Restart, Status, UpdateDetail, clean,
+    },
+    repo::{MAX_REPOS, Repo},
 };
 
 /// What a transaction answered.
@@ -14,6 +17,7 @@ pub struct Collected {
     pub packages: Vec<Package>,
     pub details: Vec<(Option<PackageId>, Details)>,
     pub updates: Vec<UpdateDetail>,
+    pub repos: Vec<Repo>,
     /// The worst restart that a package asked for.
     pub restart: Restart,
     /// The error PackageKit reported, as its code and its words.
@@ -100,6 +104,7 @@ impl Collected {
             packages: vec![],
             details: vec![],
             updates: vec![],
+            repos: vec![],
             restart: Restart::None,
             error: None,
             exit: Exit::Failed,
@@ -150,6 +155,13 @@ impl Collected {
             "UpdateDetails" => {
                 if let Ok(list) = body.deserialize::<Vec<UpdateWire>>() {
                     self.updates.extend(list.into_iter().map(update_detail));
+                }
+            }
+            "RepoDetail" => {
+                if let Ok((id, description, enabled)) = body.deserialize::<(String, String, bool)>()
+                    && self.repos.len() < MAX_REPOS
+                {
+                    self.repos.extend(Repo::parse(&id, &description, enabled));
                 }
             }
             "RequireRestart" => {

@@ -1,6 +1,6 @@
 _version: 1
 title: Paquetes
-help: " j/k: mover · /: buscar · a: instalados · Enter: abrir · h: volver"
+help: " j/k: mover · /: buscar · a: instalados · R: repositorios · Enter: abrir · h: volver"
 keys_list: Paquetes
 keys_package: Un paquete abierto
 key_move: Moverse por los paquetes
@@ -50,3 +50,22 @@ replacing: "Cambiando la versión de %{name}"
 installed_done: "Se ha instalado %{name}."
 removed: "Se ha quitado %{name}."
 replaced: "Se ha cambiado la versión de %{name}."
+keys_repos: Repositorios
+key_repos: Los repositorios
+key_toggle: Activar o desactivar el repositorio
+key_remove_repo: Quitar el repositorio (antes muestra qué se iría con él)
+loading_repos: Buscando repositorios...
+no_repos: No hay repositorios.
+repos_hint: "Espacio: activar o desactivar · x: quitar · Esc: cerrar"
+repos_unsupported: Este gestor de paquetes no puede listar sus repositorios mediante PackageKit
+repo_enable_unsupported: Este gestor de paquetes no puede activar repositorios mediante PackageKit
+repo_remove_unsupported: Este gestor de paquetes no puede quitar repositorios mediante PackageKit
+enable_title: Activar
+enable_question: "¿Activar el repositorio %{name}? Lo que venga de él se puede instalar como root."
+disable_title: Desactivar
+disable_question: "¿Desactivar el repositorio %{name}?"
+repo_remove_question: "¿Quitar el repositorio %{name}?"
+enabling: "Activando %{name}"
+disabling: "Desactivando %{name}"
+enabled_done: "Se ha activado %{name}."
+disabled_done: "Se ha desactivado %{name}."

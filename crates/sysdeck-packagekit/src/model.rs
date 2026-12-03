@@ -284,6 +284,8 @@ pub struct Daemon {
     pub locked: bool,
     /// 0 unknown, 1 offline, 2 online, 3 wired, 4 wifi, 5 mobile.
     pub network: u32,
+    /// What it can do, as a set of bits (see [`crate::repo`]).
+    pub roles: u64,
 }
 
 #[cfg(test)]

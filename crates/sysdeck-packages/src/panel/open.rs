@@ -6,7 +6,7 @@ use sysdeck_packagekit::{Change, Error, Package, PackageId};
 use sysdeck_panel::Scroll;
 
 use super::{PackagesPanel, installed};
-use crate::{job::Request, source::About};
+use crate::{act::Act, job::Request, source::About};
 
 pub struct Open {
     pub(crate) package: Package,
@@ -87,7 +87,7 @@ impl PackagesPanel {
         } else {
             Change::Install(ids)
         };
-        self.start(change);
+        self.start(Act::Packages(change));
     }
 
     fn ask_to_remove(&mut self) {
@@ -98,7 +98,7 @@ impl PackagesPanel {
             self.notice = Some((t!("not_installed").into_owned(), false));
             return;
         }
-        self.start(Change::Remove(vec![version.id.clone()]));
+        self.start(Act::Packages(Change::Remove(vec![version.id.clone()])));
     }
 
     pub(super) fn take_about(&mut self, id: &PackageId, result: Result<About, Error>) {

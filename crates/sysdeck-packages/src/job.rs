@@ -4,13 +4,14 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use sysdeck_packagekit::{Change, Daemon, Error, Event, Finished, Package, PackageId};
+use sysdeck_packagekit::{Daemon, Error, Event, Finished, Package, PackageId, Repo};
 use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 
 use crate::{
     ID,
+    act::Act,
     source::{About, Query, Source},
 };
 
@@ -20,8 +21,9 @@ pub enum Request {
     Daemon,
     List(Query),
     About(PackageId),
-    Plan(Change),
-    Apply(Change),
+    Repos,
+    Plan(Act),
+    Apply(Act),
     /// Stop what is being done.
     Cancel,
 }
@@ -39,9 +41,10 @@ pub enum Message {
         result: Result<About, Error>,
     },
     Plan {
-        change: Change,
+        act: Act,
         result: Result<Vec<Package>, Error>,
     },
+    Repos(Result<Vec<Repo>, Error>),
     Event(Event),
     Done(Result<Finished, Error>),
 }
@@ -63,14 +66,15 @@ pub async fn run(source: Arc<dyn Source>, mut requests: mpsc::Receiver<Request>,
                 result: source.about(id.clone()).await,
                 id,
             },
-            Request::Plan(change) => Message::Plan {
-                result: source.plan(change.clone()).await,
-                change,
+            Request::Repos => Message::Repos(source.repos().await),
+            Request::Plan(act) => Message::Plan {
+                result: source.plan(act.clone()).await,
+                act,
             },
-            Request::Apply(change) => {
+            Request::Apply(act) => {
                 let doer = Arc::clone(&source);
                 let start = move |options| {
-                    Box::pin(async move { doer.apply(change, options).await }) as BoxFuture<_>
+                    Box::pin(async move { doer.apply(act, options).await }) as BoxFuture<_>
                 };
                 let told = Message::Event;
                 match follow(start, &mut requests, &Request::Cancel, &out, told).await {

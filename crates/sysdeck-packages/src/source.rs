@@ -3,10 +3,12 @@
 
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Change, Collected, Daemon, Details, Error, Options, Package, PackageId, PackageKit, Search,
+    Collected, Daemon, Details, Error, Options, Package, PackageId, PackageKit, Repo, Search,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
+
+use crate::act::Act;
 
 /// Which packages the list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,10 +30,11 @@ pub trait Source: Send + Sync + 'static {
     fn daemon(&self) -> BoxFuture<'_, Result<Daemon, Error>>;
     fn list(&self, query: Query) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     fn about(&self, id: PackageId) -> BoxFuture<'_, Result<About, Error>>;
+    fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>>;
     /// What the change would do, without doing it. It needs no password.
-    fn plan(&self, change: Change) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
+    fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     /// Makes the change. `options` carries where to tell what happens and the way to cancel.
-    fn apply(&self, change: Change, options: Options) -> BoxFuture<'_, Result<Collected, Error>>;
+    fn apply(&self, act: Act, options: Options) -> BoxFuture<'_, Result<Collected, Error>>;
 }
 
 /// PackageKit on the system bus. The connection is made the first time it is needed.
@@ -82,12 +85,30 @@ impl Source for Live {
         })
     }
 
-    fn plan(&self, change: Change) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
-        Box::pin(async move { self.client().await?.plan(&change).await })
+    fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
+        Box::pin(async move { self.client().await?.repos().await })
     }
 
-    fn apply(&self, change: Change, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
-        Box::pin(async move { self.client().await?.apply(&change, options).await })
+    fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
+        Box::pin(async move {
+            let client = self.client().await?;
+            match act {
+                Act::Packages(change) => client.plan(&change).await,
+                Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
+                Act::Enable { .. } => Ok(vec![]),
+            }
+        })
+    }
+
+    fn apply(&self, act: Act, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
+        Box::pin(async move {
+            let client = self.client().await?;
+            match act {
+                Act::Packages(change) => client.apply(&change, options).await,
+                Act::RemoveRepo(repo) => client.remove_repo(&repo, options).await,
+                Act::Enable { repo, enabled } => client.enable_repo(&repo, enabled, options).await,
+            }
+        })
     }
 }
 
