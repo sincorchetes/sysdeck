@@ -127,3 +127,26 @@ fn the_whole_fingerprint_is_seen_before_saying_yes_even_in_a_narrow_terminal() {
         has(&text, &["4B50 3113", "0EAC", "44F5", "y: yes"]);
     }
 }
+
+#[test]
+fn marked_packages_show_their_box_the_count_and_their_names_in_the_question() {
+    let mut panel = ready(FEDORA);
+    press(&mut panel, KeyCode::Char(' '));
+    press(&mut panel, KeyCode::Char(' '));
+    has(
+        &screen(&mut panel, 90, 10),
+        &["[x] ", "bash", "zsh", "2 marked"],
+    );
+    press(&mut panel, KeyCode::Char('x'));
+    let Stage::Planning(act) = panel.stage.clone() else {
+        panic!("a plan was expected: {:?}", panel.stage);
+    };
+    panel.apply(Box::new(Message::Plan {
+        act,
+        result: Ok(vec![]),
+    }));
+    has(
+        &screen(&mut panel, 90, 20),
+        &["Remove 2 packages?", "bash, zsh", "y: yes"],
+    );
+}

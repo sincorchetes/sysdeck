@@ -1,6 +1,6 @@
 _version: 1
 title: Paquetes
-help: " j/k: mover · /: buscar · a: instalados · R: repositorios · Enter: abrir · h: volver"
+help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · a: instalados · R: repositorios · Enter: abrir · h: volver"
 keys_list: Paquetes
 keys_package: Un paquete abierto
 key_move: Moverse por los paquetes
@@ -106,3 +106,18 @@ edit_empty: (sin valor)
 edit_commented: "(comentada: %{url})"
 edit_commented_out: (comentada)
 bad_value: "Una sola línea de hasta 500 caracteres"
+key_mark: Marcar o desmarcar el paquete (las marcas se conservan al buscar)
+key_change_marked: "Instalar, o quitar, los paquetes marcados (o el que tiene el cursor)"
+key_only_marked: Mostrar solo los paquetes marcados
+key_clear_marks: Quitar todas las marcas
+header_only_marked: Marcados
+header_marked: "%{count} marcados"
+none_marked: No hay nada marcado
+too_many_marked: "Se pueden marcar como máximo %{count} paquetes"
+install_many_question: "¿Instalar %{count} paquetes?"
+remove_many_question: "¿Quitar %{count} paquetes?"
+installing_many: "Instalando %{count} paquetes"
+removing_many: "Quitando %{count} paquetes"
+installed_many: "Se han instalado %{count} paquetes."
+removed_many: "Se han quitado %{count} paquetes."
+and_more: " y %{count} más"

@@ -72,6 +72,7 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
 fn draw_list(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     let said = match &panel.state {
         State::Idle | State::Loading => muted(&t!("loading")),
+        _ if panel.only_marked => return draw_rows(panel, frame, area),
         State::Unavailable => Line::styled(
             t!("unavailable").into_owned(),
             Style::new().fg(palette::bad()),
@@ -81,23 +82,24 @@ fn draw_list(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
             Style::new().fg(palette::bad()),
         ),
         State::Ready if panel.packages.is_empty() => muted(&t!("none")),
-        State::Ready => {
-            let height = usize::from(area.height);
-            panel.scroll.reveal(panel.selected, height);
-            // Only what fits is built: there can be thousands.
-            let lines: Vec<Line> = panel
-                .packages
-                .iter()
-                .enumerate()
-                .skip(panel.scroll.offset())
-                .take(height)
-                .map(|(at, p)| row(p, at == panel.selected))
-                .collect();
-            frame.render_widget(Paragraph::new(lines), area);
-            return;
-        }
+        State::Ready => return draw_rows(panel, frame, area),
     };
     frame.render_widget(Paragraph::new(said).wrap(Wrap { trim: true }), area);
+}
+
+fn draw_rows(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
+    let height = usize::from(area.height);
+    panel.scroll.reveal(panel.selected, height);
+    // Only what fits is built: there can be thousands.
+    let lines: Vec<Line> = panel
+        .visible()
+        .iter()
+        .enumerate()
+        .skip(panel.scroll.offset())
+        .take(height)
+        .map(|(at, p)| row(p, panel.is_marked(&p.id), at == panel.selected))
+        .collect();
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 fn header(panel: &PackagesPanel) -> Line<'static> {
@@ -115,11 +117,15 @@ fn header(panel: &PackagesPanel) -> Line<'static> {
         return muted(&parts.join("  \u{b7}  "));
     }
     let mut parts = vec![match &panel.query {
+        _ if panel.only_marked => t!("header_only_marked").into_owned(),
         Query::Installed => t!("header_installed").into_owned(),
         Query::Search(text) => t!("header_search", text = text).into_owned(),
     }];
     if panel.state == State::Ready {
-        parts.push(t!("header_count", count = panel.packages.len()).into_owned());
+        parts.push(t!("header_count", count = panel.visible().len()).into_owned());
+    }
+    if !panel.marked.is_empty() {
+        parts.push(t!("header_marked", count = panel.marked.len()).into_owned());
     }
     if let Some(daemon) = &panel.daemon {
         parts.push(t!("header_backend", backend = daemon.backend).into_owned());
@@ -156,14 +162,18 @@ fn cell(text: &str, wide: usize) -> String {
     format!("{shown:<wide$}")
 }
 
-/// A mark for what is installed, then the name, the version and the summary.
-fn row(package: &Package, selected: bool) -> Line<'static> {
+/// Whether it is marked, a dot for what is installed, then the name, version and summary.
+fn row(package: &Package, marked: bool, selected: bool) -> Line<'static> {
     let mark = if installed(package) {
         "\u{25cf} "
     } else {
         "  "
     };
     let line = Line::from(vec![
+        Span::styled(
+            if marked { "[x] " } else { "[ ] " },
+            Style::new().fg(palette::accent()),
+        ),
         Span::styled(mark, Style::new().fg(palette::good())),
         Span::styled(
             cell(package.id.name(), 30),

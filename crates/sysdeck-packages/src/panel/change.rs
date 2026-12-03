@@ -74,13 +74,16 @@ impl PackagesPanel {
         self.notice = Some((text, good));
         // The package manager answers with the repositories of a moment ago right after a
         // change, so what went well is shown from what was done, and only a failure is read.
-        if let Some(act) = made.filter(Act::is_about_repos) {
+        if let Some(act) = made.as_ref().filter(|a| a.is_about_repos()) {
             if good {
-                self.show_made(&act);
+                self.show_made(act);
             } else {
                 self.send(Request::Repos);
             }
         } else if good {
+            if let Some(Act::Packages(change)) = &made {
+                self.forget_marks(change);
+            }
             // What was installed is not what it was: the list is read again.
             self.open = None;
             self.show(self.query.clone());

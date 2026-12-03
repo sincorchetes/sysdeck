@@ -40,7 +40,7 @@ impl Open {
 
 impl PackagesPanel {
     pub(super) fn open_current(&mut self) {
-        let Some(package) = self.packages.get(self.selected).cloned() else {
+        let Some(package) = self.visible().get(self.selected).cloned() else {
             return;
         };
         if self.send(Request::About(package.id.clone())) {
