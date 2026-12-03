@@ -40,6 +40,7 @@ sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }
 sysdeck-system = { path = "crates/sysdeck-system" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
+sysdeck-dns = { path = "crates/sysdeck-dns" }
 sysdeck-firewall = { path = "crates/sysdeck-firewall" }
 sysdeck-tasks = { path = "crates/sysdeck-tasks" }
 sysdeck-terminal = { path = "crates/sysdeck-terminal" }

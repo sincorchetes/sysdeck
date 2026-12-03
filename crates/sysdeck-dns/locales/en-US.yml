@@ -1,0 +1,52 @@
+_version: 1
+title: DNS
+help: " j/k: scroll · /: look up · f: flush the cache · x: reset statistics · r: read again · h: back"
+keys_dns: DNS
+key_scroll: Scroll
+key_lookup: Look up a name or an address
+key_flush: Empty the cache of systemd-resolved
+key_reset: Reset the statistics
+key_refresh: Read everything again
+loading: Reading systemd-resolved...
+failed: "systemd-resolved could not be read: %{error}"
+failed_set: "It could not be done: %{error}"
+busy: Something is still being done
+working: Working...
+not_a_name: "That is not a name or an address that can be looked up"
+status_title: systemd-resolved
+mode: resolv.conf
+stub: Stub (127.0.0.53)
+dnssec: DNSSEC
+over_tls: DNS over TLS
+llmnr: LLMNR
+mdns: mDNS
+current: Server in use
+servers_title: DNS servers
+no_servers: no server is set
+fallback: fallback
+domains_title: Search domains
+no_domains: none ("~" is a domain that only routes)
+statistics_title: Statistics
+cache: Cache
+cache_value: "%{size} entries · %{hits} hits · %{misses} misses · %{rate}"
+questions: Questions
+questions_value: "%{now} now · %{total} in all"
+verdicts: DNSSEC verdicts
+verdicts_value: "%{secure} signed · %{insecure} unsigned · %{bogus} bogus · %{indeterminate} undecided"
+lookup_heading: Lookup
+lookup_none: "/ looks up a name or an address through systemd-resolved, as the programs of this machine would"
+lookup_title: Look up
+lookup_question: "A name (kernel.org) or an address (1.1.1.1)"
+lookup_failed: "%{error}"
+asked: Asked
+canonical: Canonical name
+no_results: no answer
+source: Answered by
+proto_dns: DNS
+proto_llmnr: LLMNR
+proto_mdns: mDNS
+from_cache: from the cache
+from_network: from the network
+from_local: from this machine
+signed: signed and checked
+encrypted: encrypted
