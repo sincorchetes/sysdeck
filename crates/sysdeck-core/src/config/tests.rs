@@ -158,3 +158,74 @@ fn a_link_to_the_file_is_followed_so_a_dotfile_manager_keeps_its_link() {
     assert!(fs::symlink_metadata(store.path()).unwrap().is_symlink());
     assert!(fs::read_to_string(&real).unwrap().contains("folded = true"));
 }
+
+#[test]
+fn power_profiles_are_saved_replaced_deleted_and_kept_by_another_writer() {
+    use crate::user_profile::{SaveError, UserProfile};
+    let profile = |name: &str| UserProfile {
+        name: name.into(),
+        system: Some("balanced".into()),
+        ..UserProfile::default()
+    };
+    let mut config = Config::default();
+    config.save_power_profile(None, profile("Travel")).unwrap();
+    config.save_power_profile(None, profile("Desk")).unwrap();
+    assert_eq!(
+        config.save_power_profile(None, profile("Desk")),
+        Err(SaveError::Taken)
+    );
+    config
+        .save_power_profile(Some("Travel"), profile("Trip"))
+        .unwrap();
+    let names: Vec<_> = config
+        .power_profiles
+        .iter()
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(names, ["Trip", "Desk"]);
+    config.delete_power_profile("Desk");
+    assert_eq!(config.power_profiles.len(), 1);
+}
+
+#[test]
+fn power_profiles_survive_a_round_trip_and_another_writers_update() {
+    use crate::user_profile::UserProfile;
+    let dir = std::env::temp_dir().join(format!("sysdeck-profiles-{}", std::process::id()));
+    let store = Store::at(dir.join("config.toml"));
+    let profile = UserProfile {
+        name: "Travel".into(),
+        charge: Some("limit-80".into()),
+        usb_autosuspend: Some(true),
+        ..UserProfile::default()
+    };
+    store
+        .update(|c| c.save_power_profile(None, profile.clone()).unwrap())
+        .unwrap();
+    store.update(|c| c.folded = true).unwrap();
+    assert_eq!(store.load().config.power_profiles, [profile]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_file_with_bad_power_profiles_keeps_the_good_ones() {
+    let dir = std::env::temp_dir().join(format!("sysdeck-badprof-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("config.toml");
+    std::fs::write(
+        &path,
+        "[[power_profiles]]\nname = \"Good\"\nsystem = \"balanced\"\n\n\
+         [[power_profiles]]\nname = \"\"\nsystem = \"balanced\"\n\n\
+         [[power_profiles]]\nname = \"Odd\"\ncharge = \"force-discharge\"\n",
+    )
+    .unwrap();
+    let loaded = Store::at(path).load();
+    assert!(loaded.problem.is_none());
+    let names: Vec<_> = loaded
+        .config
+        .power_profiles
+        .iter()
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(names, ["Good"]);
+    let _ = std::fs::remove_dir_all(dir);
+}

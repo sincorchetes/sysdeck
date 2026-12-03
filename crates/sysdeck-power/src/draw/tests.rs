@@ -160,10 +160,10 @@ fn without_upower_the_panel_says_it_does_not_know_where_the_power_comes_from() {
 fn a_pending_change_and_a_refusal_are_told_at_the_bottom() {
     let mut panel = panel_with(snapshot());
     panel.pending = 1;
-    assert!(screen(&mut panel, 16).contains("Working..."));
+    assert!(screen(&mut panel, 24).contains("Working..."));
     panel.pending = 0;
     panel.notice = Some("nope".into());
-    assert!(screen(&mut panel, 16).contains("nope"));
+    assert!(screen(&mut panel, 24).contains("nope"));
 }
 
 #[test]

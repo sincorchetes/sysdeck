@@ -94,3 +94,21 @@ charge_limit_80: Stop at 80 %
 what_charge_limit_80: "Stops charging at 80 %, which is kinder to the battery in the long run"
 charge_bypass: Bypass
 what_charge_bypass: "Does not charge: runs from the charger and leaves the battery as it is"
+profiles_mine_title: My profiles
+p_none: "No profile of yours yet: n makes one (e edits, x deletes)"
+key_profiles: "Make (n), edit (e) or delete (x) a profile of your own; Enter applies it"
+new_profile_title: New profile
+edit_profile_title: Edit profile
+p_name: Name
+p_required: required
+p_keep: leave as it is
+p_on: "on"
+p_off: "off"
+p_question: "Save the profile %{name}? (y/n)"
+p_delete_question: "Delete the profile %{name}? (y/n)"
+p_err_name: "A name is 1 to 32 characters with no control characters"
+p_err_empty: "Set at least one thing, or the profile would do nothing"
+p_err_taken: "Another profile has that name"
+p_err_full: "There are already as many profiles as can be kept"
+p_nothing_here: "This machine takes nothing this profile sets"
+p_left_out: "Not set on this machine: %{what}"
