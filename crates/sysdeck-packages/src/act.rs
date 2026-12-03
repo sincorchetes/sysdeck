@@ -7,6 +7,9 @@ use sysdeck_core::{
 };
 use sysdeck_packagekit::{Change, PackageId};
 
+/// Most names written out in the question about several packages.
+const NAMED: usize = 12;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Act {
     Packages(Change),
@@ -45,6 +48,19 @@ impl Act {
 
     /// The title of the box that asks, and the question in it.
     pub fn question(&self) -> (String, String) {
+        if let Some((change, count)) = self.many() {
+            let (title, question) = match change {
+                Change::Remove(_) => (
+                    t!("remove_title"),
+                    t!("remove_many_question", count = count),
+                ),
+                _ => (
+                    t!("install_title"),
+                    t!("install_many_question", count = count),
+                ),
+            };
+            return (title.into_owned(), question.into_owned());
+        }
         let (name, version) = self.named();
         let (title, question) = match self {
             Self::Packages(Change::Remove(_)) => (
@@ -79,6 +95,13 @@ impl Act {
 
     /// What is said while it is made.
     pub fn doing(&self) -> String {
+        if let Some((change, count)) = self.many() {
+            return match change {
+                Change::Remove(_) => t!("removing_many", count = count),
+                _ => t!("installing_many", count = count),
+            }
+            .into_owned();
+        }
         let (name, _) = self.named();
         match self {
             Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
@@ -98,6 +121,13 @@ impl Act {
 
     /// What is said when it went well.
     pub fn done(&self) -> String {
+        if let Some((change, count)) = self.many() {
+            return match change {
+                Change::Remove(_) => t!("removed_many", count = count),
+                _ => t!("installed_many", count = count),
+            }
+            .into_owned();
+        }
         let (name, _) = self.named();
         match self {
             Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
@@ -115,8 +145,29 @@ impl Act {
         .into_owned()
     }
 
+    /// A change of several packages, and how many.
+    fn many(&self) -> Option<(&Change, usize)> {
+        match self {
+            Self::Packages(change) if change.ids().len() > 1 => Some((change, change.ids().len())),
+            _ => None,
+        }
+    }
+
     /// What has to be read before saying yes.
     pub fn details(&self) -> Vec<String> {
+        if let Some((change, count)) = self.many() {
+            let names: Vec<&str> = change
+                .ids()
+                .iter()
+                .take(NAMED)
+                .map(PackageId::name)
+                .collect();
+            let mut text = names.join(", ");
+            if count > names.len() {
+                text.push_str(&t!("and_more", count = count - names.len()));
+            }
+            return vec![text];
+        }
         match self {
             Self::AddRepo { new, fingerprint } => vec![
                 format!("{PREFIX}{}  {}", new.name, new.url),

@@ -1,6 +1,6 @@
 _version: 1
 title: Packages
-help: " j/k: move · /: search · a: installed · R: repositories · Enter: open · h: back"
+help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · a: installed · R: repositories · Enter: open · h: back"
 keys_list: Packages
 keys_package: An open package
 key_move: Move through the packages
@@ -106,3 +106,18 @@ edit_empty: (not set)
 edit_commented: "(commented: %{url})"
 edit_commented_out: (commented out)
 bad_value: "One plain line of up to 500 characters"
+key_mark: Mark or unmark the package (marks stay while searching)
+key_change_marked: "Install, or remove, the marked packages (or the one under the cursor)"
+key_only_marked: Show only the marked packages
+key_clear_marks: Unmark everything
+header_only_marked: Marked
+header_marked: "%{count} marked"
+none_marked: Nothing is marked
+too_many_marked: "At most %{count} packages can be marked"
+install_many_question: "Install %{count} packages?"
+remove_many_question: "Remove %{count} packages?"
+installing_many: "Installing %{count} packages"
+removing_many: "Removing %{count} packages"
+installed_many: "%{count} packages were installed."
+removed_many: "%{count} packages were removed."
+and_more: " and %{count} more"
