@@ -21,8 +21,10 @@ sysdeck-audit = { path = "crates/sysdeck-audit" }
 sysdeck-auth = { path = "crates/sysdeck-auth" }
 sysdeck-authz = { path = "crates/sysdeck-authz" }
 sysdeck-core = { path = "crates/sysdeck-core" }
+sysdeck-packagekit = { path = "crates/sysdeck-packagekit" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
+sysdeck-updates = { path = "crates/sysdeck-updates" }
 
 # One crate per panel of the TUI; the `sysdeck` binary enables each with a feature.
 sysdeck-audio = { path = "crates/sysdeck-audio" }

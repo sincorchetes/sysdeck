@@ -2582,6 +2582,7 @@ dependencies = [
  "sysdeck-tasks",
  "sysdeck-terminal",
  "sysdeck-testutil",
+ "sysdeck-updates",
  "sysdeck-virtual",
  "sysdeck-vpn",
  "sysdeck-wifi",
@@ -2780,6 +2781,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-packagekit"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "serde",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-panel"
 version = "0.1.0"
 dependencies = [
@@ -2948,6 +2960,23 @@ dependencies = [
 name = "sysdeck-testutil"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-updates"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-packagekit",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
  "zbus",
 ]
 

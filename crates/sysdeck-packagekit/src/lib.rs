@@ -1,0 +1,18 @@
+//! A client of PackageKit, shared by the Updates and Packages panels.
+//!
+//! PackageKit is the package manager's own D-Bus service (`org.freedesktop.PackageKit`, system
+//! bus). It asks polkit itself, so there is no service of ours in between; this crate only speaks
+//! its protocol: it makes a transaction, listens to its signals, reads what comes and bounds it.
+//! It holds no screen and no panel logic.
+
+mod client;
+mod error;
+mod model;
+mod transaction;
+
+pub use client::{Change, PackageKit, Search};
+pub use error::Error;
+pub use model::{
+    Daemon, Details, Exit, Info, Package, PackageId, Progress, Restart, Status, UpdateDetail, clean,
+};
+pub use transaction::{Collected, Limits, Options};
