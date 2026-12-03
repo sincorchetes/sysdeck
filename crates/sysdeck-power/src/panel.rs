@@ -8,7 +8,7 @@ use ratatui::{
     layout::{Position, Rect},
 };
 use rust_i18n::t;
-use sysdeck_core::dbus::UnitAction;
+use sysdeck_core::{dbus::UnitAction, user_profile::UserProfile};
 use sysdeck_panel::{Focus, Job, Load, PanelView, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
@@ -17,6 +17,7 @@ use crate::{
     job::{self, Message},
     model::{ChargeMode, Profile, Refusal, Saving, Snapshot, SystemProfile, order},
     power::{Command, Failure},
+    profiles::ProfileForm,
 };
 
 /// Commands that can wait for the job. A person does not press keys faster than the daemon
@@ -30,6 +31,8 @@ pub(crate) enum Row {
     System(SystemProfile),
     Saving(Saving),
     Charge(ChargeMode),
+    /// A profile of the user's, by its name.
+    Mine(String),
 }
 
 pub struct PowerPanel {
@@ -42,6 +45,10 @@ pub struct PowerPanel {
     pub(crate) notice: Option<String>,
     /// Whether the profile follows the supply on a laptop.
     pub(crate) auto: bool,
+    /// The profiles the user made, the form that makes one, and the one asked about deleting.
+    pub(crate) mine: Vec<UserProfile>,
+    pub(crate) form: Option<ProfileForm>,
+    pub(crate) asking: Option<String>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -66,6 +73,9 @@ impl PowerPanel {
             pending: 0,
             notice: None,
             auto: true,
+            mine: vec![],
+            form: None,
+            asking: None,
             commands,
             waiting: Some(waiting),
             hits: vec![],
@@ -111,7 +121,13 @@ impl PowerPanel {
             .and_then(|s| s.charge.as_ref())
             .into_iter()
             .flat_map(|c| c.modes.iter().map(|m| Row::Charge(*m)));
-        daemon.chain(system).chain(savings).chain(charge).collect()
+        let mine = self.mine.iter().map(|p| Row::Mine(p.name.clone()));
+        daemon
+            .chain(system)
+            .chain(savings)
+            .chain(charge)
+            .chain(mine)
+            .collect()
     }
 
     /// The row in use in each of the two lists, where the cursor starts.
@@ -165,6 +181,7 @@ impl PowerPanel {
             }
             Row::Saving(saving) => self.toggle_saving(saving),
             Row::Charge(mode) => self.choose_charge(mode),
+            Row::Mine(name) => self.apply_profile(&name),
             Row::Daemon(_) => {}
         }
     }
@@ -236,6 +253,7 @@ impl PanelView for PowerPanel {
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("r", t!("key_refresh")),
                 Shortcut::new("A", t!("key_auto")),
+                Shortcut::new("n / e / x", t!("key_profiles")),
                 Shortcut::new("R", t!("key_scheduler_restart")),
                 Shortcut::new("X", t!("key_scheduler_stop")),
             ],
@@ -255,8 +273,19 @@ impl PanelView for PowerPanel {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.form.is_some() {
+            self.type_in_form(code);
+            return vec![];
+        }
+        if self.asking.is_some() {
+            self.answer(code);
+            return vec![];
+        }
         self.notice = None;
         match code {
+            KeyCode::Char('n') => self.new_profile(),
+            KeyCode::Char('e') => self.edit_profile(),
+            KeyCode::Char('x') => self.delete_profile(),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Home => self.selected = self.rows().first().cloned(),
@@ -307,11 +336,20 @@ impl PanelView for PowerPanel {
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
             Message::Auto(on) => self.auto = on,
+            Message::Profiles(mine) => self.mine = mine,
         }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
+        if let Some(open) = &self.form {
+            open.draw(frame, area);
+        }
+    }
+
+    /// While a form or a question is open, every key is part of it.
+    fn captures_text(&self) -> bool {
+        self.form.is_some() || self.asking.is_some()
     }
 }
 

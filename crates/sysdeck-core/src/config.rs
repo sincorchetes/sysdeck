@@ -15,6 +15,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::user_profile::{self, UserProfile};
+
 /// The most bytes of the file that are read: a configuration is a few lines.
 pub const MAX_BYTES: u64 = 16 * 1024;
 /// The most modules that can be turned off, and the longest id of one.
@@ -40,6 +42,9 @@ pub struct Config {
     /// mains, balanced on the battery). Nothing chosen means yes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_power: Option<bool>,
+    /// The power profiles the user made (see `user_profile`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub power_profiles: Vec<UserProfile>,
 }
 
 impl Config {
@@ -55,11 +60,32 @@ impl Config {
         self.disabled.sort();
         self.disabled.dedup();
         self.disabled.truncate(MAX_DISABLED);
+        self.power_profiles = user_profile::sanitized(self.power_profiles);
         self
     }
 
     pub fn is_enabled(&self, id: &str) -> bool {
         !self.disabled.iter().any(|d| d == id)
+    }
+
+    /// Saves a power profile of the user's, replacing the one called `replacing` when there is
+    /// one, or says why it cannot be saved.
+    pub fn save_power_profile(
+        &mut self,
+        replacing: Option<&str>,
+        profile: UserProfile,
+    ) -> Result<(), user_profile::SaveError> {
+        user_profile::can_save(&self.power_profiles, replacing, &profile)?;
+        match replacing.and_then(|n| self.power_profiles.iter().position(|p| p.name == n)) {
+            Some(at) => self.power_profiles[at] = profile,
+            None => self.power_profiles.push(profile),
+        }
+        Ok(())
+    }
+
+    /// Forgets the power profile called `name`.
+    pub fn delete_power_profile(&mut self, name: &str) {
+        self.power_profiles.retain(|p| p.name != name);
     }
 
     /// Turns a module on or off. The settings module stays on.

@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
-use crate::{auto, charge};
+use crate::{auto, charge, profiles};
 use crate::{
     model::{
         Battery, Charge, Machine, Profile, Refusal, Scheduler, Snapshot, Supply, System,
@@ -102,11 +102,24 @@ fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
             ));
         }
     }
+    lines.push(Line::raw(""));
+    lines.push(heading(&t!("profiles_mine_title")));
+    if panel.mine.is_empty() {
+        lines.push(muted(&t!("p_none")));
+    }
+    for profile in &panel.mine {
+        let row = Row::Mine(profile.name.clone());
+        place(&lines, row.clone());
+        lines.push(profiles::line(profile, cursor.as_ref() == Some(&row)));
+    }
     panel.hits = hits;
     panel.columns = (area.x, area.x.saturating_add(area.width));
     lines.extend(scheduler_lines(snapshot.scheduler.as_ref()));
     lines.extend(tail_lines(&snapshot));
-    if let Some(notice) = &panel.notice {
+    if let Some(name) = &panel.asking {
+        lines.push(Line::raw(""));
+        lines.push(warn(&t!("p_delete_question", name = clean(name))));
+    } else if let Some(notice) = &panel.notice {
         lines.push(Line::raw(""));
         lines.push(bad(notice));
     } else if panel.pending > 0 {

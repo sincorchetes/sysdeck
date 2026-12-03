@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
+use sysdeck_core::user_profile::UserProfile;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::Connection;
@@ -15,6 +16,7 @@ use crate::{
     auto::{self, Auto},
     model::Snapshot,
     power::{Changes, Command, Failure, Power},
+    profiles,
 };
 
 /// How often the state is read even when nothing was announced, in case a signal was
@@ -37,6 +39,8 @@ pub enum Message {
     Done(Result<(), String>),
     /// Whether automatic power management is on, as saved.
     Auto(bool),
+    /// The power profiles of the user's, as saved.
+    Profiles(Vec<UserProfile>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -49,6 +53,10 @@ pub fn job(commands: mpsc::Receiver<Command>) -> Job {
                     .await
                     .unwrap_or(true);
                 out.send(Message::Auto(on)).await;
+                let mine = tokio::task::spawn_blocking(profiles::saved)
+                    .await
+                    .unwrap_or_default();
+                out.send(Message::Profiles(mine)).await;
                 let power = Power::new(connection);
                 watch(power, commands, out, REFRESH, Auto::new(on)).await;
             }
@@ -133,6 +141,12 @@ async fn act(power: Power, command: Command, out: Outbox, follow_up: Option<mpsc
     let result = power.run(&command).await;
     let ok = result.is_ok();
     out.send(Message::Done(result)).await;
+    if ok && command.changes_profiles() {
+        let mine = tokio::task::spawn_blocking(profiles::saved)
+            .await
+            .unwrap_or_default();
+        out.send(Message::Profiles(mine)).await;
+    }
     if let (true, Some(done)) = (ok, follow_up) {
         let _ = done.send(()).await;
     }

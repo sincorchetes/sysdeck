@@ -94,3 +94,21 @@ charge_limit_80: Parar al 80 %
 what_charge_limit_80: "Deja de cargar al 80 %, lo que cuida más la batería a la larga"
 charge_bypass: Bypass
 what_charge_bypass: "No carga: funciona con el cargador y deja la batería como está"
+profiles_mine_title: Mis perfiles
+p_none: "Aún no tienes ningún perfil: n crea uno (e lo edita, x lo borra)"
+key_profiles: "Crear (n), editar (e) o borrar (x) un perfil propio; Enter lo aplica"
+new_profile_title: Nuevo perfil
+edit_profile_title: Editar perfil
+p_name: Nombre
+p_required: obligatorio
+p_keep: dejar como está
+p_on: "activado"
+p_off: "desactivado"
+p_question: "¿Guardar el perfil %{name}? (y/n)"
+p_delete_question: "¿Borrar el perfil %{name}? (y/n)"
+p_err_name: "Un nombre tiene de 1 a 32 caracteres, sin caracteres de control"
+p_err_empty: "Fija al menos una cosa, o el perfil no haría nada"
+p_err_taken: "Otro perfil tiene ese nombre"
+p_err_full: "Ya hay tantos perfiles como se pueden guardar"
+p_nothing_here: "Esta máquina no admite nada de lo que fija este perfil"
+p_left_out: "No fijado en esta máquina: %{what}"
