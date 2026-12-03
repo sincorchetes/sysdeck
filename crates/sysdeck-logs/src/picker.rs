@@ -1,0 +1,162 @@
+//! The list of units to pick the one whose entries are shown, with a line that narrows it.
+
+use crossterm::event::KeyCode;
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Modifier, Style},
+    text::Line,
+    widgets::{Block, Clear, Paragraph},
+};
+use rust_i18n::t;
+use sysdeck_panel::{PAGE, palette};
+
+use crate::panel::unit_name;
+
+const WIDTH: u16 = 64;
+const HEIGHT: u16 = 18;
+
+/// What a key did to the picker.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Picked {
+    Open,
+    Cancelled,
+    /// Enter on a unit, or on "any" (`None`).
+    Chosen(Option<String>),
+}
+
+pub struct UnitPicker {
+    /// The units the journal has, or `None` until the job has told.
+    pub(crate) units: Option<Vec<String>>,
+    pub(crate) typed: String,
+    pub(crate) at: usize,
+    /// The unit shown now, which the cursor starts on.
+    current: Option<String>,
+}
+
+impl UnitPicker {
+    pub fn new(current: Option<String>) -> Self {
+        Self {
+            units: None,
+            typed: String::new(),
+            at: 0,
+            current,
+        }
+    }
+
+    /// The journal's answer: the cursor goes to the unit that is shown now.
+    pub fn fill(&mut self, units: Vec<String>) {
+        self.units = Some(units);
+        self.at = self
+            .current
+            .as_ref()
+            .and_then(|c| self.rows().iter().position(|r| r.as_ref() == Some(c)))
+            .unwrap_or(0);
+    }
+
+    /// What can be picked now: "any" (`None`) while nothing is typed, then the units that have
+    /// what is typed in their name. A name typed that the journal does not list is offered as it
+    /// is, as it may be one that has not written in the time looked at.
+    pub fn rows(&self) -> Vec<Option<String>> {
+        let needle = self.typed.to_lowercase();
+        let mut rows: Vec<Option<String>> = vec![];
+        if needle.is_empty() {
+            rows.push(None);
+        }
+        rows.extend(
+            self.units
+                .iter()
+                .flatten()
+                .filter(|u| u.to_lowercase().contains(&needle))
+                .cloned()
+                .map(Some),
+        );
+        if rows.is_empty() && unit_name(&self.typed) {
+            rows.push(Some(self.typed.clone()));
+        }
+        rows
+    }
+
+    pub fn handle_key(&mut self, code: KeyCode) -> Picked {
+        let last = self.rows().len().saturating_sub(1);
+        match code {
+            KeyCode::Esc => return Picked::Cancelled,
+            KeyCode::Enter => {
+                return match self.rows().into_iter().nth(self.at) {
+                    Some(row) => Picked::Chosen(row),
+                    None => Picked::Open,
+                };
+            }
+            KeyCode::Down => self.at = (self.at + 1).min(last),
+            KeyCode::Up => self.at = self.at.saturating_sub(1),
+            KeyCode::PageDown => self.at = (self.at + PAGE).min(last),
+            KeyCode::PageUp => self.at = self.at.saturating_sub(PAGE),
+            KeyCode::Home => self.at = 0,
+            KeyCode::End => self.at = last,
+            KeyCode::Backspace => {
+                self.typed.pop();
+                self.at = 0;
+            }
+            KeyCode::Char(c) if self.typed.len() < 128 && unit_name(&c.to_string()) => {
+                self.typed.push(c);
+                self.at = 0;
+            }
+            _ => {}
+        }
+        Picked::Open
+    }
+
+    pub fn draw(&self, frame: &mut Frame, area: Rect) {
+        let width = WIDTH.min(area.width);
+        let height = HEIGHT.min(area.height);
+        let rect = Rect {
+            x: area.x + (area.width - width) / 2,
+            y: area.y + (area.height - height) / 2,
+            width,
+            height,
+        };
+        let block = Block::bordered()
+            .title(format!(" {} ", t!("unit_title")))
+            .border_style(Style::new().fg(palette::accent()));
+        frame.render_widget(Clear, rect);
+        frame.render_widget(Paragraph::new(self.lines(height)).block(block), rect);
+    }
+
+    fn lines(&self, height: u16) -> Vec<Line<'static>> {
+        let muted = |text: String| Line::styled(text, Style::new().fg(palette::muted()));
+        let mut lines = vec![
+            Line::styled(
+                format!("  > {}_", self.typed),
+                Style::new()
+                    .fg(palette::accent())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Line::raw(""),
+        ];
+        let room = usize::from(height).saturating_sub(6).max(1);
+        if self.units.is_none() {
+            lines.push(muted(format!("  {}", t!("loading"))));
+        } else {
+            let rows = self.rows();
+            let first = (self.at + 1).saturating_sub(room);
+            for (n, row) in rows.iter().enumerate().skip(first).take(room) {
+                let name = row.clone().unwrap_or_else(|| t!("unit_any").into_owned());
+                let style = if n == self.at {
+                    Style::new().fg(palette::text()).bg(palette::surface())
+                } else {
+                    Style::new().fg(palette::text())
+                };
+                lines.push(Line::styled(format!("  {name}"), style));
+            }
+            if rows.is_empty() {
+                lines.push(muted(format!("  {}", t!("unit_none"))));
+            }
+        }
+        lines.push(Line::raw(""));
+        lines.push(muted(format!(" {}", t!("unit_hint"))));
+        lines
+    }
+}
+
+#[cfg(test)]
+mod tests;

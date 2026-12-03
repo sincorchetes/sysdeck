@@ -113,7 +113,13 @@ fn the_detail_shows_every_field_of_the_entry() {
 fn a_box_is_drawn_over_the_list() {
     let mut panel = loaded(run(1, 3), true);
     press(&mut panel, KeyCode::Char('u'));
-    assert!(screen(&mut panel, 120, 20).contains("The name of a unit"));
+    panel.apply(Box::new(crate::job::Message::Units(vec![
+        "sshd.service".into(),
+    ])));
+    let text = screen(&mut panel, 120, 24);
+    for wanted in ["any unit", "sshd.service", "Esc closes"] {
+        assert!(text.contains(wanted), "{wanted}\n{text}");
+    }
 }
 
 #[test]

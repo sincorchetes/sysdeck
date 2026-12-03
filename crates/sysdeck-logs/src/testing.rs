@@ -56,6 +56,7 @@ pub struct Fake {
     pub newest: Mutex<Result<Page, Trouble>>,
     pub older: Mutex<Result<Page, Trouble>>,
     pub tail: Mutex<Vec<Entry>>,
+    pub units: Mutex<Vec<String>>,
     pub calls: Mutex<Vec<String>>,
 }
 
@@ -65,6 +66,7 @@ impl Fake {
             newest: Mutex::new(newest),
             older: Mutex::new(Ok(page(vec![], true))),
             tail: Mutex::new(vec![]),
+            units: Mutex::new(vec![]),
             calls: Mutex::new(vec![]),
         }
     }
@@ -83,6 +85,11 @@ impl Source for Fake {
     fn older(&self, _: &Filter, before: &Position, _: u64) -> Result<Page, Trouble> {
         self.note(format!("older {}", before.cursor));
         self.older.lock().unwrap().clone()
+    }
+
+    fn units(&self, _: &Filter, _: u64) -> Result<Vec<String>, Trouble> {
+        self.note("units".into());
+        Ok(self.units.lock().unwrap().clone())
     }
 
     fn after(&self, _: &Filter, after: &Position) -> Result<Vec<Entry>, Trouble> {
