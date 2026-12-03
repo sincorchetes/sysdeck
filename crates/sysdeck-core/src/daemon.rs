@@ -67,6 +67,20 @@ trait Priority {
 )]
 trait Power {
     fn apply_profile(&self, profile: &str, interactive: bool) -> zbus::Result<()>;
+    fn set_saving(&self, saving: &str, on: bool, interactive: bool) -> zbus::Result<()>;
+}
+
+/// Asks the power service to switch a saving on or off (USB autosuspend, SATA link power).
+pub async fn set_power_saving(
+    conn: &Connection,
+    saving: crate::power_saving::Saving,
+    on: bool,
+    interactive: bool,
+) -> zbus::Result<()> {
+    PowerProxy::new(conn)
+        .await?
+        .set_saving(saving.key(), on, interactive)
+        .await
 }
 
 /// Asks the power service to apply `profile` to the CPU and the platform. `interactive`

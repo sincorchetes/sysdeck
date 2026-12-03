@@ -17,6 +17,7 @@ use crate::{
     },
     panel::{PowerPanel, Row},
     power::Failure,
+    savings,
 };
 
 pub fn draw(panel: &mut PowerPanel, frame: &mut Frame, area: Rect) {
@@ -69,6 +70,19 @@ fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
                     cursor.as_ref() == Some(&row),
                 ));
             }
+        }
+    }
+    if let Some(system) = snapshot.system.as_ref().filter(|s| !s.savings.is_empty()) {
+        lines.push(Line::raw(""));
+        lines.push(heading(&t!("savings_title")));
+        for (saving, state) in &system.savings {
+            let row = Row::Saving(*saving);
+            place(&lines, row.clone());
+            lines.push(savings::line(
+                *saving,
+                *state,
+                cursor.as_ref() == Some(&row),
+            ));
         }
     }
     panel.hits = hits;

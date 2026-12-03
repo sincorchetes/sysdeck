@@ -190,3 +190,60 @@ fn a_file_that_is_not_there_is_never_created() {
     );
     assert!(!tree.0.join("devices/system/cpu/cpu9").exists());
 }
+
+#[test]
+fn a_saving_writes_the_value_of_its_state_to_every_file_and_only_those() {
+    let tree = Tree::amd();
+    tree.put("bus/usb/devices/1-1/power/control", "on\n");
+    tree.put("bus/usb/devices/1-2/power/control", "on\n");
+    let kernel = Kernel::at(tree.0.clone());
+    assert_eq!(kernel.set_saving(Saving::UsbAutosuspend, true), Ok(2));
+    assert_eq!(tree.read("bus/usb/devices/1-1/power/control"), "auto");
+    assert_eq!(tree.read("bus/usb/devices/1-2/power/control"), "auto");
+    assert_eq!(kernel.set_saving(Saving::UsbAutosuspend, false), Ok(2));
+    assert_eq!(tree.read("bus/usb/devices/1-1/power/control"), "on");
+    assert_eq!(
+        tree.read("devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        "powersave"
+    );
+}
+
+#[test]
+fn a_machine_without_the_files_of_a_saving_refuses_it_and_creates_nothing() {
+    let tree = Tree::amd();
+    let kernel = Kernel::at(tree.0.clone());
+    assert_eq!(
+        kernel.set_saving(Saving::SataLinkPower, true),
+        Err(ApplyError::Refused(Refusal::NothingToSet))
+    );
+    assert!(!tree.0.join("class/scsi_host").exists());
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_told_and_the_others_are_still_written() {
+    let tree = Tree::amd();
+    tree.put(
+        "class/scsi_host/host0/link_power_management_policy",
+        "max_performance\n",
+    );
+    tree.put(
+        "class/scsi_host/host1/link_power_management_policy",
+        "max_performance\n",
+    );
+    let locked = tree
+        .0
+        .join("class/scsi_host/host0/link_power_management_policy");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o444)).unwrap();
+    let kernel = Kernel::at(tree.0.clone());
+    let result = kernel.set_saving(Saving::SataLinkPower, true);
+    if let Err(ApplyError::Failed(text)) = &result {
+        assert!(text.contains("1 not written (1 written)"), "{text}");
+        assert_eq!(
+            tree.read("class/scsi_host/host1/link_power_management_policy"),
+            "med_power_with_dipm"
+        );
+    } else {
+        // Running as root, where permission bits do not stop a write.
+        assert_eq!(result, Ok(2));
+    }
+}

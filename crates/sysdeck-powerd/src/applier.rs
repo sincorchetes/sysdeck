@@ -7,9 +7,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sysdeck_core::power_profile::{
-    Profile, Refusal, Setting, plan,
-    sysfs::{Target, available, supply, targets},
+use sysdeck_core::{
+    power_profile::{
+        Profile, Refusal, Setting, plan,
+        sysfs::{Target, available, supply, targets},
+    },
+    power_saving::{self, Saving},
 };
 
 /// Most failures told by name; the rest are only counted.
@@ -26,6 +29,9 @@ pub enum ApplyError {
 pub trait Applier {
     /// Applies `profile`; how many files were written is the answer.
     fn apply(&self, profile: Profile) -> Result<usize, ApplyError>;
+
+    /// Switches a saving on or off; how many files were written is the answer.
+    fn set_saving(&self, saving: Saving, on: bool) -> Result<usize, ApplyError>;
 }
 
 /// The kernel, through `/sys` (or a tree laid out like it).
@@ -59,16 +65,36 @@ impl Applier for Kernel {
                 }
             }
         }
-        if failed.is_empty() {
-            return Ok(done);
-        }
-        let count = failed.len();
-        failed.truncate(MAX_TOLD);
-        Err(ApplyError::Failed(format!(
-            "{count} not written ({done} written): {}",
-            failed.join("; ")
-        )))
+        outcome(done, failed)
     }
+
+    fn set_saving(&self, saving: Saving, on: bool) -> Result<usize, ApplyError> {
+        let files = power_saving::files(&self.root, saving);
+        if files.is_empty() {
+            return Err(ApplyError::Refused(Refusal::NothingToSet));
+        }
+        let (mut done, mut failed) = (0, vec![]);
+        for file in &files {
+            match put(file, saving.value(on)) {
+                Ok(()) => done += 1,
+                Err(e) => failed.push(format!("{}: {e}", file.display())),
+            }
+        }
+        outcome(done, failed)
+    }
+}
+
+/// What a round of writes came to: the count, or what failed (the first few by name).
+fn outcome(done: usize, mut failed: Vec<String>) -> Result<usize, ApplyError> {
+    if failed.is_empty() {
+        return Ok(done);
+    }
+    let count = failed.len();
+    failed.truncate(MAX_TOLD);
+    Err(ApplyError::Failed(format!(
+        "{count} not written ({done} written): {}",
+        failed.join("; ")
+    )))
 }
 
 /// What a file is given: boost is `1` or `0`, the other way round for `no_turbo`.

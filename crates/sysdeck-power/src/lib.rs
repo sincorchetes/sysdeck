@@ -14,6 +14,7 @@ mod model;
 mod panel;
 mod parse;
 mod power;
+mod savings;
 mod scheduler;
 
 rust_i18n::i18n!("locales", fallback = "en-US");

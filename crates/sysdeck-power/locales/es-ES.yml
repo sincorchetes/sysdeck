@@ -73,3 +73,11 @@ scheduler_unit: "lo ejecuta %{unit}"
 scheduler_declarative: "La máquina se configura de forma declarativa: lo que dura se elige en su configuración (en NixOS, services.scx). Aquí un cambio dura hasta el próximo arranque o reconstrucción."
 scheduler_keys: "R: reiniciar · X: parar"
 scheduler_no_unit: No lo ejecuta una unidad de systemd que sysdeck encuentre, así que no se reinicia ni se para desde aquí
+savings_title: Ahorros del portátil
+saving_usb: Autosuspensión USB
+what_saving_usb: "Los dispositivos USB duermen cuando no se usan (teclados y ratones siguen despiertos; una webcam también duerme)"
+saving_sata: Energía del enlace SATA
+what_saving_sata: "El enlace de los discos pasa a un estado de bajo consumo cuando no se usa"
+saving_on: "activado"
+saving_off: "desactivado"
+saving_mixed: "algunos activados"

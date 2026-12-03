@@ -2,7 +2,11 @@
 
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
-use sysdeck_core::{power_profile::Profile, wire::ACTION_POWER_APPLY};
+use sysdeck_core::{
+    power_profile::Profile,
+    power_saving::Saving,
+    wire::{ACTION_POWER_APPLY, ACTION_POWER_SAVING},
+};
 use zbus::{Connection, fdo, interface, message::Header};
 
 use crate::applier::{Applier, ApplyError};
@@ -45,9 +49,46 @@ where
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
         result
     }
+
+    /// Switches the saving called `saving` on or off if it is one of ours and polkit lets the
+    /// caller. Every request is written to the journal with who asked.
+    async fn set_saving(
+        &self,
+        saving: String,
+        on: bool,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        let result = self.attempt_saving(&saving, on, interactive, &header).await;
+        let what = format!(
+            "power saving {} {}",
+            crate::service::printable(&saving),
+            if on { "on" } else { "off" }
+        );
+        note_request(&self.journal, connection, &header, &what, 0, &result).await;
+        result
+    }
 }
 
 impl<P: Applier, A: Authorizer, J> PowerService<P, A, J> {
+    /// As `attempt`: the name must be one of ours before polkit is asked.
+    async fn attempt_saving(
+        &self,
+        saving: &str,
+        on: bool,
+        interactive: bool,
+        header: &Header<'_>,
+    ) -> fdo::Result<()> {
+        let saving = Saving::from_key(saving)
+            .ok_or_else(|| fdo::Error::InvalidArgs("not a power saving of sysdeck".into()))?;
+        require(&self.authorizer, header, ACTION_POWER_SAVING, interactive).await?;
+        self.applier
+            .set_saving(saving, on)
+            .map(|_| ())
+            .map_err(to_dbus_error)
+    }
+
     /// The checks, in the order that asks for a password last: the profile must be one of
     /// ours, and polkit must agree.
     async fn attempt(

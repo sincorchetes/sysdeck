@@ -66,6 +66,7 @@ pub const ACTION_PROCESSES_SIGNAL: &str = "org.sysdeck.processes.signal";
 /// Polkit action that guards `Priority1.SetNice`. It always asks for the password.
 pub const ACTION_PROCESSES_SET_PRIORITY: &str = "org.sysdeck.processes.set-priority";
 pub const ACTION_POWER_APPLY: &str = "org.sysdeck.power.apply";
+pub const ACTION_POWER_SAVING: &str = "org.sysdeck.power.saving";
 pub const ACTION_FANS_CONTROL: &str = "org.sysdeck.fans.control";
 pub const ACTION_GPU_POWER_CAP: &str = "org.sysdeck.gpu.power-cap";
 

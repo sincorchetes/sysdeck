@@ -94,6 +94,25 @@ let
     done
   '';
 
+  # The files of the savings (the same places as `sysdeck_core::power_saving::files`): the
+  # `power/control` of USB devices (not of their interfaces) and the SATA link power policy of
+  # each host. The service decides which of them it writes (it leaves keyboards and mice
+  # alone); the rule only makes those files writable for its group.
+  savingPermissions = pkgs.writeShellScript "sysdeck-saving-permissions" ''
+    for device in /sys/bus/usb/devices/*; do
+      case "$device" in *:*) continue ;; esac
+      file="$device/power/control"
+      [ -e "$file" ] || continue
+      ${pkgs.coreutils}/bin/chgrp ${powerUser} "$file"
+      ${pkgs.coreutils}/bin/chmod g+w "$file"
+    done
+    for file in /sys/class/scsi_host/host*/link_power_management_policy; do
+      [ -e "$file" ] || continue
+      ${pkgs.coreutils}/bin/chgrp ${powerUser} "$file"
+      ${pkgs.coreutils}/bin/chmod g+w "$file"
+    done
+  '';
+
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
@@ -339,6 +358,8 @@ in
       services.udev.extraRules = ''
         ACTION=="add|change", SUBSYSTEM=="cpu", RUN+="${powerPermissions}"
         ACTION=="add|change", SUBSYSTEM=="platform-profile", RUN+="${powerPermissions}"
+        ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="${savingPermissions}"
+        ACTION=="add|change", SUBSYSTEM=="scsi_host", RUN+="${savingPermissions}"
       '';
 
       services.dbus.packages = [
@@ -369,6 +390,10 @@ in
             "-/sys/devices/system/cpu"
             "-/sys/class/platform-profile"
             "-/sys/firmware/acpi"
+            # The USB devices and SATA hosts of the savings: `/sys/bus/usb/devices` and
+            # `/sys/class/scsi_host` are links into here. Only the files the udev rule gave
+            # to the group can be written, whatever is open.
+            "-/sys/devices"
           ];
           RestrictAddressFamilies = [ "AF_UNIX" ];
         };

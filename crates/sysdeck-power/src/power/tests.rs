@@ -245,6 +245,46 @@ async fn without_sysdeck_powerd_the_user_is_told_how_to_turn_it_on() {
     );
 }
 
+#[tokio::test]
+async fn the_savings_are_read_on_a_laptop_and_left_out_of_a_desktop() {
+    let fake = Fake::start(Machine::default()).await;
+    let root = sys_tree();
+    let put = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    put("bus/usb/devices/1-1/power/control", "auto\n");
+    let savings = |snapshot: crate::model::Snapshot| snapshot.system.unwrap().savings;
+    let desktop = reading(fake.client().await, root.clone())
+        .snapshot()
+        .await
+        .unwrap();
+    assert!(savings(desktop).is_empty());
+    put("class/power_supply/BAT0/type", "Battery\n");
+    let laptop = reading(fake.client().await, root.clone())
+        .snapshot()
+        .await
+        .unwrap();
+    assert_eq!(
+        savings(laptop),
+        [(
+            crate::model::Saving::UsbAutosuspend,
+            crate::model::SavingState::On
+        )]
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn switching_a_saving_is_followed_by_a_reading() {
+    let command = Command::SetSaving {
+        saving: crate::model::Saving::SataLinkPower,
+        on: true,
+    };
+    assert!(command.rereads());
+}
+
 #[test]
 fn applying_a_system_profile_or_asking_to_read_again_is_followed_by_a_reading() {
     assert!(Command::ApplySystem(SystemProfile::Balanced).rereads());

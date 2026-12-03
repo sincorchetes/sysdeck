@@ -87,6 +87,13 @@ With `services.sysdeckd.power.enable`:
   the governor and the energy preference of each processor, boost (`cpufreq/boost` or
   `intel_pstate/no_turbo`) and the platform profile. The list is the one of
   `sysdeck_core::power_profile::sysfs`, and the service writes exactly those.
+- The same kind of rules for the **savings** (`SUBSYSTEM=="usb"` with `DEVTYPE=="usb_device"`,
+  and `"scsi_host"`): the `power/control` of each USB device (not of its interfaces) and the
+  `link_power_management_policy` of each SATA host. The list is
+  `sysdeck_core::power_saving::files`; the service leaves keyboards and mice alone, so a
+  device of the human interface class is never written even though the rule is as wide as
+  the USB devices. `ReadWritePaths` gains `-/sys/devices` for them (the bus and class
+  folders are links into it); only files the rule gave to the group can be written.
 - The D-Bus policy and activation file for `org.sysdeck.Power1`.
 - `sysdeck-powerd.service` (`Type=dbus`, no `[Install]`), run as `sysdeck-power` with
   **no capability at all** (`CapabilityBoundingSet=` empty), no network, and the same
@@ -95,6 +102,7 @@ With `services.sysdeckd.power.enable`:
 - The polkit action `org.sysdeck.power.apply`, `auth_admin_keep` (the authorization is kept
   for a few minutes; it can be undone by applying another profile). Every request,
   refused ones too, is written to the journal: `journalctl -u sysdeck-powerd`.
+- The polkit action `org.sysdeck.power.saving`, the same way, for the savings.
 
 The service takes **no path and no value** from its caller, only the name of a profile
 (`full-performance`, `performance`, `balanced`, `power-save`). What each one writes is

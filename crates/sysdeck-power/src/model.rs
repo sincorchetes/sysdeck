@@ -3,6 +3,7 @@
 
 /// Most profiles, holds and batteries taken from the bus.
 pub use sysdeck_core::power_profile::{Machine, Profile as SystemProfile, Refusal};
+pub use sysdeck_core::power_saving::{Saving, State as SavingState};
 
 pub const MAX_PROFILES: usize = 8;
 pub const MAX_HOLDS: usize = 32;
@@ -58,6 +59,8 @@ pub struct System {
     pub active: Option<SystemProfile>,
     /// Each profile, with why it is not taken here when it is not.
     pub profiles: Vec<(SystemProfile, Option<Refusal>)>,
+    /// The savings this machine has, each with whether it is on. Only a laptop has them.
+    pub savings: Vec<(Saving, SavingState)>,
 }
 
 /// Where the power comes from.
