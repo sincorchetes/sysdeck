@@ -34,6 +34,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_sensors::panel(),
         #[cfg(feature = "services")]
         sysdeck_services::panel(),
+        #[cfg(feature = "logs")]
+        sysdeck_logs::panel(),
         #[cfg(feature = "system")]
         sysdeck_system::panel(),
         #[cfg(feature = "sysinfo")]
@@ -103,6 +105,7 @@ mod tests {
         feature = "display",
         feature = "sensors",
         feature = "services",
+        feature = "logs",
         feature = "system",
         feature = "sysinfo",
         feature = "files",
@@ -128,6 +131,7 @@ mod tests {
                 "Display",
                 "Sensors",
                 "Services",
+                "Logs",
                 "System",
                 "Sysinfo",
                 "Files",
@@ -151,6 +155,7 @@ mod tests {
         feature = "display",
         feature = "sensors",
         feature = "services",
+        feature = "logs",
         feature = "system",
         feature = "sysinfo",
         feature = "files",

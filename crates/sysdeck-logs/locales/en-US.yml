@@ -1,0 +1,47 @@
+_version: 1
+title: Logs
+help: " j/k: move · Enter: detail · p: priority · u: unit · b: boot · s: since · /: search · f: follow · h: back"
+keys_logs: Logs
+key_move: Move through the entries (going up from the first asks for older ones)
+key_ends: The oldest or the newest shown
+key_detail: Every field of the entry under the cursor
+key_priority: Show only that priority or worse (all, error, warning, notice, info)
+key_unit: Show the entries of one unit (- for all)
+key_boot: This boot or all of them
+key_since: "How far back: an hour, a day, a week or all"
+key_search: Search the messages (- clears it)
+key_follow: Follow what is written now
+key_refresh: Read the journal again
+loading: Reading the journal...
+loading_older: Reading older entries...
+nothing: Nothing in the journal matches this filter.
+busy: Something is still being done
+level_all: all
+level_error: error and worse
+level_warning: warning and worse
+level_notice: notice and worse
+level_info: info and worse
+window_hour: "1 hour"
+window_day: "24 hours"
+window_week: "7 days"
+window_forever: all of it
+filter_priority: "Priority: %{level}"
+filter_unit: "Unit: %{unit}"
+filter_since: "Since: %{window}"
+filter_text: "Search: %{text}"
+any: any
+boot_current: this boot
+boot_all: all boots
+utc: times in UTC
+following: following
+position: "%{at} of %{all}  ·  PgUp or Home at the top asks for older entries"
+start_reached: "This is the oldest entry the journal has for this filter."
+search_stopped: "The search looked at as much as it can and stopped at %{time}: ask again from there with a narrower filter."
+unit_title: Unit
+unit_question: "The name of a unit, like sshd.service (- shows all)"
+search_title: Search
+search_question: "Text a message must contain (- clears it)"
+detail_hint: "j/k scroll · Esc closes"
+unreadable: "There is no journal that this user may read."
+unreadable_why: "The journal belongs to the group systemd-journal, and systemd also lets adm and wheel read it. A user outside those groups reads only their own journal, and there is none yet. On NixOS that is users.users.<name>.extraGroups."
+failed: "The journal could not be read: %{error}"
