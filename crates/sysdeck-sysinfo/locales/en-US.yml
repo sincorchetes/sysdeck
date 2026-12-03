@@ -41,3 +41,4 @@ releases_none: "Not asked yet: c asks kernel.org (one request, only when you pre
 releases_source: "From https://www.kernel.org/releases.json, asked when you press c."
 eol: end of life
 yours: yours
+packages: Packages

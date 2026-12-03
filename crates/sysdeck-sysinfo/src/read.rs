@@ -11,7 +11,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::model::{Cpu, Info, Os, Status, Vulnerability, clean};
+use crate::{
+    model::{Cpu, Info, Os, Status, Vulnerability, clean},
+    packages,
+};
 
 const MAX_OS_RELEASE: u64 = 8 * 1024;
 const MAX_CPUINFO: u64 = 64 * 1024;
@@ -145,7 +148,7 @@ fn vulnerabilities(root: &Path) -> Vec<Vulnerability> {
 }
 
 /// Everything, read now, from the files under `root` (`/` on a machine).
-pub fn read(root: &Path) -> Info {
+pub fn read(root: &Path, home: Option<&Path>) -> Info {
     Info {
         os: os(root),
         kernel: text(&under(root, "proc/sys/kernel/osrelease"), MAX_FILE)
@@ -161,6 +164,7 @@ pub fn read(root: &Path) -> Info {
         ),
         mitigations_arg: mitigations_arg(root),
         vulnerabilities: vulnerabilities(root),
+        packages: packages::count(root, home),
     }
 }
 
