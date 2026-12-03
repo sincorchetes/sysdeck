@@ -10,7 +10,6 @@ key_update: "Update what is marked (or the one under the cursor): it shows what 
 key_refresh: Have the package manager read its repositories again (may ask for a password)
 key_security: Show only the security updates, or all
 key_cancel: Stop what is being done
-key_cancel_short: "c: stop"
 loading: Looking for updates...
 unavailable: PackageKit is not available on this machine.
 unavailable_why: "Updates come from PackageKit, the package manager's own service. Install it and start it, then press r to look again."
@@ -25,8 +24,9 @@ header_marked: "%{count} marked"
 header_security: security only
 header_backend: "via %{backend}"
 position: "%{at} of %{all}"
-starting: Starting...
 planning: Working out what would change...
+activity_update: "Updating %{count} packages"
+activity_refresh: Refreshing the package lists
 urgency_critical: critical
 urgency_security: security
 urgency_important: important
@@ -45,18 +45,6 @@ confirm_removing: "Removes: %{names}"
 confirm_more: " and %{count} more"
 confirm_nothing: PackageKit says nothing would change.
 confirm_hint: "y: update · any other key cancels"
-status_waiting: Waiting
-status_querying: Looking
-status_refreshing: Refreshing the lists
-status_downloading: Downloading
-status_installing: Installing
-status_removing: Removing
-status_updating: Updating
-status_checking: Checking
-status_committing: Finishing
-status_authorization: Waiting for the password
-status_finished: Done
-status_working: Working
 done: Updated.
 done_app: Updated. Some applications must be restarted.
 done_session: Updated. Log out and in again to use it.

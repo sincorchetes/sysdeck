@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use sysdeck_packagekit::{Collected, Daemon, Error, Exit, Options, Package, PackageId, Progress};
+use sysdeck_packagekit::{Collected, Daemon, Error, Event, Exit, Options, Package, PackageId};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::{Notify, mpsc};
 
@@ -60,7 +60,7 @@ pub enum Message {
         ids: Vec<PackageId>,
         result: Result<Vec<Package>, Error>,
     },
-    Progress(Progress),
+    Event(Event),
     Done {
         work: Work,
         result: Result<Finished, Error>,
@@ -110,7 +110,7 @@ async fn read(source: &Arc<dyn Source>, out: &Outbox) -> bool {
     !there || out.send(Message::Updates(source.updates().await)).await
 }
 
-/// Makes a change from a key press (so polkit may ask), telling the progress and listening for a
+/// Makes a change from a key press (so polkit may ask), telling what happens and listening for a
 /// cancel, and then reads the updates again.
 async fn change(
     source: &Arc<dyn Source>,
@@ -120,10 +120,10 @@ async fn change(
     out: &Outbox,
 ) -> bool {
     let cancel = Arc::new(Notify::new());
-    let (progress, mut told) = mpsc::unbounded_channel();
+    let (events, mut told) = mpsc::unbounded_channel();
     let options = Options {
         interactive: true,
-        progress: Some(progress),
+        events: Some(events),
         cancel: Some(Arc::clone(&cancel)),
     };
     let mut doing = match work {
@@ -133,8 +133,8 @@ async fn change(
     let result = loop {
         tokio::select! {
             done = &mut doing => break done,
-            Some(progress) = told.recv() => {
-                if !out.send(Message::Progress(progress)).await {
+            Some(event) = told.recv() => {
+                if !out.send(Message::Event(event)).await {
                     return false;
                 }
             }
@@ -147,8 +147,8 @@ async fn change(
     };
     drop(doing);
     // What was told before it ended, which the select may not have got to.
-    while let Ok(progress) = told.try_recv() {
-        if !out.send(Message::Progress(progress)).await {
+    while let Ok(event) = told.try_recv() {
+        if !out.send(Message::Event(event)).await {
             return false;
         }
     }
