@@ -64,6 +64,7 @@ impl PanelView for PackagesPanel {
                 vec![
                     Shortcut::new("Space", t!("key_toggle")),
                     Shortcut::new("n", t!("key_add_repo")),
+                    Shortcut::new("e", t!("key_edit_repo")),
                     Shortcut::new("x", t!("key_remove_repo")),
                     Shortcut::new("r", t!("key_reload")),
                     Shortcut::new("Esc", t!("key_close")),
@@ -87,6 +88,7 @@ impl PanelView for PackagesPanel {
     fn captures_text(&self) -> bool {
         self.typing.is_some()
             || self.adding.is_some()
+            || self.editing.is_some()
             || ((self.open.is_some() || self.repos.is_some()) && self.activity.is_none())
             || matches!(self.stage, Stage::Confirming(..))
             || self.activity.as_ref().is_some_and(Activity::is_finished)
@@ -104,6 +106,8 @@ impl PanelView for PackagesPanel {
             self.notice = None;
             if self.typing.is_some() {
                 self.type_in_search(code);
+            } else if self.editing.is_some() {
+                self.type_in_edit(code);
             } else if self.adding.is_some() {
                 self.type_in_add(code);
             } else if self.repos.is_some() {
@@ -148,6 +152,7 @@ impl PanelView for PackagesPanel {
             Message::About { id, result } => self.take_about(&id, result),
             Message::Repos(result) => self.take_repos(result),
             Message::Key(result) => self.take_key(result),
+            Message::Fields { id, result } => self.take_fields(&id, result),
             Message::Plan { act, result } => self.take_plan(&act, result),
             Message::Event(event) => {
                 if let Some(activity) = &mut self.activity {

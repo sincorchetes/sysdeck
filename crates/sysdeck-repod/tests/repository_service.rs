@@ -10,7 +10,8 @@ use std::{
 use sysdeck_audit::Journal;
 use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
 use sysdeck_core::{
-    daemon::{NewRepository, add_repository, remove_repository},
+    daemon::{NewRepository, add_repository, edit_repository, remove_repository},
+    repository::edit::Changes,
     wire::{ACTION_REPOSITORIES, REPOSITORIES_NAME, REPOSITORIES_PATH},
 };
 use sysdeck_repod::{files::Disk, service::RepositoryService};
@@ -157,4 +158,47 @@ async fn a_declarative_system_takes_none() {
     let rig = Rig::start("nixos", "nixos", authorizer).await;
     let added = add_repository(&rig.client, &acme("https://e.org/r"), true).await;
     assert!(added.is_err() && asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_repository_that_is_there_is_edited_only_with_a_yes() {
+    let changes = Changes {
+        baseurl: Some("https://new.example/".into()),
+        ..Changes::default()
+    };
+    let old = "[epel]\nname=EPEL\nmetalink=https://m/\ngpgcheck=1\n";
+    for (answer, edited) in [(Ok(()), true), (Err(AuthError::NotAuthorized), false)] {
+        let rig = Rig::start(&format!("edit-{edited}"), "fedora", Scripted::new(answer)).await;
+        let file = rig.root.join("etc/yum.repos.d/epel.repo");
+        fs::write(&file, old).unwrap();
+        let result = edit_repository(&rig.client, "epel", &changes, true).await;
+        assert_eq!(result.is_ok(), edited);
+        let text = fs::read_to_string(&file).unwrap();
+        assert_eq!(text != old, edited, "{text}");
+        assert!(rig.last_line().contains("edit repository epel"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_edit_that_cannot_be_written_asks_nobody() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start("edit-bad", "fedora", authorizer).await;
+    fs::write(rig.root.join("etc/yum.repos.d/a.repo"), "[a]\n").unwrap();
+    let address = |url: &str| Changes {
+        baseurl: Some(url.into()),
+        ..Changes::default()
+    };
+    for (id, changes) in [
+        ("a", address("http://plain/")),
+        ("a", Changes::default()),
+        ("none", address("https://e.org/")),
+    ] {
+        assert!(
+            edit_repository(&rig.client, id, &changes, true)
+                .await
+                .is_err()
+        );
+    }
+    assert!(asked.lock().unwrap().is_empty());
 }

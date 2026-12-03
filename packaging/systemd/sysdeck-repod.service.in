@@ -7,6 +7,16 @@ BusName=org.sysdeck.Repositories1
 ExecStart=@LIBEXECDIR@/sysdeck-repod
 Restart=on-failure
 User=sysdeck-repo
+# The group of the service on the repository files, also on those an update brought since.
+ExecStartPre=+/usr/bin/systemd-tmpfiles --create sysdeck.conf
+# Copies of what a file said before it was changed.
+StateDirectory=sysdeck-repo
+StateDirectoryMode=0700
+
+# Of /etc it sees only the repositories, the keys and what says the distribution.
+TemporaryFileSystem=/etc:ro
+BindPaths=-/etc/yum.repos.d -/etc/pki/rpm-gpg -/etc/apt/sources.list.d -/etc/apt/keyrings
+BindReadOnlyPaths=-/etc/os-release -/etc/ld.so.cache
 
 # No capability, no network. The folders of repositories and keys are group-writable with the
 # sticky bit (tmpfiles.conf), and are the only places the sandbox leaves writable.

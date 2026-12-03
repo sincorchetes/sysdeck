@@ -19,11 +19,13 @@ use crate::{
 
 mod add;
 mod change;
+mod edit;
 mod open;
 mod repos;
 mod view;
 
 pub use add::AddRepo;
+pub use edit::EditRepo;
 pub use open::Open;
 pub use repos::Repos;
 
@@ -53,6 +55,8 @@ pub enum Stage {
     Working,
     /// The key of a repository to add is being fetched.
     Fetching(NewRepository),
+    /// What a repository says is being read, to edit it.
+    Reading(String),
 }
 
 pub struct PackagesPanel {
@@ -70,6 +74,8 @@ pub struct PackagesPanel {
     pub(crate) repos: Option<Repos>,
     /// The form of a repository to add.
     pub(crate) adding: Option<AddRepo>,
+    /// The form of a repository being edited.
+    pub(crate) editing: Option<EditRepo>,
     pub(crate) stage: Stage,
     /// What is being done, or was just done, until the user closes it.
     pub(crate) activity: Option<Activity>,
@@ -105,6 +111,7 @@ impl PackagesPanel {
             open: None,
             repos: None,
             adding: None,
+            editing: None,
             stage: Stage::Idle,
             activity: None,
             notice: None,

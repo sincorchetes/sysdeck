@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -78,11 +78,18 @@ udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
 # The bus reads the new policy and activation files.
 systemctl reload dbus.service >/dev/null 2>&1 || :
 
+# A package that brings or replaces a repository file gives it the group again.
+%transfiletriggerin -- /etc/yum.repos.d
+systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
+
 %postun
 # Removed for good: the folders of repositories go back to what they were.
 if [ $1 -eq 0 ]; then
     for d in /etc/yum.repos.d /etc/pki/rpm-gpg; do
         [ -d $d ] && chgrp root $d && chmod 0755 $d || :
+    done
+    for f in /etc/yum.repos.d/*.repo; do
+        [ -f $f ] && chgrp root $f && chmod 0644 $f || :
     done
 fi
 %udev_rules_update
@@ -103,6 +110,9 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-4
+- Repositories that are there can be edited.
+
 * Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-3
 - A changed repository is shown at once; boxes wear the colors of the profile.
 
