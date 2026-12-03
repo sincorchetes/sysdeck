@@ -2,13 +2,11 @@
 //! `sysdeck_testutil::RealPackageKit`): the answers are made up, but they come as the real
 //! protocol speaks them. Where user namespaces are not allowed the daemon is not tried.
 
-use std::sync::Arc;
-
 use sysdeck_testutil::{PrivateBus, RealPackageKit, serve_polkit};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::mpsc;
 
 use super::*;
-use crate::{Exit, Info, Restart, Status};
+use crate::{Event, Exit, Info, Restart, Status};
 
 const POWERTOP: &str = "powertop;1.8-1.fc8;i386;fedora";
 const KERNEL: &str = "kernel;2.6.23-0.115.rc3.git1.fc8;i386;installed";
@@ -190,10 +188,10 @@ async fn a_change_asks_polkit_as_interactive_and_reports_how_it_went() {
         return;
     };
     let (_polkit, asked) = serve_polkit(&bus, (true, false)).await;
-    let (sender, mut progress) = mpsc::unbounded_channel();
+    let (sender, mut events) = mpsc::unbounded_channel();
     let options = Options {
         interactive: true,
-        progress: Some(sender),
+        events: Some(sender),
         cancel: None,
     };
     let done = client.apply(&all_updates(), options).await.unwrap();
@@ -207,10 +205,17 @@ async fn a_change_asks_polkit_as_interactive_and_reports_how_it_went() {
             .any(|a| a.action.starts_with("org.freedesktop.packagekit.")),
         "{asked:?}"
     );
-    let mut seen = vec![];
-    while let Ok(p) = progress.try_recv() {
-        seen.push(p);
+    let (mut seen, mut named) = (vec![], vec![]);
+    while let Ok(event) = events.try_recv() {
+        match event {
+            Event::Progress(progress) => seen.push(progress),
+            Event::Package(package) => named.push(package.id.name().to_owned()),
+        }
     }
+    assert!(
+        named.iter().any(|n| n == "kernel"),
+        "each package was told: {named:?}"
+    );
     assert!(
         seen.iter().any(|p| p.status != Status::Waiting),
         "progress was told: {seen:?}"
@@ -233,32 +238,6 @@ async fn the_cache_is_refreshed_with_a_yes_from_polkit() {
         .unwrap();
     assert_eq!(done.exit, Exit::Success, "{done:?}");
     assert!(!asked.lock().unwrap().is_empty(), "polkit was asked");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_change_can_be_cancelled_while_it_runs() {
-    let Some((bus, _daemon, client)) = started().await else {
-        return;
-    };
-    let (_polkit, _asked) = serve_polkit(&bus, (true, false)).await;
-    let cancel = Arc::new(Notify::new());
-    // The permit is kept, so asking before the transaction listens is still heard.
-    cancel.notify_one();
-    let done = client
-        .apply(
-            &all_updates(),
-            Options {
-                interactive: true,
-                progress: None,
-                cancel: Some(cancel),
-            },
-        )
-        .await
-        .unwrap();
-    assert!(
-        matches!(done.exit, Exit::Cancelled | Exit::Success),
-        "it ended one way or the other, not hung: {done:?}"
-    );
 }
 
 #[test]

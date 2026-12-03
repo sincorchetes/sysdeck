@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-packagekit-view"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+sysdeck-packagekit.workspace = true
+sysdeck-panel.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
