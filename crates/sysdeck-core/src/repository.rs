@@ -79,6 +79,10 @@ pub enum Refusal {
     Url,
     Suite,
     Components,
+    /// A key that cannot be changed.
+    Key,
+    /// A value that is not one plain line.
+    Value,
 }
 
 impl fmt::Display for Refusal {
@@ -89,6 +93,8 @@ impl fmt::Display for Refusal {
             }
             Self::Url => "the address is a plain https URL with no user, query or spaces",
             Self::Suite => "apt needs a suite of plain letters, digits, '.', '-', '_' or '/'",
+            Self::Key => "this key cannot be changed",
+            Self::Value => "the value is one line of up to 500 characters",
             Self::Components => {
                 "apt needs 1 to 8 plain components, or none for a suite ending in '/'"
             }

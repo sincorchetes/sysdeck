@@ -97,13 +97,12 @@ key_edit_repo: Edit the repository (asks for the password)
 edit_title: "Edit %{name}"
 edit_hint: "Enter: review · Esc: cancel"
 edit_question: "Change the repository %{name}?"
-edit_mirrored: mirror list (unchanged)
-edit_mirrors_off: "The mirror list is commented out: only this address is used."
 edit_nothing: Nothing was changed
 edit_unsupported: Repositories are edited only with dnf
 edit_not_found: "This repository is not in exactly one file of /etc/yum.repos.d"
-bad_repo_title: "One line of up to 200 characters"
-"yes": "yes"
-"no": "no"
 editing: "Changing %{name}"
 edited_done: "%{name} was changed."
+edit_empty: (not set)
+edit_commented: "(commented: %{url})"
+edit_commented_out: (commented out)
+bad_value: "One plain line of up to 500 characters"

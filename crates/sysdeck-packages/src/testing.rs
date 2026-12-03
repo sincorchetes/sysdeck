@@ -81,11 +81,11 @@ impl Source for Fake {
         Box::pin(async { Ok(about()) })
     }
 
-    fn fields(
+    fn section(
         &self,
         id: String,
-    ) -> BoxFuture<'_, Result<sysdeck_core::repository::edit::Fields, String>> {
-        self.note(format!("fields {id}"));
+    ) -> BoxFuture<'_, Result<sysdeck_core::repository::edit::Section, String>> {
+        self.note(format!("section {id}"));
         Box::pin(async { Err("no file here".to_owned()) })
     }
 

@@ -1,7 +1,6 @@
-//! Changing one repository of a dnf `.repo` file that already exists: only the lines of its
-//! section that have to change are touched, and every other byte stays as it was. What can be
-//! changed is its name, its address and whether its index must be signed; never `gpgcheck` nor
-//! its keys.
+//! Changing one repository of a dnf `.repo` file that already exists: its section is shown as it
+//! is, key by key, only the lines that have to change are touched, and every other byte stays as
+//! it was. The keys that decide what is trusted ([`LOCKED`]) are never changed.
 
 use std::{
     fs,
@@ -9,51 +8,105 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{Family, Refusal, check_url};
+use super::{Family, Refusal, check_url, only};
 
 /// Largest repository file read, and most files looked at.
 const MAX_FILE: u64 = 64 * 1024;
 const MAX_FILES: usize = 256;
-const MAX_NAME: usize = 200;
-/// Where else dnf takes an address from; `baseurl` is ignored while one of them is there.
-const MIRRORS: [&str; 2] = ["metalink", "mirrorlist"];
+const MAX_KEY: usize = 40;
+const MAX_VALUE: usize = 500;
+/// Most keys changed at once.
+pub const MAX_CHANGES: usize = 32;
 
-/// What a section says of what can be changed.
+/// What decides which packages are trusted: shown, never changed.
+pub const LOCKED: [&str; 4] = ["gpgcheck", "pkg_gpgcheck", "gpgkey", "sslverify"];
+/// The keys that can be added to a section that does not have them.
+const ADDABLE: [&str; 2] = ["baseurl", "repo_gpgcheck"];
+/// The keys whose value is an address.
+const ADDRESSES: [&str; 3] = ["baseurl", "metalink", "mirrorlist"];
+/// Where else dnf takes an address from; `baseurl` is ignored while one of them is there.
+pub const MIRRORS: [&str; 2] = ["metalink", "mirrorlist"];
+
+/// What a section says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Fields {
-    pub name: String,
-    pub baseurl: String,
-    /// Whether it takes its address from a mirror list.
-    pub mirrored: bool,
-    pub signed_metadata: bool,
+pub struct Section {
+    /// Each key and its value, in order. A key written twice has the value dnf takes, the last.
+    pub entries: Vec<(String, String)>,
+    /// The address a commented line offers, if one does.
+    pub commented_baseurl: Option<String>,
 }
 
-/// What to change: what is `None` stays.
+impl Section {
+    pub fn value(&self, key: &str) -> Option<&str> {
+        self.entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// New values by key. An empty value comments the line out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Changes {
-    pub name: Option<String>,
-    pub baseurl: Option<String>,
-    pub signed_metadata: Option<bool>,
+pub struct Changes(pub Vec<(String, String)>);
+
+/// A change that cannot be written, and the key it was for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused {
+    pub key: String,
+    pub why: Refusal,
+}
+
+/// An address of a repository or of its mirrors, which may carry a query.
+fn check_address(url: &str) -> Result<(), Refusal> {
+    let (head, query) = url.split_once('?').unwrap_or((url, ""));
+    check_url(head, Family::Dnf)?;
+    if url.len() <= MAX_VALUE && only(query, "-._~=&$%+") {
+        Ok(())
+    } else {
+        Err(Refusal::Url)
+    }
+}
+
+fn check_one(key: &str, value: &str) -> Result<(), Refusal> {
+    let named = !key.is_empty()
+        && key.len() <= MAX_KEY
+        && key
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if !named || LOCKED.contains(&key) {
+        return Err(Refusal::Key);
+    }
+    let one_line = value.chars().count() <= MAX_VALUE
+        && value.trim() == value
+        && !value.chars().any(char::is_control);
+    if !one_line || (key == "name" && value.is_empty()) {
+        return Err(Refusal::Value);
+    }
+    if ADDRESSES.contains(&key) && !value.is_empty() {
+        check_address(value)?;
+    }
+    Ok(())
 }
 
 impl Changes {
     pub fn is_empty(&self) -> bool {
-        *self == Self::default()
+        self.0.is_empty()
     }
 
     /// Whether each new value can be written.
-    pub fn check(&self) -> Result<(), Refusal> {
-        if let Some(name) = &self.name {
-            let plain = !name.is_empty()
-                && name.chars().count() <= MAX_NAME
-                && name.trim() == name
-                && !name.chars().any(char::is_control);
-            if !plain {
-                return Err(Refusal::Name);
-            }
+    pub fn check(&self) -> Result<(), Refused> {
+        let refused = |key: &str, why| Refused {
+            key: key.to_owned(),
+            why,
+        };
+        if self.0.len() > MAX_CHANGES {
+            return Err(refused("", Refusal::Key));
         }
-        if let Some(url) = &self.baseurl {
-            check_url(url, Family::Dnf)?;
+        for (at, (key, value)) in self.0.iter().enumerate() {
+            check_one(key, value).map_err(|why| refused(key, why))?;
+            if self.0[..at].iter().any(|(k, _)| k == key) {
+                return Err(refused(key, Refusal::Key));
+            }
         }
         Ok(())
     }
@@ -67,13 +120,17 @@ fn key_of(line: &str) -> Option<&str> {
     line.split_once('=').map(|(key, _)| key.trim_end())
 }
 
+fn value_of(line: &str) -> &str {
+    line.split_once('=').map_or("", |(_, v)| v.trim())
+}
+
 fn is_continuation(line: &str) -> bool {
     line.starts_with([' ', '\t']) && !line.trim().is_empty()
 }
 
 /// The lines of the section `id`, after its header, as a range over `lines`. `None` when it is
 /// not there exactly once.
-fn section(lines: &[&str], id: &str) -> Option<(usize, usize)> {
+fn bounds(lines: &[&str], id: &str) -> Option<(usize, usize)> {
     let header = format!("[{id}]");
     let mut found = lines
         .iter()
@@ -91,48 +148,50 @@ fn section(lines: &[&str], id: &str) -> Option<(usize, usize)> {
 }
 
 /// What the section `id` of `text` says.
-pub fn fields(text: &str, id: &str) -> Option<Fields> {
+pub fn read(text: &str, id: &str) -> Option<Section> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let (start, end) = section(&lines, id)?;
-    let mut fields = Fields::default();
+    let (start, end) = bounds(&lines, id)?;
+    let mut section = Section::default();
+    // The entry that a continuation line goes on with.
+    let mut last: Option<usize> = None;
     for line in &lines[start..end] {
-        let Some(key) = key_of(line) else {
+        if is_continuation(line)
+            && let Some(at) = last
+        {
+            let value = &mut section.entries[at].1;
+            value.push(' ');
+            value.push_str(line.trim());
             continue;
-        };
-        let value = line.split_once('=').map_or("", |(_, v)| v.trim());
-        match key {
-            "name" => value.clone_into(&mut fields.name),
-            "baseurl" => value.clone_into(&mut fields.baseurl),
-            "repo_gpgcheck" => {
-                fields.signed_metadata = matches!(value, "1" | "yes" | "true" | "True");
-            }
-            key if MIRRORS.contains(&key) => fields.mirrored = true,
-            _ => {}
+        }
+        last = None;
+        if let Some(key) = key_of(line) {
+            let at = match section.entries.iter().position(|(k, _)| k == key) {
+                Some(at) => at,
+                None => {
+                    section.entries.push((key.to_owned(), String::new()));
+                    section.entries.len() - 1
+                }
+            };
+            value_of(line).clone_into(&mut section.entries[at].1);
+            last = Some(at);
+        } else if let Some(comment) = line.strip_prefix('#')
+            && key_of(comment.trim_start()) == Some("baseurl")
+        {
+            section.commented_baseurl = Some(value_of(comment).to_owned());
         }
     }
-    Some(fields)
+    Some(section)
 }
 
-/// `text` with the changes made in the section `id`. `None` when it is not there exactly once.
-/// A new address comments out the mirror lists, which dnf would prefer to it.
+/// `text` with the changes made in the section `id`. `None` when it is not there exactly once,
+/// or a change names a key that is not there and cannot be added.
 pub fn edit(text: &str, id: &str, changes: &Changes) -> Option<String> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let (start, end) = section(&lines, id)?;
+    let (start, end) = bounds(&lines, id)?;
     let ending = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let wanted: Vec<(&str, String)> = [
-        ("name", changes.name.clone()),
-        ("baseurl", changes.baseurl.clone()),
-        (
-            "repo_gpgcheck",
-            changes.signed_metadata.map(|on| u8::from(on).to_string()),
-        ),
-    ]
-    .into_iter()
-    .filter_map(|(key, value)| Some((key, value?)))
-    .collect();
 
     let mut body = String::new();
-    let mut written: Vec<&str> = vec![];
+    let mut found: Vec<&str> = vec![];
     // What the continuation lines of the last key become: dropped or commented out.
     let mut after: Option<bool> = None;
     for line in &lines[start..end] {
@@ -146,28 +205,35 @@ pub fn edit(text: &str, id: &str, changes: &Changes) -> Option<String> {
             continue;
         }
         after = None;
-        let key = key_of(line);
-        if let Some((name, value)) = wanted.iter().find(|(k, _)| key == Some(k)) {
-            // The first one takes the new value; a repeated one would override it.
-            if !written.contains(name) {
-                body.push_str(&format!("{name}={value}{ending}"));
-                written.push(name);
+        let change = key_of(line).and_then(|key| changes.0.iter().find(|(k, _)| k == key));
+        match change {
+            Some((key, value)) if value.is_empty() => {
+                body.push('#');
+                body.push_str(line);
+                found.push(key);
+                after = Some(true);
             }
-            after = Some(false);
-        } else if changes.baseurl.is_some() && key.is_some_and(|k| MIRRORS.contains(&k)) {
-            body.push('#');
-            body.push_str(line);
-            after = Some(true);
-        } else {
-            body.push_str(line);
+            Some((key, value)) => {
+                // The first one takes the new value; a repeated one would override it.
+                if !found.contains(&key.as_str()) {
+                    body.push_str(&format!("{key}={value}{ending}"));
+                    found.push(key);
+                }
+                after = Some(false);
+            }
+            None => body.push_str(line),
         }
     }
     // What the section did not have goes right after its header.
-    let missing: String = wanted
-        .iter()
-        .filter(|(k, _)| !written.contains(k))
-        .map(|(k, v)| format!("{k}={v}{ending}"))
-        .collect();
+    let mut missing = String::new();
+    for (key, value) in &changes.0 {
+        if !found.contains(&key.as_str()) && !value.is_empty() {
+            if !ADDABLE.contains(&key.as_str()) {
+                return None;
+            }
+            missing.push_str(&format!("{key}={value}{ending}"));
+        }
+    }
     let mut head = lines[..start].concat();
     if !head.ends_with('\n') {
         head.push_str(ending);

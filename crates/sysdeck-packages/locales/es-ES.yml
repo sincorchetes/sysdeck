@@ -97,13 +97,12 @@ key_edit_repo: Editar el repositorio (pide la contraseña)
 edit_title: "Editar %{name}"
 edit_hint: "Enter: revisar · Esc: cancelar"
 edit_question: "¿Cambiar el repositorio %{name}?"
-edit_mirrored: lista de espejos (sin cambios)
-edit_mirrors_off: "La lista de espejos se comenta: solo se usa esta dirección."
 edit_nothing: No se ha cambiado nada
 edit_unsupported: Solo se editan repositorios con dnf
 edit_not_found: "Este repositorio no está en un único fichero de /etc/yum.repos.d"
-bad_repo_title: "Una línea de hasta 200 caracteres"
-"yes": "sí"
-"no": "no"
 editing: "Cambiando %{name}"
 edited_done: "Se ha cambiado %{name}."
+edit_empty: (sin valor)
+edit_commented: "(comentada: %{url})"
+edit_commented_out: (comentada)
+bad_value: "Una sola línea de hasta 500 caracteres"
