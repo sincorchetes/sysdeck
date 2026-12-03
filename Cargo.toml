@@ -38,6 +38,7 @@ sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-services = { path = "crates/sysdeck-services" }
 sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }
 sysdeck-system = { path = "crates/sysdeck-system" }
+sysdeck-logs = { path = "crates/sysdeck-logs" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
 sysdeck-display = { path = "crates/sysdeck-display" }

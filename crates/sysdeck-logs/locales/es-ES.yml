@@ -1,0 +1,47 @@
+_version: 1
+title: Registros
+help: " j/k: mover · Enter: detalle · p: prioridad · u: unidad · b: arranque · s: desde · /: buscar · f: seguir · h: volver"
+keys_logs: Registros
+key_move: Moverse por las entradas (subir desde la primera pide las más antiguas)
+key_ends: La más antigua o la más nueva mostrada
+key_detail: Todos los campos de la entrada bajo el cursor
+key_priority: Mostrar solo esa prioridad o peor (todas, error, aviso, aviso leve, info)
+key_unit: Mostrar las entradas de una unidad (- para todas)
+key_boot: Este arranque o todos
+key_since: "Hasta cuándo mirar atrás: una hora, un día, una semana o todo"
+key_search: Buscar en los mensajes (- lo quita)
+key_follow: Seguir lo que se escribe ahora
+key_refresh: Leer el journal de nuevo
+loading: Leyendo el journal...
+loading_older: Leyendo entradas más antiguas...
+nothing: Nada en el journal coincide con este filtro.
+busy: Aún se está haciendo algo
+level_all: todas
+level_error: error y peores
+level_warning: aviso y peores
+level_notice: aviso leve y peores
+level_info: info y peores
+window_hour: "1 hora"
+window_day: "24 horas"
+window_week: "7 días"
+window_forever: todo
+filter_priority: "Prioridad: %{level}"
+filter_unit: "Unidad: %{unit}"
+filter_since: "Desde: %{window}"
+filter_text: "Búsqueda: %{text}"
+any: cualquiera
+boot_current: este arranque
+boot_all: todos los arranques
+utc: horas en UTC
+following: siguiendo
+position: "%{at} de %{all}  ·  PgUp o Home arriba pide entradas más antiguas"
+start_reached: "Esta es la entrada más antigua que tiene el journal para este filtro."
+search_stopped: "La búsqueda miró todo lo que puede y se detuvo en %{time}: vuelve a pedirla desde ahí con un filtro más estrecho."
+unit_title: Unidad
+unit_question: "El nombre de una unidad, como sshd.service (- muestra todas)"
+search_title: Buscar
+search_question: "Texto que debe contener un mensaje (- lo quita)"
+detail_hint: "j/k desplazar · Esc cierra"
+unreadable: "No hay ningún journal que este usuario pueda leer."
+unreadable_why: "El journal pertenece al grupo systemd-journal, y systemd también deja leerlo a adm y wheel. Un usuario fuera de esos grupos solo lee su propio journal, y aún no hay ninguno. En NixOS eso es users.users.<nombre>.extraGroups."
+failed: "No se pudo leer el journal: %{error}"

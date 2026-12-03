@@ -1,0 +1,24 @@
+[package]
+name = "sysdeck-logs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+# The last version that builds with the toolchain of the development shell (0.1.23 and up need a
+# newer compiler). Pure Rust, MIT: it reads the journal files itself, with no libsystemd.
+
+sdjournal = { version = "=0.1.22", default-features = false, features = ["mmap", "lz4", "zstd"] }
+sysdeck-core.workspace = true
+sysdeck-panel.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+
+[dev-dependencies]
+# Writes journal files of its own, for the tests only.
+systemd-journal-sdk-log-writer = "0.10.0"
+systemd-journal-sdk-registry = "0.10.0"
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }
