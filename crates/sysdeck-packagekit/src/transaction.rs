@@ -3,7 +3,8 @@
 //! PackageKit works with a transaction object for each request. The answer is not the return of
 //! the call but signals of that object (`Package`, `Details`, `ErrorCode`, `Finished`...), so the
 //! signals are subscribed to **before** the call is made, and nothing is sent to an object that
-//! PackageKit did not give. A transaction that says nothing for too long is given up.
+//! PackageKit did not give. A transaction that says nothing for too long is given up, and so is
+//! one whose daemon left the bus.
 
 use std::{sync::Arc, time::Duration};
 
@@ -13,7 +14,7 @@ use tokio::{
     time::Instant,
 };
 use zbus::{
-    Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, message::Type,
+    Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo::DBusProxy, message::Type,
     zvariant::DynamicType,
 };
 
@@ -79,6 +80,11 @@ pub async fn run<B>(
 where
     B: serde::Serialize + DynamicType,
 {
+    // Heard from before anything is asked, so a daemon that dies is not waited for.
+    let mut owners = DBusProxy::new(connection)
+        .await?
+        .receive_name_owner_changed_with_args(&[(0, SERVICE)])
+        .await?;
     let manager = Proxy::new(connection, SERVICE, MANAGER_PATH, MANAGER).await?;
     let path: OwnedObjectPath = manager.call("CreateTransaction", &()).await?;
     let rule = MatchRule::builder()
@@ -116,6 +122,8 @@ where
             return Err(Error::Failed("PackageKit took too long".to_owned()));
         }
         tokio::select! {
+            // In this order: what the daemon said before it left is read first.
+            biased;
             () = &mut cancelled, if !asked_to_cancel => {
                 asked_to_cancel = true;
                 let _ = transaction.call::<_, _, ()>("Cancel", &()).await;
@@ -144,6 +152,11 @@ where
                 }
                 if last {
                     return Ok(collected);
+                }
+            }
+            Some(change) = owners.next() => {
+                if change.args()?.new_owner().is_none() {
+                    return Err(Error::Failed("PackageKit stopped while it was working".to_owned()));
                 }
             }
         }
