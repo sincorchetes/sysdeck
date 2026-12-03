@@ -1,0 +1,18 @@
+_version: 1
+title: Display
+help: " j/k: select · +/-: brighter/dimmer · 1-9: 10-90 % · m: full · 0: lowest · r: read again · h: back"
+keys_display: Display
+key_select: Select a light
+key_step: Brighter or dimmer (5 %, or one level when the light has few)
+key_percent: Set it to 10, 20... 90 percent
+key_ends: The lowest it may go, or full
+key_wheel: The wheel makes it brighter or dimmer
+key_refresh: Read the lights again
+loading: Reading the lights...
+unavailable: "The system bus could not be reached: %{error}"
+failed_set: "The brightness could not be set: %{error}"
+busy: Something is still being done
+working: Working...
+screens_title: Screens
+keyboard_title: Keyboard
+none: "No screen or keyboard backlight found: the kernel lists none. A monitor on a desktop is set on the monitor itself."
