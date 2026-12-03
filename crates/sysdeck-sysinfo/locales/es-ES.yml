@@ -1,0 +1,24 @@
+_version: 1
+title: Sysinfo
+help: " j/k: elegir · r: leer de nuevo · h: volver"
+keys_sysinfo: Sysinfo
+key_select: Elegir una debilidad de la CPU
+key_ends: La primera o la última
+key_refresh: Leer la máquina de nuevo
+loading: Leyendo la máquina...
+failed: "No se pudo leer la máquina: %{error}"
+os: Sistema
+kernel: Kernel
+cpu: CPU
+threads: "%{count} hilos"
+smt: Hilos por núcleo
+smt_on: "dos (SMT activado)"
+smt_off: "uno (SMT desactivado)"
+command_line: Línea de comandos
+vulnerabilities_title: Vulnerabilidades de la CPU
+no_vulnerabilities: "El kernel no lista ninguna: este no las informa, o la máquina las oculta."
+status_not_affected: no afectada
+status_mitigated: mitigada
+status_vulnerable: vulnerable
+status_unknown: desconocida
+mitigations_off: "Las mitigaciones están desactivadas en la línea de comandos del kernel (mitigations=off)."
