@@ -1,0 +1,77 @@
+_version: 1
+title: Actualizaciones
+help: " j/k: mover · Espacio: marcar · a: todas · Enter: detalle · u: actualizar · r: refrescar · s: seguridad · h: atrás"
+keys_updates: Actualizaciones
+key_move: Moverse por las actualizaciones
+key_mark: Marcar o desmarcar la actualización bajo el cursor
+key_all: Marcar todo lo mostrado, o nada si todo está marcado
+key_detail: De qué trata la actualización (su texto, CVE, errores y cambios)
+key_update: "Actualizar lo marcado (o lo que está bajo el cursor): antes enseña qué cambiaría"
+key_refresh: Que el gestor de paquetes lea de nuevo sus repositorios (puede pedir contraseña)
+key_security: Mostrar solo las de seguridad, o todas
+key_cancel: Parar lo que se está haciendo
+key_cancel_short: "c: parar"
+loading: Buscando actualizaciones...
+unavailable: PackageKit no está disponible en esta máquina.
+unavailable_why: "Las actualizaciones vienen de PackageKit, el servicio propio del gestor de paquetes. Instálalo y arráncalo, y pulsa r para mirar de nuevo."
+failed: "%{error}"
+none: Todo está al día.
+none_security: No hay actualizaciones de seguridad. Pulsa s para ver todas.
+busy: Todavía se está haciendo algo
+declarative: "Este sistema es declarativo (NixOS): sus actualizaciones se deciden en la configuración (configuration.nix o tu flake) y se aplican con nixos-rebuild. Aquí se listan, no se instalan."
+declarative_refused: En NixOS las actualizaciones se hacen desde la configuración, no desde aquí
+header_count: "%{count} actualizaciones"
+header_marked: "%{count} marcadas"
+header_security: solo seguridad
+header_backend: "vía %{backend}"
+position: "%{at} de %{all}"
+starting: Empezando...
+planning: Calculando qué cambiaría...
+urgency_critical: crítica
+urgency_security: seguridad
+urgency_important: importante
+urgency_bugfix: corrección
+urgency_normal: normal
+urgency_enhancement: mejora
+urgency_low: baja
+restart_none: nada que reiniciar
+restart_application: hay que reiniciar algunas aplicaciones
+restart_session: hay que cerrar la sesión y volver a entrar
+restart_system: hay que reiniciar la máquina
+confirm_title: Actualizar
+confirm_question: "¿Actualizar %{count} paquetes?"
+confirm_plan: "%{updating} a actualizar · %{installing} nuevos · %{removing} a quitar"
+confirm_removing: "Quita: %{names}"
+confirm_more: " y %{count} más"
+confirm_nothing: PackageKit dice que no cambiaría nada.
+confirm_hint: "y: actualizar · cualquier otra tecla cancela"
+status_waiting: Esperando
+status_querying: Mirando
+status_refreshing: Refrescando las listas
+status_downloading: Descargando
+status_installing: Instalando
+status_removing: Quitando
+status_updating: Actualizando
+status_checking: Comprobando
+status_committing: Terminando
+status_authorization: Esperando la contraseña
+status_finished: Hecho
+status_working: Trabajando
+done: Actualizado.
+done_app: Actualizado. Hay que reiniciar algunas aplicaciones.
+done_session: Actualizado. Cierra la sesión y vuelve a entrar para usarlo.
+done_system: Actualizado. Hay que reiniciar la máquina para usarlo.
+refreshed: Las listas de paquetes se han refrescado.
+cancelled: Cancelado.
+needs_more: "PackageKit necesita algo que no se puede dar desde aquí (una clave, una licencia o un medio): %{error}"
+detail_hint: "j/k desplazar · Esc cierra"
+detail_urgency: Urgencia
+detail_summary: Resumen
+detail_from: Origen
+detail_restart: Después
+detail_issued: Emitida
+detail_updated: Actualizada
+detail_cve: CVE
+detail_bug: Error
+detail_changelog: Cambios
+detail_none: PackageKit no dice nada más sobre esta actualización.

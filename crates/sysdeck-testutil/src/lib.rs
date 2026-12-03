@@ -10,9 +10,11 @@ use std::{
 use zbus::{Connection, connection::Builder};
 
 mod locale;
+mod packagekit;
 mod polkit;
 
 pub use locale::{assert_same_keys, locale_keys};
+pub use packagekit::RealPackageKit;
 pub use polkit::{Asked, FakePolkit, serve_polkit};
 
 const CAP_NET_ADMIN: u32 = 12;
@@ -86,6 +88,11 @@ impl PrivateBus {
         }
     }
 
+    /// The address of the bus, for what has to be started with it (a daemon of the system).
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
     /// A builder for a connection to this bus.
     pub fn builder(&self) -> Builder<'static> {
         Builder::address(self.address.as_str())
@@ -105,5 +112,30 @@ impl Drop for PrivateBus {
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_file(&self.config);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The real daemon, on a bus of our own: it answers, and it is the dummy backend.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_real_packagekit_starts_in_its_own_namespace_and_says_what_it_is() {
+        let bus = PrivateBus::start();
+        let Some(_daemon) = RealPackageKit::start(&bus).await else {
+            return;
+        };
+        let connection = bus.connect().await;
+        let proxy = zbus::Proxy::new(
+            &connection,
+            "org.freedesktop.PackageKit",
+            "/org/freedesktop/PackageKit",
+            "org.freedesktop.PackageKit",
+        )
+        .await
+        .unwrap();
+        let backend: String = proxy.get_property("BackendName").await.unwrap();
+        assert_eq!(backend, "dummy");
     }
 }
