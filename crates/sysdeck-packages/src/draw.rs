@@ -50,11 +50,15 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     } else {
         draw_list(panel, frame, body);
     }
+    if let Some(add) = &panel.adding {
+        add.form.draw(frame, area);
+    }
     if let Stage::Confirming(act, plan) = &panel.stage {
         let (title, question) = act.question();
         let question = Question {
             title,
             question,
+            details: act.details(),
             warning: None,
             hint: t!("confirm_hint").into_owned(),
         };
@@ -114,6 +118,9 @@ fn header(panel: &PackagesPanel) -> Line<'static> {
 }
 
 fn footer(panel: &PackagesPanel) -> Line<'static> {
+    if matches!(panel.stage, Stage::Fetching(_)) {
+        return muted(&t!("fetching"));
+    }
     if matches!(panel.stage, Stage::Planning(_)) {
         return muted(&t!("planning"));
     }

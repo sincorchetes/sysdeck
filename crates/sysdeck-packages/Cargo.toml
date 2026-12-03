@@ -9,10 +9,13 @@ crossterm.workspace = true
 futures-util.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+sysdeck-core.workspace = true
 sysdeck-packagekit.workspace = true
 sysdeck-packagekit-view.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+ureq.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
+use sysdeck_core::repository::Key;
 use sysdeck_packagekit::{Daemon, Error, Event, Finished, Package, PackageId, Repo};
 use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
@@ -22,6 +23,7 @@ pub enum Request {
     List(Query),
     About(PackageId),
     Repos,
+    Key(String),
     Plan(Act),
     Apply(Act),
     /// Stop what is being done.
@@ -45,6 +47,7 @@ pub enum Message {
         result: Result<Vec<Package>, Error>,
     },
     Repos(Result<Vec<Repo>, Error>),
+    Key(Result<Key, String>),
     Event(Event),
     Done(Result<Finished, Error>),
 }
@@ -67,6 +70,7 @@ pub async fn run(source: Arc<dyn Source>, mut requests: mpsc::Receiver<Request>,
                 id,
             },
             Request::Repos => Message::Repos(source.repos().await),
+            Request::Key(from) => Message::Key(source.key(from).await),
             Request::Plan(act) => Message::Plan {
                 result: source.plan(act.clone()).await,
                 act,

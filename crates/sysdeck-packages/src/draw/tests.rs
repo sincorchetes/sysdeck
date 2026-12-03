@@ -3,9 +3,12 @@ use ratatui::{Terminal, backend::TestBackend};
 use sysdeck_packagekit::{Change, Info};
 use sysdeck_panel::PanelView;
 
+use sysdeck_core::daemon::NewRepository;
+
 use crate::{
+    act::Act,
     job::Message,
-    panel::PackagesPanel,
+    panel::{PackagesPanel, Stage},
     testing::{act, in_repos, opened, package, press, ready},
 };
 
@@ -87,10 +90,34 @@ fn the_repositories_show_which_are_enabled_and_the_question_has_no_plan() {
     let mut panel = in_repos(FEDORA);
     has(
         &screen(&mut panel, 90, 10),
-        &["[ ] epel", "[x] updates", "Space: enable"],
+        &["[ ] epel", "[x] updates", "Space: enable", "n: add"],
     );
     press(&mut panel, KeyCode::Char(' '));
     let asked = screen(&mut panel, 90, 16);
     has(&asked, &["Enable the repository epel?"]);
     assert!(!asked.contains("to update"), "{asked}");
+}
+
+#[test]
+fn the_whole_fingerprint_is_seen_before_saying_yes_even_in_a_narrow_terminal() {
+    const PRINT: &str = "4B50 3113 DDB5 3983 59B1 F72C DACB C529 0EAC 44F5";
+    let mut panel = in_repos(FEDORA);
+    panel.stage = Stage::Confirming(
+        Act::AddRepo {
+            new: NewRepository {
+                name: "acme".into(),
+                url: format!("https://packages.example.org/{}", "path/".repeat(30)),
+                suite: String::new(),
+                components: vec![],
+                signed_metadata: true,
+                key: vec![],
+            },
+            fingerprint: PRINT.into(),
+        },
+        None,
+    );
+    for width in [60, 80] {
+        let text = screen(&mut panel, width, 24);
+        has(&text, &["4B50 3113", "0EAC", "44F5", "y: yes"]);
+    }
 }
