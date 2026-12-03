@@ -1,0 +1,112 @@
+//! The repositories, over the list of packages: enable, disable and remove, where the package
+//! manager can.
+
+use crossterm::event::KeyCode;
+use rust_i18n::t;
+use sysdeck_packagekit::{Daemon, Error, Repo};
+use sysdeck_panel::{PAGE, Scroll};
+
+use super::PackagesPanel;
+use crate::{act::Act, job::Request};
+
+#[derive(Default)]
+pub struct Repos {
+    /// `None` until PackageKit answers.
+    pub(crate) list: Option<Result<Vec<Repo>, String>>,
+    pub(crate) selected: usize,
+    pub(crate) scroll: Scroll,
+}
+
+impl Repos {
+    pub(crate) fn all(&self) -> &[Repo] {
+        match &self.list {
+            Some(Ok(repos)) => repos,
+            _ => &[],
+        }
+    }
+
+    pub(super) fn step(&mut self, delta: isize) {
+        let last = self.all().len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(delta).min(last);
+    }
+}
+
+impl PackagesPanel {
+    fn daemon_can(&self, can: fn(&Daemon) -> bool) -> bool {
+        self.daemon.as_ref().is_some_and(can)
+    }
+
+    fn refuse(&mut self, why: String) {
+        self.notice = Some((why, false));
+    }
+
+    pub(super) fn open_repos(&mut self) {
+        if !self.daemon_can(Daemon::lists_repos) {
+            self.refuse(t!("repos_unsupported").into_owned());
+        } else if self.send(Request::Repos) {
+            self.repos = Some(Repos::default());
+        }
+    }
+
+    pub(super) fn type_in_repos(&mut self, code: KeyCode) {
+        let Some(repos) = &mut self.repos else {
+            return;
+        };
+        let page = isize::try_from(PAGE).unwrap_or(10);
+        match code {
+            KeyCode::Esc | KeyCode::Left | KeyCode::Char('q' | 'h') => self.repos = None,
+            KeyCode::Down | KeyCode::Char('j') => repos.step(1),
+            KeyCode::Up | KeyCode::Char('k') => repos.step(-1),
+            KeyCode::PageDown => repos.step(page),
+            KeyCode::PageUp => repos.step(-page),
+            KeyCode::Char('r') => {
+                self.send(Request::Repos);
+            }
+            KeyCode::Char(' ') | KeyCode::Enter => self.ask_to_toggle(),
+            KeyCode::Char('x') => self.ask_to_remove_repo(),
+            _ => {}
+        }
+    }
+
+    fn current_repo(&self) -> Option<Repo> {
+        let repos = self.repos.as_ref()?;
+        repos.all().get(repos.selected).cloned()
+    }
+
+    fn ask_to_toggle(&mut self) {
+        let Some(repo) = self.current_repo() else {
+            return;
+        };
+        if !self.daemon_can(Daemon::enables_repos) {
+            return self.refuse(t!("repo_enable_unsupported").into_owned());
+        }
+        self.start(Act::Enable {
+            enabled: !repo.enabled,
+            repo: repo.id,
+        });
+    }
+
+    fn ask_to_remove_repo(&mut self) {
+        let Some(repo) = self.current_repo() else {
+            return;
+        };
+        if !self.daemon_can(Daemon::removes_repos) {
+            return self.refuse(t!("repo_remove_unsupported").into_owned());
+        }
+        self.start(Act::RemoveRepo(repo.id));
+    }
+
+    pub(super) fn take_repos(&mut self, result: Result<Vec<Repo>, Error>) {
+        if let Some(repos) = &mut self.repos {
+            repos.list = Some(
+                result
+                    .map(|mut list| {
+                        list.sort_by(|a, b| a.id.cmp(&b.id));
+                        list
+                    })
+                    .map_err(|e| e.to_string()),
+            );
+            repos.selected = repos.selected.min(repos.all().len().saturating_sub(1));
+        }
+    }
+}

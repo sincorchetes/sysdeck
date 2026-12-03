@@ -5,21 +5,24 @@ use std::sync::Arc;
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Change, Daemon, Error, Info, Package, Plan};
+use sysdeck_packagekit::{Daemon, Error, Info, Package, Plan};
 use sysdeck_packagekit_view::Activity;
 use sysdeck_panel::{PAGE, Scroll};
 use tokio::sync::mpsc;
 
 use crate::{
+    act::Act,
     job::Request,
     source::{Live, Query, Source},
 };
 
 mod change;
 mod open;
+mod repos;
 mod view;
 
 pub use open::Open;
+pub use repos::Repos;
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
 const QUEUED: usize = 8;
@@ -41,9 +44,9 @@ pub enum State {
 pub enum Stage {
     Idle,
     /// The simulation of this is being made.
-    Planning(Change),
-    /// The simulation is shown, waiting for a yes.
-    Confirming(Change, Plan),
+    Planning(Act),
+    /// The question is shown, with the simulation if there is one, waiting for a yes.
+    Confirming(Act, Option<Plan>),
     Working,
 }
 
@@ -58,13 +61,15 @@ pub struct PackagesPanel {
     /// The search being typed.
     pub(crate) typing: Option<String>,
     pub(crate) open: Option<Open>,
+    /// The repositories, while they are looked at.
+    pub(crate) repos: Option<Repos>,
     pub(crate) stage: Stage,
     /// What is being done, or was just done, until the user closes it.
     pub(crate) activity: Option<Activity>,
     /// What the last thing said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
-    /// What is said if the change being made goes well.
-    done_text: String,
+    /// The change being made.
+    made: Option<Act>,
     requests: mpsc::Sender<Request>,
     /// The other end of `requests`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Request>>,
@@ -91,10 +96,11 @@ impl PackagesPanel {
             scroll: Scroll::default(),
             typing: None,
             open: None,
+            repos: None,
             stage: Stage::Idle,
             activity: None,
             notice: None,
-            done_text: String::new(),
+            made: None,
             requests,
             waiting: Some(waiting),
         }
@@ -140,6 +146,7 @@ impl PackagesPanel {
             }
             KeyCode::Char('/') => self.typing = Some(String::new()),
             KeyCode::Char('a') => self.show(Query::Installed),
+            KeyCode::Char('R') => self.open_repos(),
             KeyCode::Char('r') => {
                 self.send(Request::Daemon);
                 self.show(self.query.clone());

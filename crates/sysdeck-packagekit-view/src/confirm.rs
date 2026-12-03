@@ -24,7 +24,7 @@ pub struct Question {
     pub hint: String,
 }
 
-pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: &Plan) {
+pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Option<&Plan>) {
     let colored = |text: String, color| Line::styled(format!(" {text}"), Style::new().fg(color));
     let mut lines = vec![
         Line::styled(
@@ -34,16 +34,19 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: &P
                 .add_modifier(Modifier::BOLD),
         ),
         Line::raw(""),
-        colored(counts(plan), palette::text()),
     ];
-    if !plan.removing.is_empty() {
-        lines.push(colored(removed(plan), palette::warn()));
-    }
-    if plan.is_empty() {
-        lines.push(colored(
-            t!("confirm_nothing").into_owned(),
-            palette::muted(),
-        ));
+    // Nothing is said of a change that cannot be simulated.
+    if let Some(plan) = plan {
+        lines.push(colored(counts(plan), palette::text()));
+        if !plan.removing.is_empty() {
+            lines.push(colored(removed(plan), palette::warn()));
+        }
+        if plan.is_empty() {
+            lines.push(colored(
+                t!("confirm_nothing").into_owned(),
+                palette::muted(),
+            ));
+        }
     }
     if let Some(warning) = &question.warning {
         lines.push(colored(warning.clone(), palette::warn()));
