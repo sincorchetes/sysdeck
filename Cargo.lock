@@ -2011,6 +2011,7 @@ dependencies = [
  "sysdeck-sensors",
  "sysdeck-services",
  "sysdeck-settings",
+ "sysdeck-sysinfo",
  "sysdeck-system",
  "sysdeck-tasks",
  "sysdeck-terminal",
@@ -2275,6 +2276,18 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-sysinfo"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]

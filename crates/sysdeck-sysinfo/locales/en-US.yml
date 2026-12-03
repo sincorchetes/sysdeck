@@ -1,0 +1,24 @@
+_version: 1
+title: Sysinfo
+help: " j/k: select · r: read again · h: back"
+keys_sysinfo: Sysinfo
+key_select: Select a weakness of the CPU
+key_ends: First or last
+key_refresh: Read the machine again
+loading: Reading the machine...
+failed: "The machine could not be read: %{error}"
+os: System
+kernel: Kernel
+cpu: CPU
+threads: "%{count} threads"
+smt: Threads per core
+smt_on: "two (SMT on)"
+smt_off: "one (SMT off)"
+command_line: Command line
+vulnerabilities_title: CPU vulnerabilities
+no_vulnerabilities: "The kernel lists none: this one does not report them, or the machine hides them."
+status_not_affected: not affected
+status_mitigated: mitigated
+status_vulnerable: vulnerable
+status_unknown: unknown
+mitigations_off: "The mitigations are turned off on the kernel command line (mitigations=off)."
