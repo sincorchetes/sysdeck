@@ -16,6 +16,7 @@ mod model;
 mod panel;
 mod parse;
 mod power;
+mod profiles;
 mod savings;
 mod scheduler;
 

@@ -24,6 +24,7 @@ pub mod systemd_time;
 pub mod unit_file;
 pub mod units;
 pub mod usage;
+pub mod user_profile;
 pub mod vpn_import;
 pub mod vpn_options;
 pub mod wifi_settings;

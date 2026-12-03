@@ -12,6 +12,7 @@ use sysdeck_core::{
     dbus::{UnitAction, UnitKind, ZbusSystemd},
     power_profile::{detect, plan, sysfs},
     power_saving,
+    user_profile::UserProfile,
 };
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
 
@@ -22,7 +23,7 @@ use crate::{
         SystemProfile,
     },
     parse::{self, Properties},
-    scheduler,
+    profiles, scheduler,
 };
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -69,11 +70,35 @@ pub enum Command {
     SetSaving { saving: Saving, on: bool },
     /// Choose how the battery is charged through `sysdeck-powerd`.
     SetCharge(ChargeMode),
+    /// Save a profile of the user's, replacing the one called `replacing` if there is one.
+    SaveProfile {
+        replacing: Option<String>,
+        profile: UserProfile,
+    },
+    /// Forget a profile of the user's.
+    DeleteProfile(String),
+    /// Do these one after another, stopping at the first that does not work.
+    Sequence(Vec<Command>),
     /// Do something to the systemd unit that runs the scheduler of the CPU.
     Scheduler { unit: String, action: UnitAction },
 }
 
+/// Runs a blocking job (the configuration file) off the async threads.
+async fn blocking(job: impl FnOnce() -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    tokio::task::spawn_blocking(job)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 impl Command {
+    /// Whether it changes the list of profiles of the user's, which is then sent again.
+    pub fn changes_profiles(&self) -> bool {
+        matches!(
+            self,
+            Command::SaveProfile { .. } | Command::DeleteProfile(_)
+        )
+    }
+
     /// Whether what it does is not announced by a signal, so the state is read again after it.
     pub fn rereads(&self) -> bool {
         matches!(
@@ -83,6 +108,7 @@ impl Command {
                 | Command::ApplyAuto(_)
                 | Command::SetSaving { .. }
                 | Command::SetCharge(_)
+                | Command::Sequence(_)
                 | Command::Scheduler { .. }
         )
     }
@@ -295,6 +321,20 @@ impl Power {
             }
             Command::SetSaving { saving, on } => self.set_saving(*saving, *on).await,
             Command::SetCharge(mode) => self.set_charge(*mode).await,
+            Command::SaveProfile { replacing, profile } => {
+                let (replacing, profile) = (replacing.clone(), profile.clone());
+                blocking(move || profiles::save(replacing, profile)).await
+            }
+            Command::DeleteProfile(name) => {
+                let name = name.clone();
+                blocking(move || profiles::delete(name)).await
+            }
+            Command::Sequence(steps) => {
+                for step in steps {
+                    Box::pin(self.run(step)).await?;
+                }
+                Ok(())
+            }
             Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
     }
