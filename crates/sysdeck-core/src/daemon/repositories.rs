@@ -25,9 +25,7 @@ trait Repositories {
     fn edit_repository(
         &self,
         id: &str,
-        name: &str,
-        url: &str,
-        signed_metadata: &str,
+        changes: &[(String, String)],
         interactive: bool,
     ) -> zbus::Result<()>;
     fn remove_repository(&self, name: &str, interactive: bool) -> zbus::Result<()>;
@@ -66,26 +64,16 @@ pub async fn add_repository(
         .await
 }
 
-/// Asks for the repository `id` that is already there to be changed. What the changes leave out
-/// travels as an empty text.
+/// Asks for the repository `id` that is already there to be changed.
 pub async fn edit_repository(
     conn: &Connection,
     id: &str,
     changes: &Changes,
     interactive: bool,
 ) -> zbus::Result<()> {
-    let signed = changes
-        .signed_metadata
-        .map_or("", |on| if on { "1" } else { "0" });
     RepositoriesProxy::new(conn)
         .await?
-        .edit_repository(
-            id,
-            changes.name.as_deref().unwrap_or_default(),
-            changes.baseurl.as_deref().unwrap_or_default(),
-            signed,
-            interactive,
-        )
+        .edit_repository(id, &changes.0, interactive)
         .await
 }
 

@@ -5,7 +5,10 @@ use std::io;
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_core::{
-    repository::{Family, Key, Name, Repository, edit::Changes},
+    repository::{
+        Family, Key, Name, Repository,
+        edit::{Changes, MAX_CHANGES},
+    },
     wire::ACTION_REPOSITORIES,
 };
 use zbus::{Connection, fdo, interface, message::Header};
@@ -73,29 +76,26 @@ where
         result
     }
 
-    /// Changes a repository that is already there (dnf): its name, its address and whether its
-    /// index must be signed. An empty text leaves that as it is. Only the lines of its section
-    /// change.
-    #[allow(clippy::too_many_arguments)]
+    /// Changes keys of a repository that is already there (dnf). An empty value comments its
+    /// line out. Only the lines of its section change, and never what decides trust.
     async fn edit_repository(
         &self,
         id: String,
-        name: String,
-        url: String,
-        signed_metadata: String,
+        changes: Vec<(String, String)>,
         interactive: bool,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<()> {
-        let what = format!(
-            "edit repository {}: name {:?} address {} signed index {:?}",
-            printable(&id),
-            printable(&name),
-            printable(&url),
-            printable(&signed_metadata)
-        );
-        let result = match changes(name, url, &signed_metadata) {
-            Ok(changes) => self.edit(&id, &changes, interactive, &header).await,
+        let changes = Changes(changes);
+        let said: Vec<String> = changes
+            .0
+            .iter()
+            .take(MAX_CHANGES)
+            .map(|(key, value)| format!("{}={}", printable(key), printable(value)))
+            .collect();
+        let what = format!("edit repository {}: {}", printable(&id), said.join(" "));
+        let result = match writable(&changes) {
+            Ok(()) => self.edit(&id, &changes, interactive, &header).await,
             Err(error) => Err(error),
         };
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
@@ -164,24 +164,14 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
     }
 }
 
-/// What was asked to change, if it can be written.
-fn changes(name: String, url: String, signed: &str) -> fdo::Result<Changes> {
-    let given = |text: String| (!text.is_empty()).then_some(text);
-    let changes = Changes {
-        name: given(name),
-        baseurl: given(url),
-        signed_metadata: match signed {
-            "" => None,
-            "0" => Some(false),
-            "1" => Some(true),
-            _ => return Err(invalid("the signed index is 0, 1 or nothing")),
-        },
-    };
+/// Whether what was asked to change can be written.
+fn writable(changes: &Changes) -> fdo::Result<()> {
     if changes.is_empty() {
         return Err(invalid("nothing to change"));
     }
-    changes.check().map_err(invalid)?;
-    Ok(changes)
+    changes
+        .check()
+        .map_err(|refused| invalid(format!("{}: {}", printable(&refused.key), refused.why)))
 }
 
 fn invalid(reason: impl std::fmt::Display) -> fdo::Error {

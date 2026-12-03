@@ -13,6 +13,8 @@ pub enum Setting {
         options: Vec<String>,
         at: usize,
     },
+    /// Shown and never changed.
+    Fixed(String),
     /// Text of which only some characters are taken, up to `max` bytes. `empty` is what an
     /// empty value means, shown while it is not being typed.
     Text {
@@ -44,6 +46,14 @@ impl OptionRow {
             setting: Setting::Choice { options, at },
         }
     }
+    /// A value that is only there to be read.
+    pub fn fixed(label: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            setting: Setting::Fixed(value.into()),
+        }
+    }
+
     /// A secret (a password, a PIN): anything printable up to `max` bytes, shown as stars.
     /// `empty` is what leaving it empty means ("unchanged", for example).
     pub fn secret(label: impl Into<String>, max: usize, empty: impl Into<String>) -> Self {
@@ -97,6 +107,8 @@ pub struct OptionForm {
     pub(crate) question: Option<String>,
     /// What the line below says when there is nothing else to say, if not the usual keys.
     pub(crate) hint: Option<String>,
+    /// Every value is shown whole, in a wider box, not only the one under the cursor.
+    pub(crate) whole: bool,
 }
 
 impl OptionForm {
@@ -108,6 +120,7 @@ impl OptionForm {
             refusal: None,
             question: None,
             hint: None,
+            whole: false,
         }
     }
 
@@ -116,6 +129,13 @@ impl OptionForm {
     #[must_use]
     pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
+        self
+    }
+
+    /// Shows every value whole, for a form whose point is to read what is there.
+    #[must_use]
+    pub fn showing_whole_values(mut self) -> Self {
+        self.whole = true;
         self
     }
 

@@ -162,10 +162,7 @@ async fn a_declarative_system_takes_none() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_repository_that_is_there_is_edited_only_with_a_yes() {
-    let changes = Changes {
-        baseurl: Some("https://new.example/".into()),
-        ..Changes::default()
-    };
+    let changes = Changes(vec![("name".into(), "Mine".into())]);
     let old = "[epel]\nname=EPEL\nmetalink=https://m/\ngpgcheck=1\n";
     for (answer, edited) in [(Ok(()), true), (Err(AuthError::NotAuthorized), false)] {
         let rig = Rig::start(&format!("edit-{edited}"), "fedora", Scripted::new(answer)).await;
@@ -185,13 +182,12 @@ async fn an_edit_that_cannot_be_written_asks_nobody() {
     let asked = authorizer.asked.clone();
     let rig = Rig::start("edit-bad", "fedora", authorizer).await;
     fs::write(rig.root.join("etc/yum.repos.d/a.repo"), "[a]\n").unwrap();
-    let address = |url: &str| Changes {
-        baseurl: Some(url.into()),
-        ..Changes::default()
-    };
+    let address = |url: &str| Changes(vec![("baseurl".into(), url.into())]);
+    let key = Changes(vec![("gpgcheck".into(), "0".into())]);
     for (id, changes) in [
         ("a", address("http://plain/")),
         ("a", Changes::default()),
+        ("a", key),
         ("none", address("https://e.org/")),
     ] {
         assert!(
