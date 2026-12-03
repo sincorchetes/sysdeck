@@ -26,11 +26,13 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
         .unwrap_or(0)
         + 2;
     let width = WIDTH.min(area.width);
+    // The borders, the mark of the cursor and the labels take the rest.
+    let room = usize::from(width).saturating_sub(label + 5).max(1);
     let mut lines: Vec<Line<'static>> = form
         .rows
         .iter()
         .enumerate()
-        .map(|(at, row)| line(row, at == form.focus, label))
+        .flat_map(|(at, row)| row_lines(row, at == form.focus, label, room))
         .collect();
     lines.push(Line::raw(""));
     lines.push(status(form));
@@ -51,7 +53,9 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 
-fn line(row: &OptionRow, focused: bool, label: usize) -> Line<'static> {
+/// A row: its label and its value. A long value is shown whole, over as many lines as it takes,
+/// where it is being typed, and shortened in the middle elsewhere.
+fn row_lines(row: &OptionRow, focused: bool, label: usize, room: usize) -> Vec<Line<'static>> {
     let (value, muted) = match &row.setting {
         Setting::Toggle(on) => (
             choice(&if *on {
@@ -85,14 +89,48 @@ fn line(row: &OptionRow, focused: bool, label: usize) -> Line<'static> {
     } else {
         Style::new().fg(palette::text())
     };
-    Line::from(vec![
-        Span::raw(if focused { "\u{25b8} " } else { "  " }),
-        Span::styled(
-            format!("{:<label$}", clean(&row.label)),
-            Style::new().fg(palette::muted()),
-        ),
-        Span::styled(value, style),
-    ])
+    let pieces = if focused {
+        cut(&value, room)
+    } else {
+        vec![shortened(&value, room)]
+    };
+    pieces
+        .into_iter()
+        .enumerate()
+        .map(|(at, piece)| {
+            let (mark, name) = match at {
+                0 if focused => ("\u{25b8} ", clean(&row.label)),
+                0 => ("  ", clean(&row.label)),
+                _ => ("  ", String::new()),
+            };
+            Line::from(vec![
+                Span::raw(mark),
+                Span::styled(format!("{name:<label$}"), Style::new().fg(palette::muted())),
+                Span::styled(piece, style),
+            ])
+        })
+        .collect()
+}
+
+/// The text in pieces of at most `room` characters; at least one.
+fn cut(text: &str, room: usize) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty() {
+        return vec![String::new()];
+    }
+    chars.chunks(room).map(|c| c.iter().collect()).collect()
+}
+
+/// The text, or its start and its end with an ellipsis between, in at most `room` characters.
+fn shortened(text: &str, room: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= room {
+        return text.to_owned();
+    }
+    let kept = room.saturating_sub(1);
+    let head: String = chars[..kept / 2].iter().collect();
+    let tail: String = chars[chars.len() - (kept - kept / 2)..].iter().collect();
+    format!("{head}\u{2026}{tail}")
 }
 
 fn choice(name: &str) -> String {

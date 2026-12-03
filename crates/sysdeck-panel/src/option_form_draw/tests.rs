@@ -100,3 +100,44 @@ fn a_secret_is_shown_as_stars_and_says_what_empty_means() {
     let text = screen(&form, 100, 8);
     assert!(text.contains("*******_") && !text.contains("hunter2"));
 }
+
+#[test]
+fn a_long_value_is_seen_whole_where_it_is_typed_and_shortened_elsewhere() {
+    let url = format!(
+        "https://start.example.org/{}the-end.asc",
+        "folder/".repeat(12)
+    );
+    let text = |label: &str| {
+        crate::OptionRow::text(
+            label.to_owned(),
+            url.clone(),
+            |c| c.is_ascii_graphic(),
+            300,
+            "",
+        )
+    };
+    let mut form = crate::OptionForm::new("Form", vec![text("Address"), text("Key")]);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 20)).unwrap();
+    terminal.draw(|f| form.draw(f, f.area())).unwrap();
+    let screen = terminal.backend().to_string();
+    // The focused one, whole: its start, and its end with the cursor.
+    assert!(
+        screen.contains("\u{25b8} Address  https://start.example.org/"),
+        "{screen}"
+    );
+    assert!(screen.contains(".asc_"), "{screen}");
+    // The other one keeps both ends in one line.
+    let key = screen.lines().find(|l| l.contains("Key")).unwrap();
+    assert!(
+        key.contains("https://start") && key.contains('\u{2026}'),
+        "{key}"
+    );
+    assert!(key.contains("the-end.asc"), "{key}");
+
+    // And moving down, it is the other way round.
+    form.handle_key(crossterm::event::KeyCode::Down);
+    terminal.draw(|f| form.draw(f, f.area())).unwrap();
+    let screen = terminal.backend().to_string();
+    let address = screen.lines().find(|l| l.contains("Address")).unwrap();
+    assert!(address.contains('\u{2026}'), "{address}");
+}
