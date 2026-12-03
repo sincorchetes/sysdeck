@@ -1,4 +1,4 @@
-{ lib, rustPlatform }:
+{ lib, rustPlatform, sqlite }:
 
 rustPlatform.buildRustPackage {
   # One package, seven programs: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand` and `sysdeck-gpud` (the services).
@@ -21,6 +21,10 @@ rustPlatform.buildRustPackage {
 
   # rustables generates its netlink bindings with bindgen at build time.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];
+
+  # The Sysinfo panel counts packages by reading the databases of rpm and Nix with SQLite, and
+  # the linker asks for it (`-lsqlite3`): without it the build fails with "cannot find -lsqlite3".
+  buildInputs = [ sqlite ];
 
   # The integration tests start their own dbus-daemon; CI and `t-int` run them.
   doCheck = false;
