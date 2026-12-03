@@ -152,7 +152,7 @@ impl PanelView for PackagesPanel {
             Message::About { id, result } => self.take_about(&id, result),
             Message::Repos(result) => self.take_repos(result),
             Message::Key(result) => self.take_key(result),
-            Message::Fields { id, result } => self.take_fields(&id, result),
+            Message::Section { id, result } => self.take_section(&id, result),
             Message::Plan { act, result } => self.take_plan(&act, result),
             Message::Event(event) => {
                 if let Some(activity) = &mut self.activity {

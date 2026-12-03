@@ -134,10 +134,14 @@ impl PackagesPanel {
                 list.sort_by(|a, b| a.id.cmp(&b.id));
             }
             Act::Edit { repo, changes, .. } => {
-                if let Some(name) = &changes.name {
-                    list.iter_mut()
-                        .filter(|r| r.id == *repo)
-                        .for_each(|r| r.description.clone_from(name));
+                for shown in list.iter_mut().filter(|r| r.id == *repo) {
+                    for (key, value) in &changes.0 {
+                        match key.as_str() {
+                            "name" => shown.description.clone_from(value),
+                            "enabled" => shown.enabled = value != "0",
+                            _ => {}
+                        }
+                    }
                 }
             }
             Act::Packages(_) => {}

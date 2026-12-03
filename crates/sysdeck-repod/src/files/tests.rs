@@ -108,10 +108,7 @@ fn editing_changes_one_section_in_place_and_keeps_a_copy_of_what_was() {
     fs::write(&file, old).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o664)).unwrap();
     let before = file.metadata().unwrap().ino();
-    let changes = Changes {
-        name: Some("Mine".into()),
-        ..Changes::default()
-    };
+    let changes = Changes(vec![("name".into(), "Mine".into())]);
     assert!(disk.has("a") && !disk.has("c"));
     disk.edit("a", &changes).unwrap();
     assert_eq!(

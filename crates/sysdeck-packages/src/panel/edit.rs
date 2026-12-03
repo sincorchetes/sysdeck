@@ -1,90 +1,104 @@
-//! Editing a repository that is there: what it says is read (the files are readable by all), a
-//! form changes it, and what would change is shown before and after. Only a `y` sends it to
-//! `sysdeck-repod`, which asks for the password and changes only that repository's section.
+//! Editing a repository that is there: its section is read (the files are readable by all) and
+//! shown as it is, a row for each key, and what would change is shown before and after. Only a
+//! `y` sends it to `sysdeck-repod`, which asks for the password and changes only that section.
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::repository::{
     Refusal,
-    edit::{Changes, Fields},
+    edit::{Changes, LOCKED, MAX_CHANGES, MIRRORS, Section},
 };
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use super::{PackagesPanel, Stage};
 use crate::{act::Act, job::Request};
 
-const NAME: usize = 0;
-const ADDRESS: usize = 1;
-const SIGNED: usize = 2;
+const ADDRESS: &str = "baseurl";
+/// Longest value of a key.
+const MAX_VALUE: usize = 500;
 
 pub struct EditRepo {
     id: String,
-    old: Fields,
+    /// The key and the value of each row, as the repository says them.
+    old: Vec<(String, String)>,
     pub(crate) form: OptionForm,
 }
 
-fn form(id: &str, old: &Fields) -> OptionForm {
-    let no_address = if old.mirrored {
-        t!("edit_mirrored")
-    } else {
-        "".into()
-    };
-    let rows = vec![
-        OptionRow::text(t!("add_name"), &old.name, |c| !c.is_control(), 200, ""),
-        OptionRow::text(
-            t!("add_url"),
-            &old.baseurl,
-            |c| c.is_ascii_graphic(),
-            300,
-            no_address,
-        ),
-        OptionRow::toggle(t!("add_signed"), old.signed_metadata),
-    ];
-    OptionForm::new(t!("edit_title", name = id), rows).with_hint(t!("edit_hint"))
+/// The keys of the section as they are, and `baseurl` after the name when there is none.
+fn entries(section: &Section) -> Vec<(String, String)> {
+    let mut entries = section.entries.clone();
+    entries.truncate(MAX_CHANGES);
+    if section.value(ADDRESS).is_none() {
+        let after = entries.iter().position(|(k, _)| k == "name");
+        let at = after.map_or(0, |at| at + 1);
+        entries.insert(at, (ADDRESS.to_owned(), String::new()));
+    }
+    entries
 }
 
-/// Only what is different from what the repository says.
+fn form(id: &str, rows: &[(String, String)], commented: Option<&str>) -> OptionForm {
+    let rows = rows
+        .iter()
+        .map(|(key, value)| {
+            if LOCKED.contains(&key.as_str()) {
+                return OptionRow::fixed(key.clone(), value.clone());
+            }
+            let empty = match commented {
+                Some(url) if key == ADDRESS => t!("edit_commented", url = url).into_owned(),
+                _ => t!("edit_empty").into_owned(),
+            };
+            OptionRow::text(key.clone(), value, |c| !c.is_control(), MAX_VALUE, empty)
+        })
+        .collect();
+    OptionForm::new(t!("edit_title", name = id), rows)
+        .with_hint(t!("edit_hint"))
+        .showing_whole_values()
+}
+
+/// Only what is different from what the repository says. A new address where there was none
+/// comments out the mirrors, which dnf would prefer to it, and that is shown like any change.
 fn changes(edit: &EditRepo) -> Changes {
-    let typed = |row: usize, old: &str| {
-        let new = edit.form.typed(row);
-        (new != old).then(|| new.to_owned())
-    };
-    Changes {
-        name: typed(NAME, &edit.old.name),
-        // Left empty, the address stays as it is.
-        baseurl: typed(ADDRESS, &edit.old.baseurl).filter(|url| !url.is_empty()),
-        signed_metadata: Some(edit.form.toggled(SIGNED))
-            .filter(|on| *on != edit.old.signed_metadata),
+    let mut changed: Vec<(String, String)> = edit
+        .old
+        .iter()
+        .enumerate()
+        .filter(|(_, (key, _))| !LOCKED.contains(&key.as_str()))
+        .filter_map(|(row, (key, old))| {
+            let new = edit.form.typed(row);
+            (new != old).then(|| (key.clone(), new.to_owned()))
+        })
+        .collect();
+    let had = |key: &str| edit.old.iter().any(|(k, v)| k == key && !v.is_empty());
+    let new_address = !had(ADDRESS) && changed.iter().any(|(k, v)| k == ADDRESS && !v.is_empty());
+    if new_address {
+        for mirror in MIRRORS {
+            if had(mirror) && !changed.iter().any(|(k, _)| k == mirror) {
+                changed.push((mirror.to_owned(), String::new()));
+            }
+        }
     }
+    Changes(changed)
 }
 
 /// Each change as it was and as it would be, to be read before saying yes.
-fn before_and_after(old: &Fields, new: &Changes) -> Vec<String> {
-    let line = |label: &str, was: &str, will: &str| format!("{label}: {was} \u{2192} {will}");
-    let yes_no = |on: bool| t!(if on { "yes" } else { "no" }).into_owned();
-    let mut lines = vec![];
-    if let Some(name) = &new.name {
-        lines.push(line(&t!("add_name"), &old.name, name));
-    }
-    if let Some(url) = &new.baseurl {
-        let was = if old.baseurl.is_empty() {
-            t!("edit_mirrored").into_owned()
-        } else {
-            old.baseurl.clone()
-        };
-        lines.push(line(&t!("add_url"), &was, url));
-        if old.mirrored {
-            lines.push(t!("edit_mirrors_off").into_owned());
-        }
-    }
-    if let Some(signed) = new.signed_metadata {
-        lines.push(line(
-            &t!("add_signed"),
-            &yes_no(old.signed_metadata),
-            &yes_no(signed),
-        ));
-    }
-    lines
+fn before_and_after(old: &[(String, String)], new: &Changes) -> Vec<String> {
+    new.0
+        .iter()
+        .map(|(key, will)| {
+            let was = old
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.as_str())
+                .filter(|v| !v.is_empty())
+                .map_or_else(|| t!("edit_empty").into_owned(), str::to_owned);
+            let will = if will.is_empty() {
+                t!("edit_commented_out").into_owned()
+            } else {
+                will.clone()
+            };
+            format!("{key}: {was} \u{2192} {will}")
+        })
+        .collect()
 }
 
 impl PackagesPanel {
@@ -94,21 +108,22 @@ impl PackagesPanel {
             self.notice = Some((t!("declarative_refused").into_owned(), false));
         } else if !self.daemon.as_ref().is_some_and(super::add::is_dnf) {
             self.notice = Some((t!("edit_unsupported").into_owned(), false));
-        } else if self.send(Request::Fields(id.clone())) {
+        } else if self.send(Request::Section(id.clone())) {
             self.stage = Stage::Reading(id);
         }
     }
 
-    pub(super) fn take_fields(&mut self, id: &str, result: Result<Fields, String>) {
+    pub(super) fn take_section(&mut self, id: &str, result: Result<Section, String>) {
         if !matches!(&self.stage, Stage::Reading(asked) if asked == id) {
             return;
         }
         self.stage = Stage::Idle;
         match result {
-            Ok(old) => {
+            Ok(section) => {
+                let old = entries(&section);
                 self.editing = Some(EditRepo {
                     id: id.to_owned(),
-                    form: form(id, &old),
+                    form: form(id, &old, section.commented_baseurl.as_deref()),
                     old,
                 });
             }
@@ -127,13 +142,16 @@ impl PackagesPanel {
             OptionOutcome::Review => {
                 let new = changes(edit);
                 if new.is_empty() {
-                    edit.form.refuse(NAME, t!("edit_nothing"));
-                } else if let Err(refusal) = new.check() {
-                    let (row, reason) = match refusal {
-                        Refusal::Name => (NAME, t!("bad_repo_title")),
-                        _ => (ADDRESS, t!("bad_url")),
+                    let row = edit.form.focus_row();
+                    edit.form.refuse(row, t!("edit_nothing"));
+                } else if let Err(refused) = new.check() {
+                    let row = edit.old.iter().position(|(k, _)| *k == refused.key);
+                    let reason = if refused.why == Refusal::Url {
+                        t!("bad_url")
+                    } else {
+                        t!("bad_value")
                     };
-                    edit.form.refuse(row, reason);
+                    edit.form.refuse(row.unwrap_or(0), reason);
                 } else {
                     let act = Act::Edit {
                         details: before_and_after(&edit.old, &new),

@@ -16,6 +16,8 @@ use crate::{
 };
 
 const WIDTH: u16 = 72;
+/// The width of a box that shows every value whole.
+const WIDE: u16 = 100;
 
 pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
     let label = form
@@ -25,21 +27,28 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
         .max()
         .unwrap_or(0)
         + 2;
-    let width = WIDTH.min(area.width);
+    let width = if form.whole { WIDE } else { WIDTH }.min(area.width);
     // The borders, the mark of the cursor and the labels take the rest.
     let room = usize::from(width).saturating_sub(label + 5).max(1);
-    let mut lines: Vec<Line<'static>> = form
-        .rows
-        .iter()
-        .enumerate()
-        .flat_map(|(at, row)| row_lines(row, at == form.focus, label, room))
-        .collect();
-    lines.push(Line::raw(""));
-    lines.push(status(form));
-    let wanted = u16::try_from(lines.len())
+    let mut lines: Vec<Line<'static>> = vec![];
+    // Where the row under the cursor ends.
+    let mut seen = 0;
+    for (at, row) in form.rows.iter().enumerate() {
+        let focused = at == form.focus;
+        lines.extend(row_lines(row, focused, label, room, form.whole));
+        if at == form.focus {
+            seen = lines.len();
+        }
+    }
+    let foot = [Line::raw(""), status(form)];
+    let wanted = u16::try_from(lines.len() + foot.len())
         .unwrap_or(u16::MAX)
         .saturating_add(2);
     let height = wanted.min(area.height);
+    let fits = usize::from(height).saturating_sub(foot.len() + 2);
+    let above = seen.saturating_sub(fits);
+    let mut lines: Vec<Line<'static>> = lines.into_iter().skip(above).take(fits).collect();
+    lines.extend(foot);
     let rect = Rect {
         x: area.x + (area.width - width) / 2,
         y: area.y + (area.height - height) / 2,
@@ -55,7 +64,13 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
 
 /// A row: its label and its value. A long value is shown whole, over as many lines as it takes,
 /// where it is being typed, and shortened in the middle elsewhere.
-fn row_lines(row: &OptionRow, focused: bool, label: usize, room: usize) -> Vec<Line<'static>> {
+fn row_lines(
+    row: &OptionRow,
+    focused: bool,
+    label: usize,
+    room: usize,
+    whole: bool,
+) -> Vec<Line<'static>> {
     let (value, muted) = match &row.setting {
         Setting::Toggle(on) => (
             choice(&if *on {
@@ -69,6 +84,7 @@ fn row_lines(row: &OptionRow, focused: bool, label: usize, room: usize) -> Vec<L
             choice(&clean(options.get(*at).map_or("", String::as_str))),
             false,
         ),
+        Setting::Fixed(value) => (clean(value), true),
         Setting::Text { value, empty, .. } if value.is_empty() && !focused => (clean(empty), true),
         Setting::Text { value, hidden, .. } => {
             let cursor = if focused { "_" } else { "" };
@@ -89,7 +105,7 @@ fn row_lines(row: &OptionRow, focused: bool, label: usize, room: usize) -> Vec<L
     } else {
         Style::new().fg(palette::text())
     };
-    let pieces = if focused {
+    let pieces = if focused || whole {
         cut(&value, room)
     } else {
         vec![shortened(&value, room)]

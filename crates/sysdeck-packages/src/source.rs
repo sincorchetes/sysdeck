@@ -7,7 +7,7 @@ use sysdeck_core::{
     daemon::{add_repository, edit_repository, remove_repository},
     repository::{
         Family, Key,
-        edit::{self, Changes, Fields},
+        edit::{self, Changes, Section},
     },
 };
 use sysdeck_packagekit::{
@@ -43,7 +43,7 @@ pub trait Source: Send + Sync + 'static {
     /// The signing key at an address or in a file.
     fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>>;
     /// What the repository `id` says of what can be edited.
-    fn fields(&self, id: String) -> BoxFuture<'_, Result<Fields, String>>;
+    fn section(&self, id: String) -> BoxFuture<'_, Result<Section, String>>;
     /// What the change would do, without doing it. It needs no password.
     fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     /// Makes the change. `options` carries where to tell what happens and the way to cancel.
@@ -73,10 +73,10 @@ impl Live {
 }
 
 /// What a repository says, from the one file that has it. The files are readable by all.
-fn read_fields(id: &str) -> Result<Fields, String> {
+fn read_section(id: &str) -> Result<Section, String> {
     let folder = std::path::Path::new("/").join(Family::Dnf.folders().0);
     edit::find(&folder, id)
-        .and_then(|(_, text)| edit::fields(&text, id))
+        .and_then(|(_, text)| edit::read(&text, id))
         .ok_or_else(|| t!("edit_not_found").into_owned())
 }
 
@@ -142,9 +142,9 @@ impl Source for Live {
         })
     }
 
-    fn fields(&self, id: String) -> BoxFuture<'_, Result<Fields, String>> {
+    fn section(&self, id: String) -> BoxFuture<'_, Result<Section, String>> {
         Box::pin(async move {
-            tokio::task::spawn_blocking(move || read_fields(&id))
+            tokio::task::spawn_blocking(move || read_section(&id))
                 .await
                 .map_err(|e| e.to_string())?
         })

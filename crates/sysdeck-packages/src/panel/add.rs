@@ -113,6 +113,7 @@ fn read(add: &AddRepo) -> Result<(NewRepository, String), (usize, String)> {
             Refusal::Url => (URL, t!("bad_url")),
             Refusal::Suite => (2, t!("bad_suite")),
             Refusal::Components => (3, t!("bad_components")),
+            Refusal::Key | Refusal::Value => (NAME, t!("bad_value")),
         };
         (row, reason.into_owned())
     })?;

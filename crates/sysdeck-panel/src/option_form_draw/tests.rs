@@ -141,3 +141,17 @@ fn a_long_value_is_seen_whole_where_it_is_typed_and_shortened_elsewhere() {
     let address = screen.lines().find(|l| l.contains("Address")).unwrap();
     assert!(address.contains('\u{2026}'), "{address}");
 }
+
+#[test]
+fn with_more_rows_than_fit_the_cursor_and_the_keys_stay_in_view() {
+    let rows = (0..20)
+        .map(|n| crate::OptionRow::fixed(format!("key{n:02}"), "value"))
+        .collect();
+    let mut form = crate::OptionForm::new("Form", rows);
+    for _ in 0..15 {
+        form.handle_key(crossterm::event::KeyCode::Down);
+    }
+    let text = screen(&form, 80, 10);
+    assert!(text.contains("key15") && !text.contains("key02"), "{text}");
+    assert!(text.contains("Esc"), "{text}");
+}
