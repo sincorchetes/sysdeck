@@ -75,7 +75,8 @@ fn a_unit_and_a_text_are_typed_in_boxes_that_take_every_key_and_a_dash_clears_th
     type_text(&mut panel, "refused");
     press(&mut panel, KeyCode::Enter);
     assert_eq!(panel.filter.text.as_deref(), Some("refused"));
-    assert_eq!(sent(&mut panel).len(), 2);
+    // The list of units, then a load for each filter.
+    assert_eq!(sent(&mut panel).len(), 3);
     press(&mut panel, KeyCode::Char('/'));
     for _ in 0..7 {
         press(&mut panel, KeyCode::Backspace);
@@ -92,11 +93,41 @@ fn a_box_that_is_cancelled_changes_nothing_and_a_unit_that_is_not_a_name_is_not_
     type_text(&mut panel, "x");
     press(&mut panel, KeyCode::Esc);
     assert_eq!(panel.filter.unit, None);
-    assert!(sent(&mut panel).is_empty());
+    assert!(matches!(&sent(&mut panel)[..], [Request::Units(_)]));
     press(&mut panel, KeyCode::Char('u'));
     type_text(&mut panel, "a b;rm");
     press(&mut panel, KeyCode::Enter);
-    assert_eq!(panel.filter.unit, None, "only plain characters make a unit");
+    assert_eq!(
+        panel.filter.unit.as_deref(),
+        Some("abrm"),
+        "only plain characters make a unit: the others are not taken"
+    );
+}
+
+#[test]
+fn a_unit_is_picked_from_the_list_the_journal_gave() {
+    let mut panel = loaded(run(1, 3), false);
+    press(&mut panel, KeyCode::Char('u'));
+    assert!(matches!(&sent(&mut panel)[..], [Request::Units(_)]));
+    panel.apply(Box::new(Message::Units(vec![
+        "cron.service".into(),
+        "nginx.service".into(),
+        "sshd.service".into(),
+    ])));
+    // "any" is first, so the second row is the first unit.
+    press(&mut panel, KeyCode::Down);
+    press(&mut panel, KeyCode::Down);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(panel.filter.unit.as_deref(), Some("nginx.service"));
+    assert!(matches!(&sent(&mut panel)[..], [Request::Load { .. }]));
+
+    // The list starts on the unit that is shown, and "any" clears it.
+    press(&mut panel, KeyCode::Char('u'));
+    panel.apply(Box::new(Message::Units(vec!["nginx.service".into()])));
+    press(&mut panel, KeyCode::Up);
+    press(&mut panel, KeyCode::Up);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(panel.filter.unit, None);
 }
 
 #[test]

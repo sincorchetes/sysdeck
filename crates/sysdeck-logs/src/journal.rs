@@ -37,6 +37,8 @@ pub trait Source: Send + Sync {
     fn older(&self, filter: &Filter, before: &Position, now: u64) -> Result<Page, Trouble>;
     /// The entries written after `after`, oldest first.
     fn after(&self, filter: &Filter, after: &Position) -> Result<Vec<Entry>, Trouble>;
+    /// The units that wrote under the boot, the priority and the time of the filter, by name.
+    fn units(&self, filter: &Filter, now: u64) -> Result<Vec<String>, Trouble>;
 }
 
 /// The journal files of the machine, or of a folder.
@@ -155,6 +157,28 @@ fn query(journal: &Journal, filter: &Filter, now: u64) -> JournalQuery {
     q
 }
 
+/// Most units a list holds.
+const MOST_UNITS: usize = 1000;
+
+/// The units seen in the newest entries, as far as a search may look.
+fn units_of(q: &JournalQuery, search_looks: usize) -> Result<Vec<String>, Trouble> {
+    let started = Instant::now();
+    let mut seen = std::collections::BTreeSet::new();
+    for (looked, item) in q.iter().map_err(trouble)?.enumerate() {
+        let raw = item.map_err(trouble)?;
+        let unit = raw
+            .get("_SYSTEMD_UNIT")
+            .or_else(|| raw.get("_SYSTEMD_USER_UNIT"))
+            .map(|u| clean(u, MAX_NAME))
+            .filter(|u| !u.is_empty());
+        seen.extend(unit);
+        if seen.len() >= MOST_UNITS || looked >= search_looks || started.elapsed() > SEARCH_TIME {
+            break;
+        }
+    }
+    Ok(seen.into_iter().collect())
+}
+
 /// Whether the message of an entry has the text, whatever the case.
 fn has_text(raw: &EntryRef, needle: &str) -> bool {
     raw.get("MESSAGE")
@@ -235,6 +259,16 @@ impl Source for Disk {
         let mut q = query(&journal, filter, now);
         q.until_realtime(before.time);
         collect(q, filter, Some(before), self.search_looks)
+    }
+
+    fn units(&self, filter: &Filter, now: u64) -> Result<Vec<String>, Trouble> {
+        let journal = self.open()?;
+        let wide = Filter {
+            unit: None,
+            text: None,
+            ..filter.clone()
+        };
+        units_of(&query(&journal, &wide, now), self.search_looks)
     }
 
     fn after(&self, filter: &Filter, after: &Position) -> Result<Vec<Entry>, Trouble> {

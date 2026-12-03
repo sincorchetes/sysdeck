@@ -54,7 +54,8 @@ pub fn draw(panel: &mut LogsPanel, frame: &mut Frame, area: Rect) {
         }
     }
     match &panel.asking {
-        Some(Asking::Unit(form) | Asking::Text(form)) => form.draw(frame, area),
+        Some(Asking::Unit(picker)) => picker.draw(frame, area),
+        Some(Asking::Text(form)) => form.draw(frame, area),
         None => {}
     }
 }
