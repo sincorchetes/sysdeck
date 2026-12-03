@@ -149,10 +149,12 @@ pub(crate) async fn make_unit(
         return Err(t!("check_refused", file = name, reason = reason).into_owned());
     }
     if start {
-        client
-            .set_enablement(&name, Enablement::Enable, true)
-            .await
-            .map_err(|e| e.to_string())?;
+        if unit.installs() {
+            client
+                .set_enablement(&name, Enablement::Enable, true)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
         client.start(&name, true).await.map_err(|e| e.to_string())?;
     }
     Ok(path.display().to_string())
@@ -288,6 +290,7 @@ mod make_tests {
             kind: Kind::Oneshot,
             restart: Restart::No,
             working_dir: String::new(),
+            target: Default::default(),
         })
     }
 

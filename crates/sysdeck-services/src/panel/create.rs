@@ -3,7 +3,9 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_core::unit_file::{Kind, NewUnit, Restart, ServiceSpec, SpecError, TimerSpec, When};
+use sysdeck_core::unit_file::{
+    Kind, NewUnit, Restart, ServiceSpec, SpecError, Target, TimerSpec, When,
+};
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use super::ServicesPanel;
@@ -56,7 +58,8 @@ const COMMAND: usize = 2;
 const KIND: usize = 3;
 const RESTART: usize = 4;
 const WORKING_DIR: usize = 5;
-const START: usize = 6;
+const TARGET: usize = 6;
+const START: usize = 7;
 
 const TIMER_STARTS: usize = 1;
 const TIMER_KIND: usize = 2;
@@ -76,6 +79,11 @@ fn service_form() -> OptionForm {
             0,
         ),
         OptionRow::text(t!("f_working_dir"), "", line_char, 1024, t!("f_default")),
+        OptionRow::choice(
+            t!("f_target"),
+            choices(&["target_default", "target_graphical", "target_manual"]),
+            0,
+        ),
         OptionRow::toggle(t!("f_start_now"), true),
     ];
     OptionForm::new(t!("new_service_title"), rows)
@@ -162,6 +170,8 @@ fn build(creating: &Creating) -> (NewUnit, bool) {
                 restart: [Restart::No, Restart::OnFailure, Restart::Always]
                     [form.chosen(RESTART).min(2)],
                 working_dir: form.typed(WORKING_DIR).trim().to_owned(),
+                target: [Target::Default, Target::GraphicalSession, Target::Manual]
+                    [form.chosen(TARGET).min(2)],
             };
             (NewUnit::Service(spec), form.toggled(START))
         }

@@ -178,7 +178,12 @@ fn the_form_of_a_new_service_is_drawn_over_the_list() {
         sysdeck_panel::Focus::Work,
     );
     let screen = text(&mut panel, 100, 24);
-    for wanted in ["New service", "Command (full path)", "Enable and start now"] {
+    for wanted in [
+        "New USER service",
+        "Command (full path)",
+        "Wanted by (target)",
+        "Enable and start now",
+    ] {
         assert!(screen.contains(wanted), "{wanted}\n{screen}");
     }
 }

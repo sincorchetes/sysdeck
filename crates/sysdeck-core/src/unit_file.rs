@@ -8,6 +8,9 @@ use std::fmt;
 
 use crate::systemd_time;
 
+mod target;
+pub use target::Target;
+
 const MAX_NAME: usize = 64;
 const MAX_COMMAND: usize = 1024;
 const MAX_TEXT: usize = 200;
@@ -38,6 +41,8 @@ pub struct ServiceSpec {
     pub restart: Restart,
     /// Empty leaves it to systemd.
     pub working_dir: String,
+    /// Where it hangs in the manager.
+    pub target: Target,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,7 +162,7 @@ impl ServiceSpec {
         Ok(())
     }
 
-    /// The text of the file, for the user's own manager (`default.target`).
+    /// The text of the file, for the user's own manager, wanted by its `target`.
     pub fn render(&self) -> String {
         let kind = match self.kind {
             Kind::Simple => "simple",
@@ -178,7 +183,9 @@ impl ServiceSpec {
         if !self.working_dir.is_empty() {
             text.push_str(&format!("WorkingDirectory={}\n", self.working_dir));
         }
-        text.push_str("\n[Install]\nWantedBy=default.target\n");
+        if let Some(target) = self.target.unit() {
+            text.push_str(&format!("\n[Install]\nWantedBy={target}\n"));
+        }
         text
     }
 }
@@ -262,6 +269,14 @@ impl NewUnit {
         match self {
             Self::Service(spec) => spec.file_name(),
             Self::Timer(spec) => spec.file_name(),
+        }
+    }
+
+    /// Whether the file says where to hang it, so that it can be enabled.
+    pub fn installs(&self) -> bool {
+        match self {
+            Self::Service(spec) => spec.target.unit().is_some(),
+            Self::Timer(_) => true,
         }
     }
 
