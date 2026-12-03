@@ -25,6 +25,7 @@ impl Running {
             command_rx,
             out,
             Duration::from_secs(60),
+            Auto::new(false),
         ));
         Self { commands, updates }
     }
@@ -111,6 +112,7 @@ async fn the_job_ends_when_the_panel_is_gone() {
         command_rx,
         Outbox::new(ID, tx),
         Duration::from_secs(60),
+        Auto::new(false),
     ));
     drop(commands);
     drop(updates);

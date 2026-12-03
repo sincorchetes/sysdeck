@@ -12,6 +12,7 @@ use zbus::Connection;
 
 use crate::{
     ID,
+    auto::{self, Auto},
     model::Snapshot,
     power::{Changes, Command, Failure, Power},
 };
@@ -34,6 +35,8 @@ pub enum Message {
     Snapshot(Result<Snapshot, Failure>),
     /// A command finished: `Ok`, or the reason it did not work.
     Done(Result<(), String>),
+    /// Whether automatic power management is on, as saved.
+    Auto(bool),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -41,7 +44,14 @@ pub enum Message {
 pub fn job(commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| async move {
         match Connection::system().await {
-            Ok(connection) => watch(Power::new(connection), commands, out, REFRESH).await,
+            Ok(connection) => {
+                let on = tokio::task::spawn_blocking(auto::saved)
+                    .await
+                    .unwrap_or(true);
+                out.send(Message::Auto(on)).await;
+                let power = Power::new(connection);
+                watch(power, commands, out, REFRESH, Auto::new(on)).await;
+            }
             Err(e) => {
                 out.send(Message::Snapshot(Err(Failure::Other(e.to_string()))))
                     .await;
@@ -57,6 +67,7 @@ pub async fn watch(
     mut commands: mpsc::Receiver<Command>,
     out: Outbox,
     refresh: Duration,
+    mut auto: Auto,
 ) {
     // Subscribe before the first reading so that no change falls between the two.
     let mut changes = match power.changes().await {
@@ -72,8 +83,17 @@ pub async fn watch(
     // says so is followed by a reading once it is done, after a moment for the change to settle.
     let (done, mut finished) = mpsc::channel::<()>(8);
     loop {
-        if reload && !out.send(Message::Snapshot(power.snapshot().await)).await {
-            return;
+        if reload {
+            let snapshot = power.snapshot().await;
+            // The supply changed: follow it, quietly (a poll never prompts).
+            let wanted = snapshot.as_ref().ok().and_then(|s| auto.consider(s));
+            if let Some(profile) = wanted {
+                let command = Command::ApplyAuto(profile);
+                tokio::spawn(act(power.clone(), command, out.clone(), Some(done.clone())));
+            }
+            if !out.send(Message::Snapshot(snapshot)).await {
+                return;
+            }
         }
         reload = true;
         tokio::select! {
@@ -85,6 +105,9 @@ pub async fn watch(
             }
             command = commands.recv() => {
                 let Some(command) = command else { return };
+                if let Command::SetAuto(on) = command {
+                    auto.on = on;
+                }
                 let asked_to_read = command == Command::Refresh;
                 let follow_up = command.rereads().then(|| done.clone());
                 tokio::spawn(act(power.clone(), command, out.clone(), follow_up));

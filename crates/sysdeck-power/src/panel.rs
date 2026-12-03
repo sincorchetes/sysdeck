@@ -39,6 +39,8 @@ pub struct PowerPanel {
     pub(crate) pending: usize,
     /// Why the last command did not work.
     pub(crate) notice: Option<String>,
+    /// Whether the profile follows the supply on a laptop.
+    pub(crate) auto: bool,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -62,6 +64,7 @@ impl PowerPanel {
             selected: None,
             pending: 0,
             notice: None,
+            auto: true,
             commands,
             waiting: Some(waiting),
             hits: vec![],
@@ -224,6 +227,7 @@ impl PanelView for PowerPanel {
                 Shortcut::new("Enter/Space/l", t!("key_use")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("r", t!("key_refresh")),
+                Shortcut::new("A", t!("key_auto")),
                 Shortcut::new("R", t!("key_scheduler_restart")),
                 Shortcut::new("X", t!("key_scheduler_stop")),
             ],
@@ -251,6 +255,7 @@ impl PanelView for PowerPanel {
             KeyCode::End => self.selected = self.rows().last().cloned(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => self.choose(),
             KeyCode::Char('r') => self.send(Command::Refresh),
+            KeyCode::Char('A') => self.toggle_auto(),
             KeyCode::Char('R') => self.scheduler_unit(UnitAction::Restart),
             KeyCode::Char('X') => self.scheduler_unit(UnitAction::Stop),
             _ => {}
@@ -293,6 +298,7 @@ impl PanelView for PowerPanel {
             }
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
+            Message::Auto(on) => self.auto = on,
         }
     }
 
