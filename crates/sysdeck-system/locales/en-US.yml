@@ -1,0 +1,41 @@
+_version: 1
+title: System
+help: " j/k: select · Enter/Space: change · r: read again · h: back"
+keys_system: System
+key_select: Select a setting
+key_change: Change the setting under the cursor (the time service is switched)
+key_click: Change the setting under the pointer
+key_refresh: Read everything again
+loading: Reading the system...
+failed: "The system could not be read: %{error}"
+failed_set: "It could not be changed: %{error}"
+busy: Something is still being done
+working: Working...
+machine_title: Machine
+time_title: Date and time
+language_title: Language and keyboard
+none: none
+transient: "not saved: it is lost at reboot"
+row_hostname: Host name
+row_pretty: Pretty name
+row_zone: Time zone
+row_ntp: Network time
+row_language: Language
+row_keymap: Keyboard (console)
+ask_hostname: "Name of the machine (letters, digits and -, in words separated by dots)"
+ask_pretty: "Name to show people, with any characters"
+ask_zone: "Time zone, like Europe/Madrid"
+ask_language: "Language, like en_US.UTF-8 or es_ES.UTF-8"
+ask_keymap: "Console keymap, like us, es or de-latin1"
+unknown_zone: "This machine does not know the time zone %{zone}"
+no_ntp: "This machine has no time service to switch on (systemd-timesyncd or another)"
+ntp_none: no time service
+ntp_off: "off: the clock is not kept right"
+ntp_synced: "on, in sync"
+ntp_waiting: "on, not in sync yet"
+x11_layout: "graphical: %{layout}"
+local_rtc: "the hardware clock keeps local time"
+no_hostnamed: "systemd-hostnamed does not answer"
+no_timedated: "systemd-timedated does not answer"
+no_localed: "systemd-localed does not answer"
+declarative_note: "This machine is configured declaratively (NixOS): systemd may refuse these changes, and what lasts is chosen in its configuration."
