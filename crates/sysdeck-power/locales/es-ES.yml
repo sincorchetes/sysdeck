@@ -81,3 +81,9 @@ what_saving_sata: "El enlace de los discos pasa a un estado de bajo consumo cuan
 saving_on: "activado"
 saving_off: "desactivado"
 saving_mixed: "algunos activados"
+key_auto: "Activar o desactivar la gestión automática (portátiles: máximo rendimiento con corriente, equilibrado con batería)"
+auto_title: Automático
+auto_on: "activado"
+auto_off: "desactivado"
+auto_what: "máximo rendimiento con corriente, equilibrado con batería (A)"
+auto_not_here: "La gestión automática es para portátiles: esta máquina nunca se desenchufa"
