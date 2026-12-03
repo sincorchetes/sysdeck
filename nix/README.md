@@ -102,7 +102,13 @@ With `services.sysdeckd.power.enable`:
 - The polkit action `org.sysdeck.power.apply`, `auth_admin_keep` (the authorization is kept
   for a few minutes; it can be undone by applying another profile). Every request,
   refused ones too, is written to the journal: `journalctl -u sysdeck-powerd`.
-- The polkit action `org.sysdeck.power.saving`, the same way, for the savings.
+- A rule for **how the battery is charged** (`SUBSYSTEM=="power_supply"`): the
+  `charge_control_end_threshold` and `charge_behaviour` of each supply of type `Battery`, and
+  nothing else of it. Only some laptops have those files; a machine without them has nothing
+  to give and the service refuses. The list is `sysdeck_core::battery_charge`, and
+  `force-discharge` is never written.
+- The polkit action `org.sysdeck.power.saving`, the same way, for the savings, and
+  `org.sysdeck.power.charge` for the charge.
 
 The service takes **no path and no value** from its caller, only the name of a profile
 (`full-performance`, `performance`, `balanced`, `power-save`). What each one writes is

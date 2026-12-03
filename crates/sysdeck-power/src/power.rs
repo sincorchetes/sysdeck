@@ -7,7 +7,8 @@ use std::{num::NonZeroUsize, path::PathBuf};
 
 use futures_util::stream::{Select, select};
 use sysdeck_core::{
-    daemon::{apply_power_profile, set_power_saving},
+    battery_charge,
+    daemon::{apply_power_profile, set_charge_mode, set_power_saving},
     dbus::{UnitAction, UnitKind, ZbusSystemd},
     power_profile::{detect, plan, sysfs},
     power_saving,
@@ -16,7 +17,10 @@ use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, me
 
 use crate::{
     auto,
-    model::{Machine, Refusal, Saving, Scheduler, Snapshot, Supply, System, SystemProfile},
+    model::{
+        ChargeControl, ChargeMode, Machine, Refusal, Saving, Scheduler, Snapshot, Supply, System,
+        SystemProfile,
+    },
     parse::{self, Properties},
     scheduler,
 };
@@ -63,6 +67,8 @@ pub enum Command {
     SetAuto(bool),
     /// Switch a saving of the hardware on or off through `sysdeck-powerd`.
     SetSaving { saving: Saving, on: bool },
+    /// Choose how the battery is charged through `sysdeck-powerd`.
+    SetCharge(ChargeMode),
     /// Do something to the systemd unit that runs the scheduler of the CPU.
     Scheduler { unit: String, action: UnitAction },
 }
@@ -76,6 +82,7 @@ impl Command {
                 | Command::ApplySystem(_)
                 | Command::ApplyAuto(_)
                 | Command::SetSaving { .. }
+                | Command::SetCharge(_)
                 | Command::Scheduler { .. }
         )
     }
@@ -174,11 +181,16 @@ impl Power {
             } else {
                 vec![]
             };
+            let modes = battery_charge::offered(&root);
+            let charge = (!modes.is_empty()).then(|| ChargeControl {
+                modes,
+                active: battery_charge::active(&root),
+            });
             // Nothing to change on this machine: no section for it.
             let no_profile = profiles
                 .iter()
                 .all(|(_, why)| *why == Some(Refusal::NothingToSet));
-            if no_profile && savings.is_empty() {
+            if no_profile && savings.is_empty() && charge.is_none() {
                 return None;
             }
             Some(System {
@@ -187,6 +199,7 @@ impl Power {
                 active: detect(supply, &offered, &current),
                 profiles,
                 savings,
+                charge,
             })
         })
         .await
@@ -281,6 +294,7 @@ impl Power {
                     .map_err(|e| e.to_string())?
             }
             Command::SetSaving { saving, on } => self.set_saving(*saving, *on).await,
+            Command::SetCharge(mode) => self.set_charge(*mode).await,
             Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
     }
@@ -310,6 +324,18 @@ impl Power {
     /// ask the user to authenticate.
     async fn set_saving(&self, saving: Saving, on: bool) -> Result<(), String> {
         match set_power_saving(&self.connection, saving, on, true).await {
+            Ok(()) => Ok(()),
+            Err(e) if failure(&e) == Failure::Unavailable => {
+                Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())
+            }
+            Err(e) => Err(describe(&e)),
+        }
+    }
+
+    /// Asks `sysdeck-powerd` how the battery is to be charged. It is a key press that asks, so
+    /// polkit may ask the user to authenticate.
+    async fn set_charge(&self, mode: ChargeMode) -> Result<(), String> {
+        match set_charge_mode(&self.connection, mode, true).await {
             Ok(()) => Ok(()),
             Err(e) if failure(&e) == Failure::Unavailable => {
                 Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())

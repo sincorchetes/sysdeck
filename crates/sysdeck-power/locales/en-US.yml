@@ -87,3 +87,10 @@ auto_on: "on"
 auto_off: "off"
 auto_what: "full performance on the mains, balanced on the battery (A)"
 auto_not_here: "Automatic management is for laptops: this machine is never unplugged"
+charge_title: Battery charge
+charge_full: Charge to the top
+what_charge_full: "Charges to 100 %: the most use between charges"
+charge_limit_80: Stop at 80 %
+what_charge_limit_80: "Stops charging at 80 %, which is kinder to the battery in the long run"
+charge_bypass: Bypass
+what_charge_bypass: "Does not charge: runs from the charger and leaves the battery as it is"

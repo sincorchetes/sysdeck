@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Profile, Refusal, Saving, Snapshot, SystemProfile, order},
+    model::{ChargeMode, Profile, Refusal, Saving, Snapshot, SystemProfile, order},
     power::{Command, Failure},
 };
 
@@ -29,6 +29,7 @@ pub(crate) enum Row {
     Daemon(String),
     System(SystemProfile),
     Saving(Saving),
+    Charge(ChargeMode),
 }
 
 pub struct PowerPanel {
@@ -104,7 +105,13 @@ impl PowerPanel {
             .and_then(|s| s.system.as_ref())
             .into_iter()
             .flat_map(|s| s.savings.iter().map(|(v, _)| Row::Saving(*v)));
-        daemon.chain(system).chain(savings).collect()
+        let charge = self
+            .snapshot()
+            .and_then(|s| s.system.as_ref())
+            .and_then(|s| s.charge.as_ref())
+            .into_iter()
+            .flat_map(|c| c.modes.iter().map(|m| Row::Charge(*m)));
+        daemon.chain(system).chain(savings).chain(charge).collect()
     }
 
     /// The row in use in each of the two lists, where the cursor starts.
@@ -157,6 +164,7 @@ impl PowerPanel {
                 }
             }
             Row::Saving(saving) => self.toggle_saving(saving),
+            Row::Charge(mode) => self.choose_charge(mode),
             Row::Daemon(_) => {}
         }
     }

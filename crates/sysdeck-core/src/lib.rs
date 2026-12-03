@@ -1,5 +1,6 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
+pub mod battery_charge;
 pub mod behavior;
 pub mod config;
 pub mod daemon;
