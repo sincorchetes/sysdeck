@@ -119,6 +119,14 @@ fn facts(info: &Info, kernel: &KernelState) -> Vec<Vec<Span<'static>>> {
         status_spans(&info.kernel, kernel),
         fact(&t!("cpu"), cpu, text),
     ];
+    if !info.packages.is_empty() {
+        let counts: Vec<String> = info
+            .packages
+            .iter()
+            .map(|c| format!("{} ({})", c.count, c.manager.name()))
+            .collect();
+        facts.push(fact(&t!("packages"), counts.join(", "), text));
+    }
     if let Some(smt) = info.smt {
         let word = if smt { t!("smt_on") } else { t!("smt_off") };
         facts.push(fact(&t!("smt"), word.into_owned(), text));

@@ -13,6 +13,7 @@ mod kernel_org;
 mod kernel_view;
 mod logo;
 mod model;
+mod packages;
 mod panel;
 mod read;
 

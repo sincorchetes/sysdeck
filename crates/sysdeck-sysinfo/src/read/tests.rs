@@ -59,7 +59,7 @@ impl Drop for Tree {
 #[test]
 fn the_machine_is_read_from_the_files_of_the_kernel() {
     let tree = Tree::machine("full");
-    let info = read(&tree.0);
+    let info = read(&tree.0, None);
     assert_eq!(info.os.name, "NixOS 26.05 (Yarara)");
     assert_eq!(info.os.id, "nixos");
     assert_eq!(info.os.version, "26.05");
@@ -74,7 +74,7 @@ fn the_machine_is_read_from_the_files_of_the_kernel() {
 #[test]
 fn the_weaknesses_come_sorted_each_with_its_state_and_what_the_kernel_said() {
     let tree = Tree::machine("vulns");
-    let info = read(&tree.0);
+    let info = read(&tree.0, None);
     let names: Vec<_> = info
         .vulnerabilities
         .iter()
@@ -95,7 +95,7 @@ fn what_is_not_a_plain_name_or_has_no_text_is_left_out() {
     tree.put(&format!("{v}/empty"), "\n");
     tree.put(&format!("{v}/{}", "x".repeat(60)), "Not affected\n");
     fs::create_dir_all(tree.0.join(format!("{v}/a_folder"))).unwrap();
-    assert_eq!(read(&tree.0).vulnerabilities.len(), 3);
+    assert_eq!(read(&tree.0, None).vulnerabilities.len(), 3);
 }
 
 #[test]
@@ -107,7 +107,10 @@ fn only_so_many_weaknesses_are_listed() {
             "Not affected\n",
         );
     }
-    assert_eq!(read(&tree.0).vulnerabilities.len(), MAX_VULNERABILITIES);
+    assert_eq!(
+        read(&tree.0, None).vulnerabilities.len(),
+        MAX_VULNERABILITIES
+    );
 }
 
 #[test]
@@ -121,7 +124,7 @@ fn a_hostile_text_is_cleaned_and_cut() {
         ),
     );
     tree.put("proc/cpuinfo", "model name\t: CPU\u{7}\n");
-    let info = read(&tree.0);
+    let info = read(&tree.0, None);
     assert!(!info.os.name.contains('\u{1b}'));
     assert_eq!(info.os.name.chars().count(), crate::model::MAX_TEXT);
     assert_eq!(
@@ -135,10 +138,10 @@ fn a_hostile_text_is_cleaned_and_cut() {
 fn the_os_release_of_usr_lib_is_used_when_etc_has_none_and_a_machine_without_files_is_empty() {
     let tree = Tree::new("usrlib");
     tree.put("usr/lib/os-release", "NAME='Debian GNU/Linux'\nID=debian\n");
-    let info = read(&tree.0);
+    let info = read(&tree.0, None);
     assert_eq!(info.os.name, "Debian GNU/Linux");
     assert_eq!(info.os.id, "debian");
-    let nothing = read(&tree.0.join("nowhere"));
+    let nothing = read(&tree.0.join("nowhere"), None);
     assert_eq!(nothing, Info::default());
 }
 
@@ -146,25 +149,28 @@ fn the_os_release_of_usr_lib_is_used_when_etc_has_none_and_a_machine_without_fil
 fn the_mitigations_of_the_command_line_are_told_and_a_strange_value_is_not() {
     let tree = Tree::new("cmdline");
     tree.put("proc/cmdline", "quiet mitigations=off splash\n");
-    assert_eq!(read(&tree.0).mitigations_arg.as_deref(), Some("off"));
+    assert_eq!(read(&tree.0, None).mitigations_arg.as_deref(), Some("off"));
     tree.put("proc/cmdline", "mitigations=auto,nosmt\n");
-    assert_eq!(read(&tree.0).mitigations_arg.as_deref(), Some("auto,nosmt"));
+    assert_eq!(
+        read(&tree.0, None).mitigations_arg.as_deref(),
+        Some("auto,nosmt")
+    );
     tree.put("proc/cmdline", "mitigations=$(rm)\n");
-    assert_eq!(read(&tree.0).mitigations_arg, None);
+    assert_eq!(read(&tree.0, None).mitigations_arg, None);
 }
 
 #[test]
 fn a_file_that_is_not_regular_is_not_read() {
     let tree = Tree::new("notfile");
     fs::create_dir_all(tree.0.join("proc/sys/kernel/osrelease")).unwrap();
-    assert_eq!(read(&tree.0).kernel, "");
+    assert_eq!(read(&tree.0, None).kernel, "");
 }
 
 #[test]
 fn smt_is_told_only_when_the_kernel_says_one_or_zero() {
     let tree = Tree::new("smt");
     tree.put("sys/devices/system/cpu/smt/active", "0\n");
-    assert_eq!(read(&tree.0).smt, Some(false));
+    assert_eq!(read(&tree.0, None).smt, Some(false));
     tree.put("sys/devices/system/cpu/smt/active", "maybe\n");
-    assert_eq!(read(&tree.0).smt, None);
+    assert_eq!(read(&tree.0, None).smt, None);
 }

@@ -40,20 +40,35 @@ pub enum Message {
 /// the panel (the sender) or the UI is gone.
 pub fn job(requests: mpsc::Receiver<Request>) -> Job {
     Job::new(ID, move |out| {
-        watch("/".into(), Arc::new(Http::kernel_org()), requests, out)
+        watch(
+            "/".into(),
+            home(),
+            Arc::new(Http::kernel_org()),
+            requests,
+            out,
+        )
     })
+}
+
+/// The home of the user, if the environment gives one that is a full path.
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|h| h.is_absolute())
 }
 
 /// Reads the machine under `root` (`/` on a real one) and answers the requests.
 pub async fn watch(
     root: PathBuf,
+    home: Option<PathBuf>,
     fetch: Arc<dyn Fetch>,
     mut requests: mpsc::Receiver<Request>,
     out: Outbox,
 ) {
     loop {
-        let here = root.clone();
-        let Ok(info) = task::spawn_blocking(move || read::read(&here)).await else {
+        let (here, user) = (root.clone(), home.clone());
+        let Ok(info) = task::spawn_blocking(move || read::read(&here, user.as_deref())).await
+        else {
             return;
         };
         if !out.send(Message::Info(info)).await {

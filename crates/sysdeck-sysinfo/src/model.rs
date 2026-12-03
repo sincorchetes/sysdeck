@@ -1,6 +1,8 @@
 //! What the panel shows, in its own terms. Everything read from a file is untrusted and is
 //! cleaned and bounded on the way in (see `read`).
 
+use crate::packages::Count;
+
 /// The longest text kept from a file.
 pub const MAX_TEXT: usize = 200;
 
@@ -77,6 +79,8 @@ pub struct Info {
     /// The `mitigations=` of the kernel command line, if it has one.
     pub mitigations_arg: Option<String>,
     pub vulnerabilities: Vec<Vulnerability>,
+    /// How many packages each manager of the machine has installed.
+    pub packages: Vec<Count>,
 }
 
 impl Info {
