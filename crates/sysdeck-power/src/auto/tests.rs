@@ -32,6 +32,7 @@ fn snapshot(machine: Machine, on_battery: bool, active: Option<SystemProfile>) -
                 .map(|p| (*p, refused(*p)))
                 .collect(),
             savings: vec![],
+            charge: None,
         }),
     }
 }

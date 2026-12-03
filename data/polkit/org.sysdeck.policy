@@ -90,6 +90,20 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
   </action>
 
+  <!-- Choosing how the battery is charged (to the top, up to 80 %, or not at all while on the
+       mains) is undone by choosing again, so an administrator is asked and the authorization
+       is kept for a while. The owner is the power service. -->
+  <action id="org.sysdeck.power.charge">
+    <description>Choose how the battery is charged</description>
+    <message>Authentication is required to change how the battery of the machine is charged</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
+  </action>
+
   <!-- Holding a fan at a speed can overheat the machine if it is forgotten, so an
        administrator is asked (and the authorization kept for a while, because the panel asks
        again every few seconds to keep the fan: a hold ends by itself after 90 seconds). The

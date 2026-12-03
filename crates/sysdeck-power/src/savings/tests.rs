@@ -26,6 +26,7 @@ fn laptop(savings: Vec<(Saving, SavingState)>) -> PowerPanel {
             active: None,
             profiles: SystemProfile::ALL.iter().map(|p| (*p, None)).collect(),
             savings,
+            charge: None,
         }),
     };
     let mut panel = PowerPanel::new();

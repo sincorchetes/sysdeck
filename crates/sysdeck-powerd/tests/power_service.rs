@@ -40,6 +40,10 @@ impl Applier for Fake {
         self.savings.lock().unwrap().push((saving, on));
         self.result.clone()
     }
+
+    fn set_charge(&self, _: sysdeck_core::battery_charge::Mode) -> Result<usize, ApplyError> {
+        unreachable!("the charge is not asked here")
+    }
 }
 
 struct Rig {

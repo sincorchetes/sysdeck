@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
-use crate::auto;
+use crate::{auto, charge};
 use crate::{
     model::{
         Battery, Charge, Machine, Profile, Refusal, Scheduler, Snapshot, Supply, System,
@@ -85,6 +85,19 @@ fn ready(panel: &mut PowerPanel, area: Rect) -> Vec<Line<'static>> {
             lines.push(savings::line(
                 *saving,
                 *state,
+                cursor.as_ref() == Some(&row),
+            ));
+        }
+    }
+    if let Some(charge) = snapshot.system.as_ref().and_then(|s| s.charge.as_ref()) {
+        lines.push(Line::raw(""));
+        lines.push(heading(&t!("charge_title")));
+        for mode in &charge.modes {
+            let row = Row::Charge(*mode);
+            place(&lines, row.clone());
+            lines.push(charge::line(
+                *mode,
+                charge.active,
                 cursor.as_ref() == Some(&row),
             ));
         }

@@ -68,6 +68,19 @@ trait Priority {
 trait Power {
     fn apply_profile(&self, profile: &str, interactive: bool) -> zbus::Result<()>;
     fn set_saving(&self, saving: &str, on: bool, interactive: bool) -> zbus::Result<()>;
+    fn set_charge(&self, mode: &str, interactive: bool) -> zbus::Result<()>;
+}
+
+/// Asks the power service how the battery is to be charged (full, up to 80 %, or bypass).
+pub async fn set_charge_mode(
+    conn: &Connection,
+    mode: crate::battery_charge::Mode,
+    interactive: bool,
+) -> zbus::Result<()> {
+    PowerProxy::new(conn)
+        .await?
+        .set_charge(mode.key(), interactive)
+        .await
 }
 
 /// Asks the power service to switch a saving on or off (USB autosuspend, SATA link power).

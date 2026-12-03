@@ -1,6 +1,7 @@
 //! What the panel shows, in its own terms. Everything that comes from the bus is untrusted
 //! and is cleaned and bounded on the way in (see `parse`).
 
+pub use sysdeck_core::battery_charge::Mode as ChargeMode;
 /// Most profiles, holds and batteries taken from the bus.
 pub use sysdeck_core::power_profile::{Machine, Profile as SystemProfile, Refusal};
 pub use sysdeck_core::power_saving::{Saving, State as SavingState};
@@ -49,6 +50,14 @@ pub struct Battery {
     pub health: Option<u8>,
 }
 
+/// The ways this machine takes to charge its battery, and the one in use.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChargeControl {
+    pub modes: Vec<ChargeMode>,
+    /// The mode whose settings are exactly what is set now, if there is one.
+    pub active: Option<ChargeMode>,
+}
+
 /// The system profiles (applied by `sysdeck-powerd`): which one is in use, and which this
 /// machine takes. Read from `/sys`, which anyone may read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +70,8 @@ pub struct System {
     pub profiles: Vec<(SystemProfile, Option<Refusal>)>,
     /// The savings this machine has, each with whether it is on. Only a laptop has them.
     pub savings: Vec<(Saving, SavingState)>,
+    /// How the battery can be charged, when this machine lets software say it.
+    pub charge: Option<ChargeControl>,
 }
 
 /// Where the power comes from.

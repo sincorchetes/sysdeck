@@ -247,3 +247,67 @@ fn a_file_that_cannot_be_written_is_told_and_the_others_are_still_written() {
         assert_eq!(result, Ok(2));
     }
 }
+
+#[test]
+fn a_charge_mode_writes_its_values_to_every_battery_and_only_those() {
+    let tree = Tree::amd();
+    for battery in ["BAT0", "BAT1"] {
+        tree.put(&format!("class/power_supply/{battery}/type"), "Battery\n");
+        tree.put(
+            &format!("class/power_supply/{battery}/charge_control_end_threshold"),
+            "100\n",
+        );
+        tree.put(
+            &format!("class/power_supply/{battery}/charge_behaviour"),
+            "[auto] inhibit-charge force-discharge\n",
+        );
+    }
+    let kernel = Kernel::at(tree.0.clone());
+    assert_eq!(kernel.set_charge(Mode::Limit80), Ok(4));
+    assert_eq!(
+        tree.read("class/power_supply/BAT0/charge_control_end_threshold"),
+        "80"
+    );
+    assert_eq!(
+        tree.read("class/power_supply/BAT1/charge_behaviour"),
+        "auto"
+    );
+    // A file of `/sys` keeps listing what it offers after a write; a plain file does not.
+    for battery in ["BAT0", "BAT1"] {
+        tree.put(
+            &format!("class/power_supply/{battery}/charge_behaviour"),
+            "[auto] inhibit-charge force-discharge\n",
+        );
+    }
+    assert_eq!(kernel.set_charge(Mode::Bypass), Ok(2));
+    assert_eq!(
+        tree.read("class/power_supply/BAT0/charge_behaviour"),
+        "inhibit-charge"
+    );
+    // Bypass leaves the limit as it was.
+    assert_eq!(
+        tree.read("class/power_supply/BAT0/charge_control_end_threshold"),
+        "80"
+    );
+    assert_eq!(
+        tree.read("devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        "powersave"
+    );
+}
+
+#[test]
+fn a_machine_that_cannot_control_the_charge_refuses_and_creates_nothing() {
+    let tree = Tree::amd();
+    tree.put("class/power_supply/BAT0/type", "Battery\n");
+    let kernel = Kernel::at(tree.0.clone());
+    assert_eq!(
+        kernel.set_charge(Mode::Limit80),
+        Err(ApplyError::Refused(Refusal::NothingToSet))
+    );
+    assert!(
+        !tree
+            .0
+            .join("class/power_supply/BAT0/charge_behaviour")
+            .exists()
+    );
+}
