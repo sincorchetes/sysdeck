@@ -1,0 +1,13 @@
+#!/bin/sh
+# `power1_cap` of the chips that belong to a display controller (PCI class 0x03), and nothing else.
+for chip in /sys/class/hwmon/hwmon*; do
+  file="$chip/power1_cap"
+  [ -e "$file" ] || continue
+  class=$(/usr/bin/cat "$chip/device/class" 2>/dev/null) || continue
+  case "$class" in
+    0x03*)
+      /usr/bin/chgrp sysdeck-gpu "$file"
+      /usr/bin/chmod g+w "$file"
+      ;;
+  esac
+done

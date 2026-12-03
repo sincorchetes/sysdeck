@@ -1,0 +1,35 @@
+[Unit]
+Description=sysdeck service that controls fans
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Fans1
+ExecStart=@LIBEXECDIR@/sysdeck-fand
+# However the service ends (stopped, crashed, killed), every fan it took goes back to what its chip
+# was doing, so a fan is never left at a speed chosen by hand.
+ExecStopPost=@LIBEXECDIR@/sysdeck-fand --restore
+Restart=on-failure
+User=sysdeck-fan
+# Where it writes down what each chip did before, to give it back even after a restart.
+RuntimeDirectory=sysdeck-fan
+RuntimeDirectoryMode=0700
+
+# No capability at all: the files are the group's, by the udev rules. The sandbox makes /sys
+# read-only, so only the places of those files are opened again.
+CapabilityBoundingSet=
+ProtectKernelTunables=false
+ReadWritePaths=-/sys/class/hwmon -/sys/devices
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

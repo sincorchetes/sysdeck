@@ -1,0 +1,15 @@
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <policy user="root">
+    <allow own="@BUS@"/>
+  </policy>
+  <policy user="@USER@">
+    <allow own="@BUS@"/>
+  </policy>
+  <!-- Any local user may call the service. Who may do what is polkit's to decide:
+       every method asks it first. -->
+  <policy context="default">
+    <allow send_destination="@BUS@"/>
+  </policy>
+</busconfig>

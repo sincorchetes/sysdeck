@@ -1,0 +1,30 @@
+[Unit]
+Description=sysdeck service that changes process priorities
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Priority1
+ExecStart=@LIBEXECDIR@/sysdeck-priorityd
+Restart=on-failure
+User=sysdeck-priority
+
+# CAP_SYS_NICE is the only capability, and this is the only service that has it: it lets the
+# service set the niceness of any process. It needs no network. RestrictRealtime stays on: the
+# service only calls setpriority.
+CapabilityBoundingSet=CAP_SYS_NICE
+AmbientCapabilities=CAP_SYS_NICE
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

@@ -1,0 +1,12 @@
+#!/bin/sh
+# The files that say how a battery is charged (the same as `sysdeck_core::battery_charge`): the end
+# threshold and the behaviour of each battery. Only supplies of type Battery are given.
+for supply in /sys/class/power_supply/*; do
+  [ "$(/usr/bin/cat "$supply/type" 2>/dev/null)" = "Battery" ] || continue
+  for name in charge_control_end_threshold charge_behaviour; do
+    file="$supply/$name"
+    [ -e "$file" ] || continue
+    /usr/bin/chgrp sysdeck-power "$file"
+    /usr/bin/chmod g+w "$file"
+  done
+done

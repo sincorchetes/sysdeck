@@ -1,0 +1,11 @@
+# Gives the group of each sysdeck service write access to the few files it sets, when the devices
+# appear (and again when they change). The services hold no capability: this is all they can write.
+# sysdeck-powerd: a power profile, the savings of USB and SATA, and how a battery is charged.
+ACTION=="add|change", SUBSYSTEM=="cpu", RUN+="@LIBEXECDIR@/sysdeck-power-permissions"
+ACTION=="add|change", SUBSYSTEM=="platform-profile", RUN+="@LIBEXECDIR@/sysdeck-power-permissions"
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="@LIBEXECDIR@/sysdeck-saving-permissions"
+ACTION=="add|change", SUBSYSTEM=="scsi_host", RUN+="@LIBEXECDIR@/sysdeck-saving-permissions"
+ACTION=="add|change", SUBSYSTEM=="power_supply", RUN+="@LIBEXECDIR@/sysdeck-charge-permissions"
+# sysdeck-fand: the pwm files of the fans. sysdeck-gpud: power1_cap of display controllers.
+ACTION=="add|change", SUBSYSTEM=="hwmon", RUN+="@LIBEXECDIR@/sysdeck-fan-permissions"
+ACTION=="add|change", SUBSYSTEM=="hwmon", RUN+="@LIBEXECDIR@/sysdeck-gpu-permissions"

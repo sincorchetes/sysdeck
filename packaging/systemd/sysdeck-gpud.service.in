@@ -1,0 +1,29 @@
+[Unit]
+Description=sysdeck service that limits the power of graphics cards
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Gpu1
+ExecStart=@LIBEXECDIR@/sysdeck-gpud
+Restart=on-failure
+User=sysdeck-gpu
+
+# No capability at all: the files are the group's, by the udev rules. The sandbox makes /sys
+# read-only, so only the places of those files are opened again.
+CapabilityBoundingSet=
+ProtectKernelTunables=false
+ReadWritePaths=-/sys/class/hwmon -/sys/devices
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

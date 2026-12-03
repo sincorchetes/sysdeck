@@ -1,0 +1,16 @@
+#!/bin/sh
+# The files of the savings (the same places as `sysdeck_core::power_saving::files`): the
+# `power/control` of USB devices (not of their interfaces) and the SATA link power policy of each
+# host. The service decides which of them it writes; this only makes them writable for its group.
+for device in /sys/bus/usb/devices/*; do
+  case "$device" in *:*) continue ;; esac
+  file="$device/power/control"
+  [ -e "$file" ] || continue
+  /usr/bin/chgrp sysdeck-power "$file"
+  /usr/bin/chmod g+w "$file"
+done
+for file in /sys/class/scsi_host/host*/link_power_management_policy; do
+  [ -e "$file" ] || continue
+  /usr/bin/chgrp sysdeck-power "$file"
+  /usr/bin/chmod g+w "$file"
+done
