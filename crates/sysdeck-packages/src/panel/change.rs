@@ -72,9 +72,14 @@ impl PackagesPanel {
             activity.finish(text.clone(), good);
         }
         self.notice = Some((text, good));
-        // A repository changed, or tried to: what is shown of them is read again.
-        if made.as_ref().is_some_and(Act::is_about_repos) {
-            self.send(Request::Repos);
+        // The package manager answers with the repositories of a moment ago right after a
+        // change, so what went well is shown from what was done, and only a failure is read.
+        if let Some(act) = made.filter(Act::is_about_repos) {
+            if good {
+                self.show_made(&act);
+            } else {
+                self.send(Request::Repos);
+            }
         } else if good {
             // What was installed is not what it was: the list is read again.
             self.open = None;

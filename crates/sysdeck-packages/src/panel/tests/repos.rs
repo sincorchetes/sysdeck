@@ -78,3 +78,33 @@ fn on_a_declarative_system_the_repositories_are_only_looked_at() {
     assert_eq!(panel.stage, Stage::Idle);
     assert!(panel.notice.as_ref().unwrap().0.contains("NixOS"));
 }
+
+#[test]
+fn what_went_well_is_shown_at_once_without_asking_again() {
+    let mut panel = in_repos(FEDORA);
+    press(&mut panel, KeyCode::Char(' '));
+    press(&mut panel, KeyCode::Char('y'));
+    let _ = sent(&mut panel);
+    panel.apply(Box::new(Message::Done(Ok(Finished {
+        exit: Exit::Success,
+        error: None,
+    }))));
+    assert!(
+        sent(&mut panel).is_empty(),
+        "the old state is not read back"
+    );
+    let repos = panel.repos.as_ref().unwrap();
+    assert!(repos.all().iter().all(|r| r.enabled), "epel is enabled now");
+
+    panel.show_made(&Act::RemoveRepo("epel".into()));
+    panel.show_made(&Act::RemoveAdded("none".into()));
+    let ids: Vec<&str> = panel
+        .repos
+        .as_ref()
+        .unwrap()
+        .all()
+        .iter()
+        .map(|r| r.id.as_str())
+        .collect();
+    assert_eq!(ids, ["updates"]);
+}
