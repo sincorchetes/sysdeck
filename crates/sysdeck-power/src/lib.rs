@@ -6,6 +6,7 @@
 
 use sysdeck_panel::PanelView;
 
+mod auto;
 mod draw;
 #[cfg(test)]
 mod fake;

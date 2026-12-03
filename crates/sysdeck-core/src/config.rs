@@ -36,9 +36,18 @@ pub struct Config {
     pub folded: bool,
     /// The ids of the modules that are turned off.
     pub disabled: Vec<String>,
+    /// Whether the power profile follows the supply on a laptop (full performance on the
+    /// mains, balanced on the battery). Nothing chosen means yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_power: Option<bool>,
 }
 
 impl Config {
+    /// Whether automatic power management is on: it is, unless the user turned it off.
+    pub fn auto_power_on(&self) -> bool {
+        self.auto_power.unwrap_or(true)
+    }
+
     /// The same configuration with every value checked: what cannot be right is dropped.
     fn sanitized(mut self) -> Self {
         self.profile = self.profile.filter(|key| is_id(key));

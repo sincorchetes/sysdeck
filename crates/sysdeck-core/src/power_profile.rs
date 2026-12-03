@@ -188,6 +188,16 @@ pub fn plan(profile: Profile, supply: Supply, offered: &Available) -> Result<Vec
     Ok(writes)
 }
 
+/// The profile that automatic management wants: a laptop is at full performance on the mains and
+/// balanced on its battery. A desktop is never unplugged, so it has none.
+pub fn auto_profile(supply: Supply) -> Option<Profile> {
+    (supply.machine == Machine::Laptop).then_some(if supply.on_battery {
+        Profile::Balanced
+    } else {
+        Profile::FullPerformance
+    })
+}
+
 /// The profile that is in use, if what is set is exactly what one of them writes on this
 /// machine (the most power first). A mix of settings is no profile.
 pub fn detect(supply: Supply, offered: &Available, current: &Current) -> Option<Profile> {

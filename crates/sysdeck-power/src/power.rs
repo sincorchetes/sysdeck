@@ -15,6 +15,7 @@ use sysdeck_core::{
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
 
 use crate::{
+    auto,
     model::{Machine, Refusal, Saving, Scheduler, Snapshot, Supply, System, SystemProfile},
     parse::{self, Properties},
     scheduler,
@@ -56,6 +57,10 @@ pub enum Command {
     Refresh,
     /// Apply a system profile through `sysdeck-powerd`.
     ApplySystem(SystemProfile),
+    /// Apply a system profile because the supply changed: it never asks for a password.
+    ApplyAuto(SystemProfile),
+    /// Turn automatic power management on or off, and remember it.
+    SetAuto(bool),
     /// Switch a saving of the hardware on or off through `sysdeck-powerd`.
     SetSaving { saving: Saving, on: bool },
     /// Do something to the systemd unit that runs the scheduler of the CPU.
@@ -69,6 +74,7 @@ impl Command {
             self,
             Command::Refresh
                 | Command::ApplySystem(_)
+                | Command::ApplyAuto(_)
                 | Command::SetSaving { .. }
                 | Command::Scheduler { .. }
         )
@@ -266,7 +272,14 @@ impl Power {
         match command {
             Command::Refresh => Ok(()),
             Command::Set(name) => self.set(name).await,
-            Command::ApplySystem(profile) => self.apply_system(*profile).await,
+            Command::ApplySystem(profile) => self.apply_system(*profile, true).await,
+            Command::ApplyAuto(profile) => self.apply_system(*profile, false).await,
+            Command::SetAuto(on) => {
+                let on = *on;
+                tokio::task::spawn_blocking(move || auto::save(on))
+                    .await
+                    .map_err(|e| e.to_string())?
+            }
             Command::SetSaving { saving, on } => self.set_saving(*saving, *on).await,
             Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
@@ -281,10 +294,10 @@ impl Power {
             .map_err(|e| e.to_string())
     }
 
-    /// Asks `sysdeck-powerd` to apply the profile. It is a key press that asks, so polkit may
-    /// ask the user to authenticate.
-    async fn apply_system(&self, profile: SystemProfile) -> Result<(), String> {
-        match apply_power_profile(&self.connection, profile, true).await {
+    /// Asks `sysdeck-powerd` to apply the profile. A key press asks with `interactive`, so
+    /// polkit may ask the user to authenticate; a change of supply does not.
+    async fn apply_system(&self, profile: SystemProfile, interactive: bool) -> Result<(), String> {
+        match apply_power_profile(&self.connection, profile, interactive).await {
             Ok(()) => Ok(()),
             Err(e) if failure(&e) == Failure::Unavailable => {
                 Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())

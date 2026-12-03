@@ -276,6 +276,19 @@ async fn the_savings_are_read_on_a_laptop_and_left_out_of_a_desktop() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[tokio::test]
+async fn a_change_of_supply_is_asked_of_sysdeck_powerd_without_interaction() {
+    let fake = Fake::with_sysdeck_power(Machine::default()).await;
+    let power = Power::new(fake.client().await);
+    power
+        .run(&Command::ApplyAuto(SystemProfile::Balanced))
+        .await
+        .unwrap();
+    assert_eq!(*fake.calls.lock().unwrap(), ["Apply balanced false"]);
+    assert!(Command::ApplyAuto(SystemProfile::Balanced).rereads());
+    assert!(!Command::SetAuto(true).rereads());
+}
+
 #[test]
 fn switching_a_saving_is_followed_by_a_reading() {
     let command = Command::SetSaving {

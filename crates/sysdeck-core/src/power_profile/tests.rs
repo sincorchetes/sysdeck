@@ -164,3 +164,16 @@ fn a_mix_of_settings_is_no_profile_and_nothing_known_is_none() {
     assert_eq!(detect(DESKTOP, &epp(), &mixed), None);
     assert_eq!(detect(DESKTOP, &epp(), &Current::default()), None);
 }
+
+#[test]
+fn a_laptop_wants_full_performance_on_the_mains_and_balanced_on_its_battery() {
+    assert_eq!(auto_profile(LAPTOP_AC), Some(Profile::FullPerformance));
+    let on_battery = Supply {
+        machine: Machine::Laptop,
+        on_battery: true,
+    };
+    assert_eq!(auto_profile(on_battery), Some(Profile::Balanced));
+    assert_eq!(auto_profile(DESKTOP), None);
+    // What it asks for on the battery is something the machine takes there.
+    assert!(plan(Profile::Balanced, on_battery, &epp()).is_ok());
+}
