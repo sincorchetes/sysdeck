@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -110,6 +110,9 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-7
+- Several packages can be marked, across searches, and installed or removed together.
+
 * Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-6
 - sysdeck-repod starts again: its unit no longer hides /etc.
 

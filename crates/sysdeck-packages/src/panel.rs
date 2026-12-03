@@ -20,6 +20,7 @@ use crate::{
 mod add;
 mod change;
 mod edit;
+mod marks;
 mod open;
 mod repos;
 mod view;
@@ -65,6 +66,10 @@ pub struct PackagesPanel {
     pub(crate) daemon: Option<Daemon>,
     pub(crate) query: Query,
     pub(crate) packages: Vec<Package>,
+    /// The marked packages, in the order they were marked, whatever the list shows.
+    pub(crate) marked: Vec<Package>,
+    /// Only the marked ones are listed.
+    pub(crate) only_marked: bool,
     pub(crate) selected: usize,
     pub(crate) scroll: Scroll,
     /// The search being typed.
@@ -105,6 +110,8 @@ impl PackagesPanel {
             daemon: None,
             query: Query::Installed,
             packages: vec![],
+            marked: vec![],
+            only_marked: false,
             selected: 0,
             scroll: Scroll::default(),
             typing: None,
@@ -138,13 +145,14 @@ impl PackagesPanel {
         if self.send(Request::List(query.clone())) {
             self.query = query;
             self.packages.clear();
+            self.only_marked = false;
             self.selected = 0;
             self.state = State::Loading;
         }
     }
 
     fn step(&mut self, delta: isize) {
-        let last = self.packages.len().saturating_sub(1);
+        let last = self.visible().len().saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(delta).min(last);
     }
 
@@ -157,11 +165,16 @@ impl PackagesPanel {
             KeyCode::PageUp => self.step(-page),
             KeyCode::Home | KeyCode::Char('g') => self.selected = 0,
             KeyCode::End | KeyCode::Char('G') => {
-                self.selected = self.packages.len().saturating_sub(1);
+                self.selected = self.visible().len().saturating_sub(1);
             }
             KeyCode::Char('/') => self.typing = Some(String::new()),
             KeyCode::Char('a') => self.show(Query::Installed),
             KeyCode::Char('R') => self.open_repos(),
+            KeyCode::Char(' ') => self.toggle_mark(),
+            KeyCode::Char('i') => self.ask_for_chosen(false),
+            KeyCode::Char('x') => self.ask_for_chosen(true),
+            KeyCode::Char('m') => self.toggle_only_marked(),
+            KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('r') => {
                 self.send(Request::Daemon);
                 self.show(self.query.clone());
