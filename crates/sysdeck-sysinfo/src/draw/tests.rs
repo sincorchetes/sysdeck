@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     kernel_view::KernelState,
     model::{Cpu, Os},
+    packages::{Count, Manager},
     panel::View,
 };
 use sysdeck_panel::PanelView;
@@ -28,6 +29,16 @@ fn machine() -> Info {
         },
         smt: Some(true),
         mitigations_arg: None,
+        packages: vec![
+            Count {
+                manager: Manager::NixSystem,
+                count: 1743,
+            },
+            Count {
+                manager: Manager::NixUser,
+                count: 312,
+            },
+        ],
         vulnerabilities: vec![
             v("meltdown", Status::NotAffected, "Not affected"),
             v(
@@ -68,6 +79,7 @@ fn the_logo_the_machine_and_its_weaknesses_are_drawn() {
         "NixOS 26.05 26.05",
         "6.18.63",
         "AMD Ryzen 7 7840U (16 threads)",
+        "1743 (nix-system), 312 (nix-user)",
         "two (SMT on)",
         "CPU vulnerabilities",
         "1 mitigated",

@@ -41,3 +41,4 @@ releases_none: "Aún no se ha preguntado: c pregunta a kernel.org (una petición
 releases_source: "De https://www.kernel.org/releases.json, preguntado al pulsar c."
 eol: fin de vida
 yours: la tuya
+packages: Paquetes

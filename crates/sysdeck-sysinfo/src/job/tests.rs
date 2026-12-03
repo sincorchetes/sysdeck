@@ -47,7 +47,13 @@ fn start(
     let root = machine(name);
     let (requests, request_rx) = mpsc::channel(2);
     let (tx, updates) = mpsc::channel(8);
-    tokio::spawn(watch(root.clone(), source, request_rx, Outbox::new(ID, tx)));
+    tokio::spawn(watch(
+        root.clone(),
+        None,
+        source,
+        request_rx,
+        Outbox::new(ID, tx),
+    ));
     (requests, updates, root)
 }
 
