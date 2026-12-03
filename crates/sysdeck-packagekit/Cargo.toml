@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-packagekit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+futures-util.workspace = true
+serde = "1.0.229"
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }

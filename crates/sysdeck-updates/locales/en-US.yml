@@ -1,0 +1,77 @@
+_version: 1
+title: Updates
+help: " j/k: move · Space: mark · a: all · Enter: detail · u: update · r: refresh · s: security · h: back"
+keys_updates: Updates
+key_move: Move through the updates
+key_mark: Mark or unmark the update under the cursor
+key_all: Mark everything shown, or nothing if it all is marked
+key_detail: What the update is about (its text, CVEs, bugs and changelog)
+key_update: "Update what is marked (or the one under the cursor): it shows what would change first"
+key_refresh: Have the package manager read its repositories again (may ask for a password)
+key_security: Show only the security updates, or all
+key_cancel: Stop what is being done
+key_cancel_short: "c: stop"
+loading: Looking for updates...
+unavailable: PackageKit is not available on this machine.
+unavailable_why: "Updates come from PackageKit, the package manager's own service. Install it and start it, then press r to look again."
+failed: "%{error}"
+none: Everything is up to date.
+none_security: There are no security updates. Press s to see them all.
+busy: Something is still being done
+declarative: "This system is declarative (NixOS): its updates are decided in the configuration (configuration.nix or your flake) and applied with nixos-rebuild. They are listed here, not installed from here."
+declarative_refused: On NixOS updates are made from the configuration, not from here
+header_count: "%{count} updates"
+header_marked: "%{count} marked"
+header_security: security only
+header_backend: "via %{backend}"
+position: "%{at} of %{all}"
+starting: Starting...
+planning: Working out what would change...
+urgency_critical: critical
+urgency_security: security
+urgency_important: important
+urgency_bugfix: bugfix
+urgency_normal: normal
+urgency_enhancement: enhancement
+urgency_low: low
+restart_none: nothing to restart
+restart_application: some applications must be restarted
+restart_session: you have to log out and in again
+restart_system: the machine must be restarted
+confirm_title: Update
+confirm_question: "Update %{count} packages?"
+confirm_plan: "%{updating} to update · %{installing} new · %{removing} to remove"
+confirm_removing: "Removes: %{names}"
+confirm_more: " and %{count} more"
+confirm_nothing: PackageKit says nothing would change.
+confirm_hint: "y: update · any other key cancels"
+status_waiting: Waiting
+status_querying: Looking
+status_refreshing: Refreshing the lists
+status_downloading: Downloading
+status_installing: Installing
+status_removing: Removing
+status_updating: Updating
+status_checking: Checking
+status_committing: Finishing
+status_authorization: Waiting for the password
+status_finished: Done
+status_working: Working
+done: Updated.
+done_app: Updated. Some applications must be restarted.
+done_session: Updated. Log out and in again to use it.
+done_system: Updated. The machine must be restarted to use it.
+refreshed: The package lists were refreshed.
+cancelled: Cancelled.
+needs_more: "PackageKit needs something that cannot be given from here (a key, a license or a medium): %{error}"
+detail_hint: "j/k scroll · Esc closes"
+detail_urgency: Urgency
+detail_summary: Summary
+detail_from: From
+detail_restart: Afterwards
+detail_issued: Issued
+detail_updated: Updated
+detail_cve: CVE
+detail_bug: Bug
+detail_changelog: Changes
+detail_none: PackageKit has nothing more to say about this update.

@@ -5,7 +5,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use zbus::{Connection, OwnedVariant, interface};
+use serde::Serialize;
+use zbus::{Connection, OwnedVariant, interface, zvariant::Type};
 
 use crate::PrivateBus;
 
@@ -16,6 +17,15 @@ pub struct Asked {
     pub caller: String,
     pub action: String,
     pub flags: u32,
+}
+
+/// `AuthorizationResult`: polkit answers with **one struct** `(bba{ss})`, not three values, and
+/// the real clients (PackageKit's, in C) refuse anything else.
+#[derive(Serialize, Type)]
+struct AuthorizationResult {
+    authorized: bool,
+    challenge: bool,
+    details: HashMap<String, String>,
 }
 
 /// `org.freedesktop.PolicyKit1.Authority` with a fixed answer: authorized, and needs
@@ -34,7 +44,7 @@ impl FakePolkit {
         _details: HashMap<String, String>,
         flags: u32,
         _cancellation_id: String,
-    ) -> (bool, bool, HashMap<String, String>) {
+    ) -> (AuthorizationResult,) {
         let (subject_kind, details) = subject;
         let caller = details
             .get("name")
@@ -47,7 +57,12 @@ impl FakePolkit {
             action: action_id,
             flags,
         });
-        (self.answer.0, self.answer.1, HashMap::new())
+        // In a one-element tuple: a struct alone would be sent as its fields, three arguments.
+        (AuthorizationResult {
+            authorized: self.answer.0,
+            challenge: self.answer.1,
+            details: HashMap::new(),
+        },)
     }
 }
 

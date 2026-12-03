@@ -10,12 +10,19 @@
   # https://devenv.sh/packages/
   packages = with pkgs; [
     git
+    util-linux # unshare: the tests of PackageKit start its daemon in a user namespace
     pkg-config
     dbus # dbus-daemon: every integration test starts its own private bus
     cargo-nextest # unit and integration tests
     cargo-mutants # mutation tests
     cargo-llvm-cov # coverage
   ];
+
+  # The tests of the Updates and Packages panels also run against the real PackageKit daemon with
+  # its `dummy` backend (it lists made-up packages and changes nothing). It is not on PATH
+  # (it is a libexec binary), so the tests find it through this variable. The daemon writes its
+  # database under its own prefix, so the tests start it in a user namespace of their own.
+  env.SYSDECK_PACKAGEKITD = "${pkgs.packagekit}/libexec/packagekitd";
 
   # rustables (the nftables netlink reader in sysdeckd) generates its bindings
   # with bindgen at build time, which needs libclang and the C headers.
