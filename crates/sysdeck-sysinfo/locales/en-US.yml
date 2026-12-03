@@ -22,3 +22,22 @@ status_mitigated: mitigated
 status_vulnerable: vulnerable
 status_unknown: unknown
 mitigations_off: "The mitigations are turned off on the kernel command line (mitigations=off)."
+key_kernel: Ask kernel.org about the releases of Linux (one request, only when you press it)
+key_view: Switch between the weaknesses of the CPU and the releases of Linux
+kernel_status: Release
+kernel_ask: "c: ask kernel.org if this kernel is up to date"
+kernel_checking: Asking kernel.org...
+kernel_failed: "kernel.org could not be asked: %{error}"
+moniker_mainline: mainline
+moniker_stable: stable
+moniker_longterm: "longterm (LTS)"
+verdict_latest: "up to date: the latest %{kind} of its series"
+verdict_behind: "a %{kind} series, but %{latest} is out"
+verdict_ahead: "newer than anything kernel.org lists"
+verdict_eol: "its series is no longer maintained: it gets no fixes"
+verdict_unknown: "this version could not be compared"
+releases_title: Releases of Linux
+releases_none: "Not asked yet: c asks kernel.org (one request, only when you press it)."
+releases_source: "From https://www.kernel.org/releases.json, asked when you press c."
+eol: end of life
+yours: yours
