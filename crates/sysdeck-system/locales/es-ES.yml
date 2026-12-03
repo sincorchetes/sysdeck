@@ -1,0 +1,41 @@
+_version: 1
+title: Sistema
+help: " j/k: elegir · Enter/Espacio: cambiar · r: leer de nuevo · h: volver"
+keys_system: Sistema
+key_select: Elegir un ajuste
+key_change: Cambiar el ajuste bajo el cursor (el servicio de hora se activa o desactiva)
+key_click: Cambiar el ajuste bajo el puntero
+key_refresh: Leer todo de nuevo
+loading: Leyendo el sistema...
+failed: "No se pudo leer el sistema: %{error}"
+failed_set: "No se pudo cambiar: %{error}"
+busy: Aún se está haciendo algo
+working: Trabajando...
+machine_title: Máquina
+time_title: Fecha y hora
+language_title: Idioma y teclado
+none: ninguno
+transient: "no guardado: se pierde al reiniciar"
+row_hostname: Nombre de la máquina
+row_pretty: Nombre bonito
+row_zone: Zona horaria
+row_ntp: Hora por red
+row_language: Idioma
+row_keymap: Teclado (consola)
+ask_hostname: "Nombre de la máquina (letras, dígitos y -, en palabras separadas por puntos)"
+ask_pretty: "Nombre para mostrar a las personas, con cualquier carácter"
+ask_zone: "Zona horaria, como Europe/Madrid"
+ask_language: "Idioma, como en_US.UTF-8 o es_ES.UTF-8"
+ask_keymap: "Teclado de la consola, como us, es o de-latin1"
+unknown_zone: "Esta máquina no conoce la zona horaria %{zone}"
+no_ntp: "Esta máquina no tiene un servicio de hora que activar (systemd-timesyncd u otro)"
+ntp_none: sin servicio de hora
+ntp_off: "desactivada: el reloj no se mantiene en hora"
+ntp_synced: "activada, sincronizada"
+ntp_waiting: "activada, aún sin sincronizar"
+x11_layout: "gráfico: %{layout}"
+local_rtc: "el reloj de hardware guarda la hora local"
+no_hostnamed: "systemd-hostnamed no responde"
+no_timedated: "systemd-timedated no responde"
+no_localed: "systemd-localed no responde"
+declarative_note: "Esta máquina se configura de forma declarativa (NixOS): systemd puede rechazar estos cambios, y lo que dura se elige en su configuración."

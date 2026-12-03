@@ -20,6 +20,7 @@ pub mod power_saving;
 pub mod process_wire;
 pub mod rates;
 pub mod secrets;
+pub mod system_settings;
 pub mod systemd_time;
 pub mod unit_file;
 pub mod units;
