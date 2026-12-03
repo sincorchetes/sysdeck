@@ -223,6 +223,10 @@ Any other exception needs the same explicit decision recorded here.
 - **Privileged code is always apart.** Whatever needs a capability (`CAP_KILL`, `CAP_SYS_NICE`, `CAP_SYS_TTY_CONFIG`, writing sysfs...) lives in a service of its own, with only that capability, so a flaw in `sysdeckd` never reaches it. `sysdeckd` takes none of them.
 - **Desktop** (later; not in current scope): its own **terminal window** (the `vt100` and PTY code we have, drawn on the GPU), a **Wayland compositor** with a tiling workspace that reuses the pane layout of the terminal (each leaf a TUI panel, a terminal or a Wayland window, with floating dialogs and Xwayland), a **login manager** replacing GDM and LightDM (a root process that runs PAM and starts a session through logind: the most sensitive piece, so a service of its own and never part of `sysdeckd`), and a way to **view files** (images over the terminal's graphics protocol, `OpenURI` and `FileManager1` portals in a graphical session). The compositor library is not decided yet.
 
+### Packaging
+
+Decided 2026-12-03. sysdeck is installed in two ways that must stay equal: on NixOS by `nix/module.nix`, and everywhere else by **`packaging/`**, whose `Makefile` installs the programs and what the services need (users in `sysusers.d`, D-Bus policy and activation files, systemd units with their sandbox and capabilities, udev rules and the scripts that give each service's group write access to the few `/sys` files it sets, and the polkit actions) and which the **RPM** (`packaging/rpm/sysdeck.spec`, tried on AlmaLinux) also runs. The services are installed **not enabled**: D-Bus starts each on its first call. The RPM builds **offline** from two tarballs made by `packaging/rpm/make-sources.sh` (`git archive` and `cargo vendor`; `vendor/` is `rustables`, patched by us, and is not part of the second). **A change to a unit, a capability, a udev rule or a bus name is made in both places.** A policy of SELinux for the services is not here yet: they run as `unconfined_service_t`.
+
 ## Workflow
 
 - All changes go through a **PR** to the repository.

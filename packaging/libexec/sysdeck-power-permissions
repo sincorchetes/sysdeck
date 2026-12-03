@@ -1,0 +1,14 @@
+#!/bin/sh
+# Gives the group of sysdeck-powerd write access to the files a power profile sets (the same list
+# as `sysdeck_core::power_profile::sysfs`). They are root's by default.
+for file in \
+  /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor \
+  /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference \
+  /sys/devices/system/cpu/cpufreq/boost \
+  /sys/devices/system/cpu/intel_pstate/no_turbo \
+  /sys/class/platform-profile/platform-profile-*/profile \
+  /sys/firmware/acpi/platform_profile; do
+  [ -e "$file" ] || continue
+  /usr/bin/chgrp sysdeck-power "$file"
+  /usr/bin/chmod g+w "$file"
+done

@@ -1,0 +1,31 @@
+[Unit]
+Description=sysdeck system service
+
+# Started on demand by D-Bus activation (SystemdService= in its activation file), so there is no
+# [Install] section: a bus-activated unit must not carry one.
+[Service]
+Type=dbus
+BusName=org.sysdeck.Daemon1
+ExecStart=@LIBEXECDIR@/sysdeckd
+Restart=on-failure
+User=sysdeckd
+
+# Least privilege. CAP_NET_ADMIN is the only capability: the kernel serves nftables dumps
+# (read-only here) just to processes that hold it.
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

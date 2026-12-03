@@ -1,0 +1,29 @@
+[Unit]
+Description=sysdeck service that signals processes
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Signals1
+ExecStart=@LIBEXECDIR@/sysdeck-signalsd
+Restart=on-failure
+User=sysdeck-signals
+
+# CAP_KILL is the only capability, and this is the only service that has it: it lets the service
+# signal processes of other users. It needs no network.
+CapabilityBoundingSet=CAP_KILL
+AmbientCapabilities=CAP_KILL
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native

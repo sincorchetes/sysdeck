@@ -1,0 +1,71 @@
+# Installing sysdeck outside NixOS
+
+`nix/module.nix` is how NixOS installs sysdeck. This folder does the same for the rest: the
+programs, and everything the services need (their users, D-Bus policy and activation files,
+systemd units, udev rules and the polkit actions). `Makefile` is the one place that knows where
+each file goes; the RPM runs it too, so what is tried by hand is what the package installs.
+
+| What | Where it goes |
+| --- | --- |
+| `sysdeck` (the dashboard) | `/usr/bin` |
+| the six services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud` units | `/usr/lib/systemd/system/` |
+| D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
+| one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
+| write access of each service to the few files it sets | `/usr/lib/udev/rules.d/70-sysdeck.rules` |
+| polkit actions (`org.sysdeck.*`) | `/usr/share/polkit-1/actions/` |
+
+No service is enabled: D-Bus starts each one the first time the dashboard calls it, and polkit
+decides, for every call, who may do what.
+
+## By hand (to try it)
+
+```sh
+cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
+    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+sudo make -C packaging install
+sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
+sysdeck
+```
+
+`sudo make -C packaging uninstall` takes the files away again (the users stay: `userdel` them).
+`make -C packaging install DESTDIR=/some/folder` installs into a folder, to look at what it makes.
+
+## As an RPM (AlmaLinux, Fedora, RHEL)
+
+```sh
+sudo dnf install rpm-build cargo rust gcc make clang clang-devel pkgconf-pkg-config \
+    kernel-headers glibc-devel systemd-rpm-macros
+packaging/rpm/make-sources.sh                 # needs the network: the crates are fetched once
+rpmbuild -ba packaging/rpm/sysdeck.spec       # needs none: it builds from the two tarballs
+sudo dnf install ~/rpmbuild/RPMS/x86_64/sysdeck-*.rpm
+```
+
+The build is **offline** (`cargo build --offline`, as `mock` and `koji` do): the crates are in the
+second tarball, made by `cargo vendor`. `vendor/` in this repository is `rustables` patched by us
+and is not part of it.
+
+## Seeing that the services work
+
+```sh
+busctl --system list | grep org.sysdeck          # the names, once a service has been called
+systemctl status sysdeckd                        # started by D-Bus on the first call
+journalctl -u sysdeckd -u sysdeck-powerd -b      # why one did not
+getent passwd sysdeckd sysdeck-power             # the users exist
+ls -l /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor   # group sysdeck-power, g+w
+```
+
+## SELinux
+
+The services are not confined by a policy of their own: systemd runs them as
+`unconfined_service_t`, which is what any service without a policy gets, so they are not expected
+to be denied. The udev scripts run as `udev_t` and change the group of files in `/sys`. If
+something does not work, look first at `sudo ausearch -m avc -ts recent`, and try once with
+`sudo setenforce 0` to be sure it is SELinux. A policy of our own, with each service confined to
+what it needs, is the next step; it is not here yet.
+
+## Keeping it in step
+
+The same facts are written twice: in `nix/module.nix` and here (a unit's capabilities, the files a
+udev rule gives away, the D-Bus names). A change to one has to be made to the other. The names of
+the buses and users also live in `sysdeck_core::wire`, which is what the code uses.

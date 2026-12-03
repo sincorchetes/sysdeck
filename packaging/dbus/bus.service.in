@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=@BUS@
+Exec=@LIBEXECDIR@/@UNIT@
+User=@USER@
+SystemdService=@UNIT@.service

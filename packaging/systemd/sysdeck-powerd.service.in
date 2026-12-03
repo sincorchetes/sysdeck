@@ -1,0 +1,32 @@
+[Unit]
+Description=sysdeck service that applies power profiles
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Power1
+ExecStart=@LIBEXECDIR@/sysdeck-powerd
+Restart=on-failure
+User=sysdeck-power
+
+# No capability at all: the files are the group's, by the udev rules. The sandbox makes /sys
+# read-only, so only the places of those files are opened again (a place that does not exist on
+# this machine is skipped). /sys/devices also covers the USB devices and the SATA hosts of the
+# savings, which `/sys/bus/usb/devices` and `/sys/class/scsi_host` link into. Only the files the
+# udev rules gave to the group can be written, whatever is open.
+CapabilityBoundingSet=
+ProtectKernelTunables=false
+ReadWritePaths=-/sys/devices/system/cpu -/sys/class/platform-profile -/sys/firmware/acpi -/sys/devices
+RestrictAddressFamilies=AF_UNIX
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
