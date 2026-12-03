@@ -1,0 +1,197 @@
+//! The Display panel's state and keys. Drawing is in [`crate::draw`].
+
+use std::borrow::Cow;
+
+use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
+use ratatui::{Frame, layout::Rect};
+use rust_i18n::t;
+use sysdeck_panel::{Focus, Job, Load, PanelView, Shortcut, ShortcutGroup};
+use tokio::sync::mpsc;
+
+use crate::{
+    ID,
+    bus::Command,
+    draw,
+    job::{self, Message},
+    model::Device,
+};
+
+/// Commands that can wait for the job. A person does not press keys faster than logind answers,
+/// so a full queue is a sign that something is stuck.
+const QUEUED_COMMANDS: usize = 8;
+
+pub struct DisplayPanel {
+    pub(crate) status: Load<Vec<Device>, String>,
+    /// The index of the light the cursor is on.
+    pub(crate) selected: usize,
+    /// Commands sent and not answered yet.
+    pub(crate) pending: usize,
+    pub(crate) notice: Option<String>,
+    commands: mpsc::Sender<Command>,
+    /// The other end of `commands`, until the job takes it when the panel is first shown.
+    pub(crate) waiting: Option<mpsc::Receiver<Command>>,
+}
+
+impl Default for DisplayPanel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DisplayPanel {
+    pub fn new() -> Self {
+        let (commands, waiting) = mpsc::channel(QUEUED_COMMANDS);
+        Self {
+            status: Load::Idle,
+            selected: 0,
+            pending: 0,
+            notice: None,
+            commands,
+            waiting: Some(waiting),
+        }
+    }
+
+    pub(crate) fn devices(&self) -> &[Device] {
+        match &self.status {
+            Load::Ready(devices) => devices,
+            _ => &[],
+        }
+    }
+
+    fn step(&mut self, delta: isize) {
+        let last = self.devices().len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(delta).min(last);
+    }
+
+    /// Sets the light under the cursor to the value `choose` gives for it. The panel shows it at
+    /// once and the next reading says what really happened.
+    fn set(&mut self, choose: impl Fn(&Device) -> u32) {
+        let Some(device) = self.devices().get(self.selected).cloned() else {
+            return;
+        };
+        let value = choose(&device);
+        if value == device.value {
+            return;
+        }
+        let command = Command::Set {
+            subsystem: device.subsystem,
+            name: device.name.clone(),
+            value,
+        };
+        match self.commands.try_send(command) {
+            Ok(()) => {
+                self.pending += 1;
+                self.notice = None;
+                if let Load::Ready(devices) = &mut self.status {
+                    devices[self.selected].value = value;
+                }
+            }
+            Err(_) => self.notice = Some(t!("busy").into_owned()),
+        }
+    }
+}
+
+impl PanelView for DisplayPanel {
+    fn id(&self) -> &'static str {
+        ID
+    }
+
+    fn title(&self) -> Cow<'static, str> {
+        t!("title")
+    }
+
+    fn icon(&self) -> &'static str {
+        "\u{f185}"
+    }
+
+    fn help(&self) -> Cow<'static, str> {
+        t!("help")
+    }
+
+    fn shortcuts(&self) -> Vec<ShortcutGroup> {
+        vec![ShortcutGroup::new(
+            t!("keys_display"),
+            vec![
+                Shortcut::new("j/k", t!("key_select")),
+                Shortcut::new("+ / -", t!("key_step")),
+                Shortcut::new("1..9", t!("key_percent")),
+                Shortcut::new("0 / m", t!("key_ends")),
+                Shortcut::new("Wheel", t!("key_wheel")),
+                Shortcut::new("r", t!("key_refresh")),
+            ],
+        )]
+    }
+
+    /// The bus is only talked to once someone looks at the panel.
+    fn on_open(&mut self) -> Vec<Job> {
+        let Some(commands) = self.waiting.take() else {
+            return vec![];
+        };
+        self.status = Load::Loading;
+        vec![job::job(commands)]
+    }
+
+    fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
+        if focus != Focus::Work {
+            return vec![];
+        }
+        self.notice = None;
+        match code {
+            KeyCode::Down | KeyCode::Char('j') => self.step(1),
+            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
+            KeyCode::Char('+' | '=' | ']') | KeyCode::PageUp => self.set(|d| d.stepped(1)),
+            KeyCode::Char('-' | '[') | KeyCode::PageDown => self.set(|d| d.stepped(-1)),
+            KeyCode::Char('0') => self.set(|d| d.minimum()),
+            KeyCode::Char('m' | '*') => self.set(|d| d.max),
+            KeyCode::Char(digit @ '1'..='9') => {
+                let tenths = digit.to_digit(10).unwrap_or(1);
+                self.set(|d| d.at_percent(tenths * 10));
+            }
+            // A full queue means a reading is already asked for.
+            KeyCode::Char('r') => {
+                let _ = self.commands.try_send(Command::Refresh);
+            }
+            _ => {}
+        }
+        vec![]
+    }
+
+    fn wants_mouse(&self) -> bool {
+        true
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        match mouse.kind {
+            MouseEventKind::ScrollUp => self.set(|d| d.stepped(1)),
+            MouseEventKind::ScrollDown => self.set(|d| d.stepped(-1)),
+            _ => {}
+        }
+        vec![]
+    }
+
+    fn apply(&mut self, message: sysdeck_panel::Message) {
+        let Ok(message) = message.downcast::<Message>() else {
+            return;
+        };
+        match *message {
+            Message::Devices(devices) => {
+                self.selected = self.selected.min(devices.len().saturating_sub(1));
+                self.status = Load::Ready(devices);
+            }
+            Message::Done(result) => {
+                self.pending = self.pending.saturating_sub(1);
+                if let Err(reason) = result {
+                    self.notice = Some(t!("failed_set", error = reason).into_owned());
+                }
+            }
+            Message::Unavailable(reason) => self.status = Load::Failed(reason),
+        }
+    }
+
+    fn draw(&mut self, frame: &mut Frame, area: Rect) {
+        draw::draw(self, frame, area);
+    }
+}
+
+#[cfg(test)]
+mod tests;

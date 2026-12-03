@@ -1,0 +1,18 @@
+_version: 1
+title: Pantalla
+help: " j/k: elegir · +/-: más/menos brillo · 1-9: 10-90 % · m: máximo · 0: mínimo · r: leer de nuevo · h: volver"
+keys_display: Pantalla
+key_select: Elegir una luz
+key_step: Más o menos brillo (5 %, o un nivel si la luz tiene pocos)
+key_percent: Fijarlo al 10, 20... 90 por ciento
+key_ends: Lo más bajo permitido, o el máximo
+key_wheel: La rueda sube o baja el brillo
+key_refresh: Leer las luces de nuevo
+loading: Leyendo las luces...
+unavailable: "No se pudo llegar al bus del sistema: %{error}"
+failed_set: "No se pudo fijar el brillo: %{error}"
+busy: Aún se está haciendo algo
+working: Trabajando...
+screens_title: Pantallas
+keyboard_title: Teclado
+none: "No se encontró ninguna luz de pantalla ni de teclado: el kernel no lista ninguna. El monitor de un sobremesa se ajusta en el propio monitor."
