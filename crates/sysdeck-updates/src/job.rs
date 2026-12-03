@@ -6,9 +6,11 @@
 
 use std::sync::Arc;
 
-use sysdeck_packagekit::{Collected, Daemon, Error, Event, Exit, Options, Package, PackageId};
+use futures_util::future::BoxFuture;
+use sysdeck_packagekit::{Daemon, Error, Event, Exit, Finished, Package, PackageId};
+use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::mpsc;
 
 use crate::{ID, model::Update, source::Source};
 
@@ -32,23 +34,6 @@ pub enum Request {
 pub enum Work {
     Update,
     Refresh,
-}
-
-/// How a change ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Finished {
-    pub exit: Exit,
-    /// What PackageKit said went wrong, in its words.
-    pub error: Option<String>,
-}
-
-impl Finished {
-    fn of(collected: Collected) -> Self {
-        Self {
-            exit: collected.exit,
-            error: collected.error.map(|(_, words)| words),
-        }
-    }
 }
 
 /// What the job tells the panel.
@@ -110,8 +95,7 @@ async fn read(source: &Arc<dyn Source>, out: &Outbox) -> bool {
     !there || out.send(Message::Updates(source.updates().await)).await
 }
 
-/// Makes a change from a key press (so polkit may ask), telling what happens and listening for a
-/// cancel, and then reads the updates again.
+/// Makes the change, says how it ended and then reads the updates again.
 async fn change(
     source: &Arc<dyn Source>,
     work: Work,
@@ -119,40 +103,14 @@ async fn change(
     requests: &mut mpsc::Receiver<Request>,
     out: &Outbox,
 ) -> bool {
-    let cancel = Arc::new(Notify::new());
-    let (events, mut told) = mpsc::unbounded_channel();
-    let options = Options {
-        interactive: true,
-        events: Some(events),
-        cancel: Some(Arc::clone(&cancel)),
+    let doer = Arc::clone(source);
+    let start = move |options| match work {
+        Work::Update => Box::pin(async move { doer.apply(ids, options).await }) as BoxFuture<_>,
+        Work::Refresh => Box::pin(async move { doer.refresh(options).await }),
     };
-    let mut doing = match work {
-        Work::Update => source.apply(ids, options),
-        Work::Refresh => source.refresh(options),
+    let Some(result) = follow(start, requests, &Request::Cancel, out, Message::Event).await else {
+        return false;
     };
-    let result = loop {
-        tokio::select! {
-            done = &mut doing => break done,
-            Some(event) = told.recv() => {
-                if !out.send(Message::Event(event)).await {
-                    return false;
-                }
-            }
-            request = requests.recv() => match request {
-                Some(Request::Cancel) => cancel.notify_one(),
-                Some(_) => {}
-                None => return false,
-            },
-        }
-    };
-    drop(doing);
-    // What was told before it ended, which the select may not have got to.
-    while let Ok(event) = told.try_recv() {
-        if !out.send(Message::Event(event)).await {
-            return false;
-        }
-    }
-    let result = result.map(Finished::of);
     let changed = matches!(&result, Ok(f) if f.exit == Exit::Success);
     if !out.send(Message::Done { work, result }).await {
         return false;

@@ -1,7 +1,7 @@
 //! Asking for a change, confirming it, following it and how it ended.
 
 use crossterm::event::KeyCode;
-use sysdeck_packagekit::{Error, Event, Exit, Info, Progress};
+use sysdeck_packagekit::{Error, Event, Exit, Finished, Info, Progress};
 use sysdeck_panel::PanelView;
 
 use super::*;

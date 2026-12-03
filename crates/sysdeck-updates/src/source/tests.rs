@@ -4,7 +4,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use sysdeck_packagekit::{Exit, Info, Restart};
+use sysdeck_packagekit::{Exit, Info, Plan, Restart};
 use sysdeck_panel::{Outbox, Update as Told};
 use sysdeck_testutil::{PrivateBus, RealPackageKit, serve_polkit};
 use tokio::{sync::mpsc, time::timeout};
@@ -13,7 +13,7 @@ use super::*;
 use crate::{
     ID,
     job::{self, Message, Request, Work},
-    model::{Plan, declarative, worst_restart},
+    model::worst_restart,
 };
 
 async fn started() -> Option<(PrivateBus, RealPackageKit, Live)> {
@@ -30,7 +30,7 @@ async fn the_updates_come_with_what_each_is_about() {
     };
     let daemon = live.daemon().await.unwrap();
     assert_eq!(daemon.backend, "dummy");
-    assert!(declarative(&daemon), "the development shell is NixOS");
+    assert!(daemon.declarative(), "the development shell is NixOS");
 
     let updates = live.updates().await.unwrap();
     assert_eq!(updates.len(), 3);

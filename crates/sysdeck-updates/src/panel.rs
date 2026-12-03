@@ -4,14 +4,14 @@ use std::{collections::HashSet, sync::Arc};
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Daemon, Error, PackageId, Restart};
+use sysdeck_packagekit::{Daemon, Error, PackageId, Plan, Restart};
 use sysdeck_packagekit_view::Activity;
 use sysdeck_panel::Scroll;
 use tokio::sync::mpsc;
 
 use crate::{
     job::{Request, Work},
-    model::{Plan, Update, declarative, sort},
+    model::{Update, sort},
     source::{Live, Source},
 };
 
@@ -112,7 +112,7 @@ impl UpdatesPanel {
 
     /// Whether the updates are decided somewhere else (a configuration), so none is made here.
     pub(crate) fn declarative(&self) -> bool {
-        self.daemon.as_ref().is_some_and(declarative)
+        self.daemon.as_ref().is_some_and(Daemon::declarative)
     }
 
     /// The updates the filter lets through.

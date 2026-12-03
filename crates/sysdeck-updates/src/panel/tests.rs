@@ -4,7 +4,7 @@ use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
 use crate::{
-    job::{Finished, Message, Request, Work},
+    job::{Message, Request, Work},
     testing::{finished, id, package, press, ready, sent, three, update},
 };
 

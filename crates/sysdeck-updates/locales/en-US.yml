@@ -40,18 +40,12 @@ restart_session: you have to log out and in again
 restart_system: the machine must be restarted
 confirm_title: Update
 confirm_question: "Update %{count} packages?"
-confirm_plan: "%{updating} to update · %{installing} new · %{removing} to remove"
-confirm_removing: "Removes: %{names}"
-confirm_more: " and %{count} more"
-confirm_nothing: PackageKit says nothing would change.
 confirm_hint: "y: update · any other key cancels"
 done: Updated.
 done_app: Updated. Some applications must be restarted.
 done_session: Updated. Log out and in again to use it.
 done_system: Updated. The machine must be restarted to use it.
 refreshed: The package lists were refreshed.
-cancelled: Cancelled.
-needs_more: "PackageKit needs something that cannot be given from here (a key, a license or a medium): %{error}"
 detail_hint: "j/k scroll · Esc closes"
 detail_urgency: Urgency
 detail_summary: Summary

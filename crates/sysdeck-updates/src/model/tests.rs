@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{daemon, explained, package, update};
+use crate::testing::{explained, update};
 
 #[test]
 fn an_update_says_how_much_it_matters_whether_it_is_security_and_what_it_restarts() {
@@ -42,42 +42,4 @@ fn the_worst_restart_of_a_set_is_the_one_that_counts() {
     assert_eq!(worst_restart(&updates), Restart::System);
     assert_eq!(worst_restart(&updates[..1]), Restart::Application);
     assert_eq!(worst_restart(&[]), Restart::None);
-}
-
-#[test]
-fn a_system_is_declarative_when_the_distribution_is_nixos() {
-    assert!(declarative(&daemon("nixos;26.05;x86_64")));
-    assert!(declarative(&daemon("nixos")));
-    for other in ["fedora;40;x86_64", "debian;12;amd64", "", "nixos-like;1;x"] {
-        assert!(!declarative(&daemon(other)), "{other:?}");
-    }
-}
-
-#[test]
-fn a_plan_counts_what_would_change_once_for_each_package() {
-    let packages = vec![
-        package(Info::Downloading, "kernel"),
-        package(Info::Updating, "kernel"),
-        package(Info::Updating, "kernel"),
-        package(Info::Updating, "bash"),
-        package(Info::Installing, "libnew"),
-        package(Info::Install, "libother"),
-        package(Info::Removing, "oldlib"),
-        package(Info::Obsolete, "ancient"),
-        package(Info::Downgrading, "downer"),
-        package(Info::Available, "ignored"),
-        package(Info::Cleanup, "ignored"),
-    ];
-    let plan = Plan::of(&packages);
-    assert_eq!(plan.updating, 2);
-    assert_eq!(plan.installing, 2);
-    assert_eq!(plan.downgrading, 1);
-    assert_eq!(plan.removing, ["oldlib", "ancient"]);
-    assert!(!plan.is_empty());
-}
-
-#[test]
-fn a_plan_of_nothing_is_empty() {
-    assert!(Plan::of(&[]).is_empty());
-    assert!(Plan::of(&[package(Info::Downloading, "a")]).is_empty());
 }
