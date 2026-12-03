@@ -40,18 +40,12 @@ restart_session: hay que cerrar la sesión y volver a entrar
 restart_system: hay que reiniciar la máquina
 confirm_title: Actualizar
 confirm_question: "¿Actualizar %{count} paquetes?"
-confirm_plan: "%{updating} a actualizar · %{installing} nuevos · %{removing} a quitar"
-confirm_removing: "Quita: %{names}"
-confirm_more: " y %{count} más"
-confirm_nothing: PackageKit dice que no cambiaría nada.
 confirm_hint: "y: actualizar · cualquier otra tecla cancela"
 done: Actualizado.
 done_app: Actualizado. Hay que reiniciar algunas aplicaciones.
 done_session: Actualizado. Cierra la sesión y vuelve a entrar para usarlo.
 done_system: Actualizado. Hay que reiniciar la máquina para usarlo.
 refreshed: Las listas de paquetes se han refrescado.
-cancelled: Cancelado.
-needs_more: "PackageKit necesita algo que no se puede dar desde aquí (una clave, una licencia o un medio): %{error}"
 detail_hint: "j/k desplazar · Esc cierra"
 detail_urgency: Urgencia
 detail_summary: Resumen

@@ -240,6 +240,30 @@ async fn the_cache_is_refreshed_with_a_yes_from_polkit() {
     assert!(!asked.lock().unwrap().is_empty(), "polkit was asked");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_versions_of_a_package_are_only_of_that_name() {
+    let Some((_bus, _daemon, client)) = started().await else {
+        return;
+    };
+    let versions = client.versions(&id(POWERTOP)).await.unwrap();
+    assert!(
+        versions.iter().all(|p| p.id.name() == "powertop"),
+        "{versions:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_version_can_be_planned_allowing_to_go_back() {
+    let Some((_bus, _daemon, client)) = started().await else {
+        return;
+    };
+    // The daemon accepts the flags and answers the simulation.
+    client
+        .plan(&Change::Replace(vec![id(POWERTOP)]))
+        .await
+        .unwrap();
+}
+
 #[test]
 fn a_change_names_its_packages() {
     let ids = vec![id(POWERTOP)];

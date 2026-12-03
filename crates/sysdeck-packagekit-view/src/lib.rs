@@ -3,10 +3,14 @@
 //! PackageKit does not give): it is each phase and each package it names.
 
 mod activity;
+mod change;
+mod confirm;
 mod draw;
 mod words;
 
 pub use activity::{Activity, Asked};
+pub use change::{follow, why_not};
+pub use confirm::{Question, draw_confirm};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
