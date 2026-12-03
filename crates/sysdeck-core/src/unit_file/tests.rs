@@ -8,7 +8,21 @@ fn service() -> ServiceSpec {
         kind: Kind::Oneshot,
         restart: Restart::No,
         working_dir: String::new(),
+        target: Target::default(),
     }
+}
+
+#[test]
+fn the_target_says_where_the_service_hangs_and_manual_has_no_install_section() {
+    let mut spec = service();
+    spec.target = Target::GraphicalSession;
+    assert!(
+        spec.render()
+            .ends_with("[Install]\nWantedBy=graphical-session.target\n")
+    );
+    spec.target = Target::Manual;
+    assert!(!spec.render().contains("[Install]"));
+    assert!(!NewUnit::Service(spec).installs());
 }
 
 fn timer() -> TimerSpec {

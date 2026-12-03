@@ -290,6 +290,7 @@ impl PanelView for ServicesPanel {
                     View::Timers => View::Services,
                 };
             }
+            KeyCode::Char('n') if self.view == View::Timers => self.new_timer(),
             KeyCode::Char('n') => self.new_service(),
             KeyCode::Char('N') => self.new_timer(),
             _ if self.view == View::Timers => {}

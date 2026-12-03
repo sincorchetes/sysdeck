@@ -322,3 +322,16 @@ fn without_a_unit_there_is_nothing_to_restart_and_the_panel_says_so() {
         "a kernel with no sched_ext has none"
     );
 }
+
+#[test]
+fn a_notice_that_there_is_no_unit_goes_when_a_reading_finds_one() {
+    let mut panel = with_scheduler(None);
+    press(&mut panel, KeyCode::Char('R'));
+    assert!(panel.notice.is_some());
+    let mut found = snapshot("balanced");
+    found.scheduler = with_scheduler(Some("scx.service"))
+        .snapshot()
+        .and_then(|s| s.scheduler.clone());
+    panel.apply(Box::new(Message::Snapshot(Ok(found))));
+    assert!(panel.notice.is_none());
+}

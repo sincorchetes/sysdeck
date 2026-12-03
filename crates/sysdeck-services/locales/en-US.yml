@@ -47,7 +47,12 @@ no_timers: No timer is loaded.
 in_time: "in %{time}"
 ago_time: "%{time} ago"
 key_scope: "Switch between your own services, the system's and all of them"
-key_new: "Make a service (n) or a timer (N) for your own manager"
+key_new: "Make a service (n; a timer when timers are shown) or a timer (N) for your own manager"
+manager: Manager
+f_target: "Wanted by (target)"
+target_default: "default.target (at login)"
+target_graphical: "graphical-session.target"
+target_manual: "none (only by hand)"
 scope_user: "Your own services"
 scope_system: "The system's services"
 scope_all: "All the services"
@@ -56,8 +61,8 @@ tag_system: system
 default_target: "Starts into"
 current_target: "Now in"
 no_target: "unknown"
-new_service_title: New service (your own manager)
-new_timer_title: New timer (your own manager)
+new_service_title: New USER service (your own manager)
+new_timer_title: New USER timer (your own manager)
 f_name: Name
 f_description: Description
 f_command: "Command (full path)"

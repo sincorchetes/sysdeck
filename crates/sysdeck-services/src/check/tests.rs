@@ -23,6 +23,7 @@ fn service(command: &str, working_dir: &str) -> NewUnit {
         kind: Kind::Oneshot,
         restart: Restart::No,
         working_dir: working_dir.into(),
+        target: Default::default(),
     })
 }
 
@@ -121,6 +122,7 @@ fn a_name_that_systemd_already_lists_is_taken_and_a_timer_needs_a_service_of_the
         kind: Kind::Oneshot,
         restart: Restart::No,
         working_dir: String::new(),
+        target: Default::default(),
     });
     assert_eq!(against(&shadow, &snapshot).unwrap_err().field, Field::Name);
     assert_eq!(against(&service("/bin/true", ""), &snapshot), Ok(()));
