@@ -289,6 +289,40 @@ async fn a_change_of_supply_is_asked_of_sysdeck_powerd_without_interaction() {
     assert!(!Command::SetAuto(true).rereads());
 }
 
+#[tokio::test]
+async fn the_ways_of_charging_are_read_from_sys_when_the_machine_has_the_files() {
+    let fake = Fake::start(Machine::default()).await;
+    let root = sys_tree();
+    let put = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    let charge = |snapshot: crate::model::Snapshot| snapshot.system.unwrap().charge;
+    let before = reading(fake.client().await, root.clone())
+        .snapshot()
+        .await
+        .unwrap();
+    assert_eq!(charge(before), None);
+    put("class/power_supply/BAT0/type", "Battery\n");
+    put(
+        "class/power_supply/BAT0/charge_control_end_threshold",
+        "80\n",
+    );
+    put(
+        "class/power_supply/BAT0/charge_behaviour",
+        "[auto] inhibit-charge\n",
+    );
+    let after = reading(fake.client().await, root.clone())
+        .snapshot()
+        .await
+        .unwrap();
+    let charge = charge(after).unwrap();
+    assert_eq!(charge.active, Some(crate::model::ChargeMode::Limit80));
+    assert_eq!(charge.modes.len(), 3);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn switching_a_saving_is_followed_by_a_reading() {
     let command = Command::SetSaving {

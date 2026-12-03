@@ -113,6 +113,20 @@ let
     done
   '';
 
+  # The files that say how a battery is charged (the same as `sysdeck_core::battery_charge`): the
+  # end threshold and the behaviour of each battery. Only supplies of type Battery are given.
+  chargePermissions = pkgs.writeShellScript "sysdeck-charge-permissions" ''
+    for supply in /sys/class/power_supply/*; do
+      [ "$(${pkgs.coreutils}/bin/cat "$supply/type" 2>/dev/null)" = "Battery" ] || continue
+      for name in charge_control_end_threshold charge_behaviour; do
+        file="$supply/$name"
+        [ -e "$file" ] || continue
+        ${pkgs.coreutils}/bin/chgrp ${powerUser} "$file"
+        ${pkgs.coreutils}/bin/chmod g+w "$file"
+      done
+    done
+  '';
+
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
@@ -360,6 +374,7 @@ in
         ACTION=="add|change", SUBSYSTEM=="platform-profile", RUN+="${powerPermissions}"
         ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="${savingPermissions}"
         ACTION=="add|change", SUBSYSTEM=="scsi_host", RUN+="${savingPermissions}"
+        ACTION=="add|change", SUBSYSTEM=="power_supply", RUN+="${chargePermissions}"
       '';
 
       services.dbus.packages = [

@@ -3,9 +3,10 @@
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_core::{
+    battery_charge::Mode,
     power_profile::Profile,
     power_saving::Saving,
-    wire::{ACTION_POWER_APPLY, ACTION_POWER_SAVING},
+    wire::{ACTION_POWER_APPLY, ACTION_POWER_CHARGE, ACTION_POWER_SAVING},
 };
 use zbus::{Connection, fdo, interface, message::Header};
 
@@ -69,9 +70,40 @@ where
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
         result
     }
+
+    /// Chooses how the battery is charged if `mode` is one of ours and polkit lets the caller.
+    /// Every request is written to the journal with who asked.
+    async fn set_charge(
+        &self,
+        mode: String,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        let result = self.attempt_charge(&mode, interactive, &header).await;
+        let what = format!("battery charge {}", crate::service::printable(&mode));
+        note_request(&self.journal, connection, &header, &what, 0, &result).await;
+        result
+    }
 }
 
 impl<P: Applier, A: Authorizer, J> PowerService<P, A, J> {
+    /// As `attempt`: the name must be one of ours before polkit is asked.
+    async fn attempt_charge(
+        &self,
+        mode: &str,
+        interactive: bool,
+        header: &Header<'_>,
+    ) -> fdo::Result<()> {
+        let mode = Mode::from_key(mode)
+            .ok_or_else(|| fdo::Error::InvalidArgs("not a charge mode of sysdeck".into()))?;
+        require(&self.authorizer, header, ACTION_POWER_CHARGE, interactive).await?;
+        self.applier
+            .set_charge(mode)
+            .map(|_| ())
+            .map_err(to_dbus_error)
+    }
+
     /// As `attempt`: the name must be one of ours before polkit is asked.
     async fn attempt_saving(
         &self,

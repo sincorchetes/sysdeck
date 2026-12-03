@@ -211,6 +211,7 @@ fn with_system(active: Option<SystemProfile>, on_battery: bool) -> PowerPanel {
             })
             .collect(),
         savings: vec![],
+        charge: None,
     });
     panel.apply(Box::new(Message::Snapshot(Ok(snapshot))));
     panel

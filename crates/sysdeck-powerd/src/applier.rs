@@ -8,6 +8,7 @@ use std::{
 };
 
 use sysdeck_core::{
+    battery_charge::{self, Mode},
     power_profile::{
         Profile, Refusal, Setting, plan,
         sysfs::{Target, available, supply, targets},
@@ -32,6 +33,9 @@ pub trait Applier {
 
     /// Switches a saving on or off; how many files were written is the answer.
     fn set_saving(&self, saving: Saving, on: bool) -> Result<usize, ApplyError>;
+
+    /// Chooses how the battery is charged; how many files were written is the answer.
+    fn set_charge(&self, mode: Mode) -> Result<usize, ApplyError>;
 }
 
 /// The kernel, through `/sys` (or a tree laid out like it).
@@ -76,6 +80,21 @@ impl Applier for Kernel {
         let (mut done, mut failed) = (0, vec![]);
         for file in &files {
             match put(file, saving.value(on)) {
+                Ok(()) => done += 1,
+                Err(e) => failed.push(format!("{}: {e}", file.display())),
+            }
+        }
+        outcome(done, failed)
+    }
+
+    fn set_charge(&self, mode: Mode) -> Result<usize, ApplyError> {
+        let writes = battery_charge::plan(&self.root, mode);
+        if writes.is_empty() {
+            return Err(ApplyError::Refused(Refusal::NothingToSet));
+        }
+        let (mut done, mut failed) = (0, vec![]);
+        for (file, value) in &writes {
+            match put(file, value) {
                 Ok(()) => done += 1,
                 Err(e) => failed.push(format!("{}: {e}", file.display())),
             }

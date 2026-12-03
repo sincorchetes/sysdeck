@@ -7,6 +7,7 @@
 use sysdeck_panel::PanelView;
 
 mod auto;
+mod charge;
 mod draw;
 #[cfg(test)]
 mod fake;
