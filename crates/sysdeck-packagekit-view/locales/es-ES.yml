@@ -24,3 +24,11 @@ action_reinstalling: Reinstalando
 action_downgrading: Bajando versión
 action_installed: Instalado
 action_other: Procesando
+failed: "%{error}"
+confirm_plan: "%{updating} a actualizar · %{installing} nuevos · %{removing} a quitar"
+confirm_removing: "Quita: %{names}"
+confirm_more: " y %{count} más"
+confirm_nothing: PackageKit dice que no cambiaría nada.
+cancelled: Cancelado.
+needs_more: "PackageKit necesita algo que no se puede dar desde aquí (una clave, una licencia o un medio): %{error}"
+confirm_downgrading: " · %{count} a bajar de versión"

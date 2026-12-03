@@ -3,13 +3,13 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Error, Exit, Package, PackageId, Restart};
-use sysdeck_packagekit_view::{Activity, Asked};
+use sysdeck_packagekit::{Error, Finished, Package, PackageId, Plan, Restart};
+use sysdeck_packagekit_view::{Activity, Asked, why_not};
 
 use super::{Confirm, Stage, UpdatesPanel};
 use crate::{
-    job::{Finished, Request, Work},
-    model::{Plan, worst_restart},
+    job::{Request, Work},
+    model::worst_restart,
 };
 
 impl UpdatesPanel {
@@ -93,28 +93,12 @@ impl UpdatesPanel {
 
     pub(super) fn take_done(&mut self, work: Work, result: Result<Finished, Error>) {
         self.stage = Stage::Idle;
-        let (text, good) = match result {
-            Err(error) => (t!("failed", error = error.to_string()).into_owned(), false),
-            Ok(Finished {
-                exit: Exit::Success,
-                ..
-            }) => match work {
+        let (text, good) = match why_not(&result) {
+            Some(text) => (text, false),
+            None => match work {
                 Work::Refresh => (t!("refreshed").into_owned(), true),
                 Work::Update => (done_text(self.restart_asked), true),
             },
-            Ok(Finished {
-                exit: Exit::Cancelled,
-                ..
-            }) => (t!("cancelled").into_owned(), false),
-            Ok(Finished { exit, error }) => {
-                let words = error.unwrap_or_default();
-                let text = if exit == Exit::NeedsSomethingElse {
-                    t!("needs_more", error = words)
-                } else {
-                    t!("failed", error = words)
-                };
-                (text.into_owned(), false)
-            }
         };
         if let Some(activity) = &mut self.activity {
             activity.finish(text.clone(), good);

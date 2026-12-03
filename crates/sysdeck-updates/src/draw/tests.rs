@@ -148,7 +148,7 @@ fn what_is_being_done_takes_the_panel_and_the_notice_stays_in_the_foot_after_clo
     );
     panel.apply(Box::new(Message::Done {
         work: Work::Refresh,
-        result: Ok(crate::job::Finished {
+        result: Ok(sysdeck_packagekit::Finished {
             exit: sysdeck_packagekit::Exit::Success,
             error: None,
         }),

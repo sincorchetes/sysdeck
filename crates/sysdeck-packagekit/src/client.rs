@@ -22,6 +22,7 @@ const FILTER_INSTALLED: u64 = 1 << 2;
 /// `PkTransactionFlagEnum`: only trusted packages, and only simulate.
 const ONLY_TRUSTED: u64 = 1 << 1;
 const SIMULATE: u64 = 1 << 2;
+const ALLOW_DOWNGRADE: u64 = 1 << 6;
 /// Most packages in one request, and longest text searched.
 const MOST_IDS: usize = 500;
 const MAX_SEARCH: usize = 100;
@@ -33,12 +34,14 @@ pub enum Change {
     /// Removing takes with it what depends on it, which the simulation shows first.
     Remove(Vec<PackageId>),
     Update(Vec<PackageId>),
+    /// Install another version of what is installed, newer or older.
+    Replace(Vec<PackageId>),
 }
 
 impl Change {
     pub fn ids(&self) -> &[PackageId] {
         match self {
-            Self::Install(ids) | Self::Remove(ids) | Self::Update(ids) => ids,
+            Self::Install(ids) | Self::Remove(ids) | Self::Update(ids) | Self::Replace(ids) => ids,
         }
     }
 }
@@ -163,6 +166,18 @@ impl PackageKit {
             .packages)
     }
 
+    /// Every version of a package that is installed or can be, as far as the backend says.
+    pub async fn versions(&self, id: &PackageId) -> Result<Vec<Package>, Error> {
+        let done = self
+            .read("Resolve", &(FILTER_NONE, vec![id.name()]))
+            .await?;
+        Ok(done
+            .packages
+            .into_iter()
+            .filter(|p| p.id.name() == id.name())
+            .collect())
+    }
+
     /// The summary, description, license and size of a package.
     pub async fn details(&self, id: &PackageId) -> Result<Details, Error> {
         let done = self.read("GetDetails", &(vec![id.as_str()],)).await?;
@@ -203,6 +218,17 @@ impl PackageKit {
         };
         match change {
             Change::Install(_) => {
+                run(
+                    &self.connection,
+                    "InstallPackages",
+                    &(flags, ids),
+                    options,
+                    limits,
+                )
+                .await
+            }
+            Change::Replace(_) => {
+                let flags = flags | ALLOW_DOWNGRADE;
                 run(
                     &self.connection,
                     "InstallPackages",
