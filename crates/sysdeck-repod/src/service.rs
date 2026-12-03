@@ -186,6 +186,11 @@ fn failed(error: io::Error) -> fdo::Error {
         io::ErrorKind::NotFound => {
             fdo::Error::FileNotFound("there is no such repository that can be changed".into())
         }
+        io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
+            "the repository files have lost the group of sysdeck: run \
+             systemd-tmpfiles --create sysdeck.conf"
+                .into(),
+        ),
         _ => fdo::Error::Failed(error.to_string()),
     }
 }
