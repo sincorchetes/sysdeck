@@ -1,0 +1,52 @@
+_version: 1
+title: DNS
+help: " j/k: desplazar · /: consultar · f: vaciar la caché · x: reiniciar estadísticas · r: leer de nuevo · h: volver"
+keys_dns: DNS
+key_scroll: Desplazar
+key_lookup: Consultar un nombre o una dirección
+key_flush: Vaciar la caché de systemd-resolved
+key_reset: Reiniciar las estadísticas
+key_refresh: Leer todo de nuevo
+loading: Leyendo systemd-resolved...
+failed: "No se pudo leer systemd-resolved: %{error}"
+failed_set: "No se pudo hacer: %{error}"
+busy: Aún se está haciendo algo
+working: Trabajando...
+not_a_name: "Eso no es un nombre ni una dirección que se pueda consultar"
+status_title: systemd-resolved
+mode: resolv.conf
+stub: Stub (127.0.0.53)
+dnssec: DNSSEC
+over_tls: DNS sobre TLS
+llmnr: LLMNR
+mdns: mDNS
+current: Servidor en uso
+servers_title: Servidores DNS
+no_servers: ningún servidor configurado
+fallback: de reserva
+domains_title: Dominios de búsqueda
+no_domains: ninguno ("~" es un dominio que solo enruta)
+statistics_title: Estadísticas
+cache: Caché
+cache_value: "%{size} entradas · %{hits} aciertos · %{misses} fallos · %{rate}"
+questions: Preguntas
+questions_value: "%{now} ahora · %{total} en total"
+verdicts: Veredictos DNSSEC
+verdicts_value: "%{secure} firmadas · %{insecure} sin firmar · %{bogus} falsas · %{indeterminate} sin decidir"
+lookup_heading: Consulta
+lookup_none: "/ consulta un nombre o una dirección a través de systemd-resolved, como lo harían los programas de esta máquina"
+lookup_title: Consultar
+lookup_question: "Un nombre (kernel.org) o una dirección (1.1.1.1)"
+lookup_failed: "%{error}"
+asked: Preguntado
+canonical: Nombre canónico
+no_results: sin respuesta
+source: Respondido por
+proto_dns: DNS
+proto_llmnr: LLMNR
+proto_mdns: mDNS
+from_cache: de la caché
+from_network: de la red
+from_local: de esta máquina
+signed: firmada y comprobada
+encrypted: cifrada
