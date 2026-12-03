@@ -56,7 +56,7 @@ key_toggle: Activar o desactivar el repositorio
 key_remove_repo: Quitar el repositorio (antes muestra qué se iría con él)
 loading_repos: Buscando repositorios...
 no_repos: No hay repositorios.
-repos_hint: "Espacio: activar o desactivar · n: añadir · x: quitar · Esc: cerrar"
+repos_hint: "Espacio: activar o desactivar · n: añadir · e: editar · x: quitar · Esc: cerrar"
 repos_unsupported: Este gestor de paquetes no puede listar sus repositorios mediante PackageKit
 repo_enable_unsupported: Este gestor de paquetes no puede activar repositorios mediante PackageKit
 repo_remove_unsupported: Este gestor de paquetes no puede quitar repositorios mediante PackageKit
@@ -92,4 +92,18 @@ adding: "Añadiendo %{name}"
 added_done: "Se ha añadido %{name}. Refresca las listas en Actualizaciones (r) para ver sus paquetes."
 no_service: "sysdeck-repod no está instalado en esta máquina"
 header_repos: "Repositorios: %{count}"
-help_repos: " j/k: mover · Espacio: activar o desactivar · n: añadir · x: quitar · r: releer · Esc: volver a los paquetes"
+help_repos: " j/k: mover · Espacio: activar o desactivar · n: añadir · e: editar · x: quitar · r: releer · Esc: volver a los paquetes"
+key_edit_repo: Editar el repositorio (pide la contraseña)
+edit_title: "Editar %{name}"
+edit_hint: "Enter: revisar · Esc: cancelar"
+edit_question: "¿Cambiar el repositorio %{name}?"
+edit_mirrored: lista de espejos (sin cambios)
+edit_mirrors_off: "La lista de espejos se comenta: solo se usa esta dirección."
+edit_nothing: No se ha cambiado nada
+edit_unsupported: Solo se editan repositorios con dnf
+edit_not_found: "Este repositorio no está en un único fichero de /etc/yum.repos.d"
+bad_repo_title: "Una línea de hasta 200 caracteres"
+"yes": "sí"
+"no": "no"
+editing: "Cambiando %{name}"
+edited_done: "Se ha cambiado %{name}."

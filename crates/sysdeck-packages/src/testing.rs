@@ -81,6 +81,14 @@ impl Source for Fake {
         Box::pin(async { Ok(about()) })
     }
 
+    fn fields(
+        &self,
+        id: String,
+    ) -> BoxFuture<'_, Result<sysdeck_core::repository::edit::Fields, String>> {
+        self.note(format!("fields {id}"));
+        Box::pin(async { Err("no file here".to_owned()) })
+    }
+
     fn key(&self, from: String) -> BoxFuture<'_, Result<sysdeck_core::repository::Key, String>> {
         self.note(format!("key {from}"));
         Box::pin(async { Err("no key here".to_owned()) })

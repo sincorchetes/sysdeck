@@ -4,8 +4,11 @@
 use futures_util::future::BoxFuture;
 use rust_i18n::t;
 use sysdeck_core::{
-    daemon::{add_repository, remove_repository},
-    repository::Key,
+    daemon::{add_repository, edit_repository, remove_repository},
+    repository::{
+        Family, Key,
+        edit::{self, Changes, Fields},
+    },
 };
 use sysdeck_packagekit::{
     Collected, Daemon, Details, Error, Exit, Options, Package, PackageId, PackageKit, Repo,
@@ -39,6 +42,8 @@ pub trait Source: Send + Sync + 'static {
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>>;
     /// The signing key at an address or in a file.
     fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>>;
+    /// What the repository `id` says of what can be edited.
+    fn fields(&self, id: String) -> BoxFuture<'_, Result<Fields, String>>;
     /// What the change would do, without doing it. It needs no password.
     fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     /// Makes the change. `options` carries where to tell what happens and the way to cancel.
@@ -67,9 +72,18 @@ impl Live {
     }
 }
 
+/// What a repository says, from the one file that has it. The files are readable by all.
+fn read_fields(id: &str) -> Result<Fields, String> {
+    let folder = std::path::Path::new("/").join(Family::Dnf.folders().0);
+    edit::find(&folder, id)
+        .and_then(|(_, text)| edit::fields(&text, id))
+        .ok_or_else(|| t!("edit_not_found").into_owned())
+}
+
 /// What `sysdeck-repod` is asked.
 enum Ours {
     Add(sysdeck_core::daemon::NewRepository),
+    Edit(String, Changes),
     Remove(String),
 }
 
@@ -87,6 +101,7 @@ async fn ours(what: Ours, interactive: bool) -> Result<Collected, Error> {
     let connection = Connection::system().await.map_err(said)?;
     match what {
         Ours::Add(new) => add_repository(&connection, &new, interactive).await,
+        Ours::Edit(id, changes) => edit_repository(&connection, &id, &changes, interactive).await,
         Ours::Remove(name) => remove_repository(&connection, &name, interactive).await,
     }
     .map_err(said)?;
@@ -127,6 +142,14 @@ impl Source for Live {
         })
     }
 
+    fn fields(&self, id: String) -> BoxFuture<'_, Result<Fields, String>> {
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || read_fields(&id))
+                .await
+                .map_err(|e| e.to_string())?
+        })
+    }
+
     fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>> {
         Box::pin(async move {
             tokio::task::spawn_blocking(move || fetch::key(&from))
@@ -145,7 +168,10 @@ impl Source for Live {
             match act {
                 Act::Packages(change) => client.plan(&change).await,
                 Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
-                Act::Enable { .. } | Act::AddRepo { .. } | Act::RemoveAdded(_) => Ok(vec![]),
+                Act::Enable { .. }
+                | Act::AddRepo { .. }
+                | Act::Edit { .. }
+                | Act::RemoveAdded(_) => Ok(vec![]),
             }
         })
     }
@@ -160,6 +186,9 @@ impl Source for Live {
                     client.enable_repo(&repo, enabled, options).await
                 }
                 Act::AddRepo { new, .. } => ours(Ours::Add(new), options.interactive).await,
+                Act::Edit { repo, changes, .. } => {
+                    ours(Ours::Edit(repo, changes), options.interactive).await
+                }
                 Act::RemoveAdded(name) => ours(Ours::Remove(name), options.interactive).await,
             }
         })

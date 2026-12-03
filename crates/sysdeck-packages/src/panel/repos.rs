@@ -66,6 +66,11 @@ impl PackagesPanel {
             KeyCode::Char(' ') | KeyCode::Enter => self.ask_to_toggle(),
             KeyCode::Char('x') => self.ask_to_remove_repo(),
             KeyCode::Char('n') => self.open_add_repo(),
+            KeyCode::Char('e') => {
+                if let Some(repo) = self.current_repo() {
+                    self.open_edit_repo(repo.id);
+                }
+            }
             _ => {}
         }
     }
@@ -127,6 +132,13 @@ impl PackagesPanel {
                     true,
                 ));
                 list.sort_by(|a, b| a.id.cmp(&b.id));
+            }
+            Act::Edit { repo, changes, .. } => {
+                if let Some(name) = &changes.name {
+                    list.iter_mut()
+                        .filter(|r| r.id == *repo)
+                        .for_each(|r| r.description.clone_from(name));
+                }
             }
             Act::Packages(_) => {}
         }

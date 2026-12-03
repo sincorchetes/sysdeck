@@ -1,7 +1,10 @@
 //! What can be asked to change: packages, or a repository.
 
 use rust_i18n::t;
-use sysdeck_core::{daemon::NewRepository, repository::PREFIX};
+use sysdeck_core::{
+    daemon::NewRepository,
+    repository::{PREFIX, edit::Changes},
+};
 use sysdeck_packagekit::{Change, PackageId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +20,13 @@ pub enum Act {
     AddRepo {
         new: NewRepository,
         fingerprint: String,
+    },
+    /// Change a repository that is there, through `sysdeck-repod`.
+    Edit {
+        repo: String,
+        changes: Changes,
+        /// What each change was and would be.
+        details: Vec<String>,
     },
     /// Remove a repository that sysdeck added, by its name.
     RemoveAdded(String),
@@ -59,6 +69,10 @@ impl Act {
                 (t!("remove_title"), t!("repo_remove_question", name = name))
             }
             Self::AddRepo { .. } => (t!("add_title"), t!("add_question", name = name)),
+            Self::Edit { .. } => (
+                t!("edit_title", name = name),
+                t!("edit_question", name = name),
+            ),
         };
         (title.into_owned(), question.into_owned())
     }
@@ -75,6 +89,7 @@ impl Act {
                 t!("installing", name = name)
             }
             Self::AddRepo { .. } => t!("adding", name = name),
+            Self::Edit { .. } => t!("editing", name = name),
             Self::Enable { enabled: true, .. } => t!("enabling", name = name),
             Self::Enable { enabled: false, .. } => t!("disabling", name = name),
         }
@@ -93,6 +108,7 @@ impl Act {
                 t!("installed_done", name = name)
             }
             Self::AddRepo { .. } => t!("added_done", name = name),
+            Self::Edit { .. } => t!("edited_done", name = name),
             Self::Enable { enabled: true, .. } => t!("enabled_done", name = name),
             Self::Enable { enabled: false, .. } => t!("disabled_done", name = name),
         }
@@ -107,6 +123,7 @@ impl Act {
                 t!("add_fingerprint", fingerprint = fingerprint).into_owned(),
                 t!("add_compare").into_owned(),
             ],
+            Self::Edit { details, .. } => details.clone(),
             _ => vec![],
         }
     }
@@ -120,6 +137,7 @@ impl Act {
                 .map_or(("", ""), |id: &PackageId| (id.name(), id.version())),
             Self::Enable { repo, .. } | Self::RemoveRepo(repo) => (repo, ""),
             Self::AddRepo { new, .. } => (&new.name, ""),
+            Self::Edit { repo, .. } => (repo, ""),
             Self::RemoveAdded(name) => (name, ""),
         }
     }

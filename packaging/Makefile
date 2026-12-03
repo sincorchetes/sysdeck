@@ -67,7 +67,8 @@ uninstall:
 	done
 	# The folders of repositories go back to what they were.
 	if [ -z "$(DESTDIR)" ]; then for d in /etc/yum.repos.d /etc/pki/rpm-gpg /etc/apt/sources.list.d /etc/apt/keyrings; do \
-		if [ -d $$d ]; then chgrp root $$d && chmod 0755 $$d; fi; done; fi
+		if [ -d $$d ]; then chgrp root $$d && chmod 0755 $$d; fi; done; \
+		for f in /etc/yum.repos.d/*.repo; do if [ -f $$f ]; then chgrp root $$f && chmod 0644 $$f; fi; done; fi
 	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy

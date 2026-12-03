@@ -11,6 +11,7 @@ use crate::{
 };
 
 mod add;
+mod edit;
 mod repos;
 
 const FEDORA: &str = "fedora;40;x86_64";

@@ -9,8 +9,13 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use sysdeck_core::repository::{Family, Key, Name, Repository};
+use sysdeck_core::repository::{
+    Family, Key, Name, Repository,
+    edit::{self, Changes},
+};
 
+/// Where the copies of changed files are kept, from the root of the system.
+const BACKUPS: &str = "var/lib/sysdeck-repo";
 /// Most of `os-release` read.
 const MAX_OS_RELEASE: u64 = 8 * 1024;
 
@@ -61,6 +66,34 @@ impl Disk {
         })
     }
 
+    /// Whether the dnf repository `id` is in exactly one file.
+    pub fn has(&self, id: &str) -> bool {
+        edit::find(&self.root.join(Family::Dnf.folders().0), id).is_some()
+    }
+
+    /// Changes the section of the dnf repository `id`. The file is written where it is, keeping
+    /// its owner (the folder's sticky bit forbids putting another in its place), after a copy of
+    /// what it said is saved; if writing fails, that is put back.
+    pub fn edit(&self, id: &str, changes: &Changes) -> io::Result<()> {
+        let _one = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
+        let not_found = || io::Error::from(io::ErrorKind::NotFound);
+        let (path, old) =
+            edit::find(&self.root.join(Family::Dnf.folders().0), id).ok_or_else(not_found)?;
+        let new = edit::edit(&old, id, changes).ok_or_else(not_found)?;
+        self.back_up(&path, &old)?;
+        overwrite(&path, &new).inspect_err(|_| {
+            let _ = overwrite(&path, &old);
+        })
+    }
+
+    /// What a file said before it was changed, under `/var/lib/sysdeck-repo`.
+    fn back_up(&self, path: &Path, text: &str) -> io::Result<()> {
+        let folder = self.root.join(BACKUPS);
+        fs::create_dir_all(&folder)?;
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("repo");
+        fs::write(folder.join(format!("{name}.before")), text)
+    }
+
     /// Takes away the repository file and its key. `NotFound` when there is neither.
     pub fn remove(&self, family: Family, name: &Name) -> io::Result<()> {
         let _one = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
@@ -78,6 +111,17 @@ impl Disk {
             .then_some(())
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
     }
+}
+
+/// New text for a file that is there: its owner and mode stay. Links are not followed.
+fn overwrite(path: &Path, text: &str) -> io::Result<()> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
+        .open(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
 }
 
 /// A new file, readable by all, that appears whole or not at all and replaces nothing.
