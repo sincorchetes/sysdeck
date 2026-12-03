@@ -1,0 +1,52 @@
+_version: 1
+title: Paquetes
+help: " j/k: mover · /: buscar · a: instalados · Enter: abrir · h: volver"
+keys_list: Paquetes
+keys_package: Un paquete abierto
+key_move: Moverse por los paquetes
+key_search: Buscar paquetes por nombre
+key_installed: Mostrar lo instalado
+key_open: Abrir el paquete (sus versiones y descripción)
+key_reload: Leer la lista de nuevo
+key_version: Elegir una versión
+key_text: Desplazar la descripción
+key_install: "Instalar la versión elegida, en lugar de la instalada si la hay"
+key_remove: Quitar la versión elegida
+key_cancel: Parar lo que se está haciendo
+key_close: Cerrar el paquete
+loading: Buscando paquetes...
+loading_about: Preguntando por el paquete...
+unavailable: PackageKit no está disponible en esta máquina. Instálalo, arráncalo y pulsa r.
+failed: "%{error}"
+none: No hay paquetes.
+busy: Todavía se está haciendo algo
+declarative: "Este sistema es declarativo (NixOS): los paquetes se deciden en la configuración, así que aquí solo se consultan."
+declarative_refused: En NixOS los paquetes se cambian en la configuración, no desde aquí
+search: Buscar
+header_installed: Instalados
+header_search: "Búsqueda: %{text}"
+header_count: "%{count} paquetes"
+header_backend: "vía %{backend}"
+open_hint: "j/k: versión · i: instalar · x: quitar · Esc: cerrar"
+versions: "Versiones (%{count})"
+is_installed: instalada
+field_summary: Resumen
+field_license: Licencia
+field_size: Tamaño
+field_url: Web
+already_installed: Esa versión ya está instalada
+not_installed: Esa versión no está instalada
+planning: Calculando qué cambiaría...
+confirm_hint: "y: sí · cualquier otra tecla cancela"
+install_title: Instalar
+install_question: "¿Instalar %{name} %{version}?"
+remove_title: Quitar
+remove_question: "¿Quitar %{name} %{version}?"
+replace_title: Cambiar de versión
+replace_question: "¿Cambiar %{name} a la versión %{version}?"
+installing: "Instalando %{name}"
+removing: "Quitando %{name}"
+replacing: "Cambiando la versión de %{name}"
+installed_done: "Se ha instalado %{name}."
+removed: "Se ha quitado %{name}."
+replaced: "Se ha cambiado la versión de %{name}."

@@ -1,0 +1,204 @@
+//! The Packages panel's state and its list. The open package is in [`open`], the change in
+//! [`change`], and drawing in [`crate::draw`].
+
+use std::sync::Arc;
+
+use crossterm::event::KeyCode;
+use rust_i18n::t;
+use sysdeck_packagekit::{Change, Daemon, Error, Info, Package, Plan};
+use sysdeck_packagekit_view::Activity;
+use sysdeck_panel::{PAGE, Scroll};
+use tokio::sync::mpsc;
+
+use crate::{
+    job::Request,
+    source::{Live, Query, Source},
+};
+
+mod change;
+mod open;
+mod view;
+
+pub use open::Open;
+
+/// Requests that can wait for the job: a person asks for a few things at a time.
+const QUEUED: usize = 8;
+/// Longest search, as PackageKit's client takes it.
+const MAX_SEARCH: usize = 100;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum State {
+    Idle,
+    Loading,
+    Ready,
+    /// PackageKit is not on this machine, or not running and not startable.
+    Unavailable,
+    Failed(String),
+}
+
+/// What a change is waiting for, from the simulation to the end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stage {
+    Idle,
+    /// The simulation of this is being made.
+    Planning(Change),
+    /// The simulation is shown, waiting for a yes.
+    Confirming(Change, Plan),
+    Working,
+}
+
+pub struct PackagesPanel {
+    source: Arc<dyn Source>,
+    pub(crate) state: State,
+    pub(crate) daemon: Option<Daemon>,
+    pub(crate) query: Query,
+    pub(crate) packages: Vec<Package>,
+    pub(crate) selected: usize,
+    pub(crate) scroll: Scroll,
+    /// The search being typed.
+    pub(crate) typing: Option<String>,
+    pub(crate) open: Option<Open>,
+    pub(crate) stage: Stage,
+    /// What is being done, or was just done, until the user closes it.
+    pub(crate) activity: Option<Activity>,
+    /// What the last thing said, and whether it went well.
+    pub(crate) notice: Option<(String, bool)>,
+    /// What is said if the change being made goes well.
+    done_text: String,
+    requests: mpsc::Sender<Request>,
+    /// The other end of `requests`, until the job takes it when the panel is first shown.
+    pub(crate) waiting: Option<mpsc::Receiver<Request>>,
+}
+
+pub(crate) fn installed(package: &Package) -> bool {
+    package.info == Info::Installed
+}
+
+impl PackagesPanel {
+    pub fn new() -> Self {
+        Self::with(Arc::new(Live::default()))
+    }
+
+    pub(crate) fn with(source: Arc<dyn Source>) -> Self {
+        let (requests, waiting) = mpsc::channel(QUEUED);
+        Self {
+            source,
+            state: State::Idle,
+            daemon: None,
+            query: Query::Installed,
+            packages: vec![],
+            selected: 0,
+            scroll: Scroll::default(),
+            typing: None,
+            open: None,
+            stage: Stage::Idle,
+            activity: None,
+            notice: None,
+            done_text: String::new(),
+            requests,
+            waiting: Some(waiting),
+        }
+    }
+
+    pub(crate) fn declarative(&self) -> bool {
+        self.daemon.as_ref().is_some_and(Daemon::declarative)
+    }
+
+    fn send(&mut self, request: Request) -> bool {
+        let sent = self.requests.try_send(request).is_ok();
+        if !sent {
+            self.notice = Some((t!("busy").into_owned(), false));
+        }
+        sent
+    }
+
+    /// Reads the list of `query`, from the top.
+    fn show(&mut self, query: Query) {
+        if self.send(Request::List(query.clone())) {
+            self.query = query;
+            self.packages.clear();
+            self.selected = 0;
+            self.state = State::Loading;
+        }
+    }
+
+    fn step(&mut self, delta: isize) {
+        let last = self.packages.len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(delta).min(last);
+    }
+
+    fn type_in_list(&mut self, code: KeyCode) {
+        let page = isize::try_from(PAGE).unwrap_or(10);
+        match code {
+            KeyCode::Down | KeyCode::Char('j') => self.step(1),
+            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
+            KeyCode::PageDown => self.step(page),
+            KeyCode::PageUp => self.step(-page),
+            KeyCode::Home | KeyCode::Char('g') => self.selected = 0,
+            KeyCode::End | KeyCode::Char('G') => {
+                self.selected = self.packages.len().saturating_sub(1);
+            }
+            KeyCode::Char('/') => self.typing = Some(String::new()),
+            KeyCode::Char('a') => self.show(Query::Installed),
+            KeyCode::Char('r') => {
+                self.send(Request::Daemon);
+                self.show(self.query.clone());
+            }
+            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.open_current(),
+            _ => {}
+        }
+    }
+
+    fn type_in_search(&mut self, code: KeyCode) {
+        let Some(text) = &mut self.typing else {
+            return;
+        };
+        match code {
+            KeyCode::Esc => self.typing = None,
+            KeyCode::Backspace => {
+                text.pop();
+            }
+            KeyCode::Char(c) if !c.is_control() && text.chars().count() < MAX_SEARCH => {
+                text.push(c);
+            }
+            KeyCode::Enter => {
+                let text = text.trim().to_owned();
+                self.typing = None;
+                if !text.is_empty() {
+                    self.show(Query::Search(text));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn take_list(&mut self, query: &Query, result: Result<Vec<Package>, Error>) {
+        // An answer to a list that is no longer wanted is dropped.
+        if *query != self.query {
+            return;
+        }
+        match result {
+            Ok(mut packages) => {
+                packages.sort_by(|a, b| {
+                    a.id.name()
+                        .cmp(b.id.name())
+                        .then_with(|| installed(b).cmp(&installed(a)))
+                });
+                self.packages = packages;
+                self.state = State::Ready;
+                self.selected = self.selected.min(self.packages.len().saturating_sub(1));
+            }
+            Err(error) => self.fail(&error),
+        }
+    }
+
+    fn fail(&mut self, error: &Error) {
+        self.state = match error {
+            Error::Unavailable => State::Unavailable,
+            other => State::Failed(other.to_string()),
+        };
+    }
+}
+
+#[cfg(test)]
+mod tests;
