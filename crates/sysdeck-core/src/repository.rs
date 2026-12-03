@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+pub mod edit;
 pub mod key;
 
 pub use key::{Key, KeyError};

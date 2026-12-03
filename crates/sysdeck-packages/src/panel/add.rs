@@ -22,6 +22,11 @@ pub struct AddRepo {
     pub(crate) form: OptionForm,
 }
 
+/// Whether the package manager is one whose repositories can be edited.
+pub(super) fn is_dnf(daemon: &Daemon) -> bool {
+    family(daemon) == Some(Family::Dnf)
+}
+
 /// The package manager PackageKit speaks to, if sysdeck adds repositories for it.
 fn family(daemon: &Daemon) -> Option<Family> {
     if daemon.declarative() {

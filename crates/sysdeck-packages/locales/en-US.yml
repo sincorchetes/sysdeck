@@ -56,7 +56,7 @@ key_toggle: Enable or disable the repository
 key_remove_repo: Remove the repository (shows what would go with it first)
 loading_repos: Looking for repositories...
 no_repos: No repositories.
-repos_hint: "Space: enable or disable · n: add · x: remove · Esc: close"
+repos_hint: "Space: enable or disable · n: add · e: edit · x: remove · Esc: close"
 repos_unsupported: This package manager cannot list its repositories through PackageKit
 repo_enable_unsupported: This package manager cannot enable repositories through PackageKit
 repo_remove_unsupported: This package manager cannot remove repositories through PackageKit
@@ -92,4 +92,18 @@ adding: "Adding %{name}"
 added_done: "%{name} was added. Refresh the lists in Updates (r) to see its packages."
 no_service: "sysdeck-repod is not installed on this machine"
 header_repos: "Repositories: %{count}"
-help_repos: " j/k: move · Space: enable or disable · n: add · x: remove · r: reload · Esc: back to packages"
+help_repos: " j/k: move · Space: enable or disable · n: add · e: edit · x: remove · r: reload · Esc: back to packages"
+key_edit_repo: Edit the repository (asks for the password)
+edit_title: "Edit %{name}"
+edit_hint: "Enter: review · Esc: cancel"
+edit_question: "Change the repository %{name}?"
+edit_mirrored: mirror list (unchanged)
+edit_mirrors_off: "The mirror list is commented out: only this address is used."
+edit_nothing: Nothing was changed
+edit_unsupported: Repositories are edited only with dnf
+edit_not_found: "This repository is not in exactly one file of /etc/yum.repos.d"
+bad_repo_title: "One line of up to 200 characters"
+"yes": "yes"
+"no": "no"
+editing: "Changing %{name}"
+edited_done: "%{name} was changed."

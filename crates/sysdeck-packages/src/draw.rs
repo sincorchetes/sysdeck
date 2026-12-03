@@ -50,6 +50,9 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     } else {
         draw_list(panel, frame, body);
     }
+    if let Some(edit) = &panel.editing {
+        edit.form.draw(frame, area);
+    }
     if let Some(add) = &panel.adding {
         add.form.draw(frame, area);
     }
