@@ -1,11 +1,12 @@
 //! The box over the panel where the login of an 802.1X network is typed.
 
+use crate::Backdrop;
 use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
 use sysdeck_core::eap::{Inner, Invalid, Method};
@@ -40,7 +41,7 @@ pub(crate) fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(format!(" {} ", clean(&form.title)))
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 

@@ -104,6 +104,13 @@ fn header(panel: &PackagesPanel) -> Line<'static> {
             Style::new().fg(palette::accent()),
         );
     }
+    if let Some(repos) = &panel.repos {
+        let mut parts = vec![t!("header_repos", count = repos.all().len()).into_owned()];
+        if let Some(daemon) = &panel.daemon {
+            parts.push(t!("header_backend", backend = daemon.backend).into_owned());
+        }
+        return muted(&parts.join("  \u{b7}  "));
+    }
     let mut parts = vec![match &panel.query {
         Query::Installed => t!("header_installed").into_owned(),
         Query::Search(text) => t!("header_search", text = text).into_owned(),

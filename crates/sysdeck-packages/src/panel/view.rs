@@ -28,7 +28,11 @@ impl PanelView for PackagesPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
-        t!("help")
+        if self.repos.is_some() {
+            t!("help_repos")
+        } else {
+            t!("help")
+        }
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {

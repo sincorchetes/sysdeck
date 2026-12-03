@@ -5,9 +5,10 @@ use ratatui::{
     layout::Rect,
     style::Style,
     text::Line,
-    widgets::{Block, Clear, Paragraph, Wrap},
+    widgets::{Block, Paragraph, Wrap},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 use super::sanitize;
@@ -39,7 +40,7 @@ pub(crate) fn confirm(confirm: &Confirm, frame: &mut Frame, area: Rect) {
             Style::new().fg(palette::muted()),
         ),
     ];
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(
         Paragraph::new(body).wrap(Wrap { trim: false }).block(block),
         rect,

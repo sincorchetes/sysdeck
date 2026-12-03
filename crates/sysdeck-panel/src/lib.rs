@@ -6,6 +6,7 @@
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
+mod backdrop;
 mod behavior_rows;
 mod format;
 mod ip_form;
@@ -27,6 +28,7 @@ mod secret_form;
 mod secret_form_draw;
 mod shortcuts;
 
+pub use backdrop::Backdrop;
 pub use behavior_rows::{
     BEHAVIOR_ROWS, Behavior, MAC_ROW, PRIORITY_ROW, automatic, behavior_rows, read_behavior,
 };

@@ -1,11 +1,12 @@
 //! The box over the panel where a line is typed.
 
+use crate::Backdrop;
 use ratatui::{
     Frame,
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
 
@@ -26,7 +27,7 @@ pub(crate) fn draw(form: &LineForm, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(format!(" {} ", form.title))
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(form, width)).block(block), rect);
 }
 

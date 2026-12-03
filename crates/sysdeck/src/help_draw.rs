@@ -6,9 +6,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, BorderType, Borders, Clear, Paragraph},
+    widgets::{Block, BorderType, Borders, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::{ShortcutGroup, palette};
 
 use crate::help::HelpModal;
@@ -46,7 +47,7 @@ pub fn draw(frame: &mut Frame, title: &str, groups: &[ShortcutGroup], modal: &mu
         .title(format!(" {} ", t!("help_modal.title", panel = title)))
         .style(Style::new().bg(palette::surface()).fg(palette::text()));
     let inner = block.inner(place);
-    frame.render_widget(Clear, place);
+    frame.render_widget(Backdrop, place);
     frame.render_widget(block, place);
     let [content, footer] =
         Layout::vertical([Constraint::Min(0), Constraint::Length(FOOTER)]).areas(inner);

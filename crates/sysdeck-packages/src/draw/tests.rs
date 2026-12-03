@@ -90,7 +90,13 @@ fn the_repositories_show_which_are_enabled_and_the_question_has_no_plan() {
     let mut panel = in_repos(FEDORA);
     has(
         &screen(&mut panel, 90, 10),
-        &["[ ] epel", "[x] updates", "Space: enable", "n: add"],
+        &[
+            "Repositories: 2",
+            "[ ] epel",
+            "[x] updates",
+            "Space: enable",
+            "n: add",
+        ],
     );
     press(&mut panel, KeyCode::Char(' '));
     let asked = screen(&mut panel, 90, 16);

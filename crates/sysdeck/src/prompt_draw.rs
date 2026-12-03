@@ -5,9 +5,10 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, BorderType, Borders, Clear, Paragraph, Wrap},
+    widgets::{Block, BorderType, Borders, Paragraph, Wrap},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 use crate::prompt::{Prompt, Request};
@@ -34,7 +35,7 @@ pub fn draw(frame: &mut Frame, prompt: &Prompt) {
         .border_style(Style::new().fg(palette::accent()))
         .title(t!("auth.title").into_owned())
         .style(Style::new().bg(palette::surface()).fg(palette::text()));
-    frame.render_widget(Clear, area);
+    frame.render_widget(Backdrop, area);
     frame.render_widget(
         Paragraph::new(lines)
             .block(block)

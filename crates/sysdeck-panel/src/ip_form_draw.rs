@@ -1,5 +1,6 @@
 //! The box over the panel where the IP settings of an interface are edited.
 
+use crate::Backdrop;
 use std::borrow::Cow;
 
 use ratatui::{
@@ -7,7 +8,7 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
 use sysdeck_core::netconf::{ConfigError, Kind, Method, ParseError};
@@ -34,7 +35,7 @@ pub(crate) fn draw(form: &IpForm, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(title)
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(form)).block(block), rect);
 }
 
