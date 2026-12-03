@@ -1,11 +1,12 @@
 //! The box over the panel where a list of settings is edited.
 
+use crate::Backdrop;
 use ratatui::{
     Frame,
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
 
@@ -46,7 +47,7 @@ pub(crate) fn draw(form: &OptionForm, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(format!(" {} ", clean(&form.title)))
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 

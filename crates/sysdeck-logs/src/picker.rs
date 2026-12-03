@@ -6,9 +6,10 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::{PAGE, palette};
 
 use crate::panel::unit_name;
@@ -118,7 +119,7 @@ impl UnitPicker {
         let block = Block::bordered()
             .title(format!(" {} ", t!("unit_title")))
             .border_style(Style::new().fg(palette::accent()));
-        frame.render_widget(Clear, rect);
+        frame.render_widget(Backdrop, rect);
         frame.render_widget(Paragraph::new(self.lines(height)).block(block), rect);
     }
 

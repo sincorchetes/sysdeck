@@ -5,9 +5,10 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::{Load, palette};
 
 use super::sanitize;
@@ -41,7 +42,7 @@ pub(crate) fn send(dialog: &Dialog, frame: &mut Frame, area: Rect) {
         .title(format!(" {} ", t!("send_title")))
         .border_style(Style::new().fg(palette::accent()));
     let rows = usize::from(height.saturating_sub(6)).max(1);
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines(dialog, rows)).block(block), rect);
 }
 

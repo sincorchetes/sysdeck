@@ -5,9 +5,10 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 use crate::{model::Security, prompt::Prompt};
@@ -28,7 +29,7 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(title)
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(prompt)).block(block), rect);
 }
 

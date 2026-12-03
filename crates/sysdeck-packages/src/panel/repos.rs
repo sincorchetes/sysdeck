@@ -102,6 +102,37 @@ impl PackagesPanel {
         self.start(Act::RemoveRepo(repo.id));
     }
 
+    /// Changes the list as a change that went well did. `r` reads it again.
+    pub(super) fn show_made(&mut self, act: &Act) {
+        let Some(Repos {
+            list: Some(Ok(list)),
+            selected,
+            ..
+        }) = &mut self.repos
+        else {
+            return;
+        };
+        match act {
+            Act::Enable { repo, enabled } => {
+                list.iter_mut()
+                    .filter(|r| r.id == *repo)
+                    .for_each(|r| r.enabled = *enabled);
+            }
+            Act::RemoveRepo(repo) => list.retain(|r| r.id != *repo),
+            Act::RemoveAdded(name) => list.retain(|r| r.id != format!("{PREFIX}{name}")),
+            Act::AddRepo { new, .. } => {
+                list.extend(Repo::parse(
+                    &format!("{PREFIX}{}", new.name),
+                    &new.url,
+                    true,
+                ));
+                list.sort_by(|a, b| a.id.cmp(&b.id));
+            }
+            Act::Packages(_) => {}
+        }
+        *selected = (*selected).min(list.len().saturating_sub(1));
+    }
+
     pub(super) fn take_repos(&mut self, result: Result<Vec<Repo>, Error>) {
         if let Some(repos) = &mut self.repos {
             repos.list = Some(

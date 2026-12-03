@@ -5,10 +5,11 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
 use sysdeck_packagekit::Plan;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 const WIDTH: u16 = 72;
@@ -78,7 +79,7 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Op
     let block = Block::bordered()
         .title(format!(" {} ", question.title))
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 

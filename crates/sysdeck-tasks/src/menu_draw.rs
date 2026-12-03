@@ -5,8 +5,9 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, BorderType, Borders, Clear, Paragraph},
+    widgets::{Block, BorderType, Borders, Paragraph},
 };
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 use crate::menu::{Choice, Menu, Step};
@@ -32,7 +33,7 @@ pub(crate) fn show(frame: &mut Frame, area: Rect, title: String, lines: Vec<Line
         .border_style(Style::new().fg(palette::accent()))
         .title(title)
         .style(Style::new().bg(palette::surface()).fg(palette::text()));
-    frame.render_widget(Clear, place);
+    frame.render_widget(Backdrop, place);
     frame.render_widget(Paragraph::new(lines).block(block), place);
 }
 

@@ -91,3 +91,5 @@ add_compare: Compárala con la que publique su proveedor.
 adding: "Añadiendo %{name}"
 added_done: "Se ha añadido %{name}. Refresca las listas en Actualizaciones (r) para ver sus paquetes."
 no_service: "sysdeck-repod no está instalado en esta máquina"
+header_repos: "Repositorios: %{count}"
+help_repos: " j/k: mover · Espacio: activar o desactivar · n: añadir · x: quitar · r: releer · Esc: volver a los paquetes"

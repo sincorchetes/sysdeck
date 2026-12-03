@@ -5,9 +5,10 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
 
 use crate::{
@@ -38,7 +39,7 @@ pub fn draw(form: &HotspotForm, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(format!(" {} ", t!("hotspot_title")))
         .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
+    frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 
