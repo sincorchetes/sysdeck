@@ -76,6 +76,20 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
   </action>
 
+  <!-- Switching a saving on or off (USB autosuspend, SATA link power) changes how devices
+       sleep, and is undone by switching it back, so an administrator is asked and the
+       authorization is kept for a while. The owner is the power service. -->
+  <action id="org.sysdeck.power.saving">
+    <description>Switch a power saving of the hardware on or off</description>
+    <message>Authentication is required to change a power saving of the machine</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-power</annotate>
+  </action>
+
   <!-- Holding a fan at a speed can overheat the machine if it is forgotten, so an
        administrator is asked (and the authorization kept for a while, because the panel asks
        again every few seconds to keep the fan: a hold ends by itself after 90 seconds). The

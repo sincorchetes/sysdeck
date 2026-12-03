@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Profile, Refusal, Snapshot, SystemProfile, order},
+    model::{Profile, Refusal, Saving, Snapshot, SystemProfile, order},
     power::{Command, Failure},
 };
 
@@ -28,6 +28,7 @@ const QUEUED_COMMANDS: usize = 8;
 pub(crate) enum Row {
     Daemon(String),
     System(SystemProfile),
+    Saving(Saving),
 }
 
 pub struct PowerPanel {
@@ -95,7 +96,12 @@ impl PowerPanel {
             .and_then(|s| s.system.as_ref())
             .into_iter()
             .flat_map(|s| s.profiles.iter().map(|(p, _)| Row::System(*p)));
-        daemon.chain(system).collect()
+        let savings = self
+            .snapshot()
+            .and_then(|s| s.system.as_ref())
+            .into_iter()
+            .flat_map(|s| s.savings.iter().map(|(v, _)| Row::Saving(*v)));
+        daemon.chain(system).chain(savings).collect()
     }
 
     /// The row in use in each of the two lists, where the cursor starts.
@@ -147,6 +153,7 @@ impl PowerPanel {
                     _ => self.send(Command::ApplySystem(profile)),
                 }
             }
+            Row::Saving(saving) => self.toggle_saving(saving),
             Row::Daemon(_) => {}
         }
     }
@@ -163,7 +170,7 @@ impl PowerPanel {
         }
     }
 
-    fn send(&mut self, command: Command) {
+    pub(crate) fn send(&mut self, command: Command) {
         match self.commands.try_send(command) {
             Ok(()) => {
                 self.pending += 1;

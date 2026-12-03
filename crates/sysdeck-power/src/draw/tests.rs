@@ -195,6 +195,7 @@ fn with_system(machine: Machine, on_battery: bool, active: Option<SystemProfile>
                 (*p, why)
             })
             .collect(),
+        savings: vec![],
     });
     snapshot
 }

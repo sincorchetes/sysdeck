@@ -11,25 +11,33 @@ use sysdeck_authz::{
     testing::{AllowAll, Scripted},
 };
 use sysdeck_core::{
-    daemon::apply_power_profile,
+    daemon::{apply_power_profile, set_power_saving},
     power_profile::{Profile, Refusal},
-    wire::{ACTION_POWER_APPLY, POWER_NAME, POWER_PATH},
+    power_saving::Saving,
+    wire::{ACTION_POWER_APPLY, ACTION_POWER_SAVING, POWER_NAME, POWER_PATH},
 };
 use sysdeck_powerd::applier::{Applier, ApplyError};
 use sysdeck_testutil::PrivateBus;
 use zbus::Connection;
 
 type Calls = Arc<Mutex<Vec<Profile>>>;
+type Savings = Arc<Mutex<Vec<(Saving, bool)>>>;
 
 /// An applier that changes nothing: it records what it is asked and answers `result`.
 struct Fake {
     result: Result<usize, ApplyError>,
     calls: Calls,
+    savings: Savings,
 }
 
 impl Applier for Fake {
     fn apply(&self, profile: Profile) -> Result<usize, ApplyError> {
         self.calls.lock().unwrap().push(profile);
+        self.result.clone()
+    }
+
+    fn set_saving(&self, saving: Saving, on: bool) -> Result<usize, ApplyError> {
+        self.savings.lock().unwrap().push((saving, on));
         self.result.clone()
     }
 }
@@ -39,6 +47,7 @@ struct Rig {
     _server: Connection,
     client: Connection,
     calls: Calls,
+    savings: Savings,
     lines: Lines,
 }
 
@@ -48,12 +57,14 @@ impl Rig {
         A: sysdeck_authz::Authorizer + Send + Sync + 'static,
     {
         let calls = Calls::default();
+        let savings = Savings::default();
         let bus = PrivateBus::start();
         let (server, lines) = serve(
             &bus,
             Fake {
                 result,
                 calls: calls.clone(),
+                savings: savings.clone(),
             },
             authorizer,
         )
@@ -64,6 +75,7 @@ impl Rig {
             _server: server,
             client,
             calls,
+            savings,
             lines,
         }
     }
@@ -163,4 +175,72 @@ async fn what_the_machine_will_not_take_is_not_supported_and_a_failed_write_is_t
             .unwrap_err(),
     );
     assert_eq!(kind(&error), "Failed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_saving_is_switched_by_its_name_after_polkit_and_is_written_to_the_journal() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start(authorizer, Ok(2)).await;
+    set_power_saving(&rig.client, Saving::UsbAutosuspend, true, false)
+        .await
+        .unwrap();
+    set_power_saving(&rig.client, Saving::SataLinkPower, false, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        *rig.savings.lock().unwrap(),
+        [
+            (Saving::UsbAutosuspend, true),
+            (Saving::SataLinkPower, false)
+        ]
+    );
+    let asked = asked.lock().unwrap().clone();
+    assert!(
+        format!("{:?}", asked[0]).contains(ACTION_POWER_SAVING),
+        "{asked:?}"
+    );
+    let lines = rig.lines.lock().unwrap().clone();
+    assert!(
+        lines[0].contains("power saving usb-autosuspend on"),
+        "{lines:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_that_is_not_a_saving_is_refused_before_polkit_is_asked() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start(authorizer, Ok(1)).await;
+    for bad in ["usb", "", "../../x", "usb-autosuspend\n", "balanced"] {
+        let reply = rig
+            .client
+            .call_method(
+                Some(POWER_NAME),
+                POWER_PATH,
+                Some("org.sysdeck.Power1"),
+                "SetSaving",
+                &(bad, true, false),
+            )
+            .await;
+        assert_eq!(
+            kind(&fdo_error(reply.unwrap_err())),
+            "InvalidArgs",
+            "{bad:?}"
+        );
+    }
+    assert!(asked.lock().unwrap().is_empty(), "polkit was not asked");
+    assert!(rig.savings.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_of_polkit_switches_nothing() {
+    let rig = Rig::start(Scripted::new(Err(AuthError::NotAuthorized)), Ok(1)).await;
+    let error = fdo_error(
+        set_power_saving(&rig.client, Saving::UsbAutosuspend, true, false)
+            .await
+            .unwrap_err(),
+    );
+    assert_eq!(kind(&error), "AccessDenied");
+    assert!(rig.savings.lock().unwrap().is_empty());
 }
