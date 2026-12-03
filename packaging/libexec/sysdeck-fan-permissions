@@ -1,0 +1,12 @@
+#!/bin/sh
+# The files of a fan (the same as `sysdeck_core::fan::sysfs`: `pwmN` and `pwmN_enable`, N up to 16).
+# Nothing else of a chip is given.
+for file in \
+  /sys/class/hwmon/hwmon*/pwm[0-9] \
+  /sys/class/hwmon/hwmon*/pwm[0-9][0-9] \
+  /sys/class/hwmon/hwmon*/pwm[0-9]_enable \
+  /sys/class/hwmon/hwmon*/pwm[0-9][0-9]_enable; do
+  [ -e "$file" ] || continue
+  /usr/bin/chgrp sysdeck-fan "$file"
+  /usr/bin/chmod g+w "$file"
+done

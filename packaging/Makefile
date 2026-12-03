@@ -1,0 +1,78 @@
+# Installs sysdeck: the dashboard, its services and what the services need (D-Bus, systemd, udev,
+# polkit, users). The RPM runs this too, so what is tested by hand is what the package installs.
+#
+#   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
+#       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+#   sudo make -C packaging install
+#   sudo make -C packaging activate
+#
+# `make uninstall` takes it all away again. `DESTDIR=/some/folder` installs into a folder, to look.
+
+PREFIX      ?= /usr
+BINDIR      ?= $(PREFIX)/bin
+LIBEXECDIR  ?= $(PREFIX)/libexec/sysdeck
+DATADIR     ?= $(PREFIX)/share
+UNITDIR     ?= $(PREFIX)/lib/systemd/system
+SYSUSERSDIR ?= $(PREFIX)/lib/sysusers.d
+UDEVDIR     ?= $(PREFIX)/lib/udev/rules.d
+# Where `cargo build --release` left the programs.
+TARGET      ?= ../target/release
+DESTDIR     ?=
+
+# The services, as unit:bus name:user. The unit is also the program, and the user has the group
+# of its own name (see sysusers.conf).
+SERVICES = \
+	sysdeckd:org.sysdeck.Daemon1:sysdeckd \
+	sysdeck-signalsd:org.sysdeck.Signals1:sysdeck-signals \
+	sysdeck-priorityd:org.sysdeck.Priority1:sysdeck-priority \
+	sysdeck-powerd:org.sysdeck.Power1:sysdeck-power \
+	sysdeck-fand:org.sysdeck.Fans1:sysdeck-fan \
+	sysdeck-gpud:org.sysdeck.Gpu1:sysdeck-gpu
+
+PERMISSIONS = power saving charge fan gpu
+
+SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
+
+.PHONY: install uninstall activate
+
+install:
+	install -Dm0755 $(TARGET)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck
+	for s in $(SERVICES); do \
+		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; user=$${rest#*:}; \
+		install -Dm0755 $(TARGET)/$$unit $(DESTDIR)$(LIBEXECDIR)/$$unit; \
+		$(SUBST) systemd/$$unit.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/$$unit.service; \
+		sed -e "s|@BUS@|$$bus|g" -e "s|@USER@|$$user|g" dbus/bus.conf.in \
+			| install -Dm0644 /dev/stdin $(DESTDIR)$(DATADIR)/dbus-1/system.d/$$bus.conf; \
+		$(SUBST) -e "s|@BUS@|$$bus|g" -e "s|@USER@|$$user|g" -e "s|@UNIT@|$$unit|g" dbus/bus.service.in \
+			| install -Dm0644 /dev/stdin $(DESTDIR)$(DATADIR)/dbus-1/system-services/$$bus.service; \
+	done
+	for p in $(PERMISSIONS); do \
+		install -Dm0755 libexec/sysdeck-$$p-permissions $(DESTDIR)$(LIBEXECDIR)/sysdeck-$$p-permissions; \
+	done
+	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
+	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
+	install -Dm0644 ../data/polkit/org.sysdeck.policy $(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/sysdeck
+	rm -rf $(DESTDIR)$(LIBEXECDIR)
+	for s in $(SERVICES); do \
+		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; \
+		rm -f $(DESTDIR)$(UNITDIR)/$$unit.service \
+			$(DESTDIR)$(DATADIR)/dbus-1/system.d/$$bus.conf \
+			$(DESTDIR)$(DATADIR)/dbus-1/system-services/$$bus.service; \
+	done
+	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
+		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
+
+# What has to be told to the machine once the files are there: the users, the udev rules (also
+# for the devices that are already there), systemd and the bus. The services are not started: D-Bus
+# starts each one when the dashboard first calls it. Users are left; `userdel` them if they go.
+activate:
+	systemd-sysusers $(SYSUSERSDIR)/sysdeck.conf
+	udevadm control --reload
+	udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
+		--subsystem-match=usb --subsystem-match=scsi_host --subsystem-match=power_supply \
+		--subsystem-match=hwmon
+	systemctl daemon-reload
+	systemctl reload dbus.service

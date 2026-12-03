@@ -1,0 +1,98 @@
+# sysdeck: the terminal dashboard and the services that let it change what needs a privilege.
+#
+# Built offline (as mock and koji build): the crates come in a second tarball made by
+# `packaging/rpm/make-sources.sh`, which also makes the first.
+
+# Rust leaves no debug information that rpm could split off, and asking for it fails the build.
+%global debug_package %{nil}
+
+Name:           sysdeck
+Version:        0.1.0
+Release:        1%{?dist}
+Summary:        Terminal dashboard to manage a Linux machine, and its system services
+# The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
+# list of them is in the vendored tarball.
+License:        GPL-3.0-or-later
+URL:            https://github.com/sincorchetes/sysdeck
+Source0:        %{name}-%{version}.tar.gz
+Source1:        %{name}-%{version}-vendor.tar.gz
+
+BuildRequires:  cargo >= 1.85
+BuildRequires:  rust >= 1.85
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  pkgconf-pkg-config
+# rustables (nftables over netlink) makes its bindings with bindgen while it builds.
+BuildRequires:  clang
+BuildRequires:  clang-devel
+BuildRequires:  kernel-headers
+BuildRequires:  glibc-devel
+BuildRequires:  systemd-rpm-macros
+
+Requires:       dbus
+Requires:       polkit
+Requires:       systemd
+Requires(post): systemd
+Requires(post): systemd-udev
+%{?systemd_requires}
+
+%description
+sysdeck is a dashboard for the terminal: network, audio, power, services, journal, updates,
+firewall and more, without a command to remember. What needs a privilege is done by small system
+services, each with a user of its own and only the capability it needs, started on demand by D-Bus
+and asking polkit before they do anything.
+
+%prep
+%autosetup -n %{name}-%{version} -a 1
+# The crates are in vendor-crates/, so cargo needs no network. (vendor/ is rustables, patched by us.)
+mkdir -p .cargo
+cat > .cargo/config.toml <<'EOF'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor-crates"
+EOF
+
+%build
+cargo build --release --offline --locked -j%{_smp_build_ncpus} \
+    -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+
+%install
+%make_install -C packaging \
+    PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
+    DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} \
+    UDEVDIR=%{_udevrulesdir} TARGET=%{_builddir}/%{name}-%{version}/target/release
+
+%post
+# The users, which nothing in the package owns files of, so now is soon enough.
+systemd-sysusers %{_sysusersdir}/%{name}.conf >/dev/null 2>&1 || :
+# The udev rules, also for the devices that are already there.
+%udev_rules_update
+udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
+    --subsystem-match=usb --subsystem-match=scsi_host --subsystem-match=power_supply \
+    --subsystem-match=hwmon >/dev/null 2>&1 || :
+# The bus reads the new policy and activation files.
+systemctl reload dbus.service >/dev/null 2>&1 || :
+
+%postun
+%udev_rules_update
+# A service that is running is started again, with the new program. None is enabled: D-Bus starts
+# each on its first call.
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service
+
+%files
+%license LICENSE
+%{_bindir}/sysdeck
+%{_libexecdir}/%{name}/
+%{_unitdir}/sysdeck*.service
+%{_sysusersdir}/%{name}.conf
+%{_udevrulesdir}/70-%{name}.rules
+%{_datadir}/dbus-1/system.d/org.sysdeck.*.conf
+%{_datadir}/dbus-1/system-services/org.sysdeck.*.service
+%{_datadir}/polkit-1/actions/org.sysdeck.policy
+
+%changelog
+* Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-1
+- First package: the dashboard and its six services.
