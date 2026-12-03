@@ -15,5 +15,5 @@ pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
         warning: (confirm.restart != Restart::None).then(|| describe_restart(confirm.restart)),
         hint: t!("confirm_hint").into_owned(),
     };
-    draw_question(frame, area, &question, &confirm.plan);
+    draw_question(frame, area, &question, Some(&confirm.plan));
 }

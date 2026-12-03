@@ -12,7 +12,7 @@ fn screen(plan: &Plan, warning: Option<&str>) -> String {
     };
     let mut terminal = Terminal::new(TestBackend::new(90, 14)).unwrap();
     terminal
-        .draw(|f| draw_confirm(f, f.area(), &question, plan))
+        .draw(|f| draw_confirm(f, f.area(), &question, Some(plan)))
         .unwrap();
     terminal.backend().to_string()
 }

@@ -110,6 +110,7 @@ impl PackageKit {
             ),
             locked: proxy.get_property::<bool>("Locked").await.unwrap_or(false),
             network: number("NetworkState").await,
+            roles: proxy.get_property::<u64>("Roles").await.unwrap_or(0),
         })
     }
 
@@ -274,6 +275,8 @@ impl PackageKit {
         .await
     }
 }
+
+mod repos;
 
 #[cfg(test)]
 mod tests;

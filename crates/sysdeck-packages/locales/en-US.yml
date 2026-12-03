@@ -1,6 +1,6 @@
 _version: 1
 title: Packages
-help: " j/k: move · /: search · a: installed · Enter: open · h: back"
+help: " j/k: move · /: search · a: installed · R: repositories · Enter: open · h: back"
 keys_list: Packages
 keys_package: An open package
 key_move: Move through the packages
@@ -50,3 +50,22 @@ replacing: "Changing the version of %{name}"
 installed_done: "%{name} was installed."
 removed: "%{name} was removed."
 replaced: "The version of %{name} was changed."
+keys_repos: Repositories
+key_repos: The repositories
+key_toggle: Enable or disable the repository
+key_remove_repo: Remove the repository (shows what would go with it first)
+loading_repos: Looking for repositories...
+no_repos: No repositories.
+repos_hint: "Space: enable or disable · x: remove · Esc: close"
+repos_unsupported: This package manager cannot list its repositories through PackageKit
+repo_enable_unsupported: This package manager cannot enable repositories through PackageKit
+repo_remove_unsupported: This package manager cannot remove repositories through PackageKit
+enable_title: Enable
+enable_question: "Enable the repository %{name}? What comes from it can be installed as root."
+disable_title: Disable
+disable_question: "Disable the repository %{name}?"
+repo_remove_question: "Remove the repository %{name}?"
+enabling: "Enabling %{name}"
+disabling: "Disabling %{name}"
+enabled_done: "%{name} was enabled."
+disabled_done: "%{name} was disabled."

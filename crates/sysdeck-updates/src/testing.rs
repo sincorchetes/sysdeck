@@ -61,6 +61,7 @@ pub fn daemon(distro: &str) -> Daemon {
         version: "1.4.0".into(),
         locked: false,
         network: 2,
+        roles: u64::MAX,
     }
 }
 
@@ -69,6 +70,7 @@ pub fn finished(exit: Exit, error: Option<&str>) -> Collected {
         packages: vec![],
         details: vec![],
         updates: vec![],
+        repos: vec![],
         restart: Restart::None,
         error: error.map(|words| (1, words.to_owned())),
         exit,

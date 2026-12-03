@@ -41,6 +41,7 @@ impl PanelView for PackagesPanel {
                     Shortcut::new("a", t!("key_installed")),
                     Shortcut::new("Enter", t!("key_open")),
                     Shortcut::new("r", t!("key_reload")),
+                    Shortcut::new("R", t!("key_repos")),
                 ],
             ),
             ShortcutGroup::new(
@@ -51,6 +52,15 @@ impl PanelView for PackagesPanel {
                     Shortcut::new("i", t!("key_install")),
                     Shortcut::new("x", t!("key_remove")),
                     Shortcut::new("c", t!("key_cancel")),
+                    Shortcut::new("Esc", t!("key_close")),
+                ],
+            ),
+            ShortcutGroup::new(
+                t!("keys_repos"),
+                vec![
+                    Shortcut::new("Space", t!("key_toggle")),
+                    Shortcut::new("x", t!("key_remove_repo")),
+                    Shortcut::new("r", t!("key_reload")),
                     Shortcut::new("Esc", t!("key_close")),
                 ],
             ),
@@ -71,7 +81,7 @@ impl PanelView for PackagesPanel {
     /// part of it.
     fn captures_text(&self) -> bool {
         self.typing.is_some()
-            || (self.open.is_some() && self.activity.is_none())
+            || ((self.open.is_some() || self.repos.is_some()) && self.activity.is_none())
             || matches!(self.stage, Stage::Confirming(..))
             || self.activity.as_ref().is_some_and(Activity::is_finished)
     }
@@ -88,6 +98,8 @@ impl PanelView for PackagesPanel {
             self.notice = None;
             if self.typing.is_some() {
                 self.type_in_search(code);
+            } else if self.repos.is_some() {
+                self.type_in_repos(code);
             } else if self.open.is_some() {
                 self.type_in_open(code);
             } else {
@@ -109,6 +121,8 @@ impl PanelView for PackagesPanel {
         };
         if let Some(activity) = &mut self.activity {
             activity.scroll(-lines);
+        } else if let Some(repos) = &mut self.repos {
+            repos.step(lines);
         } else if self.open.is_none() {
             self.step(lines);
         }
@@ -124,7 +138,8 @@ impl PanelView for PackagesPanel {
             Message::Daemon(Err(error)) => self.fail(&error),
             Message::List { query, result } => self.take_list(&query, result),
             Message::About { id, result } => self.take_about(&id, result),
-            Message::Plan { change, result } => self.take_plan(&change, result),
+            Message::Repos(result) => self.take_repos(result),
+            Message::Plan { act, result } => self.take_plan(&act, result),
             Message::Event(event) => {
                 if let Some(activity) = &mut self.activity {
                     activity.take(event);

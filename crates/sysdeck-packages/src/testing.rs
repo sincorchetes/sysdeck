@@ -6,11 +6,13 @@ use std::sync::{Arc, Mutex};
 use crossterm::event::KeyCode;
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Change, Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, Restart,
+    Change, Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, Repo,
+    Restart,
 };
 use sysdeck_panel::{Focus, PanelView};
 
 use crate::{
+    act::Act,
     job::{Message, Request},
     panel::PackagesPanel,
     source::{About, Query, Source},
@@ -31,6 +33,7 @@ pub fn daemon(distro: &str) -> Daemon {
         version: "1.4.0".into(),
         locked: false,
         network: 2,
+        roles: u64::MAX,
     }
 }
 
@@ -78,15 +81,20 @@ impl Source for Fake {
         Box::pin(async { Ok(about()) })
     }
 
-    fn plan(&self, change: Change) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
-        self.note(format!("plan {}", change.ids()[0].name()));
+    fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
+        self.note("repos".into());
+        Box::pin(async { Ok(repositories()) })
+    }
+
+    fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
+        self.note(format!("plan {}", act.doing()));
         Box::pin(async { Ok(vec![]) })
     }
 
-    fn apply(&self, change: Change, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
+    fn apply(&self, act: Act, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
         self.note(format!(
             "apply {} interactive={}",
-            change.ids()[0].name(),
+            act.doing(),
             options.interactive
         ));
         Box::pin(async {
@@ -94,6 +102,7 @@ impl Source for Fake {
                 packages: vec![],
                 details: vec![],
                 updates: vec![],
+                repos: vec![],
                 restart: Restart::None,
                 error: None,
                 exit: Exit::Success,
@@ -135,5 +144,24 @@ pub fn opened(distro: &str) -> PackagesPanel {
         id,
         result: Ok(about()),
     }));
+    panel
+}
+
+pub fn act(change: &Change) -> Act {
+    Act::Packages(change.clone())
+}
+
+pub fn repositories() -> Vec<Repo> {
+    [("updates", true), ("epel", false)]
+        .map(|(id, enabled)| Repo::parse(id, "A repository", enabled).unwrap())
+        .to_vec()
+}
+
+/// A panel looking at the two repositories.
+pub fn in_repos(distro: &str) -> PackagesPanel {
+    let mut panel = ready(distro);
+    press(&mut panel, KeyCode::Char('R'));
+    assert_eq!(sent(&mut panel), [Request::Repos]);
+    panel.apply(Box::new(Message::Repos(Ok(repositories()))));
     panel
 }

@@ -13,11 +13,11 @@ use sysdeck_packagekit_view::{Question, draw_confirm};
 use sysdeck_panel::palette;
 
 mod open;
+mod repos;
 
 use crate::{
     panel::{PackagesPanel, Stage, State, installed},
     source::Query,
-    words,
 };
 
 pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
@@ -43,20 +43,22 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
         );
     }
     frame.render_widget(Paragraph::new(footer(panel)), foot);
-    if panel.open.is_some() {
+    if let Some(listed) = &mut panel.repos {
+        repos::draw(listed, frame, body);
+    } else if panel.open.is_some() {
         open::draw(panel, frame, body);
     } else {
         draw_list(panel, frame, body);
     }
-    if let Stage::Confirming(change, plan) = &panel.stage {
-        let (title, question) = words::question(change);
+    if let Stage::Confirming(act, plan) = &panel.stage {
+        let (title, question) = act.question();
         let question = Question {
             title,
             question,
             warning: None,
             hint: t!("confirm_hint").into_owned(),
         };
-        draw_confirm(frame, area, &question, plan);
+        draw_confirm(frame, area, &question, plan.as_ref());
     }
 }
 
@@ -122,6 +124,9 @@ fn footer(panel: &PackagesPanel) -> Line<'static> {
             palette::bad()
         };
         return Line::styled(text.clone(), Style::new().fg(color));
+    }
+    if panel.repos.is_some() {
+        return muted(&t!("repos_hint"));
     }
     if panel.open.is_some() {
         return muted(&t!("open_hint"));

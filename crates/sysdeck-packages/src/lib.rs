@@ -8,13 +8,13 @@
 
 use sysdeck_panel::PanelView;
 
+mod act;
 mod draw;
 mod job;
 mod panel;
 mod source;
 #[cfg(test)]
 mod testing;
-mod words;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

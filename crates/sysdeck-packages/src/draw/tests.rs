@@ -6,7 +6,7 @@ use sysdeck_panel::PanelView;
 use crate::{
     job::Message,
     panel::PackagesPanel,
-    testing::{opened, package, press, ready},
+    testing::{act, in_repos, opened, package, press, ready},
 };
 
 const FEDORA: &str = "fedora;40;x86_64";
@@ -58,7 +58,9 @@ fn the_question_names_the_package_and_a_declarative_system_says_so() {
     let mut panel = opened(FEDORA);
     press(&mut panel, KeyCode::Char('x'));
     panel.apply(Box::new(Message::Plan {
-        change: Change::Remove(vec![package(Info::Installed, "bash", "5.2").id]),
+        act: act(&Change::Remove(vec![
+            package(Info::Installed, "bash", "5.2").id,
+        ])),
         result: Ok(vec![package(Info::Removing, "bash", "5.2")]),
     }));
     has(
@@ -78,4 +80,17 @@ fn a_small_terminal_does_not_panic() {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal.draw(|f| panel.draw(f, f.area())).unwrap();
     }
+}
+
+#[test]
+fn the_repositories_show_which_are_enabled_and_the_question_has_no_plan() {
+    let mut panel = in_repos(FEDORA);
+    has(
+        &screen(&mut panel, 90, 10),
+        &["[ ] epel", "[x] updates", "Space: enable"],
+    );
+    press(&mut panel, KeyCode::Char(' '));
+    let asked = screen(&mut panel, 90, 16);
+    has(&asked, &["Enable the repository epel?"]);
+    assert!(!asked.contains("to update"), "{asked}");
 }

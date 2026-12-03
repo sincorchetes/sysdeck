@@ -7,8 +7,10 @@ use sysdeck_panel::PanelView;
 use super::*;
 use crate::{
     job::Message,
-    testing::{Fake, opened, package, press, ready, sent},
+    testing::{Fake, act, opened, package, press, ready, sent},
 };
+
+mod repos;
 
 const FEDORA: &str = "fedora;40;x86_64";
 
@@ -72,7 +74,7 @@ fn installing_another_version_takes_the_place_of_the_installed_one() {
     press(&mut panel, KeyCode::Char('j'));
     press(&mut panel, KeyCode::Char('i'));
     let older = Change::Replace(vec![package(Info::Available, "bash", "5.1").id]);
-    assert_eq!(sent(&mut panel), [Request::Plan(older)]);
+    assert_eq!(sent(&mut panel), [Request::Plan(act(&older))]);
 }
 
 #[test]
@@ -80,7 +82,7 @@ fn only_what_is_installed_can_be_removed() {
     let mut panel = opened(FEDORA);
     press(&mut panel, KeyCode::Char('x'));
     let change = Change::Remove(vec![package(Info::Installed, "bash", "5.2").id]);
-    assert_eq!(sent(&mut panel), [Request::Plan(change)]);
+    assert_eq!(sent(&mut panel), [Request::Plan(act(&change))]);
 
     let mut panel = opened(FEDORA);
     press(&mut panel, KeyCode::Char('j'));
@@ -96,7 +98,7 @@ fn a_change_is_made_only_after_a_yes_and_then_the_list_is_read_again() {
     let change = Change::Remove(vec![package(Info::Installed, "bash", "5.2").id]);
     let plan = |panel: &mut PackagesPanel| {
         panel.apply(Box::new(Message::Plan {
-            change: change.clone(),
+            act: act(&change),
             result: Ok(vec![package(Info::Removing, "bash", "5.2")]),
         }));
     };
@@ -109,7 +111,7 @@ fn a_change_is_made_only_after_a_yes_and_then_the_list_is_read_again() {
     let _ = sent(&mut panel);
     plan(&mut panel);
     press(&mut panel, KeyCode::Char('y'));
-    assert_eq!(sent(&mut panel), [Request::Apply(change.clone())]);
+    assert_eq!(sent(&mut panel), [Request::Apply(act(&change))]);
     assert!(!panel.captures_text(), "while it runs the focus can leave");
     press(&mut panel, KeyCode::Char('c'));
     assert_eq!(sent(&mut panel), [Request::Cancel]);

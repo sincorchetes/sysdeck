@@ -10,6 +10,7 @@ mod collected;
 mod error;
 mod model;
 mod plan;
+mod repo;
 mod transaction;
 
 pub use client::{Change, PackageKit, Search};
@@ -19,4 +20,5 @@ pub use model::{
     Daemon, Details, Exit, Info, Package, PackageId, Progress, Restart, Status, UpdateDetail, clean,
 };
 pub use plan::{Finished, Plan};
+pub use repo::{MAX_REPO_ID, MAX_REPOS, Repo};
 pub use transaction::{Event, Limits, Options};

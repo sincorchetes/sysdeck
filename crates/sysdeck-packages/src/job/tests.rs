@@ -5,7 +5,7 @@ use sysdeck_panel::Update;
 use tokio::time::timeout;
 
 use super::*;
-use crate::testing::{Fake, package};
+use crate::testing::{Fake, act, package};
 
 async fn next(told: &mut mpsc::Receiver<Update>) -> Message {
     let update = timeout(Duration::from_secs(5), told.recv())
@@ -28,8 +28,8 @@ async fn each_request_is_answered_and_a_change_is_made_as_asked_by_a_key() {
         Request::List(Query::Installed),
         Request::About(id),
         Request::Cancel,
-        Request::Plan(change.clone()),
-        Request::Apply(change),
+        Request::Plan(act(&change)),
+        Request::Apply(act(&change)),
     ] {
         requests.send(request).await.unwrap();
     }
@@ -56,8 +56,8 @@ async fn each_request_is_answered_and_a_change_is_made_as_asked_by_a_key() {
             "daemon",
             "list Installed",
             "about bash",
-            "plan bash",
-            "apply bash interactive=true"
+            "plan Removing bash",
+            "apply Removing bash interactive=true"
         ]
     );
 }

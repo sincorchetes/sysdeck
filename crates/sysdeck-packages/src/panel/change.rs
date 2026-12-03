@@ -3,28 +3,30 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Change, Error, Finished, Package, Plan};
+use sysdeck_packagekit::{Error, Finished, Package, Plan};
 use sysdeck_packagekit_view::{Activity, Asked, why_not};
 
 use super::{PackagesPanel, Stage};
-use crate::{job::Request, words};
+use crate::{act::Act, job::Request};
 
 impl PackagesPanel {
-    pub(super) fn start(&mut self, change: Change) {
+    pub(super) fn start(&mut self, act: Act) {
         if self.declarative() {
             self.notice = Some((t!("declarative_refused").into_owned(), false));
-        } else if self.send(Request::Plan(change.clone())) {
-            self.stage = Stage::Planning(change);
+        } else if !act.simulated() {
+            self.stage = Stage::Confirming(act, None);
+        } else if self.send(Request::Plan(act.clone())) {
+            self.stage = Stage::Planning(act);
         }
     }
 
-    pub(super) fn take_plan(&mut self, change: &Change, result: Result<Vec<Package>, Error>) {
-        if !matches!(&self.stage, Stage::Planning(asked) if asked == change) {
+    pub(super) fn take_plan(&mut self, act: &Act, result: Result<Vec<Package>, Error>) {
+        if !matches!(&self.stage, Stage::Planning(asked) if asked == act) {
             return;
         }
         match result {
             Ok(packages) => {
-                self.stage = Stage::Confirming(change.clone(), Plan::of(&packages));
+                self.stage = Stage::Confirming(act.clone(), Some(Plan::of(&packages)));
             }
             Err(error) => {
                 self.stage = Stage::Idle;
@@ -35,15 +37,13 @@ impl PackagesPanel {
 
     /// A key while the question waits for a yes. Anything but a yes is a no.
     pub(super) fn answer(&mut self, code: KeyCode) {
-        let Stage::Confirming(change, _) = std::mem::replace(&mut self.stage, Stage::Idle) else {
+        let Stage::Confirming(act, _) = std::mem::replace(&mut self.stage, Stage::Idle) else {
             return;
         };
-        let title = words::doing(&change);
-        let done = words::done(&change);
-        if matches!(code, KeyCode::Char('y' | 'Y')) && self.send(Request::Apply(change)) {
+        if matches!(code, KeyCode::Char('y' | 'Y')) && self.send(Request::Apply(act.clone())) {
             self.stage = Stage::Working;
-            self.activity = Some(Activity::new(title));
-            self.done_text = done;
+            self.activity = Some(Activity::new(act.doing()));
+            self.made = Some(act);
         }
     }
 
@@ -63,15 +63,19 @@ impl PackagesPanel {
 
     pub(super) fn take_done(&mut self, result: &Result<Finished, Error>) {
         self.stage = Stage::Idle;
+        let made = self.made.take();
         let (text, good) = match why_not(result) {
             Some(text) => (text, false),
-            None => (self.done_text.clone(), true),
+            None => (made.as_ref().map(Act::done).unwrap_or_default(), true),
         };
         if let Some(activity) = &mut self.activity {
             activity.finish(text.clone(), good);
         }
         self.notice = Some((text, good));
-        if good {
+        // A repository changed, or tried to: what is shown of them is read again.
+        if made.as_ref().is_some_and(Act::is_about_repos) {
+            self.send(Request::Repos);
+        } else if good {
             // What was installed is not what it was: the list is read again.
             self.open = None;
             self.show(self.query.clone());
