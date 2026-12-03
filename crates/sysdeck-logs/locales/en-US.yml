@@ -6,7 +6,7 @@ key_move: Move through the entries (going up from the first asks for older ones)
 key_ends: The oldest or the newest shown
 key_detail: Every field of the entry under the cursor
 key_priority: Show only that priority or worse (all, error, warning, notice, info)
-key_unit: Show the entries of one unit (- for all)
+key_unit: Pick the unit whose entries are shown (from the ones in the journal)
 key_boot: This boot or all of them
 key_since: "How far back: an hour, a day, a week or all"
 key_search: Search the messages (- clears it)
@@ -38,7 +38,9 @@ position: "%{at} of %{all}  ·  PgUp or Home at the top asks for older entries"
 start_reached: "This is the oldest entry the journal has for this filter."
 search_stopped: "The search looked at as much as it can and stopped at %{time}: ask again from there with a narrower filter."
 unit_title: Unit
-unit_question: "The name of a unit, like sshd.service (- shows all)"
+unit_any: any unit
+unit_none: No unit of the journal has that in its name.
+unit_hint: "Type to narrow · Up/Down choose · Enter picks · Esc closes"
 search_title: Search
 search_question: "Text a message must contain (- clears it)"
 detail_hint: "j/k scroll · Esc closes"

@@ -14,6 +14,7 @@ use crate::{
     ID, draw,
     job::{self, Message, Request},
     model::{Boot, Entry, Filter, Level, Page, Trouble, Window},
+    picker::{Picked, UnitPicker},
 };
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
@@ -32,7 +33,7 @@ pub enum State {
 
 /// The box that is open, and what it will set.
 pub enum Asking {
-    Unit(LineForm),
+    Unit(UnitPicker),
     Text(LineForm),
 }
 
@@ -176,38 +177,54 @@ impl LogsPanel {
         }
     }
 
-    fn open_box(&mut self, unit: bool) {
-        self.asking = Some(if unit {
-            let text = self.filter.unit.clone().unwrap_or_default();
-            Asking::Unit(LineForm::new(t!("unit_title"), t!("unit_question")).prefilled(&text))
-        } else {
-            let text = self.filter.text.clone().unwrap_or_default();
-            Asking::Text(LineForm::new(t!("search_title"), t!("search_question")).prefilled(&text))
-        });
+    /// Opens the list of units, and asks the job which ones the journal has.
+    fn open_units(&mut self) {
+        self.asking = Some(Asking::Unit(UnitPicker::new(self.filter.unit.clone())));
+        if self
+            .requests
+            .try_send(Request::Units(self.filter.clone()))
+            .is_err()
+        {
+            // Without the list the unit can still be typed.
+            self.take_units(vec![]);
+        }
+    }
+
+    fn take_units(&mut self, units: Vec<String>) {
+        if let Some(Asking::Unit(picker)) = self.asking.as_mut() {
+            picker.fill(units);
+        }
+    }
+
+    fn open_search(&mut self) {
+        let text = self.filter.text.clone().unwrap_or_default();
+        self.asking = Some(Asking::Text(
+            LineForm::new(t!("search_title"), t!("search_question")).prefilled(&text),
+        ));
     }
 
     /// A key while a box is open. An empty answer clears the filter it is for.
     fn type_in_box(&mut self, code: KeyCode) {
-        let Some(asking) = self.asking.as_mut() else {
-            return;
-        };
-        let (form, is_unit) = match asking {
-            Asking::Unit(f) => (f, true),
-            Asking::Text(f) => (f, false),
-        };
-        match form.handle_key(code) {
-            LineOutcome::Open => {}
-            LineOutcome::Cancelled => self.asking = None,
-            LineOutcome::Submit(text) => {
-                self.asking = None;
-                let value = Some(text).filter(|t| t != "-");
-                if is_unit {
-                    self.filter.unit = value.filter(|u| unit_name(u));
-                } else {
-                    self.filter.text = value;
+        match self.asking.as_mut() {
+            Some(Asking::Unit(picker)) => match picker.handle_key(code) {
+                Picked::Open => {}
+                Picked::Cancelled => self.asking = None,
+                Picked::Chosen(unit) => {
+                    self.asking = None;
+                    self.filter.unit = unit.filter(|u| unit_name(u));
+                    self.reload();
                 }
-                self.reload();
-            }
+            },
+            Some(Asking::Text(form)) => match form.handle_key(code) {
+                LineOutcome::Open => {}
+                LineOutcome::Cancelled => self.asking = None,
+                LineOutcome::Submit(text) => {
+                    self.asking = None;
+                    self.filter.text = Some(text).filter(|t| t != "-");
+                    self.reload();
+                }
+            },
+            None => {}
         }
     }
 
@@ -225,7 +242,7 @@ impl LogsPanel {
 }
 
 /// A unit name is plain characters: it is only ever put in a query, but it is checked anyway.
-fn unit_name(text: &str) -> bool {
+pub(crate) fn unit_name(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 128
         && text
@@ -324,8 +341,8 @@ impl PanelView for LogsPanel {
                 self.filter.window = self.filter.window.next();
                 self.reload();
             }
-            KeyCode::Char('u') => self.open_box(true),
-            KeyCode::Char('/') => self.open_box(false),
+            KeyCode::Char('u') => self.open_units(),
+            KeyCode::Char('/') => self.open_search(),
             KeyCode::Char('f') => self.set_follow(!self.follow),
             KeyCode::Char('r') => self.reload(),
             _ => {}
@@ -389,6 +406,7 @@ impl PanelView for LogsPanel {
                 self.loading_older = false;
                 self.state = State::Failed(trouble);
             }
+            Message::Units(units) => self.take_units(units),
             // An answer to what was asked before the filter changed.
             _ => {}
         }

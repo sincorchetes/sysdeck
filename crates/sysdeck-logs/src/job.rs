@@ -39,6 +39,8 @@ pub enum Request {
     },
     /// Follow or stop following what `Load` showed.
     Follow(bool),
+    /// The units that wrote under the boot, priority and time of the filter, for the picker.
+    Units(Filter),
 }
 
 /// What the job tells the panel.
@@ -59,6 +61,8 @@ pub enum Message {
         generation: u64,
         trouble: Trouble,
     },
+    /// The units the journal has, by name; empty if it could not be read.
+    Units(Vec<String>),
 }
 
 /// What is being followed.
@@ -131,6 +135,13 @@ async fn handle(
                 f.on = on;
             }
             true
+        }
+        Request::Units(filter) => {
+            let reader = Arc::clone(source);
+            let units = blocking(move || reader.units(&filter, now()))
+                .await
+                .unwrap_or_default();
+            out.send(Message::Units(units)).await
         }
         Request::Load {
             generation,

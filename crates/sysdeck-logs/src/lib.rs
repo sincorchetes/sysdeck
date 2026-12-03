@@ -12,6 +12,7 @@ mod job;
 mod journal;
 mod model;
 mod panel;
+mod picker;
 #[cfg(test)]
 mod testing;
 

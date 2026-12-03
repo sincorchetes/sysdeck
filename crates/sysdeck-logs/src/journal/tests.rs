@@ -200,6 +200,31 @@ fn a_unit_filter_keeps_only_that_unit_and_combines_with_the_priority() {
 }
 
 #[test]
+fn the_units_listed_are_the_ones_that_wrote_under_the_filter_each_once_by_name() {
+    let journal = Written::new("unit-list");
+    journal.write(
+        BOOT_NEW,
+        &[
+            ("1", "6", "b.service", 1),
+            ("2", "3", "a.service", 2),
+            ("3", "6", "b.service", 3),
+            ("4", "6", "c.service", 4),
+        ],
+    );
+    let disk = journal.disk();
+    let all = disk.units(&everything(), journal.now()).unwrap();
+    assert_eq!(all, ["a.service", "b.service", "c.service"]);
+    // The unit and the text of the filter do not narrow the list, the priority does.
+    let narrowed = Filter {
+        unit: Some("b.service".into()),
+        text: Some("nothing like it".into()),
+        level: Level::Error,
+        ..everything()
+    };
+    assert_eq!(disk.units(&narrowed, journal.now()).unwrap(), ["a.service"]);
+}
+
+#[test]
 fn this_boot_is_the_one_that_wrote_the_newest_entry() {
     let journal = Written::new("boots");
     journal.write(BOOT_OLD, &[("old", "6", "a.service", 1)]);
