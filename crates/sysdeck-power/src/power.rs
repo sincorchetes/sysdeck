@@ -7,14 +7,15 @@ use std::{num::NonZeroUsize, path::PathBuf};
 
 use futures_util::stream::{Select, select};
 use sysdeck_core::{
-    daemon::apply_power_profile,
+    daemon::{apply_power_profile, set_power_saving},
     dbus::{UnitAction, UnitKind, ZbusSystemd},
     power_profile::{detect, plan, sysfs},
+    power_saving,
 };
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
 
 use crate::{
-    model::{Refusal, Scheduler, Snapshot, Supply, System, SystemProfile},
+    model::{Machine, Refusal, Saving, Scheduler, Snapshot, Supply, System, SystemProfile},
     parse::{self, Properties},
     scheduler,
 };
@@ -55,6 +56,8 @@ pub enum Command {
     Refresh,
     /// Apply a system profile through `sysdeck-powerd`.
     ApplySystem(SystemProfile),
+    /// Switch a saving of the hardware on or off through `sysdeck-powerd`.
+    SetSaving { saving: Saving, on: bool },
     /// Do something to the systemd unit that runs the scheduler of the CPU.
     Scheduler { unit: String, action: UnitAction },
 }
@@ -64,7 +67,10 @@ impl Command {
     pub fn rereads(&self) -> bool {
         matches!(
             self,
-            Command::Refresh | Command::ApplySystem(_) | Command::Scheduler { .. }
+            Command::Refresh
+                | Command::ApplySystem(_)
+                | Command::SetSaving { .. }
+                | Command::Scheduler { .. }
         )
     }
 }
@@ -153,11 +159,20 @@ impl Power {
                 .iter()
                 .map(|p| (*p, plan(*p, supply, &offered).err()))
                 .collect();
+            // The savings are for laptops: a desktop has no battery to stretch.
+            let savings: Vec<_> = if supply.machine == Machine::Laptop {
+                Saving::ALL
+                    .into_iter()
+                    .filter_map(|s| power_saving::state(&root, s).map(|state| (s, state)))
+                    .collect()
+            } else {
+                vec![]
+            };
             // Nothing to change on this machine: no section for it.
-            if profiles
+            let no_profile = profiles
                 .iter()
-                .all(|(_, why)| *why == Some(Refusal::NothingToSet))
-            {
+                .all(|(_, why)| *why == Some(Refusal::NothingToSet));
+            if no_profile && savings.is_empty() {
                 return None;
             }
             Some(System {
@@ -165,6 +180,7 @@ impl Power {
                 on_battery: supply.on_battery,
                 active: detect(supply, &offered, &current),
                 profiles,
+                savings,
             })
         })
         .await
@@ -251,6 +267,7 @@ impl Power {
             Command::Refresh => Ok(()),
             Command::Set(name) => self.set(name).await,
             Command::ApplySystem(profile) => self.apply_system(*profile).await,
+            Command::SetSaving { saving, on } => self.set_saving(*saving, *on).await,
             Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
     }
@@ -268,6 +285,18 @@ impl Power {
     /// ask the user to authenticate.
     async fn apply_system(&self, profile: SystemProfile) -> Result<(), String> {
         match apply_power_profile(&self.connection, profile, true).await {
+            Ok(()) => Ok(()),
+            Err(e) if failure(&e) == Failure::Unavailable => {
+                Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())
+            }
+            Err(e) => Err(describe(&e)),
+        }
+    }
+
+    /// Asks `sysdeck-powerd` to switch a saving. It is a key press that asks, so polkit may
+    /// ask the user to authenticate.
+    async fn set_saving(&self, saving: Saving, on: bool) -> Result<(), String> {
+        match set_power_saving(&self.connection, saving, on, true).await {
             Ok(()) => Ok(()),
             Err(e) if failure(&e) == Failure::Unavailable => {
                 Err("sysdeck-powerd is not running (services.sysdeckd.power.enable)".to_owned())

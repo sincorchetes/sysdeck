@@ -73,3 +73,11 @@ scheduler_unit: "run by %{unit}"
 scheduler_declarative: "The machine is configured declaratively: what lasts is chosen in its configuration (on NixOS, services.scx). Here a change lasts until the next boot or rebuild."
 scheduler_keys: "R: restart · X: stop"
 scheduler_no_unit: It is not run by a systemd unit that sysdeck can find, so it is not restarted or stopped from here
+savings_title: Laptop savings
+saving_usb: USB autosuspend
+what_saving_usb: "USB devices sleep when idle (keyboards and mice stay awake; a webcam sleeps too)"
+saving_sata: SATA link power
+what_saving_sata: "Disks' link goes to a low power state when idle"
+saving_on: "on"
+saving_off: "off"
+saving_mixed: "some on"
