@@ -50,6 +50,11 @@ pub const GPU_PATH: &str = "/org/sysdeck/Gpu1";
 pub const GPU_INTERFACE: &str = "org.sysdeck.Gpu1";
 pub const GPU_USER: &str = "sysdeck-gpu";
 
+/// The service that adds and removes package repositories.
+pub const REPOSITORIES_NAME: &str = "org.sysdeck.Repositories1";
+pub const REPOSITORIES_PATH: &str = "/org/sysdeck/Repositories1";
+pub const REPOSITORIES_USER: &str = "sysdeck-repo";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -70,6 +75,7 @@ pub const ACTION_POWER_SAVING: &str = "org.sysdeck.power.saving";
 pub const ACTION_POWER_CHARGE: &str = "org.sysdeck.power.charge";
 pub const ACTION_FANS_CONTROL: &str = "org.sysdeck.fans.control";
 pub const ACTION_GPU_POWER_CAP: &str = "org.sysdeck.gpu.power-cap";
+pub const ACTION_REPOSITORIES: &str = "org.sysdeck.repositories.manage";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

@@ -2,7 +2,7 @@
 # polkit, users). The RPM runs this too, so what is tested by hand is what the package installs.
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
-#       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+#       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -14,6 +14,7 @@ LIBEXECDIR  ?= $(PREFIX)/libexec/sysdeck
 DATADIR     ?= $(PREFIX)/share
 UNITDIR     ?= $(PREFIX)/lib/systemd/system
 SYSUSERSDIR ?= $(PREFIX)/lib/sysusers.d
+TMPFILESDIR ?= $(PREFIX)/lib/tmpfiles.d
 UDEVDIR     ?= $(PREFIX)/lib/udev/rules.d
 # Where `cargo build --release` left the programs.
 TARGET      ?= ../target/release
@@ -27,7 +28,8 @@ SERVICES = \
 	sysdeck-priorityd:org.sysdeck.Priority1:sysdeck-priority \
 	sysdeck-powerd:org.sysdeck.Power1:sysdeck-power \
 	sysdeck-fand:org.sysdeck.Fans1:sysdeck-fan \
-	sysdeck-gpud:org.sysdeck.Gpu1:sysdeck-gpu
+	sysdeck-gpud:org.sysdeck.Gpu1:sysdeck-gpu \
+	sysdeck-repod:org.sysdeck.Repositories1:sysdeck-repo
 
 PERMISSIONS = power saving charge fan gpu
 
@@ -51,6 +53,7 @@ install:
 	done
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
+	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	install -Dm0644 ../data/polkit/org.sysdeck.policy $(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 
 uninstall:
@@ -62,6 +65,10 @@ uninstall:
 			$(DESTDIR)$(DATADIR)/dbus-1/system.d/$$bus.conf \
 			$(DESTDIR)$(DATADIR)/dbus-1/system-services/$$bus.service; \
 	done
+	# The folders of repositories go back to what they were.
+	if [ -z "$(DESTDIR)" ]; then for d in /etc/yum.repos.d /etc/pki/rpm-gpg /etc/apt/sources.list.d /etc/apt/keyrings; do \
+		if [ -d $$d ]; then chgrp root $$d && chmod 0755 $$d; fi; done; fi
+	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 
@@ -70,6 +77,7 @@ uninstall:
 # starts each one when the dashboard first calls it. Users are left; `userdel` them if they go.
 activate:
 	systemd-sysusers $(SYSUSERSDIR)/sysdeck.conf
+	systemd-tmpfiles --create $(TMPFILESDIR)/sysdeck.conf
 	udevadm control --reload
 	udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
 		--subsystem-match=usb --subsystem-match=scsi_host --subsystem-match=power_supply \
