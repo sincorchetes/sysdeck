@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use crossterm::event::KeyCode;
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Collected, Daemon, Error, Exit, Info, Options, Package, PackageId, Progress, Restart, Status,
-    UpdateDetail,
+    Collected, Daemon, Error, Event, Exit, Info, Options, Package, PackageId, Progress, Restart,
+    Status, UpdateDetail,
 };
 use sysdeck_panel::{Focus, PanelView};
 
@@ -146,11 +146,11 @@ impl Source for Fake {
         let answer = self.change.lock().unwrap().clone();
         let slow = self.slow;
         Box::pin(async move {
-            if let Some(progress) = &options.progress {
-                let _ = progress.send(Progress {
+            if let Some(events) = &options.events {
+                let _ = events.send(Event::Progress(Progress {
                     status: Status::Downloading,
                     percent: Some(30),
-                });
+                }));
             }
             if slow && let Some(cancel) = &options.cancel {
                 cancel.notified().await;

@@ -2792,6 +2792,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-packagekit-view"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-packagekit",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-panel"
 version = "0.1.0"
 dependencies = [
@@ -2974,6 +2986,7 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-packagekit",
+ "sysdeck-packagekit-view",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",

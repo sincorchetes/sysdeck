@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sysdeck_packagekit::Info;
+use sysdeck_packagekit::{Info, Progress};
 use sysdeck_panel::Update as Told;
 use tokio::time::timeout;
 
@@ -75,10 +75,10 @@ async fn a_change_is_made_as_interactive_and_the_updates_are_read_again_after_it
     }
     assert!(matches!(
         seen[0],
-        Message::Progress(Progress {
+        Message::Event(Event::Progress(Progress {
             status: sysdeck_packagekit::Status::Downloading,
             percent: Some(30)
-        })
+        }))
     ));
     assert!(matches!(
         &seen[1],
@@ -97,7 +97,7 @@ async fn a_change_that_failed_says_so_with_the_words_of_packagekit_and_reads_not
         .send(Request::Apply(vec![id("kernel")]))
         .await
         .unwrap();
-    assert!(matches!(next(&mut told).await, Message::Progress(_)));
+    assert!(matches!(next(&mut told).await, Message::Event(_)));
     let Message::Done { result, .. } = next(&mut told).await else {
         panic!("the end was expected");
     };
@@ -139,7 +139,7 @@ async fn a_change_can_be_cancelled_while_it_runs() {
         .send(Request::Apply(vec![id("kernel")]))
         .await
         .unwrap();
-    assert!(matches!(next(&mut told).await, Message::Progress(_)));
+    assert!(matches!(next(&mut told).await, Message::Event(_)));
     requests.send(Request::Cancel).await.unwrap();
     assert!(matches!(
         next(&mut told).await,

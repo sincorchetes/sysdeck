@@ -91,7 +91,7 @@ async fn through_the_job_a_panel_reads_and_updates_with_polkits_yes() {
     requests.send(Request::Apply(ids)).await.unwrap();
     loop {
         match next().await {
-            Message::Progress(_) => {}
+            Message::Event(_) => {}
             Message::Done { work, result } => {
                 assert_eq!(work, Work::Update);
                 assert_eq!(result.unwrap().exit, Exit::Success);
@@ -119,7 +119,7 @@ async fn without_a_yes_from_polkit_the_change_ends_failed_with_packagekits_words
             .unwrap()
             .unwrap();
         match *update.message.downcast::<Message>().unwrap() {
-            Message::Progress(_) => {}
+            Message::Event(_) => {}
             other => break other,
         }
     };

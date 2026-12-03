@@ -1,0 +1,26 @@
+_version: 1
+starting: Starting...
+hint_running: "j/k: scroll · c: stop"
+hint_finished: "j/k: scroll · Esc: close"
+status_waiting: Waiting
+status_querying: Looking
+status_refreshing: Refreshing the lists
+status_downloading: Downloading
+status_installing: Installing
+status_removing: Removing
+status_updating: Updating
+status_checking: Checking
+status_committing: Finishing
+status_authorization: Waiting for the password
+status_finished: Finished
+status_working: Working
+action_downloading: Downloading
+action_updating: Updating
+action_installing: Installing
+action_removing: Removing
+action_cleanup: Cleaning up
+action_obsoleting: Replacing
+action_reinstalling: Reinstalling
+action_downgrading: Downgrading
+action_installed: Installed
+action_other: Processing

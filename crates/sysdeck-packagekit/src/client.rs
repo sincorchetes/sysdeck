@@ -10,9 +10,10 @@
 use zbus::{Connection, Proxy};
 
 use crate::{
+    collected::Collected,
     error::Error,
     model::{Daemon, Details, MAX_PART, Package, PackageId, UpdateDetail, clean},
-    transaction::{Collected, Limits, Options, run},
+    transaction::{Limits, Options, run},
 };
 
 /// `PkFilterEnum` is a set of bits, one for each filter, at the position of its number.

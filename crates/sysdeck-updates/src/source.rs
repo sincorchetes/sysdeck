@@ -20,7 +20,7 @@ pub trait Source: Send + Sync + 'static {
     fn updates(&self) -> BoxFuture<'_, Result<Vec<Update>, Error>>;
     /// What updating these would do, without doing it. It needs no password.
     fn plan(&self, ids: Vec<PackageId>) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
-    /// Updates these. `options` carries the progress and the way to cancel.
+    /// Updates these. `options` carries where to tell what happens and the way to cancel.
     fn apply(
         &self,
         ids: Vec<PackageId>,

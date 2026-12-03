@@ -1,5 +1,5 @@
 use ratatui::{Terminal, backend::TestBackend};
-use sysdeck_packagekit::Info;
+use sysdeck_packagekit::{Event, Info, Progress, Status};
 
 use super::*;
 use crate::{
@@ -134,15 +134,18 @@ fn the_question_shows_what_would_change_what_would_go_and_the_restart() {
 }
 
 #[test]
-fn what_is_being_done_and_the_last_notice_are_told_in_the_foot() {
+fn what_is_being_done_takes_the_panel_and_the_notice_stays_in_the_foot_after_closing_it() {
     let mut panel = ready("fedora;40;x86_64", three());
     press(&mut panel, KeyCode::Char('r'));
     has(&screen(&mut panel, 120, 8), &["Starting", "c: stop"]);
-    panel.apply(Box::new(Message::Progress(Progress {
+    panel.apply(Box::new(Message::Event(Event::Progress(Progress {
         status: Status::Downloading,
         percent: Some(42),
-    })));
-    has(&screen(&mut panel, 120, 8), &["Downloading 42%", "c: stop"]);
+    }))));
+    has(
+        &screen(&mut panel, 120, 8),
+        &["Downloading", "42%", "c: stop"],
+    );
     panel.apply(Box::new(Message::Done {
         work: Work::Refresh,
         result: Ok(crate::job::Finished {
@@ -152,7 +155,12 @@ fn what_is_being_done_and_the_last_notice_are_told_in_the_foot() {
     }));
     has(
         &screen(&mut panel, 120, 8),
-        &["package lists were refreshed"],
+        &["package lists were refreshed", "Esc: close"],
+    );
+    press(&mut panel, KeyCode::Esc);
+    has(
+        &screen(&mut panel, 120, 8),
+        &["package lists were refreshed", "3 updates"],
     );
 }
 

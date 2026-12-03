@@ -6,13 +6,15 @@
 //! It holds no screen and no panel logic.
 
 mod client;
+mod collected;
 mod error;
 mod model;
 mod transaction;
 
 pub use client::{Change, PackageKit, Search};
+pub use collected::Collected;
 pub use error::Error;
 pub use model::{
     Daemon, Details, Exit, Info, Package, PackageId, Progress, Restart, Status, UpdateDetail, clean,
 };
-pub use transaction::{Collected, Limits, Options};
+pub use transaction::{Event, Limits, Options};

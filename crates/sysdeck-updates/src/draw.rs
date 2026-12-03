@@ -1,24 +1,30 @@
-//! Drawing the Updates panel: the list, the question before a change, and the text of one update.
+//! Drawing the Updates panel: the list and the text of one update.
 
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
-use sysdeck_packagekit::{Progress, Restart, Status};
+use sysdeck_packagekit::Restart;
 use sysdeck_panel::palette;
+
+mod confirm;
+
+use confirm::draw_confirm;
 
 use crate::{
     model::Update,
-    panel::{Confirm, Stage, State, UpdatesPanel},
+    panel::{Stage, State, UpdatesPanel},
 };
 
-const CONFIRM_WIDTH: u16 = 72;
-
 pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
+    if let Some(activity) = &mut panel.activity {
+        activity.draw(frame, area);
+        return;
+    }
     if let Some(update) = panel.detail.clone() {
         draw_detail(panel, frame, area, &update);
         return;
@@ -113,16 +119,8 @@ fn header(panel: &UpdatesPanel) -> Line<'static> {
 }
 
 fn footer(panel: &UpdatesPanel) -> Line<'static> {
-    match &panel.stage {
-        Stage::Planning(_) => return muted(&t!("planning")),
-        Stage::Working(_) => {
-            let doing = panel
-                .progress
-                .map_or_else(|| t!("starting").into_owned(), describe_progress);
-            let text = format!("{doing}  \u{b7}  {}", t!("key_cancel_short"));
-            return Line::styled(text, Style::new().fg(palette::accent()));
-        }
-        _ => {}
+    if matches!(panel.stage, Stage::Planning(_)) {
+        return muted(&t!("planning"));
     }
     if let Some((text, good)) = &panel.notice {
         let color = if *good {
@@ -140,32 +138,6 @@ fn footer(panel: &UpdatesPanel) -> Line<'static> {
         ));
     }
     Line::raw("")
-}
-
-fn describe_progress(progress: Progress) -> String {
-    let status = describe_status(progress.status);
-    match progress.percent {
-        Some(percent) => format!("{status} {percent}%"),
-        None => status,
-    }
-}
-
-fn describe_status(status: Status) -> String {
-    match status {
-        Status::Waiting => t!("status_waiting"),
-        Status::Querying => t!("status_querying"),
-        Status::Refreshing => t!("status_refreshing"),
-        Status::Downloading => t!("status_downloading"),
-        Status::Installing => t!("status_installing"),
-        Status::Removing => t!("status_removing"),
-        Status::Updating => t!("status_updating"),
-        Status::Checking => t!("status_checking"),
-        Status::Committing => t!("status_committing"),
-        Status::WaitingForAuthorization => t!("status_authorization"),
-        Status::Finished => t!("status_finished"),
-        Status::Other => t!("status_working"),
-    }
-    .into_owned()
 }
 
 /// How an update's urgency is told in the list.
@@ -233,74 +205,6 @@ fn row(update: &Update, marked: bool, selected: bool, width: usize) -> Line<'sta
     } else {
         line
     }
-}
-
-/// The question before a change: what it would do, and the restart it asks for.
-fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
-    let plan = &confirm.plan;
-    let mut lines = vec![
-        Line::styled(
-            format!(" {}", t!("confirm_question", count = confirm.ids.len())),
-            Style::new()
-                .fg(palette::text())
-                .add_modifier(Modifier::BOLD),
-        ),
-        Line::raw(""),
-        Line::styled(
-            format!(
-                " {}",
-                t!(
-                    "confirm_plan",
-                    updating = plan.updating,
-                    installing = plan.installing,
-                    removing = plan.removing.len()
-                )
-            ),
-            Style::new().fg(palette::text()),
-        ),
-    ];
-    if !plan.removing.is_empty() {
-        let names: Vec<&str> = plan.removing.iter().take(8).map(String::as_str).collect();
-        let more = plan.removing.len().saturating_sub(names.len());
-        let mut text = t!("confirm_removing", names = names.join(", ")).into_owned();
-        if more > 0 {
-            text.push_str(&t!("confirm_more", count = more));
-        }
-        lines.push(Line::styled(
-            format!(" {text}"),
-            Style::new().fg(palette::warn()),
-        ));
-    }
-    if plan.is_empty() {
-        lines.push(muted(&format!(" {}", t!("confirm_nothing"))));
-    }
-    if confirm.restart != Restart::None {
-        lines.push(Line::styled(
-            format!(" {}", describe_restart(confirm.restart)),
-            Style::new().fg(palette::warn()),
-        ));
-    }
-    lines.push(Line::raw(""));
-    lines.push(muted(&format!(" {}", t!("confirm_hint"))));
-
-    let width = CONFIRM_WIDTH.min(area.width);
-    let height = u16::try_from(lines.len() + 2)
-        .unwrap_or(u16::MAX)
-        .min(area.height);
-    let rect = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    let block = Block::bordered()
-        .title(format!(" {} ", t!("confirm_title")))
-        .border_style(Style::new().fg(palette::accent()));
-    frame.render_widget(Clear, rect);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).wrap(Wrap { trim: true }),
-        rect,
-    );
 }
 
 fn field(label: &str, value: &str) -> Line<'static> {
