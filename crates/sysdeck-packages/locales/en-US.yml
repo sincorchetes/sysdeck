@@ -1,0 +1,52 @@
+_version: 1
+title: Packages
+help: " j/k: move · /: search · a: installed · Enter: open · h: back"
+keys_list: Packages
+keys_package: An open package
+key_move: Move through the packages
+key_search: Search packages by name
+key_installed: Show what is installed
+key_open: Open the package (its versions and description)
+key_reload: Read the list again
+key_version: Choose a version
+key_text: Scroll the description
+key_install: "Install the chosen version, in place of the installed one if there is one"
+key_remove: Remove the chosen version
+key_cancel: Stop what is being done
+key_close: Close the package
+loading: Looking for packages...
+loading_about: Asking about the package...
+unavailable: PackageKit is not available on this machine. Install it, start it and press r.
+failed: "%{error}"
+none: No packages.
+busy: Something is still being done
+declarative: "This system is declarative (NixOS): packages are decided in the configuration, so they are only looked at here."
+declarative_refused: On NixOS packages are changed in the configuration, not from here
+search: Search
+header_installed: Installed
+header_search: "Search: %{text}"
+header_count: "%{count} packages"
+header_backend: "via %{backend}"
+open_hint: "j/k: version · i: install · x: remove · Esc: close"
+versions: "Versions (%{count})"
+is_installed: installed
+field_summary: Summary
+field_license: License
+field_size: Size
+field_url: Web
+already_installed: That version is already installed
+not_installed: That version is not installed
+planning: Working out what would change...
+confirm_hint: "y: yes · any other key cancels"
+install_title: Install
+install_question: "Install %{name} %{version}?"
+remove_title: Remove
+remove_question: "Remove %{name} %{version}?"
+replace_title: Change version
+replace_question: "Change %{name} to version %{version}?"
+installing: "Installing %{name}"
+removing: "Removing %{name}"
+replacing: "Changing the version of %{name}"
+installed_done: "%{name} was installed."
+removed: "%{name} was removed."
+replaced: "The version of %{name} was changed."

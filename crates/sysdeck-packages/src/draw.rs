@@ -1,0 +1,168 @@
+//! Drawing the Packages panel: the list, and over it the question before a change.
+
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::Style,
+    text::{Line, Span},
+    widgets::{Paragraph, Wrap},
+};
+use rust_i18n::t;
+use sysdeck_packagekit::Package;
+use sysdeck_packagekit_view::{Question, draw_confirm};
+use sysdeck_panel::palette;
+
+mod open;
+
+use crate::{
+    panel::{PackagesPanel, Stage, State, installed},
+    source::Query,
+    words,
+};
+
+pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
+    if let Some(activity) = &mut panel.activity {
+        activity.draw(frame, area);
+        return;
+    }
+    let banner = if panel.declarative() { 2 } else { 0 };
+    let [head, note, body, foot] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(banner),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+    frame.render_widget(Paragraph::new(header(panel)), head);
+    if banner > 0 {
+        frame.render_widget(
+            Paragraph::new(t!("declarative").into_owned())
+                .style(Style::new().fg(palette::warn()))
+                .wrap(Wrap { trim: true }),
+            note,
+        );
+    }
+    frame.render_widget(Paragraph::new(footer(panel)), foot);
+    if panel.open.is_some() {
+        open::draw(panel, frame, body);
+    } else {
+        draw_list(panel, frame, body);
+    }
+    if let Stage::Confirming(change, plan) = &panel.stage {
+        let (title, question) = words::question(change);
+        let question = Question {
+            title,
+            question,
+            warning: None,
+            hint: t!("confirm_hint").into_owned(),
+        };
+        draw_confirm(frame, area, &question, plan);
+    }
+}
+
+fn draw_list(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
+    let said = match &panel.state {
+        State::Idle | State::Loading => muted(&t!("loading")),
+        State::Unavailable => Line::styled(
+            t!("unavailable").into_owned(),
+            Style::new().fg(palette::bad()),
+        ),
+        State::Failed(reason) => Line::styled(
+            t!("failed", error = reason).into_owned(),
+            Style::new().fg(palette::bad()),
+        ),
+        State::Ready if panel.packages.is_empty() => muted(&t!("none")),
+        State::Ready => {
+            let height = usize::from(area.height);
+            panel.scroll.reveal(panel.selected, height);
+            // Only what fits is built: there can be thousands.
+            let lines: Vec<Line> = panel
+                .packages
+                .iter()
+                .enumerate()
+                .skip(panel.scroll.offset())
+                .take(height)
+                .map(|(at, p)| row(p, at == panel.selected))
+                .collect();
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
+    };
+    frame.render_widget(Paragraph::new(said).wrap(Wrap { trim: true }), area);
+}
+
+fn header(panel: &PackagesPanel) -> Line<'static> {
+    if let Some(text) = &panel.typing {
+        return Line::styled(
+            format!("{}: {text}\u{2588}", t!("search")),
+            Style::new().fg(palette::accent()),
+        );
+    }
+    let mut parts = vec![match &panel.query {
+        Query::Installed => t!("header_installed").into_owned(),
+        Query::Search(text) => t!("header_search", text = text).into_owned(),
+    }];
+    if panel.state == State::Ready {
+        parts.push(t!("header_count", count = panel.packages.len()).into_owned());
+    }
+    if let Some(daemon) = &panel.daemon {
+        parts.push(t!("header_backend", backend = daemon.backend).into_owned());
+    }
+    muted(&parts.join("  \u{b7}  "))
+}
+
+fn footer(panel: &PackagesPanel) -> Line<'static> {
+    if matches!(panel.stage, Stage::Planning(_)) {
+        return muted(&t!("planning"));
+    }
+    if let Some((text, good)) = &panel.notice {
+        let color = if *good {
+            palette::good()
+        } else {
+            palette::bad()
+        };
+        return Line::styled(text.clone(), Style::new().fg(color));
+    }
+    if panel.open.is_some() {
+        return muted(&t!("open_hint"));
+    }
+    Line::raw("")
+}
+
+fn cell(text: &str, wide: usize) -> String {
+    let shown: String = text.chars().take(wide - 2).collect();
+    format!("{shown:<wide$}")
+}
+
+/// A mark for what is installed, then the name, the version and the summary.
+fn row(package: &Package, selected: bool) -> Line<'static> {
+    let mark = if installed(package) {
+        "\u{25cf} "
+    } else {
+        "  "
+    };
+    let line = Line::from(vec![
+        Span::styled(mark, Style::new().fg(palette::good())),
+        Span::styled(
+            cell(package.id.name(), 30),
+            Style::new().fg(palette::accent()),
+        ),
+        Span::styled(
+            cell(package.id.version(), 22),
+            Style::new().fg(palette::muted()),
+        ),
+        Span::styled(package.summary.clone(), Style::new().fg(palette::text())),
+    ]);
+    if selected {
+        line.style(Style::new().bg(palette::surface()))
+    } else {
+        line
+    }
+}
+
+fn muted(text: &str) -> Line<'static> {
+    Line::styled(text.to_owned(), Style::new().fg(palette::muted()))
+}
+
+#[cfg(test)]
+mod tests;

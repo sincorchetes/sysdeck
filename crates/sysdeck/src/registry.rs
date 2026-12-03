@@ -42,6 +42,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_sysinfo::panel(),
         #[cfg(feature = "updates")]
         sysdeck_updates::panel(),
+        #[cfg(feature = "packages")]
+        sysdeck_packages::panel(),
         #[cfg(feature = "files")]
         sysdeck_files::panel(),
         #[cfg(feature = "terminal")]
@@ -111,6 +113,7 @@ mod tests {
         feature = "system",
         feature = "sysinfo",
         feature = "updates",
+        feature = "packages",
         feature = "files",
         feature = "terminal"
     ))]
@@ -138,6 +141,7 @@ mod tests {
                 "System",
                 "Sysinfo",
                 "Updates",
+                "Packages",
                 "Files",
                 "Terminal"
             ]
@@ -163,6 +167,7 @@ mod tests {
         feature = "system",
         feature = "sysinfo",
         feature = "updates",
+        feature = "packages",
         feature = "files",
         feature = "terminal"
     )))]
