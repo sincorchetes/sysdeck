@@ -2827,11 +2827,14 @@ dependencies = [
  "futures-util",
  "ratatui",
  "rust-i18n",
+ "rustix",
+ "sysdeck-core",
  "sysdeck-packagekit",
  "sysdeck-packagekit-view",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
+ "ureq",
  "zbus",
 ]
 

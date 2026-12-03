@@ -10,6 +10,7 @@ use crate::{
     testing::{Fake, act, opened, package, press, ready, sent},
 };
 
+mod add;
 mod repos;
 
 const FEDORA: &str = "fedora;40;x86_64";

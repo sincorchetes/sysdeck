@@ -2,13 +2,19 @@
 //! replaced by a fake in the tests of the panel and of the job.
 
 use futures_util::future::BoxFuture;
+use rust_i18n::t;
+use sysdeck_core::{
+    daemon::{add_repository, remove_repository},
+    repository::Key,
+};
 use sysdeck_packagekit::{
-    Collected, Daemon, Details, Error, Options, Package, PackageId, PackageKit, Repo, Search,
+    Collected, Daemon, Details, Error, Exit, Options, Package, PackageId, PackageKit, Repo,
+    Restart, Search,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
 
-use crate::act::Act;
+use crate::{act::Act, fetch};
 
 /// Which packages the list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +37,8 @@ pub trait Source: Send + Sync + 'static {
     fn list(&self, query: Query) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     fn about(&self, id: PackageId) -> BoxFuture<'_, Result<About, Error>>;
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>>;
+    /// The signing key at an address or in a file.
+    fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>>;
     /// What the change would do, without doing it. It needs no password.
     fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     /// Makes the change. `options` carries where to tell what happens and the way to cancel.
@@ -59,6 +67,40 @@ impl Live {
     }
 }
 
+/// What `sysdeck-repod` is asked.
+enum Ours {
+    Add(sysdeck_core::daemon::NewRepository),
+    Remove(String),
+}
+
+/// Asks `sysdeck-repod`. It is not a transaction of PackageKit, so there is nothing to follow:
+/// it is done or it is refused.
+async fn ours(what: Ours, interactive: bool) -> Result<Collected, Error> {
+    let said = |e: zbus::Error| {
+        let text = e.to_string();
+        if text.contains("ServiceUnknown") {
+            Error::Failed(t!("no_service").into_owned())
+        } else {
+            Error::Failed(sysdeck_packagekit::clean(&text, 300, false))
+        }
+    };
+    let connection = Connection::system().await.map_err(said)?;
+    match what {
+        Ours::Add(new) => add_repository(&connection, &new, interactive).await,
+        Ours::Remove(name) => remove_repository(&connection, &name, interactive).await,
+    }
+    .map_err(said)?;
+    Ok(Collected {
+        packages: vec![],
+        details: vec![],
+        updates: vec![],
+        repos: vec![],
+        restart: Restart::None,
+        error: None,
+        exit: Exit::Success,
+    })
+}
+
 impl Source for Live {
     fn daemon(&self) -> BoxFuture<'_, Result<Daemon, Error>> {
         Box::pin(async move { self.client().await?.daemon().await })
@@ -85,6 +127,14 @@ impl Source for Live {
         })
     }
 
+    fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>> {
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || fetch::key(&from))
+                .await
+                .map_err(|e| e.to_string())?
+        })
+    }
+
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
         Box::pin(async move { self.client().await?.repos().await })
     }
@@ -95,18 +145,22 @@ impl Source for Live {
             match act {
                 Act::Packages(change) => client.plan(&change).await,
                 Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
-                Act::Enable { .. } => Ok(vec![]),
+                Act::Enable { .. } | Act::AddRepo { .. } | Act::RemoveAdded(_) => Ok(vec![]),
             }
         })
     }
 
     fn apply(&self, act: Act, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
         Box::pin(async move {
-            let client = self.client().await?;
             match act {
-                Act::Packages(change) => client.apply(&change, options).await,
-                Act::RemoveRepo(repo) => client.remove_repo(&repo, options).await,
-                Act::Enable { repo, enabled } => client.enable_repo(&repo, enabled, options).await,
+                Act::Packages(change) => self.client().await?.apply(&change, options).await,
+                Act::RemoveRepo(repo) => self.client().await?.remove_repo(&repo, options).await,
+                Act::Enable { repo, enabled } => {
+                    let client = self.client().await?;
+                    client.enable_repo(&repo, enabled, options).await
+                }
+                Act::AddRepo { new, .. } => ours(Ours::Add(new), options.interactive).await,
+                Act::RemoveAdded(name) => ours(Ours::Remove(name), options.interactive).await,
             }
         })
     }

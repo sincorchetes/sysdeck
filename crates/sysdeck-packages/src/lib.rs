@@ -10,6 +10,7 @@ use sysdeck_panel::PanelView;
 
 mod act;
 mod draw;
+mod fetch;
 mod job;
 mod panel;
 mod source;

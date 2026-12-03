@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
+use sysdeck_core::daemon::NewRepository;
 use sysdeck_packagekit::{Daemon, Error, Info, Package, Plan};
 use sysdeck_packagekit_view::Activity;
 use sysdeck_panel::{PAGE, Scroll};
@@ -16,11 +17,13 @@ use crate::{
     source::{Live, Query, Source},
 };
 
+mod add;
 mod change;
 mod open;
 mod repos;
 mod view;
 
+pub use add::AddRepo;
 pub use open::Open;
 pub use repos::Repos;
 
@@ -48,6 +51,8 @@ pub enum Stage {
     /// The question is shown, with the simulation if there is one, waiting for a yes.
     Confirming(Act, Option<Plan>),
     Working,
+    /// The key of a repository to add is being fetched.
+    Fetching(NewRepository),
 }
 
 pub struct PackagesPanel {
@@ -63,6 +68,8 @@ pub struct PackagesPanel {
     pub(crate) open: Option<Open>,
     /// The repositories, while they are looked at.
     pub(crate) repos: Option<Repos>,
+    /// The form of a repository to add.
+    pub(crate) adding: Option<AddRepo>,
     pub(crate) stage: Stage,
     /// What is being done, or was just done, until the user closes it.
     pub(crate) activity: Option<Activity>,
@@ -97,6 +104,7 @@ impl PackagesPanel {
             typing: None,
             open: None,
             repos: None,
+            adding: None,
             stage: Stage::Idle,
             activity: None,
             notice: None,

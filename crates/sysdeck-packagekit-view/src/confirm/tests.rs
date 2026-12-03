@@ -7,6 +7,7 @@ fn screen(plan: &Plan, warning: Option<&str>) -> String {
     let question = Question {
         title: "Install".into(),
         question: "Install bash?".into(),
+        details: vec![],
         warning: warning.map(str::to_owned),
         hint: "y: yes".into(),
     };

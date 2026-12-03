@@ -3,6 +3,7 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
+use sysdeck_core::repository::PREFIX;
 use sysdeck_packagekit::{Daemon, Error, Repo};
 use sysdeck_panel::{PAGE, Scroll};
 
@@ -64,6 +65,7 @@ impl PackagesPanel {
             }
             KeyCode::Char(' ') | KeyCode::Enter => self.ask_to_toggle(),
             KeyCode::Char('x') => self.ask_to_remove_repo(),
+            KeyCode::Char('n') => self.open_add_repo(),
             _ => {}
         }
     }
@@ -90,6 +92,10 @@ impl PackagesPanel {
         let Some(repo) = self.current_repo() else {
             return;
         };
+        // What sysdeck added is removed by its own service.
+        if let Some(name) = repo.id.strip_prefix(PREFIX) {
+            return self.start(Act::RemoveAdded(name.to_owned()));
+        }
         if !self.daemon_can(Daemon::removes_repos) {
             return self.refuse(t!("repo_remove_unsupported").into_owned());
         }

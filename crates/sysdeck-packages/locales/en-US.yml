@@ -56,7 +56,7 @@ key_toggle: Enable or disable the repository
 key_remove_repo: Remove the repository (shows what would go with it first)
 loading_repos: Looking for repositories...
 no_repos: No repositories.
-repos_hint: "Space: enable or disable · x: remove · Esc: close"
+repos_hint: "Space: enable or disable · n: add · x: remove · Esc: close"
 repos_unsupported: This package manager cannot list its repositories through PackageKit
 repo_enable_unsupported: This package manager cannot enable repositories through PackageKit
 repo_remove_unsupported: This package manager cannot remove repositories through PackageKit
@@ -69,3 +69,25 @@ enabling: "Enabling %{name}"
 disabling: "Disabling %{name}"
 enabled_done: "%{name} was enabled."
 disabled_done: "%{name} was disabled."
+key_add_repo: Add a repository (asks for the password)
+add_title: Add a repository
+add_name: Name
+add_url: Address
+add_signed: Signed index
+add_suite: Suite
+add_components: Components
+add_key: Key (https or path)
+add_hint: "Enter: fetch the key · Esc: cancel"
+add_unsupported: Repositories are added only with dnf and apt
+bad_name: "Lowercase letters, digits and -, up to 40"
+bad_url: "A plain https address, with no user, query or spaces"
+bad_suite: "A suite such as stable or bookworm"
+bad_components: "Components such as main (none if the suite ends in /)"
+bad_key: "An https address or a full path to the key"
+fetching: Fetching the key...
+add_question: "Add the repository %{name}? What comes from it can be installed as root."
+add_fingerprint: "Key: %{fingerprint}"
+add_compare: Compare it with the one its vendor publishes.
+adding: "Adding %{name}"
+added_done: "%{name} was added. Refresh the lists in Updates (r) to see its packages."
+no_service: "sysdeck-repod is not installed on this machine"
