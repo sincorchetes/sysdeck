@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -57,17 +57,19 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
 
 %install
 %make_install -C packaging \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
-    DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} \
+    DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} TMPFILESDIR=%{_tmpfilesdir} \
     UDEVDIR=%{_udevrulesdir} TARGET=%{_builddir}/%{name}-%{version}/target/release
 
 %post
 # The users, which nothing in the package owns files of, so now is soon enough.
 systemd-sysusers %{_sysusersdir}/%{name}.conf >/dev/null 2>&1 || :
+# The folders where repositories are added.
+systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
 # The udev rules, also for the devices that are already there.
 %udev_rules_update
 udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
@@ -77,10 +79,16 @@ udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
 systemctl reload dbus.service >/dev/null 2>&1 || :
 
 %postun
+# Removed for good: the folders of repositories go back to what they were.
+if [ $1 -eq 0 ]; then
+    for d in /etc/yum.repos.d /etc/pki/rpm-gpg; do
+        [ -d $d ] && chgrp root $d && chmod 0755 $d || :
+    done
+fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
 # each on its first call.
-%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service
 
 %files
 %license LICENSE
@@ -88,11 +96,15 @@ systemctl reload dbus.service >/dev/null 2>&1 || :
 %{_libexecdir}/%{name}/
 %{_unitdir}/sysdeck*.service
 %{_sysusersdir}/%{name}.conf
+%{_tmpfilesdir}/%{name}.conf
 %{_udevrulesdir}/70-%{name}.rules
 %{_datadir}/dbus-1/system.d/org.sysdeck.*.conf
 %{_datadir}/dbus-1/system-services/org.sysdeck.*.service
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-2
+- The service that adds package repositories.
+
 * Thu Dec 03 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-1
 - First package: the dashboard and its six services.

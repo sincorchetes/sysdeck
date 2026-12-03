@@ -9,7 +9,7 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | --- | --- |
 | `sysdeck` (the dashboard) | `/usr/bin` |
 | the six services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
-| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud` units | `/usr/lib/systemd/system/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod` units | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
 | write access of each service to the few files it sets | `/usr/lib/udev/rules.d/70-sysdeck.rules` |
@@ -22,7 +22,7 @@ decides, for every call, who may do what.
 
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
-    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud
+    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
 sysdeck

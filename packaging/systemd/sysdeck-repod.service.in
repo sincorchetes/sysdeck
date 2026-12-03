@@ -1,0 +1,38 @@
+[Unit]
+Description=sysdeck service that adds and removes package repositories
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Repositories1
+ExecStart=@LIBEXECDIR@/sysdeck-repod
+Restart=on-failure
+User=sysdeck-repo
+
+# No capability, no network. The folders of repositories and keys are group-writable with the
+# sticky bit (tmpfiles.conf), and are the only places the sandbox leaves writable.
+CapabilityBoundingSet=
+ReadWritePaths=-/etc/yum.repos.d -/etc/pki/rpm-gpg -/etc/apt/sources.list.d -/etc/apt/keyrings
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0022
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

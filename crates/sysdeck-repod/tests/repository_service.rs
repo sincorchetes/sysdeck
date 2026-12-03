@@ -1,0 +1,160 @@
+//! Integration test: `sysdeck-core`'s client against `RepositoryService` on a private bus, with
+//! a scripted authorizer, a system of its own on disk and a journal the test reads back.
+
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+
+use sysdeck_audit::Journal;
+use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
+use sysdeck_core::{
+    daemon::{NewRepository, add_repository, remove_repository},
+    wire::{ACTION_REPOSITORIES, REPOSITORIES_NAME, REPOSITORIES_PATH},
+};
+use sysdeck_repod::{files::Disk, service::RepositoryService};
+use sysdeck_testutil::PrivateBus;
+use zbus::Connection;
+
+const KEY: &[u8] = include_bytes!("../../sysdeck-core/src/repository/testdata/one.asc");
+const FILE: &str = "etc/yum.repos.d/sysdeck-acme.repo";
+
+#[derive(Clone, Default)]
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl Journal for Lines {
+    fn note(&self, line: &str) {
+        self.0.lock().unwrap().push(line.to_owned());
+    }
+}
+
+struct Rig {
+    _bus: PrivateBus,
+    _server: Connection,
+    client: Connection,
+    root: PathBuf,
+    lines: Lines,
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+impl Rig {
+    async fn start(
+        label: &str,
+        os: &str,
+        authorizer: impl Authorizer + Send + Sync + 'static,
+    ) -> Self {
+        let root =
+            std::env::temp_dir().join(format!("sysdeck-repos-{label}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for folder in ["etc/yum.repos.d", "etc/pki/rpm-gpg"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        fs::write(root.join("etc/os-release"), format!("ID={os}\n")).unwrap();
+        let bus = PrivateBus::start();
+        let lines = Lines::default();
+        let service = RepositoryService::new(Disk::under(&root), authorizer, lines.clone());
+        let server = bus
+            .builder()
+            .name(REPOSITORIES_NAME)
+            .serve_at(REPOSITORIES_PATH, service)
+            .build()
+            .await
+            .unwrap();
+        let client = bus.connect().await;
+        Self {
+            _bus: bus,
+            _server: server,
+            client,
+            root,
+            lines,
+        }
+    }
+
+    fn last_line(&self) -> String {
+        self.lines.0.lock().unwrap().last().cloned().unwrap()
+    }
+}
+
+fn acme(url: &str) -> NewRepository {
+    NewRepository {
+        name: "acme".into(),
+        url: url.into(),
+        suite: String::new(),
+        components: vec![],
+        signed_metadata: true,
+        key: KEY.to_vec(),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_a_yes_from_polkit_a_repository_is_added_and_removed() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start("yes", "fedora", authorizer).await;
+    add_repository(&rig.client, &acme("https://e.org/r"), true)
+        .await
+        .unwrap();
+    assert!(rig.root.join(FILE).exists());
+    assert!(
+        rig.last_line().contains("with key 4B50 3113"),
+        "{}",
+        rig.last_line()
+    );
+    assert!(rig.last_line().ends_with("done"));
+    remove_repository(&rig.client, "acme", true).await.unwrap();
+    assert!(!rig.root.join(FILE).exists());
+    let asked = asked.lock().unwrap();
+    assert_eq!(asked.len(), 2, "each change is asked for");
+    assert!(
+        asked
+            .iter()
+            .all(|(_, action, i)| action == ACTION_REPOSITORIES && *i)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_authentication_nothing_is_touched() {
+    for refusal in [AuthError::NotAuthorized, AuthError::AuthenticationRequired] {
+        let rig = Rig::start("no", "fedora", Scripted::new(Err(refusal))).await;
+        let added = add_repository(&rig.client, &acme("https://e.org/r"), false).await;
+        assert!(added.is_err());
+        assert!(!rig.root.join(FILE).exists());
+        assert!(!rig.root.join("etc/pki/rpm-gpg/sysdeck-acme.asc").exists());
+        assert!(rig.last_line().contains("refused"));
+
+        fs::write(rig.root.join(FILE), "there").unwrap();
+        assert!(remove_repository(&rig.client, "acme", false).await.is_err());
+        assert!(rig.root.join(FILE).exists());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_cannot_be_a_repository_is_refused_before_polkit_is_asked() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start("bad", "fedora", authorizer).await;
+    let bad_url = add_repository(&rig.client, &acme("http://e.org"), true).await;
+    let bad_key = NewRepository {
+        key: b"nonsense".to_vec(),
+        ..acme("https://e.org/r")
+    };
+    let bad_key = add_repository(&rig.client, &bad_key, true).await;
+    let bad_name = remove_repository(&rig.client, "../passwd", true).await;
+    assert!(bad_url.is_err() && bad_key.is_err() && bad_name.is_err());
+    assert!(asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_declarative_system_takes_none() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start("nixos", "nixos", authorizer).await;
+    let added = add_repository(&rig.client, &acme("https://e.org/r"), true).await;
+    assert!(added.is_err() && asked.lock().unwrap().is_empty());
+}
