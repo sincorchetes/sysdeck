@@ -5,7 +5,7 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Clear, Paragraph, Wrap},
+    widgets::{Block, Clear, Paragraph},
 };
 use rust_i18n::t;
 use sysdeck_packagekit::Plan;
@@ -19,6 +19,8 @@ const NAMED: usize = 8;
 pub struct Question {
     pub title: String,
     pub question: String,
+    /// Lines to be read before answering, each on its own.
+    pub details: Vec<String>,
     /// Something to be warned about, such as the restart it asks for.
     pub warning: Option<String>,
     pub hint: String,
@@ -35,6 +37,12 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Op
         ),
         Line::raw(""),
     ];
+    lines.extend(
+        question
+            .details
+            .iter()
+            .map(|d| colored(d.clone(), palette::text())),
+    );
     // Nothing is said of a change that cannot be simulated.
     if let Some(plan) = plan {
         lines.push(colored(counts(plan), palette::text()));
@@ -55,6 +63,9 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Op
     lines.push(colored(question.hint.clone(), palette::muted()));
 
     let width = WIDTH.min(area.width);
+    // Broken here and not while drawing, so the box is exactly as tall as what it holds and the
+    // keys that answer are never pushed out of it.
+    let lines = broken(lines, usize::from(width.saturating_sub(2)));
     let height = u16::try_from(lines.len() + 2)
         .unwrap_or(u16::MAX)
         .min(area.height);
@@ -68,10 +79,38 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Op
         .title(format!(" {} ", question.title))
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Clear, rect);
-    frame.render_widget(
-        Paragraph::new(lines).block(block).wrap(Wrap { trim: true }),
-        rect,
-    );
+    frame.render_widget(Paragraph::new(lines).block(block), rect);
+}
+
+/// The lines, each cut to `width` columns at a space where there is one. What follows a cut is
+/// indented like the first.
+fn broken(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
+    let room = width.saturating_sub(1).max(1);
+    let mut out = vec![];
+    for line in lines {
+        let style = line.style;
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        let mut rest: Vec<char> = text.trim().chars().collect();
+        loop {
+            let cut = if rest.len() <= room {
+                rest.len()
+            } else {
+                rest[..=room]
+                    .iter()
+                    .rposition(|c| *c == ' ')
+                    .filter(|at| *at > 0)
+                    .unwrap_or(room)
+            };
+            let piece: String = rest.drain(..cut).collect();
+            out.push(Line::styled(format!(" {piece}"), style));
+            let spaces = rest.iter().take_while(|c| **c == ' ').count();
+            rest.drain(..spaces);
+            if rest.is_empty() {
+                break;
+            }
+        }
+    }
+    out
 }
 
 fn counts(plan: &Plan) -> String {

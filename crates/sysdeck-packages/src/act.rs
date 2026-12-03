@@ -1,6 +1,7 @@
 //! What can be asked to change: packages, or a repository.
 
 use rust_i18n::t;
+use sysdeck_core::{daemon::NewRepository, repository::PREFIX};
 use sysdeck_packagekit::{Change, PackageId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,12 +13,20 @@ pub enum Act {
     },
     /// Removing a repository may take packages with it, which the simulation shows first.
     RemoveRepo(String),
+    /// Add a repository, through `sysdeck-repod`.
+    AddRepo {
+        new: NewRepository,
+        fingerprint: String,
+    },
+    /// Remove a repository that sysdeck added, by its name.
+    RemoveAdded(String),
 }
 
 impl Act {
-    /// Whether it can be simulated: enabling or disabling a repository changes no package.
+    /// Whether PackageKit can simulate it: enabling changes no package, and what sysdeck adds
+    /// or removes is not its transaction.
     pub fn simulated(&self) -> bool {
-        !matches!(self, Self::Enable { .. })
+        matches!(self, Self::Packages(_) | Self::RemoveRepo(_))
     }
 
     pub fn is_about_repos(&self) -> bool {
@@ -46,7 +55,10 @@ impl Act {
             Self::Enable { enabled: false, .. } => {
                 (t!("disable_title"), t!("disable_question", name = name))
             }
-            Self::RemoveRepo(_) => (t!("remove_title"), t!("repo_remove_question", name = name)),
+            Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
+                (t!("remove_title"), t!("repo_remove_question", name = name))
+            }
+            Self::AddRepo { .. } => (t!("add_title"), t!("add_question", name = name)),
         };
         (title.into_owned(), question.into_owned())
     }
@@ -55,13 +67,14 @@ impl Act {
     pub fn doing(&self) -> String {
         let (name, _) = self.named();
         match self {
-            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) => {
+            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
                 t!("removing", name = name)
             }
             Self::Packages(Change::Replace(_)) => t!("replacing", name = name),
             Self::Packages(Change::Install(_) | Change::Update(_)) => {
                 t!("installing", name = name)
             }
+            Self::AddRepo { .. } => t!("adding", name = name),
             Self::Enable { enabled: true, .. } => t!("enabling", name = name),
             Self::Enable { enabled: false, .. } => t!("disabling", name = name),
         }
@@ -72,15 +85,30 @@ impl Act {
     pub fn done(&self) -> String {
         let (name, _) = self.named();
         match self {
-            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) => t!("removed", name = name),
+            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
+                t!("removed", name = name)
+            }
             Self::Packages(Change::Replace(_)) => t!("replaced", name = name),
             Self::Packages(Change::Install(_) | Change::Update(_)) => {
                 t!("installed_done", name = name)
             }
+            Self::AddRepo { .. } => t!("added_done", name = name),
             Self::Enable { enabled: true, .. } => t!("enabled_done", name = name),
             Self::Enable { enabled: false, .. } => t!("disabled_done", name = name),
         }
         .into_owned()
+    }
+
+    /// What has to be read before saying yes.
+    pub fn details(&self) -> Vec<String> {
+        match self {
+            Self::AddRepo { new, fingerprint } => vec![
+                format!("{PREFIX}{}  {}", new.name, new.url),
+                t!("add_fingerprint", fingerprint = fingerprint).into_owned(),
+                t!("add_compare").into_owned(),
+            ],
+            _ => vec![],
+        }
     }
 
     /// The name and version it is about: the panel changes one thing at a time.
@@ -91,6 +119,8 @@ impl Act {
                 .first()
                 .map_or(("", ""), |id: &PackageId| (id.name(), id.version())),
             Self::Enable { repo, .. } | Self::RemoveRepo(repo) => (repo, ""),
+            Self::AddRepo { new, .. } => (&new.name, ""),
+            Self::RemoveAdded(name) => (name, ""),
         }
     }
 }

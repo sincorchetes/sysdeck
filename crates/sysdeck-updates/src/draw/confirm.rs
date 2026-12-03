@@ -12,6 +12,7 @@ pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
     let question = Question {
         title: t!("confirm_title").into_owned(),
         question: t!("confirm_question", count = confirm.ids.len()).into_owned(),
+        details: vec![],
         warning: (confirm.restart != Restart::None).then(|| describe_restart(confirm.restart)),
         hint: t!("confirm_hint").into_owned(),
     };

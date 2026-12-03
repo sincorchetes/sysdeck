@@ -56,7 +56,7 @@ key_toggle: Activar o desactivar el repositorio
 key_remove_repo: Quitar el repositorio (antes muestra qué se iría con él)
 loading_repos: Buscando repositorios...
 no_repos: No hay repositorios.
-repos_hint: "Espacio: activar o desactivar · x: quitar · Esc: cerrar"
+repos_hint: "Espacio: activar o desactivar · n: añadir · x: quitar · Esc: cerrar"
 repos_unsupported: Este gestor de paquetes no puede listar sus repositorios mediante PackageKit
 repo_enable_unsupported: Este gestor de paquetes no puede activar repositorios mediante PackageKit
 repo_remove_unsupported: Este gestor de paquetes no puede quitar repositorios mediante PackageKit
@@ -69,3 +69,25 @@ enabling: "Activando %{name}"
 disabling: "Desactivando %{name}"
 enabled_done: "Se ha activado %{name}."
 disabled_done: "Se ha desactivado %{name}."
+key_add_repo: Añadir un repositorio (pide la contraseña)
+add_title: Añadir un repositorio
+add_name: Nombre
+add_url: Dirección
+add_signed: Índice firmado
+add_suite: Suite
+add_components: Componentes
+add_key: Clave (https o ruta)
+add_hint: "Enter: traer la clave · Esc: cancelar"
+add_unsupported: Solo se añaden repositorios con dnf y apt
+bad_name: "Letras minúsculas, cifras y -, hasta 40"
+bad_url: "Una dirección https simple, sin usuario, consulta ni espacios"
+bad_suite: "Una suite como stable o bookworm"
+bad_components: "Componentes como main (ninguno si la suite acaba en /)"
+bad_key: "Una dirección https o la ruta completa de la clave"
+fetching: Trayendo la clave...
+add_question: "¿Añadir el repositorio %{name}? Lo que venga de él se puede instalar como root."
+add_fingerprint: "Clave: %{fingerprint}"
+add_compare: Compárala con la que publique su proveedor.
+adding: "Añadiendo %{name}"
+added_done: "Se ha añadido %{name}. Refresca las listas en Actualizaciones (r) para ver sus paquetes."
+no_service: "sysdeck-repod no está instalado en esta máquina"
