@@ -10,18 +10,31 @@ use tokio::sync::mpsc;
 
 use crate::{
     ID, draw,
-    job::{self, Message},
+    job::{self, Message, Request},
+    kernel_view::KernelState,
     model::Info,
 };
+
+/// What the lower part of the panel shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    /// The weaknesses of the CPU.
+    Cpu,
+    /// The releases of Linux that kernel.org lists.
+    Releases,
+}
 
 pub struct SysinfoPanel {
     pub(crate) status: Load<Info, String>,
     /// The vulnerability the cursor is on.
     pub(crate) selected: usize,
     pub(crate) scroll: Scroll,
-    requests: mpsc::Sender<()>,
+    requests: mpsc::Sender<Request>,
     /// The other end of `requests`, until the job takes it when the panel is first shown.
-    pub(crate) waiting: Option<mpsc::Receiver<()>>,
+    pub(crate) waiting: Option<mpsc::Receiver<Request>>,
+    /// What kernel.org said about the releases of Linux, if the user asked.
+    pub(crate) kernel: KernelState,
+    pub(crate) view: View,
 }
 
 impl Default for SysinfoPanel {
@@ -32,13 +45,15 @@ impl Default for SysinfoPanel {
 
 impl SysinfoPanel {
     pub fn new() -> Self {
-        let (requests, waiting) = mpsc::channel(1);
+        let (requests, waiting) = mpsc::channel(2);
         Self {
             status: Load::Idle,
             selected: 0,
             scroll: Scroll::default(),
             requests,
             waiting: Some(waiting),
+            kernel: KernelState::NotChecked,
+            view: View::Cpu,
         }
     }
 
@@ -46,6 +61,17 @@ impl SysinfoPanel {
         match &self.status {
             Load::Ready(info) => Some(info),
             _ => None,
+        }
+    }
+
+    /// `c`: asks kernel.org, once, unless it is being asked already. This is the only way the
+    /// network is ever touched.
+    fn ask_kernel_org(&mut self) {
+        if self.kernel == KernelState::Checking {
+            return;
+        }
+        if self.requests.try_send(Request::Kernel).is_ok() {
+            self.kernel = KernelState::Checking;
         }
     }
 
@@ -81,6 +107,8 @@ impl PanelView for SysinfoPanel {
                 Shortcut::new("j/k PgUp/PgDn", t!("key_select")),
                 Shortcut::new("Home/End", t!("key_ends")),
                 Shortcut::new("r", t!("key_refresh")),
+                Shortcut::new("c", t!("key_kernel")),
+                Shortcut::new("t", t!("key_view")),
             ],
         )]
     }
@@ -107,7 +135,14 @@ impl PanelView for SysinfoPanel {
             KeyCode::End => self.step(isize::MAX / 2),
             // A full queue means a reading is already asked for.
             KeyCode::Char('r') => {
-                let _ = self.requests.try_send(());
+                let _ = self.requests.try_send(Request::Read);
+            }
+            KeyCode::Char('c') => self.ask_kernel_org(),
+            KeyCode::Char('t') => {
+                self.view = match self.view {
+                    View::Cpu => View::Releases,
+                    View::Releases => View::Cpu,
+                };
             }
             _ => {}
         }
@@ -131,11 +166,16 @@ impl PanelView for SysinfoPanel {
         let Ok(message) = message.downcast::<Message>() else {
             return;
         };
-        let Message::Info(info) = *message;
-        self.selected = self
-            .selected
-            .min(info.vulnerabilities.len().saturating_sub(1));
-        self.status = Load::Ready(info);
+        match *message {
+            Message::Info(info) => {
+                self.selected = self
+                    .selected
+                    .min(info.vulnerabilities.len().saturating_sub(1));
+                self.status = Load::Ready(info);
+            }
+            Message::Kernel(Ok(releases)) => self.kernel = KernelState::Got(releases),
+            Message::Kernel(Err(reason)) => self.kernel = KernelState::Failed(reason),
+        }
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {

@@ -7,7 +7,10 @@
 use sysdeck_panel::PanelView;
 
 mod draw;
+mod fetch;
 mod job;
+mod kernel_org;
+mod kernel_view;
 mod logo;
 mod model;
 mod panel;

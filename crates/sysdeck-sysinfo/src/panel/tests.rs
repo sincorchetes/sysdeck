@@ -62,13 +62,12 @@ fn nothing_is_read_until_the_panel_is_opened_and_then_once() {
 }
 
 #[test]
-fn r_asks_for_a_reading_and_a_second_r_while_one_is_waiting_is_not_queued() {
+fn r_asks_for_a_reading_and_what_does_not_fit_in_the_queue_is_dropped() {
     let mut panel = SysinfoPanel::new();
-    press(&mut panel, KeyCode::Char('r'));
-    press(&mut panel, KeyCode::Char('r'));
-    let waiting = panel.waiting.as_mut().unwrap();
-    assert!(waiting.try_recv().is_ok());
-    assert!(waiting.try_recv().is_err());
+    for _ in 0..5 {
+        press(&mut panel, KeyCode::Char('r'));
+    }
+    assert_eq!(queued(&mut panel), [Request::Read, Request::Read]);
 }
 
 #[test]
@@ -104,4 +103,61 @@ fn the_help_lists_the_keys() {
         .flat_map(|g| g.shortcuts.iter().map(|s| s.keys.to_string()))
         .collect();
     assert!(keys.iter().any(|k| k == "r"));
+}
+
+fn queued(panel: &mut SysinfoPanel) -> Vec<Request> {
+    std::iter::from_fn(|| panel.waiting.as_mut()?.try_recv().ok()).collect()
+}
+
+#[test]
+fn c_asks_kernel_org_once_and_never_while_it_is_being_asked() {
+    let mut panel = SysinfoPanel::new();
+    assert_eq!(panel.kernel, KernelState::NotChecked);
+    press(&mut panel, KeyCode::Char('c'));
+    assert_eq!(panel.kernel, KernelState::Checking);
+    press(&mut panel, KeyCode::Char('c'));
+    assert_eq!(
+        queued(&mut panel),
+        [Request::Kernel],
+        "a second c is not a second request"
+    );
+}
+
+#[test]
+fn nothing_is_sent_to_the_network_by_any_other_key_or_by_opening_the_panel() {
+    let mut panel = SysinfoPanel::new();
+    let _ = panel.on_open();
+    for key in [
+        KeyCode::Char('r'),
+        KeyCode::Char('t'),
+        KeyCode::Char('j'),
+        KeyCode::End,
+        KeyCode::Enter,
+    ] {
+        press(&mut panel, key);
+    }
+    assert!(!queued(&mut panel).contains(&Request::Kernel));
+    assert_eq!(panel.kernel, KernelState::NotChecked);
+}
+
+#[test]
+fn the_answer_of_kernel_org_or_its_failure_is_kept_and_can_be_asked_again() {
+    let mut panel = SysinfoPanel::new();
+    press(&mut panel, KeyCode::Char('c'));
+    panel.apply(Box::new(Message::Kernel(Err("no route".into()))));
+    assert_eq!(panel.kernel, KernelState::Failed("no route".into()));
+    press(&mut panel, KeyCode::Char('c'));
+    assert_eq!(panel.kernel, KernelState::Checking);
+    panel.apply(Box::new(Message::Kernel(Ok(vec![]))));
+    assert_eq!(panel.kernel, KernelState::Got(vec![]));
+}
+
+#[test]
+fn t_switches_between_the_weaknesses_and_the_releases() {
+    let mut panel = SysinfoPanel::new();
+    assert_eq!(panel.view, View::Cpu);
+    press(&mut panel, KeyCode::Char('t'));
+    assert_eq!(panel.view, View::Releases);
+    press(&mut panel, KeyCode::Char('t'));
+    assert_eq!(panel.view, View::Cpu);
 }

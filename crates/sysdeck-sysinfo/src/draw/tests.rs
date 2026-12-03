@@ -1,7 +1,11 @@
 use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
-use crate::model::{Cpu, Os};
+use crate::{
+    kernel_view::KernelState,
+    model::{Cpu, Os},
+    panel::View,
+};
 use sysdeck_panel::PanelView;
 
 fn machine() -> Info {
@@ -136,4 +140,49 @@ fn a_long_list_keeps_the_cursor_in_view() {
     let mut panel = with(info);
     panel.selected = 39;
     assert!(screen(&mut panel, 100, 20).contains("weak39"));
+}
+
+fn longterm(version: &str) -> crate::kernel_org::Release {
+    crate::kernel_org::Release {
+        moniker: crate::kernel_org::Moniker::Longterm,
+        version: version.into(),
+        eol: false,
+        date: "2026-11-30".into(),
+    }
+}
+
+#[test]
+fn before_asking_the_panel_says_how_and_after_it_says_where_the_kernel_stands() {
+    let mut panel = with(machine());
+    assert!(screen(&mut panel, 120, 24).contains("c: ask kernel.org"));
+    panel.kernel = KernelState::Got(vec![longterm("6.18.66")]);
+    let text = screen(&mut panel, 120, 24);
+    assert!(text.contains("6.18.66 is out"), "{text}");
+}
+
+#[test]
+fn the_releases_are_drawn_in_their_own_view() {
+    let mut panel = with(machine());
+    panel.kernel = KernelState::Got(vec![longterm("6.18.66")]);
+    panel.view = View::Releases;
+    let text = screen(&mut panel, 120, 24);
+    for wanted in [
+        "Releases of Linux",
+        "6.18.66",
+        "longterm (LTS)",
+        "kernel.org/releases.json",
+    ] {
+        assert!(text.contains(wanted), "{wanted}\n{text}");
+    }
+    assert!(
+        !text.contains("mmio_stale_data"),
+        "the weaknesses are in the other view"
+    );
+}
+
+#[test]
+fn a_failure_of_kernel_org_is_told_next_to_the_kernel() {
+    let mut panel = with(machine());
+    panel.kernel = KernelState::Failed("timed out".into());
+    assert!(screen(&mut panel, 120, 24).contains("timed out"));
 }

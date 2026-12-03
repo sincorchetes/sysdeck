@@ -12,9 +12,10 @@ use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
 use crate::{
+    kernel_view::{KernelState, release_lines, status_spans},
     logo,
     model::{Info, Status, Vulnerability, clean},
-    panel::SysinfoPanel,
+    panel::{SysinfoPanel, View},
 };
 
 pub fn draw(panel: &mut SysinfoPanel, frame: &mut Frame, area: Rect) {
@@ -33,7 +34,7 @@ fn ready(panel: &mut SysinfoPanel, frame: &mut Frame, area: Rect) {
     let Some(info) = panel.info().cloned() else {
         return;
     };
-    let top = top_lines(&info);
+    let top = top_lines(&info, &panel.kernel);
     let height = u16::try_from(top.len()).unwrap_or(u16::MAX);
     let [head, title, list, detail] = Layout::vertical([
         Constraint::Length(height.min(area.height)),
@@ -43,6 +44,19 @@ fn ready(panel: &mut SysinfoPanel, frame: &mut Frame, area: Rect) {
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(top), head);
+    if panel.view == View::Releases {
+        let lines = release_lines(&info.kernel, &panel.kernel);
+        frame.render_widget(
+            Paragraph::new(lines),
+            Rect::new(
+                area.x,
+                title.y,
+                area.width,
+                area.height.saturating_sub(title.y - area.y),
+            ),
+        );
+        return;
+    }
     frame.render_widget(Paragraph::new(heading_lines(&info)), title);
     if info.vulnerabilities.is_empty() {
         frame.render_widget(Paragraph::new(muted(&t!("no_vulnerabilities"))), list);
@@ -64,10 +78,10 @@ fn ready(panel: &mut SysinfoPanel, frame: &mut Frame, area: Rect) {
 }
 
 /// The logo beside what the machine is.
-fn top_lines(info: &Info) -> Vec<Line<'static>> {
+fn top_lines(info: &Info, kernel: &KernelState) -> Vec<Line<'static>> {
     let art = logo::of(&info.os.id);
     let width = art.iter().map(|l| l.chars().count()).max().unwrap_or(0) + 3;
-    let facts = facts(info);
+    let facts = facts(info, kernel);
     (0..art.len().max(facts.len()))
         .map(|at| {
             let art_line = art.get(at).copied().unwrap_or("");
@@ -88,7 +102,7 @@ fn fact(label: &str, value: String, color: Color) -> Vec<Span<'static>> {
     ]
 }
 
-fn facts(info: &Info) -> Vec<Vec<Span<'static>>> {
+fn facts(info: &Info, kernel: &KernelState) -> Vec<Vec<Span<'static>>> {
     let text = palette::text();
     let os = if info.os.version.is_empty() {
         clean(&info.os.name)
@@ -102,6 +116,7 @@ fn facts(info: &Info) -> Vec<Vec<Span<'static>>> {
     let mut facts = vec![
         fact(&t!("os"), os, text),
         fact(&t!("kernel"), clean(&info.kernel), text),
+        status_spans(&info.kernel, kernel),
         fact(&t!("cpu"), cpu, text),
     ];
     if let Some(smt) = info.smt {
