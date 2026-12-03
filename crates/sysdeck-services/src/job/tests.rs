@@ -137,6 +137,7 @@ async fn a_unit_made_says_where_its_file_is() {
         kind: Kind::Oneshot,
         restart: Restart::No,
         working_dir: String::new(),
+        target: Default::default(),
     };
     commands
         .send(Command::Create {

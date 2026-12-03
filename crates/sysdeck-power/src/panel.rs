@@ -272,7 +272,18 @@ impl PanelView for PowerPanel {
             return;
         };
         match *message {
-            Message::Snapshot(Ok(snapshot)) => self.status = Load::Ready(snapshot),
+            Message::Snapshot(Ok(snapshot)) => {
+                // "No unit" was true when the key was pressed; if this reading found one
+                // (the scheduler had just restarted), the notice is stale.
+                let found = snapshot
+                    .scheduler
+                    .as_ref()
+                    .is_some_and(|s| s.unit.is_some());
+                if found && self.notice.as_deref() == Some(t!("scheduler_no_unit").as_ref()) {
+                    self.notice = None;
+                }
+                self.status = Load::Ready(snapshot);
+            }
             Message::Snapshot(Err(failure)) => self.status = Load::Failed(failure),
             Message::Done(result) => self.finish(result),
         }

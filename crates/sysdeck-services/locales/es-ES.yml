@@ -47,7 +47,12 @@ no_timers: No hay ningún timer cargado.
 in_time: "en %{time}"
 ago_time: "hace %{time}"
 key_scope: "Cambiar entre tus servicios, los del sistema y todos"
-key_new: "Crear un servicio (n) o un timer (N) para tu propio gestor"
+key_new: "Crear un servicio (n; un timer si se ven los timers) o un timer (N) para tu propio gestor"
+manager: Gestor
+f_target: "Lo pide (target)"
+target_default: "default.target (al iniciar sesión)"
+target_graphical: "graphical-session.target"
+target_manual: "ninguno (solo a mano)"
 scope_user: "Tus servicios"
 scope_system: "Los servicios del sistema"
 scope_all: "Todos los servicios"
@@ -56,8 +61,8 @@ tag_system: sistema
 default_target: "Arranca en"
 current_target: "Ahora en"
 no_target: "desconocido"
-new_service_title: Nuevo servicio (tu propio gestor)
-new_timer_title: Nuevo timer (tu propio gestor)
+new_service_title: Nuevo servicio de USUARIO (tu propio gestor)
+new_timer_title: Nuevo timer de USUARIO (tu propio gestor)
 f_name: Nombre
 f_description: Descripción
 f_command: "Comando (ruta completa)"

@@ -70,14 +70,7 @@ fn draw_services(panel: &mut ServicesPanel, frame: &mut Frame, body: Rect) {
         let lines: Vec<Line> = services
             .iter()
             .enumerate()
-            .map(|(at, s)| {
-                row(
-                    s,
-                    at == cursor,
-                    usize::from(inner.width),
-                    panel.scope == Scope::All,
-                )
-            })
+            .map(|(at, s)| row(s, at == cursor, usize::from(inner.width)))
             .collect();
         panel.scroll.reveal(cursor, usize::from(inner.height));
         panel.scroll.show(frame, inner, lines);
@@ -85,10 +78,10 @@ fn draw_services(panel: &mut ServicesPanel, frame: &mut Frame, body: Rect) {
     draw_detail(panel, frame, detail);
 }
 
-fn row(service: &ServiceEntry, selected: bool, width: usize, tagged: bool) -> Line<'static> {
-    let name_width = width
-        .saturating_sub(if tagged { 32 } else { 24 })
-        .clamp(12, 48);
+/// Every row says whose manager the service belongs to, so the user's and the system's are
+/// never mixed up, whatever is listed.
+fn row(service: &ServiceEntry, selected: bool, width: usize) -> Line<'static> {
+    let name_width = width.saturating_sub(32).clamp(12, 48);
     let mut spans = vec![
         Span::styled(" \u{25cf} ", Style::new().fg(state_color(service))),
         Span::styled(
@@ -104,17 +97,15 @@ fn row(service: &ServiceEntry, selected: bool, width: usize, tagged: bool) -> Li
             Style::new().fg(palette::muted()),
         ),
     ];
-    if tagged {
-        let tag = if service.user {
-            t!("tag_user")
-        } else {
-            t!("tag_system")
-        };
-        spans.push(Span::styled(
-            format!("  {tag}"),
-            Style::new().fg(palette::accent()),
-        ));
-    }
+    let tag = if service.user {
+        t!("tag_user")
+    } else {
+        t!("tag_system")
+    };
+    spans.push(Span::styled(
+        format!("  {tag}"),
+        Style::new().fg(palette::accent()),
+    ));
     let line = Line::from(spans);
     if selected {
         line.style(Style::new().bg(palette::surface()))
@@ -152,6 +143,15 @@ fn draw_detail(panel: &ServicesPanel, frame: &mut Frame, area: Rect) {
             "state",
             &format!("{} ({})", state_name(&service.active), service.sub),
             state_color(service),
+        ),
+        field(
+            "manager",
+            &t!(if service.user {
+                "tag_user"
+            } else {
+                "tag_system"
+            }),
+            palette::accent(),
         ),
         field("load", &service.load, palette::text()),
         field(
