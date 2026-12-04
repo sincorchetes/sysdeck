@@ -3,7 +3,8 @@
 
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Change, Collected, Daemon, Error, Options, Package, PackageId, PackageKit, UpdateDetail,
+    Change, Collected, Daemon, Error, Exit, Offline, Options, Package, PackageId, PackageKit,
+    UpdateDetail,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
@@ -28,6 +29,16 @@ pub trait Source: Send + Sync + 'static {
     ) -> BoxFuture<'_, Result<Collected, Error>>;
     /// Asks the package manager to read its repositories again.
     fn refresh(&self, options: Options) -> BoxFuture<'_, Result<Collected, Error>>;
+    /// What is downloaded and waiting for the next start.
+    fn offline(&self) -> BoxFuture<'_, Result<Offline, Error>>;
+    /// Downloads these and has them installed at the next start. Nothing is installed now.
+    fn download(
+        &self,
+        ids: Vec<PackageId>,
+        options: Options,
+    ) -> BoxFuture<'_, Result<Collected, Error>>;
+    /// Takes that back.
+    fn unschedule(&self) -> BoxFuture<'_, Result<(), Error>>;
 }
 
 /// PackageKit on the system bus. The connection is made the first time it is needed.
@@ -90,6 +101,30 @@ impl Source for Live {
 
     fn refresh(&self, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
         Box::pin(async move { self.client().await?.refresh(options).await })
+    }
+
+    fn offline(&self) -> BoxFuture<'_, Result<Offline, Error>> {
+        Box::pin(async move { self.client().await?.offline().await })
+    }
+
+    fn download(
+        &self,
+        ids: Vec<PackageId>,
+        options: Options,
+    ) -> BoxFuture<'_, Result<Collected, Error>> {
+        Box::pin(async move {
+            let client = self.client().await?;
+            let interactive = options.interactive;
+            let downloaded = client.download(&ids, options).await?;
+            if downloaded.exit == Exit::Success {
+                client.schedule_offline(interactive).await?;
+            }
+            Ok(downloaded)
+        })
+    }
+
+    fn unschedule(&self) -> BoxFuture<'_, Result<(), Error>> {
+        Box::pin(async move { self.client().await?.cancel_offline(true).await })
     }
 }
 

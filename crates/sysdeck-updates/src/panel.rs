@@ -4,7 +4,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Daemon, Error, PackageId, Plan, Restart, UpdateDetail};
+use sysdeck_packagekit::{Daemon, Error, Offline, PackageId, Plan, Restart, UpdateDetail};
 use sysdeck_packagekit_view::Activity;
 use sysdeck_panel::Scroll;
 use tokio::sync::mpsc;
@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod change;
+mod offline;
 mod view;
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
@@ -41,6 +42,8 @@ pub enum Stage {
     /// The simulation is shown, waiting for a yes.
     Confirming(Confirm),
     Working(Work),
+    /// The question before not installing at the next start what was downloaded.
+    AskingUnschedule,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,12 +54,15 @@ pub struct Confirm {
     pub restart: Restart,
     /// Some of them have not said what they ask for.
     pub restart_unknown: bool,
+    /// Downloaded now and installed at the next start.
+    pub offline: bool,
 }
 
 pub struct UpdatesPanel {
     source: Arc<dyn Source>,
     pub(crate) state: State,
     pub(crate) daemon: Option<Daemon>,
+    pub(crate) offline: Offline,
     pub(crate) updates: Vec<Update>,
     /// What the user marked to update.
     pub(crate) marked: HashSet<PackageId>,
@@ -72,6 +78,8 @@ pub struct UpdatesPanel {
     pub(crate) stage: Stage,
     /// What is being done, or was just done, until the user closes it.
     pub(crate) activity: Option<Activity>,
+    /// Whether the simulation being made is for the next start.
+    offline_asked: bool,
     /// The restart that the update being made asks for, to say it when it is done.
     restart_asked: (Restart, bool),
     /// What the last thing said, and whether it went well.
@@ -98,6 +106,7 @@ impl UpdatesPanel {
             source,
             state: State::Idle,
             daemon: None,
+            offline: Offline::default(),
             updates: vec![],
             marked: HashSet::new(),
             selected: 0,
@@ -108,6 +117,7 @@ impl UpdatesPanel {
             asking: HashSet::new(),
             stage: Stage::Idle,
             activity: None,
+            offline_asked: false,
             restart_asked: (Restart::None, false),
             notice: None,
             requests,

@@ -13,7 +13,8 @@ use crate::{
 };
 
 impl UpdatesPanel {
-    pub(super) fn start_update(&mut self) {
+    /// Simulates updating what is chosen, to ask for it now or, `offline`, for the next start.
+    pub(super) fn start_update(&mut self, offline: bool) {
         if self.declarative() {
             self.notice = Some((t!("declarative_refused").into_owned(), false));
             return;
@@ -24,6 +25,7 @@ impl UpdatesPanel {
         }
         if self.send(Request::Plan(ids.clone())) {
             self.stage = Stage::Planning(ids);
+            self.offline_asked = offline;
         }
     }
 
@@ -46,9 +48,16 @@ impl UpdatesPanel {
             return;
         };
         if matches!(code, KeyCode::Char('y' | 'Y')) {
-            let title = t!("activity_update", count = confirm.ids.len()).into_owned();
-            if self.send(Request::Apply(confirm.ids)) {
-                self.work(Work::Update, title);
+            let count = confirm.ids.len();
+            let (work, request, title) = if confirm.offline {
+                let title = t!("activity_download", count = count);
+                (Work::Offline, Request::Download(confirm.ids), title)
+            } else {
+                let title = t!("activity_update", count = count);
+                (Work::Update, Request::Apply(confirm.ids), title)
+            };
+            if self.send(request) {
+                self.work(work, title.into_owned());
                 self.restart_asked = (confirm.restart, confirm.restart_unknown);
             }
         }
@@ -84,6 +93,7 @@ impl UpdatesPanel {
                     plan: Plan::of(&packages),
                     restart,
                     restart_unknown,
+                    offline: self.offline_asked,
                 });
             }
             Err(error) => {
@@ -100,6 +110,7 @@ impl UpdatesPanel {
             None => match work {
                 Work::Refresh => (t!("refreshed").into_owned(), true),
                 Work::Update => (done_text(self.restart_asked), true),
+                Work::Offline => (t!("scheduled_done").into_owned(), true),
             },
         };
         if let Some(activity) = &mut self.activity {

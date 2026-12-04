@@ -276,7 +276,10 @@ impl PackageKit {
     }
 }
 
+mod offline;
 mod repos;
+
+pub use offline::{LastOffline, Offline};
 
 #[cfg(test)]
 mod tests;
