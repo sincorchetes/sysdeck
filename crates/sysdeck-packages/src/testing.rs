@@ -99,6 +99,11 @@ impl Source for Fake {
         Box::pin(async { vec![] })
     }
 
+    fn file(&self, path: String) -> BoxFuture<'_, Result<(Option<PackageId>, Details), Error>> {
+        self.note(format!("file {path}"));
+        Box::pin(async { Ok((None, about().details)) })
+    }
+
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
         self.note("repos".into());
         Box::pin(async { Ok(repositories()) })

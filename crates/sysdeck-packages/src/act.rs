@@ -5,14 +5,45 @@ use sysdeck_core::{
     daemon::NewRepository,
     repository::{PREFIX, edit::Changes},
 };
-use sysdeck_packagekit::{Change, PackageId, clean};
+use sysdeck_packagekit::{Change, Details, PackageId, clean};
 
 /// Most names written out in the question about several packages.
 const NAMED: usize = 12;
 
+/// A package that is a file, and what it says of itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageFile {
+    pub path: String,
+    pub name: String,
+    pub version: String,
+    /// Its summary and size, to be read before saying yes.
+    pub about: String,
+    /// Only trusted: nothing unsigned goes in without being asked for by name.
+    pub trusted: bool,
+}
+
+impl PackageFile {
+    pub fn new(path: String, id: Option<&PackageId>, details: &Details) -> Self {
+        let file = path.rsplit('/').next().unwrap_or_default();
+        Self {
+            name: id.map_or_else(|| clean(file, 100, false), |id| id.name().to_owned()),
+            version: id.map_or_else(String::new, |id| id.version().to_owned()),
+            about: format!(
+                "{}  ({:.1} MiB)",
+                details.summary,
+                details.size as f64 / 1_048_576.0
+            ),
+            path,
+            trusted: true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Act {
     Packages(Change),
+    /// Install a package file.
+    File(PackageFile),
     Enable {
         repo: String,
         enabled: bool,
@@ -59,11 +90,14 @@ impl Act {
     /// Whether PackageKit can simulate it: enabling changes no package, and what sysdeck adds
     /// or removes is not its transaction.
     pub fn simulated(&self) -> bool {
-        matches!(self, Self::Packages(_) | Self::RemoveRepo(_))
+        matches!(
+            self,
+            Self::Packages(_) | Self::RemoveRepo(_) | Self::File(_)
+        )
     }
 
     pub fn is_about_repos(&self) -> bool {
-        !matches!(self, Self::Packages(_) | Self::Refresh)
+        !matches!(self, Self::Packages(_) | Self::File(_) | Self::Refresh)
     }
 
     /// The title of the box that asks, and the question in it.
@@ -105,6 +139,10 @@ impl Act {
                 (t!("remove_title"), t!("repo_remove_question", name = name))
             }
             Self::AddRepo { .. } => (t!("add_title"), t!("add_question", name = name)),
+            Self::File(_) => (
+                t!("install_title"),
+                t!("file_question", name = name, version = version),
+            ),
             Self::Refresh => (t!("refresh_title"), "".into()),
             Self::AptDelete { .. } => (t!("remove_title"), t!("apt_delete_question", name = name)),
             Self::Edit { .. } | Self::AptEdit { .. } => (
@@ -138,6 +176,7 @@ impl Act {
             }
             Self::AddRepo { .. } => t!("adding", name = name),
             Self::Edit { .. } | Self::AptEdit { .. } => t!("editing", name = name),
+            Self::File(_) => t!("installing", name = name),
             Self::Refresh => t!("refreshing_lists"),
             Self::Enable { enabled: true, .. } | Self::AptToggle { enabled: true, .. } => {
                 t!("enabling", name = name)
@@ -172,6 +211,7 @@ impl Act {
             }
             Self::AddRepo { .. } => t!("added_done", name = name),
             Self::Edit { .. } | Self::AptEdit { .. } => t!("edited_done", name = name),
+            Self::File(_) => t!("installed_done", name = name),
             Self::Refresh => t!("refreshed_lists"),
             Self::Enable { enabled: true, .. } | Self::AptToggle { enabled: true, .. } => {
                 t!("enabled_done", name = name)
@@ -207,6 +247,7 @@ impl Act {
             return vec![text];
         }
         match self {
+            Self::File(file) => vec![file.path.clone(), file.about.clone()],
             Self::AddRepo { new, fingerprint } => vec![
                 format!("{PREFIX}{}  {}", new.name, new.url),
                 t!("add_fingerprint", fingerprint = fingerprint).into_owned(),
@@ -235,6 +276,7 @@ impl Act {
             Self::AptEdit { file, .. }
             | Self::AptDelete { file, .. }
             | Self::AptToggle { file, .. } => (file, ""),
+            Self::File(file) => (&file.name, &file.version),
             Self::Refresh => ("", ""),
             Self::RemoveAdded(name) => (name, ""),
         }

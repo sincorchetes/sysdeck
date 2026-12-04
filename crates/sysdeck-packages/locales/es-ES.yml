@@ -6,7 +6,7 @@ origin_title: Repositorio
 origin_all: Todos los repositorios
 origin_unknown: (sin indicar)
 origin_hint: "Enter: elegir · Esc: cancelar"
-help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · o: repositorio · r: refrescar · a: instalados · R: repositorios · Enter: abrir · h: volver"
+help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · o: repositorio · f: fichero · r: refrescar · a: instalados · R: repositorios · Enter: abrir · h: volver"
 keys_list: Paquetes
 keys_package: Un paquete abierto
 key_move: Moverse por los paquetes
@@ -142,3 +142,17 @@ help_repos_only: " j/k: mover · e: editar en la Terminal · r: releer · Esc: v
 repos_read_only: Con pacman los repositorios se configuran en /etc/pacman.conf (e lo abre en la Terminal)
 by_hand_repos_title: Editar los repositorios
 by_hand_repos_question: "¿Escribir en la terminal el comando que abre la configuración de pacman? Lo ejecutas tú y editas el fichero."
+key_file: Instalar un fichero de paquete
+file_title: Instalar un fichero
+file_ask: Ruta completa del fichero de paquete (~/ es tu carpeta)
+file_hint: "Enter: verlo · Esc: cancelar"
+file_bad_path: "Una ruta completa, o que empiece por ~/"
+file_bad_kind: No es un paquete de este sistema
+file_missing: No existe ese fichero
+file_unsafe: Otros podrían cambiar ese fichero; tiene que ser tuyo y no escribible por todos
+file_question: "¿Instalar %{name} %{version} desde este fichero?"
+untrusted_title: Este paquete no está firmado
+untrusted_question: "¿Instalar %{name} de todos modos?"
+untrusted_warning: "Nada dice quién lo hizo, y sus scripts se ejecutan como root: instalarlo le da el control de esta máquina."
+untrusted_word: "sí"
+untrusted_hint: "Escribe %{word} y pulsa Enter · Esc: cancelar"

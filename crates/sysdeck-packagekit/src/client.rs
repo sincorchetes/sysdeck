@@ -282,9 +282,11 @@ impl PackageKit {
     }
 }
 
+mod local;
 mod offline;
 mod repos;
 
+pub use local::wants_untrusted;
 pub use offline::{LastOffline, Offline};
 
 #[cfg(test)]

@@ -213,6 +213,8 @@ pub enum Exit {
     Success,
     Failed,
     Cancelled,
+    /// Nothing signs it, and only trusted packages were allowed.
+    NeedUntrusted,
     /// It needs a key, a license or a medium that cannot be given from here.
     NeedsSomethingElse,
     Other(u32),
@@ -224,7 +226,8 @@ impl Exit {
             1 => Self::Success,
             2 => Self::Failed,
             3 | 6 | 9 => Self::Cancelled,
-            4 | 5 | 7 | 8 | 10 => Self::NeedsSomethingElse,
+            4 | 5 | 7 | 10 => Self::NeedsSomethingElse,
+            8 => Self::NeedUntrusted,
             other => Self::Other(other),
         }
     }

@@ -12,7 +12,7 @@ use sysdeck_panel::{PAGE, Scroll};
 use tokio::sync::mpsc;
 
 use crate::{
-    act::Act,
+    act::{Act, PackageFile},
     job::Request,
     source::{Live, Query, Source},
 };
@@ -22,6 +22,7 @@ mod apt;
 mod byhand;
 mod change;
 mod edit;
+mod file;
 mod marks;
 mod open;
 mod origins;
@@ -30,6 +31,7 @@ mod view;
 
 pub use add::AddRepo;
 pub use edit::EditRepo;
+pub use file::FileBox;
 pub use open::Open;
 pub use origins::Picker;
 pub use repos::Repos;
@@ -62,6 +64,10 @@ pub enum Stage {
     Fetching(NewRepository),
     /// What a repository says is being read, to edit it.
     Reading(String),
+    /// What a package file says it is, being read.
+    ReadingFile(String),
+    /// A file that nothing signs, and the word being typed to install it.
+    Untrusted(PackageFile, String),
     /// The command of a change that is left to the user, waiting for a yes.
     ByHand(String),
 }
@@ -85,6 +91,8 @@ pub struct PackagesPanel {
     pub(crate) scroll: Scroll,
     /// The search being typed.
     pub(crate) typing: Option<String>,
+    /// The path of a package file to install.
+    pub(crate) file_box: Option<FileBox>,
     pub(crate) open: Option<Open>,
     /// The repositories, while they are looked at.
     pub(crate) repos: Option<Repos>,
@@ -131,6 +139,7 @@ impl PackagesPanel {
             selected: 0,
             scroll: Scroll::default(),
             typing: None,
+            file_box: None,
             open: None,
             repos: None,
             adding: None,
@@ -204,6 +213,7 @@ impl PackagesPanel {
             KeyCode::Char('x') => self.ask_for_chosen(true),
             KeyCode::Char('m') => self.toggle_only_marked(),
             KeyCode::Char('o') => self.open_picker(),
+            KeyCode::Char('f') => self.open_file_box(),
             KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('r') => self.refresh(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.open_current(),

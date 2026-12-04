@@ -69,7 +69,7 @@ pub fn why_not(result: &Result<Finished, Error>) -> Option<String> {
         }) => t!("cancelled"),
         Ok(Finished { exit, error }) => {
             let words = error.clone().unwrap_or_default();
-            if *exit == Exit::NeedsSomethingElse {
+            if matches!(*exit, Exit::NeedsSomethingElse | Exit::NeedUntrusted) {
                 t!("needs_more", error = words)
             } else {
                 t!("failed", error = words)

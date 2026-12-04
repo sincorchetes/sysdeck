@@ -167,6 +167,7 @@ impl PackagesPanel {
             }
             // apt's files say what is now there: they are read again.
             Act::Packages(_)
+            | Act::File(_)
             | Act::Refresh
             | Act::AptEdit { .. }
             | Act::AptDelete { .. }
