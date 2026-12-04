@@ -45,6 +45,20 @@ The build is **offline** (`cargo build --offline`, as `mock` and `koji` do): the
 second tarball, made by `cargo vendor`. `vendor/` in this repository is `rustables` patched by us
 and is not part of it.
 
+## As a .deb (Debian, Ubuntu)
+
+With Docker, from any distribution; the package is left in `target/deb`:
+
+```sh
+packaging/deb/docker-deb.sh                  # Debian 12 and newer
+packaging/deb/docker-deb.sh ubuntu:24.04     # Ubuntu 24.04 and newer
+sudo apt install ./target/deb/sysdeck_*.deb
+```
+
+Without Docker, on a Debian or Ubuntu with rustup, `packaging/deb/make-deb.sh` builds it (the
+packages it needs are listed at its top). Either way the package needs the C library of the
+release it was built on, or a newer one.
+
 ## Seeing that the services work
 
 ```sh
