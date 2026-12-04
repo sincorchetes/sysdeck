@@ -1,0 +1,47 @@
+# Maintainer: Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com>
+# Builds the checkout this file is in, with the same Makefile the RPM and the .deb use:
+#
+#   cd packaging/arch && makepkg -si
+
+pkgname=sysdeck
+pkgver=0.1.0
+# The release the RPM spec counts, so every package says the same.
+pkgrel=$(sed -n 's/^Release: *\([0-9]*\).*/\1/p' "${startdir:-$PWD}/../rpm/sysdeck.spec")
+pkgdesc='Terminal dashboard to manage a Linux machine, and its system services'
+arch=(x86_64 aarch64)
+url='https://github.com/sincorchetes/sysdeck'
+license=(GPL-3.0-or-later)
+depends=(dbus polkit systemd gcc-libs glibc)
+# rustables (nftables over netlink) makes its bindings with bindgen while it builds.
+makedepends=(cargo clang pkgconf make linux-api-headers)
+optdepends=(
+    'packagekit: the Updates and Packages panels'
+    'networkmanager: the network panels'
+    'bluez: the Bluetooth panel'
+    'bluez-obex: sending files by Bluetooth'
+    'pipewire: the Audio panel'
+    'wireplumber: the Audio panel'
+    'upower: batteries in the Power panel'
+    'power-profiles-daemon: power profiles'
+    'modemmanager: mobile broadband'
+)
+# The C that some crates compile cannot be linked with makepkg's LTO.
+options=('!lto' '!debug')
+install=sysdeck.install
+
+_top() {
+    cd "$startdir/../.."
+}
+
+build() {
+    _top
+    CARGO_TARGET_DIR="$srcdir/target" cargo build --release --locked \
+        -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
+        -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
+}
+
+package() {
+    _top
+    make -C packaging install DESTDIR="$pkgdir" LIBEXECDIR=/usr/lib/sysdeck \
+        TARGET="$srcdir/target/release"
+}

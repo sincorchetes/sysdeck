@@ -59,6 +59,20 @@ Without Docker, on a Debian or Ubuntu with rustup, `packaging/deb/make-deb.sh` b
 packages it needs are listed at its top). Either way the package needs the C library of the
 release it was built on, or a newer one.
 
+## As an Arch package (Arch, Manjaro, EndeavourOS, CachyOS)
+
+From a checkout, as a normal user:
+
+```sh
+sudo pacman -S --needed base-devel git
+cd packaging/arch && makepkg -si
+```
+
+The services go in `/usr/lib/sysdeck`. What each panel needs is listed as an optional dependency;
+`pacman -Qi sysdeck` shows them, and PackageKit and NetworkManager have to be installed for the
+package and network panels. With pacman, sysdeck only updates the whole system and only looks at
+repositories (see `AGENTS.md`). **Not tried on Arch yet.**
+
 ## Seeing that the services work
 
 ```sh
