@@ -19,6 +19,7 @@ use crate::{
 
 mod add;
 mod apt;
+mod byhand;
 mod change;
 mod edit;
 mod marks;
@@ -61,6 +62,8 @@ pub enum Stage {
     Fetching(NewRepository),
     /// What a repository says is being read, to edit it.
     Reading(String),
+    /// The command of a change that is left to the user, waiting for a yes.
+    ByHand(String),
 }
 
 pub struct PackagesPanel {
@@ -96,6 +99,8 @@ pub struct PackagesPanel {
     pub(crate) notice: Option<(String, bool)>,
     /// The change being made.
     made: Option<Act>,
+    /// A command to be written in the terminal, until the shell takes it.
+    command: Option<String>,
     requests: mpsc::Sender<Request>,
     /// The other end of `requests`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Request>>,
@@ -134,6 +139,7 @@ impl PackagesPanel {
             activity: None,
             notice: None,
             made: None,
+            command: None,
             requests,
             waiting: Some(waiting),
         }

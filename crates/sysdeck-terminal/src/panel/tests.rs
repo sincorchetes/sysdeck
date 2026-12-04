@@ -271,3 +271,15 @@ fn the_panel_lists_its_keys_and_its_help_names_the_leader() {
     assert!(terminal.shortcuts().len() >= 2);
     assert!(terminal.help().contains("Ctrl+B"));
 }
+
+#[test]
+fn a_command_is_written_in_a_new_tab_and_never_run() {
+    let (mut terminal, record) = opened();
+    assert!(terminal.type_command("sudo pacman -Syu").is_some());
+    assert_eq!(terminal.workspace.tab_count(), 2);
+    assert_eq!(record.lock().unwrap().written, b"sudo pacman -Syu");
+    for bad in ["rm x\n", "a\rb", "a\x1b[A"] {
+        assert!(terminal.type_command(bad).is_none(), "{bad:?}");
+    }
+    assert_eq!(terminal.workspace.tab_count(), 2);
+}

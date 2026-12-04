@@ -45,6 +45,7 @@ impl PackagesPanel {
             return;
         }
         match result {
+            Ok(packages) if self.leave_to_the_user(act, &packages) => {}
             Ok(packages) => {
                 self.stage = Stage::Confirming(act.clone(), Some(Plan::of(&packages)));
             }
@@ -57,8 +58,15 @@ impl PackagesPanel {
 
     /// A key while the question waits for a yes. Anything but a yes is a no.
     pub(super) fn answer(&mut self, code: KeyCode) {
-        let Stage::Confirming(act, _) = std::mem::replace(&mut self.stage, Stage::Idle) else {
-            return;
+        let act = match std::mem::replace(&mut self.stage, Stage::Idle) {
+            Stage::Confirming(act, _) => act,
+            Stage::ByHand(command) => {
+                if matches!(code, KeyCode::Char('y' | 'Y')) {
+                    self.command = Some(command);
+                }
+                return;
+            }
+            _ => return,
         };
         if matches!(code, KeyCode::Char('y' | 'Y')) {
             self.make(act);

@@ -134,3 +134,9 @@ removed_many: "%{count} packages were removed."
 and_more: " and %{count} more"
 update_first: "There are updates pending and this system supports no partial upgrade: update in Updates first"
 repos_read_only: With pacman, repositories are only looked at; they are set in /etc/pacman.conf
+by_hand_title: Install from the terminal
+by_hand_question: "PackageKit cannot install optimized builds. Write this command in the terminal? You run it."
+by_hand_hint: "y: write it in the Terminal · any other key cancels"
+by_hand_unsafe: PackageKit cannot install this and its name cannot be written in a command; use pacman
+repos_only_hint: "Esc: close"
+help_repos_only: " j/k: move · r: reload · Esc: back to packages"

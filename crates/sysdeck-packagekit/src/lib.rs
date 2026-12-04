@@ -5,6 +5,7 @@
 //! its protocol: it makes a transaction, listens to its signals, reads what comes and bounds it.
 //! It holds no screen and no panel logic.
 
+mod byhand;
 mod client;
 mod collected;
 mod error;
@@ -13,6 +14,7 @@ mod plan;
 mod repo;
 mod transaction;
 
+pub use byhand::{UPGRADE_COMMAND, install_command, is_optimized};
 pub use client::{Change, LastOffline, Offline, PackageKit, Search};
 pub use collected::Collected;
 pub use error::Error;

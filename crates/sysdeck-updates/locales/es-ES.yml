@@ -78,3 +78,6 @@ header_whole: se actualiza todo junto
 whole_only: Este sistema no admite actualizaciones parciales, así que se actualiza todo junto
 whole_question: "¿Actualizar todo el sistema, %{count} paquetes?"
 offline_whole_question: "¿Descargar la actualización completa, %{count} paquetes, e instalarla en el próximo reinicio? Hasta entonces no cambia nada."
+by_hand_title: Actualizar desde la terminal
+by_hand_question: "PackageKit no puede instalar versiones optimizadas, ni ahora ni al reiniciar. ¿Escribir este comando en la terminal? Lo ejecutas tú."
+by_hand_hint: "y: escribirlo en la Terminal · cualquier otra tecla cancela"

@@ -97,6 +97,18 @@ pub trait PanelView {
         None
     }
 
+    /// A command the user asked to have written in a terminal, for them to run. Reading it
+    /// clears it. It is only written, never run.
+    fn take_command(&mut self) -> Option<String> {
+        None
+    }
+
+    /// Writes a command in a new terminal without running it, if this panel is a terminal and
+    /// can: `None` otherwise.
+    fn type_command(&mut self, _command: &str) -> Option<Vec<Job>> {
+        None
+    }
+
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 

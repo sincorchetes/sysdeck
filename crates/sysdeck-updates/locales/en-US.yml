@@ -78,3 +78,6 @@ header_whole: everything is updated together
 whole_only: This system supports no partial upgrade, so everything is updated together
 whole_question: "Update the whole system, %{count} packages?"
 offline_whole_question: "Download the whole upgrade, %{count} packages, and install it at the next restart? Nothing changes until then."
+by_hand_title: Update from the terminal
+by_hand_question: "PackageKit cannot install optimized builds, now or at a restart. Write this command in the terminal? You run it."
+by_hand_hint: "y: write it in the Terminal · any other key cancels"

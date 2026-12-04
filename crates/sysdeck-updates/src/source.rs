@@ -3,8 +3,8 @@
 
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Change, Collected, Daemon, Error, Exit, Offline, Options, Package, PackageId, PackageKit,
-    UpdateDetail,
+    Change, Collected, Daemon, Error, Exit, Info, Offline, Options, Package, PackageId, PackageKit,
+    UpdateDetail, is_optimized,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
@@ -83,7 +83,19 @@ impl Source for Live {
     }
 
     fn plan(&self, ids: Vec<PackageId>) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
-        Box::pin(async move { self.client().await?.plan(&Change::Update(ids)).await })
+        Box::pin(async move {
+            let client = self.client().await?;
+            // PackageKit cannot simulate what it cannot install: the ids are said back.
+            if ids.iter().any(is_optimized) && client.daemon().await?.whole_upgrades_only() {
+                let chosen = ids.into_iter().map(|id| Package {
+                    info: Info::Updating,
+                    id,
+                    summary: String::new(),
+                });
+                return Ok(chosen.collect());
+            }
+            client.plan(&Change::Update(ids)).await
+        })
     }
 
     fn apply(

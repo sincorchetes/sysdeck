@@ -1,11 +1,12 @@
 //! A system that takes only whole upgrades.
 
 use crossterm::event::KeyCode;
-use sysdeck_packagekit::Info;
+use sysdeck_packagekit::{Info, Package, PackageId};
+use sysdeck_panel::PanelView;
 
 use super::*;
 use crate::{
-    job::Request,
+    job::{Message, Request},
     testing::{press, ready, sent, three, update},
 };
 
@@ -36,4 +37,27 @@ fn nothing_is_marked() {
         press(&mut panel, KeyCode::Char(key));
         assert!(panel.marked.is_empty() && !panel.notice.as_ref().unwrap().1);
     }
+}
+
+#[test]
+fn an_upgrade_with_optimized_builds_is_a_command_for_the_user() {
+    let mut panel = arch();
+    let id = PackageId::parse("gimp;3;x86_64_v4;extra-v4").unwrap();
+    press(&mut panel, KeyCode::Char('d'));
+    let ids = match sent(&mut panel).as_slice() {
+        [Request::Plan(ids)] => ids.clone(),
+        other => panic!("a plan was expected: {other:?}"),
+    };
+    panel.apply(Box::new(Message::Plan {
+        ids,
+        result: Ok(vec![Package {
+            info: Info::Updating,
+            id,
+            summary: String::new(),
+        }]),
+    }));
+    assert_eq!(panel.stage, Stage::ByHand);
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(panel.take_command().as_deref(), Some("sudo pacman -Syu"));
+    assert!(sent(&mut panel).is_empty());
 }

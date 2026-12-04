@@ -2,6 +2,7 @@
 
 use ratatui::{Frame, layout::Rect, style::Style, text::Line};
 use rust_i18n::t;
+use sysdeck_packagekit::UPGRADE_COMMAND;
 use sysdeck_packagekit_view::{Question, draw_confirm};
 use sysdeck_panel::palette;
 
@@ -32,6 +33,18 @@ pub(super) fn draw_unschedule(frame: &mut Frame, area: Rect) {
         details: vec![],
         warning: None,
         hint: t!("unschedule_hint").into_owned(),
+    };
+    draw_confirm(frame, area, &question, None);
+}
+
+/// The question before writing the command of an upgrade PackageKit cannot make.
+pub(super) fn draw_by_hand(frame: &mut Frame, area: Rect) {
+    let question = Question {
+        title: t!("by_hand_title").into_owned(),
+        question: t!("by_hand_question").into_owned(),
+        details: vec![UPGRADE_COMMAND.to_owned()],
+        warning: None,
+        hint: t!("by_hand_hint").into_owned(),
     };
     draw_confirm(frame, area, &question, None);
 }
