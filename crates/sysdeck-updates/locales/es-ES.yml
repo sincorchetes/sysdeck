@@ -74,3 +74,7 @@ unschedule_question: "¿No instalar en el próximo reinicio? Lo descargado se co
 unschedule_hint: "y: cancelarlo · cualquier otra tecla lo mantiene"
 last_offline: "La última actualización al reiniciar instaló %{count} paquetes."
 last_offline_failed: "La última actualización al reiniciar falló: %{error}"
+header_whole: se actualiza todo junto
+whole_only: Este sistema no admite actualizaciones parciales, así que se actualiza todo junto
+whole_question: "¿Actualizar todo el sistema, %{count} paquetes?"
+offline_whole_question: "¿Descargar la actualización completa, %{count} paquetes, e instalarla en el próximo reinicio? Hasta entonces no cambia nada."

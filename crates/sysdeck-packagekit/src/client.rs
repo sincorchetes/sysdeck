@@ -23,8 +23,10 @@ const FILTER_INSTALLED: u64 = 1 << 2;
 const ONLY_TRUSTED: u64 = 1 << 1;
 const SIMULATE: u64 = 1 << 2;
 const ALLOW_DOWNGRADE: u64 = 1 << 6;
-/// Most packages in one request, and longest text searched.
+/// Most packages in one request, most in one update (pacman updates the whole system at once,
+/// and PackageKit takes a little over five thousand), and longest text searched.
 const MOST_IDS: usize = 500;
+const MOST_UPDATES: usize = 5_000;
 const MAX_SEARCH: usize = 100;
 
 /// What to change.
@@ -59,9 +61,9 @@ pub struct PackageKit {
     connection: Connection,
 }
 
-fn ids_of(ids: &[PackageId]) -> Result<Vec<&str>, Error> {
-    if ids.is_empty() || ids.len() > MOST_IDS {
-        return Err(Error::Invalid("between one and 500 packages"));
+fn ids_of(ids: &[PackageId], most: usize) -> Result<Vec<&str>, Error> {
+    if ids.is_empty() || ids.len() > most {
+        return Err(Error::Invalid("no package, or too many at once"));
     }
     Ok(ids.iter().map(PackageId::as_str).collect())
 }
@@ -136,7 +138,7 @@ impl PackageKit {
 
     /// What each update is about: the text, the restart it asks for, the CVEs and bugs it fixes.
     pub async fn update_details(&self, ids: &[PackageId]) -> Result<Vec<UpdateDetail>, Error> {
-        let ids = ids_of(ids)?;
+        let ids = ids_of(ids, MOST_IDS)?;
         Ok(self.read("GetUpdateDetail", &(ids,)).await?.updates)
     }
 
@@ -211,7 +213,11 @@ impl PackageKit {
         flags: u64,
         options: Options,
     ) -> Result<Collected, Error> {
-        let ids = ids_of(change.ids())?;
+        let most = match change {
+            Change::Update(_) => MOST_UPDATES,
+            _ => MOST_IDS,
+        };
+        let ids = ids_of(change.ids(), most)?;
         let limits = if flags & SIMULATE == 0 {
             Limits::CHANGE
         } else {

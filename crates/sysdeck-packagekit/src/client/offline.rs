@@ -4,7 +4,7 @@
 
 use zbus::{Proxy, proxy::MethodFlags};
 
-use super::{ONLY_TRUSTED, PackageKit, ids_of};
+use super::{MOST_UPDATES, ONLY_TRUSTED, PackageKit, ids_of};
 use crate::{
     collected::Collected,
     error::Error,
@@ -74,7 +74,7 @@ impl PackageKit {
 
     /// Fetches what these updates need, without installing anything.
     pub async fn download(&self, ids: &[PackageId], options: Options) -> Result<Collected, Error> {
-        let ids = ids_of(ids)?;
+        let ids = ids_of(ids, MOST_UPDATES)?;
         run(
             &self.connection,
             "UpdatePackages",

@@ -23,7 +23,8 @@ impl PackagesPanel {
     /// Has the package manager read its repositories again, and then the list. Nothing is
     /// asked first: it changes no package. A declarative system only reads the list.
     pub(super) fn refresh(&mut self) {
-        if self.state != State::Ready || self.declarative() {
+        // With pacman, lists read without updating would leave the next install partial.
+        if self.state != State::Ready || self.declarative() || self.whole() {
             self.send(Request::Daemon);
             self.show(self.query.clone());
         } else {

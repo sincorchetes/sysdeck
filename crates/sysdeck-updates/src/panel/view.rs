@@ -98,6 +98,7 @@ impl PanelView for UpdatesPanel {
             KeyCode::End | KeyCode::Char('G') => {
                 self.selected = self.visible().len().saturating_sub(1);
             }
+            KeyCode::Char(' ' | 'a') if self.whole() => self.refuse_marking(),
             KeyCode::Char(' ') => self.mark_current(),
             KeyCode::Char('a') => self.mark_all(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {

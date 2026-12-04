@@ -19,7 +19,7 @@ use sysdeck_packagekit::{
 use tokio::sync::OnceCell;
 use zbus::Connection;
 
-use crate::{act::Act, fetch};
+use crate::{act::Act, fetch, whole};
 
 /// Which packages the list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,7 +186,15 @@ impl Source for Live {
         Box::pin(async move {
             let client = self.client().await?;
             match act {
-                Act::Packages(change) => client.plan(&change).await,
+                Act::Packages(change) => {
+                    let daemon = client.daemon().await?;
+                    if daemon.whole_upgrades_only()
+                        && whole::update_first(&daemon, &change, &client.updates().await?)
+                    {
+                        return Err(Error::Failed(t!("update_first").into_owned()));
+                    }
+                    client.plan(&change).await
+                }
                 Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
                 Act::Enable { .. }
                 | Act::AddRepo { .. }
