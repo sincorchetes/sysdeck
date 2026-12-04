@@ -53,6 +53,7 @@ Description: terminal dashboard to manage a Linux machine, and its system servic
  before they do anything.
 EOF
 install -m0755 packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm "$root/DEBIAN/"
+install -m0644 packaging/deb/triggers "$root/DEBIAN/"
 
 mkdir -p "$out"
 dpkg-deb --root-owner-group --build "$root" "$out/sysdeck_$version-${release}_$arch.deb"

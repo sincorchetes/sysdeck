@@ -161,6 +161,7 @@ impl PanelView for PackagesPanel {
             Message::List { query, result } => self.take_list(&query, result),
             Message::About { id, result } => self.take_about(&id, result),
             Message::Repos(result) => self.take_repos(result),
+            Message::AptRepos(entries) => self.take_apt(entries),
             Message::Key(result) => self.take_key(result),
             Message::Section { id, result } => self.take_section(&id, result),
             Message::Plan { act, result } => self.take_plan(&act, result),

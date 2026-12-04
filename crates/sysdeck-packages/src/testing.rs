@@ -94,6 +94,11 @@ impl Source for Fake {
         Box::pin(async { Err("no key here".to_owned()) })
     }
 
+    fn apt(&self) -> BoxFuture<'_, Vec<sysdeck_core::repository::apt::Entry>> {
+        self.note("apt".into());
+        Box::pin(async { vec![] })
+    }
+
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
         self.note("repos".into());
         Box::pin(async { Ok(repositories()) })

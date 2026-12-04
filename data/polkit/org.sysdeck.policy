@@ -134,12 +134,12 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-gpu</annotate>
   </action>
 
-  <!-- Adding or removing a package repository. Whoever controls a repository can end up as
+  <!-- Adding, changing or removing a package repository. Whoever controls a repository can end up as
        root, so an administrator is asked every time (never kept). The owner is the service
        that does it. -->
   <action id="org.sysdeck.repositories.manage">
-    <description>Add or remove a package repository</description>
-    <message>Authentication is required to add or remove a package repository</message>
+    <description>Add, change or remove a package repository</description>
+    <message>Authentication is required to change the package repositories</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

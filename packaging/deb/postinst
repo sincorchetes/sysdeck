@@ -3,6 +3,11 @@
 # starts each one when the dashboard first calls it.
 set -e
 
+# A package may have put a source of apt in place of one the service could write to.
+if [ "$1" = triggered ]; then
+    systemd-tmpfiles --create sysdeck.conf || :
+fi
+
 if [ "$1" = configure ]; then
     systemd-sysusers sysdeck.conf
     systemd-tmpfiles --create sysdeck.conf || :

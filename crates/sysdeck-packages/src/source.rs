@@ -4,9 +4,11 @@
 use futures_util::future::BoxFuture;
 use rust_i18n::t;
 use sysdeck_core::{
-    daemon::{add_repository, edit_repository, remove_repository},
+    daemon::{
+        add_repository, delete_apt_source, edit_apt_source, edit_repository, remove_repository,
+    },
     repository::{
-        Family, Key,
+        Family, Key, apt,
         edit::{self, Changes, Section},
     },
 };
@@ -40,6 +42,8 @@ pub trait Source: Send + Sync + 'static {
     fn list(&self, query: Query) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     fn about(&self, id: PackageId) -> BoxFuture<'_, Result<About, Error>>;
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>>;
+    /// apt's repositories, as its files say them.
+    fn apt(&self) -> BoxFuture<'_, Vec<apt::Entry>>;
     /// The signing key at an address or in a file.
     fn key(&self, from: String) -> BoxFuture<'_, Result<Key, String>>;
     /// What the repository `id` says of what can be edited.
@@ -85,6 +89,8 @@ enum Ours {
     Add(sysdeck_core::daemon::NewRepository),
     Edit(String, Changes),
     Remove(String),
+    AptEdit(String, String, Changes),
+    AptDelete(String, String),
 }
 
 /// Asks `sysdeck-repod`. It is not a transaction of PackageKit, so there is nothing to follow:
@@ -103,6 +109,12 @@ async fn ours(what: Ours, interactive: bool) -> Result<Collected, Error> {
         Ours::Add(new) => add_repository(&connection, &new, interactive).await,
         Ours::Edit(id, changes) => edit_repository(&connection, &id, &changes, interactive).await,
         Ours::Remove(name) => remove_repository(&connection, &name, interactive).await,
+        Ours::AptEdit(file, was, changes) => {
+            edit_apt_source(&connection, &file, &was, &changes, interactive).await
+        }
+        Ours::AptDelete(file, was) => {
+            delete_apt_source(&connection, &file, &was, interactive).await
+        }
     }
     .map_err(said)?;
     Ok(Collected {
@@ -162,6 +174,14 @@ impl Source for Live {
         Box::pin(async move { self.client().await?.repos().await })
     }
 
+    fn apt(&self) -> BoxFuture<'_, Vec<apt::Entry>> {
+        Box::pin(async {
+            tokio::task::spawn_blocking(|| apt::scan(std::path::Path::new("/etc/apt")))
+                .await
+                .unwrap_or_default()
+        })
+    }
+
     fn plan(&self, act: Act) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
         Box::pin(async move {
             let client = self.client().await?;
@@ -171,7 +191,9 @@ impl Source for Live {
                 Act::Enable { .. }
                 | Act::AddRepo { .. }
                 | Act::Edit { .. }
-                | Act::RemoveAdded(_) => Ok(vec![]),
+                | Act::RemoveAdded(_)
+                | Act::AptEdit { .. }
+                | Act::AptDelete { .. } => Ok(vec![]),
             }
         })
     }
@@ -190,6 +212,12 @@ impl Source for Live {
                     ours(Ours::Edit(repo, changes), options.interactive).await
                 }
                 Act::RemoveAdded(name) => ours(Ours::Remove(name), options.interactive).await,
+                Act::AptEdit {
+                    file, was, changes, ..
+                } => ours(Ours::AptEdit(file, was, changes), options.interactive).await,
+                Act::AptDelete { file, was } => {
+                    ours(Ours::AptDelete(file, was), options.interactive).await
+                }
             }
         })
     }

@@ -75,10 +75,10 @@ impl PackagesPanel {
         // The package manager answers with the repositories of a moment ago right after a
         // change, so what went well is shown from what was done, and only a failure is read.
         if let Some(act) = made.as_ref().filter(|a| a.is_about_repos()) {
-            if good {
+            if good && !self.apt() {
                 self.show_made(act);
             } else {
-                self.send(Request::Repos);
+                self.read_repos();
             }
         } else if good {
             if let Some(Act::Packages(change)) = &made {

@@ -10,12 +10,14 @@ use std::{
 };
 
 use sysdeck_core::repository::{
-    Family, Key, Name, Repository,
+    Family, Key, Name, Repository, apt,
     edit::{self, Changes},
 };
 
 /// Where the copies of changed files are kept, from the root of the system.
 const BACKUPS: &str = "var/lib/sysdeck-repo";
+/// Where apt keeps its sources, from the root of the system.
+const APT: &str = "etc/apt";
 /// Most of `os-release` read.
 const MAX_OS_RELEASE: u64 = 8 * 1024;
 
@@ -80,9 +82,35 @@ impl Disk {
         let (path, old) =
             edit::find(&self.root.join(Family::Dnf.folders().0), id).ok_or_else(not_found)?;
         let new = edit::edit(&old, id, changes).ok_or_else(not_found)?;
-        self.back_up(&path, &old)?;
-        overwrite(&path, &new).inspect_err(|_| {
-            let _ = overwrite(&path, &old);
+        self.save(&path, &old, &new)
+    }
+
+    /// The apt file `file`, if the entry `was` is in it as it is said.
+    fn apt_file(&self, file: &str, was: &str) -> io::Result<(PathBuf, bool, String)> {
+        apt::find(&self.root.join(APT), file)
+            .filter(|(_, deb822, text)| apt::replace(text, *deb822, was, None).is_some())
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
+    }
+
+    pub fn has_apt(&self, file: &str, was: &str) -> bool {
+        self.apt_file(file, was).is_ok()
+    }
+
+    /// Puts `new` where the entry `was` of an apt file is, or takes it away. The file stays,
+    /// even with nothing left in it: the sticky bit keeps those the service did not make.
+    pub fn change_apt(&self, file: &str, was: &str, new: Option<&str>) -> io::Result<()> {
+        let _one = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
+        let (path, deb822, old) = self.apt_file(file, was)?;
+        let text = apt::replace(&old, deb822, was, new)
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+        self.save(&path, &old, &text)
+    }
+
+    /// Writes a file that is there after keeping a copy; if writing fails, that is put back.
+    fn save(&self, path: &Path, old: &str, new: &str) -> io::Result<()> {
+        self.back_up(path, old)?;
+        overwrite(path, new).inspect_err(|_| {
+            let _ = overwrite(path, old);
         })
     }
 
