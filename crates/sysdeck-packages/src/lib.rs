@@ -16,6 +16,7 @@ mod panel;
 mod source;
 #[cfg(test)]
 mod testing;
+mod whole;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

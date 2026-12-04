@@ -108,3 +108,20 @@ fn what_went_well_is_shown_at_once_without_asking_again() {
         .collect();
     assert_eq!(ids, ["updates"]);
 }
+
+#[test]
+fn with_pacman_lists_are_not_refreshed_and_repositories_only_looked_at() {
+    let mut panel = in_repos(FEDORA);
+    panel.daemon.as_mut().unwrap().backend = "alpm".into();
+    for key in [' ', 'x', 'n', 'e'] {
+        press(&mut panel, KeyCode::Char(key));
+        assert!(
+            panel.stage == Stage::Idle && panel.adding.is_none(),
+            "{key}"
+        );
+    }
+    assert!(sent(&mut panel).is_empty());
+    press(&mut panel, KeyCode::Esc);
+    press(&mut panel, KeyCode::Char('r'));
+    assert!(!sent(&mut panel).contains(&Request::Apply(Act::Refresh)));
+}

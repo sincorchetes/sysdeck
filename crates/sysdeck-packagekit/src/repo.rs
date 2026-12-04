@@ -37,6 +37,11 @@ impl Repo {
 }
 
 impl Daemon {
+    /// pacman (Arch and its derivatives) supports no partial upgrade: all of it, or none.
+    pub fn whole_upgrades_only(&self) -> bool {
+        self.backend == "alpm"
+    }
+
     pub fn lists_repos(&self) -> bool {
         self.roles & ROLE_REPO_LIST != 0
     }

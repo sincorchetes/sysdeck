@@ -74,3 +74,7 @@ unschedule_question: "Do not install at the next restart? What was downloaded is
 unschedule_hint: "y: cancel it · any other key keeps it"
 last_offline: "The last update at restart installed %{count} packages."
 last_offline_failed: "The last update at restart failed: %{error}"
+header_whole: everything is updated together
+whole_only: This system supports no partial upgrade, so everything is updated together
+whole_question: "Update the whole system, %{count} packages?"
+offline_whole_question: "Download the whole upgrade, %{count} packages, and install it at the next restart? Nothing changes until then."
