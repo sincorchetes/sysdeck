@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -110,6 +110,10 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-11
+- Space switches an apt repository on or off.
+- The package lists are refreshed with r, and after changing the repositories.
+
 * Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-10
 - Packages can be narrowed to one repository.
 - With apt, repositories are listed, edited and deleted.

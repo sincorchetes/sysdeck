@@ -16,6 +16,8 @@ pub struct Repos {
     pub(crate) list: Option<Result<Vec<Repo>, String>>,
     /// With apt, the entry behind each line of the list.
     pub(crate) apt: Vec<apt::Entry>,
+    /// Whether something changed, so the package lists are behind the repositories.
+    pub(crate) changed: bool,
     pub(crate) selected: usize,
     pub(crate) scroll: Scroll,
 }
@@ -57,7 +59,7 @@ impl PackagesPanel {
         };
         let page = isize::try_from(PAGE).unwrap_or(10);
         match code {
-            KeyCode::Esc | KeyCode::Left | KeyCode::Char('q' | 'h') => self.repos = None,
+            KeyCode::Esc | KeyCode::Left | KeyCode::Char('q' | 'h') => self.close_repos(),
             KeyCode::Down | KeyCode::Char('j') => repos.step(1),
             KeyCode::Up | KeyCode::Char('k') => repos.step(-1),
             KeyCode::PageDown => repos.step(page),
@@ -65,7 +67,7 @@ impl PackagesPanel {
             KeyCode::Char('r') => {
                 self.read_repos();
             }
-            KeyCode::Char(' ') | KeyCode::Enter if self.apt() => self.refuse_apt_toggle(),
+            KeyCode::Char(' ') | KeyCode::Enter if self.apt() => self.ask_to_toggle_apt(),
             KeyCode::Char('x') if self.apt() => self.ask_to_delete_apt(),
             KeyCode::Char('e') if self.apt() => self.open_edit_apt(),
             KeyCode::Char(' ') | KeyCode::Enter => self.ask_to_toggle(),
@@ -112,6 +114,14 @@ impl PackagesPanel {
         self.start(Act::RemoveRepo(repo.id));
     }
 
+    /// Leaving them after a change has the lists of packages read, so what a repository offers
+    /// can be found.
+    fn close_repos(&mut self) {
+        if self.repos.take().is_some_and(|repos| repos.changed) {
+            self.refresh();
+        }
+    }
+
     /// Changes the list as a change that went well did. `r` reads it again.
     pub(super) fn show_made(&mut self, act: &Act) {
         let Some(Repos {
@@ -150,7 +160,11 @@ impl PackagesPanel {
                 }
             }
             // apt's files say what is now there: they are read again.
-            Act::Packages(_) | Act::AptEdit { .. } | Act::AptDelete { .. } => {}
+            Act::Packages(_)
+            | Act::Refresh
+            | Act::AptEdit { .. }
+            | Act::AptDelete { .. }
+            | Act::AptToggle { .. } => {}
         }
         *selected = (*selected).min(list.len().saturating_sub(1));
     }

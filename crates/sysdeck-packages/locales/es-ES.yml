@@ -6,14 +6,14 @@ origin_title: Repositorio
 origin_all: Todos los repositorios
 origin_unknown: (sin indicar)
 origin_hint: "Enter: elegir · Esc: cancelar"
-help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · o: repositorio · a: instalados · R: repositorios · Enter: abrir · h: volver"
+help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · o: repositorio · r: refrescar · a: instalados · R: repositorios · Enter: abrir · h: volver"
 keys_list: Paquetes
 keys_package: Un paquete abierto
 key_move: Moverse por los paquetes
 key_search: Buscar paquetes por nombre
 key_installed: Mostrar lo instalado
 key_open: Abrir el paquete (sus versiones y descripción)
-key_reload: Leer la lista de nuevo
+key_reload: Refrescar las listas de paquetes y volver a leer esta
 key_version: Elegir una versión
 key_text: Desplazar la descripción
 key_install: "Instalar la versión elegida, en lugar de la instalada si la hay"
@@ -95,7 +95,10 @@ add_question: "¿Añadir el repositorio %{name}? Lo que venga de él se puede in
 add_fingerprint: "Clave: %{fingerprint}"
 add_compare: Compárala con la que publique su proveedor.
 adding: "Añadiendo %{name}"
-added_done: "Se ha añadido %{name}. Refresca las listas en Actualizaciones (r) para ver sus paquetes."
+added_done: "Se ha añadido %{name}. Sus paquetes se buscan al salir de los repositorios."
+refresh_title: Refrescar
+refreshing_lists: Refrescando las listas de paquetes
+refreshed_lists: Se han refrescado las listas de paquetes.
 no_service: "sysdeck-repod no está instalado en esta máquina"
 header_repos: "Repositorios: %{count}"
 help_repos: " j/k: mover · Espacio: activar o desactivar · n: añadir · e: editar · x: quitar · r: releer · Esc: volver a los paquetes"
@@ -105,8 +108,6 @@ edit_hint: "Enter: revisar · Esc: cancelar"
 edit_question: "¿Cambiar el repositorio %{name}?"
 edit_nothing: No se ha cambiado nada
 edit_unsupported: Solo se editan repositorios con dnf y apt
-apt_toggle_unsupported: "Con apt, usa e y pon Enabled (solo lo tienen los ficheros .sources)"
-apt_repos_hint: "n: añadir · e: editar · x: borrar · Esc: cerrar"
 apt_delete_question: "¿Borrar este repositorio de %{name}? Sin él la máquina puede dejar de recibir actualizaciones."
 bad_field: Este campo no se puede cambiar aquí
 edit_not_found: "Este repositorio no está en un único fichero de /etc/yum.repos.d"

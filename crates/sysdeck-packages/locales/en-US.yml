@@ -6,14 +6,14 @@ origin_title: Repository
 origin_all: All repositories
 origin_unknown: (not said)
 origin_hint: "Enter: choose · Esc: cancel"
-help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · o: repository · a: installed · R: repositories · Enter: open · h: back"
+help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · o: repository · r: refresh · a: installed · R: repositories · Enter: open · h: back"
 keys_list: Packages
 keys_package: An open package
 key_move: Move through the packages
 key_search: Search packages by name
 key_installed: Show what is installed
 key_open: Open the package (its versions and description)
-key_reload: Read the list again
+key_reload: Refresh the package lists, and read this one again
 key_version: Choose a version
 key_text: Scroll the description
 key_install: "Install the chosen version, in place of the installed one if there is one"
@@ -95,7 +95,10 @@ add_question: "Add the repository %{name}? What comes from it can be installed a
 add_fingerprint: "Key: %{fingerprint}"
 add_compare: Compare it with the one its vendor publishes.
 adding: "Adding %{name}"
-added_done: "%{name} was added. Refresh the lists in Updates (r) to see its packages."
+added_done: "%{name} was added. Its packages are looked for when you leave the repositories."
+refresh_title: Refresh
+refreshing_lists: Refreshing the package lists
+refreshed_lists: The package lists were refreshed.
 no_service: "sysdeck-repod is not installed on this machine"
 header_repos: "Repositories: %{count}"
 help_repos: " j/k: move · Space: enable or disable · n: add · e: edit · x: remove · r: reload · Esc: back to packages"
@@ -105,8 +108,6 @@ edit_hint: "Enter: review · Esc: cancel"
 edit_question: "Change the repository %{name}?"
 edit_nothing: Nothing was changed
 edit_unsupported: Repositories are edited only with dnf and apt
-apt_toggle_unsupported: "With apt, use e and set Enabled (only .sources files have it)"
-apt_repos_hint: "n: add · e: edit · x: delete · Esc: close"
 apt_delete_question: "Delete this repository of %{name}? Without it the machine may stop getting updates."
 bad_field: This field cannot be changed here
 edit_not_found: "This repository is not in exactly one file of /etc/yum.repos.d"

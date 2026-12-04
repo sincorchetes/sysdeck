@@ -6,7 +6,7 @@ use rust_i18n::t;
 use sysdeck_packagekit::{Error, Finished, Package, Plan};
 use sysdeck_packagekit_view::{Activity, Asked, why_not};
 
-use super::{PackagesPanel, Stage};
+use super::{PackagesPanel, Stage, State};
 use crate::{act::Act, job::Request};
 
 impl PackagesPanel {
@@ -17,6 +17,25 @@ impl PackagesPanel {
             self.stage = Stage::Confirming(act, None);
         } else if self.send(Request::Plan(act.clone())) {
             self.stage = Stage::Planning(act);
+        }
+    }
+
+    /// Has the package manager read its repositories again, and then the list. Nothing is
+    /// asked first: it changes no package. A declarative system only reads the list.
+    pub(super) fn refresh(&mut self) {
+        if self.state != State::Ready || self.declarative() {
+            self.send(Request::Daemon);
+            self.show(self.query.clone());
+        } else {
+            self.make(Act::Refresh);
+        }
+    }
+
+    fn make(&mut self, act: Act) {
+        if self.send(Request::Apply(act.clone())) {
+            self.stage = Stage::Working;
+            self.activity = Some(Activity::new(act.doing()));
+            self.made = Some(act);
         }
     }
 
@@ -40,10 +59,8 @@ impl PackagesPanel {
         let Stage::Confirming(act, _) = std::mem::replace(&mut self.stage, Stage::Idle) else {
             return;
         };
-        if matches!(code, KeyCode::Char('y' | 'Y')) && self.send(Request::Apply(act.clone())) {
-            self.stage = Stage::Working;
-            self.activity = Some(Activity::new(act.doing()));
-            self.made = Some(act);
+        if matches!(code, KeyCode::Char('y' | 'Y')) {
+            self.make(act);
         }
     }
 
@@ -75,6 +92,9 @@ impl PackagesPanel {
         // The package manager answers with the repositories of a moment ago right after a
         // change, so what went well is shown from what was done, and only a failure is read.
         if let Some(act) = made.as_ref().filter(|a| a.is_about_repos()) {
+            if let Some(repos) = &mut self.repos {
+                repos.changed |= good;
+            }
             if good && !self.apt() {
                 self.show_made(act);
             } else {

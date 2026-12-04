@@ -32,6 +32,8 @@ pub fn value<'a>(section: &'a Section, key: &str) -> Option<&'a str> {
 
 /// A `deb` or `deb-src` line in its parts. The comment keeps the blanks before it.
 pub(super) struct Line<'a> {
+    /// Whether the whole line is commented out, which is how a line is switched off.
+    pub(super) off: bool,
     pub(super) kind: &'a str,
     pub(super) options: &'a str,
     pub(super) uri: &'a str,
@@ -41,14 +43,18 @@ pub(super) struct Line<'a> {
 }
 
 pub(super) fn parse_line(line: &str) -> Option<Line<'_>> {
-    let line = line.trim_end_matches(['\n', '\r']);
+    let mut line = line.trim_end_matches(['\n', '\r']).trim_start();
+    let off = line.starts_with('#');
+    if off {
+        line = line.trim_start_matches(['#', ' ', '\t']);
+    }
     let cut = line
         .match_indices('#')
         .map(|(at, _)| at)
         .find(|at| line[..*at].ends_with([' ', '\t']))
         .map_or(line.len(), |at| line[..at].trim_end().len());
     let (said, comment) = line.split_at(cut);
-    let (kind, mut rest) = said.trim_start().split_once([' ', '\t'])?;
+    let (kind, mut rest) = said.split_once([' ', '\t'])?;
     if kind != "deb" && kind != "deb-src" {
         return None;
     }
@@ -59,11 +65,17 @@ pub(super) fn parse_line(line: &str) -> Option<Line<'_>> {
         (options, rest) = rest.split_at(end);
     }
     let mut words = rest.split_whitespace();
+    let (uri, suite) = (words.next()?, words.next()?);
+    // A comment that only talks about "deb lines" has no address.
+    if off && !uri.contains(':') {
+        return None;
+    }
     Some(Line {
+        off,
         kind,
         options,
-        uri: words.next()?,
-        suite: words.next()?,
+        uri,
+        suite,
         components: words.collect(),
         comment,
     })
@@ -81,6 +93,9 @@ fn lines_of(text: &str) -> Vec<Block> {
             entries.push(("URIs".to_owned(), parsed.uri.to_owned()));
             entries.push(("Suites".to_owned(), parsed.suite.to_owned()));
             entries.push(("Components".to_owned(), parsed.components.join(" ")));
+            if parsed.off {
+                entries.push(("Enabled".to_owned(), "no".to_owned()));
+            }
             blocks.push(Block {
                 start,
                 text: line.to_owned(),

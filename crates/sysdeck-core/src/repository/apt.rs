@@ -95,13 +95,19 @@ fn rewrite_line(text: &str, changes: &Changes) -> Option<String> {
     // A line has one of each, and nowhere to say the rest.
     let fits = changes.0.iter().all(|(key, value)| {
         let one = ["Types", "URIs", "Suites"].contains(&key.as_str());
-        (one && value.split_whitespace().count() == 1) || key == "Components"
+        (one && value.split_whitespace().count() == 1) || key == "Components" || key == "Enabled"
     });
     if !fits {
         return None;
     }
+    let off = match new_value(changes, "Enabled") {
+        Some("yes") => false,
+        Some("no") => true,
+        _ => old.off,
+    };
     let components = old.components.join(" ");
     let parts = [
+        if off { "#" } else { "" },
         new_value(changes, "Types").unwrap_or(old.kind),
         old.options,
         new_value(changes, "URIs").unwrap_or(old.uri),
