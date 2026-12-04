@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use sysdeck_core::repository::{Key, apt::Entry, edit::Section};
-use sysdeck_packagekit::{Daemon, Error, Event, Finished, Package, PackageId, Repo};
+use sysdeck_packagekit::{Daemon, Details, Error, Event, Finished, Package, PackageId, Repo};
 use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
@@ -24,6 +24,8 @@ pub enum Request {
     About(PackageId),
     Repos,
     AptRepos,
+    /// What a package file says it is.
+    File(String),
     Key(String),
     Section(String),
     Plan(Act),
@@ -50,6 +52,10 @@ pub enum Message {
     },
     Repos(Result<Vec<Repo>, Error>),
     AptRepos(Vec<Entry>),
+    File {
+        path: String,
+        result: Result<(Option<PackageId>, Details), Error>,
+    },
     Key(Result<Key, String>),
     Section {
         id: String,
@@ -78,6 +84,10 @@ pub async fn run(source: Arc<dyn Source>, mut requests: mpsc::Receiver<Request>,
             },
             Request::Repos => Message::Repos(source.repos().await),
             Request::AptRepos => Message::AptRepos(source.apt().await),
+            Request::File(path) => Message::File {
+                result: source.file(path.clone()).await,
+                path,
+            },
             Request::Key(from) => Message::Key(source.key(from).await),
             Request::Section(id) => Message::Section {
                 result: source.section(id.clone()).await,

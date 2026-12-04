@@ -12,6 +12,7 @@ use sysdeck_packagekit::{EDIT_REPOS_COMMAND, Package};
 use sysdeck_packagekit_view::{Question, draw_confirm};
 use sysdeck_panel::palette;
 
+mod file;
 mod open;
 mod origins;
 mod repos;
@@ -60,6 +61,7 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     if let Some(add) = &panel.adding {
         add.form.draw(frame, area);
     }
+    file::draw(panel, frame, area);
     if let Stage::ByHand(command) = &panel.stage {
         let (title, said) = if command == EDIT_REPOS_COMMAND {
             (t!("by_hand_repos_title"), t!("by_hand_repos_question"))
@@ -159,6 +161,9 @@ fn header(panel: &PackagesPanel) -> Line<'static> {
 fn footer(panel: &PackagesPanel) -> Line<'static> {
     if matches!(panel.stage, Stage::Fetching(_)) {
         return muted(&t!("fetching"));
+    }
+    if matches!(panel.stage, Stage::ReadingFile(_)) {
+        return muted(&t!("loading_about"));
     }
     if matches!(panel.stage, Stage::Planning(_)) {
         return muted(&t!("planning"));

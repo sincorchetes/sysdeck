@@ -6,7 +6,7 @@ origin_title: Repository
 origin_all: All repositories
 origin_unknown: (not said)
 origin_hint: "Enter: choose · Esc: cancel"
-help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · o: repository · r: refresh · a: installed · R: repositories · Enter: open · h: back"
+help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · o: repository · f: file · r: refresh · a: installed · R: repositories · Enter: open · h: back"
 keys_list: Packages
 keys_package: An open package
 key_move: Move through the packages
@@ -142,3 +142,17 @@ help_repos_only: " j/k: move · e: edit in the Terminal · r: reload · Esc: bac
 repos_read_only: With pacman, repositories are set in /etc/pacman.conf (e opens it in the Terminal)
 by_hand_repos_title: Edit the repositories
 by_hand_repos_question: "Write the command that opens pacman's configuration in the terminal? You run it and edit the file."
+key_file: Install a package file
+file_title: Install a file
+file_ask: Full path of the package file (~/ is your folder)
+file_hint: "Enter: look at it · Esc: cancel"
+file_bad_path: "A full path, or one starting with ~/"
+file_bad_kind: Not a package of this system
+file_missing: There is no such file
+file_unsafe: Others could change that file; it must be yours and not writable by everyone
+file_question: "Install %{name} %{version} from this file?"
+untrusted_title: Nothing signs this package
+untrusted_question: "Install %{name} anyway?"
+untrusted_warning: "Nothing says who made it, and its scripts run as root: installing it gives them control of this machine."
+untrusted_word: "yes"
+untrusted_hint: "Type %{word} and press Enter · Esc: cancel"

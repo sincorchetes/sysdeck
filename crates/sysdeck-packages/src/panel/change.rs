@@ -3,7 +3,7 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Error, Finished, Package, Plan};
+use sysdeck_packagekit::{Error, Exit, Finished, Package, Plan};
 use sysdeck_packagekit_view::{Activity, Asked, why_not};
 
 use super::{PackagesPanel, Stage, State};
@@ -32,7 +32,7 @@ impl PackagesPanel {
         }
     }
 
-    fn make(&mut self, act: Act) {
+    pub(super) fn make(&mut self, act: Act) {
         if self.send(Request::Apply(act.clone())) {
             self.stage = Stage::Working;
             self.activity = Some(Activity::new(act.doing()));
@@ -90,6 +90,13 @@ impl PackagesPanel {
     pub(super) fn take_done(&mut self, result: &Result<Finished, Error>) {
         self.stage = Stage::Idle;
         let made = self.made.take();
+        let unsigned = matches!(result, Ok(f) if f.exit == Exit::NeedUntrusted);
+        if let Some(Act::File(file)) = &made
+            && file.trusted
+            && unsigned
+        {
+            return self.ask_untrusted(file.clone());
+        }
         let (text, good) = match why_not(result) {
             Some(text) => (text, false),
             None => (made.as_ref().map(Act::done).unwrap_or_default(), true),

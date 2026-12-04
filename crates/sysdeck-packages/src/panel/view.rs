@@ -51,6 +51,7 @@ impl PanelView for PackagesPanel {
                     Shortcut::new("m", t!("key_only_marked")),
                     Shortcut::new("u", t!("key_clear_marks")),
                     Shortcut::new("o", t!("key_origin")),
+                    Shortcut::new("f", t!("key_file")),
                     Shortcut::new("r", t!("key_reload")),
                     Shortcut::new("R", t!("key_repos")),
                 ],
@@ -94,6 +95,8 @@ impl PanelView for PackagesPanel {
     /// part of it.
     fn captures_text(&self) -> bool {
         self.typing.is_some()
+            || self.file_box.is_some()
+            || matches!(self.stage, Stage::Untrusted(..))
             || self.picker.is_some()
             || self.adding.is_some()
             || self.editing.is_some()
@@ -106,13 +109,17 @@ impl PanelView for PackagesPanel {
         if focus != Focus::Work {
             return vec![];
         }
-        if matches!(self.stage, Stage::Confirming(..) | Stage::ByHand(_)) {
+        if matches!(self.stage, Stage::Untrusted(..)) {
+            self.type_in_untrusted(code);
+        } else if matches!(self.stage, Stage::Confirming(..) | Stage::ByHand(_)) {
             self.answer(code);
         } else if self.activity.is_some() {
             self.type_in_activity(code);
         } else if self.stage == Stage::Idle {
             self.notice = None;
-            if self.picker.is_some() {
+            if self.file_box.is_some() {
+                self.type_in_file_box(code);
+            } else if self.picker.is_some() {
                 self.type_in_picker(code);
             } else if self.typing.is_some() {
                 self.type_in_search(code);
@@ -168,6 +175,7 @@ impl PanelView for PackagesPanel {
             Message::About { id, result } => self.take_about(&id, result),
             Message::Repos(result) => self.take_repos(result),
             Message::AptRepos(entries) => self.take_apt(entries),
+            Message::File { path, result } => self.take_file(path, result),
             Message::Key(result) => self.take_key(result),
             Message::Section { id, result } => self.take_section(&id, result),
             Message::Plan { act, result } => self.take_plan(&act, result),

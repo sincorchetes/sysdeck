@@ -50,6 +50,15 @@ pub fn install_command(ids: &[PackageId]) -> Option<String> {
         .map(|n| format!("sudo pacman -S {}", n.join(" ")))
 }
 
+/// The command that installs a package file. `None` if its path has anything a shell would read.
+pub fn file_command(path: &str) -> Option<String> {
+    let plain = path.starts_with('/')
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "/@._+-".contains(c));
+    plain.then(|| format!("sudo pacman -U {path}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
