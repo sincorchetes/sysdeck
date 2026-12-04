@@ -80,6 +80,20 @@ fn a_list_of_packages_is_taken_in_order() {
 }
 
 #[test]
+fn a_package_sent_more_than_once_is_kept_once_in_its_place() {
+    let (mut got, mut progress) = (Collected::new(), waiting());
+    let kernel = "kernel;1;x86_64;installed";
+    for id in [POWERTOP, kernel, POWERTOP, POWERTOP] {
+        hear(&mut got, &mut progress, "Package", &(2u32, id, "s"));
+    }
+    // The same package being something else is another line.
+    hear(&mut got, &mut progress, "Package", &(1u32, kernel, "s"));
+    hear(&mut got, &mut progress, "Finished", &(1u32, 0u32));
+    let names: Vec<&str> = got.packages.iter().map(|p| p.id.name()).collect();
+    assert_eq!(names, ["powertop", "kernel", "kernel"]);
+}
+
+#[test]
 fn no_more_packages_are_kept_than_the_bound() {
     let mut got = Collected::new();
     for n in 0..MAX_PACKAGES + 10 {

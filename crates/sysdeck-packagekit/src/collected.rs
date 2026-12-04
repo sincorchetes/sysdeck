@@ -1,6 +1,8 @@
 //! What a transaction heard: its signals, turned into what the panels can use. Everything that
 //! comes in is untrusted, so it is cleaned, cut and counted before it is kept.
 
+use std::collections::HashSet;
+
 use zbus::OwnedVariant;
 
 use crate::{
@@ -119,6 +121,14 @@ impl Collected {
         }
     }
 
+    /// Keeps each package once. The apt backend sends a line for every version a repository
+    /// holds, all of them named as the same one.
+    fn drop_repeated_packages(&mut self) {
+        let mut seen = HashSet::new();
+        self.packages
+            .retain(|p| seen.insert((p.info, p.id.clone())));
+    }
+
     /// Takes in one signal of the transaction. Returns whether it was the last.
     pub(crate) fn take(
         &mut self,
@@ -178,6 +188,7 @@ impl Collected {
                 if let Ok((exit, _)) = body.deserialize::<(u32, u32)>() {
                     self.exit = Exit::of(exit);
                 }
+                self.drop_repeated_packages();
                 return true;
             }
             "Destroy" => return true,

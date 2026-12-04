@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -110,6 +110,9 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-9
+- A package that the backend sends more than once is listed once.
+
 * Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-8
 - Updates are listed at once; what each is about is read when it is opened.
 
