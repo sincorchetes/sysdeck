@@ -109,6 +109,18 @@ pub trait PanelView {
         None
     }
 
+    /// A package file the user asked to install, which the shell takes to the panel that
+    /// installs packages. Reading it clears it.
+    fn take_package_file(&mut self) -> Option<String> {
+        None
+    }
+
+    /// Starts installing a package file, asking before anything is changed, if this panel
+    /// installs packages: `None` otherwise.
+    fn open_package_file(&mut self, _path: &str) -> Option<Vec<Job>> {
+        None
+    }
+
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 

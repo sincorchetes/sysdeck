@@ -138,6 +138,12 @@ impl PanelView for PackagesPanel {
         vec![]
     }
 
+    fn open_package_file(&mut self, path: &str) -> Option<Vec<Job>> {
+        self.pending_file = Some(path.to_owned());
+        self.install_pending();
+        Some(vec![])
+    }
+
     fn take_command(&mut self) -> Option<String> {
         self.command.take()
     }
@@ -169,7 +175,10 @@ impl PanelView for PackagesPanel {
             return;
         };
         match *message {
-            Message::Daemon(Ok(daemon)) => self.daemon = Some(daemon),
+            Message::Daemon(Ok(daemon)) => {
+                self.daemon = Some(daemon);
+                self.install_pending();
+            }
             Message::Daemon(Err(error)) => self.fail(&error),
             Message::List { query, result } => self.take_list(&query, result),
             Message::About { id, result } => self.take_about(&id, result),

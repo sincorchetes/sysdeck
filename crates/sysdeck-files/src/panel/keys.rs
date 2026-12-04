@@ -50,6 +50,7 @@ pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("T", t!("key_trash_open")),
                 Shortcut::new("U", t!("key_restore")),
                 Shortcut::new("E", t!("key_empty")),
+                Shortcut::new("i", t!("key_install")),
             ],
         ),
     ]
@@ -92,6 +93,7 @@ impl FilesPanel {
             KeyCode::Char('*') => self.mark_all(),
             KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('T') => self.open_trash(),
+            KeyCode::Char('i') => self.ask_install(),
             KeyCode::Char('S') => self.ask_send(),
             KeyCode::Char('U') => self.restore(),
             KeyCode::Char('E') => self.ask_empty(),

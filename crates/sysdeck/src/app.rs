@@ -222,7 +222,7 @@ impl App {
     /// a plain key, since only the panels that capture text care about modifiers.
     pub fn handle_key_event(&mut self, key: KeyEvent) -> Vec<Job> {
         let mut jobs = self.route_key_event(key);
-        jobs.extend(self.hand_over_command());
+        jobs.extend(self.hand_over());
         jobs
     }
 

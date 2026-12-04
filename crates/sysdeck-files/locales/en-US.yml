@@ -138,3 +138,5 @@ mail_body: Message
 mail_bad_address: "These are not addresses: write them like name@example.com, separated by commas"
 mail_opening: Opening the mail client...
 mail_opened: The mail client was opened with the files attached; nothing is sent until you send it
+key_install: Install the package file under the cursor (in Packages)
+not_a_package: That is not a package file

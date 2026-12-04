@@ -16,11 +16,11 @@ use crate::{
     send::{Bus, Courier},
 };
 
+mod install;
 mod keys;
 mod mouse;
 mod nav;
 pub(crate) mod send;
-
 mod trash;
 mod view;
 mod work;
@@ -77,6 +77,8 @@ pub struct FilesPanel {
     pub(crate) last_click: Option<(String, Instant)>,
     /// Marks, what was copied or cut, and what is being done to files.
     pub(crate) work: Work,
+    /// A package file to be installed, until the shell takes it.
+    package: Option<String>,
     /// The dialog for sending files, while it is open.
     pub(crate) send: Option<Dialog>,
     courier: Arc<dyn Courier>,
@@ -136,6 +138,7 @@ impl FilesPanel {
             areas: Areas::default(),
             last_click: None,
             work: Work::default(),
+            package: None,
             send: None,
             courier: Arc::new(Bus::new()),
         }
@@ -225,6 +228,10 @@ impl PanelView for FilesPanel {
         vec![]
     }
 
+    fn take_package_file(&mut self) -> Option<String> {
+        self.package.take()
+    }
+
     fn wants_mouse(&self) -> bool {
         true
     }
@@ -273,6 +280,8 @@ pub(crate) fn typed(outcome: LineOutcome) -> Option<String> {
 
 #[cfg(test)]
 mod edge_tests;
+#[cfg(test)]
+mod install_tests;
 #[cfg(test)]
 mod mail_tests;
 #[cfg(test)]

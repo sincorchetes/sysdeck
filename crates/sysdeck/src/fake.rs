@@ -28,6 +28,10 @@ pub struct Log {
     /// Whether the panel is a terminal, and what was written in it.
     pub terminal: bool,
     pub typed: Vec<String>,
+    /// A package file handed over once, whether this panel installs them, and those it got.
+    pub package: Option<String>,
+    pub installer: bool,
+    pub opened_files: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
 }
@@ -112,6 +116,18 @@ impl PanelView for Fake {
 
     fn take_clipboard(&mut self) -> Option<String> {
         self.log.borrow_mut().clipboard.take()
+    }
+
+    fn take_package_file(&mut self) -> Option<String> {
+        self.log.borrow_mut().package.take()
+    }
+
+    fn open_package_file(&mut self, path: &str) -> Option<Vec<Job>> {
+        let mut log = self.log.borrow_mut();
+        log.installer.then(|| {
+            log.opened_files.push(path.to_owned());
+            vec![]
+        })
     }
 
     fn take_command(&mut self) -> Option<String> {

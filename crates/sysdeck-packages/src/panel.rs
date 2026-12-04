@@ -91,6 +91,8 @@ pub struct PackagesPanel {
     pub(crate) scroll: Scroll,
     /// The search being typed.
     pub(crate) typing: Option<String>,
+    /// A file handed over before PackageKit said what it is.
+    pending_file: Option<String>,
     /// The path of a package file to install.
     pub(crate) file_box: Option<FileBox>,
     pub(crate) open: Option<Open>,
@@ -139,6 +141,7 @@ impl PackagesPanel {
             selected: 0,
             scroll: Scroll::default(),
             typing: None,
+            pending_file: None,
             file_box: None,
             open: None,
             repos: None,
