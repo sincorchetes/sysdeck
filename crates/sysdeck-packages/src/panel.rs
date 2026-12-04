@@ -22,12 +22,14 @@ mod change;
 mod edit;
 mod marks;
 mod open;
+mod origins;
 mod repos;
 mod view;
 
 pub use add::AddRepo;
 pub use edit::EditRepo;
 pub use open::Open;
+pub use origins::Picker;
 pub use repos::Repos;
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
@@ -70,6 +72,11 @@ pub struct PackagesPanel {
     pub(crate) marked: Vec<Package>,
     /// Only the marked ones are listed.
     pub(crate) only_marked: bool,
+    /// The repository the list is narrowed to, and what of the list is its own.
+    pub(crate) origin: Option<String>,
+    shown: Vec<Package>,
+    /// The box where that repository is chosen.
+    pub(crate) picker: Option<Picker>,
     pub(crate) selected: usize,
     pub(crate) scroll: Scroll,
     /// The search being typed.
@@ -112,6 +119,9 @@ impl PackagesPanel {
             packages: vec![],
             marked: vec![],
             only_marked: false,
+            origin: None,
+            shown: vec![],
+            picker: None,
             selected: 0,
             scroll: Scroll::default(),
             typing: None,
@@ -143,8 +153,13 @@ impl PackagesPanel {
     /// Reads the list of `query`, from the top.
     fn show(&mut self, query: Query) {
         if self.send(Request::List(query.clone())) {
+            // The same list read again stays narrowed; another one starts whole.
+            if query != self.query {
+                self.origin = None;
+            }
             self.query = query;
             self.packages.clear();
+            self.shown.clear();
             self.only_marked = false;
             self.selected = 0;
             self.state = State::Loading;
@@ -174,6 +189,7 @@ impl PackagesPanel {
             KeyCode::Char('i') => self.ask_for_chosen(false),
             KeyCode::Char('x') => self.ask_for_chosen(true),
             KeyCode::Char('m') => self.toggle_only_marked(),
+            KeyCode::Char('o') => self.open_picker(),
             KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('r') => {
                 self.send(Request::Daemon);
@@ -221,7 +237,9 @@ impl PackagesPanel {
                 });
                 self.packages = packages;
                 self.state = State::Ready;
-                self.selected = self.selected.min(self.packages.len().saturating_sub(1));
+                let chosen = self.origin.take();
+                self.filter_by(chosen);
+                self.step(0);
             }
             Err(error) => self.fail(&error),
         }

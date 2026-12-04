@@ -48,6 +48,7 @@ impl PanelView for PackagesPanel {
                     Shortcut::new("i / x", t!("key_change_marked")),
                     Shortcut::new("m", t!("key_only_marked")),
                     Shortcut::new("u", t!("key_clear_marks")),
+                    Shortcut::new("o", t!("key_origin")),
                     Shortcut::new("r", t!("key_reload")),
                     Shortcut::new("R", t!("key_repos")),
                 ],
@@ -91,6 +92,7 @@ impl PanelView for PackagesPanel {
     /// part of it.
     fn captures_text(&self) -> bool {
         self.typing.is_some()
+            || self.picker.is_some()
             || self.adding.is_some()
             || self.editing.is_some()
             || ((self.open.is_some() || self.repos.is_some()) && self.activity.is_none())
@@ -108,7 +110,9 @@ impl PanelView for PackagesPanel {
             self.type_in_activity(code);
         } else if self.stage == Stage::Idle {
             self.notice = None;
-            if self.typing.is_some() {
+            if self.picker.is_some() {
+                self.type_in_picker(code);
+            } else if self.typing.is_some() {
                 self.type_in_search(code);
             } else if self.editing.is_some() {
                 self.type_in_edit(code);
@@ -137,6 +141,8 @@ impl PanelView for PackagesPanel {
         };
         if let Some(activity) = &mut self.activity {
             activity.scroll(-lines);
+        } else if self.picker.is_some() {
+            self.step_picker(lines);
         } else if let Some(repos) = &mut self.repos {
             repos.step(lines);
         } else if self.open.is_none() {

@@ -13,6 +13,7 @@ use sysdeck_packagekit_view::{Question, draw_confirm};
 use sysdeck_panel::palette;
 
 mod open;
+mod origins;
 mod repos;
 
 use crate::{
@@ -50,6 +51,9 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     } else {
         draw_list(panel, frame, body);
     }
+    if let Some(picker) = &mut panel.picker {
+        origins::draw(picker, frame, area);
+    }
     if let Some(edit) = &panel.editing {
         edit.form.draw(frame, area);
     }
@@ -81,7 +85,7 @@ fn draw_list(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
             t!("failed", error = reason).into_owned(),
             Style::new().fg(palette::bad()),
         ),
-        State::Ready if panel.packages.is_empty() => muted(&t!("none")),
+        State::Ready if panel.visible().is_empty() => muted(&t!("none")),
         State::Ready => return draw_rows(panel, frame, area),
     };
     frame.render_widget(Paragraph::new(said).wrap(Wrap { trim: true }), area);
@@ -121,6 +125,10 @@ fn header(panel: &PackagesPanel) -> Line<'static> {
         Query::Installed => t!("header_installed").into_owned(),
         Query::Search(text) => t!("header_search", text = text).into_owned(),
     }];
+    if let Some(name) = panel.origin.as_ref().filter(|_| !panel.only_marked) {
+        let name = origins::label(name);
+        parts.push(t!("header_origin", name = name).into_owned());
+    }
     if panel.state == State::Ready {
         parts.push(t!("header_count", count = panel.visible().len()).into_owned());
     }
