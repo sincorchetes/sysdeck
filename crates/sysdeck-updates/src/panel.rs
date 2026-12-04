@@ -45,6 +45,8 @@ pub enum Stage {
     Working(Work),
     /// The question before not installing at the next start what was downloaded.
     AskingUnschedule,
+    /// An upgrade left to the user, waiting for a yes to write its command.
+    ByHand,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +83,8 @@ pub struct UpdatesPanel {
     pub(crate) activity: Option<Activity>,
     /// Whether the simulation being made is for the next start.
     offline_asked: bool,
+    /// A command to be written in the terminal, until the shell takes it.
+    command: Option<String>,
     /// The restart that the update being made asks for, to say it when it is done.
     restart_asked: (Restart, bool),
     /// What the last thing said, and whether it went well.
@@ -119,6 +123,7 @@ impl UpdatesPanel {
             stage: Stage::Idle,
             activity: None,
             offline_asked: false,
+            command: None,
             restart_asked: (Restart::None, false),
             notice: None,
             requests,

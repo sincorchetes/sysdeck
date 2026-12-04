@@ -73,7 +73,6 @@ impl Workspace {
         }
     }
 
-    #[cfg(test)]
     pub fn tab_count(&self) -> usize {
         self.tabs.len()
     }

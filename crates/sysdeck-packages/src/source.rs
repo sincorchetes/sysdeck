@@ -13,8 +13,8 @@ use sysdeck_core::{
     },
 };
 use sysdeck_packagekit::{
-    Collected, Daemon, Details, Error, Exit, Options, Package, PackageId, PackageKit, Repo,
-    Restart, Search,
+    Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, PackageKit, Repo,
+    Restart, Search, is_optimized,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
@@ -192,6 +192,15 @@ impl Source for Live {
                         && whole::update_first(&daemon, &change, &client.updates().await?)
                     {
                         return Err(Error::Failed(t!("update_first").into_owned()));
+                    }
+                    // PackageKit cannot simulate what it cannot install: what was chosen is said.
+                    if daemon.whole_upgrades_only() && change.ids().iter().any(is_optimized) {
+                        let chosen = change.ids().iter().map(|id| Package {
+                            info: Info::Installing,
+                            id: id.clone(),
+                            summary: String::new(),
+                        });
+                        return Ok(chosen.collect());
                     }
                     client.plan(&change).await
                 }

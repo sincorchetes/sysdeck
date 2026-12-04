@@ -60,6 +60,16 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     if let Some(add) = &panel.adding {
         add.form.draw(frame, area);
     }
+    if let Stage::ByHand(command) = &panel.stage {
+        let question = Question {
+            title: t!("by_hand_title").into_owned(),
+            question: t!("by_hand_question").into_owned(),
+            details: vec![command.clone()],
+            warning: None,
+            hint: t!("by_hand_hint").into_owned(),
+        };
+        draw_confirm(frame, area, &question, None);
+    }
     if let Stage::Confirming(act, plan) = &panel.stage {
         let (title, question) = act.question();
         let question = Question {
@@ -157,7 +167,12 @@ fn footer(panel: &PackagesPanel) -> Line<'static> {
         return Line::styled(text.clone(), Style::new().fg(color));
     }
     if panel.repos.is_some() {
-        return muted(&t!("repos_hint"));
+        let hint = if panel.whole() {
+            t!("repos_only_hint")
+        } else {
+            t!("repos_hint")
+        };
+        return muted(&hint);
     }
     if panel.open.is_some() {
         return muted(&t!("open_hint"));

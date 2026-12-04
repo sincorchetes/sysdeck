@@ -12,6 +12,7 @@ use crate::{
 
 mod add;
 mod apt;
+mod byhand;
 mod edit;
 mod marks;
 mod origins;
