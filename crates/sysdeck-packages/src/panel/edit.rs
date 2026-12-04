@@ -5,9 +5,10 @@
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::repository::{
-    Refusal,
-    edit::{Changes, LOCKED, MAX_CHANGES, MIRRORS, Section},
+    Refusal, apt,
+    edit::{Changes, LOCKED, MAX_CHANGES, MIRRORS, Refused, Section},
 };
+use sysdeck_packagekit::clean;
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use super::{PackagesPanel, Stage};
@@ -21,6 +22,8 @@ pub struct EditRepo {
     id: String,
     /// The key and the value of each row, as the repository says them.
     old: Vec<(String, String)>,
+    /// The apt entry being edited; `None` for a section of dnf.
+    apt: Option<apt::Entry>,
     pub(crate) form: OptionForm,
 }
 
@@ -36,11 +39,20 @@ fn entries(section: &Section) -> Vec<(String, String)> {
     entries
 }
 
-fn form(id: &str, rows: &[(String, String)], commented: Option<&str>) -> OptionForm {
+/// Whether a key is only shown: it decides what is trusted, or sysdeck does not know it.
+fn locked(key: &str, apt: bool) -> bool {
+    if apt {
+        !apt::editable(key)
+    } else {
+        LOCKED.contains(&key)
+    }
+}
+
+fn form(id: &str, rows: &[(String, String)], commented: Option<&str>, apt: bool) -> OptionForm {
     let rows = rows
         .iter()
         .map(|(key, value)| {
-            if LOCKED.contains(&key.as_str()) {
+            if locked(key, apt) {
                 return OptionRow::fixed(key.clone(), value.clone());
             }
             let empty = match commented {
@@ -62,7 +74,7 @@ fn changes(edit: &EditRepo) -> Changes {
         .old
         .iter()
         .enumerate()
-        .filter(|(_, (key, _))| !LOCKED.contains(&key.as_str()))
+        .filter(|(_, (key, _))| !locked(key, edit.apt.is_some()))
         .filter_map(|(row, (key, old))| {
             let new = edit.form.typed(row);
             (new != old).then(|| (key.clone(), new.to_owned()))
@@ -101,6 +113,42 @@ fn before_and_after(old: &[(String, String)], new: &Changes) -> Vec<String> {
         .collect()
 }
 
+/// The act that makes the changes, once they are known to be writable.
+fn reviewed(edit: &EditRepo, new: Changes) -> Result<Act, Refused> {
+    let details = before_and_after(&edit.old, &new);
+    match &edit.apt {
+        Some(entry) => {
+            let stanza = apt::format_of(&entry.file) == Some(true);
+            apt::rewrite(&entry.block.text, stanza, &new)?;
+            Ok(Act::AptEdit {
+                file: entry.file.clone(),
+                was: entry.block.text.clone(),
+                changes: new,
+                details,
+            })
+        }
+        None => {
+            new.check()?;
+            Ok(Act::Edit {
+                repo: edit.id.clone(),
+                changes: new,
+                details,
+            })
+        }
+    }
+}
+
+fn reason(why: Refusal) -> String {
+    match why {
+        Refusal::Url => t!("bad_url"),
+        Refusal::Suite => t!("bad_suite"),
+        Refusal::Components => t!("bad_components"),
+        Refusal::Key => t!("bad_field"),
+        Refusal::Name | Refusal::Value => t!("bad_value"),
+    }
+    .into_owned()
+}
+
 impl PackagesPanel {
     /// Asks for what the repository under the cursor says, to edit it.
     pub(super) fn open_edit_repo(&mut self, id: String) {
@@ -113,6 +161,32 @@ impl PackagesPanel {
         }
     }
 
+    /// Shows what the apt repository under the cursor says, which is already read.
+    pub(super) fn open_edit_apt(&mut self) {
+        let Some(entry) = self.current_apt() else {
+            return;
+        };
+        let mut old: Vec<(String, String)> = entry
+            .block
+            .section
+            .entries
+            .iter()
+            .take(MAX_CHANGES)
+            .map(|(key, value)| (clean(key, 40, false), clean(value, MAX_VALUE, false)))
+            .collect();
+        // Only a stanza can say it is switched off.
+        let stanza = apt::format_of(&entry.file) == Some(true);
+        if stanza && apt::value(&entry.block.section, "Enabled").is_none() {
+            old.push(("Enabled".to_owned(), String::new()));
+        }
+        self.editing = Some(EditRepo {
+            id: entry.file.clone(),
+            form: form(&entry.file, &old, None, true),
+            old,
+            apt: Some(entry),
+        });
+    }
+
     pub(super) fn take_section(&mut self, id: &str, result: Result<Section, String>) {
         if !matches!(&self.stage, Stage::Reading(asked) if asked == id) {
             return;
@@ -123,7 +197,8 @@ impl PackagesPanel {
                 let old = entries(&section);
                 self.editing = Some(EditRepo {
                     id: id.to_owned(),
-                    form: form(id, &old, section.commented_baseurl.as_deref()),
+                    form: form(id, &old, section.commented_baseurl.as_deref(), false),
+                    apt: None,
                     old,
                 });
             }
@@ -144,22 +219,20 @@ impl PackagesPanel {
                 if new.is_empty() {
                     let row = edit.form.focus_row();
                     edit.form.refuse(row, t!("edit_nothing"));
-                } else if let Err(refused) = new.check() {
-                    let row = edit.old.iter().position(|(k, _)| *k == refused.key);
-                    let reason = if refused.why == Refusal::Url {
-                        t!("bad_url")
-                    } else {
-                        t!("bad_value")
-                    };
-                    edit.form.refuse(row.unwrap_or(0), reason);
                 } else {
-                    let act = Act::Edit {
-                        details: before_and_after(&edit.old, &new),
-                        repo: edit.id.clone(),
-                        changes: new,
-                    };
-                    self.editing = None;
-                    self.stage = Stage::Confirming(act, None);
+                    match reviewed(edit, new) {
+                        Ok(act) => {
+                            self.editing = None;
+                            self.stage = Stage::Confirming(act, None);
+                        }
+                        Err(refused) => {
+                            let row = edit
+                                .old
+                                .iter()
+                                .position(|(k, _)| k.eq_ignore_ascii_case(&refused.key));
+                            edit.form.refuse(row.unwrap_or(0), reason(refused.why));
+                        }
+                    }
                 }
             }
             OptionOutcome::Open | OptionOutcome::Apply => {}

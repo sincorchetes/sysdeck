@@ -28,7 +28,7 @@ pub(super) fn is_dnf(daemon: &Daemon) -> bool {
 }
 
 /// The package manager PackageKit speaks to, if sysdeck adds repositories for it.
-fn family(daemon: &Daemon) -> Option<Family> {
+pub(super) fn family(daemon: &Daemon) -> Option<Family> {
     if daemon.declarative() {
         return None;
     }

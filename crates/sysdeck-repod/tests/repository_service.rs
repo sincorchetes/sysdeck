@@ -10,7 +10,10 @@ use std::{
 use sysdeck_audit::Journal;
 use sysdeck_authz::{AuthError, Authorizer, testing::Scripted};
 use sysdeck_core::{
-    daemon::{NewRepository, add_repository, edit_repository, remove_repository},
+    daemon::{
+        NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
+        remove_repository,
+    },
     repository::edit::Changes,
     wire::{ACTION_REPOSITORIES, REPOSITORIES_NAME, REPOSITORIES_PATH},
 };
@@ -53,7 +56,11 @@ impl Rig {
         let root =
             std::env::temp_dir().join(format!("sysdeck-repos-{label}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        for folder in ["etc/yum.repos.d", "etc/pki/rpm-gpg"] {
+        for folder in [
+            "etc/yum.repos.d",
+            "etc/pki/rpm-gpg",
+            "etc/apt/sources.list.d",
+        ] {
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         fs::write(root.join("etc/os-release"), format!("ID={os}\n")).unwrap();
@@ -196,5 +203,49 @@ async fn an_edit_that_cannot_be_written_asks_nobody() {
                 .is_err()
         );
     }
+    assert!(asked.lock().unwrap().is_empty());
+}
+
+const LINE: &str = "deb http://deb.example/debian stable main\n";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_apt_repository_is_edited_and_deleted_only_with_a_yes() {
+    let changes = Changes(vec![("Suites".into(), "trixie".into())]);
+    for (answer, yes) in [(Ok(()), true), (Err(AuthError::NotAuthorized), false)] {
+        let rig = Rig::start(&format!("apt-{yes}"), "debian", Scripted::new(answer)).await;
+        let file = rig.root.join("etc/apt/sources.list");
+        fs::write(&file, LINE).unwrap();
+        let edited = edit_apt_source(&rig.client, "sources.list", LINE, &changes, true).await;
+        assert_eq!(edited.is_ok(), yes);
+        let now = fs::read_to_string(&file).unwrap();
+        assert_eq!(now.contains("trixie"), yes, "{now}");
+        assert!(rig.last_line().contains("edit apt repository"));
+        let deleted = delete_apt_source(&rig.client, "sources.list", &now, true).await;
+        assert_eq!(deleted.is_ok(), yes);
+        assert_eq!(fs::read_to_string(&file).unwrap().is_empty(), yes);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_apt_cannot_take_or_does_not_have_asks_nobody() {
+    let authorizer = Scripted::new(Ok(()));
+    let asked = authorizer.asked.clone();
+    let rig = Rig::start("apt-bad", "ubuntu", authorizer).await;
+    fs::write(rig.root.join("etc/apt/sources.list"), LINE).unwrap();
+    let trust = Changes(vec![("Trusted".into(), "yes".into())]);
+    let suite = Changes(vec![("Suites".into(), "x".into())]);
+    for (file, was, changes) in [
+        ("sources.list", LINE, &trust),
+        ("sources.list", "deb http://gone/ x y\n", &suite),
+        ("../passwd", LINE, &suite),
+    ] {
+        let edited = edit_apt_source(&rig.client, file, was, changes, true).await;
+        assert!(edited.is_err(), "{file}");
+    }
+    assert!(
+        delete_apt_source(&rig.client, "sources.list", "deb x", true)
+            .await
+            .is_err()
+    );
     assert!(asked.lock().unwrap().is_empty());
 }

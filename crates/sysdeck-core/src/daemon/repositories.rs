@@ -28,6 +28,14 @@ trait Repositories {
         changes: &[(String, String)],
         interactive: bool,
     ) -> zbus::Result<()>;
+    fn edit_apt_source(
+        &self,
+        file: &str,
+        was: &str,
+        changes: &[(String, String)],
+        interactive: bool,
+    ) -> zbus::Result<()>;
+    fn delete_apt_source(&self, file: &str, was: &str, interactive: bool) -> zbus::Result<()>;
     fn remove_repository(&self, name: &str, interactive: bool) -> zbus::Result<()>;
 }
 
@@ -86,5 +94,32 @@ pub async fn remove_repository(
     RepositoriesProxy::new(conn)
         .await?
         .remove_repository(name, interactive)
+        .await
+}
+
+/// Asks for the apt repository whose entry in `file` is `was` to be changed.
+pub async fn edit_apt_source(
+    conn: &Connection,
+    file: &str,
+    was: &str,
+    changes: &Changes,
+    interactive: bool,
+) -> zbus::Result<()> {
+    RepositoriesProxy::new(conn)
+        .await?
+        .edit_apt_source(file, was, &changes.0, interactive)
+        .await
+}
+
+/// Asks for that repository to be taken out of its file.
+pub async fn delete_apt_source(
+    conn: &Connection,
+    file: &str,
+    was: &str,
+    interactive: bool,
+) -> zbus::Result<()> {
+    RepositoriesProxy::new(conn)
+        .await?
+        .delete_apt_source(file, was, interactive)
         .await
 }

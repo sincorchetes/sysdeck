@@ -157,7 +157,12 @@ fn footer(panel: &PackagesPanel) -> Line<'static> {
         return Line::styled(text.clone(), Style::new().fg(color));
     }
     if panel.repos.is_some() {
-        return muted(&t!("repos_hint"));
+        let hint = if panel.apt() {
+            t!("apt_repos_hint")
+        } else {
+            t!("repos_hint")
+        };
+        return muted(&hint);
     }
     if panel.open.is_some() {
         return muted(&t!("open_hint"));

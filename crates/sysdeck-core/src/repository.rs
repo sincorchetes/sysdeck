@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+pub mod apt;
 pub mod edit;
 pub mod key;
 
