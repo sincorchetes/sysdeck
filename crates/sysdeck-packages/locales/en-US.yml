@@ -1,6 +1,12 @@
 _version: 1
 title: Packages
-help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · a: installed · R: repositories · Enter: open · h: back"
+key_origin: Show only one repository
+header_origin: "Repository: %{name}"
+origin_title: Repository
+origin_all: All repositories
+origin_unknown: (not said)
+origin_hint: "Enter: choose · Esc: cancel"
+help: " j/k: move · /: search · Space: mark · i: install · x: remove · m: marked · o: repository · a: installed · R: repositories · Enter: open · h: back"
 keys_list: Packages
 keys_package: An open package
 key_move: Move through the packages

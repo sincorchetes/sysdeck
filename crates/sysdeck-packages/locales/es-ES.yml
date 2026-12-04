@@ -1,6 +1,12 @@
 _version: 1
 title: Paquetes
-help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · a: instalados · R: repositorios · Enter: abrir · h: volver"
+key_origin: Mostrar solo un repositorio
+header_origin: "Repositorio: %{name}"
+origin_title: Repositorio
+origin_all: Todos los repositorios
+origin_unknown: (sin indicar)
+origin_hint: "Enter: elegir · Esc: cancelar"
+help: " j/k: mover · /: buscar · Espacio: marcar · i: instalar · x: quitar · m: marcados · o: repositorio · a: instalados · R: repositorios · Enter: abrir · h: volver"
 keys_list: Paquetes
 keys_package: Un paquete abierto
 key_move: Moverse por los paquetes
