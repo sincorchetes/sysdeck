@@ -95,3 +95,21 @@ fn with_pacman_the_command_is_written_and_an_old_complaint_goes() {
     );
     assert!(sent(&mut panel).is_empty(), "PackageKit is asked nothing");
 }
+
+#[test]
+fn a_file_handed_over_waits_for_packagekit_and_then_is_read() {
+    let file = std::env::temp_dir().join(format!("sysdeck-hand-{}.rpm", std::process::id()));
+    std::fs::write(&file, "x").unwrap();
+    let path = file.to_str().unwrap();
+    let mut panel = PackagesPanel::with(std::sync::Arc::new(crate::testing::Fake::default()));
+    assert!(panel.open_package_file(path).is_some());
+    assert!(
+        sent(&mut panel).is_empty(),
+        "what the system is is not known yet"
+    );
+    let mut dnf = crate::testing::daemon(FEDORA);
+    dnf.backend = "dnf".into();
+    panel.apply(Box::new(Message::Daemon(Ok(dnf))));
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(sent(&mut panel), [Request::File(path.into())]);
+}
