@@ -154,6 +154,5 @@ file_question: "Install %{name} %{version} from this file?"
 untrusted_title: Nothing signs this package
 untrusted_question: "Install %{name} anyway?"
 untrusted_warning: "Nothing says who made it, and its scripts run as root: installing it gives them control of this machine."
-untrusted_word: "yes"
-untrusted_hint: "Type %{word} and press Enter · Esc: cancel"
+untrusted_hint: "y and then Enter: install · Esc: cancel"
 by_hand_file_question: "PackageKit cannot install files with pacman. Write this command in the terminal? You run it; if there are updates pending, update first."

@@ -1,5 +1,5 @@
 //! Installing a package file: its path is typed, what it is and what it would bring are shown,
-//! and a `y` installs it. If nothing signs it, that is said and only the word `yes` goes on:
+//! and a `y` installs it. If nothing signs it, that is said and it takes `y` and then `Enter`:
 //! its scripts run as root, so installing it gives root to whoever made it.
 
 use std::path::PathBuf;
@@ -96,7 +96,7 @@ impl PackagesPanel {
         self.start(Act::File(PackageFile::new(path, id.as_ref(), &details)));
     }
 
-    /// Nothing signs the file: asks, by name, whether to install it all the same.
+    /// Nothing signs the file: asks again, by name, whether to install it all the same.
     pub(super) fn ask_untrusted(&mut self, file: PackageFile) {
         self.activity = None;
         self.stage = Stage::Untrusted(file, String::new());
@@ -110,8 +110,8 @@ impl PackagesPanel {
             KeyCode::Backspace => {
                 typed.pop();
             }
-            KeyCode::Char(c) if typed.chars().count() < 8 => typed.push(c),
-            KeyCode::Enter if *typed == t!("untrusted_word") => {
+            KeyCode::Char(c) if typed.is_empty() => typed.push(c),
+            KeyCode::Enter if typed.eq_ignore_ascii_case("y") => {
                 let act = Act::File(PackageFile {
                     trusted: false,
                     ..file.clone()
