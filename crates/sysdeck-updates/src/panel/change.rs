@@ -85,6 +85,7 @@ impl UpdatesPanel {
             return;
         }
         match result {
+            Ok(packages) if self.leave_to_the_user(ids, &packages) => {}
             Ok(packages) => {
                 let chosen = self.updates.iter().filter(|u| ids.contains(u.id()));
                 let (restart, restart_unknown) = worst_restart(chosen);

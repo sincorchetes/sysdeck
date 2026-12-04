@@ -61,12 +61,19 @@ impl PanelView for UpdatesPanel {
     /// While the detail, the question or what was just done is open, every key is part of it.
     fn captures_text(&self) -> bool {
         self.detail.is_some()
-            || matches!(self.stage, Stage::Confirming(_) | Stage::AskingUnschedule)
+            || matches!(
+                self.stage,
+                Stage::Confirming(_) | Stage::AskingUnschedule | Stage::ByHand
+            )
             || self.activity.as_ref().is_some_and(Activity::is_finished)
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.stage == Stage::ByHand {
+            self.answer_by_hand(code);
             return vec![];
         }
         if self.stage == Stage::AskingUnschedule {
@@ -117,6 +124,10 @@ impl PanelView for UpdatesPanel {
             _ => {}
         }
         vec![]
+    }
+
+    fn take_command(&mut self) -> Option<String> {
+        self.command.take()
     }
 
     fn wants_mouse(&self) -> bool {

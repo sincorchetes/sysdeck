@@ -113,6 +113,8 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
         draw_confirm(frame, area, confirm, panel.whole());
     } else if panel.stage == Stage::AskingUnschedule {
         offline::draw_unschedule(frame, area);
+    } else if panel.stage == Stage::ByHand {
+        offline::draw_by_hand(frame, area);
     }
 }
 

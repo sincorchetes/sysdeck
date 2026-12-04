@@ -28,7 +28,9 @@ impl PanelView for PackagesPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
-        if self.repos.is_some() {
+        if self.repos.is_some() && self.whole() {
+            t!("help_repos_only")
+        } else if self.repos.is_some() {
             t!("help_repos")
         } else {
             t!("help")
@@ -96,7 +98,7 @@ impl PanelView for PackagesPanel {
             || self.adding.is_some()
             || self.editing.is_some()
             || ((self.open.is_some() || self.repos.is_some()) && self.activity.is_none())
-            || matches!(self.stage, Stage::Confirming(..))
+            || matches!(self.stage, Stage::Confirming(..) | Stage::ByHand(_))
             || self.activity.as_ref().is_some_and(Activity::is_finished)
     }
 
@@ -104,7 +106,7 @@ impl PanelView for PackagesPanel {
         if focus != Focus::Work {
             return vec![];
         }
-        if matches!(self.stage, Stage::Confirming(..)) {
+        if matches!(self.stage, Stage::Confirming(..) | Stage::ByHand(_)) {
             self.answer(code);
         } else if self.activity.is_some() {
             self.type_in_activity(code);
@@ -127,6 +129,10 @@ impl PanelView for PackagesPanel {
             }
         }
         vec![]
+    }
+
+    fn take_command(&mut self) -> Option<String> {
+        self.command.take()
     }
 
     fn wants_mouse(&self) -> bool {

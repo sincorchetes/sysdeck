@@ -23,6 +23,11 @@ pub struct Log {
     pub mouse_wanted: bool,
     /// The mouse events the panel got.
     pub mice: Vec<MouseEvent>,
+    /// What the panel hands over, once, to `take_command`.
+    pub command: Option<String>,
+    /// Whether the panel is a terminal, and what was written in it.
+    pub terminal: bool,
+    pub typed: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
 }
@@ -107,6 +112,18 @@ impl PanelView for Fake {
 
     fn take_clipboard(&mut self) -> Option<String> {
         self.log.borrow_mut().clipboard.take()
+    }
+
+    fn take_command(&mut self) -> Option<String> {
+        self.log.borrow_mut().command.take()
+    }
+
+    fn type_command(&mut self, command: &str) -> Option<Vec<Job>> {
+        let mut log = self.log.borrow_mut();
+        log.terminal.then(|| {
+            log.typed.push(command.to_owned());
+            vec![]
+        })
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {

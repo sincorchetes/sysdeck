@@ -205,6 +205,21 @@ impl PanelView for Terminal {
         self.clipboard.take()
     }
 
+    /// In a tab of its own, so it is never typed into a program that is running. Nothing that
+    /// could run it (a line break or any other control character) is written.
+    fn type_command(&mut self, command: &str) -> Option<Vec<Job>> {
+        if command.chars().any(char::is_control) {
+            return None;
+        }
+        let tabs = self.workspace.tab_count();
+        let jobs = self.workspace.new_tab();
+        if self.workspace.tab_count() == tabs || !self.workspace.focused_is_live() {
+            return None;
+        }
+        self.send_to_program(command.as_bytes());
+        Some(jobs)
+    }
+
     fn apply(&mut self, message: Message) {
         if let Ok(event) = message.downcast::<Event>()
             && self.workspace.apply(*event)
