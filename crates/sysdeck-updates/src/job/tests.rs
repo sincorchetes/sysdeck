@@ -168,8 +168,34 @@ async fn a_cancel_when_nothing_runs_does_nothing_and_the_job_ends_with_the_panel
     assert!(matches!(next(&mut told).await, Message::Daemon(_)));
     drop(requests);
     let _ = next(&mut told).await; // the updates of that read
+    let _ = next(&mut told).await; // and what waits for a restart
     assert!(
         timeout(WAIT, told.recv()).await.unwrap().is_none(),
         "the job ended and closed its channel"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_is_interactive_and_unscheduling_tells_what_is_left() {
+    let fake = Arc::new(Fake::new(vec![]));
+    let (requests, mut told) = start(&fake);
+    requests
+        .send(Request::Download(vec![id("kernel")]))
+        .await
+        .unwrap();
+    assert!(matches!(
+        next(&mut told).await,
+        Message::Done {
+            work: Work::Offline,
+            result: Ok(_)
+        }
+    ));
+    assert!(matches!(next(&mut told).await, Message::Updates(Ok(_))));
+    assert!(matches!(next(&mut told).await, Message::Offline(Ok(_))));
+    requests.send(Request::Unschedule).await.unwrap();
+    assert!(matches!(next(&mut told).await, Message::Offline(Ok(_))));
+    assert_eq!(
+        fake.calls(),
+        ["download kernel interactive=true", "updates", "unschedule"]
     );
 }

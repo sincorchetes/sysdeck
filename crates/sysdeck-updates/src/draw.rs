@@ -12,6 +12,7 @@ use sysdeck_packagekit::Restart;
 use sysdeck_panel::palette;
 
 mod confirm;
+mod offline;
 
 use confirm::draw_confirm;
 
@@ -29,7 +30,14 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
         draw_detail(panel, frame, area, &update);
         return;
     }
-    let banner = if panel.declarative() { 3 } else { 0 };
+    let waiting = offline::banner(panel);
+    let banner = if panel.declarative() {
+        3
+    } else if waiting.is_some() {
+        2
+    } else {
+        0
+    };
     let [head, note, body, foot] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(banner),
@@ -38,7 +46,9 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(header(panel)), head);
-    if banner > 0 {
+    if let Some(line) = waiting.filter(|_| !panel.declarative()) {
+        frame.render_widget(Paragraph::new(line).wrap(Wrap { trim: true }), note);
+    } else if banner > 0 {
         frame.render_widget(
             Paragraph::new(t!("declarative").into_owned())
                 .style(Style::new().fg(palette::warn()))
@@ -101,6 +111,8 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
     }
     if let Stage::Confirming(confirm) = &panel.stage {
         draw_confirm(frame, area, confirm);
+    } else if panel.stage == Stage::AskingUnschedule {
+        offline::draw_unschedule(frame, area);
     }
 }
 

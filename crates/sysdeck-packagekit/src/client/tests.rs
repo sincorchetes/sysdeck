@@ -275,3 +275,12 @@ fn a_change_names_its_packages() {
         assert_eq!(change.ids(), ids.as_slice());
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_nothing_downloaded_nothing_waits_for_the_next_start() {
+    let Some((_bus, _daemon, client)) = started().await else {
+        return;
+    };
+    let offline = client.offline().await.unwrap();
+    assert_eq!(offline, Offline::default());
+}
