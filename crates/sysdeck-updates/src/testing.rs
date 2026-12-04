@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use crossterm::event::KeyCode;
 use futures_util::future::BoxFuture;
 use sysdeck_packagekit::{
-    Collected, Daemon, Error, Event, Exit, Info, Options, Package, PackageId, Progress, Restart,
-    Status, UpdateDetail,
+    Collected, Daemon, Error, Event, Exit, Info, Offline, Options, Package, PackageId, Progress,
+    Restart, Status, UpdateDetail,
 };
 use sysdeck_panel::{Focus, PanelView};
 
@@ -166,6 +166,29 @@ impl Source for Fake {
             }
             answer
         })
+    }
+
+    fn offline(&self) -> BoxFuture<'_, Result<Offline, Error>> {
+        Box::pin(async { Ok(Offline::default()) })
+    }
+
+    fn download(
+        &self,
+        ids: Vec<PackageId>,
+        options: Options,
+    ) -> BoxFuture<'_, Result<Collected, Error>> {
+        self.note(format!(
+            "download {} interactive={}",
+            names(&ids),
+            options.interactive
+        ));
+        let answer = self.change.lock().unwrap().clone();
+        Box::pin(async move { answer })
+    }
+
+    fn unschedule(&self) -> BoxFuture<'_, Result<(), Error>> {
+        self.note("unschedule".into());
+        Box::pin(async { Ok(()) })
     }
 
     fn refresh(&self, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {

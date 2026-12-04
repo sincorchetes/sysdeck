@@ -90,6 +90,7 @@ async fn through_the_job_a_panel_reads_and_updates_with_polkits_yes() {
     let Message::Updates(Ok(updates)) = next().await else {
         panic!("the updates were expected");
     };
+    assert!(matches!(next().await, Message::Offline(Ok(_))));
     let ids: Vec<_> = updates.iter().map(|u| u.id().clone()).collect();
 
     requests.send(Request::Apply(ids)).await.unwrap();

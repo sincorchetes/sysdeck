@@ -1,6 +1,6 @@
 _version: 1
 title: Updates
-help: " j/k: move · Space: mark · a: all · Enter: detail · u: update · r: refresh · s: security · h: back"
+help: " j/k: move · Space: mark · a: all · Enter: detail · u: update · d: on next restart · r: refresh · s: security · h: back"
 keys_updates: Updates
 key_move: Move through the updates
 key_mark: Mark or unmark the update under the cursor
@@ -60,3 +60,17 @@ detail_bug: Bug
 detail_changelog: Changes
 detail_asking: Asking PackageKit about it...
 detail_none: PackageKit has nothing more to say about this update.
+key_offline: "Download now and install at the next restart (what is marked, or under the cursor)"
+key_unschedule: Do not install at the next restart what was downloaded
+activity_download: "Downloading %{count} packages"
+offline_title: Update on next restart
+offline_question: "Download %{count} packages and install them at the next restart? Nothing changes until then."
+offline_hint: "y: download · any other key cancels"
+scheduled_done: Downloaded. They are installed when you restart the machine.
+scheduled: "%{count} packages are installed at the next restart (x: cancel)."
+nothing_scheduled: Nothing is waiting for a restart
+unschedule_title: Cancel
+unschedule_question: "Do not install at the next restart? What was downloaded is kept."
+unschedule_hint: "y: cancel it · any other key keeps it"
+last_offline: "The last update at restart installed %{count} packages."
+last_offline_failed: "The last update at restart failed: %{error}"

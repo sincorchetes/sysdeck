@@ -1,6 +1,6 @@
 _version: 1
 title: Actualizaciones
-help: " j/k: mover · Espacio: marcar · a: todas · Enter: detalle · u: actualizar · r: refrescar · s: seguridad · h: atrás"
+help: " j/k: mover · Espacio: marcar · a: todas · Enter: detalle · u: actualizar · d: al reiniciar · r: refrescar · s: seguridad · h: atrás"
 keys_updates: Actualizaciones
 key_move: Moverse por las actualizaciones
 key_mark: Marcar o desmarcar la actualización bajo el cursor
@@ -60,3 +60,17 @@ detail_bug: Error
 detail_changelog: Cambios
 detail_asking: Preguntando a PackageKit...
 detail_none: PackageKit no dice nada más sobre esta actualización.
+key_offline: "Descargar ahora e instalar en el próximo reinicio (lo marcado, o lo que está bajo el cursor)"
+key_unschedule: No instalar en el próximo reinicio lo descargado
+activity_download: "Descargando %{count} paquetes"
+offline_title: Actualizar al reiniciar
+offline_question: "¿Descargar %{count} paquetes e instalarlos en el próximo reinicio? Hasta entonces no cambia nada."
+offline_hint: "y: descargar · cualquier otra tecla cancela"
+scheduled_done: Descargado. Se instalan cuando reinicies la máquina.
+scheduled: "%{count} paquetes se instalan en el próximo reinicio (x: cancelar)."
+nothing_scheduled: No hay nada pendiente de un reinicio
+unschedule_title: Cancelar
+unschedule_question: "¿No instalar en el próximo reinicio? Lo descargado se conserva."
+unschedule_hint: "y: cancelarlo · cualquier otra tecla lo mantiene"
+last_offline: "La última actualización al reiniciar instaló %{count} paquetes."
+last_offline_failed: "La última actualización al reiniciar falló: %{error}"

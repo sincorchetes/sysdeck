@@ -40,6 +40,8 @@ impl PanelView for UpdatesPanel {
                 Shortcut::new("a", t!("key_all")),
                 Shortcut::new("Enter", t!("key_detail")),
                 Shortcut::new("u", t!("key_update")),
+                Shortcut::new("d", t!("key_offline")),
+                Shortcut::new("x", t!("key_unschedule")),
                 Shortcut::new("r", t!("key_refresh")),
                 Shortcut::new("s", t!("key_security")),
                 Shortcut::new("c", t!("key_cancel")),
@@ -59,12 +61,16 @@ impl PanelView for UpdatesPanel {
     /// While the detail, the question or what was just done is open, every key is part of it.
     fn captures_text(&self) -> bool {
         self.detail.is_some()
-            || matches!(self.stage, Stage::Confirming(_))
+            || matches!(self.stage, Stage::Confirming(_) | Stage::AskingUnschedule)
             || self.activity.as_ref().is_some_and(Activity::is_finished)
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.stage == Stage::AskingUnschedule {
+            self.answer_unschedule(code);
             return vec![];
         }
         if matches!(self.stage, Stage::Confirming(_)) {
@@ -101,7 +107,9 @@ impl PanelView for UpdatesPanel {
                 self.security_only = !self.security_only;
                 self.selected = 0;
             }
-            KeyCode::Char('u') => self.start_update(),
+            KeyCode::Char('u') => self.start_update(false),
+            KeyCode::Char('d') => self.start_update(true),
+            KeyCode::Char('x') => self.ask_to_unschedule(),
             // Before there is a list, `r` looks again at whether PackageKit is there.
             KeyCode::Char('r') if self.state != State::Ready => self.read(),
             KeyCode::Char('r') => self.start_refresh(),
@@ -144,6 +152,7 @@ impl PanelView for UpdatesPanel {
             Message::Updates(result) => self.take_updates(result),
             Message::Detail { id, result } => self.take_detail(&id, result),
             Message::Plan { ids, result } => self.take_plan(&ids, result),
+            Message::Offline(result) => self.take_offline(result),
             Message::Event(event) => {
                 if let Some(activity) = &mut self.activity {
                     activity.take(event);

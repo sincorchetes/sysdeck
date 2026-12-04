@@ -7,7 +7,9 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use sysdeck_packagekit::{Daemon, Error, Event, Exit, Finished, Package, PackageId, UpdateDetail};
+use sysdeck_packagekit::{
+    Daemon, Error, Event, Exit, Finished, Offline, Package, PackageId, UpdateDetail,
+};
 use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
@@ -27,6 +29,10 @@ pub enum Request {
     Plan(Vec<PackageId>),
     /// Update these, and read the updates again.
     Apply(Vec<PackageId>),
+    /// Download these, to be installed at the next start.
+    Download(Vec<PackageId>),
+    /// Do not install at the next start what was downloaded.
+    Unschedule,
     /// Stop what is being done.
     Cancel,
 }
@@ -34,6 +40,7 @@ pub enum Request {
 /// What is being done that takes a while.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Work {
+    Offline,
     Update,
     Refresh,
 }
@@ -51,6 +58,8 @@ pub enum Message {
         ids: Vec<PackageId>,
         result: Result<Vec<Package>, Error>,
     },
+    /// What is downloaded and waiting, or why it could not be taken back.
+    Offline(Result<Offline, Error>),
     Event(Event),
     Done {
         work: Work,
@@ -89,6 +98,11 @@ async fn handle(
         }
         Request::Refresh => change(source, Work::Refresh, vec![], requests, out).await,
         Request::Apply(ids) => change(source, Work::Update, ids, requests, out).await,
+        Request::Download(ids) => change(source, Work::Offline, ids, requests, out).await,
+        Request::Unschedule => match source.unschedule().await {
+            Ok(()) => offline(source, out).await,
+            Err(error) => out.send(Message::Offline(Err(error))).await,
+        },
         // Nothing is being done.
         Request::Cancel => true,
     }
@@ -102,7 +116,14 @@ async fn read(source: &Arc<dyn Source>, out: &Outbox) -> bool {
         return false;
     }
     // Without the daemon there is nothing to ask.
-    !there || out.send(Message::Updates(source.updates().await)).await
+    if !there {
+        return true;
+    }
+    out.send(Message::Updates(source.updates().await)).await && offline(source, out).await
+}
+
+async fn offline(source: &Arc<dyn Source>, out: &Outbox) -> bool {
+    out.send(Message::Offline(source.offline().await)).await
 }
 
 /// Makes the change, says how it ended and then reads the updates again.
@@ -117,6 +138,7 @@ async fn change(
     let start = move |options| match work {
         Work::Update => Box::pin(async move { doer.apply(ids, options).await }) as BoxFuture<_>,
         Work::Refresh => Box::pin(async move { doer.refresh(options).await }),
+        Work::Offline => Box::pin(async move { doer.download(ids, options).await }),
     };
     let Some(result) = follow(start, requests, &Request::Cancel, out, Message::Event).await else {
         return false;
@@ -126,7 +148,11 @@ async fn change(
         return false;
     }
     // What changed is read at once instead of waiting for someone to ask.
-    !changed || out.send(Message::Updates(source.updates().await)).await
+    if !changed {
+        return true;
+    }
+    // A change can also undo what was waiting: both are read.
+    out.send(Message::Updates(source.updates().await)).await && offline(source, out).await
 }
 
 #[cfg(test)]

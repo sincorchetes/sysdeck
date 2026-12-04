@@ -13,7 +13,7 @@ mod plan;
 mod repo;
 mod transaction;
 
-pub use client::{Change, PackageKit, Search};
+pub use client::{Change, LastOffline, Offline, PackageKit, Search};
 pub use collected::Collected;
 pub use error::Error;
 pub use model::{
