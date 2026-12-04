@@ -57,8 +57,8 @@ fn the_work_area_is_titled_and_filled_by_the_selected_panel() {
     assert!(out.contains("panel b") && !out.contains("panel a"), "{out}");
     // The block's title is on the border row, the panel starts inside the block.
     let buf = term.backend().buffer();
-    assert_eq!(buf[(21, 0)].symbol(), "b");
-    assert_eq!(buf[(21, 1)].symbol(), "p");
+    assert_eq!(buf[(22, 0)].symbol(), "b");
+    assert_eq!(buf[(22, 1)].symbol(), "p");
 }
 
 #[test]
@@ -71,14 +71,14 @@ fn the_focused_block_gets_the_accent_border() {
     let mut app = three();
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
     term.draw(|f| draw(f, &mut app)).unwrap();
-    // (0, 0) is the sidebar's corner and (20, 0) the work area's.
+    // (0, 0) is the sidebar's corner and (21, 0) the work area's.
     assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::accent());
-    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::muted());
+    assert_eq!(term.backend().buffer()[(21, 0)].fg, palette::muted());
 
     app.handle_key(KeyCode::Enter);
     term.draw(|f| draw(f, &mut app)).unwrap();
     assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::muted());
-    assert_eq!(term.backend().buffer()[(20, 0)].fg, palette::accent());
+    assert_eq!(term.backend().buffer()[(21, 0)].fg, palette::accent());
 }
 
 #[test]

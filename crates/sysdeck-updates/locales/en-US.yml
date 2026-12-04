@@ -38,6 +38,7 @@ restart_none: nothing to restart
 restart_application: some applications must be restarted
 restart_session: you have to log out and in again
 restart_system: the machine must be restarted
+restart_unknown: some updates may ask for a restart (not known yet)
 confirm_title: Update
 confirm_question: "Update %{count} packages?"
 confirm_hint: "y: update · any other key cancels"
@@ -45,6 +46,7 @@ done: Updated.
 done_app: Updated. Some applications must be restarted.
 done_session: Updated. Log out and in again to use it.
 done_system: Updated. The machine must be restarted to use it.
+done_unknown: Updated. A restart may be needed.
 refreshed: The package lists were refreshed.
 detail_hint: "j/k scroll · Esc closes"
 detail_urgency: Urgency
@@ -56,4 +58,5 @@ detail_updated: Updated
 detail_cve: CVE
 detail_bug: Bug
 detail_changelog: Changes
+detail_asking: Asking PackageKit about it...
 detail_none: PackageKit has nothing more to say about this update.
