@@ -205,18 +205,19 @@ impl PanelView for Terminal {
         self.clipboard.take()
     }
 
-    /// In a tab of its own, so it is never typed into a program that is running. Nothing that
+    /// In a tab of its own, so it is never typed into a program that is running, and only once
+    /// its shell has finished starting. Nothing that
     /// could run it (a line break or any other control character) is written.
     fn type_command(&mut self, command: &str) -> Option<Vec<Job>> {
         if command.chars().any(char::is_control) {
             return None;
         }
         let tabs = self.workspace.tab_count();
-        let jobs = self.workspace.new_tab();
-        if self.workspace.tab_count() == tabs || !self.workspace.focused_is_live() {
+        let mut jobs = self.workspace.new_tab();
+        if self.workspace.tab_count() == tabs {
             return None;
         }
-        self.send_to_program(command.as_bytes());
+        jobs.push(self.workspace.type_when_ready(command.as_bytes())?);
         Some(jobs)
     }
 
@@ -233,6 +234,8 @@ impl PanelView for Terminal {
     }
 }
 
+#[cfg(test)]
+mod command_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]

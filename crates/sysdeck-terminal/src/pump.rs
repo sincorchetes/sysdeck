@@ -6,7 +6,7 @@
 //! into one message, up to [`BATCH_MAX`], so a flood costs one redraw per batch rather
 //! than one per read, and a trickle is passed on at once.
 
-use std::{io::Read, thread};
+use std::{io::Read, thread, time::Duration};
 
 use sysdeck_panel::Job;
 use tokio::sync::mpsc;
@@ -19,6 +19,9 @@ const CHUNK: usize = 32 * 1024;
 const QUEUE: usize = 8;
 /// Most bytes joined into one message to the panel.
 const BATCH_MAX: usize = 256 * 1024;
+/// How often, and how many times, a pane is asked whether its program is ready to be typed to.
+const TICK: Duration = Duration::from_millis(250);
+const TICKS: u32 = 60;
 
 /// What a session tells the panel. The generation says which start of the program it
 /// comes from, so the end of an old one cannot be taken for the end of the new one.
@@ -33,6 +36,10 @@ pub struct Event {
 pub enum Kind {
     Output(Vec<u8>),
     Ended,
+    /// Time passed since something was left to be typed; `last` is the final one.
+    Tick {
+        last: bool,
+    },
 }
 
 /// The job that reads `output` until the program closes it.
@@ -63,6 +70,26 @@ pub fn job(output: Box<dyn Read + Send>, pane: PaneId, generation: u64) -> Job {
                 kind: Kind::Ended,
             })
             .await;
+    })
+}
+
+/// Fifteen seconds of ticks for a pane that has something waiting to be typed.
+pub fn ticks(pane: PaneId, generation: u64) -> Job {
+    Job::new(ID, move |outbox| async move {
+        for tick in 1..=TICKS {
+            tokio::time::sleep(TICK).await;
+            let kind = Kind::Tick {
+                last: tick == TICKS,
+            };
+            let event = Event {
+                pane,
+                generation,
+                kind,
+            };
+            if !outbox.send(event).await {
+                return;
+            }
+        }
     })
 }
 

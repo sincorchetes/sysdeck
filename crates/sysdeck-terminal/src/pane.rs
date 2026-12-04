@@ -1,5 +1,7 @@
 //! One pane: a program in a terminal, or what is left of it.
 
+use std::time::{Duration, Instant};
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
 use rust_i18n::t;
@@ -16,6 +18,16 @@ use crate::{
 
 /// Least lines `Shift+PageUp` moves.
 const MIN_SCROLL: usize = 1;
+/// How long a program has to be silent to be taken as waiting for what is typed. A shell may
+/// greet with other programs that read the terminal (CachyOS runs one like fastfetch).
+const QUIET: Duration = Duration::from_secs(1);
+
+/// Text to be typed once the program is ready.
+struct Waiting {
+    bytes: Vec<u8>,
+    /// When the program last wrote; `None` until it does.
+    heard: Option<Instant>,
+}
 
 enum State {
     /// Not started yet.
@@ -38,6 +50,7 @@ pub struct Pane {
     generation: u64,
     /// Size of the area last drawn, so a restart opens at the size it will have.
     size: Size,
+    waiting: Option<Waiting>,
     /// The area last drawn, to tell which cell of the screen the mouse is on.
     area: Rect,
 }
@@ -59,6 +72,7 @@ impl Pane {
             generation: 0,
             size: Size::DEFAULT,
             area: Rect::default(),
+            waiting: None,
         }
     }
 
@@ -69,6 +83,7 @@ impl Pane {
     /// Starts (or restarts) the program. Dropping a previous session ends its program.
     pub fn start(&mut self, spawner: &dyn Spawner, id: PaneId) -> Vec<Job> {
         self.generation += 1;
+        self.waiting = None;
         match spawner.spawn(self.size) {
             Ok(spawned) => {
                 self.state = State::Live(Box::new(Live {
@@ -95,14 +110,45 @@ impl Pane {
             (Kind::Output(bytes), State::Live(live)) => {
                 live.selection = None;
                 live.screen.feed(&bytes);
+                if let Some(waiting) = &mut self.waiting {
+                    waiting.heard = Some(Instant::now());
+                }
             }
             (Kind::Ended, State::Live(_)) => {
+                self.waiting = None;
                 self.state = State::Ended;
                 return true;
             }
+            (Kind::Tick { last }, State::Live(_)) => self.type_waiting(last),
             _ => {}
         }
         false
+    }
+
+    /// Leaves text to be typed when the program has written something and gone quiet.
+    pub fn type_when_ready(&mut self, bytes: &[u8]) -> Option<u64> {
+        self.is_live().then(|| {
+            self.waiting = Some(Waiting {
+                bytes: bytes.to_vec(),
+                heard: None,
+            });
+            self.generation
+        })
+    }
+
+    /// At the last tick it is typed even if the program still writes, and dropped if it never
+    /// wrote.
+    fn type_waiting(&mut self, last: bool) {
+        let ready = self
+            .waiting
+            .as_ref()
+            .and_then(|w| w.heard)
+            .is_some_and(|heard| last || heard.elapsed() >= QUIET);
+        if ready && let Some(waiting) = self.waiting.take() {
+            self.send(&waiting.bytes);
+        } else if last {
+            self.waiting = None;
+        }
     }
 
     pub fn send(&mut self, bytes: &[u8]) {
@@ -121,6 +167,8 @@ impl Pane {
         };
         let application_cursor = live.screen.view().application_cursor();
         if let Some(bytes) = keys::encode(key, application_cursor) {
+            // Whoever types takes over: nothing is slipped in between.
+            self.waiting = None;
             self.send(&bytes);
         }
     }

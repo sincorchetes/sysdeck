@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -110,6 +110,9 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-16
+- A command handed to the terminal is typed once the shell has finished starting.
+
 * Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-15
 - With pacman, e among the repositories writes the command that edits them in the terminal.
 

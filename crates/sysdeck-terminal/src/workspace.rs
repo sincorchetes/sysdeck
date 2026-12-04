@@ -13,7 +13,7 @@ use sysdeck_panel::{Job, palette};
 use crate::{
     layout::{Direction, Node, PaneId},
     pane::Pane,
-    pump::Event,
+    pump::{self, Event},
     session::Spawner,
     tab_bar,
 };
@@ -200,6 +200,14 @@ impl Workspace {
         } else {
             self.start(id)
         }
+    }
+
+    /// Leaves text to be typed in the focused pane once its program is ready; the job that
+    /// comes back is what tells when. `None` if nothing runs there.
+    pub fn type_when_ready(&mut self, bytes: &[u8]) -> Option<Job> {
+        let id = self.tabs.get(self.active)?.focused;
+        let generation = self.panes.get_mut(&id)?.type_when_ready(bytes)?;
+        Some(pump::ticks(id, generation))
     }
 
     /// Output or the end of a program. A pane whose program ended closes by itself; the
