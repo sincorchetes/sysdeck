@@ -63,7 +63,9 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
     }
     file::draw(panel, frame, area);
     if let Stage::ByHand(command) = &panel.stage {
-        let (title, said) = if command == EDIT_REPOS_COMMAND {
+        let (title, said) = if command.starts_with("sudo pacman -U ") {
+            (t!("file_title"), t!("by_hand_file_question"))
+        } else if command == EDIT_REPOS_COMMAND {
             (t!("by_hand_repos_title"), t!("by_hand_repos_question"))
         } else {
             (t!("by_hand_title"), t!("by_hand_question"))
