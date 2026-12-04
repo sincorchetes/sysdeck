@@ -110,16 +110,22 @@ fn what_went_well_is_shown_at_once_without_asking_again() {
 }
 
 #[test]
-fn with_pacman_lists_are_not_refreshed_and_repositories_only_looked_at() {
+fn with_pacman_lists_are_not_refreshed_and_repositories_are_edited_by_the_user() {
     let mut panel = in_repos(FEDORA);
     panel.daemon.as_mut().unwrap().backend = "alpm".into();
-    for key in [' ', 'x', 'n', 'e'] {
+    for key in [' ', 'x', 'n'] {
         press(&mut panel, KeyCode::Char(key));
         assert!(
             panel.stage == Stage::Idle && panel.adding.is_none(),
             "{key}"
         );
     }
+    press(&mut panel, KeyCode::Char('e'));
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        panel.take_command().as_deref(),
+        Some("sudoedit /etc/pacman.conf")
+    );
     assert!(sent(&mut panel).is_empty());
     press(&mut panel, KeyCode::Esc);
     press(&mut panel, KeyCode::Char('r'));

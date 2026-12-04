@@ -4,10 +4,10 @@
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::repository::{PREFIX, apt};
-use sysdeck_packagekit::{Daemon, Error, Repo};
+use sysdeck_packagekit::{Daemon, EDIT_REPOS_COMMAND, Error, Repo};
 use sysdeck_panel::{PAGE, Scroll};
 
-use super::PackagesPanel;
+use super::{PackagesPanel, Stage};
 use crate::act::Act;
 
 #[derive(Default)]
@@ -67,7 +67,10 @@ impl PackagesPanel {
             KeyCode::Char('r') => {
                 self.read_repos();
             }
-            KeyCode::Char(' ' | 'x' | 'n' | 'e') | KeyCode::Enter if self.whole() => {
+            KeyCode::Char('e') if self.whole() => {
+                self.stage = Stage::ByHand(EDIT_REPOS_COMMAND.to_owned());
+            }
+            KeyCode::Char(' ' | 'x' | 'n') | KeyCode::Enter if self.whole() => {
                 self.refuse(t!("repos_read_only").into_owned());
             }
             KeyCode::Char(' ') | KeyCode::Enter if self.apt() => self.ask_to_toggle_apt(),
