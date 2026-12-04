@@ -2,7 +2,6 @@
 //! anyone may read, and what changes them is `sysdeck-repod`. One of them is a line or a stanza,
 //! and it is told back by its exact text, so only what was seen is changed or deleted.
 
-use rust_i18n::t;
 use sysdeck_core::repository::{
     Family, PREFIX,
     apt::{Entry, value},
@@ -77,7 +76,14 @@ impl PackagesPanel {
         }
     }
 
-    pub(super) fn refuse_apt_toggle(&mut self) {
-        self.notice = Some((t!("apt_toggle_unsupported").into_owned(), false));
+    pub(super) fn ask_to_toggle_apt(&mut self) {
+        let Some(entry) = self.current_apt() else {
+            return;
+        };
+        self.start(Act::AptToggle {
+            enabled: !entry.block.enabled(),
+            file: entry.file,
+            was: entry.block.text,
+        });
     }
 }
