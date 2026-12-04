@@ -138,3 +138,5 @@ mail_body: Mensaje
 mail_bad_address: "Eso no son direcciones: escríbelas como nombre@ejemplo.com, separadas por comas"
 mail_opening: Abriendo el cliente de correo...
 mail_opened: Se abrió el cliente de correo con los archivos adjuntos; no se envía nada hasta que lo envíes
+key_install: Instalar el fichero de paquete bajo el cursor (en Paquetes)
+not_a_package: Eso no es un fichero de paquete

@@ -30,3 +30,16 @@ fn with_no_terminal_the_user_stays_where_they_are() {
     press(&mut app, KeyCode::Char('y'));
     assert_eq!(app.selected(), 0);
 }
+
+#[test]
+fn a_package_file_takes_the_user_to_who_installs_it() {
+    let (files, asked) = fake("files");
+    let (packages, got) = fake("packages");
+    got.borrow_mut().installer = true;
+    let mut app = App::with_panels(vec![files, packages]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().package = Some("/home/a/x.deb".into());
+    press(&mut app, KeyCode::Char('i'));
+    assert_eq!(got.borrow().opened_files, ["/home/a/x.deb"]);
+    assert_eq!((app.selected(), got.borrow().opened), (1, 1));
+}

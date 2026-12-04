@@ -1,21 +1,36 @@
-//! A command one panel hands to the terminal: the shell takes the user there with it written.
+//! What one panel hands to another: a command for the terminal, or a package file for the
+//! panel that installs packages. The shell takes the user there.
 
-use sysdeck_panel::{Focus, Job};
+use sysdeck_panel::{Focus, Job, PanelView};
 
 use super::App;
 
 impl App {
-    /// Does nothing when no panel asked, or when there is no terminal that can take it: the
-    /// panel that asked shows the command, so it can still be typed by hand.
-    pub(super) fn hand_over_command(&mut self) -> Vec<Job> {
-        let Some(command) = self.selected_panel_mut().and_then(|p| p.take_command()) else {
+    /// Does nothing when no panel asked, or when no panel can take it. A command is also shown
+    /// by the panel that asked, so it can still be typed by hand.
+    pub(super) fn hand_over(&mut self) -> Vec<Job> {
+        let Some(panel) = self.selected_panel_mut() else {
             return vec![];
         };
+        if let Some(command) = panel.take_command() {
+            self.go_to(|panel| panel.type_command(&command))
+        } else if let Some(path) = panel.take_package_file() {
+            self.go_to(|panel| panel.open_package_file(&path))
+        } else {
+            vec![]
+        }
+    }
+
+    /// Selects the first panel that takes it.
+    fn go_to(
+        &mut self,
+        mut take: impl FnMut(&mut Box<dyn PanelView>) -> Option<Vec<Job>>,
+    ) -> Vec<Job> {
         let taken = self
             .panels
             .iter_mut()
             .enumerate()
-            .find_map(|(at, panel)| Some((at, panel.type_command(&command)?)));
+            .find_map(|(at, panel)| Some((at, take(panel)?)));
         let Some((at, mut jobs)) = taken else {
             return vec![];
         };

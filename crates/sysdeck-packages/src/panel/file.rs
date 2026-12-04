@@ -124,3 +124,26 @@ impl PackagesPanel {
         }
     }
 }
+
+impl PackagesPanel {
+    /// A file handed over by another panel: the same as typing its path, once PackageKit has
+    /// said what it is.
+    pub(super) fn install_pending(&mut self) {
+        if self.daemon.is_none() {
+            return;
+        }
+        let Some(path) = self.pending_file.take() else {
+            return;
+        };
+        if self.stage != Stage::Idle || self.activity.is_some() {
+            self.notice = Some((t!("busy").into_owned(), false));
+            return;
+        }
+        (self.open, self.repos, self.typing, self.picker) = (None, None, None, None);
+        self.open_file_box();
+        if let Some(typing) = &mut self.file_box {
+            typing.typed = path;
+            self.type_in_file_box(KeyCode::Enter);
+        }
+    }
+}
