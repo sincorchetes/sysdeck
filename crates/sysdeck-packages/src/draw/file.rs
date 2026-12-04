@@ -34,7 +34,7 @@ pub(super) fn draw(panel: &PackagesPanel, frame: &mut Frame, area: Rect) {
             question: t!("untrusted_question", name = file.name).into_owned(),
             details: vec![file.path.clone(), format!("> {typed}\u{2588}")],
             warning: Some(t!("untrusted_warning").into_owned()),
-            hint: t!("untrusted_hint", word = t!("untrusted_word")).into_owned(),
+            hint: t!("untrusted_hint").into_owned(),
         }
     } else {
         return;

@@ -41,8 +41,8 @@ fn refused_as_unsigned() -> PackagesPanel {
 }
 
 #[test]
-fn an_unsigned_file_needs_the_word_and_not_a_y() {
-    for wrong in ["y", "no", ""] {
+fn an_unsigned_file_needs_y_and_then_enter() {
+    for wrong in ["n", ""] {
         let mut panel = refused_as_unsigned();
         typed(&mut panel, wrong);
         press(&mut panel, KeyCode::Enter);
@@ -52,7 +52,8 @@ fn an_unsigned_file_needs_the_word_and_not_a_y() {
         );
     }
     let mut panel = refused_as_unsigned();
-    typed(&mut panel, &rust_i18n::t!("untrusted_word"));
+    typed(&mut panel, "y");
+    assert!(sent(&mut panel).is_empty(), "a y alone installs nothing");
     press(&mut panel, KeyCode::Enter);
     assert!(matches!(
         sent(&mut panel).as_slice(),
