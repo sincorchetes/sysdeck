@@ -1,0 +1,36 @@
+# What has to be told to the machine. No service is enabled: D-Bus starts each one when the
+# dashboard first calls it.
+post_install() {
+    systemd-sysusers sysdeck.conf
+    systemd-tmpfiles --create sysdeck.conf || :
+    # Not in a container or a chroot, where there is nothing to tell.
+    if [ -d /run/systemd/system ]; then
+        udevadm control --reload || :
+        udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
+            --subsystem-match=usb --subsystem-match=scsi_host \
+            --subsystem-match=power_supply --subsystem-match=hwmon || :
+        systemctl daemon-reload || :
+        systemctl reload dbus.service || :
+    fi
+}
+
+post_upgrade() {
+    post_install
+    if [ -d /run/systemd/system ]; then
+        # A service that is running is started again, with the new program.
+        systemctl try-restart 'sysdeck*.service' || :
+    fi
+}
+
+pre_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl stop 'sysdeck*.service' || :
+    fi
+}
+
+post_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || :
+        udevadm control --reload || :
+    fi
+}
