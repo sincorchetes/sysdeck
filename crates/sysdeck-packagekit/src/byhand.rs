@@ -55,7 +55,8 @@ pub fn file_command(path: &str) -> Option<String> {
     let plain = path.starts_with('/')
         && path
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "/@._+-".contains(c));
+            // pacman names a file with its epoch, which has a colon.
+            .all(|c| c.is_ascii_alphanumeric() || "/@._+-:".contains(c));
     plain.then(|| format!("sudo pacman -U {path}"))
 }
 
@@ -96,5 +97,28 @@ mod tests {
             assert_eq!(written, None, "{bad}");
         }
         assert_eq!(install_command(&[]), None);
+    }
+}
+
+#[cfg(test)]
+mod file_tests {
+    use super::*;
+
+    #[test]
+    fn a_file_of_the_cache_is_written_and_nothing_a_shell_would_read() {
+        let cached = "/var/cache/pacman/pkg/a-1:2.0-1-any.pkg.tar.zst";
+        assert_eq!(
+            file_command(cached),
+            Some(format!("sudo pacman -U {cached}"))
+        );
+        for bad in [
+            "a.pkg.tar.zst",
+            "/tmp/a b",
+            "/tmp/$(id)",
+            "/tmp/a;b",
+            "/tmp/a\n",
+        ] {
+            assert_eq!(file_command(bad), None, "{bad:?}");
+        }
     }
 }

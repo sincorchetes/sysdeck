@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Details, Error, PackageId, file_command, is_optimized};
+use sysdeck_packagekit::{Details, Error, PackageId, file_command};
 
 use super::{PackagesPanel, Stage};
 use crate::{
@@ -37,6 +37,11 @@ impl PackagesPanel {
         let (Some(typing), Some(daemon)) = (&mut self.file_box, &self.daemon) else {
             return;
         };
+        // What was wrong is of what was there: it goes as soon as that changes.
+        if matches!(code, KeyCode::Backspace | KeyCode::Char(_)) {
+            typing.problem = None;
+        }
+        let pacman = daemon.whole_upgrades_only();
         match code {
             KeyCode::Esc => self.file_box = None,
             KeyCode::Backspace => {
@@ -48,6 +53,8 @@ impl PackagesPanel {
             KeyCode::Enter => {
                 let home = std::env::var_os("HOME").map(PathBuf::from);
                 match file::check(&typing.typed, home.as_deref(), daemon) {
+                    // PackageKit cannot read a file for pacman: the user installs it.
+                    Ok(path) if pacman => self.hand_over_file(&path),
                     Ok(path) => {
                         if self.send(Request::File(path.clone())) {
                             self.file_box = None;
@@ -58,6 +65,14 @@ impl PackagesPanel {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn hand_over_file(&mut self, path: &str) {
+        self.file_box = None;
+        match file_command(path) {
+            Some(command) => self.stage = Stage::ByHand(command),
+            None => self.notice = Some((t!("by_hand_unsafe").into_owned(), false)),
         }
     }
 
@@ -78,14 +93,6 @@ impl PackagesPanel {
                 return;
             }
         };
-        // pacman's optimized builds are left to the user, as those of the repositories.
-        if self.whole() && id.as_ref().is_some_and(is_optimized) {
-            match file_command(&path) {
-                Some(command) => self.stage = Stage::ByHand(command),
-                None => self.notice = Some((t!("by_hand_unsafe").into_owned(), false)),
-            }
-            return;
-        }
         self.start(Act::File(PackageFile::new(path, id.as_ref(), &details)));
     }
 
