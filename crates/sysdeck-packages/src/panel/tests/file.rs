@@ -69,3 +69,28 @@ fn a_declarative_system_installs_no_file() {
     press(&mut panel, KeyCode::Char('f'));
     assert!(panel.file_box.is_none() && sent(&mut panel).is_empty());
 }
+
+#[test]
+fn with_pacman_the_command_is_written_and_an_old_complaint_goes() {
+    let mut panel = ready(FEDORA);
+    panel.daemon.as_mut().unwrap().backend = "alpm".into();
+    press(&mut panel, KeyCode::Char('f'));
+    typed(&mut panel, "nothing");
+    press(&mut panel, KeyCode::Enter);
+    assert!(panel.file_box.as_ref().unwrap().problem.is_some());
+    press(&mut panel, KeyCode::Backspace);
+    assert!(panel.file_box.as_ref().unwrap().problem.is_none());
+
+    // A file of root that nobody else can write, under a name pacman would take.
+    let file = std::env::temp_dir().join(format!("a-1:{}.pkg.tar.zst", std::process::id()));
+    std::fs::write(&file, "x").unwrap();
+    panel.file_box.as_mut().unwrap().typed = file.to_str().unwrap().into();
+    press(&mut panel, KeyCode::Enter);
+    std::fs::remove_file(&file).unwrap();
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        panel.take_command(),
+        Some(format!("sudo pacman -U {}", file.display()))
+    );
+    assert!(sent(&mut panel).is_empty(), "PackageKit is asked nothing");
+}
