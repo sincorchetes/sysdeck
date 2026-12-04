@@ -8,7 +8,7 @@ use sysdeck_packagekit_view::{Question, draw_confirm as draw_question};
 use super::describe_restart;
 use crate::panel::Confirm;
 
-pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
+pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm, whole: bool) {
     let question = Question {
         title: if confirm.offline {
             t!("offline_title")
@@ -16,10 +16,11 @@ pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
             t!("confirm_title")
         }
         .into_owned(),
-        question: if confirm.offline {
-            t!("offline_question", count = confirm.ids.len())
-        } else {
-            t!("confirm_question", count = confirm.ids.len())
+        question: match (confirm.offline, whole) {
+            (true, true) => t!("offline_whole_question", count = confirm.ids.len()),
+            (true, false) => t!("offline_question", count = confirm.ids.len()),
+            (false, true) => t!("whole_question", count = confirm.ids.len()),
+            (false, false) => t!("confirm_question", count = confirm.ids.len()),
         }
         .into_owned(),
         details: vec![],

@@ -67,6 +67,9 @@ impl PackagesPanel {
             KeyCode::Char('r') => {
                 self.read_repos();
             }
+            KeyCode::Char(' ' | 'x' | 'n' | 'e') | KeyCode::Enter if self.whole() => {
+                self.refuse(t!("repos_read_only").into_owned());
+            }
             KeyCode::Char(' ') | KeyCode::Enter if self.apt() => self.ask_to_toggle_apt(),
             KeyCode::Char('x') if self.apt() => self.ask_to_delete_apt(),
             KeyCode::Char('e') if self.apt() => self.open_edit_apt(),

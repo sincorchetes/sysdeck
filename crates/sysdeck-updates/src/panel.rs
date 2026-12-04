@@ -18,6 +18,7 @@ use crate::{
 mod change;
 mod offline;
 mod view;
+mod whole;
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
 const QUEUED: usize = 8;

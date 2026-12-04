@@ -132,3 +132,5 @@ removing_many: "Quitando %{count} paquetes"
 installed_many: "Se han instalado %{count} paquetes."
 removed_many: "Se han quitado %{count} paquetes."
 and_more: " y %{count} más"
+update_first: "Hay actualizaciones pendientes y este sistema no admite actualizaciones parciales: actualiza antes en Actualizaciones"
+repos_read_only: Con pacman los repositorios solo se consultan; se configuran en /etc/pacman.conf

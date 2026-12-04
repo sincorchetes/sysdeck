@@ -19,7 +19,7 @@ impl UpdatesPanel {
             self.notice = Some((t!("declarative_refused").into_owned(), false));
             return;
         }
-        let ids = self.targets();
+        let ids = self.chosen();
         if ids.is_empty() {
             return;
         }

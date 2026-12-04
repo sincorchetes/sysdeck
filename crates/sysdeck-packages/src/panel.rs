@@ -139,6 +139,13 @@ impl PackagesPanel {
         }
     }
 
+    /// Whether only the whole system is updated (pacman).
+    pub(crate) fn whole(&self) -> bool {
+        self.daemon
+            .as_ref()
+            .is_some_and(Daemon::whole_upgrades_only)
+    }
+
     pub(crate) fn declarative(&self) -> bool {
         self.daemon.as_ref().is_some_and(Daemon::declarative)
     }

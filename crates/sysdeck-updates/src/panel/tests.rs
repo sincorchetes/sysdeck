@@ -10,6 +10,7 @@ use crate::{
 
 mod change;
 mod offline;
+mod whole;
 
 const FEDORA: &str = "fedora;40;x86_64";
 const NIXOS: &str = "nixos;26.05;x86_64";

@@ -110,7 +110,7 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
         }
     }
     if let Stage::Confirming(confirm) = &panel.stage {
-        draw_confirm(frame, area, confirm);
+        draw_confirm(frame, area, confirm, panel.whole());
     } else if panel.stage == Stage::AskingUnschedule {
         offline::draw_unschedule(frame, area);
     }
@@ -124,6 +124,9 @@ fn header(panel: &UpdatesPanel) -> Line<'static> {
     }
     if !panel.marked.is_empty() {
         parts.push(t!("header_marked", count = panel.marked.len()).into_owned());
+    }
+    if panel.whole() {
+        parts.push(t!("header_whole").into_owned());
     }
     if panel.security_only {
         parts.push(t!("header_security").into_owned());
