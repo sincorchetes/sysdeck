@@ -14,9 +14,11 @@ mod fetch;
 mod file;
 mod job;
 mod panel;
+mod rpm;
 mod source;
 #[cfg(test)]
 mod testing;
+mod unsigned;
 mod whole;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
