@@ -11,10 +11,13 @@ use crate::act::Act;
 pub const MOST_MARKED: usize = 500;
 
 impl PackagesPanel {
-    /// What the list shows: the packages of the query, or the marked ones.
+    /// What the list shows: the packages of the query, those of one repository, or the marked
+    /// ones.
     pub(crate) fn visible(&self) -> &[Package] {
         if self.only_marked {
             &self.marked
+        } else if self.origin.is_some() {
+            &self.shown
         } else {
             &self.packages
         }
