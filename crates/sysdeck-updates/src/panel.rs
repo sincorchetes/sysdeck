@@ -4,7 +4,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_packagekit::{Daemon, Error, PackageId, Plan, Restart};
+use sysdeck_packagekit::{Daemon, Error, PackageId, Plan, Restart, UpdateDetail};
 use sysdeck_packagekit_view::Activity;
 use sysdeck_panel::Scroll;
 use tokio::sync::mpsc;
@@ -47,8 +47,10 @@ pub enum Stage {
 pub struct Confirm {
     pub ids: Vec<PackageId>,
     pub plan: Plan,
-    /// The worst restart that any of them asks for.
+    /// The worst restart that any of them is known to ask for.
     pub restart: Restart,
+    /// Some of them have not said what they ask for.
+    pub restart_unknown: bool,
 }
 
 pub struct UpdatesPanel {
@@ -65,11 +67,13 @@ pub struct UpdatesPanel {
     /// The update whose text is shown, if one is open.
     pub(crate) detail: Option<Update>,
     pub(crate) detail_scroll: Scroll,
+    /// The updates whose detail has been asked for and not answered.
+    pub(crate) asking: HashSet<PackageId>,
     pub(crate) stage: Stage,
     /// What is being done, or was just done, until the user closes it.
     pub(crate) activity: Option<Activity>,
     /// The restart that the update being made asks for, to say it when it is done.
-    restart_asked: Restart,
+    restart_asked: (Restart, bool),
     /// What the last thing said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
     requests: mpsc::Sender<Request>,
@@ -101,9 +105,10 @@ impl UpdatesPanel {
             security_only: false,
             detail: None,
             detail_scroll: Scroll::default(),
+            asking: HashSet::new(),
             stage: Stage::Idle,
             activity: None,
-            restart_asked: Restart::None,
+            restart_asked: (Restart::None, false),
             notice: None,
             requests,
             waiting: Some(waiting),
@@ -183,6 +188,38 @@ impl UpdatesPanel {
             self.current().map(|u| u.id().clone()).into_iter().collect()
         } else {
             marked
+        }
+    }
+
+    /// Opens the update under the cursor, and asks what it is about if that is not known.
+    fn open_detail(&mut self) {
+        self.detail = self.current().cloned();
+        let Some(update) = &self.detail else {
+            return;
+        };
+        if update.detail.is_some() {
+            return;
+        }
+        let id = update.id().clone();
+        if !self.asking.contains(&id) && self.send(Request::Detail(id.clone())) {
+            self.asking.insert(id);
+        }
+    }
+
+    /// The list is not sorted again, so the cursor stays on its line.
+    fn take_detail(&mut self, id: &PackageId, result: Result<Option<UpdateDetail>, Error>) {
+        self.asking.remove(id);
+        let detail = match result {
+            Ok(Some(detail)) => detail,
+            Ok(None) => return,
+            Err(error) => {
+                self.notice = Some((t!("failed", error = error.to_string()).into_owned(), false));
+                return;
+            }
+        };
+        let open = self.detail.iter_mut();
+        for update in self.updates.iter_mut().chain(open).filter(|u| u.id() == id) {
+            update.detail = Some(detail.clone());
         }
     }
 

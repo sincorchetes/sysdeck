@@ -105,7 +105,11 @@ pub fn draw(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect) {
 }
 
 fn header(panel: &UpdatesPanel) -> Line<'static> {
-    let mut parts = vec![t!("header_count", count = panel.updates.len()).into_owned()];
+    // Until the list has arrived there is no count to give: zero would say it is up to date.
+    let mut parts = vec![];
+    if panel.state == State::Ready {
+        parts.push(t!("header_count", count = panel.updates.len()).into_owned());
+    }
     if !panel.marked.is_empty() {
         parts.push(t!("header_marked", count = panel.marked.len()).into_owned());
     }
@@ -229,9 +233,10 @@ fn draw_detail(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect, update: 
         field(&t!("detail_urgency"), &describe_urgency(update.urgency())),
         field(&t!("detail_summary"), &update.package.summary),
         field(&t!("detail_from"), id.source()),
-        field(&t!("detail_restart"), &describe_restart(update.restart())),
     ];
     if let Some(detail) = &update.detail {
+        let restart = describe_restart(detail.restart);
+        lines.push(field(&t!("detail_restart"), &restart));
         if !detail.issued.is_empty() {
             lines.push(field(&t!("detail_issued"), &detail.issued));
         }
@@ -255,7 +260,12 @@ fn draw_detail(panel: &mut UpdatesPanel, frame: &mut Frame, area: Rect, update: 
         }
     } else {
         lines.push(Line::raw(""));
-        lines.push(muted(&t!("detail_none")));
+        let said = if panel.asking.contains(id) {
+            t!("detail_asking")
+        } else {
+            t!("detail_none")
+        };
+        lines.push(muted(&said));
     }
     panel.detail_scroll.show(frame, body, lines);
 }

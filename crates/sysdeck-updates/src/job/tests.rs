@@ -45,6 +45,18 @@ async fn without_the_daemon_nothing_more_is_asked() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_detail_of_one_update_comes_back_with_its_id() {
+    let fake = Arc::new(Fake::new(vec![]));
+    let (requests, mut told) = start(&fake);
+    requests.send(Request::Detail(id("kernel"))).await.unwrap();
+    assert!(matches!(
+        next(&mut told).await,
+        Message::Detail { id: of, result: Ok(Some(_)) } if of == id("kernel")
+    ));
+    assert_eq!(fake.calls(), ["detail kernel"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_plan_comes_back_with_the_ids_it_was_asked_for() {
     let fake = Arc::new(Fake::new(vec![]));
     *fake.plan.lock().unwrap() = Ok(vec![package(Info::Updating, "kernel")]);

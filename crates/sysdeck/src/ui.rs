@@ -13,7 +13,7 @@ use sysdeck_panel::{Focus, PanelView, palette};
 use crate::{app::App, help_draw, icons, prompt_draw};
 
 /// Columns of the module list with the names, and with only the icons.
-const SIDEBAR_WIDTH: u16 = 20;
+const SIDEBAR_WIDTH: u16 = 21;
 const FOLDED_WIDTH: u16 = 5;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {

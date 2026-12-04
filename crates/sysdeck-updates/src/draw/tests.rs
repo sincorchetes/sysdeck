@@ -191,7 +191,14 @@ fn an_update_is_opened_with_its_text_its_cves_bugs_and_changes() {
     );
     let mut plain = ready("fedora;40;x86_64", vec![update(Info::Normal, "bare")]);
     press(&mut plain, KeyCode::Enter);
-    has(&screen(&mut plain, 120, 12), &["nothing more to say"]);
+    has(&screen(&mut plain, 120, 12), &["Asking PackageKit"]);
+    plain.apply(Box::new(Message::Detail {
+        id: crate::testing::id("bare"),
+        result: Ok(None),
+    }));
+    let said = screen(&mut plain, 120, 12);
+    has(&said, &["nothing more to say"]);
+    assert!(!said.contains("nothing to restart"), "{said}");
 }
 
 #[test]

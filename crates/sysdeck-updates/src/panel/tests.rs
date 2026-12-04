@@ -1,11 +1,11 @@
 use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
-use sysdeck_packagekit::{Error, Info};
+use sysdeck_packagekit::{Error, Info, Restart};
 use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
 use crate::{
     job::{Message, Request, Work},
-    testing::{finished, id, package, press, ready, sent, three, update},
+    testing::{explained, finished, id, package, press, ready, sent, three, update},
 };
 
 mod change;
@@ -120,6 +120,40 @@ fn enter_opens_the_update_and_esc_closes_it_and_the_box_takes_the_keys() {
     press(&mut panel, KeyCode::Esc);
     assert!(panel.detail.is_none());
     assert!(!panel.captures_text());
+}
+
+#[test]
+fn the_detail_is_asked_for_once_when_an_update_without_it_is_opened() {
+    let mut panel = ready(FEDORA, vec![update(Info::Normal, "bash")]);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(sent(&mut panel), [Request::Detail(id("bash"))]);
+    press(&mut panel, KeyCode::Esc);
+    press(&mut panel, KeyCode::Enter);
+    assert!(sent(&mut panel).is_empty(), "it is already on its way");
+
+    let detail = explained(Info::Normal, "bash", Restart::Session, &["CVE-1"]).detail;
+    panel.apply(Box::new(Message::Detail {
+        id: id("bash"),
+        result: Ok(detail.clone()),
+    }));
+    assert_eq!(panel.detail.as_ref().unwrap().detail, detail);
+    assert!(panel.updates[0].is_security(), "the list keeps it");
+    assert!(panel.asking.is_empty());
+}
+
+#[test]
+fn a_detail_that_failed_says_why_and_can_be_asked_again() {
+    let mut panel = ready(FEDORA, vec![update(Info::Normal, "bash")]);
+    press(&mut panel, KeyCode::Enter);
+    let _ = sent(&mut panel);
+    panel.apply(Box::new(Message::Detail {
+        id: id("bash"),
+        result: Err(Error::Failed("boom".into())),
+    }));
+    assert!(panel.notice.as_ref().unwrap().0.contains("boom"));
+    press(&mut panel, KeyCode::Esc);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(sent(&mut panel), [Request::Detail(id("bash"))]);
 }
 
 #[test]

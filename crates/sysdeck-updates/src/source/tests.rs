@@ -24,7 +24,7 @@ async fn started() -> Option<(PrivateBus, RealPackageKit, Live)> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_updates_come_with_what_each_is_about() {
+async fn the_updates_come_at_once_and_what_each_is_about_when_asked() {
     let Some((_bus, _daemon, live)) = started().await else {
         return;
     };
@@ -32,13 +32,17 @@ async fn the_updates_come_with_what_each_is_about() {
     assert_eq!(daemon.backend, "dummy");
     assert!(daemon.declarative(), "the development shell is NixOS");
 
-    let updates = live.updates().await.unwrap();
+    let mut updates = live.updates().await.unwrap();
     assert_eq!(updates.len(), 3);
+    assert!(updates.iter().all(|u| u.detail.is_none()));
+    for update in &mut updates {
+        update.detail = live.detail(update.id().clone()).await.unwrap();
+    }
     let kernel = updates.iter().find(|u| u.id().name() == "kernel").unwrap();
     assert_eq!(kernel.package.info, Info::Bugfix);
     assert_eq!(kernel.restart(), Restart::System);
     assert!(kernel.is_security(), "it names a CVE");
-    assert_eq!(worst_restart(&updates), Restart::System);
+    assert_eq!(worst_restart(&updates), (Restart::System, false));
     let powertop = updates
         .iter()
         .find(|u| u.id().name() == "powertop")

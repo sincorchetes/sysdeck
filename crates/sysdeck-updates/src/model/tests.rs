@@ -39,7 +39,7 @@ fn the_worst_restart_of_a_set_is_the_one_that_counts() {
         explained(Info::Normal, "b", Restart::System, &[]),
         update(Info::Normal, "c"),
     ];
-    assert_eq!(worst_restart(&updates), Restart::System);
-    assert_eq!(worst_restart(&updates[..1]), Restart::Application);
-    assert_eq!(worst_restart(&[]), Restart::None);
+    assert_eq!(worst_restart(&updates).0, Restart::System);
+    assert_eq!(worst_restart(&updates[..1]).0, Restart::Application);
+    assert_eq!(worst_restart(&[]), (Restart::None, false));
 }
