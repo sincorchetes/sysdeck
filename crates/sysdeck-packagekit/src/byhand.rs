@@ -7,6 +7,9 @@ use crate::model::PackageId;
 
 /// What updates the whole system.
 pub const UPGRADE_COMMAND: &str = "sudo pacman -Syu";
+/// What opens the repositories of pacman, which are in a file that can also run commands as
+/// root, so no service of ours writes it.
+pub const EDIT_REPOS_COMMAND: &str = "sudoedit /etc/pacman.conf";
 /// Longest name of a package or repository written in a command.
 const MAX_WORD: usize = 100;
 
