@@ -14,7 +14,7 @@ mod plan;
 mod repo;
 mod transaction;
 
-pub use byhand::{UPGRADE_COMMAND, install_command, is_optimized};
+pub use byhand::{EDIT_REPOS_COMMAND, UPGRADE_COMMAND, install_command, is_optimized};
 pub use client::{Change, LastOffline, Offline, PackageKit, Search};
 pub use collected::Collected;
 pub use error::Error;

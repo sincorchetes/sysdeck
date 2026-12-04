@@ -8,7 +8,7 @@ use ratatui::{
     widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
-use sysdeck_packagekit::Package;
+use sysdeck_packagekit::{EDIT_REPOS_COMMAND, Package};
 use sysdeck_packagekit_view::{Question, draw_confirm};
 use sysdeck_panel::palette;
 
@@ -61,9 +61,14 @@ pub fn draw(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
         add.form.draw(frame, area);
     }
     if let Stage::ByHand(command) = &panel.stage {
+        let (title, said) = if command == EDIT_REPOS_COMMAND {
+            (t!("by_hand_repos_title"), t!("by_hand_repos_question"))
+        } else {
+            (t!("by_hand_title"), t!("by_hand_question"))
+        };
         let question = Question {
-            title: t!("by_hand_title").into_owned(),
-            question: t!("by_hand_question").into_owned(),
+            title: title.into_owned(),
+            question: said.into_owned(),
             details: vec![command.clone()],
             warning: None,
             hint: t!("by_hand_hint").into_owned(),
