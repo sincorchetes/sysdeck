@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use sysdeck_packagekit::{Daemon, Error, Event, Exit, Finished, Package, PackageId};
+use sysdeck_packagekit::{Daemon, Error, Event, Exit, Finished, Package, PackageId, UpdateDetail};
 use sysdeck_packagekit_view::follow;
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
@@ -21,6 +21,8 @@ pub enum Request {
     Read,
     /// Have the package manager read its repositories again, then read the updates.
     Refresh,
+    /// What one update is about.
+    Detail(PackageId),
     /// What updating these would do.
     Plan(Vec<PackageId>),
     /// Update these, and read the updates again.
@@ -41,6 +43,10 @@ pub enum Work {
 pub enum Message {
     Daemon(Result<Daemon, Error>),
     Updates(Result<Vec<Update>, Error>),
+    Detail {
+        id: PackageId,
+        result: Result<Option<UpdateDetail>, Error>,
+    },
     Plan {
         ids: Vec<PackageId>,
         result: Result<Vec<Package>, Error>,
@@ -73,6 +79,10 @@ async fn handle(
 ) -> bool {
     match request {
         Request::Read => read(source, out).await,
+        Request::Detail(id) => {
+            let result = source.detail(id.clone()).await;
+            out.send(Message::Detail { id, result }).await
+        }
         Request::Plan(ids) => {
             let result = source.plan(ids.clone()).await;
             out.send(Message::Plan { ids, result }).await

@@ -10,6 +10,15 @@ pub struct Update {
     pub detail: Option<UpdateDetail>,
 }
 
+impl From<Package> for Update {
+    fn from(package: Package) -> Self {
+        Self {
+            package,
+            detail: None,
+        }
+    }
+}
+
 impl Update {
     pub fn id(&self) -> &PackageId {
         &self.package.id
@@ -25,7 +34,7 @@ impl Update {
         self.detail.as_ref().map(|d| d.restart).unwrap_or_default()
     }
 
-    /// A security fix: PackageKit calls it so, or it names a CVE.
+    /// A security fix: PackageKit calls it so, or its detail, once read, names a CVE.
     pub fn is_security(&self) -> bool {
         self.urgency() >= Info::Security.urgency()
             || self.detail.as_ref().is_some_and(|d| !d.cves.is_empty())
@@ -41,13 +50,17 @@ pub fn sort(updates: &mut [Update]) {
     });
 }
 
-/// The worst restart that any of these updates asks for.
-pub fn worst_restart<'a>(updates: impl IntoIterator<Item = &'a Update>) -> Restart {
+/// The worst restart that any of these updates is known to ask for, and whether some of them
+/// have not said yet (their detail has not been read), so a worse one cannot be ruled out.
+pub fn worst_restart<'a>(updates: impl IntoIterator<Item = &'a Update>) -> (Restart, bool) {
     updates
         .into_iter()
-        .map(Update::restart)
-        .max()
-        .unwrap_or_default()
+        .fold((Restart::None, false), |(worst, unknown), update| {
+            (
+                worst.max(update.restart()),
+                unknown || update.detail.is_none(),
+            )
+        })
 }
 
 #[cfg(test)]

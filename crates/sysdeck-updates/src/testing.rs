@@ -129,6 +129,12 @@ impl Source for Fake {
         Box::pin(async move { answer })
     }
 
+    fn detail(&self, id: PackageId) -> BoxFuture<'_, Result<Option<UpdateDetail>, Error>> {
+        self.note(format!("detail {}", id.name()));
+        let detail = explained(Info::Normal, id.name(), Restart::None, &[]).detail;
+        Box::pin(async move { Ok(detail) })
+    }
+
     fn plan(&self, ids: Vec<PackageId>) -> BoxFuture<'_, Result<Vec<Package>, Error>> {
         self.note(format!("plan {}", names(&ids)));
         let answer = self.plan.lock().unwrap().clone();

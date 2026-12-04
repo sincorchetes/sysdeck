@@ -13,7 +13,11 @@ pub(super) fn draw_confirm(frame: &mut Frame, area: Rect, confirm: &Confirm) {
         title: t!("confirm_title").into_owned(),
         question: t!("confirm_question", count = confirm.ids.len()).into_owned(),
         details: vec![],
-        warning: (confirm.restart != Restart::None).then(|| describe_restart(confirm.restart)),
+        warning: match confirm.restart {
+            Restart::None if confirm.restart_unknown => Some(t!("restart_unknown").into_owned()),
+            Restart::None => None,
+            restart => Some(describe_restart(restart)),
+        },
         hint: t!("confirm_hint").into_owned(),
     };
     draw_question(frame, area, &question, Some(&confirm.plan));

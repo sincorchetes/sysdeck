@@ -38,6 +38,7 @@ restart_none: nada que reiniciar
 restart_application: hay que reiniciar algunas aplicaciones
 restart_session: hay que cerrar la sesión y volver a entrar
 restart_system: hay que reiniciar la máquina
+restart_unknown: alguna actualización puede pedir un reinicio (aún no se sabe)
 confirm_title: Actualizar
 confirm_question: "¿Actualizar %{count} paquetes?"
 confirm_hint: "y: actualizar · cualquier otra tecla cancela"
@@ -45,6 +46,7 @@ done: Actualizado.
 done_app: Actualizado. Hay que reiniciar algunas aplicaciones.
 done_session: Actualizado. Cierra la sesión y vuelve a entrar para usarlo.
 done_system: Actualizado. Hay que reiniciar la máquina para usarlo.
+done_unknown: Actualizado. Puede que haga falta reiniciar.
 refreshed: Las listas de paquetes se han refrescado.
 detail_hint: "j/k desplazar · Esc cierra"
 detail_urgency: Urgencia
@@ -56,4 +58,5 @@ detail_updated: Actualizada
 detail_cve: CVE
 detail_bug: Error
 detail_changelog: Cambios
+detail_asking: Preguntando a PackageKit...
 detail_none: PackageKit no dice nada más sobre esta actualización.

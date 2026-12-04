@@ -49,7 +49,7 @@ impl UpdatesPanel {
             let title = t!("activity_update", count = confirm.ids.len()).into_owned();
             if self.send(Request::Apply(confirm.ids)) {
                 self.work(Work::Update, title);
-                self.restart_asked = confirm.restart;
+                self.restart_asked = (confirm.restart, confirm.restart_unknown);
             }
         }
     }
@@ -78,10 +78,12 @@ impl UpdatesPanel {
         match result {
             Ok(packages) => {
                 let chosen = self.updates.iter().filter(|u| ids.contains(u.id()));
+                let (restart, restart_unknown) = worst_restart(chosen);
                 self.stage = Stage::Confirming(Confirm {
                     ids: ids.to_vec(),
                     plan: Plan::of(&packages),
-                    restart: worst_restart(chosen),
+                    restart,
+                    restart_unknown,
                 });
             }
             Err(error) => {
@@ -107,9 +109,10 @@ impl UpdatesPanel {
     }
 }
 
-/// What is said when the updates were made: and a restart, if one is needed.
-fn done_text(restart: Restart) -> String {
+/// What is said when the updates were made: and a restart, if one is or may be needed.
+fn done_text((restart, unknown): (Restart, bool)) -> String {
     match restart {
+        Restart::None if unknown => t!("done_unknown"),
         Restart::None => t!("done"),
         Restart::Application => t!("done_app"),
         Restart::Session => t!("done_session"),

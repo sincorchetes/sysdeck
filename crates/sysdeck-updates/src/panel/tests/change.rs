@@ -57,7 +57,25 @@ fn the_plan_is_shown_with_what_it_would_do_and_the_restart_of_what_is_updated() 
     assert_eq!((confirm.plan.updating, confirm.plan.installing), (1, 1));
     assert_eq!(confirm.plan.removing, ["oldlib"]);
     assert_eq!(confirm.restart, Restart::System);
+    assert!(!confirm.restart_unknown);
     assert!(panel.captures_text(), "the question takes every key");
+}
+
+#[test]
+fn a_restart_not_known_yet_is_not_taken_as_none() {
+    let mut panel = ready(FEDORA, vec![update(Info::Normal, "kernel")]);
+    confirming(&mut panel);
+    assert!(matches!(&panel.stage, Stage::Confirming(c) if c.restart_unknown));
+    press(&mut panel, KeyCode::Char('y'));
+    panel.apply(Box::new(Message::Done {
+        work: Work::Update,
+        result: Ok(Finished {
+            exit: Exit::Success,
+            error: None,
+        }),
+    }));
+    let (text, good) = panel.notice.clone().unwrap();
+    assert!(good && text.contains("may be needed"), "{text}");
 }
 
 #[test]

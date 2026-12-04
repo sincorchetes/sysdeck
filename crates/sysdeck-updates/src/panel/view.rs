@@ -95,7 +95,7 @@ impl PanelView for UpdatesPanel {
             KeyCode::Char(' ') => self.mark_current(),
             KeyCode::Char('a') => self.mark_all(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
-                self.detail = self.current().cloned();
+                self.open_detail();
             }
             KeyCode::Char('s') => {
                 self.security_only = !self.security_only;
@@ -142,6 +142,7 @@ impl PanelView for UpdatesPanel {
             Message::Daemon(Ok(daemon)) => self.daemon = Some(daemon),
             Message::Daemon(Err(error)) => self.fail(&error),
             Message::Updates(result) => self.take_updates(result),
+            Message::Detail { id, result } => self.take_detail(&id, result),
             Message::Plan { ids, result } => self.take_plan(&ids, result),
             Message::Event(event) => {
                 if let Some(activity) = &mut self.activity {
