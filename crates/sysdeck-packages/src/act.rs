@@ -40,6 +40,14 @@ pub enum Act {
         changes: Changes,
         details: Vec<String>,
     },
+    /// Switch one apt repository on or off.
+    AptToggle {
+        file: String,
+        was: String,
+        enabled: bool,
+    },
+    /// Have the package manager read its repositories again. It changes no package.
+    Refresh,
     /// Take one apt repository out of its file.
     AptDelete {
         file: String,
@@ -55,7 +63,7 @@ impl Act {
     }
 
     pub fn is_about_repos(&self) -> bool {
-        !matches!(self, Self::Packages(_))
+        !matches!(self, Self::Packages(_) | Self::Refresh)
     }
 
     /// The title of the box that asks, and the question in it.
@@ -87,16 +95,17 @@ impl Act {
                 t!("install_title"),
                 t!("install_question", name = name, version = version),
             ),
-            Self::Enable { enabled: true, .. } => {
+            Self::Enable { enabled: true, .. } | Self::AptToggle { enabled: true, .. } => {
                 (t!("enable_title"), t!("enable_question", name = name))
             }
-            Self::Enable { enabled: false, .. } => {
+            Self::Enable { enabled: false, .. } | Self::AptToggle { enabled: false, .. } => {
                 (t!("disable_title"), t!("disable_question", name = name))
             }
             Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
                 (t!("remove_title"), t!("repo_remove_question", name = name))
             }
             Self::AddRepo { .. } => (t!("add_title"), t!("add_question", name = name)),
+            Self::Refresh => (t!("refresh_title"), "".into()),
             Self::AptDelete { .. } => (t!("remove_title"), t!("apt_delete_question", name = name)),
             Self::Edit { .. } | Self::AptEdit { .. } => (
                 t!("edit_title", name = name),
@@ -129,8 +138,13 @@ impl Act {
             }
             Self::AddRepo { .. } => t!("adding", name = name),
             Self::Edit { .. } | Self::AptEdit { .. } => t!("editing", name = name),
-            Self::Enable { enabled: true, .. } => t!("enabling", name = name),
-            Self::Enable { enabled: false, .. } => t!("disabling", name = name),
+            Self::Refresh => t!("refreshing_lists"),
+            Self::Enable { enabled: true, .. } | Self::AptToggle { enabled: true, .. } => {
+                t!("enabling", name = name)
+            }
+            Self::Enable { enabled: false, .. } | Self::AptToggle { enabled: false, .. } => {
+                t!("disabling", name = name)
+            }
         }
         .into_owned()
     }
@@ -158,8 +172,13 @@ impl Act {
             }
             Self::AddRepo { .. } => t!("added_done", name = name),
             Self::Edit { .. } | Self::AptEdit { .. } => t!("edited_done", name = name),
-            Self::Enable { enabled: true, .. } => t!("enabled_done", name = name),
-            Self::Enable { enabled: false, .. } => t!("disabled_done", name = name),
+            Self::Refresh => t!("refreshed_lists"),
+            Self::Enable { enabled: true, .. } | Self::AptToggle { enabled: true, .. } => {
+                t!("enabled_done", name = name)
+            }
+            Self::Enable { enabled: false, .. } | Self::AptToggle { enabled: false, .. } => {
+                t!("disabled_done", name = name)
+            }
         }
         .into_owned()
     }
@@ -194,7 +213,7 @@ impl Act {
                 t!("add_compare").into_owned(),
             ],
             Self::Edit { details, .. } | Self::AptEdit { details, .. } => details.clone(),
-            Self::AptDelete { was, .. } => was
+            Self::AptDelete { was, .. } | Self::AptToggle { was, .. } => was
                 .lines()
                 .take(NAMED)
                 .map(|line| clean(line, 200, false))
@@ -213,7 +232,10 @@ impl Act {
             Self::Enable { repo, .. } | Self::RemoveRepo(repo) => (repo, ""),
             Self::AddRepo { new, .. } => (&new.name, ""),
             Self::Edit { repo, .. } => (repo, ""),
-            Self::AptEdit { file, .. } | Self::AptDelete { file, .. } => (file, ""),
+            Self::AptEdit { file, .. }
+            | Self::AptDelete { file, .. }
+            | Self::AptToggle { file, .. } => (file, ""),
+            Self::Refresh => ("", ""),
             Self::RemoveAdded(name) => (name, ""),
         }
     }

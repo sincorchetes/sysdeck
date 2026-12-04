@@ -193,7 +193,9 @@ impl Source for Live {
                 | Act::Edit { .. }
                 | Act::RemoveAdded(_)
                 | Act::AptEdit { .. }
-                | Act::AptDelete { .. } => Ok(vec![]),
+                | Act::AptDelete { .. }
+                | Act::AptToggle { .. }
+                | Act::Refresh => Ok(vec![]),
             }
         })
     }
@@ -215,6 +217,12 @@ impl Source for Live {
                 Act::AptEdit {
                     file, was, changes, ..
                 } => ours(Ours::AptEdit(file, was, changes), options.interactive).await,
+                Act::AptToggle { file, was, enabled } => {
+                    let said = if enabled { "yes" } else { "no" };
+                    let change = Changes(vec![("Enabled".to_owned(), said.to_owned())]);
+                    ours(Ours::AptEdit(file, was, change), options.interactive).await
+                }
+                Act::Refresh => self.client().await?.refresh(options).await,
                 Act::AptDelete { file, was } => {
                     ours(Ours::AptDelete(file, was), options.interactive).await
                 }

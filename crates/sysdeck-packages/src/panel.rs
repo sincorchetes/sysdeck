@@ -192,10 +192,7 @@ impl PackagesPanel {
             KeyCode::Char('m') => self.toggle_only_marked(),
             KeyCode::Char('o') => self.open_picker(),
             KeyCode::Char('u') => self.clear_marks(),
-            KeyCode::Char('r') => {
-                self.send(Request::Daemon);
-                self.show(self.query.clone());
-            }
+            KeyCode::Char('r') => self.refresh(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.open_current(),
             _ => {}
         }

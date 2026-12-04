@@ -17,7 +17,8 @@ fn changes(pairs: &[(&str, &str)]) -> Changes {
 #[test]
 fn both_formats_say_their_repositories() {
     let lines = blocks(LIST, false);
-    assert_eq!(lines.len(), 2);
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].enabled() && !lines[1].enabled());
     assert_eq!(
         value(&lines[0].section, "Options"),
         Some("[signed-by=/k.gpg]")
@@ -75,7 +76,7 @@ fn what_decides_trust_is_never_changed() {
 
 #[test]
 fn what_would_break_apt_is_refused() {
-    let was = &blocks(LIST, false)[1].text;
+    let was = &blocks(LIST, false)[2].text;
     for (key, new) in [
         ("URIs", "http://plain.example/"),
         ("URIs", "https://a.example/ https://b.example/"),
@@ -85,7 +86,6 @@ fn what_would_break_apt_is_refused() {
         ("Components", ""),
         ("Components", "ma;in"),
         ("Suites", "x\ndeb"),
-        ("Enabled", "no"),
     ] {
         assert!(
             rewrite(was, false, &changes(&[(key, new)])).is_err(),
@@ -138,8 +138,21 @@ fn every_file_is_looked_at_and_links_are_not() {
         [
             "sources.list",
             "sources.list",
+            "sources.list",
             "sources.list.d/b.sources",
             "sources.list.d/b.sources"
         ]
     );
+}
+
+#[test]
+fn a_line_is_switched_off_by_commenting_it_and_on_again() {
+    let was = &blocks(LIST, false)[2].text;
+    let off = rewrite(was, false, &changes(&[("Enabled", "no")])).unwrap();
+    assert_eq!(off, format!("# {was}"));
+    assert_eq!(
+        rewrite(&off, false, &changes(&[("Enabled", "yes")])).unwrap(),
+        *was
+    );
+    assert!(blocks("# deb lines go here\n", false).is_empty());
 }

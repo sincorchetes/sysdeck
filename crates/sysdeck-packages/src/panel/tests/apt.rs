@@ -2,6 +2,7 @@
 
 use crossterm::event::KeyCode;
 use sysdeck_core::repository::apt::{Entry, blocks};
+use sysdeck_packagekit::{Exit, Finished};
 use sysdeck_panel::PanelView;
 
 use super::*;
@@ -38,7 +39,7 @@ fn confirming(panel: &PackagesPanel) -> &Act {
 }
 
 #[test]
-fn they_are_listed_by_file_and_not_switched() {
+fn they_are_listed_by_file_and_switched_with_space() {
     let mut panel = in_apt();
     let listed = panel.repos.as_ref().unwrap().all();
     assert_eq!(listed[0].id, "ubuntu.sources");
@@ -47,7 +48,12 @@ fn they_are_listed_by_file_and_not_switched() {
         "deb http://deb.example/ubuntu noble main"
     );
     press(&mut panel, KeyCode::Char(' '));
-    assert!(panel.stage == Stage::Idle && !panel.notice.as_ref().unwrap().1);
+    let off = Act::AptToggle {
+        file: "sources.list.d/ubuntu.sources".into(),
+        was: STANZA.into(),
+        enabled: false,
+    };
+    assert_eq!(*confirming(&panel), off);
 }
 
 #[test]
@@ -86,4 +92,21 @@ fn editing_shows_the_fields_and_asks_before_changing_one() {
         }
         other => panic!("an edit was expected: {other:?}"),
     }
+}
+
+#[test]
+fn leaving_after_a_change_refreshes_the_package_lists() {
+    let mut panel = in_apt();
+    press(&mut panel, KeyCode::Char(' '));
+    press(&mut panel, KeyCode::Char('y'));
+    let _ = sent(&mut panel);
+    panel.apply(Box::new(Message::Done(Ok(Finished {
+        exit: Exit::Success,
+        error: None,
+    }))));
+    assert_eq!(sent(&mut panel), [Request::AptRepos]);
+    press(&mut panel, KeyCode::Esc);
+    assert!(sent(&mut panel).is_empty(), "that closed what was done");
+    press(&mut panel, KeyCode::Esc);
+    assert_eq!(sent(&mut panel), [Request::Apply(Act::Refresh)]);
 }
