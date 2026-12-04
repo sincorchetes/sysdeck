@@ -108,7 +108,8 @@ fn how_a_transaction_ended_is_told_from_the_number() {
     for cancelled in [3, 6, 9] {
         assert_eq!(Exit::of(cancelled), Exit::Cancelled);
     }
-    for needs in [4, 5, 7, 8, 10] {
+    assert_eq!(Exit::of(8), Exit::NeedUntrusted);
+    for needs in [4, 5, 7, 10] {
         assert_eq!(Exit::of(needs), Exit::NeedsSomethingElse);
     }
     assert_eq!(Exit::of(0), Exit::Other(0));

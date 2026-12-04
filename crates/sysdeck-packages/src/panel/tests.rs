@@ -14,6 +14,7 @@ mod add;
 mod apt;
 mod byhand;
 mod edit;
+mod file;
 mod marks;
 mod origins;
 mod repos;

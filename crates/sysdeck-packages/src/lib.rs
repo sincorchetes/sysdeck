@@ -11,6 +11,7 @@ use sysdeck_panel::PanelView;
 mod act;
 mod draw;
 mod fetch;
+mod file;
 mod job;
 mod panel;
 mod source;

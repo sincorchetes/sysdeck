@@ -13,8 +13,8 @@ use sysdeck_core::{
     },
 };
 use sysdeck_packagekit::{
-    Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, PackageKit, Repo,
-    Restart, Search, is_optimized,
+    Change, Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, PackageKit,
+    Repo, Restart, Search, is_optimized, wants_untrusted,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
@@ -41,6 +41,8 @@ pub trait Source: Send + Sync + 'static {
     fn daemon(&self) -> BoxFuture<'_, Result<Daemon, Error>>;
     fn list(&self, query: Query) -> BoxFuture<'_, Result<Vec<Package>, Error>>;
     fn about(&self, id: PackageId) -> BoxFuture<'_, Result<About, Error>>;
+    /// What a package file says it is.
+    fn file(&self, path: String) -> BoxFuture<'_, Result<(Option<PackageId>, Details), Error>>;
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>>;
     /// apt's repositories, as its files say them.
     fn apt(&self) -> BoxFuture<'_, Vec<apt::Entry>>;
@@ -128,6 +130,27 @@ async fn ours(what: Ours, interactive: bool) -> Result<Collected, Error> {
     })
 }
 
+/// With pacman, installing while updates are pending would be a partial upgrade.
+async fn must_be_updated(client: &PackageKit, change: &Change) -> Result<(), Error> {
+    let daemon = client.daemon().await?;
+    if daemon.whole_upgrades_only()
+        && whole::update_first(&daemon, change, &client.updates().await?)
+    {
+        return Err(Error::Failed(t!("update_first").into_owned()));
+    }
+    Ok(())
+}
+
+/// How installing a file ended, told so that only a missing signature can be passed over.
+fn marked(mut done: Collected) -> Collected {
+    if wants_untrusted(&done) {
+        done.exit = Exit::NeedUntrusted;
+    } else if done.exit == Exit::NeedUntrusted {
+        done.exit = Exit::Failed;
+    }
+    done
+}
+
 impl Source for Live {
     fn daemon(&self) -> BoxFuture<'_, Result<Daemon, Error>> {
         Box::pin(async move { self.client().await?.daemon().await })
@@ -170,6 +193,10 @@ impl Source for Live {
         })
     }
 
+    fn file(&self, path: String) -> BoxFuture<'_, Result<(Option<PackageId>, Details), Error>> {
+        Box::pin(async move { self.client().await?.file_details(&path).await })
+    }
+
     fn repos(&self) -> BoxFuture<'_, Result<Vec<Repo>, Error>> {
         Box::pin(async move { self.client().await?.repos().await })
     }
@@ -187,14 +214,11 @@ impl Source for Live {
             let client = self.client().await?;
             match act {
                 Act::Packages(change) => {
-                    let daemon = client.daemon().await?;
-                    if daemon.whole_upgrades_only()
-                        && whole::update_first(&daemon, &change, &client.updates().await?)
-                    {
-                        return Err(Error::Failed(t!("update_first").into_owned()));
-                    }
+                    must_be_updated(client, &change).await?;
                     // PackageKit cannot simulate what it cannot install: what was chosen is said.
-                    if daemon.whole_upgrades_only() && change.ids().iter().any(is_optimized) {
+                    if client.daemon().await?.whole_upgrades_only()
+                        && change.ids().iter().any(is_optimized)
+                    {
                         let chosen = change.ids().iter().map(|id| Package {
                             info: Info::Installing,
                             id: id.clone(),
@@ -203,6 +227,10 @@ impl Source for Live {
                         return Ok(chosen.collect());
                     }
                     client.plan(&change).await
+                }
+                Act::File(file) => {
+                    must_be_updated(client, &Change::Install(vec![])).await?;
+                    client.plan_file(&file.path).await
                 }
                 Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
                 Act::Enable { .. }
@@ -220,6 +248,13 @@ impl Source for Live {
     fn apply(&self, act: Act, options: Options) -> BoxFuture<'_, Result<Collected, Error>> {
         Box::pin(async move {
             match act {
+                Act::File(file) => {
+                    let client = self.client().await?;
+                    let done = client
+                        .install_file(&file.path, file.trusted, options)
+                        .await?;
+                    Ok(marked(done))
+                }
                 Act::Packages(change) => self.client().await?.apply(&change, options).await,
                 Act::RemoveRepo(repo) => self.client().await?.remove_repo(&repo, options).await,
                 Act::Enable { repo, enabled } => {
