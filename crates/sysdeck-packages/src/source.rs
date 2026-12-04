@@ -14,12 +14,12 @@ use sysdeck_core::{
 };
 use sysdeck_packagekit::{
     Change, Collected, Daemon, Details, Error, Exit, Info, Options, Package, PackageId, PackageKit,
-    Repo, Restart, Search, is_optimized, wants_untrusted,
+    Repo, Restart, Search, is_optimized,
 };
 use tokio::sync::OnceCell;
 use zbus::Connection;
 
-use crate::{act::Act, fetch, whole};
+use crate::{act::Act, fetch, unsigned, whole};
 
 /// Which packages the list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,16 +141,6 @@ async fn must_be_updated(client: &PackageKit, change: &Change) -> Result<(), Err
     Ok(())
 }
 
-/// How installing a file ended, told so that only a missing signature can be passed over.
-fn marked(mut done: Collected) -> Collected {
-    if wants_untrusted(&done) {
-        done.exit = Exit::NeedUntrusted;
-    } else if done.exit == Exit::NeedUntrusted {
-        done.exit = Exit::Failed;
-    }
-    done
-}
-
 impl Source for Live {
     fn daemon(&self) -> BoxFuture<'_, Result<Daemon, Error>> {
         Box::pin(async move { self.client().await?.daemon().await })
@@ -253,7 +243,7 @@ impl Source for Live {
                     let done = client
                         .install_file(&file.path, file.trusted, options)
                         .await?;
-                    Ok(marked(done))
+                    Ok(unsigned::marked(done, &file.path))
                 }
                 Act::Packages(change) => self.client().await?.apply(&change, options).await,
                 Act::RemoveRepo(repo) => self.client().await?.remove_repo(&repo, options).await,
