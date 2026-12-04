@@ -2,7 +2,13 @@
 set -e
 
 if [ "$1" = remove ]; then
-    # The folders of repositories and keys go back to what they were.
+    # The sources of apt, and the folders of repositories and keys, go back to what they were.
+    for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list \
+        /etc/apt/sources.list.d/*.sources; do
+        if [ -f "$file" ]; then
+            chgrp root "$file" && chmod 0644 "$file" || :
+        fi
+    done
     for dir in /etc/apt/sources.list.d /etc/apt/keyrings; do
         if [ -d "$dir" ]; then
             chgrp root "$dir" && chmod 0755 "$dir" || :

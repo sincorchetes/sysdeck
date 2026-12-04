@@ -1,5 +1,5 @@
 [Unit]
-Description=sysdeck service that adds and removes package repositories
+Description=sysdeck service that adds, edits and removes package repositories
 
 [Service]
 Type=dbus
@@ -14,7 +14,7 @@ StateDirectoryMode=0700
 # No capability, no network. The folders of repositories and keys are group-writable with the
 # sticky bit (tmpfiles.conf), and are the only places the sandbox leaves writable.
 CapabilityBoundingSet=
-ReadWritePaths=-/etc/yum.repos.d -/etc/pki/rpm-gpg -/etc/apt/sources.list.d -/etc/apt/keyrings
+ReadWritePaths=-/etc/yum.repos.d -/etc/pki/rpm-gpg -/etc/apt/sources.list -/etc/apt/sources.list.d -/etc/apt/keyrings
 PrivateNetwork=true
 RestrictAddressFamilies=AF_UNIX
 UMask=0022

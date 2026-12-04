@@ -104,7 +104,11 @@ edit_title: "Editar %{name}"
 edit_hint: "Enter: revisar · Esc: cancelar"
 edit_question: "¿Cambiar el repositorio %{name}?"
 edit_nothing: No se ha cambiado nada
-edit_unsupported: Solo se editan repositorios con dnf
+edit_unsupported: Solo se editan repositorios con dnf y apt
+apt_toggle_unsupported: "Con apt, usa e y pon Enabled (solo lo tienen los ficheros .sources)"
+apt_repos_hint: "n: añadir · e: editar · x: borrar · Esc: cerrar"
+apt_delete_question: "¿Borrar este repositorio de %{name}? Sin él la máquina puede dejar de recibir actualizaciones."
+bad_field: Este campo no se puede cambiar aquí
 edit_not_found: "Este repositorio no está en un único fichero de /etc/yum.repos.d"
 editing: "Cambiando %{name}"
 edited_done: "Se ha cambiado %{name}."

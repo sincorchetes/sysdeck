@@ -2,7 +2,10 @@
 
 mod repositories;
 
-pub use repositories::{NewRepository, add_repository, edit_repository, remove_repository};
+pub use repositories::{
+    NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
+    remove_repository,
+};
 use zbus::Connection;
 
 use crate::{

@@ -5,7 +5,7 @@ use sysdeck_core::{
     daemon::NewRepository,
     repository::{PREFIX, edit::Changes},
 };
-use sysdeck_packagekit::{Change, PackageId};
+use sysdeck_packagekit::{Change, PackageId, clean};
 
 /// Most names written out in the question about several packages.
 const NAMED: usize = 12;
@@ -33,6 +33,18 @@ pub enum Act {
     },
     /// Remove a repository that sysdeck added, by its name.
     RemoveAdded(String),
+    /// Change one apt repository: `was` is its entry in `file`, as it was read.
+    AptEdit {
+        file: String,
+        was: String,
+        changes: Changes,
+        details: Vec<String>,
+    },
+    /// Take one apt repository out of its file.
+    AptDelete {
+        file: String,
+        was: String,
+    },
 }
 
 impl Act {
@@ -85,7 +97,8 @@ impl Act {
                 (t!("remove_title"), t!("repo_remove_question", name = name))
             }
             Self::AddRepo { .. } => (t!("add_title"), t!("add_question", name = name)),
-            Self::Edit { .. } => (
+            Self::AptDelete { .. } => (t!("remove_title"), t!("apt_delete_question", name = name)),
+            Self::Edit { .. } | Self::AptEdit { .. } => (
                 t!("edit_title", name = name),
                 t!("edit_question", name = name),
             ),
@@ -104,7 +117,10 @@ impl Act {
         }
         let (name, _) = self.named();
         match self {
-            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
+            Self::Packages(Change::Remove(_))
+            | Self::RemoveRepo(_)
+            | Self::RemoveAdded(_)
+            | Self::AptDelete { .. } => {
                 t!("removing", name = name)
             }
             Self::Packages(Change::Replace(_)) => t!("replacing", name = name),
@@ -112,7 +128,7 @@ impl Act {
                 t!("installing", name = name)
             }
             Self::AddRepo { .. } => t!("adding", name = name),
-            Self::Edit { .. } => t!("editing", name = name),
+            Self::Edit { .. } | Self::AptEdit { .. } => t!("editing", name = name),
             Self::Enable { enabled: true, .. } => t!("enabling", name = name),
             Self::Enable { enabled: false, .. } => t!("disabling", name = name),
         }
@@ -130,7 +146,10 @@ impl Act {
         }
         let (name, _) = self.named();
         match self {
-            Self::Packages(Change::Remove(_)) | Self::RemoveRepo(_) | Self::RemoveAdded(_) => {
+            Self::Packages(Change::Remove(_))
+            | Self::RemoveRepo(_)
+            | Self::RemoveAdded(_)
+            | Self::AptDelete { .. } => {
                 t!("removed", name = name)
             }
             Self::Packages(Change::Replace(_)) => t!("replaced", name = name),
@@ -138,7 +157,7 @@ impl Act {
                 t!("installed_done", name = name)
             }
             Self::AddRepo { .. } => t!("added_done", name = name),
-            Self::Edit { .. } => t!("edited_done", name = name),
+            Self::Edit { .. } | Self::AptEdit { .. } => t!("edited_done", name = name),
             Self::Enable { enabled: true, .. } => t!("enabled_done", name = name),
             Self::Enable { enabled: false, .. } => t!("disabled_done", name = name),
         }
@@ -174,7 +193,12 @@ impl Act {
                 t!("add_fingerprint", fingerprint = fingerprint).into_owned(),
                 t!("add_compare").into_owned(),
             ],
-            Self::Edit { details, .. } => details.clone(),
+            Self::Edit { details, .. } | Self::AptEdit { details, .. } => details.clone(),
+            Self::AptDelete { was, .. } => was
+                .lines()
+                .take(NAMED)
+                .map(|line| clean(line, 200, false))
+                .collect(),
             _ => vec![],
         }
     }
@@ -189,6 +213,7 @@ impl Act {
             Self::Enable { repo, .. } | Self::RemoveRepo(repo) => (repo, ""),
             Self::AddRepo { new, .. } => (&new.name, ""),
             Self::Edit { repo, .. } => (repo, ""),
+            Self::AptEdit { file, .. } | Self::AptDelete { file, .. } => (file, ""),
             Self::RemoveAdded(name) => (name, ""),
         }
     }

@@ -3,17 +3,19 @@
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_core::repository::PREFIX;
+use sysdeck_core::repository::{PREFIX, apt};
 use sysdeck_packagekit::{Daemon, Error, Repo};
 use sysdeck_panel::{PAGE, Scroll};
 
 use super::PackagesPanel;
-use crate::{act::Act, job::Request};
+use crate::act::Act;
 
 #[derive(Default)]
 pub struct Repos {
     /// `None` until PackageKit answers.
     pub(crate) list: Option<Result<Vec<Repo>, String>>,
+    /// With apt, the entry behind each line of the list.
+    pub(crate) apt: Vec<apt::Entry>,
     pub(crate) selected: usize,
     pub(crate) scroll: Scroll,
 }
@@ -42,9 +44,9 @@ impl PackagesPanel {
     }
 
     pub(super) fn open_repos(&mut self) {
-        if !self.daemon_can(Daemon::lists_repos) {
+        if !self.apt() && !self.daemon_can(Daemon::lists_repos) {
             self.refuse(t!("repos_unsupported").into_owned());
-        } else if self.send(Request::Repos) {
+        } else if self.read_repos() {
             self.repos = Some(Repos::default());
         }
     }
@@ -61,8 +63,11 @@ impl PackagesPanel {
             KeyCode::PageDown => repos.step(page),
             KeyCode::PageUp => repos.step(-page),
             KeyCode::Char('r') => {
-                self.send(Request::Repos);
+                self.read_repos();
             }
+            KeyCode::Char(' ') | KeyCode::Enter if self.apt() => self.refuse_apt_toggle(),
+            KeyCode::Char('x') if self.apt() => self.ask_to_delete_apt(),
+            KeyCode::Char('e') if self.apt() => self.open_edit_apt(),
             KeyCode::Char(' ') | KeyCode::Enter => self.ask_to_toggle(),
             KeyCode::Char('x') => self.ask_to_remove_repo(),
             KeyCode::Char('n') => self.open_add_repo(),
@@ -144,7 +149,8 @@ impl PackagesPanel {
                     }
                 }
             }
-            Act::Packages(_) => {}
+            // apt's files say what is now there: they are read again.
+            Act::Packages(_) | Act::AptEdit { .. } | Act::AptDelete { .. } => {}
         }
         *selected = (*selected).min(list.len().saturating_sub(1));
     }

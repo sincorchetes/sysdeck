@@ -6,7 +6,7 @@ use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_core::{
     repository::{
-        Family, Key, Name, Repository,
+        Family, Key, Name, Repository, apt,
         edit::{Changes, MAX_CHANGES},
     },
     wire::ACTION_REPOSITORIES,
@@ -87,17 +87,58 @@ where
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<()> {
         let changes = Changes(changes);
-        let said: Vec<String> = changes
-            .0
-            .iter()
-            .take(MAX_CHANGES)
-            .map(|(key, value)| format!("{}={}", printable(key), printable(value)))
-            .collect();
-        let what = format!("edit repository {}: {}", printable(&id), said.join(" "));
+        let what = format!("edit repository {}: {}", printable(&id), said(&changes.0));
         let result = match writable(&changes) {
             Ok(()) => self.edit(&id, &changes, interactive, &header).await,
             Err(error) => Err(error),
         };
+        note_request(&self.journal, connection, &header, &what, 0, &result).await;
+        result
+    }
+
+    /// Changes fields of one apt repository: `was` is its entry in `file`, named from
+    /// `/etc/apt`, as the caller read it. Only the fields that decide no trust can change.
+    async fn edit_apt_source(
+        &self,
+        file: String,
+        was: String,
+        changes: Vec<(String, String)>,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        let what = format!(
+            "edit apt repository of {} ({}): {}",
+            printable(&file),
+            printable(&was),
+            said(&changes)
+        );
+        let result = match apt_rewrite(&file, &was, Changes(changes)) {
+            Ok(new) => {
+                self.apt(&file, &was, Some(&new), interactive, &header)
+                    .await
+            }
+            Err(error) => Err(error),
+        };
+        note_request(&self.journal, connection, &header, &what, 0, &result).await;
+        result
+    }
+
+    /// Takes one apt repository out of its file.
+    async fn delete_apt_source(
+        &self,
+        file: String,
+        was: String,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        let what = format!(
+            "delete apt repository of {} ({})",
+            printable(&file),
+            printable(&was)
+        );
+        let result = self.apt(&file, &was, None, interactive, &header).await;
         note_request(&self.journal, connection, &header, &what, 0, &result).await;
         result
     }
@@ -156,6 +197,27 @@ impl<A: Authorizer, J> RepositoryService<A, J> {
         self.disk.edit(id, changes).map_err(failed)
     }
 
+    async fn apt(
+        &self,
+        file: &str,
+        was: &str,
+        new: Option<&str>,
+        interactive: bool,
+        header: &Header<'_>,
+    ) -> fdo::Result<()> {
+        if self.family()? != Family::Apt {
+            return Err(fdo::Error::NotSupported(
+                "this machine does not use apt".into(),
+            ));
+        }
+        // Found before anyone is asked for a password, and again when it is written.
+        if !self.disk.has_apt(file, was) {
+            return Err(failed(io::ErrorKind::NotFound.into()));
+        }
+        require(&self.authorizer, header, ACTION_REPOSITORIES, interactive).await?;
+        self.disk.change_apt(file, was, new).map_err(failed)
+    }
+
     async fn remove(&self, name: &str, interactive: bool, header: &Header<'_>) -> fdo::Result<()> {
         let family = self.family()?;
         let name = Name::parse(name).map_err(invalid)?;
@@ -201,4 +263,23 @@ fn printable(text: &str) -> String {
         .take(300)
         .map(|c| if c.is_ascii_graphic() { c } else { '?' })
         .collect()
+}
+
+fn said(changes: &[(String, String)]) -> String {
+    let each: Vec<String> = changes
+        .iter()
+        .take(MAX_CHANGES)
+        .map(|(key, value)| format!("{}={}", printable(key), printable(value)))
+        .collect();
+    each.join(" ")
+}
+
+/// What the entry would be, if what was asked can be written.
+fn apt_rewrite(file: &str, was: &str, changes: Changes) -> fdo::Result<String> {
+    if changes.is_empty() {
+        return Err(invalid("nothing to change"));
+    }
+    let deb822 = apt::format_of(file).ok_or_else(|| invalid("not a file of apt"))?;
+    apt::rewrite(was, deb822, &changes)
+        .map_err(|refused| invalid(format!("{}: {}", printable(&refused.key), refused.why)))
 }
