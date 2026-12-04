@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ]; then
+    # The folders of repositories and keys go back to what they were.
+    for dir in /etc/apt/sources.list.d /etc/apt/keyrings; do
+        if [ -d "$dir" ]; then
+            chgrp root "$dir" && chmod 0755 "$dir" || :
+        fi
+    done
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || :
+        udevadm control --reload || :
+    fi
+fi
