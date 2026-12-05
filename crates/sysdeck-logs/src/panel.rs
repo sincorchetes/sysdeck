@@ -5,16 +5,23 @@ use std::borrow::Cow;
 use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{
-    Focus, Job, LineForm, LineOutcome, PAGE, PanelView, Scroll, Shortcut, ShortcutGroup,
-};
+use sysdeck_panel::{Focus, Job, LineForm, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
+
+mod boxes;
+mod keys;
+mod pages;
+mod words;
+
+pub(crate) use boxes::unit_name;
+pub use words::{describe_level, describe_window};
 
 use crate::{
     ID, draw,
     job::{self, Message, Request},
-    model::{Boot, Entry, Filter, Level, Page, Trouble, Window},
-    picker::{Picked, UnitPicker},
+    model::{Entry, Filter, Trouble},
+    picker::UnitPicker,
+    range_box::RangeBox,
 };
 
 /// Requests that can wait for the job: a person asks for a few things at a time.
@@ -35,6 +42,8 @@ pub enum State {
 pub enum Asking {
     Unit(UnitPicker),
     Text(LineForm),
+    Range(RangeBox),
+    Export(LineForm),
 }
 
 pub struct LogsPanel {
@@ -49,6 +58,8 @@ pub struct LogsPanel {
     pub(crate) detail: Option<Entry>,
     pub(crate) detail_scroll: Scroll,
     pub(crate) asking: Option<Asking>,
+    /// What the last export said, and whether it went well.
+    pub(crate) notice: Option<(String, bool)>,
     /// Nothing older is left to ask for, and a search that stopped early went back this far.
     pub(crate) exhausted: bool,
     pub(crate) searched_to: Option<u64>,
@@ -80,6 +91,7 @@ impl LogsPanel {
             detail: None,
             detail_scroll: Scroll::default(),
             asking: None,
+            notice: None,
             exhausted: false,
             searched_to: None,
             loading_older: false,
@@ -109,7 +121,7 @@ impl LogsPanel {
         }
     }
 
-    fn step(&mut self, delta: isize) {
+    pub(super) fn step(&mut self, delta: isize) {
         let last = self.entries.len().saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(delta).min(last);
         if self.selected == 0 && delta < 0 {
@@ -118,7 +130,7 @@ impl LogsPanel {
     }
 
     /// Asks for what is older than the first entry, once, if there is any.
-    fn ask_older(&mut self) {
+    pub(super) fn ask_older(&mut self) {
         if self.exhausted || self.loading_older || self.state != State::Ready {
             return;
         }
@@ -133,98 +145,11 @@ impl LogsPanel {
         self.loading_older = self.requests.try_send(request).is_ok();
     }
 
-    fn set_follow(&mut self, on: bool) {
+    pub(super) fn set_follow(&mut self, on: bool) {
         self.follow = on;
         let _ = self.requests.try_send(Request::Follow(on));
         if on {
             self.selected = self.entries.len().saturating_sub(1);
-        }
-    }
-
-    /// Puts a page in: the first one replaces what is shown, an older one goes before it.
-    fn take_page(&mut self, page: Page, older: bool) {
-        if older {
-            self.loading_older = false;
-            let added = page.entries.len();
-            self.entries.splice(0..0, page.entries);
-            self.selected += added;
-            // Far back in the past the newest entries go, and following with them: what comes
-            // next would leave a gap.
-            if self.entries.len() > MOST_KEPT {
-                self.entries.truncate(MOST_KEPT);
-                self.selected = self.selected.min(MOST_KEPT - 1);
-                self.set_follow(false);
-            }
-        } else {
-            self.entries = page.entries;
-            self.selected = self.entries.len().saturating_sub(1);
-        }
-        self.exhausted = page.exhausted;
-        self.searched_to = page.searched_to;
-        self.state = State::Ready;
-    }
-
-    fn take_tail(&mut self, entries: Vec<Entry>) {
-        let at_bottom = self.selected + 1 >= self.entries.len();
-        self.entries.extend(entries);
-        let extra = self.entries.len().saturating_sub(MOST_KEPT);
-        if extra > 0 {
-            self.entries.drain(0..extra);
-            self.selected = self.selected.saturating_sub(extra);
-        }
-        if self.follow && at_bottom {
-            self.selected = self.entries.len().saturating_sub(1);
-        }
-    }
-
-    /// Opens the list of units, and asks the job which ones the journal has.
-    fn open_units(&mut self) {
-        self.asking = Some(Asking::Unit(UnitPicker::new(self.filter.unit.clone())));
-        if self
-            .requests
-            .try_send(Request::Units(self.filter.clone()))
-            .is_err()
-        {
-            // Without the list the unit can still be typed.
-            self.take_units(vec![]);
-        }
-    }
-
-    fn take_units(&mut self, units: Vec<String>) {
-        if let Some(Asking::Unit(picker)) = self.asking.as_mut() {
-            picker.fill(units);
-        }
-    }
-
-    fn open_search(&mut self) {
-        let text = self.filter.text.clone().unwrap_or_default();
-        self.asking = Some(Asking::Text(
-            LineForm::new(t!("search_title"), t!("search_question")).prefilled(&text),
-        ));
-    }
-
-    /// A key while a box is open. An empty answer clears the filter it is for.
-    fn type_in_box(&mut self, code: KeyCode) {
-        match self.asking.as_mut() {
-            Some(Asking::Unit(picker)) => match picker.handle_key(code) {
-                Picked::Open => {}
-                Picked::Cancelled => self.asking = None,
-                Picked::Chosen(unit) => {
-                    self.asking = None;
-                    self.filter.unit = unit.filter(|u| unit_name(u));
-                    self.reload();
-                }
-            },
-            Some(Asking::Text(form)) => match form.handle_key(code) {
-                LineOutcome::Open => {}
-                LineOutcome::Cancelled => self.asking = None,
-                LineOutcome::Submit(text) => {
-                    self.asking = None;
-                    self.filter.text = Some(text).filter(|t| t != "-");
-                    self.reload();
-                }
-            },
-            None => {}
         }
     }
 
@@ -239,15 +164,6 @@ impl LogsPanel {
             }
         }
     }
-}
-
-/// A unit name is plain characters: it is only ever put in a query, but it is checked anyway.
-pub(crate) fn unit_name(text: &str) -> bool {
-    !text.is_empty()
-        && text.len() <= 128
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | ':' | '\\'))
 }
 
 impl PanelView for LogsPanel {
@@ -278,6 +194,8 @@ impl PanelView for LogsPanel {
                 Shortcut::new("u", t!("key_unit")),
                 Shortcut::new("b", t!("key_boot")),
                 Shortcut::new("s", t!("key_since")),
+                Shortcut::new("d", t!("key_range")),
+                Shortcut::new("e", t!("key_export")),
                 Shortcut::new("/", t!("key_search")),
                 Shortcut::new("f", t!("key_follow")),
                 Shortcut::new("r", t!("key_refresh")),
@@ -311,57 +229,7 @@ impl PanelView for LogsPanel {
             self.type_in_detail(code);
             return vec![];
         }
-        match code {
-            KeyCode::Down | KeyCode::Char('j') => self.step(1),
-            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
-            KeyCode::PageDown => self.step(isize::try_from(PAGE).unwrap_or(10)),
-            KeyCode::PageUp => self.step(-isize::try_from(PAGE).unwrap_or(10)),
-            KeyCode::Home | KeyCode::Char('g') => {
-                self.selected = 0;
-                self.ask_older();
-            }
-            KeyCode::End | KeyCode::Char('G') => {
-                self.selected = self.entries.len().saturating_sub(1)
-            }
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
-                self.detail = self.entries.get(self.selected).cloned();
-            }
-            KeyCode::Char('p') => {
-                self.filter.level = self.filter.level.next();
-                self.reload();
-            }
-            KeyCode::Char('b') => {
-                self.filter.boot = match self.filter.boot {
-                    Boot::Current => Boot::All,
-                    Boot::All => Boot::Current,
-                };
-                self.reload();
-            }
-            KeyCode::Char('s') => {
-                self.filter.window = self.filter.window.next();
-                self.reload();
-            }
-            KeyCode::Char('u') => self.open_units(),
-            KeyCode::Char('/') => self.open_search(),
-            KeyCode::Char('f') => self.set_follow(!self.follow),
-            KeyCode::Char('r') => self.reload(),
-            _ => {}
-        }
-        // Moving up while following stops following: the user is reading, not watching.
-        if self.follow
-            && self.selected + 1 < self.entries.len()
-            && matches!(
-                code,
-                KeyCode::Up
-                    | KeyCode::Char('k')
-                    | KeyCode::PageUp
-                    | KeyCode::Home
-                    | KeyCode::Char('g')
-            )
-        {
-            self.follow = false;
-            let _ = self.requests.try_send(Request::Follow(false));
-        }
+        self.list_key(code);
         vec![]
     }
 
@@ -407,6 +275,7 @@ impl PanelView for LogsPanel {
                 self.state = State::Failed(trouble);
             }
             Message::Units(units) => self.take_units(units),
+            Message::Exported(result) => self.take_exported(result),
             // An answer to what was asked before the filter changed.
             _ => {}
         }
@@ -417,27 +286,5 @@ impl PanelView for LogsPanel {
     }
 }
 
-/// How the filter is told to the user, for the header.
-pub fn describe_level(level: Level) -> String {
-    match level {
-        Level::All => t!("level_all"),
-        Level::Error => t!("level_error"),
-        Level::Warning => t!("level_warning"),
-        Level::Notice => t!("level_notice"),
-        Level::Info => t!("level_info"),
-    }
-    .into_owned()
-}
-
-pub fn describe_window(window: Window) -> String {
-    match window {
-        Window::Hour => t!("window_hour"),
-        Window::Day => t!("window_day"),
-        Window::Week => t!("window_week"),
-        Window::Forever => t!("window_forever"),
-    }
-    .into_owned()
-}
-
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

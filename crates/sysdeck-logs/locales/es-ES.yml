@@ -1,6 +1,6 @@
 _version: 1
 title: Registros
-help: " j/k: mover · Enter: detalle · p: prioridad · u: unidad · b: arranque · s: desde · /: buscar · f: seguir · h: volver"
+help: " j/k: mover · Enter: detalle · p: prioridad · u: unidad · b: arranque · s: desde · /: buscar · f: seguir · h: volver · d: fechas · e: exportar"
 keys_logs: Registros
 key_move: Moverse por las entradas (subir desde la primera pide las más antiguas)
 key_ends: La más antigua o la más nueva mostrada
@@ -47,3 +47,20 @@ detail_hint: "j/k desplazar · Esc cierra"
 unreadable: "No hay ningún journal que este usuario pueda leer."
 unreadable_why: "El journal pertenece al grupo systemd-journal, y systemd también deja leerlo a adm y wheel. Un usuario fuera de esos grupos solo lee su propio journal, y aún no hay ninguno. En NixOS eso es users.users.<nombre>.extraGroups."
 failed: "No se pudo leer el journal: %{error}"
+key_range: Mostrar lo escrito entre dos fechas (s vuelve a «hasta cuándo atrás»)
+key_export: Escribir en un fichero de texto todo lo que pasa los filtros
+filter_range: "Entre: %{from} y %{to}"
+unit_kind: "Tipo: %{kind}  (Tab lo cambia)"
+range_title: Fechas
+range_from: Desde
+range_to: Hasta
+range_hint: "Izq/Der parte · Arriba/Abajo o cifras cambian · Tab extremo"
+range_hint_off: "Espacio activa un extremo · Enter aplica · Esc cierra"
+range_backwards: El inicio es posterior al final.
+export_title: Exportar
+export_question: "Ruta completa del fichero nuevo (~/ es tu carpeta personal)"
+export_bad_path: "Eso no es una ruta completa."
+exporting: Escribiendo el fichero...
+exported: "%{lines} líneas escritas en %{path}"
+exported_cut: "%{lines} líneas escritas en %{path}: las más antiguas se han dejado fuera, estrecha los filtros"
+export_failed: "No se ha escrito: %{error}"

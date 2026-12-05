@@ -7,7 +7,7 @@ use crossterm::event::KeyCode;
 use sysdeck_panel::{Focus, PanelView};
 
 use crate::{
-    journal::Source,
+    journal::{Lines, Source},
     model::{Entry, Filter, Page, Position, Priority, Trouble},
     panel::LogsPanel,
 };
@@ -85,6 +85,14 @@ impl Source for Fake {
     fn older(&self, _: &Filter, before: &Position, _: u64) -> Result<Page, Trouble> {
         self.note(format!("older {}", before.cursor));
         self.older.lock().unwrap().clone()
+    }
+
+    fn lines(&self, _: &Filter, _: u64) -> Result<Lines, Trouble> {
+        self.note("lines".into());
+        Ok(Lines {
+            lines: vec!["one line".into()],
+            cut: false,
+        })
     }
 
     fn units(&self, _: &Filter, _: u64) -> Result<Vec<String>, Trouble> {

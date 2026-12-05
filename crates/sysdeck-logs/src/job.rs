@@ -6,6 +6,7 @@
 //! second for what was written after the last entry it has shown.
 
 use std::{
+    path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -14,7 +15,7 @@ use sysdeck_panel::{Job, Outbox};
 use tokio::{sync::mpsc, task};
 
 use crate::{
-    ID,
+    ID, export,
     journal::{Disk, Source},
     model::{Entry, Filter, Page, Position, Trouble},
 };
@@ -41,6 +42,8 @@ pub enum Request {
     Follow(bool),
     /// The units that wrote under the boot, priority and time of the filter, for the picker.
     Units(Filter),
+    /// Write everything that passes the filter to a new file.
+    Export { filter: Filter, path: PathBuf },
 }
 
 /// What the job tells the panel.
@@ -63,6 +66,15 @@ pub enum Message {
     },
     /// The units the journal has, by name; empty if it could not be read.
     Units(Vec<String>),
+    /// Where it was written and how much, or why not.
+    Exported(Result<Exported, String>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exported {
+    pub path: String,
+    pub lines: usize,
+    pub cut: bool,
 }
 
 /// What is being followed.
@@ -81,7 +93,7 @@ pub fn job(requests: mpsc::Receiver<Request>) -> Job {
     })
 }
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_micros()).unwrap_or(u64::MAX))
@@ -143,6 +155,13 @@ async fn handle(
                 .unwrap_or_default();
             out.send(Message::Units(units)).await
         }
+        Request::Export { filter, path } => {
+            let reader = Arc::clone(source);
+            let result = task::spawn_blocking(move || export_to(reader.as_ref(), &filter, &path))
+                .await
+                .unwrap_or_else(|_| Err("the export stopped".to_owned()));
+            out.send(Message::Exported(result)).await
+        }
         Request::Load {
             generation,
             filter,
@@ -172,6 +191,16 @@ async fn handle(
             report(out, generation, result, true).await
         }
     }
+}
+
+fn export_to(source: &dyn Source, filter: &Filter, path: &Path) -> Result<Exported, String> {
+    let read = source.lines(filter, now()).map_err(|t| t.to_string())?;
+    export::write(path, &read.lines).map_err(|e| e.to_string())?;
+    Ok(Exported {
+        path: path.display().to_string(),
+        lines: read.lines.len(),
+        cut: read.cut,
+    })
 }
 
 async fn report(out: &Outbox, generation: u64, result: Result<Page, Trouble>, older: bool) -> bool {

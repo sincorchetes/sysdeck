@@ -8,11 +8,14 @@
 use sysdeck_panel::PanelView;
 
 mod draw;
+mod export;
 mod job;
 mod journal;
 mod model;
 mod panel;
 mod picker;
+mod range;
+mod range_box;
 #[cfg(test)]
 mod testing;
 
