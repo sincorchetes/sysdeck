@@ -1,6 +1,22 @@
 _version: 1
+key_boot: "Why the boot took what it took (a again to go back)"
+boot_title: "Boot of the system"
+boot_title_user: "Start of your own manager"
+boot_blame: "Slowest units to start"
+boot_chain: "Critical chain: what held the default target up"
+boot_reading: "Asking systemd about every unit..."
+boot_unreadable: "Cannot analyze: %{error}"
+boot_unfinished: "The boot has not finished yet"
+boot_total: total
+boot_empty: "Nothing to show"
+boot_keys: "j/k: scroll · c: blame/critical chain · u: system/your own · r: read again · a: back"
+firmware: firmware
+loader: loader
+kernel: kernel
+initrd: initrd
+userspace: userspace
 title: Services
-help: " j/k: select · f: filter · /: search · r/x/l: restart/stop/reload · e/d/m: boot · t: timers · h: back"
+help: " j/k: select · f: filter · /: search · r/x/l: restart/stop/reload · e/d/m: boot · t: timers · a: analyze · h: back"
 keys_services: Services
 key_select: Select a service
 key_filter: Show all, running, failed, enabled or disabled services

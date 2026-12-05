@@ -2,6 +2,7 @@
 
 pub mod battery_charge;
 pub mod behavior;
+pub mod boot;
 pub mod config;
 pub mod daemon;
 pub mod dbus;
