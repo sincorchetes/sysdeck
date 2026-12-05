@@ -7,7 +7,11 @@ use sysdeck_core::{dbus::UnitAction, unit_file::NewUnit, units::Enablement};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 
-use crate::{ID, bus::Systemd, model::Snapshot};
+use crate::{
+    ID,
+    bus::Systemd,
+    model::{Analysis, Snapshot},
+};
 
 /// How often the services are read.
 pub const EVERY: Duration = Duration::from_secs(5);
@@ -26,6 +30,8 @@ pub enum Command {
     },
     /// Make a unit file for the user's manager; `start` also enables it and starts it.
     Create { unit: NewUnit, start: bool },
+    /// Work out why the boot of a manager took what it took; it changes nothing.
+    Analyze { user: bool },
 }
 
 #[derive(Debug)]
@@ -33,6 +39,8 @@ pub enum Message {
     Snapshot(Result<Snapshot, String>),
     /// A command was done (and where a file was made, if one was), or why not.
     Done(Result<Option<String>, String>),
+    /// Whose boot, and why it took what it took.
+    Analysis(bool, Result<Analysis, String>),
 }
 
 /// The job, to be started once. It ends when the panel or the UI is gone.
@@ -54,6 +62,11 @@ pub async fn run(
             }
             command = commands.recv() => {
                 let Some(command) = command else { return };
+                if let Command::Analyze { user } = command {
+                    let analysis = systemd.analyze(user).await;
+                    if !out.send(Message::Analysis(user, analysis)).await { return }
+                    continue;
+                }
                 let result = obey(systemd.as_ref(), &command).await;
                 if !out.send(Message::Done(result)).await { return }
                 // What changed is read at once instead of waiting for the next turn.
@@ -73,6 +86,8 @@ async fn obey(systemd: &dyn Systemd, command: &Command) -> Result<Option<String>
             .await
             .map(|()| None),
         Command::Create { unit, start } => systemd.create(unit.clone(), *start).await.map(Some),
+        // Answered by the job before it gets here: it only reads.
+        Command::Analyze { .. } => Ok(None),
     }
 }
 

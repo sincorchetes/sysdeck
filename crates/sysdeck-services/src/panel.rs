@@ -5,16 +5,16 @@ use std::{borrow::Cow, sync::Arc};
 use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::{
-    dbus::UnitAction,
-    units::{Enablement, ServiceEntry},
-};
+use sysdeck_core::{dbus::UnitAction, units::Enablement};
 use sysdeck_panel::{
     Focus, Job, LineForm, LineOutcome, PanelView, Scroll, Shortcut, ShortcutGroup,
 };
 use tokio::sync::mpsc;
 
+mod boot;
+mod commands;
 mod create;
+mod cursor;
 
 use crate::{
     ID,
@@ -23,6 +23,7 @@ use crate::{
     job::{self, Command, Message},
     model::{Scope, Show, Snapshot},
 };
+pub use boot::{BootView, Listing};
 pub use create::Creating;
 
 /// Rows a page key moves.
@@ -34,6 +35,7 @@ const QUEUED_COMMANDS: usize = 8;
 pub enum View {
     Services,
     Timers,
+    Boot,
 }
 
 /// A command waiting for a yes.
@@ -53,6 +55,7 @@ pub struct ServicesPanel {
     pub(crate) show: Show,
     pub(crate) search: String,
     search_form: Option<LineForm>,
+    pub(crate) boot: BootView,
     pub(crate) creating: Option<Creating>,
     /// The service the cursor is on (whose it is, and its name), so that it stays on it as the
     /// readings come.
@@ -88,6 +91,7 @@ impl ServicesPanel {
             show: Show::All,
             search: String::new(),
             search_form: None,
+            boot: BootView::default(),
             creating: None,
             selected: None,
             scroll: Scroll::default(),
@@ -98,103 +102,9 @@ impl ServicesPanel {
         }
     }
 
-    pub(crate) fn visible(&self) -> Vec<&ServiceEntry> {
-        let needle = self.search.to_lowercase();
-        self.snapshot.as_ref().map_or(vec![], |s| {
-            s.services
-                .iter()
-                .filter(|x| self.scope.takes(x.user) && self.show.takes(x))
-                .filter(|x| {
-                    needle.is_empty()
-                        || x.name.to_lowercase().contains(&needle)
-                        || x.description.to_lowercase().contains(&needle)
-                })
-                .collect()
-        })
-    }
-
-    pub(crate) fn cursor(&self) -> usize {
-        let chosen = self.selected.as_ref();
-        self.visible()
-            .iter()
-            .position(|s| Some(&(s.user, s.name.clone())) == chosen)
-            .unwrap_or(0)
-    }
-
-    pub(crate) fn current(&self) -> Option<&ServiceEntry> {
-        self.visible().get(self.cursor()).copied()
-    }
-
-    fn step(&mut self, delta: isize) {
-        let keys: Vec<(bool, String)> = self
-            .visible()
-            .iter()
-            .map(|s| (s.user, s.name.clone()))
-            .collect();
-        if keys.is_empty() {
-            return;
-        }
-        let to = self
-            .cursor()
-            .saturating_add_signed(delta)
-            .min(keys.len() - 1);
-        self.selected = Some(keys[to].clone());
-    }
-
-    /// Asks for `command`, or sends it at once when it interrupts nothing.
-    fn ask(&mut self, command: Command, question: Option<String>) {
-        match question {
-            Some(question) => self.pending = Some(Pending { question, command }),
-            None => self.send(command),
-        }
-    }
-
     pub(super) fn send(&mut self, command: Command) {
         if self.commands.try_send(command).is_err() {
             self.notice = Some((t!("busy").into_owned(), false));
-        }
-    }
-
-    fn control(&mut self, action: UnitAction) {
-        let Some((unit, user)) = self.current().map(|s| (s.name.clone(), s.user)) else {
-            return;
-        };
-        if self.current().is_some_and(|s| s.load == "not-loaded") && action != UnitAction::Restart {
-            self.notice = Some((t!("not_loaded").into_owned(), false));
-            return;
-        }
-        let question = action
-            .needs_confirmation()
-            .then(|| t!("confirm_action", action = t!(action.name()), unit = unit).into_owned());
-        self.ask(Command::Control { unit, action, user }, question);
-    }
-
-    fn enablement(&mut self, change: Enablement) {
-        let Some(service) = self.current() else {
-            return;
-        };
-        let (unit, user, masked) = (service.name.clone(), service.user, service.is_masked());
-        let change = match (change, masked) {
-            (Enablement::Mask, true) => Enablement::Unmask,
-            (Enablement::Enable | Enablement::Disable, true) => {
-                self.notice = Some((t!("is_masked").into_owned(), false));
-                return;
-            }
-            (change, _) => change,
-        };
-        let question = change
-            .needs_confirmation()
-            .then(|| t!("confirm_change", change = t!(change.name()), unit = unit).into_owned());
-        self.ask(Command::Enablement { unit, change, user }, question);
-    }
-
-    /// A key while the question waits for a yes.
-    fn answer(&mut self, code: KeyCode) {
-        let Some(pending) = self.pending.take() else {
-            return;
-        };
-        if matches!(code, KeyCode::Char('y' | 'Y')) {
-            self.send(pending.command);
         }
     }
 
@@ -240,6 +150,7 @@ impl PanelView for ServicesPanel {
                 Shortcut::new("f", t!("key_filter")),
                 Shortcut::new("/", t!("key_search")),
                 Shortcut::new("t", t!("key_timers")),
+                Shortcut::new("a", t!("key_boot")),
                 Shortcut::new("r", t!("key_restart")),
                 Shortcut::new("x", t!("key_stop")),
                 Shortcut::new("l", t!("key_reload")),
@@ -284,10 +195,12 @@ impl PanelView for ServicesPanel {
         }
         self.notice = None;
         match code {
+            KeyCode::Char('a') => self.toggle_boot(),
+            _ if self.view == View::Boot => self.boot_key(code),
             KeyCode::Char('t') => {
                 self.view = match self.view {
                     View::Services => View::Timers,
-                    View::Timers => View::Services,
+                    _ => View::Services,
                 };
             }
             KeyCode::Char('n') if self.view == View::Timers => self.new_timer(),
@@ -329,6 +242,8 @@ impl PanelView for ServicesPanel {
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
         match mouse.kind {
+            MouseEventKind::ScrollDown if self.view == View::Boot => self.boot.wheel(KeyCode::Down),
+            MouseEventKind::ScrollUp if self.view == View::Boot => self.boot.wheel(KeyCode::Up),
             MouseEventKind::ScrollDown => self.step(3),
             MouseEventKind::ScrollUp => self.step(-3),
             _ => {}
@@ -346,6 +261,7 @@ impl PanelView for ServicesPanel {
                 self.error = None;
             }
             Message::Snapshot(Err(reason)) => self.error = Some(reason),
+            Message::Analysis(user, result) => self.boot.take(user, result),
             Message::Done(Ok(None)) => self.notice = Some((t!("done").into_owned(), true)),
             Message::Done(Ok(Some(path))) => {
                 self.notice = Some((t!("created", path = path).into_owned(), true));
