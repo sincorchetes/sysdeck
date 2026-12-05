@@ -1,6 +1,22 @@
 _version: 1
+key_boot: "Por qué el arranque tardó lo que tardó (a de nuevo para volver)"
+boot_title: "Arranque del sistema"
+boot_title_user: "Arranque de tu propio gestor"
+boot_blame: "Unidades que más tardan en arrancar"
+boot_chain: "Cadena crítica: lo que retrasó el target por defecto"
+boot_reading: "Preguntando a systemd por cada unidad..."
+boot_unreadable: "No se puede analizar: %{error}"
+boot_unfinished: "El arranque todavía no ha terminado"
+boot_total: total
+boot_empty: "No hay nada que mostrar"
+boot_keys: "j/k: desplazar · c: tiempos/cadena crítica · u: sistema/propio · r: releer · a: volver"
+firmware: firmware
+loader: cargador
+kernel: kernel
+initrd: initrd
+userspace: espacio de usuario
 title: Servicios
-help: " j/k: elegir · f: filtro · /: buscar · r/x/l: reiniciar/parar/recargar · e/d/m: arranque · t: timers · h: volver"
+help: " j/k: elegir · f: filtro · /: buscar · r/x/l: reiniciar/parar/recargar · e/d/m: arranque · t: timers · a: analizar · h: volver"
 keys_services: Servicios
 key_select: Elegir un servicio
 key_filter: Ver todos, en marcha, fallidos, habilitados o deshabilitados

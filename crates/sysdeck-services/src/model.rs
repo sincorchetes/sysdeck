@@ -1,6 +1,9 @@
 //! What the panel shows.
 
-use sysdeck_core::units::{ServiceEntry, Targets, TimerEntry};
+use sysdeck_core::{
+    boot::{Link, Summary},
+    units::{ServiceEntry, Targets, TimerEntry},
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Snapshot {
@@ -9,6 +12,17 @@ pub struct Snapshot {
     pub timers: Vec<TimerEntry>,
     pub system: Option<Targets>,
     pub user: Option<Targets>,
+}
+
+/// Why a manager's boot took what it took.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Analysis {
+    /// None while the boot has not finished.
+    pub summary: Option<Summary>,
+    /// The units that took time to start, the slowest first.
+    pub blame: Vec<(String, u64)>,
+    /// What held the default target up, from it backwards.
+    pub chain: Vec<Link>,
 }
 
 /// Whose services are listed. The user's own are what a person meets first.

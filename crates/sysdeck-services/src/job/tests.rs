@@ -52,6 +52,11 @@ impl Systemd for Fake {
             .push(format!("create {} {start}", unit.file_name()));
         Box::pin(async move { Ok(format!("/home/x/.config/systemd/user/{}", unit.file_name())) })
     }
+
+    fn analyze(&self, user: bool) -> BoxFuture<'_, Result<Analysis, String>> {
+        self.calls.lock().unwrap().push(format!("analyze {user}"));
+        Box::pin(async { Ok(Analysis::default()) })
+    }
 }
 
 async fn next(updates: &mut mpsc::Receiver<Update>) -> Message {

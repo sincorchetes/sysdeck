@@ -4,7 +4,12 @@ use ratatui::{Terminal, backend::TestBackend};
 use sysdeck_core::units::TimerEntry;
 use sysdeck_panel::PanelView;
 
-use super::*;
+use std::time::Duration;
+
+use super::{
+    timers::{now_micros, span_text, when},
+    *,
+};
 use crate::{job::Message, job::tests_support::Fake, model::Snapshot, panel::tests::panel};
 
 fn text(panel: &mut ServicesPanel, width: u16, height: u16) -> String {
@@ -186,4 +191,49 @@ fn the_form_of_a_new_service_is_drawn_over_the_list() {
     ] {
         assert!(screen.contains(wanted), "{wanted}\n{screen}");
     }
+}
+
+#[test]
+fn the_analysis_shows_the_stages_the_slowest_units_and_the_chain() {
+    use crate::model::Analysis;
+    use sysdeck_core::boot::{Link, Phase, Summary};
+
+    let mut panel = panel();
+    let press = |panel: &mut _, c| {
+        sysdeck_panel::PanelView::handle_key(
+            panel,
+            crossterm::event::KeyCode::Char(c),
+            sysdeck_panel::Focus::Work,
+        );
+    };
+    press(&mut panel, 'a');
+    assert!(text(&mut panel, 100, 16).contains("Asking systemd"));
+    sysdeck_panel::PanelView::apply(
+        &mut panel,
+        Box::new(crate::job::Message::Analysis(
+            false,
+            Ok(Analysis {
+                summary: Some(Summary {
+                    phases: vec![(Phase::Kernel, 1_500_000)],
+                    total: 9_000_000,
+                }),
+                blame: vec![("slow.service".into(), 4_200_000)],
+                chain: vec![Link {
+                    name: "graphical.target".into(),
+                    at: 7_000_000,
+                    took: 0,
+                }],
+            }),
+        )),
+    );
+    let screen = text(&mut panel, 100, 16);
+    for wanted in ["kernel 1.500s", "total 9.000s", "4.200s", "slow.service"] {
+        assert!(screen.contains(wanted), "{wanted}\n{screen}");
+    }
+    press(&mut panel, 'c');
+    let screen = text(&mut panel, 100, 16);
+    assert!(
+        screen.contains("graphical.target") && screen.contains("@7.000s"),
+        "{screen}"
+    );
 }
