@@ -16,11 +16,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use sdjournal::{EntryRef, Journal, JournalQuery, SdJournalError};
+use sdjournal::{EntryRef, Journal, JournalConfig, SdJournalError};
 
+use crate::export;
 use crate::model::{
-    Boot, Entry, Filter, MAX_FIELDS, MAX_MESSAGE, MAX_NAME, MAX_VALUE, Page, Position, Priority,
-    Trouble, clean,
+    Entry, Filter, MAX_FIELDS, MAX_MESSAGE, MAX_NAME, MAX_VALUE, Page, Position, Priority, Trouble,
+    clean,
 };
 
 /// Most entries in a page.
@@ -28,6 +29,28 @@ pub const PAGE: usize = 400;
 /// Most entries a search looks at, and the longest it takes, before it says where it got to.
 const SEARCH_LOOKS: usize = 60_000;
 const SEARCH_TIME: Duration = Duration::from_millis(1500);
+
+/// Most lines, and most bytes, an export holds, and the longest it takes.
+const EXPORT_LINES: usize = 100_000;
+const EXPORT_BYTES: usize = 32 * 1024 * 1024;
+const EXPORT_TIME: Duration = Duration::from_secs(60);
+
+/// What an export comes to.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Lines {
+    pub lines: Vec<String>,
+    /// A bound was reached: older entries that pass were left out.
+    pub cut: bool,
+}
+
+mod page;
+mod query;
+
+use page::{collect, has_text, units_of};
+use query::{UNIT_FIELDS, floor, query};
+
+/// Most terms a query holds.
+const QUERY_TERMS: usize = 128;
 
 /// Where the entries come from, so the tests of the panel and the job need no journal.
 pub trait Source: Send + Sync {
@@ -37,6 +60,8 @@ pub trait Source: Send + Sync {
     fn older(&self, filter: &Filter, before: &Position, now: u64) -> Result<Page, Trouble>;
     /// The entries written after `after`, oldest first.
     fn after(&self, filter: &Filter, after: &Position) -> Result<Vec<Entry>, Trouble>;
+    /// Everything that passes the filter, as lines, oldest first, within the bounds of an export.
+    fn lines(&self, filter: &Filter, now: u64) -> Result<Lines, Trouble>;
     /// The units that wrote under the boot, the priority and the time of the filter, by name.
     fn units(&self, filter: &Filter, now: u64) -> Result<Vec<String>, Trouble>;
 }
@@ -74,9 +99,15 @@ impl Disk {
     }
 
     fn open(&self) -> Result<Journal, Trouble> {
+        // A unit under every priority is one branch for each priority and field, which is more
+        // terms than the library takes unless told.
+        let config = JournalConfig {
+            max_query_terms: QUERY_TERMS,
+            ..JournalConfig::default()
+        };
         let opened = match &self.dir {
-            None => Journal::open_default(),
-            Some(dir) => Journal::open_dir(dir),
+            None => Journal::open_default_with_config(config),
+            Some(dir) => Journal::open_dir_with_config(dir, config),
         };
         opened.map_err(trouble)
     }
@@ -124,141 +155,62 @@ fn entry_of(raw: &EntryRef) -> Option<Entry> {
     })
 }
 
-/// The boot that is running: the one of the newest entry of the journal.
-fn current_boot(journal: &Journal) -> Option<String> {
-    let mut q = journal.query();
-    q.reverse(true).limit(1);
-    let newest = q.iter().ok()?.next()?.ok()?;
-    Some(hex(&newest.boot_id()))
-}
-
-/// The query for a filter, newest first. Every term is a field the journal itself keeps, so it is
-/// answered from its indexes.
-fn query(journal: &Journal, filter: &Filter, now: u64) -> JournalQuery {
-    let mut q = journal.query();
-    q.reverse(true);
-    if let (Boot::Current, Some(boot)) = (filter.boot, current_boot(journal)) {
-        q.match_exact("_BOOT_ID", boot.as_bytes());
-    }
-    // One branch for each priority that passes: the branches are OR-ed, the rest is AND-ed.
-    if let Some(range) = filter.level.priorities() {
-        for priority in range {
-            q.or_group(|g| {
-                g.match_exact("PRIORITY", priority.to_string().as_bytes());
-            });
-        }
-    }
-    if let Some(unit) = &filter.unit {
-        q.match_unit(unit);
-    }
-    if let Some(seconds) = filter.window.seconds() {
-        q.since_realtime(now.saturating_sub(seconds.saturating_mul(1_000_000)));
-    }
-    q
-}
-
-/// Most units a list holds.
-const MOST_UNITS: usize = 1000;
-
-/// The units seen in the newest entries, as far as a search may look.
-fn units_of(q: &JournalQuery, search_looks: usize) -> Result<Vec<String>, Trouble> {
-    let started = Instant::now();
-    let mut seen = std::collections::BTreeSet::new();
-    for (looked, item) in q.iter().map_err(trouble)?.enumerate() {
-        let raw = item.map_err(trouble)?;
-        let unit = raw
-            .get("_SYSTEMD_UNIT")
-            .or_else(|| raw.get("_SYSTEMD_USER_UNIT"))
-            .map(|u| clean(u, MAX_NAME))
-            .filter(|u| !u.is_empty());
-        seen.extend(unit);
-        if seen.len() >= MOST_UNITS || looked >= search_looks || started.elapsed() > SEARCH_TIME {
-            break;
-        }
-    }
-    Ok(seen.into_iter().collect())
-}
-
-/// Whether the message of an entry has the text, whatever the case.
-fn has_text(raw: &EntryRef, needle: &str) -> bool {
-    raw.get("MESSAGE")
-        .is_some_and(|m| String::from_utf8_lossy(m).to_lowercase().contains(needle))
-}
-
-/// The newest `PAGE` entries that pass, going back from `before` if there is one, as a page.
-fn collect(
-    mut q: JournalQuery,
-    filter: &Filter,
-    before: Option<&Position>,
-    search_looks: usize,
-) -> Result<Page, Trouble> {
-    let needle = filter.text.as_ref().map(|t| t.to_lowercase());
-    // Without a text the journal itself stops at the limit; with one the scan is bounded below.
-    // One more than a page is asked for when there is a position, as it is skipped.
-    if needle.is_none() {
-        q.limit(PAGE + before.map_or(0, |_| 1 + 64));
-    }
-    let started = Instant::now();
-    let (mut entries, mut looked, mut found_cursor) = (Vec::new(), 0_usize, before.is_none());
-    let mut searched_to = None;
-    for item in q.iter().map_err(trouble)? {
-        let raw = item.map_err(trouble)?;
-        looked += 1;
-        if let Some(position) = before
-            && !found_cursor
-        {
-            // Entries of the very moment already shown are skipped, up to and including the one
-            // the page starts after.
-            if raw.realtime_usec() > position.time {
-                continue;
-            }
-            if raw.realtime_usec() == position.time {
-                found_cursor = raw
-                    .cursor()
-                    .ok()
-                    .is_some_and(|c| c.to_string() == position.cursor);
-                continue;
-            }
-            found_cursor = true;
-        }
-        if needle.as_ref().is_none_or(|n| has_text(&raw, n))
-            && let Some(entry) = entry_of(&raw)
-        {
-            entries.push(entry);
-        }
-        if entries.len() >= PAGE {
-            break;
-        }
-        if needle.is_some() && (looked >= search_looks || started.elapsed() > SEARCH_TIME) {
-            searched_to = Some(raw.realtime_usec());
-            break;
-        }
-    }
-    let exhausted = entries.len() < PAGE && searched_to.is_none();
-    entries.reverse();
-    Ok(Page {
-        entries,
-        exhausted,
-        searched_to,
-    })
-}
-
 impl Source for Disk {
     fn newest(&self, filter: &Filter, now: u64) -> Result<Page, Trouble> {
         let journal = self.open()?;
         collect(
-            query(&journal, filter, now),
+            query(&journal, filter),
             filter,
             None,
+            floor(filter, now),
             self.search_looks,
         )
     }
 
     fn older(&self, filter: &Filter, before: &Position, now: u64) -> Result<Page, Trouble> {
         let journal = self.open()?;
-        let mut q = query(&journal, filter, now);
-        q.until_realtime(before.time);
-        collect(q, filter, Some(before), self.search_looks)
+        let mut q = query(&journal, filter);
+        q.until_realtime(
+            filter
+                .range
+                .until
+                .map_or(before.time, |u| u.min(before.time)),
+        );
+        collect(
+            q,
+            filter,
+            Some(before),
+            floor(filter, now),
+            self.search_looks,
+        )
+    }
+
+    fn lines(&self, filter: &Filter, now: u64) -> Result<Lines, Trouble> {
+        let journal = self.open()?;
+        let needle = filter.text.as_ref().map(|t| t.to_lowercase());
+        let started = Instant::now();
+        let (mut out, mut bytes) = (Lines::default(), 0_usize);
+        let oldest = floor(filter, now);
+        for item in query(&journal, filter).iter().map_err(trouble)? {
+            let raw = item.map_err(trouble)?;
+            if raw.realtime_usec() < oldest {
+                break;
+            }
+            let full = out.lines.len() >= EXPORT_LINES || bytes >= EXPORT_BYTES;
+            if full || started.elapsed() > EXPORT_TIME {
+                out.cut = true;
+                break;
+            }
+            if needle.as_ref().is_none_or(|n| has_text(&raw, n))
+                && let Some(entry) = entry_of(&raw)
+            {
+                let line = export::line(&entry);
+                bytes += line.len();
+                out.lines.push(line);
+            }
+        }
+        out.lines.reverse();
+        Ok(out)
     }
 
     fn units(&self, filter: &Filter, now: u64) -> Result<Vec<String>, Trouble> {
@@ -268,13 +220,13 @@ impl Source for Disk {
             text: None,
             ..filter.clone()
         };
-        units_of(&query(&journal, &wide, now), self.search_looks)
+        units_of(query(&journal, &wide), floor(&wide, now), self.search_looks)
     }
 
     fn after(&self, filter: &Filter, after: &Position) -> Result<Vec<Entry>, Trouble> {
         let journal = self.open()?;
         let cursor = sdjournal::Cursor::parse(&after.cursor).map_err(trouble)?;
-        let mut q = query(&journal, filter, 0);
+        let mut q = query(&journal, filter);
         // Going forward from the cursor, oldest first.
         q.reverse(false).after_cursor(cursor).limit(PAGE);
         let needle = filter.text.as_ref().map(|t| t.to_lowercase());

@@ -1,4 +1,6 @@
 use super::*;
+use crate::model::Boot;
+use crate::model::{Level, Window};
 use crate::{
     model::Priority,
     testing::{entry, loaded, page, press, run, sent, type_text},
@@ -280,4 +282,43 @@ fn the_wheel_moves_three_at_a_time_and_the_help_lists_the_keys() {
     for wanted in ["p", "u", "b", "s", "/", "f", "r"] {
         assert!(keys.iter().any(|k| k == wanted), "{wanted}");
     }
+}
+
+#[test]
+fn dates_chosen_look_at_every_boot_and_s_gives_them_up() {
+    let mut panel = loaded(run(1, 3), false);
+    press(&mut panel, KeyCode::Char('d'));
+    assert!(panel.captures_text());
+    press(&mut panel, KeyCode::Enter);
+    assert!(panel.filter.range.since.is_some() && panel.filter.range.until.is_none());
+    assert_eq!(panel.filter.boot, Boot::All);
+    press(&mut panel, KeyCode::Char('s'));
+    assert!(panel.filter.range.is_open());
+    assert_eq!(panel.filter.window, Window::Day, "back to what it was");
+}
+
+#[test]
+fn e_asks_for_a_file_and_only_a_full_path_is_sent() {
+    let mut panel = loaded(run(1, 3), false);
+    press(&mut panel, KeyCode::Char('e'));
+    press(&mut panel, KeyCode::Enter);
+    let requests = sent(&mut panel);
+    assert!(
+        matches!(&requests[..], [Request::Export { path, .. }] if path.is_absolute()),
+        "{requests:?}"
+    );
+    panel.apply(Box::new(Message::Exported(Err("taken".into()))));
+    assert!(
+        panel
+            .notice
+            .as_ref()
+            .is_some_and(|(text, good)| !good && text.contains("taken"))
+    );
+    press(&mut panel, KeyCode::Char('e'));
+    for _ in 0..80 {
+        press(&mut panel, KeyCode::Backspace);
+    }
+    type_text(&mut panel, "relative.txt");
+    press(&mut panel, KeyCode::Enter);
+    assert!(sent(&mut panel).is_empty());
 }

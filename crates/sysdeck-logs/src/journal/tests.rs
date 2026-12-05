@@ -1,3 +1,4 @@
+use crate::model::Boot;
 use std::path::{Path, PathBuf};
 
 use journal_log_writer::{Config, EntryTimestamps, Log, RetentionPolicy, RotationPolicy};
@@ -415,4 +416,45 @@ fn a_folder_with_no_journal_is_not_a_journal_this_user_can_read() {
     );
     let nowhere = Disk::in_dir(empty.dir.join("nowhere"));
     assert!(nowhere.newest(&everything(), empty.now()).is_err());
+}
+
+#[test]
+fn a_range_of_dates_replaces_how_far_back_and_an_export_has_what_passes_oldest_first() {
+    let journal = Written::new("range");
+    journal.write(
+        BOOT_NEW,
+        &[
+            ("before", "6", "a.service", 1),
+            ("inside", "3", "a.service", 10),
+            ("other", "6", "b.service", 11),
+            ("after", "6", "a.service", 30),
+        ],
+    );
+    let disk = journal.disk();
+    let filter = Filter {
+        range: crate::range::Range {
+            since: Some(journal.at(5)),
+            until: Some(journal.at(20)),
+        },
+        ..everything()
+    };
+    let page = disk.newest(&filter, journal.now()).unwrap();
+    assert_eq!(messages(&page.entries), ["inside", "other"]);
+    let older = disk
+        .older(&filter, &page.entries[1].position, journal.now())
+        .unwrap();
+    assert_eq!(messages(&older.entries), ["inside"]);
+    let one_unit = Filter {
+        unit: Some("a.service".into()),
+        level: Level::Info,
+        ..everything()
+    };
+    let read = disk.lines(&one_unit, journal.now()).unwrap();
+    assert!(!read.cut);
+    let said: Vec<&str> = read
+        .lines
+        .iter()
+        .filter_map(|l| l.rsplit(": ").next())
+        .collect();
+    assert_eq!(said, ["before", "inside", "after"]);
 }
