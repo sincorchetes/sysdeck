@@ -1,6 +1,6 @@
 _version: 1
 title: Logs
-help: " j/k: move · Enter: detail · p: priority · u: unit · b: boot · s: since · /: search · f: follow · h: back"
+help: " j/k: move · Enter: detail · p: priority · u: unit · b: boot · s: since · /: search · f: follow · h: back · d: dates · e: export"
 keys_logs: Logs
 key_move: Move through the entries (going up from the first asks for older ones)
 key_ends: The oldest or the newest shown
@@ -47,3 +47,20 @@ detail_hint: "j/k scroll · Esc closes"
 unreadable: "There is no journal that this user may read."
 unreadable_why: "The journal belongs to the group systemd-journal, and systemd also lets adm and wheel read it. A user outside those groups reads only their own journal, and there is none yet. On NixOS that is users.users.<name>.extraGroups."
 failed: "The journal could not be read: %{error}"
+key_range: Show what was written between two dates (s goes back to "how far back")
+key_export: Write everything that matches the filters to a text file
+filter_range: "Between: %{from} and %{to}"
+unit_kind: "Kind: %{kind}  (Tab changes it)"
+range_title: Dates
+range_from: From
+range_to: To
+range_hint: "Left/Right part · Up/Down or digits change · Tab end"
+range_hint_off: "Space turns an end on or off · Enter applies · Esc closes"
+range_backwards: The start is after the end.
+export_title: Export
+export_question: "Full path of the new file (~/ is your home folder)"
+export_bad_path: "That is not a full path."
+exporting: Writing the file...
+exported: "%{lines} lines written to %{path}"
+exported_cut: "%{lines} lines written to %{path}: older ones were left out, narrow the filters"
+export_failed: "Not written: %{error}"

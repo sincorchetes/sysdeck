@@ -15,7 +15,9 @@ use sysdeck_panel::{PAGE, palette};
 use crate::panel::unit_name;
 
 const WIDTH: u16 = 64;
-const HEIGHT: u16 = 18;
+const HEIGHT: u16 = 19;
+/// The kinds of unit that can be shown alone, after "all of them".
+const KINDS: [&str; 6] = ["service", "timer", "target", "socket", "mount", "scope"];
 
 /// What a key did to the picker.
 #[derive(Debug, PartialEq, Eq)]
@@ -31,6 +33,8 @@ pub struct UnitPicker {
     pub(crate) units: Option<Vec<String>>,
     pub(crate) typed: String,
     pub(crate) at: usize,
+    /// Which of `KINDS` is shown, counting from one; zero shows every kind.
+    kind: usize,
     /// The unit shown now, which the cursor starts on.
     current: Option<String>,
 }
@@ -41,6 +45,7 @@ impl UnitPicker {
             units: None,
             typed: String::new(),
             at: 0,
+            kind: 0,
             current,
         }
     }
@@ -60,8 +65,9 @@ impl UnitPicker {
     /// is, as it may be one that has not written in the time looked at.
     pub fn rows(&self) -> Vec<Option<String>> {
         let needle = self.typed.to_lowercase();
+        let suffix = self.kind().map(|k| format!(".{k}"));
         let mut rows: Vec<Option<String>> = vec![];
-        if needle.is_empty() {
+        if needle.is_empty() && suffix.is_none() {
             rows.push(None);
         }
         rows.extend(
@@ -69,6 +75,7 @@ impl UnitPicker {
                 .iter()
                 .flatten()
                 .filter(|u| u.to_lowercase().contains(&needle))
+                .filter(|u| suffix.as_ref().is_none_or(|s| u.ends_with(s)))
                 .cloned()
                 .map(Some),
         );
@@ -76,6 +83,10 @@ impl UnitPicker {
             rows.push(Some(self.typed.clone()));
         }
         rows
+    }
+
+    fn kind(&self) -> Option<&'static str> {
+        self.kind.checked_sub(1).map(|at| KINDS[at])
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Picked {
@@ -87,6 +98,12 @@ impl UnitPicker {
                     Some(row) => Picked::Chosen(row),
                     None => Picked::Open,
                 };
+            }
+            KeyCode::Tab | KeyCode::BackTab => {
+                let all = KINDS.len() + 1;
+                let delta = if code == KeyCode::Tab { 1 } else { all - 1 };
+                self.kind = (self.kind + delta) % all;
+                self.at = 0;
             }
             KeyCode::Down => self.at = (self.at + 1).min(last),
             KeyCode::Up => self.at = self.at.saturating_sub(1),
@@ -132,9 +149,21 @@ impl UnitPicker {
                     .fg(palette::accent())
                     .add_modifier(Modifier::BOLD),
             ),
+            Line::styled(
+                format!(
+                    "  {}",
+                    t!(
+                        "unit_kind",
+                        kind = self
+                            .kind()
+                            .map_or_else(|| t!("any").into_owned(), str::to_owned)
+                    )
+                ),
+                Style::new().fg(palette::muted()),
+            ),
             Line::raw(""),
         ];
-        let room = usize::from(height).saturating_sub(6).max(1);
+        let room = usize::from(height).saturating_sub(7).max(1);
         if self.units.is_none() {
             lines.push(muted(format!("  {}", t!("loading"))));
         } else {

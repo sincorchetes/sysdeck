@@ -7,6 +7,8 @@
 
 use std::fmt;
 
+use crate::range::Range;
+
 /// Longest message kept, in characters.
 pub const MAX_MESSAGE: usize = 2000;
 /// Longest value of a field kept, and most fields kept, for the detail of an entry.
@@ -190,6 +192,8 @@ pub struct Filter {
     pub unit: Option<String>,
     pub boot: Boot,
     pub window: Window,
+    /// Chosen ends; while either is set they are what is looked at, not the window.
+    pub range: Range,
     /// Text the message must contain, whatever its case.
     pub text: Option<String>,
 }
@@ -201,6 +205,7 @@ impl Default for Filter {
             unit: None,
             boot: Boot::Current,
             window: Window::Day,
+            range: Range::default(),
             text: None,
         }
     }

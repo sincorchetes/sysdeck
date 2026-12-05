@@ -55,7 +55,8 @@ pub fn draw(panel: &mut LogsPanel, frame: &mut Frame, area: Rect) {
     }
     match &panel.asking {
         Some(Asking::Unit(picker)) => picker.draw(frame, area),
-        Some(Asking::Text(form)) => form.draw(frame, area),
+        Some(Asking::Text(form) | Asking::Export(form)) => form.draw(frame, area),
+        Some(Asking::Range(range)) => range.draw(frame, area),
         None => {}
     }
 }
@@ -73,7 +74,22 @@ fn header(panel: &LogsPanel) -> Line<'static> {
             Boot::Current => t!("boot_current").into_owned(),
             Boot::All => t!("boot_all").into_owned(),
         },
-        t!("filter_since", window = describe_window(f.window)).into_owned(),
+        if f.range.is_open() {
+            t!("filter_since", window = describe_window(f.window)).into_owned()
+        } else {
+            let end = |moment: Option<u64>| {
+                moment.map_or_else(
+                    || "...".to_owned(),
+                    |m| utc_text(m).chars().take(16).collect(),
+                )
+            };
+            t!(
+                "filter_range",
+                from = end(f.range.since),
+                to = end(f.range.until)
+            )
+            .into_owned()
+        },
     ];
     if let Some(text) = &f.text {
         parts.push(t!("filter_text", text = text).into_owned());
@@ -86,6 +102,16 @@ fn header(panel: &LogsPanel) -> Line<'static> {
 }
 
 fn footer(panel: &LogsPanel) -> Line<'static> {
+    if let Some((text, good)) = &panel.notice {
+        let color = if *good {
+            palette::good()
+        } else {
+            palette::bad()
+        };
+        // A path is the user's own text, but nothing with a control character is drawn.
+        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        return Line::styled(text, Style::new().fg(color));
+    }
     if panel.loading_older {
         return muted(&t!("loading_older"));
     }

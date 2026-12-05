@@ -63,3 +63,20 @@ fn the_cursor_stops_at_both_ends() {
     picker.handle_key(KeyCode::Down);
     assert_eq!(picker.at, 3);
 }
+
+#[test]
+fn tab_shows_one_kind_of_unit_at_a_time() {
+    let mut picker = UnitPicker::new(None);
+    picker.fill(vec![
+        "a.service".into(),
+        "b.timer".into(),
+        "c.target".into(),
+    ]);
+    picker.handle_key(KeyCode::Tab);
+    assert_eq!(picker.rows(), vec![Some("a.service".to_owned())]);
+    picker.handle_key(KeyCode::Tab);
+    assert_eq!(picker.rows(), vec![Some("b.timer".to_owned())]);
+    picker.handle_key(KeyCode::BackTab);
+    picker.handle_key(KeyCode::BackTab);
+    assert_eq!(picker.rows().len(), 4, "any, and every unit");
+}
