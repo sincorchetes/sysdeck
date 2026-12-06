@@ -48,3 +48,6 @@ delete_question_files: "Type %{name} to delete the user AND everything in %{home
 delete_only_users: Only a user can be deleted, not a group.
 delete_yourself: You cannot delete the account you are using.
 delete_not_typed: The name was not typed; nothing was deleted.
+create_question_nixos: "Show the lines to declare %{name} in configuration.nix? Nothing is made here. (y: yes, any other key: no)"
+suggested: "On NixOS users are declared in configuration.nix, so nothing was made. Press # to see the lines for %{name}."
+delete_on_nixos: "On NixOS a user is deleted by removing users.users.%{name} from configuration.nix and rebuilding; nothing was deleted here."
