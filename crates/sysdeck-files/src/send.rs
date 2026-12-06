@@ -20,6 +20,7 @@ mod bluetooth;
 mod bus;
 mod email;
 mod obex;
+mod open;
 
 pub use bus::Bus;
 
@@ -56,6 +57,8 @@ pub enum Trouble {
     NoObex,
     /// The email portal is not there (it needs a graphical session).
     NoPortal,
+    /// The portal could not start a program for the file.
+    NoApplication,
     /// The portal could not open a mail client.
     NoMailClient,
     /// The user stopped it.
@@ -105,6 +108,9 @@ pub trait Courier: Send + Sync + 'static {
         steps: mpsc::Sender<Step>,
         cancel: Cancel,
     ) -> BoxFuture<'_, Result<usize, Trouble>>;
+
+    /// Opens `path` with the program the user has for it, or asks which when `choose`.
+    fn open(&self, path: PathBuf, choose: bool) -> BoxFuture<'_, Result<(), Trouble>>;
 
     /// Opens the user's mail client with `mail` ready and `files` attached.
     fn email(&self, mail: Mail, files: Vec<PathBuf>) -> BoxFuture<'_, Result<(), Trouble>>;
