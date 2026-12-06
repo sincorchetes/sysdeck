@@ -13,6 +13,7 @@ mod edit;
 mod fake;
 mod job;
 mod model;
+mod nixos;
 mod panel;
 #[cfg(test)]
 mod testing;
