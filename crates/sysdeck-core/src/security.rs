@@ -24,6 +24,13 @@ pub struct Settings {
     pub umask: Option<u32>,
     /// `ReadWritePaths`, each without the `-` or `+` that may come first.
     pub read_write: Option<Vec<String>>,
+    /// `ReadOnlyPaths`, `InaccessiblePaths` and the paths of `TemporaryFileSystem`, cleaned the
+    /// same way.
+    pub read_only: Option<Vec<String>>,
+    pub inaccessible: Option<Vec<String>>,
+    pub tmpfs: Option<Vec<String>>,
+    /// `RestrictNamespaces`: the namespaces the service may make, as `CLONE_NEW*` bits.
+    pub namespaces: Option<u64>,
     /// Whether the access control of the machine confines the main process of the service.
     pub confined: Option<bool>,
 }
