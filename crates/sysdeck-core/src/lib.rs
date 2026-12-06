@@ -22,6 +22,7 @@ pub mod process_wire;
 pub mod rates;
 pub mod repository;
 pub mod secrets;
+pub mod security;
 pub mod system_settings;
 pub mod systemd_time;
 pub mod unit_file;

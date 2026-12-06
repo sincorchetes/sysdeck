@@ -5,6 +5,7 @@ use futures_util::future::BoxFuture;
 use sysdeck_core::{
     boot,
     dbus::{UnitAction, ZbusSystemd},
+    security::Report,
     unit_file::NewUnit,
     units::Enablement,
 };
@@ -37,6 +38,8 @@ pub trait Systemd: Send + Sync + 'static {
     fn create(&self, unit: NewUnit, start: bool) -> BoxFuture<'_, Result<String, String>>;
     /// Why the boot of a manager took what it took.
     fn analyze(&self, user: bool) -> BoxFuture<'_, Result<Analysis, String>>;
+    /// How exposed each service of a manager is, the most exposed first.
+    fn audit(&self, user: bool) -> BoxFuture<'_, Result<Vec<Report>, String>>;
 }
 
 /// systemd on the system bus and the user's own on the session bus. The connections are made the
@@ -146,6 +149,13 @@ impl Systemd for Bus {
                 blame: boot::blame(&units),
                 chain: boot::critical_chain(&units, &stamps, &target),
             })
+        })
+    }
+
+    fn audit(&self, user: bool) -> BoxFuture<'_, Result<Vec<Report>, String>> {
+        Box::pin(async move {
+            let client = self.client(user).await?;
+            client.audit_services().await.map_err(|e| e.to_string())
         })
     }
 }

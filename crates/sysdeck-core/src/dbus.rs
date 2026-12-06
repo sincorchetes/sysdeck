@@ -6,6 +6,7 @@ use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
 mod boot;
 mod control;
+mod security;
 mod units;
 mod usage;
 mod watch;

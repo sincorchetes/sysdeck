@@ -237,3 +237,51 @@ fn the_analysis_shows_the_stages_the_slowest_units_and_the_chain() {
         "{screen}"
     );
 }
+
+#[test]
+fn the_audit_lists_services_by_exposure_and_says_what_the_one_under_the_cursor_leaves_open() {
+    use sysdeck_core::security::{Finding, Report};
+
+    let mut panel = panel();
+    sysdeck_panel::PanelView::handle_key(
+        &mut panel,
+        crossterm::event::KeyCode::Char('s'),
+        sysdeck_panel::Focus::Work,
+    );
+    assert!(text(&mut panel, 100, 24).contains("Asking systemd"));
+    let report = |unit: &str, exposure, open: Vec<Finding>| Report {
+        unit: unit.into(),
+        exposure,
+        open,
+        known: 5,
+    };
+    sysdeck_panel::PanelView::apply(
+        &mut panel,
+        Box::new(crate::job::Message::Audit(
+            false,
+            Ok(vec![
+                report(
+                    "leaky.service",
+                    95,
+                    vec![Finding {
+                        name: "PrivateTmp",
+                        weight: 10,
+                    }],
+                ),
+                report("tight.service", 0, vec![]),
+            ]),
+        )),
+    );
+    let screen = text(&mut panel, 100, 24);
+    for wanted in [
+        "9.5",
+        "UNSAFE",
+        "leaky.service",
+        "SAFE",
+        "tight.service",
+        "PrivateTmp",
+        "[10]",
+    ] {
+        assert!(screen.contains(wanted), "{wanted}\n{screen}");
+    }
+}
