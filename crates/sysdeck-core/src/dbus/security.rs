@@ -1,0 +1,116 @@
+//! Reading from a systemd manager the sandboxing settings of its services, to be scored by
+//! [`crate::security`]. It only reads.
+
+use std::collections::HashMap;
+
+use futures_util::{StreamExt, TryStreamExt, stream};
+use zbus::{OwnedVariant, fdo::PropertiesProxy, names::InterfaceName, proxy::CacheProperties};
+
+use super::{ManagerProxy, ZbusSystemd};
+use crate::{
+    security::{Report, Settings, audit, sort},
+    units::{MAX_UNITS, clean},
+};
+
+const SERVICE_INTERFACE: &str = "org.freedesktop.systemd1.Service";
+/// Services asked about at the same time.
+const AT_ONCE: usize = 32;
+/// Most names kept of a list such as the system calls of a filter.
+const MAX_NAMES: usize = 1024;
+
+const FLAGS: [&str; 17] = [
+    "DynamicUser",
+    "NoNewPrivileges",
+    "PrivateDevices",
+    "PrivateTmp",
+    "PrivateNetwork",
+    "ProtectKernelTunables",
+    "ProtectKernelModules",
+    "ProtectKernelLogs",
+    "ProtectControlGroups",
+    "ProtectClock",
+    "ProtectHostname",
+    "RestrictSUIDSGID",
+    "RestrictRealtime",
+    "LockPersonality",
+    "MemoryDenyWriteExecute",
+    "RemoveIPC",
+    "PrivateMounts",
+];
+const TEXTS: [&str; 5] = [
+    "User",
+    "ProtectSystem",
+    "ProtectHome",
+    "ProtectProc",
+    "ProcSubset",
+];
+
+type Properties = HashMap<String, OwnedVariant>;
+
+impl ZbusSystemd {
+    /// The exposure of every service the manager has loaded, the most exposed first.
+    pub async fn audit_services(&self) -> zbus::Result<Vec<Report>> {
+        let listed = ManagerProxy::new(&self.conn).await?.list_units().await?;
+        let services = listed
+            .into_iter()
+            .filter(|unit| unit.name.ends_with(".service"))
+            .take(MAX_UNITS);
+        let mut reports: Vec<Report> = stream::iter(services)
+            .map(|unit| async move {
+                let properties = self.service_properties(unit.path.as_str()).await?;
+                Ok::<_, zbus::Error>(audit(&clean(&unit.name), &settings(&properties)))
+            })
+            .buffer_unordered(AT_ONCE)
+            .try_collect()
+            .await?;
+        sort(&mut reports);
+        Ok(reports)
+    }
+
+    async fn service_properties(&self, path: &str) -> zbus::Result<Properties> {
+        PropertiesProxy::builder(&self.conn)
+            .destination("org.freedesktop.systemd1")
+            .path(path.to_owned())
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await?
+            .get_all(InterfaceName::from_static_str_unchecked(SERVICE_INTERFACE))
+            .await
+            .map_err(zbus::Error::from)
+    }
+}
+
+/// What the properties say; whatever has another type than expected is left out.
+fn settings(properties: &Properties) -> Settings {
+    let mut settings = Settings::default();
+    for name in FLAGS {
+        if let Some(on) = properties.get(name).and_then(|v| bool::try_from(&**v).ok()) {
+            settings.flags.insert(name.to_owned(), on);
+        }
+    }
+    for name in TEXTS {
+        if let Some(text) = properties
+            .get(name)
+            .and_then(|v| <&str>::try_from(&**v).ok())
+        {
+            settings.texts.insert(name.to_owned(), clean(text));
+        }
+    }
+    settings.capabilities = properties
+        .get("CapabilityBoundingSet")
+        .and_then(|v| u64::try_from(&**v).ok());
+    settings.syscalls = filter(properties, "SystemCallFilter");
+    settings.families = filter(properties, "RestrictAddressFamilies");
+    settings.umask = properties
+        .get("UMask")
+        .and_then(|v| u32::try_from(&**v).ok());
+    settings
+}
+
+/// A `(bas)` property: whether it is an allow list, and the names in it.
+fn filter(properties: &Properties, name: &str) -> Option<(bool, Vec<String>)> {
+    let value = properties.get(name)?.try_clone().ok()?;
+    let (allow, mut names) = <(bool, Vec<String>)>::try_from(value).ok()?;
+    names.truncate(MAX_NAMES);
+    Some((allow, names.iter().map(|n| clean(n)).collect()))
+}

@@ -11,6 +11,7 @@ use sysdeck_panel::{
 };
 use tokio::sync::mpsc;
 
+mod audit;
 mod boot;
 mod commands;
 mod create;
@@ -23,6 +24,7 @@ use crate::{
     job::{self, Command, Message},
     model::{Scope, Show, Snapshot},
 };
+pub use audit::AuditView;
 pub use boot::{BootView, Listing};
 pub use create::Creating;
 
@@ -36,6 +38,7 @@ pub enum View {
     Services,
     Timers,
     Boot,
+    Audit,
 }
 
 /// A command waiting for a yes.
@@ -56,6 +59,7 @@ pub struct ServicesPanel {
     pub(crate) search: String,
     search_form: Option<LineForm>,
     pub(crate) boot: BootView,
+    pub(crate) audit: AuditView,
     pub(crate) creating: Option<Creating>,
     /// The service the cursor is on (whose it is, and its name), so that it stays on it as the
     /// readings come.
@@ -92,6 +96,7 @@ impl ServicesPanel {
             search: String::new(),
             search_form: None,
             boot: BootView::default(),
+            audit: AuditView::default(),
             creating: None,
             selected: None,
             scroll: Scroll::default(),
@@ -151,6 +156,7 @@ impl PanelView for ServicesPanel {
                 Shortcut::new("/", t!("key_search")),
                 Shortcut::new("t", t!("key_timers")),
                 Shortcut::new("a", t!("key_boot")),
+                Shortcut::new("s", t!("key_audit")),
                 Shortcut::new("r", t!("key_restart")),
                 Shortcut::new("x", t!("key_stop")),
                 Shortcut::new("l", t!("key_reload")),
@@ -196,6 +202,8 @@ impl PanelView for ServicesPanel {
         self.notice = None;
         match code {
             KeyCode::Char('a') => self.toggle_boot(),
+            KeyCode::Char('s') => self.toggle_audit(),
+            _ if self.view == View::Audit => self.audit_key(code),
             _ if self.view == View::Boot => self.boot_key(code),
             KeyCode::Char('t') => {
                 self.view = match self.view {
@@ -243,6 +251,8 @@ impl PanelView for ServicesPanel {
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
         match mouse.kind {
             MouseEventKind::ScrollDown if self.view == View::Boot => self.boot.wheel(KeyCode::Down),
+            MouseEventKind::ScrollDown if self.view == View::Audit => self.audit.step(3),
+            MouseEventKind::ScrollUp if self.view == View::Audit => self.audit.step(-3),
             MouseEventKind::ScrollUp if self.view == View::Boot => self.boot.wheel(KeyCode::Up),
             MouseEventKind::ScrollDown => self.step(3),
             MouseEventKind::ScrollUp => self.step(-3),
@@ -262,6 +272,7 @@ impl PanelView for ServicesPanel {
             }
             Message::Snapshot(Err(reason)) => self.error = Some(reason),
             Message::Analysis(user, result) => self.boot.take(user, result),
+            Message::Audit(user, result) => self.audit.take(user, result),
             Message::Done(Ok(None)) => self.notice = Some((t!("done").into_owned(), true)),
             Message::Done(Ok(Some(path))) => {
                 self.notice = Some((t!("created", path = path).into_owned(), true));
