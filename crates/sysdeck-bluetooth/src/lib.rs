@@ -15,6 +15,7 @@ mod fake;
 mod job;
 mod model;
 mod network;
+mod nixos;
 mod panel;
 mod parse;
 mod prompt;

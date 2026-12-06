@@ -30,6 +30,8 @@ pub struct DnsPanel {
     pub(crate) scroll: Scroll,
     /// Commands sent and not answered yet.
     pub(crate) pending: usize,
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    pub(crate) declarative: bool,
     pub(crate) notice: Option<String>,
     /// The box that takes the name to look up.
     pub(crate) form: Option<LineForm>,
@@ -52,6 +54,7 @@ impl DnsPanel {
             looked: None,
             scroll: Scroll::default(),
             pending: 0,
+            declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
             form: None,
             commands,
@@ -108,6 +111,13 @@ impl PanelView for DnsPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    fn nixos(&self) -> Option<String> {
+        match &self.status {
+            Load::Ready(snapshot) => crate::nixos::config(snapshot, self.declarative),
+            _ => None,
+        }
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {

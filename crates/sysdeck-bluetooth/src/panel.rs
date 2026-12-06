@@ -32,6 +32,8 @@ pub struct BluetoothPanel {
     selected: Option<String>,
     /// Commands sent and not answered yet.
     pub(crate) pending: usize,
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    pub(crate) declarative: bool,
     /// Why the last command did not work.
     pub(crate) notice: Option<String>,
     /// The device waiting for a yes to be forgotten.
@@ -61,6 +63,7 @@ impl BluetoothPanel {
             status: Load::Idle,
             selected: None,
             pending: 0,
+            declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
             forgetting: None,
             sharing_question: false,
@@ -142,6 +145,13 @@ impl PanelView for BluetoothPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    fn nixos(&self) -> Option<String> {
+        match &self.status {
+            Load::Ready(snapshot) => crate::nixos::config(snapshot, self.declarative),
+            _ => None,
+        }
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
