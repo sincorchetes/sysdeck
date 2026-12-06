@@ -10,7 +10,7 @@ use zbus::{Connection, fdo};
 
 use super::{
     Cancel, Courier, MAX_ADDRESSES, MAX_BODY, MAX_FILES, MAX_SUBJECT, Mail, Peer, Step, Trouble,
-    bluetooth, email, obex, valid_address, valid_email,
+    bluetooth, email, obex, open, valid_address, valid_email,
 };
 
 #[derive(Default)]
@@ -67,6 +67,14 @@ impl Courier for Bus {
             email::compose(email::TO_ANSWER, session, &mail, &files).await
         })
     }
+
+    fn open(&self, path: PathBuf, choose: bool) -> BoxFuture<'_, Result<(), Trouble>> {
+        Box::pin(async move {
+            check_files(std::slice::from_ref(&path))?;
+            let session = self.session().await?;
+            open::open(open::TO_ANSWER, session, &path, choose).await
+        })
+    }
 }
 
 /// What is asked is checked again here, whatever the panel did: the address is what is
@@ -85,7 +93,7 @@ fn check_files(files: &[PathBuf]) -> Result<(), Trouble> {
     for file in files {
         let regular = std::fs::symlink_metadata(file).is_ok_and(|m| m.is_file());
         if !file.is_absolute() || !regular {
-            return Err(invalid("only regular files can be sent"));
+            return Err(invalid("only regular files can be sent or opened"));
         }
     }
     Ok(())

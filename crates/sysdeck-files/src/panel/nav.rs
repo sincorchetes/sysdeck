@@ -69,13 +69,17 @@ impl FilesPanel {
         }
     }
 
-    /// Goes into the folder under the cursor.
+    /// Goes into the folder under the cursor, or opens the file.
     pub(super) fn down(&mut self) {
-        let Some(entry) = self.current().filter(|e| e.is_folder()) else {
+        let Some(entry) = self.current() else {
             return;
         };
-        let folder = self.folder.join(&entry.name);
-        self.enter(folder);
+        if entry.is_folder() {
+            let folder = self.folder.join(&entry.name);
+            self.enter(folder);
+        } else {
+            self.open_current(false);
+        }
     }
 
     /// Reads the folder again, keeping the cursor where it is.

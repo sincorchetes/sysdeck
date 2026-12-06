@@ -21,18 +21,18 @@ use super::{
     bus::{Service, trouble},
 };
 
-const SERVICE: &str = "org.freedesktop.portal.Desktop";
-const PATH: &str = "/org/freedesktop/portal/desktop";
+pub(super) const SERVICE: &str = "org.freedesktop.portal.Desktop";
+pub(super) const PATH: &str = "/org/freedesktop/portal/desktop";
 const EMAIL: &str = "org.freedesktop.portal.Email";
 const REQUEST: &str = "org.freedesktop.portal.Request";
-const REQUESTS: &str = "/org/freedesktop/portal/desktop/request";
+pub(super) const REQUESTS: &str = "/org/freedesktop/portal/desktop/request";
 /// How long the portal has to say the mail client was opened (or not).
 pub(super) const TO_ANSWER: Duration = Duration::from_secs(120);
 /// Signals kept while waiting, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: std::num::NonZeroUsize = std::num::NonZeroUsize::new(64).unwrap();
 
 /// What makes one request different from another of this process.
-static REQUESTS_MADE: AtomicU64 = AtomicU64::new(0);
+pub(super) static REQUESTS_MADE: AtomicU64 = AtomicU64::new(0);
 
 /// Opens the mail client with `mail` and `files` attached. `Ok` means the client was opened.
 pub(super) async fn compose(
@@ -60,11 +60,11 @@ pub(super) async fn compose(
             "not a request of the portal: {handle}"
         )));
     }
-    wait_for(answers, handle.as_str(), wait).await
+    wait_for(answers, handle.as_str(), wait, Trouble::NoMailClient).await
 }
 
 /// Every answer of the portal to a request of this connection, from now on.
-async fn answers(connection: &Connection) -> Result<MessageStream, Trouble> {
+pub(super) async fn answers(connection: &Connection) -> Result<MessageStream, Trouble> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .sender(SERVICE)
@@ -80,7 +80,12 @@ async fn answers(connection: &Connection) -> Result<MessageStream, Trouble> {
 
 /// The answer to the request at `handle`: 0 is that the mail client was opened, 1 that the
 /// user gave up, and anything else that it could not be.
-async fn wait_for(mut answers: MessageStream, handle: &str, wait: Duration) -> Result<(), Trouble> {
+pub(super) async fn wait_for(
+    mut answers: MessageStream,
+    handle: &str,
+    wait: Duration,
+    other: Trouble,
+) -> Result<(), Trouble> {
     let waiting = async {
         while let Some(Ok(message)) = answers.next().await {
             if message.header().path().map(|p| p.as_str()) != Some(handle) {
@@ -91,7 +96,7 @@ async fn wait_for(mut answers: MessageStream, handle: &str, wait: Duration) -> R
             return match body {
                 Ok((0, _)) => Ok(()),
                 Ok((1, _)) => Err(Trouble::Cancelled),
-                Ok(_) => Err(Trouble::NoMailClient),
+                Ok(_) => Err(other),
                 Err(error) => Err(Trouble::Other(error.to_string())),
             };
         }
@@ -128,7 +133,7 @@ fn options(
 
 /// Opens each file for reading, never following a link and never waiting on a pipe, and
 /// checks that what was opened is a regular file.
-fn open_all(files: &[PathBuf]) -> Result<Vec<OwnedFd>, Trouble> {
+pub(super) fn open_all(files: &[PathBuf]) -> Result<Vec<OwnedFd>, Trouble> {
     files
         .iter()
         .map(|path| {

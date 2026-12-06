@@ -140,3 +140,10 @@ mail_opening: Abriendo el cliente de correo...
 mail_opened: Se abrió el cliente de correo con los archivos adjuntos; no se envía nada hasta que lo envíes
 key_install: Instalar el fichero de paquete bajo el cursor (en Paquetes)
 not_a_package: Eso no es un fichero de paquete
+key_open: "Abrir el archivo con tu programa para él (Enter, l u o), o elegir cuál (O)"
+open_only_files: "Solo se pueden abrir archivos, no carpetas, enlaces ni lo que un nombre esconde"
+open_done: "Abierto"
+open_in_terminal: "Aquí no hay escritorio: el comando para editarlo está escrito en una pestaña nueva del Terminal, pulsa Enter allí para ejecutarlo"
+open_no_editor: "Aquí no hay escritorio ni editor que usar: define VISUAL o EDITOR"
+open_text_only: "Aquí no hay escritorio: solo se pueden abrir archivos de texto, y este no lo es"
+send_no_application: "Ningún programa pudo arrancarse para este archivo"
