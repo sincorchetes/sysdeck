@@ -8,6 +8,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 mod draw;
 mod job;
 mod model;
+mod nixos;
 mod panel;
 mod pulse;
 mod sound;
