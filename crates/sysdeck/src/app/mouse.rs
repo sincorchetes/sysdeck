@@ -13,6 +13,7 @@ impl App {
         self.focus == Focus::Work
             && !self.prompt.is_active()
             && !self.help.is_open()
+            && !self.nix.is_open()
             && self
                 .panels
                 .get(self.selected)
@@ -22,6 +23,9 @@ impl App {
     /// What the selected panel asked to copy, if anything, for the host terminal's
     /// clipboard. Only the panel on screen is asked.
     pub fn take_clipboard(&mut self) -> Option<String> {
+        if let Some(text) = self.nix.take_copy() {
+            return Some(text);
+        }
         self.selected_panel_mut()?.take_clipboard()
     }
 

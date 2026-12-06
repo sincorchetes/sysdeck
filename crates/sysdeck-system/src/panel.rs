@@ -138,6 +138,10 @@ impl PanelView for SystemPanel {
         t!("help")
     }
 
+    fn nixos(&self) -> Option<String> {
+        crate::nixos::config(self.snapshot()?)
+    }
+
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
         vec![ShortcutGroup::new(
             t!("keys_system"),

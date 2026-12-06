@@ -8,6 +8,8 @@ mod help;
 mod help_draw;
 pub mod i18n;
 mod icons;
+mod nix_draw;
+mod nix_modal;
 pub mod prompt;
 mod prompt_draw;
 pub mod registry;

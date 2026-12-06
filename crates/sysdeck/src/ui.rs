@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, PanelView, palette};
 
-use crate::{app::App, help_draw, icons, prompt_draw};
+use crate::{app::App, help_draw, icons, nix_draw, prompt_draw};
 
 /// Columns of the module list with the names, and with only the icons.
 const SIDEBAR_WIDTH: u16 = 21;
@@ -37,6 +37,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     if app.help_modal_mut().is_open() {
         let (title, groups) = app.help_content();
         help_draw::draw(frame, &title, &groups, app.help_modal_mut());
+    }
+    if app.nix_modal_mut().1.is_open() {
+        let (title, modal) = app.nix_modal_mut();
+        nix_draw::draw(frame, &title, modal);
     }
     prompt_draw::draw(frame, app.prompt());
 }
