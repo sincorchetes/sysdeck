@@ -56,6 +56,8 @@ pub struct PowerPanel {
     pub(crate) hits: Vec<(u16, Row)>,
     /// The columns the rows were drawn in.
     pub(crate) columns: (u16, u16),
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    pub(crate) declarative: bool,
 }
 
 impl Default for PowerPanel {
@@ -80,6 +82,7 @@ impl PowerPanel {
             waiting: Some(waiting),
             hits: vec![],
             columns: (0, 0),
+            declarative: std::path::Path::new("/etc/NIXOS").exists(),
         }
     }
 
@@ -242,6 +245,10 @@ impl PanelView for PowerPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    fn nixos(&self) -> Option<String> {
+        crate::nixos::config(self.snapshot()?, self.declarative)
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
