@@ -183,6 +183,7 @@ fn with_system(machine: Machine, on_battery: bool, active: Option<SystemProfile>
     let mut snapshot = snapshot();
     snapshot.system = Some(System {
         machine,
+        governor: None,
         on_battery,
         active,
         profiles: SystemProfile::ALL

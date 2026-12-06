@@ -9,6 +9,9 @@ use std::{
     path::PathBuf,
 };
 
+/// The most a unit file the panel made can hold; a bigger one is not one of ours.
+const MAX_UNIT: u64 = 4096;
+
 pub struct UnitDir(PathBuf);
 
 impl UnitDir {
@@ -34,6 +37,18 @@ impl UnitDir {
     /// Whether a file of that name is there.
     pub fn has(&self, name: &str) -> bool {
         is_plain(name) && self.0.join(name).symlink_metadata().is_ok()
+    }
+
+    /// The text of the file `name`, if it is a regular file (never a link) of a size a unit
+    /// file the panel made could have.
+    pub fn read(&self, name: &str) -> Option<String> {
+        if !is_plain(name) {
+            return None;
+        }
+        let path = self.0.join(name);
+        let meta = path.symlink_metadata().ok()?;
+        (meta.is_file() && meta.len() <= MAX_UNIT).then_some(())?;
+        fs::read_to_string(path).ok()
     }
 
     /// Takes away a file that was just made, as when systemd did not accept it.

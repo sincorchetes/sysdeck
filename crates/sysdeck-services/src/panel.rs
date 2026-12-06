@@ -16,6 +16,7 @@ mod boot;
 mod commands;
 mod create;
 mod cursor;
+mod nixos;
 
 use crate::{
     ID,
@@ -61,6 +62,10 @@ pub struct ServicesPanel {
     pub(crate) boot: BootView,
     pub(crate) audit: AuditView,
     pub(crate) creating: Option<Creating>,
+    /// Where the user's own unit files are, for reading back the ones the panel made.
+    pub(crate) dir: Option<crate::files::UnitDir>,
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    pub(crate) declarative: bool,
     /// The service the cursor is on (whose it is, and its name), so that it stays on it as the
     /// readings come.
     selected: Option<(bool, String)>,
@@ -80,7 +85,10 @@ impl Default for ServicesPanel {
 
 impl ServicesPanel {
     pub fn new() -> Self {
-        Self::with(Arc::new(Bus::default()))
+        let mut panel = Self::with(Arc::new(Bus::default()));
+        panel.dir = crate::files::UnitDir::of_user().ok();
+        panel.declarative = std::path::Path::new("/etc/NIXOS").exists();
+        panel
     }
 
     pub(crate) fn with(systemd: Arc<dyn Systemd>) -> Self {
@@ -98,6 +106,8 @@ impl ServicesPanel {
             boot: BootView::default(),
             audit: AuditView::default(),
             creating: None,
+            dir: None,
+            declarative: false,
             selected: None,
             scroll: Scroll::default(),
             pending: None,
@@ -144,6 +154,10 @@ impl PanelView for ServicesPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    fn nixos(&self) -> Option<String> {
+        self.nixos_of_selection()
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {

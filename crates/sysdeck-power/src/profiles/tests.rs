@@ -21,6 +21,7 @@ fn laptop() -> Snapshot {
         supply: None,
         system: Some(System {
             machine: Machine::Laptop,
+            governor: None,
             on_battery: true,
             active: None,
             profiles: SystemProfile::ALL

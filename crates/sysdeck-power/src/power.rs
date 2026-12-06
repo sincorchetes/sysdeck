@@ -222,6 +222,7 @@ impl Power {
             Some(System {
                 machine: supply.machine,
                 on_battery: supply.on_battery,
+                governor: current.governor.clone().filter(|g| word(g)),
                 active: detect(supply, &offered, &current),
                 profiles,
                 savings,
@@ -449,5 +450,13 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+/// A word of the kernel's (`schedutil`, `powersave`): short, lowercase letters, digits, `_` and `-`.
+fn word(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 32
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
+}
 #[cfg(test)]
 mod tests;

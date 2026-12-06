@@ -13,6 +13,7 @@ mod draw;
 mod fake;
 mod job;
 mod model;
+mod nixos;
 mod panel;
 mod parse;
 mod power;
