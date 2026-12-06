@@ -1,19 +1,27 @@
-//! The Audio panel. Not implemented yet: it only shows its heading.
+//! The Audio panel: the outputs, inputs, applications and cards of PipeWire, with their
+//! volume, and what to use by default. It talks to `pipewire-pulse` (see [`pulse`]).
 
-use rust_i18n::t;
-use sysdeck_panel::{PanelView, Placeholder};
+use sysdeck_panel::PanelView;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
+
+mod draw;
+mod job;
+mod model;
+mod panel;
+mod pulse;
+mod sound;
 
 /// Id that routes messages to this panel.
 pub const ID: &str = "audio";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(Placeholder::new(ID, || t!("title"), "\u{f028}"))
+    Box::new(panel::AudioPanel::new())
 }
 
 #[cfg(test)]
 mod tests {
+    use rust_i18n::t;
     use sysdeck_testutil::assert_same_keys;
 
     use super::*;
@@ -24,7 +32,7 @@ mod tests {
         assert_eq!(panel.id(), ID);
         assert_eq!(panel.icon(), "\u{f028}");
         assert_eq!(t!("title", locale = "en-US"), "Audio");
-        assert!(!t!("title", locale = "es-ES").contains("title"));
+        assert_eq!(t!("title", locale = "es-ES"), "Audio");
     }
 
     #[test]

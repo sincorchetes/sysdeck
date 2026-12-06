@@ -1,2 +1,28 @@
 _version: 1
 title: Audio
+help: " j/k: elegir · +/-: volumen · m: silenciar · Enter: usar por defecto · p: perfil de la tarjeta · h: volver"
+keys_audio: Audio
+key_select: Elegir una salida, entrada, aplicación o tarjeta
+key_volume: Subir o bajar el volumen un 5 por ciento (hasta 150)
+key_level: Fijar del 10 al 90 por ciento con 1 a 9, el 100 por ciento con 0
+key_mute: Silenciar o dejar de silenciar la salida, entrada o aplicación
+key_default: Usar la salida o entrada como la de por defecto
+key_profile: Cambiar el perfil de la tarjeta (pregunta antes)
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · +/-: volumen · m: silenciar · Enter: por defecto · p: perfil"
+loading: Preguntando al servidor de sonido...
+nothing: No hay dispositivos de sonido, aplicaciones ni tarjetas.
+outputs: Salidas
+inputs: Entradas
+applications: Aplicaciones
+cards: Tarjetas
+muted: silenciado
+paused: en pausa
+no_profile: sin perfil
+profile_is: "perfil: %{profile}"
+no_other_profile: Esta tarjeta no tiene otro perfil que usar
+profile_question: "¿Cambiar %{card} a %{profile}? Lo que suena en ella puede cortarse."
+yes_no: "(y: sí, otra tecla: no)"
+busy: Demasiadas peticiones a la vez; espera un momento.
+no_server: "No hay servidor de sonido con el que hablar: el servidor PulseAudio de PipeWire (pipewire-pulse) no está en marcha. En NixOS: services.pipewire.pulse.enable = true."
+failed: "El servidor de sonido dijo: %{error}"
