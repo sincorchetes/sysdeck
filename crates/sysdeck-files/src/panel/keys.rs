@@ -4,9 +4,9 @@ use std::path::PathBuf;
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
-use sysdeck_panel::{LineForm, Shortcut, ShortcutGroup};
+use sysdeck_panel::{LineForm, LineOutcome, Shortcut, ShortcutGroup};
 
-use super::{FilesPanel, Typing, typed};
+use super::{FilesPanel, Typing};
 use crate::model::start_folder;
 
 /// How many entries a page is.
@@ -51,6 +51,7 @@ pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("U", t!("key_restore")),
                 Shortcut::new("E", t!("key_empty")),
                 Shortcut::new("i", t!("key_install")),
+                Shortcut::new("o/O", t!("key_open")),
             ],
         ),
     ]
@@ -94,6 +95,8 @@ impl FilesPanel {
             KeyCode::Char('u') => self.clear_marks(),
             KeyCode::Char('T') => self.open_trash(),
             KeyCode::Char('i') => self.ask_install(),
+            KeyCode::Char('o') => self.open_current(false),
+            KeyCode::Char('O') => self.open_current(true),
             KeyCode::Char('S') => self.ask_send(),
             KeyCode::Char('U') => self.restore(),
             KeyCode::Char('E') => self.ask_empty(),
@@ -124,7 +127,7 @@ impl FilesPanel {
         };
         let what = *what;
         let outcome = form.handle_key(code);
-        if matches!(outcome, sysdeck_panel::LineOutcome::Cancelled) {
+        if matches!(outcome, LineOutcome::Cancelled) {
             self.typing = None;
             self.drop_waiting();
         }
@@ -170,6 +173,14 @@ impl FilesPanel {
             }
         };
         self.enter(lexical(&path));
+    }
+}
+
+/// What the line being typed asked for.
+fn typed(outcome: LineOutcome) -> Option<String> {
+    match outcome {
+        LineOutcome::Submit(text) => Some(text),
+        LineOutcome::Open | LineOutcome::Cancelled => None,
     }
 }
 

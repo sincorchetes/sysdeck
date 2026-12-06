@@ -5,7 +5,7 @@ use std::{borrow::Cow, collections::HashMap, path::PathBuf, sync::Arc, time::Ins
 use crossterm::event::{KeyCode, MouseEvent};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, Job, LineForm, LineOutcome, Load, PanelView, Scroll, ShortcutGroup};
+use sysdeck_panel::{Focus, Job, LineForm, Load, PanelView, Scroll, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
@@ -20,6 +20,7 @@ mod install;
 mod keys;
 mod mouse;
 mod nav;
+mod open;
 pub(crate) mod send;
 mod trash;
 mod view;
@@ -79,6 +80,7 @@ pub struct FilesPanel {
     pub(crate) work: Work,
     /// A package file to be installed, until the shell takes it.
     package: Option<String>,
+    opening: open::Opening,
     /// The dialog for sending files, while it is open.
     pub(crate) send: Option<Dialog>,
     courier: Arc<dyn Courier>,
@@ -139,6 +141,7 @@ impl FilesPanel {
             last_click: None,
             work: Work::default(),
             package: None,
+            opening: open::Opening::default(),
             send: None,
             courier: Arc::new(Bus::new()),
         }
@@ -228,6 +231,10 @@ impl PanelView for FilesPanel {
         vec![]
     }
 
+    fn take_command(&mut self) -> Option<String> {
+        self.opening.command.take()
+    }
+
     fn take_package_file(&mut self) -> Option<String> {
         self.package.take()
     }
@@ -255,6 +262,7 @@ impl PanelView for FilesPanel {
             Message::Progress(step) => self.progress(step),
             Message::Sent(result) => self.sent(result),
             Message::Emailed(result) => self.emailed(result),
+            Message::Opened(result) => self.opened(result),
         }
     }
 
@@ -267,14 +275,6 @@ impl PanelView for FilesPanel {
         } else if let Some(confirm) = &self.work.confirm {
             draw::confirm(confirm, frame, area);
         }
-    }
-}
-
-/// What the line being typed asked for.
-pub(crate) fn typed(outcome: LineOutcome) -> Option<String> {
-    match outcome {
-        LineOutcome::Submit(text) => Some(text),
-        LineOutcome::Open | LineOutcome::Cancelled => None,
     }
 }
 

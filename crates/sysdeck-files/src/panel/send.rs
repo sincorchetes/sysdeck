@@ -218,6 +218,7 @@ pub(crate) fn trouble_text(trouble: &Trouble) -> String {
         Trouble::NoObex => t!("send_no_obex").into_owned(),
         Trouble::NoPortal => t!("send_no_portal").into_owned(),
         Trouble::NoMailClient => t!("send_no_mail_client").into_owned(),
+        Trouble::NoApplication => t!("send_no_application").into_owned(),
         Trouble::Cancelled => t!("send_cancelled").into_owned(),
         Trouble::Refused => t!("send_refused").into_owned(),
         Trouble::NoAnswer => t!("send_no_answer").into_owned(),

@@ -140,3 +140,10 @@ mail_opening: Opening the mail client...
 mail_opened: The mail client was opened with the files attached; nothing is sent until you send it
 key_install: Install the package file under the cursor (in Packages)
 not_a_package: That is not a package file
+key_open: "Open the file with your program for it (Enter, l or o), or choose which one (O)"
+open_only_files: "Only files can be opened, not folders, links or what a name hides"
+open_done: "Opened"
+open_in_terminal: "No desktop here: the command to edit it is written in a new Terminal tab, press Enter there to run it"
+open_no_editor: "No desktop here and no editor to use: set VISUAL or EDITOR"
+open_text_only: "No desktop here: only text files can be opened, and this is not one"
+send_no_application: "No program could be started for this file"

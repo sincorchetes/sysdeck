@@ -48,6 +48,11 @@ pub enum Command {
         files: Vec<PathBuf>,
         cancel: Cancel,
     },
+    /// Open a file with the user's program for it.
+    Open {
+        path: PathBuf,
+        choose: bool,
+    },
     Email {
         mail: Mail,
         files: Vec<PathBuf>,
@@ -76,6 +81,8 @@ pub enum Message {
     Sent(Result<usize, Trouble>),
     /// The mail client was opened with the message, or why not.
     Emailed(Result<(), Trouble>),
+    /// The program was started for the file, or why not.
+    Opened(Result<(), Trouble>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -106,6 +113,10 @@ pub async fn serve(
                     files,
                     cancel,
                 } => deliver(courier.as_ref(), &out, (peer, files, cancel)).await,
+                Command::Open { path, choose } => {
+                    out.send(Message::Opened(courier.open(path, choose).await))
+                        .await;
+                }
                 Command::Email { mail, files } => {
                     out.send(Message::Emailed(courier.email(mail, files).await))
                         .await;
@@ -164,7 +175,9 @@ pub(crate) fn answer(disk: &dyn Filesystem, command: Command) -> Option<Message>
         Command::Operate { operation } => Message::Operated {
             result: disk.operate(&operation),
         },
-        Command::Devices | Command::Send { .. } | Command::Email { .. } => return None,
+        Command::Devices | Command::Send { .. } | Command::Open { .. } | Command::Email { .. } => {
+            return None;
+        }
     })
 }
 
