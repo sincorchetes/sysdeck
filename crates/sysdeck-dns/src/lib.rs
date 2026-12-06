@@ -16,6 +16,7 @@ mod fake;
 mod job;
 mod links;
 mod model;
+mod nixos;
 mod panel;
 mod query;
 #[cfg(test)]
