@@ -1,0 +1,50 @@
+_version: 1
+title: Usuarios
+help: " j/k: elegir · n: usuario nuevo · x: borrar · X: borrar con archivos · #: NixOS · h: volver"
+keys_users: Usuarios y grupos
+key_select: Elegir un usuario o un grupo
+key_ends: Primero o último
+key_new: Crear un usuario
+key_delete: Borrar el usuario (conserva sus archivos)
+key_delete_files: Borrar el usuario y sus archivos
+key_nixos: Mostrar el usuario como configuración de NixOS
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · n: nuevo · x: borrar · X: borrar con archivos"
+loading: Preguntando al sistema...
+people: Personas
+groups: Grupos
+admin: admin
+locked: bloqueado
+you: tú
+standard: cuenta estándar
+never: nunca
+f_name: Nombre
+f_full_name: Nombre completo
+f_type: Cuenta
+f_home: Carpeta
+f_shell: Shell
+f_last_login: Último acceso
+f_groups: Grupos
+f_members: Miembros
+f_main_of: Grupo principal de
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+no_service: "No hay AccountsService con el que hablar. En NixOS: services.accounts-daemon.enable = true."
+failed: "El sistema dijo: %{error}"
+create_title: Usuario nuevo
+create_hint: "Enter: revisar · Tab: siguiente · Esc: cancelar. Minúsculas, dígitos, _ y -."
+row_name: Nombre de usuario
+row_full_name: Nombre completo
+row_admin: Administrador
+row_empty: vacío
+name_invalid: "Un nombre lleva minúsculas, dígitos, _ y -, empieza por letra o _ y tiene 32 como máximo."
+name_taken: Ese nombre ya lo usa un usuario o un grupo.
+full_name_invalid: "El nombre completo es una línea, sin dos puntos."
+create_question: "¿Crear el usuario %{name}? (y: sí, otra tecla: no)"
+create_question_admin: "¿Crear el usuario %{name} como administrador? (y: sí, otra tecla: no)"
+delete_title: Borrar un usuario
+delete_question: "Escribe %{name} para borrar el usuario. Sus archivos de %{home} se quedan."
+delete_question_files: "Escribe %{name} para borrar el usuario Y todo lo de %{home}."
+delete_only_users: Solo se puede borrar un usuario, no un grupo.
+delete_yourself: No puedes borrar la cuenta que estás usando.
+delete_not_typed: No se escribió el nombre; no se borró nada.
