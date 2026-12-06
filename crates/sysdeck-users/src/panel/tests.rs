@@ -306,3 +306,75 @@ fn nothing_works_with_the_sidebar_focus_or_before_the_first_reading() {
     );
     assert!(!panel.captures_text());
 }
+
+fn declarative() -> UsersPanel {
+    let mut panel = panel();
+    panel.declarative = true;
+    panel
+}
+
+#[test]
+fn on_nixos_a_new_user_is_suggested_and_nothing_is_made() {
+    let mut panel = declarative();
+    press(&mut panel, 'n');
+    type_in(&mut panel, "cora");
+    key(&mut panel, KeyCode::Tab);
+    type_in(&mut panel, "Cora Díaz");
+    key(&mut panel, KeyCode::Tab);
+    key(&mut panel, KeyCode::Right);
+    key(&mut panel, KeyCode::Enter);
+    assert!(screen(&mut panel).contains("Show the lines"));
+    press(&mut panel, 'y');
+    assert!(sent(&mut panel).is_empty(), "no account is made");
+    assert!(panel.notice.as_ref().unwrap().0.contains("Press #"));
+    let text = panel.nixos().unwrap();
+    assert!(text.contains("users.users.cora = {"), "{text}");
+    assert!(text.contains("description = \"Cora Díaz\";"));
+    assert!(
+        text.contains("extraGroups = [ \"wheel\" ];"),
+        "an administrator"
+    );
+}
+
+#[test]
+fn the_suggestion_goes_when_another_key_is_pressed() {
+    let mut panel = declarative();
+    press(&mut panel, 'n');
+    type_in(&mut panel, "cora");
+    key(&mut panel, KeyCode::Enter);
+    press(&mut panel, 'y');
+    assert!(panel.nixos().unwrap().contains("users.users.cora"));
+    press(&mut panel, 'j');
+    let now = panel.nixos().unwrap();
+    assert!(
+        now.contains("users.users.bob"),
+        "the user under the cursor again: {now}"
+    );
+}
+
+#[test]
+fn on_nixos_nothing_is_deleted_and_the_way_is_told() {
+    let mut panel = declarative();
+    press(&mut panel, 'j');
+    press(&mut panel, 'x');
+    assert!(!panel.captures_text() && sent(&mut panel).is_empty());
+    let said = &panel.notice.as_ref().unwrap().0;
+    assert!(
+        said.contains("removing users.users.bob from configuration.nix"),
+        "{said}"
+    );
+    press(&mut panel, 'X');
+    assert!(!panel.captures_text() && sent(&mut panel).is_empty());
+}
+
+#[test]
+fn off_nixos_the_user_is_still_made_and_deleted_by_the_service() {
+    let mut panel = panel();
+    assert!(!panel.declarative);
+    press(&mut panel, 'n');
+    type_in(&mut panel, "cora");
+    key(&mut panel, KeyCode::Enter);
+    press(&mut panel, 'y');
+    assert_eq!(sent(&mut panel).len(), 1);
+    assert_eq!(panel.suggestion, None);
+}

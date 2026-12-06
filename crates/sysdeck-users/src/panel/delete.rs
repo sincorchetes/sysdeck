@@ -15,6 +15,12 @@ impl UsersPanel {
             self.notice = Some((t!("delete_only_users").into_owned(), false));
             return;
         };
+        // On a declarative system a user is taken away by taking them out of the configuration.
+        if self.declarative {
+            let name = user.name.clone();
+            self.notice = Some((t!("delete_on_nixos", name = name).into_owned(), false));
+            return;
+        }
         let me = self.snapshot.as_ref().map_or(u32::MAX, |s| s.me);
         if user.uid == me {
             self.notice = Some((t!("delete_yourself").into_owned(), false));

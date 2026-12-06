@@ -71,14 +71,12 @@ impl UsersPanel {
             None
         };
         let admin = form.toggled(ADMIN);
-        let question = t!(
-            if admin {
-                "create_question_admin"
-            } else {
-                "create_question"
-            },
-            name = name
-        );
+        let key = match (self.declarative, admin) {
+            (true, _) => "create_question_nixos",
+            (false, true) => "create_question_admin",
+            (false, false) => "create_question",
+        };
+        let question = t!(key, name = name);
         if let Some(form) = self.creating.as_mut() {
             match verdict {
                 Some((row, why)) => form.refuse(row, why),
@@ -102,6 +100,20 @@ impl UsersPanel {
         } = &action
             && (!valid_name(name) || !valid_full_name(full_name))
         {
+            return;
+        }
+        // On a declarative system the accounts are declared in the configuration, so nothing is
+        // made: the lines for it are what the panel gives.
+        if self.declarative {
+            if let Action::Create {
+                name,
+                full_name,
+                admin,
+            } = action
+            {
+                self.suggestion = Some(crate::nixos::suggestion(&name, &full_name, admin));
+                self.notice = Some((t!("suggested", name = name).into_owned(), true));
+            }
             return;
         }
         self.send(action);
