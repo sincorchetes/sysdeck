@@ -71,6 +71,23 @@ impl Conn {
             .map_err(|e| other(&e))
     }
 
+    /// Waits a moment for the next event of a subscription. `Ok(true)` is that one came and
+    /// `Ok(false)` that nothing did, so the caller can look at whether it is still wanted. The
+    /// wait is on the buffer, so a pause with nothing to read cannot cut a message in two.
+    pub(super) fn next_event(&mut self) -> Result<bool, Trouble> {
+        use std::io::{BufRead, ErrorKind};
+        match self.socket.fill_buf() {
+            Ok([]) => Err(Trouble::Other(
+                "the sound server closed the connection".into(),
+            )),
+            Ok(_) => protocol::read_command_message(&mut self.socket, self.version)
+                .map(|(_, command)| matches!(command, Command::SubscribeEvent(_)))
+                .map_err(|e| other(&e)),
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => Ok(false),
+            Err(e) => Err(other(&e)),
+        }
+    }
+
     /// Tells the server to do something and waits for it to say it did.
     pub(super) fn tell(&mut self, command: &Command) -> Result<(), Trouble> {
         self.send(command)?;
