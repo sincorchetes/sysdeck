@@ -50,6 +50,9 @@ pub struct UsersPanel {
     pub(crate) notice: Option<(String, bool)>,
     /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
     pub(crate) declarative: bool,
+    /// The lines of a user the form asked for, on a declarative system where nothing is made:
+    /// shown by `#` until another key is pressed.
+    pub(crate) suggestion: Option<String>,
     actions: mpsc::Sender<Action>,
     waiting: Option<mpsc::Receiver<Action>>,
 }
@@ -80,6 +83,7 @@ impl UsersPanel {
             deleting: None,
             notice: None,
             declarative: false,
+            suggestion: None,
             actions,
             waiting: Some(waiting),
         }
@@ -117,6 +121,9 @@ impl PanelView for UsersPanel {
     }
 
     fn nixos(&self) -> Option<String> {
+        if let Some(suggestion) = &self.suggestion {
+            return Some(suggestion.clone());
+        }
         crate::nixos::config(
             self.snapshot.as_ref()?,
             self.current_user()?,
@@ -150,6 +157,7 @@ impl PanelView for UsersPanel {
             self.delete_key(code);
         } else {
             self.notice = None;
+            self.suggestion = None;
             self.press(code);
         }
         vec![]

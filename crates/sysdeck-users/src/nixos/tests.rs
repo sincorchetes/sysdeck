@@ -51,7 +51,11 @@ fn a_user_is_written_with_their_name_and_their_extra_groups() {
 fn no_password_and_no_shell_are_written() {
     let snapshot = snapshot();
     let text = config(&snapshot, &snapshot.users[0], true).unwrap();
-    assert!(!text.to_lowercase().contains("password") || text.contains("# "));
+    assert!(
+        text.lines()
+            .filter(|l| !l.starts_with('#'))
+            .all(|l| !l.to_lowercase().contains("password"))
+    );
     assert!(!text.contains("shell") && !text.contains("/bin/sh"));
 }
 
@@ -67,4 +71,21 @@ fn a_hostile_name_cannot_leave_its_quotes() {
     snapshot.users[0].name = "x\" = 1; evil = \"y".into();
     let text = config(&snapshot, &snapshot.users[0], true).unwrap();
     assert!(text.contains(r#""x\" = 1; evil = \"y""#), "{text}");
+}
+
+#[test]
+fn a_new_user_is_suggested_with_wheel_only_when_an_administrator() {
+    let plain = suggestion("cora", "Cora Díaz", false);
+    assert!(plain.contains("users.users.cora = {"), "{plain}");
+    assert!(plain.contains("description = \"Cora Díaz\";"));
+    assert!(!plain.contains("extraGroups"));
+    assert!(suggestion("cora", "", true).contains("extraGroups = [ \"wheel\" ];"));
+    assert!(!suggestion("cora", "", false).contains("description"));
+}
+
+#[test]
+fn a_suggestion_says_what_to_do_and_that_the_password_is_not_in_it() {
+    let text = suggestion("cora", "", false);
+    assert!(text.contains("# A new user. Add it to configuration.nix and rebuild"));
+    assert!(text.contains("# The password is not written"));
 }

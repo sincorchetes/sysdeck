@@ -48,3 +48,6 @@ delete_question_files: "Escribe %{name} para borrar el usuario Y todo lo de %{ho
 delete_only_users: Solo se puede borrar un usuario, no un grupo.
 delete_yourself: No puedes borrar la cuenta que estás usando.
 delete_not_typed: No se escribió el nombre; no se borró nada.
+create_question_nixos: "¿Mostrar las líneas para declarar a %{name} en configuration.nix? Aquí no se crea nada. (y: sí, otra tecla: no)"
+suggested: "En NixOS los usuarios se declaran en configuration.nix, así que no se creó nada. Pulsa # para ver las líneas de %{name}."
+delete_on_nixos: "En NixOS un usuario se borra quitando users.users.%{name} de configuration.nix y haciendo rebuild; aquí no se borró nada."
