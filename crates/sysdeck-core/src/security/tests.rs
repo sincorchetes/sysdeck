@@ -38,6 +38,10 @@ fn settings(closed: bool) -> Settings {
         s.umask = Some(0o077);
         s.read_write = Some(vec!["/var/lib/x".into()]);
         s.confined = Some(true);
+        s.read_only = Some(vec![]);
+        s.inaccessible = Some(vec![]);
+        s.tmpfs = Some(vec![]);
+        s.namespaces = Some(0);
     } else {
         text(&mut s, "User", "");
         text(&mut s, "ProtectSystem", "no");
@@ -50,6 +54,10 @@ fn settings(closed: bool) -> Settings {
         s.umask = Some(0o000);
         s.read_write = Some(vec!["/".into()]);
         s.confined = Some(false);
+        s.read_only = Some(vec![]);
+        s.inaccessible = Some(vec![]);
+        s.tmpfs = Some(vec![]);
+        s.namespaces = Some(u64::MAX);
     }
     s
 }
@@ -189,4 +197,64 @@ fn writing_to_the_system_leaves_the_paths_open_and_a_data_folder_does_not() {
         assert_eq!(audit("a", &paths(open)).exposure, 100, "{open}");
     }
     assert_eq!(audit("a", &paths("/var/lib/x")).exposure, 0);
+}
+
+fn no_protection() -> Settings {
+    let mut s = Settings::default();
+    s.texts.insert("ProtectSystem".into(), "no".into());
+    s.texts.insert("ProtectHome".into(), "no".into());
+    s
+}
+
+#[test]
+fn paths_that_hide_the_system_make_protect_system_no_less_open() {
+    assert_eq!(audit("a", &no_protection()).exposure, 100);
+    for read_only in [vec!["/"], vec!["/usr", "/etc"]] {
+        let s = Settings {
+            read_only: Some(read_only.iter().map(ToString::to_string).collect()),
+            ..no_protection()
+        };
+        let open: Vec<_> = audit("a", &s).open.iter().map(|f| f.name).collect();
+        assert_eq!(open, ["ProtectHome"], "{read_only:?}");
+    }
+    let only_usr = Settings {
+        read_only: Some(vec!["/usr".into()]),
+        ..no_protection()
+    };
+    assert_eq!(
+        audit("a", &only_usr).open.len(),
+        2,
+        "/usr alone leaves /etc"
+    );
+}
+
+#[test]
+fn paths_that_hide_the_homes_make_protect_home_no_less_open() {
+    for hidden in ["inaccessible", "tmpfs", "read_only"] {
+        let list = Some(vec!["/home/".to_string()]);
+        let mut s = no_protection();
+        match hidden {
+            "inaccessible" => s.inaccessible = list,
+            "tmpfs" => s.tmpfs = list,
+            _ => s.read_only = list,
+        }
+        let open: Vec<_> = audit("a", &s).open.iter().map(|f| f.name).collect();
+        assert_eq!(open, ["ProtectSystem"], "{hidden}");
+    }
+}
+
+#[test]
+fn only_the_namespaces_used_to_climb_out_are_open() {
+    let at = |mask| {
+        let s = Settings {
+            namespaces: Some(mask),
+            ..Settings::default()
+        };
+        audit("a", &s).exposure
+    };
+    assert_eq!(at(0), 0);
+    assert_eq!(at(u64::MAX), 100);
+    assert_eq!(at(0x1000_0000), 100, "user");
+    assert_eq!(at(0x0002_0000), 100, "mount");
+    assert_eq!(at(0x4000_0000), 0, "network alone");
 }

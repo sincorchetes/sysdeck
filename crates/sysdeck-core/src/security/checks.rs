@@ -28,6 +28,31 @@ fn text_is(settings: &Settings, name: &str, open: &str) -> Option<bool> {
     settings.texts.get(name).map(|value| value == open)
 }
 
+/// Whether `list` names `path` (a trailing `/` does not matter, so `/` is the empty string).
+fn names(list: &Option<Vec<String>>, path: &str) -> bool {
+    list.iter()
+        .flatten()
+        .any(|p| p.trim_end_matches('/') == path)
+}
+
+/// Whether the system is out of the service's reach by paths instead of `ProtectSystem`: all of
+/// it read-only or hidden, or `/usr` and `/etc` read-only.
+fn system_covered(s: &Settings) -> bool {
+    names(&s.read_only, "")
+        || names(&s.inaccessible, "")
+        || (names(&s.read_only, "/usr") && names(&s.read_only, "/etc"))
+}
+
+/// Whether the homes are out of reach by paths instead of `ProtectHome`.
+fn home_covered(s: &Settings) -> bool {
+    [&s.read_only, &s.inaccessible, &s.tmpfs]
+        .iter()
+        .any(|list| names(list, "/home"))
+}
+
+/// `CLONE_NEWNS` and `CLONE_NEWUSER`: the namespaces that are used to climb out of a sandbox.
+const RISKY_NAMESPACES: u64 = 0x0002_0000 | 0x1000_0000;
+
 macro_rules! flag {
     ($name:literal, $weight:literal) => {
         Check {
@@ -53,7 +78,7 @@ macro_rules! group {
     };
 }
 
-pub(super) const CHECKS: [Check; 37] = [
+pub(super) const CHECKS: [Check; 38] = [
     Check {
         name: "User",
         weight: 10,
@@ -72,12 +97,12 @@ pub(super) const CHECKS: [Check; 37] = [
     Check {
         name: "ProtectSystem",
         weight: 10,
-        open: |s| text_is(s, "ProtectSystem", "no"),
+        open: |s| text_is(s, "ProtectSystem", "no").map(|no| no && !system_covered(s)),
     },
     Check {
         name: "ProtectHome",
         weight: 10,
-        open: |s| text_is(s, "ProtectHome", "no"),
+        open: |s| text_is(s, "ProtectHome", "no").map(|no| no && !home_covered(s)),
     },
     Check {
         name: "CapabilityBoundingSet",
@@ -154,4 +179,9 @@ pub(super) const CHECKS: [Check; 37] = [
     group!("@privileged"),
     group!("@resources"),
     group!("@clock"),
+    Check {
+        name: "RestrictNamespaces",
+        weight: 5,
+        open: |s| s.namespaces.map(|mask| mask & RISKY_NAMESPACES != 0),
+    },
 ];

@@ -83,6 +83,11 @@ impl FakeService {
         if self.closed { 0 } else { u64::MAX }
     }
     #[zbus(property)]
+    fn restrict_namespaces(&self) -> u64 {
+        if self.closed { 0 } else { u64::MAX }
+    }
+
+    #[zbus(property)]
     fn read_write_paths(&self) -> Vec<String> {
         vec![if self.closed { "/var/lib/x" } else { "/" }.into()]
     }
@@ -125,9 +130,9 @@ async fn services_are_scored_and_the_most_exposed_comes_first() {
     );
     assert_eq!(reports[0].verdict(), Verdict::Unsafe);
     assert_eq!(reports[1].verdict(), Verdict::Safe);
-    // Four settings, the 11 system call groups of the filter, the paths and the confinement.
+    // Four settings, the 11 system call groups of the filter, the paths, the namespaces and the confinement.
     assert_eq!(
-        reports[0].known, 17,
+        reports[0].known, 18,
         "only what the manager said is counted"
     );
 }

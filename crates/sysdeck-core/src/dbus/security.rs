@@ -108,16 +108,23 @@ fn settings(properties: &Properties) -> Settings {
         .and_then(|v| u64::try_from(&**v).ok());
     settings.syscalls = filter(properties, "SystemCallFilter");
     settings.families = filter(properties, "RestrictAddressFamilies");
-    settings.read_write = properties
-        .get("ReadWritePaths")
-        .and_then(|v| Vec::<String>::try_from(v.try_clone().ok()?).ok())
-        .map(|paths| {
-            paths
-                .iter()
+    settings.read_only = paths(properties, "ReadOnlyPaths");
+    settings.inaccessible = paths(properties, "InaccessiblePaths");
+    settings.tmpfs = properties
+        .get("TemporaryFileSystem")
+        .and_then(|v| Vec::<(String, String)>::try_from(v.try_clone().ok()?).ok())
+        .map(|pairs| {
+            pairs
+                .into_iter()
+                .map(|(path, _)| path)
                 .take(MAX_NAMES)
-                .map(|p| clean(p.trim_start_matches(['-', '+'])))
+                .map(|p| clean(&p))
                 .collect()
         });
+    settings.namespaces = properties
+        .get("RestrictNamespaces")
+        .and_then(|v| u64::try_from(&**v).ok());
+    settings.read_write = paths(properties, "ReadWritePaths");
     settings.umask = properties
         .get("UMask")
         .and_then(|v| u32::try_from(&**v).ok());
@@ -140,4 +147,15 @@ fn filter(properties: &Properties, name: &str) -> Option<(bool, Vec<String>)> {
     let (allow, mut names) = <(bool, Vec<String>)>::try_from(value).ok()?;
     names.truncate(MAX_NAMES);
     Some((allow, names.iter().map(|n| clean(n)).collect()))
+}
+
+/// A list of paths, each without the `-` or `+` that may come first.
+fn paths(properties: &Properties, name: &str) -> Option<Vec<String>> {
+    let list = Vec::<String>::try_from(properties.get(name)?.try_clone().ok()?).ok()?;
+    Some(
+        list.iter()
+            .take(MAX_NAMES)
+            .map(|p| clean(p.trim_start_matches(['-', '+'])))
+            .collect(),
+    )
 }
