@@ -10,6 +10,7 @@ pub mod eap;
 pub mod fan;
 pub mod firewall;
 pub mod gpu_power;
+pub mod group_file;
 pub mod gsm_profile;
 pub mod host;
 pub mod ip_state;
