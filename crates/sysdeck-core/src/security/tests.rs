@@ -36,6 +36,8 @@ fn settings(closed: bool) -> Settings {
         s.syscalls = Some((true, vec!["@system-service".into()]));
         s.families = Some((true, vec!["AF_UNIX".into()]));
         s.umask = Some(0o077);
+        s.read_write = Some(vec!["/var/lib/x".into()]);
+        s.confined = Some(true);
     } else {
         text(&mut s, "User", "");
         text(&mut s, "ProtectSystem", "no");
@@ -46,6 +48,8 @@ fn settings(closed: bool) -> Settings {
         s.syscalls = Some((false, vec![]));
         s.families = Some((false, vec![]));
         s.umask = Some(0o000);
+        s.read_write = Some(vec!["/".into()]);
+        s.confined = Some(false);
     }
     s
 }
@@ -142,4 +146,47 @@ fn open_findings_come_heaviest_first() {
     s.flags.insert("PrivateTmp".into(), false);
     let names: Vec<_> = audit("a", &s).open.iter().map(|f| f.name).collect();
     assert_eq!(names, ["PrivateTmp", "RemoveIPC"]);
+}
+
+#[test]
+fn an_allow_list_leaves_open_the_groups_it_names() {
+    let s = Settings {
+        syscalls: Some((true, vec!["@system-service".into(), "@mount".into()])),
+        ..Settings::default()
+    };
+    let open: Vec<_> = audit("a", &s).open.iter().map(|f| f.name).collect();
+    assert_eq!(open, ["SystemCallFilter @mount"]);
+}
+
+#[test]
+fn a_deny_list_leaves_open_the_groups_it_does_not_name() {
+    let s = Settings {
+        syscalls: Some((false, vec!["@mount".into()])),
+        ..Settings::default()
+    };
+    let report = audit("a", &s);
+    assert!(
+        report
+            .open
+            .iter()
+            .all(|f| f.name != "SystemCallFilter @mount")
+    );
+    assert!(
+        report
+            .open
+            .iter()
+            .any(|f| f.name == "SystemCallFilter @swap")
+    );
+}
+
+#[test]
+fn writing_to_the_system_leaves_the_paths_open_and_a_data_folder_does_not() {
+    let paths = |p: &str| Settings {
+        read_write: Some(vec![p.into()]),
+        ..Settings::default()
+    };
+    for open in ["/", "/etc", "/usr/", "/boot"] {
+        assert_eq!(audit("a", &paths(open)).exposure, 100, "{open}");
+    }
+    assert_eq!(audit("a", &paths("/var/lib/x")).exposure, 0);
 }

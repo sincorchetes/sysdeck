@@ -3,7 +3,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use sysdeck_core::{dbus::UnitAction, security::Report, unit_file::NewUnit, units::Enablement};
+use sysdeck_core::{dbus::UnitAction, security::Audit, unit_file::NewUnit, units::Enablement};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 
@@ -44,7 +44,7 @@ pub enum Message {
     /// Whose boot, and why it took what it took.
     Analysis(bool, Result<Analysis, String>),
     /// Whose services, and how exposed each is.
-    Audit(bool, Result<Vec<Report>, String>),
+    Audit(bool, Result<Audit, String>),
 }
 
 /// The job, to be started once. It ends when the panel or the UI is gone.

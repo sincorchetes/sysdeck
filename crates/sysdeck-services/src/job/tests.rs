@@ -58,12 +58,9 @@ impl Systemd for Fake {
         Box::pin(async { Ok(Analysis::default()) })
     }
 
-    fn audit(
-        &self,
-        user: bool,
-    ) -> BoxFuture<'_, Result<Vec<sysdeck_core::security::Report>, String>> {
+    fn audit(&self, user: bool) -> BoxFuture<'_, Result<sysdeck_core::security::Audit, String>> {
         self.calls.lock().unwrap().push(format!("audit {user}"));
-        Box::pin(async { Ok(vec![]) })
+        Box::pin(async { Ok(Default::default()) })
     }
 }
 
