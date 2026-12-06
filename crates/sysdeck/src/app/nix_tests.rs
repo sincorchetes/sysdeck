@@ -68,3 +68,14 @@ fn a_panel_that_takes_typed_text_gets_the_hash_as_text() {
         Some(KeyCode::Char('#'))
     );
 }
+
+#[test]
+fn a_panel_with_a_reason_for_having_nothing_gives_it_to_the_modal() {
+    let (panel, log) = fake("display");
+    log.borrow_mut().nixos_note = Some("The brightness is kept by systemd.".into());
+    let mut app = App::with_panels(vec![panel]);
+    press(&mut app, KeyCode::Char('#'));
+    let (_, modal) = app.nix_modal_mut();
+    assert!(modal.text().is_none());
+    assert_eq!(modal.note(), Some("The brightness is kept by systemd."));
+}

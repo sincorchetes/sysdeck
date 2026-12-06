@@ -36,6 +36,8 @@ pub struct Log {
     pub clipboard: Option<String>,
     /// What the panel answers to `nixos`.
     pub nixos: Option<String>,
+    /// What the panel answers to `nixos_note`.
+    pub nixos_note: Option<String>,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -134,6 +136,10 @@ impl PanelView for Fake {
 
     fn nixos(&self) -> Option<String> {
         self.log.borrow().nixos.clone()
+    }
+
+    fn nixos_note(&self) -> Option<Cow<'static, str>> {
+        self.log.borrow().nixos_note.clone().map(Cow::Owned)
     }
 
     fn take_command(&mut self) -> Option<String> {

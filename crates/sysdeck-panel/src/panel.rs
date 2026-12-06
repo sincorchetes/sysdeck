@@ -97,6 +97,13 @@ pub trait PanelView {
         None
     }
 
+    /// Why `nixos` has nothing, when there is something to tell the user: a setting that the
+    /// system already keeps by itself, so it needs no line in the configuration. Shown in place
+    /// of the general answer, which is that the module has nothing to show.
+    fn nixos_note(&self) -> Option<Cow<'static, str>> {
+        None
+    }
+
     /// Text the user asked the panel to copy, which the shell puts on the host terminal's
     /// clipboard. Reading it clears it. Only what the user asked for comes this way.
     fn take_clipboard(&mut self) -> Option<String> {

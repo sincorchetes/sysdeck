@@ -26,6 +26,8 @@ pub struct DisplayPanel {
     pub(crate) selected: usize,
     /// Commands sent and not answered yet.
     pub(crate) pending: usize,
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    pub(crate) declarative: bool,
     pub(crate) notice: Option<String>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
@@ -45,6 +47,7 @@ impl DisplayPanel {
             status: Load::Idle,
             selected: 0,
             pending: 0,
+            declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
             commands,
             waiting: Some(waiting),
@@ -106,6 +109,12 @@ impl PanelView for DisplayPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    /// There is nothing to put in the configuration: systemd saves the brightness when the
+    /// machine goes down and puts it back when it starts, keeping it in `/var`.
+    fn nixos_note(&self) -> Option<Cow<'static, str>> {
+        (self.declarative && !self.devices().is_empty()).then(|| t!("nixos_note"))
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {

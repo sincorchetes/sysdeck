@@ -9,7 +9,12 @@ impl App {
     /// Opens the modal with what the selected panel says, which may be nothing.
     pub(super) fn open_nix(&mut self) {
         let text = self.panels.get(self.selected).and_then(|p| p.nixos());
-        self.nix.open(text);
+        let note = self
+            .panels
+            .get(self.selected)
+            .and_then(|p| p.nixos_note())
+            .map(std::borrow::Cow::into_owned);
+        self.nix.open(text, note);
     }
 
     pub(super) fn nix_key(&mut self, code: KeyCode) {
