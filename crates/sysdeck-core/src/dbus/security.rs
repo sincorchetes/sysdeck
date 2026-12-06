@@ -6,9 +6,11 @@ use std::collections::HashMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use zbus::{OwnedVariant, fdo::PropertiesProxy, names::InterfaceName, proxy::CacheProperties};
 
+use std::path::Path;
+
 use super::{ManagerProxy, ZbusSystemd};
 use crate::{
-    security::{Report, Settings, audit, sort},
+    security::{Audit, Settings, audit, mac, sort},
     units::{MAX_UNITS, clean},
 };
 
@@ -48,23 +50,28 @@ const TEXTS: [&str; 5] = [
 type Properties = HashMap<String, OwnedVariant>;
 
 impl ZbusSystemd {
-    /// The exposure of every service the manager has loaded, the most exposed first.
-    pub async fn audit_services(&self) -> zbus::Result<Vec<Report>> {
+    /// The exposure of every service the manager has loaded, the most exposed first, and the
+    /// access control of the machine the confinement of each was judged by. `root` is where
+    /// `/sys` and `/proc` are read from.
+    pub async fn audit_services(&self, root: &Path) -> zbus::Result<Audit> {
+        let mac = mac::detect(root);
         let listed = ManagerProxy::new(&self.conn).await?.list_units().await?;
         let services = listed
             .into_iter()
             .filter(|unit| unit.name.ends_with(".service"))
             .take(MAX_UNITS);
-        let mut reports: Vec<Report> = stream::iter(services)
+        let mut reports = stream::iter(services)
             .map(|unit| async move {
                 let properties = self.service_properties(unit.path.as_str()).await?;
-                Ok::<_, zbus::Error>(audit(&clean(&unit.name), &settings(&properties)))
+                let mut settings = settings(&properties);
+                settings.confined = confinement(&properties, mac, root);
+                Ok::<_, zbus::Error>(audit(&clean(&unit.name), &settings))
             })
             .buffer_unordered(AT_ONCE)
-            .try_collect()
+            .try_collect::<Vec<_>>()
             .await?;
         sort(&mut reports);
-        Ok(reports)
+        Ok(Audit { mac, reports })
     }
 
     async fn service_properties(&self, path: &str) -> zbus::Result<Properties> {
@@ -101,10 +108,30 @@ fn settings(properties: &Properties) -> Settings {
         .and_then(|v| u64::try_from(&**v).ok());
     settings.syscalls = filter(properties, "SystemCallFilter");
     settings.families = filter(properties, "RestrictAddressFamilies");
+    settings.read_write = properties
+        .get("ReadWritePaths")
+        .and_then(|v| Vec::<String>::try_from(v.try_clone().ok()?).ok())
+        .map(|paths| {
+            paths
+                .iter()
+                .take(MAX_NAMES)
+                .map(|p| clean(p.trim_start_matches(['-', '+'])))
+                .collect()
+        });
     settings.umask = properties
         .get("UMask")
         .and_then(|v| u32::try_from(&**v).ok());
     settings
+}
+
+/// Whether the access control confines the main process of the service; `None` when the
+/// machine has none, the service is not running or the kernel gives no label.
+fn confinement(properties: &Properties, mac: mac::Mac, root: &Path) -> Option<bool> {
+    let pid = properties
+        .get("MainPID")
+        .and_then(|v| u32::try_from(&**v).ok())
+        .filter(|pid| *pid != 0)?;
+    mac::confined(mac, &mac::label(root, pid)?)
 }
 
 /// A `(bas)` property: whether it is an allow list, and the names in it.
