@@ -16,3 +16,4 @@ working: Working...
 screens_title: Screens
 keyboard_title: Keyboard
 none: "No screen or keyboard backlight found: the kernel lists none. A monitor on a desktop is set on the monitor itself."
+nixos_note: "Nothing to add to the configuration: systemd keeps the brightness by itself (it saves it when the machine goes down and restores it when it starts, in /var), so it survives a rebuild."

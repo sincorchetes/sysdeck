@@ -151,3 +151,17 @@ fn the_help_lists_the_keys() {
     assert!(keys.iter().any(|k| k == "+ / -"));
     assert!(keys.iter().any(|k| k == "r"));
 }
+
+#[test]
+fn on_a_declarative_machine_the_panel_says_why_it_has_nothing_to_configure() {
+    let mut panel = loaded();
+    panel.declarative = true;
+    assert_eq!(panel.nixos(), None);
+    let note = panel.nixos_note().expect("a reason");
+    assert!(note.contains("systemd keeps the brightness"), "{note}");
+    panel.declarative = false;
+    assert_eq!(panel.nixos_note(), None, "only where it is about NixOS");
+    let mut empty = DisplayPanel::new();
+    empty.declarative = true;
+    assert_eq!(empty.nixos_note(), None, "no light, nothing to say");
+}

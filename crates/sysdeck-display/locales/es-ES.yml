@@ -16,3 +16,4 @@ working: Trabajando...
 screens_title: Pantallas
 keyboard_title: Teclado
 none: "No se encontró ninguna luz de pantalla ni de teclado: el kernel no lista ninguna. El monitor de un sobremesa se ajusta en el propio monitor."
+nixos_note: "No hay nada que añadir a la configuración: systemd conserva el brillo por sí mismo (lo guarda al apagar y lo restaura al arrancar, en /var), así que sobrevive a un rebuild."

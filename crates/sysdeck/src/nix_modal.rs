@@ -10,6 +10,8 @@ pub struct NixModal {
     open: bool,
     /// What the panel said, or `None` when it has no such configuration.
     text: Option<String>,
+    /// What the panel says in place of the text, when it has no text and a reason to give.
+    note: Option<String>,
     copied: bool,
     /// What the user asked to copy, until the host terminal is given it.
     to_copy: Option<String>,
@@ -21,6 +23,10 @@ impl NixModal {
         self.open
     }
 
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+
     pub fn text(&self) -> Option<&str> {
         self.text.as_deref()
     }
@@ -29,7 +35,8 @@ impl NixModal {
         self.copied
     }
 
-    pub fn open(&mut self, text: Option<String>) {
+    pub fn open(&mut self, text: Option<String>, note: Option<String>) {
+        self.note = note;
         self.open = true;
         self.text = text;
         self.copied = false;
