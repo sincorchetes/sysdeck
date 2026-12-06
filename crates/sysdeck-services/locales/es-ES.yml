@@ -112,3 +112,18 @@ check_no_dir: "%{path} no es una carpeta"
 check_listed: "Tu gestor ya tiene una unidad llamada %{file}"
 check_no_service: "Tu gestor no tiene ningún servicio llamado %{service}: créalo primero (n)"
 check_refused: "systemd rechazó %{file} (%{reason}); se borró el fichero"
+key_audit: "Cuán expuesto está cada servicio (s de nuevo para volver)"
+audit_title: "Exposición de los servicios del sistema"
+audit_title_user: "Exposición de tus propios servicios"
+audit_detail: "Lo que deja abierto %{unit}"
+audit_reading: "Preguntando a systemd por cada servicio..."
+audit_unreadable: "No se puede auditar: %{error}"
+audit_empty: "No hay servicios que mostrar"
+audit_nothing_open: "Nada de lo consultado queda abierto"
+audit_known: "%{count} ajustes revisados, %{open} abiertos (peso entre corchetes)"
+audit_keys: "j/k: elegir · u: sistema/propio · r: releer · s: volver"
+verdict_unsafe: INSEGURO
+verdict_exposed: EXPUESTO
+verdict_medium: MEDIO
+verdict_ok: BIEN
+verdict_safe: SEGURO

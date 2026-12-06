@@ -57,6 +57,14 @@ impl Systemd for Fake {
         self.calls.lock().unwrap().push(format!("analyze {user}"));
         Box::pin(async { Ok(Analysis::default()) })
     }
+
+    fn audit(
+        &self,
+        user: bool,
+    ) -> BoxFuture<'_, Result<Vec<sysdeck_core::security::Report>, String>> {
+        self.calls.lock().unwrap().push(format!("audit {user}"));
+        Box::pin(async { Ok(vec![]) })
+    }
 }
 
 async fn next(updates: &mut mpsc::Receiver<Update>) -> Message {
