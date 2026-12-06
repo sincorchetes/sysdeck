@@ -81,7 +81,7 @@ fn the_shell_lists_its_own_keys() {
     let group = shell_group();
 
     let keys: Vec<&str> = group.shortcuts.iter().map(|s| s.keys.as_str()).collect();
-    assert_eq!(keys, ["?", "↑/k ↓/j", "b", "Enter/l", "Esc/h/←", "q"]);
+    assert_eq!(keys, ["?", "↑/k ↓/j", "b", "#", "Enter/l", "Esc/h/←", "q"]);
     assert!(
         group
             .shortcuts

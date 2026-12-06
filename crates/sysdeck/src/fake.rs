@@ -34,6 +34,8 @@ pub struct Log {
     pub opened_files: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
+    /// What the panel answers to `nixos`.
+    pub nixos: Option<String>,
 }
 
 pub type SharedLog = Rc<RefCell<Log>>;
@@ -128,6 +130,10 @@ impl PanelView for Fake {
             log.opened_files.push(path.to_owned());
             vec![]
         })
+    }
+
+    fn nixos(&self) -> Option<String> {
+        self.log.borrow().nixos.clone()
     }
 
     fn take_command(&mut self) -> Option<String> {

@@ -15,6 +15,12 @@ help_modal:
     help: Mostrar u ocultar esta ayuda
     choose: Elegir un módulo (con la lista de módulos enfocada)
     fold: Plegar la lista de módulos a sus iconos, o desplegarla (con la lista de módulos enfocada)
+    nixos: Mostrar la configuración de NixOS que equivale a lo que muestra el módulo, para copiarla (en NixOS)
     open: Abrir el módulo
     back: Volver a la lista de módulos
     quit: Salir de sysdeck
+nix_modal:
+  title: "NixOS · %{panel}"
+  footer: " y: copiar · j/k PgUp/PgDn: desplazar · Esc/#: cerrar"
+  copied: " Copiado al portapapeles · Esc/#: cerrar"
+  none: "Este módulo no tiene configuración de NixOS que mostrar aquí: hace falta una máquina NixOS y algo que fijar."

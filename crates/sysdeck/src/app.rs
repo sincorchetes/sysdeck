@@ -7,7 +7,9 @@ use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 
 use sysdeck_core::config::Store;
 
-use crate::{help, help::HelpModal, prompt::Prompt, registry, startup::Startup};
+use crate::{
+    help, help::HelpModal, nix_modal::NixModal, prompt::Prompt, registry, startup::Startup,
+};
 
 pub struct App {
     panels: Vec<Box<dyn PanelView>>,
@@ -19,6 +21,8 @@ pub struct App {
     prompt: Prompt,
     /// The list of keys, opened with `?` over the screen.
     help: HelpModal,
+    /// The NixOS configuration of the selected panel, opened with `#`.
+    nix: NixModal,
     /// Whether the module list shows only the icons, to leave more room for the work area.
     folded: bool,
     /// The configuration file, where the fold is remembered; none in tests.
@@ -43,6 +47,7 @@ impl App {
             opened: vec![false; panels.len()],
             prompt: Prompt::default(),
             help: HelpModal::default(),
+            nix: NixModal::default(),
             panels,
             selected: 0,
             focus: Focus::Sidebar,
@@ -172,6 +177,10 @@ impl App {
         if self.prompt.handle_key(code) {
             return vec![];
         }
+        if self.nix.is_open() {
+            self.nix_key(code);
+            return vec![];
+        }
         if self.help.is_open() {
             self.help.handle_key(code);
             return vec![];
@@ -180,6 +189,10 @@ impl App {
             && let Some(panel) = self.selected_panel_mut().filter(|p| p.captures_text())
         {
             return panel.handle_key(code, Focus::Work);
+        }
+        if code == KeyCode::Char('#') {
+            self.open_nix();
+            return vec![];
         }
         if code == KeyCode::Char('?') {
             self.help.open();
@@ -230,6 +243,7 @@ impl App {
         let captured = self.focus == Focus::Work
             && !self.prompt.is_active()
             && !self.help.is_open()
+            && !self.nix.is_open()
             && self.selected_panel_mut().is_some_and(|p| p.captures_text());
         if !captured {
             return self.handle_key(key.code);
@@ -272,6 +286,7 @@ mod handoff;
 #[cfg(test)]
 mod handoff_tests;
 mod mouse;
+mod nix;
 
 #[cfg(test)]
 mod help_tests;
@@ -279,5 +294,7 @@ mod help_tests;
 mod key_event_tests;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod nix_tests;
 #[cfg(test)]
 mod tests;
