@@ -22,6 +22,7 @@ fn laptop(charge: Option<ChargeControl>) -> PowerPanel {
         supply: None,
         system: Some(System {
             machine: Machine::Laptop,
+            governor: None,
             on_battery: false,
             active: None,
             profiles: SystemProfile::ALL.iter().map(|p| (*p, None)).collect(),

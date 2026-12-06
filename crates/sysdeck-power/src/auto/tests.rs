@@ -26,6 +26,7 @@ fn snapshot(machine: Machine, on_battery: bool, active: Option<SystemProfile>) -
         system: Some(System {
             machine,
             on_battery,
+            governor: None,
             active,
             profiles: SystemProfile::ALL
                 .iter()

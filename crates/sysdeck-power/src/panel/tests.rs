@@ -200,6 +200,7 @@ fn with_system(active: Option<SystemProfile>, on_battery: bool) -> PowerPanel {
     let mut snapshot = snapshot("balanced");
     snapshot.system = Some(crate::model::System {
         machine: crate::model::Machine::Laptop,
+        governor: None,
         on_battery,
         active,
         profiles: SystemProfile::ALL

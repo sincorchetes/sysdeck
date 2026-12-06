@@ -22,6 +22,7 @@ fn laptop(savings: Vec<(Saving, SavingState)>) -> PowerPanel {
         supply: None,
         system: Some(System {
             machine: Machine::Laptop,
+            governor: None,
             on_battery: true,
             active: None,
             profiles: SystemProfile::ALL.iter().map(|p| (*p, None)).collect(),

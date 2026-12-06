@@ -8,7 +8,11 @@ use std::fmt;
 
 use crate::systemd_time;
 
+mod nix;
+mod parse;
 mod target;
+pub use nix::add as add_to_nix;
+pub use parse::parse;
 pub use target::Target;
 
 const MAX_NAME: usize = 64;

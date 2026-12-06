@@ -64,6 +64,8 @@ pub struct ChargeControl {
 pub struct System {
     pub machine: Machine,
     pub on_battery: bool,
+    /// The governor the processors have now (`schedutil`, `performance`), when the kernel says.
+    pub governor: Option<String>,
     /// The profile whose settings are exactly what is set now, if there is one.
     pub active: Option<SystemProfile>,
     /// Each profile, with why it is not taken here when it is not.
