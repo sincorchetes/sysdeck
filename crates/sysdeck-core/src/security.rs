@@ -7,11 +7,9 @@
 
 use std::collections::HashMap;
 
-/// Capabilities that give away the machine when kept (`capabilities(7)` numbers).
-const DANGEROUS_CAPS: [u32; 5] = [16, 17, 19, 21, 22];
-/// A bounding set with this many capabilities or more is "all of them".
-const ALL_CAPS: u32 = 38;
-const AF_PACKET: &str = "AF_PACKET";
+mod checks;
+pub mod mac;
+use checks::CHECKS;
 
 /// What a manager says about one service. Anything it did not say is `None` or absent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -24,109 +22,11 @@ pub struct Settings {
     /// `RestrictAddressFamilies`, the same way.
     pub families: Option<(bool, Vec<String>)>,
     pub umask: Option<u32>,
+    /// `ReadWritePaths`, each without the `-` or `+` that may come first.
+    pub read_write: Option<Vec<String>>,
+    /// Whether the access control of the machine confines the main process of the service.
+    pub confined: Option<bool>,
 }
-
-type Test = fn(&Settings) -> Option<bool>;
-
-/// One thing looked at: its name, how much it weighs and whether the service leaves it open.
-struct Check {
-    name: &'static str,
-    weight: u32,
-    open: Test,
-}
-
-fn closed_flag(settings: &Settings, name: &str) -> Option<bool> {
-    settings.flags.get(name).map(|on| !on)
-}
-
-fn text_is(settings: &Settings, name: &str, open: &str) -> Option<bool> {
-    settings.texts.get(name).map(|value| value == open)
-}
-
-macro_rules! flag {
-    ($name:literal, $weight:literal) => {
-        Check {
-            name: $name,
-            weight: $weight,
-            open: |s| closed_flag(s, $name),
-        }
-    };
-}
-
-const CHECKS: [Check; 24] = [
-    Check {
-        name: "User",
-        weight: 10,
-        open: |s| {
-            let root = s.texts.get("User")?.trim();
-            let dynamic = s.flags.get("DynamicUser").copied().unwrap_or(false);
-            Some((root.is_empty() || root == "root") && !dynamic)
-        },
-    },
-    flag!("NoNewPrivileges", 10),
-    flag!("PrivateDevices", 10),
-    flag!("PrivateTmp", 10),
-    flag!("ProtectKernelTunables", 10),
-    flag!("ProtectKernelModules", 10),
-    flag!("ProtectControlGroups", 10),
-    Check {
-        name: "ProtectSystem",
-        weight: 10,
-        open: |s| text_is(s, "ProtectSystem", "no"),
-    },
-    Check {
-        name: "ProtectHome",
-        weight: 10,
-        open: |s| text_is(s, "ProtectHome", "no"),
-    },
-    Check {
-        name: "CapabilityBoundingSet",
-        weight: 10,
-        open: |s| {
-            let set = s.capabilities?;
-            let keeps = |bit: &u32| set & (1 << bit) != 0;
-            Some(set.count_ones() >= ALL_CAPS || DANGEROUS_CAPS.iter().any(keeps))
-        },
-    },
-    Check {
-        name: "SystemCallFilter",
-        weight: 10,
-        open: |s| s.syscalls.as_ref().map(|(_, names)| names.is_empty()),
-    },
-    Check {
-        name: "RestrictAddressFamilies",
-        weight: 8,
-        open: |s| {
-            let (allow, names) = s.families.as_ref()?;
-            let packet = names.iter().any(|n| n.trim_start_matches('~') == AF_PACKET);
-            Some(names.is_empty() || (*allow && packet) || (!*allow && !packet))
-        },
-    },
-    flag!("PrivateNetwork", 5),
-    flag!("ProtectKernelLogs", 5),
-    flag!("ProtectClock", 5),
-    flag!("ProtectHostname", 5),
-    Check {
-        name: "ProtectProc",
-        weight: 5,
-        open: |s| text_is(s, "ProtectProc", "default"),
-    },
-    Check {
-        name: "ProcSubset",
-        weight: 5,
-        open: |s| text_is(s, "ProcSubset", "all"),
-    },
-    flag!("RestrictSUIDSGID", 5),
-    flag!("RestrictRealtime", 5),
-    flag!("LockPersonality", 5),
-    flag!("MemoryDenyWriteExecute", 5),
-    flag!("RemoveIPC", 3),
-    Check {
-        name: "UMask",
-        weight: 2,
-        open: |s| s.umask.map(|mask| mask & 0o022 != 0o022),
-    },
-];
 
 /// How the score reads, with the same cuts as `systemd-analyze`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +118,13 @@ pub fn audit(unit: &str, settings: &Settings) -> Report {
 /// The reports, the most exposed first, then by name.
 pub fn sort(reports: &mut [Report]) {
     reports.sort_by(|a, b| b.exposure.cmp(&a.exposure).then(a.unit.cmp(&b.unit)));
+}
+
+/// The audit of one manager: the access control of the machine and each service.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Audit {
+    pub mac: mac::Mac,
+    pub reports: Vec<Report>,
 }
 
 #[cfg(test)]

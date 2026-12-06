@@ -127,3 +127,8 @@ verdict_exposed: EXPUESTO
 verdict_medium: MEDIO
 verdict_ok: BIEN
 verdict_safe: SEGURO
+audit_mac: "Control de acceso de la máquina: %{name}"
+mac_none: "ninguno, así que nada confina a un servicio más allá de su propio sandbox"
+mac_selinux: "SELinux (en modo enforcing)"
+mac_selinux_permissive: "SELinux (permisivo: no rechaza nada)"
+mac_apparmor: "AppArmor"

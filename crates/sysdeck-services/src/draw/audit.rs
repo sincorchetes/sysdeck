@@ -21,20 +21,21 @@ const DETAIL_ROWS: u16 = 12;
 
 pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
     let view = &mut panel.audit;
-    let [list, detail, keys] = Layout::vertical([
+    let [head, list, detail, keys] = Layout::vertical([
+        Constraint::Length(1),
         Constraint::Min(4),
         Constraint::Length(DETAIL_ROWS),
         Constraint::Length(1),
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(muted(&t!("audit_keys"))), keys);
-    let reports = match &view.result {
+    let audit = match &view.result {
         None => return frame.render_widget(Paragraph::new(muted(&t!("audit_reading"))), list),
         Some(Err(reason)) => {
             let text = t!("audit_unreadable", error = clean(reason));
             return frame.render_widget(Paragraph::new(muted(&text)), list);
         }
-        Some(Ok(reports)) => reports,
+        Some(Ok(audit)) => audit,
     };
     let title = t!(if view.user {
         "audit_title_user"
@@ -44,10 +45,13 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
     let block = framed(Some(title.into_owned()));
     let inner = block.inner(list);
     frame.render_widget(block, list);
-    if reports.is_empty() {
+    let name = t!(format!("mac_{}", audit.mac.name()));
+    frame.render_widget(Paragraph::new(muted(&t!("audit_mac", name = name))), head);
+    if audit.reports.is_empty() {
         return frame.render_widget(Paragraph::new(muted(&t!("audit_empty"))), inner);
     }
-    let lines = reports
+    let lines = audit
+        .reports
         .iter()
         .enumerate()
         .map(|(at, report)| row(report, at == view.cursor))

@@ -1,7 +1,12 @@
 //! Integration test: scoring services from the properties a fake `org.freedesktop.systemd1`
 //! serves on a private bus.
 
-use sysdeck_core::{dbus::ZbusSystemd, security::Verdict};
+use std::{fs, path::PathBuf};
+
+use sysdeck_core::{
+    dbus::ZbusSystemd,
+    security::{Verdict, mac::Mac},
+};
 use sysdeck_testutil::PrivateBus;
 use zbus::{OwnedObjectPath, interface};
 
@@ -58,6 +63,11 @@ struct FakeService {
 
 #[interface(name = "org.freedesktop.systemd1.Service")]
 impl FakeService {
+    #[zbus(property, name = "MainPID")]
+    fn main_pid(&self) -> u32 {
+        if self.closed { 200 } else { 100 }
+    }
+
     #[zbus(property)]
     fn no_new_privileges(&self) -> bool {
         self.closed
@@ -71,6 +81,10 @@ impl FakeService {
     #[zbus(property)]
     fn capability_bounding_set(&self) -> u64 {
         if self.closed { 0 } else { u64::MAX }
+    }
+    #[zbus(property)]
+    fn read_write_paths(&self) -> Vec<String> {
+        vec![if self.closed { "/var/lib/x" } else { "/" }.into()]
     }
 
     #[zbus(property)]
@@ -98,7 +112,10 @@ async fn services_are_scored_and_the_most_exposed_comes_first() {
         .unwrap();
     let client = ZbusSystemd::new(bus.connect().await);
 
-    let reports = client.audit_services().await.unwrap();
+    let root = machine();
+    let audit = client.audit_services(&root).await.unwrap();
+    let reports = audit.reports;
+    assert_eq!(audit.mac, Mac::AppArmor);
 
     let names: Vec<_> = reports.iter().map(|r| r.unit.as_str()).collect();
     assert_eq!(
@@ -108,5 +125,26 @@ async fn services_are_scored_and_the_most_exposed_comes_first() {
     );
     assert_eq!(reports[0].verdict(), Verdict::Unsafe);
     assert_eq!(reports[1].verdict(), Verdict::Safe);
-    assert_eq!(reports[0].known, 4, "only what the manager said is counted");
+    // Four settings, the 11 system call groups of the filter, the paths and the confinement.
+    assert_eq!(
+        reports[0].known, 17,
+        "only what the manager said is counted"
+    );
+}
+
+/// A machine running AppArmor, where the main process of `open` is not confined and the one of
+/// `shut` is.
+fn machine() -> PathBuf {
+    let root = std::env::temp_dir().join(format!("sysdeck-audit-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for (path, text) in [
+        ("sys/kernel/security/lsm", "capability,apparmor"),
+        ("proc/100/attr/current", "unconfined"),
+        ("proc/200/attr/current", "/usr/bin/shut (enforce)"),
+    ] {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    root
 }

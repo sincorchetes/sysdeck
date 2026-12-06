@@ -259,17 +259,20 @@ fn the_audit_lists_services_by_exposure_and_says_what_the_one_under_the_cursor_l
         &mut panel,
         Box::new(crate::job::Message::Audit(
             false,
-            Ok(vec![
-                report(
-                    "leaky.service",
-                    95,
-                    vec![Finding {
-                        name: "PrivateTmp",
-                        weight: 10,
-                    }],
-                ),
-                report("tight.service", 0, vec![]),
-            ]),
+            Ok(sysdeck_core::security::Audit {
+                mac: sysdeck_core::security::mac::Mac::AppArmor,
+                reports: vec![
+                    report(
+                        "leaky.service",
+                        95,
+                        vec![Finding {
+                            name: "PrivateTmp",
+                            weight: 10,
+                        }],
+                    ),
+                    report("tight.service", 0, vec![]),
+                ],
+            }),
         )),
     );
     let screen = text(&mut panel, 100, 24);
@@ -280,6 +283,7 @@ fn the_audit_lists_services_by_exposure_and_says_what_the_one_under_the_cursor_l
         "SAFE",
         "tight.service",
         "PrivateTmp",
+        "AppArmor",
         "[10]",
     ] {
         assert!(screen.contains(wanted), "{wanted}\n{screen}");

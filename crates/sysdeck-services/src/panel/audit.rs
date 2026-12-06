@@ -1,7 +1,7 @@
 //! The security audit view: what it holds and its keys. It is read only when someone asks.
 
 use crossterm::event::KeyCode;
-use sysdeck_core::security::Report;
+use sysdeck_core::security::{Audit, Report};
 use sysdeck_panel::Scroll;
 
 use super::{PAGE, ServicesPanel, View};
@@ -12,7 +12,7 @@ pub struct AuditView {
     /// Whose services: the user's own manager, or the system's.
     pub user: bool,
     /// None while it is being read.
-    pub result: Option<Result<Vec<Report>, String>>,
+    pub result: Option<Result<Audit, String>>,
     pub cursor: usize,
     pub scroll: Scroll,
 }
@@ -20,12 +20,17 @@ pub struct AuditView {
 impl AuditView {
     /// The service the cursor is on.
     pub fn selected(&self) -> Option<&Report> {
-        self.result.as_ref()?.as_ref().ok()?.get(self.cursor)
+        self.result
+            .as_ref()?
+            .as_ref()
+            .ok()?
+            .reports
+            .get(self.cursor)
     }
 
     fn len(&self) -> usize {
         match &self.result {
-            Some(Ok(reports)) => reports.len(),
+            Some(Ok(audit)) => audit.reports.len(),
             _ => 0,
         }
     }
@@ -36,7 +41,7 @@ impl AuditView {
     }
 
     /// An answer for a manager that is no longer shown is dropped.
-    pub fn take(&mut self, user: bool, result: Result<Vec<Report>, String>) {
+    pub fn take(&mut self, user: bool, result: Result<Audit, String>) {
         if user == self.user {
             self.result = Some(result);
             self.cursor = 0;
@@ -112,14 +117,14 @@ mod tests {
         let mut panel = panel();
         press(&mut panel, 's');
         assert_eq!(sent(&mut panel), [Command::Audit { user: false }]);
-        panel.apply(Box::new(Message::Audit(false, Ok(vec![]))));
+        panel.apply(Box::new(Message::Audit(false, Ok(Audit::default()))));
         press(&mut panel, 's');
         press(&mut panel, 's');
         assert!(sent(&mut panel).is_empty(), "kept from before");
         press(&mut panel, 'u');
         assert_eq!(sent(&mut panel), [Command::Audit { user: true }]);
         // The late answer about the system is not shown as the user's.
-        panel.apply(Box::new(Message::Audit(false, Ok(vec![]))));
+        panel.apply(Box::new(Message::Audit(false, Ok(Audit::default()))));
         assert!(panel.audit.result.is_none());
     }
 
@@ -129,7 +134,10 @@ mod tests {
         press(&mut panel, 's');
         panel.apply(Box::new(Message::Audit(
             false,
-            Ok(vec![report("a.service"), report("b.service")]),
+            Ok(Audit {
+                reports: vec![report("a.service"), report("b.service")],
+                ..Audit::default()
+            }),
         )));
         press(&mut panel, 'j');
         press(&mut panel, 'j');
