@@ -1,0 +1,50 @@
+_version: 1
+title: Users
+help: " j/k: select · n: new user · x: delete · X: delete with files · #: NixOS · h: back"
+keys_users: Users and groups
+key_select: Choose a user or a group
+key_ends: First or last
+key_new: Make a user
+key_delete: Delete the user (keeps their files)
+key_delete_files: Delete the user and their files
+key_nixos: Show the user as NixOS configuration
+key_wheel: Wheel to move the cursor
+keys_line: "j/k: choose · n: new · x: delete · X: delete with files"
+loading: Asking the system...
+people: People
+groups: Groups
+admin: admin
+locked: locked
+you: you
+standard: standard account
+never: never
+f_name: Name
+f_full_name: Full name
+f_type: Account
+f_home: Home
+f_shell: Shell
+f_last_login: Last login
+f_groups: Groups
+f_members: Members
+f_main_of: Main group of
+busy: Too many requests at once; wait a moment.
+done: Done
+no_service: "There is no AccountsService to talk to. On NixOS: services.accounts-daemon.enable = true."
+failed: "The system said: %{error}"
+create_title: New user
+create_hint: "Enter: review · Tab: next · Esc: cancel. Lowercase letters, digits, _ and -."
+row_name: User name
+row_full_name: Full name
+row_admin: Administrator
+row_empty: empty
+name_invalid: "A name has lowercase letters, digits, _ and -, starts with a letter or _, and is at most 32 long."
+name_taken: That name is already used by a user or a group.
+full_name_invalid: "The full name is one line, without a colon."
+create_question: "Make the user %{name}? (y: yes, any other key: no)"
+create_question_admin: "Make the user %{name} an administrator? (y: yes, any other key: no)"
+delete_title: Delete a user
+delete_question: "Type %{name} to delete the user. Their files in %{home} stay."
+delete_question_files: "Type %{name} to delete the user AND everything in %{home}."
+delete_only_users: Only a user can be deleted, not a group.
+delete_yourself: You cannot delete the account you are using.
+delete_not_typed: The name was not typed; nothing was deleted.

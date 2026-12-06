@@ -29,6 +29,7 @@ pub fn letter(id: &str) -> &'static str {
         "files" => "D",
         "terminal" => ">",
         "settings" => "S",
+        "users" => "R",
         _ => "?",
     }
 }
