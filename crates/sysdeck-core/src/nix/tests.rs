@@ -76,3 +76,44 @@ fn a_comment_cannot_carry_a_second_line() {
     assert_eq!(config.render().lines().count(), 1);
     assert!(config.is_empty(), "a comment alone is nothing to show");
 }
+
+#[test]
+fn a_set_is_written_with_quoted_names_where_they_are_not_plain() {
+    let value = Value::Attrs(vec![
+        ("node.name".into(), Value::Text("alsa_output.x".into())),
+        ("plain".into(), Value::Bool(true)),
+        ("a\"b".into(), Value::Int(1)),
+    ]);
+    let mut config = Config::default();
+    assert!(config.set("x", value));
+    assert_eq!(
+        config.render(),
+        "x = { \"node.name\" = \"alsa_output.x\"; plain = true; \"a\\\"b\" = 1; };\n"
+    );
+}
+
+#[test]
+fn a_path_with_dots_in_its_parts_is_quoted_part_by_part() {
+    let mut config = Config::default();
+    assert!(config.set_in(
+        &["services", "pipewire", "monitor.alsa.rules"],
+        Value::List(vec![])
+    ));
+    assert!(!config.set_in(&[], Value::Bool(true)));
+    assert_eq!(
+        config.render(),
+        "services.pipewire.\"monitor.alsa.rules\" = [  ];\n"
+    );
+}
+
+#[test]
+fn a_hostile_part_or_name_stays_inside_its_quotes() {
+    let mut config = Config::default();
+    config.set_in(
+        &["a", "x\" = 1; evil = \"y"],
+        Value::Attrs(vec![("${n}".into(), Value::Bool(true))]),
+    );
+    let text = config.render();
+    assert!(text.contains(r#""x\" = 1; evil = \"y""#), "{text}");
+    assert!(text.contains(r#""\${n}""#), "{text}");
+}
