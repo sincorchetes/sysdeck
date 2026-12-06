@@ -43,6 +43,8 @@ pub struct AudioPanel {
     pub(crate) selected: Option<Key>,
     pub(crate) scroll: Scroll,
     pub(crate) pending: Option<Pending>,
+    /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
+    declarative: bool,
     /// What the last change said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
     actions: mpsc::Sender<Action>,
@@ -57,7 +59,9 @@ impl Default for AudioPanel {
 
 impl AudioPanel {
     pub fn new() -> Self {
-        Self::with(Arc::new(Pulse))
+        let mut panel = Self::with(Arc::new(Pulse));
+        panel.declarative = std::path::Path::new("/etc/NIXOS").exists();
+        panel
     }
 
     pub(crate) fn with(sound: Arc<dyn Sound>) -> Self {
@@ -70,6 +74,7 @@ impl AudioPanel {
             selected: None,
             scroll: Scroll::default(),
             pending: None,
+            declarative: false,
             notice: None,
             actions,
             waiting: Some(waiting),
@@ -101,6 +106,10 @@ impl PanelView for AudioPanel {
 
     fn help(&self) -> Cow<'static, str> {
         t!("help")
+    }
+
+    fn nixos(&self) -> Option<String> {
+        crate::nixos::config(self.snapshot.as_ref()?, self.declarative)
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {

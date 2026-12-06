@@ -9,6 +9,8 @@ pub enum Value {
     Bool(bool),
     Int(i64),
     List(Vec<Value>),
+    /// A set: `{ name = value; }`. A name that is not a plain identifier is quoted.
+    Attrs(Vec<(String, Value)>),
 }
 
 impl Value {
@@ -20,6 +22,13 @@ impl Value {
             Value::List(items) => {
                 let items: Vec<String> = items.iter().map(Value::render).collect();
                 format!("[ {} ]", items.join(" "))
+            }
+            Value::Attrs(pairs) => {
+                let pairs: Vec<String> = pairs
+                    .iter()
+                    .map(|(name, value)| format!("{} = {};", key(name), value.render()))
+                    .collect();
+                format!("{{ {} }}", pairs.join(" "))
             }
         }
     }
@@ -57,6 +66,16 @@ fn is_name(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '\''))
 }
 
+/// `name` as the name of an attribute: bare when it is a plain identifier, quoted otherwise,
+/// so whatever it holds is only ever a name.
+fn key(name: &str) -> String {
+    if is_name(name) {
+        name.to_owned()
+    } else {
+        string(name)
+    }
+}
+
 /// The lines of a configuration: `path = value;`, one for each setting, in the order given.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Config {
@@ -79,6 +98,18 @@ impl Config {
             return false;
         }
         self.lines.push(format!("{path} = {};", value.render()));
+        true
+    }
+
+    /// `a."b.c".d = value;`: a path whose parts may be any text, each written bare or quoted.
+    /// For options whose own names have dots in them. `false` if there are no parts.
+    pub fn set_in(&mut self, parts: &[&str], value: Value) -> bool {
+        if parts.is_empty() {
+            return false;
+        }
+        let path: Vec<String> = parts.iter().map(|part| key(part)).collect();
+        self.lines
+            .push(format!("{} = {};", path.join("."), value.render()));
         true
     }
 
