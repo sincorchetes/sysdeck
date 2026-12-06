@@ -2,7 +2,7 @@ use super::*;
 
 fn open_with(text: Option<&str>) -> NixModal {
     let mut modal = NixModal::default();
-    modal.open(text.map(str::to_owned));
+    modal.open(text.map(str::to_owned), None);
     modal
 }
 
@@ -41,7 +41,7 @@ fn the_keys_that_go_back_close_it_and_the_others_do_not_close_it() {
 fn opening_again_forgets_the_copy() {
     let mut modal = open_with(Some("x"));
     modal.handle_key(KeyCode::Char('y'));
-    modal.open(Some("y".into()));
+    modal.open(Some("y".into()), None);
     assert!(!modal.is_copied());
     assert_eq!(modal.take_copy(), None, "an old request is not kept");
     assert_eq!(modal.text(), Some("y"));

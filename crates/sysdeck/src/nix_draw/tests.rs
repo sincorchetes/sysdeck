@@ -11,7 +11,7 @@ fn screen(modal: &mut NixModal) -> String {
 #[test]
 fn the_lines_are_shown_with_how_to_copy_them_and_then_that_they_were() {
     let mut modal = NixModal::default();
-    modal.open(Some("networking.hostName = \"box\";\n".into()));
+    modal.open(Some("networking.hostName = \"box\";\n".into()), None);
     let text = screen(&mut modal);
     for wanted in [
         "NixOS",
@@ -28,7 +28,7 @@ fn the_lines_are_shown_with_how_to_copy_them_and_then_that_they_were() {
 #[test]
 fn a_panel_with_nothing_says_so() {
     let mut modal = NixModal::default();
-    modal.open(None);
+    modal.open(None, None);
     assert!(screen(&mut modal).contains("no NixOS configuration"));
 }
 
@@ -36,4 +36,13 @@ fn a_panel_with_nothing_says_so() {
 fn closed_it_draws_nothing() {
     let mut modal = NixModal::default();
     assert!(!screen(&mut modal).contains("NixOS"));
+}
+
+#[test]
+fn the_reason_of_the_panel_is_shown_in_place_of_the_general_answer() {
+    let mut modal = NixModal::default();
+    modal.open(None, Some("The brightness is kept by systemd.".into()));
+    let text = screen(&mut modal);
+    assert!(text.contains("kept by systemd"), "{text}");
+    assert!(!text.contains("no NixOS configuration"));
 }

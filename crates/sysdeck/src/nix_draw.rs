@@ -27,7 +27,9 @@ pub fn draw(frame: &mut Frame, title: &str, modal: &mut NixModal) {
     let lines: Vec<Line<'static>> = match modal.text() {
         Some(text) => text.lines().map(|l| Line::raw(l.to_owned())).collect(),
         None => vec![Line::styled(
-            t!("nix_modal.none").into_owned(),
+            modal
+                .note()
+                .map_or_else(|| t!("nix_modal.none").into_owned(), str::to_owned),
             Style::new().fg(palette::muted()),
         )],
     };
