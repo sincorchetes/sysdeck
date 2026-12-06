@@ -4,12 +4,12 @@
 //! volumes or devices. The protocol is spoken by the `pulseaudio` crate, in Rust, with no
 //! `unsafe` of ours and no C library; no process is spawned.
 //!
-//! Each reading and each change opens its own short connection on a blocking task, so nothing
-//! is kept between them and a server that stops answering holds a thread for a few seconds
-//! at most.
+//! Each reading and each change opens its own short connection on a blocking task, so a server
+//! that stops answering holds a thread for a few seconds at most. One more connection stays
+//! open, subscribed to what the panel shows (see [`watch`]), only to say that something changed.
 
 use futures_util::future::BoxFuture;
-use tokio::task::spawn_blocking;
+use tokio::{sync::mpsc, task::spawn_blocking};
 
 use crate::{
     model::Snapshot,
@@ -19,6 +19,7 @@ use crate::{
 mod act;
 mod map;
 mod read;
+mod watch;
 mod wire;
 
 pub struct Pulse;
@@ -30,6 +31,10 @@ impl Sound for Pulse {
 
     fn act(&self, action: Action) -> BoxFuture<'_, Result<(), Trouble>> {
         Box::pin(blocking(move || act::perform(&action)))
+    }
+
+    fn watch(&self, events: mpsc::Sender<()>) -> BoxFuture<'_, Result<(), Trouble>> {
+        Box::pin(blocking(move || watch::follow(&events)))
     }
 }
 

@@ -2,6 +2,7 @@
 //! server can be replaced by a fake in the tests.
 
 use futures_util::future::BoxFuture;
+use tokio::sync::mpsc;
 
 use crate::model::{Snapshot, Target};
 
@@ -39,4 +40,7 @@ pub enum Trouble {
 pub trait Sound: Send + Sync + 'static {
     fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>>;
     fn act(&self, action: Action) -> BoxFuture<'_, Result<(), Trouble>>;
+    /// Follows the server: sends `()` for each change until the connection is lost (an error)
+    /// or the receiver is dropped (`Ok`).
+    fn watch(&self, events: mpsc::Sender<()>) -> BoxFuture<'_, Result<(), Trouble>>;
 }
