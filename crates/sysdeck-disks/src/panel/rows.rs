@@ -6,6 +6,7 @@ use super::DisksPanel;
 use crate::model::{Block, Drive, Gap, Snapshot};
 
 const PAGE: isize = 10;
+const MAX_TREE_DEPTH: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Key {
@@ -78,6 +79,9 @@ fn push_block_tree<'a>(
     depth: usize,
 ) {
     out.push(Row::Block { block, depth });
+    if depth >= MAX_TREE_DEPTH {
+        return;
+    }
     if let Some(clear_path) = &block.cleartext
         && let Some(clear) = snapshot.block(clear_path)
     {
