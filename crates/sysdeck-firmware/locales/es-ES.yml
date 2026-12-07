@@ -1,0 +1,75 @@
+_version: 1
+title: Firmware
+help: " j/k: elegir · U/Enter: actualizar · r: refrescar LVFS · f: .cab local · a: activar · u: desbloquear · v: verificar · c: limpiar error · #: NixOS"
+keys_firmware: Firmware (fwupd)
+key_select: Elegir un dispositivo de firmware o remoto
+key_ends: Primero o último
+key_upgrade: Descargar e instalar la última actualización LVFS
+key_refresh: Refrescar metadatos y firmas remotas de LVFS
+key_file: Instalar un archivo .cab local en el dispositivo elegido
+key_activate: Activar actualización de firmware preparada
+key_unlock: Desbloquear dispositivo para actualizaciones de firmware
+key_verify: Verificar sumas criptográficas del firmware en el dispositivo
+key_clear: Limpiar último error de actualización registrado
+key_nixos: Mostrar configuración de NixOS (services.fwupd.enable)
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · U/Enter: actualizar · r: refrescar LVFS · f: archivo .cab · a: activar · u: desbloquear · v: verificar"
+loading: Preguntando a fwupd...
+devices_header: Dispositivos con firmware
+remotes_header: Remotos de metadatos
+trusted_only: "solo firmados"
+untrusted_allowed: "NO FIRMADOS PERMITIDOS"
+on_battery_tag: "en batería"
+ac_power_tag: "corriente AC"
+updatable: actualizable
+up_to_date: al día
+update_to: "actualizar → %{ver}"
+internal: interno
+locked: bloqueado
+needs_reboot: requiere reinicio
+needs_shutdown: requiere apagado
+needs_activation: activar
+signed: firmado
+remote_enabled: activo
+remote_disabled: inactivo
+f_device: Dispositivo
+f_id: ID disp.
+f_plugin: Plugin
+f_version: Versión
+f_lowest: Versión mín.
+f_summary: Resumen
+f_upgrade: Disponible
+f_flags: Atributos
+f_error: Último error
+f_remote: Remoto
+f_uri: URI metadatos
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+refreshing: "Refrescando metadatos de LVFS..."
+flashing: "Enviando firmware a fwupd (no apagues el equipo)..."
+no_service: "No hay demonio fwupd en el bus del sistema. En NixOS: services.fwupd.enable = true."
+failed: "fwupd dijo: %{error}"
+deny_invalid_id: "Rechazado: identificador de dispositivo fwupd no válido."
+deny_invalid_url: "Rechazado: la URI de descarga no es una dirección https:// válida."
+deny_invalid_path: "Escribe una ruta absoluta terminada en .cab (ej. /home/usuario/firmware.cab)."
+deny_locked: "Rechazado: %{name} está bloqueado. Pulsa u para desbloquearlo antes."
+deny_not_updatable: "Rechazado: %{name} es de solo lectura / no figura como actualizable en fwupd."
+deny_no_upgrade: "No hay actualización LVFS disponible para %{name} (pulsa r para refrescar metadatos)."
+deny_needs_ac: "Rechazado: %{name} exige estar conectado a corriente AC antes de flashear firmware."
+deny_low_battery: "Rechazado: la batería está al %{level}% (fwupd exige al menos %{min}%)."
+deny_not_activation: "%{name} no tiene firmware preparado pendiente de activación."
+deny_not_locked: "%{name} ya está desbloqueado."
+deny_select_device: "Lleva el cursor a un dispositivo de firmware para esta acción."
+ask_upgrade: "¿Flashear firmware ahora? No desconectes la alimentación. (y: sí, otra: no)"
+note_reboot: "requiere reiniciar después"
+note_shutdown: "requiere apagado completo después"
+ask_activate: "¿Activar el firmware preparado en %{name}? (y: sí, otra: no)"
+ask_unlock: "¿Desbloquear %{name} para actualizaciones de firmware? (y: sí, otra: no)"
+cab_path_title: "Archivo .cab local para %{name}"
+cab_path_prompt: "Escribe la ruta completa al archivo de firmware .cab:"
+confirm_flash_title: "Confirmar flasheo en %{name}"
+confirm_flash_prompt: "Escribe el prefijo de ID %{token} para flashear %{what} en %{name}."
+confirm_untrusted_prompt: "AVISO: OnlyTrusted de fwupd está DESACTIVADO. Escribe %{token} para flashear %{what} en %{name}."
+confirm_cancelled: "Cancelado; no se flasheó nada."
+confirm_not_typed: "El prefijo de ID no coincide (se esperaba %{expected}); no se flasheó nada."
+device_gone: "El dispositivo %{token} cambió o desapareció antes de confirmar; no se flasheó nada."

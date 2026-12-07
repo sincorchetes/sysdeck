@@ -32,6 +32,7 @@ pub fn letter(id: &str) -> &'static str {
         "users" => "R",
         "disks" => "K",
         "usb" => "C",
+        "firmware" => "I",
         _ => "?",
     }
 }

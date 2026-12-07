@@ -1,0 +1,75 @@
+_version: 1
+title: Firmware
+help: " j/k: select · U/Enter: upgrade · r: refresh LVFS · f: local .cab · a: activate · u: unlock · v: verify · c: clear error · #: NixOS"
+keys_firmware: Firmware (fwupd)
+key_select: Choose a firmware device or remote
+key_ends: First or last
+key_upgrade: Download and install latest LVFS firmware upgrade
+key_refresh: Refresh LVFS remote metadata and signatures
+key_file: Install a local .cab firmware archive onto selected device
+key_activate: Activate staged firmware update
+key_unlock: Unlock device for firmware updates
+key_verify: Verify cryptographic firmware checksums on device
+key_clear: Clear recorded update error on device
+key_nixos: Show NixOS configuration (services.fwupd.enable)
+key_wheel: Wheel to move the cursor
+keys_line: "j/k: choose · U/Enter: upgrade · r: refresh LVFS · f: .cab file · a: activate · u: unlock · v: verify"
+loading: Asking fwupd...
+devices_header: Firmware devices
+remotes_header: Metadata remotes
+trusted_only: "signed-only"
+untrusted_allowed: "UNTRUSTED ALLOWED"
+on_battery_tag: "on battery"
+ac_power_tag: "AC power"
+updatable: updatable
+up_to_date: up to date
+update_to: "update → %{ver}"
+internal: internal
+locked: locked
+needs_reboot: reboot needed
+needs_shutdown: shutdown needed
+needs_activation: activate
+signed: signed
+remote_enabled: enabled
+remote_disabled: disabled
+f_device: Device
+f_id: Device ID
+f_plugin: Plugin
+f_version: Version
+f_lowest: Min version
+f_summary: Summary
+f_upgrade: Available
+f_flags: Flags
+f_error: Last error
+f_remote: Remote
+f_uri: Metadata URI
+busy: Too many requests at once; wait a moment.
+done: Done
+refreshing: "Refreshing LVFS metadata..."
+flashing: "Sending firmware to fwupd (do not power off)..."
+no_service: "There is no fwupd daemon on the system bus. On NixOS: services.fwupd.enable = true."
+failed: "fwupd said: %{error}"
+deny_invalid_id: "Refused: malformed fwupd device identifier."
+deny_invalid_url: "Refused: release download URI is not a valid https:// address."
+deny_invalid_path: "Enter an absolute path ending in .cab (e.g. /home/user/firmware.cab)."
+deny_locked: "Refused: %{name} is locked. Press u to unlock it first."
+deny_not_updatable: "Refused: %{name} is read-only / not marked updatable by fwupd."
+deny_no_upgrade: "No LVFS upgrade is available for %{name} (press r to refresh metadata)."
+deny_needs_ac: "Refused: %{name} requires AC mains power before flashing firmware."
+deny_low_battery: "Refused: battery is at %{level}% (fwupd requires at least %{min}%)."
+deny_not_activation: "%{name} has no staged firmware waiting for activation."
+deny_not_locked: "%{name} is already unlocked."
+deny_select_device: "Move the cursor to a firmware device for this action."
+ask_upgrade: "Flash firmware now? Do not disconnect power. (y: yes, other: no)"
+note_reboot: "reboot required afterwards"
+note_shutdown: "full shutdown required afterwards"
+ask_activate: "Activate staged firmware on %{name}? (y: yes, other: no)"
+ask_unlock: "Unlock %{name} for firmware updates? (y: yes, other: no)"
+cab_path_title: "Local .cab archive for %{name}"
+cab_path_prompt: "Enter the full path to the .cab firmware file:"
+confirm_flash_title: "Confirm firmware flash on %{name}"
+confirm_flash_prompt: "Type device ID prefix %{token} to flash %{what} onto %{name}."
+confirm_untrusted_prompt: "WARNING: fwupd OnlyTrusted is OFF. Type %{token} to flash %{what} onto %{name}."
+confirm_cancelled: "Cancelled; nothing was flashed."
+confirm_not_typed: "Device ID prefix did not match (expected %{expected}); nothing was flashed."
+device_gone: "Device %{token} changed or disappeared before confirmation; nothing was flashed."

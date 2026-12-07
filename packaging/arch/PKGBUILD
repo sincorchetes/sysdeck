@@ -19,6 +19,7 @@ optdepends=(
     'udisks2: the Disks panel'
     'usbguard: USB policy control in the USB panel'
     'bolt: Thunderbolt authorization in the USB panel'
+    'fwupd: the Firmware panel'
     'networkmanager: the network panels'
     'bluez: the Bluetooth panel'
     'bluez-obex: sending files by Bluetooth'
