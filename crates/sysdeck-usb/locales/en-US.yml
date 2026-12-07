@@ -1,0 +1,90 @@
+_version: 1
+title: USB
+help: " j/k: select · a/Enter: allow/authorize · b: block · R: reject · P: rule · e: enroll TB · x: forget TB · g: unlock USBGuard · #: NixOS"
+keys_usb: USB and Thunderbolt
+key_select: Choose a USB or Thunderbolt device
+key_ends: First or last
+key_allow: Allow USB device or authorize Thunderbolt peripheral
+key_block: Block USB device (USBGuard)
+key_reject: Reject and remove USB device from bus (USBGuard)
+key_policy: Choose USBGuard policy and persistence
+key_enroll: Enroll and remember Thunderbolt peripheral
+key_forget: Forget stored Thunderbolt peripheral
+key_guard_unlock: Authenticate to read USBGuard rules
+key_nixos: Show NixOS configuration (services.usbguard, bolt)
+key_wheel: Wheel to move the cursor
+keys_line: "j/k: choose · a: allow/auth · b: block · R: reject · P: rule · e: enroll TB · x: forget TB · g: USBGuard"
+loading: Reading USB and Thunderbolt devices...
+usb_header: USB devices
+bolt_header: Thunderbolt and USB4
+guard_absent: "USBGuard not active (read-only view from /sys)"
+guard_locked: "USBGuard locked (press g to authenticate)"
+guard_active: "USBGuard active"
+bolt_absent: "No Thunderbolt service (boltd) on the system bus."
+bolt_empty: "No Thunderbolt devices reported."
+bolt_level: "security: %{level}"
+iommu_on: "DMA/IOMMU on"
+iommu_off: "DMA/IOMMU off"
+authorized: authorized
+blocked: blocked
+rejected: rejected
+unauthorized: unauthorized
+tb_host: host
+tb_stored: enrolled
+tb_connected: connected
+tb_authorizing: authorizing
+tb_auth_error: auth error
+tb_disconnected: disconnected
+cls_hid: HID
+cls_camera: camera
+cls_audio: audio
+cls_storage: storage
+cls_hub: hub
+cls_network: network
+cls_wireless: wireless
+cls_smartcard: smartcard
+cls_other: device
+f_name: Device
+f_port: Port
+f_usb_id: USB ID
+f_serial: Serial
+f_speed: Speed
+f_classes: Classes
+f_state: State
+f_guard: USBGuard
+f_uid: UID
+f_gen: Generation
+f_policy: Policy
+busy: Too many requests at once; wait a moment.
+done: Done
+failed: "The system said: %{error}"
+nixos_temp_note: "Applied for this session. Press # to copy the permanent rule for configuration.nix."
+deny_no_usbguard: "USBGuard (org.usbguard1) is not active; enable it to allow, block or reject USB devices."
+deny_root_hub: "Refused: blocking a USB root hub disconnects every port on that controller."
+deny_bolt_host: "Refused: the Thunderbolt host controller cannot be modified or forgotten."
+deny_bolt_invalid: "Refused: unexpected Thunderbolt object path or UID."
+deny_disconnected: "Refused: that Thunderbolt device is disconnected."
+deny_already_auth: "That Thunderbolt device is already authorized."
+deny_already_stored: "That Thunderbolt device is already enrolled."
+deny_not_stored: "That Thunderbolt device is not enrolled."
+deny_select_usb: "Move the cursor to a USB device for this action."
+deny_select_bolt: "Move the cursor to a Thunderbolt peripheral for this action."
+policy_title: "USBGuard policy for %{name}"
+policy_hint: "Left/Right/Space: choose · Tab: next · Enter: review · Esc: cancel"
+row_target: Action
+row_permanent: Save rule permanently
+target_allow: Allow
+target_block: Block
+target_reject: Reject
+ask_usb_allow: "Allow USB device %{name} (%{id})? (y: yes, other: no)"
+ask_usb_block: "Block USB device %{name} (%{id})? (y: yes, other: no)"
+ask_bolt_auth: "Authorize Thunderbolt device %{name} (grants PCIe/DMA access for this session)? (y: yes, other: no)"
+ask_bolt_auth_iommu_on: "Authorize Thunderbolt device %{name} (PCIe access with kernel IOMMU DMA protection)? (y: yes, other: no)"
+ask_bolt_auth_iommu_off: "WARNING: IOMMU DMA protection is OFF. Authorize Thunderbolt device %{name} with full DMA access? (y: yes, other: no)"
+ask_bolt_enroll: "Enroll and remember Thunderbolt device %{name}? (y: yes, other: no)"
+ask_bolt_forget: "Forget enrolled Thunderbolt device %{name}? (y: yes, other: no)"
+confirm_usb_title: "Confirm %{action} on %{name}"
+confirm_usb_prompt: "WARNING: blocking/rejecting HID input or storage can disconnect your keyboard or drive. Type %{token} to confirm."
+confirm_cancelled: "Cancelled; nothing was changed."
+confirm_not_typed: "Device ID did not match (expected %{expected}); nothing was changed."
+device_gone: "Device %{token} disconnected during confirmation; nothing was changed."

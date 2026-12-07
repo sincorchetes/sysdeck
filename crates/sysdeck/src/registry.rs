@@ -42,6 +42,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_users::panel(),
         #[cfg(feature = "disks")]
         sysdeck_disks::panel(),
+        #[cfg(feature = "usb")]
+        sysdeck_usb::panel(),
         #[cfg(feature = "sysinfo")]
         sysdeck_sysinfo::panel(),
         #[cfg(feature = "updates")]
@@ -117,6 +119,7 @@ mod tests {
         feature = "system",
         feature = "users",
         feature = "disks",
+        feature = "usb",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
@@ -147,6 +150,7 @@ mod tests {
                 "System",
                 "Users",
                 "Disks",
+                "USB",
                 "Sysinfo",
                 "Updates",
                 "Packages",
@@ -175,6 +179,7 @@ mod tests {
         feature = "system",
         feature = "users",
         feature = "disks",
+        feature = "usb",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
