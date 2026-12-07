@@ -1,0 +1,100 @@
+_version: 1
+title: Discos
+help: " j/k: elegir · m/u: montar · l: LUKS · n: nueva part · F: formatear · z: redimensionar · t: tabla · x: borrar · p: expulsar · S: SMART · #: NixOS"
+keys_disks: Discos y particiones
+key_select: Elegir una unidad, partición o espacio libre
+key_ends: Primero o último
+key_mount: Montar o desmontar sistema de archivos (o activar/desactivar swap)
+key_luks: Desbloquear o bloquear un volumen cifrado LUKS
+key_new_part: Crear una partición en espacio libre
+key_format: Formatear una partición o volumen desmontado
+key_resize: Redimensionar una partición desmontada
+key_table: Crear una tabla de particiones GPT o MBR nueva en un disco entero
+key_delete: Borrar una partición desmontada
+key_eject: Apagar con seguridad una unidad extraíble
+key_smart: Actualizar el estado SMART de una unidad
+key_nixos: Mostrar configuración de NixOS (fileSystems, swapDevices, LUKS)
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · m/u: montar · l: LUKS · n: nueva · F: formato · z: tamaño · t: tabla · x: borrar · p: expulsar"
+loading: Preguntando a UDisks2...
+drives_header: Unidades y volúmenes
+other_blocks: Otros volúmenes
+free_space: Espacio libre
+unallocated: sin asignar
+mounted: montado
+swap_on: swap
+swap_off: swap inactivo
+luks_locked: LUKS cerrado
+luks_open: LUKS abierto
+removable: extraíble
+read_only: solo lectura
+smart_ok: SMART OK
+smart_fail: FALLO SMART
+smart_none: no disponible
+f_model: Unidad
+f_serial: Serie
+f_bus: Bus
+f_media: Medio
+f_smart: SMART
+f_device: Dispositivo
+f_size: Tamaño
+f_type: Contenido
+f_label: Etiqueta
+f_uuid: UUID
+f_table: Tabla
+f_mounts: Montado en
+f_space: Uso
+f_offset: Inicio
+media_ssd: Estado sólido / flash
+media_hdd: "%{rpm} RPM"
+media_unknown: Desconocido
+space_summary: "%{used} usados de %{total} (%{free} libres, %{pct}%)"
+smart_summary: "%{state} · %{temp} · %{hours} h · sectores dañados: %{bad}"
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+no_service: "No hay UDisks2 con el que hablar. En NixOS: services.udisks2.enable = true."
+failed: "UDisks2 dijo: %{error}"
+deny_critical: "Rechazado: %{name} sostiene una ruta crítica del sistema en ejecución."
+deny_in_use: "Rechazado: %{name} está montado, con swap activo o con LUKS abierto. Desmóntalo o ciérralo antes."
+deny_read_only: "Rechazado: %{name} es de solo lectura."
+deny_partitioned: "Rechazado: %{name} tiene una tabla de particiones; elige una partición o pulsa t para crear una tabla nueva."
+deny_not_partition: "Elige una partición para esta acción."
+deny_not_resizable: "Rechazado: %{name} no se puede redimensionar desde aquí."
+deny_shrink_xfs: "Rechazado: XFS puede crecer, pero nunca reducirse."
+deny_not_removable: "Rechazado: esta unidad no admite apagado seguro ni es extraíble."
+deny_select_gap: "Lleva el cursor a una fila de Espacio libre bajo un disco particionado para crear una partición."
+deny_select_drive: "Lleva el cursor a una unidad física para esta acción."
+deny_select_luks: "Elige una partición o volumen cifrado con LUKS."
+deny_select_mountable: "Elige una partición con sistema de archivos o swap."
+unlock_title: "Desbloquear %{name}"
+unlock_message: "Introduce la contraseña LUKS de %{name}."
+field_passphrase: Contraseña
+field_confirm_passphrase: Confirmar contraseña
+encrypt_title: "Contraseña para %{name}"
+encrypt_message: "Escribe dos veces la nueva contraseña LUKS2."
+passphrase_mismatch: "Las dos contraseñas no coinciden; no se formateó nada."
+format_title: "Formatear %{name}"
+format_hint: "Izq/Der/Espacio: elegir · Tab: siguiente · Enter: revisar · Esc: cancelar"
+row_fs: Sistema de archivos
+row_label: Etiqueta
+row_encrypt: Cifrar (LUKS2)
+row_empty: ninguna
+label_invalid: "Etiqueta no válida para %{fs} (revisa la longitud y evita / : * ? \" < > |)."
+format_question: "¿Continuar para escribir %{name} y borrar todo su contenido con %{fs}? (y: sí, otra: no)"
+table_title: "Nueva tabla de particiones en %{name}"
+row_table_kind: Tabla de particiones
+table_question: "¿Continuar para escribir %{name} y borrar todas las particiones del disco? (y: sí, otra: no)"
+part_title: "Nueva partición en %{name}"
+part_hint: "Tamaño ej. 512M, 20G o max · Tab: siguiente · Enter: revisar · Esc: cancelar"
+row_size: "Tamaño (máx %{max})"
+size_invalid: "Escribe un tamaño entre 4M y %{max} (ej. 512M, 20G o max)."
+part_question: "¿Crear partición %{fs} de %{size} en %{name}? (y: sí, otra: no)"
+resize_title: "Redimensionar %{name}"
+resize_question: "¿Redimensionar %{name} a %{size}? Haz copia de seguridad antes. (y: sí, otra: no)"
+confirm_format_title: "Borrar y formatear %{name}"
+confirm_format_prompt: "Escribe %{name} para BORRAR todos los datos de %{dev} y formatear como %{fs}."
+confirm_table_title: "Vaciar disco %{name}"
+confirm_table_prompt: "Escribe %{name} para BORRAR todas las particiones de %{dev} y crear una tabla %{kind}."
+confirm_delete_title: "Borrar partición %{name}"
+confirm_delete_prompt: "Escribe %{name} para BORRAR la partición %{dev} y perder su contenido."
+confirm_not_typed: "No se escribió el nombre del dispositivo; no se cambió nada."

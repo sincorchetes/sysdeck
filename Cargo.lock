@@ -2667,6 +2667,7 @@ dependencies = [
  "sysdeck-auth",
  "sysdeck-bluetooth",
  "sysdeck-core",
+ "sysdeck-disks",
  "sysdeck-display",
  "sysdeck-dns",
  "sysdeck-ethernet",
@@ -2763,6 +2764,22 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "toml",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-disks"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "rustix",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
  "zbus",
 ]
 

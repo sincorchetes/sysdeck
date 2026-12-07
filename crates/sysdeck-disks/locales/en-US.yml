@@ -1,0 +1,100 @@
+_version: 1
+title: Disks
+help: " j/k: select · m/u: mount · l: LUKS · n: new part · F: format · z: resize · t: table · x: delete · p: eject · S: SMART · #: NixOS"
+keys_disks: Disks and partitions
+key_select: Choose a drive, partition or free space
+key_ends: First or last
+key_mount: Mount or unmount filesystem (or start/stop swap)
+key_luks: Unlock or lock a LUKS encrypted volume
+key_new_part: Create a partition in free space
+key_format: Format an unmounted partition or volume
+key_resize: Resize an unmounted partition
+key_table: Create a new GPT or MBR partition table on a whole disk
+key_delete: Delete an unmounted partition
+key_eject: Safely power off a removable drive
+key_smart: Refresh SMART health of a drive
+key_nixos: Show NixOS configuration (fileSystems, swapDevices, LUKS)
+key_wheel: Wheel to move the cursor
+keys_line: "j/k: choose · m/u: mount · l: LUKS · n: new · F: format · z: resize · t: table · x: delete · p: eject"
+loading: Asking UDisks2...
+drives_header: Drives and volumes
+other_blocks: Other volumes
+free_space: Free space
+unallocated: unallocated
+mounted: mounted
+swap_on: swap
+swap_off: swap off
+luks_locked: LUKS locked
+luks_open: LUKS open
+removable: removable
+read_only: read-only
+smart_ok: SMART OK
+smart_fail: SMART FAILING
+smart_none: not reported
+f_model: Drive
+f_serial: Serial
+f_bus: Bus
+f_media: Media
+f_smart: SMART
+f_device: Device
+f_size: Size
+f_type: Content
+f_label: Label
+f_uuid: UUID
+f_table: Table
+f_mounts: Mounted at
+f_space: Usage
+f_offset: Offset
+media_ssd: Solid-state / flash
+media_hdd: "%{rpm} RPM"
+media_unknown: Unknown
+space_summary: "%{used} used of %{total} (%{free} free, %{pct}%)"
+smart_summary: "%{state} · %{temp} · %{hours} h · bad sectors: %{bad}"
+busy: Too many requests at once; wait a moment.
+done: Done
+no_service: "There is no UDisks2 to talk to. On NixOS: services.udisks2.enable = true."
+failed: "UDisks2 said: %{error}"
+deny_critical: "Refused: %{name} holds a critical path of the running system."
+deny_in_use: "Refused: %{name} is mounted, active swap or an open LUKS container. Unmount or lock it first."
+deny_read_only: "Refused: %{name} is read-only."
+deny_partitioned: "Refused: %{name} carries a partition table; select a partition or press t for a new table."
+deny_not_partition: "Select a partition for this action."
+deny_not_resizable: "Refused: %{name} cannot be resized here."
+deny_shrink_xfs: "Refused: XFS filesystems can grow, never shrink."
+deny_not_removable: "Refused: this drive does not report safe power-off or removable media."
+deny_select_gap: "Move the cursor to a Free space row under a partitioned disk to create a partition."
+deny_select_drive: "Move the cursor to a physical drive for this action."
+deny_select_luks: "Select a LUKS encrypted partition or volume."
+deny_select_mountable: "Select a filesystem or swap partition."
+unlock_title: "Unlock %{name}"
+unlock_message: "Enter the LUKS passphrase for %{name}."
+field_passphrase: Passphrase
+field_confirm_passphrase: Confirm passphrase
+encrypt_title: "Passphrase for %{name}"
+encrypt_message: "Type the new LUKS2 passphrase twice."
+passphrase_mismatch: "The two passphrases did not match; nothing was formatted."
+format_title: "Format %{name}"
+format_hint: "Left/Right/Space: choose · Tab: next · Enter: review · Esc: cancel"
+row_fs: Filesystem
+row_label: Label
+row_encrypt: Encrypt (LUKS2)
+row_empty: none
+label_invalid: "Invalid label for %{fs} (check length and avoid / : * ? \" < > |)."
+format_question: "Proceed to type %{name} and erase everything on it with %{fs}? (y: yes, other: no)"
+table_title: "New partition table on %{name}"
+row_table_kind: Partition table
+table_question: "Proceed to type %{name} and wipe all partitions on the disk? (y: yes, other: no)"
+part_title: "New partition on %{name}"
+part_hint: "Size e.g. 512M, 20G or max · Tab: next · Enter: review · Esc: cancel"
+row_size: "Size (max %{max})"
+size_invalid: "Enter a size between 4M and %{max} (e.g. 512M, 20G or max)."
+part_question: "Create %{size} %{fs} partition on %{name}? (y: yes, other: no)"
+resize_title: "Resize %{name}"
+resize_question: "Resize %{name} to %{size}? Back up important data first. (y: yes, other: no)"
+confirm_format_title: "Erase and format %{name}"
+confirm_format_prompt: "Type %{name} to ERASE all data on %{dev} and format as %{fs}."
+confirm_table_title: "Wipe disk %{name}"
+confirm_table_prompt: "Type %{name} to WIPE every partition on %{dev} and write a %{kind} table."
+confirm_delete_title: "Delete partition %{name}"
+confirm_delete_prompt: "Type %{name} to DELETE partition %{dev} and lose its contents."
+confirm_not_typed: "The device name was not typed; nothing was changed."
