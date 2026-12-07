@@ -30,6 +30,7 @@ pub fn letter(id: &str) -> &'static str {
         "terminal" => ">",
         "settings" => "S",
         "users" => "R",
+        "disks" => "K",
         _ => "?",
     }
 }

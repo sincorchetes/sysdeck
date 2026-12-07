@@ -16,6 +16,7 @@ depends=(dbus polkit systemd gcc-libs glibc)
 makedepends=(cargo clang pkgconf make linux-api-headers)
 optdepends=(
     'packagekit: the Updates and Packages panels'
+    'udisks2: the Disks panel'
     'networkmanager: the network panels'
     'bluez: the Bluetooth panel'
     'bluez-obex: sending files by Bluetooth'
