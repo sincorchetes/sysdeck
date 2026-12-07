@@ -17,6 +17,8 @@ makedepends=(cargo clang pkgconf make linux-api-headers)
 optdepends=(
     'packagekit: the Updates and Packages panels'
     'udisks2: the Disks panel'
+    'usbguard: USB policy control in the USB panel'
+    'bolt: Thunderbolt authorization in the USB panel'
     'networkmanager: the network panels'
     'bluez: the Bluetooth panel'
     'bluez-obex: sending files by Bluetooth'

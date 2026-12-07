@@ -2687,6 +2687,7 @@ dependencies = [
  "sysdeck-terminal",
  "sysdeck-testutil",
  "sysdeck-updates",
+ "sysdeck-usb",
  "sysdeck-users",
  "sysdeck-virtual",
  "sysdeck-vpn",
@@ -3165,6 +3166,21 @@ dependencies = [
  "rust-i18n",
  "sysdeck-packagekit",
  "sysdeck-packagekit-view",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-usb"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",

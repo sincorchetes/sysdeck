@@ -1,0 +1,90 @@
+_version: 1
+title: USB
+help: " j/k: elegir · a/Enter: permitir/autorizar · b: bloquear · R: rechazar · P: regla · e: guardar TB · x: olvidar TB · g: desbloquear USBGuard · #: NixOS"
+keys_usb: USB y Thunderbolt
+key_select: Elegir un dispositivo USB o Thunderbolt
+key_ends: Primero o último
+key_allow: Permitir dispositivo USB o autorizar periférico Thunderbolt
+key_block: Bloquear dispositivo USB (USBGuard)
+key_reject: Rechazar y expulsar dispositivo USB del bus (USBGuard)
+key_policy: Elegir política y persistencia en USBGuard
+key_enroll: Guardar y recordar periférico Thunderbolt
+key_forget: Olvidar periférico Thunderbolt guardado
+key_guard_unlock: Autenticarse para leer reglas de USBGuard
+key_nixos: Mostrar configuración de NixOS (services.usbguard, bolt)
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · a: permitir/aut · b: bloquear · R: rechazar · P: regla · e: guardar TB · x: olvidar TB · g: USBGuard"
+loading: Leyendo dispositivos USB y Thunderbolt...
+usb_header: Dispositivos USB
+bolt_header: Thunderbolt y USB4
+guard_absent: "USBGuard inactivo (vista de solo lectura desde /sys)"
+guard_locked: "USBGuard bloqueado (pulsa g para autenticarte)"
+guard_active: "USBGuard activo"
+bolt_absent: "No hay servicio Thunderbolt (boltd) en el bus del sistema."
+bolt_empty: "No hay dispositivos Thunderbolt reportados."
+bolt_level: "seguridad: %{level}"
+iommu_on: "DMA/IOMMU activo"
+iommu_off: "DMA/IOMMU inactivo"
+authorized: autorizado
+blocked: bloqueado
+rejected: rechazado
+unauthorized: no autorizado
+tb_host: controlador
+tb_stored: guardado
+tb_connected: conectado
+tb_authorizing: autorizando
+tb_auth_error: error de aut
+tb_disconnected: desconectado
+cls_hid: HID
+cls_camera: cámara
+cls_audio: audio
+cls_storage: almacenamiento
+cls_hub: concentrador
+cls_network: red
+cls_wireless: inalámbrico
+cls_smartcard: tarjeta
+cls_other: dispositivo
+f_name: Dispositivo
+f_port: Puerto
+f_usb_id: ID USB
+f_serial: Serie
+f_speed: Velocidad
+f_classes: Clases
+f_state: Estado
+f_guard: USBGuard
+f_uid: UID
+f_gen: Generación
+f_policy: Política
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+failed: "El sistema dijo: %{error}"
+nixos_temp_note: "Aplicado en esta sesión. Pulsa # para copiar la regla permanente a configuration.nix."
+deny_no_usbguard: "USBGuard (org.usbguard1) no está activo; actívalo para permitir, bloquear o rechazar dispositivos USB."
+deny_root_hub: "Rechazado: bloquear un concentrador raíz USB desconecta todos los puertos de ese controlador."
+deny_bolt_host: "Rechazado: el controlador anfitrión Thunderbolt no se puede modificar ni olvidar."
+deny_bolt_invalid: "Rechazado: ruta o UID de Thunderbolt inesperado."
+deny_disconnected: "Rechazado: ese dispositivo Thunderbolt está desconectado."
+deny_already_auth: "Ese dispositivo Thunderbolt ya está autorizado."
+deny_already_stored: "Ese dispositivo Thunderbolt ya está guardado."
+deny_not_stored: "Ese dispositivo Thunderbolt no está guardado."
+deny_select_usb: "Lleva el cursor a un dispositivo USB para esta acción."
+deny_select_bolt: "Lleva el cursor a un periférico Thunderbolt para esta acción."
+policy_title: "Política USBGuard para %{name}"
+policy_hint: "Izq/Der/Espacio: elegir · Tab: siguiente · Enter: revisar · Esc: cancelar"
+row_target: Acción
+row_permanent: Guardar regla permanentemente
+target_allow: Permitir
+target_block: Bloquear
+target_reject: Rechazar
+ask_usb_allow: "¿Permitir el dispositivo USB %{name} (%{id})? (y: sí, otra: no)"
+ask_usb_block: "¿Bloquear el dispositivo USB %{name} (%{id})? (y: sí, otra: no)"
+ask_bolt_auth: "¿Autorizar el dispositivo Thunderbolt %{name} (concede acceso PCIe/DMA en esta sesión)? (y: sí, otra: no)"
+ask_bolt_auth_iommu_on: "¿Autorizar el dispositivo Thunderbolt %{name} (acceso PCIe con protección DMA IOMMU activa)? (y: sí, otra: no)"
+ask_bolt_auth_iommu_off: "AVISO: la protección DMA IOMMU está INACTIVA. ¿Autorizar %{name} con acceso DMA completo? (y: sí, otra: no)"
+ask_bolt_enroll: "¿Guardar y recordar el dispositivo Thunderbolt %{name}? (y: sí, otra: no)"
+ask_bolt_forget: "¿Olvidar el dispositivo Thunderbolt guardado %{name}? (y: sí, otra: no)"
+confirm_usb_title: "Confirmar %{action} en %{name}"
+confirm_usb_prompt: "AVISO: bloquear/rechazar entrada HID o almacenamiento puede desconectar tu teclado o unidad. Escribe %{token} para confirmar."
+confirm_cancelled: "Cancelado; no se cambió nada."
+confirm_not_typed: "El ID no coincide (se esperaba %{expected}); no se cambió nada."
+device_gone: "El dispositivo %{token} se desconectó durante la confirmación; no se cambió nada."
