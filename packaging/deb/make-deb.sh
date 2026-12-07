@@ -45,7 +45,7 @@ Maintainer: Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com>
 Section: admin
 Priority: optional
 Depends: libc6 (>= $libc), libgcc-s1, dbus, polkitd, systemd, udev
-Recommends: packagekit, network-manager
+Recommends: packagekit, network-manager, udisks2
 Homepage: https://github.com/sincorchetes/sysdeck
 Description: terminal dashboard to manage a Linux machine, and its system services
  Network, audio, power, services, journal, packages, firewall and more, without
