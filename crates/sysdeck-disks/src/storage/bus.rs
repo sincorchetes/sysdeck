@@ -2,8 +2,8 @@
 //!
 //! UDisks2 runs as a system service and enforces polkit itself (`org.freedesktop.udisks2.*`).
 //! Methods that change something set `ALLOW_INTERACTIVE_AUTH` because `act` is only called from a
-//! deliberate user key press. Every target object path is checked against the `/org/freedesktop/UDisks2/`
-//! prefixes before any call is made.
+//! deliberate user key press. Every target object path is checked against `/org/freedesktop/UDisks2/`
+//! and destructive actions are re-verified against a fresh `GetManagedObjects` snapshot first.
 
 use std::{num::NonZeroUsize, time::Duration};
 
@@ -15,6 +15,7 @@ use zbus::{
 
 use super::{
     Action, Storage, Trouble,
+    guard::{needs_fresh_guard, verify_fresh},
     helpers::{Options, format_options, require_block, require_drive, trouble},
     parse::{Objects, snapshot},
 };
@@ -81,6 +82,15 @@ impl Bus {
             .await
             .map_err(trouble)
     }
+
+    async fn read_objects(&self) -> Result<Snapshot, Trouble> {
+        let manager = self.proxy(ROOT, OBJ_MANAGER).await?;
+        let objects: Objects = manager
+            .call("GetManagedObjects", &())
+            .await
+            .map_err(trouble)?;
+        Ok(snapshot(&objects))
+    }
 }
 
 macro_rules! udisks_call {
@@ -97,12 +107,7 @@ macro_rules! udisks_call {
 impl Storage for Bus {
     fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>> {
         Box::pin(async move {
-            let manager = self.proxy(ROOT, OBJ_MANAGER).await?;
-            let objects: Objects = manager
-                .call("GetManagedObjects", &())
-                .await
-                .map_err(trouble)?;
-            let mut snap = snapshot(&objects);
+            let mut snap = self.read_objects().await?;
             let reader = self.space_reader;
             let mounts: Vec<(usize, String)> = snap
                 .blocks
@@ -131,6 +136,10 @@ impl Storage for Bus {
 
     fn act(&self, action: Action) -> BoxFuture<'_, Result<(), Trouble>> {
         Box::pin(async move {
+            if needs_fresh_guard(&action) {
+                let fresh = self.read_objects().await?;
+                verify_fresh(&fresh, &action)?;
+            }
             let empty = Options::new();
             match action {
                 Action::Mount { block } => {
@@ -172,7 +181,7 @@ impl Storage for Bus {
                     require_drive(&drive)?;
                     udisks_call!(self, &drive, IF_ATA, "SmartUpdate", (), &(&empty,))
                 }
-                Action::CreateTable { disk, kind } => {
+                Action::CreateTable { disk, kind, .. } => {
                     require_block(&disk)?;
                     udisks_call!(
                         self,
@@ -188,6 +197,7 @@ impl Storage for Bus {
                     fs,
                     label,
                     passphrase,
+                    ..
                 } => {
                     require_block(&block)?;
                     let opts = format_options(fs, &label, passphrase.as_deref());
@@ -227,7 +237,7 @@ impl Storage for Bus {
                         )
                     )
                 }
-                Action::DeletePartition { partition } => {
+                Action::DeletePartition { partition, .. } => {
                     require_block(&partition)?;
                     udisks_call!(self, &partition, IF_PART, "Delete", (), &(&empty,))
                 }
@@ -236,6 +246,7 @@ impl Storage for Bus {
                     current_size,
                     new_size,
                     has_filesystem,
+                    ..
                 } => {
                     require_block(&partition)?;
                     if new_size < current_size {

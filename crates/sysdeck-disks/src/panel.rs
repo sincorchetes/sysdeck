@@ -14,7 +14,7 @@ use crate::{
     ID, draw,
     job::{self, Message},
     model::{FsKind, Snapshot},
-    storage::{Action, Bus, Storage, Trouble},
+    storage::{Action, Bus, Storage, TargetGuard, Trouble},
 };
 
 mod actions;
@@ -30,13 +30,13 @@ const QUEUED: usize = 8;
 pub(crate) enum FormKind {
     Format {
         block_path: String,
-        device: String,
         short_name: String,
+        guard: TargetGuard,
     },
     Table {
         disk_path: String,
-        device: String,
         short_name: String,
+        guard: TargetGuard,
     },
     Partition {
         disk_path: String,
@@ -50,6 +50,7 @@ pub(crate) enum FormKind {
         current_size: u64,
         max_size: u64,
         has_filesystem: bool,
+        guard: TargetGuard,
     },
 }
 
@@ -66,10 +67,10 @@ pub(crate) enum SecretPurpose {
     },
     FormatEncrypted {
         block_path: String,
-        device: String,
         short_name: String,
         fs: FsKind,
         label: String,
+        guard: TargetGuard,
     },
 }
 

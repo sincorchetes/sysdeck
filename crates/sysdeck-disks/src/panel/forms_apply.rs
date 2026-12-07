@@ -51,14 +51,21 @@ impl DisksPanel {
                 form.ask(t!("table_question", name = short_name));
             }
             FormKind::Partition {
+                disk_path,
                 disk_short,
+                offset,
                 max_size,
-                ..
             } => {
                 let Some(bytes) = parse_size_bytes(form.typed(0), *max_size) else {
                     form.refuse(0, t!("size_invalid", max = human_bytes(*max_size)));
                     return;
                 };
+                if let Some(snap) = &self.snapshot
+                    && safety::check_create_partition(snap, disk_path, *offset, bytes).is_err()
+                {
+                    form.refuse(0, t!("deny_mbr_limit"));
+                    return;
+                }
                 let fs = FsKind::ALL[form.chosen(1)];
                 let label = form.typed(2).trim();
                 if !valid_label(fs, label) {
@@ -106,8 +113,8 @@ impl DisksPanel {
         match kind {
             FormKind::Format {
                 block_path,
-                device,
                 short_name,
+                guard,
             } => {
                 let fs = FsKind::ALL[form.chosen(0)];
                 let label = form.typed(1).trim().to_owned();
@@ -118,10 +125,10 @@ impl DisksPanel {
                     self.modal = Some(Modal::Secret {
                         purpose: SecretPurpose::FormatEncrypted {
                             block_path,
-                            device,
                             short_name: short_name.clone(),
                             fs,
                             label,
+                            guard,
                         },
                         form: double_secret_form(&short_name),
                     });
@@ -131,7 +138,7 @@ impl DisksPanel {
                         t!(
                             "confirm_format_prompt",
                             name = short_name,
-                            dev = device,
+                            dev = guard.device,
                             fs = fs.udisks_name()
                         ),
                     );
@@ -142,6 +149,7 @@ impl DisksPanel {
                             fs,
                             label,
                             passphrase: None,
+                            guard,
                         },
                         form: confirm,
                     });
@@ -149,8 +157,8 @@ impl DisksPanel {
             }
             FormKind::Table {
                 disk_path,
-                device,
                 short_name,
+                guard,
             } => {
                 let table = TableKind::ALL[form.chosen(0)];
                 let confirm = LineForm::new(
@@ -158,7 +166,7 @@ impl DisksPanel {
                     t!(
                         "confirm_table_prompt",
                         name = short_name,
-                        dev = device,
+                        dev = guard.device,
                         kind = table.label()
                     ),
                 );
@@ -167,6 +175,7 @@ impl DisksPanel {
                     action: Action::CreateTable {
                         disk: disk_path,
                         kind: table,
+                        guard,
                     },
                     form: confirm,
                 });
@@ -212,6 +221,7 @@ impl DisksPanel {
                 current_size,
                 max_size,
                 has_filesystem,
+                guard,
                 ..
             } => {
                 let Some(new_size) = parse_size_bytes(form.typed(0), max_size) else {
@@ -223,6 +233,7 @@ impl DisksPanel {
                         current_size,
                         new_size,
                         has_filesystem,
+                        guard,
                     });
                 }
             }
