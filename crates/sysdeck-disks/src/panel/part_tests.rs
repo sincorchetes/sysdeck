@@ -181,3 +181,42 @@ fn resizing_shrinks_unmounted_ext4_partition() {
         }]
     );
 }
+
+#[test]
+fn anomalous_deep_partition_chain_terminates_at_max_tree_depth() {
+    let mut blocks = vec![super::tests::base_block(
+        "/b/root",
+        "/dev/sdz",
+        super::tests::DRV_USB,
+        100 * ALIGN,
+    )];
+    for i in 1..=12_u32 {
+        let mut child = super::tests::base_block(
+            &format!("/b/p{i}"),
+            &format!("/dev/sdz{i}"),
+            super::tests::DRV_USB,
+            10 * ALIGN,
+        );
+        let parent = if i == 1 {
+            "/b/root".to_owned()
+        } else {
+            format!("/b/p{}", i - 1)
+        };
+        child.partition = Some(crate::model::PartitionInfo {
+            number: i,
+            offset: ALIGN,
+            size: 10 * ALIGN,
+            name: String::new(),
+            part_uuid: String::new(),
+            table_block: parent,
+            is_container: false,
+        });
+        blocks.push(child);
+    }
+    let snap = Snapshot {
+        drives: Vec::new(),
+        blocks,
+    };
+    let listed = rows::rows(&snap);
+    assert_eq!(listed.len(), 9, "root (depth 0) + 8 nested levels");
+}
