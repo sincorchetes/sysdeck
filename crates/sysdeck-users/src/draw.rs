@@ -9,7 +9,10 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_core::system_settings::utc_text;
+use sysdeck_core::{
+    group_file::{GID_MIN, changeable, is_powerful},
+    system_settings::utc_text,
+};
 use sysdeck_panel::palette;
 
 use crate::{
@@ -196,10 +199,18 @@ fn describe(snapshot: &Snapshot, row: Row<'_>) -> Vec<Line<'static>> {
                 .iter()
                 .map(|u| u.name.clone())
                 .collect();
+            let manage = if group.gid >= GID_MIN && !is_powerful(&group.name) {
+                "manage_custom"
+            } else if changeable(&group.name, group.gid) {
+                "manage_members"
+            } else {
+                "manage_locked"
+            };
             vec![
                 field("f_name", format!("{} ({})", group.name, group.gid)),
                 field("f_members", group.members.join(", ")),
                 field("f_main_of", main.join(", ")),
+                field("f_manage", t!(manage).into_owned()),
             ]
         }
     }
@@ -208,6 +219,7 @@ fn describe(snapshot: &Snapshot, row: Row<'_>) -> Vec<Line<'static>> {
 pub(crate) fn trouble_text(trouble: &Trouble) -> String {
     match trouble {
         Trouble::NoService => t!("no_service").into_owned(),
+        Trouble::NoGroupService => t!("no_group_service").into_owned(),
         Trouble::Other(error) => t!("failed", error = clean(error)).into_owned(),
     }
 }

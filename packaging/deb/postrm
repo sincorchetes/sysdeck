@@ -14,6 +14,16 @@ if [ "$1" = remove ]; then
             chgrp root "$dir" && chmod 0755 "$dir" || :
         fi
     done
+    if [ -f /etc/group ]; then
+        chgrp root /etc/group && chmod 0644 /etc/group || :
+    fi
+    if [ -f /etc/gshadow ]; then
+        if getent group shadow >/dev/null 2>&1; then
+            chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow || :
+        else
+            chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
+        fi
+    fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || :
         udevadm control --reload || :

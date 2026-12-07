@@ -27,7 +27,8 @@ arch=$(dpkg --print-architecture)
 libc=$(dpkg-query -W -f '${Version}' libc6 | sed 's/-.*//')
 
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
-    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
+    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
+    -p sysdeck-repod -p sysdeck-groupd
 
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT

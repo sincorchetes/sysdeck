@@ -65,6 +65,14 @@ impl UsersPanel {
         }
     }
 
+    /// The group under the cursor, if the cursor is on one.
+    pub(crate) fn current_group(&self) -> Option<&Group> {
+        match self.current()? {
+            Row::Group(group) => Some(group),
+            Row::User(_) => None,
+        }
+    }
+
     /// Moves the cursor `by` rows, stopping at both ends.
     pub(super) fn step(&mut self, by: isize) {
         let rows = self.rows();
@@ -84,6 +92,9 @@ impl UsersPanel {
             KeyCode::Home => self.step(isize::MIN / 2),
             KeyCode::End => self.step(isize::MAX / 2),
             KeyCode::Char('n') => self.new_user(),
+            KeyCode::Char('g') => self.new_group(),
+            KeyCode::Char('m') => self.edit_members(),
+            KeyCode::Enter if self.current_group().is_some() => self.edit_members(),
             KeyCode::Char('x') => self.ask_delete(false),
             KeyCode::Char('X') => self.ask_delete(true),
             _ => {}

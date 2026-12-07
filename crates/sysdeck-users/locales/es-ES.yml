@@ -1,15 +1,17 @@
 _version: 1
 title: Usuarios
-help: " j/k: elegir · n: usuario nuevo · x: borrar · X: borrar con archivos · #: NixOS · h: volver"
+help: " j/k: elegir · n: usuario · g: grupo · m: miembros · x/X: borrar · #: NixOS · h: volver"
 keys_users: Usuarios y grupos
 key_select: Elegir un usuario o un grupo
 key_ends: Primero o último
 key_new: Crear un usuario
-key_delete: Borrar el usuario (conserva sus archivos)
+key_new_group: Crear un grupo
+key_members: Cambiar los miembros de un grupo
+key_delete: Borrar el usuario (conserva sus archivos) o un grupo creado aquí
 key_delete_files: Borrar el usuario y sus archivos
-key_nixos: Mostrar el usuario como configuración de NixOS
+key_nixos: Mostrar el usuario o el grupo como configuración de NixOS
 key_wheel: Rueda para mover el cursor
-keys_line: "j/k: elegir · n: nuevo · x: borrar · X: borrar con archivos"
+keys_line: "j/k: elegir · n: usuario · g: grupo · m: miembros · x/X: borrar"
 loading: Preguntando al sistema...
 people: Personas
 groups: Grupos
@@ -27,9 +29,14 @@ f_last_login: Último acceso
 f_groups: Grupos
 f_members: Miembros
 f_main_of: Grupo principal de
+f_manage: Editable
+manage_custom: "miembros y borrado (m, x)"
+manage_members: "miembros (m)"
+manage_locked: "solo lectura (grupo del sistema o privilegiado)"
 busy: Demasiadas peticiones a la vez; espera un momento.
 done: Hecho
 no_service: "No hay AccountsService con el que hablar. En NixOS: services.accounts-daemon.enable = true."
+no_group_service: "No hay sysdeck-groupd con el que hablar; instala el paquete de servicios de sysdeck."
 failed: "El sistema dijo: %{error}"
 create_title: Usuario nuevo
 create_hint: "Enter: revisar · Tab: siguiente · Esc: cancelar. Minúsculas, dígitos, _ y -."
@@ -45,9 +52,31 @@ create_question_admin: "¿Crear el usuario %{name} como administrador? (y: sí, 
 delete_title: Borrar un usuario
 delete_question: "Escribe %{name} para borrar el usuario. Sus archivos de %{home} se quedan."
 delete_question_files: "Escribe %{name} para borrar el usuario Y todo lo de %{home}."
-delete_only_users: Solo se puede borrar un usuario, no un grupo.
 delete_yourself: No puedes borrar la cuenta que estás usando.
 delete_not_typed: No se escribió el nombre; no se borró nada.
 create_question_nixos: "¿Mostrar las líneas para declarar a %{name} en configuration.nix? Aquí no se crea nada. (y: sí, otra tecla: no)"
 suggested: "En NixOS los usuarios se declaran en configuration.nix, así que no se creó nada. Pulsa # para ver las líneas de %{name}."
 delete_on_nixos: "En NixOS un usuario se borra quitando users.users.%{name} de configuration.nix y haciendo rebuild; aquí no se borró nada."
+group_create_title: Grupo nuevo
+row_group_name: Nombre del grupo
+group_name_powerful: Ese nombre pertenece a un grupo privilegiado o del sistema y no se puede crear aquí.
+group_create_question: "¿Crear el grupo %{name}? (y: sí, otra tecla: no)"
+group_create_question_nixos: "¿Mostrar las líneas para declarar el grupo %{name} en configuration.nix? Aquí no se crea nada. (y: sí, otra tecla: no)"
+group_suggested: "En NixOS los grupos se declaran en configuration.nix, así que no se cambió nada. Pulsa # para ver las líneas de %{name}."
+delete_group_title: Borrar un grupo
+delete_group_question: "Escribe %{name} para borrar el grupo."
+delete_files_only_users: "Un grupo no tiene carpeta personal; pulsa x para borrar un grupo creado aquí."
+delete_system_group: "Solo se puede borrar un grupo creado aquí (1000 o más, y no privilegiado)."
+delete_group_in_use: "Alguien tiene %{name} como grupo principal, así que no se puede borrar."
+delete_group_on_nixos: "En NixOS un grupo se borra quitando users.groups.%{name} de configuration.nix y haciendo rebuild; aquí no se borró nada."
+members_title: "Miembros de %{name}"
+members_hint: "Espacio/Izq/Der: cambiar · Tab/Arriba/Abajo: mover · Enter: revisar · Esc: cancelar"
+members_select_group: Lleva el cursor a un grupo para cambiar sus miembros.
+group_powerful: "Los miembros de %{name} no se cambian aquí: la administración la da el tipo de cuenta y los grupos privilegiados están bloqueados."
+group_not_changeable: "Solo los grupos ordinarios (audio, video, input...) y los creados aquí permiten cambiar sus miembros."
+group_no_people: "No hay cuentas de usuario elegibles para añadir a %{name}."
+main_group_member: grupo principal
+members_unchanged: "Cambia al menos un miembro o pulsa Esc para cerrar."
+members_limit: Un grupo puede tener 256 miembros como máximo.
+members_question: "¿Guardar los miembros de %{name}? (y: sí, otra tecla: no)"
+members_question_nixos: "¿Mostrar las líneas para declarar estos miembros de %{name} en configuration.nix? Aquí no se cambia nada. (y: sí, otra tecla: no)"

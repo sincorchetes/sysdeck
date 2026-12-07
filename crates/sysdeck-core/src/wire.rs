@@ -55,6 +55,12 @@ pub const REPOSITORIES_NAME: &str = "org.sysdeck.Repositories1";
 pub const REPOSITORIES_PATH: &str = "/org/sysdeck/Repositories1";
 pub const REPOSITORIES_USER: &str = "sysdeck-repo";
 
+/// The service that creates and deletes groups and changes who is in them. A user of its own and
+/// no capability: its group may write `/etc/group` (and `/etc/gshadow`), and nothing else.
+pub const GROUPS_NAME: &str = "org.sysdeck.Groups1";
+pub const GROUPS_PATH: &str = "/org/sysdeck/Groups1";
+pub const GROUPS_USER: &str = "sysdeck-group";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -76,6 +82,7 @@ pub const ACTION_POWER_CHARGE: &str = "org.sysdeck.power.charge";
 pub const ACTION_FANS_CONTROL: &str = "org.sysdeck.fans.control";
 pub const ACTION_GPU_POWER_CAP: &str = "org.sysdeck.gpu.power-cap";
 pub const ACTION_REPOSITORIES: &str = "org.sysdeck.repositories.manage";
+pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {
