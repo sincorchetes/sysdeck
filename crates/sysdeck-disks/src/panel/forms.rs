@@ -8,6 +8,7 @@ use super::{DisksPanel, FormKind, Modal, Row};
 use crate::{
     model::{FsKind, MAX_LABEL, TableKind},
     safety,
+    storage::TargetGuard,
 };
 
 fn label_char(c: char) -> bool {
@@ -43,6 +44,7 @@ impl DisksPanel {
             return;
         }
         let short = block.short_name().to_owned();
+        let guard = TargetGuard::of(&block);
         let rows = vec![
             OptionRow::choice(t!("row_fs"), fs_choices(), 0),
             OptionRow::text(t!("row_label"), "", label_char, MAX_LABEL, t!("row_empty")),
@@ -53,8 +55,8 @@ impl DisksPanel {
         self.modal = Some(Modal::Option {
             kind: FormKind::Format {
                 block_path: block.object_path,
-                device: block.device,
                 short_name: short,
+                guard,
             },
             form,
         });
@@ -70,21 +72,23 @@ impl DisksPanel {
             return;
         }
         let short = disk.short_name().to_owned();
+        let guard = TargetGuard::of(&disk);
         let rows = vec![OptionRow::choice(t!("row_table_kind"), table_choices(), 0)];
         let form =
             OptionForm::new(t!("table_title", name = short), rows).with_hint(t!("format_hint"));
         self.modal = Some(Modal::Option {
             kind: FormKind::Table {
                 disk_path: disk.object_path,
-                device: disk.device,
                 short_name: short,
+                guard,
             },
             form,
         });
     }
 
     pub(super) fn open_new_partition(&mut self) {
-        let Some(Row::Gap { gap, .. }) = self.current() else {
+        let (Some(snapshot), Some(Row::Gap { gap, .. })) = (self.snapshot.as_ref(), self.current())
+        else {
             self.notice = Some((t!("deny_select_gap").into_owned(), false));
             return;
         };
@@ -94,6 +98,12 @@ impl DisksPanel {
             .next()
             .unwrap_or(&gap.disk_device)
             .to_owned();
+        if let Err(denial) =
+            safety::check_create_partition(snapshot, &gap.disk_path, gap.offset, gap.size)
+        {
+            self.deny(&disk_short, denial);
+            return;
+        }
         let max_h = human_bytes(gap.size);
         let rows = vec![
             OptionRow::text(t!("row_size", max = max_h), "max", size_char, 16, "max"),
@@ -126,6 +136,7 @@ impl DisksPanel {
         let max_size = snapshot.max_resize_of(&part);
         let max_h = human_bytes(max_size);
         let short = part.short_name().to_owned();
+        let guard = TargetGuard::of(&part);
         let rows = vec![OptionRow::text(
             t!("row_size", max = max_h),
             "max",
@@ -142,6 +153,7 @@ impl DisksPanel {
                 current_size: part.size,
                 max_size,
                 has_filesystem: part.has_filesystem,
+                guard,
             },
             form,
         });

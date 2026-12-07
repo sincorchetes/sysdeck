@@ -2,10 +2,13 @@
 //!
 //! Nothing mounted on a critical path of the running system is unmounted, and no destructive
 //! action (formatting, replacing a partition table, deleting or resizing a partition, or powering
-//! off a drive) is allowed while the target or any of its children is mounted, active swap, or an
-//! unlocked LUKS container.
+//! off a drive) is allowed while any block in the target's dependency subtree is mounted, active
+//! swap, or an unlocked LUKS container.
 
-use crate::model::{ALIGN, Block, Drive, FsKind, MIN_GAP, Snapshot};
+use crate::model::{Block, Drive, Snapshot};
+
+mod inputs;
+pub use inputs::{parse_size_bytes, valid_label};
 
 /// Paths that hold the running system and must never be unmounted or wiped from here.
 pub const CRITICAL_MOUNTS: &[&str] = &[
@@ -19,6 +22,11 @@ pub const CRITICAL_MOUNTS: &[&str] = &[
     "/var",
 ];
 
+/// Recursion cap when walking nested partition / LUKS / cleartext trees.
+const MAX_DEPTH: usize = 8;
+/// MBR (`dos`) 32-bit LBA limit assuming 512-byte sectors (~2 TiB).
+pub const MBR_MAX_BYTES: u64 = 0xFFFF_FFFF_u64 * 512;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Denial {
     CriticalMount,
@@ -30,6 +38,7 @@ pub enum Denial {
     NotResizable,
     CannotShrinkXfs,
     NotRemovable,
+    MbrLimit,
 }
 
 pub fn has_critical_mount(block: &Block) -> bool {
@@ -39,25 +48,54 @@ pub fn has_critical_mount(block: &Block) -> bool {
         .any(|m| CRITICAL_MOUNTS.contains(&m.as_str()))
 }
 
-/// Whether `block` itself (or its unlocked LUKS cleartext) is currently mounted, active swap, or
-/// open.
-pub fn block_in_use(snapshot: &Snapshot, block: &Block) -> bool {
-    !block.mounts.is_empty() || block.swap_active || block.cleartext.is_some() || {
-        // Guard even if `snapshot` omitted the cleartext path on the parent.
-        snapshot
-            .blocks
-            .iter()
-            .any(|b| b.crypto_backing.as_deref() == Some(block.object_path.as_str()))
+fn children_of<'a>(snapshot: &'a Snapshot, block: &'a Block) -> Vec<&'a Block> {
+    let mut kids = snapshot.partitions_of(&block.object_path);
+    if let Some(clear_path) = &block.cleartext
+        && let Some(clear) = snapshot.block(clear_path)
+    {
+        kids.push(clear);
     }
+    for other in &snapshot.blocks {
+        if other.crypto_backing.as_deref() == Some(block.object_path.as_str())
+            && !kids.iter().any(|k| k.object_path == other.object_path)
+        {
+            kids.push(other);
+        }
+    }
+    kids
 }
 
-/// Whether a whole disk or any partition on it is in use.
-pub fn disk_in_use(snapshot: &Snapshot, disk: &Block) -> bool {
-    block_in_use(snapshot, disk)
-        || snapshot
-            .partitions_of(&disk.object_path)
+/// True if `block` or any transitive dependent (partition, LUKS cleartext, nested container) holds
+/// a critical mount of the running system.
+pub fn tree_has_critical_mount(snapshot: &Snapshot, block: &Block) -> bool {
+    fn walk(snapshot: &Snapshot, block: &Block, depth: usize) -> bool {
+        if has_critical_mount(block) {
+            return true;
+        }
+        if depth >= MAX_DEPTH {
+            return true;
+        }
+        children_of(snapshot, block)
             .into_iter()
-            .any(|part| block_in_use(snapshot, part))
+            .any(|child| walk(snapshot, child, depth + 1))
+    }
+    walk(snapshot, block, 0)
+}
+
+/// True if `block` or any transitive dependent is mounted, active swap, or an open LUKS container.
+pub fn tree_in_use(snapshot: &Snapshot, block: &Block) -> bool {
+    fn walk(snapshot: &Snapshot, block: &Block, depth: usize) -> bool {
+        if !block.mounts.is_empty() || block.swap_active || block.cleartext.is_some() {
+            return true;
+        }
+        if depth >= MAX_DEPTH {
+            return true;
+        }
+        children_of(snapshot, block)
+            .into_iter()
+            .any(|child| walk(snapshot, child, depth + 1))
+    }
+    walk(snapshot, block, 0)
 }
 
 pub fn check_unmount(block: &Block) -> Result<(), Denial> {
@@ -71,15 +109,14 @@ pub fn check_unmount(block: &Block) -> Result<(), Denial> {
 }
 
 pub fn check_lock(snapshot: &Snapshot, block: &Block) -> Result<(), Denial> {
-    if let Some(clear_path) = &block.cleartext
-        && let Some(clear) = snapshot.block(clear_path)
+    if tree_has_critical_mount(snapshot, block) {
+        return Err(Denial::CriticalMount);
+    }
+    if children_of(snapshot, block)
+        .into_iter()
+        .any(|child| tree_in_use(snapshot, child))
     {
-        if has_critical_mount(clear) {
-            return Err(Denial::CriticalMount);
-        }
-        if !clear.mounts.is_empty() || clear.swap_active {
-            return Err(Denial::InUse);
-        }
+        return Err(Denial::InUse);
     }
     Ok(())
 }
@@ -93,15 +130,10 @@ pub fn check_power_off(snapshot: &Snapshot, drive: &Drive) -> Result<(), Denial>
         .iter()
         .filter(|b| b.drive.as_deref() == Some(drive.object_path.as_str()))
     {
-        if has_critical_mount(block)
-            || snapshot
-                .partitions_of(&block.object_path)
-                .into_iter()
-                .any(has_critical_mount)
-        {
+        if tree_has_critical_mount(snapshot, block) {
             return Err(Denial::CriticalMount);
         }
-        if disk_in_use(snapshot, block) {
+        if tree_in_use(snapshot, block) {
             return Err(Denial::InUse);
         }
     }
@@ -115,10 +147,10 @@ pub fn check_format(snapshot: &Snapshot, block: &Block) -> Result<(), Denial> {
     if block.table_type.is_some() {
         return Err(Denial::PartitionedDisk);
     }
-    if has_critical_mount(block) {
+    if tree_has_critical_mount(snapshot, block) {
         return Err(Denial::CriticalMount);
     }
-    if block_in_use(snapshot, block) {
+    if tree_in_use(snapshot, block) {
         return Err(Denial::InUse);
     }
     Ok(())
@@ -131,16 +163,56 @@ pub fn check_new_table(snapshot: &Snapshot, disk: &Block) -> Result<(), Denial> 
     if disk.read_only {
         return Err(Denial::ReadOnly);
     }
-    if snapshot
-        .partitions_of(&disk.object_path)
-        .into_iter()
-        .any(has_critical_mount)
-        || has_critical_mount(disk)
-    {
+    if tree_has_critical_mount(snapshot, disk) {
         return Err(Denial::CriticalMount);
     }
-    if disk_in_use(snapshot, disk) {
+    if tree_in_use(snapshot, disk) {
         return Err(Denial::InUse);
+    }
+    Ok(())
+}
+
+pub fn check_create_partition(
+    snapshot: &Snapshot,
+    disk_path: &str,
+    offset: u64,
+    size: u64,
+) -> Result<(), Denial> {
+    let Some(disk) = snapshot.block(disk_path) else {
+        return Err(Denial::NotPartition);
+    };
+    if disk.read_only {
+        return Err(Denial::ReadOnly);
+    }
+    if disk.table_type.as_deref() == Some("dos") {
+        if offset >= MBR_MAX_BYTES || offset.saturating_add(size) > MBR_MAX_BYTES {
+            return Err(Denial::MbrLimit);
+        }
+        let parts = snapshot.partitions_of(&disk.object_path);
+        let containers: Vec<(u64, u64)> = parts
+            .iter()
+            .filter_map(|b| b.partition.as_ref())
+            .filter(|p| p.is_container)
+            .map(|p| (p.offset, p.offset.saturating_add(p.size)))
+            .collect();
+        let in_extended = containers
+            .iter()
+            .any(|(start, end)| offset >= *start && offset < *end);
+        if !in_extended {
+            let primary_slots = parts
+                .iter()
+                .filter_map(|b| b.partition.as_ref())
+                .filter(|p| {
+                    p.is_container
+                        || !containers
+                            .iter()
+                            .any(|(s, e)| p.offset >= *s && p.offset < *e)
+                })
+                .count();
+            if primary_slots >= 4 {
+                return Err(Denial::MbrLimit);
+            }
+        }
     }
     Ok(())
 }
@@ -156,10 +228,10 @@ pub fn check_delete_partition(snapshot: &Snapshot, part: &Block) -> Result<(), D
     {
         return Err(Denial::ReadOnly);
     }
-    if has_critical_mount(part) {
+    if tree_has_critical_mount(snapshot, part) {
         return Err(Denial::CriticalMount);
     }
-    if block_in_use(snapshot, part) {
+    if tree_in_use(snapshot, part) {
         return Err(Denial::InUse);
     }
     Ok(())
@@ -179,10 +251,10 @@ pub fn check_resize(
     if part.read_only {
         return Err(Denial::ReadOnly);
     }
-    if has_critical_mount(part) {
+    if tree_has_critical_mount(snapshot, part) {
         return Err(Denial::CriticalMount);
     }
-    if block_in_use(snapshot, part) {
+    if tree_in_use(snapshot, part) {
         return Err(Denial::InUse);
     }
     if let Some(target) = new_size
@@ -196,57 +268,6 @@ pub fn check_resize(
         }
     }
     Ok(())
-}
-
-/// Checks a filesystem label against the limits and character set of `fs`.
-pub fn valid_label(fs: FsKind, label: &str) -> bool {
-    if label.is_empty() {
-        return true;
-    }
-    if label.chars().count() > fs.max_label() || label.len() > fs.max_label() * 4 {
-        return false;
-    }
-    if label.chars().any(|c| {
-        c.is_control() || matches!(c, '/' | '\\' | ':' | '"' | '*' | '?' | '<' | '>' | '|')
-    }) {
-        return false;
-    }
-    if fs == FsKind::Vfat {
-        return label.is_ascii() && label.len() <= 11;
-    }
-    true
-}
-
-/// Parses a human size like `512M`, `20G`, or empty/`max` into 1-MiB-aligned bytes in
-/// `MIN_GAP..=max_bytes`.
-pub fn parse_size_bytes(input: &str, max_bytes: u64) -> Option<u64> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("max") {
-        return (max_bytes >= MIN_GAP).then_some(max_bytes);
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    let (digits, mult) = if let Some(n) = lower
-        .strip_suffix("gib")
-        .or_else(|| lower.strip_suffix('g'))
-    {
-        (n.trim(), 1024 * 1024 * 1024_u64)
-    } else {
-        let n = lower
-            .strip_suffix("mib")
-            .or_else(|| lower.strip_suffix('m'))?;
-        (n.trim(), 1024 * 1024_u64)
-    };
-    let count: u64 = digits.parse().ok()?;
-    let raw = count.checked_mul(mult)?;
-    if raw > max_bytes {
-        return None;
-    }
-    let aligned = if raw == max_bytes {
-        max_bytes
-    } else {
-        raw & !(ALIGN - 1)
-    };
-    (aligned >= MIN_GAP && aligned <= max_bytes).then_some(aligned)
 }
 
 #[cfg(test)]

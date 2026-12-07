@@ -7,7 +7,7 @@ use sysdeck_panel::{LineForm, LineOutcome, SecretForm, SecretOutcome};
 use super::{DisksPanel, Modal, Row, SecretPurpose};
 use crate::{
     safety::{self, Denial},
-    storage::Action,
+    storage::{Action, TargetGuard},
 };
 
 impl DisksPanel {
@@ -21,6 +21,7 @@ impl DisksPanel {
             Denial::NotResizable => t!("deny_not_resizable", name = name),
             Denial::CannotShrinkXfs => t!("deny_shrink_xfs"),
             Denial::NotRemovable => t!("deny_not_removable"),
+            Denial::MbrLimit => t!("deny_mbr_limit"),
             Denial::NotMounted => t!("deny_select_mountable"),
         };
         self.notice = Some((msg.into_owned(), false));
@@ -165,6 +166,7 @@ impl DisksPanel {
             return;
         }
         let short = part.short_name().to_owned();
+        let guard = TargetGuard::of(&part);
         let form = LineForm::new(
             t!("confirm_delete_title", name = short),
             t!("confirm_delete_prompt", name = short, dev = part.device),
@@ -173,6 +175,7 @@ impl DisksPanel {
             expected: short,
             action: Action::DeletePartition {
                 partition: part.object_path,
+                guard,
             },
             form,
         });
@@ -248,10 +251,10 @@ impl DisksPanel {
             }
             SecretPurpose::FormatEncrypted {
                 block_path,
-                device,
                 short_name,
                 fs,
                 label,
+                guard,
             } => {
                 if secrets.len() == 2 && secrets[0] == secrets[1] {
                     let passphrase = secrets.pop();
@@ -260,7 +263,7 @@ impl DisksPanel {
                         t!(
                             "confirm_format_prompt",
                             name = short_name,
-                            dev = device,
+                            dev = guard.device,
                             fs = format!("{} + LUKS2", fs.udisks_name())
                         ),
                     );
@@ -271,6 +274,7 @@ impl DisksPanel {
                             fs,
                             label,
                             passphrase,
+                            guard,
                         },
                         form,
                     });
