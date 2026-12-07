@@ -31,6 +31,7 @@ pub fn letter(id: &str) -> &'static str {
         "settings" => "S",
         "users" => "R",
         "disks" => "K",
+        "usb" => "C",
         _ => "?",
     }
 }

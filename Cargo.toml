@@ -50,6 +50,7 @@ sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }
 sysdeck-system = { path = "crates/sysdeck-system" }
 sysdeck-users = { path = "crates/sysdeck-users" }
 sysdeck-disks = { path = "crates/sysdeck-disks" }
+sysdeck-usb = { path = "crates/sysdeck-usb" }
 sysdeck-logs = { path = "crates/sysdeck-logs" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
