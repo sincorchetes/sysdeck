@@ -2673,6 +2673,7 @@ dependencies = [
  "sysdeck-ethernet",
  "sysdeck-files",
  "sysdeck-firewall",
+ "sysdeck-firmware",
  "sysdeck-logs",
  "sysdeck-mobile",
  "sysdeck-packages",
@@ -2866,6 +2867,23 @@ dependencies = [
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-firmware"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "rustix",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "ureq",
  "zbus",
 ]
 
