@@ -169,3 +169,35 @@ fn labels_and_human_sizes_are_bounded_and_aligned() {
     assert_eq!(parse_size_bytes("1M", max), None);
     assert_eq!(parse_size_bytes("20G", max), None);
 }
+
+#[test]
+fn cyclic_and_overdeep_dependency_graphs_terminate_and_fail_closed() {
+    let mut a = block("/b/a", "/dev/dm-0");
+    let mut b = block("/b/b", "/dev/dm-1");
+    a.cleartext = Some("/b/b".into());
+    b.cleartext = Some("/b/a".into());
+    let cyclic = Snapshot {
+        drives: Vec::new(),
+        blocks: vec![a.clone(), b],
+    };
+    assert!(tree_has_critical_mount(&cyclic, &a));
+    assert!(tree_in_use(&cyclic, &a));
+    assert_eq!(check_format(&cyclic, &a), Err(Denial::CriticalMount));
+
+    // A 10-level chain with no mounts still hits `MAX_DEPTH = 8` and fails closed.
+    let mut chain = Vec::new();
+    for i in 0..10_u32 {
+        let mut node = block(&format!("/b/n{i}"), &format!("/dev/dm-{i}"));
+        if i > 0 {
+            node.crypto_backing = Some(format!("/b/n{}", i - 1));
+        }
+        chain.push(node);
+    }
+    let deep = Snapshot {
+        drives: Vec::new(),
+        blocks: chain.clone(),
+    };
+    assert!(tree_has_critical_mount(&deep, &chain[0]));
+    assert!(tree_in_use(&deep, &chain[0]));
+    assert_eq!(check_format(&deep, &chain[0]), Err(Denial::CriticalMount));
+}
