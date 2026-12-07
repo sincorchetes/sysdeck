@@ -1,5 +1,5 @@
 //! Tests for formatting (plain and LUKS2), partition tables, creating partitions in free space,
-//! resizing, and deleting partitions with typed device-name confirmation.
+//! resizing, and deleting partitions with typed device-name confirmation and TargetGuard pinning.
 
 use crossterm::event::KeyCode;
 use sysdeck_panel::PanelView;
@@ -8,18 +8,27 @@ use super::{
     tests::{BLK_SDB, BLK_SDB1, key, panel, press, screen, sent, type_in},
     *,
 };
-use crate::model::{ALIGN, FsKind, TableKind};
+use crate::{
+    model::{ALIGN, FsKind, TableKind},
+    storage::TargetGuard,
+};
+
+fn sdb1_guard() -> TargetGuard {
+    TargetGuard {
+        device: "/dev/sdb1".into(),
+        uuid: "usb-uuid-1".into(),
+        size: 50 * ALIGN,
+    }
+}
 
 #[test]
 fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_name() {
     let mut p = panel();
-    // Move to sdb1 (index 5, unmounted ext4).
     for _ in 0..5 {
         press(&mut p, 'j');
     }
     press(&mut p, 'F');
     assert!(p.captures_text());
-    // Choose btrfs (Right once), enter label "VAULT", toggle Encrypt (LUKS2) on.
     key(&mut p, KeyCode::Right);
     key(&mut p, KeyCode::Tab);
     type_in(&mut p, "VAULT");
@@ -29,7 +38,6 @@ fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_
     assert!(screen(&mut p).contains("Proceed to type sdb1"));
     press(&mut p, 'y');
 
-    // Now in double SecretForm: first test mismatched passphrases!
     assert!(p.captures_text());
     type_in(&mut p, "alpha");
     key(&mut p, KeyCode::Enter);
@@ -38,7 +46,6 @@ fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_
     assert!(!p.captures_text() && sent(&mut p).is_empty());
     assert!(p.notice.as_ref().unwrap().0.contains("did not match"));
 
-    // Repeat with matching passphrases -> transitions to ConfirmName (`LineForm`)!
     press(&mut p, 'F');
     key(&mut p, KeyCode::Right);
     key(&mut p, KeyCode::Tab);
@@ -52,14 +59,12 @@ fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_
     type_in(&mut p, "my-secret");
     key(&mut p, KeyCode::Enter);
 
-    // Wrong device name cancels without formatting!
     assert!(p.captures_text());
     type_in(&mut p, "sdb");
     key(&mut p, KeyCode::Enter);
     assert!(sent(&mut p).is_empty());
     assert!(p.notice.as_ref().unwrap().0.contains("nothing was changed"));
 
-    // Plain format with exact device name `sdb1` succeeds!
     press(&mut p, 'F');
     key(&mut p, KeyCode::Enter);
     press(&mut p, 'y');
@@ -72,6 +77,7 @@ fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_
             fs: FsKind::Ext4,
             label: String::new(),
             passphrase: None,
+            guard: sdb1_guard(),
         }]
     );
 }
@@ -79,11 +85,9 @@ fn plain_and_encrypted_formatting_require_matching_passphrases_and_typed_device_
 #[test]
 fn creating_a_partition_in_free_space_and_deleting_a_partition_work_with_guards() {
     let mut p = panel();
-    // Move to Free space on sdb (last row, index 7: offset 101 MiB, size 98 MiB).
     key(&mut p, KeyCode::End);
     press(&mut p, 'n');
     assert!(p.captures_text());
-    // Clear "max" and type "32M".
     for _ in 0..3 {
         key(&mut p, KeyCode::Backspace);
     }
@@ -103,7 +107,6 @@ fn creating_a_partition_in_free_space_and_deleting_a_partition_work_with_guards(
         }]
     );
 
-    // Move to sdb1 (index 5) and delete it after typing `sdb1`.
     key(&mut p, KeyCode::Home);
     for _ in 0..5 {
         press(&mut p, 'j');
@@ -116,6 +119,7 @@ fn creating_a_partition_in_free_space_and_deleting_a_partition_work_with_guards(
         sent(&mut p),
         [Action::DeletePartition {
             partition: BLK_SDB1.into(),
+            guard: sdb1_guard(),
         }]
     );
 }
@@ -123,13 +127,11 @@ fn creating_a_partition_in_free_space_and_deleting_a_partition_work_with_guards(
 #[test]
 fn new_partition_table_requires_unused_disk_and_typed_disk_name() {
     let mut p = panel();
-    // nvme0n1 (index 1) has `/` mounted on nvme0n1p1 -> refused!
     press(&mut p, 'j');
     press(&mut p, 't');
     assert!(!p.captures_text());
     assert!(p.notice.as_ref().unwrap().0.contains("critical path"));
 
-    // sdb (index 4) has all partitions unmounted and locked -> allowed after typing `sdb`!
     for _ in 0..3 {
         press(&mut p, 'j');
     }
@@ -145,6 +147,11 @@ fn new_partition_table_requires_unused_disk_and_typed_disk_name() {
         [Action::CreateTable {
             disk: BLK_SDB.into(),
             kind: TableKind::Gpt,
+            guard: TargetGuard {
+                device: "/dev/sdb".into(),
+                uuid: String::new(),
+                size: 200 * ALIGN,
+            },
         }]
     );
 }
@@ -152,7 +159,6 @@ fn new_partition_table_requires_unused_disk_and_typed_disk_name() {
 #[test]
 fn resizing_shrinks_unmounted_ext4_partition() {
     let mut p = panel();
-    // Move to sdb1 (index 5, 50 MiB ext4).
     for _ in 0..5 {
         press(&mut p, 'j');
     }
@@ -171,6 +177,7 @@ fn resizing_shrinks_unmounted_ext4_partition() {
             current_size: 50 * ALIGN,
             new_size: 30 * ALIGN,
             has_filesystem: true,
+            guard: sdb1_guard(),
         }]
     );
 }

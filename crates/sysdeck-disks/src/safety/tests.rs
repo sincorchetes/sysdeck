@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::PartitionInfo;
+use crate::model::{ALIGN, FsKind, PartitionInfo};
 
 fn block(path: &str, dev: &str) -> Block {
     Block {
@@ -41,7 +41,7 @@ fn critical_system_mounts_are_never_unmounted_or_formatted() {
 }
 
 #[test]
-fn mounted_swap_and_unlocked_luks_blocks_refuse_destructive_actions() {
+fn transitive_luks_cleartext_mounts_propagate_critical_and_in_use_up_to_disk() {
     let mut disk = block("/b/sdb", "/dev/sdb");
     disk.table_type = Some("gpt".into());
     disk.has_filesystem = false;
@@ -64,12 +64,63 @@ fn mounted_swap_and_unlocked_luks_blocks_refuse_destructive_actions() {
 
     let snap = Snapshot {
         drives: Vec::new(),
-        blocks: vec![disk.clone(), luks.clone(), clear],
+        blocks: vec![disk.clone(), luks.clone(), clear.clone()],
     };
     assert_eq!(check_lock(&snap, &luks), Err(Denial::InUse));
     assert_eq!(check_format(&snap, &luks), Err(Denial::InUse));
     assert_eq!(check_delete_partition(&snap, &luks), Err(Denial::InUse));
     assert_eq!(check_new_table(&snap, &disk), Err(Denial::InUse));
+
+    // When the nested LUKS cleartext holds `/nix`, the parent disk reports `CriticalMount`.
+    clear.mounts = vec!["/nix".into()];
+    let crit = Snapshot {
+        drives: Vec::new(),
+        blocks: vec![disk.clone(), luks.clone(), clear],
+    };
+    assert_eq!(check_new_table(&crit, &disk), Err(Denial::CriticalMount));
+    assert_eq!(check_lock(&crit, &luks), Err(Denial::CriticalMount));
+}
+
+#[test]
+fn mbr_tables_enforce_four_primary_slots_and_two_tib_ceiling() {
+    let mut disk = block("/b/sda", "/dev/sda");
+    disk.table_type = Some("dos".into());
+    let mut blocks = vec![disk];
+    for n in 1..=4_u32 {
+        let mut p = block(&format!("/b/sda{n}"), &format!("/dev/sda{n}"));
+        p.partition = Some(PartitionInfo {
+            number: n,
+            offset: u64::from(n) * 10 * ALIGN,
+            size: 8 * ALIGN,
+            name: String::new(),
+            part_uuid: String::new(),
+            table_block: "/b/sda".into(),
+            is_container: false,
+        });
+        blocks.push(p);
+    }
+    let snap = Snapshot {
+        drives: Vec::new(),
+        blocks,
+    };
+    assert_eq!(
+        check_create_partition(&snap, "/b/sda", 60 * ALIGN, 10 * ALIGN),
+        Err(Denial::MbrLimit)
+    );
+    // Turning partition 4 into an extended container allows creating logical partitions inside it.
+    let mut with_ext = snap.clone();
+    if let Some(info) = &mut with_ext.blocks[4].partition {
+        info.is_container = true;
+        info.size = 50 * ALIGN;
+    }
+    assert_eq!(
+        check_create_partition(&with_ext, "/b/sda", 45 * ALIGN, 10 * ALIGN),
+        Ok(())
+    );
+    assert_eq!(
+        check_create_partition(&with_ext, "/b/sda", MBR_MAX_BYTES, 10 * ALIGN),
+        Err(Denial::MbrLimit)
+    );
 }
 
 #[test]
@@ -110,11 +161,11 @@ fn labels_and_human_sizes_are_bounded_and_aligned() {
     assert!(!valid_label(FsKind::Ext4, "bad/slash"));
     assert!(!valid_label(FsKind::Btrfs, "ctrl\x07char"));
 
-    let max = 10 * 1024 * ALIGN; // 10 GiB
+    let max = 10 * 1024 * ALIGN;
     assert_eq!(parse_size_bytes("", max), Some(max));
     assert_eq!(parse_size_bytes("max", max), Some(max));
     assert_eq!(parse_size_bytes("512M", max), Some(512 * ALIGN));
     assert_eq!(parse_size_bytes("2G", max), Some(2048 * ALIGN));
-    assert_eq!(parse_size_bytes("1M", max), None, "below 4 MiB");
-    assert_eq!(parse_size_bytes("20G", max), None, "above max");
+    assert_eq!(parse_size_bytes("1M", max), None);
+    assert_eq!(parse_size_bytes("20G", max), None);
 }
