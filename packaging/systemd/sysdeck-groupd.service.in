@@ -1,0 +1,41 @@
+[Unit]
+Description=sysdeck service that creates, deletes and updates groups
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Groups1
+ExecStart=@LIBEXECDIR@/sysdeck-groupd
+Restart=on-failure
+User=sysdeck-group
+# Copies of what a group file said before it was changed.
+StateDirectory=sysdeck-group
+StateDirectoryMode=0700
+
+# No capability, no network. Only /etc/group (and /etc/gshadow where the machine has one) is
+# group-writable (tmpfiles.conf) and opened for writing by the sandbox.
+CapabilityBoundingSet=
+ReadWritePaths=/etc/group -/etc/gshadow
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

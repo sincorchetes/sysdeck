@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-groupd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sysdeck-audit.workspace = true
+sysdeck-authz.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-authz = { workspace = true, features = ["testing"] }
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

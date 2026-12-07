@@ -2,7 +2,8 @@
 # polkit, users). The RPM runs this too, so what is tested by hand is what the package installs.
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
-#       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
+#       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
+#       -p sysdeck-repod -p sysdeck-groupd
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -29,7 +30,8 @@ SERVICES = \
 	sysdeck-powerd:org.sysdeck.Power1:sysdeck-power \
 	sysdeck-fand:org.sysdeck.Fans1:sysdeck-fan \
 	sysdeck-gpud:org.sysdeck.Gpu1:sysdeck-gpu \
-	sysdeck-repod:org.sysdeck.Repositories1:sysdeck-repo
+	sysdeck-repod:org.sysdeck.Repositories1:sysdeck-repo \
+	sysdeck-groupd:org.sysdeck.Groups1:sysdeck-group
 
 PERMISSIONS = power saving charge fan gpu
 
@@ -65,10 +67,12 @@ uninstall:
 			$(DESTDIR)$(DATADIR)/dbus-1/system.d/$$bus.conf \
 			$(DESTDIR)$(DATADIR)/dbus-1/system-services/$$bus.service; \
 	done
-	# The folders of repositories go back to what they were.
+	# The folders of repositories and the group files go back to what they were.
 	if [ -z "$(DESTDIR)" ]; then for d in /etc/yum.repos.d /etc/pki/rpm-gpg /etc/apt/sources.list.d /etc/apt/keyrings; do \
 		if [ -d $$d ]; then chgrp root $$d && chmod 0755 $$d; fi; done; \
-		for f in /etc/yum.repos.d/*.repo /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do if [ -f $$f ]; then chgrp root $$f && chmod 0644 $$f; fi; done; fi
+		for f in /etc/yum.repos.d/*.repo /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do if [ -f $$f ]; then chgrp root $$f && chmod 0644 $$f; fi; done; \
+		if [ -f /etc/group ]; then chgrp root /etc/group && chmod 0644 /etc/group; fi; \
+		if [ -f /etc/gshadow ]; then if getent group shadow >/dev/null 2>&1; then chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow; else chgrp root /etc/gshadow && chmod 0000 /etc/gshadow; fi; fi; fi
 	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy

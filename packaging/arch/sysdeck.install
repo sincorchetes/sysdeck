@@ -29,6 +29,8 @@ pre_remove() {
 }
 
 post_remove() {
+    [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
+    [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || :
         udevadm control --reload || :

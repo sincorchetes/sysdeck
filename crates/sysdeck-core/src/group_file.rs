@@ -12,58 +12,24 @@
 //! is not the one being changed stays as it was, byte for byte.
 
 mod gshadow;
+mod policy;
 #[cfg(test)]
 mod tests;
 
 pub use gshadow::apply as apply_gshadow;
+pub use policy::{ORDINARY, POWERFUL, changeable, is_powerful};
 
 /// The gids the groups made here take: from the first of a person to the usual last one.
 pub const GID_MIN: u32 = 1000;
 pub const GID_MAX: u32 = 59_999;
 /// The first uid of a person: below it are the accounts of the system, which are never touched.
 pub const UID_MIN: u32 = 1000;
+/// The last uid of a person: above it are `nobody` and the dynamic users of systemd.
+pub const UID_MAX: u32 = GID_MAX;
 /// The most that is read, and the most members one group may have.
 const MAX_BYTES: usize = 1024 * 1024;
 const MAX_MEMBERS: usize = 256;
 const MAX_NAME: usize = 32;
-
-/// Groups whose members may be changed: what a person is put in to use a device or a service,
-/// and none of which is worth root.
-pub const ORDINARY: [&str; 11] = [
-    "audio",
-    "video",
-    "input",
-    "render",
-    "dialout",
-    "plugdev",
-    "networkmanager",
-    "lp",
-    "scanner",
-    "cdrom",
-    "users",
-];
-
-/// Groups that are worth root, or hold what is: never changed here, whatever their gid, because
-/// a group of that name made by hand is as good to an attacker as the real one.
-pub const POWERFUL: [&str; 17] = [
-    "root",
-    "wheel",
-    "sudo",
-    "docker",
-    "podman",
-    "disk",
-    "adm",
-    "shadow",
-    "kvm",
-    "libvirtd",
-    "lxd",
-    "systemd-journal",
-    "sys",
-    "daemon",
-    "bin",
-    "staff",
-    "polkituser",
-];
 
 /// A person of the machine, as `/etc/passwd` has them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,12 +81,6 @@ pub fn valid_name(name: &str) -> bool {
         .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
         && name.len() <= MAX_NAME
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
-}
-
-/// Whether the members of a group may be changed: it is on the list of ordinary groups, or it was
-/// made here, and it is not worth root.
-pub fn changeable(name: &str, gid: u32) -> bool {
-    !POWERFUL.contains(&name) && (ORDINARY.contains(&name) || (GID_MIN..=GID_MAX).contains(&gid))
 }
 
 /// One line of the file, taken apart when it is a group.
@@ -206,7 +166,7 @@ fn create(
     name: &str,
     people: &[Person],
 ) -> Result<String, Refusal> {
-    if !valid_name(name) || POWERFUL.contains(&name) || people.iter().any(|p| p.name == name) {
+    if !valid_name(name) || is_powerful(name) || people.iter().any(|p| p.name == name) {
         return Err(Refusal::Name);
     }
     if find(groups, name)?.is_some() {
@@ -233,7 +193,7 @@ fn delete(
 ) -> Result<String, Refusal> {
     let at = find(groups, name)?.ok_or(Refusal::Missing)?;
     let gid = groups[at].as_ref().map_or(0, |g| g.gid);
-    if POWERFUL.contains(&name) || !(GID_MIN..=GID_MAX).contains(&gid) {
+    if is_powerful(name) || !(GID_MIN..=GID_MAX).contains(&gid) {
         return Err(Refusal::System);
     }
     if people.iter().any(|p| p.gid == gid) {
@@ -262,7 +222,8 @@ fn member(
     if !changeable(name, group.gid) {
         return Err(Refusal::NotAllowed);
     }
-    if !valid_name(user) || !people.iter().any(|p| p.name == user && p.uid >= UID_MIN) {
+    let is_person = |p: &Person| p.name == user && (UID_MIN..=UID_MAX).contains(&p.uid);
+    if !valid_name(user) || !people.iter().any(is_person) {
         return Err(Refusal::NoUser);
     }
     let mut members = group.members.clone();

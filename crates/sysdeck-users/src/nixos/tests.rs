@@ -89,3 +89,17 @@ fn a_suggestion_says_what_to_do_and_that_the_password_is_not_in_it() {
     assert!(text.contains("# A new user. Add it to configuration.nix and rebuild"));
     assert!(text.contains("# The password is not written"));
 }
+
+#[test]
+fn only_a_changeable_group_is_written_and_privileged_ones_are_left_out() {
+    let snapshot = snapshot();
+    assert_eq!(group_config(&snapshot.groups[1], true), None, "wheel");
+    assert_eq!(group_config(&snapshot.groups[3], false), None, "not NixOS");
+    let audio = group_config(&snapshot.groups[3], true).unwrap();
+    assert!(
+        audio.contains("users.groups.audio = { members = [ \"bob\" ]; };"),
+        "{audio}"
+    );
+    let empty = group_suggestion("music", &[]);
+    assert!(empty.contains("users.groups.music = {  };"), "{empty}");
+}

@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        21%{?dist}
+Release:        22%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -57,7 +57,7 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd
 
 %install
 %make_install -C packaging \
@@ -78,12 +78,12 @@ udevadm trigger --subsystem-match=cpu --subsystem-match=platform-profile \
 # The bus reads the new policy and activation files.
 systemctl reload dbus.service >/dev/null 2>&1 || :
 
-# A package that brings or replaces a repository file gives it the group again.
-%transfiletriggerin -- /etc/yum.repos.d
+# A package that brings or replaces a repository file or /etc/group gives it the group again.
+%transfiletriggerin -- /etc/yum.repos.d /etc/group
 systemd-tmpfiles --create %{_tmpfilesdir}/%{name}.conf >/dev/null 2>&1 || :
 
 %postun
-# Removed for good: the folders of repositories go back to what they were.
+# Removed for good: the folders of repositories and the group files go back to what they were.
 if [ $1 -eq 0 ]; then
     for d in /etc/yum.repos.d /etc/pki/rpm-gpg; do
         [ -d $d ] && chgrp root $d && chmod 0755 $d || :
@@ -91,11 +91,13 @@ if [ $1 -eq 0 ]; then
     for f in /etc/yum.repos.d/*.repo; do
         [ -f $f ] && chgrp root $f && chmod 0644 $f || :
     done
+    [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
+    [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
 fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
 # each on its first call.
-%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service
 
 %files
 %license LICENSE
@@ -110,6 +112,9 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 
 %changelog
+* Mon Dec 07 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-22
+- The service that creates, deletes and updates groups (sysdeck-groupd).
+
 * Fri Dec 04 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-21
 - A package file can be installed from Files (i).
 

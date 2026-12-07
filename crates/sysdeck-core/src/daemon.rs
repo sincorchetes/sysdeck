@@ -1,7 +1,9 @@
 //! Client side of the `sysdeckd` D-Bus API.
 
+mod groups;
 mod repositories;
 
+pub use groups::{add_member, create_group, delete_group, remove_member};
 pub use repositories::{
     NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
     remove_repository,

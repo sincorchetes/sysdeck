@@ -2864,6 +2864,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-groupd"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-logs"
 version = "0.1.0"
 dependencies = [

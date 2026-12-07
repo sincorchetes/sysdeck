@@ -1,15 +1,17 @@
 _version: 1
 title: Users
-help: " j/k: select · n: new user · x: delete · X: delete with files · #: NixOS · h: back"
+help: " j/k: select · n: user · g: group · m: members · x/X: delete · #: NixOS · h: back"
 keys_users: Users and groups
 key_select: Choose a user or a group
 key_ends: First or last
 key_new: Make a user
-key_delete: Delete the user (keeps their files)
+key_new_group: Make a group
+key_members: Change the members of a group
+key_delete: Delete the user (keeps their files) or a group made here
 key_delete_files: Delete the user and their files
-key_nixos: Show the user as NixOS configuration
+key_nixos: Show the user or group as NixOS configuration
 key_wheel: Wheel to move the cursor
-keys_line: "j/k: choose · n: new · x: delete · X: delete with files"
+keys_line: "j/k: choose · n: user · g: group · m: members · x/X: delete"
 loading: Asking the system...
 people: People
 groups: Groups
@@ -27,9 +29,14 @@ f_last_login: Last login
 f_groups: Groups
 f_members: Members
 f_main_of: Main group of
+f_manage: Editable
+manage_custom: "members and deletion (m, x)"
+manage_members: "members (m)"
+manage_locked: "read-only (system or privileged group)"
 busy: Too many requests at once; wait a moment.
 done: Done
 no_service: "There is no AccountsService to talk to. On NixOS: services.accounts-daemon.enable = true."
+no_group_service: "There is no sysdeck-groupd to talk to; install the sysdeck services package."
 failed: "The system said: %{error}"
 create_title: New user
 create_hint: "Enter: review · Tab: next · Esc: cancel. Lowercase letters, digits, _ and -."
@@ -45,9 +52,31 @@ create_question_admin: "Make the user %{name} an administrator? (y: yes, any oth
 delete_title: Delete a user
 delete_question: "Type %{name} to delete the user. Their files in %{home} stay."
 delete_question_files: "Type %{name} to delete the user AND everything in %{home}."
-delete_only_users: Only a user can be deleted, not a group.
 delete_yourself: You cannot delete the account you are using.
 delete_not_typed: The name was not typed; nothing was deleted.
 create_question_nixos: "Show the lines to declare %{name} in configuration.nix? Nothing is made here. (y: yes, any other key: no)"
 suggested: "On NixOS users are declared in configuration.nix, so nothing was made. Press # to see the lines for %{name}."
 delete_on_nixos: "On NixOS a user is deleted by removing users.users.%{name} from configuration.nix and rebuilding; nothing was deleted here."
+group_create_title: New group
+row_group_name: Group name
+group_name_powerful: That name belongs to a privileged or system group and cannot be made here.
+group_create_question: "Make the group %{name}? (y: yes, any other key: no)"
+group_create_question_nixos: "Show the lines to declare the group %{name} in configuration.nix? Nothing is made here. (y: yes, any other key: no)"
+group_suggested: "On NixOS groups are declared in configuration.nix, so nothing was changed. Press # to see the lines for %{name}."
+delete_group_title: Delete a group
+delete_group_question: "Type %{name} to delete the group."
+delete_files_only_users: "A group has no home folder; press x to delete a group made here."
+delete_system_group: "Only a group made here (1000 or more, and not privileged) can be deleted."
+delete_group_in_use: "Someone has %{name} as their main group, so it cannot be deleted."
+delete_group_on_nixos: "On NixOS a group is deleted by removing users.groups.%{name} from configuration.nix and rebuilding; nothing was deleted here."
+members_title: "Members of %{name}"
+members_hint: "Space/Left/Right: switch · Tab/Up/Down: move · Enter: review · Esc: cancel"
+members_select_group: Move the cursor to a group to change its members.
+group_powerful: "The members of %{name} are not changed here: administration is set by the account type, and privileged groups are locked."
+group_not_changeable: "Only ordinary groups (audio, video, input...) and groups made here can have their members changed."
+group_no_people: "There are no eligible user accounts to add to %{name}."
+main_group_member: main group
+members_unchanged: "Change at least one member, or press Esc to close."
+members_limit: A group can have at most 256 members.
+members_question: "Save the members of %{name}? (y: yes, any other key: no)"
+members_question_nixos: "Show the lines to declare these members of %{name} in configuration.nix? Nothing is changed here. (y: yes, any other key: no)"

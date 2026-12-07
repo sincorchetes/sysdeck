@@ -19,7 +19,21 @@ pub enum Action {
         admin: bool,
     },
     /// By number, so the name of the account cannot be mistaken for another.
-    Delete { uid: u32, remove_files: bool },
+    Delete {
+        uid: u32,
+        remove_files: bool,
+    },
+    CreateGroup {
+        name: String,
+    },
+    DeleteGroup {
+        name: String,
+    },
+    Members {
+        group: String,
+        add: Vec<String>,
+        remove: Vec<String>,
+    },
 }
 
 /// Why the service could not be used.
@@ -27,6 +41,8 @@ pub enum Action {
 pub enum Trouble {
     /// AccountsService is not there to answer.
     NoService,
+    /// `sysdeck-groupd` is not there to answer.
+    NoGroupService,
     Other(String),
 }
 
