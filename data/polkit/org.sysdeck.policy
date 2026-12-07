@@ -147,4 +147,18 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-repo</annotate>
   </action>
+
+  <!-- Creating or deleting a group, and putting someone in one or taking them out. Who is in a
+       group is what lets them use a device or a service, so an administrator is asked every
+       time (never kept). The owner is the service that does it. -->
+  <action id="org.sysdeck.groups.manage">
+    <description>Create or delete a group, or change who is in it</description>
+    <message>Authentication is required to change groups and their members</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-group</annotate>
+  </action>
 </policyconfig>

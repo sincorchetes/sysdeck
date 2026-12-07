@@ -79,6 +79,52 @@ fn a_group_that_is_worth_root_is_never_changed_whatever_it_is_called_or_numbered
 }
 
 #[test]
+fn the_groups_of_other_systems_and_of_sysdeck_that_are_worth_root_are_never_changed() {
+    for group in [
+        "libvirt",
+        "polkitd",
+        "incus",
+        "incus-admin",
+        "admin",
+        "kmem",
+        "sysdeck-group",
+        "sysdeck-repo",
+    ] {
+        let file = format!("{group}:x:1500:\n");
+        assert_eq!(
+            apply(&file, &add(group, "ana"), &people()),
+            Err(Refusal::NotAllowed),
+            "{group}"
+        );
+        assert_eq!(
+            apply("", &create(group), &people()),
+            Err(Refusal::Name),
+            "{group}"
+        );
+    }
+}
+
+#[test]
+fn only_people_inside_the_range_of_people_can_be_members() {
+    let mut people = people();
+    for (name, uid) in [("nobody", 65534), ("dynamic", 61184), ("last", UID_MAX)] {
+        people.push(Person {
+            name: name.into(),
+            uid,
+            gid: uid,
+        });
+    }
+    for user in ["nobody", "dynamic"] {
+        assert_eq!(
+            apply(FILE, &add("video", user), &people),
+            Err(Refusal::NoUser),
+            "{user}"
+        );
+    }
+    assert!(apply(FILE, &add("video", "last"), &people).is_ok());
+}
+
+#[test]
 fn a_system_group_that_is_not_on_the_list_is_not_changed_but_one_made_here_is() {
     let file = "mysystem:x:500:\nmade:x:1200:\n";
     assert_eq!(

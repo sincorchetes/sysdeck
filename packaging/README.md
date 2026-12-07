@@ -8,10 +8,11 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | What | Where it goes |
 | --- | --- |
 | `sysdeck` (the dashboard) | `/usr/bin` |
-| the six services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
-| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod` units | `/usr/lib/systemd/system/` |
+| the eight services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd` units | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
+| write access of `sysdeck-repod` and `sysdeck-groupd` to the files they manage | `/usr/lib/tmpfiles.d/sysdeck.conf` |
 | write access of each service to the few files it sets | `/usr/lib/udev/rules.d/70-sysdeck.rules` |
 | polkit actions (`org.sysdeck.*`) | `/usr/share/polkit-1/actions/` |
 
@@ -22,7 +23,8 @@ decides, for every call, who may do what.
 
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
-    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod
+    -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
+    -p sysdeck-repod -p sysdeck-groupd
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
 sysdeck
@@ -95,5 +97,7 @@ what it needs, is the next step; it is not here yet.
 ## Keeping it in step
 
 The same facts are written twice: in `nix/module.nix` and here (a unit's capabilities, the files a
-udev rule gives away, the D-Bus names). A change to one has to be made to the other. The names of
-the buses and users also live in `sysdeck_core::wire`, which is what the code uses.
+udev rule gives away, the D-Bus names), except for `sysdeck-repod` and `sysdeck-groupd`, which
+NixOS leaves out because repositories and groups are declared in `configuration.nix`. A change to
+one has to be made to the other. The names of the buses and users also live in
+`sysdeck_core::wire`, which is what the code uses.

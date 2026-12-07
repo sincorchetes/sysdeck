@@ -1,21 +1,29 @@
-//! Deleting a user: the name has to be typed, and the person running sysdeck is never offered.
+//! Deleting a user or a group made here: the name has to be typed, and the person running sysdeck
+//! or a system/privileged group is never offered.
 
 use crossterm::event::KeyCode;
 use rust_i18n::t;
+use sysdeck_core::group_file::{GID_MIN, is_powerful};
 use sysdeck_panel::{LineForm, LineOutcome};
 
-use super::{Deleting, UsersPanel};
+use super::{DeleteTarget, Deleting, Row, UsersPanel};
 use crate::{accounts::Action, model::FIRST_PERSON};
 
 impl UsersPanel {
-    /// Asks which user to delete, for the one under the cursor. With `remove_files` their
+    /// Asks to delete the user or the group under the cursor. With `remove_files` a user's home
     /// folder and mail go too.
     pub(super) fn ask_delete(&mut self, remove_files: bool) {
+        match self.current() {
+            Some(Row::User(_)) => self.ask_delete_user(remove_files),
+            Some(Row::Group(_)) => self.ask_delete_group(remove_files),
+            None => {}
+        }
+    }
+
+    fn ask_delete_user(&mut self, remove_files: bool) {
         let Some(user) = self.current_user() else {
-            self.notice = Some((t!("delete_only_users").into_owned(), false));
             return;
         };
-        // On a declarative system a user is taken away by taking them out of the configuration.
         if self.declarative {
             let name = user.name.clone();
             self.notice = Some((t!("delete_on_nixos", name = name).into_owned(), false));
@@ -39,9 +47,45 @@ impl UsersPanel {
             t!(key, name = user.name, home = user.home),
         );
         self.deleting = Some(Deleting {
-            uid: user.uid,
+            target: DeleteTarget::User {
+                uid: user.uid,
+                remove_files,
+            },
             name: user.name.clone(),
-            remove_files,
+            form,
+        });
+    }
+
+    fn ask_delete_group(&mut self, remove_files: bool) {
+        if remove_files {
+            self.notice = Some((t!("delete_files_only_users").into_owned(), false));
+            return;
+        }
+        let (Some(snapshot), Some(group)) = (self.snapshot.as_ref(), self.current_group()) else {
+            return;
+        };
+        if group.gid < GID_MIN || is_powerful(&group.name) {
+            self.notice = Some((t!("delete_system_group").into_owned(), false));
+            return;
+        }
+        if !snapshot.primary_of(group).is_empty() {
+            let name = group.name.clone();
+            self.notice = Some((t!("delete_group_in_use", name = name).into_owned(), false));
+            return;
+        }
+        if self.declarative {
+            let name = group.name.clone();
+            self.notice = Some((t!("delete_group_on_nixos", name = name).into_owned(), false));
+            return;
+        }
+        let name = group.name.clone();
+        let form = LineForm::new(
+            t!("delete_group_title"),
+            t!("delete_group_question", name = name),
+        );
+        self.deleting = Some(Deleting {
+            target: DeleteTarget::Group,
+            name,
             form,
         });
     }
@@ -57,14 +101,19 @@ impl UsersPanel {
                 let Some(deleting) = self.deleting.take() else {
                     return;
                 };
-                if typed.trim() == deleting.name {
-                    self.send(Action::Delete {
-                        uid: deleting.uid,
-                        remove_files: deleting.remove_files,
-                    });
-                } else {
+                if typed.trim() != deleting.name {
                     self.notice = Some((t!("delete_not_typed").into_owned(), false));
+                    return;
                 }
+                let action = match deleting.target {
+                    DeleteTarget::User { uid, remove_files } => {
+                        Action::Delete { uid, remove_files }
+                    }
+                    DeleteTarget::Group => Action::DeleteGroup {
+                        name: deleting.name,
+                    },
+                };
+                self.send(action);
             }
         }
     }

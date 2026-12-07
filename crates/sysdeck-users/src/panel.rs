@@ -18,19 +18,25 @@ use crate::{
 
 mod create;
 mod delete;
+mod groups;
 mod rows;
 mod shortcuts;
 
+pub(crate) use groups::EditingMembers;
 pub(crate) use rows::{Key, Row};
 
 /// Changes that can wait for the job.
 const QUEUED: usize = 8;
 
-/// The user being deleted: the name has to be typed, and whether their files go too.
+pub(crate) enum DeleteTarget {
+    User { uid: u32, remove_files: bool },
+    Group,
+}
+
+/// The user or group being deleted: its name has to be typed first.
 pub(crate) struct Deleting {
-    pub uid: u32,
+    pub target: DeleteTarget,
     pub name: String,
-    pub remove_files: bool,
     pub form: LineForm,
 }
 
@@ -45,13 +51,17 @@ pub struct UsersPanel {
     pub(crate) scroll: Scroll,
     /// The form that makes a user, while it is open.
     pub(crate) creating: Option<OptionForm>,
+    /// The form that makes a group, while it is open.
+    pub(crate) creating_group: Option<OptionForm>,
+    /// The form that changes the members of a group, while it is open.
+    pub(crate) editing_members: Option<EditingMembers>,
     pub(crate) deleting: Option<Deleting>,
     /// What the last change said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
     /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
     pub(crate) declarative: bool,
-    /// The lines of a user the form asked for, on a declarative system where nothing is made:
-    /// shown by `#` until another key is pressed.
+    /// The lines of a user or group the form asked for, on a declarative system where nothing is
+    /// written: shown by `#` until another key is pressed.
     pub(crate) suggestion: Option<String>,
     actions: mpsc::Sender<Action>,
     waiting: Option<mpsc::Receiver<Action>>,
@@ -80,6 +90,8 @@ impl UsersPanel {
             selected: None,
             scroll: Scroll::default(),
             creating: None,
+            creating_group: None,
+            editing_members: None,
             deleting: None,
             notice: None,
             declarative: false,
@@ -96,6 +108,13 @@ impl UsersPanel {
             self.notice = Some((t!("busy").into_owned(), false));
         }
         queued
+    }
+
+    fn modal_open(&self) -> bool {
+        self.creating.is_some()
+            || self.creating_group.is_some()
+            || self.editing_members.is_some()
+            || self.deleting.is_some()
     }
 }
 
@@ -124,11 +143,11 @@ impl PanelView for UsersPanel {
         if let Some(suggestion) = &self.suggestion {
             return Some(suggestion.clone());
         }
-        crate::nixos::config(
-            self.snapshot.as_ref()?,
-            self.current_user()?,
-            self.declarative,
-        )
+        let snapshot = self.snapshot.as_ref()?;
+        match self.current()? {
+            Row::User(user) => crate::nixos::config(snapshot, user, self.declarative),
+            Row::Group(group) => crate::nixos::group_config(group, self.declarative),
+        }
     }
 
     /// Nothing is read until someone looks at the panel.
@@ -144,7 +163,7 @@ impl PanelView for UsersPanel {
 
     /// While a form is open, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.creating.is_some() || self.deleting.is_some()
+        self.modal_open()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -153,6 +172,10 @@ impl PanelView for UsersPanel {
         }
         if self.creating.is_some() {
             self.create_key(code);
+        } else if self.creating_group.is_some() {
+            self.create_group_key(code);
+        } else if self.editing_members.is_some() {
+            self.members_key(code);
         } else if self.deleting.is_some() {
             self.delete_key(code);
         } else {
@@ -164,7 +187,7 @@ impl PanelView for UsersPanel {
     }
 
     fn wants_mouse(&self) -> bool {
-        self.creating.is_none() && self.deleting.is_none()
+        !self.modal_open()
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
@@ -200,11 +223,17 @@ impl PanelView for UsersPanel {
         draw::draw(self, frame, area);
         if let Some(form) = &self.creating {
             form.draw(frame, area);
+        } else if let Some(form) = &self.creating_group {
+            form.draw(frame, area);
+        } else if let Some(editing) = &self.editing_members {
+            editing.form.draw(frame, area);
         } else if let Some(deleting) = &self.deleting {
             deleting.form.draw(frame, area);
         }
     }
 }
 
+#[cfg(test)]
+mod group_tests;
 #[cfg(test)]
 mod tests;

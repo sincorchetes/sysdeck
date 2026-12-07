@@ -7,9 +7,12 @@
 //! file that is read and copied. The shell is not either, since the configuration names it as a
 //! package.
 
-use sysdeck_core::nix::{Config, Value};
+use sysdeck_core::{
+    group_file::changeable,
+    nix::{Config, Value},
+};
 
-use crate::model::{Snapshot, User};
+use crate::model::{Group, Snapshot, User};
 
 /// The configuration for `user` as they are now, or `None` on a machine that is not declarative.
 pub fn config(snapshot: &Snapshot, user: &User, declarative: bool) -> Option<String> {
@@ -31,6 +34,18 @@ pub fn config(snapshot: &Snapshot, user: &User, declarative: bool) -> Option<Str
     ))
 }
 
+/// The configuration for `group` as it is now, when it is one that may be managed here.
+pub fn group_config(group: &Group, declarative: bool) -> Option<String> {
+    if !declarative || !changeable(&group.name, group.gid) {
+        return None;
+    }
+    Some(render_group(
+        "This group as it is now. Declare it in configuration.nix and rebuild to keep it.",
+        &group.name,
+        &group.members,
+    ))
+}
+
 /// The lines for a user that does not exist yet, which an administrator puts in their
 /// configuration: what the form of a new user asked for.
 pub fn suggestion(name: &str, full_name: &str, admin: bool) -> String {
@@ -45,6 +60,27 @@ pub fn suggestion(name: &str, full_name: &str, admin: bool) -> String {
         full_name,
         groups,
     )
+}
+
+/// The lines for a new group or changed group memberships on NixOS.
+pub fn group_suggestion(name: &str, members: &[String]) -> String {
+    render_group(
+        "A group and its members. Add it to configuration.nix and rebuild to apply it.",
+        name,
+        members,
+    )
+}
+
+fn render_group(comment: &str, name: &str, members: &[String]) -> String {
+    let mut config = Config::default();
+    config.comment(comment);
+    let mut set = Vec::new();
+    if !members.is_empty() {
+        let items = members.iter().cloned().map(Value::Text).collect();
+        set.push(("members".to_owned(), Value::List(items)));
+    }
+    config.set_in(&["users", "groups", name], Value::Attrs(set));
+    config.render()
 }
 
 fn render(comment: &str, name: &str, full_name: &str, extra_groups: Vec<String>) -> String {
