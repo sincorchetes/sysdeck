@@ -1,0 +1,73 @@
+_version: 1
+title: Contenedores
+help: " j/k: elegir · s: iniciar · t: parar · R: reiniciar · p: pausar · l/Enter: logs · o: shell · x: borrar · E: motor · r: refrescar · #: NixOS"
+keys_containers: Contenedores (Podman / Docker)
+key_select: Elegir un contenedor o imagen
+key_ends: Primero o último
+key_start: Iniciar contenedor detenido
+key_stop: Parar contenedor en ejecución
+key_restart: Reiniciar contenedor
+key_pause: Pausar o reanudar contenedor en ejecución
+key_logs: Ver logs acotados y saneados del contenedor
+key_shell: Escribir 'exec -it <id> /bin/sh' en Terminal sin ejecutarlo
+key_remove: Borrar contenedor detenido o imagen sin uso (exige 12 hex del ID)
+key_engine: Cambiar entre sockets detectados de Podman y Docker
+key_refresh: Refrescar contenedores e imágenes
+key_nixos: Mostrar configuración de NixOS (virtualisation.podman / docker)
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · s: iniciar · t: parar · R: reiniciar · p: pausar · l: logs · o: shell · x: borrar · r: refrescar"
+loading: Leyendo socket de contenedores...
+containers_header: Contenedores
+images_header: Imágenes
+rootless_tag: "rootless"
+rootful_tag: "ROOTFUL (equivalente a root)"
+selinux_no_z: "sin :Z/:z"
+selinux_bind_hint: "%{count} bind-mount(s) sin :Z (privado) o :z (compartido) pueden dar EACCES con SELinux activo"
+state_running: activo
+state_paused: pausado
+state_exited: detenido
+state_created: creado
+in_use_tag: en uso
+unused_tag: sin uso
+no_containers: "   (sin contenedores)"
+no_images: "   (sin imágenes locales)"
+f_name: Nombre
+f_id: ID
+f_image: Imagen
+f_state: Estado
+f_command: Comando
+f_ports: Puertos
+f_mounts: Montajes
+f_tag: Repositorio
+f_size: Tamaño
+f_used_by: Contenedores
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+acting: "Comunicando con el motor de contenedores..."
+fetching_logs: "Leyendo logs del contenedor..."
+command_ready: "Comando escrito en Terminal (revísalo y pulsa Enter allí)."
+single_engine: "Solo se encontró un socket de contenedores accesible."
+switched_engine: "Cambiado a %{engine}."
+no_socket: "No hay socket Unix accesible de Podman o Docker ($XDG_RUNTIME_DIR/podman/podman.sock, /run/podman/podman.sock, /run/docker.sock)."
+failed: "El motor de contenedores dijo: %{error}"
+deny_invalid_id: "Rechazado: identificador hexadecimal de contenedor o imagen no válido."
+deny_already_running: "%{name} ya está en ejecución."
+deny_not_running: "%{name} no está en ejecución."
+deny_stop_first: "Rechazado: detén %{name} antes (t) de borrarlo."
+deny_image_in_use: "Rechazado: la imagen %{name} sigue en uso por un contenedor."
+deny_select_container: "Lleva el cursor a un contenedor para esta acción."
+ask_start: "¿Iniciar el contenedor %{name}? (y: sí, otra: no)"
+ask_stop: "¿Detener el contenedor %{name}? (y: sí, otra: no)"
+ask_restart: "¿Reiniciar el contenedor %{name}? (y: sí, otra: no)"
+ask_pause: "¿Pausar el contenedor %{name}? (y: sí, otra: no)"
+ask_unpause: "¿Reanudar el contenedor %{name}? (y: sí, otra: no)"
+ask_shell: "¿Escribir '%{cmd}' en una pestaña nueva de Terminal sin ejecutarlo? (y: sí, otra: no)"
+ask_shell_rootful: "AVISO: demonio rootful. ¿Escribir '%{cmd}' en Terminal sin ejecutarlo? (y: sí, otra: no)"
+confirm_rm_title: "Borrar %{name}"
+confirm_rm_container: "Escribe los 12 caracteres %{token} para borrar el contenedor detenido %{name}."
+confirm_rm_image: "Escribe los 12 caracteres %{token} para borrar la imagen sin uso %{name}."
+confirm_cancelled: "Cancelado; no se borró nada."
+confirm_not_typed: "El prefijo de ID no coincide (se esperaba %{expected}); no se borró nada."
+target_changed: "El destino %{token} cambió de estado o desapareció; abortado."
+logs_title: "Logs — %{name} (%{count} líneas · Esc/q: cerrar · j/k: desplazar)"
+logs_empty: "(el contenedor no produjo líneas de log)"
