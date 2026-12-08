@@ -18,6 +18,7 @@ pub mod ip_state;
 pub mod limit;
 pub mod netconf;
 pub mod netfilter;
+pub mod netplan;
 pub mod nix;
 pub mod power_profile;
 pub mod power_saving;

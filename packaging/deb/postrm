@@ -16,6 +16,9 @@ if [ "$1" = remove ]; then
     done
     # What sysdeck set in the kernel does not outlive it.
     rm -f /etc/sysctl.d/90-sysdeck.conf
+    if [ -d /etc/netplan ]; then
+        chgrp root /etc/netplan /etc/netplan/*.yaml && chmod 0755 /etc/netplan && chmod 0600 /etc/netplan/*.yaml || :
+    fi
     if [ -f /etc/group ]; then
         chgrp root /etc/group && chmod 0644 /etc/group || :
     fi

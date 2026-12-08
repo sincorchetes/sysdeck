@@ -72,6 +72,11 @@ pub const SYSCTL_NAME: &str = "org.sysdeck.Sysctl1";
 pub const SYSCTL_PATH: &str = "/org/sysdeck/Sysctl1";
 pub const SYSCTL_USER: &str = "sysdeck-sysctl";
 
+/// The service that changes netplan's configuration.
+pub const NETWORK_NAME: &str = "org.sysdeck.Network1";
+pub const NETWORK_PATH: &str = "/org/sysdeck/Network1";
+pub const NETWORK_USER: &str = "sysdeck-net";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -97,6 +102,8 @@ pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
 pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
 pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
+pub const ACTION_NETWORK_READ: &str = "org.sysdeck.network.read";
+pub const ACTION_NETWORK_MANAGE: &str = "org.sysdeck.network.manage";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

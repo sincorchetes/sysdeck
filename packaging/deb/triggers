@@ -1,3 +1,4 @@
 interest-noawait /etc/apt/sources.list
 interest-noawait /etc/apt/sources.list.d
 interest-noawait /etc/group
+interest-noawait /etc/netplan
