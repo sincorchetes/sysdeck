@@ -1,6 +1,6 @@
 _version: 1
 title: Cortafuegos
-help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · a: autenticar · z: zonas de firewalld · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · a: autenticar · z: zonas de firewalld · u: reglas de ufw · h: volver · q: salir"
 unit:
   active: activo
   reloading: recargando
@@ -61,3 +61,32 @@ zones:
   not_saved: "Aplicado ahora, pero sin guardar: se perderá al recargar. %{reason}"
   failed: "firewalld lo rechazó: %{reason}"
   declarative: Este sistema guarda su cortafuegos en la configuración de NixOS; cámbialo allí.
+ufw:
+  title: Reglas de ufw
+  help: " j/k: mover · n: regla nueva · x: borrar · R: recargar el cortafuegos · r: releer · Esc: volver"
+  loading: Cargando…
+  empty: No hay reglas.
+  add_title: Regla nueva
+  action: Acción
+  direction: Sentido
+  port: Puerto
+  port_hint: un puerto o un rango (6000:6010)
+  protocol: Protocolo
+  from: Desde
+  anywhere: cualquier sitio
+  bad_choice: Elige una de las opciones.
+  bad_port: Escribe un puerto de 1 a 65535, o un rango.
+  bad_protocol: Un rango de puertos necesita tcp o udp.
+  bad_from: Escribe una dirección o una red (10.0.0.0/8), o déjalo vacío.
+  ask_add: "¿Añadir esta regla? %{command}"
+  ask_add_ssh: "Esto puede cortar el acceso remoto (SSH) a este equipo. ¿Añadirla igualmente? %{command}"
+  ask_delete: "¿Borrar la regla \"%{rule}\"?"
+  ask_delete_ssh: "Esto puede cortar el acceso remoto (SSH) a este equipo. ¿Borrar \"%{rule}\" igualmente?"
+  ask_reload: "¿Reiniciar ufw.service? El cortafuegos queda caído un instante mientras arranca de nuevo."
+  confirm: "y: sí · cualquier otra tecla: cancelar"
+  applying: Aplicando…
+  done: Hecho.
+  reloaded: El cortafuegos se está reiniciando.
+  denied: No autorizado.
+  unavailable: El servicio sysdeck-ufwd no está instalado.
+  failed: "ufw no pudo hacerlo: %{reason}"

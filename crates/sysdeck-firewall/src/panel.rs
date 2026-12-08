@@ -15,6 +15,7 @@ use crate::{
     ID, Load, RulesFailure, draw,
     rules_view::{self, Tab},
     tasks,
+    ufw::{self, UfwView},
     zones::{self, ZonesView},
 };
 
@@ -24,6 +25,7 @@ pub enum Message {
     Status(Result<FirewallStatus, String>),
     Rules(Result<Vec<Rule>, RulesFailure>),
     Zones(zones::Answer),
+    Ufw(ufw::Answer),
 }
 
 pub struct FirewallPanel {
@@ -35,6 +37,8 @@ pub struct FirewallPanel {
     pub(crate) scroll: Scroll,
     /// firewalld's zones, while they are being managed.
     pub(crate) zones: Option<ZonesView>,
+    /// ufw's rules, while they are being managed.
+    pub(crate) ufw: Option<UfwView>,
 }
 
 impl Default for FirewallPanel {
@@ -52,6 +56,7 @@ impl FirewallPanel {
             tab: Tab::Status,
             scroll: Scroll::default(),
             zones: None,
+            ufw: None,
         }
     }
 
@@ -105,11 +110,36 @@ impl FirewallPanel {
         vec![tasks::rules_job(interactive)]
     }
 
+    fn is_in_use(&self, backend: Backend) -> bool {
+        matches!(&self.status, Load::Ready(s) if s.active_backend() == Some(backend))
+    }
+
+    /// ufw's rules open only while it is the firewall in use.
+    fn open_ufw(&mut self) -> Vec<Job> {
+        if !self.is_in_use(Backend::Ufw) {
+            return vec![];
+        }
+        self.ufw = Some(UfwView::default());
+        vec![ufw::job::job(ufw::Request::List)]
+    }
+
+    fn ufw_key(&mut self, code: KeyCode) -> Vec<Job> {
+        let Some(view) = &mut self.ufw else {
+            return vec![];
+        };
+        match view.handle_key(code) {
+            ufw::Step::Stay => vec![],
+            ufw::Step::Ask(request) => vec![ufw::job::job(request)],
+            ufw::Step::Close => {
+                self.ufw = None;
+                vec![]
+            }
+        }
+    }
+
     /// Zones are firewalld's: they open only while it is the firewall in use.
     fn open_zones(&mut self) -> Vec<Job> {
-        let firewalld = matches!(&self.status,
-            Load::Ready(s) if s.active_backend() == Some(Backend::Firewalld));
-        if !firewalld {
+        if !self.is_in_use(Backend::Firewalld) {
             return vec![];
         }
         let declarative = std::path::Path::new("/etc/NIXOS").exists();
@@ -149,11 +179,14 @@ impl PanelView for FirewallPanel {
         if self.zones.is_some() {
             return t!("zones.help");
         }
+        if self.ufw.is_some() {
+            return t!("ufw.help");
+        }
         t!("help")
     }
 
     fn captures_text(&self) -> bool {
-        self.zones.is_some()
+        self.zones.is_some() || self.ufw.is_some()
     }
 
     fn on_start(&mut self) -> Vec<Job> {
@@ -173,6 +206,9 @@ impl PanelView for FirewallPanel {
         if focus == Focus::Work && self.zones.is_some() {
             return self.zones_key(code);
         }
+        if focus == Focus::Work && self.ufw.is_some() {
+            return self.ufw_key(code);
+        }
         if code == KeyCode::Char('r') {
             return self.request_rules(false);
         }
@@ -182,6 +218,7 @@ impl PanelView for FirewallPanel {
         match code {
             KeyCode::Char('a') => return self.request_rules(true),
             KeyCode::Char('z') => return self.open_zones(),
+            KeyCode::Char('u') => return self.open_ufw(),
             KeyCode::Tab => self.step_tab(1),
             KeyCode::BackTab => self.step_tab(-1),
             KeyCode::Char(digit @ '1'..='9') => self.jump_tab(usize::from(digit as u8 - b'1')),
@@ -201,6 +238,11 @@ impl PanelView for FirewallPanel {
             Message::Status(Err(e)) => self.status = Load::Failed(e),
             Message::Rules(Ok(rules)) => self.rules = Load::Ready(rules),
             Message::Rules(Err(failure)) => self.rules = Load::Failed(failure),
+            Message::Ufw(answer) => {
+                if let Some(view) = &mut self.ufw {
+                    view.apply(answer);
+                }
+            }
             Message::Zones(answer) => {
                 if let Some(view) = &mut self.zones {
                     view.apply(answer);

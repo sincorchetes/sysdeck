@@ -51,17 +51,22 @@ mod loading;
 mod tabs;
 
 #[test]
-fn z_opens_the_zones_only_while_firewalld_is_the_firewall() {
+fn each_manager_opens_only_while_its_firewall_is_in_use() {
     use sysdeck_core::{
         dbus::UnitState,
         firewall::{Backend, FirewallStatus},
     };
 
-    for (backend, opens) in [(Backend::Firewalld, true), (Backend::Nftables, false)] {
+    for (backend, key, opens) in [
+        (Backend::Firewalld, 'z', true),
+        (Backend::Nftables, 'z', false),
+        (Backend::Ufw, 'u', true),
+        (Backend::Firewalld, 'u', false),
+    ] {
         let mut panel = FirewallPanel::new();
         let services = vec![(backend, UnitState::Active)];
         panel.apply(Box::new(Message::Status(Ok(FirewallStatus { services }))));
-        let jobs = panel.handle_key(KeyCode::Char('z'), Focus::Work);
+        let jobs = panel.handle_key(KeyCode::Char(key), Focus::Work);
         assert_eq!((jobs.len() == 1, panel.captures_text()), (opens, opens));
         if opens {
             panel.handle_key(KeyCode::Esc, Focus::Work);

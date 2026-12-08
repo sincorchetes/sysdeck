@@ -1,0 +1,45 @@
+[Unit]
+Description=Run ufw for sysdeck
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-ufw-run
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=60
+
+# ufw refuses to run as anyone but root, so it is root with only what iptables needs.
+User=root
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=true
+
+# A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets
+# (the connection it serves is handed to it already open) and nothing of them to be seen.
+RestrictAddressFamilies=AF_NETLINK AF_INET AF_INET6
+InaccessiblePaths=-/run/systemd -/run/dbus
+IPAddressDeny=any
+
+# Only the rules and the locks. Not ufw.conf nor the .init scripts, which run as root at boot.
+ProtectSystem=strict
+ReadWritePaths=-/etc/ufw/user.rules -/etc/ufw/user6.rules -/run/ufw.lock -/run/xtables.lock
+
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Being root, it could signal other processes of root; it never needs to.
+SystemCallFilter=~kill pidfd_send_signal
+SystemCallErrorNumber=EPERM

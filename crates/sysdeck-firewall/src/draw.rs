@@ -15,6 +15,9 @@ pub fn draw(panel: &mut FirewallPanel, frame: &mut Frame, area: Rect) {
     if let Some(zones) = &panel.zones {
         return zones.draw(frame, area);
     }
+    if let Some(ufw) = &panel.ufw {
+        return ufw.draw(frame, area);
+    }
     let [bar, content] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
     frame.render_widget(tab_bar(panel), bar);
     let lines = lines(panel);

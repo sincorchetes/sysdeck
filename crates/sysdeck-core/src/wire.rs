@@ -61,6 +61,12 @@ pub const GROUPS_NAME: &str = "org.sysdeck.Groups1";
 pub const GROUPS_PATH: &str = "/org/sysdeck/Groups1";
 pub const GROUPS_USER: &str = "sysdeck-group";
 
+/// The service that adds and deletes rules of ufw. No privilege of its own: a program started on
+/// its socket runs ufw.
+pub const UFW_NAME: &str = "org.sysdeck.Ufw1";
+pub const UFW_PATH: &str = "/org/sysdeck/Ufw1";
+pub const UFW_USER: &str = "sysdeck-ufw";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -83,6 +89,8 @@ pub const ACTION_FANS_CONTROL: &str = "org.sysdeck.fans.control";
 pub const ACTION_GPU_POWER_CAP: &str = "org.sysdeck.gpu.power-cap";
 pub const ACTION_REPOSITORIES: &str = "org.sysdeck.repositories.manage";
 pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
+pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
+pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {
