@@ -15,7 +15,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::user_profile::{self, UserProfile};
+use crate::{
+    favorite_app::{self, FavoriteApp},
+    user_profile::{self, UserProfile},
+};
 
 /// The most bytes of the file that are read: a configuration is a few lines.
 pub const MAX_BYTES: u64 = 16 * 1024;
@@ -45,6 +48,12 @@ pub struct Config {
     /// The power profiles the user made (see `user_profile`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub power_profiles: Vec<UserProfile>,
+    /// Desktop entry IDs (`foo.desktop`) pinned as favorites in the Apps panel.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pinned_apps: Vec<String>,
+    /// User-defined favorite applications launched via `StartTransientUnit` or Terminal.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub favorite_apps: Vec<FavoriteApp>,
 }
 
 impl Config {
@@ -61,6 +70,8 @@ impl Config {
         self.disabled.dedup();
         self.disabled.truncate(MAX_DISABLED);
         self.power_profiles = user_profile::sanitized(self.power_profiles);
+        self.pinned_apps = favorite_app::sanitized_pinned(self.pinned_apps);
+        self.favorite_apps = favorite_app::sanitized_favorites(self.favorite_apps);
         self
     }
 
@@ -86,6 +97,37 @@ impl Config {
     /// Forgets the power profile called `name`.
     pub fn delete_power_profile(&mut self, name: &str) {
         self.power_profiles.retain(|p| p.name != name);
+    }
+
+    pub fn toggle_pinned_app(&mut self, desktop_id: &str) -> bool {
+        if let Some(pos) = self.pinned_apps.iter().position(|d| d == desktop_id) {
+            self.pinned_apps.remove(pos);
+            false
+        } else if favorite_app::valid_desktop_id(desktop_id) {
+            self.pinned_apps.push(desktop_id.to_owned());
+            self.pinned_apps =
+                favorite_app::sanitized_pinned(std::mem::take(&mut self.pinned_apps));
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn save_favorite_app(
+        &mut self,
+        replacing: Option<&str>,
+        app: FavoriteApp,
+    ) -> Result<(), favorite_app::SaveAppError> {
+        favorite_app::can_save(&self.favorite_apps, replacing, &app)?;
+        match replacing.and_then(|n| self.favorite_apps.iter().position(|a| a.name == n)) {
+            Some(at) => self.favorite_apps[at] = app,
+            None => self.favorite_apps.push(app),
+        }
+        Ok(())
+    }
+
+    pub fn delete_favorite_app(&mut self, name: &str) {
+        self.favorite_apps.retain(|a| a.name != name);
     }
 
     /// Turns a module on or off. The settings module stays on.

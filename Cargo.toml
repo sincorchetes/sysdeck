@@ -53,6 +53,7 @@ sysdeck-disks = { path = "crates/sysdeck-disks" }
 sysdeck-usb = { path = "crates/sysdeck-usb" }
 sysdeck-firmware = { path = "crates/sysdeck-firmware" }
 sysdeck-containers = { path = "crates/sysdeck-containers" }
+sysdeck-apps = { path = "crates/sysdeck-apps" }
 sysdeck-logs = { path = "crates/sysdeck-logs" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }

@@ -1,0 +1,71 @@
+_version: 1
+title: Aplicaciones
+help: " j/k: elegir · Enter/o: lanzar · f: fijar favorita · n: nueva · e: editar · x: borrar · t: parar · c: limpiar fallo · /: filtrar · r: refrescar"
+keys_apps: Aplicaciones (systemd --user StartTransientUnit)
+key_select: Elegir instancia en ejecución, favorita o aplicación instalada
+key_ends: Primero o último
+key_launch: Lanzar vía systemd StartTransientUnit (o escribir en Terminal si es CLI)
+key_pin: Fijar o desfijar una aplicación .desktop como favorita
+key_new: Añadir una aplicación favorita propia en config.toml
+key_edit: Editar la aplicación favorita propia elegida
+key_delete: Borrar la aplicación favorita propia elegida
+key_stop: Detener la unidad transitoria app-sysdeck-*.service elegida
+key_clear: Limpiar estado fallido de una unidad transitoria
+key_filter: Filtrar aplicaciones por nombre o comando
+key_clear_filter: Limpiar filtro de búsqueda activo
+key_refresh: Recargar unidades activas, favoritas y entradas .desktop
+key_nixos: Explicar dónde guarda NixOS las favoritas y paquetes del sistema
+key_wheel: Rueda para mover el cursor
+keys_line: "j/k: elegir · Enter/o: lanzar · f: fijar · n: nueva · e: editar · x: borrar · t: parar · /: filtrar · r: refrescar"
+loading: Leyendo unidades de sesión y aplicaciones...
+running_header: Instancias transitorias activas
+favorites_header: Favoritas
+catalog_header: Aplicaciones instaladas
+filter_tag: "filtro: %{q}"
+no_favorites: "   (pulsa f sobre una aplicación para fijarla, o n para crear una favorita propia)"
+no_apps: "   (ninguna aplicación coincide)"
+terminal_tag: terminal
+custom_tag: propia
+pinned_tag: fijada
+f_name: Nombre
+f_unit: Unidad
+f_id: ID Desktop
+f_exec: Comando
+f_mode: Modo lanzamiento
+f_state: Estado
+f_summary: Descripción
+f_categories: Categorías
+mode_transient: "systemd --user StartTransientUnit (app.slice, sin fork)"
+mode_terminal: "Pestaña de Terminal (escrito vía take_command, pulsa Enter allí)"
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho
+launched: "Iniciada unidad transitoria %{unit} en app.slice."
+command_ready: "Comando CLI escrito en Terminal (revísalo y pulsa Enter allí)."
+pinned_on: "%{name} fijada en Favoritas."
+pinned_off: "%{name} quitada de Favoritas."
+no_session_bus: "No se puede contactar con systemd --user en el bus de sesión."
+failed: "systemd --user dijo: %{error}"
+filter_title: Filtrar aplicaciones
+filter_prompt: "Escribe texto para filtrar aplicaciones (vacío para mostrar todas):"
+form_new_title: Nueva aplicación favorita
+form_edit_title: "Editar %{name}"
+form_name: Nombre
+form_command: Comando y args
+form_terminal: Corre en terminal
+form_empty: "(obligatorio)"
+form_hint: "Tab/↑/↓: campo · Espacio: cambiar · Enter: revisar · Esc: cancelar"
+err_name: "Escribe un nombre de 1 a 48 caracteres sin caracteres de control."
+err_program: "Escribe un nombre de ejecutable (ej. firefox) o ruta absoluta (/usr/bin/firefox)."
+err_args: "Demasiados argumentos o no válidos (máximo 16)."
+err_quote: "Cierra todas las comillas simples o dobles del comando."
+err_taken: "Otra aplicación favorita ya usa ese nombre."
+err_full: "Se pueden guardar como máximo 32 favoritas propias."
+ask_save_fav: "¿Guardar la favorita '%{name}' en config.toml? (y: sí, otra: no)"
+ask_delete_fav: "¿Borrar la favorita propia '%{name}'? (y: sí, otra: no)"
+ask_stop_unit: "¿Detener la unidad transitoria en ejecución %{unit}? (y: sí, otra: no)"
+ask_terminal_launch: "¿Escribir '%{cmd}' en una pestaña nueva de Terminal sin ejecutarlo? (y: sí, otra: no)"
+deny_not_custom: "Solo las favoritas propias (creadas con n) se editan o borran; pulsa f para desfijar una .desktop."
+deny_not_desktop: "Las favoritas propias ya están en Favoritas (pulsa x para borrar)."
+deny_not_running: "Lleva el cursor a una instancia transitoria activa para detenerla."
+deny_not_failed: "La unidad elegida no está en estado fallido."
+nixos_note: "Las favoritas viven en ~/.config/sysdeck/config.toml (que sobrevive a nixos-rebuild) y las instancias transitorias corren en app.slice de systemd --user. Las aplicaciones .desktop instaladas provienen de environment.systemPackages o users.users.<name>.packages."
