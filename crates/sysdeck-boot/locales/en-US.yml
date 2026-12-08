@@ -1,12 +1,21 @@
 _version: 1
 title: Boot
-help: " Enter: boot next time · f: firmware · c: take back · d: default · u: unset · t: timeout · e: edit · r: reload"
+help:
+  loader: " Tab: tabs · Enter: next boot · d: default · u: unset · t: timeout · e: edit · f: firmware · c: take back · r: reload"
+  firmware: " Tab: tabs · Enter: next boot · c: clear next · J/K: move · w: write order · a: on/off · x: delete · t: timeout"
+  kernel: " Tab: tabs · a: add a parameter · x: remove it · e: edit the file · r: reload"
+  secure: " Tab: tabs · s: status · v: verify · n: create keys · E: enroll · g: sign a file · m: owner key"
+tab:
+  loader: Loader
+  firmware: Firmware entries
+  kernel: Kernel line
+  secure: Secure Boot
 loading: Loading…
 firmware: "Firmware: %{mode}"
 secure_boot: "Secure Boot: %{state}"
 secure:
-  enabled: on
-  disabled: off
+  enabled: "on"
+  disabled: "off"
   setup: "setup mode (it takes new keys)"
   unknown: unknown
 loader: "Boot loader: %{name}"
@@ -17,35 +26,83 @@ next_boot: "Next boot: %{what}"
 next:
   setup: firmware setup
   usual: as usual
-parameters: "Kernel parameters now: %{words}"
 no_entries: This boot loader does not tell systemd its entries, so none can be chosen from here.
+no_grub_entries: GRUB's menu cannot be read as this user (some systems keep it for root). Press e to edit its settings.
+nothing: Nothing to show.
 booted: "(running)"
+mark_next: "(next boot)"
+mark_off: "(inactive)"
+mark_unordered: "(not in the boot order)"
+"yes": "yes"
+"no": "no"
+keys_count:
+  platform: "Platform key (PK): %{count}"
+  exchange: "Key exchange keys (KEK): %{count}"
+  allowed: "Allowed signatures (db): %{count}"
+  forbidden: "Forbidden signatures (dbx): %{count}"
+  owner_list: "Owner's keys list from shim (MOK): %{there}"
+tool: "%{name} installed: %{there}"
+order_pending: The order is changed here only. Press w to write the command.
 ask:
   entry: "Start %{entry} the next time only? Nothing is restarted now."
   setup: "Open the firmware setup the next time the machine starts? Nothing is restarted now."
   cancel: "Take back what was chosen for the next boot?"
   write: "Write this in the Terminal? Nothing runs until you press Enter there: %{command}"
+ask_timeout: Seconds the boot menu waits, from 0 to 600
+ask_delete: Type the number of the entry (4 digits) to delete it
+ask_parameter: "Kernel parameter, for example iommu=pt"
+ask_sign: Full path of the file to sign
+ask_owner_key: Full path of the certificate (.der) to enroll
+warn:
+  grub_saved: "It only takes effect if /etc/default/grub says GRUB_DEFAULT=saved."
+  parameter: A wrong kernel parameter can leave the machine unable to start. Keep another entry or a live system at hand.
+  efi: This changes the firmware itself. A wrong change can leave the machine without a way to start.
+  enroll: Enrolling keys can leave a machine that does not start. Sign the boot files first. Microsoft's keys are kept.
+  owner_key: You will set a password and confirm the key on the next boot.
 confirm: "y: yes · any other key: cancel"
 done: Done. It applies when you restart the machine.
 not_offered: This machine does not offer that.
 failed: "It could not be done: %{reason}"
-nixos_note: The choice for the next boot is used once and is not part of the configuration.
+nixos_note: There is nothing of this tab to put in the configuration. For Secure Boot, NixOS uses lanzaboote.
+refusal:
+  declarative: This system keeps this in the NixOS configuration; press # for the lines.
+  not_systemd_boot: This is only offered with systemd-boot. With GRUB, press e.
+  not_grub: This is only offered with GRUB.
+  entry: That entry cannot be written safely in a command.
+  timeout: Write a number of seconds from 0 to 600.
+  no_default: No default has been set by hand.
+  no_next: No entry has been chosen for the next boot.
+  current: The entry the machine started from is not deleted.
+  mistyped: The number does not match, so nothing was written.
+  parameter: Use letters, digits and - _ . , = / @ + only, starting with a letter or a digit.
+  essential: Without that parameter the machine does not find its system, so it is not removed from here.
+  path: Write a full path with no spaces or special characters.
+  no_sbctl: sbctl is not installed.
+  no_mokutil: mokutil is not installed.
+  not_setup_mode: The firmware only takes new keys in setup mode. Clear the platform key from the firmware setup first.
+  no_way: sysdeck cannot tell how this system builds its boot entries, so it writes no command.
 keys:
-  select: Choose an entry
+  tabs: Change tab
+  select: Choose a line
+  reload: Read again
   entry: Start the entry the next time only
   setup: Open the firmware setup the next time
   cancel: Take back the choice for the next boot
-  reload: Read again
-  default: Write the command that makes the entry the default
-  unset: Write the command that forgets the default set by hand
-  timeout: Write the command that sets how long the menu waits
-  edit: Write the command that edits the loader and kernel parameters
-timeout_title: Menu timeout
-ask_timeout: Seconds the boot menu waits, from 0 to 600
-refusal:
-  declarative: This system keeps its boot loader in the NixOS configuration; press # for the lines.
-  not_systemd_boot: This is only offered with systemd-boot. With GRUB, press e.
-  entry: The name of that entry cannot be written safely in a command.
-  timeout: Write a number of seconds from 0 to 600.
-  no_default: No default has been set by hand.
-  no_way: sysdeck cannot tell how this system builds its boot entries, so it writes no command.
+  default: Make the entry the default
+  unset: Forget the default set by hand
+  timeout: Set how long the menu waits
+  edit: Edit the loader and kernel parameters
+  efi_next: Start the firmware entry the next time only
+  efi_clear: Clear the next-boot entry
+  efi_move: Move the entry down or up
+  efi_write: Write the new order
+  efi_active: Turn the entry on or off
+  efi_delete: Delete the entry
+  add: Add a kernel parameter
+  remove: Remove the kernel parameter
+  status: State of Secure Boot with sbctl
+  verify: Check which boot files are signed
+  create: Create your own keys
+  enroll: Enroll your keys (setup mode)
+  sign: Sign a boot file
+  owner_key: Enroll an owner's key with mokutil
