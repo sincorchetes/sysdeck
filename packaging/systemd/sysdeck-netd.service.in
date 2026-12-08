@@ -1,0 +1,41 @@
+[Unit]
+Description=sysdeck service that changes the network configuration
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Network1
+ExecStart=@LIBEXECDIR@/sysdeck-netd
+Restart=on-failure
+User=sysdeck-net
+# Copies of what a file said before a change, to put it back.
+StateDirectory=sysdeck-net
+StateDirectoryMode=0700
+
+# No capability, no network of its own. Only netplan's folder is opened for writing; systemd
+# and networkd are what apply it (see the polkit rule).
+CapabilityBoundingSet=
+ReadWritePaths=-/etc/netplan
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
