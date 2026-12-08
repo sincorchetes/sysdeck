@@ -1,0 +1,22 @@
+use sysdeck_audit::WriterJournal;
+use sysdeck_authz::PolkitAuthorizer;
+use sysdeck_core::{
+    sysctl::FILE_PATH,
+    wire::{SYSCTL_NAME, SYSCTL_PATH},
+};
+use sysdeck_sysctld::service::SysctlService;
+use tokio::signal::unix::{SignalKind, signal};
+use zbus::{Connection, connection::Builder};
+
+#[tokio::main]
+async fn main() -> zbus::Result<()> {
+    let polkit = PolkitAuthorizer::new(Connection::system().await?);
+    let service = SysctlService::new(FILE_PATH, polkit, WriterJournal::stderr());
+    let _conn = Builder::system()
+        .name(SYSCTL_NAME)
+        .serve_at(SYSCTL_PATH, service)
+        .build()
+        .await?;
+    signal(SignalKind::terminate())?.recv().await;
+    Ok(())
+}

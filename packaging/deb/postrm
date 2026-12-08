@@ -14,6 +14,8 @@ if [ "$1" = remove ]; then
             chgrp root "$dir" && chmod 0755 "$dir" || :
         fi
     done
+    # What sysdeck set in the kernel does not outlive it.
+    rm -f /etc/sysctl.d/90-sysdeck.conf
     if [ -f /etc/group ]; then
         chgrp root /etc/group && chmod 0644 /etc/group || :
     fi

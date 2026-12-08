@@ -30,6 +30,8 @@ sysdeck-packagekit-view = { path = "crates/sysdeck-packagekit-view" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
 sysdeck-ufwd = { path = "crates/sysdeck-ufwd" }
+sysdeck-sysctl = { path = "crates/sysdeck-sysctl" }
+sysdeck-sysctld = { path = "crates/sysdeck-sysctld" }
 sysdeck-updates = { path = "crates/sysdeck-updates" }
 sysdeck-packages = { path = "crates/sysdeck-packages" }
 

@@ -2684,6 +2684,7 @@ dependencies = [
  "sysdeck-sensors",
  "sysdeck-services",
  "sysdeck-settings",
+ "sysdeck-sysctl",
  "sysdeck-sysinfo",
  "sysdeck-system",
  "sysdeck-tasks",
@@ -3133,6 +3134,34 @@ dependencies = [
 name = "sysdeck-signalsd"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-sysctl"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "rustix",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-sysctld"
+version = "0.1.0"
+dependencies = [
+ "rustix",
  "sysdeck-audit",
  "sysdeck-authz",
  "sysdeck-core",

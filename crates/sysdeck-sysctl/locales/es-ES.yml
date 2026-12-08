@@ -1,0 +1,53 @@
+_version: 1
+title: Kernel
+help: " j/k: mover · Intro: abrir · a: aplicar · n: nuevo desde este · i: importar · x: borrar · c: quitar · r: releer"
+help_profile: " j/k: mover · a: aplicar · s: poner un valor · x: quitarlo · n: nuevo desde este · Esc: volver"
+loading: Cargando…
+working: Trabajando…
+profile: "Perfil %{name}"
+applied_now: "Aplicado desde sysdeck: %{name}"
+none_applied: sysdeck no fija nada ahora
+own: propio
+about:
+  laptop: "Portátil: menos escrituras y despertares"
+  desktop-realtime: "Escritorio para juegos y multimedia"
+  desktop-balanced: "Escritorio equilibrado"
+  server: "Servidor con servicios instalados"
+  server-containers: "Servidor de contenedores"
+  server-kubernetes: "Servidor con Kubernetes"
+now: "(ahora %{value})"
+absent: "(no está en este kernel)"
+overridden: "lo pisa %{file}"
+new_title: Perfil nuevo
+import_title: Importar un perfil
+ask_name: "Nombre del perfil nuevo, copia de %{from}"
+ask_path: Ruta de un fichero sysctl.d
+ask_setting: "clave = valor (por ejemplo vm.swappiness = 10)"
+bad_name: Usa hasta 32 letras, cifras, - _ o . y un nombre libre.
+bad_setting: sysdeck no cambia esa clave, o el valor está fuera de su rango.
+ask_apply: "¿Aplicar %{name} (%{count} ajustes) a este equipo, ahora y tras reiniciar? Sustituye lo que sysdeck tuviera puesto."
+ask_clear: "¿Dejar de fijar ajustes? Los valores en uso siguen hasta el próximo reinicio."
+ask_remove: "¿Quitar %{key} de %{name}?"
+ask_delete: "¿Borrar el perfil %{name}?"
+confirm: "y: sí · cualquier otra tecla: cancelar"
+builtin_fixed: Este perfil viene con sysdeck. Pulsa n para hacer tu propia copia.
+declarative: Este sistema guarda sus ajustes del kernel en la configuración de NixOS; pulsa # para ver las líneas.
+no_home: no hay carpeta personal donde guardar perfiles
+done: Hecho.
+imported: "Importado %{name}."
+imported_partly: "Importado %{name}, dejando fuera %{count}: %{keys}"
+applied: "Aplicado %{name}."
+cleared: sysdeck ya no fija nada. Los valores en uso siguen hasta el próximo reinicio.
+saved_not_applied: "Guardado, y se aplicará en el próximo arranque, pero no ahora: %{reason}"
+failed: "No se pudo hacer: %{reason}"
+keys:
+  select: Elegir un perfil o un ajuste
+  open: Abrir un perfil, o volver
+  apply: Aplicar el perfil
+  new: Hacer tu propia copia del perfil
+  import: Importar un perfil de un fichero
+  set: Añadir o cambiar un ajuste de tu perfil
+  remove: Quitar un ajuste, o borrar tu perfil
+  clear: Dejar de fijar ajustes desde sysdeck
+  reload: Releer
+  nixos: Configuración de NixOS del perfil

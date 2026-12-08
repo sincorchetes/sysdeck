@@ -1,0 +1,53 @@
+_version: 1
+title: Kernel
+help: " j/k: move · Enter: open · a: apply · n: new from this · i: import · x: delete · c: clear · r: reload"
+help_profile: " j/k: move · a: apply · s: set a value · x: remove it · n: new from this · Esc: back"
+loading: Loading…
+working: Working…
+profile: "Profile %{name}"
+applied_now: "Applied from sysdeck: %{name}"
+none_applied: sysdeck sets nothing now
+own: your own
+about:
+  laptop: "Laptop: fewer writes and wake-ups"
+  desktop-realtime: "Desktop for games and multimedia"
+  desktop-balanced: "Desktop, balanced"
+  server: "Server with installed services"
+  server-containers: "Server running containers"
+  server-kubernetes: "Server running Kubernetes"
+now: "(now %{value})"
+absent: "(not in this kernel)"
+overridden: "overridden by %{file}"
+new_title: New profile
+import_title: Import a profile
+ask_name: "Name of the new profile, a copy of %{from}"
+ask_path: Path of a sysctl.d file
+ask_setting: "key = value (for example vm.swappiness = 10)"
+bad_name: Use up to 32 letters, digits, - _ or . and a name that is free.
+bad_setting: sysdeck does not change that key, or the value is out of its range.
+ask_apply: "Apply %{name} (%{count} settings) to this machine, now and after a reboot? It replaces what sysdeck had set."
+ask_clear: "Stop setting anything? The values in use stay until the next reboot."
+ask_remove: "Remove %{key} from %{name}?"
+ask_delete: "Delete the profile %{name}?"
+confirm: "y: yes · any other key: cancel"
+builtin_fixed: This profile comes with sysdeck. Press n to make your own copy.
+declarative: This system keeps its kernel settings in the NixOS configuration; press # for the lines.
+no_home: there is no home folder to keep profiles in
+done: Done.
+imported: "Imported %{name}."
+imported_partly: "Imported %{name}, leaving out %{count}: %{keys}"
+applied: "Applied %{name}."
+cleared: sysdeck sets nothing now. The values in use stay until the next reboot.
+saved_not_applied: "Saved, and it will apply at the next boot, but not now: %{reason}"
+failed: "It could not be done: %{reason}"
+keys:
+  select: Choose a profile or a setting
+  open: Open a profile, or go back
+  apply: Apply the profile
+  new: Make your own copy of the profile
+  import: Import a profile from a file
+  set: Add or change a setting of your profile
+  remove: Remove a setting, or delete your profile
+  clear: Stop setting anything from sysdeck
+  reload: Read again
+  nixos: NixOS configuration of the profile

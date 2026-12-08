@@ -1,0 +1,139 @@
+//! The background work of the panel. Applying is the only part that needs the services; it is
+//! asked from a key press, so polkit may ask for the password.
+
+use std::path::{Path, PathBuf};
+
+use rust_i18n::t;
+use sysdeck_core::{
+    daemon::write_sysctl,
+    dbus::{UnitAction, ZbusSystemd},
+    sysctl::{Settings, builtin, profiles::BUILTIN},
+};
+use sysdeck_panel::Job;
+use zbus::Connection;
+
+use crate::{
+    ID,
+    machine::{self, Machine},
+    store::Store,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    Load,
+    /// No settings empties sysdeck's file.
+    Apply(String, Settings),
+    Create(String, Settings),
+    Save(String, Settings),
+    Delete(String),
+    Import(PathBuf),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    pub name: String,
+    /// One that comes with sysdeck, which cannot be changed.
+    pub builtin: bool,
+    pub settings: Settings,
+}
+
+#[derive(Debug, Default)]
+pub struct Snapshot {
+    pub profiles: Vec<Profile>,
+    pub machine: Machine,
+    /// How the request that led to this reading went.
+    pub note: Option<String>,
+}
+
+pub fn profiles(store: Option<&Store>) -> Vec<Profile> {
+    let shipped = BUILTIN.iter().filter_map(|(name, _)| {
+        Some(Profile {
+            name: (*name).to_owned(),
+            builtin: true,
+            settings: builtin(name)?,
+        })
+    });
+    let own = store.map(Store::list).unwrap_or_default();
+    shipped
+        .chain(own.into_iter().map(|(name, settings)| Profile {
+            name,
+            builtin: false,
+            settings,
+        }))
+        .collect()
+}
+
+fn failed(reason: impl std::fmt::Display) -> String {
+    t!("failed", reason = reason.to_string()).into_owned()
+}
+
+/// What a change to the user's files says when it is done.
+fn stored(store: Option<&Store>, request: &Request) -> Option<String> {
+    let Some(store) = store else {
+        return Some(failed(t!("no_home")));
+    };
+    let result = match request {
+        Request::Create(name, settings) => store.create(name, settings),
+        Request::Save(name, settings) => store.save(name, settings),
+        Request::Delete(name) => store.delete(name),
+        Request::Import(path) => {
+            return Some(match store.import(path) {
+                Ok((name, parsed)) if parsed.left_out.is_empty() => {
+                    t!("imported", name = name).into_owned()
+                }
+                Ok((name, parsed)) => {
+                    let keys = parsed.left_out.iter().take(3).cloned().collect::<Vec<_>>();
+                    let (count, keys) = (parsed.left_out.len(), keys.join(", "));
+                    t!("imported_partly", name = name, count = count, keys = keys).into_owned()
+                }
+                Err(e) => failed(e),
+            });
+        }
+        Request::Load | Request::Apply(..) => return None,
+    };
+    Some(result.map_or_else(failed, |()| t!("done").into_owned()))
+}
+
+/// Writes the file and has systemd apply it.
+pub async fn apply(conn: &Connection, name: &str, settings: &Settings) -> String {
+    if let Err(e) = write_sysctl(conn, name, settings, true).await {
+        return failed(e);
+    }
+    let restart = ZbusSystemd::new(conn.clone())
+        .control("systemd-sysctl.service", UnitAction::Restart, true)
+        .await;
+    match restart {
+        Ok(()) if settings.is_empty() => t!("cleared").into_owned(),
+        Ok(()) => t!("applied", name = name).into_owned(),
+        Err(e) => t!("saved_not_applied", reason = e.to_string()).into_owned(),
+    }
+}
+
+async fn run(request: Request) -> Snapshot {
+    let note = match &request {
+        Request::Apply(name, settings) => Some(match Connection::system().await {
+            Ok(conn) => apply(&conn, name, settings).await,
+            Err(e) => failed(e),
+        }),
+        _ => None,
+    };
+    let read = tokio::task::spawn_blocking(move || {
+        let store = Store::of_user();
+        let note = note.or_else(|| match request {
+            Request::Load => None,
+            other => stored(store.as_ref(), &other),
+        });
+        Snapshot {
+            profiles: profiles(store.as_ref()),
+            machine: machine::read(Path::new("/")),
+            note,
+        }
+    });
+    read.await.unwrap_or_default()
+}
+
+pub fn job(request: Request) -> Job {
+    Job::new(ID, |out| async move {
+        out.send(run(request).await).await;
+    })
+}
