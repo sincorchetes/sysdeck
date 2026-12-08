@@ -1,33 +1,37 @@
-//! The Boot panel's state and keys. Drawing is in [`crate::draw`].
+//! The Boot panel's state and keys. What a key asks in each tab is in [`crate::tabs`].
 
 use std::borrow::Cow;
 
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, Job, LineForm, LineOutcome, PanelView, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Focus, Job, LineForm, LineOutcome, PanelView, ShortcutGroup};
 
 use crate::{
     ID,
     bus::Choice,
-    commands::{self, Change},
+    commands::{self, Change, Command},
     draw, job,
     job::Snapshot,
-    nixos,
+    nixos, rows, shortcuts,
+    tabs::{self, Act, Question, Tab},
 };
 
 /// On the way to writing a command in the Terminal.
 pub(crate) enum Handoff {
-    Timeout(LineForm),
+    Typing(Question, LineForm),
     /// The command, waiting for a yes before it is written.
-    Write(String),
+    Write(Command),
 }
 
 #[derive(Default)]
 pub struct BootPanel {
     pub(crate) data: Option<Snapshot>,
+    pub(crate) tab: Tab,
     pub(crate) cursor: usize,
-    /// A choice waiting for a yes.
+    /// The firmware's order being prepared, not yet written.
+    pub(crate) order: Option<Vec<u16>>,
+    /// A choice for the next boot waiting for a yes.
     pub(crate) asking: Option<Choice>,
     pub(crate) handoff: Option<Handoff>,
     command: Option<String>,
@@ -44,31 +48,40 @@ impl BootPanel {
         }
     }
 
-    pub(crate) fn entries(&self) -> &[String] {
-        let next = self.data.as_ref().and_then(|d| d.next.as_ref());
-        next.map_or(&[], |n| &n.entries)
+    pub(crate) fn rows(&self) -> Vec<String> {
+        let order = self.order.as_deref();
+        self.data
+            .as_ref()
+            .map_or_else(Vec::new, |d| rows::of(self.tab, d, order))
     }
 
-    /// The question for what a key asks, if this machine takes it.
-    fn offer(&mut self, code: KeyCode) {
-        let Some(next) = self.data.as_ref().and_then(|d| d.next.as_ref()) else {
+    fn step_tab(&mut self, delta: isize) {
+        let uefi = self.data.as_ref().is_some_and(|d| d.firmware.uefi);
+        let all = Tab::all(uefi);
+        let at = all.iter().position(|t| *t == self.tab).unwrap_or(0);
+        let next = (at + all.len()).saturating_add_signed(delta) % all.len();
+        self.tab = all[next];
+        self.cursor = 0;
+        self.order = None;
+    }
+
+    fn move_cursor(&mut self, delta: isize) {
+        let last = self.rows().len().saturating_sub(1);
+        self.cursor = self.cursor.saturating_add_signed(delta).min(last);
+    }
+
+    /// Moves the firmware entry under the cursor up or down in the order being prepared.
+    fn move_entry(&mut self, delta: isize) {
+        let Some(data) = &self.data else {
             return;
         };
-        let (choice, possible) = match code {
-            KeyCode::Char('f') => (Some(Choice::FirmwareSetup), next.can_setup),
-            KeyCode::Char('c') => {
-                let pending = next.entry.is_some() || next.firmware_setup;
-                (pending.then_some(Choice::Nothing), true)
-            }
-            _ => {
-                let entry = next.entries.get(self.cursor).cloned();
-                (entry.map(Choice::Entry), next.can_entry)
-            }
-        };
-        if possible {
-            self.asking = choice;
-        } else {
-            self.note = Some(t!("not_offered").into_owned());
+        let mut order = tabs::ordered(data, self.order.as_deref());
+        let to = self.cursor.saturating_add_signed(delta);
+        if self.cursor < order.len() && to < order.len() && to != self.cursor {
+            order.swap(self.cursor, to);
+            self.cursor = to;
+            self.order = Some(order);
+            self.note = Some(t!("order_pending").into_owned());
         }
     }
 
@@ -83,30 +96,50 @@ impl BootPanel {
         }
     }
 
-    fn change_key(&mut self, key: char) {
-        match key {
-            'd' => {
-                if let Some(entry) = self.entries().get(self.cursor).cloned() {
-                    self.prepare(Change::Default(entry));
-                }
-            }
-            'u' => self.prepare(Change::ClearDefault),
-            'e' => self.prepare(Change::Edit),
-            _ => {
-                let form = LineForm::new(t!("timeout_title"), t!("ask_timeout"));
-                self.handoff = Some(Handoff::Timeout(form));
+    /// A choice for the next boot, if this machine takes it.
+    fn offer(&mut self, choice: Choice) {
+        let Some(next) = self.data.as_ref().and_then(|d| d.next.as_ref()) else {
+            self.note = Some(t!("not_offered").into_owned());
+            return;
+        };
+        let possible = match &choice {
+            Choice::Entry(_) => next.can_entry,
+            Choice::FirmwareSetup => next.can_setup,
+            Choice::Nothing if next.entry.is_none() && !next.firmware_setup => return,
+            Choice::Nothing => true,
+        };
+        if possible {
+            self.asking = Some(choice);
+        } else {
+            self.note = Some(t!("not_offered").into_owned());
+        }
+    }
+
+    fn tab_key(&mut self, code: KeyCode) {
+        let Some(data) = &self.data else {
+            return;
+        };
+        match tabs::key(self.tab, code, data, self.cursor, self.order.as_deref()) {
+            Act::Nothing => {}
+            Act::Next(choice) => self.offer(choice),
+            Act::Change(change) => self.prepare(change),
+            Act::Type(question) => {
+                let form = LineForm::new(t!(self.tab.key()), t!(question.key()));
+                self.handoff = Some(Handoff::Typing(question, form));
             }
         }
     }
 
     fn handoff_key(&mut self, handoff: Handoff, code: KeyCode) {
         match handoff {
-            Handoff::Write(command) if code == KeyCode::Char('y') => self.command = Some(command),
+            Handoff::Write(command) if code == KeyCode::Char('y') => {
+                self.command = Some(command.line);
+            }
             Handoff::Write(_) => {}
-            Handoff::Timeout(mut form) => match form.handle_key(code) {
-                LineOutcome::Open => self.handoff = Some(Handoff::Timeout(form)),
+            Handoff::Typing(question, mut form) => match form.handle_key(code) {
+                LineOutcome::Open => self.handoff = Some(Handoff::Typing(question, form)),
                 LineOutcome::Cancelled => {}
-                LineOutcome::Submit(text) => self.prepare(Change::Timeout(text)),
+                LineOutcome::Submit(text) => self.prepare(question.change(text)),
             },
         }
     }
@@ -114,6 +147,22 @@ impl BootPanel {
     fn start(&mut self, choice: Option<Choice>) -> Vec<Job> {
         self.busy = true;
         vec![job::job(choice)]
+    }
+
+    fn work_key(&mut self, code: KeyCode) -> Vec<Job> {
+        self.note = None;
+        match code {
+            KeyCode::Tab => self.step_tab(1),
+            KeyCode::BackTab => self.step_tab(-1),
+            KeyCode::Char('j') | KeyCode::Down => self.move_cursor(1),
+            KeyCode::Char('k') | KeyCode::Up => self.move_cursor(-1),
+            KeyCode::Char('J') if self.tab == Tab::Firmware => self.move_entry(1),
+            KeyCode::Char('K') if self.tab == Tab::Firmware => self.move_entry(-1),
+            KeyCode::Char('r') if !self.busy => return self.start(None),
+            _ if !self.busy => self.tab_key(code),
+            _ => {}
+        }
+        vec![]
     }
 }
 
@@ -131,26 +180,16 @@ impl PanelView for BootPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
-        t!("help")
+        match self.tab {
+            Tab::Loader => t!("help.loader"),
+            Tab::Firmware => t!("help.firmware"),
+            Tab::Kernel => t!("help.kernel"),
+            Tab::Secure => t!("help.secure"),
+        }
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
-        let keys = [
-            ("j/k", "keys.select"),
-            ("Enter", "keys.entry"),
-            ("f", "keys.setup"),
-            ("c", "keys.cancel"),
-            ("d", "keys.default"),
-            ("u", "keys.unset"),
-            ("t", "keys.timeout"),
-            ("e", "keys.edit"),
-            ("r", "keys.reload"),
-        ];
-        let list = keys
-            .iter()
-            .map(|(key, words)| Shortcut::new(*key, t!(*words)))
-            .collect();
-        vec![ShortcutGroup::new(t!("title"), list)]
+        shortcuts::groups()
     }
 
     fn on_open(&mut self) -> Vec<Job> {
@@ -159,15 +198,6 @@ impl PanelView for BootPanel {
 
     fn captures_text(&self) -> bool {
         self.asking.is_some() || self.handoff.is_some()
-    }
-
-    fn take_command(&mut self) -> Option<String> {
-        self.command.take()
-    }
-
-    fn nixos(&self) -> Option<String> {
-        let data = self.data.as_ref().filter(|_| self.declarative)?;
-        nixos::lines(&data.firmware)
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -184,19 +214,7 @@ impl PanelView for BootPanel {
             self.handoff_key(handoff, code);
             return vec![];
         }
-        self.note = None;
-        match code {
-            KeyCode::Char(key @ ('d' | 'u' | 't' | 'e')) => self.change_key(key),
-            KeyCode::Char('j') | KeyCode::Down => {
-                let last = self.entries().len().saturating_sub(1);
-                self.cursor = (self.cursor + 1).min(last);
-            }
-            KeyCode::Char('k') | KeyCode::Up => self.cursor = self.cursor.saturating_sub(1),
-            KeyCode::Char('r') if !self.busy => return self.start(None),
-            KeyCode::Enter | KeyCode::Char('f' | 'c') if !self.busy => self.offer(code),
-            _ => {}
-        }
-        vec![]
+        self.work_key(code)
     }
 
     fn apply(&mut self, message: sysdeck_panel::Message) {
@@ -209,7 +227,17 @@ impl PanelView for BootPanel {
             None => snapshot.chosen.then(|| t!("done").into_owned()),
         };
         self.data = Some(*snapshot);
-        self.cursor = self.cursor.min(self.entries().len().saturating_sub(1));
+        self.order = None;
+        self.cursor = self.cursor.min(self.rows().len().saturating_sub(1));
+    }
+
+    fn take_command(&mut self) -> Option<String> {
+        self.command.take()
+    }
+
+    fn nixos(&self) -> Option<String> {
+        let data = self.data.as_ref().filter(|_| self.declarative)?;
+        nixos::lines(&data.firmware, self.tab)
     }
 
     fn nixos_note(&self) -> Option<Cow<'static, str>> {

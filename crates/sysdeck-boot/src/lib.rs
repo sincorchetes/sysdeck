@@ -9,10 +9,15 @@ use sysdeck_panel::PanelView;
 mod bus;
 mod commands;
 mod draw;
+mod efi;
+mod grub;
 mod job;
 mod nixos;
 mod panel;
 mod read;
+mod rows;
+mod shortcuts;
+mod tabs;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
