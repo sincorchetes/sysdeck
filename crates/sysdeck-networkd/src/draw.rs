@@ -81,7 +81,7 @@ fn detail_lines(link: &Link) -> Vec<Line<'static>> {
         Line::from(t!("file", path = file)),
     ];
     if link.written_by_netplan() {
-        lines.push(Line::from(t!("netplan")).style(Style::new().fg(palette::accent())));
+        lines.push(Line::from(t!("by_netplan")).style(Style::new().fg(palette::accent())));
     }
     lines
 }

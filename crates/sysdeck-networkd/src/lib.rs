@@ -9,6 +9,7 @@ use sysdeck_panel::PanelView;
 mod bus;
 mod draw;
 mod model;
+mod netplan;
 mod panel;
 
 rust_i18n::i18n!("locales", fallback = "en-US");

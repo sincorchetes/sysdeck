@@ -1,6 +1,6 @@
 _version: 1
 title: Networkd
-help: " j/k: move · c: reconfigure · n: renew DHCP · R: reload files · r: read again"
+help: " j/k: move · c: reconfigure · n: renew DHCP · R: reload files · p: netplan · r: read again"
 loading: Loading…
 not_running: systemd-networkd is not running here. The network panels of NetworkManager are the ones to use.
 none: networkd lists no interface.
@@ -9,7 +9,7 @@ gateways: "Gateway: %{list}"
 dns: "DNS: %{list}"
 file: "Configured by: %{path}"
 no_file: no file (networkd leaves it alone)
-netplan: This file is written by netplan, so changes are made in its YAML under /etc/netplan.
+by_netplan: This file is written by netplan. Press p to change it.
 ask:
   reconfigure: "Apply the files again to %{name}? The connection may drop for a moment."
   renew: "Ask for the DHCP lease of %{name} again?"
@@ -23,3 +23,28 @@ keys:
   renew: Renew the DHCP lease
   reload: Reload networkd's files
   read: Read again
+  netplan: Manage netplan's interfaces
+netplan:
+  title: netplan interfaces
+  help: " Enter: IP settings · a: on/off · v: new VLAN · b: new bridge · o: new bond · x: delete · r: read · Esc: back"
+  none: netplan declares no interface.
+  "on": "on"
+  "off": "off"
+  name: Name
+  over: Over
+  vlan_id: VLAN id
+  mode: Mode
+  new_vlan: New VLAN
+  new_bridge: New bridge
+  new_bond: New bond
+  nothing_free: There is no free interface to build it on.
+  not_virtual: A physical interface is not deleted; press a to turn it off.
+  bad_form: Give a free name of up to 15 characters, a valid id and at least one member.
+  ask_on: "Turn %{name} on?"
+  ask_off: "Turn %{name} off? If you are connected through it you will lose the connection until it is undone."
+  ask_delete: "Delete %{name}?"
+  ask_make: "Make %{name}? Interfaces that join it leave their own settings."
+  trial: "Applied. It is undone in %{seconds} seconds unless you keep it."
+  trial_keys: "y: keep it · n: undo it now"
+  kept: Kept.
+  undone: Undone; the network is as it was.

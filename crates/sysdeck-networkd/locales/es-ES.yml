@@ -1,6 +1,6 @@
 _version: 1
 title: Networkd
-help: " j/k: mover · c: reconfigurar · n: renovar DHCP · R: recargar ficheros · r: releer"
+help: " j/k: mover · c: reconfigurar · n: renovar DHCP · R: recargar ficheros · p: netplan · r: releer"
 loading: Cargando…
 not_running: systemd-networkd no está en marcha aquí. Los paneles de red de NetworkManager son los que hay que usar.
 none: networkd no lista ninguna interfaz.
@@ -9,7 +9,7 @@ gateways: "Puerta de enlace: %{list}"
 dns: "DNS: %{list}"
 file: "Configurada por: %{path}"
 no_file: ningún fichero (networkd no la toca)
-netplan: Este fichero lo escribe netplan, así que los cambios se hacen en su YAML de /etc/netplan.
+by_netplan: Este fichero lo escribe netplan. Pulsa p para cambiarlo.
 ask:
   reconfigure: "¿Aplicar de nuevo los ficheros a %{name}? La conexión puede cortarse un momento."
   renew: "¿Pedir de nuevo la concesión DHCP de %{name}?"
@@ -23,3 +23,28 @@ keys:
   renew: Renovar la concesión DHCP
   reload: Recargar los ficheros de networkd
   read: Releer
+  netplan: Gestionar las interfaces de netplan
+netplan:
+  title: Interfaces de netplan
+  help: " Intro: ajustes IP · a: activar/desactivar · v: VLAN nueva · b: puente nuevo · o: bond nuevo · x: borrar · r: leer · Esc: volver"
+  none: netplan no declara ninguna interfaz.
+  "on": "sí"
+  "off": "no"
+  name: Nombre
+  over: Sobre
+  vlan_id: Id de VLAN
+  mode: Modo
+  new_vlan: VLAN nueva
+  new_bridge: Puente nuevo
+  new_bond: Bond nuevo
+  nothing_free: No hay ninguna interfaz libre sobre la que crearlo.
+  not_virtual: Una interfaz física no se borra; pulsa a para desactivarla.
+  bad_form: Pon un nombre libre de hasta 15 caracteres, un id válido y al menos un miembro.
+  ask_on: "¿Activar %{name}?"
+  ask_off: "¿Desactivar %{name}? Si estás conectado a través de ella perderás la conexión hasta que se deshaga."
+  ask_delete: "¿Borrar %{name}?"
+  ask_make: "¿Crear %{name}? Las interfaces que se unan dejan sus propios ajustes."
+  trial: "Aplicado. Se deshace en %{seconds} segundos si no lo conservas."
+  trial_keys: "y: conservarlo · n: deshacerlo ya"
+  kept: Conservado.
+  undone: Deshecho; la red está como estaba.
