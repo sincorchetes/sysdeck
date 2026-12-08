@@ -1,0 +1,73 @@
+_version: 1
+title: Containers
+help: " j/k: select · s: start · t: stop · R: restart · p: pause · l/Enter: logs · o: shell · x: remove · E: engine · r: refresh · #: NixOS"
+keys_containers: Containers (Podman / Docker)
+key_select: Choose a container or image
+key_ends: First or last
+key_start: Start stopped container
+key_stop: Stop running container
+key_restart: Restart container
+key_pause: Pause or unpause running container
+key_logs: View bounded sanitized container logs
+key_shell: Write 'exec -it <id> /bin/sh' in Terminal without running it
+key_remove: Remove stopped container or unused image (requires 12-hex ID)
+key_engine: Switch between detected Podman and Docker sockets
+key_refresh: Refresh containers and images
+key_nixos: Show NixOS configuration (virtualisation.podman / docker)
+key_wheel: Wheel to move the cursor
+keys_line: "j/k: choose · s: start · t: stop · R: restart · p: pause · l: logs · o: shell · x: remove · r: refresh"
+loading: Reading container socket...
+containers_header: Containers
+images_header: Images
+rootless_tag: "rootless"
+rootful_tag: "ROOTFUL (root-equivalent)"
+selinux_no_z: "no :Z/:z"
+selinux_bind_hint: "%{count} bind mount(s) without :Z (private) or :z (shared) may fail with EACCES under SELinux"
+state_running: running
+state_paused: paused
+state_exited: stopped
+state_created: created
+in_use_tag: in use
+unused_tag: unused
+no_containers: "   (no containers)"
+no_images: "   (no local images)"
+f_name: Name
+f_id: ID
+f_image: Image
+f_state: Status
+f_command: Command
+f_ports: Ports
+f_mounts: Mounts
+f_tag: Repository
+f_size: Size
+f_used_by: Containers
+busy: Too many requests at once; wait a moment.
+done: Done
+acting: "Talking to container engine..."
+fetching_logs: "Reading container logs..."
+command_ready: "Command written to Terminal (review and press Enter there)."
+single_engine: "Only one accessible container socket was found."
+switched_engine: "Switched to %{engine}."
+no_socket: "No accessible Podman or Docker Unix socket found ($XDG_RUNTIME_DIR/podman/podman.sock, /run/podman/podman.sock, /run/docker.sock)."
+failed: "Container engine said: %{error}"
+deny_invalid_id: "Refused: malformed container or image hex identifier."
+deny_already_running: "%{name} is already running."
+deny_not_running: "%{name} is not running."
+deny_stop_first: "Refused: stop %{name} first (t) before removing it."
+deny_image_in_use: "Refused: image %{name} is still used by a container."
+deny_select_container: "Move the cursor to a container for this action."
+ask_start: "Start container %{name}? (y: yes, other: no)"
+ask_stop: "Stop container %{name}? (y: yes, other: no)"
+ask_restart: "Restart container %{name}? (y: yes, other: no)"
+ask_pause: "Pause container %{name}? (y: yes, other: no)"
+ask_unpause: "Unpause container %{name}? (y: yes, other: no)"
+ask_shell: "Write '%{cmd}' in a new Terminal tab without running it? (y: yes, other: no)"
+ask_shell_rootful: "WARNING: rootful daemon. Write '%{cmd}' in Terminal without running it? (y: yes, other: no)"
+confirm_rm_title: "Remove %{name}"
+confirm_rm_container: "Type 12-char ID %{token} to permanently remove stopped container %{name}."
+confirm_rm_image: "Type 12-char ID %{token} to remove unused image %{name}."
+confirm_cancelled: "Cancelled; nothing was removed."
+confirm_not_typed: "ID prefix did not match (expected %{expected}); nothing was removed."
+target_changed: "Target %{token} changed state or disappeared; aborted."
+logs_title: "Logs — %{name} (%{count} lines · Esc/q: close · j/k: scroll)"
+logs_empty: "(container produced no log lines)"
