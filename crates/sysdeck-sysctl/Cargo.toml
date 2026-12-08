@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-sysctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+sysdeck-core.workspace = true
+sysdeck-panel.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

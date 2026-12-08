@@ -67,6 +67,11 @@ pub const UFW_NAME: &str = "org.sysdeck.Ufw1";
 pub const UFW_PATH: &str = "/org/sysdeck/Ufw1";
 pub const UFW_USER: &str = "sysdeck-ufw";
 
+/// The service that writes the sysctl.d file of sysdeck, which systemd then applies.
+pub const SYSCTL_NAME: &str = "org.sysdeck.Sysctl1";
+pub const SYSCTL_PATH: &str = "/org/sysdeck/Sysctl1";
+pub const SYSCTL_USER: &str = "sysdeck-sysctl";
+
 /// The system user `sysdeckd` runs as. The NixOS module creates it and the polkit
 /// actions name it as their owner; tests keep the three in step.
 pub const DAEMON_USER: &str = "sysdeckd";
@@ -91,6 +96,7 @@ pub const ACTION_REPOSITORIES: &str = "org.sysdeck.repositories.manage";
 pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
 pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
 pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
+pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuleDto {

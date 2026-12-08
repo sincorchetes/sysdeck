@@ -29,6 +29,8 @@ pre_remove() {
 }
 
 post_remove() {
+    # What sysdeck set in the kernel does not outlive it.
+    rm -f /etc/sysctl.d/90-sysdeck.conf
     [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
     [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
     if [ -d /run/systemd/system ]; then

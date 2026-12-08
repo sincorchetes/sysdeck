@@ -1,0 +1,38 @@
+[Unit]
+Description=sysdeck service that writes kernel settings
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Sysctl1
+ExecStart=@LIBEXECDIR@/sysdeck-sysctld
+Restart=on-failure
+User=sysdeck-sysctl
+
+# No capability, no network. Only the one file it writes is opened by the sandbox;
+# systemd-sysctl is what applies it.
+CapabilityBoundingSet=
+ReadWritePaths=/etc/sysctl.d/90-sysdeck.conf
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

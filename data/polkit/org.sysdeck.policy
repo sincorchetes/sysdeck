@@ -185,4 +185,17 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-ufw</annotate>
   </action>
+
+  <!-- Writing the kernel settings systemd-sysctl applies, from a closed list. Applying another
+       profile undoes it, so the authorization is kept for a while. -->
+  <action id="org.sysdeck.sysctl.apply">
+    <description>Change kernel settings</description>
+    <message>Authentication is required to change kernel settings</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-sysctl</annotate>
+  </action>
 </policyconfig>
