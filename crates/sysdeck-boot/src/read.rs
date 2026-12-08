@@ -31,6 +31,10 @@ pub struct Firmware {
     pub booted: Option<String>,
     pub default: Option<String>,
     pub parameters: Vec<String>,
+    /// How GRUB's configuration is made again here, if it can be told.
+    pub grub_command: Option<&'static str>,
+    /// Whether the kernel parameters of new entries are kept in `/etc/kernel/cmdline`.
+    pub cmdline_file: bool,
 }
 
 fn bytes(path: &Path, max: u64) -> Option<Vec<u8>> {
@@ -98,6 +102,19 @@ fn parameters(root: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Debian has a script for it; the others name the command after their folder.
+fn grub_command(root: &Path) -> Option<&'static str> {
+    if root.join("usr/sbin/update-grub").is_file() {
+        Some("sudo update-grub")
+    } else if root.join("boot/grub2").is_dir() {
+        Some("sudo grub2-mkconfig -o /boot/grub2/grub.cfg")
+    } else if root.join("boot/grub").is_dir() {
+        Some("sudo grub-mkconfig -o /boot/grub/grub.cfg")
+    } else {
+        None
+    }
+}
+
 pub fn firmware(root: &Path) -> Firmware {
     Firmware {
         uefi: root.join("sys/firmware/efi").is_dir(),
@@ -106,6 +123,8 @@ pub fn firmware(root: &Path) -> Firmware {
         booted: text(root, "LoaderEntrySelected"),
         default: text(root, "LoaderEntryDefault"),
         parameters: parameters(root),
+        grub_command: grub_command(root),
+        cmdline_file: root.join("etc/kernel/cmdline").is_file(),
     }
 }
 
@@ -175,6 +194,8 @@ mod tests {
         let got = firmware(&root);
         assert!(!got.uefi);
         assert_eq!(got.loader.as_deref(), Some("GRUB"));
+        assert!(got.grub_command.unwrap().contains("grub2-mkconfig"));
+        assert!(!got.cmdline_file);
     }
 
     /// Run by hand to check what a real machine says: it only reads.

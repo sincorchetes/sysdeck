@@ -1,6 +1,6 @@
 _version: 1
 title: Arranque
-help: " j/k: mover · Intro: arrancar esta la próxima vez · f: entrar al firmware · c: deshacer · r: releer"
+help: " Intro: arrancar la próxima vez · f: firmware · c: deshacer · d: predeterminada · u: quitarla · t: espera · e: editar · r: releer"
 loading: Cargando…
 firmware: "Firmware: %{mode}"
 secure_boot: "Secure Boot: %{state}"
@@ -24,6 +24,7 @@ ask:
   entry: "¿Arrancar %{entry} solo la próxima vez? Ahora no se reinicia nada."
   setup: "¿Entrar en la configuración del firmware la próxima vez que arranque? Ahora no se reinicia nada."
   cancel: "¿Deshacer lo elegido para el próximo arranque?"
+  write: "¿Escribir esto en el Terminal? No se ejecuta nada hasta que pulses Intro allí: %{command}"
 confirm: "y: sí · cualquier otra tecla: cancelar"
 done: Hecho. Se aplicará cuando reinicies el equipo.
 not_offered: Este equipo no ofrece eso.
@@ -35,3 +36,16 @@ keys:
   setup: Entrar en el firmware la próxima vez
   cancel: Deshacer lo elegido para el próximo arranque
   reload: Releer
+  default: Escribir la orden que hace predeterminada la entrada
+  unset: Escribir la orden que olvida la predeterminada fijada a mano
+  timeout: Escribir la orden que fija cuánto espera el menú
+  edit: Escribir la orden que edita el cargador y los parámetros del kernel
+timeout_title: Espera del menú
+ask_timeout: Segundos que espera el menú de arranque, de 0 a 600
+refusal:
+  declarative: Este sistema guarda su cargador en la configuración de NixOS; pulsa # para ver las líneas.
+  not_systemd_boot: Esto solo se ofrece con systemd-boot. Con GRUB, pulsa e.
+  entry: El nombre de esa entrada no se puede escribir de forma segura en una orden.
+  timeout: Escribe un número de segundos de 0 a 600.
+  no_default: No se ha fijado ninguna predeterminada a mano.
+  no_way: sysdeck no puede saber cómo genera este sistema sus entradas de arranque, así que no escribe ninguna orden.

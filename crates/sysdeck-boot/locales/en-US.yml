@@ -1,6 +1,6 @@
 _version: 1
 title: Boot
-help: " j/k: move · Enter: boot this next time · f: firmware setup next time · c: take back · r: reload"
+help: " Enter: boot next time · f: firmware · c: take back · d: default · u: unset · t: timeout · e: edit · r: reload"
 loading: Loading…
 firmware: "Firmware: %{mode}"
 secure_boot: "Secure Boot: %{state}"
@@ -24,6 +24,7 @@ ask:
   entry: "Start %{entry} the next time only? Nothing is restarted now."
   setup: "Open the firmware setup the next time the machine starts? Nothing is restarted now."
   cancel: "Take back what was chosen for the next boot?"
+  write: "Write this in the Terminal? Nothing runs until you press Enter there: %{command}"
 confirm: "y: yes · any other key: cancel"
 done: Done. It applies when you restart the machine.
 not_offered: This machine does not offer that.
@@ -35,3 +36,16 @@ keys:
   setup: Open the firmware setup the next time
   cancel: Take back the choice for the next boot
   reload: Read again
+  default: Write the command that makes the entry the default
+  unset: Write the command that forgets the default set by hand
+  timeout: Write the command that sets how long the menu waits
+  edit: Write the command that edits the loader and kernel parameters
+timeout_title: Menu timeout
+ask_timeout: Seconds the boot menu waits, from 0 to 600
+refusal:
+  declarative: This system keeps its boot loader in the NixOS configuration; press # for the lines.
+  not_systemd_boot: This is only offered with systemd-boot. With GRUB, press e.
+  entry: The name of that entry cannot be written safely in a command.
+  timeout: Write a number of seconds from 0 to 600.
+  no_default: No default has been set by hand.
+  no_way: sysdeck cannot tell how this system builds its boot entries, so it writes no command.
