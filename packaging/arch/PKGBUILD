@@ -29,6 +29,7 @@ optdepends=(
     'upower: batteries in the Power panel'
     'power-profiles-daemon: power profiles'
     'modemmanager: mobile broadband'
+    'ufw: managing its rules in the Firewall panel'
 )
 # The C that some crates compile cannot be linked with makepkg's LTO.
 options=('!lto' '!debug')
@@ -42,7 +43,7 @@ build() {
     _top
     CARGO_TARGET_DIR="$srcdir/target" cargo build --release --locked \
         -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-        -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd
+        -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd
 }
 
 package() {

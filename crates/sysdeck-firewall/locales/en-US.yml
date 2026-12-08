@@ -1,6 +1,6 @@
 _version: 1
 title: Firewall
-help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · a: authenticate · z: firewalld zones · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · a: authenticate · z: firewalld zones · u: ufw rules · h: back · q: quit"
 unit:
   active: active
   reloading: reloading
@@ -61,3 +61,32 @@ zones:
   not_saved: "Applied now, but not saved: it will be lost on reload. %{reason}"
   failed: "firewalld refused: %{reason}"
   declarative: This system keeps its firewall in the NixOS configuration; change it there.
+ufw:
+  title: ufw rules
+  help: " j/k: move · n: new rule · x: delete · R: reload the firewall · r: read again · Esc: back"
+  loading: Loading…
+  empty: There are no rules.
+  add_title: New rule
+  action: Action
+  direction: Direction
+  port: Port
+  port_hint: a port or a range (6000:6010)
+  protocol: Protocol
+  from: From
+  anywhere: anywhere
+  bad_choice: Choose one of the options.
+  bad_port: Write a port from 1 to 65535, or a range.
+  bad_protocol: A range of ports needs tcp or udp.
+  bad_from: Write an address or a network (10.0.0.0/8), or leave it empty.
+  ask_add: "Add this rule? %{command}"
+  ask_add_ssh: "This can cut off remote (SSH) access to this machine. Add it anyway? %{command}"
+  ask_delete: "Delete the rule \"%{rule}\"?"
+  ask_delete_ssh: "This can cut off remote (SSH) access to this machine. Delete \"%{rule}\" anyway?"
+  ask_reload: "Restart ufw.service? The firewall is down for an instant while it starts again."
+  confirm: "y: yes · any other key: cancel"
+  applying: Applying…
+  done: Done.
+  reloaded: The firewall is restarting.
+  denied: Not authorized.
+  unavailable: The sysdeck-ufwd service is not installed.
+  failed: "ufw could not do it: %{reason}"

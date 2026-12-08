@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -31,7 +31,8 @@ SERVICES = \
 	sysdeck-fand:org.sysdeck.Fans1:sysdeck-fan \
 	sysdeck-gpud:org.sysdeck.Gpu1:sysdeck-gpu \
 	sysdeck-repod:org.sysdeck.Repositories1:sysdeck-repo \
-	sysdeck-groupd:org.sysdeck.Groups1:sysdeck-group
+	sysdeck-groupd:org.sysdeck.Groups1:sysdeck-group \
+	sysdeck-ufwd:org.sysdeck.Ufw1:sysdeck-ufw
 
 PERMISSIONS = power saving charge fan gpu
 
@@ -53,6 +54,10 @@ install:
 	for p in $(PERMISSIONS); do \
 		install -Dm0755 libexec/sysdeck-$$p-permissions $(DESTDIR)$(LIBEXECDIR)/sysdeck-$$p-permissions; \
 	done
+	# The program that runs ufw, started by its socket.
+	install -Dm0755 $(TARGET)/sysdeck-ufw-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-ufw-run
+	install -Dm0644 systemd/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket
+	$(SUBST) systemd/sysdeck-ufw-run@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
@@ -73,6 +78,7 @@ uninstall:
 		for f in /etc/yum.repos.d/*.repo /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do if [ -f $$f ]; then chgrp root $$f && chmod 0644 $$f; fi; done; \
 		if [ -f /etc/group ]; then chgrp root /etc/group && chmod 0644 /etc/group; fi; \
 		if [ -f /etc/gshadow ]; then if getent group shadow >/dev/null 2>&1; then chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow; else chgrp root /etc/gshadow && chmod 0000 /etc/gshadow; fi; fi; fi
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy

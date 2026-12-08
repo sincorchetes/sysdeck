@@ -161,4 +161,28 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-group</annotate>
   </action>
+
+  <!-- Reading the rules of ufw and changing them. A rule added can be deleted, so the
+       authorization is kept for a while. The owner is the service that asks. -->
+  <action id="org.sysdeck.ufw.read">
+    <description>Read the rules of ufw</description>
+    <message>Authentication is required to read the firewall rules</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-ufw</annotate>
+  </action>
+
+  <action id="org.sysdeck.ufw.manage">
+    <description>Add or delete a rule of ufw</description>
+    <message>Authentication is required to change the firewall rules</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-ufw</annotate>
+  </action>
 </policyconfig>
