@@ -1,0 +1,123 @@
+//! The GPU side of the window.
+
+use std::sync::Arc;
+
+use winit::{event_loop::ActiveEventLoop, window::Window};
+
+use crate::{
+    grid::Cell,
+    render::{CellSize, Renderer},
+};
+
+const FONT_SIZE: f32 = 15.0;
+
+pub struct Surface {
+    instance: wgpu::Instance,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    renderer: Renderer,
+    // Last, so it is dropped after the surface that points to it.
+    pub window: Arc<Window>,
+}
+
+fn reason(error: impl std::fmt::Display) -> String {
+    format!("the GPU could not be used: {error}")
+}
+
+impl Surface {
+    pub fn new(window: Arc<Window>, event_loop: &ActiveEventLoop) -> Result<Self, String> {
+        let descriptor = wgpu::InstanceDescriptor::new_with_display_handle(Box::new(
+            event_loop.owned_display_handle(),
+        ));
+        let instance = wgpu::Instance::new(descriptor);
+        let surface = instance.create_surface(window.clone()).map_err(reason)?;
+        let options = wgpu::RequestAdapterOptions {
+            compatible_surface: Some(&surface),
+            // A terminal does not need the discrete card.
+            power_preference: wgpu::PowerPreference::LowPower,
+            ..Default::default()
+        };
+        let adapter = pollster::block_on(instance.request_adapter(&options)).map_err(reason)?;
+        let device_descriptor = wgpu::DeviceDescriptor::default();
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&device_descriptor)).map_err(reason)?;
+        let size = window.inner_size();
+        let formats = surface.get_capabilities(&adapter).formats;
+        let format = formats
+            .iter()
+            .copied()
+            .find(wgpu::TextureFormat::is_srgb)
+            .or_else(|| formats.first().copied())
+            .ok_or_else(|| reason("it offers no format"))?;
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: size.width.max(1),
+            height: size.height.max(1),
+            present_mode: wgpu::PresentMode::Fifo,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+        };
+        surface.configure(&device, &config);
+        let font_size = (FONT_SIZE * window.scale_factor() as f32).round();
+        let renderer = Renderer::new(&device, &queue, format, font_size);
+        Ok(Self {
+            instance,
+            device,
+            queue,
+            surface,
+            config,
+            renderer,
+            window,
+        })
+    }
+
+    pub fn pixels(&self) -> (u32, u32) {
+        (self.config.width, self.config.height)
+    }
+
+    pub fn cell(&self) -> CellSize {
+        self.renderer.cell
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.config.width = width.max(1);
+        self.config.height = height.max(1);
+        self.surface.configure(&self.device, &self.config);
+    }
+
+    pub fn draw(&mut self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Result<(), String> {
+        use wgpu::CurrentSurfaceTexture as Current;
+        let frame = match self.surface.get_current_texture() {
+            Current::Success(frame) => frame,
+            Current::Timeout | Current::Occluded => return Ok(()),
+            Current::Outdated | Current::Suboptimal(_) => {
+                self.surface.configure(&self.device, &self.config);
+                self.window.request_redraw();
+                return Ok(());
+            }
+            Current::Lost => {
+                self.surface = self
+                    .instance
+                    .create_surface(self.window.clone())
+                    .map_err(reason)?;
+                self.surface.configure(&self.device, &self.config);
+                self.window.request_redraw();
+                return Ok(());
+            }
+            Current::Validation => return Err(reason("a validation error")),
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let size = self.pixels();
+        self.renderer
+            .draw(&self.device, &self.queue, &view, size, cells, cursor)?;
+        self.queue.present(frame);
+        Ok(())
+    }
+}

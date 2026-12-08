@@ -29,6 +29,17 @@
   env.LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
   env.BINDGEN_EXTRA_CLANG_ARGS = "-isystem ${pkgs.linuxHeaders}/include -isystem ${pkgs.glibc.dev}/include";
 
+  # sysdeck-window loads these when it runs; nothing links against them.
+  env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [
+    vulkan-loader
+    libGL
+    wayland
+    libxkbcommon
+    libx11
+    libxcursor
+    libxi
+  ]);
+
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
   scripts.t-int.exec = "cargo nextest run --workspace --tests \"$@\"";
