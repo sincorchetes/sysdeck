@@ -1,0 +1,37 @@
+_version: 1
+title: Boot
+help: " j/k: move · Enter: boot this next time · f: firmware setup next time · c: take back · r: reload"
+loading: Loading…
+firmware: "Firmware: %{mode}"
+secure_boot: "Secure Boot: %{state}"
+secure:
+  enabled: on
+  disabled: off
+  setup: "setup mode (it takes new keys)"
+  unknown: unknown
+loader: "Boot loader: %{name}"
+unknown: unknown
+default_entry: "Default entry: %{entry}"
+gone: "(no longer among the entries)"
+next_boot: "Next boot: %{what}"
+next:
+  setup: firmware setup
+  usual: as usual
+parameters: "Kernel parameters now: %{words}"
+no_entries: This boot loader does not tell systemd its entries, so none can be chosen from here.
+booted: "(running)"
+ask:
+  entry: "Start %{entry} the next time only? Nothing is restarted now."
+  setup: "Open the firmware setup the next time the machine starts? Nothing is restarted now."
+  cancel: "Take back what was chosen for the next boot?"
+confirm: "y: yes · any other key: cancel"
+done: Done. It applies when you restart the machine.
+not_offered: This machine does not offer that.
+failed: "It could not be done: %{reason}"
+nixos_note: The choice for the next boot is used once and is not part of the configuration.
+keys:
+  select: Choose an entry
+  entry: Start the entry the next time only
+  setup: Open the firmware setup the next time
+  cancel: Take back the choice for the next boot
+  reload: Read again

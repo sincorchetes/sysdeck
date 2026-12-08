@@ -1,0 +1,37 @@
+_version: 1
+title: Arranque
+help: " j/k: mover · Intro: arrancar esta la próxima vez · f: entrar al firmware · c: deshacer · r: releer"
+loading: Cargando…
+firmware: "Firmware: %{mode}"
+secure_boot: "Secure Boot: %{state}"
+secure:
+  enabled: activado
+  disabled: desactivado
+  setup: "modo de configuración (acepta claves nuevas)"
+  unknown: desconocido
+loader: "Gestor de arranque: %{name}"
+unknown: desconocido
+default_entry: "Entrada predeterminada: %{entry}"
+gone: "(ya no está entre las entradas)"
+next_boot: "Próximo arranque: %{what}"
+next:
+  setup: configuración del firmware
+  usual: como siempre
+parameters: "Parámetros del kernel ahora: %{words}"
+no_entries: Este gestor de arranque no le dice a systemd sus entradas, así que no se pueden elegir desde aquí.
+booted: "(en uso)"
+ask:
+  entry: "¿Arrancar %{entry} solo la próxima vez? Ahora no se reinicia nada."
+  setup: "¿Entrar en la configuración del firmware la próxima vez que arranque? Ahora no se reinicia nada."
+  cancel: "¿Deshacer lo elegido para el próximo arranque?"
+confirm: "y: sí · cualquier otra tecla: cancelar"
+done: Hecho. Se aplicará cuando reinicies el equipo.
+not_offered: Este equipo no ofrece eso.
+failed: "No se pudo hacer: %{reason}"
+nixos_note: Lo elegido para el próximo arranque se usa una vez y no forma parte de la configuración.
+keys:
+  select: Elegir una entrada
+  entry: Arrancar la entrada solo la próxima vez
+  setup: Entrar en el firmware la próxima vez
+  cancel: Deshacer lo elegido para el próximo arranque
+  reload: Releer

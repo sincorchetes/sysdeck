@@ -2667,6 +2667,7 @@ dependencies = [
  "sysdeck-audio",
  "sysdeck-auth",
  "sysdeck-bluetooth",
+ "sysdeck-boot",
  "sysdeck-containers",
  "sysdeck-core",
  "sysdeck-disks",
@@ -2767,6 +2768,19 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-boot"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
