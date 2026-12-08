@@ -12,6 +12,7 @@ use crate::{
     bus::{self, Action, Failure, Reading},
     draw,
     model::Link,
+    netplan::{self, NetplanView},
 };
 
 #[derive(Default)]
@@ -20,6 +21,8 @@ pub struct NetworkdPanel {
     pub(crate) cursor: usize,
     /// An action waiting for a yes.
     pub(crate) asking: Option<Action>,
+    /// netplan's interfaces, while they are being managed.
+    pub(crate) netplan: Option<NetplanView>,
     pub(crate) busy: bool,
     pub(crate) note: Option<String>,
 }
@@ -34,6 +37,20 @@ impl NetworkdPanel {
 
     pub(crate) fn selected(&self) -> Option<&Link> {
         self.rows().get(self.cursor)
+    }
+
+    fn netplan_key(&mut self, code: KeyCode) -> Vec<Job> {
+        let Some(view) = &mut self.netplan else {
+            return vec![];
+        };
+        match view.handle_key(code) {
+            netplan::Step::Stay => vec![],
+            netplan::Step::Ask(request) => vec![netplan::job::job(request)],
+            netplan::Step::Close => {
+                self.netplan = None;
+                self.start(None)
+            }
+        }
     }
 
     fn start(&mut self, action: Option<Action>) -> Vec<Job> {
@@ -56,6 +73,9 @@ impl PanelView for NetworkdPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
+        if self.netplan.is_some() {
+            return t!("netplan.help");
+        }
         t!("help")
     }
 
@@ -66,6 +86,7 @@ impl PanelView for NetworkdPanel {
             ("n", "keys.renew"),
             ("R", "keys.reload"),
             ("r", "keys.read"),
+            ("p", "keys.netplan"),
         ];
         let list = keys
             .iter()
@@ -79,12 +100,15 @@ impl PanelView for NetworkdPanel {
     }
 
     fn captures_text(&self) -> bool {
-        self.asking.is_some()
+        self.asking.is_some() || self.netplan.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
             return vec![];
+        }
+        if self.netplan.is_some() {
+            return self.netplan_key(code);
         }
         if let Some(action) = self.asking.take() {
             if code == KeyCode::Char('y') {
@@ -101,6 +125,10 @@ impl PanelView for NetworkdPanel {
             }
             KeyCode::Char('k') | KeyCode::Up => self.cursor = self.cursor.saturating_sub(1),
             KeyCode::Char('r') if !self.busy => return self.start(None),
+            KeyCode::Char('p') => {
+                self.netplan = Some(NetplanView::default());
+                return vec![netplan::job::job(netplan::Request::Read)];
+            }
             KeyCode::Char('c') if !self.busy => self.asking = index.map(Action::Reconfigure),
             KeyCode::Char('n') if !self.busy => self.asking = index.map(Action::Renew),
             KeyCode::Char('R') if !self.busy && index.is_some() => {
@@ -112,6 +140,15 @@ impl PanelView for NetworkdPanel {
     }
 
     fn apply(&mut self, message: sysdeck_panel::Message) {
+        let message = match message.downcast::<netplan::Answer>() {
+            Ok(answer) => {
+                if let Some(view) = &mut self.netplan {
+                    view.apply(*answer);
+                }
+                return;
+            }
+            Err(other) => other,
+        };
         let Ok(reading) = message.downcast::<Reading>() else {
             return;
         };
@@ -125,7 +162,10 @@ impl PanelView for NetworkdPanel {
     }
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
-        draw::draw(self, frame, area);
+        match &self.netplan {
+            Some(view) => view.draw(frame, area),
+            None => draw::draw(self, frame, area),
+        }
     }
 }
 
