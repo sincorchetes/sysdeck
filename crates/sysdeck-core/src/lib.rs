@@ -26,6 +26,7 @@ pub mod rates;
 pub mod repository;
 pub mod secrets;
 pub mod security;
+pub mod sysctl;
 pub mod system_settings;
 pub mod systemd_time;
 pub mod ufw;
