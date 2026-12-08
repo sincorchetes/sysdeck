@@ -8,6 +8,7 @@ pub mod daemon;
 pub mod dbus;
 pub mod eap;
 pub mod fan;
+pub mod favorite_app;
 pub mod firewall;
 pub mod gpu_power;
 pub mod group_file;
