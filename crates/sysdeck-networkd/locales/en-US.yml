@@ -1,0 +1,25 @@
+_version: 1
+title: Networkd
+help: " j/k: move · c: reconfigure · n: renew DHCP · R: reload files · r: read again"
+loading: Loading…
+not_running: systemd-networkd is not running here. The network panels of NetworkManager are the ones to use.
+none: networkd lists no interface.
+addresses: "Addresses: %{list}"
+gateways: "Gateway: %{list}"
+dns: "DNS: %{list}"
+file: "Configured by: %{path}"
+no_file: no file (networkd leaves it alone)
+netplan: This file is written by netplan, so changes are made in its YAML under /etc/netplan.
+ask:
+  reconfigure: "Apply the files again to %{name}? The connection may drop for a moment."
+  renew: "Ask for the DHCP lease of %{name} again?"
+  reload: "Have networkd read its files again? Interfaces whose settings changed are reconfigured."
+confirm: "y: yes · any other key: cancel"
+done: Done.
+failed: "It could not be done: %{reason}"
+keys:
+  select: Choose an interface
+  reconfigure: Apply the files again to the interface
+  renew: Renew the DHCP lease
+  reload: Reload networkd's files
+  read: Read again
