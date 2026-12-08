@@ -36,6 +36,7 @@ pub fn letter(id: &str) -> &'static str {
         "containers" => "N",
         "apps" => "L",
         "sysctl" => "Y",
+        "boot" => "G",
         _ => "?",
     }
 }

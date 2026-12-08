@@ -1,0 +1,17 @@
+[package]
+name = "sysdeck-boot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+sysdeck-panel.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
