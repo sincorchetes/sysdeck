@@ -1,6 +1,6 @@
 _version: 1
 title: Firewall
-help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · a: authenticate · h: back · q: quit"
+help: " j/k PgUp/PgDn: scroll · Tab/1-9: tabs · r: refresh · a: authenticate · z: firewalld zones · h: back · q: quit"
 unit:
   active: active
   reloading: reloading
@@ -36,3 +36,28 @@ verdict:
   queue: queue
   continue: continue
   jump: "jump %{target}"
+zones:
+  title: firewalld zones
+  zone: "Zone %{zone}"
+  default: default
+  help: " j/k: move · Enter: open · s/p: add service/port · x: remove · D: default zone · r: reload · Esc: back"
+  loading: Loading…
+  empty: Nothing is let in by name or port.
+  add_title: "Add to %{zone}"
+  ask_service: Name of the service (for example http)
+  ask_port: Port or range and protocol (for example 8080/tcp)
+  unknown_service: firewalld knows no service by that name.
+  bad_port: Write a port from 1 to 65535, or a range, and tcp, udp, sctp or dccp.
+  ask_add: "Let %{entry} into the zone %{zone}, now and after a reboot?"
+  ask_remove: "Stop letting %{entry} into the zone %{zone}, now and after a reboot?"
+  ask_default: "Make %{zone} the default zone?"
+  warn_ssh: This can cut off remote (SSH) access to this machine.
+  warn_default: Interfaces with no zone of their own will follow its rules.
+  confirm: "y: yes · any other key: cancel"
+  applying: Applying…
+  done: Done.
+  denied: Not authorized.
+  unavailable: firewalld is not running.
+  not_saved: "Applied now, but not saved: it will be lost on reload. %{reason}"
+  failed: "firewalld refused: %{reason}"
+  declarative: This system keeps its firewall in the NixOS configuration; change it there.

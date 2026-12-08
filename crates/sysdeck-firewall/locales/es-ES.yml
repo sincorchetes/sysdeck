@@ -1,6 +1,6 @@
 _version: 1
 title: Cortafuegos
-help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · a: autenticar · h: volver · q: salir"
+help: " j/k RePág/AvPág: desplazar · Tab/1-9: pestañas · r: recargar · a: autenticar · z: zonas de firewalld · h: volver · q: salir"
 unit:
   active: activo
   reloading: recargando
@@ -36,3 +36,28 @@ verdict:
   queue: encolar
   continue: continuar
   jump: "saltar a %{target}"
+zones:
+  title: Zonas de firewalld
+  zone: "Zona %{zone}"
+  default: predeterminada
+  help: " j/k: mover · Intro: abrir · s/p: añadir servicio/puerto · x: quitar · D: zona predeterminada · r: releer · Esc: volver"
+  loading: Cargando…
+  empty: No deja pasar nada por nombre ni por puerto.
+  add_title: "Añadir a %{zone}"
+  ask_service: Nombre del servicio (por ejemplo http)
+  ask_port: Puerto o rango y protocolo (por ejemplo 8080/tcp)
+  unknown_service: firewalld no conoce ningún servicio con ese nombre.
+  bad_port: Escribe un puerto de 1 a 65535, o un rango, y tcp, udp, sctp o dccp.
+  ask_add: "¿Dejar pasar %{entry} en la zona %{zone}, ahora y tras reiniciar?"
+  ask_remove: "¿Dejar de permitir %{entry} en la zona %{zone}, ahora y tras reiniciar?"
+  ask_default: "¿Hacer que %{zone} sea la zona predeterminada?"
+  warn_ssh: Esto puede cortar el acceso remoto (SSH) a este equipo.
+  warn_default: Las interfaces sin zona propia seguirán sus reglas.
+  confirm: "y: sí · cualquier otra tecla: cancelar"
+  applying: Aplicando…
+  done: Hecho.
+  denied: No autorizado.
+  unavailable: firewalld no está en marcha.
+  not_saved: "Aplicado ahora, pero sin guardar: se perderá al recargar. %{reason}"
+  failed: "firewalld lo rechazó: %{reason}"
+  declarative: Este sistema guarda su cortafuegos en la configuración de NixOS; cámbialo allí.

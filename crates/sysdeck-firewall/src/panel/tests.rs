@@ -49,3 +49,23 @@ fn the_catalogs_have_the_same_keys() {
 
 mod loading;
 mod tabs;
+
+#[test]
+fn z_opens_the_zones_only_while_firewalld_is_the_firewall() {
+    use sysdeck_core::{
+        dbus::UnitState,
+        firewall::{Backend, FirewallStatus},
+    };
+
+    for (backend, opens) in [(Backend::Firewalld, true), (Backend::Nftables, false)] {
+        let mut panel = FirewallPanel::new();
+        let services = vec![(backend, UnitState::Active)];
+        panel.apply(Box::new(Message::Status(Ok(FirewallStatus { services }))));
+        let jobs = panel.handle_key(KeyCode::Char('z'), Focus::Work);
+        assert_eq!((jobs.len() == 1, panel.captures_text()), (opens, opens));
+        if opens {
+            panel.handle_key(KeyCode::Esc, Focus::Work);
+            assert!(!panel.captures_text());
+        }
+    }
+}

@@ -84,7 +84,7 @@ async fn next_status(rx: &mut mpsc::Receiver<Update>) -> FirewallStatus {
     match next_message(rx).await {
         Message::Status(Ok(status)) => status,
         Message::Status(Err(e)) => panic!("unexpected error: {e}"),
-        Message::Rules(_) => panic!("the status task must not send rules"),
+        _ => panic!("the status task must only send the status"),
     }
 }
 

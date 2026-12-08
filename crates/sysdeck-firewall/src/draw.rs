@@ -12,6 +12,9 @@ use sysdeck_panel::palette;
 use crate::{Load, panel::FirewallPanel, rules_text, rules_view::Tab, status_text};
 
 pub fn draw(panel: &mut FirewallPanel, frame: &mut Frame, area: Rect) {
+    if let Some(zones) = &panel.zones {
+        return zones.draw(frame, area);
+    }
     let [bar, content] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
     frame.render_widget(tab_bar(panel), bar);
     let lines = lines(panel);
