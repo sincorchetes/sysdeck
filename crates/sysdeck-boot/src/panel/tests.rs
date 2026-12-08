@@ -94,3 +94,47 @@ fn a_default_that_is_gone_is_said_to_be() {
     panel.data.as_mut().unwrap().firmware.default = Some("a.conf".into());
     assert!(!screen(&mut panel).contains("no longer among"));
 }
+
+#[test]
+fn a_command_is_written_only_after_a_yes_and_never_run() {
+    let mut panel = loaded(true, false);
+    press(&mut panel, KeyCode::Char('d'));
+    assert!(screen(&mut panel).contains("sudo bootctl set-default a.conf"));
+    assert_eq!(panel.take_command(), None);
+    assert_eq!(press(&mut panel, KeyCode::Char('y')), 0);
+    assert_eq!(
+        panel.take_command().as_deref(),
+        Some("sudo bootctl set-default a.conf")
+    );
+    assert_eq!(panel.take_command(), None);
+    press(&mut panel, KeyCode::Char('d'));
+    press(&mut panel, KeyCode::Char('n'));
+    assert_eq!(panel.take_command(), None);
+}
+
+#[test]
+fn the_timeout_is_typed_and_checked() {
+    let mut panel = loaded(true, false);
+    for key in ['t', '9', '9', '9'] {
+        press(&mut panel, KeyCode::Char(key));
+    }
+    press(&mut panel, KeyCode::Enter);
+    assert!(panel.handoff.is_none() && panel.note.is_some());
+    press(&mut panel, KeyCode::Char('t'));
+    press(&mut panel, KeyCode::Char('3'));
+    press(&mut panel, KeyCode::Enter);
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        panel.take_command().as_deref(),
+        Some("sudo bootctl set-timeout 3")
+    );
+}
+
+#[test]
+fn a_declarative_system_is_told_so_and_shown_its_lines() {
+    let mut panel = loaded(true, false);
+    panel.declarative = true;
+    press(&mut panel, KeyCode::Char('d'));
+    assert!(panel.handoff.is_none() && panel.note.is_some());
+    assert!(panel.nixos().unwrap().contains("systemd-boot.enable"));
+}

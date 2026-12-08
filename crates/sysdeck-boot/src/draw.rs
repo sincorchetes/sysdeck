@@ -13,7 +13,7 @@ use sysdeck_panel::{Backdrop, palette};
 use crate::{
     bus::{Choice, Next},
     job::Snapshot,
-    panel::BootPanel,
+    panel::{BootPanel, Handoff},
     read::{Firmware, SecureBoot},
 };
 
@@ -34,7 +34,14 @@ pub fn draw(panel: &BootPanel, frame: &mut Frame, area: Rect) {
     let note = Paragraph::new(panel.note.clone().unwrap_or_default()).wrap(Wrap { trim: true });
     frame.render_widget(note.style(Style::new().fg(palette::muted())), foot);
     if let Some(choice) = &panel.asking {
-        draw_question(frame, area, choice);
+        draw_question(frame, area, &question(choice));
+    }
+    match &panel.handoff {
+        Some(Handoff::Timeout(form)) => form.draw(frame, area),
+        Some(Handoff::Write(command)) => {
+            draw_question(frame, area, &t!("ask.write", command = command));
+        }
+        None => {}
     }
 }
 
@@ -117,12 +124,16 @@ fn draw_entries(panel: &BootPanel, data: &Snapshot, frame: &mut Frame, area: Rec
     frame.render_widget(Paragraph::new(visible), area);
 }
 
-fn draw_question(frame: &mut Frame, area: Rect, choice: &Choice) {
-    let question = match choice {
+fn question(choice: &Choice) -> String {
+    match choice {
         Choice::Entry(entry) => t!("ask.entry", entry = entry),
         Choice::FirmwareSetup => t!("ask.setup"),
         Choice::Nothing => t!("ask.cancel"),
-    };
+    }
+    .into_owned()
+}
+
+fn draw_question(frame: &mut Frame, area: Rect, question: &str) {
     let (width, height) = (area.width.min(60), area.height.min(9));
     let boxed = Rect {
         x: area.x + (area.width - width) / 2,
@@ -131,7 +142,7 @@ fn draw_question(frame: &mut Frame, area: Rect, choice: &Choice) {
         height,
     };
     frame.render_widget(Backdrop, boxed);
-    let text = vec![Line::from(question), Line::from(t!("confirm"))];
+    let text = vec![Line::from(question.to_owned()), Line::from(t!("confirm"))];
     let paragraph = Paragraph::new(text)
         .wrap(Wrap { trim: true })
         .block(Block::bordered().border_style(Style::new().fg(palette::accent())));

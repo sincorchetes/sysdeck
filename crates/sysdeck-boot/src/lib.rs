@@ -7,8 +7,10 @@
 use sysdeck_panel::PanelView;
 
 mod bus;
+mod commands;
 mod draw;
 mod job;
+mod nixos;
 mod panel;
 mod read;
 
@@ -18,7 +20,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "boot";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(panel::BootPanel::default())
+    Box::new(panel::BootPanel::new())
 }
 
 #[cfg(test)]
