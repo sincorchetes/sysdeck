@@ -5,13 +5,17 @@ use std::borrow::Cow;
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::{firewall::FirewallStatus, netfilter::Rule};
+use sysdeck_core::{
+    firewall::{Backend, FirewallStatus},
+    netfilter::Rule,
+};
 use sysdeck_panel::{Focus, Job, PanelView, Scroll};
 
 use crate::{
     ID, Load, RulesFailure, draw,
     rules_view::{self, Tab},
     tasks,
+    zones::{self, ZonesView},
 };
 
 /// What the background jobs tell the panel.
@@ -19,6 +23,7 @@ use crate::{
 pub enum Message {
     Status(Result<FirewallStatus, String>),
     Rules(Result<Vec<Rule>, RulesFailure>),
+    Zones(zones::Answer),
 }
 
 pub struct FirewallPanel {
@@ -28,6 +33,8 @@ pub struct FirewallPanel {
     /// the rules (see [`FirewallPanel::active_tab`]).
     tab: Tab,
     pub(crate) scroll: Scroll,
+    /// firewalld's zones, while they are being managed.
+    pub(crate) zones: Option<ZonesView>,
 }
 
 impl Default for FirewallPanel {
@@ -44,6 +51,7 @@ impl FirewallPanel {
             rules: Load::Idle,
             tab: Tab::Status,
             scroll: Scroll::default(),
+            zones: None,
         }
     }
 
@@ -96,6 +104,32 @@ impl FirewallPanel {
         self.rules = Load::Loading;
         vec![tasks::rules_job(interactive)]
     }
+
+    /// Zones are firewalld's: they open only while it is the firewall in use.
+    fn open_zones(&mut self) -> Vec<Job> {
+        let firewalld = matches!(&self.status,
+            Load::Ready(s) if s.active_backend() == Some(Backend::Firewalld));
+        if !firewalld {
+            return vec![];
+        }
+        let declarative = std::path::Path::new("/etc/NIXOS").exists();
+        self.zones = Some(ZonesView::new(declarative));
+        vec![zones::job::job(zones::Request::Zones)]
+    }
+
+    fn zones_key(&mut self, code: KeyCode) -> Vec<Job> {
+        let Some(view) = &mut self.zones else {
+            return vec![];
+        };
+        match view.handle_key(code) {
+            zones::Step::Stay => vec![],
+            zones::Step::Ask(request) => vec![zones::job::job(request)],
+            zones::Step::Close => {
+                self.zones = None;
+                vec![]
+            }
+        }
+    }
 }
 
 impl PanelView for FirewallPanel {
@@ -112,7 +146,14 @@ impl PanelView for FirewallPanel {
     }
 
     fn help(&self) -> Cow<'static, str> {
+        if self.zones.is_some() {
+            return t!("zones.help");
+        }
         t!("help")
+    }
+
+    fn captures_text(&self) -> bool {
+        self.zones.is_some()
     }
 
     fn on_start(&mut self) -> Vec<Job> {
@@ -129,6 +170,9 @@ impl PanelView for FirewallPanel {
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
+        if focus == Focus::Work && self.zones.is_some() {
+            return self.zones_key(code);
+        }
         if code == KeyCode::Char('r') {
             return self.request_rules(false);
         }
@@ -137,6 +181,7 @@ impl PanelView for FirewallPanel {
         }
         match code {
             KeyCode::Char('a') => return self.request_rules(true),
+            KeyCode::Char('z') => return self.open_zones(),
             KeyCode::Tab => self.step_tab(1),
             KeyCode::BackTab => self.step_tab(-1),
             KeyCode::Char(digit @ '1'..='9') => self.jump_tab(usize::from(digit as u8 - b'1')),
@@ -156,6 +201,11 @@ impl PanelView for FirewallPanel {
             Message::Status(Err(e)) => self.status = Load::Failed(e),
             Message::Rules(Ok(rules)) => self.rules = Load::Ready(rules),
             Message::Rules(Err(failure)) => self.rules = Load::Failed(failure),
+            Message::Zones(answer) => {
+                if let Some(view) = &mut self.zones {
+                    view.apply(answer);
+                }
+            }
         }
     }
 

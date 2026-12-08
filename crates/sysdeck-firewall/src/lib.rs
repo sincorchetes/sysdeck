@@ -12,6 +12,7 @@ mod rules_text;
 pub mod rules_view;
 mod status_text;
 pub mod tasks;
+pub mod zones;
 
 pub use load::{Load, RulesFailure};
 pub use panel::{FirewallPanel, Message};
