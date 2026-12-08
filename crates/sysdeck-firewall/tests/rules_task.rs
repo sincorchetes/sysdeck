@@ -71,7 +71,7 @@ async fn load_rules(bus: &PrivateBus, interactive: bool) -> Result<Vec<Rule>, Ru
         .expect("a firewall message")
     {
         Message::Rules(result) => result,
-        Message::Status(_) => panic!("the rules task must not send the status"),
+        _ => panic!("the rules task must only send the rules"),
     }
 }
 
