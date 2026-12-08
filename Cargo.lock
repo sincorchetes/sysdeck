@@ -3209,6 +3209,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-ufwd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-updates"
 version = "0.1.0"
 dependencies = [

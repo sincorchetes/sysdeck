@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket of the program that runs ufw for sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-ufw.sock
+# Only sysdeck-ufwd may connect.
+SocketUser=root
+SocketGroup=sysdeck-ufw
+SocketMode=0660
+Accept=yes
+MaxConnections=4

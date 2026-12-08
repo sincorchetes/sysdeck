@@ -28,7 +28,7 @@ libc=$(dpkg-query -W -f '${Version}' libc6 | sed 's/-.*//')
 
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd
 
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
@@ -46,7 +46,7 @@ Section: admin
 Priority: optional
 Depends: libc6 (>= $libc), libgcc-s1, dbus, polkitd, systemd, udev
 Recommends: packagekit, network-manager, udisks2
-Suggests: usbguard, bolt, fwupd, podman | docker.io
+Suggests: usbguard, bolt, fwupd, podman | docker.io, ufw
 Homepage: https://github.com/sincorchetes/sysdeck
 Description: terminal dashboard to manage a Linux machine, and its system services
  Network, audio, power, services, journal, packages, firewall and more, without

@@ -6,6 +6,7 @@ use crate::dbus::{SystemdClient, UnitState};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
     Firewalld,
+    Ufw,
     /// `firewall.service`, the NixOS firewall.
     FirewallService,
     Nftables,
@@ -15,8 +16,9 @@ impl Backend {
     /// Backends in priority order: the first running one is the active one.
     /// firewalld manages nftables itself, and the NixOS firewall may load
     /// nftables rules, so nftables comes last.
-    pub const ALL: [Backend; 3] = [
+    pub const ALL: [Backend; 4] = [
         Backend::Firewalld,
+        Backend::Ufw,
         Backend::FirewallService,
         Backend::Nftables,
     ];
@@ -24,6 +26,7 @@ impl Backend {
     pub fn unit(self) -> &'static str {
         match self {
             Backend::Firewalld => "firewalld.service",
+            Backend::Ufw => "ufw.service",
             Backend::FirewallService => "firewall.service",
             Backend::Nftables => "nftables.service",
         }
@@ -33,6 +36,7 @@ impl Backend {
     pub fn name(self) -> &'static str {
         match self {
             Backend::Firewalld => "firewalld",
+            Backend::Ufw => "ufw",
             Backend::FirewallService => "firewall",
             Backend::Nftables => "nftables",
         }
@@ -97,6 +101,7 @@ mod tests {
             got,
             [
                 ("firewalld.service", "firewalld"),
+                ("ufw.service", "ufw"),
                 ("firewall.service", "firewall"),
                 ("nftables.service", "nftables"),
             ]
@@ -133,12 +138,12 @@ mod tests {
             ("nftables.service", UnitState::Failed),
             ("firewall.service", UnitState::Active),
             ("firewalld.service", UnitState::Inactive),
+            ("ufw.service", UnitState::Inactive),
         ]);
         let got = load(&client).await.unwrap();
-        assert_eq!(
-            got,
-            status(UnitState::Inactive, UnitState::Active, UnitState::Failed)
-        );
+        let mut want = status(UnitState::Inactive, UnitState::Active, UnitState::Failed);
+        want.services.insert(1, (Backend::Ufw, UnitState::Inactive));
+        assert_eq!(got, want);
     }
 
     #[tokio::test]

@@ -1,0 +1,19 @@
+use sysdeck_audit::WriterJournal;
+use sysdeck_authz::PolkitAuthorizer;
+use sysdeck_core::wire::{UFW_NAME, UFW_PATH};
+use sysdeck_ufwd::{service::UfwService, worker::SocketWorker};
+use tokio::signal::unix::{SignalKind, signal};
+use zbus::{Connection, connection::Builder};
+
+#[tokio::main]
+async fn main() -> zbus::Result<()> {
+    let polkit = PolkitAuthorizer::new(Connection::system().await?);
+    let service = UfwService::new(SocketWorker::system(), polkit, WriterJournal::stderr());
+    let _conn = Builder::system()
+        .name(UFW_NAME)
+        .serve_at(UFW_PATH, service)
+        .build()
+        .await?;
+    signal(SignalKind::terminate())?.recv().await;
+    Ok(())
+}
