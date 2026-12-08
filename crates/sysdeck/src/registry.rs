@@ -48,6 +48,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_firmware::panel(),
         #[cfg(feature = "containers")]
         sysdeck_containers::panel(),
+        #[cfg(feature = "apps")]
+        sysdeck_apps::panel(),
         #[cfg(feature = "sysinfo")]
         sysdeck_sysinfo::panel(),
         #[cfg(feature = "updates")]
@@ -126,6 +128,7 @@ mod tests {
         feature = "usb",
         feature = "firmware",
         feature = "containers",
+        feature = "apps",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
@@ -159,6 +162,7 @@ mod tests {
                 "USB",
                 "Firmware",
                 "Containers",
+                "Apps",
                 "Sysinfo",
                 "Updates",
                 "Packages",
@@ -190,6 +194,7 @@ mod tests {
         feature = "usb",
         feature = "firmware",
         feature = "containers",
+        feature = "apps",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
