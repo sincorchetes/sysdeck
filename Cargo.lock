@@ -2666,6 +2666,7 @@ dependencies = [
  "sysdeck-audio",
  "sysdeck-auth",
  "sysdeck-bluetooth",
+ "sysdeck-containers",
  "sysdeck-core",
  "sysdeck-disks",
  "sysdeck-display",
@@ -2752,6 +2753,22 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-containers"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "serde",
+ "serde_json",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
