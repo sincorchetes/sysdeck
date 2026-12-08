@@ -1,6 +1,15 @@
 _version: 1
 title: Arranque
-help: " Intro: arrancar la próxima vez · f: firmware · c: deshacer · d: predeterminada · u: quitarla · t: espera · e: editar · r: releer"
+help:
+  loader: " Tab: pestañas · Intro: próximo arranque · d: predeterminada · u: quitarla · t: espera · e: editar · f: firmware · c: deshacer · r: releer"
+  firmware: " Tab: pestañas · Intro: próximo arranque · c: quitar · J/K: mover · w: escribir orden · a: activar · x: borrar · t: espera"
+  kernel: " Tab: pestañas · a: añadir un parámetro · x: quitarlo · e: editar el fichero · r: releer"
+  secure: " Tab: pestañas · s: estado · v: verificar · n: crear claves · E: registrar · g: firmar un fichero · m: clave propia"
+tab:
+  loader: Cargador
+  firmware: Entradas del firmware
+  kernel: Línea del kernel
+  secure: Secure Boot
 loading: Cargando…
 firmware: "Firmware: %{mode}"
 secure_boot: "Secure Boot: %{state}"
@@ -17,35 +26,83 @@ next_boot: "Próximo arranque: %{what}"
 next:
   setup: configuración del firmware
   usual: como siempre
-parameters: "Parámetros del kernel ahora: %{words}"
 no_entries: Este gestor de arranque no le dice a systemd sus entradas, así que no se pueden elegir desde aquí.
+no_grub_entries: El menú de GRUB no se puede leer con este usuario (algunos sistemas lo guardan para root). Pulsa e para editar sus ajustes.
+nothing: Nada que mostrar.
 booted: "(en uso)"
+mark_next: "(próximo arranque)"
+mark_off: "(inactiva)"
+mark_unordered: "(fuera del orden de arranque)"
+"yes": "sí"
+"no": "no"
+keys_count:
+  platform: "Clave de plataforma (PK): %{count}"
+  exchange: "Claves de intercambio (KEK): %{count}"
+  allowed: "Firmas permitidas (db): %{count}"
+  forbidden: "Firmas prohibidas (dbx): %{count}"
+  owner_list: "Lista de claves propias de shim (MOK): %{there}"
+tool: "%{name} instalado: %{there}"
+order_pending: El orden solo ha cambiado aquí. Pulsa w para escribir la orden.
 ask:
   entry: "¿Arrancar %{entry} solo la próxima vez? Ahora no se reinicia nada."
   setup: "¿Entrar en la configuración del firmware la próxima vez que arranque? Ahora no se reinicia nada."
   cancel: "¿Deshacer lo elegido para el próximo arranque?"
   write: "¿Escribir esto en el Terminal? No se ejecuta nada hasta que pulses Intro allí: %{command}"
+ask_timeout: Segundos que espera el menú de arranque, de 0 a 600
+ask_delete: Escribe el número de la entrada (4 cifras) para borrarla
+ask_parameter: "Parámetro del kernel, por ejemplo iommu=pt"
+ask_sign: Ruta completa del fichero que firmar
+ask_owner_key: Ruta completa del certificado (.der) que registrar
+warn:
+  grub_saved: "Solo tiene efecto si /etc/default/grub dice GRUB_DEFAULT=saved."
+  parameter: Un parámetro del kernel equivocado puede impedir que el equipo arranque. Ten a mano otra entrada o un sistema live.
+  efi: Esto cambia el propio firmware. Un cambio equivocado puede dejar el equipo sin forma de arrancar.
+  enroll: Registrar claves puede dejar un equipo que no arranca. Firma antes los ficheros de arranque. Se conservan las claves de Microsoft.
+  owner_key: Pondrás una contraseña y confirmarás la clave en el próximo arranque.
 confirm: "y: sí · cualquier otra tecla: cancelar"
 done: Hecho. Se aplicará cuando reinicies el equipo.
 not_offered: Este equipo no ofrece eso.
 failed: "No se pudo hacer: %{reason}"
-nixos_note: Lo elegido para el próximo arranque se usa una vez y no forma parte de la configuración.
+nixos_note: De esta pestaña no hay nada que poner en la configuración. Para Secure Boot, NixOS usa lanzaboote.
+refusal:
+  declarative: Este sistema guarda esto en la configuración de NixOS; pulsa # para ver las líneas.
+  not_systemd_boot: Esto solo se ofrece con systemd-boot. Con GRUB, pulsa e.
+  not_grub: Esto solo se ofrece con GRUB.
+  entry: Esa entrada no se puede escribir de forma segura en una orden.
+  timeout: Escribe un número de segundos de 0 a 600.
+  no_default: No se ha fijado ninguna predeterminada a mano.
+  no_next: No hay ninguna entrada elegida para el próximo arranque.
+  current: La entrada con la que arrancó el equipo no se borra.
+  mistyped: El número no coincide, así que no se ha escrito nada.
+  parameter: Usa solo letras, cifras y - _ . , = / @ +, empezando por letra o cifra.
+  essential: Sin ese parámetro el equipo no encuentra su sistema, así que no se quita desde aquí.
+  path: Escribe una ruta completa sin espacios ni caracteres especiales.
+  no_sbctl: sbctl no está instalado.
+  no_mokutil: mokutil no está instalado.
+  not_setup_mode: El firmware solo acepta claves nuevas en modo de configuración. Borra antes la clave de plataforma desde la configuración del firmware.
+  no_way: sysdeck no puede saber cómo genera este sistema sus entradas de arranque, así que no escribe ninguna orden.
 keys:
-  select: Elegir una entrada
+  tabs: Cambiar de pestaña
+  select: Elegir una línea
+  reload: Releer
   entry: Arrancar la entrada solo la próxima vez
   setup: Entrar en el firmware la próxima vez
   cancel: Deshacer lo elegido para el próximo arranque
-  reload: Releer
-  default: Escribir la orden que hace predeterminada la entrada
-  unset: Escribir la orden que olvida la predeterminada fijada a mano
-  timeout: Escribir la orden que fija cuánto espera el menú
-  edit: Escribir la orden que edita el cargador y los parámetros del kernel
-timeout_title: Espera del menú
-ask_timeout: Segundos que espera el menú de arranque, de 0 a 600
-refusal:
-  declarative: Este sistema guarda su cargador en la configuración de NixOS; pulsa # para ver las líneas.
-  not_systemd_boot: Esto solo se ofrece con systemd-boot. Con GRUB, pulsa e.
-  entry: El nombre de esa entrada no se puede escribir de forma segura en una orden.
-  timeout: Escribe un número de segundos de 0 a 600.
-  no_default: No se ha fijado ninguna predeterminada a mano.
-  no_way: sysdeck no puede saber cómo genera este sistema sus entradas de arranque, así que no escribe ninguna orden.
+  default: Hacer predeterminada la entrada
+  unset: Olvidar la predeterminada fijada a mano
+  timeout: Fijar cuánto espera el menú
+  edit: Editar el cargador y los parámetros del kernel
+  efi_next: Arrancar la entrada del firmware solo la próxima vez
+  efi_clear: Quitar la entrada del próximo arranque
+  efi_move: Bajar o subir la entrada
+  efi_write: Escribir el nuevo orden
+  efi_active: Activar o desactivar la entrada
+  efi_delete: Borrar la entrada
+  add: Añadir un parámetro del kernel
+  remove: Quitar el parámetro del kernel
+  status: Estado de Secure Boot con sbctl
+  verify: Comprobar qué ficheros de arranque están firmados
+  create: Crear tus propias claves
+  enroll: Registrar tus claves (modo de configuración)
+  sign: Firmar un fichero de arranque
+  owner_key: Registrar una clave propia con mokutil
