@@ -18,6 +18,8 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         sysdeck_mobile::panel(),
         #[cfg(feature = "vpn")]
         sysdeck_vpn::panel(),
+        #[cfg(feature = "networkd")]
+        sysdeck_networkd::panel(),
         #[cfg(feature = "dns")]
         sysdeck_dns::panel(),
         #[cfg(feature = "audio")]
@@ -117,6 +119,7 @@ mod tests {
         feature = "virtual",
         feature = "mobile",
         feature = "vpn",
+        feature = "networkd",
         feature = "dns",
         feature = "audio",
         feature = "firewall",
@@ -153,6 +156,7 @@ mod tests {
                 "Virtual",
                 "Mobile",
                 "VPN",
+                "Networkd",
                 "DNS",
                 "Audio",
                 "Firewall",
@@ -187,6 +191,7 @@ mod tests {
         feature = "virtual",
         feature = "mobile",
         feature = "vpn",
+        feature = "networkd",
         feature = "dns",
         feature = "audio",
         feature = "firewall",

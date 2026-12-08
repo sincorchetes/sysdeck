@@ -1,0 +1,25 @@
+_version: 1
+title: Networkd
+help: " j/k: mover · c: reconfigurar · n: renovar DHCP · R: recargar ficheros · r: releer"
+loading: Cargando…
+not_running: systemd-networkd no está en marcha aquí. Los paneles de red de NetworkManager son los que hay que usar.
+none: networkd no lista ninguna interfaz.
+addresses: "Direcciones: %{list}"
+gateways: "Puerta de enlace: %{list}"
+dns: "DNS: %{list}"
+file: "Configurada por: %{path}"
+no_file: ningún fichero (networkd no la toca)
+netplan: Este fichero lo escribe netplan, así que los cambios se hacen en su YAML de /etc/netplan.
+ask:
+  reconfigure: "¿Aplicar de nuevo los ficheros a %{name}? La conexión puede cortarse un momento."
+  renew: "¿Pedir de nuevo la concesión DHCP de %{name}?"
+  reload: "¿Que networkd vuelva a leer sus ficheros? Las interfaces cuyos ajustes cambiaron se reconfiguran."
+confirm: "y: sí · cualquier otra tecla: cancelar"
+done: Hecho.
+failed: "No se pudo hacer: %{reason}"
+keys:
+  select: Elegir una interfaz
+  reconfigure: Aplicar de nuevo los ficheros a la interfaz
+  renew: Renovar la concesión DHCP
+  reload: Recargar los ficheros de networkd
+  read: Releer

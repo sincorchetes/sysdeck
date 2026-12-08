@@ -2679,6 +2679,7 @@ dependencies = [
  "sysdeck-firmware",
  "sysdeck-logs",
  "sysdeck-mobile",
+ "sysdeck-networkd",
  "sysdeck-packages",
  "sysdeck-panel",
  "sysdeck-power",
@@ -2987,6 +2988,20 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-networkd"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "serde_json",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
