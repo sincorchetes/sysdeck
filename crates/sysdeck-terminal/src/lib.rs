@@ -8,6 +8,7 @@ use sysdeck_panel::PanelView;
 
 mod draw;
 mod keys;
+
 mod layout;
 mod pane;
 mod panel;
@@ -18,6 +19,16 @@ mod session;
 mod system;
 mod tab_bar;
 mod workspace;
+
+/// The terminal underneath the panel, for the window that runs sysdeck.
+pub mod host {
+    pub use crate::{
+        keys::encode as encode_key,
+        screen::Screen,
+        session::{Session, Size, Spawned, Spawner},
+        system::SystemSpawner,
+    };
+}
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
