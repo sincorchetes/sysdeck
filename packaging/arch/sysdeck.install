@@ -31,6 +31,9 @@ pre_remove() {
 post_remove() {
     # What sysdeck set in the kernel does not outlive it.
     rm -f /etc/sysctl.d/90-sysdeck.conf
+    if [ -d /etc/netplan ]; then
+        chgrp root /etc/netplan /etc/netplan/*.yaml && chmod 0755 /etc/netplan && chmod 0600 /etc/netplan/*.yaml || :
+    fi
     [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
     [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
     if [ -d /run/systemd/system ]; then
