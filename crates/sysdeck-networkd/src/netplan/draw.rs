@@ -66,6 +66,7 @@ impl NetplanView {
         });
         let height = usize::from(area.height);
         let offset = self.cursor.saturating_sub(height.saturating_sub(1));
+        sysdeck_panel::click::list(area, offset, self.rows().len(), self.cursor);
         let visible: Vec<_> = lines.skip(offset).take(height).collect();
         frame.render_widget(Paragraph::new(visible), area);
     }

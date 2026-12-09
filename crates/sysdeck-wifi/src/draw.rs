@@ -53,7 +53,9 @@ fn show(panel: &mut WifiPanel, frame: &mut Frame, area: Rect) {
     panel
         .scroll
         .reveal(panel.cursor(), usize::from(list.height));
+    let count = lines.len();
     panel.scroll.show(frame, list, lines);
+    sysdeck_panel::click::list(list, panel.scroll.offset(), count, panel.cursor());
     if let Some(line) = footer(panel) {
         frame.render_widget(Paragraph::new(line), foot);
     }
