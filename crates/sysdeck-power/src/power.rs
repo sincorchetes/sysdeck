@@ -6,10 +6,12 @@
 use std::{num::NonZeroUsize, path::PathBuf};
 
 use futures_util::stream::{Select, select};
+use rust_i18n::t;
 use sysdeck_core::{
     battery_charge,
-    daemon::{apply_power_profile, set_charge_mode, set_power_saving},
+    daemon::{apply_power_profile, set_charge_mode, set_power_saving, write_logind},
     dbus::{UnitAction, UnitKind, ZbusSystemd},
+    logind_dropin::Dropin,
     power_profile::{detect, plan, sysfs},
     power_saving,
     session_power::SessionPower,
@@ -82,6 +84,10 @@ pub enum Command {
     ReadSession,
     /// Remember what is chosen for the lid and idleness.
     SaveSession(SessionPower),
+    /// Read what the drop-in of logind says, to edit it.
+    ReadLogind,
+    /// Have `sysdeck-logindd` write it, and logind read it.
+    WriteLogind(Dropin),
     /// Do these one after another, stopping at the first that does not work.
     Sequence(Vec<Command>),
     /// Do something to the systemd unit that runs the scheduler of the CPU.
@@ -324,7 +330,8 @@ impl Power {
     /// Carries out a command. The error is a sentence for the user.
     pub async fn run(&self, command: &Command) -> Result<(), String> {
         match command {
-            Command::Refresh | Command::ReadSession => Ok(()),
+            Command::Refresh | Command::ReadSession | Command::ReadLogind => Ok(()),
+            Command::WriteLogind(dropin) => self.write_logind(dropin).await,
             Command::SaveSession(chosen) => {
                 let chosen = chosen.clone();
                 blocking(move || session_form::save(chosen)).await
@@ -356,6 +363,19 @@ impl Power {
             }
             Command::Scheduler { unit, action } => self.control_unit(unit, *action).await,
         }
+    }
+
+    /// Both from a key press, so polkit may ask. logind is reloaded, never restarted.
+    async fn write_logind(&self, dropin: &Dropin) -> Result<(), String> {
+        write_logind(&self.connection, dropin, true)
+            .await
+            .map_err(|e| match failure(&e) {
+                Failure::Unavailable => "sysdeck-logindd is not installed".to_owned(),
+                Failure::Other(reason) => reason,
+            })?;
+        self.control_unit("systemd-logind.service", UnitAction::Reload)
+            .await
+            .map_err(|e| t!("l_not_reloaded", error = e).into_owned())
     }
 
     /// Restarts or stops the unit of the scheduler through systemd, which asks polkit itself.

@@ -8,10 +8,12 @@ use sysdeck_panel::PanelView;
 
 mod auto;
 mod charge;
+mod choice;
 mod draw;
 #[cfg(test)]
 mod fake;
 mod job;
+mod logind_form;
 mod model;
 mod nixos;
 mod panel;

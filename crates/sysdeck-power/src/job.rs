@@ -14,6 +14,7 @@ use zbus::Connection;
 use crate::{
     ID,
     auto::{self, Auto},
+    logind_form::System,
     model::Snapshot,
     power::{Changes, Command, Failure, Power},
     profiles,
@@ -44,6 +45,7 @@ pub enum Message {
     Profiles(Vec<UserProfile>),
     /// What the form for the lid and idleness needs, asked for with a key.
     Session(Session),
+    Logind(System),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -142,9 +144,14 @@ async fn settle(changes: &mut Changes) {
 
 async fn act(power: Power, command: Command, out: Outbox, follow_up: Option<mpsc::Sender<()>>) {
     let result = power.run(&command).await;
-    if command == Command::ReadSession {
+    if matches!(command, Command::ReadSession | Command::ReadLogind) {
         let session = session_form::load(power.connection(), power.sys()).await;
-        out.send(Message::Session(session)).await;
+        let message = if command == Command::ReadSession {
+            Message::Session(session)
+        } else {
+            Message::Logind(System::of(session).await)
+        };
+        out.send(message).await;
     }
     let ok = result.is_ok();
     out.send(Message::Done(result)).await;
