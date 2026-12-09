@@ -3,5 +3,8 @@
 //! it may do.
 
 pub mod idle;
+pub mod notify;
 pub mod session;
 pub mod watch;
+
+rust_i18n::i18n!("locales", fallback = "en-US");

@@ -8,6 +8,7 @@ use zbus::{Connection, OwnedFd, OwnedObjectPath, Proxy, proxy::CacheProperties};
 
 use crate::{
     idle::Idle,
+    notify::{self, Urgency},
     watch::{Reading, Watch},
 };
 
@@ -66,17 +67,33 @@ impl Session {
         } else if self.lid_lock.is_none() {
             self.lid_lock = Some(self.inhibit("handle-lid-switch", "block").await?);
         }
+        if let Some(percent) = orders.low_battery
+            && let Some(action) = orders.act
+        {
+            let notice = notify::low_battery(percent, action);
+            notify::show(&self.user, notice, Urgency::Critical).await;
+        }
         if let Some(action) = orders.act {
-            self.act(action).await?;
+            self.act_and_tell(action).await?;
         }
         Ok(reading.supply)
+    }
+
+    /// Does `action`, and tells the user if it could not be done.
+    async fn act_and_tell(&self, action: Action) -> zbus::Result<()> {
+        let done = self.act(action).await;
+        if let Err(error) = &done {
+            let notice = notify::action_failed(action, &error.to_string());
+            notify::show(&self.user, notice, Urgency::Normal).await;
+        }
+        done
     }
 
     /// The machine has been idle long enough for this.
     pub async fn idled(&self, then: IdleThen) -> zbus::Result<()> {
         match then {
             IdleThen::Lock => self.lock().await,
-            IdleThen::Do(action) => self.act(action).await,
+            IdleThen::Do(action) => self.act_and_tell(action).await,
         }
     }
     /// Asks to be waited for before the machine sleeps, to lock the screen first.
@@ -91,6 +108,10 @@ impl Session {
             return self.delay_sleep().await;
         }
         let locked = self.lock().await;
+        if let Err(error) = &locked {
+            let notice = notify::lock_failed(&error.to_string());
+            notify::show(&self.user, notice, Urgency::Normal).await;
+        }
         // Let it sleep whether or not the screen locked: a closed laptop must not stay awake.
         self.sleep_lock = None;
         locked
