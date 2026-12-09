@@ -4555,6 +4555,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-sessiond"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-settings"
 version = "0.1.0"
 dependencies = [
