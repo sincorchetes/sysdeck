@@ -1,5 +1,5 @@
 use sysdeck_core::{config::Store, session_power::SessionPower};
-use sysdeck_sessiond::session::Session;
+use sysdeck_sessiond::{idle::Idle, session::Session};
 use zbus::Connection;
 
 #[tokio::main]
@@ -11,5 +11,8 @@ async fn main() -> zbus::Result<()> {
             store.load().config.session_power
         })
     };
-    session.run(choices).await
+    let idle = Idle::connect()
+        .inspect_err(|e| eprintln!("sysdeck-sessiond: idleness is not followed: {e}"))
+        .ok();
+    session.run(choices, idle).await
 }

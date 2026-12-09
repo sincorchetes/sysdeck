@@ -7,8 +7,12 @@ license.workspace = true
 [dependencies]
 futures-util.workspace = true
 sysdeck-core.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+wayland-client = "0.31.15"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+wayland-protocols = { version = "0.32.13", features = ["server", "staging"] }
+wayland-server = "0.31"

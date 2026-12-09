@@ -225,3 +225,16 @@ async fn a_lock_that_fails_is_told_and_the_machine_still_sleeps() {
     assert!(result.is_err());
     assert!(!session.delays_sleep());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn idleness_locks_or_acts_as_the_step_says() {
+    let (session, machine, _server, _bus) = fake().await;
+
+    session.idled(IdleThen::Lock).await.unwrap();
+    session.idled(IdleThen::Do(Action::Suspend)).await.unwrap();
+
+    assert_eq!(
+        calls(&machine),
+        ["StartUnit sysdeck-lock.service", "Suspend false"]
+    );
+}
