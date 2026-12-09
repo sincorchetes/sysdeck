@@ -81,6 +81,12 @@ What it lacks or gets wrong:
 - **N-2 No bound seen on the callback [read].** `calloc(msg_length, …)` in `session-child.c:151` and `greeter.c:413,696` with no comparison with 32 in what was read.
 - **N-3 [grep]** No `PR_SET_DUMPABLE`, `setrlimit` or `explicit_bzero`.
 
+### The systemd units they ship (read in full: `greetd.service`, `gdm/data/gdm.service.in`, `sddm/services/sddm.service.in`)
+
+- **Y-1 No sandbox at all [read].** None of the three sets `LimitCORE`, `CapabilityBoundingSet`, `AmbientCapabilities`, `NoNewPrivileges`, `ProtectSystem`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc`, `MemoryDenyWriteExecute`, `RestrictAddressFamilies`, `SystemCallFilter` or `UMask`. Each runs as full root with every capability. This settles, for the upstream units, the doubt that a unit might protect what the code does not (G-6, D-4, S-4). Distribution drop-ins and the unit of LightDM (it ships none in its repository; its packagers write it) were not read.
+- **Y-2 The only hardened unit is not the login path [read].** GDM's `gnome-headless-session@.service.in` sets `NoNewPrivileges`, `CapabilityBoundingSet=` (empty), `SystemCallFilter=@system-service`, `MemoryDenyWriteExecute`, `RestrictAddressFamilies=AF_UNIX`, `ProtectProc=invisible` and more. It is the unit of the headless remote-desktop session, so the project knows how to write such a unit and did not apply it to the daemon that authenticates.
+- **Y-3 None falls back to a console [read].** All three `Conflicts=` the `getty` of their virtual terminal, which is how they take its place, and restart on failure (`Restart=always`; greetd `StartLimitBurst=5` in 30 s, SDDM `StartLimitBurst=2` in 30 s). **None has an `OnFailure=` that brings the `getty` back.** When the start limit is reached the unit stays failed and that terminal is blank, with the `getty` it replaced stopped. GDM's only `OnFailure=` is `plymouth-quit.service`.
+
 ### The Rust crates
 
 - **nonstick 0.1.2.**
@@ -123,11 +129,13 @@ These are the rows with no `✓`, or one `✓` at most, and they are the require
 3. **A secret never exists as an ordinary string.** The answer is built directly in `calloc` memory and wiped with a volatile write, on every path including the error one; no `String`, no `CString`, no clone (G-7, R-5, R-7, S-2). Linux-PAM wipes what is handed over only unreliably (L-3).
 4. **The callback is bounded to what PAM says**: 1 to 32 messages, a message of at most 512 bytes and an answer of at most 512 (L-1, S-1). **This lowers our answer limit from 1024 to 512 characters** (`MAX_ANSWER` in `sysdeck-greeter::login`, to be changed with the protocol).
 5. **No panic from outside data**: PAM's strings are bytes (not always UTF-8) and are converted lossily and cleaned; no `unwrap` on them; the callback catches any unwind, because a panic across `extern "C"` aborts the process (G-9, R-9).
-6. **The worker cannot be read**: `PR_SET_DUMPABLE 0`, `RLIMIT_CORE 0` and its memory locked, set before the first password is read. Nobody was found to do it in the PAM path (G-6, O-2, U-6, D-4, S-4, N-3).
+6. **The worker cannot be read**: `PR_SET_DUMPABLE 0`, `RLIMIT_CORE 0` and its memory locked, set before the first password is read. Nobody was found to do it in the PAM path, and the upstream units add nothing either (G-6, O-2, U-6, D-4, S-4, N-3, Y-1). **What this protects against, exactly:** the process is root, so an attacker who can already read its memory has won anyway. The exposures are the ones that copy memory out of root's hands: a core dump written where more than root can read it, or **sent by a crash reporter** (ABRT, apport and the like ship dumps, memory included, to a server). That is the case worth closing, and it is cheap.
 7. **The greeter does not choose what runs**: it sends a session id; the manager reads the command from folders that root owns (G-4).
 8. **The environment is an allowlist**, as `login` does (U-4), and nothing from the greeter reaches PAM.
 9. **The greeter is authenticated as a peer** with `SO_PEERCRED` on a 0600 socket with an explicit mode, not left to the `umask` (G-5).
-10. **The steps that the projects agree on stay**: `setcred(ESTABLISH)`, `open_session`, `setcred(REINITIALIZE)` with rollback (U-1); the worker outlives the session and closes it as root (U-2); `initgroups`, `setgid`, `setuid` in the child that execs (G-2).
+10. **The unit is sandboxed, with each capability justified** (Y-1, Y-2): an empty bounding set but what the supervisor needs, `NoNewPrivileges` where the session start allows it, `LimitCORE=0`, `ProtectSystem`, `PrivateTmp`, `RestrictAddressFamilies=AF_UNIX`, a system-call filter. The exact list comes from testing on the virtual machine.
+11. **A way back to a console when the login manager fails for good** (Y-3): `OnFailure=` bringing back the `getty` it replaced, tried by killing the greeter in a loop. None of the three units read does it.
+12. **The steps that the projects agree on stay**: `setcred(ESTABLISH)`, `open_session`, `setcred(REINITIALIZE)` with rollback (U-1); the worker outlives the session and closes it as root (U-2); `initgroups`, `setgid`, `setuid` in the child that execs (G-2).
 
 ## The position, and its costs
 
@@ -138,11 +146,11 @@ These are the rows with no `✓`, or one `✓` at most, and they are the require
 - A mistake here is a mistake in the code that handles passwords before anyone is logged in. The mitigations are in the design, not in our confidence: a file with all the `unsafe`, a `SAFETY` comment on each, layouts checked against the real `libpam`, fuzzing of the callback, Miri on what is plain Rust, mutation tests, a test PAM stack, and a review by someone other than the author before it is used on a real machine.
 - It is Linux-PAM only. OpenPAM (BSD) is out of scope; the distributions we package for all use Linux-PAM.
 
-**What we do not claim.** That greetd, GDM, SDDM or LightDM are insecure: they are used on millions of machines and several of the weaknesses above (wiping, core dumps) are hard to exploit. The claim is narrower: **none of them covers all of 1 to 10, and a manager that does is possible at a size that can be reviewed.**
+**What we do not claim.** That greetd, GDM, SDDM or LightDM are insecure: they are used on millions of machines and several of the weaknesses above (wiping, core dumps) are hard to exploit. The claim is narrower: **none of them covers all of 1 to 12, and a manager that does is possible at a size that can be reviewed.**
 
 ## Not verified
 
-- **Absence by search.** Every `[grep]` and every "no `PR_SET_DUMPABLE`" is a search for the identifier in the files named. A unit with `LimitCORE=0`, a wrapper or another file may protect the same thing; the units of the projects were not read.
+- **Absence by search.** Every `[grep]` and every "no `PR_SET_DUMPABLE`" is a search for the identifier in the files named. The upstream units were read and add no protection (Y-1), but a distribution drop-in or a wrapper may; the unit of LightDM does not exist upstream and the packagers' ones were not read. `kernel.core_pattern` and what the machine does with a dump (`systemd-coredump`, a crash reporter) were not examined.
 - **OpenSSH's PAM code** was found by search and its structure read in outline (O-1), not line by line; `monitor.c` was not read.
 - **Linux-PAM modules** (`pam_unix`, `pam_systemd`, `pam_faillock`, `pam_selinux`): how they treat the answer and the environment was not read. `pam_systemd`'s behavior with a `greeter` class and a session that outlives its opener is to be tried on the virtual machine.
 - **GDM's** enforcement of `GCredentials` (D-1), and what **SDDM** and **LightDM** do about groups, were not traced.
