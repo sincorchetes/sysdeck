@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -35,7 +35,8 @@ SERVICES = \
 	sysdeck-ufwd:org.sysdeck.Ufw1:sysdeck-ufw \
 	sysdeck-sysctld:org.sysdeck.Sysctl1:sysdeck-sysctl \
 	sysdeck-logindd:org.sysdeck.Logind1:sysdeck-logind \
-	sysdeck-netd:org.sysdeck.Network1:sysdeck-net
+	sysdeck-netd:org.sysdeck.Network1:sysdeck-net \
+	sysdeck-selinuxd:org.sysdeck.Selinux1:sysdeck-selinux
 
 PERMISSIONS = power saving charge fan gpu
 

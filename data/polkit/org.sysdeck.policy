@@ -233,4 +233,19 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-net</annotate>
   </action>
+
+  <!-- Switching SELinux between enforcing and permissive, until the next boot. Permissive takes
+       the confinement of every program away, so the password is asked every time (auth_admin,
+       never _keep), also to put it back. The owner is the service that does it, which has a user
+       of its own. -->
+  <action id="org.sysdeck.selinux.set-mode">
+    <description>Switch SELinux between enforcing and permissive</description>
+    <message>Authentication is required to change the mode of SELinux</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-selinux</annotate>
+  </action>
 </policyconfig>

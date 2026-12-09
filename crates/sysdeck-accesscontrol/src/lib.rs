@@ -12,6 +12,7 @@ mod event;
 mod job;
 mod journal;
 mod panel;
+mod switch;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
