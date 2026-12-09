@@ -16,6 +16,8 @@
     cargo-nextest # unit and integration tests
     cargo-mutants # mutation tests
     cargo-llvm-cov # coverage
+    cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
+    cargo-deny # licenses, advisories and sources of every dependency
   ];
 
   # The tests of the Updates and Packages panels also run against the real PackageKit daemon with
@@ -45,6 +47,8 @@
   scripts.t-int.exec = "cargo nextest run --workspace --tests \"$@\"";
   scripts.t-mut.exec = "cargo mutants \"$@\"";
   scripts.t-types.exec = "cargo clippy --workspace --all-targets -- -D warnings";
+  scripts.t-audit.exec = "cargo audit \"$@\"";
+  scripts.t-deny.exec = "cargo deny check \"$@\"";
 
   # https://devenv.sh/git-hooks/
   git-hooks.hooks = {
@@ -61,5 +65,7 @@
     cargo --version
     cargo nextest --version
     cargo mutants --version
+    cargo audit --version
+    cargo deny --version
   '';
 }
