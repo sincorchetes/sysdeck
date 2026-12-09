@@ -31,6 +31,7 @@ mod scroll;
 mod secret_form;
 mod secret_form_draw;
 mod shortcuts;
+mod tabbed;
 
 pub use ask_box::{ask_box, ask_box_titled, ask_box_with};
 pub use backdrop::Backdrop;
@@ -50,3 +51,4 @@ pub use placeholder::Placeholder;
 pub use scroll::{PAGE, Scroll};
 pub use secret_form::{MAX_SECRET, SecretForm, SecretOutcome};
 pub use shortcuts::{Shortcut, ShortcutGroup};
+pub use tabbed::Tabbed;

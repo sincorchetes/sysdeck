@@ -67,6 +67,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Bluetooth and VPN | `docs/design/bluetooth-and-vpn.md` |
 | Audio | `docs/design/audio.md` |
 | Services, timers, boot analysis, security audit | `docs/design/services.md` |
+| Security module: tabs for SELinux, AppArmor, audit logs, services audit | `docs/design/security.md` |
 | System, Logs, DNS, Sysinfo, Display | `docs/design/system-and-info.md` |
 | Users and groups | `docs/design/users.md` |
 | Disks, USB, Firmware, Containers, Apps | `docs/design/storage-and-hardware.md` |

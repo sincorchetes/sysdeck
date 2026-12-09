@@ -144,8 +144,8 @@ impl App {
     pub fn apply(&mut self, update: Update) {
         let on_screen = self.panels.get(self.selected).map(|p| p.id());
         let mut launched = false;
-        if let Some(panel) = self.panels.iter_mut().find(|p| p.id() == update.panel) {
-            panel.apply(update.message);
+        if let Some(panel) = self.panels.iter_mut().find(|p| p.owns(update.panel)) {
+            panel.apply_to(update.panel, update.message);
             launched = panel.take_launched();
             if panel.take_focus_release() && Some(panel.id()) == on_screen {
                 self.released();

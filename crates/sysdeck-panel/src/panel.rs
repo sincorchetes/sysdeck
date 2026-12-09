@@ -162,6 +162,18 @@ pub trait PanelView {
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 
+    /// Whether messages tagged with `panel` are for this panel: its own id, and those of the
+    /// panels it holds, if it holds any (see `Tabbed`).
+    fn owns(&self, panel: &str) -> bool {
+        self.id() == panel
+    }
+
+    /// A message tagged with `panel`, which this panel [`owns`](PanelView::owns). A panel that
+    /// holds others hands it to the right one; the rest take it as their own.
+    fn apply_to(&mut self, _panel: &str, message: Message) {
+        self.apply(message);
+    }
+
     /// Draws the content inside the block the shell drew around `area`.
     fn draw(&mut self, frame: &mut Frame, area: Rect);
 }
