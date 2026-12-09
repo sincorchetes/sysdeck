@@ -6,6 +6,10 @@ let
   tui = config.programs.sysdeck;
   # One package holds every program, so the services and the dashboard are built once.
   defaultPackage = pkgs.callPackage ./package.nix { };
+  session = pkgs.callPackage ./session.nix {
+    niri = config.programs.niri.package;
+    sysdeck = tui.package;
+  };
 
   daemon = lib.getExe' cfg.package "sysdeckd";
   busName = "org.sysdeck.Daemon1";
@@ -259,9 +263,11 @@ in
 
     (lib.mkIf tui.desktop.enable {
       programs.niri.enable = true;
-      services.displayManager.sessionPackages = [
-        (pkgs.callPackage ./session.nix { niri = config.programs.niri.package; })
-      ];
+      # The user units of the session service and the screen lock come with the session.
+      services.displayManager.sessionPackages = [ session ];
+      systemd.packages = [ session ];
+      # Where the session service learns of the lid and the battery.
+      services.upower.enable = true;
       # What X11 programs, Steam among them, need under niri.
       environment.systemPackages = [ pkgs.xwayland-satellite ];
       security.pam.services.swaylock = { };
