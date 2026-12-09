@@ -1,0 +1,13 @@
+_version: 1
+title: sysdeck
+user: "Usuario:"
+session: "Sesión:"
+bad_user: "Ese no es un nombre de usuario válido."
+rejected: "Usuario o contraseña incorrectos."
+failed: "Inicio de sesión rechazado: %{reason}"
+lost: "Se perdió la conexión con el servicio de inicio de sesión."
+no_sessions: "No hay sesiones de escritorio instaladas."
+starting: "Iniciando la sesión…"
+help_user: "Enter: continuar"
+help_asking: "Enter: continuar · Esc: empezar de nuevo"
+help_ready: "↑/↓: elegir la sesión · Enter: iniciar · Esc: empezar de nuevo"
