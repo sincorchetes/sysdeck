@@ -241,15 +241,45 @@ in
       `sysdeck-window` and its menu entries, sysdeck and sysdeck Terminal (it also installs the
       `sysdeck` command, which the window runs)
     '';
+
+    desktop.enable = lib.mkEnableOption ''
+      the "sysdeck desktop" session in the login screen: niri with sysdeck's keys (it also enables
+      niri and the window)
+    '';
   };
 
   config = lib.mkMerge [
-    (lib.mkIf (tui.enable || tui.window.enable) {
+    (lib.mkIf (tui.enable || tui.window.enable || tui.desktop.enable) {
       environment.systemPackages = [ tui.package ];
     })
 
-    (lib.mkIf tui.window.enable {
+    (lib.mkIf (tui.window.enable || tui.desktop.enable) {
       environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
+    })
+
+    (lib.mkIf tui.desktop.enable {
+      programs.niri.enable = true;
+      services.displayManager.sessionPackages = [
+        (pkgs.callPackage ./session.nix { niri = config.programs.niri.package; })
+      ];
+      # What X11 programs, Steam among them, need under niri.
+      environment.systemPackages = [ pkgs.xwayland-satellite ];
+      security.pam.services.swaylock = { };
+    })
+
+    # niri's own advice for NVIDIA: without it the driver keeps video memory it no longer uses.
+    (lib.mkIf (tui.desktop.enable && lib.elem "nvidia" config.services.xserver.videoDrivers) {
+      environment.etc."nvidia/nvidia-application-profiles-rc.d/50-sysdeck-niri.json".text =
+        builtins.toJSON {
+          rules = [{
+            pattern = { feature = "procname"; matches = "niri"; };
+            profile = "Limit Free Buffer Pool On Wayland Compositors";
+          }];
+          profiles = [{
+            name = "Limit Free Buffer Pool On Wayland Compositors";
+            settings = [{ key = "GLVidHeapReuseRatio"; value = 0; }];
+          }];
+        };
     })
 
     (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable) {
