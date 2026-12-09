@@ -3,10 +3,11 @@
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use sysdeck_entry::catalog::Session;
+
 use crate::{
     ipc::Greetd,
     login::{Login, Step},
-    sessions::Session,
 };
 
 /// The most characters typed in one line: what [`Login`] takes at most.
