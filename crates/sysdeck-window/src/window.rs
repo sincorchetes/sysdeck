@@ -1,23 +1,27 @@
 //! The window: its surface, the program inside and the events between them.
 
 use std::{
+    num::NonZeroU16,
     sync::{Arc, mpsc::TryRecvError},
     time::Instant,
 };
 
-use sysdeck_terminal::host::{Screen, Size};
+use sysdeck_terminal::host::{Size, paste_bytes};
 use winit::{
     application::ApplicationHandler,
     dpi::{LogicalSize, PhysicalPosition},
-    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoopProxy},
-    keyboard::ModifiersState,
+    keyboard::{Key, ModifiersState, NamedKey},
+    platform::wayland::WindowAttributesExtWayland,
     window::{Window, WindowId},
 };
 
 use crate::{
+    clipboard::{Clipboard, Requested},
     grid,
     input::{self, Mouse},
+    mode::Mode,
     program::{self, Program},
     surface::Surface,
 };
@@ -28,7 +32,8 @@ const CHUNKS_PER_TURN: usize = 64;
 struct Running {
     surface: Surface,
     program: Program,
-    screen: Screen,
+    screen: vt100::Parser<Requested>,
+    clipboard: Clipboard,
     modifiers: ModifiersState,
     pointer: (u16, u16),
     held: Option<u8>,
@@ -38,8 +43,24 @@ struct Running {
 pub struct App {
     proxy: EventLoopProxy<()>,
     running: Option<Running>,
+    mode: Mode,
     /// Why it could not start, to be told after the loop ends.
     pub failure: Option<String>,
+}
+
+fn cells(n: u16) -> NonZeroU16 {
+    NonZeroU16::new(n).unwrap_or(NonZeroU16::MIN)
+}
+
+/// `Ctrl+Shift+V` or `Shift+Insert`, as terminals paste: `Ctrl+V` belongs to the program.
+fn is_paste(key: &Key, modifiers: ModifiersState) -> bool {
+    match key {
+        Key::Character(c) => {
+            modifiers.control_key() && modifiers.shift_key() && c.eq_ignore_ascii_case("v")
+        }
+        Key::Named(NamedKey::Insert) => modifiers.shift_key(),
+        _ => false,
+    }
 }
 
 /// The cells that fit in this many pixels.
@@ -59,13 +80,30 @@ impl Running {
     fn resize(&mut self, width: u32, height: u32) {
         self.surface.resize(width, height);
         let size = size_for(&self.surface);
-        self.screen.resize(size);
+        self.screen
+            .screen_mut()
+            .set_size(cells(size.rows), cells(size.cols));
         let _ = self.program.session.resize(size);
         self.surface.window.request_redraw();
     }
 
+    fn key(&mut self, event: &KeyEvent) {
+        if is_paste(&event.logical_key, self.modifiers) {
+            if let Some(text) = self.clipboard.text() {
+                let bracketed = self.screen.screen().bracketed_paste();
+                self.send(&paste_bytes(&text, bracketed));
+            }
+            return;
+        }
+        let application = self.screen.screen().application_cursor();
+        let text = event.text.as_deref();
+        if let Some(bytes) = input::key(&event.logical_key, text, self.modifiers, application) {
+            self.send(&bytes);
+        }
+    }
+
     fn mouse(&mut self, event: Mouse) {
-        let view = self.screen.view();
+        let view = self.screen.screen();
         let report = input::mouse(
             event,
             self.pointer.0,
@@ -80,13 +118,13 @@ impl Running {
 
     fn moved(&mut self, position: PhysicalPosition<f64>) {
         let cell = self.surface.cell();
-        let size = self.screen.size();
+        let (rows, cols) = self.screen.screen().size();
         let index = |pixels: f64, each: f32, last: u16| {
             ((pixels.max(0.0) / f64::from(each)) as u16).min(last.saturating_sub(1))
         };
         let pointer = (
-            index(position.y, cell.height, size.rows),
-            index(position.x, cell.width, size.cols),
+            index(position.y, cell.height, rows.get()),
+            index(position.x, cell.width, cols.get()),
         );
         if pointer != self.pointer {
             self.pointer = pointer;
@@ -113,7 +151,7 @@ impl Running {
     }
 
     fn redraw(&mut self) {
-        let view = self.screen.view();
+        let view = self.screen.screen();
         let cells = grid::cells(view);
         if let Err(reason) = self.surface.draw(&cells, grid::cursor(view)) {
             eprintln!("sysdeck-window: {reason}");
@@ -125,10 +163,13 @@ impl Running {
     fn read(&mut self) -> bool {
         for _ in 0..CHUNKS_PER_TURN {
             match self.program.output.try_recv() {
-                Ok(bytes) => self.screen.feed(&bytes),
+                Ok(bytes) => self.screen.process(&bytes),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return false,
             }
+        }
+        if let Some(text) = self.screen.callbacks_mut().0.take() {
+            self.clipboard.copy(text);
         }
         self.surface.window.request_redraw();
         true
@@ -136,9 +177,10 @@ impl Running {
 }
 
 impl App {
-    pub fn new(proxy: EventLoopProxy<()>) -> Self {
+    pub fn new(proxy: EventLoopProxy<()>, mode: Mode) -> Self {
         Self {
             proxy,
+            mode,
             running: None,
             failure: None,
         }
@@ -146,7 +188,9 @@ impl App {
 
     fn start(&self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
         let attributes = Window::default_attributes()
-            .with_title("sysdeck")
+            .with_title(self.mode.title())
+            // The name of its desktop file, so the desktop knows which entry this is.
+            .with_name(self.mode.app_id(), self.mode.app_id())
             .with_inner_size(LogicalSize::new(1100.0, 720.0));
         let window = event_loop
             .create_window(attributes)
@@ -154,13 +198,19 @@ impl App {
         let surface = Surface::new(Arc::new(window), event_loop)?;
         let size = size_for(&surface);
         let proxy = self.proxy.clone();
-        let program = program::start(size, move || {
+        let program = program::start(size, self.mode.arguments(), move || {
             // It fails only when the window is closing.
             let _ = proxy.send_event(());
         })
         .map_err(|e| format!("could not start sysdeck: {e}"))?;
         Ok(Running {
-            screen: Screen::new(size),
+            screen: vt100::Parser::new_with_callbacks(
+                cells(size.rows),
+                cells(size.cols),
+                0,
+                Requested::default(),
+            ),
+            clipboard: Clipboard::new(),
             surface,
             program,
             modifiers: ModifiersState::empty(),
@@ -202,12 +252,7 @@ impl ApplicationHandler<()> for App {
             WindowEvent::RedrawRequested => running.redraw(),
             WindowEvent::ModifiersChanged(modifiers) => running.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                let application = running.screen.view().application_cursor();
-                let text = event.text.as_deref();
-                let bytes = input::key(&event.logical_key, text, running.modifiers, application);
-                if let Some(bytes) = bytes {
-                    running.send(&bytes);
-                }
+                running.key(&event);
             }
             WindowEvent::CursorMoved { position, .. } => running.moved(position),
             WindowEvent::MouseInput { button, state, .. } => running.button(button, state),

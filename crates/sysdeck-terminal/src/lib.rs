@@ -12,6 +12,7 @@ mod keys;
 mod layout;
 mod pane;
 mod panel;
+mod paste;
 mod pump;
 mod screen;
 mod selection;
@@ -24,6 +25,7 @@ mod workspace;
 pub mod host {
     pub use crate::{
         keys::encode as encode_key,
+        paste::bytes as paste_bytes,
         screen::Screen,
         session::{Session, Size, Spawned, Spawner},
         system::SystemSpawner,

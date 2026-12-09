@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=sysdeck
+Comment=Control panel of the system
+Comment[es]=Panel de control del sistema
+Exec=sysdeck-window
+Icon=preferences-system
+Categories=System;Settings;
+StartupWMClass=sysdeck

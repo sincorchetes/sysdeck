@@ -1,10 +1,11 @@
 _version: 1
 title: Terminal
-help_live: " Ctrl+B then: h/j/k/l pane · c tab · n/p switch · - | split · x close · Esc leave"
+help_live: " Ctrl+B then: h/j/k/l pane · c tab · n/p switch · - | split · x close · m modules · Esc leave"
 ended: "The program ended. Press Enter to start it again."
 failed: "The program could not be started: %{error}. Press Enter to try again."
 keys_terminal: Terminal
 keys_layout: Tabs and panes
+key_modules: Show or hide the module list
 keys_ended: When the program has ended
 key_leave: Leave the terminal (back to the sidebar)
 key_literal: Send a literal Ctrl+B to the program

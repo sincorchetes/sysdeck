@@ -10,6 +10,7 @@ use sysdeck_panel::Job;
 use crate::{
     draw, keys,
     layout::PaneId,
+    paste,
     pump::{self, Kind},
     screen::Screen,
     selection::{Cell, Selection},
@@ -148,6 +149,14 @@ impl Pane {
             self.send(&waiting.bytes);
         } else if last {
             self.waiting = None;
+        }
+    }
+
+    /// Pasted text, marked as such for a program that asked to be told.
+    pub fn paste(&mut self, text: &str) {
+        if let State::Live(live) = &self.state {
+            let bytes = paste::bytes(text, live.screen.view().bracketed_paste());
+            self.send(&bytes);
         }
     }
 

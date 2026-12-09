@@ -40,7 +40,15 @@ PERMISSIONS = power saving charge fan gpu
 
 SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
 
-.PHONY: install uninstall activate
+.PHONY: install install-window uninstall activate
+
+# The window and its menu entries, apart: a server has no use for them. Build it first with
+# `cargo build --release --locked -p sysdeck-window`.
+install-window:
+	install -Dm0755 $(TARGET)/sysdeck-window $(DESTDIR)$(BINDIR)/sysdeck-window
+	for d in ../data/desktop/*.desktop; do \
+		install -Dm0644 $$d $(DESTDIR)$(DATADIR)/applications/$${d##*/}; \
+	done
 
 install:
 	install -Dm0755 $(TARGET)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck
@@ -67,7 +75,8 @@ install:
 	install -Dm0644 polkit-rules.js $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/sysdeck
+	rm -f $(DESTDIR)$(BINDIR)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck-window
+	rm -f $(DESTDIR)$(DATADIR)/applications/sysdeck.desktop $(DESTDIR)$(DATADIR)/applications/sysdeck-terminal.desktop
 	rm -rf $(DESTDIR)$(LIBEXECDIR)
 	for s in $(SERVICES); do \
 		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; \

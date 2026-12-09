@@ -34,6 +34,11 @@ pub struct Log {
     pub opened_files: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
+    /// What the panel answers, once, to `take_sidebar_toggle`.
+    pub sidebar_toggle: bool,
+    /// What the panel answers to `takes_paste`, and what was pasted into it.
+    pub takes_paste: bool,
+    pub pasted: Vec<String>,
     /// What the panel answers to `nixos`.
     pub nixos: Option<String>,
     /// What the panel answers to `nixos_note`.
@@ -112,6 +117,18 @@ impl PanelView for Fake {
 
     fn take_focus_release(&mut self) -> bool {
         std::mem::take(&mut self.log.borrow_mut().release)
+    }
+
+    fn take_sidebar_toggle(&mut self) -> bool {
+        std::mem::take(&mut self.log.borrow_mut().sidebar_toggle)
+    }
+
+    fn takes_paste(&self) -> bool {
+        self.log.borrow().takes_paste
+    }
+
+    fn paste(&mut self, text: &str) {
+        self.log.borrow_mut().pasted.push(text.to_owned());
     }
 
     fn wants_mouse(&self) -> bool {

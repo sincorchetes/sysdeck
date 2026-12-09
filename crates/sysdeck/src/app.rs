@@ -25,6 +25,7 @@ pub struct App {
     nix: NixModal,
     /// Whether the module list shows only the icons, to leave more room for the work area.
     folded: bool,
+    bare: bare::Bare,
     /// The configuration file, where the fold is remembered; none in tests.
     store: Option<Store>,
     pub should_quit: bool,
@@ -52,6 +53,7 @@ impl App {
             selected: 0,
             focus: Focus::Sidebar,
             folded: false,
+            bare: Default::default(),
             store: None,
             should_quit: false,
         }
@@ -137,7 +139,7 @@ impl App {
         if let Some(panel) = self.panels.iter_mut().find(|p| p.id() == update.panel) {
             panel.apply(update.message);
             if panel.take_focus_release() && Some(panel.id()) == on_screen {
-                self.focus = Focus::Sidebar;
+                self.released();
             }
         }
     }
@@ -252,22 +254,14 @@ impl App {
             return vec![];
         };
         let jobs = panel.handle_key_event(key, Focus::Work);
+        let toggle = panel.take_sidebar_toggle();
         if panel.take_focus_release() {
             self.focus = Focus::Sidebar;
         }
+        if toggle {
+            self.toggle_sidebar();
+        }
         jobs
-    }
-
-    /// Writes the fold to the configuration file, on its own task. It is a preference: if the
-    /// file cannot be written the module list is still folded, only not remembered.
-    fn remember_fold(&self) -> Vec<Job> {
-        let Some(store) = self.store.clone() else {
-            return vec![];
-        };
-        let folded = self.folded;
-        vec![Job::new("shell", move |_| async move {
-            let _ = tokio::task::spawn_blocking(move || store.update(|c| c.folded = folded)).await;
-        })]
     }
 
     /// Runs the selected panel's `on_open` if this is its first visit.
@@ -282,6 +276,9 @@ impl App {
     }
 }
 
+mod bare;
+#[cfg(test)]
+mod bare_tests;
 mod handoff;
 #[cfg(test)]
 mod handoff_tests;

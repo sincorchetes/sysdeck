@@ -1,7 +1,10 @@
 use std::io::{self, Write};
 
 use crossterm::{
-    event::{DisableMouseCapture, EnableMouseCapture, Event, EventStream, KeyEventKind},
+    event::{
+        DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        Event, EventStream, KeyEventKind,
+    },
     execute,
 };
 use futures_util::StreamExt;
@@ -18,25 +21,37 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
+    let as_terminal = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [only] if only == "--terminal" => true,
+        _ => return Err(io::Error::other("usage: sysdeck [--terminal]")),
+    };
     sysdeck::i18n::init();
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal).await;
+    let result = run(&mut terminal, as_terminal).await;
     ratatui::restore();
     result
 }
 
-async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
+async fn run(terminal: &mut ratatui::DefaultTerminal, as_terminal: bool) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
-    let startup = Startup::load();
+    let mut startup = Startup::load();
     startup.apply(on_console());
+    if as_terminal {
+        // Asked for by name, so a module list that leaves it out does not apply.
+        startup.config.disabled.retain(|id| id != "terminal");
+    }
     let mut app = App::configured(startup);
+    if as_terminal {
+        app.start_as_terminal();
+    }
     spawn_all(app.start(), &tx);
     let mut agent = start_agent().await;
 
     let mut events = EventStream::new();
-    let mut mouse = MouseCapture::default();
+    let mut modes = HostModes::default();
     while !app.should_quit {
-        mouse.set(app.wants_mouse())?;
+        modes.set(app.wants_mouse(), app.wants_paste())?;
         copy_requested(&mut app)?;
         terminal.draw(|f| ui::draw(f, &mut app))?;
         tokio::select! {
@@ -45,6 +60,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal) -> io::Result<()> {
                     spawn_all(app.handle_key_event(key), &tx);
                 }
                 Event::Mouse(event) => spawn_all(app.handle_mouse(event), &tx),
+                Event::Paste(text) => app.paste(&text),
                 _ => {}
             },
             Some(update) = rx.recv() => app.apply(update),
@@ -64,32 +80,40 @@ fn copy_requested(app: &mut App) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether the host terminal is sending mouse events to sysdeck. It is switched on only
-/// while a panel asks for the mouse (see `App::wants_mouse`), and always off again when
-/// this is dropped, a panic included, so the user's terminal is never left capturing.
+/// What the host terminal was asked to send: mouse events, and pasted text as one piece.
+/// Each is on only while a panel asks for it (see `App::wants_mouse`), and always off again
+/// when this is dropped, a panic included, so the user's terminal is never left that way.
 #[derive(Default)]
-struct MouseCapture {
-    on: bool,
+struct HostModes {
+    mouse: bool,
+    paste: bool,
 }
 
-impl MouseCapture {
-    fn set(&mut self, on: bool) -> io::Result<()> {
-        if on == self.on {
-            return Ok(());
+impl HostModes {
+    fn set(&mut self, mouse: bool, paste: bool) -> io::Result<()> {
+        if mouse != self.mouse {
+            if mouse {
+                execute!(io::stdout(), EnableMouseCapture)?;
+            } else {
+                execute!(io::stdout(), DisableMouseCapture)?;
+            }
+            self.mouse = mouse;
         }
-        if on {
-            execute!(io::stdout(), EnableMouseCapture)?;
-        } else {
-            execute!(io::stdout(), DisableMouseCapture)?;
+        if paste != self.paste {
+            if paste {
+                execute!(io::stdout(), EnableBracketedPaste)?;
+            } else {
+                execute!(io::stdout(), DisableBracketedPaste)?;
+            }
+            self.paste = paste;
         }
-        self.on = on;
         Ok(())
     }
 }
 
-impl Drop for MouseCapture {
+impl Drop for HostModes {
     fn drop(&mut self) {
-        let _ = self.set(false);
+        let _ = self.set(false, false);
     }
 }
 
