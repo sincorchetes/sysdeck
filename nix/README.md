@@ -20,6 +20,10 @@ services). `module.nix` has four independent options:
 - `programs.sysdeck.window.enable`: also installs `sysdeck-window` (`window.nix`) and the menu
   entries **sysdeck** and **sysdeck Terminal**. Off by default, so servers carry no graphics
   libraries.
+- `programs.sysdeck.desktop.enable`: adds the **sysdeck desktop** session to the login screen
+  (`session.nix`): niri with sysdeck's keys, `xwayland-satellite`, notifications (mako), a
+  polkit agent and a screen locker. It enables `programs.niri`, which makes niri the default
+  session if nothing else sets one: set `services.displayManager.defaultSession` to keep yours.
 
 They are separate on purpose: the dashboard works without the service (it only
 cannot show the rules), and the service can run without the dashboard.
