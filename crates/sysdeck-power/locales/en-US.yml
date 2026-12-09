@@ -1,6 +1,6 @@
 _version: 1
 title: Power
-help: " j/k: select · Enter/Space: use the profile · R/X: scheduler · r: read again · h: back"
+help: " j/k: select · Enter/Space: use the profile · i: lid and idle · R/X: scheduler · r: read again · h: back"
 keys_power: Power
 key_select: Select a profile
 key_use: Use the profile under the cursor
@@ -112,3 +112,19 @@ p_err_taken: "Another profile has that name"
 p_err_full: "There are already as many profiles as can be kept"
 p_nothing_here: "This machine takes nothing this profile sets"
 p_left_out: "Not set on this machine: %{what}"
+key_session: "Choose what the lid, being idle and a low battery do"
+s_title: Lid, idle and low battery
+s_lid: lid closed
+s_lock: lock after (min)
+s_idle: when idle
+s_idle_minutes: idle for (min)
+s_low_battery: At 15 % battery
+s_system: as the system has it
+s_nothing: nothing
+s_suspend: suspend
+s_hibernate: hibernate
+s_power_off: power off
+s_never: never
+s_err_minutes: "From 1 to %{max} minutes, or empty"
+s_err_after: Say after how many minutes
+s_question: "Save? It applies in the sysdeck desktop session (y/n)"

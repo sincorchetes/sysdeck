@@ -18,6 +18,7 @@ use crate::{
     model::{ChargeMode, Profile, Refusal, Saving, Snapshot, SystemProfile, order},
     power::{Command, Failure},
     profiles::ProfileForm,
+    session_form::SessionForm,
 };
 
 /// Commands that can wait for the job. A person does not press keys faster than the daemon
@@ -49,6 +50,8 @@ pub struct PowerPanel {
     pub(crate) mine: Vec<UserProfile>,
     pub(crate) form: Option<ProfileForm>,
     pub(crate) asking: Option<String>,
+    /// The form for the lid, idleness and a low battery.
+    pub(crate) session: Option<SessionForm>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -78,6 +81,7 @@ impl PowerPanel {
             mine: vec![],
             form: None,
             asking: None,
+            session: None,
             commands,
             waiting: Some(waiting),
             hits: vec![],
@@ -259,6 +263,7 @@ impl PanelView for PowerPanel {
                 Shortcut::new("Enter/Space/l", t!("key_use")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("r", t!("key_refresh")),
+                Shortcut::new("i", t!("key_session")),
                 Shortcut::new("A", t!("key_auto")),
                 Shortcut::new("n / e / x", t!("key_profiles")),
                 Shortcut::new("R", t!("key_scheduler_restart")),
@@ -280,6 +285,10 @@ impl PanelView for PowerPanel {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.session.is_some() {
+            self.type_in_session_form(code);
+            return vec![];
+        }
         if self.form.is_some() {
             self.type_in_form(code);
             return vec![];
@@ -299,6 +308,7 @@ impl PanelView for PowerPanel {
             KeyCode::End => self.selected = self.rows().last().cloned(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => self.choose(),
             KeyCode::Char('r') => self.send(Command::Refresh),
+            KeyCode::Char('i') => self.send(Command::ReadSession),
             KeyCode::Char('A') => self.toggle_auto(),
             KeyCode::Char('R') => self.scheduler_unit(UnitAction::Restart),
             KeyCode::Char('X') => self.scheduler_unit(UnitAction::Stop),
@@ -344,6 +354,7 @@ impl PanelView for PowerPanel {
             Message::Done(result) => self.finish(result),
             Message::Auto(on) => self.auto = on,
             Message::Profiles(mine) => self.mine = mine,
+            Message::Session(session) => self.open_session_form(session),
         }
     }
 
@@ -352,11 +363,14 @@ impl PanelView for PowerPanel {
         if let Some(open) = &self.form {
             open.draw(frame, area);
         }
+        if let Some(open) = &self.session {
+            open.draw(frame, area);
+        }
     }
 
     /// While a form or a question is open, every key is part of it.
     fn captures_text(&self) -> bool {
-        self.form.is_some() || self.asking.is_some()
+        self.form.is_some() || self.session.is_some() || self.asking.is_some()
     }
 }
 

@@ -1,6 +1,6 @@
 _version: 1
 title: Energía
-help: " j/k: elegir · Enter/Espacio: usar el perfil · R/X: scheduler · r: volver a leer · h: volver"
+help: " j/k: elegir · Enter/Espacio: usar el perfil · i: tapa e inactividad · R/X: scheduler · r: volver a leer · h: volver"
 keys_power: Energía
 key_select: Elegir un perfil
 key_use: Usar el perfil bajo el cursor
@@ -112,3 +112,19 @@ p_err_taken: "Otro perfil tiene ese nombre"
 p_err_full: "Ya hay tantos perfiles como se pueden guardar"
 p_nothing_here: "Esta máquina no admite nada de lo que fija este perfil"
 p_left_out: "No fijado en esta máquina: %{what}"
+key_session: "Elegir qué hacen la tapa, la inactividad y la batería baja"
+s_title: Tapa, inactividad y batería baja
+s_lid: tapa cerrada
+s_lock: bloquear tras (min)
+s_idle: sin actividad
+s_idle_minutes: tras (min)
+s_low_battery: Con la batería al 15 %
+s_system: como lo tenga el sistema
+s_nothing: nada
+s_suspend: suspender
+s_hibernate: hibernar
+s_power_off: apagar
+s_never: nunca
+s_err_minutes: "De 1 a %{max} minutos, o vacío"
+s_err_after: Indica a los cuántos minutos
+s_question: "¿Guardar? Se aplica en la sesión de escritorio de sysdeck (y/n)"
