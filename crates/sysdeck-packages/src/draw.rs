@@ -123,6 +123,8 @@ fn draw_rows(panel: &mut PackagesPanel, frame: &mut Frame, area: Rect) {
         .map(|(at, p)| row(p, panel.is_marked(&p.id), at == panel.selected))
         .collect();
     frame.render_widget(Paragraph::new(lines), area);
+    let count = panel.visible().len();
+    sysdeck_panel::click::list(area, panel.scroll.offset(), count, panel.selected);
 }
 
 fn header(panel: &PackagesPanel) -> Line<'static> {

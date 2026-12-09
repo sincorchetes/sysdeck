@@ -57,7 +57,7 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
         .map(|(at, report)| row(report, at == view.cursor))
         .collect();
     view.scroll.reveal(view.cursor, usize::from(inner.height));
-    view.scroll.show(frame, inner, lines);
+    view.scroll.show_list(frame, inner, lines, view.cursor);
     if let Some(report) = view.selected() {
         draw_detail(frame, detail, report);
     }
