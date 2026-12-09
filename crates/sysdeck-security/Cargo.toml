@@ -5,9 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-default = ["serviceaudit", "auditlog", "accesscontrol"]
+default = ["serviceaudit", "auditlog", "auditevents", "accesscontrol"]
 serviceaudit = ["dep:sysdeck-serviceaudit"]
 auditlog = ["dep:sysdeck-auditlog"]
+auditevents = ["dep:sysdeck-auditevents"]
 accesscontrol = ["dep:sysdeck-accesscontrol"]
 
 [dependencies]
@@ -15,6 +16,7 @@ rust-i18n.workspace = true
 sysdeck-panel.workspace = true
 sysdeck-serviceaudit = { workspace = true, optional = true }
 sysdeck-auditlog = { workspace = true, optional = true }
+sysdeck-auditevents = { workspace = true, optional = true }
 sysdeck-accesscontrol = { workspace = true, optional = true }
 
 [dev-dependencies]
