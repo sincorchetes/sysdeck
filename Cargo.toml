@@ -52,6 +52,7 @@ sysdeck-repod = { path = "crates/sysdeck-repod" }
 sysdeck-groupd = { path = "crates/sysdeck-groupd" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-services = { path = "crates/sysdeck-services" }
+sysdeck-auditlog = { path = "crates/sysdeck-auditlog" }
 sysdeck-security = { path = "crates/sysdeck-security" }
 sysdeck-serviceaudit = { path = "crates/sysdeck-serviceaudit" }
 sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }

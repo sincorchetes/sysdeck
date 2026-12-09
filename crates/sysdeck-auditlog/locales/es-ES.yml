@@ -1,0 +1,14 @@
+title: "Registro de auditoría"
+help: " j/k: elegir · r: releer · h: volver"
+keys_group: "Registro de auditoría"
+key_select: "Elegir una petición"
+key_reread: "Leer el journal otra vez"
+keys: "j/k: elegir · r: releer"
+list_title: "Peticiones a los servicios de sysdeck, las más nuevas primero"
+detail: "Escrito por %{unit}"
+reading: "Leyendo el journal..."
+unreadable: "Tu usuario no puede leer el journal (necesita el grupo systemd-journal, adm o wheel)"
+failed: "No se puede leer el journal: %{error}"
+empty: "Todavía no hay peticiones anotadas"
+done: hecho
+refused: RECHAZADO
