@@ -1,0 +1,22 @@
+# Login screen
+
+Decision records for the login manager that is meant to replace GDM. Read this before changing the area; the rules in `AGENTS.md` still apply.
+
+## Login manager
+
+Decided 2026-12-09, asked for by the user: a login screen that offers the desktop environments installed and scales with the screen. It is built in three parts, each its own change; **only the first exists**.
+
+- **Base: greetd and a greeter of ours.** `greetd` (GPL-3.0, packaged by every distribution) is the privileged part: it talks to PAM, opens the session in `systemd-logind` and starts it. sysdeck writes **only the greeter**, which runs without privileges as an ordinary user and asks greetd, over the Unix socket in `$GREETD_SOCK`, to log someone in. So sysdeck does not touch PAM and has no `unsafe` for it. A daemon of our own with PAM was rejected: it is the part that is hardest to get right and the one a mistake in would let someone in or lock everyone out.
+- **The protocol is spoken by `sysdeck-greeter::ipc`, with no new dependency** beyond `serde` and `serde_json` (already in the build): a length of four bytes in the machine's byte order and a JSON message. What greetd says is untrusted: a message over 64 KiB or one that is not understood is an `io::Error`, never a panic.
+- **The login is a state machine with no screen** (`sysdeck-greeter::login`): user, what PAM asks (a password hidden, or a visible code), then the session. Messages of PAM that ask nothing are answered with nothing and shown; a wrong password cancels the session and starts over; a greetd that never stops sending messages is cut off after 16. **Everything that comes from greetd or PAM and is shown is stripped of control characters and cut to 256 characters** (an escape sequence is not text). The name taken is at most 256 characters with no control characters, and an answer at most 1024.
+- **The passwords are not cleared from memory** by us (no `unsafe`, no new dependency for it): the answer is a borrowed string that the screen owns, and it is dropped when the step ends. It is the same limit the polkit agent has.
+- **Sessions** (`sysdeck-greeter::sessions`) are the desktop entries in the `wayland-sessions` folder of each data folder (`$XDG_DATA_DIRS`, and `/run/current-system/sw/share` for NixOS). A file is read up to 16 KiB, at most 128 files a folder and 64 sessions; `Hidden`, `NoDisplay` and a `TryExec` that is not found leave an entry out; the name is read in the language of the user (`Name[es_ES]`, `Name[es]`, `Name`) and has no control characters; `Exec` is split as the desktop entry specification says, field codes are dropped, and a line that is not understood leaves the entry out. greetd is told `XDG_SESSION_TYPE=wayland`, `XDG_SESSION_DESKTOP` and `XDG_CURRENT_DESKTOP` (from `DesktopNames`, plain characters only). **X11 sessions (`xsessions`) are not offered:** greetd starts a command and nothing of ours starts an X server for it.
+- **Not part of it: ICC color profiles.** They make a monitor show colors exactly, which the compositor of a session does (through `colord`), not a login screen. If it is ever wanted it belongs to the sysdeck desktop session, not here.
+
+### Planned
+
+1. **(built) The core:** protocol, sessions and the steps of a login, with tests against a fake greetd.
+2. **The screen:** a TUI (`sysdeck-greeter` binary) with the user, the password, the session to choose and power off or reboot (through logind), all clickable and with the keyboard. It is shown by `sysdeck-window --greeter`, which runs it where the dashboard would be, inside a kiosk compositor (cage or niri) started by greetd. **Scaling:** the window reads the physical size of each monitor from its EDID (`/sys/class/drm/*/edid`, read up to 32 KiB, size in centimeters) and its resolution and picks the size of the text from the density in pixels per inch, so a high-resolution laptop panel and a 1080p monitor show text of a similar size even when the compositor does not scale. A monitor that reports no size (or a nonsense one) gets the default size.
+3. **The NixOS module** (`services.greetd`, off by default, reviewed before it is applied to a machine), and a test on a virtual machine before any real one. **GDM stays installed and is not turned off by the module**, so a login that does not work can be fixed from another session or with the previous generation.
+
+**Not verified:** none of it has run against a real greetd yet.

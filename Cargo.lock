@@ -4342,6 +4342,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-greeter"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sysdeck-groupd"
 version = "0.1.0"
 dependencies = [
