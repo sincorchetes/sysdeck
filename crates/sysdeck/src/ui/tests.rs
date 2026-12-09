@@ -4,6 +4,8 @@ use ratatui::{Terminal, backend::TestBackend};
 use super::*;
 use crate::fake::fake;
 
+const CLOCK: &str = "2026-12-09 14:05 CET";
+
 fn three() -> App {
     App::with_panels(vec![fake("a").0, fake("b").0, fake("c").0])
 }
@@ -14,7 +16,7 @@ fn render(app: &mut App) -> String {
 
 fn render_sized(app: &mut App, width: u16, height: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
-    term.draw(|f| draw(f, app)).unwrap();
+    term.draw(|f| draw(f, app, CLOCK)).unwrap();
     term.backend().to_string()
 }
 
@@ -29,7 +31,7 @@ fn the_sidebar_lists_every_panel_with_its_icon() {
 #[test]
 fn only_the_selected_row_is_highlighted() {
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut three())).unwrap();
+    term.draw(|f| draw(f, &mut three(), CLOCK)).unwrap();
     let buf = term.backend().buffer();
     // Items start below the top border; x=3 is inside the sidebar.
     assert_eq!(buf[(3, 1)].bg, palette::surface());
@@ -41,7 +43,7 @@ fn the_highlight_follows_the_selection() {
     let mut app = three();
     app.handle_key(KeyCode::Down);
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     let buf = term.backend().buffer();
     assert_eq!(buf[(3, 1)].bg, palette::base());
     assert_eq!(buf[(3, 2)].bg, palette::surface());
@@ -52,7 +54,7 @@ fn the_work_area_is_titled_and_filled_by_the_selected_panel() {
     let mut app = three();
     app.handle_key(KeyCode::Down); // b
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     let out = term.backend().to_string();
     assert!(out.contains("panel b") && !out.contains("panel a"), "{out}");
     // The block's title is on the border row, the panel starts inside the block.
@@ -70,13 +72,13 @@ fn blocks_have_rounded_borders() {
 fn the_focused_block_gets_the_accent_border() {
     let mut app = three();
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     // (0, 0) is the sidebar's corner and (21, 0) the work area's.
     assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::accent());
     assert_eq!(term.backend().buffer()[(21, 0)].fg, palette::muted());
 
     app.handle_key(KeyCode::Enter);
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     assert_eq!(term.backend().buffer()[(0, 0)].fg, palette::muted());
     assert_eq!(term.backend().buffer()[(21, 0)].fg, palette::accent());
 }
@@ -157,7 +159,7 @@ fn a_folded_sidebar_shows_only_the_icons_and_leaves_the_room_to_the_work_area() 
     assert!(!out.contains("sysdeck") && !out.contains("*  a"), "{out}");
     assert_eq!(out.matches('*').count(), 3, "{out}");
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     let buf = term.backend().buffer();
     assert_eq!(
         buf[(5, 0)].symbol(),
@@ -177,8 +179,21 @@ fn the_highlight_still_follows_the_selection_when_folded() {
     app.toggle_fold();
     app.handle_key(KeyCode::Down);
     let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
-    term.draw(|f| draw(f, &mut app)).unwrap();
+    term.draw(|f| draw(f, &mut app, CLOCK)).unwrap();
     let buf = term.backend().buffer();
     assert_eq!(buf[(2, 1)].bg, palette::base());
     assert_eq!(buf[(2, 2)].bg, palette::surface());
+}
+
+#[test]
+fn the_last_row_says_the_date_and_time_with_the_module_list_or_without_it() {
+    let mut app = three();
+    for bare in [false, true] {
+        if bare {
+            app.start_as_terminal();
+        }
+        let out = render(&mut app);
+        let last = out.lines().last().unwrap();
+        assert!(last.contains(CLOCK), "bare {bare}: {out}");
+    }
 }

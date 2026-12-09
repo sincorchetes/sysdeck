@@ -2,6 +2,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 
 pub mod app;
 pub mod clipboard;
+pub mod clock;
 #[cfg(test)]
 mod fake;
 mod help;
