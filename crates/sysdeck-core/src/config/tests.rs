@@ -229,3 +229,22 @@ fn a_file_with_bad_power_profiles_keeps_the_good_ones() {
     assert_eq!(names, ["Good"]);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_lid_and_idle_choices_are_kept_and_checked() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    store
+        .update(|config| {
+            config.session_power.battery.lid = Some("suspend".to_owned());
+            config.session_power.mains.lock_minutes = Some(10);
+            config.session_power.mains.idle = Some("explode".to_owned());
+        })
+        .unwrap();
+
+    let kept = store.load().config.session_power;
+    assert_eq!(kept.battery.lid.as_deref(), Some("suspend"));
+    assert_eq!(kept.mains.lock_minutes, Some(10));
+    assert_eq!(kept.mains.idle, None);
+}
