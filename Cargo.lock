@@ -4299,6 +4299,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-entry"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-pam",
+]
+
+[[package]]
 name = "sysdeck-ethernet"
 version = "0.1.0"
 dependencies = [
@@ -4396,6 +4403,7 @@ dependencies = [
  "serde_json",
  "sys-locale",
  "sysdeck-core",
+ "sysdeck-entry",
  "sysdeck-testutil",
 ]
 

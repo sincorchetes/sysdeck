@@ -1,114 +1,22 @@
-//! The sessions the login screen offers: the desktop entries of `wayland-sessions`.
-//!
-//! The files are read as untrusted: how many, how long and what is in them is bounded, and an
-//! entry that is not understood is left out, never a failure. X11 sessions (`xsessions`) are not
-//! offered: greetd starts a command, and nothing of ours starts an X server for it.
+//! A session from the text of a desktop entry. The text is read as untrusted: how long things are
+//! is bounded, and what is not understood leaves the entry out and never fails.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use super::Session;
+use crate::protocol::valid_session_id;
 
-/// The longest desktop entry read, in bytes.
-const MAX_FILE: u64 = 16 * 1024;
-/// The most files looked at in a folder, and the most sessions offered.
-const MAX_FILES: usize = 128;
-const MAX_SESSIONS: usize = 64;
 const MAX_NAME: usize = 64;
 /// The most words a command has, and the longest of them.
 const MAX_WORDS: usize = 32;
 const MAX_WORD: usize = 1024;
 const MAX_DESKTOPS: usize = 8;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Session {
-    /// The name of the file without `.desktop`.
-    pub id: String,
-    /// What the user reads, in the language asked for when the entry has it.
-    pub name: String,
-    pub command: Vec<String>,
-    /// `DesktopNames`, which programs read as `XDG_CURRENT_DESKTOP`.
-    pub desktops: Vec<String>,
-}
-
-impl Session {
-    /// What greetd is told about the environment of the session.
-    pub fn env(&self) -> Vec<String> {
-        let mut env = vec![
-            "XDG_SESSION_TYPE=wayland".to_owned(),
-            format!("XDG_SESSION_DESKTOP={}", self.id),
-        ];
-        if !self.desktops.is_empty() {
-            env.push(format!("XDG_CURRENT_DESKTOP={}", self.desktops.join(":")));
-        }
-        env
-    }
-}
-
-/// Where the sessions are by default: the data folders the system names and the one of NixOS.
-pub fn default_dirs() -> Vec<PathBuf> {
-    let data = std::env::var("XDG_DATA_DIRS")
-        .ok()
-        .filter(|dirs| !dirs.is_empty())
-        .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
-    data.split(':')
-        .chain(["/run/current-system/sw/share"])
-        .filter(|dir| dir.starts_with('/'))
-        .map(|dir| Path::new(dir).join("wayland-sessions"))
-        .collect()
-}
-
-/// The sessions in `dirs`, by name. When two folders have one of the same file name the first
-/// wins, as it does for the system's data folders.
-pub fn discover(dirs: &[PathBuf], locale: &str) -> Vec<Session> {
-    let mut found: Vec<Session> = vec![];
-    for dir in dirs {
-        for session in in_dir(dir, locale) {
-            if found.len() < MAX_SESSIONS && !found.iter().any(|s| s.id == session.id) {
-                found.push(session);
-            }
-        }
-    }
-    found.sort_by_key(|s| s.name.to_lowercase());
-    found
-}
-
-fn in_dir(dir: &Path, locale: &str) -> Vec<Session> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return vec![];
-    };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|e| e == "desktop"))
-        .collect();
-    paths.sort();
-    paths
-        .iter()
-        .take(MAX_FILES)
-        .filter_map(|path| {
-            let id = path.file_stem()?.to_str()?;
-            let file = fs::File::open(path).ok()?;
-            let mut text = String::new();
-            std::io::Read::read_to_string(&mut std::io::Read::take(file, MAX_FILE), &mut text)
-                .ok()?;
-            parse(id, &text, locale, &runs)
-        })
-        .collect()
-}
-
-/// Whether `program` can be started: a path to a file, or a name found in `$PATH`.
-fn runs(program: &str) -> bool {
-    if program.contains('/') {
-        return Path::new(program).is_file();
-    }
-    std::env::var_os("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(program).is_file()))
-}
-
 /// A session from the text of a desktop entry, if it is one that can be offered. `runs` says
-/// whether a program can be started, for `TryExec`.
+/// whether a program can be started, for `TryExec`. An `id` that cannot name a session (see
+/// [`valid_session_id`]) is left out.
 pub fn parse(id: &str, text: &str, locale: &str, runs: &dyn Fn(&str) -> bool) -> Option<Session> {
+    if !valid_session_id(id) {
+        return None;
+    }
     let wanted = locale_names(locale);
     let mut in_entry = false;
     let (mut exec, mut try_exec, mut plain, mut desktops) = (None, None, None, vec![]);

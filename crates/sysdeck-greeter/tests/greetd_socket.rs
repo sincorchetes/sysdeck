@@ -11,7 +11,8 @@ use std::{
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 use serde_json::{Value, json};
-use sysdeck_greeter::{ipc::Socket, run::run, screen::Screen, sessions::Session};
+use sysdeck_entry::catalog::Session;
+use sysdeck_greeter::{ipc::Socket, run::run, screen::Screen};
 
 /// Connected sockets that give up waiting: a break in the framing leaves both ends waiting
 /// for the other, and that must fail the test and not hang it.
