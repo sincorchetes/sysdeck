@@ -7,7 +7,7 @@ Everything about Linux-PAM below was read in its headers and manual pages (`libp
 ## What it is and is not
 
 - **Is:** the application side of PAM for one login: start a transaction, answer what PAM asks, authenticate, check the account, open a session, read the environment PAM built, close it. Linux-PAM only; `compile_error!` on any other system. 64-bit only (the layouts below are checked for it).
-- **Is not:** a conversation with a screen (the manager supplies one through a trait), a way to start the session as the user (see "Open decisions"), or a PAM module. No `pam_chauthtok`: an expired password is refused with a message (not in the first version). No `libpam_misc`: nothing in it is needed and one library less is linked. No `bindgen` and no `build.rs`: the few declarations are written by hand and checked by tests.
+- **Is not:** a conversation with a screen (the manager supplies one through a trait), a way to start the session as the user (a separate helper program does that, see "Decisions"), or a PAM module. No `pam_chauthtok`: an expired password is refused with a message (not in the first version). No `libpam_misc`: nothing in it is needed and one library less is linked. No `bindgen` and no `build.rs`: the few declarations are written by hand and checked by tests.
 
 ## The public API
 
@@ -114,11 +114,40 @@ There is no `unsafe impl` (no `Send`, no `Sync`), no `transmute`, no pointer ari
 7. **Mutation tests** on the safe parts and the callback. A mutant that removes a wipe or a bound must be caught by 2.
 8. **The virtual machine**, for what `pam_wrapper` cannot do: `pam_systemd` (the session in logind, its scope and the cgroup of the process that opened it), `pam_selinux`, `pam_loginuid`, `pam_faillock`.
 
-## Open decisions
+## Decisions, taken for security first
 
-- **D1 Starting the session as the user.** It needs `fork`, `initgroups`, `setgid`, `setuid`, `setsid` and `PR_SET_PDEATHSIG`, which are `unsafe` in Rust, and it is not PAM. Options: (a) a module `launch` of this crate, inside the same exception; (b) a second crate with its own exception; (c) `std::process::Command` with `uid` and `gid`, which cannot set the supplementary groups (`CommandExt::groups` is unstable) and so would leave the user without their groups. **Recommended: (a)**, with its own table of `unsafe` and its own design note before its code, so that there is one exception and one review. Not decided here.
-- **D2 Looking up the user** (`getpwnam`, which goes through NSS: sssd, LDAP). It needs a safe wrapper from a dependency (`nix` or `uzers`), each to be checked with `cargo deny` and `cargo audit` and for its own `unsafe`. Decided when the worker is written.
-- **D3 Hardening the worker** (`PR_SET_DUMPABLE 0`, `RLIMIT_CORE 0`, locked memory). `rustix` offers `setrlimit` and the dumpable flag in safe functions; whether it does for `mlockall` without `unsafe` is to be checked. Not part of this crate.
+What the binding does not do, and the rule for each: the least `unsafe` and the least privilege that can work, even where it costs a little more. Each was decided on 2026-12-09 after reading the code named.
+
+### D1 Starting the session as the user: a helper program, and no `fork` of ours
+
+The session has to be started by a process that drops from root to the user (groups, group, user) and runs the command. In Rust that is `fork`, which is `unsafe` (greetd does it that way). It is done here without it:
+
+- **The worker runs a small helper**, `sysdeck-session-exec`, with `std::process::Command::spawn` (safe), as root. It stays as the parent: it waits for it and then closes the PAM session as root, which cannot be done after dropping privileges (audit U-2).
+- **The helper** (`forbid(unsafe_code)`, no `fork`) does, in this order and all with `rustix`'s safe functions: refuses uid 0 (D4); `set_parent_process_death_signal(SIGTERM)`; `setsid`; `set_thread_groups(list)`, `set_thread_res_gid`, `set_thread_res_uid` (groups first, user last, all three ids); **checks** that it cannot get root back (`set_thread_uid(root)` must fail and the ids it reads back must be the user's), as `sudo` and OpenSSH do; `chdir` to the home; clears the environment and sets the one it was given; and ends with `Command::exec`, which replaces it and is safe. A failure at any step is the exit of the helper with an error: nothing is run as root by mistake.
+- **The list of groups** comes from `getgrouplist` (D2), not from `/etc/group`: it must follow NSS.
+- **The command and the environment** are given by the worker from the catalog and from what PAM built, never from the greeter.
+- **Costs.** One more `exec`, a few milliseconds. The SELinux context that `pam_selinux` sets at `open_session` applies to the *next* `exec` of the worker, which is the helper's, not the final command's (audit M-5): to be verified on the virtual machine; if the session ends in the wrong domain the fix is a transition in the policy, not code. Wayland sessions only: no controlling terminal is set up, which would need `ioctl` on a VT (`unsafe`); text-mode sessions are out, as already decided.
+
+**Rejected, with why:**
+- *Delegating to systemd* (a transient unit with `User=` and `PAMName=`): it would remove the most code, but `src/core/exec-invoke.c` shows what it does: `pam_start`, `pam_acct_mgmt`, `pam_setcred(ESTABLISH)` (whose failure it logs and **ignores**) and `pam_open_session`, on **a new handle that never authenticated**. The only way to give a module the password is a credential, `pam.authtok.<service>`, which puts it in the hands of PID 1. Modules that need the handle that did authenticate (unlocking a keyring, `systemd-homed`) would not get it, or the password would travel wider. Less code of ours, less security overall.
+- *A module `launch` in this crate with `fork`* (what greetd does): it widens the one exception to cover `fork` and the rest, for something the helper does without it.
+
+### D2 Looking up the user: `nix`, only its `user` feature
+
+`User::from_name` and `getgrouplist` of `nix` 0.31.4 (MIT) are safe functions (the `unsafe` is inside `nix`; several versions of it are in the cargo registry of this machine through other dependencies, and whether the workspace already resolves one is to be seen in `Cargo.lock` when it is added). The name looked up is the one PAM returns (`PAM_USER`), and it goes through NSS (sssd, LDAP) as the PAM modules already do in the same process, so it adds no exposure. `systemd-userdbd` over varlink would keep NSS out of our process; not now: more moving parts, and the modules already use NSS. `cargo deny` and `cargo audit` (both in devenv) check it when it is added.
+
+### D3 Hardening the worker: `rustix`, safe, and fail closed
+
+`set_dumpable_behavior(NotDumpable)`, `setrlimit(Core, 0)` and `mlockall(CURRENT | FUTURE)` (all checked to be safe functions in `rustix` 1.1.6), done **before the first answer is read**. If one fails the worker does not handle a password: a lock that fails means the password may be written to swap. The unit grants what `mlockall` needs (`CAP_IPC_LOCK`, `LimitMEMLOCK=infinity`); and since the console and GDM stay, a mistake here cannot lock anyone out. The features of `rustix` to add: `thread` and `mm`, with `process` (already there); the names to be confirmed when it is added.
+
+### D4 Nobody logs in as uid 0
+
+Refused twice, so that one mistake is not enough: in the PAM stack of the manager (`pam_succeed_if`) and in the helper. Not a setting.
+
+### Left for later
+
+- A minimum uid (system accounts that have a shell). It is policy, not mechanism.
+- Whether a PAM handle may be moved between threads: not needed.
 
 ## Order of the changes
 
@@ -129,3 +158,5 @@ Each its own pull request, so each `unsafe` arrives with its row and its tests:
 4. `set_env`, `set_tty`, `env()`.
 5. Fuzzing and the job of Miri.
 6. Review by someone other than the author, before the crate is used by anything that runs on a real machine.
+
+Outside this crate, and with no `unsafe`: the helper `sysdeck-session-exec` (D1), the hardening of the worker (D3) and the lookup of the user (D2), in the changes of the worker.
