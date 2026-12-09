@@ -1,6 +1,6 @@
 _version: 1
 title: Display
-help: " j/k: select · +/-: brighter/dimmer · 1-9: 10-90 % · m: full · 0: lowest · r: read again · h: back"
+help: " j/k: select · Enter: set up a monitor · +/-: brightness · r: read again · h: back"
 keys_display: Display
 key_select: Select a light
 key_step: Brighter or dimmer (5 %, or one level when the light has few)
@@ -13,7 +13,24 @@ unavailable: "The system bus could not be reached: %{error}"
 failed_set: "The brightness could not be set: %{error}"
 busy: Something is still being done
 working: Working...
-screens_title: Screens
+backlight_title: Screen brightness
 keyboard_title: Keyboard
 none: "No screen or keyboard backlight found: the kernel lists none. A monitor on a desktop is set on the monitor itself."
-nixos_note: "Nothing to add to the configuration: systemd keeps the brightness by itself (it saves it when the machine goes down and restores it when it starts, in /var), so it survives a rebuild."
+nixos_note: "Nothing to add to the configuration: systemd keeps the brightness by itself, and the monitors you confirm are saved in outputs.kdl in your home, so both survive a rebuild."
+key_monitor: Set up the monitor under the cursor
+monitors_title: Monitors
+monitor_title: "Monitor %{name}"
+row_on: "On"
+row_mode: Resolution
+row_scale: Scale
+row_rotation: Rotation
+row_position: "Position (x,y)"
+automatic: Automatic
+"off": "Off"
+bad_position: "Two numbers, as 2560,0, or nothing"
+last_monitor: It is the only monitor on
+ask_try: "Try it? It is undone in %{seconds} s unless you keep it. (y/n)"
+trial: "Keep these settings? y: keep · n: undo · undone in %{seconds} s"
+kept: Kept, and saved for the sysdeck desktop
+put_back: The monitor is as it was
+monitor_failed: "The monitor could not be set: %{error}"
