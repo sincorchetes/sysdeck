@@ -1,0 +1,10 @@
+_version: 1
+low_battery: "Battery at %{percent} %"
+low_battery_suspend: The machine will suspend now.
+low_battery_hibernate: The machine will hibernate now.
+low_battery_power_off: The machine will power off now.
+action_failed: "Could not %{action}"
+action_suspend: suspend
+action_hibernate: hibernate
+action_power_off: power off
+lock_failed: The screen could not be locked

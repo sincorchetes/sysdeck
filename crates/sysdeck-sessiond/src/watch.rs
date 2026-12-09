@@ -17,6 +17,8 @@ pub struct Orders {
     /// Whether the lid is sysdeck's to handle: only while the user chose something for it.
     pub hold_lid: bool,
     pub act: Option<Action>,
+    /// The charge, when `act` is because the battery became low.
+    pub low_battery: Option<u8>,
 }
 
 /// Remembers the last reading, so that only a change is acted on and never the state sysdeck
@@ -30,14 +32,17 @@ impl Watch {
     pub fn read(&mut self, power: &SessionPower, now: Reading) -> Orders {
         let before = self.last.replace(now);
         let lid = power.on(now.supply).lid_action();
-        let act = before.and_then(|before| {
-            let closed = now.lid_closed && !before.lid_closed && !now.docked;
-            lid.filter(|action| closed && *action != Action::Nothing)
-                .or_else(|| low_battery(power, before, now))
-        });
+        let closed = before.is_some_and(|b| now.lid_closed && !b.lid_closed && !now.docked);
+        let by_lid = lid.filter(|action| closed && *action != Action::Nothing);
+        let by_battery = before.and_then(|before| low_battery(power, before, now));
         Orders {
             hold_lid: lid.is_some(),
-            act,
+            act: by_lid.or(by_battery),
+            low_battery: by_lid
+                .is_none()
+                .then_some(now.charge)
+                .flatten()
+                .filter(|_| by_battery.is_some()),
         }
     }
 }

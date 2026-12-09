@@ -4,6 +4,9 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    rust_i18n::set_locale(sysdeck_core::locale::resolve_locale(
+        sys_locale::get_locale().as_deref(),
+    ));
     let mut session = Session::new(Connection::system().await?, Connection::session().await?);
     // Read each time, so a choice made in the panel applies without restarting anything.
     let choices = || {

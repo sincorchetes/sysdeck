@@ -16,6 +16,7 @@ pub mod gsm_profile;
 pub mod host;
 pub mod ip_state;
 pub mod limit;
+pub mod locale;
 pub mod logind_dropin;
 pub mod netconf;
 pub mod netfilter;
