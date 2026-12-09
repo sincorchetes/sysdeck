@@ -4,7 +4,7 @@ use crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEve
 use sysdeck_panel::{Focus, Job, PanelView};
 
 use super::App;
-use crate::hints::Hits;
+use crate::hits::Hits;
 
 impl App {
     /// Whether the mouse should be captured now: only while the work area has the focus
@@ -51,7 +51,7 @@ impl App {
     /// (the terminal, the launcher) it is the panel's to ask for.
     pub fn captures_mouse(&self) -> bool {
         if self.is_bare() {
-            return self.wants_mouse();
+            return self.wants_mouse() || !self.hits.regions.is_empty();
         }
         !self.covered() && !self.panels.is_empty()
     }
@@ -83,11 +83,15 @@ impl App {
     /// What a click does when it is the shell's: the work it starts, or `None` if the click is
     /// not on anything of the shell's.
     fn click(&mut self, column: u16, row: u16) -> Option<Vec<Job>> {
+        if let Some(keys) = self.hits.keys_at(column, row).map(<[_]>::to_vec) {
+            let mut jobs = Vec::new();
+            for code in keys {
+                jobs.extend(self.handle_key_event(KeyEvent::new(code, KeyModifiers::NONE)));
+            }
+            return Some(jobs);
+        }
         if self.is_bare() {
             return None;
-        }
-        if let Some(code) = self.hits.hint_at(column, row) {
-            return Some(self.handle_key_event(KeyEvent::new(code, KeyModifiers::NONE)));
         }
         if let Some(module) = self
             .hits

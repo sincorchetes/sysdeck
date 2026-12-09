@@ -5,10 +5,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
-use sysdeck_panel::{Backdrop, palette};
+use sysdeck_panel::{ask_box, palette};
 
 use crate::{
     job::Profile,
@@ -108,17 +108,5 @@ fn draw_list(frame: &mut Frame, area: Rect, mut lines: Vec<Line<'static>>, curso
 }
 
 fn draw_question(frame: &mut Frame, area: Rect, question: &str) {
-    let (width, height) = (area.width.min(60), area.height.min(9));
-    let boxed = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    frame.render_widget(Backdrop, boxed);
-    let text = vec![Line::from(question.to_owned()), Line::from(t!("confirm"))];
-    let paragraph = Paragraph::new(text)
-        .wrap(Wrap { trim: true })
-        .block(Block::bordered().border_style(Style::new().fg(palette::accent())));
-    frame.render_widget(paragraph, boxed);
+    ask_box(frame, area, 60, &[question.to_owned()]);
 }

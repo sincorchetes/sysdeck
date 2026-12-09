@@ -29,7 +29,6 @@ ask_apply: "Apply %{name} (%{count} settings) to this machine, now and after a r
 ask_clear: "Stop setting anything? The values in use stay until the next reboot."
 ask_remove: "Remove %{key} from %{name}?"
 ask_delete: "Delete the profile %{name}?"
-confirm: "y: yes · any other key: cancel"
 builtin_fixed: This profile comes with sysdeck. Press n to make your own copy.
 declarative: This system keeps its kernel settings in the NixOS configuration; press # for the lines.
 no_home: there is no home folder to keep profiles in

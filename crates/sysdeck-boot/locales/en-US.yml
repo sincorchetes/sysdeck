@@ -59,7 +59,6 @@ warn:
   efi: This changes the firmware itself. A wrong change can leave the machine without a way to start.
   enroll: Enrolling keys can leave a machine that does not start. Sign the boot files first. Microsoft's keys are kept.
   owner_key: You will set a password and confirm the key on the next boot.
-confirm: "y: yes · any other key: cancel"
 done: Done. It applies when you restart the machine.
 not_offered: This machine does not offer that.
 failed: "It could not be done: %{reason}"

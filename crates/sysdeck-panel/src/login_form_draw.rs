@@ -12,6 +12,7 @@ use rust_i18n::t;
 use sysdeck_core::eap::{Inner, Invalid, Method};
 
 use crate::{
+    click,
     login_form::{Field, LoginForm},
     palette,
 };
@@ -43,6 +44,14 @@ pub(crate) fn draw(form: &LoginForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    let fields = form.fields();
+    let focus = fields.iter().position(|f| *f == form.focus).unwrap_or(0);
+    click::rows(click::inside(rect), 0, fields.len(), focus, |at| {
+        fields[at].is_choice()
+    });
+    if form.refusal.is_none() {
+        crate::box_line(frame, rect, fields.len() + 1, &t!("login_hint"));
+    }
 }
 
 fn row(form: &LoginForm, field: Field, room: usize) -> Line<'static> {

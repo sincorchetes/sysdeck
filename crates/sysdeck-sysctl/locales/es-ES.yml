@@ -29,7 +29,6 @@ ask_apply: "¿Aplicar %{name} (%{count} ajustes) a este equipo, ahora y tras rei
 ask_clear: "¿Dejar de fijar ajustes? Los valores en uso siguen hasta el próximo reinicio."
 ask_remove: "¿Quitar %{key} de %{name}?"
 ask_delete: "¿Borrar el perfil %{name}?"
-confirm: "y: sí · cualquier otra tecla: cancelar"
 builtin_fixed: Este perfil viene con sysdeck. Pulsa n para hacer tu propia copia.
 declarative: Este sistema guarda sus ajustes del kernel en la configuración de NixOS; pulsa # para ver las líneas.
 no_home: no hay carpeta personal donde guardar perfiles

@@ -10,13 +10,15 @@ use ratatui::{
 };
 use rust_i18n::t;
 
-use crate::{palette, secret_form::SecretForm};
+use crate::{click, palette, secret_form::SecretForm};
 
 const WIDTH: u16 = 64;
 const LABEL: usize = 24;
 
 pub(crate) fn draw(form: &SecretForm, frame: &mut Frame, area: Rect) {
     let lines = body(form);
+    // The line of keys is the last one.
+    let last = lines.len() - 1;
     let wanted = u16::try_from(lines.len())
         .unwrap_or(u16::MAX)
         .saturating_add(2);
@@ -33,6 +35,17 @@ pub(crate) fn draw(form: &SecretForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    let first = form.message.as_ref().map_or(0, |_| 2);
+    click::rows(
+        click::inside(rect),
+        first,
+        form.keys.len(),
+        form.focus,
+        |_| false,
+    );
+    if !form.missing {
+        crate::box_line(frame, rect, last, &t!("secret_hint"));
+    }
 }
 
 fn body(form: &SecretForm) -> Vec<Line<'static>> {

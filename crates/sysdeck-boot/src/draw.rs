@@ -5,10 +5,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Paragraph, Tabs, Wrap},
+    widgets::{Paragraph, Tabs, Wrap},
 };
 use rust_i18n::t;
-use sysdeck_panel::{Backdrop, palette};
+use sysdeck_panel::{ask_box, palette};
 
 use crate::{
     bus::{Choice, Next},
@@ -152,19 +152,6 @@ fn question(choice: &Choice) -> String {
     .into_owned()
 }
 
-fn draw_question(frame: &mut Frame, area: Rect, mut lines: Vec<String>) {
-    lines.push(t!("confirm").into_owned());
-    let (width, height) = (area.width.min(72), area.height.min(12));
-    let boxed = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    frame.render_widget(Backdrop, boxed);
-    let text: Vec<Line> = lines.into_iter().map(Line::from).collect();
-    let paragraph = Paragraph::new(text)
-        .wrap(Wrap { trim: true })
-        .block(Block::bordered().border_style(Style::new().fg(palette::accent())));
-    frame.render_widget(paragraph, boxed);
+fn draw_question(frame: &mut Frame, area: Rect, lines: Vec<String>) {
+    ask_box(frame, area, 72, &lines);
 }

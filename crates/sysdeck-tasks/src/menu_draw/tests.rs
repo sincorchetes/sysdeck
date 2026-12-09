@@ -113,3 +113,41 @@ fn centering_puts_equal_space_on_both_sides() {
         Rect::new(0, 0, 20, 10)
     );
 }
+
+#[test]
+fn a_click_on_a_choice_moves_to_it_and_presses_enter() {
+    let mut term = Terminal::new(TestBackend::new(80, 20)).unwrap();
+    click::clear();
+    term.draw(|f| draw(f, f.area(), &menu())).unwrap();
+    let regions = click::take();
+
+    let sends: Vec<Vec<KeyCode>> = regions
+        .iter()
+        .map(|r| r.keys.clone())
+        .filter(|keys| keys.last() == Some(&KeyCode::Enter) && keys.len() > 1)
+        .collect();
+    assert_eq!(
+        sends.len(),
+        Signal::ALL.len() - 1,
+        "every choice but the highlighted one is reached by moving: {sends:?}"
+    );
+    assert_eq!(sends[0], [KeyCode::Down, KeyCode::Enter]);
+    assert!(
+        regions.iter().any(|r| r.keys == [KeyCode::Enter]),
+        "the highlighted one is chosen with Enter alone"
+    );
+}
+
+#[test]
+fn the_keys_below_the_choices_can_be_clicked() {
+    let mut term = Terminal::new(TestBackend::new(80, 20)).unwrap();
+    click::clear();
+    term.draw(|f| draw(f, f.area(), &menu())).unwrap();
+
+    let regions = click::take();
+
+    assert!(
+        regions.iter().any(|r| r.keys == [KeyCode::Esc]),
+        "{regions:?}"
+    );
+}

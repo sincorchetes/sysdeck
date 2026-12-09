@@ -1,4 +1,4 @@
-//! The help line as hints that can be clicked, and that wrap instead of being cut.
+//! A line of keys as hints that can be clicked, and that wrap instead of being cut.
 //!
 //! A panel says its keys in one localized line (`j/k: select · Enter: open · x: delete`).
 //! The shell reads it as pieces: each `key: what` is laid out on as many rows as it needs, and
@@ -6,7 +6,6 @@
 //! to whoever has the focus, exactly as if it had been typed.
 
 use crossterm::event::KeyCode;
-use ratatui::layout::Rect;
 
 /// Between two hints on a row.
 pub const SEPARATOR: &str = " · ";
@@ -112,45 +111,6 @@ pub fn flow(hints: &[Hint], width: u16, max_rows: u16) -> (Vec<Vec<Placed>>, boo
         }
     }
     (rows, false)
-}
-
-/// Where each clickable hint was drawn, in screen coordinates.
-#[derive(Debug, Default, Clone)]
-pub struct Hits {
-    pub hints: Vec<(Rect, KeyCode)>,
-    /// The module list, and how many of its first rows are scrolled out of view.
-    pub sidebar: Rect,
-    pub sidebar_offset: usize,
-    /// The block of the selected panel.
-    pub work: Rect,
-}
-
-fn contains(area: Rect, column: u16, row: u16) -> bool {
-    column >= area.x && column < area.right() && row >= area.y && row < area.bottom()
-}
-
-impl Hits {
-    pub fn hint_at(&self, column: u16, row: u16) -> Option<KeyCode> {
-        self.hints
-            .iter()
-            .find(|(area, _)| contains(*area, column, row))
-            .map(|(_, key)| *key)
-    }
-
-    /// The module under the pointer: its position in the list of panels.
-    pub fn module_at(&self, column: u16, row: u16) -> Option<usize> {
-        let inner = Rect {
-            x: self.sidebar.x + 1,
-            y: self.sidebar.y + 1,
-            width: self.sidebar.width.saturating_sub(2),
-            height: self.sidebar.height.saturating_sub(2),
-        };
-        contains(inner, column, row).then(|| self.sidebar_offset + usize::from(row - inner.y))
-    }
-
-    pub fn in_work(&self, column: u16, row: u16) -> bool {
-        contains(self.work, column, row)
-    }
 }
 
 #[cfg(test)]

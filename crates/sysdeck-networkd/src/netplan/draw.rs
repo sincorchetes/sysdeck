@@ -5,14 +5,14 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
 use sysdeck_core::{
     netconf::{Method, format_addresses},
     netplan::Interface,
 };
-use sysdeck_panel::{Backdrop, palette};
+use sysdeck_panel::{ask_box, ask_box_with, palette};
 
 use super::{Modal, NetplanView};
 
@@ -35,17 +35,13 @@ impl NetplanView {
             Some(Modal::Ip(_, form)) => form.draw(frame, area),
             Some(Modal::Make(_, form)) => form.draw(frame, area),
             Some(Modal::Confirm(question, _)) => {
-                let lines = vec![question.clone(), t!("confirm").into_owned()];
-                draw_box(frame, area, lines);
+                ask_box(frame, area, 64, std::slice::from_ref(question));
             }
             None => {}
         }
         if let Some((_, seconds)) = self.trial {
-            let lines = vec![
-                t!("netplan.trial", seconds = seconds).into_owned(),
-                t!("netplan.trial_keys").into_owned(),
-            ];
-            draw_box(frame, area, lines);
+            let lines = [t!("netplan.trial", seconds = seconds).into_owned()];
+            ask_box_with(frame, area, 64, &lines, &t!("netplan.trial_keys"));
         }
     }
 
@@ -96,20 +92,4 @@ fn row(interface: &Interface) -> String {
         over,
         interface.file,
     )
-}
-
-fn draw_box(frame: &mut Frame, area: Rect, lines: Vec<String>) {
-    let (width, height) = (area.width.min(64), area.height.min(9));
-    let boxed = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    frame.render_widget(Backdrop, boxed);
-    let text: Vec<Line> = lines.into_iter().map(Line::from).collect();
-    let paragraph = Paragraph::new(text)
-        .wrap(Wrap { trim: true })
-        .block(Block::bordered().border_style(Style::new().fg(palette::accent())));
-    frame.render_widget(paragraph, boxed);
 }

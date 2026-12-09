@@ -79,8 +79,11 @@ pub fn draw_confirm(frame: &mut Frame, area: Rect, question: &Question, plan: Op
     let block = Block::bordered()
         .title(format!(" {} ", question.title))
         .border_style(Style::new().fg(palette::accent()));
+    let keys_row = lines.len().saturating_sub(1);
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    // The keys that answer are the last line, which can be clicked.
+    sysdeck_panel::box_line(frame, rect, keys_row, &question.hint);
 }
 
 /// The lines, each cut to `width` columns at a space where there is one. What follows a cut is

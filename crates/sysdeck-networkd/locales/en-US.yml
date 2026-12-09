@@ -14,7 +14,6 @@ ask:
   reconfigure: "Apply the files again to %{name}? The connection may drop for a moment."
   renew: "Ask for the DHCP lease of %{name} again?"
   reload: "Have networkd read its files again? Interfaces whose settings changed are reconfigured."
-confirm: "y: yes · any other key: cancel"
 done: Done.
 failed: "It could not be done: %{reason}"
 keys:

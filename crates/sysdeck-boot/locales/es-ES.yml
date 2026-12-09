@@ -59,7 +59,6 @@ warn:
   efi: Esto cambia el propio firmware. Un cambio equivocado puede dejar el equipo sin forma de arrancar.
   enroll: Registrar claves puede dejar un equipo que no arranca. Firma antes los ficheros de arranque. Se conservan las claves de Microsoft.
   owner_key: Pondrás una contraseña y confirmarás la clave en el próximo arranque.
-confirm: "y: sí · cualquier otra tecla: cancelar"
 done: Hecho. Se aplicará cuando reinicies el equipo.
 not_offered: Este equipo no ofrece eso.
 failed: "No se pudo hacer: %{reason}"

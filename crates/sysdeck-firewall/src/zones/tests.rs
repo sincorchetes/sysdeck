@@ -85,7 +85,11 @@ fn removing_ssh_warns_and_a_failure_leaves_the_list_as_it_was() {
         panic!("no question");
     };
     let change = change.clone();
-    assert_eq!(draw::question(&change).len(), 3);
+    assert_eq!(
+        draw::question(&change).len(),
+        2,
+        "the question and the warning"
+    );
     view.handle_key(KeyCode::Char('y'));
     view.apply(Answer::Applied(change.clone(), Err(Failure::Denied)));
     assert_eq!(entries(&view), ["ssh"]);

@@ -75,3 +75,4 @@ behavior_mac_random: aleatoria cada vez
 behavior_mac_stable: aleatoria, la misma en esta red
 behavior_bad_priority: "La prioridad es un número de -999 a 999."
 behavior_bad_address: "Una dirección son seis pares de dígitos hexadecimales, como aa:bb:cc:dd:ee:ff."
+option_answers: "y: sí · n: no"
