@@ -13,7 +13,7 @@ use sysdeck_core::{
     security::mac::{Mac, Status},
     system_settings::utc_text,
 };
-use sysdeck_panel::palette;
+use sysdeck_panel::{ask_box, palette};
 
 use crate::{
     event::{Event, Kind},
@@ -39,12 +39,20 @@ pub fn draw(panel: &mut AccessControlPanel, frame: &mut Frame, area: Rect) {
         Constraint::Length(1),
     ])
     .areas(area);
-    frame.render_widget(Paragraph::new(muted(&t!("keys"))), keys);
+    frame.render_widget(Paragraph::new(footer(panel, &seen.status)), keys);
     let block = framed(t!("status_title").into_owned());
     let inner = block.inner(head);
     frame.render_widget(block, head);
     frame.render_widget(Paragraph::new(lines), inner);
     draw_events(panel, frame, list, detail);
+    if let Some(pending) = panel.pending {
+        let question = t!(if pending.enforcing {
+            "ask_enforcing"
+        } else {
+            "ask_permissive"
+        });
+        ask_box(frame, area, 64, &[question.into_owned()]);
+    }
 }
 
 fn status_lines(status: &Status) -> Vec<Line<'static>> {
@@ -145,4 +153,22 @@ fn draw_detail(frame: &mut Frame, area: Rect, event: &Event) {
         .style(Style::new().fg(palette::text()))
         .wrap(Wrap { trim: true });
     frame.render_widget(text, inner);
+}
+
+/// The line of keys, or what the last change said. `m` is offered only where SELinux runs.
+fn footer(panel: &AccessControlPanel, status: &Status) -> Line<'static> {
+    if let Some((text, good)) = &panel.notice {
+        let color = if *good {
+            palette::good()
+        } else {
+            palette::bad()
+        };
+        return Line::styled(format!(" {text}"), Style::new().fg(color));
+    }
+    let keys = if matches!(status.mac, Mac::SeLinux { .. }) {
+        t!("keys_selinux")
+    } else {
+        t!("keys")
+    };
+    muted(&keys)
 }

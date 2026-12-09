@@ -25,3 +25,10 @@ failed: "No se puede leer el journal: %{error}"
 empty: "No hay nada rechazado en el journal"
 denied: RECHAZADO
 logged: ANOTADO
+key_mode: "Cambiar SELinux entre enforcing y permissive, hasta el próximo arranque"
+keys_selinux: "j/k: elegir · m: cambiar de modo · r: releer"
+ask_permissive: "¿Poner SELinux en modo permisivo hasta el próximo arranque? No rechazará nada y solo anotará lo que habría rechazado. Se pide la contraseña."
+ask_enforcing: "¿Volver a poner SELinux en enforcing hasta el próximo arranque? Se rechazará lo que la política no permite. Se pide la contraseña."
+mode_done: "Se cambió el modo de SELinux (hasta el próximo arranque)"
+mode_failed: "No se cambió el modo: %{reason}"
+busy: "Todavía se está haciendo algo"

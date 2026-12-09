@@ -4,26 +4,33 @@ use sysdeck_core::security::mac::Mac;
 use super::*;
 use crate::{
     event::Kind,
-    job::tests::{Fake, event},
+    job::{
+        Reading,
+        tests::{Fake, FakeSwitch, event},
+    },
 };
 
+fn panel_on(mac: Mac, switch: Arc<FakeSwitch>) -> AccessControlPanel {
+    AccessControlPanel::with(Arc::new(Fake::new(mac, Ok(vec![]))), switch)
+}
+
 fn panel() -> AccessControlPanel {
-    AccessControlPanel::with(Arc::new(Fake::new(Mac::AppArmor, Ok(vec![]))))
+    panel_on(Mac::AppArmor, Arc::default())
 }
 
 fn seen(
     mac: Mac,
     events: Result<Vec<Event>, Trouble>,
     facts: Vec<(&'static str, String)>,
-) -> Box<Reading> {
-    Box::new(Reading {
+) -> Box<Message> {
+    Box::new(Message::Read(Reading {
         status: Status {
             mac,
             modules: "capability,apparmor".into(),
             facts,
         },
         events,
-    })
+    }))
 }
 
 fn two() -> AccessControlPanel {
@@ -67,10 +74,13 @@ fn nothing_is_read_until_the_panel_is_opened_and_then_only_once() {
 
 #[tokio::test]
 async fn opening_reads_the_machine_through_the_job() {
-    let mut panel = AccessControlPanel::with(Arc::new(Fake::new(
-        Mac::AppArmor,
-        Ok(vec![event("brave", Kind::Denied, 5)]),
-    )));
+    let mut panel = AccessControlPanel::with(
+        Arc::new(Fake::new(
+            Mac::AppArmor,
+            Ok(vec![event("brave", Kind::Denied, 5)]),
+        )),
+        Arc::new(FakeSwitch::default()),
+    );
     let job = panel.on_open().pop().expect("a job");
     let (tx, mut updates) = mpsc::channel(4);
     tokio::spawn(job.into_future(tx));
@@ -88,7 +98,7 @@ fn r_reads_again_and_other_keys_ask_nothing() {
     press(&mut panel, 'x');
     assert!(waiting.try_recv().is_err());
     press(&mut panel, 'r');
-    assert!(waiting.try_recv().is_ok());
+    assert_eq!(waiting.try_recv(), Ok(Request::Read));
     assert!(panel.seen.is_none());
 }
 
@@ -147,4 +157,102 @@ fn what_cannot_be_shown_is_said() {
         let screen = screen(&mut panel);
         assert!(screen.contains(wanted), "{wanted}\n{screen}");
     }
+}
+
+fn selinux(enforcing: bool) -> AccessControlPanel {
+    let mut panel = panel_on(Mac::SeLinux { enforcing }, Arc::default());
+    panel.apply(seen(Mac::SeLinux { enforcing }, Ok(vec![]), vec![]));
+    panel
+}
+
+/// Takes the place of the job: what the panel asks from now on arrives here.
+fn spy(panel: &mut AccessControlPanel) -> mpsc::Receiver<Request> {
+    let (asks, waiting) = mpsc::channel(QUEUED);
+    panel.asks = asks;
+    waiting
+}
+
+#[test]
+fn m_asks_first_and_yes_sends_the_other_mode_with_the_one_that_was_seen() {
+    let mut panel = selinux(true);
+    let mut waiting = spy(&mut panel);
+    press(&mut panel, 'm');
+    assert!(panel.captures_text(), "the keys are the answer now");
+    assert!(waiting.try_recv().is_err(), "nothing before the yes");
+    assert!(screen(&mut panel).contains("permissive until the next boot"));
+    press(&mut panel, 'y');
+    assert_eq!(
+        waiting.try_recv(),
+        Ok(Request::SetMode {
+            enforcing: false,
+            seen: true
+        })
+    );
+    assert!(!panel.captures_text());
+}
+
+#[test]
+fn from_permissive_the_question_is_about_enforcing() {
+    let mut panel = selinux(false);
+    press(&mut panel, 'm');
+    assert!(screen(&mut panel).contains("enforce again"));
+    assert_eq!(
+        panel.pending.map(|p| (p.enforcing, p.seen)),
+        Some((true, false))
+    );
+}
+
+#[test]
+fn any_other_key_is_a_no() {
+    for key in ['n', 'x', 'm'] {
+        let mut panel = selinux(true);
+        let mut waiting = spy(&mut panel);
+        press(&mut panel, 'm');
+        press(&mut panel, key);
+        assert!(
+            panel.pending.is_none() && waiting.try_recv().is_err(),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn without_selinux_m_asks_nothing() {
+    let mut panel = two();
+    press(&mut panel, 'm');
+    assert!(panel.pending.is_none());
+    let mut panel = panel_on(Mac::AppArmor, Arc::default());
+    press(&mut panel, 'm');
+    assert!(panel.pending.is_none(), "nothing was read yet");
+}
+
+#[test]
+fn what_the_service_said_is_shown_and_the_reading_that_follows_keeps_it() {
+    let mut panel = selinux(true);
+    panel.apply(Box::new(Message::Done(Err("polkit said no".into()))));
+    panel.apply(seen(Mac::SeLinux { enforcing: true }, Ok(vec![]), vec![]));
+    assert!(screen(&mut panel).contains("The mode was not changed: polkit said no"));
+    panel.apply(Box::new(Message::Done(Ok(()))));
+    assert!(screen(&mut panel).contains("was changed (until the next boot)"));
+    press(&mut panel, 'm');
+    assert!(panel.notice.is_none(), "asking again clears it");
+}
+
+#[tokio::test]
+async fn yes_reaches_the_service_through_the_job() {
+    let switch = Arc::new(FakeSwitch::default());
+    let mut panel = panel_on(Mac::SeLinux { enforcing: true }, Arc::clone(&switch));
+    let job = panel.on_open().pop().expect("a job");
+    let (tx, mut updates) = mpsc::channel(8);
+    tokio::spawn(job.into_future(tx));
+    let update = updates.recv().await.expect("the first reading");
+    panel.apply(update.message);
+    press(&mut panel, 'm');
+    press(&mut panel, 'y');
+    for _ in 0..2 {
+        let update = updates.recv().await.expect("the answer and the reading");
+        panel.apply(update.message);
+    }
+    assert_eq!(*switch.asked.lock().unwrap(), [(false, true)]);
+    assert!(panel.notice.as_ref().is_some_and(|(_, good)| *good));
 }

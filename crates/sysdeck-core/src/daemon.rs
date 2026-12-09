@@ -4,6 +4,7 @@ mod groups;
 mod logind;
 mod netplan;
 mod repositories;
+mod selinux;
 mod sysctl;
 mod ufw;
 
@@ -14,6 +15,7 @@ pub use repositories::{
     NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,
     remove_repository,
 };
+pub use selinux::set_selinux_mode;
 pub use sysctl::write_sysctl;
 pub use ufw::{add_ufw_rule, delete_ufw_rule, list_ufw_rules};
 use zbus::Connection;

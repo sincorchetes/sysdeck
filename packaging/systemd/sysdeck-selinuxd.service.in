@@ -1,0 +1,39 @@
+[Unit]
+Description=sysdeck service that switches SELinux between enforcing and permissive
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Selinux1
+ExecStart=@LIBEXECDIR@/sysdeck-selinuxd
+Restart=on-failure
+User=sysdeck-selinux
+
+# CAP_MAC_ADMIN is the only capability, and this is the only service that has it: it lets the
+# service write the mode of SELinux. It needs no network. It writes one file, which is in /sys, so
+# the kernel tunables (read-only for most services) are left writable for it, and only for that path.
+CapabilityBoundingSet=CAP_MAC_ADMIN
+AmbientCapabilities=CAP_MAC_ADMIN
+ReadWritePaths=/sys/fs/selinux
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=true
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077

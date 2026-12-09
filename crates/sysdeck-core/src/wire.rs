@@ -74,6 +74,10 @@ pub const SYSCTL_USER: &str = "sysdeck-sysctl";
 pub const LOGIND_NAME: &str = "org.sysdeck.Logind1";
 pub const LOGIND_PATH: &str = "/org/sysdeck/Logind1";
 pub const LOGIND_USER: &str = "sysdeck-logind";
+/// The service that switches SELinux between enforcing and permissive.
+pub const SELINUX_NAME: &str = "org.sysdeck.Selinux1";
+pub const SELINUX_PATH: &str = "/org/sysdeck/Selinux1";
+pub const SELINUX_USER: &str = "sysdeck-selinux";
 
 /// The service that changes netplan's configuration.
 pub const NETWORK_NAME: &str = "org.sysdeck.Network1";
@@ -106,6 +110,7 @@ pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
 pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
 pub const ACTION_LOGIND: &str = "org.sysdeck.logind.apply";
+pub const ACTION_SELINUX_MODE: &str = "org.sysdeck.selinux.set-mode";
 pub const ACTION_NETWORK_READ: &str = "org.sysdeck.network.read";
 pub const ACTION_NETWORK_MANAGE: &str = "org.sysdeck.network.manage";
 

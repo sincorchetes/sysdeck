@@ -57,7 +57,7 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
 
 %install
 %make_install -C packaging \
@@ -100,7 +100,7 @@ fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
 # each on its first call.
-%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service sysdeck-selinuxd.service
 
 %files
 %license LICENSE

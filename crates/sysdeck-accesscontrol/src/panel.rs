@@ -12,13 +12,14 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     event::Event,
-    job::{self, Reading},
+    job::{self, Message, Request},
     journal::{Disk, Source, Trouble},
+    switch::{Bus, Switch},
 };
 
 /// Rows a page key moves.
 const PAGE: isize = 10;
-/// Readings that can wait for the job.
+/// Requests that can wait for the job.
 const QUEUED: usize = 2;
 
 /// What one reading gave.
@@ -27,32 +28,44 @@ pub struct Seen {
     pub events: Result<Vec<Event>, Trouble>,
 }
 
+mod mode;
+
+pub use mode::Pending;
+
 pub struct AccessControlPanel {
     source: Arc<dyn Source>,
+    switch: Arc<dyn Switch>,
     started: bool,
     /// None while it is being read.
     pub(crate) seen: Option<Seen>,
     pub(crate) cursor: usize,
     pub(crate) scroll: Scroll,
-    asks: mpsc::Sender<()>,
-    waiting: Option<mpsc::Receiver<()>>,
+    pub(crate) asks: mpsc::Sender<Request>,
+    waiting: Option<mpsc::Receiver<Request>>,
+    /// A change to the mode of SELinux waiting for a yes.
+    pub(crate) pending: Option<Pending>,
+    /// What the last change said, and whether it went well.
+    pub(crate) notice: Option<(String, bool)>,
 }
 
 impl AccessControlPanel {
     pub fn new() -> Self {
-        Self::with(Arc::new(Disk))
+        Self::with(Arc::new(Disk), Arc::new(Bus))
     }
 
-    pub(crate) fn with(source: Arc<dyn Source>) -> Self {
+    pub(crate) fn with(source: Arc<dyn Source>, switch: Arc<dyn Switch>) -> Self {
         let (asks, waiting) = mpsc::channel(QUEUED);
         Self {
             source,
+            switch,
             started: false,
             seen: None,
             cursor: 0,
             scroll: Scroll::default(),
             asks,
             waiting: Some(waiting),
+            pending: None,
+            notice: None,
         }
     }
 
@@ -80,7 +93,7 @@ impl AccessControlPanel {
         self.seen = None;
         self.cursor = 0;
         self.scroll.reset();
-        let _ = self.asks.try_send(());
+        let _ = self.asks.try_send(Request::Read);
     }
 }
 
@@ -112,6 +125,7 @@ impl PanelView for AccessControlPanel {
             t!("keys_group"),
             vec![
                 Shortcut::new("j/k", t!("key_select")),
+                Shortcut::new("m", t!("key_mode")),
                 Shortcut::new("r", t!("key_reread")),
             ],
         )]
@@ -126,14 +140,28 @@ impl PanelView for AccessControlPanel {
             return vec![];
         };
         self.read();
-        vec![job::job(Arc::clone(&self.source), asks)]
+        vec![job::job(
+            Arc::clone(&self.source),
+            Arc::clone(&self.switch),
+            asks,
+        )]
+    }
+
+    /// While the question is open, every key is its answer.
+    fn captures_text(&self) -> bool {
+        self.pending.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.pending.is_some() {
+            self.answer(code);
+            return vec![];
+        }
         match code {
+            KeyCode::Char('m') => self.ask_mode(),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::PageDown => self.step(PAGE),
@@ -160,11 +188,23 @@ impl PanelView for AccessControlPanel {
     }
 
     fn apply(&mut self, message: sysdeck_panel::Message) {
-        if let Ok(reading) = message.downcast::<Reading>() {
-            let Reading { status, events } = *reading;
-            self.seen = Some(Seen { status, events });
-            self.cursor = 0;
-            self.scroll.reset();
+        let Ok(message) = message.downcast::<Message>() else {
+            return;
+        };
+        match *message {
+            Message::Read(reading) => {
+                let status = reading.status;
+                self.seen = Some(Seen {
+                    status,
+                    events: reading.events,
+                });
+                self.cursor = 0;
+                self.scroll.reset();
+            }
+            Message::Done(Ok(())) => self.notice = Some((t!("mode_done").into_owned(), true)),
+            Message::Done(Err(reason)) => {
+                self.notice = Some((t!("mode_failed", reason = reason).into_owned(), false));
+            }
         }
     }
 

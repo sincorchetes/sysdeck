@@ -4104,6 +4104,7 @@ dependencies = [
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
+ "zbus",
 ]
 
 [[package]]
@@ -4597,6 +4598,18 @@ dependencies = [
  "sysdeck-panel",
  "sysdeck-serviceaudit",
  "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-selinuxd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]
