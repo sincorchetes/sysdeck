@@ -26,7 +26,7 @@ pub(crate) struct Raw {
     handle: *mut PamHandle,
     /// The box that `converse` reads, made by `start_with` and freed after `pam_end`.
     conversation: *mut Box<dyn Conversation>,
-    /// The last code PAM returned: `pam_end` wants it, and the cleanup of modules reads it.
+    /// The status for `pam_end`, which the cleanup of modules reads: the first failure, or 0.
     last: c_int,
     /// `pam_setcred(ESTABLISH_CRED)` succeeded and has not been deleted.
     credentials: bool,
@@ -105,8 +105,14 @@ impl Raw {
         })
     }
 
+    /// Keeps the status that `pam_end` will be given: **the first failure**, or 0 if there was
+    /// none. The manual says the last status, but after a failure the steps that undo what was
+    /// done succeed, and then the modules would clean up as for a login that went well; they are
+    /// told instead which failure ended it.
     fn done(&mut self, code: c_int) -> c_int {
-        self.last = code;
+        if self.last == 0 {
+            self.last = code;
+        }
         code
     }
 

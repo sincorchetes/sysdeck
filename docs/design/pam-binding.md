@@ -78,7 +78,7 @@ The declarations written by hand, with the values read in the headers:
 **The lifetime of what is passed.**
 - `pam_start` **copies** the `pam_conv` struct (`memcpy` in `pam_start.c`), so the struct can be a local; what `appdata_ptr` points to must live until `pam_end`. It is a `Box<Box<dyn Conversation>>` owned by the login and freed after `pam_end`.
 - After `pam_end` the handle and everything PAM gave out is invalid (manual of `pam_end`). Type states make using a handle after that impossible: the only way to end is to consume the value.
-- `pam_end(handle, status)` takes **the last status PAM returned**, which the modules' cleanup functions read. The login keeps it and the guard passes it.
+- `pam_end(handle, status)` takes a status that the modules' cleanup functions read. The manual says it is the last one PAM returned; here it is **the first failure, or 0**: after a failing step the calls that undo what was done succeed, and the modules would clean up as for a login that went well. The login keeps it and the guard passes it.
 
 ## The `unsafe`, one by one
 

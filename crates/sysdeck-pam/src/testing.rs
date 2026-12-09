@@ -4,8 +4,12 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    process::Command,
     sync::atomic::{AtomicUsize, Ordering},
 };
+
+/// The PAM module of the tests, in C (see the comment at its top).
+const TEST_MODULE: &str = include_str!("pam_test_module.c");
 
 pub(crate) struct Scratch {
     root: PathBuf,
@@ -34,6 +38,26 @@ impl Scratch {
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
         path
     }
+}
+
+/// Compiles the PAM module of the tests with `cc` against the real `libpam`, and gives the path
+/// of the shared object. A build that fails fails the test with what the compiler said.
+pub(crate) fn build_module(scratch: &Scratch) -> PathBuf {
+    let source = scratch.write("pam_sysdeck_test.c", TEST_MODULE, 0o644);
+    let object = scratch.root().join("pam_sysdeck_test.so");
+    let output = Command::new("cc")
+        .args(["-shared", "-fPIC", "-Wall", "-o"])
+        .arg(&object)
+        .arg(&source)
+        .arg("-lpam")
+        .output()
+        .expect("`cc` is needed to build the PAM module of the tests");
+    assert!(
+        output.status.success(),
+        "the PAM module of the tests did not build:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    object
 }
 
 impl Drop for Scratch {

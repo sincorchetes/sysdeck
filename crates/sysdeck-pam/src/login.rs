@@ -126,4 +126,6 @@ impl Login<Authorized> {
 }
 
 #[cfg(test)]
+mod module_tests;
+#[cfg(test)]
 mod tests;
