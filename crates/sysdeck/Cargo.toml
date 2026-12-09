@@ -50,7 +50,7 @@ sys-locale = "0.3.2"
 sysdeck-auth.workspace = true
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
 zbus.workspace = true
 
 sysdeck-audio = { workspace = true, optional = true }
@@ -84,6 +84,7 @@ sysdeck-terminal = { workspace = true, optional = true }
 sysdeck-virtual = { workspace = true, optional = true }
 sysdeck-vpn = { workspace = true, optional = true }
 sysdeck-wifi = { workspace = true, optional = true }
+jiff = "1.1.0"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

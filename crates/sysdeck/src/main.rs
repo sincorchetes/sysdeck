@@ -11,6 +11,7 @@ use futures_util::StreamExt;
 use sysdeck::{
     app::App,
     clipboard::osc52,
+    clock,
     startup::{Startup, on_console},
     ui,
 };
@@ -53,7 +54,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, as_terminal: bool) -> io::
     while !app.should_quit {
         modes.set(app.wants_mouse(), app.wants_paste())?;
         copy_requested(&mut app)?;
-        terminal.draw(|f| ui::draw(f, &mut app))?;
+        terminal.draw(|f| ui::draw(f, &mut app, &clock::now()))?;
         tokio::select! {
             Some(event) = events.next() => match event? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
@@ -65,6 +66,8 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, as_terminal: bool) -> io::
             },
             Some(update) = rx.recv() => app.apply(update),
             Some(ask) = next_ask(&mut agent) => app.apply_ask(ask),
+            // Nothing to do but draw again: the clock changed.
+            () = tokio::time::sleep(clock::until_next_minute()) => {}
         }
     }
     Ok(())
