@@ -71,7 +71,7 @@ fn ready(panel: &mut SysinfoPanel, frame: &mut Frame, area: Rect) {
     panel
         .scroll
         .reveal(panel.selected, usize::from(list.height));
-    panel.scroll.show(frame, list, lines);
+    panel.scroll.show_list(frame, list, lines, panel.selected);
     if let Some(v) = info.vulnerabilities.get(panel.selected) {
         frame.render_widget(Paragraph::new(muted(&v.detail)), detail);
     }

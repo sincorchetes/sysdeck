@@ -50,9 +50,12 @@ pub fn draw(panel: &mut UsbPanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), list);
     };
-    let (lines, at) = build_lines(panel, snapshot);
+    let (lines, at, row_lines) = build_lines(panel, snapshot);
     panel.scroll.reveal(at, usize::from(list.height));
-    panel.scroll.show(frame, list, lines);
+    let cursor = panel.cursor();
+    panel
+        .scroll
+        .show_rows(frame, list, lines, &row_lines, cursor);
     if let Some(row) = panel.current() {
         let sep = Block::default()
             .borders(Borders::TOP)
@@ -76,7 +79,8 @@ fn footer(panel: &UsbPanel) -> Line<'static> {
     }
 }
 
-fn build_lines(panel: &UsbPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, the line of the cursor and the line each row is on.
+fn build_lines(panel: &UsbPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let rows = panel.rows();
     let cursor = panel.cursor();
     let guard_note = match snapshot.usbguard {
@@ -89,6 +93,7 @@ fn build_lines(panel: &UsbPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, us
         &guard_note,
     )];
     let mut at = 0;
+    let mut row_lines = vec![];
     let mut bolt_headed = false;
     for (i, row) in rows.iter().enumerate() {
         if matches!(row, Row::Bolt(_)) && !bolt_headed {
@@ -103,6 +108,7 @@ fn build_lines(panel: &UsbPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, us
             Row::Usb(d) => usb_line(d),
             Row::Bolt(b) => bolt_line(b),
         };
+        row_lines.push(lines.len());
         lines.push(if i == cursor {
             line.style(Style::new().add_modifier(Modifier::REVERSED))
         } else {
@@ -121,7 +127,7 @@ fn build_lines(panel: &UsbPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, us
             Style::new().fg(palette::muted()),
         ));
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn header_line(title: &str, note: &str) -> Line<'static> {

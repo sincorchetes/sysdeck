@@ -52,17 +52,22 @@ pub fn draw(panel: &mut SensorsPanel, frame: &mut Frame, area: Rect) {
     } else if panel.visible().is_empty() {
         frame.render_widget(Paragraph::new(muted(&t!("none"))), body);
     } else {
-        let (lines, cursor_line) = rows(panel);
+        let (lines, cursor_line, row_lines) = rows(panel);
         panel.scroll.reveal(cursor_line, usize::from(list.height));
-        panel.scroll.show(frame, list, lines);
+        let cursor = panel.cursor();
+        panel
+            .scroll
+            .show_rows(frame, list, lines, &row_lines, cursor);
         draw_detail(panel, frame, detail);
     }
     frame.render_widget(Paragraph::new(footer(panel)), foot);
 }
 
-/// The lines of the list, a heading for each chip, and the line the cursor is on.
-fn rows(panel: &SensorsPanel) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, a heading for each chip, the line the cursor is on and the line each
+/// sensor is on.
+fn rows(panel: &SensorsPanel) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let (mut lines, mut cursor_line, mut chip) = (vec![], 0, None::<&str>);
+    let mut row_lines = vec![];
     let cursor = panel.cursor();
     for (at, sensor) in panel.visible().into_iter().enumerate() {
         if chip != Some(sensor.chip.as_str()) {
@@ -85,6 +90,7 @@ fn rows(panel: &SensorsPanel) -> (Vec<Line<'static>>, usize) {
             Style::new().fg(color(sensor)),
         ));
         let line = Line::from(spans);
+        row_lines.push(lines.len());
         if at == cursor {
             cursor_line = lines.len();
             lines.push(line.style(Style::new().bg(palette::surface())));
@@ -92,7 +98,7 @@ fn rows(panel: &SensorsPanel) -> (Vec<Line<'static>>, usize) {
             lines.push(line);
         }
     }
-    (lines, cursor_line)
+    (lines, cursor_line, row_lines)
 }
 
 fn draw_detail(panel: &SensorsPanel, frame: &mut Frame, area: Rect) {

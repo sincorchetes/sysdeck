@@ -48,9 +48,12 @@ pub fn draw(panel: &mut FirmwarePanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), list);
     };
-    let (lines, at) = build_lines(panel, snapshot);
+    let (lines, at, row_lines) = build_lines(panel, snapshot);
     panel.scroll.reveal(at, usize::from(list.height));
-    panel.scroll.show(frame, list, lines);
+    let cursor = panel.cursor();
+    panel
+        .scroll
+        .show_rows(frame, list, lines, &row_lines, cursor);
     if let Some(row) = panel.current() {
         let sep = Block::default()
             .borders(Borders::TOP)
@@ -74,11 +77,16 @@ fn footer(panel: &FirmwarePanel) -> Line<'static> {
     }
 }
 
-fn build_lines(panel: &FirmwarePanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, the line of the cursor and the line each row is on.
+fn build_lines(
+    panel: &FirmwarePanel,
+    snapshot: &Snapshot,
+) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let rows = panel.rows();
     let cursor = panel.cursor();
     let mut lines = vec![devices_header(&snapshot.daemon, snapshot.devices.len())];
     let mut at = 0;
+    let mut row_lines = vec![];
     let mut remotes_headed = false;
     for (i, row) in rows.iter().enumerate() {
         if matches!(row, Row::Remote(_)) && !remotes_headed {
@@ -98,13 +106,14 @@ fn build_lines(panel: &FirmwarePanel, snapshot: &Snapshot) -> (Vec<Line<'static>
             Row::Device(d) => device_line(d),
             Row::Remote(r) => remote_line(r),
         };
+        row_lines.push(lines.len());
         lines.push(if i == cursor {
             line.style(Style::new().add_modifier(Modifier::REVERSED))
         } else {
             line
         });
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn devices_header(daemon: &DaemonInfo, count: usize) -> Line<'static> {

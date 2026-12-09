@@ -47,9 +47,12 @@ pub fn draw(panel: &mut DisksPanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), list);
     };
-    let (lines, at) = build_lines(panel, snapshot);
+    let (lines, at, row_lines) = build_lines(panel, snapshot);
     panel.scroll.reveal(at, usize::from(list.height));
-    panel.scroll.show(frame, list, lines);
+    let cursor = panel.cursor();
+    panel
+        .scroll
+        .show_rows(frame, list, lines, &row_lines, cursor);
     if let Some(row) = panel.current() {
         let sep = UiBlock::default()
             .borders(Borders::TOP)
@@ -73,7 +76,8 @@ fn footer(panel: &DisksPanel) -> Line<'static> {
     }
 }
 
-fn build_lines(panel: &DisksPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, the line of the cursor and the line each row is on.
+fn build_lines(panel: &DisksPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let rows = panel.rows();
     let cursor = panel.cursor();
     let mut lines = vec![Line::styled(
@@ -83,6 +87,7 @@ fn build_lines(panel: &DisksPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, 
             .add_modifier(Modifier::BOLD),
     )];
     let mut at = 0;
+    let mut row_lines = vec![];
     for (i, row) in rows.iter().enumerate() {
         if i == cursor {
             at = lines.len();
@@ -92,13 +97,14 @@ fn build_lines(panel: &DisksPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, 
             Row::Block { block, depth } => block_line(block, *depth),
             Row::Gap { gap, depth } => gap_line(gap, *depth),
         };
+        row_lines.push(lines.len());
         lines.push(if i == cursor {
             line.style(Style::new().add_modifier(Modifier::REVERSED))
         } else {
             line
         });
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn pad(text: &str, width: usize) -> String {

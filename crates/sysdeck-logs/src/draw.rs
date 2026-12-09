@@ -50,7 +50,7 @@ pub fn draw(panel: &mut LogsPanel, frame: &mut Frame, area: Rect) {
             panel
                 .scroll
                 .reveal(panel.selected, usize::from(body.height));
-            panel.scroll.show(frame, body, lines);
+            panel.scroll.show_list(frame, body, lines, panel.selected);
         }
     }
     match &panel.asking {

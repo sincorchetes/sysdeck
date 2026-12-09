@@ -21,26 +21,34 @@ const BAR: usize = 30;
 
 pub fn draw(panel: &DisplayPanel, frame: &mut Frame, area: Rect) {
     let monitors = screens::draw::lines(&panel.screens, panel.monitor());
+    let mut row_lines = vec![];
     let mut lines = match &panel.status {
         Load::Idle | Load::Loading => vec![muted(&t!("loading"))],
         Load::Failed(error) => vec![bad(&t!("unavailable", error = error))],
         Load::Ready(devices) if devices.is_empty() && monitors.is_empty() => {
             vec![muted(&t!("none"))]
         }
-        Load::Ready(devices) => device_lines(panel, devices),
+        Load::Ready(devices) => {
+            let (lines, rows) = device_lines(panel, devices);
+            row_lines = rows;
+            lines
+        }
     };
     if !lines.is_empty() && !monitors.is_empty() {
         lines.push(Line::raw(""));
     }
     lines.extend(monitors);
     frame.render_widget(Paragraph::new(lines), area);
+    sysdeck_panel::click::lines_of_rows(area, 0, &row_lines, panel.selected);
     if let Some((_, form)) = &panel.screens.form {
         form.draw(frame, area);
     }
 }
 
-fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> Vec<Line<'static>> {
+/// The lines of the lights and the line each of them is on.
+fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> (Vec<Line<'static>>, Vec<usize>) {
     let mut lines = vec![];
+    let mut row_lines = vec![];
     let mut shown: Option<Subsystem> = None;
     for (at, device) in devices.iter().enumerate() {
         if shown != Some(device.subsystem) {
@@ -53,6 +61,7 @@ fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> Vec<Line<'static>> 
             }));
             shown = Some(device.subsystem);
         }
+        row_lines.push(lines.len());
         lines.push(row(device, at == panel.selected));
     }
     if let Some(notice) = &panel.notice {
@@ -62,7 +71,7 @@ fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> Vec<Line<'static>> 
         lines.push(Line::raw(""));
         lines.push(muted(&t!("working")));
     }
-    lines
+    (lines, row_lines)
 }
 
 /// `████████░░░░` for a percent.

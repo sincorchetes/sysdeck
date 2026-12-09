@@ -51,9 +51,12 @@ pub fn draw(panel: &mut UsersPanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), list);
     };
-    let (lines, at) = lines(panel, snapshot);
+    let (lines, at, row_lines) = lines(panel, snapshot);
     panel.scroll.reveal(at, usize::from(list.height));
-    panel.scroll.show(frame, list, lines);
+    let cursor = panel.cursor();
+    panel
+        .scroll
+        .show_rows(frame, list, lines, &row_lines, cursor);
     if let Some(row) = panel.current() {
         let block = Block::default()
             .borders(Borders::TOP)
@@ -77,10 +80,12 @@ fn footer(panel: &UsersPanel) -> Line<'static> {
     }
 }
 
-fn lines(panel: &UsersPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, the line of the cursor and the line each row is on.
+fn lines(panel: &UsersPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let (rows, cursor) = (panel.rows(), panel.cursor());
     let mut lines = vec![section("people", snapshot.users.len())];
     let mut at = 0;
+    let mut row_lines = vec![];
     for (n, row) in rows.iter().enumerate() {
         if matches!(row, Row::Group(_)) && n == snapshot.users.len() {
             lines.push(Line::default());
@@ -93,13 +98,14 @@ fn lines(panel: &UsersPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize)
             Row::User(user) => user_line(user, user.uid == snapshot.me),
             Row::Group(group) => group_line(group),
         };
+        row_lines.push(lines.len());
         lines.push(if n == cursor {
             line.style(Style::new().add_modifier(Modifier::REVERSED))
         } else {
             line
         });
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn section(name: &'static str, count: usize) -> Line<'static> {
