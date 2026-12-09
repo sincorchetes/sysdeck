@@ -62,11 +62,23 @@ pub fn rows<'a>(snapshot: &'a Snapshot, filter: &str) -> Vec<Row<'a>> {
 }
 
 impl AppsPanel {
+    /// The rows to show. The launcher leaves out the running units, and the applications that
+    /// are already in the favorites above them.
     pub(crate) fn rows(&self) -> Vec<Row<'_>> {
-        self.snapshot
-            .as_ref()
-            .map(|s| rows(s, &self.filter))
-            .unwrap_or_default()
+        let Some(snapshot) = self.snapshot.as_ref() else {
+            return vec![];
+        };
+        let all = rows(snapshot, &self.filter);
+        if !self.compact {
+            return all;
+        }
+        all.into_iter()
+            .filter(|row| match row {
+                Row::Running(_) => false,
+                Row::Catalog(app) => !snapshot.is_pinned(&app.desktop_id),
+                Row::CustomFav(_) | Row::PinnedFav(_) => true,
+            })
+            .collect()
     }
 
     pub(crate) fn cursor(&self) -> usize {

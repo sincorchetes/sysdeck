@@ -19,12 +19,16 @@ use crate::{
 };
 
 mod detail;
+mod launcher;
 
 const NAME_W: usize = 30;
 const CMD_W: usize = 32;
 const DETAIL_ROWS: u16 = 9;
 
 pub fn draw(panel: &mut AppsPanel, frame: &mut Frame, area: Rect) {
+    if panel.compact {
+        return launcher::draw(panel, frame, area);
+    }
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(Style::new().fg(palette::muted()))
@@ -49,7 +53,9 @@ pub fn draw(panel: &mut AppsPanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), list);
     };
-    let (lines, at) = build_lines(panel, snapshot);
+    let (lines, at, row_lines) = build_lines(panel, snapshot);
+    panel.list_area = list;
+    panel.row_lines = row_lines;
     panel.scroll.reveal(at, usize::from(list.height));
     panel.scroll.show(frame, list, lines);
     if let Some(row) = panel.current() {
@@ -63,22 +69,27 @@ pub fn draw(panel: &mut AppsPanel, frame: &mut Frame, area: Rect) {
 }
 
 fn footer(panel: &AppsPanel) -> Line<'static> {
-    match &panel.notice {
-        Some((text, ok)) => {
-            let color = if *ok { palette::good() } else { palette::bad() };
-            Line::styled(clean(text), Style::new().fg(color))
-        }
-        None => Line::styled(
+    footer_notice(panel).unwrap_or_else(|| {
+        Line::styled(
             t!("keys_line").into_owned(),
             Style::new().fg(palette::muted()),
-        ),
-    }
+        )
+    })
 }
 
-fn build_lines(panel: &AppsPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize) {
+/// What the last action said, in green or red.
+fn footer_notice(panel: &AppsPanel) -> Option<Line<'static>> {
+    let (text, ok) = panel.notice.as_ref()?;
+    let color = if *ok { palette::good() } else { palette::bad() };
+    Some(Line::styled(clean(text), Style::new().fg(color)))
+}
+
+/// The lines of the list, the line of the cursor, and the line each row is on.
+fn build_lines(panel: &AppsPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let rows = panel.rows();
     let cursor = panel.cursor();
     let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut row_lines = Vec::with_capacity(rows.len());
     let mut at = 0;
     let (mut run_h, mut fav_h, mut cat_h) = (false, false, false);
     let fav_total = snapshot.custom_favorites.len() + snapshot.pinned_catalog_apps().len();
@@ -139,6 +150,7 @@ fn build_lines(panel: &AppsPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, u
             }
             _ => {}
         }
+        row_lines.push(lines.len());
         if i == cursor {
             at = lines.len();
         }
@@ -162,7 +174,7 @@ fn build_lines(panel: &AppsPanel, snapshot: &Snapshot) -> (Vec<Line<'static>>, u
             Style::new().fg(palette::muted()),
         ));
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn section_line(title: &str, count: usize, filter: &str, show_filter: bool) -> Line<'static> {

@@ -69,3 +69,4 @@ deny_not_desktop: "Las favoritas propias ya están en Favoritas (pulsa x para bo
 deny_not_running: "Lleva el cursor a una instancia transitoria activa para detenerla."
 deny_not_failed: "La unidad elegida no está en estado fallido."
 nixos_note: "Las favoritas viven en ~/.config/sysdeck/config.toml (que sobrevive a nixos-rebuild) y las instancias transitorias corren en app.slice de systemd --user. Las aplicaciones .desktop instaladas provienen de environment.systemPackages o users.users.<name>.packages."
+launcher_hint: "Escribe para buscar..."

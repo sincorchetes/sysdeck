@@ -36,7 +36,8 @@ impl App {
         };
     }
 
-    /// Starts as a launcher: the Apps panel on the whole screen, ready to filter. Without that
+    /// Starts as a launcher: the Apps panel on the whole screen, drawn compact and taking what
+    /// is typed as the search. Without that
     /// panel in this build, sysdeck starts as usual.
     pub fn start_as_launcher(&mut self) -> Vec<Job> {
         let Some(at) = self.panels.iter().position(|p| p.id() == APPS) else {
@@ -50,10 +51,8 @@ impl App {
             launcher: true,
             leader: false,
         };
-        let mut jobs = self.open_selected();
-        // `/` opens the filter, so typing a name finds the application.
-        jobs.extend(self.panels[at].handle_key(KeyCode::Char('/'), Focus::Work));
-        jobs
+        self.panels[at].show_compact();
+        self.open_selected()
     }
 
     /// Whether the launcher is what is on screen.

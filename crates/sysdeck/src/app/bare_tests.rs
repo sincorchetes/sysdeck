@@ -146,17 +146,37 @@ fn launched(app: &mut App, log: &SharedLog) {
 }
 
 #[test]
-fn the_launcher_starts_on_the_apps_alone_with_the_filter_open() {
+fn the_launcher_starts_on_the_apps_alone_drawn_compact() {
     let (app, log) = launcher();
 
     assert_eq!((app.selected(), app.focus()), (0, Focus::Work));
     assert!(app.is_bare());
-    assert!(
-        log.borrow()
-            .keys
-            .iter()
-            .any(|(k, _)| *k == KeyCode::Char('/'))
-    );
+    assert!(log.borrow().compact);
+}
+
+#[test]
+fn a_launcher_that_asks_to_give_the_focus_back_closes_instead_of_showing_the_list() {
+    let (mut app, log) = launcher();
+    log.borrow_mut().capturing = true;
+    log.borrow_mut().release = true;
+
+    app.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+    assert!(app.should_quit);
+}
+
+#[test]
+fn a_panel_that_asks_for_the_focus_back_outside_a_launcher_goes_to_the_list() {
+    let (apps, log) = fake("apps");
+    let mut app = App::with_panels(vec![apps]);
+    app.handle_key(KeyCode::Enter);
+    log.borrow_mut().capturing = true;
+    log.borrow_mut().release = true;
+
+    app.handle_key_event(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+
+    assert!(!app.should_quit);
+    assert_eq!(app.focus(), Focus::Sidebar);
 }
 
 #[test]
