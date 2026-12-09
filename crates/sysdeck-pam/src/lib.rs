@@ -7,7 +7,13 @@
 //! crate of ours is meant to have any.
 #![deny(unsafe_code)]
 
+mod conversation;
+mod failure;
+mod name;
 mod secret;
 mod wipe;
 
+pub use conversation::{Conversation, Reply, Style};
+pub use failure::{AccountFailure, AccountKind, Failure, Kind, Step};
+pub use name::{InvalidName, MAX_SERVICE, MAX_USER, Service, UserName};
 pub use secret::{MAX_SECRET, Secret, TooLong};
