@@ -5,17 +5,20 @@
 
 use std::path::PathBuf;
 
-use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::{
     config::Store,
     power_profile::{Machine, sysfs},
-    session_power::{Action, Choices, MAX_MINUTES, SessionPower, Supply},
+    session_power::{Action, Choices, SessionPower, Supply},
 };
-use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
+use sysdeck_panel::{OptionForm, OptionRow};
 use zbus::{Connection, Proxy};
 
-use crate::{panel::PowerPanel, power::Command};
+use crate::{
+    choice::{Choosing, action_row, minutes, minutes_row, offered, picked},
+    panel::PowerPanel,
+    power::Command,
+};
 
 /// What the form needs before it can open.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -59,16 +62,6 @@ pub struct SessionForm {
     offered: Vec<Vec<Action>>,
 }
 
-fn action_label(action: Action) -> String {
-    match action {
-        Action::Nothing => t!("s_nothing"),
-        Action::Suspend => t!("s_suspend"),
-        Action::Hibernate => t!("s_hibernate"),
-        Action::PowerOff => t!("s_power_off"),
-    }
-    .into_owned()
-}
-
 fn label(field: Field, laptop: bool) -> String {
     let (name, supply) = match field {
         Field::Lid(s) => (t!("s_lid"), s),
@@ -94,48 +87,24 @@ fn chosen_action(power: &SessionPower, field: Field) -> Option<Action> {
     key.as_deref().and_then(Action::from_key)
 }
 
-/// The actions a row offers: what the machine can do, and what is already chosen.
 fn offers(field: Field, session: &Session) -> Vec<Action> {
     let chosen = chosen_action(&session.chosen, field);
-    Action::ALL
-        .into_iter()
-        .filter(|a| {
-            // Doing nothing is a choice only for the lid: elsewhere it is the "none" row.
-            if *a == Action::Nothing {
-                matches!(field, Field::Lid(_))
-            } else {
-                session.possible.contains(a) || chosen == Some(*a)
-            }
-        })
-        .collect()
+    // Doing nothing is a choice only for the lid: elsewhere it is the "none" row.
+    offered(&session.possible, chosen, matches!(field, Field::Lid(_)))
 }
 
 fn row(field: Field, laptop: bool, session: &Session, offered: &[Action]) -> OptionRow {
     let label = label(field, laptop);
-    let minutes = |value: Option<u16>| {
-        OptionRow::text(
-            label.clone(),
-            value.map(|m| m.to_string()).unwrap_or_default(),
-            |c| c.is_ascii_digit(),
-            4,
-            t!("s_never"),
-        )
-    };
     match field {
-        Field::Lock(s) => minutes(session.chosen.on(s).lock_minutes),
-        Field::IdleMinutes(s) => minutes(session.chosen.on(s).idle_minutes),
+        Field::Lock(s) => minutes_row(label, session.chosen.on(s).lock_minutes),
+        Field::IdleMinutes(s) => minutes_row(label, session.chosen.on(s).idle_minutes),
         Field::Lid(_) | Field::Idle(_) | Field::LowBattery => {
             let none = match field {
                 Field::Lid(_) => t!("s_system"),
                 _ => t!("s_nothing"),
             };
-            let at = chosen_action(&session.chosen, field)
-                .and_then(|a| offered.iter().position(|o| *o == a))
-                .map_or(0, |i| i + 1);
-            let options = std::iter::once(none.into_owned())
-                .chain(offered.iter().map(|a| action_label(*a)))
-                .collect();
-            OptionRow::choice(label, options, at)
+            let chosen = chosen_action(&session.chosen, field);
+            action_row(label, none.into_owned(), offered, chosen)
         }
     }
 }
@@ -161,26 +130,14 @@ impl SessionForm {
     fn read(&self) -> Result<SessionPower, (usize, String)> {
         let mut power = self.chosen.clone();
         for (at, field) in self.fields.iter().enumerate() {
-            let action = || {
-                let chosen = self.form.chosen(at).checked_sub(1)?;
-                self.offered[at].get(chosen).map(|a| a.key().to_owned())
-            };
-            let minutes = || match self.form.typed(at) {
-                "" => Ok(None),
-                typed => typed
-                    .parse::<u16>()
-                    .ok()
-                    .filter(|m| (1..=MAX_MINUTES).contains(m))
-                    .map(Some)
-                    .ok_or_else(|| (at, t!("s_err_minutes", max = MAX_MINUTES).into_owned())),
-            };
+            let action = || picked(&self.form, at, &self.offered[at]).map(|a| a.key().to_owned());
             match *field {
                 Field::Lid(s) => of(&mut power, s).lid = action(),
                 Field::Idle(s) => of(&mut power, s).idle = action(),
                 Field::LowBattery => power.low_battery = action(),
-                Field::Lock(s) => of(&mut power, s).lock_minutes = minutes()?,
+                Field::Lock(s) => of(&mut power, s).lock_minutes = minutes(&self.form, at)?,
                 Field::IdleMinutes(s) => {
-                    let after = minutes()?;
+                    let after = minutes(&self.form, at)?;
                     if after.is_none() && of(&mut power, s).idle.is_some() {
                         return Err((at, t!("s_err_after").into_owned()));
                     }
@@ -190,9 +147,23 @@ impl SessionForm {
         }
         Ok(power)
     }
+}
 
-    pub(crate) fn draw(&self, frame: &mut ratatui::Frame, area: ratatui::layout::Rect) {
-        self.form.draw(frame, area);
+impl Choosing for SessionForm {
+    fn form(&self) -> &OptionForm {
+        &self.form
+    }
+
+    fn form_mut(&mut self) -> &mut OptionForm {
+        &mut self.form
+    }
+
+    fn command(&self) -> Result<Command, (usize, String)> {
+        self.read().map(Command::SaveSession)
+    }
+
+    fn question(&self) -> String {
+        t!("s_question").into_owned()
     }
 }
 
@@ -257,27 +228,7 @@ impl PowerPanel {
     /// The job read what the form needs: it opens.
     pub(crate) fn open_session_form(&mut self, session: Session) {
         let laptop = session.laptop;
-        self.session = Some(SessionForm::new(session, laptop));
-    }
-
-    /// A key while the form is open.
-    pub(crate) fn type_in_session_form(&mut self, code: KeyCode) {
-        let Some(open) = self.session.as_mut() else {
-            return;
-        };
-        match open.form.handle_key(code) {
-            OptionOutcome::Open => {}
-            OptionOutcome::Cancelled => self.session = None,
-            OptionOutcome::Review => match open.read() {
-                Ok(_) => open.form.ask(t!("s_question")),
-                Err((row, why)) => open.form.refuse(row, why),
-            },
-            OptionOutcome::Apply => {
-                if let Some(Ok(chosen)) = self.session.take().map(|open| open.read()) {
-                    self.send(Command::SaveSession(chosen));
-                }
-            }
-        }
+        self.session = Some(Box::new(SessionForm::new(session, laptop)));
     }
 }
 

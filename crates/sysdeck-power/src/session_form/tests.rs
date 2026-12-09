@@ -138,8 +138,13 @@ fn a_laptop_gets_its_rows_even_with_no_reading_of_the_power_daemon() {
         laptop: true,
         ..session(SessionPower::default())
     });
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
 
-    let form = panel.session.as_ref().unwrap();
+    term.draw(|f| panel.draw(f, f.area())).unwrap();
 
-    assert_eq!(form.fields.len(), 9);
+    let screen = term.backend().to_string();
+    assert!(
+        screen.contains("Battery") && screen.contains("lid closed"),
+        "{screen}"
+    );
 }
