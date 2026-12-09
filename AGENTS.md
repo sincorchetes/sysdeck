@@ -73,6 +73,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Updates, Packages, repository service | `docs/design/packages.md` |
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
 | Login screen (replacing GDM): greetd, greeter, sessions | `docs/design/login.md` |
+| Window manager of our own (i3 concept; future, not built) | `docs/design/compositor.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
 
