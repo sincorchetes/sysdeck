@@ -74,6 +74,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Updates, Packages, repository service | `docs/design/packages.md` |
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
 | Login manager of our own (replacing GDM): `sysdeck-entryd` with PAM and privilege separation, greeter, sessions | `docs/design/login.md` |
+| Audit of greetd, OpenSSH, login, GDM, SDDM, LightDM and the PAM crates: the evidence for our own manager and PAM binding | `docs/design/login-audit.md` |
 | Window manager of our own (i3 concept; future, not built) | `docs/design/compositor.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
