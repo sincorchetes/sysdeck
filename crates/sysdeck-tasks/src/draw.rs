@@ -88,7 +88,11 @@ pub fn draw(panel: &mut TasksPanel, frame: &mut Frame, area: Rect) {
     frame.render_widget(Paragraph::new(graph_lines), graph);
     frame.render_widget(Paragraph::new(meter_lines), top);
     frame.render_widget(Paragraph::new(head_lines), head);
+    let count = lines.len();
     panel.scroll.show(frame, content, lines);
+    if let Some(selected) = selected {
+        sysdeck_panel::click::list(content, panel.scroll.offset(), count, selected);
+    }
     if let Some(menu) = &panel.processes.menu {
         menu_draw::draw(frame, area, menu);
     }

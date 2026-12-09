@@ -131,3 +131,27 @@ fn names_from_the_modem_never_bring_control_characters_to_the_screen() {
     let text = screen(&mut panel, 140, 12);
     assert!(!text.contains('\u{1b}') && text.contains("a?[31mb"));
 }
+
+#[test]
+fn a_click_on_a_row_moves_to_it_whatever_the_headings_between_the_rows() {
+    let mut panel = panel();
+    let mut terminal = Terminal::new(TestBackend::new(140, 20)).unwrap();
+    sysdeck_panel::click::clear();
+    terminal.draw(|f| draw(&mut panel, f, f.area())).unwrap();
+    let regions = sysdeck_panel::click::take();
+
+    let keys: Vec<Vec<KeyCode>> = regions.iter().map(|r| r.keys.clone()).collect();
+    // Two modems and two profiles: the cursor is on the first modem.
+    assert_eq!(keys.len(), 4, "{keys:?}");
+    assert_eq!(keys[0], [KeyCode::Enter], "the chosen row presses Enter");
+    assert_eq!(keys[1], [KeyCode::Down], "the second modem is one row down");
+    assert_eq!(
+        keys[3],
+        [KeyCode::Down, KeyCode::Down, KeyCode::Down],
+        "the second profile is three rows down, the heading in between is no row"
+    );
+    assert!(
+        regions[2].area.y - regions[1].area.y > 1,
+        "and it is drawn further down because of the heading and the gap"
+    );
+}

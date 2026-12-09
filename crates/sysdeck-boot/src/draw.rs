@@ -129,6 +129,7 @@ fn draw_rows(panel: &BootPanel, data: &Snapshot, frame: &mut Frame, area: Rect) 
         let text = Paragraph::new(t!(key)).wrap(Wrap { trim: true });
         return frame.render_widget(text.style(Style::new().fg(palette::muted())), area);
     }
+    let count = rows.len();
     let lines = rows.into_iter().enumerate().map(|(at, row)| {
         let line = Line::from(row);
         if at == panel.cursor {
@@ -139,6 +140,7 @@ fn draw_rows(panel: &BootPanel, data: &Snapshot, frame: &mut Frame, area: Rect) 
     });
     let height = usize::from(area.height);
     let offset = panel.cursor.saturating_sub(height.saturating_sub(1));
+    sysdeck_panel::click::list(area, offset, count, panel.cursor);
     let visible: Vec<_> = lines.skip(offset).take(height).collect();
     frame.render_widget(Paragraph::new(visible), area);
 }

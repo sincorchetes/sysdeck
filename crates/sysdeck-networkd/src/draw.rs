@@ -64,6 +64,7 @@ fn draw_list(panel: &NetworkdPanel, frame: &mut Frame, area: Rect) {
     });
     let height = usize::from(area.height);
     let offset = panel.cursor.saturating_sub(height.saturating_sub(1));
+    sysdeck_panel::click::list(area, offset, panel.rows().len(), panel.cursor);
     let visible: Vec<_> = lines.skip(offset).take(height).collect();
     frame.render_widget(Paragraph::new(visible), area);
 }

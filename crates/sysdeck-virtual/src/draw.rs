@@ -55,7 +55,9 @@ fn show(panel: &mut VirtualPanel, frame: &mut Frame, area: Rect) {
         .scroll
         .reveal(panel.cursor(), usize::from(list.height));
     let lines = rows(panel);
+    let count = lines.len();
     panel.scroll.show(frame, list, lines);
+    sysdeck_panel::click::list(list, panel.scroll.offset(), count, panel.cursor());
     if let Some(link) = panel.current() {
         frame.render_widget(Paragraph::new(details(link)), detail);
     }

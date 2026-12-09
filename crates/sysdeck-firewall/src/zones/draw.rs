@@ -53,6 +53,7 @@ fn draw_list(frame: &mut Frame, area: Rect, mut lines: Vec<Line<'static>>, curso
     }
     let height = usize::from(area.height);
     let offset = cursor.saturating_sub(height.saturating_sub(1));
+    sysdeck_panel::click::list(area, offset, lines.len(), cursor);
     let visible: Vec<_> = lines.into_iter().skip(offset).take(height).collect();
     frame.render_widget(Paragraph::new(visible), area);
 }
