@@ -57,7 +57,7 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-netd
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd
 
 %install
 %make_install -C packaging \
@@ -92,6 +92,7 @@ if [ $1 -eq 0 ]; then
         [ -f $f ] && chgrp root $f && chmod 0644 $f || :
     done
     rm -f /etc/sysctl.d/90-sysdeck.conf
+    rm -f /etc/systemd/logind.conf.d/90-sysdeck.conf
     [ -d /etc/netplan ] && chgrp root /etc/netplan /etc/netplan/*.yaml && chmod 0755 /etc/netplan && chmod 0600 /etc/netplan/*.yaml || :
     [ -f /etc/group ] && chgrp root /etc/group && chmod 0644 /etc/group || :
     [ -f /etc/gshadow ] && chgrp root /etc/gshadow && chmod 0000 /etc/gshadow || :
@@ -99,7 +100,7 @@ fi
 %udev_rules_update
 # A service that is running is started again, with the new program. None is enabled: D-Bus starts
 # each on its first call.
-%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-sysctld.service sysdeck-netd.service
+%systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service
 
 %files
 %license LICENSE

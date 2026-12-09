@@ -1,12 +1,14 @@
 //! Client side of the `sysdeckd` D-Bus API.
 
 mod groups;
+mod logind;
 mod netplan;
 mod repositories;
 mod sysctl;
 mod ufw;
 
 pub use groups::{add_member, create_group, delete_group, remove_member};
+pub use logind::write_logind;
 pub use netplan::{apply_netplan, confirm_netplan, netplan_interfaces, revert_netplan};
 pub use repositories::{
     NewRepository, add_repository, delete_apt_source, edit_apt_source, edit_repository,

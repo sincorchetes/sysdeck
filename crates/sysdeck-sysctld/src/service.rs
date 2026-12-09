@@ -5,12 +5,11 @@ use std::{io, path::PathBuf};
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_core::{
+    own_file,
     sysctl::{MAX_ENTRIES, Settings, insert, is_name, render},
     wire::ACTION_SYSCTL,
 };
 use zbus::{Connection, fdo, interface, message::Header};
-
-use crate::file;
 
 pub struct SysctlService<A, J> {
     path: PathBuf,
@@ -88,7 +87,7 @@ impl<A: Authorizer, J: Journal> SysctlService<A, J> {
     ) -> fdo::Result<()> {
         let settings = accepted?;
         require(&self.authorizer, header, ACTION_SYSCTL, interactive).await?;
-        file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
+        own_file::replace(&self.path, &render(profile, &settings)).map_err(|e| match e.kind() {
             io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => fdo::Error::AccessDenied(
                 "the file of sysdeck is missing or not its own: run \
                  systemd-tmpfiles --create sysdeck.conf"
