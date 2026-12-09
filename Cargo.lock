@@ -4540,6 +4540,9 @@ dependencies = [
 [[package]]
 name = "sysdeck-pam"
 version = "0.1.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "sysdeck-panel"
