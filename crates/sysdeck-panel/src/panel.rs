@@ -126,6 +126,10 @@ pub trait PanelView {
         None
     }
 
+    /// Asked once when the panel is opened as a launcher, a small window with nothing but a
+    /// search line and the results: the panel draws itself that way from then on.
+    fn show_compact(&mut self) {}
+
     /// Whether an application was started since this was last asked, which closes a launcher.
     fn take_launched(&mut self) -> bool {
         false

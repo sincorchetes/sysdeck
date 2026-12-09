@@ -69,3 +69,4 @@ deny_not_desktop: "Custom favorites are already in Favorites (press x to delete)
 deny_not_running: "Move the cursor to a running transient unit to stop it."
 deny_not_failed: "Selected unit is not in failed state."
 nixos_note: "Favorites live in ~/.config/sysdeck/config.toml (which survives nixos-rebuild), and transient apps run in systemd --user's app.slice. Installed .desktop apps come from environment.systemPackages or users.users.<name>.packages."
+launcher_hint: "Type to search..."

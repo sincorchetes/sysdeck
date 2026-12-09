@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, sync::Arc};
 
-use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::favorite_app::FavoriteApp;
@@ -18,6 +18,7 @@ use crate::{
 };
 
 mod actions;
+mod launcher;
 mod modals;
 mod rows;
 mod shortcuts;
@@ -57,6 +58,13 @@ pub struct AppsPanel {
     pub(crate) pending_command: Option<String>,
     /// An application was started and nobody asked yet, which closes a launcher.
     launched: bool,
+    /// Drawn as a launcher: a search line and the results, and what is typed is the search.
+    pub(crate) compact: bool,
+    /// The launcher asked to be closed, which the shell takes as giving the focus back.
+    release: bool,
+    /// Where the list was drawn and the line each row is on, for a click to find its row.
+    pub(crate) list_area: Rect,
+    pub(crate) row_lines: Vec<usize>,
     pub(crate) declarative: bool,
     requests: mpsc::Sender<Request>,
     waiting: Option<mpsc::Receiver<Request>>,
@@ -89,6 +97,10 @@ impl AppsPanel {
             notice: None,
             pending_command: None,
             launched: false,
+            compact: false,
+            release: false,
+            list_area: Rect::default(),
+            row_lines: Vec::new(),
             declarative: false,
             requests,
             waiting: Some(waiting),
@@ -129,8 +141,16 @@ impl PanelView for AppsPanel {
         self.declarative.then(|| t!("nixos_note"))
     }
 
+    fn show_compact(&mut self) {
+        self.compact = true;
+    }
+
     fn take_launched(&mut self) -> bool {
         std::mem::take(&mut self.launched)
+    }
+
+    fn take_focus_release(&mut self) -> bool {
+        std::mem::take(&mut self.release)
     }
 
     fn take_command(&mut self) -> Option<String> {
@@ -148,7 +168,7 @@ impl PanelView for AppsPanel {
     }
 
     fn captures_text(&self) -> bool {
-        self.modal.is_some()
+        self.modal.is_some() || self.compact
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -157,11 +177,23 @@ impl PanelView for AppsPanel {
         }
         if self.modal.is_some() {
             self.modal_key(code);
+        } else if self.compact {
+            self.launcher_key(code);
         } else {
             self.notice = None;
             self.press(code);
         }
         vec![]
+    }
+
+    fn handle_key_event(&mut self, key: KeyEvent, focus: Focus) -> Vec<Job> {
+        if self.compact && self.modal.is_none() && key.modifiers.contains(KeyModifiers::CONTROL) {
+            if let KeyCode::Char(c) = key.code {
+                self.launcher_chord(c);
+            }
+            return vec![];
+        }
+        self.handle_key(key.code, focus)
     }
 
     fn wants_mouse(&self) -> bool {
@@ -172,6 +204,7 @@ impl PanelView for AppsPanel {
         match mouse.kind {
             MouseEventKind::ScrollDown => self.step(3),
             MouseEventKind::ScrollUp => self.step(-3),
+            MouseEventKind::Down(MouseButton::Left) => self.click(mouse.column, mouse.row),
             _ => {}
         }
         vec![]
@@ -222,5 +255,7 @@ impl PanelView for AppsPanel {
     }
 }
 
+#[cfg(test)]
+mod launcher_tests;
 #[cfg(test)]
 mod tests;

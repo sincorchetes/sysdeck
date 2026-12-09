@@ -41,6 +41,8 @@ pub struct Log {
     /// What the panel answers to `takes_paste`, and what was pasted into it.
     pub takes_paste: bool,
     pub pasted: Vec<String>,
+    /// Whether the panel was told to draw itself as a launcher.
+    pub compact: bool,
     /// What the panel answers to `nixos`.
     pub nixos: Option<String>,
     /// What the panel answers to `nixos_note`.
@@ -115,6 +117,10 @@ impl PanelView for Fake {
     fn handle_key_event(&mut self, key: KeyEvent, _focus: Focus) -> Vec<Job> {
         self.log.borrow_mut().events.push(key);
         one_job(self.id)
+    }
+
+    fn show_compact(&mut self) {
+        self.log.borrow_mut().compact = true;
     }
 
     fn take_launched(&mut self) -> bool {

@@ -40,6 +40,15 @@ animations {
     }
 }
 
+// The launcher (Super+D) is a small window in the middle of the screen over whatever is
+// there, not a column of the layout: a search line and the results, as a menu.
+window-rule {
+    match app-id="^sysdeck-apps$"
+    open-floating true
+    default-column-width { fixed 640; }
+    default-window-height { fixed 420; }
+}
+
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
