@@ -4093,6 +4093,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-accesscontrol"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sdjournal",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+]
+
+[[package]]
 name = "sysdeck-apps"
 version = "0.1.0"
 dependencies = [
@@ -4563,6 +4577,7 @@ name = "sysdeck-security"
 version = "0.1.0"
 dependencies = [
  "rust-i18n",
+ "sysdeck-accesscontrol",
  "sysdeck-auditlog",
  "sysdeck-panel",
  "sysdeck-serviceaudit",

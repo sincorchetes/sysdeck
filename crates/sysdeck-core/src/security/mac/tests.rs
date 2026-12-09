@@ -8,15 +8,15 @@ use super::*;
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-struct Tree(PathBuf);
+pub(super) struct Tree(PathBuf);
 
 impl Tree {
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         &self.0
     }
 }
 
-fn tree(files: &[(&str, &str)]) -> Tree {
+pub(super) fn tree(files: &[(&str, &str)]) -> Tree {
     let root = std::env::temp_dir().join(format!(
         "sysdeck-mac-{}-{}",
         std::process::id(),
