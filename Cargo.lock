@@ -4355,6 +4355,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-logindd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-logs"
 version = "0.1.0"
 dependencies = [
@@ -4612,7 +4624,6 @@ dependencies = [
 name = "sysdeck-sysctld"
 version = "0.1.0"
 dependencies = [
- "rustix 1.1.6",
  "sysdeck-audit",
  "sysdeck-authz",
  "sysdeck-core",

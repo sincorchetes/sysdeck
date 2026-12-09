@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-netd
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -34,6 +34,7 @@ SERVICES = \
 	sysdeck-groupd:org.sysdeck.Groups1:sysdeck-group \
 	sysdeck-ufwd:org.sysdeck.Ufw1:sysdeck-ufw \
 	sysdeck-sysctld:org.sysdeck.Sysctl1:sysdeck-sysctl \
+	sysdeck-logindd:org.sysdeck.Logind1:sysdeck-logind \
 	sysdeck-netd:org.sysdeck.Network1:sysdeck-net
 
 PERMISSIONS = power saving charge fan gpu
@@ -94,7 +95,7 @@ uninstall:
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.
-	if [ -z "$(DESTDIR)" ]; then rm -f /etc/sysctl.d/90-sysdeck.conf; fi
+	if [ -z "$(DESTDIR)" ]; then rm -f /etc/sysctl.d/90-sysdeck.conf /etc/systemd/logind.conf.d/90-sysdeck.conf; fi
 	rm -f $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	rm -f $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf \
 		$(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy

@@ -5,7 +5,6 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rustix = { workspace = true, features = ["fs"] }
 sysdeck-audit.workspace = true
 sysdeck-authz.workspace = true
 sysdeck-core.workspace = true

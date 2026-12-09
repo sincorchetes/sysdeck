@@ -43,7 +43,7 @@ build() {
     _top
     CARGO_TARGET_DIR="$srcdir/target" cargo build --release --locked \
         -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-        -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-netd
+        -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd
 }
 
 package() {
