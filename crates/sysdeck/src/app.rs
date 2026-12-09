@@ -8,7 +8,8 @@ use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 use sysdeck_core::config::Store;
 
 use crate::{
-    help, help::HelpModal, nix_modal::NixModal, prompt::Prompt, registry, startup::Startup,
+    help, help::HelpModal, hints::Hits, nix_modal::NixModal, prompt::Prompt, registry,
+    startup::Startup,
 };
 
 pub struct App {
@@ -26,6 +27,8 @@ pub struct App {
     /// Whether the module list shows only the icons, to leave more room for the work area.
     folded: bool,
     bare: bare::Bare,
+    /// Where the last frame drew what can be clicked.
+    hits: Hits,
     /// The configuration file, where the fold is remembered; none in tests.
     store: Option<Store>,
     pub should_quit: bool,
@@ -54,6 +57,7 @@ impl App {
             focus: Focus::Sidebar,
             folded: false,
             bare: Default::default(),
+            hits: Hits::default(),
             store: None,
             should_quit: false,
         }
@@ -291,6 +295,8 @@ impl App {
 mod bare;
 #[cfg(test)]
 mod bare_tests;
+#[cfg(test)]
+mod click_tests;
 mod handoff;
 #[cfg(test)]
 mod handoff_tests;

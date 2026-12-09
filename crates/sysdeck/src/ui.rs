@@ -10,11 +10,19 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, PanelView, palette};
 
-use crate::{app::App, help_draw, icons, nix_draw, prompt_draw};
+use crate::{
+    app::App,
+    help_draw,
+    hints::{self, Hits},
+    hints_draw, icons, nix_draw, prompt_draw,
+};
 
 /// Columns of the module list with the names, and with only the icons.
 const SIDEBAR_WIDTH: u16 = 21;
 const FOLDED_WIDTH: u16 = 5;
+
+/// The most rows the help line may take when its hints do not fit on one.
+const MAX_HELP_ROWS: u16 = 3;
 
 /// The screen with `clock` on its last row, as a terminal multiplexer shows it.
 pub fn draw(frame: &mut Frame, app: &mut App, clock: &str) {
@@ -54,13 +62,32 @@ fn draw_dashboard(frame: &mut Frame, area: Rect, app: &mut App) {
     } else {
         SIDEBAR_WIDTH
     };
-    let [side, work] =
-        Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(0)]).areas(area);
     let work_focused = app.focus() == Focus::Work;
+    let hints = hints::parse(&help_text(app, work_focused));
+    let max_rows = (area.height / 6).clamp(1, MAX_HELP_ROWS);
+    let (rows, more) = hints::flow(&hints, area.width, max_rows);
+    let [main, footer] =
+        Layout::vertical([Constraint::Min(0), Constraint::Length(rows.len() as u16)]).areas(area);
+    let [side, work] =
+        Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(0)]).areas(main);
 
-    draw_sidebar(frame, side, app, !work_focused);
+    let offset = draw_sidebar(frame, side, app, !work_focused);
     draw_work_area(frame, work, app, work_focused);
-    draw_help(frame, work, app, work_focused);
+    let hits = hints_draw::draw(frame, footer, &hints, &rows, more);
+    *app.hits_mut() = Hits {
+        hints: hits,
+        sidebar: side,
+        sidebar_offset: offset,
+        work,
+    };
+}
+
+/// The help line of whatever has the focus.
+fn help_text(app: &App, work_focused: bool) -> String {
+    match app.panels().get(app.selected()) {
+        Some(panel) if work_focused => panel.help().into_owned(),
+        _ => t!("help_sidebar").into_owned(),
+    }
 }
 
 /// What goes over the screen: the help, the NixOS lines and the password prompt.
@@ -76,7 +103,8 @@ fn draw_overlays(frame: &mut Frame, app: &mut App) {
     prompt_draw::draw(frame, app.prompt());
 }
 
-fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focused: bool) {
+/// Draws the module list and says how many of its first rows are scrolled out of view.
+fn draw_sidebar(frame: &mut Frame, area: Rect, app: &App, focused: bool) -> usize {
     let items: Vec<ListItem> = app
         .panels()
         .iter()
@@ -93,6 +121,7 @@ fn draw_sidebar(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, focus
                 .add_modifier(Modifier::BOLD),
         );
     frame.render_stateful_widget(list, area, &mut state);
+    state.offset()
 }
 
 /// A row of the module list: the icon and the name, or only the icon when folded.
@@ -125,16 +154,6 @@ fn draw_work_area(frame: &mut Frame, area: ratatui::layout::Rect, app: &mut App,
     if let Some(panel) = app.selected_panel_mut() {
         panel.draw(frame, inner);
     }
-}
-
-fn draw_help(frame: &mut Frame, work: ratatui::layout::Rect, app: &App, work_focused: bool) {
-    let help = match app.panels().get(app.selected()) {
-        Some(panel) if work_focused => panel.help(),
-        _ => t!("help_sidebar"),
-    };
-    let help = Paragraph::new(help).style(Style::new().fg(palette::muted()));
-    let [_, footer] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(work);
-    frame.render_widget(help, footer);
 }
 
 /// A rounded block; the one that has the focus gets the accent color.

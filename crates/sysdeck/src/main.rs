@@ -97,7 +97,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     let mut events = EventStream::new();
     let mut modes = HostModes::default();
     while !app.should_quit {
-        modes.set(app.wants_mouse(), app.wants_paste())?;
+        modes.set(app.captures_mouse(), app.wants_paste())?;
         copy_requested(&mut app)?;
         terminal.draw(|f| ui::draw(f, &mut app, &clock::now()))?;
         tokio::select! {
@@ -129,7 +129,8 @@ fn copy_requested(app: &mut App) -> io::Result<()> {
 }
 
 /// What the host terminal was asked to send: mouse events, and pasted text as one piece.
-/// Each is on only while a panel asks for it (see `App::wants_mouse`), and always off again
+/// The mouse is on in the dashboard and, in a panel shown alone, while it asks (see `App::captures_mouse`);
+/// the paste only while a panel asks, and always off again
 /// when this is dropped, a panic included, so the user's terminal is never left that way.
 #[derive(Default)]
 struct HostModes {
