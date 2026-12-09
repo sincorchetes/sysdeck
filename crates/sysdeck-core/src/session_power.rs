@@ -1,0 +1,162 @@
+//! What the user wants done when the lid is closed, nothing happens for a while or the
+//! battery runs low, and when it is time to do it.
+//!
+//! Nothing chosen means sysdeck leaves it as the system has it. The choices are kept in
+//! `config.toml`, so they are untrusted: what is not a known action or a sensible time is
+//! dropped.
+
+use serde::{Deserialize, Serialize};
+
+/// The charge, in percent, at which the battery counts as low.
+pub const LOW_BATTERY_PERCENT: u8 = 15;
+/// The longest wait that can be asked for: a day.
+pub const MAX_MINUTES: u16 = 24 * 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Nothing,
+    Suspend,
+    Hibernate,
+    PowerOff,
+}
+
+impl Action {
+    pub const ALL: [Self; 4] = [
+        Self::Nothing,
+        Self::Suspend,
+        Self::Hibernate,
+        Self::PowerOff,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Nothing => "nothing",
+            Self::Suspend => "suspend",
+            Self::Hibernate => "hibernate",
+            Self::PowerOff => "power-off",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.key() == key)
+    }
+}
+
+/// Where the power comes from. A machine with no battery is always on the mains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Supply {
+    Mains,
+    Battery,
+}
+
+/// The choices for one supply.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choices {
+    /// What closing the lid does, by the key of an [`Action`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lid: Option<String>,
+    /// What is done after `idle_minutes` with no input.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle_minutes: Option<u16>,
+    /// Minutes with no input after which the screen is locked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_minutes: Option<u16>,
+}
+
+/// Something to do once the machine has been idle for `minutes`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IdleStep {
+    pub minutes: u16,
+    pub then: IdleThen,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleThen {
+    Lock,
+    Do(Action),
+}
+
+impl Choices {
+    pub fn lid_action(&self) -> Option<Action> {
+        self.lid.as_deref().and_then(Action::from_key)
+    }
+
+    /// What to do while idle, soonest first. Locking comes first when both are due at once.
+    pub fn idle_steps(&self) -> Vec<IdleStep> {
+        let lock = self.lock_minutes.map(|minutes| IdleStep {
+            minutes,
+            then: IdleThen::Lock,
+        });
+        let act = self
+            .idle
+            .as_deref()
+            .and_then(Action::from_key)
+            .filter(|action| *action != Action::Nothing)
+            .zip(self.idle_minutes)
+            .map(|(action, minutes)| IdleStep {
+                minutes,
+                then: IdleThen::Do(action),
+            });
+        let mut steps: Vec<_> = lock.into_iter().chain(act).collect();
+        steps.sort_by_key(|step| step.minutes);
+        steps
+    }
+
+    fn sanitized(self) -> Self {
+        let action = |key: Option<String>| key.filter(|k| Action::from_key(k).is_some());
+        let minutes = |m: Option<u16>| m.filter(|m| (1..=MAX_MINUTES).contains(m));
+        Self {
+            lid: action(self.lid),
+            idle: action(self.idle),
+            idle_minutes: minutes(self.idle_minutes),
+            lock_minutes: minutes(self.lock_minutes),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SessionPower {
+    /// What is done when the battery becomes low.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub low_battery: Option<String>,
+    pub mains: Choices,
+    pub battery: Choices,
+}
+
+impl SessionPower {
+    pub fn on(&self, supply: Supply) -> &Choices {
+        match supply {
+            Supply::Mains => &self.mains,
+            Supply::Battery => &self.battery,
+        }
+    }
+
+    /// What to do now that the battery went from `before` to `now` percent while
+    /// discharging. Only crossing the threshold counts, so it is done once.
+    pub fn on_charge_change(&self, before: u8, now: u8) -> Option<Action> {
+        let crossed = before > LOW_BATTERY_PERCENT && now <= LOW_BATTERY_PERCENT;
+        self.low_battery
+            .as_deref()
+            .and_then(Action::from_key)
+            .filter(|action| crossed && *action != Action::Nothing)
+    }
+
+    pub fn is_unset(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn sanitized(self) -> Self {
+        Self {
+            low_battery: self.low_battery.filter(|k| Action::from_key(k).is_some()),
+            mains: self.mains.sanitized(),
+            battery: self.battery.sanitized(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
