@@ -31,9 +31,11 @@ spawn-at-startup "sysdeck-window" "--terminal"
 spawn-at-startup "@notifications@"
 spawn-at-startup "@polkitAgent@"
 
-window-rule {
-    match app-id="^sysdeck"
-    open-maximized true
+// Closing is immediate: the animation lagged.
+animations {
+    window-close {
+        off
+    }
 }
 
 binds {
