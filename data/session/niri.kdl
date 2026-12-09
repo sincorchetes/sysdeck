@@ -97,6 +97,12 @@ binds {
     XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86AudioMicMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
 
+    // sysdeck sets the lights (logind, the same rules as the Display module).
+    XF86MonBrightnessUp allow-when-locked=true { spawn "sysdeck" "--brightness" "screen-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "sysdeck" "--brightness" "screen-down"; }
+    XF86KbdBrightnessUp allow-when-locked=true { spawn "sysdeck" "--brightness" "keyboard-up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn "sysdeck" "--brightness" "keyboard-down"; }
+
     Print { screenshot; }
     Alt+Print { screenshot-window; }
 
