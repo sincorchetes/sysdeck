@@ -12,6 +12,7 @@ use sysdeck_core::{
     dbus::{UnitAction, UnitKind, ZbusSystemd},
     power_profile::{detect, plan, sysfs},
     power_saving,
+    session_power::SessionPower,
     user_profile::UserProfile,
 };
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, Proxy, fdo, message::Type};
@@ -23,7 +24,7 @@ use crate::{
         SystemProfile,
     },
     parse::{self, Properties},
-    profiles, scheduler,
+    profiles, scheduler, session_form,
 };
 
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
@@ -77,6 +78,10 @@ pub enum Command {
     },
     /// Forget a profile of the user's.
     DeleteProfile(String),
+    /// Read what is chosen for the lid and idleness, to edit it.
+    ReadSession,
+    /// Remember what is chosen for the lid and idleness.
+    SaveSession(SessionPower),
     /// Do these one after another, stopping at the first that does not work.
     Sequence(Vec<Command>),
     /// Do something to the systemd unit that runs the scheduler of the CPU.
@@ -307,10 +312,18 @@ impl Power {
         Ok(select(one(PROFILES).await?, one(UPOWER).await?))
     }
 
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.connection
+    }
+
     /// Carries out a command. The error is a sentence for the user.
     pub async fn run(&self, command: &Command) -> Result<(), String> {
         match command {
-            Command::Refresh => Ok(()),
+            Command::Refresh | Command::ReadSession => Ok(()),
+            Command::SaveSession(chosen) => {
+                let chosen = chosen.clone();
+                blocking(move || session_form::save(chosen)).await
+            }
             Command::Set(name) => self.set(name).await,
             Command::ApplySystem(profile) => self.apply_system(*profile, true).await,
             Command::ApplyAuto(profile) => self.apply_system(*profile, false).await,

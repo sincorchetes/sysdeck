@@ -20,6 +20,7 @@ mod power;
 mod profiles;
 mod savings;
 mod scheduler;
+mod session_form;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

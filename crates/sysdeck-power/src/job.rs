@@ -17,6 +17,7 @@ use crate::{
     model::Snapshot,
     power::{Changes, Command, Failure, Power},
     profiles,
+    session_form::{self, Session},
 };
 
 /// How often the state is read even when nothing was announced, in case a signal was
@@ -41,6 +42,8 @@ pub enum Message {
     Auto(bool),
     /// The power profiles of the user's, as saved.
     Profiles(Vec<UserProfile>),
+    /// What the form for the lid and idleness needs, asked for with a key.
+    Session(Session),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the panel
@@ -139,6 +142,10 @@ async fn settle(changes: &mut Changes) {
 
 async fn act(power: Power, command: Command, out: Outbox, follow_up: Option<mpsc::Sender<()>>) {
     let result = power.run(&command).await;
+    if command == Command::ReadSession {
+        let session = session_form::load(power.connection()).await;
+        out.send(Message::Session(session)).await;
+    }
     let ok = result.is_ok();
     out.send(Message::Done(result)).await;
     if ok && command.changes_profiles() {
