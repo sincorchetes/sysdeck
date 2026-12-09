@@ -9,3 +9,4 @@ mod program;
 pub mod render;
 mod surface;
 pub mod window;
+pub mod zoom;

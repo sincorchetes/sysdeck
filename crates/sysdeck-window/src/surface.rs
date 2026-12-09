@@ -7,9 +7,8 @@ use winit::{event_loop::ActiveEventLoop, window::Window};
 use crate::{
     grid::Cell,
     render::{CellSize, Renderer},
+    zoom,
 };
-
-const FONT_SIZE: f32 = 15.0;
 
 pub struct Surface {
     instance: wgpu::Instance,
@@ -24,6 +23,10 @@ pub struct Surface {
 
 fn reason(error: impl std::fmt::Display) -> String {
     format!("the GPU could not be used: {error}")
+}
+
+fn pixels_for(points: f32, window: &Window) -> f32 {
+    (points * window.scale_factor() as f32).round()
 }
 
 impl Surface {
@@ -63,7 +66,7 @@ impl Surface {
             color_space: wgpu::SurfaceColorSpace::Auto,
         };
         surface.configure(&device, &config);
-        let font_size = (FONT_SIZE * window.scale_factor() as f32).round();
+        let font_size = pixels_for(zoom::DEFAULT_POINTS, &window);
         let renderer = Renderer::new(&device, &queue, format, font_size);
         Ok(Self {
             instance,
@@ -74,6 +77,12 @@ impl Surface {
             renderer,
             window,
         })
+    }
+
+    /// Sizes the text for these points on the monitor the window is on now.
+    pub fn set_font_points(&mut self, points: f32) {
+        let font_size = pixels_for(points, &self.window);
+        self.renderer.set_font_size(font_size);
     }
 
     pub fn pixels(&self) -> (u32, u32) {
