@@ -112,6 +112,10 @@ impl Pane {
                 // The selection stays on its cells: it only lives while the button is
                 // held, and a program that redraws all the time must not undo it.
                 live.screen.feed(&bytes);
+                let replies = live.screen.take_replies();
+                if !replies.is_empty() {
+                    let _ = live.session.write_all(&replies);
+                }
                 if let Some(waiting) = &mut self.waiting {
                     waiting.heard = Some(Instant::now());
                 }

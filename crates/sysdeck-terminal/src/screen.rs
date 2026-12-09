@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU16;
 
-use crate::session::Size;
+use crate::{replies::Replies, session::Size};
 
 /// Lines of history kept per terminal. Each line costs about `cols` cells, so this and
 /// [`crate::session::MAX_COLS`] together bound what one terminal can ever hold.
@@ -13,14 +13,19 @@ fn cells(n: u16) -> NonZeroU16 {
 }
 
 pub struct Screen {
-    parser: vt100::Parser,
+    parser: vt100::Parser<Replies>,
     size: Size,
 }
 
 impl Screen {
     pub fn new(size: Size) -> Self {
         Self {
-            parser: vt100::Parser::new(cells(size.rows), cells(size.cols), SCROLLBACK_LINES),
+            parser: vt100::Parser::new_with_callbacks(
+                cells(size.rows),
+                cells(size.cols),
+                SCROLLBACK_LINES,
+                Replies::default(),
+            ),
             size,
         }
     }
@@ -30,9 +35,15 @@ impl Screen {
     }
 
     /// The program's output. Escape sequences that reach outside the screen (window
-    /// title, clipboard) are understood and dropped: no callbacks are installed.
+    /// title, clipboard) are understood and dropped; only questions about the terminal
+    /// itself are answered, see [`Self::take_replies`].
     pub fn feed(&mut self, bytes: &[u8]) {
         self.parser.process(bytes);
+    }
+
+    /// The answers to the questions the last output asked, to be typed to the program.
+    pub fn take_replies(&mut self) -> Vec<u8> {
+        self.parser.callbacks_mut().take()
     }
 
     pub fn resize(&mut self, size: Size) {
@@ -122,6 +133,14 @@ mod tests {
         screen.resize(Size::clamped(8, 20));
         assert_eq!(screen.size(), Size::clamped(8, 20));
         assert_eq!(screen.view().size().0.get(), 8);
+    }
+
+    #[test]
+    fn a_question_about_the_cursor_leaves_an_answer_to_take_once() {
+        let mut screen = Screen::new(Size::clamped(3, 10));
+        screen.feed(b"hi\x1b[6n");
+        assert_eq!(screen.take_replies(), b"\x1b[1;3R");
+        assert!(screen.take_replies().is_empty());
     }
 
     #[test]
