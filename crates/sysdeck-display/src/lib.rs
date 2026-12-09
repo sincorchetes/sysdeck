@@ -11,6 +11,7 @@ mod draw;
 #[cfg(test)]
 mod fake;
 mod job;
+pub mod keys;
 mod model;
 mod panel;
 mod read;
