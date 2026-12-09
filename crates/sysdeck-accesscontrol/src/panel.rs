@@ -5,12 +5,14 @@ use std::{borrow::Cow, sync::Arc};
 use crossterm::event::{KeyCode, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_core::security::mac::Status;
+use sysdeck_core::security::mac::{Boolean, Status};
 use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
-    ID, draw,
+    ID,
+    booleans::BooleansView,
+    draw,
     event::Event,
     job::{self, Message, Request},
     journal::{Disk, Source, Trouble},
@@ -18,7 +20,7 @@ use crate::{
 };
 
 /// Rows a page key moves.
-const PAGE: isize = 10;
+pub(crate) const PAGE: isize = 10;
 /// Requests that can wait for the job.
 const QUEUED: usize = 2;
 
@@ -26,11 +28,23 @@ const QUEUED: usize = 2;
 pub struct Seen {
     pub status: Status,
     pub events: Result<Vec<Event>, Trouble>,
+    /// The booleans of the SELinux policy; none without it.
+    pub booleans: Vec<Boolean>,
 }
 
+mod keys;
 mod mode;
 
 pub use mode::Pending;
+
+/// What the work area shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    /// The refusals found in the journal.
+    Refusals,
+    /// The booleans of the SELinux policy.
+    Booleans,
+}
 
 pub struct AccessControlPanel {
     source: Arc<dyn Source>,
@@ -40,9 +54,11 @@ pub struct AccessControlPanel {
     pub(crate) seen: Option<Seen>,
     pub(crate) cursor: usize,
     pub(crate) scroll: Scroll,
+    pub(crate) view: View,
+    pub(crate) booleans: BooleansView,
     pub(crate) asks: mpsc::Sender<Request>,
     waiting: Option<mpsc::Receiver<Request>>,
-    /// A change to the mode of SELinux waiting for a yes.
+    /// A change to SELinux waiting for a yes.
     pub(crate) pending: Option<Pending>,
     /// What the last change said, and whether it went well.
     pub(crate) notice: Option<(String, bool)>,
@@ -62,6 +78,8 @@ impl AccessControlPanel {
             seen: None,
             cursor: 0,
             scroll: Scroll::default(),
+            view: View::Refusals,
+            booleans: BooleansView::default(),
             asks,
             waiting: Some(waiting),
             pending: None,
@@ -83,13 +101,13 @@ impl AccessControlPanel {
         self.events().get(self.cursor)
     }
 
-    fn step(&mut self, by: isize) {
+    pub(super) fn step(&mut self, by: isize) {
         let last = self.events().len().saturating_sub(1);
         self.cursor = self.cursor.saturating_add_signed(by).min(last);
     }
 
     /// Asks the job for a new reading. One already waiting is enough, so a full queue drops it.
-    fn read(&mut self) {
+    pub(super) fn read(&mut self) {
         self.seen = None;
         self.cursor = 0;
         self.scroll.reset();
@@ -126,6 +144,9 @@ impl PanelView for AccessControlPanel {
             vec![
                 Shortcut::new("j/k", t!("key_select")),
                 Shortcut::new("m", t!("key_mode")),
+                Shortcut::new("b", t!("key_booleans")),
+                Shortcut::new("t", t!("key_toggle")),
+                Shortcut::new("/", t!("key_filter")),
                 Shortcut::new("r", t!("key_reread")),
             ],
         )]
@@ -149,27 +170,12 @@ impl PanelView for AccessControlPanel {
 
     /// While the question is open, every key is its answer.
     fn captures_text(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.booleans.form.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
-        if focus != Focus::Work {
-            return vec![];
-        }
-        if self.pending.is_some() {
-            self.answer(code);
-            return vec![];
-        }
-        match code {
-            KeyCode::Char('m') => self.ask_mode(),
-            KeyCode::Down | KeyCode::Char('j') => self.step(1),
-            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
-            KeyCode::PageDown => self.step(PAGE),
-            KeyCode::PageUp => self.step(-PAGE),
-            KeyCode::Home => self.step(isize::MIN / 2),
-            KeyCode::End => self.step(isize::MAX / 2),
-            KeyCode::Char('r') => self.read(),
-            _ => {}
+        if focus == Focus::Work {
+            self.keys(code);
         }
         vec![]
     }
@@ -180,8 +186,8 @@ impl PanelView for AccessControlPanel {
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
         match mouse.kind {
-            MouseEventKind::ScrollDown => self.step(3),
-            MouseEventKind::ScrollUp => self.step(-3),
+            MouseEventKind::ScrollDown => self.wheel(3),
+            MouseEventKind::ScrollUp => self.wheel(-3),
             _ => {}
         }
         vec![]
@@ -197,6 +203,7 @@ impl PanelView for AccessControlPanel {
                 self.seen = Some(Seen {
                     status,
                     events: reading.events,
+                    booleans: reading.booleans,
                 });
                 self.cursor = 0;
                 self.scroll.reset();
@@ -213,5 +220,7 @@ impl PanelView for AccessControlPanel {
     }
 }
 
+#[cfg(test)]
+mod booleans_tests;
 #[cfg(test)]
 mod tests;

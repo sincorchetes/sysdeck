@@ -13,6 +13,7 @@ pub struct Fake {
     pub status: Status,
     pub events: Result<Vec<Event>, Trouble>,
     pub reads: AtomicUsize,
+    pub booleans: Vec<Boolean>,
 }
 
 impl Fake {
@@ -24,11 +25,16 @@ impl Fake {
             },
             events,
             reads: AtomicUsize::new(0),
+            booleans: vec![],
         }
     }
 }
 
 impl Source for Fake {
+    fn booleans(&self) -> Vec<Boolean> {
+        self.booleans.clone()
+    }
+
     fn status(&self) -> Status {
         self.status.clone()
     }
@@ -43,12 +49,22 @@ impl Source for Fake {
 #[derive(Default)]
 pub struct FakeSwitch {
     pub asked: Mutex<Vec<(bool, bool)>>,
+    pub booleans_asked: Mutex<Vec<(String, bool, bool)>>,
     pub refuse: bool,
 }
 
 impl Switch for FakeSwitch {
     fn set(&self, enforcing: bool, seen: bool) -> Answer<'_> {
         self.asked.lock().unwrap().push((enforcing, seen));
+        let refuse = self.refuse;
+        Box::pin(async move { if refuse { Err("no".into()) } else { Ok(()) } })
+    }
+
+    fn set_boolean<'a>(&'a self, name: &'a str, value: bool, seen: bool) -> Answer<'a> {
+        self.booleans_asked
+            .lock()
+            .unwrap()
+            .push((name.to_owned(), value, seen));
         let refuse = self.refuse;
         Box::pin(async move { if refuse { Err("no".into()) } else { Ok(()) } })
     }
@@ -73,7 +89,7 @@ async fn answers(fake: Arc<Fake>, switch: Arc<FakeSwitch>, requests: &[Request])
     let (tx, mut updates) = mpsc::channel::<Update>(8);
     tokio::spawn(job(fake, switch, waiting).into_future(tx));
     for request in requests {
-        asks.send(*request).await.unwrap();
+        asks.send(request.clone()).await.unwrap();
     }
     drop(asks);
     let mut messages = Vec::new();

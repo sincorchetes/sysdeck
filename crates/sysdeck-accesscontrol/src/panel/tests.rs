@@ -10,7 +10,7 @@ use crate::{
     },
 };
 
-fn panel_on(mac: Mac, switch: Arc<FakeSwitch>) -> AccessControlPanel {
+pub(super) fn panel_on(mac: Mac, switch: Arc<FakeSwitch>) -> AccessControlPanel {
     AccessControlPanel::with(Arc::new(Fake::new(mac, Ok(vec![]))), switch)
 }
 
@@ -30,10 +30,11 @@ fn seen(
             facts,
         },
         events,
+        booleans: vec![],
     }))
 }
 
-fn two() -> AccessControlPanel {
+pub(super) fn two() -> AccessControlPanel {
     let mut panel = panel();
     panel.apply(seen(
         Mac::AppArmor,
@@ -46,11 +47,11 @@ fn two() -> AccessControlPanel {
     panel
 }
 
-fn press(panel: &mut AccessControlPanel, c: char) {
+pub(super) fn press(panel: &mut AccessControlPanel, c: char) {
     panel.handle_key(KeyCode::Char(c), Focus::Work);
 }
 
-fn screen(panel: &mut AccessControlPanel) -> String {
+pub(super) fn screen(panel: &mut AccessControlPanel) -> String {
     let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
     terminal.draw(|f| panel.draw(f, f.area())).unwrap();
     let buffer = terminal.backend().buffer().clone();
@@ -159,14 +160,14 @@ fn what_cannot_be_shown_is_said() {
     }
 }
 
-fn selinux(enforcing: bool) -> AccessControlPanel {
+pub(super) fn selinux(enforcing: bool) -> AccessControlPanel {
     let mut panel = panel_on(Mac::SeLinux { enforcing }, Arc::default());
     panel.apply(seen(Mac::SeLinux { enforcing }, Ok(vec![]), vec![]));
     panel
 }
 
 /// Takes the place of the job: what the panel asks from now on arrives here.
-fn spy(panel: &mut AccessControlPanel) -> mpsc::Receiver<Request> {
+pub(super) fn spy(panel: &mut AccessControlPanel) -> mpsc::Receiver<Request> {
     let (asks, waiting) = mpsc::channel(QUEUED);
     panel.asks = asks;
     waiting
@@ -197,8 +198,11 @@ fn from_permissive_the_question_is_about_enforcing() {
     press(&mut panel, 'm');
     assert!(screen(&mut panel).contains("enforce again"));
     assert_eq!(
-        panel.pending.map(|p| (p.enforcing, p.seen)),
-        Some((true, false))
+        panel.pending,
+        Some(Pending::Mode {
+            enforcing: true,
+            seen: false
+        })
     );
 }
 
@@ -231,9 +235,9 @@ fn what_the_service_said_is_shown_and_the_reading_that_follows_keeps_it() {
     let mut panel = selinux(true);
     panel.apply(Box::new(Message::Done(Err("polkit said no".into()))));
     panel.apply(seen(Mac::SeLinux { enforcing: true }, Ok(vec![]), vec![]));
-    assert!(screen(&mut panel).contains("The mode was not changed: polkit said no"));
+    assert!(screen(&mut panel).contains("Nothing was changed: polkit said no"));
     panel.apply(Box::new(Message::Done(Ok(()))));
-    assert!(screen(&mut panel).contains("was changed (until the next boot)"));
+    assert!(screen(&mut panel).contains("The change was made (until the next boot)"));
     press(&mut panel, 'm');
     assert!(panel.notice.is_none(), "asking again clears it");
 }

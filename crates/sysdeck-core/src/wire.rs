@@ -111,6 +111,7 @@ pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
 pub const ACTION_LOGIND: &str = "org.sysdeck.logind.apply";
 pub const ACTION_SELINUX_MODE: &str = "org.sysdeck.selinux.set-mode";
+pub const ACTION_SELINUX_BOOLEAN: &str = "org.sysdeck.selinux.set-boolean";
 pub const ACTION_NETWORK_READ: &str = "org.sysdeck.network.read";
 pub const ACTION_NETWORK_MANAGE: &str = "org.sysdeck.network.manage";
 

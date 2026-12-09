@@ -7,6 +7,8 @@
 
 use sysdeck_panel::PanelView;
 
+mod booleans;
+mod booleans_draw;
 mod draw;
 mod event;
 mod job;

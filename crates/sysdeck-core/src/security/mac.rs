@@ -17,7 +17,9 @@ use std::{
 
 use crate::units::clean;
 
+mod booleans;
 mod status;
+pub use booleans::{Boolean, SELINUX_BOOLEANS, booleans, booleans_in, one, valid_name};
 pub use status::{Status, status};
 
 /// Where SELinux says (and is told) whether it enforces, under the root of the system.
