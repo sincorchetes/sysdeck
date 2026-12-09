@@ -215,10 +215,12 @@ fn pressing_in_another_pane_drops_the_selection_of_the_first_and_moves_the_focus
 }
 
 #[test]
-fn the_selection_goes_when_the_program_prints() {
+fn the_selection_survives_the_program_printing() {
     let mut terminal = hello_held();
     output_of(&mut terminal, 1, 1, Kind::Output(b"!".to_vec()));
-    assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
+    assert!(marked(&buffer(&mut terminal, 40, 5), 0, 0));
+    up(&mut terminal, 4, 0);
+    assert_eq!(copied(&mut terminal).as_deref(), Some("hello"));
 }
 
 #[test]

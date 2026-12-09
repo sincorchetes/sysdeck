@@ -109,7 +109,8 @@ impl Pane {
         }
         match (kind, &mut self.state) {
             (Kind::Output(bytes), State::Live(live)) => {
-                live.selection = None;
+                // The selection stays on its cells: it only lives while the button is
+                // held, and a program that redraws all the time must not undo it.
                 live.screen.feed(&bytes);
                 if let Some(waiting) = &mut self.waiting {
                     waiting.heard = Some(Instant::now());
