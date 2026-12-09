@@ -16,9 +16,10 @@ use sysdeck_core::{
 use sysdeck_panel::{ask_box, palette};
 
 use crate::{
+    booleans_draw,
     event::{Event, Kind},
     journal::Trouble,
-    panel::{AccessControlPanel, Seen},
+    panel::{AccessControlPanel, Pending, Seen, View},
 };
 
 /// Rows the detail of the event under the cursor may take, borders included.
@@ -44,14 +45,15 @@ pub fn draw(panel: &mut AccessControlPanel, frame: &mut Frame, area: Rect) {
     let inner = block.inner(head);
     frame.render_widget(block, head);
     frame.render_widget(Paragraph::new(lines), inner);
-    draw_events(panel, frame, list, detail);
-    if let Some(pending) = panel.pending {
-        let question = t!(if pending.enforcing {
-            "ask_enforcing"
-        } else {
-            "ask_permissive"
-        });
-        ask_box(frame, area, 64, &[question.into_owned()]);
+    match panel.view {
+        View::Refusals => draw_events(panel, frame, list, detail),
+        View::Booleans => booleans_draw::draw(panel, frame, list, detail),
+    }
+    if let Some(form) = &panel.booleans.form {
+        form.draw(frame, area);
+    }
+    if let Some(pending) = &panel.pending {
+        ask_box(frame, area, 64, &[question(pending)]);
     }
 }
 
@@ -75,7 +77,7 @@ fn status_lines(status: &Status) -> Vec<Line<'static>> {
 }
 
 fn draw_events(panel: &mut AccessControlPanel, frame: &mut Frame, list: Rect, detail: Rect) {
-    let Some(Seen { status, events }) = &panel.seen else {
+    let Some(Seen { status, events, .. }) = &panel.seen else {
         return;
     };
     let text = match events {
@@ -105,7 +107,7 @@ fn draw_events(panel: &mut AccessControlPanel, frame: &mut Frame, list: Rect, de
     }
 }
 
-fn framed(title: String) -> Block<'static> {
+pub(crate) fn framed(title: String) -> Block<'static> {
     Block::default()
         .borders(Borders::ALL)
         .border_style(Style::new().fg(palette::muted()))
@@ -117,7 +119,7 @@ fn framed(title: String) -> Block<'static> {
         ))
 }
 
-fn muted(text: &str) -> Line<'static> {
+pub(crate) fn muted(text: &str) -> Line<'static> {
     Line::styled(format!(" {text}"), Style::new().fg(palette::muted()))
 }
 
@@ -165,10 +167,26 @@ fn footer(panel: &AccessControlPanel, status: &Status) -> Line<'static> {
         };
         return Line::styled(format!(" {text}"), Style::new().fg(color));
     }
-    let keys = if matches!(status.mac, Mac::SeLinux { .. }) {
-        t!("keys_selinux")
-    } else {
-        t!("keys")
+    let keys = match (status.mac, panel.view) {
+        (Mac::SeLinux { .. }, View::Booleans) => t!("keys_booleans"),
+        (Mac::SeLinux { .. }, View::Refusals) => t!("keys_selinux"),
+        _ => t!("keys"),
     };
     muted(&keys)
+}
+
+/// What the box that waits for a yes asks.
+fn question(pending: &Pending) -> String {
+    match pending {
+        Pending::Mode {
+            enforcing: true, ..
+        } => t!("ask_enforcing").into_owned(),
+        Pending::Mode {
+            enforcing: false, ..
+        } => t!("ask_permissive").into_owned(),
+        Pending::Boolean {
+            name, value: true, ..
+        } => t!("ask_boolean_on", name = name).into_owned(),
+        Pending::Boolean { name, .. } => t!("ask_boolean_off", name = name).into_owned(),
+    }
 }

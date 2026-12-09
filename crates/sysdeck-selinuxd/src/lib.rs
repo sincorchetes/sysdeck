@@ -7,5 +7,6 @@
 //! (`org.sysdeck.selinux.set-mode`, which always asks for the password), is checked against the
 //! mode the user was looking at, and is written to the journal with who asked.
 
+pub mod booleans;
 pub mod enforcer;
 pub mod service;

@@ -1,0 +1,36 @@
+//! The unit, the user and the polkit actions of the service, which must not drift from the code.
+
+use sysdeck_core::wire::{ACTION_SELINUX_BOOLEAN, ACTION_SELINUX_MODE, SELINUX_NAME, SELINUX_USER};
+
+#[test]
+fn the_unit_and_the_actions_match_the_code() {
+    let unit = include_str!("../../../packaging/systemd/sysdeck-selinuxd.service.in");
+    for line in [
+        format!("User={SELINUX_USER}"),
+        format!("BusName={SELINUX_NAME}"),
+        "CapabilityBoundingSet=CAP_MAC_ADMIN".to_owned(),
+        "AmbientCapabilities=CAP_MAC_ADMIN".to_owned(),
+        "ReadWritePaths=/sys/fs/selinux".to_owned(),
+    ] {
+        assert!(unit.lines().any(|l| l == line), "{line}");
+    }
+    let sysusers = include_str!("../../../packaging/sysusers.conf");
+    assert!(
+        sysusers
+            .lines()
+            .any(|l| l.starts_with(&format!("u {SELINUX_USER} ")))
+    );
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    for action in [ACTION_SELINUX_MODE, ACTION_SELINUX_BOOLEAN] {
+        let declared = policy
+            .split(&format!("<action id=\"{action}\">"))
+            .nth(1)
+            .and_then(|rest| rest.split("</action>").next())
+            .unwrap_or_else(|| panic!("{action} is not declared"));
+        assert!(declared.contains(&format!("unix-user:{SELINUX_USER}")));
+        assert!(
+            declared.contains("<allow_active>auth_admin</allow_active>"),
+            "the password is asked every time, never kept"
+        );
+    }
+}
