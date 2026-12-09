@@ -4571,6 +4571,8 @@ name = "sysdeck-sessiond"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "rust-i18n",
+ "sys-locale",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",

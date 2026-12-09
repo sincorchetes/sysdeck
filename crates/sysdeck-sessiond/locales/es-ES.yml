@@ -1,0 +1,10 @@
+_version: 1
+low_battery: "Batería al %{percent} %"
+low_battery_suspend: El equipo se va a suspender ahora.
+low_battery_hibernate: El equipo se va a hibernar ahora.
+low_battery_power_off: El equipo se va a apagar ahora.
+action_failed: "No se pudo %{action}"
+action_suspend: suspender
+action_hibernate: hibernar
+action_power_off: apagar
+lock_failed: No se pudo bloquear la pantalla

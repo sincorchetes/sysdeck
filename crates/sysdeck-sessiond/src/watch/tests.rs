@@ -47,7 +47,8 @@ fn a_choice_of_nothing_holds_the_lid_and_does_nothing() {
         orders,
         Orders {
             hold_lid: true,
-            act: None
+            act: None,
+            low_battery: None,
         }
     );
 }
@@ -64,7 +65,8 @@ fn with_nothing_chosen_the_lid_is_left_to_the_system() {
         orders,
         Orders {
             hold_lid: false,
-            act: None
+            act: None,
+            low_battery: None,
         }
     );
 }
@@ -98,6 +100,7 @@ fn a_battery_that_becomes_low_is_acted_on() {
     let orders = after(&chosen(), on_battery(false, 16), on_battery(false, 15));
 
     assert_eq!(orders.act, Some(Action::Hibernate));
+    assert_eq!(orders.low_battery, Some(15));
 }
 
 #[test]
