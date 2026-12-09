@@ -8,7 +8,7 @@ use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 use sysdeck_core::config::Store;
 
 use crate::{
-    help, help::HelpModal, hints::Hits, nix_modal::NixModal, prompt::Prompt, registry,
+    help, help::HelpModal, hits::Hits, nix_modal::NixModal, prompt::Prompt, registry,
     startup::Startup,
 };
 

@@ -14,6 +14,7 @@ use rust_i18n::t;
 use sysdeck_core::netconf::{ConfigError, Kind, Method, ParseError};
 
 use crate::{
+    click,
     ip_form::{FIELDS, Field, IpForm, Issue, Proto},
     palette,
 };
@@ -37,6 +38,23 @@ pub(crate) fn draw(form: &IpForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(form)).block(block), rect);
+    click_form(form, frame, rect);
+}
+
+/// The rows can be clicked, and so can the keys at the bottom or the answers to the question.
+fn click_form(form: &IpForm, frame: &mut Frame, rect: Rect) {
+    let hint_row = FIELDS.len() + 1;
+    if form.confirming.is_some() {
+        // On the gap above the question, which is the line below the rows.
+        crate::box_line(frame, rect, FIELDS.len(), &t!("option_answers"));
+        return;
+    }
+    let focus = FIELDS.iter().position(|f| *f == form.focus).unwrap_or(0);
+    let flips = |at: usize| matches!(FIELDS[at], Field::Protocol | Field::Method);
+    click::rows(click::inside(rect), 0, FIELDS.len(), focus, flips);
+    if form.issue.is_none() {
+        crate::box_line(frame, rect, hint_row, &t!("edit_hint"));
+    }
 }
 
 fn body(form: &IpForm) -> Vec<Line<'static>> {

@@ -5,10 +5,10 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Paragraph, Wrap},
+    widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
-use sysdeck_panel::{Backdrop, Load, palette};
+use sysdeck_panel::{Load, ask_box, palette};
 
 use super::{Failure, Modal, Open, ZonesView, model::Change, model::Zones};
 
@@ -116,24 +116,9 @@ pub(super) fn question(change: &Change) -> Vec<String> {
     };
     let mut lines = vec![asked.into_owned()];
     lines.extend(warning.map(|w| w.into_owned()));
-    lines.push(t!("zones.confirm").into_owned());
     lines
 }
 
 fn draw_question(frame: &mut Frame, area: Rect, change: &Change) {
-    let lines = question(change);
-    let width = area.width.min(60);
-    let height = area.height.min(9);
-    let boxed = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    frame.render_widget(Backdrop, boxed);
-    let text: Vec<Line> = lines.into_iter().map(Line::from).collect();
-    let paragraph = Paragraph::new(text)
-        .wrap(Wrap { trim: true })
-        .block(Block::bordered().border_style(Style::new().fg(palette::accent())));
-    frame.render_widget(paragraph, boxed);
+    ask_box(frame, area, 60, &question(change));
 }
