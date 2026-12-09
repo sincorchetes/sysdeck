@@ -2,7 +2,7 @@
 //!
 //! Cells are counted from the top left of the pane's screen as it is shown, so a
 //! selection stays right only while the screen does not move: the pane drops it when
-//! the program prints, the window changes size or the history is scrolled.
+//! the user types, the window changes size or the history is scrolled.
 
 use ratatui::{buffer::Buffer, layout::Rect};
 use sysdeck_panel::palette;
