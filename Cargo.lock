@@ -4131,6 +4131,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-auditlog"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sdjournal",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+]
+
+[[package]]
 name = "sysdeck-auth"
 version = "0.1.0"
 dependencies = [
@@ -4549,6 +4563,7 @@ name = "sysdeck-security"
 version = "0.1.0"
 dependencies = [
  "rust-i18n",
+ "sysdeck-auditlog",
  "sysdeck-panel",
  "sysdeck-serviceaudit",
  "sysdeck-testutil",
