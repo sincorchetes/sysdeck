@@ -64,6 +64,24 @@ fn a_session_is_never_rejected() {
 }
 
 #[test]
+fn starting_is_never_rejected() {
+    for (code, name) in KNOWN {
+        let wanted = if name == "ABORT" {
+            Kind::Aborted
+        } else {
+            Kind::Unavailable
+        };
+        assert_eq!(kind(Step::Start, code), wanted, "{name}");
+    }
+}
+
+#[test]
+fn an_unavailable_failure_of_ours_keeps_the_code_to_log() {
+    let failure = Failure::unavailable(4);
+    assert_eq!((failure.kind(), failure.code()), (Kind::Unavailable, 4));
+}
+
+#[test]
 fn an_unknown_user_and_a_wrong_password_are_the_same_failure() {
     let wrong = Failure::check(Step::Authenticate, 7).unwrap_err();
     let unknown = Failure::check(Step::Authenticate, 10).unwrap_err();

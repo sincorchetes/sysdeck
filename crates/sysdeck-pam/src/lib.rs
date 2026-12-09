@@ -8,18 +8,22 @@
 #![deny(unsafe_code)]
 
 mod conversation;
-// Not used by anything yet: the next change calls it from `pam_start`.
-#[allow(
-    dead_code,
-    reason = "used by the next change, which starts a PAM transaction"
-)]
 mod converse;
 mod failure;
+mod ffi;
+mod login;
 mod name;
+mod raw;
 mod secret;
+mod session;
 mod wipe;
+
+#[cfg(test)]
+mod testing;
 
 pub use conversation::{Conversation, Reply, Style};
 pub use failure::{AccountFailure, AccountKind, Failure, Kind, Step};
+pub use login::{Authenticated, Authorized, Fresh, Login, start};
 pub use name::{InvalidName, MAX_SERVICE, MAX_USER, Service, UserName};
 pub use secret::{MAX_SECRET, Secret, TooLong};
+pub use session::OpenSession;
