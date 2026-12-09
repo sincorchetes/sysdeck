@@ -1,0 +1,9 @@
+#!/bin/sh
+# The "sysdeck desktop" session: niri with sysdeck's configuration.
+export NIRI_CONFIG="@config@"
+niri-session
+status=$?
+# niri-session hands the whole environment to the user's systemd, which can outlive this
+# session: without this, a plain niri session started later would take this configuration.
+systemctl --user unset-environment NIRI_CONFIG
+exit "$status"
