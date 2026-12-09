@@ -13,11 +13,31 @@ use crate::converse::PamConv;
 /// A `pam_handle_t`. It is only ever behind a pointer, and never read or built here.
 pub(crate) enum PamHandle {}
 
-// The return codes this crate makes up or checks itself, of `_pam_types.h`, by value. The table
-// of what PAM returns is in `failure.rs`.
+// Every value of `_pam_types.h` that this crate uses is here and nowhere else, so that the test of
+// the layouts (`layout_tests.rs`) can check each one against the real header.
+//
+// The return codes. What each means for a login is the table in `failure.rs`.
 pub(crate) const PAM_SUCCESS: c_int = 0;
 pub(crate) const PAM_BUF_ERR: c_int = 5;
+pub(crate) const PAM_PERM_DENIED: c_int = 6;
+pub(crate) const PAM_AUTH_ERR: c_int = 7;
+pub(crate) const PAM_USER_UNKNOWN: c_int = 10;
+pub(crate) const PAM_MAXTRIES: c_int = 11;
+pub(crate) const PAM_NEW_AUTHTOK_REQD: c_int = 12;
+pub(crate) const PAM_ACCT_EXPIRED: c_int = 13;
 pub(crate) const PAM_CONV_ERR: c_int = 19;
+pub(crate) const PAM_ABORT: c_int = 26;
+
+// The message styles. The ones of Linux-PAM's extensions (5, a yes/no question, and 7, binary
+// data) are not here on purpose: they are refused.
+pub(crate) const PAM_PROMPT_ECHO_OFF: c_int = 1;
+pub(crate) const PAM_PROMPT_ECHO_ON: c_int = 2;
+pub(crate) const PAM_ERROR_MSG: c_int = 3;
+pub(crate) const PAM_TEXT_INFO: c_int = 4;
+
+// `PAM_MAX_NUM_MSG` and `PAM_MAX_MSG_SIZE` of Linux-PAM.
+pub(crate) const MAX_NUM_MSG: usize = 32;
+pub(crate) const MAX_MSG_SIZE: usize = 512;
 
 // The flags and items of `_pam_types.h`, by value.
 pub(crate) const PAM_SILENT: c_int = 0x8000;

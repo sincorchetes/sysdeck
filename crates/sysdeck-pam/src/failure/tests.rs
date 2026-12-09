@@ -3,7 +3,7 @@ use super::*;
 /// The return codes of `_pam_types.h` of Linux-PAM read when this was written, by value, with
 /// their names. Not every code of the header: those that are not here are told by the test of
 /// codes that no table names.
-const KNOWN: [(i32, &str); 22] = [
+pub(crate) const KNOWN: [(i32, &str); 22] = [
     (1, "OPEN_ERR"),
     (2, "SYMBOL_ERR"),
     (3, "SERVICE_ERR"),

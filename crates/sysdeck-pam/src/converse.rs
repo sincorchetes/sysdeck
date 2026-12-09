@@ -17,7 +17,10 @@ use std::{
 
 use crate::{
     Conversation, Reply, Secret, Style,
-    ffi::{PAM_BUF_ERR, PAM_CONV_ERR, PAM_SUCCESS},
+    ffi::{
+        MAX_MSG_SIZE, MAX_NUM_MSG, PAM_BUF_ERR, PAM_CONV_ERR, PAM_ERROR_MSG, PAM_PROMPT_ECHO_OFF,
+        PAM_PROMPT_ECHO_ON, PAM_SUCCESS, PAM_TEXT_INFO,
+    },
     wipe::wipe,
 };
 
@@ -25,17 +28,6 @@ use crate::{
 compile_error!("sysdeck-pam is the binding to Linux-PAM and needs Linux");
 #[cfg(not(target_pointer_width = "64"))]
 compile_error!("the layouts of sysdeck-pam were checked for 64-bit targets only");
-
-// The message styles of `_pam_types.h`. The ones of Linux-PAM's extensions (5, a yes/no question,
-// and 7, binary data) are not here on purpose: they are refused.
-const PAM_PROMPT_ECHO_OFF: c_int = 1;
-const PAM_PROMPT_ECHO_ON: c_int = 2;
-const PAM_ERROR_MSG: c_int = 3;
-const PAM_TEXT_INFO: c_int = 4;
-
-/// `PAM_MAX_NUM_MSG` and `PAM_MAX_MSG_SIZE` of Linux-PAM.
-const MAX_NUM_MSG: usize = 32;
-const MAX_MSG_SIZE: usize = 512;
 
 /// `struct pam_message`: `{ int msg_style; const char *msg; }`.
 #[repr(C)]
