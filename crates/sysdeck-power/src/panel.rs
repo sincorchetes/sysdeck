@@ -8,17 +8,18 @@ use ratatui::{
     layout::{Position, Rect},
 };
 use rust_i18n::t;
-use sysdeck_core::{dbus::UnitAction, user_profile::UserProfile};
+use sysdeck_core::{dbus::UnitAction, logind_dropin::Dropin, user_profile::UserProfile};
 use sysdeck_panel::{Focus, Job, Load, PanelView, Shortcut, ShortcutGroup};
 use tokio::sync::mpsc;
 
 use crate::{
-    ID, draw,
+    ID,
+    choice::Choosing,
+    draw,
     job::{self, Message},
     model::{ChargeMode, Profile, Refusal, Saving, Snapshot, SystemProfile, order},
     power::{Command, Failure},
     profiles::ProfileForm,
-    session_form::SessionForm,
 };
 
 /// Commands that can wait for the job. A person does not press keys faster than the daemon
@@ -50,8 +51,10 @@ pub struct PowerPanel {
     pub(crate) mine: Vec<UserProfile>,
     pub(crate) form: Option<ProfileForm>,
     pub(crate) asking: Option<String>,
-    /// The form for the lid, idleness and a low battery.
-    pub(crate) session: Option<SessionForm>,
+    /// A form for the lid and idleness: of the session, or of the machine.
+    pub(crate) session: Option<Box<dyn Choosing>>,
+    /// What was chosen for the machine where it is only written in its configuration.
+    pub(crate) proposed: Option<Dropin>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -82,6 +85,7 @@ impl PowerPanel {
             form: None,
             asking: None,
             session: None,
+            proposed: None,
             commands,
             waiting: Some(waiting),
             hits: vec![],
@@ -252,7 +256,10 @@ impl PanelView for PowerPanel {
     }
 
     fn nixos(&self) -> Option<String> {
-        crate::nixos::config(self.snapshot()?, self.declarative)
+        match &self.proposed {
+            Some(dropin) => Some(crate::logind_form::nixos(dropin)),
+            None => crate::nixos::config(self.snapshot()?, self.declarative),
+        }
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
@@ -264,6 +271,7 @@ impl PanelView for PowerPanel {
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("r", t!("key_refresh")),
                 Shortcut::new("i", t!("key_session")),
+                Shortcut::new("I", t!("key_logind")),
                 Shortcut::new("A", t!("key_auto")),
                 Shortcut::new("n / e / x", t!("key_profiles")),
                 Shortcut::new("R", t!("key_scheduler_restart")),
@@ -309,6 +317,7 @@ impl PanelView for PowerPanel {
             KeyCode::Enter | KeyCode::Right | KeyCode::Char(' ' | 'l') => self.choose(),
             KeyCode::Char('r') => self.send(Command::Refresh),
             KeyCode::Char('i') => self.send(Command::ReadSession),
+            KeyCode::Char('I') => self.send(Command::ReadLogind),
             KeyCode::Char('A') => self.toggle_auto(),
             KeyCode::Char('R') => self.scheduler_unit(UnitAction::Restart),
             KeyCode::Char('X') => self.scheduler_unit(UnitAction::Stop),
@@ -355,6 +364,7 @@ impl PanelView for PowerPanel {
             Message::Auto(on) => self.auto = on,
             Message::Profiles(mine) => self.mine = mine,
             Message::Session(session) => self.open_session_form(session),
+            Message::Logind(system) => self.open_logind_form(system),
         }
     }
 
@@ -364,7 +374,7 @@ impl PanelView for PowerPanel {
             open.draw(frame, area);
         }
         if let Some(open) = &self.session {
-            open.draw(frame, area);
+            open.form().draw(frame, area);
         }
     }
 

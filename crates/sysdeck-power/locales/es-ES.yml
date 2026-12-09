@@ -9,7 +9,7 @@ key_refresh: Volver a leer todo
 loading: Leyendo los perfiles de energía...
 unavailable: "Los perfiles de energía no están disponibles: power-profiles-daemon no está en marcha."
 failed: "No se pudieron leer los perfiles de energía: %{error}"
-failed_set: "No se pudo cambiar el perfil: %{error}"
+failed_set: "No se ha podido hacer el cambio: %{error}"
 busy: Todavía se está haciendo algo
 working: Trabajando...
 no_upower: UPower no está en marcha, así que no se sabe de dónde viene la energía
@@ -128,3 +128,10 @@ s_never: nunca
 s_err_minutes: "De 1 a %{max} minutos, o vacío"
 s_err_after: Indica a los cuántos minutos
 s_question: "¿Guardar? Se aplica en la sesión de escritorio de sysdeck (y/n)"
+key_logind: "Elegir qué hacen la tapa y la inactividad sin nadie dentro (todo el equipo)"
+l_title: Tapa e inactividad sin sesión
+l_lid: tapa cerrada
+l_lid_mains: tapa cerrada, enchufado
+l_question: "¿Escribirlo para todo el equipo? (y/n)"
+l_declarative: "Este equipo se define en su configuración: pulsa # para ver las líneas"
+l_not_reloaded: "guardado, pero logind no se ha enterado y se aplicará en el próximo arranque: %{error}"

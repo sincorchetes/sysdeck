@@ -9,7 +9,7 @@ key_refresh: Read everything again
 loading: Reading the power profiles...
 unavailable: "Power profiles are not available: power-profiles-daemon is not running."
 failed: "Power profiles could not be read: %{error}"
-failed_set: "The profile could not be changed: %{error}"
+failed_set: "The change could not be made: %{error}"
 busy: Something is still being done
 working: Working...
 no_upower: UPower is not running, so where the power comes from is not known
@@ -128,3 +128,10 @@ s_never: never
 s_err_minutes: "From 1 to %{max} minutes, or empty"
 s_err_after: Say after how many minutes
 s_question: "Save? It applies in the sysdeck desktop session (y/n)"
+key_logind: "Choose what the lid and idleness do with nobody logged in (the whole machine)"
+l_title: Lid and idle, nobody logged in
+l_lid: lid closed
+l_lid_mains: lid closed, plugged in
+l_question: "Write it for the whole machine? (y/n)"
+l_declarative: "This machine is set by its configuration: press # for the lines"
+l_not_reloaded: "saved, but logind was not told, so it applies after the next boot: %{error}"

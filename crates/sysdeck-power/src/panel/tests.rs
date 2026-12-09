@@ -91,7 +91,7 @@ fn a_refusal_is_shown_and_goes_with_the_next_key() {
     panel.apply(Box::new(Message::Done(Err("not allowed".into()))));
     assert_eq!(
         panel.notice.as_deref(),
-        Some("The profile could not be changed: not allowed")
+        Some("The change could not be made: not allowed")
     );
     press(&mut panel, KeyCode::Char('j'));
     assert!(panel.notice.is_none());
