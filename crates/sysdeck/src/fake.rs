@@ -19,6 +19,8 @@ pub struct Log {
     pub capturing: bool,
     /// What the panel answers, once, to `take_focus_release`.
     pub release: bool,
+    /// What the panel answers, once, to `take_launched`.
+    pub launched: bool,
     /// What the panel answers to `wants_mouse`.
     pub mouse_wanted: bool,
     /// The mouse events the panel got.
@@ -113,6 +115,10 @@ impl PanelView for Fake {
     fn handle_key_event(&mut self, key: KeyEvent, _focus: Focus) -> Vec<Job> {
         self.log.borrow_mut().events.push(key);
         one_job(self.id)
+    }
+
+    fn take_launched(&mut self) -> bool {
+        std::mem::take(&mut self.log.borrow_mut().launched)
     }
 
     fn take_focus_release(&mut self) -> bool {

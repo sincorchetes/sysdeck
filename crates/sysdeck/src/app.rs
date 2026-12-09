@@ -136,11 +136,17 @@ impl App {
     /// later key; it only moves the focus when the panel is the one on screen.
     pub fn apply(&mut self, update: Update) {
         let on_screen = self.panels.get(self.selected).map(|p| p.id());
+        let mut launched = false;
         if let Some(panel) = self.panels.iter_mut().find(|p| p.id() == update.panel) {
             panel.apply(update.message);
+            launched = panel.take_launched();
             if panel.take_focus_release() && Some(panel.id()) == on_screen {
                 self.released();
             }
+        }
+        // A launcher has done what it was opened for.
+        if launched && self.in_launcher() {
+            self.quit();
         }
     }
 
@@ -218,6 +224,11 @@ impl App {
                 if !self.panels.is_empty() {
                     self.focus = Focus::Work;
                 }
+            }
+            (Focus::Work, KeyCode::Esc | KeyCode::Left | KeyCode::Char('h'))
+                if self.in_launcher() =>
+            {
+                self.quit();
             }
             (Focus::Work, KeyCode::Esc | KeyCode::Left | KeyCode::Char('h')) => {
                 self.focus = Focus::Sidebar;

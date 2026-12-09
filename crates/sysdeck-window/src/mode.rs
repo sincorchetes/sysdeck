@@ -1,9 +1,11 @@
-//! What the window was opened as: the dashboard, or a terminal.
+//! What the window was opened as: the dashboard, a terminal or the launcher.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Dashboard,
     Terminal,
+    /// The launcher: the Apps module alone, which closes once something is started.
+    Apps,
 }
 
 impl Mode {
@@ -11,6 +13,7 @@ impl Mode {
         match arguments {
             [] => Some(Self::Dashboard),
             [only] if only == "--terminal" => Some(Self::Terminal),
+            [only] if only == "--apps" => Some(Self::Apps),
             _ => None,
         }
     }
@@ -20,6 +23,7 @@ impl Mode {
         match self {
             Self::Dashboard => vec![],
             Self::Terminal => vec!["--terminal".to_owned()],
+            Self::Apps => vec!["--apps".to_owned()],
         }
     }
 
@@ -27,6 +31,7 @@ impl Mode {
         match self {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck Terminal",
+            Self::Apps => "sysdeck Apps",
         }
     }
 
@@ -34,6 +39,7 @@ impl Mode {
         match self {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck-terminal",
+            Self::Apps => "sysdeck-apps",
         }
     }
 }
@@ -49,6 +55,7 @@ mod tests {
         };
         assert_eq!(given(&[]), Some(Mode::Dashboard));
         assert_eq!(given(&["--terminal"]), Some(Mode::Terminal));
+        assert_eq!(given(&["--apps"]), Some(Mode::Apps));
         assert_eq!(given(&["--other"]), None);
         assert_eq!(given(&["--terminal", "x"]), None);
     }
@@ -79,6 +86,7 @@ mod tests {
             opened.push(Mode::from_arguments(&arguments).expect("arguments it takes"));
         }
         assert!(opened.contains(&Mode::Terminal) && opened.contains(&Mode::Dashboard));
+        assert!(opened.contains(&Mode::Apps));
     }
 
     #[test]

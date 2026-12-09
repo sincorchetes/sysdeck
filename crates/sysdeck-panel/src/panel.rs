@@ -125,6 +125,11 @@ pub trait PanelView {
         None
     }
 
+    /// Whether an application was started since this was last asked, which closes a launcher.
+    fn take_launched(&mut self) -> bool {
+        false
+    }
+
     /// A command the user asked to have written in a terminal, for them to run. Reading it
     /// clears it. It is only written, never run.
     fn take_command(&mut self) -> Option<String> {
