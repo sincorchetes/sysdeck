@@ -93,9 +93,10 @@ pub trait PanelView {
     /// Text pasted by the user. Only sent while [`PanelView::takes_paste`] is true.
     fn paste(&mut self, _text: &str) {}
 
-    /// Whether the panel wants the mouse while the work area has the focus. The shell
-    /// captures the mouse only then, so every other panel keeps the terminal's own
-    /// selection.
+    /// Whether the panel wants mouse events inside its work area. The shell takes the clicks
+    /// on the module list and on the keys of the help line itself, and sends the panel only
+    /// the rest, in the area it drew. A panel shown alone (the terminal, the launcher) is the
+    /// only case where the mouse is captured because of this answer.
     fn wants_mouse(&self) -> bool {
         false
     }
