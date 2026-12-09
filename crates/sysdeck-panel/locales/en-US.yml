@@ -76,3 +76,5 @@ behavior_mac_stable: random, the same for this network
 behavior_bad_priority: "The priority is a number from -999 to 999."
 behavior_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."
 option_answers: "y: yes · n: no"
+tabs_group: "Tabs"
+tabs_switch: "previous / next tab"
