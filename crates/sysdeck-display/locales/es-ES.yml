@@ -1,6 +1,6 @@
 _version: 1
 title: Pantalla
-help: " j/k: elegir · +/-: más/menos brillo · 1-9: 10-90 % · m: máximo · 0: mínimo · r: leer de nuevo · h: volver"
+help: " j/k: elegir · Enter: configurar un monitor · +/-: brillo · r: leer de nuevo · h: volver"
 keys_display: Pantalla
 key_select: Elegir una luz
 key_step: Más o menos brillo (5 %, o un nivel si la luz tiene pocos)
@@ -13,7 +13,24 @@ unavailable: "No se pudo llegar al bus del sistema: %{error}"
 failed_set: "No se pudo fijar el brillo: %{error}"
 busy: Aún se está haciendo algo
 working: Trabajando...
-screens_title: Pantallas
+backlight_title: Brillo de pantalla
 keyboard_title: Teclado
 none: "No se encontró ninguna luz de pantalla ni de teclado: el kernel no lista ninguna. El monitor de un sobremesa se ajusta en el propio monitor."
-nixos_note: "No hay nada que añadir a la configuración: systemd conserva el brillo por sí mismo (lo guarda al apagar y lo restaura al arrancar, en /var), así que sobrevive a un rebuild."
+nixos_note: "Nada que añadir a la configuración: systemd conserva el brillo por sí mismo y los monitores que confirmas se guardan en outputs.kdl en tu carpeta personal, así que ambos sobreviven a una reconstrucción."
+key_monitor: Configurar el monitor bajo el cursor
+monitors_title: Monitores
+monitor_title: "Monitor %{name}"
+row_on: Encendido
+row_mode: Resolución
+row_scale: Escala
+row_rotation: Rotación
+row_position: "Posición (x,y)"
+automatic: Automático
+"off": Apagado
+bad_position: "Dos números, como 2560,0, o nada"
+last_monitor: Es el único monitor encendido
+ask_try: "¿Probarlo? Se deshace en %{seconds} s si no lo conservas. (y/n)"
+trial: "¿Conservar estos ajustes? y: conservar · n: deshacer · se deshace en %{seconds} s"
+kept: Conservado y guardado para el escritorio de sysdeck
+put_back: El monitor está como estaba
+monitor_failed: "No se pudo configurar el monitor: %{error}"

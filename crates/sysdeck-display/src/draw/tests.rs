@@ -24,7 +24,7 @@ fn the_screens_and_the_keyboard_are_drawn_each_with_a_bar_and_its_percent() {
     let mut panel = loaded();
     let text = screen(&mut panel, 120, 20);
     for wanted in [
-        "Screens",
+        "Screen brightness",
         "intel_backlight (raw)",
         " 50 %",
         "48000/96000",
