@@ -13,7 +13,7 @@ Decision record for the Security module (decided 2026-12-09, asked for by the us
 
 **Order.**
 
-1. `Tabbed`, `owns` and `apply_to` in `sysdeck-panel` and the shell (this step).
-2. `sysdeck-security` with the security audit of services moved out of Services (the code is already built; see `services.md`).
+1. `Tabbed`, `owns` and `apply_to` in `sysdeck-panel` and the shell (done, #238).
+2. `sysdeck-security` with the security audit of services moved out of Services into `sysdeck-serviceaudit`, its first tab (done: read when the tab is first opened, `u` switches managers; see `services.md`).
 3. Audit logs: what the privileged services of sysdeck write down (`sysdeck-audit`) and, when it exists, the `auditd` trail.
 4. SELinux and AppArmor, read-only: mode, state and recent denials.

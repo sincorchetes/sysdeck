@@ -1,0 +1,25 @@
+title: "Service audit"
+help: " j/k: choose · u: system/your own · r: read again · h: back"
+keys_audit: "Service audit"
+key_select: "Choose a service"
+key_scope: "Switch between the system's services and your own"
+key_reread: "Read them again"
+audit_title: "Exposure of the system's services"
+audit_title_user: "Exposure of your own services"
+audit_detail: "Left open by %{unit}"
+audit_reading: "Asking systemd about every service..."
+audit_unreadable: "Cannot audit: %{error}"
+audit_empty: "No services to show"
+audit_nothing_open: "Nothing it was asked about is left open"
+audit_known: "%{count} settings checked, %{open} open (weight in brackets)"
+audit_keys: "j/k: choose · u: system/your own · r: read again"
+verdict_unsafe: UNSAFE
+verdict_exposed: EXPOSED
+verdict_medium: MEDIUM
+verdict_ok: OK
+verdict_safe: SAFE
+audit_mac: "Access control of the machine: %{name}"
+mac_none: "none, so nothing confines a service beyond its own sandbox"
+mac_selinux: "SELinux (enforcing)"
+mac_selinux_permissive: "SELinux (permissive: it refuses nothing)"
+mac_apparmor: "AppArmor"
