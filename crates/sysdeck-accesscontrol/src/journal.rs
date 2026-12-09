@@ -13,7 +13,9 @@ use std::{
 use sdjournal::{Journal, SdJournalError};
 use sysdeck_core::security::mac::{self, Status};
 
-use crate::event::{Event, clean, parse, repeats};
+use sysdeck_core::security::fields::clean;
+
+use crate::event::{Event, parse, repeats};
 
 /// Most events kept.
 pub const MOST: usize = 300;

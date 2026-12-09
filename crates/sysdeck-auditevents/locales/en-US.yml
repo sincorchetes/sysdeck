@@ -1,0 +1,17 @@
+title: "Audit events"
+help: " j/k: choose · f: failures · r: read again · h: back"
+keys_group: "Audit events"
+key_select: "Choose a record"
+key_failures: "Show only what failed, or everything"
+key_reread: "Read the journal again"
+keys: "j/k: choose · f: failures only · r: read again"
+list_title: "What the audit of the kernel recorded, newest first"
+list_title_failures: "What failed, newest first"
+detail: "The record as written"
+reading: "Reading the journal..."
+unreadable: "The journal cannot be read by your user (it needs the systemd-journal, adm or wheel group)"
+failed: "Cannot read the journal: %{error}"
+empty: "No audit records besides SELinux or AppArmor refusals: the kernel records little without rules (auditd or audit=1)"
+no_failures: "Nothing failed in what was read"
+success: ok
+failure: FAILED

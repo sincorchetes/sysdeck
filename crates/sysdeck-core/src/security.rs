@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 mod checks;
+pub mod fields;
 pub mod mac;
 use checks::CHECKS;
 

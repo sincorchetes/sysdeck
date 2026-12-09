@@ -1,0 +1,20 @@
+[package]
+name = "sysdeck-auditevents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+# The same reader as the Logs panel (see its `journal`, a documented exception): pure Rust, MIT,
+# no libsystemd. The last version that builds with the toolchain of the development shell.
+sdjournal = { version = "=0.1.22", default-features = false, features = ["mmap", "lz4", "zstd"] }
+sysdeck-core.workspace = true
+sysdeck-panel.workspace = true
+tokio = { workspace = true, features = ["sync", "macros", "rt"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }

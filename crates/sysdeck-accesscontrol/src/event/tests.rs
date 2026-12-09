@@ -86,9 +86,8 @@ fn values_and_lines_are_cut() {
 }
 
 #[test]
-fn an_unclosed_quote_does_not_loop_or_panic() {
+fn an_unclosed_quote_does_not_make_an_event() {
     assert_eq!(parse(0, "apparmor=\"DENIED operation=\"open"), None);
-    assert!(fields("a=\"b").len() == 1 && fields("=").len() == 1 && fields("   ").is_empty());
 }
 
 #[test]
