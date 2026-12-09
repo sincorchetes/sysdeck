@@ -71,6 +71,9 @@ pub const UFW_USER: &str = "sysdeck-ufw";
 pub const SYSCTL_NAME: &str = "org.sysdeck.Sysctl1";
 pub const SYSCTL_PATH: &str = "/org/sysdeck/Sysctl1";
 pub const SYSCTL_USER: &str = "sysdeck-sysctl";
+pub const LOGIND_NAME: &str = "org.sysdeck.Logind1";
+pub const LOGIND_PATH: &str = "/org/sysdeck/Logind1";
+pub const LOGIND_USER: &str = "sysdeck-logind";
 
 /// The service that changes netplan's configuration.
 pub const NETWORK_NAME: &str = "org.sysdeck.Network1";
@@ -102,6 +105,7 @@ pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
 pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
 pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
+pub const ACTION_LOGIND: &str = "org.sysdeck.logind.apply";
 pub const ACTION_NETWORK_READ: &str = "org.sysdeck.network.read";
 pub const ACTION_NETWORK_MANAGE: &str = "org.sysdeck.network.manage";
 

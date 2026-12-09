@@ -1,0 +1,38 @@
+[Unit]
+Description=sysdeck service that writes what logind does with the lid and idleness
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Logind1
+ExecStart=@LIBEXECDIR@/sysdeck-logindd
+Restart=on-failure
+User=sysdeck-logind
+
+# No capability, no network. Only the one file it writes is opened by the sandbox;
+# logind is what reads it.
+CapabilityBoundingSet=
+ReadWritePaths=/etc/systemd/logind.conf.d/90-sysdeck.conf
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

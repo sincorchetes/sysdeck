@@ -1,0 +1,112 @@
+//! The service on a private bus, writing a file of the test's own; and the unit and the polkit
+//! action, which must not drift from the code.
+
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+
+use sysdeck_audit::Journal;
+use sysdeck_authz::{AuthError, testing::Scripted};
+use sysdeck_core::{
+    daemon::write_logind,
+    logind_dropin::{Dropin, FILE_PATH},
+    session_power::Action,
+    wire::{ACTION_LOGIND, LOGIND_NAME, LOGIND_PATH, LOGIND_USER},
+};
+use sysdeck_logindd::service::LogindService;
+use sysdeck_testutil::PrivateBus;
+use zbus::Connection;
+
+#[derive(Clone, Default)]
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl Journal for Lines {
+    fn note(&self, line: &str) {
+        self.0.lock().unwrap().push(line.to_owned());
+    }
+}
+
+struct Rig {
+    _bus: PrivateBus,
+    _server: Connection,
+    client: Connection,
+    file: PathBuf,
+    lines: Lines,
+}
+
+async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
+    let file = std::env::temp_dir().join(format!("sysdeck-logind-{name}-{}", std::process::id()));
+    fs::write(&file, "old and much longer than nothing\n").unwrap();
+    let bus = PrivateBus::start();
+    let lines = Lines::default();
+    let service = LogindService::new(&file, Scripted::new(answer), lines.clone());
+    let server = bus
+        .builder()
+        .name(LOGIND_NAME)
+        .serve_at(LOGIND_PATH, service)
+        .build()
+        .await
+        .unwrap();
+    let client = bus.connect().await;
+    Rig {
+        _bus: bus,
+        _server: server,
+        client,
+        file,
+        lines,
+    }
+}
+
+fn suspend_on_lid() -> Dropin {
+    Dropin {
+        lid: Some(Action::Suspend),
+        ..Dropin::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_choices_replace_what_the_file_held() {
+    let rig = rig("write", Ok(())).await;
+
+    write_logind(&rig.client, &suspend_on_lid(), true)
+        .await
+        .unwrap();
+
+    let text = fs::read_to_string(&rig.file).unwrap();
+    assert_eq!(Dropin::parse(&text), suspend_on_lid());
+    assert!(!text.contains("old"), "{text}");
+    assert!(rig.lines.0.lock().unwrap()[0].contains("HandleLidSwitch=suspend"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_authorization_nothing_is_written() {
+    let rig = rig("denied", Err(AuthError::NotAuthorized)).await;
+
+    let refused = write_logind(&rig.client, &suspend_on_lid(), true).await;
+
+    assert!(refused.is_err());
+    assert!(fs::read_to_string(&rig.file).unwrap().starts_with("old"));
+}
+
+#[test]
+fn the_unit_the_file_and_the_action_match_the_code() {
+    let unit = include_str!("../../../packaging/systemd/sysdeck-logindd.service.in");
+    for line in [
+        format!("User={LOGIND_USER}"),
+        "CapabilityBoundingSet=".to_owned(),
+        format!("ReadWritePaths={FILE_PATH}"),
+    ] {
+        assert!(unit.lines().any(|l| l == line), "{line}");
+    }
+    let files = include_str!("../../../packaging/tmpfiles.conf");
+    assert!(files.contains(&format!("f {FILE_PATH} 0664 root {LOGIND_USER}")));
+    let policy = include_str!("../../../data/polkit/org.sysdeck.policy");
+    let declared = policy
+        .split(&format!("<action id=\"{ACTION_LOGIND}\">"))
+        .nth(1)
+        .and_then(|rest| rest.split("</action>").next())
+        .expect("declared");
+    assert!(declared.contains(&format!("unix-user:{LOGIND_USER}")));
+}

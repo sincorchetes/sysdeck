@@ -1,5 +1,5 @@
-//! Writing the file, which the packaging makes and gives to the group of the service. It is
-//! written in place and never created: the service cannot make files in `/etc/sysctl.d`.
+//! Writing a file that the packaging makes and gives to the group of a service. It is written in
+//! place and never created: the service cannot make files in the folder it is in.
 
 use std::{
     fs::OpenOptions,

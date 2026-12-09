@@ -186,6 +186,19 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-ufw</annotate>
   </action>
 
+  <!-- What logind does with the lid and idleness when nobody is logged in, from a closed list.
+       Writing other choices undoes it, so the authorization is kept for a while. -->
+  <action id="org.sysdeck.logind.apply">
+    <description>Change what the lid and idleness do</description>
+    <message>Authentication is required to change what the lid and idleness do</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-logind</annotate>
+  </action>
+
   <!-- Writing the kernel settings systemd-sysctl applies, from a closed list. Applying another
        profile undoes it, so the authorization is kept for a while. -->
   <action id="org.sysdeck.sysctl.apply">
