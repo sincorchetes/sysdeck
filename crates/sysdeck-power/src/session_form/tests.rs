@@ -2,31 +2,17 @@ use crossterm::event::KeyCode;
 use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
-use crate::{job::Message, model::Snapshot, model::Supply as Source};
+use crate::job::Message;
 
-fn machine(laptop: bool) -> PowerPanel {
-    let mut panel = PowerPanel::new();
-    panel.apply(Box::new(Message::Snapshot(Ok(Snapshot {
-        profiles: vec![],
-        active: "balanced".into(),
-        degraded: None,
-        holds: vec![],
-        battery_aware: None,
-        scheduler: None,
-        system: None,
-        supply: Some(Source {
-            on_battery: false,
-            laptop,
-            batteries: vec![],
-        }),
-    }))));
-    panel
+fn machine() -> PowerPanel {
+    PowerPanel::new()
 }
 
 fn session(chosen: SessionPower) -> Session {
     Session {
         chosen,
         possible: vec![Action::Suspend, Action::PowerOff],
+        laptop: false,
     }
 }
 
@@ -42,7 +28,7 @@ fn sent(panel: &mut PowerPanel) -> Vec<Command> {
 
 #[test]
 fn i_asks_for_the_choices_and_the_form_opens_when_they_arrive() {
-    let mut panel = machine(false);
+    let mut panel = machine();
 
     press(&mut panel, &[KeyCode::Char('i')]);
     assert_eq!(sent(&mut panel), [Command::ReadSession]);
@@ -60,7 +46,7 @@ fn a_desktop_is_offered_idleness_only_and_a_laptop_the_lid_and_battery_too() {
 
 #[test]
 fn what_is_typed_is_saved_after_a_yes() {
-    let mut panel = machine(false);
+    let mut panel = machine();
     panel.open_session_form(session(SessionPower::default()));
 
     press(
@@ -87,7 +73,7 @@ fn what_is_typed_is_saved_after_a_yes() {
 #[test]
 fn an_idle_action_with_no_time_or_an_impossible_one_is_refused() {
     for typed in ["", "0", "9999"] {
-        let mut panel = machine(false);
+        let mut panel = machine();
         panel.open_session_form(session(SessionPower::default()));
         press(&mut panel, &[KeyCode::Down, KeyCode::Right, KeyCode::Down]);
         for c in typed.chars() {
@@ -143,4 +129,17 @@ fn a_laptop_form_left_as_it_was_reads_back_the_same() {
     let form = SessionForm::new(session(chosen.clone()), true);
 
     assert_eq!(form.read(), Ok(chosen));
+}
+
+#[test]
+fn a_laptop_gets_its_rows_even_with_no_reading_of_the_power_daemon() {
+    let mut panel = machine();
+    panel.open_session_form(Session {
+        laptop: true,
+        ..session(SessionPower::default())
+    });
+
+    let form = panel.session.as_ref().unwrap();
+
+    assert_eq!(form.fields.len(), 9);
 }
