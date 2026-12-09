@@ -1,6 +1,8 @@
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 pub mod app;
+mod calendar;
+mod calendar_draw;
 pub mod clipboard;
 pub mod clock;
 #[cfg(test)]

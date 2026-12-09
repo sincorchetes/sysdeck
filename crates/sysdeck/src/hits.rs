@@ -14,6 +14,10 @@ pub struct Hits {
     pub sidebar_offset: usize,
     /// The block of the selected panel.
     pub work: Rect,
+    /// The clock at the bottom, which opens the calendar.
+    pub clock: Rect,
+    /// The calendar, while it is open.
+    pub calendar: Rect,
 }
 
 fn contains(area: Rect, column: u16, row: u16) -> bool {
@@ -39,6 +43,14 @@ impl Hits {
 
     pub fn in_work(&self, column: u16, row: u16) -> bool {
         contains(self.work, column, row)
+    }
+
+    pub fn on_clock(&self, column: u16, row: u16) -> bool {
+        contains(self.clock, column, row)
+    }
+
+    pub fn in_calendar(&self, column: u16, row: u16) -> bool {
+        contains(self.calendar, column, row)
     }
 }
 
