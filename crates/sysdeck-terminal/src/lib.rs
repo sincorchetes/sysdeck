@@ -14,6 +14,7 @@ mod pane;
 mod panel;
 mod paste;
 mod pump;
+mod replies;
 mod screen;
 mod selection;
 mod session;
