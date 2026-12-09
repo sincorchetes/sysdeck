@@ -2,20 +2,27 @@
 //! when the user selects something, and drops that sequence from the programs it runs.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use sysdeck_terminal::Replies;
+use sysdeck_terminal::{Colors, Replies};
 
 /// Most of the encoded text taken from one request.
 const MAX_ENCODED: usize = 1024 * 1024;
 
 /// What the program asked of the window, until the window takes it: text to copy and the
 /// answers to its questions about the terminal.
-#[derive(Default)]
 pub struct Requested {
     copy: Option<String>,
     replies: Replies,
 }
 
 impl Requested {
+    /// `colors` are those the window paints with, for the programs that ask for them.
+    pub fn new(colors: Colors) -> Self {
+        Self {
+            copy: None,
+            replies: Replies::with_colors(colors),
+        }
+    }
+
     pub fn take_copy(&mut self) -> Option<String> {
         self.copy.take()
     }
@@ -36,6 +43,10 @@ impl vt100::Callbacks for Requested {
     ) {
         self.replies
             .unhandled_csi(screen, intermediate, second, params, c);
+    }
+
+    fn unhandled_osc(&mut self, screen: &mut vt100::Screen, params: &[&[u8]]) {
+        self.replies.unhandled_osc(screen, params);
     }
 
     fn copy_to_clipboard(&mut self, _: &mut vt100::Screen, _: &[u8], data: &[u8]) {
@@ -85,19 +96,28 @@ mod tests {
 
     use super::*;
 
-    fn asked(output: &[u8]) -> Option<String> {
+    fn parsed(output: &[u8]) -> vt100::Parser<Requested> {
         let size = NonZeroU16::new(10).unwrap();
-        let mut parser = vt100::Parser::new_with_callbacks(size, size, 0, Requested::default());
+        let colors = Colors {
+            foreground: [0xcd, 0xd6, 0xf4],
+            background: [0x1e, 0x1e, 0x2e],
+        };
+        let mut parser = vt100::Parser::new_with_callbacks(size, size, 0, Requested::new(colors));
         parser.process(output);
-        parser.callbacks_mut().take_copy()
+        parser
+    }
+
+    fn asked(output: &[u8]) -> Option<String> {
+        parsed(output).callbacks_mut().take_copy()
     }
 
     #[test]
-    fn a_question_about_the_cursor_is_answered() {
-        let size = NonZeroU16::new(10).unwrap();
-        let mut parser = vt100::Parser::new_with_callbacks(size, size, 0, Requested::default());
-        parser.process(b"ab\x1b[6n");
-        assert_eq!(parser.callbacks_mut().take_replies(), b"\x1b[1;3R");
+    fn the_questions_about_the_terminal_are_answered() {
+        let mut parser = parsed(b"ab\x1b[6n\x1b]11;?\x07");
+        assert_eq!(
+            parser.callbacks_mut().take_replies(),
+            b"\x1b[1;3R\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\"
+        );
     }
 
     #[test]

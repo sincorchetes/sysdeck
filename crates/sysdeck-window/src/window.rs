@@ -6,7 +6,10 @@ use std::{
     time::Instant,
 };
 
-use sysdeck_terminal::host::{Size, paste_bytes};
+use sysdeck_terminal::{
+    Colors,
+    host::{Size, paste_bytes},
+};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -187,7 +190,10 @@ impl App {
                 cells(size.rows),
                 cells(size.cols),
                 0,
-                Requested::default(),
+                Requested::new(Colors {
+                    foreground: grid::FOREGROUND,
+                    background: grid::BACKGROUND,
+                }),
             ),
             clipboard: Clipboard::new(),
             surface,
