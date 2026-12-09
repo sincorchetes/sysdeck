@@ -143,8 +143,12 @@ impl Running {
                 Err(TryRecvError::Disconnected) => return false,
             }
         }
-        if let Some(text) = self.screen.callbacks_mut().0.take() {
+        if let Some(text) = self.screen.callbacks_mut().take_copy() {
             self.clipboard.copy(text);
+        }
+        let replies = self.screen.callbacks_mut().take_replies();
+        if !replies.is_empty() {
+            self.send(&replies);
         }
         self.surface.window.request_redraw();
         true
