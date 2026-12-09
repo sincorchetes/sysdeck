@@ -8,8 +8,8 @@ use ratatui::{
     widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
+use sysdeck_panel::{Backdrop, click};
 
 use crate::{
     draw::security as security_label,
@@ -41,6 +41,12 @@ pub fn draw(form: &HotspotForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    let focus = FIELDS.iter().position(|f| *f == form.focus).unwrap_or(0);
+    let flips = |at: usize| matches!(FIELDS[at], Field::Security | Field::Band);
+    click::rows(click::inside(rect), 0, FIELDS.len(), focus, flips);
+    if form.refusal.is_none() {
+        sysdeck_panel::box_line(frame, rect, FIELDS.len() + 1, &t!("hotspot_hint"));
+    }
 }
 
 fn row(form: &HotspotForm, field: Field) -> Line<'static> {

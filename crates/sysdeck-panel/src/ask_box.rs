@@ -26,6 +26,35 @@ pub fn ask_box_with(
     lines: &[String],
     answers: &str,
 ) {
+    draw(frame, area, max_width, None, lines, answers);
+}
+
+/// The same box with a title on its border.
+pub fn ask_box_titled(
+    frame: &mut Frame,
+    area: Rect,
+    max_width: u16,
+    title: &str,
+    lines: &[String],
+) {
+    draw(
+        frame,
+        area,
+        max_width,
+        Some(title),
+        lines,
+        &t!("option_answers"),
+    );
+}
+
+fn draw(
+    frame: &mut Frame,
+    area: Rect,
+    max_width: u16,
+    title: Option<&str>,
+    lines: &[String],
+    answers: &str,
+) {
     let width = max_width.min(area.width);
     let room = usize::from(width).saturating_sub(3).max(1);
     let mut body: Vec<Line<'static>> = lines
@@ -45,7 +74,10 @@ pub fn ask_box_with(
         width,
         height,
     };
-    let block = Block::bordered().border_style(Style::new().fg(palette::accent()));
+    let mut block = Block::bordered().border_style(Style::new().fg(palette::accent()));
+    if let Some(title) = title {
+        block = block.title(format!(" {title} "));
+    }
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body).block(block), rect);
     crate::box_line(frame, rect, answers_row, answers);
