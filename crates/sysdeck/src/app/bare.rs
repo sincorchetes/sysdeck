@@ -1,5 +1,6 @@
 //! The module list, and hiding it to leave only the terminal.
 
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use sysdeck_panel::{Focus, Job};
 
 use super::App;
@@ -11,6 +12,8 @@ pub(super) struct Bare {
     hidden: bool,
     /// Started as a terminal: it closes when its last program ends, as terminals do.
     quits_with_program: bool,
+    /// `Ctrl+B` was typed where the terminal is not the one reading the keys.
+    leader: bool,
 }
 
 impl App {
@@ -25,7 +28,33 @@ impl App {
         self.bare = Bare {
             hidden: true,
             quits_with_program: true,
+            leader: false,
         };
+    }
+
+    /// The terminal's `Ctrl+B m` typed anywhere else, so the same keys that brought the list
+    /// back hide it again: it goes to the terminal, alone. `None` for a key that is not part
+    /// of it.
+    pub(super) fn terminal_chord(&mut self, key: KeyEvent) -> Option<Vec<Job>> {
+        let after_leader = std::mem::take(&mut self.bare.leader);
+        if self.prompt.is_active() || self.help.is_open() || self.nix.is_open() {
+            return None;
+        }
+        let terminal = self.panels.iter().position(|p| p.id() == TERMINAL)?;
+        if key.code == KeyCode::Char('b') && key.modifiers == KeyModifiers::CONTROL {
+            self.bare.leader = true;
+            return Some(vec![]);
+        }
+        if !after_leader {
+            return None;
+        }
+        if key.code != KeyCode::Char('m') {
+            return Some(vec![]);
+        }
+        self.selected = terminal;
+        self.focus = Focus::Work;
+        self.bare.hidden = true;
+        Some(self.open_selected())
     }
 
     /// Whether only the panel is drawn: the list was hidden and the terminal is in use.

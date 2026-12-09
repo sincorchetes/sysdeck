@@ -50,6 +50,38 @@ fn the_panel_brings_the_list_back_and_hides_it_again() {
     assert!(app.is_bare());
 }
 
+fn chord(app: &mut App, then: char) {
+    app.handle_key_event(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
+    press(app, then);
+}
+
+#[test]
+fn the_same_keys_hide_the_list_from_the_list_itself() {
+    let (mut app, log) = app();
+    app.start_as_terminal();
+    toggle(&mut app, &log);
+    chord(&mut app, 'm');
+    assert_eq!((app.focus(), app.is_bare()), (Focus::Work, true));
+    assert!(!app.is_folded(), "Ctrl+B is not the key that folds");
+}
+
+#[test]
+fn from_another_module_they_open_the_terminal() {
+    let (mut app, log) = app();
+    chord(&mut app, 'm');
+    assert_eq!((app.selected(), app.is_bare()), (1, true));
+    assert_eq!(log.borrow().opened, 1);
+}
+
+#[test]
+fn another_key_after_the_leader_does_nothing() {
+    let (mut app, _) = app();
+    chord(&mut app, 'q');
+    assert!(!app.should_quit);
+    press(&mut app, 'm');
+    assert!(!app.is_bare(), "the leader does not linger");
+}
+
 #[test]
 fn the_list_shows_whenever_the_terminal_is_not_in_use() {
     let (mut app, _) = app();

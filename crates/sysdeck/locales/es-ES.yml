@@ -1,5 +1,5 @@
 _version: 1
-help_sidebar: " ?: ayuda · ↑/k ↓/j: navegar · Enter/l: abrir · b: plegar · q: salir"
+help_sidebar: " ?: ayuda · ↑/k ↓/j: navegar · Enter/l: abrir · b: plegar · Ctrl+B m: terminal · q: salir"
 auth:
   title: Autenticación necesaria
   as_user: "Autenticando como %{user}"
@@ -15,6 +15,7 @@ help_modal:
     help: Mostrar u ocultar esta ayuda
     choose: Elegir un módulo (con la lista de módulos enfocada)
     fold: Plegar la lista de módulos a sus iconos, o desplegarla (con la lista de módulos enfocada)
+    terminal: Abrir el terminal a pantalla completa, o recuperar desde él la lista de módulos
     nixos: Mostrar la configuración de NixOS que equivale a lo que muestra el módulo, para copiarla (en NixOS)
     open: Abrir el módulo
     back: Volver a la lista de módulos
