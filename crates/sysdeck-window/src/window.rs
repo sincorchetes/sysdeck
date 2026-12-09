@@ -9,8 +9,8 @@ use std::{
 use sysdeck_terminal::host::{Size, paste_bytes};
 use winit::{
     application::ApplicationHandler,
-    dpi::{LogicalSize, PhysicalPosition},
-    event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent},
+    dpi::LogicalSize,
+    event::{ElementState, KeyEvent, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoopProxy},
     keyboard::{Key, ModifiersState, NamedKey},
     platform::wayland::WindowAttributesExtWayland,
@@ -19,12 +19,14 @@ use winit::{
 
 use crate::{
     clipboard::{Clipboard, Requested},
-    grid,
-    input::{self, Mouse},
+    grid, input,
     mode::Mode,
     program::{self, Program},
     surface::Surface,
+    zoom::{self, Zoom},
 };
+
+mod pointer;
 
 /// Output taken before drawing again, so a flood does not freeze the window.
 const CHUNKS_PER_TURN: usize = 64;
@@ -37,6 +39,8 @@ struct Running {
     modifiers: ModifiersState,
     pointer: (u16, u16),
     held: Option<u8>,
+    font_points: f32,
+    wheel: zoom::Wheel,
     last_draw: Instant,
 }
 
@@ -79,6 +83,11 @@ impl Running {
 
     fn resize(&mut self, width: u32, height: u32) {
         self.surface.resize(width, height);
+        self.fit();
+    }
+
+    /// Tells the program how many cells the window holds now.
+    fn fit(&mut self) {
         let size = size_for(&self.surface);
         self.screen
             .screen_mut()
@@ -87,7 +96,21 @@ impl Running {
         self.surface.window.request_redraw();
     }
 
+    fn set_font_points(&mut self, points: f32) {
+        self.font_points = points;
+        self.surface.set_font_points(points);
+        self.fit();
+    }
+
+    fn zoom(&mut self, zoom: Zoom) {
+        self.set_font_points(zoom.applied(self.font_points));
+    }
+
     fn key(&mut self, event: &KeyEvent) {
+        if let Some(zoom) = Zoom::of_key(&event.logical_key, self.modifiers) {
+            self.zoom(zoom);
+            return;
+        }
         if is_paste(&event.logical_key, self.modifiers) {
             if let Some(text) = self.clipboard.text() {
                 let bracketed = self.screen.screen().bracketed_paste();
@@ -99,54 +122,6 @@ impl Running {
         let text = event.text.as_deref();
         if let Some(bytes) = input::key(&event.logical_key, text, self.modifiers, application) {
             self.send(&bytes);
-        }
-    }
-
-    fn mouse(&mut self, event: Mouse) {
-        let view = self.screen.screen();
-        let report = input::mouse(
-            event,
-            self.pointer.0,
-            self.pointer.1,
-            view.mouse_protocol_mode(),
-            view.mouse_protocol_encoding(),
-        );
-        if let Some(bytes) = report {
-            self.send(&bytes);
-        }
-    }
-
-    fn moved(&mut self, position: PhysicalPosition<f64>) {
-        let cell = self.surface.cell();
-        let (rows, cols) = self.screen.screen().size();
-        let index = |pixels: f64, each: f32, last: u16| {
-            ((pixels.max(0.0) / f64::from(each)) as u16).min(last.saturating_sub(1))
-        };
-        let pointer = (
-            index(position.y, cell.height, rows.get()),
-            index(position.x, cell.width, cols.get()),
-        );
-        if pointer != self.pointer {
-            self.pointer = pointer;
-            if let Some(button) = self.held {
-                self.mouse(Mouse::Drag(button));
-            }
-        }
-    }
-
-    fn button(&mut self, button: MouseButton, state: ElementState) {
-        let number = match button {
-            MouseButton::Left => 0,
-            MouseButton::Middle => 1,
-            MouseButton::Right => 2,
-            _ => return,
-        };
-        if state == ElementState::Pressed {
-            self.held = Some(number);
-            self.mouse(Mouse::Press(number));
-        } else {
-            self.held = None;
-            self.mouse(Mouse::Release(number));
         }
     }
 
@@ -216,6 +191,8 @@ impl App {
             modifiers: ModifiersState::empty(),
             pointer: (0, 0),
             held: None,
+            font_points: zoom::DEFAULT_POINTS,
+            wheel: zoom::Wheel::default(),
             last_draw: Instant::now(),
         })
     }
@@ -256,19 +233,10 @@ impl ApplicationHandler<()> for App {
             }
             WindowEvent::CursorMoved { position, .. } => running.moved(position),
             WindowEvent::MouseInput { button, state, .. } => running.button(button, state),
-            WindowEvent::MouseWheel { delta, .. } => {
-                let up = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y,
-                    MouseScrollDelta::PixelDelta(p) => p.y as f32,
-                };
-                if up != 0.0 {
-                    let wheel = if up > 0.0 {
-                        Mouse::WheelUp
-                    } else {
-                        Mouse::WheelDown
-                    };
-                    running.mouse(wheel);
-                }
+            WindowEvent::MouseWheel { delta, .. } => running.scrolled(delta),
+            // The text keeps its size on a monitor of another scale.
+            WindowEvent::ScaleFactorChanged { .. } => {
+                running.set_font_points(running.font_points);
             }
             _ => {}
         }

@@ -92,6 +92,14 @@ fn advance(font_system: &mut FontSystem, size: f32, height: f32) -> f32 {
     width.unwrap_or(size * 0.6).max(1.0)
 }
 
+fn cell_size(font_system: &mut FontSystem, font_size: f32) -> CellSize {
+    let height = (font_size * 1.3).round();
+    CellSize {
+        width: advance(font_system, font_size, height),
+        height,
+    }
+}
+
 fn rectangle(left: f32, top: f32, width: f32, height: f32, rgb: Rgb) -> CustomGlyph {
     CustomGlyph {
         id: 0,
@@ -116,12 +124,8 @@ impl Renderer {
         let cache = Cache::new(device);
         let mut atlas = TextAtlas::new(device, queue, &cache, format);
         let text = TextRenderer::new(&mut atlas, device, wgpu::MultisampleState::default(), None);
-        let height = (font_size * 1.3).round();
-        let cell = CellSize {
-            width: advance(&mut font_system, font_size, height),
-            height,
-        };
-        let nothing = Buffer::new(&mut font_system, Metrics::new(font_size, height));
+        let cell = cell_size(&mut font_system, font_size);
+        let nothing = Buffer::new(&mut font_system, Metrics::new(font_size, cell.height));
         Self {
             swash: SwashCache::new(),
             viewport: Viewport::new(device, &cache),
@@ -133,6 +137,13 @@ impl Renderer {
             font_system,
             cell,
         }
+    }
+
+    /// Changes the size of the text; what was shaped at the old one is forgotten.
+    pub fn set_font_size(&mut self, font_size: f32) {
+        self.font_size = font_size;
+        self.cell = cell_size(&mut self.font_system, font_size);
+        self.shaped.clear();
     }
 
     fn rectangles(&self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Vec<CustomGlyph> {
