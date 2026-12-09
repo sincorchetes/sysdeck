@@ -248,7 +248,8 @@ impl App {
             && !self.nix.is_open()
             && self.selected_panel_mut().is_some_and(|p| p.captures_text());
         if !captured {
-            return self.handle_key(key.code);
+            let chord = self.terminal_chord(key);
+            return chord.unwrap_or_else(|| self.handle_key(key.code));
         }
         let Some(panel) = self.selected_panel_mut() else {
             return vec![];

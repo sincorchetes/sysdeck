@@ -1,5 +1,5 @@
 _version: 1
-help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · b: fold · q: quit"
+help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · b: fold · Ctrl+B m: terminal · q: quit"
 auth:
   title: Authentication required
   as_user: "Authenticating as %{user}"
@@ -15,6 +15,7 @@ help_modal:
     help: Show or hide this help
     choose: Choose a module (with the module list focused)
     fold: Fold the module list to its icons, or unfold it (with the module list focused)
+    terminal: Open the terminal on the whole screen, or bring the module list back from it
     nixos: Show the NixOS configuration that matches what the module shows, to copy (on NixOS)
     open: Open the module
     back: Back to the module list
