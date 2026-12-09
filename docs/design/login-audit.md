@@ -10,7 +10,9 @@ Everything here was read in the source of the projects named, at the commits nam
 | --- | --- | --- |
 | greetd | `9cba565`, 2026-11-26 | Login daemon with its own PAM binding (~330 lines over `pam-sys`) and a separate worker |
 | OpenSSH portable | `0b7ebf7`, 2026-12-06 | `auth-pam.c`: the reference for PAM inside privilege separation |
-| Linux-PAM | `5179235`, 2026-12-08 | The library: limits, wiping, reference conversation |
+| Linux-PAM | `5179235`, 2026-12-08 | The library (limits, wiping, reference conversation) and the modules `pam_unix`, `pam_faillock`, `pam_selinux`, `pam_loginuid` |
+| systemd | `72581e2`, 2026-12-08 | `src/login/pam_systemd.c`: what a session needs from PAM to exist in logind |
+| pam_wrapper | `b44cd44`, 2025-06-11 | A way to test PAM applications against a private PAM stack |
 | util-linux `login` | `4eceaac`, 2026-12-08 | The reference text login |
 | GDM | `9825208`, 2026-11-23 | `daemon/gdm-session-worker.c` |
 | SDDM | `d0937bc`, 2026-11-18 | `src/helper/backend/PamBackend.cpp`, `UserSession.cpp` |
@@ -52,6 +54,9 @@ What it lacks or gets wrong:
 - **O-1 [read]** PAM runs apart from the rest: `auth-pam.c` forks (`:200`) and talks over a `socketpair` (`:833`), with explicit state for credentials and session (`sshpam_cred_established`, `sshpam_session_open`) and handling of a password that must change and of the maximum of tries.
 - **O-2 [grep]** `platform_disable_tracing` (`PR_SET_DUMPABLE 0`, `platform-tracing.c:59-61`) is called from `ssh-agent.c` and `sftp-server.c`, and `ssh-agent.c:2695` sets `RLIMIT_CORE`. **It is not called from the PAM path.** The programs that hold secrets for long are protected; the one that handles the password in PAM was not found to be.
 
+- **O-3 It wipes the password where it crosses [read].** After `mm_answer_authpassword` the privileged side calls `freezero(passwd, plen)` (`monitor.c:1096`), which clears before freeing. The only project here found doing it on the path of the password. OpenSSH is not a column of the matrix below (`auth-pam.c` was not read line by line); on the "wiped" row it would be a `✓`.
+- **O-4 The privileged side enforces a state machine at run time [read].** `mon_dispatch_proto20` (`monitor.c:180`) lists every request the unprivileged side may make, with a flag for when it is allowed (`MON_ONCE`, `MON_AUTH`, `MON_ISAUTH`, `MON_AUTHDECIDE`, `MON_PERMIT`); `monitor_permit` switches entries on and off as the login advances, so a request out of turn is refused. It is the same idea as our requirement 1, enforced by a table instead of by types.
+
 ### util-linux `login` (`4eceaac`)
 
 - **U-1 The sequence everyone converges on [read].** `setcred(ESTABLISH)`, `open_session`, `setcred(REINITIALIZE)`, undoing each step if the next fails (`login.c:1096-1109`); the comment says "follow openssh". `pam-client2` and `pam` do the same.
@@ -80,6 +85,23 @@ What it lacks or gets wrong:
 - **N-1 [read]** Order in `session-child.c`: `initgroups` (`:524`, "can be overridden in pam_setcred"), `setcred(ESTABLISH)` (`:532`), `open_session` (`:541`); no `REINITIALIZE` on that path. `pam_end` on each early failure and a closing sequence at `:835-840`.
 - **N-2 No bound seen on the callback [read].** `calloc(msg_length, …)` in `session-child.c:151` and `greeter.c:413,696` with no comparison with 32 in what was read.
 - **N-3 [grep]** No `PR_SET_DUMPABLE`, `setrlimit` or `explicit_bzero`.
+
+### The PAM modules a login runs (Linux-PAM `5179235`, systemd `72581e2`; the parts named, read)
+
+- **M-1 Existing and unknown users take the same time in `pam_unix` [read].** It runs the check twice, once for the real user and once for a made-up one, "so the runtimes are equal, making it more difficult to differentiate existing from non-existing users" (`modules/pam_unix/support.c:678-682`). Our manager must not add a difference of its own: same message, same path, same delay for an unknown user.
+- **M-2 `pam_unix` cuts a long password without saying so [read].** When it hands the password to `unix_chkpwd` it does `if (len > PAM_MAX_RESP_SIZE) len = PAM_MAX_RESP_SIZE;` (`support.c:594`), so one over 512 bytes is checked as a different, shorter password. The helper runs with an empty environment and sanitized descriptors (`:545`). **An answer over the limit must be refused, not cut.**
+- **M-3 `pam_faillock` has two costs [read].** For an unknown user it returns `PAM_IGNORE` and records nothing (`pam_faillock.c:162-172`), so being locked out tells that the user exists; and it lets anyone lock a real user out on purpose (defaults: 900 s window, 600 s lock, `:79-80`). Counting tries in the manager avoids neither the guessing nor the lock-out: **the policy (how many tries, which delay, a lock or not) is a decision with its trade-off written down**, not a default to inherit.
+- **M-4 The delay after a failure is in `libpam` [read].** `pam_delay.c` applies it with a random variation of ±20% (`getrandom`), and an application can give its own delay function. Our fixed delay must keep a random part, or the time reveals a pattern.
+- **M-5 `pam_selinux` fails closed and acts at `open_session` [read].** If it cannot set the context and SELinux enforces, it returns `PAM_SESSION_ERR` (`pam_selinux.c:582,592,604`); it sets the context for the next `exec` of the calling process (`set_exec_context`, `:450`). So the child that execs must be forked **after** `open_session` and has to inherit that context; to be tried on the virtual machine.
+- **M-6 `pam_loginuid` writes `/proc/self/loginuid`** with `O_NOFOLLOW` (`pam_loginuid.c:71`). The kernel asks for a capability to do it (`CAP_AUDIT_CONTROL`; that comes from the kernel interface, not from this file): to confirm on the virtual machine when the unit's capabilities are set.
+- **M-7 `pam_systemd` takes the properties of the session from the PAM environment first [read].** `XDG_SEAT`, `XDG_VTNR`, `XDG_SESSION_TYPE`, **`XDG_SESSION_CLASS`**, `XDG_SESSION_DESKTOP`, `XDG_AREA`, the inhibitors and **`XDG_SESSION_EXTRA_DEVICE_ACCESS`** (`pam_systemd.c:1865-1890`), and only then the process's own environment (`getenv_harder`, `:477`). Whatever enters the PAM environment before `open_session` therefore decides how logind sees the session. greetd puts the greeter's variables there on purpose (G-4). What logind does with each value was not examined.
+- **M-8 The session belongs to the process that opens it [read].** `pam_systemd` asks logind to register `getpid()` as the session's leader (`pidfd_open(getpid_cached())` and `CreateSessionWithPIDFD`, `:868`); with a logind that answers with a FIFO it keeps that descriptor in the PAM data (`:1294`) so the session lasts as long as the process. **The worker that calls `open_session` must outlive the session**, as greetd and `login` already do (G-2, U-2). Whether that process leaves the cgroup of the service when logind adopts it, so that restarting the supervisor does not end the sessions, was not verified: it is a test on the virtual machine, and the RPM's `systemd_postun_with_restart` makes it matter.
+
+### pam_wrapper (`b44cd44`, 2025-06-11), a way to test
+
+- **T-1 [read]** A preloaded library: `LD_PRELOAD=libpam_wrapper.so PAM_WRAPPER=1 PAM_WRAPPER_SERVICE_DIR=<dir>` makes every PAM call read its service files from a directory of ours, with no root and without touching `/etc/pam.d` (`doc/pam_wrapper.1.txt`). It ships test modules: `pam_matrix` (users and passwords from a file), `pam_chatty` (produces info and error messages "to ensure that PAM clients react as expected"), `pam_get_items` and `pam_set_items`. GPL-3, which is compatible and does not matter for linking: it is a test tool and is not linked.
+- **T-2** It fits the tests the audit asks for: the whole flow against `pam_matrix`, and the callback against `pam_chatty` (all four kinds of message, many lines). **It cannot exercise `pam_systemd` or `pam_selinux`**, which need logind and a policy: those stay for the virtual machine.
+- **Limits [read]:** a single commit was visible in the shallow clone and the last is from 2025-06; that it works with a Rust test binary that reaches `libpam` through our FFI was not tried.
 
 ### The systemd units they ship (read in full: `greetd.service`, `gdm/data/gdm.service.in`, `sddm/services/sddm.service.in`)
 
@@ -126,16 +148,17 @@ These are the rows with no `✓`, or one `✓` at most, and they are the require
 
 1. **The order of the steps is a type, not a convention.** No project does it. A state (not authenticated, authenticated, account checked, session open) that offers only the next calls makes "open a session before checking the account" impossible to write.
 2. **Every failure path closes what was opened.** One guard that holds the PAM handle, closes the session, deletes the credentials and calls `pam_end` on drop (G-8, U-3).
-3. **A secret never exists as an ordinary string.** The answer is built directly in `calloc` memory and wiped with a volatile write, on every path including the error one; no `String`, no `CString`, no clone (G-7, R-5, R-7, S-2). Linux-PAM wipes what is handed over only unreliably (L-3).
-4. **The callback is bounded to what PAM says**: 1 to 32 messages, a message of at most 512 bytes and an answer of at most 512 (L-1, S-1). **This lowers our answer limit from 1024 to 512 characters** (`MAX_ANSWER` in `sysdeck-greeter::login`, to be changed with the protocol).
+3. **A secret never exists as an ordinary string.** The answer is built directly in `calloc` memory and wiped with a volatile write, on every path including the error one; no `String`, no `CString`, no clone (G-7, R-5, R-7, S-2). Linux-PAM wipes what is handed over only unreliably (L-3); OpenSSH is the example of doing it right where the password crosses (O-3).
+4. **The callback is bounded to what PAM says**: 1 to 32 messages, a message of at most 512 bytes and an answer of at most 512 (L-1, S-1). **This lowers our answer limit from 1024 characters to 512 bytes** (`MAX_ANSWER` in `sysdeck-greeter::login` counts characters; to be changed with the protocol), and **an answer over it is refused, not cut**: `pam_unix` cuts silently at 512 (M-2), so a longer one would be checked as a different password.
 5. **No panic from outside data**: PAM's strings are bytes (not always UTF-8) and are converted lossily and cleaned; no `unwrap` on them; the callback catches any unwind, because a panic across `extern "C"` aborts the process (G-9, R-9).
 6. **The worker cannot be read**: `PR_SET_DUMPABLE 0`, `RLIMIT_CORE 0` and its memory locked, set before the first password is read. Nobody was found to do it in the PAM path, and the upstream units add nothing either (G-6, O-2, U-6, D-4, S-4, N-3, Y-1). **What this protects against, exactly:** the process is root, so an attacker who can already read its memory has won anyway. The exposures are the ones that copy memory out of root's hands: a core dump written where more than root can read it, or **sent by a crash reporter** (ABRT, apport and the like ship dumps, memory included, to a server). That is the case worth closing, and it is cheap.
 7. **The greeter does not choose what runs**: it sends a session id; the manager reads the command from folders that root owns (G-4).
-8. **The environment is an allowlist**, as `login` does (U-4), and nothing from the greeter reaches PAM.
+8. **The environment is an allowlist**, as `login` does (U-4), and **nothing from the greeter reaches the PAM environment**: `pam_systemd` takes the class, seat, VT, type, desktop, inhibitors and extra device access of the session from there (M-7), so the manager sets them itself.
 9. **The greeter is authenticated as a peer** with `SO_PEERCRED` on a 0600 socket with an explicit mode, not left to the `umask` (G-5).
 10. **The unit is sandboxed, with each capability justified** (Y-1, Y-2): an empty bounding set but what the supervisor needs, `NoNewPrivileges` where the session start allows it, `LimitCORE=0`, `ProtectSystem`, `PrivateTmp`, `RestrictAddressFamilies=AF_UNIX`, a system-call filter. The exact list comes from testing on the virtual machine.
 11. **A way back to a console when the login manager fails for good** (Y-3): `OnFailure=` bringing back the `getty` it replaced, tried by killing the greeter in a loop. None of the three units read does it.
-12. **The steps that the projects agree on stay**: `setcred(ESTABLISH)`, `open_session`, `setcred(REINITIALIZE)` with rollback (U-1); the worker outlives the session and closes it as root (U-2); `initgroups`, `setgid`, `setuid` in the child that execs (G-2).
+12. **A policy against guessing chosen knowingly** (M-1, M-3, M-4): the same message, path and delay for an unknown user as for a known one, a random part in the delay, and a decision on locking (how many tries, for how long, and who may trigger it) with the cost of each option written next to it. The count of three tries per conversation does not stop guessing across conversations by itself.
+13. **The steps that the projects agree on stay**: `setcred(ESTABLISH)`, `open_session`, `setcred(REINITIALIZE)` with rollback (U-1); the worker outlives the session and closes it as root (U-2); `initgroups`, `setgid`, `setuid` in the child that execs (G-2).
 
 ## The position, and its costs
 
@@ -146,15 +169,15 @@ These are the rows with no `✓`, or one `✓` at most, and they are the require
 - A mistake here is a mistake in the code that handles passwords before anyone is logged in. The mitigations are in the design, not in our confidence: a file with all the `unsafe`, a `SAFETY` comment on each, layouts checked against the real `libpam`, fuzzing of the callback, Miri on what is plain Rust, mutation tests, a test PAM stack, and a review by someone other than the author before it is used on a real machine.
 - It is Linux-PAM only. OpenPAM (BSD) is out of scope; the distributions we package for all use Linux-PAM.
 
-**What we do not claim.** That greetd, GDM, SDDM or LightDM are insecure: they are used on millions of machines and several of the weaknesses above (wiping, core dumps) are hard to exploit. The claim is narrower: **none of them covers all of 1 to 12, and a manager that does is possible at a size that can be reviewed.**
+**What we do not claim.** That greetd, GDM, SDDM or LightDM are insecure: they are used on millions of machines and several of the weaknesses above (wiping, core dumps) are hard to exploit. The claim is narrower: **none of them covers all of 1 to 13, and a manager that does is possible at a size that can be reviewed.**
 
 ## Not verified
 
 - **Absence by search.** Every `[grep]` and every "no `PR_SET_DUMPABLE`" is a search for the identifier in the files named. The upstream units were read and add no protection (Y-1), but a distribution drop-in or a wrapper may; the unit of LightDM does not exist upstream and the packagers' ones were not read. `kernel.core_pattern` and what the machine does with a dump (`systemd-coredump`, a crash reporter) were not examined.
-- **OpenSSH's PAM code** was found by search and its structure read in outline (O-1), not line by line; `monitor.c` was not read.
-- **Linux-PAM modules** (`pam_unix`, `pam_systemd`, `pam_faillock`, `pam_selinux`): how they treat the answer and the environment was not read. `pam_systemd`'s behavior with a `greeter` class and a session that outlives its opener is to be tried on the virtual machine.
+- **OpenSSH's PAM code** (`auth-pam.c`) was found by search and its structure read in outline (O-1); `monitor.c` was read only at its dispatch table and the password handler (O-3, O-4), not line by line.
+- **The modules** were read only at the points named in M-1 to M-8. Not read: `pam_limits`, `pam_namespace`, `pam_keyinit`, `pam_env`, `pam_nologin`, `pam_lastlog`, and the inside of `unix_chkpwd`. **Not examined: what logind does with each value `pam_systemd` takes from the PAM environment (M-7)**, whether the process that opens a session leaves its service's cgroup (M-8), and whether `pam_selinux`'s exec context reaches the forked child (M-5). The last two are for the virtual machine.
 - **GDM's** enforcement of `GCredentials` (D-1), and what **SDDM** and **LightDM** do about groups, were not traced.
-- **`pam_wrapper`** (a way to test against a private PAM stack) failed to download and was not read; the test stack is still open.
+- **`pam_wrapper`** was read from its documentation and the header of one module (T-1, T-2), not from its source, and was not tried with a Rust binary.
 - **`cargo audit`, `cargo deny` and `cargo geiger`** were not run on the crates; `cargo audit` and `cargo deny` are installed in devenv now (`t-audit`, `t-deny`).
 - **The 100 `unsafe` of `pam-client2` and the 103 of `nonstick`** were counted, and only the conversation, the response buffer and the session were read.
 
