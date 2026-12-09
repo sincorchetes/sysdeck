@@ -1,0 +1,98 @@
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use sysdeck_panel::{Focus, Update};
+
+use super::App;
+use crate::fake::{SharedLog, fake};
+
+fn app() -> (App, SharedLog) {
+    let (wifi, _) = fake("wifi");
+    let (terminal, log) = fake("terminal");
+    log.borrow_mut().capturing = true;
+    log.borrow_mut().takes_paste = true;
+    (App::with_panels(vec![wifi, terminal]), log)
+}
+
+fn press(app: &mut App, c: char) {
+    app.handle_key_event(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+}
+
+/// A key press after which the panel asks to show or hide the module list.
+fn toggle(app: &mut App, log: &SharedLog) {
+    log.borrow_mut().sidebar_toggle = true;
+    press(app, 'm');
+}
+
+fn program_ended(app: &mut App, log: &SharedLog) {
+    log.borrow_mut().release = true;
+    app.apply(Update {
+        panel: "terminal",
+        message: Box::new(()),
+    });
+}
+
+#[test]
+fn it_starts_on_the_terminal_alone() {
+    let (mut app, _) = app();
+    app.start_as_terminal();
+    assert_eq!((app.selected(), app.focus()), (1, Focus::Work));
+    assert!(app.is_bare());
+}
+
+#[test]
+fn the_panel_brings_the_list_back_and_hides_it_again() {
+    let (mut app, log) = app();
+    app.start_as_terminal();
+    toggle(&mut app, &log);
+    assert_eq!((app.focus(), app.is_bare()), (Focus::Sidebar, false));
+    press(&mut app, 'l');
+    assert!(!app.is_bare(), "it stays until asked to hide");
+    toggle(&mut app, &log);
+    assert!(app.is_bare());
+}
+
+#[test]
+fn the_list_shows_whenever_the_terminal_is_not_in_use() {
+    let (mut app, _) = app();
+    app.start_as_terminal();
+    app.focus = Focus::Sidebar;
+    assert!(!app.is_bare());
+    app.selected = 0;
+    app.focus = Focus::Work;
+    assert!(!app.is_bare());
+}
+
+#[test]
+fn as_a_terminal_it_closes_when_its_last_program_ends() {
+    let (mut app, log) = app();
+    app.start_as_terminal();
+    program_ended(&mut app, &log);
+    assert!(app.should_quit);
+}
+
+#[test]
+fn as_the_dashboard_it_only_gives_the_focus_back() {
+    let (mut app, log) = app();
+    app.selected = 1;
+    app.focus = Focus::Work;
+    program_ended(&mut app, &log);
+    assert_eq!((app.should_quit, app.focus()), (false, Focus::Sidebar));
+}
+
+#[test]
+fn without_the_terminal_it_starts_as_usual() {
+    let (wifi, _) = fake("wifi");
+    let mut app = App::with_panels(vec![wifi]);
+    app.start_as_terminal();
+    assert_eq!((app.focus(), app.is_bare()), (Focus::Sidebar, false));
+}
+
+#[test]
+fn pasted_text_goes_only_to_a_panel_in_use_that_takes_it() {
+    let (mut app, log) = app();
+    app.paste("lost");
+    assert!(!app.wants_paste());
+    app.start_as_terminal();
+    assert!(app.wants_paste());
+    app.paste("kept");
+    assert_eq!(log.borrow().pasted, ["kept"]);
+}

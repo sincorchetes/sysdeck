@@ -47,8 +47,12 @@ fn pump(mut from: Box<dyn Read + Send>, to: SyncSender<Vec<u8>>, wake: impl Fn()
 }
 
 /// Starts sysdeck; `wake` is called whenever there is output to take.
-pub fn start(size: Size, wake: impl Fn() + Send + 'static) -> io::Result<Program> {
-    let spawned = SystemSpawner::command(sysdeck(), []).spawn(size)?;
+pub fn start(
+    size: Size,
+    arguments: Vec<String>,
+    wake: impl Fn() + Send + 'static,
+) -> io::Result<Program> {
+    let spawned = SystemSpawner::command(sysdeck(), arguments).spawn(size)?;
     let (sender, output) = sync_channel(QUEUE);
     let from = spawned.output;
     thread::spawn(move || pump(from, sender, wake));

@@ -1,0 +1,38 @@
+{ lib, rustPlatform, patchelf, vulkan-loader, libGL, wayland, libxkbcommon, libx11, libxcursor, libxi }:
+
+# `sysdeck-window`, apart from the rest so that a server does not carry graphics libraries.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-window";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      ../crates
+      ../vendor
+      ../data/desktop
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "--package" "sysdeck-window" ];
+  doCheck = false;
+
+  postInstall = ''
+    install -Dm0644 -t $out/share/applications data/desktop/*.desktop
+  '';
+
+  # The libraries are loaded when it runs. A run path, not LD_LIBRARY_PATH: that would be
+  # inherited by the shells opened inside the window.
+  postFixup = ''
+    ${patchelf}/bin/patchelf --add-rpath ${lib.makeLibraryPath [ vulkan-loader libGL wayland libxkbcommon libx11 libxcursor libxi ]} $out/bin/sysdeck-window
+  '';
+
+  meta = {
+    description = "sysdeck in a window of its own";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-window";
+    platforms = lib.platforms.linux;
+  };
+}

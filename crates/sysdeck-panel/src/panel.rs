@@ -78,6 +78,21 @@ pub trait PanelView {
         false
     }
 
+    /// Whether the panel asked, with the last key it got, to hide the module list and have
+    /// the whole screen, or to bring the list back. Reading it clears the request.
+    fn take_sidebar_toggle(&mut self) -> bool {
+        false
+    }
+
+    /// Whether the panel takes pasted text whole while the work area has the focus, instead
+    /// of as keys typed one by one.
+    fn takes_paste(&self) -> bool {
+        false
+    }
+
+    /// Text pasted by the user. Only sent while [`PanelView::takes_paste`] is true.
+    fn paste(&mut self, _text: &str) {}
+
     /// Whether the panel wants the mouse while the work area has the focus. The shell
     /// captures the mouse only then, so every other panel keeps the terminal's own
     /// selection.

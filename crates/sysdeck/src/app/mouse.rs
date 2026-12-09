@@ -1,7 +1,7 @@
 //! The mouse and the clipboard, which only the panel on screen may ask for.
 
 use crossterm::event::MouseEvent;
-use sysdeck_panel::{Focus, Job};
+use sysdeck_panel::{Focus, Job, PanelView};
 
 use super::App;
 
@@ -10,14 +10,30 @@ impl App {
     /// and the selected panel wants it, and never under the password prompt or the help
     /// modal. Anywhere else the terminal keeps its own selection.
     pub fn wants_mouse(&self) -> bool {
-        self.focus == Focus::Work
-            && !self.prompt.is_active()
-            && !self.help.is_open()
-            && !self.nix.is_open()
-            && self
-                .panels
-                .get(self.selected)
-                .is_some_and(|p| p.wants_mouse())
+        self.panel_in_use().is_some_and(|p| p.wants_mouse())
+    }
+
+    /// Whether pasted text should arrive whole now, under the same conditions.
+    pub fn wants_paste(&self) -> bool {
+        self.panel_in_use().is_some_and(|p| p.takes_paste())
+    }
+
+    /// Text pasted on the host terminal, for the panel that asked to take it whole.
+    pub fn paste(&mut self, text: &str) {
+        if self.wants_paste()
+            && let Some(panel) = self.selected_panel_mut()
+        {
+            panel.paste(text);
+        }
+    }
+
+    /// The selected panel, while the work area has the focus and nothing is over it.
+    fn panel_in_use(&self) -> Option<&dyn PanelView> {
+        let covered = self.prompt.is_active() || self.help.is_open() || self.nix.is_open();
+        (self.focus == Focus::Work && !covered)
+            .then(|| self.panels.get(self.selected))
+            .flatten()
+            .map(AsRef::as_ref)
     }
 
     /// What the selected panel asked to copy, if anything, for the host terminal's

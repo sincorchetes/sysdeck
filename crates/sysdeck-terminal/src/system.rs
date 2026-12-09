@@ -6,6 +6,8 @@ use std::{
     io::{self, Write},
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    sync::mpsc::{SyncSender, sync_channel},
+    thread,
 };
 
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
@@ -13,6 +15,26 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 use crate::session::{Session, Size, Spawned, Spawner};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
+/// Writes waiting for a program that is not reading; past this they are refused.
+const PENDING_WRITES: usize = 256;
+
+/// Writes on a thread of its own. A long paste fills the terminal's buffer while the program
+/// echoes it, so writing from the thread that reads that echo would stop both for good.
+fn writer_thread(mut writer: Box<dyn Write + Send>) -> SyncSender<Vec<u8>> {
+    let (sender, receiver) = sync_channel::<Vec<u8>>(PENDING_WRITES);
+    thread::spawn(move || {
+        for bytes in receiver {
+            if writer
+                .write_all(&bytes)
+                .and_then(|()| writer.flush())
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    sender
+}
 
 /// Starts a program in a new pseudo-terminal.
 pub struct SystemSpawner {
@@ -76,7 +98,7 @@ impl Spawner for SystemSpawner {
         Ok(Spawned {
             session: Box::new(SystemSession {
                 master: pair.master,
-                writer,
+                input: writer_thread(writer),
                 child,
             }),
             output,
@@ -86,14 +108,13 @@ impl Spawner for SystemSpawner {
 
 struct SystemSession {
     master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
+    input: SyncSender<Vec<u8>>,
     child: Box<dyn Child + Send + Sync>,
 }
 
 impl Session for SystemSession {
     fn write_all(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.writer.write_all(bytes)?;
-        self.writer.flush()
+        self.input.try_send(bytes.to_vec()).map_err(io_error)
     }
 
     fn resize(&mut self, size: Size) -> io::Result<()> {

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=sysdeck Terminal
+Name[es]=Terminal de sysdeck
+Comment=Terminal with the sysdeck control panel behind Ctrl+B m
+Comment[es]=Terminal con el panel de control de sysdeck en Ctrl+B m
+Exec=sysdeck-window --terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+StartupWMClass=sysdeck-terminal

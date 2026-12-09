@@ -236,11 +236,20 @@ in
       defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
       description = "The sysdeck package that provides the `sysdeck` command.";
     };
+
+    window.enable = lib.mkEnableOption ''
+      `sysdeck-window` and its menu entries, sysdeck and sysdeck Terminal (it also installs the
+      `sysdeck` command, which the window runs)
+    '';
   };
 
   config = lib.mkMerge [
-    (lib.mkIf tui.enable {
+    (lib.mkIf (tui.enable || tui.window.enable) {
       environment.systemPackages = [ tui.package ];
+    })
+
+    (lib.mkIf tui.window.enable {
+      environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
     })
 
     (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable) {

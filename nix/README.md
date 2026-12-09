@@ -17,6 +17,9 @@ services). `module.nix` has four independent options:
 - `services.sysdeckd.gpu.enable`: runs `sysdeck-gpud`, which limits the power a graphics card may
   draw, with **no capability** (see below). Off by default.
 - `programs.sysdeck.enable`: installs the `sysdeck` command for every user.
+- `programs.sysdeck.window.enable`: also installs `sysdeck-window` (`window.nix`) and the menu
+  entries **sysdeck** and **sysdeck Terminal**. Off by default, so servers carry no graphics
+  libraries.
 
 They are separate on purpose: the dashboard works without the service (it only
 cannot show the rules), and the service can run without the dashboard.
