@@ -10,13 +10,10 @@
 
 use std::{error::Error, fmt};
 
-const PAM_PERM_DENIED: i32 = 6;
-const PAM_AUTH_ERR: i32 = 7;
-const PAM_USER_UNKNOWN: i32 = 10;
-const PAM_MAXTRIES: i32 = 11;
-const PAM_NEW_AUTHTOK_REQD: i32 = 12;
-const PAM_ACCT_EXPIRED: i32 = 13;
-const PAM_ABORT: i32 = 26;
+use crate::ffi::{
+    PAM_ABORT, PAM_ACCT_EXPIRED, PAM_AUTH_ERR, PAM_MAXTRIES, PAM_NEW_AUTHTOK_REQD, PAM_PERM_DENIED,
+    PAM_USER_UNKNOWN,
+};
 
 /// The steps whose failure is a [`Failure`]; the account has its own, [`AccountFailure`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,4 +144,4 @@ impl fmt::Display for AccountFailure {
 impl Error for AccountFailure {}
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
