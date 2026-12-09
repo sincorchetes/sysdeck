@@ -2,11 +2,16 @@
 
 use std::time::Duration;
 
-use jiff::ZonedDateTime;
+use jiff::{ZonedDateTime, civil::Date};
 
 /// The local date and time, to the minute.
 pub fn now() -> String {
     format(&ZonedDateTime::now())
+}
+
+/// Today's date, in the local time zone.
+pub fn today() -> Date {
+    ZonedDateTime::now().date()
 }
 
 /// How long until what `now` says changes.

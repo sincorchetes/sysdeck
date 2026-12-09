@@ -85,6 +85,7 @@ fn the_shell_lists_its_own_keys() {
         "?",
         "↑/k ↓/j",
         "b",
+        "c",
         "Ctrl+B m",
         "#",
         "Enter/l",

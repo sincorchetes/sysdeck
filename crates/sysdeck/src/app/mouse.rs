@@ -4,7 +4,7 @@ use crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEve
 use sysdeck_panel::{Focus, Job, PanelView};
 
 use super::App;
-use crate::hits::Hits;
+use crate::{clock, hits::Hits};
 
 impl App {
     /// Whether the mouse should be captured now: only while the work area has the focus
@@ -30,7 +30,7 @@ impl App {
 
     /// The selected panel, while the work area has the focus and nothing is over it.
     fn panel_in_use(&self) -> Option<&dyn PanelView> {
-        (self.focus == Focus::Work && !self.covered())
+        (self.focus == Focus::Work && !self.covered() && !self.calendar.is_open())
             .then(|| self.panels.get(self.selected))
             .flatten()
             .map(AsRef::as_ref)
@@ -67,9 +67,14 @@ impl App {
         if self.covered() {
             return vec![];
         }
-        if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left))
-            && let Some(jobs) = self.click(mouse.column, mouse.row)
-        {
+        let left_click = matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left));
+        if self.calendar.is_open() {
+            if left_click {
+                self.calendar_click(mouse.column, mouse.row);
+            }
+            return vec![];
+        }
+        if left_click && let Some(jobs) = self.click(mouse.column, mouse.row) {
             return jobs;
         }
         if !self.wants_mouse() {
@@ -83,6 +88,10 @@ impl App {
     /// What a click does when it is the shell's: the work it starts, or `None` if the click is
     /// not on anything of the shell's.
     fn click(&mut self, column: u16, row: u16) -> Option<Vec<Job>> {
+        if self.hits.on_clock(column, row) {
+            self.calendar.open(clock::today());
+            return Some(vec![]);
+        }
         if let Some(keys) = self.hits.keys_at(column, row).map(<[_]>::to_vec) {
             let mut jobs = Vec::new();
             for code in keys {
@@ -106,6 +115,20 @@ impl App {
             self.focus = Focus::Work;
         }
         None
+    }
+
+    /// A click while the calendar is open: on it, it presses its arrows and keys; anywhere else,
+    /// including the clock that opened it, it closes it.
+    fn calendar_click(&mut self, column: u16, row: u16) {
+        if !self.hits.in_calendar(column, row) {
+            self.calendar.close();
+            return;
+        }
+        if let Some(keys) = self.hits.keys_at(column, row).map(<[_]>::to_vec) {
+            for code in keys {
+                self.calendar.handle_key(code);
+            }
+        }
     }
 
     pub(crate) fn hits_mut(&mut self) -> &mut Hits {

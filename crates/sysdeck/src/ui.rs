@@ -10,7 +10,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Focus, PanelView, click, draw_hints, hints, palette};
 
-use crate::{app::App, help_draw, hits::Hits, icons, nix_draw, prompt_draw};
+use crate::{app::App, calendar_draw, help_draw, hits::Hits, icons, nix_draw, prompt_draw};
 
 /// Columns of the module list with the names, and with only the icons.
 const SIDEBAR_WIDTH: u16 = 21;
@@ -35,16 +35,26 @@ pub fn draw(frame: &mut Frame, app: &mut App, clock: &str) {
     } else {
         draw_dashboard(frame, screen, app);
     }
-    draw_clock(frame, status, clock);
+    app.hits_mut().clock = draw_clock(frame, status, clock);
     draw_overlays(frame, app);
     app.hits_mut().regions = click::take();
 }
 
-fn draw_clock(frame: &mut Frame, area: Rect, clock: &str) {
-    let line = Paragraph::new(format!("{clock} "))
+/// Draws the clock at the right of `area`, and returns where it is: it opens the calendar.
+fn draw_clock(frame: &mut Frame, area: Rect, clock: &str) -> Rect {
+    let text = format!("{clock} ");
+    let line = Paragraph::new(text.as_str())
         .alignment(Alignment::Right)
         .style(Style::new().bg(palette::surface()).fg(palette::text()));
     frame.render_widget(line, area);
+    let width = u16::try_from(text.chars().count())
+        .unwrap_or(u16::MAX)
+        .min(area.width);
+    Rect {
+        x: area.right() - width,
+        width,
+        ..area
+    }
 }
 
 /// The selected panel with no list, border or help line.
@@ -77,6 +87,7 @@ fn draw_dashboard(frame: &mut Frame, area: Rect, app: &mut App) {
         sidebar: side,
         sidebar_offset: offset,
         work,
+        ..Hits::default()
     };
 }
 
@@ -97,6 +108,9 @@ fn draw_overlays(frame: &mut Frame, app: &mut App) {
     if app.nix_modal_mut().1.is_open() {
         let (title, modal) = app.nix_modal_mut();
         nix_draw::draw(frame, &title, modal);
+    }
+    if let Some(rect) = calendar_draw::draw(frame, app.calendar()) {
+        app.hits_mut().calendar = rect;
     }
     prompt_draw::draw(frame, app.prompt());
 }
