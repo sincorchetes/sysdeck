@@ -101,10 +101,13 @@ impl Surface {
 
     pub fn draw(&mut self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Result<(), String> {
         use wgpu::CurrentSurfaceTexture as Current;
-        let frame = match self.surface.get_current_texture() {
-            Current::Success(frame) => frame,
+        // A suboptimal frame is still drawn, and the surface is configured again only once
+        // it is presented: wgpu refuses to configure while a frame of it is alive.
+        let (frame, suboptimal) = match self.surface.get_current_texture() {
+            Current::Success(frame) => (frame, false),
+            Current::Suboptimal(frame) => (frame, true),
             Current::Timeout | Current::Occluded => return Ok(()),
-            Current::Outdated | Current::Suboptimal(_) => {
+            Current::Outdated => {
                 self.surface.configure(&self.device, &self.config);
                 self.window.request_redraw();
                 return Ok(());
@@ -127,6 +130,9 @@ impl Surface {
         self.renderer
             .draw(&self.device, &self.queue, &view, size, cells, cursor)?;
         self.queue.present(frame);
+        if suboptimal {
+            self.surface.configure(&self.device, &self.config);
+        }
         Ok(())
     }
 }
