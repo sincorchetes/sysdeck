@@ -32,7 +32,9 @@
   env.LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
   env.BINDGEN_EXTRA_CLANG_ARGS = "-isystem ${pkgs.linuxHeaders}/include -isystem ${pkgs.glibc.dev}/include";
 
-  # sysdeck-window loads these when it runs; nothing links against them.
+  # sysdeck-window loads most of these when it runs; nothing links against them. libpam is the
+  # exception to the comment: sysdeck-pam links against it (see LIBRARY_PATH below), and the
+  # binary of a test has to find it again when it runs.
   env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [
     vulkan-loader
     libGL
@@ -41,7 +43,13 @@
     libx11
     libxcursor
     libxi
+    linux-pam
   ]);
+
+  # The linker that cargo uses here is the one of devenv (clang with lld), not the wrapper of nix,
+  # so it does not add the folders of the packages by itself: `-lpam` of sysdeck-pam is found
+  # through this.
+  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam ];
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";

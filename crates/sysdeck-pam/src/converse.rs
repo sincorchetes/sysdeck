@@ -46,6 +46,10 @@ pub(crate) struct PamMessage {
 
 /// `struct pam_response`: `{ char *resp; int resp_retcode; }`, the second "currently unused".
 #[repr(C)]
+#[allow(
+    dead_code,
+    reason = "resp_retcode is part of the C layout and is read by PAM"
+)]
 pub(crate) struct PamResponse {
     pub resp: *mut c_char,
     pub resp_retcode: c_int,
@@ -62,6 +66,10 @@ pub(crate) type ConversationFn = unsafe extern "C" fn(
 
 /// `struct pam_conv`: `{ int (*conv)(...); void *appdata_ptr; }`.
 #[repr(C)]
+#[allow(
+    dead_code,
+    reason = "the fields are part of the C layout and are read by PAM"
+)]
 pub(crate) struct PamConv {
     pub conv: Option<ConversationFn>,
     pub appdata_ptr: *mut c_void,

@@ -21,6 +21,8 @@ const PAM_ABORT: i32 = 26;
 /// The steps whose failure is a [`Failure`]; the account has its own, [`AccountFailure`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
+    /// `pam_start`: nothing can be rejected yet.
+    Start,
     Authenticate,
     Session,
 }
@@ -56,6 +58,15 @@ impl Failure {
             _ => Kind::Unavailable,
         };
         Err(Self { kind, code })
+    }
+
+    /// A failure of the system that did not come from a code of PAM (a name it gave that is not
+    /// a name, an item that is not there). `code` is the one to log.
+    pub(crate) fn unavailable(code: i32) -> Self {
+        Self {
+            kind: Kind::Unavailable,
+            code,
+        }
     }
 
     pub fn kind(&self) -> Kind {

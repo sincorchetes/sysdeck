@@ -55,7 +55,7 @@ A failure carries a **kind**, which the manager may show, and the **raw code**, 
 | `check_account` | `AccountFailure::Expired` | `ACCT_EXPIRED` |
 | `check_account` | `AccountFailure::Denied` | `AUTH_ERR`, `PERM_DENIED`, `USER_UNKNOWN` |
 
-An unknown user and a wrong password are the same kind, `Rejected`, from the same step: the binding cannot add a difference (audit M-1). Only after authentication can the account be told apart, which is the user's own information.
+`authenticate` also passes `PAM_DISALLOW_NULL_AUTHTOK`: an empty password is not a password. `PERM_DENIED` is also what `libpam` itself returns when a stack has **no modules at all** (`PAM_MUST_FAIL_CODE`, `pam_dispatch.c`), so a service that is not configured looks to the user like a rejection: it fails closed, and the code in the journal is what tells an administrator which it was. An unknown user and a wrong password are the same kind, `Rejected`, from the same step: the binding cannot add a difference (audit M-1). Only after authentication can the account be told apart, which is the user's own information.
 
 ## The calls, and the bytes
 
