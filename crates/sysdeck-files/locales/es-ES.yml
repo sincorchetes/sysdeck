@@ -59,7 +59,6 @@ rename_question: "Nuevo nombre para %{name}"
 trash_title: Papelera
 trash_one: "¿Enviar %{name} a la papelera?"
 trash_many: "¿Enviar %{count} entradas a la papelera?"
-confirm_hint: "y: sí    cualquier otra tecla: no"
 delete_title: Borrar definitivamente
 delete_one: "¿Borrar %{name} definitivamente? No se puede deshacer. Escribe %{word} para confirmar."
 delete_many: "¿Borrar %{count} entradas definitivamente? No se puede deshacer. Escribe %{word} para confirmar."

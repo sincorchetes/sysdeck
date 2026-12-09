@@ -15,6 +15,8 @@ use crate::{model::Security, prompt::Prompt};
 
 const WIDTH: u16 = 58;
 const HEIGHT: u16 = 7;
+/// The line of keys: the question, a gap, the typed password and the line of a refusal come first.
+const HINT_ROW: usize = 4;
 
 pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     let width = WIDTH.min(area.width);
@@ -31,6 +33,7 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(prompt)).block(block), rect);
+    sysdeck_panel::box_line(frame, rect, HINT_ROW, &t!("hint_input"));
 }
 
 /// Why a password or key was not accepted, in the terms of the security it is for.

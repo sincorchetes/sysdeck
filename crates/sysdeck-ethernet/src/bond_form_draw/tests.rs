@@ -124,3 +124,38 @@ fn every_refusal_has_its_own_sentence() {
 fn the_box_fits_a_small_area() {
     assert!(screen(&form(), 40, 6).contains("New bond"));
 }
+
+#[test]
+fn a_click_on_a_row_of_the_bond_moves_there_and_changes_the_mode_or_a_member() {
+    let mut terminal = Terminal::new(TestBackend::new(100, 20)).unwrap();
+    click::clear();
+    terminal.draw(|f| draw(&form(), f, f.area())).unwrap();
+
+    let keys: Vec<Vec<KeyCode>> = click::take().into_iter().map(|r| r.keys).collect();
+
+    // The name is chosen and has nothing to change; then the mode, and the two members.
+    assert_eq!(
+        keys,
+        [
+            vec![KeyCode::Down, KeyCode::Right],
+            vec![KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')],
+            vec![
+                KeyCode::Down,
+                KeyCode::Down,
+                KeyCode::Down,
+                KeyCode::Char(' ')
+            ],
+        ]
+    );
+}
+
+#[test]
+fn nothing_in_the_bond_is_clicked_while_it_asks_a_question() {
+    let mut form = form();
+    form.confirming = true;
+    let mut terminal = Terminal::new(TestBackend::new(100, 20)).unwrap();
+    click::clear();
+    terminal.draw(|f| draw(&form, f, f.area())).unwrap();
+
+    assert!(click::take().is_empty());
+}

@@ -32,7 +32,7 @@ mod secret_form;
 mod secret_form_draw;
 mod shortcuts;
 
-pub use ask_box::{ask_box, ask_box_with};
+pub use ask_box::{ask_box, ask_box_titled, ask_box_with};
 pub use backdrop::Backdrop;
 pub use behavior_rows::{
     BEHAVIOR_ROWS, Behavior, MAC_ROW, PRIORITY_ROW, automatic, behavior_rows, read_behavior,

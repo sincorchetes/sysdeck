@@ -25,8 +25,15 @@ pub fn draw(prompt: &Prompt, frame: &mut Frame, area: Rect) {
     let block = Block::bordered()
         .title(title)
         .border_style(Style::new().fg(palette::accent()));
+    // The last line is always the keys that answer.
+    let keys_row = lines.len().saturating_sub(1);
+    let keys: String = lines
+        .last()
+        .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+        .unwrap_or_default();
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    sysdeck_panel::box_line(frame, rect, keys_row, &keys);
 }
 
 /// A box of this size in the middle of `area`, or all of `area` if it is smaller.

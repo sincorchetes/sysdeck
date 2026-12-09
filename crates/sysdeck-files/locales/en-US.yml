@@ -59,7 +59,6 @@ rename_question: "New name for %{name}"
 trash_title: Trash
 trash_one: "Send %{name} to the trash?"
 trash_many: "Send %{count} entries to the trash?"
-confirm_hint: "y: yes    any other key: no"
 delete_title: Delete for good
 delete_one: "Delete %{name} for good? It cannot be undone. Type %{word} to confirm."
 delete_many: "Delete %{count} entries for good? It cannot be undone. Type %{word} to confirm."

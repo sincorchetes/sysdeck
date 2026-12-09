@@ -197,3 +197,19 @@ fn centering_leaves_the_same_room_on_each_side_and_clips_to_the_area() {
         Rect::new(0, 0, 10, 4)
     );
 }
+
+#[test]
+fn the_keys_that_answer_a_pairing_can_be_clicked() {
+    use crossterm::event::KeyCode;
+
+    let mut terminal = Terminal::new(TestBackend::new(80, 20)).unwrap();
+    sysdeck_panel::click::clear();
+    terminal.draw(|f| draw(&confirm(), f, f.area())).unwrap();
+
+    let keys: Vec<Vec<KeyCode>> = sysdeck_panel::click::take()
+        .into_iter()
+        .map(|r| r.keys)
+        .collect();
+    assert!(keys.contains(&vec![KeyCode::Char('y')]), "{keys:?}");
+    assert!(keys.contains(&vec![KeyCode::Char('n')]), "{keys:?}");
+}
