@@ -19,7 +19,7 @@ Decided 2026-12-09, asked for by the user: a login screen that offers the deskto
 
 Decided 2026-12-09, asked for by the user: sysdeck has its **own login manager**, `sysdeck-entryd`, and not greetd, with the most security we can give the one place where anyone can type at the machine before they are anyone. (The name is provisional.) It reverses the earlier rejection of a daemon of our own with PAM; the reasons that rejection gave (it is the hardest part to get right) are why this record is a threat model first and code after. greetd was also not packaged for EL.
 
-The evidence for it (what greetd, OpenSSH, `login`, GDM, SDDM, LightDM and the Rust PAM crates do and lack, with file and line) is in `docs/design/login-audit.md`; the ten requirements that come out of it are the list to check this design against.
+The evidence for it (what greetd, OpenSSH, `login`, GDM, SDDM, LightDM and the Rust PAM crates do and lack, with file and line) is in `docs/design/login-audit.md`; the twelve requirements that come out of it are the list to check this design against.
 
 ### What is protected from whom
 
@@ -42,7 +42,7 @@ The evidence for it (what greetd, OpenSSH, `login`, GDM, SDDM, LightDM and the R
 - **PAM:** its own service `/etc/pam.d/sysdeck-entry` for users (the system's auth stack, `pam_selinux`, `pam_loginuid`, `pam_limits` and `pam_systemd`) and another for the greeter's user. An expired password (`PAM_NEW_AUTHTOK_REQD`) is refused with a message to change it on a console; changing it here is not in the first version.
 - **The binding to PAM is a dependency, behind a trait of ours** (fake in the tests), as the AGENTS.md rule for `unsafe` says. The crate is not chosen: its license (GPL-3 compatible), what it does and how it is kept are checked first. If none passes, the way forward is a new decision here, not `unsafe` of ours.
 - **The unit** gives the supervisor only what it needs (setuid/setgid to start sessions, writing the audit), `NoNewPrivileges` where it does not break the session, a private `/tmp`, a read-only system and no network. The exact list is set by testing, each capability with its reason.
-- **Fail-safe:** nothing here disables GDM or the getty on the other consoles. If the greeter crashes 3 times in a minute the unit stops restarting it and systemd falls back to the console; the way out (Ctrl+Alt+F3, the previous generation, or GDM) is in the packaging notes. **To verify:** that a session survives a restart of the supervisor (it must live in logind's scope, not be a child of it).
+- **Fail-safe:** nothing here disables GDM or the getty on the other consoles. If the greeter crashes 3 times in a minute the start limit stops the unit, and **an `OnFailure=` brings back the `getty` that the unit replaced**, because a unit that only conflicts with the `getty` leaves its terminal blank (greetd, GDM and SDDM all do, see `docs/design/login-audit.md` Y-3). That has to be tried by killing the greeter in a loop on the virtual machine; the way out (Ctrl+Alt+F3, the previous generation, or GDM) is in the packaging notes. **To verify:** that a session survives a restart of the supervisor (it must live in logind's scope, not be a child of it).
 - **Not in the first version:** autologin, X11 sessions, a list of users, changing an expired password, fingerprints. SELinux policy comes after the first run, with the VM in permissive.
 
 ### Plan, each its own PR, none touching a real login
