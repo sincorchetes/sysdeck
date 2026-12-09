@@ -1,9 +1,10 @@
 //! The mouse and the clipboard, which only the panel on screen may ask for.
 
-use crossterm::event::MouseEvent;
+use crossterm::event::{KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use sysdeck_panel::{Focus, Job, PanelView};
 
 use super::App;
+use crate::hints::Hits;
 
 impl App {
     /// Whether the mouse should be captured now: only while the work area has the focus
@@ -29,8 +30,7 @@ impl App {
 
     /// The selected panel, while the work area has the focus and nothing is over it.
     fn panel_in_use(&self) -> Option<&dyn PanelView> {
-        let covered = self.prompt.is_active() || self.help.is_open() || self.nix.is_open();
-        (self.focus == Focus::Work && !covered)
+        (self.focus == Focus::Work && !self.covered())
             .then(|| self.panels.get(self.selected))
             .flatten()
             .map(AsRef::as_ref)
@@ -45,13 +45,66 @@ impl App {
         self.selected_panel_mut()?.take_clipboard()
     }
 
-    /// A mouse event, for the selected panel when the mouse is captured for it.
+    /// Whether the mouse should be captured at all. In the dashboard the shell itself takes
+    /// clicks (the module list and the keys in the help line), so it is captured whatever the
+    /// panel; held back only while something is over the screen. When only a panel is shown
+    /// (the terminal, the launcher) it is the panel's to ask for.
+    pub fn captures_mouse(&self) -> bool {
+        if self.is_bare() {
+            return self.wants_mouse();
+        }
+        !self.covered() && !self.panels.is_empty()
+    }
+
+    fn covered(&self) -> bool {
+        self.prompt.is_active() || self.help.is_open() || self.nix.is_open()
+    }
+
+    /// A mouse event. A left click on a module chooses it, and one on a key of the help line
+    /// presses it; a click in the work area gives it the focus. What is left goes to the
+    /// selected panel when the mouse is captured for it.
     pub fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        if self.covered() {
+            return vec![];
+        }
+        if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left))
+            && let Some(jobs) = self.click(mouse.column, mouse.row)
+        {
+            return jobs;
+        }
         if !self.wants_mouse() {
             return vec![];
         }
         self.selected_panel_mut()
             .map(|panel| panel.handle_mouse(mouse))
             .unwrap_or_default()
+    }
+
+    /// What a click does when it is the shell's: the work it starts, or `None` if the click is
+    /// not on anything of the shell's.
+    fn click(&mut self, column: u16, row: u16) -> Option<Vec<Job>> {
+        if self.is_bare() {
+            return None;
+        }
+        if let Some(code) = self.hits.hint_at(column, row) {
+            return Some(self.handle_key_event(KeyEvent::new(code, KeyModifiers::NONE)));
+        }
+        if let Some(module) = self
+            .hits
+            .module_at(column, row)
+            .filter(|m| *m < self.panels.len())
+        {
+            self.selected = module;
+            self.focus = Focus::Work;
+            return Some(self.open_selected());
+        }
+        if self.hits.in_work(column, row) && self.focus == Focus::Sidebar {
+            self.focus = Focus::Work;
+        }
+        None
+    }
+
+    pub(crate) fn hits_mut(&mut self) -> &mut Hits {
+        &mut self.hits
     }
 }

@@ -7,6 +7,8 @@ pub mod clock;
 mod fake;
 mod help;
 mod help_draw;
+mod hints;
+mod hints_draw;
 pub mod i18n;
 mod icons;
 mod nix_draw;
