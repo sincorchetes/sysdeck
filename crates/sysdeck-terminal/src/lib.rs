@@ -15,7 +15,7 @@ mod panel;
 mod paste;
 mod pump;
 mod replies;
-pub use replies::Replies;
+pub use replies::{Colors, Replies};
 mod screen;
 mod selection;
 mod session;
