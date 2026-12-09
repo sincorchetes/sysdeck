@@ -1,0 +1,10 @@
+[package]
+name = "sysdeck-pam"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The binding to PAM of the login manager, and the type that holds its secrets"
+
+# No dependencies: this is the one crate of ours that has `unsafe`, so what it pulls in is
+# what it can be blamed for.
+[dependencies]
