@@ -19,13 +19,13 @@ pub struct Program {
     pub output: Receiver<Vec<u8>>,
 }
 
-/// `sysdeck` beside this program, or the one the path finds.
-fn sysdeck() -> PathBuf {
+/// `name` beside this program, or the one the path finds.
+fn beside(name: &str) -> PathBuf {
     std::env::current_exe()
         .ok()
-        .map(|path| path.with_file_name("sysdeck"))
+        .map(|path| path.with_file_name(name))
         .filter(|path| path.is_file())
-        .unwrap_or_else(|| PathBuf::from("sysdeck"))
+        .unwrap_or_else(|| PathBuf::from(name))
 }
 
 fn pump(mut from: Box<dyn Read + Send>, to: SyncSender<Vec<u8>>, wake: impl Fn()) {
@@ -46,13 +46,14 @@ fn pump(mut from: Box<dyn Read + Send>, to: SyncSender<Vec<u8>>, wake: impl Fn()
     wake();
 }
 
-/// Starts sysdeck; `wake` is called whenever there is output to take.
+/// Starts `program`, which is one of ours; `wake` is called whenever there is output to take.
 pub fn start(
     size: Size,
+    program: &str,
     arguments: Vec<String>,
     wake: impl Fn() + Send + 'static,
 ) -> io::Result<Program> {
-    let spawned = SystemSpawner::command(sysdeck(), arguments).spawn(size)?;
+    let spawned = SystemSpawner::command(beside(program), arguments).spawn(size)?;
     let (sender, output) = sync_channel(QUEUE);
     let from = spawned.output;
     thread::spawn(move || pump(from, sender, wake));

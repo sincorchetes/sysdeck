@@ -180,11 +180,12 @@ impl App {
         let surface = Surface::new(Arc::new(window), event_loop)?;
         let size = size_for(&surface);
         let proxy = self.proxy.clone();
-        let program = program::start(size, self.mode.arguments(), move || {
+        let name = self.mode.program();
+        let program = program::start(size, name, self.mode.arguments(), move || {
             // It fails only when the window is closing.
             let _ = proxy.send_event(());
         })
-        .map_err(|e| format!("could not start sysdeck: {e}"))?;
+        .map_err(|e| format!("could not start {name}: {e}"))?;
         Ok(Running {
             screen: vt100::Parser::new_with_callbacks(
                 cells(size.rows),

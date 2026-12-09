@@ -6,6 +6,8 @@ pub enum Mode {
     Terminal,
     /// The launcher: the Apps module alone, which closes once something is started.
     Apps,
+    /// The login screen, shown by a kiosk compositor that greetd starts.
+    Greeter,
 }
 
 impl Mode {
@@ -14,14 +16,23 @@ impl Mode {
             [] => Some(Self::Dashboard),
             [only] if only == "--terminal" => Some(Self::Terminal),
             [only] if only == "--apps" => Some(Self::Apps),
+            [only] if only == "--greeter" => Some(Self::Greeter),
             _ => None,
         }
     }
 
-    /// What sysdeck is started with.
+    /// The program that runs in the window, found beside this one.
+    pub fn program(self) -> &'static str {
+        match self {
+            Self::Greeter => "sysdeck-greeter",
+            _ => "sysdeck",
+        }
+    }
+
+    /// What the program is started with.
     pub fn arguments(self) -> Vec<String> {
         match self {
-            Self::Dashboard => vec![],
+            Self::Dashboard | Self::Greeter => vec![],
             Self::Terminal => vec!["--terminal".to_owned()],
             Self::Apps => vec!["--apps".to_owned()],
         }
@@ -32,6 +43,7 @@ impl Mode {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck Terminal",
             Self::Apps => "sysdeck Apps",
+            Self::Greeter => "sysdeck Login",
         }
     }
 
@@ -40,6 +52,7 @@ impl Mode {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck-terminal",
             Self::Apps => "sysdeck-apps",
+            Self::Greeter => "sysdeck-greeter",
         }
     }
 }
@@ -56,6 +69,7 @@ mod tests {
         assert_eq!(given(&[]), Some(Mode::Dashboard));
         assert_eq!(given(&["--terminal"]), Some(Mode::Terminal));
         assert_eq!(given(&["--apps"]), Some(Mode::Apps));
+        assert_eq!(given(&["--greeter"]), Some(Mode::Greeter));
         assert_eq!(given(&["--other"]), None);
         assert_eq!(given(&["--terminal", "x"]), None);
     }
@@ -65,6 +79,15 @@ mod tests {
         assert!(Mode::Dashboard.arguments().is_empty());
         assert_eq!(Mode::Terminal.arguments(), ["--terminal"]);
         assert_ne!(Mode::Dashboard.app_id(), Mode::Terminal.app_id());
+    }
+
+    #[test]
+    fn the_login_screen_runs_the_greeter_with_nothing_else_and_the_rest_run_sysdeck() {
+        assert_eq!(Mode::Greeter.program(), "sysdeck-greeter");
+        assert!(Mode::Greeter.arguments().is_empty());
+        for mode in [Mode::Dashboard, Mode::Terminal, Mode::Apps] {
+            assert_eq!(mode.program(), "sysdeck");
+        }
     }
 
     #[test]
