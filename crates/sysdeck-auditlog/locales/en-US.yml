@@ -1,0 +1,14 @@
+title: "Audit log"
+help: " j/k: choose · r: read again · h: back"
+keys_group: "Audit log"
+key_select: "Choose a request"
+key_reread: "Read the journal again"
+keys: "j/k: choose · r: read again"
+list_title: "Requests to the services of sysdeck, newest first"
+detail: "Written by %{unit}"
+reading: "Reading the journal..."
+unreadable: "The journal cannot be read by your user (it needs the systemd-journal, adm or wheel group)"
+failed: "Cannot read the journal: %{error}"
+empty: "No requests written down yet"
+done: done
+refused: REFUSED

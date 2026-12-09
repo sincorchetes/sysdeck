@@ -15,5 +15,5 @@ Decision record for the Security module (decided 2026-12-09, asked for by the us
 
 1. `Tabbed`, `owns` and `apply_to` in `sysdeck-panel` and the shell (done, #238).
 2. `sysdeck-security` with the security audit of services moved out of Services into `sysdeck-serviceaudit`, its first tab (done: read when the tab is first opened, `u` switches managers; see `services.md`).
-3. Audit logs: what the privileged services of sysdeck write down (`sysdeck-audit`) and, when it exists, the `auditd` trail.
-4. SELinux and AppArmor, read-only: mode, state and recent denials.
+3. Audit log (`sysdeck-auditlog`, done): the requests the privileged services of sysdeck write down (`sysdeck-audit`), read from the journal by `sdjournal`, the same documented exception as the Logs panel (read only, unprivileged, no process spawned). It keeps the newest 300 lines that look like a request (`uid N asked ...`) written by one of the eleven services that call `note_request`, chosen by the journal's own `_SYSTEMD_UNIT` field, which a program cannot set; one reading looks at 50,000 entries and 1.5 s at most; text is cleaned of control characters and cut at 300 characters; a refused request is marked. It is read when the tab is first opened and again with `r`. A user outside `systemd-journal`, `adm` and `wheel` is told they cannot read it. The `auditd` trail is not part of it yet: it needs its own decision, as `/var/log/audit` is root only.
+4. (next) SELinux and AppArmor, read-only: mode, state and recent denials.

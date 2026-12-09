@@ -14,6 +14,8 @@ pub fn panel() -> Box<dyn PanelView> {
     let tabs: Vec<Box<dyn PanelView>> = vec![
         #[cfg(feature = "serviceaudit")]
         sysdeck_serviceaudit::panel(),
+        #[cfg(feature = "auditlog")]
+        sysdeck_auditlog::panel(),
     ];
     Box::new(Tabbed::new(ID, || t!("title"), "\u{f21b}", tabs))
 }
@@ -35,6 +37,12 @@ mod tests {
     #[test]
     fn the_module_owns_the_messages_of_its_tabs() {
         assert!(panel().owns(sysdeck_serviceaudit::ID));
+    }
+
+    #[cfg(feature = "auditlog")]
+    #[test]
+    fn the_module_owns_the_messages_of_the_audit_log_too() {
+        assert!(panel().owns(sysdeck_auditlog::ID));
     }
 
     #[test]
