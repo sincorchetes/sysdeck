@@ -9,6 +9,7 @@
 
 mod conversation;
 mod converse;
+mod envlist;
 mod failure;
 mod ffi;
 mod login;
@@ -22,8 +23,12 @@ mod wipe;
 mod testing;
 
 pub use conversation::{Conversation, Reply, Style};
+pub use envlist::{EnvVar, MAX_ENV_ENTRIES, MAX_ENV_ENTRY};
 pub use failure::{AccountFailure, AccountKind, Failure, Kind, Step};
 pub use login::{Authenticated, Authorized, Fresh, Login, start};
-pub use name::{InvalidName, MAX_SERVICE, MAX_USER, Service, UserName};
+pub use name::{
+    EnvName, EnvValue, InvalidName, MAX_ENV_NAME, MAX_ENV_VALUE, MAX_SERVICE, MAX_TTY, MAX_USER,
+    Service, TtyName, UserName,
+};
 pub use secret::{MAX_SECRET, Secret, TooLong};
 pub use session::OpenSession;

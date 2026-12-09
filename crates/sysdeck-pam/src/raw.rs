@@ -6,17 +6,19 @@
 //! not an error, not a `?`, not a panic. This is what greetd's worker gets wrong (audit G-8).
 
 use std::{
-    ffi::{CStr, c_char, c_int, c_void},
+    ffi::{CStr, CString, c_char, c_int, c_void},
     ptr,
 };
 
 use crate::{
-    Conversation, Failure, Service, Step, UserName,
-    converse::{PamConv, converse},
+    Conversation, EnvName, EnvValue, EnvVar, Failure, Service, Step, TtyName, UserName,
+    converse::{PamConv, converse, free_with_libc},
+    envlist,
     ffi::{
-        PAM_DELETE_CRED, PAM_DISALLOW_NULL_AUTHTOK, PAM_ESTABLISH_CRED, PAM_REINITIALIZE_CRED,
-        PAM_SILENT, PAM_SYSTEM_ERR, PAM_USER, PamHandle, pam_acct_mgmt, pam_authenticate,
-        pam_close_session, pam_end, pam_get_item, pam_open_session, pam_setcred, pam_start,
+        PAM_BUF_ERR, PAM_DELETE_CRED, PAM_DISALLOW_NULL_AUTHTOK, PAM_ESTABLISH_CRED,
+        PAM_REINITIALIZE_CRED, PAM_SILENT, PAM_SYSTEM_ERR, PAM_TTY, PAM_USER, PamHandle,
+        pam_acct_mgmt, pam_authenticate, pam_close_session, pam_end, pam_get_item, pam_getenvlist,
+        pam_open_session, pam_putenv, pam_set_item, pam_setcred, pam_start,
     },
 };
 
@@ -174,6 +176,36 @@ impl Raw {
         // SAFETY (U2): as above.
         let code = unsafe { pam_setcred(self.handle, PAM_DELETE_CRED | PAM_SILENT) };
         self.done(code)
+    }
+
+    /// Sets `NAME=value` in the environment PAM keeps for the session, which modules read.
+    #[allow(unsafe_code)]
+    pub(crate) fn set_env(&mut self, name: &EnvName, value: &EnvValue) -> c_int {
+        let entry = CString::new(format!("{}={}", name.as_str(), value.as_str()))
+            .expect("a checked name and value have no NUL");
+        // SAFETY (U2): the handle is live; `entry` outlives the call and `pam_putenv` copies it.
+        let code = unsafe { pam_putenv(self.handle, entry.as_ptr()) };
+        self.done(code)
+    }
+
+    #[allow(unsafe_code)]
+    pub(crate) fn set_tty(&mut self, tty: &TtyName) -> c_int {
+        let tty = CString::new(tty.as_str()).expect("a checked terminal name has no NUL");
+        // SAFETY (U2): the handle is live; `tty` outlives the call and `pam_set_item` copies it.
+        let code = unsafe { pam_set_item(self.handle, PAM_TTY, tty.as_ptr().cast::<c_void>()) };
+        self.done(code)
+    }
+
+    /// The environment PAM built, copied, and what PAM handed over wiped and freed.
+    #[allow(unsafe_code)]
+    pub(crate) fn env(&self) -> Result<Vec<EnvVar>, Failure> {
+        // SAFETY (U2): the handle is live.
+        let list = unsafe { pam_getenvlist(self.handle) };
+        if list.is_null() {
+            return Err(Failure::unavailable(PAM_BUF_ERR));
+        }
+        // SAFETY (U9): `list` is what `pam_getenvlist` returned, and is not used again.
+        unsafe { envlist::take(list, free_with_libc) }
     }
 
     /// The user PAM says is logging in, which a module may have changed from the one typed.

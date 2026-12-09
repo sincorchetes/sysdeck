@@ -15,16 +15,16 @@ use std::{
     ptr, slice,
 };
 
-use crate::{Conversation, Reply, Secret, Style, wipe::wipe};
+use crate::{
+    Conversation, Reply, Secret, Style,
+    ffi::{PAM_BUF_ERR, PAM_CONV_ERR, PAM_SUCCESS},
+    wipe::wipe,
+};
 
 #[cfg(not(target_os = "linux"))]
 compile_error!("sysdeck-pam is the binding to Linux-PAM and needs Linux");
 #[cfg(not(target_pointer_width = "64"))]
 compile_error!("the layouts of sysdeck-pam were checked for 64-bit targets only");
-
-const PAM_SUCCESS: c_int = 0;
-const PAM_BUF_ERR: c_int = 5;
-const PAM_CONV_ERR: c_int = 19;
 
 // The message styles of `_pam_types.h`. The ones of Linux-PAM's extensions (5, a yes/no question,
 // and 7, binary data) are not here on purpose: they are refused.
@@ -84,10 +84,10 @@ const _: () = {
 };
 
 /// Frees a block of `size` bytes. The size is for the tests, which check that the block was wiped.
-type Free = unsafe fn(*mut c_void, usize);
+pub(crate) type Free = unsafe fn(*mut c_void, usize);
 
 #[allow(unsafe_code)]
-unsafe fn free_with_libc(block: *mut c_void, _size: usize) {
+pub(crate) unsafe fn free_with_libc(block: *mut c_void, _size: usize) {
     // SAFETY: `block` came from `calloc` and has not been freed (`Responses` frees each once).
     unsafe { libc::free(block) };
 }
@@ -270,4 +270,8 @@ unsafe fn ask_one(
 }
 
 #[cfg(test)]
-mod tests;
+mod happy_tests;
+#[cfg(test)]
+mod limits_tests;
+#[cfg(test)]
+mod support;
