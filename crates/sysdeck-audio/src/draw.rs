@@ -43,9 +43,12 @@ pub fn draw(panel: &mut AudioPanel, frame: &mut Frame, area: Rect) {
         );
         return frame.render_widget(Paragraph::new(text), body);
     }
-    let (lines, at) = lines(panel);
+    let (lines, at, row_lines) = lines(panel);
     panel.scroll.reveal(at, usize::from(body.height));
-    panel.scroll.show(frame, body, lines);
+    let cursor = panel.cursor();
+    panel
+        .scroll
+        .show_rows(frame, body, lines, &row_lines, cursor);
 }
 
 fn header(panel: &AudioPanel) -> String {
@@ -73,12 +76,13 @@ fn footer(panel: &AudioPanel) -> Line<'static> {
     }
 }
 
-/// Every line of the list, and the line the cursor is on.
-fn lines(panel: &AudioPanel) -> (Vec<Line<'static>>, usize) {
+/// Every line of the list, the line the cursor is on and the line each row is on.
+fn lines(panel: &AudioPanel) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let rows = panel.rows();
     let cursor = panel.cursor();
     let mut lines = Vec::new();
     let mut at = 0;
+    let mut row_lines = Vec::new();
     let mut group = None;
     for (n, row) in rows.iter().enumerate() {
         let name = section(row);
@@ -97,6 +101,7 @@ fn lines(panel: &AudioPanel) -> (Vec<Line<'static>>, usize) {
         if n == cursor {
             at = lines.len();
         }
+        row_lines.push(lines.len());
         lines.push(line(row, n == cursor));
     }
     if rows.is_empty() {
@@ -105,7 +110,7 @@ fn lines(panel: &AudioPanel) -> (Vec<Line<'static>>, usize) {
             Style::new().fg(palette::muted()),
         ));
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn section(row: &Row<'_>) -> &'static str {

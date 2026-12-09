@@ -74,7 +74,7 @@ fn draw_services(panel: &mut ServicesPanel, frame: &mut Frame, body: Rect) {
             .map(|(at, s)| row(s, at == cursor, usize::from(inner.width)))
             .collect();
         panel.scroll.reveal(cursor, usize::from(inner.height));
-        panel.scroll.show(frame, inner, lines);
+        panel.scroll.show_list(frame, inner, lines, cursor);
     }
     draw_detail(panel, frame, detail);
 }
