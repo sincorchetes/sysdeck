@@ -22,16 +22,46 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
-    let as_terminal = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, word] = arguments.as_slice()
+        && flag == "--brightness"
+    {
+        return brightness(word).await;
+    }
+    let as_terminal = match arguments.as_slice() {
         [] => false,
         [only] if only == "--terminal" => true,
-        _ => return Err(io::Error::other("usage: sysdeck [--terminal]")),
+        _ => {
+            return Err(io::Error::other(
+                "usage: sysdeck [--terminal | --brightness LIGHT-DIRECTION]",
+            ));
+        }
     };
     sysdeck::i18n::init();
     let mut terminal = ratatui::init();
     let result = run(&mut terminal, as_terminal).await;
     ratatui::restore();
     result
+}
+
+/// `sysdeck --brightness screen-up`: one step of a light, for the keys of the desktop, with no
+/// screen. Without the Display module there is no such light to set.
+#[cfg(feature = "display")]
+async fn brightness(word: &str) -> io::Result<()> {
+    use sysdeck_display::keys::{Light, step};
+    let (light, direction) = Light::parse(word).ok_or_else(|| {
+        io::Error::other(
+            "usage: sysdeck --brightness screen-up|screen-down|keyboard-up|keyboard-down",
+        )
+    })?;
+    step(std::path::Path::new("/"), light, direction)
+        .await
+        .map_err(io::Error::other)
+}
+
+#[cfg(not(feature = "display"))]
+async fn brightness(_: &str) -> io::Result<()> {
+    Err(io::Error::other("this build has no Display module"))
 }
 
 async fn run(terminal: &mut ratatui::DefaultTerminal, as_terminal: bool) -> io::Result<()> {
