@@ -22,6 +22,23 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame.area(),
     );
 
+    if app.is_bare() {
+        draw_panel_alone(frame, app);
+    } else {
+        draw_dashboard(frame, app);
+    }
+    draw_overlays(frame, app);
+}
+
+/// The selected panel on the whole screen, with no list, border or help line.
+fn draw_panel_alone(frame: &mut Frame, app: &mut App) {
+    let area = frame.area();
+    if let Some(panel) = app.selected_panel_mut() {
+        panel.draw(frame, area);
+    }
+}
+
+fn draw_dashboard(frame: &mut Frame, app: &mut App) {
     let sidebar_width = if app.is_folded() {
         FOLDED_WIDTH
     } else {
@@ -34,6 +51,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_sidebar(frame, side, app, !work_focused);
     draw_work_area(frame, work, app, work_focused);
     draw_help(frame, work, app, work_focused);
+}
+
+/// What goes over the screen: the help, the NixOS lines and the password prompt.
+fn draw_overlays(frame: &mut Frame, app: &mut App) {
     if app.help_modal_mut().is_open() {
         let (title, groups) = app.help_content();
         help_draw::draw(frame, &title, &groups, app.help_modal_mut());

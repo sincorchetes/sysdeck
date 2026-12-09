@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+base64.workspace = true
 crossterm.workspace = true
 glyphon = "0.12"
 pollster = "0.4"

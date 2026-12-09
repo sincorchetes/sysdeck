@@ -24,6 +24,7 @@ pub struct Terminal {
     workspace: Workspace,
     leader_pressed: bool,
     release_focus: bool,
+    toggle_sidebar: bool,
     /// What the user selected and let go of, until the shell takes it to the clipboard.
     clipboard: Option<String>,
 }
@@ -34,6 +35,7 @@ impl Terminal {
             workspace: Workspace::new(spawner),
             leader_pressed: false,
             release_focus: false,
+            toggle_sidebar: false,
             clipboard: None,
         }
     }
@@ -42,6 +44,7 @@ impl Terminal {
     fn command(&mut self, key: KeyEvent) -> Vec<Job> {
         match key.code {
             KeyCode::Esc => self.release_focus = true,
+            KeyCode::Char('m') => self.toggle_sidebar = true,
             KeyCode::Char('h') | KeyCode::Left => self.move_focus(Heading::Left),
             KeyCode::Char('j') | KeyCode::Down => self.move_focus(Heading::Down),
             KeyCode::Char('k') | KeyCode::Up => self.move_focus(Heading::Up),
@@ -103,6 +106,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
             t!("keys_terminal"),
             vec![
                 Shortcut::new("Ctrl+B Esc", t!("key_leave")),
+                Shortcut::new("Ctrl+B m", t!("key_modules")),
                 Shortcut::new("Ctrl+B Ctrl+B", t!("key_literal")),
                 Shortcut::new("Shift+PgUp/PgDn", t!("key_scroll")),
                 Shortcut::new("Wheel", t!("key_wheel")),
@@ -170,6 +174,21 @@ impl PanelView for Terminal {
             return vec![];
         }
         self.type_into_pane(key)
+    }
+
+    fn take_sidebar_toggle(&mut self) -> bool {
+        std::mem::take(&mut self.toggle_sidebar)
+    }
+
+    fn takes_paste(&self) -> bool {
+        self.workspace.is_open()
+    }
+
+    fn paste(&mut self, text: &str) {
+        self.leader_pressed = false;
+        if let Some(pane) = self.workspace.focused_pane() {
+            pane.paste(text);
+        }
     }
 
     fn wants_mouse(&self) -> bool {

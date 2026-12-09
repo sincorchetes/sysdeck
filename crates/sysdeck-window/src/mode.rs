@@ -1,0 +1,80 @@
+//! What the window was opened as: the dashboard, or a terminal.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Dashboard,
+    Terminal,
+}
+
+impl Mode {
+    pub fn from_arguments(arguments: &[String]) -> Option<Self> {
+        match arguments {
+            [] => Some(Self::Dashboard),
+            [only] if only == "--terminal" => Some(Self::Terminal),
+            _ => None,
+        }
+    }
+
+    /// What sysdeck is started with.
+    pub fn arguments(self) -> Vec<String> {
+        match self {
+            Self::Dashboard => vec![],
+            Self::Terminal => vec!["--terminal".to_owned()],
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Dashboard => "sysdeck",
+            Self::Terminal => "sysdeck Terminal",
+        }
+    }
+
+    pub fn app_id(self) -> &'static str {
+        match self {
+            Self::Dashboard => "sysdeck",
+            Self::Terminal => "sysdeck-terminal",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_terminal_flag_is_taken() {
+        let given = |a: &[&str]| {
+            Mode::from_arguments(&a.iter().map(ToString::to_string).collect::<Vec<_>>())
+        };
+        assert_eq!(given(&[]), Some(Mode::Dashboard));
+        assert_eq!(given(&["--terminal"]), Some(Mode::Terminal));
+        assert_eq!(given(&["--other"]), None);
+        assert_eq!(given(&["--terminal", "x"]), None);
+    }
+
+    #[test]
+    fn each_mode_starts_sysdeck_its_way() {
+        assert!(Mode::Dashboard.arguments().is_empty());
+        assert_eq!(Mode::Terminal.arguments(), ["--terminal"]);
+        assert_ne!(Mode::Dashboard.app_id(), Mode::Terminal.app_id());
+    }
+
+    #[test]
+    fn each_mode_has_its_desktop_file() {
+        for (mode, entry) in [
+            (
+                Mode::Dashboard,
+                include_str!("../../../data/desktop/sysdeck.desktop"),
+            ),
+            (
+                Mode::Terminal,
+                include_str!("../../../data/desktop/sysdeck-terminal.desktop"),
+            ),
+        ] {
+            let command = [vec!["sysdeck-window".to_owned()], mode.arguments()].concat();
+            let line = format!("Exec={}\n", command.join(" "));
+            assert!(entry.contains(&line), "{entry}");
+        }
+    }
+}
