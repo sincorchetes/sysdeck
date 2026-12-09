@@ -2,21 +2,48 @@
 //! when the user selects something, and drops that sequence from the programs it runs.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use sysdeck_terminal::Replies;
 
 /// Most of the encoded text taken from one request.
 const MAX_ENCODED: usize = 1024 * 1024;
 
-/// What the program asked to copy, until the window takes it.
+/// What the program asked of the window, until the window takes it: text to copy and the
+/// answers to its questions about the terminal.
 #[derive(Default)]
-pub struct Requested(pub Option<String>);
+pub struct Requested {
+    copy: Option<String>,
+    replies: Replies,
+}
+
+impl Requested {
+    pub fn take_copy(&mut self) -> Option<String> {
+        self.copy.take()
+    }
+
+    pub fn take_replies(&mut self) -> Vec<u8> {
+        self.replies.take()
+    }
+}
 
 impl vt100::Callbacks for Requested {
+    fn unhandled_csi(
+        &mut self,
+        screen: &mut vt100::Screen,
+        intermediate: Option<u8>,
+        second: Option<u8>,
+        params: &[&[u16]],
+        c: char,
+    ) {
+        self.replies
+            .unhandled_csi(screen, intermediate, second, params, c);
+    }
+
     fn copy_to_clipboard(&mut self, _: &mut vt100::Screen, _: &[u8], data: &[u8]) {
         if data.len() <= MAX_ENCODED
             && let Ok(bytes) = STANDARD.decode(data)
             && let Ok(text) = String::from_utf8(bytes)
         {
-            self.0 = Some(text);
+            self.copy = Some(text);
         }
     }
 }
@@ -62,7 +89,15 @@ mod tests {
         let size = NonZeroU16::new(10).unwrap();
         let mut parser = vt100::Parser::new_with_callbacks(size, size, 0, Requested::default());
         parser.process(output);
-        parser.callbacks_mut().0.take()
+        parser.callbacks_mut().take_copy()
+    }
+
+    #[test]
+    fn a_question_about_the_cursor_is_answered() {
+        let size = NonZeroU16::new(10).unwrap();
+        let mut parser = vt100::Parser::new_with_callbacks(size, size, 0, Requested::default());
+        parser.process(b"ab\x1b[6n");
+        assert_eq!(parser.callbacks_mut().take_replies(), b"\x1b[1;3R");
     }
 
     #[test]
