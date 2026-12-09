@@ -16,6 +16,8 @@ use crate::panel::unit_name;
 
 const WIDTH: u16 = 64;
 const HEIGHT: u16 = 19;
+/// The lines above the list of units: what is typed, the kind and a gap.
+const HEADER_LINES: u16 = 3;
 /// The kinds of unit that can be shown alone, after "all of them".
 const KINDS: [&str; 6] = ["service", "timer", "target", "socket", "mount", "scope"];
 
@@ -138,6 +140,21 @@ impl UnitPicker {
             .border_style(Style::new().fg(palette::accent()));
         frame.render_widget(Backdrop, rect);
         frame.render_widget(Paragraph::new(self.lines(height)).block(block), rect);
+        self.click_rows(rect);
+    }
+
+    /// A click on a unit moves the cursor to it; on the chosen one, it picks it.
+    fn click_rows(&self, rect: Rect) {
+        let room = usize::from(rect.height).saturating_sub(7).max(1);
+        let first = (self.at + 1).saturating_sub(room);
+        let inside = sysdeck_panel::click::inside(rect);
+        // The search, the kind and a gap come before the units.
+        let list = Rect {
+            y: inside.y + HEADER_LINES,
+            height: u16::try_from(room).unwrap_or(u16::MAX),
+            ..inside
+        };
+        sysdeck_panel::click::list(list, first, self.rows().len(), self.at);
     }
 
     fn lines(&self, height: u16) -> Vec<Line<'static>> {

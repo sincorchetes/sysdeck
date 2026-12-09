@@ -1,5 +1,6 @@
 //! The box over the panel where a bond is made.
 
+use crossterm::event::KeyCode;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -8,8 +9,8 @@ use ratatui::{
     widgets::{Block, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_panel::Backdrop;
 use sysdeck_panel::palette;
+use sysdeck_panel::{Backdrop, click};
 
 use crate::{
     bond::Refusal,
@@ -37,6 +38,40 @@ pub fn draw(form: &BondForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(lines).block(block), rect);
+    click_rows(form, rect);
+}
+
+/// A click on a row moves the cursor to it, and on the mode or a member also changes it.
+fn click_rows(form: &BondForm, rect: Rect) {
+    if form.confirming {
+        return;
+    }
+    let rows = form.rows();
+    let focus = rows.iter().position(|r| *r == form.focus).unwrap_or(0);
+    let inside = click::inside(rect);
+    for (at, row) in rows.iter().enumerate() {
+        let Ok(line) = u16::try_from(at) else { break };
+        if line >= inside.height {
+            break;
+        }
+        let mut keys = click::moves(focus, at);
+        match row {
+            Row::Name => {}
+            Row::Mode => keys.push(KeyCode::Right),
+            Row::Member(_) => keys.push(KeyCode::Char(' ')),
+        }
+        if keys.is_empty() {
+            continue;
+        }
+        click::add(
+            Rect {
+                y: inside.y + line,
+                height: 1,
+                ..inside
+            },
+            keys,
+        );
+    }
 }
 
 fn body(form: &BondForm, inner: usize) -> Vec<Line<'static>> {

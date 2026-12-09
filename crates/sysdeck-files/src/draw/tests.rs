@@ -195,7 +195,7 @@ fn what_went_well_is_told_in_the_line_below_and_what_waits_for_a_yes_is_in_a_box
     press(&mut panel, &disk, &[KeyCode::Char('d')]);
     let text = screen(&mut panel, 120, 10);
     assert!(text.contains("Send ana to the trash?"), "{text}");
-    assert!(text.contains("any other key: no"));
+    assert!(text.contains("n: no"));
 }
 
 #[test]

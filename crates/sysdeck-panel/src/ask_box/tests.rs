@@ -59,6 +59,22 @@ fn a_box_too_short_for_the_answers_still_draws_the_question() {
 }
 
 #[test]
+fn a_titled_box_has_its_title_on_the_border_and_the_same_answers() {
+    let mut terminal = Terminal::new(TestBackend::new(80, 14)).unwrap();
+    click::clear();
+    terminal
+        .draw(|f| ask_box_titled(f, f.area(), 40, "Trash", &["Send it?".to_owned()]))
+        .unwrap();
+
+    let text = terminal.backend().to_string();
+    assert!(
+        text.contains("Trash") && text.contains("Send it?"),
+        "{text}"
+    );
+    assert_eq!(click::take().len(), 2);
+}
+
+#[test]
 fn wrapping_breaks_at_spaces() {
     assert_eq!(wrap("aa bb cc", 5), ["aa bb", "cc"]);
     assert_eq!(wrap("aa bb cc", 8), ["aa bb cc"]);

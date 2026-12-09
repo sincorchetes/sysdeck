@@ -54,3 +54,17 @@ fn the_box_fits_a_small_area() {
     let text = screen(&prompt(), 30, 5);
     assert!(text.contains("Join"));
 }
+
+#[test]
+fn the_keys_of_the_password_box_can_be_clicked() {
+    let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
+    sysdeck_panel::click::clear();
+    terminal.draw(|f| draw(&prompt(), f, f.area())).unwrap();
+
+    let keys: Vec<Vec<KeyCode>> = sysdeck_panel::click::take()
+        .into_iter()
+        .map(|r| r.keys)
+        .collect();
+    assert!(keys.contains(&vec![KeyCode::Enter]), "{keys:?}");
+    assert!(keys.contains(&vec![KeyCode::Esc]), "{keys:?}");
+}

@@ -49,7 +49,9 @@ pub(super) fn draw(picker: &mut Picker, frame: &mut Frame, area: Rect) {
     picker
         .scroll
         .reveal(picker.selected, usize::from(inner.height));
+    let count = lines.len();
     picker.scroll.show(frame, inner, lines);
+    sysdeck_panel::click::list(inner, picker.scroll.offset(), count, picker.selected);
 }
 
 fn row(text: String, selected: bool) -> Line<'static> {
