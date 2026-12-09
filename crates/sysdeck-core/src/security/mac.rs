@@ -3,7 +3,9 @@
 //!
 //! Documented exception to "everything goes through D-Bus and systemd" (see AGENTS.md): neither
 //! has a D-Bus API, so this reads, read-only and unprivileged, `/sys/kernel/security/lsm`,
-//! `/sys/fs/selinux/enforce` and `/proc/<pid>/attr/current` of the service's main process.
+//! `/sys/fs/selinux/enforce` and `/proc/<pid>/attr/current` of the service's main process, and (`status`)
+//! `/sys/fs/selinux/policyvers`, `/etc/selinux/config`, `/sys/module/apparmor/parameters/enabled`
+//! and `/proc/self/attr/current`.
 //! Every file is read up to 256 bytes, only regular files are opened, and what is shown is
 //! cleaned. The paths are taken under a root so tests use a tree of their own.
 
@@ -14,6 +16,9 @@ use std::{
 };
 
 use crate::units::clean;
+
+mod status;
+pub use status::{Status, status};
 
 const MAX_BYTES: u64 = 256;
 
@@ -79,7 +84,7 @@ pub fn confined(mac: Mac, label: &str) -> Option<bool> {
     }
 }
 
-fn read(path: &Path) -> Option<String> {
+pub(super) fn read(path: &Path) -> Option<String> {
     let file = File::open(path).ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;

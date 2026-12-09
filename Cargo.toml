@@ -53,6 +53,7 @@ sysdeck-groupd = { path = "crates/sysdeck-groupd" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-services = { path = "crates/sysdeck-services" }
 sysdeck-auditlog = { path = "crates/sysdeck-auditlog" }
+sysdeck-accesscontrol = { path = "crates/sysdeck-accesscontrol" }
 sysdeck-security = { path = "crates/sysdeck-security" }
 sysdeck-serviceaudit = { path = "crates/sysdeck-serviceaudit" }
 sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }
