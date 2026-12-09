@@ -1,7 +1,7 @@
 { lib, rustPlatform, sqlite }:
 
 rustPlatform.buildRustPackage {
-  # One package, seven programs: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand` and `sysdeck-gpud` (the services).
+  # One package: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand` and `sysdeck-gpud` (the services) and `sysdeck-sessiond` (the session service).
   pname = "sysdeck";
   version = "0.1.0";
 
@@ -17,7 +17,7 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../Cargo.lock;
 
-  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" "--package" "sysdeck-fand" "--package" "sysdeck-gpud" ];
+  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" "--package" "sysdeck-fand" "--package" "sysdeck-gpud" "--package" "sysdeck-sessiond" ];
 
   # rustables generates its netlink bindings with bindgen at build time.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];

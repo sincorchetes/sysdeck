@@ -30,6 +30,8 @@ prefer-no-csd
 spawn-at-startup "sysdeck-window" "--terminal"
 spawn-at-startup "@notifications@"
 spawn-at-startup "@polkitAgent@"
+// The lid, a low battery and locking before sleep, as chosen in sysdeck.
+spawn-at-startup "systemctl" "--user" "start" "sysdeck-sessiond.service"
 
 // Closing is immediate: the animation lagged.
 animations {

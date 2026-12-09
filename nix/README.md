@@ -22,7 +22,8 @@ services). `module.nix` has four independent options:
   libraries.
 - `programs.sysdeck.desktop.enable`: adds the **sysdeck desktop** session to the login screen
   (`session.nix`): niri with sysdeck's keys, `xwayland-satellite`, notifications (mako), a
-  polkit agent and a screen locker. It enables `programs.niri`, which makes niri the default
+  polkit agent, a screen locker and `sysdeck-sessiond` (lid, low battery, lock before sleep;
+  it enables UPower). It enables `programs.niri`, which makes niri the default
   session if nothing else sets one: set `services.displayManager.defaultSession` to keep yours.
 
 They are separate on purpose: the dashboard works without the service (it only
