@@ -271,7 +271,11 @@ impl App {
         };
         let jobs = panel.handle_key_event(key, Focus::Work);
         let toggle = panel.take_sidebar_toggle();
-        if panel.take_focus_release() {
+        let release = panel.take_focus_release();
+        if release && self.in_launcher() {
+            // A launcher has no module list to go back to.
+            self.quit();
+        } else if release {
             self.focus = Focus::Sidebar;
         }
         if toggle {
