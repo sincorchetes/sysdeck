@@ -30,3 +30,26 @@ Decided 2026-12-09 (asked for by the user, who chose this as the first thing Sec
 - **Audit.** Every request, refused ones included, is written to the journal by `sysdeck-audit` (`set SELinux to permissive`, with who asked), so it shows in the Audit log tab.
 - **What is not verified.** It has not run on a machine with SELinux: this one runs AppArmor. The tests use a file of their own on a private bus (done, refused, stale, changed while asking, no SELinux, same mode), and one test keeps the unit, the user and the polkit action from drifting from the code. On a machine whose policy confines new services, the unit may need to run in a domain allowed to write `selinux_config_t`/`security_t` (`setenforce`'s own permission); that is for whoever packages it for that distribution to check. NixOS: the service is not in the module yet, as with `sysdeck-sysctld` and `sysdeck-logindd`.
 - **Not built.** AppArmor profile modes (they need `apparmor_parser`, a process of the system: a bigger exception, to decide separately) and SELinux booleans.
+
+## SELinux booleans
+
+Decided 2026-12-09 (the user chose "only until the next boot") and built the same day, in the same service as the mode: `org.sysdeck.Selinux1.SetBoolean(name, value, seen_value, interactive)`, polkit action `org.sysdeck.selinux.set-boolean` (`auth_admin`, never kept: a boolean can open the door a policy keeps shut).
+
+- **Reading** needs no privilege: `sysdeck_core::security::mac::booleans` lists `/sys/fs/selinux/booleans` (at most 2048, names of letters, digits and `_` only, regular files, 256 bytes each). The Access control tab shows them with `b`, filters them with `/`, and `t` or `Enter` asks to turn the one under the cursor.
+- **Writing** is what `setsebool` does without `-P`: the value is written to the boolean's file (which only makes it *pending*) and `1` is written to `commit_pending_bools`. The name is checked as a name, and the file must already exist and be a regular file, so nothing can be created and no path can be built from it. If the commit fails, the pending value is put back.
+- **Anti-TOCTOU.** The request carries the value the user was looking at. The service refuses, before asking for the password, if the boolean has another value, and looks again right before writing. It also refuses **while any boolean has a change waiting**: `commit_pending_bools` applies all of them, so another tool's pending change would be committed with this one. A boolean in that state is shown as waiting and `t` leaves it alone.
+- **Not built:** permanent changes (`setsebool -P`), which rewrite the policy store through libsemanage (another process and a much bigger surface).
+
+## A policy of our own, packaged (decided direction, not built)
+
+Proposed by the user on 2026-12-09, and agreed: the packages must carry the policy that keeps the machine's confinement from blocking or hiding sysdeck's services and actions, instead of leaving it to whoever packages it, and each service must be confined to what it needs, as the least-privilege rule asks.
+
+- **Why.** On a machine that enforces SELinux, the binaries of `/usr/libexec/sysdeck` get a generic label, and a policy that confines new services can refuse them what the unit and polkit allow (writing `enforce`, `commit_pending_bools`, the D-Bus name, the journal), with a denial that looks like a bug of sysdeck. On Ubuntu and others, AppArmor can do the same to a program with no profile of its own, or confine it by its path. A refusal that sysdeck cannot explain is the worst result for a tool whose job is to explain the machine.
+- **SELinux.** A module (`sysdeck.te`, `sysdeck.fc`, interfaces) with one domain per service and the labels of their binaries and files; each domain gets only its own permissions (for `sysdeck-selinuxd`, the `security` class permissions `setenforce` and `setbool`, nothing else), plus talking to the system bus, polkit and the journal. Built from the distribution's refpolicy macros and loaded by the RPM's scriptlets with `semodule`.
+- **AppArmor.** One profile per service in `/etc/apparmor.d/` (and `security.apparmor.policies` for NixOS), shipped in complain mode first and moved to enforce when the denials found in the Audit log and Access control tabs are gone.
+- **Order.** AppArmor first, because it can be tested on the machine this is built on; SELinux after, with the first test on a distribution that enforces it. The profiles also fix what changing the mode of an AppArmor profile (below) has to know: where its source file is.
+- **The TUI itself** stays unprivileged and is not confined by this: it runs in the user's own domain.
+
+## AppArmor profile modes (not built)
+
+Chosen by the user on 2026-12-09: list the profiles and change their mode. Listing the loaded profiles needs a service (`/sys/kernel/security/apparmor/profiles` is root only, `CAP_MAC_ADMIN`). Changing the mode of a profile needs `apparmor_parser` (`--replace`, with `--Complain` or `--Enforce`) run by that service, a process of the system and so a **new documented exception**, with the profile read from `/etc/apparmor.d` by a name that matches a file there. That is the next piece, after the packaged profiles, which settle where the files are.

@@ -248,4 +248,18 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-selinux</annotate>
   </action>
+
+  <!-- Changing one boolean of the SELinux policy, until the next boot. A boolean can open the
+       door a policy keeps shut (a web server reaching the network), so the password is asked
+       every time, as for the mode. -->
+  <action id="org.sysdeck.selinux.set-boolean">
+    <description>Change a boolean of the SELinux policy</description>
+    <message>Authentication is required to change a boolean of the SELinux policy</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-selinux</annotate>
+  </action>
 </policyconfig>

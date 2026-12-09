@@ -11,7 +11,7 @@ use std::{
 };
 
 use sdjournal::{Journal, SdJournalError};
-use sysdeck_core::security::mac::{self, Status};
+use sysdeck_core::security::mac::{self, Boolean, Status};
 
 use sysdeck_core::security::fields::clean;
 
@@ -35,6 +35,8 @@ pub trait Source: Send + Sync + 'static {
     fn status(&self) -> Status;
     /// The newest events, newest first.
     fn events(&self) -> Result<Vec<Event>, Trouble>;
+    /// The booleans of the SELinux policy, by name.
+    fn booleans(&self) -> Vec<Boolean>;
 }
 
 /// This machine.
@@ -43,6 +45,10 @@ pub struct Disk;
 impl Source for Disk {
     fn status(&self) -> Status {
         mac::status(Path::new("/"))
+    }
+
+    fn booleans(&self) -> Vec<Boolean> {
+        mac::booleans(Path::new("/"))
     }
 
     fn events(&self) -> Result<Vec<Event>, Trouble> {

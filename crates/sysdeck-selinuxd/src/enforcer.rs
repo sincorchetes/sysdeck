@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
 };
 
-use sysdeck_core::security::mac::SELINUX_ENFORCE;
+const ENFORCE: &str = "enforce";
 
 /// Most bytes read from the file: it holds `0` or `1`.
 const MAX_BYTES: u64 = 16;
@@ -19,18 +19,18 @@ pub trait Enforcer {
     fn set(&self, enforcing: bool) -> io::Result<()>;
 }
 
-/// The kernel's `enforce` file of selinuxfs.
+/// selinuxfs: the `enforce` file, the folder of the booleans and the file that commits them.
 pub struct Kernel {
-    path: PathBuf,
+    pub(crate) dir: PathBuf,
 }
 
 impl Kernel {
     pub fn system() -> Self {
-        Self::at(PathBuf::from("/").join(SELINUX_ENFORCE))
+        Self::at("/sys/fs/selinux")
     }
 
-    pub fn at(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
+    pub fn at(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
     }
 
     fn not_a_file() -> io::Error {
@@ -40,7 +40,7 @@ impl Kernel {
 
 impl Enforcer for Kernel {
     fn enforcing(&self) -> io::Result<bool> {
-        let file = File::open(&self.path)?;
+        let file = File::open(self.dir.join(ENFORCE))?;
         if !file.metadata()?.is_file() {
             return Err(Self::not_a_file());
         }
@@ -55,7 +55,9 @@ impl Enforcer for Kernel {
 
     fn set(&self, enforcing: bool) -> io::Result<()> {
         // Nothing is created: without SELinux there is no file, and that is an error.
-        let mut file = OpenOptions::new().write(true).open(&self.path)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .open(self.dir.join(ENFORCE))?;
         if !file.metadata()?.is_file() {
             return Err(Self::not_a_file());
         }
@@ -64,45 +66,53 @@ impl Enforcer for Kernel {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
 
     use super::*;
 
-    fn file(name: &str, text: &str) -> PathBuf {
-        let path =
-            std::env::temp_dir().join(format!("sysdeck-enforce-{name}-{}", std::process::id()));
-        fs::write(&path, text).unwrap();
-        path
+    /// A folder like selinuxfs, with the `enforce` file holding `text`.
+    pub fn selinuxfs(name: &str, text: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sysdeck-selinuxfs-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(ENFORCE), text).unwrap();
+        dir
+    }
+
+    fn enforce(dir: &std::path::Path) -> String {
+        fs::read_to_string(dir.join(ENFORCE)).unwrap()
     }
 
     #[test]
     fn the_mode_is_read_and_set() {
-        let path = file("rw", "0\n");
-        let kernel = Kernel::at(&path);
+        let dir = selinuxfs("rw", "0\n");
+        let kernel = Kernel::at(&dir);
         assert!(!kernel.enforcing().unwrap());
         kernel.set(true).unwrap();
         assert!(kernel.enforcing().unwrap());
+        assert!(enforce(&dir).starts_with('1'));
         kernel.set(false).unwrap();
         assert!(!kernel.enforcing().unwrap());
     }
 
     #[test]
     fn what_is_not_zero_or_one_is_an_error() {
-        let kernel = Kernel::at(file("odd", "2"));
+        let kernel = Kernel::at(selinuxfs("odd", "2"));
         assert_eq!(
             kernel.enforcing().unwrap_err().kind(),
             io::ErrorKind::InvalidData
         );
-        let kernel = Kernel::at(file("long", &"1".repeat(1000)));
+        let kernel = Kernel::at(selinuxfs("long", &"1".repeat(1000)));
         assert!(kernel.enforcing().is_err());
     }
 
     #[test]
     fn without_selinux_nothing_is_created() {
-        let path =
-            std::env::temp_dir().join(format!("sysdeck-enforce-none-{}", std::process::id()));
-        let kernel = Kernel::at(&path);
+        let dir =
+            std::env::temp_dir().join(format!("sysdeck-selinuxfs-absent-{}", std::process::id()));
+        let kernel = Kernel::at(&dir);
         assert_eq!(
             kernel.enforcing().unwrap_err().kind(),
             io::ErrorKind::NotFound
@@ -111,12 +121,15 @@ mod tests {
             kernel.set(true).unwrap_err().kind(),
             io::ErrorKind::NotFound
         );
-        assert!(!path.exists());
+        assert!(!dir.exists());
     }
 
     #[test]
     fn a_folder_is_not_the_file() {
-        let kernel = Kernel::at(std::env::temp_dir());
+        let dir = selinuxfs("folder", "1");
+        fs::remove_file(dir.join(ENFORCE)).unwrap();
+        fs::create_dir(dir.join(ENFORCE)).unwrap();
+        let kernel = Kernel::at(&dir);
         assert!(kernel.enforcing().is_err());
         assert!(kernel.set(true).is_err());
     }
