@@ -1,9 +1,9 @@
-//! Draws the shell: the sidebar, the block around the work area and the help line.
+//! Draws the shell: the sidebar, the block around the work area, the help line and the clock.
 //! What goes inside the block is drawn by the selected panel.
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout},
+    layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
 };
@@ -16,36 +16,46 @@ use crate::{app::App, help_draw, icons, nix_draw, prompt_draw};
 const SIDEBAR_WIDTH: u16 = 21;
 const FOLDED_WIDTH: u16 = 5;
 
-pub fn draw(frame: &mut Frame, app: &mut App) {
+/// The screen with `clock` on its last row, as a terminal multiplexer shows it.
+pub fn draw(frame: &mut Frame, app: &mut App, clock: &str) {
     frame.render_widget(
         Block::default().style(Style::new().bg(palette::base()).fg(palette::text())),
         frame.area(),
     );
 
+    let [screen, status] =
+        Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
     if app.is_bare() {
-        draw_panel_alone(frame, app);
+        draw_panel_alone(frame, screen, app);
     } else {
-        draw_dashboard(frame, app);
+        draw_dashboard(frame, screen, app);
     }
+    draw_clock(frame, status, clock);
     draw_overlays(frame, app);
 }
 
-/// The selected panel on the whole screen, with no list, border or help line.
-fn draw_panel_alone(frame: &mut Frame, app: &mut App) {
-    let area = frame.area();
+fn draw_clock(frame: &mut Frame, area: Rect, clock: &str) {
+    let line = Paragraph::new(format!("{clock} "))
+        .alignment(Alignment::Right)
+        .style(Style::new().bg(palette::surface()).fg(palette::text()));
+    frame.render_widget(line, area);
+}
+
+/// The selected panel with no list, border or help line.
+fn draw_panel_alone(frame: &mut Frame, area: Rect, app: &mut App) {
     if let Some(panel) = app.selected_panel_mut() {
         panel.draw(frame, area);
     }
 }
 
-fn draw_dashboard(frame: &mut Frame, app: &mut App) {
+fn draw_dashboard(frame: &mut Frame, area: Rect, app: &mut App) {
     let sidebar_width = if app.is_folded() {
         FOLDED_WIDTH
     } else {
         SIDEBAR_WIDTH
     };
-    let [side, work] = Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(0)])
-        .areas(frame.area());
+    let [side, work] =
+        Layout::horizontal([Constraint::Length(sidebar_width), Constraint::Min(0)]).areas(area);
     let work_focused = app.focus() == Focus::Work;
 
     draw_sidebar(frame, side, app, !work_focused);
