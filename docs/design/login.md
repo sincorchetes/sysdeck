@@ -19,6 +19,8 @@ Decided 2026-12-09, asked for by the user: a login screen that offers the deskto
 
 Decided 2026-12-09, asked for by the user: sysdeck has its **own login manager**, `sysdeck-entryd`, and not greetd, with the most security we can give the one place where anyone can type at the machine before they are anyone. (The name is provisional.) It reverses the earlier rejection of a daemon of our own with PAM; the reasons that rejection gave (it is the hardest part to get right) are why this record is a threat model first and code after. greetd was also not packaged for EL.
 
+The evidence for it (what greetd, OpenSSH, `login`, GDM, SDDM, LightDM and the Rust PAM crates do and lack, with file and line) is in `docs/design/login-audit.md`; the ten requirements that come out of it are the list to check this design against.
+
 ### What is protected from whom
 
 - **Anyone at the keyboard (or on the socket) must not get in without PAM saying yes**, learn which users exist, or guess passwords at speed.
