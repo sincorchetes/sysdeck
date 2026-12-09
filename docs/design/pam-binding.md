@@ -34,7 +34,7 @@ OpenSession        ─ close()          ─▶ ()                      (also on 
 pub trait Conversation {
     fn ask(&mut self, style: Style, text: &[u8]) -> Reply;
 }
-pub enum Style { Visible, Secret, Info, Error }
+pub enum Style { Visible, Hidden, Info, Error }
 pub enum Reply { Nothing, Answer(Secret), Cancel }
 ```
 
