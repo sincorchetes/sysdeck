@@ -103,4 +103,7 @@ binds {
     Mod+Shift+E { quit; }
 }
 
+// The monitors kept in sysdeck's Display panel. niri takes the first block it finds for a
+// monitor, so these win over one written by hand below.
+include optional=true "~/.config/sysdeck/outputs.kdl"
 include optional=true "~/.config/sysdeck/niri.kdl"

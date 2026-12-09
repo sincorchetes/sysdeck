@@ -165,3 +165,16 @@ fn on_a_declarative_machine_the_panel_says_why_it_has_nothing_to_configure() {
     empty.declarative = true;
     assert_eq!(empty.nixos_note(), None, "no light, nothing to say");
 }
+
+#[test]
+fn enter_on_a_monitor_opens_its_form_below_the_lights() {
+    use crate::screens::{job::Message, testing::desk_screen};
+
+    let mut panel = DisplayPanel::new();
+    panel.apply(Box::new(Message::Screens(vec![desk_screen()])));
+    assert_eq!(panel.monitor(), Some(0));
+    panel.handle_key(KeyCode::Enter, Focus::Work);
+    assert!(panel.captures_text());
+    panel.handle_key(KeyCode::Esc, Focus::Work);
+    assert!(!panel.captures_text());
+}

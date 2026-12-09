@@ -13,19 +13,30 @@ use sysdeck_panel::{Load, palette};
 use crate::{
     model::{Device, Subsystem},
     panel::DisplayPanel,
+    screens,
 };
 
 /// The widest a bar is drawn.
 const BAR: usize = 30;
 
 pub fn draw(panel: &DisplayPanel, frame: &mut Frame, area: Rect) {
-    let lines = match &panel.status {
+    let monitors = screens::draw::lines(&panel.screens, panel.monitor());
+    let mut lines = match &panel.status {
         Load::Idle | Load::Loading => vec![muted(&t!("loading"))],
         Load::Failed(error) => vec![bad(&t!("unavailable", error = error))],
-        Load::Ready(devices) if devices.is_empty() => vec![muted(&t!("none"))],
+        Load::Ready(devices) if devices.is_empty() && monitors.is_empty() => {
+            vec![muted(&t!("none"))]
+        }
         Load::Ready(devices) => device_lines(panel, devices),
     };
+    if !lines.is_empty() && !monitors.is_empty() {
+        lines.push(Line::raw(""));
+    }
+    lines.extend(monitors);
     frame.render_widget(Paragraph::new(lines), area);
+    if let Some((_, form)) = &panel.screens.form {
+        form.draw(frame, area);
+    }
 }
 
 fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> Vec<Line<'static>> {
@@ -37,7 +48,7 @@ fn device_lines(panel: &DisplayPanel, devices: &[Device]) -> Vec<Line<'static>> 
                 lines.push(Line::raw(""));
             }
             lines.push(heading(&match device.subsystem {
-                Subsystem::Backlight => t!("screens_title"),
+                Subsystem::Backlight => t!("backlight_title"),
                 Subsystem::Leds => t!("keyboard_title"),
             }));
             shown = Some(device.subsystem);

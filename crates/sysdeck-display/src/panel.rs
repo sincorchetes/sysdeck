@@ -14,6 +14,7 @@ use crate::{
     draw,
     job::{self, Message},
     model::Device,
+    screens::{self, niri::Niri, state::Screens},
 };
 
 /// Commands that can wait for the job. A person does not press keys faster than logind answers,
@@ -22,13 +23,14 @@ const QUEUED_COMMANDS: usize = 8;
 
 pub struct DisplayPanel {
     pub(crate) status: Load<Vec<Device>, String>,
-    /// The index of the light the cursor is on.
+    /// The row the cursor is on: the lights first, then the monitors.
     pub(crate) selected: usize,
     /// Commands sent and not answered yet.
     pub(crate) pending: usize,
     /// The system is configured by a declarative file (NixOS), told by `/etc/NIXOS`.
     pub(crate) declarative: bool,
     pub(crate) notice: Option<String>,
+    pub(crate) screens: Screens,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -49,6 +51,8 @@ impl DisplayPanel {
             pending: 0,
             declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
+            // Tests bring a compositor of their own, even when they run under niri.
+            screens: Screens::new(Niri::of_session().filter(|_| !cfg!(test))),
             commands,
             waiting: Some(waiting),
         }
@@ -62,8 +66,15 @@ impl DisplayPanel {
     }
 
     fn step(&mut self, delta: isize) {
-        let last = self.devices().len().saturating_sub(1);
+        let rows = self.devices().len() + self.screens.list.len();
+        let last = rows.saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(delta).min(last);
+    }
+
+    /// The monitor under the cursor, if it is on one.
+    pub(crate) fn monitor(&self) -> Option<usize> {
+        let at = self.selected.checked_sub(self.devices().len())?;
+        (at < self.screens.list.len()).then_some(at)
     }
 
     /// Sets the light under the cursor to the value `choose` gives for it. The panel shows it at
@@ -114,7 +125,8 @@ impl PanelView for DisplayPanel {
     /// There is nothing to put in the configuration: systemd saves the brightness when the
     /// machine goes down and puts it back when it starts, keeping it in `/var`.
     fn nixos_note(&self) -> Option<Cow<'static, str>> {
-        (self.declarative && !self.devices().is_empty()).then(|| t!("nixos_note"))
+        let something = !self.devices().is_empty() || !self.screens.list.is_empty();
+        (self.declarative && something).then(|| t!("nixos_note"))
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
@@ -122,6 +134,7 @@ impl PanelView for DisplayPanel {
             t!("keys_display"),
             vec![
                 Shortcut::new("j/k", t!("key_select")),
+                Shortcut::new("Enter", t!("key_monitor")),
                 Shortcut::new("+ / -", t!("key_step")),
                 Shortcut::new("1..9", t!("key_percent")),
                 Shortcut::new("0 / m", t!("key_ends")),
@@ -131,21 +144,35 @@ impl PanelView for DisplayPanel {
         )]
     }
 
-    /// The bus is only talked to once someone looks at the panel.
+    /// The bus and niri are only talked to once someone looks at the panel.
     fn on_open(&mut self) -> Vec<Job> {
-        let Some(commands) = self.waiting.take() else {
-            return vec![];
-        };
-        self.status = Load::Loading;
-        vec![job::job(commands)]
+        let mut jobs: Vec<Job> = self.screens.job().into_iter().collect();
+        if let Some(commands) = self.waiting.take() {
+            self.status = Load::Loading;
+            jobs.push(job::job(commands));
+        }
+        jobs
+    }
+
+    fn captures_text(&self) -> bool {
+        self.screens.is_busy()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.screens.is_busy() {
+            self.screens.key(code);
+            return vec![];
+        }
         self.notice = None;
         match code {
+            KeyCode::Enter => {
+                if let Some(at) = self.monitor() {
+                    self.screens.open(at);
+                }
+            }
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Char('+' | '=' | ']') | KeyCode::PageUp => self.set(|d| d.stepped(1)),
@@ -159,6 +186,7 @@ impl PanelView for DisplayPanel {
             // A full queue means a reading is already asked for.
             KeyCode::Char('r') => {
                 let _ = self.commands.try_send(Command::Refresh);
+                self.screens.refresh();
             }
             _ => {}
         }
@@ -179,12 +207,17 @@ impl PanelView for DisplayPanel {
     }
 
     fn apply(&mut self, message: sysdeck_panel::Message) {
+        let message = match message.downcast::<screens::job::Message>() {
+            Ok(about_monitors) => return self.screens.apply(*about_monitors),
+            Err(other) => other,
+        };
         let Ok(message) = message.downcast::<Message>() else {
             return;
         };
         match *message {
             Message::Devices(devices) => {
-                self.selected = self.selected.min(devices.len().saturating_sub(1));
+                let rows = devices.len() + self.screens.list.len();
+                self.selected = self.selected.min(rows.saturating_sub(1));
                 self.status = Load::Ready(devices);
             }
             Message::Done(result) => {
