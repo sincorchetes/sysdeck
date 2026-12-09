@@ -8,8 +8,8 @@ use winit::event_loop::{ControlFlow, EventLoop};
 
 fn run() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let mode =
-        Mode::from_arguments(&arguments).ok_or("usage: sysdeck-window [--terminal | --apps]")?;
+    let mode = Mode::from_arguments(&arguments)
+        .ok_or("usage: sysdeck-window [--terminal | --apps | --greeter]")?;
     let event_loop = EventLoop::<()>::with_user_event()
         .build()
         .map_err(|e| format!("there is no display to open a window on: {e}"))?;
