@@ -14,6 +14,8 @@ use crate::{line_form::LineForm, palette};
 
 const WIDTH: u16 = 72;
 const HEIGHT: u16 = 7;
+/// The line of the box that says the keys: after the question, a gap, the text and a gap.
+const HINT_ROW: usize = 4;
 
 pub(crate) fn draw(form: &LineForm, frame: &mut Frame, area: Rect) {
     let width = WIDTH.min(area.width);
@@ -29,6 +31,8 @@ pub(crate) fn draw(form: &LineForm, frame: &mut Frame, area: Rect) {
         .border_style(Style::new().fg(palette::accent()));
     frame.render_widget(Backdrop, rect);
     frame.render_widget(Paragraph::new(body(form, width)).block(block), rect);
+    // The text is typed here, so there is no row to point at, only the keys below.
+    crate::box_line(frame, rect, HINT_ROW, &t!("line_hint"));
 }
 
 fn body(form: &LineForm, width: u16) -> Vec<Line<'static>> {

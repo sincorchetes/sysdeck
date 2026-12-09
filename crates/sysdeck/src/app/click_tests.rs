@@ -39,13 +39,13 @@ fn draw(app: &mut App) {
 
 /// Where the key `code` is drawn in the help line.
 fn hint(app: &App, code: KeyCode) -> (u16, u16) {
-    let (rect, _) = app
+    let region = app
         .hits
-        .hints
+        .regions
         .iter()
-        .find(|(_, key)| *key == code)
+        .find(|region| region.keys == [code])
         .unwrap_or_else(|| panic!("no hint for {code:?}"));
-    (rect.x, rect.y)
+    (region.area.x, region.area.y)
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn the_help_line_of_a_panel_with_no_keys_has_nothing_to_click() {
 
     assert_eq!(app.focus(), Focus::Work);
     assert!(
-        app.hits.hints.is_empty(),
+        app.hits.regions.is_empty(),
         "the fake panel's help has no keys"
     );
 }

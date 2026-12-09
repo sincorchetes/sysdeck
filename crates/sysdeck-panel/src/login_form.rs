@@ -41,7 +41,7 @@ impl Field {
         matches!(self, Self::Password | Self::KeyPassword)
     }
 
-    fn is_choice(self) -> bool {
+    pub(crate) fn is_choice(self) -> bool {
         matches!(self, Self::Method | Self::Inner)
     }
 

@@ -1,5 +1,6 @@
 //! Draws the menu of choices (signals or nicenesses) over the work area.
 
+use crossterm::event::KeyCode;
 use ratatui::{
     Frame,
     layout::Rect,
@@ -7,8 +8,7 @@ use ratatui::{
     text::Line,
     widgets::{Block, BorderType, Borders, Paragraph},
 };
-use sysdeck_panel::Backdrop;
-use sysdeck_panel::palette;
+use sysdeck_panel::{Backdrop, click, palette};
 
 use crate::menu::{Choice, Menu, Step};
 
@@ -17,11 +17,47 @@ const BORDER: u16 = 2;
 const MARGIN: u16 = 2;
 
 pub fn draw<T: Choice>(frame: &mut Frame, area: Rect, menu: &Menu<T>) {
-    show(frame, area, T::title(&menu.target), lines(menu));
+    let place = show(frame, area, T::title(&menu.target), lines(menu));
+    click_menu(frame, place, menu);
+}
+
+/// A click on a choice chooses it, which is moving to it and pressing `Enter`; the line of keys
+/// below the choices can be clicked too.
+fn click_menu<T: Choice>(frame: &mut Frame, place: Rect, menu: &Menu<T>) {
+    let inside = click::inside(place);
+    let choices = menu.items.len();
+    if let Step::Confirming(_) = menu.step {
+        // What is waiting for a yes: the question, then the keys that answer it.
+        sysdeck_panel::box_line(frame, place, choices + 2, &T::help_confirm());
+        return;
+    }
+    for at in 0..choices {
+        let Ok(line) = u16::try_from(at) else { break };
+        if line >= inside.height {
+            break;
+        }
+        let mut keys = click::moves(menu.selected, at);
+        keys.push(KeyCode::Enter);
+        click::add(
+            Rect {
+                y: inside.y + line,
+                height: 1,
+                ..inside
+            },
+            keys,
+        );
+    }
+    sysdeck_panel::box_line(frame, place, choices + 1, &T::help_choose());
 }
 
 /// A box with `title` and `lines` over the middle of `area`, as wide as its longest line.
-pub(crate) fn show(frame: &mut Frame, area: Rect, title: String, lines: Vec<Line<'static>>) {
+/// Returns where it was drawn.
+pub(crate) fn show(
+    frame: &mut Frame,
+    area: Rect,
+    title: String,
+    lines: Vec<Line<'static>>,
+) -> Rect {
     let wanted = lines.iter().map(|line| line.width()).max().unwrap_or(0);
     let width = u16::try_from(wanted).unwrap_or(u16::MAX) + BORDER + 1;
     let width = width.min(area.width.saturating_sub(MARGIN));
@@ -35,6 +71,7 @@ pub(crate) fn show(frame: &mut Frame, area: Rect, title: String, lines: Vec<Line
         .style(Style::new().bg(palette::surface()).fg(palette::text()));
     frame.render_widget(Backdrop, place);
     frame.render_widget(Paragraph::new(lines).block(block), place);
+    place
 }
 
 fn lines<T: Choice>(menu: &Menu<T>) -> Vec<Line<'static>> {

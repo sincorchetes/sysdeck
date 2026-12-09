@@ -14,7 +14,6 @@ ask:
   reconfigure: "¿Aplicar de nuevo los ficheros a %{name}? La conexión puede cortarse un momento."
   renew: "¿Pedir de nuevo la concesión DHCP de %{name}?"
   reload: "¿Que networkd vuelva a leer sus ficheros? Las interfaces cuyos ajustes cambiaron se reconfiguran."
-confirm: "y: sí · cualquier otra tecla: cancelar"
 done: Hecho.
 failed: "No se pudo hacer: %{reason}"
 keys:

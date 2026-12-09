@@ -8,14 +8,9 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, List, ListItem, ListState, Paragraph},
 };
 use rust_i18n::t;
-use sysdeck_panel::{Focus, PanelView, palette};
+use sysdeck_panel::{Focus, PanelView, click, draw_hints, hints, palette};
 
-use crate::{
-    app::App,
-    help_draw,
-    hints::{self, Hits},
-    hints_draw, icons, nix_draw, prompt_draw,
-};
+use crate::{app::App, help_draw, hits::Hits, icons, nix_draw, prompt_draw};
 
 /// Columns of the module list with the names, and with only the icons.
 const SIDEBAR_WIDTH: u16 = 21;
@@ -26,6 +21,7 @@ const MAX_HELP_ROWS: u16 = 3;
 
 /// The screen with `clock` on its last row, as a terminal multiplexer shows it.
 pub fn draw(frame: &mut Frame, app: &mut App, clock: &str) {
+    click::clear();
     frame.render_widget(
         Block::default().style(Style::new().bg(palette::base()).fg(palette::text())),
         frame.area(),
@@ -34,12 +30,14 @@ pub fn draw(frame: &mut Frame, app: &mut App, clock: &str) {
     let [screen, status] =
         Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
     if app.is_bare() {
+        *app.hits_mut() = Hits::default();
         draw_panel_alone(frame, screen, app);
     } else {
         draw_dashboard(frame, screen, app);
     }
     draw_clock(frame, status, clock);
     draw_overlays(frame, app);
+    app.hits_mut().regions = click::take();
 }
 
 fn draw_clock(frame: &mut Frame, area: Rect, clock: &str) {
@@ -73,9 +71,9 @@ fn draw_dashboard(frame: &mut Frame, area: Rect, app: &mut App) {
 
     let offset = draw_sidebar(frame, side, app, !work_focused);
     draw_work_area(frame, work, app, work_focused);
-    let hits = hints_draw::draw(frame, footer, &hints, &rows, more);
+    draw_hints(frame, footer, &hints, &rows, more);
     *app.hits_mut() = Hits {
-        hints: hits,
+        regions: vec![],
         sidebar: side,
         sidebar_offset: offset,
         work,
