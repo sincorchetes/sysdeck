@@ -3,7 +3,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use sysdeck_core::{dbus::UnitAction, security::Audit, unit_file::NewUnit, units::Enablement};
+use sysdeck_core::{dbus::UnitAction, unit_file::NewUnit, units::Enablement};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 
@@ -32,8 +32,6 @@ pub enum Command {
     Create { unit: NewUnit, start: bool },
     /// Work out why the boot of a manager took what it took; it changes nothing.
     Analyze { user: bool },
-    /// Score how exposed the services of a manager are; it changes nothing.
-    Audit { user: bool },
 }
 
 #[derive(Debug)]
@@ -43,8 +41,6 @@ pub enum Message {
     Done(Result<Option<String>, String>),
     /// Whose boot, and why it took what it took.
     Analysis(bool, Result<Analysis, String>),
-    /// Whose services, and how exposed each is.
-    Audit(bool, Result<Audit, String>),
 }
 
 /// The job, to be started once. It ends when the panel or the UI is gone.
@@ -83,7 +79,6 @@ pub async fn run(
 async fn read_only(systemd: &dyn Systemd, command: &Command) -> Option<Message> {
     match command {
         Command::Analyze { user } => Some(Message::Analysis(*user, systemd.analyze(*user).await)),
-        Command::Audit { user } => Some(Message::Audit(*user, systemd.audit(*user).await)),
         _ => None,
     }
 }
@@ -99,7 +94,7 @@ async fn obey(systemd: &dyn Systemd, command: &Command) -> Result<Option<String>
             .map(|()| None),
         Command::Create { unit, start } => systemd.create(unit.clone(), *start).await.map(Some),
         // Answered by the job before it gets here: they only read.
-        Command::Analyze { .. } | Command::Audit { .. } => Ok(None),
+        Command::Analyze { .. } => Ok(None),
     }
 }
 

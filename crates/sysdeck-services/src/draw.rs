@@ -17,7 +17,6 @@ use crate::{
     panel::{ServicesPanel, View},
 };
 
-mod audit;
 mod boot;
 mod timers;
 
@@ -39,7 +38,6 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
         View::Timers => timers::draw(panel, frame, body),
         View::Services => draw_services(panel, frame, body),
         View::Boot => boot::draw(panel, frame, body),
-        View::Audit => audit::draw(panel, frame, body),
     }
 }
 

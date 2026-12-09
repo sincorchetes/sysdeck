@@ -4072,6 +4072,7 @@ dependencies = [
  "sysdeck-packages",
  "sysdeck-panel",
  "sysdeck-power",
+ "sysdeck-security",
  "sysdeck-sensors",
  "sysdeck-services",
  "sysdeck-settings",
@@ -4544,6 +4545,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-security"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sysdeck-panel",
+ "sysdeck-serviceaudit",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-sensors"
 version = "0.1.0"
 dependencies = [
@@ -4557,6 +4568,20 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-serviceaudit"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]

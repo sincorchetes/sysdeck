@@ -1,26 +1,22 @@
-//! Drawing the security audit: the services by exposure, and what the one under the cursor
-//! leaves open.
+//! Drawing the audit: the services by exposure, and what the one under the cursor leaves open.
 
-use ratatui::style::Color;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Block, Borders, Paragraph},
 };
 use rust_i18n::t;
 use sysdeck_core::security::{Report, Verdict};
 use sysdeck_panel::palette;
 
-use super::{clean, framed, muted};
-use crate::panel::ServicesPanel;
+use crate::panel::ServiceAuditPanel;
 
 /// Rows the detail of the service under the cursor may take, borders included.
 const DETAIL_ROWS: u16 = 12;
 
-pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
-    let view = &mut panel.audit;
+pub fn draw(panel: &mut ServiceAuditPanel, frame: &mut Frame, area: Rect) {
     let [head, list, detail, keys] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(4),
@@ -29,7 +25,7 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(muted(&t!("audit_keys"))), keys);
-    let audit = match &view.result {
+    let audit = match &panel.result {
         None => return frame.render_widget(Paragraph::new(muted(&t!("audit_reading"))), list),
         Some(Err(reason)) => {
             let text = t!("audit_unreadable", error = clean(reason));
@@ -37,12 +33,12 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
         }
         Some(Ok(audit)) => audit,
     };
-    let title = t!(if view.user {
+    let title = t!(if panel.user {
         "audit_title_user"
     } else {
         "audit_title"
     });
-    let block = framed(Some(title.into_owned()));
+    let block = framed(title.into_owned());
     let inner = block.inner(list);
     frame.render_widget(block, list);
     let name = t!(format!("mac_{}", audit.mac.name()));
@@ -50,17 +46,41 @@ pub fn draw(panel: &mut ServicesPanel, frame: &mut Frame, area: Rect) {
     if audit.reports.is_empty() {
         return frame.render_widget(Paragraph::new(muted(&t!("audit_empty"))), inner);
     }
+    let cursor = panel.cursor;
     let lines = audit
         .reports
         .iter()
         .enumerate()
-        .map(|(at, report)| row(report, at == view.cursor))
+        .map(|(at, report)| row(report, at == cursor))
         .collect();
-    view.scroll.reveal(view.cursor, usize::from(inner.height));
-    view.scroll.show_list(frame, inner, lines, view.cursor);
-    if let Some(report) = view.selected() {
+    panel.scroll.reveal(cursor, usize::from(inner.height));
+    panel.scroll.show_list(frame, inner, lines, cursor);
+    if let Some(report) = panel.selected() {
         draw_detail(frame, detail, report);
     }
+}
+
+fn framed(title: String) -> Block<'static> {
+    Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::new().fg(palette::muted()))
+        .title(Span::styled(
+            format!(" {title} "),
+            Style::new()
+                .fg(palette::accent())
+                .add_modifier(Modifier::BOLD),
+        ))
+}
+
+fn muted(text: &str) -> Line<'static> {
+    Line::styled(format!(" {text}"), Style::new().fg(palette::muted()))
+}
+
+/// Text that came from outside, with nothing in it that could act on the terminal.
+fn clean(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
 }
 
 fn row(report: &Report, selected: bool) -> Line<'static> {
@@ -89,9 +109,7 @@ fn color(verdict: Verdict) -> Color {
 }
 
 fn draw_detail(frame: &mut Frame, area: Rect, report: &Report) {
-    let block = framed(Some(
-        t!("audit_detail", unit = clean(&report.unit)).into_owned(),
-    ));
+    let block = framed(t!("audit_detail", unit = clean(&report.unit)).into_owned());
     let inner = block.inner(area);
     frame.render_widget(block, area);
     let mut lines = vec![muted(&t!(
