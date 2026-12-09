@@ -16,6 +16,8 @@ pub fn panel() -> Box<dyn PanelView> {
         sysdeck_serviceaudit::panel(),
         #[cfg(feature = "auditlog")]
         sysdeck_auditlog::panel(),
+        #[cfg(feature = "accesscontrol")]
+        sysdeck_accesscontrol::panel(),
     ];
     Box::new(Tabbed::new(ID, || t!("title"), "\u{f21b}", tabs))
 }
