@@ -7,10 +7,9 @@
 
 use std::io;
 
-use crate::{
-    ipc::{ErrorKind, Greetd, MessageKind, Request, Response},
-    sessions::Session,
-};
+use sysdeck_entry::catalog::Session;
+
+use crate::ipc::{ErrorKind, Greetd, MessageKind, Request, Response};
 
 /// The longest user name and the longest answer taken, in characters.
 const MAX_USER: usize = 256;

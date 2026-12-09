@@ -10,7 +10,10 @@
 //! - **Never printed** (`Debug` shows no content), never cloned and never turned into a `String`:
 //!   what it holds is bytes, because PAM's answers are not always UTF-8.
 
-use std::fmt;
+use std::{
+    fmt,
+    io::{self, Read},
+};
 
 use crate::wipe::wipe;
 
@@ -40,6 +43,22 @@ impl Secret {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TooLong> {
         let mut secret = Self::new();
         secret.extend(bytes)?;
+        Ok(secret)
+    }
+
+    /// Reads exactly `len` bytes from `reader` straight into a new secret, with no buffer of
+    /// ours in between. `reader` must not buffer either (a `BufReader` would keep a copy). If the
+    /// read fails, what was read goes with the secret, which is wiped when dropped.
+    pub fn read_from(reader: &mut impl Read, len: usize) -> io::Result<Self> {
+        if len > MAX_SECRET {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "longer than a secret may be",
+            ));
+        }
+        let mut secret = Self::new();
+        reader.read_exact(&mut secret.block[..len])?;
+        secret.len = len;
         Ok(secret)
     }
 

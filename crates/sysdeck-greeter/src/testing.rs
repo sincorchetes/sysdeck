@@ -2,10 +2,9 @@
 
 use std::{collections::VecDeque, io};
 
-use crate::{
-    ipc::{ErrorKind, Greetd, MessageKind, Request, Response},
-    sessions::Session,
-};
+use sysdeck_entry::catalog::Session;
+
+use crate::ipc::{ErrorKind, Greetd, MessageKind, Request, Response};
 
 pub struct Script {
     replies: VecDeque<Response>,

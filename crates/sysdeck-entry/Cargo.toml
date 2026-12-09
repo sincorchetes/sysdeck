@@ -1,0 +1,10 @@
+[package]
+name = "sysdeck-entry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the login manager and its greeter say to each other, and the sessions they offer"
+
+# No `unsafe` here: what needs it is in `sysdeck-pam`.
+[dependencies]
+sysdeck-pam.workspace = true

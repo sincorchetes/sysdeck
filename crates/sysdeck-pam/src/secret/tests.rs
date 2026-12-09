@@ -77,6 +77,34 @@ fn the_block_has_its_full_size_from_the_start_so_it_never_has_to_move() {
 }
 
 #[test]
+fn reading_takes_exactly_the_bytes_asked_and_leaves_the_rest() {
+    let mut stream: &[u8] = b"hunter2 and more";
+    let secret = Secret::read_from(&mut stream, 7).unwrap();
+    assert_eq!(secret.as_bytes(), b"hunter2");
+    assert_eq!(stream, b" and more");
+}
+
+#[test]
+fn reading_more_than_a_secret_may_hold_is_refused_before_reading() {
+    let mut stream: &[u8] = &[1; MAX_SECRET + 1];
+    let error = Secret::read_from(&mut stream, MAX_SECRET + 1).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert_eq!(stream.len(), MAX_SECRET + 1, "nothing was read");
+}
+
+#[test]
+fn reading_the_limit_exactly_works_and_a_short_stream_is_an_error() {
+    let mut full: &[u8] = &[9; MAX_SECRET];
+    assert_eq!(
+        Secret::read_from(&mut full, MAX_SECRET).unwrap().len(),
+        MAX_SECRET
+    );
+    let mut short: &[u8] = b"abc";
+    let error = Secret::read_from(&mut short, 4).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
+}
+
+#[test]
 fn debug_does_not_show_what_it_holds() {
     let shown = format!("{:?}", Secret::from_bytes(b"hunter2").unwrap());
     assert_eq!(shown, "Secret(..)");

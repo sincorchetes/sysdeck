@@ -91,6 +91,15 @@ fn the_name_has_no_control_characters_and_is_short() {
 }
 
 #[test]
+fn an_id_that_cannot_name_a_session_leaves_the_entry_out() {
+    let text = entry("Name=A\nExec=x");
+    for bad in ["", "two words", "a/b", "a;b", "\u{e9}"] {
+        assert!(parse(bad, &text, "en", &always).is_none(), "{bad:?}");
+    }
+    assert!(parse("gnome-wayland", &text, "en", &always).is_some());
+}
+
+#[test]
 fn desktop_names_that_are_not_plain_are_dropped() {
     let session = parsed(
         "Name=A\nExec=x\nDesktopNames=niri;bad name;a:b;;ok.x-y_z",
@@ -135,58 +144,4 @@ fn a_command_that_is_not_understood_is_none() {
     assert_eq!(split_exec(&"a ".repeat(MAX_WORDS + 1)), None);
     assert_eq!(split_exec(&"a".repeat(MAX_WORD + 1)), None);
     assert_eq!(split_exec(r#""trailing \"#), None);
-}
-
-#[test]
-fn the_sessions_of_a_folder_are_found_by_name_and_the_first_folder_wins() {
-    let root =
-        std::env::temp_dir().join(format!("sysdeck-greeter-{}-sessions", std::process::id()));
-    let (first, second) = (root.join("first"), root.join("second"));
-    fs::create_dir_all(&first).unwrap();
-    fs::create_dir_all(&second).unwrap();
-    fs::write(first.join("zeta.desktop"), entry("Name=Zeta\nExec=zeta")).unwrap();
-    fs::write(first.join("alpha.desktop"), entry("Name=alpha\nExec=a1")).unwrap();
-    fs::write(first.join("notes.txt"), "not a session").unwrap();
-    fs::write(second.join("alpha.desktop"), entry("Name=Other\nExec=a2")).unwrap();
-    fs::write(second.join("beta.desktop"), entry("Name=Beta\nExec=b")).unwrap();
-    fs::write(second.join("broken.desktop"), "no group at all").unwrap();
-
-    let found = discover(&[first, second, root.join("missing")], "en");
-    fs::remove_dir_all(&root).unwrap();
-
-    let names: Vec<(&str, &str)> = found
-        .iter()
-        .map(|s| (s.name.as_str(), s.command[0].as_str()))
-        .collect();
-    assert_eq!(names, [("alpha", "a1"), ("Beta", "b"), ("Zeta", "zeta")]);
-}
-
-#[test]
-fn a_file_longer_than_the_limit_is_read_only_up_to_it() {
-    let root = std::env::temp_dir().join(format!("sysdeck-greeter-{}-long", std::process::id()));
-    fs::create_dir_all(&root).unwrap();
-    let padding = "# x\n".repeat(usize::try_from(MAX_FILE).unwrap());
-    fs::write(
-        root.join("late.desktop"),
-        entry(&format!("Name=A\n{padding}Exec=late")),
-    )
-    .unwrap();
-
-    let found = discover(std::slice::from_ref(&root), "en");
-    fs::remove_dir_all(&root).unwrap();
-
-    assert!(found.is_empty(), "the command came after the limit");
-}
-
-#[test]
-fn the_default_folders_follow_the_data_folders_and_include_the_one_of_nixos() {
-    let dirs = default_dirs();
-
-    assert!(dirs.contains(&PathBuf::from(
-        "/run/current-system/sw/share/wayland-sessions"
-    )));
-    assert!(
-        dirs.iter()
-            .all(|d| d.ends_with("wayland-sessions") && d.is_absolute())
-    );
 }
