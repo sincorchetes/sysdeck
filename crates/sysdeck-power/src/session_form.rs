@@ -3,10 +3,13 @@
 //! It only writes the user's own configuration; `sysdeck-sessiond` is what acts on it. The
 //! file is read when the form is asked for, so what was written by hand is not undone.
 
+use std::path::PathBuf;
+
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_core::{
     config::Store,
+    power_profile::{Machine, sysfs},
     session_power::{Action, Choices, MAX_MINUTES, SessionPower, Supply},
 };
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
@@ -20,6 +23,8 @@ pub struct Session {
     pub chosen: SessionPower,
     /// The actions logind says this machine can do without asking anyone.
     pub possible: Vec<Action>,
+    /// Told from `/sys`, so it does not depend on any service answering.
+    pub laptop: bool,
 }
 
 /// One row of the form.
@@ -199,15 +204,19 @@ fn of(power: &mut SessionPower, supply: Supply) -> &mut Choices {
 }
 
 /// Reads what is chosen and what the machine can do.
-pub async fn load(system: &Connection) -> Session {
-    let chosen = tokio::task::spawn_blocking(|| {
-        Store::of_user().map_or_else(SessionPower::default, |s| s.load().config.session_power)
+pub async fn load(system: &Connection, sys: PathBuf) -> Session {
+    let (chosen, laptop) = tokio::task::spawn_blocking(move || {
+        let laptop = sysfs::supply(&sys).machine == Machine::Laptop;
+        let chosen =
+            Store::of_user().map_or_else(SessionPower::default, |s| s.load().config.session_power);
+        (chosen, laptop)
     })
     .await
     .unwrap_or_default();
     Session {
         chosen,
         possible: possible(system).await,
+        laptop,
     }
 }
 
@@ -247,10 +256,7 @@ pub fn save(chosen: SessionPower) -> Result<(), String> {
 impl PowerPanel {
     /// The job read what the form needs: it opens.
     pub(crate) fn open_session_form(&mut self, session: Session) {
-        let laptop = self
-            .snapshot()
-            .and_then(|s| s.supply.as_ref())
-            .is_some_and(|s| s.laptop);
+        let laptop = session.laptop;
         self.session = Some(SessionForm::new(session, laptop));
     }
 
