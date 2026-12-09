@@ -4,6 +4,7 @@
 
 pub mod ipc;
 pub mod login;
+pub mod run;
 pub mod screen;
 pub mod sessions;
 pub mod view;
