@@ -1,0 +1,13 @@
+_version: 1
+title: sysdeck
+user: "User:"
+session: "Session:"
+bad_user: "That is not a valid user name."
+rejected: "Wrong user or password."
+failed: "Login refused: %{reason}"
+lost: "Lost the connection with the login service."
+no_sessions: "No desktop sessions are installed."
+starting: "Starting the session…"
+help_user: "Enter: continue"
+help_asking: "Enter: continue · Esc: start over"
+help_ready: "↑/↓: choose the session · Enter: start · Esc: start over"
