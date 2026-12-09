@@ -1,0 +1,75 @@
+# Window manager (compositor) of our own
+
+Decision record for a tiling window manager in the concept of i3, written by sysdeck. **Nothing of it is built, and it is not started**: this fixes what must be true if it is ever done, and what has to happen before. Read it before writing any line of it; the rules in `AGENTS.md` still apply.
+
+Decided 2026-12-09, asked for by the user, who set the order of what matters: **security, stability, performance and compatibility**. When two of them pull apart, the first one wins: a feature that cannot be made safe is not built, and a faster path that can crash the session is not taken.
+
+## What it is
+
+A Wayland compositor and window manager in one program (`sysdeck-wm`), the way i3 is for X11 and sway for Wayland:
+
+- **The i3 model:** a tree of containers per workspace; a container is a window or a split, horizontal or vertical; the layouts `splith`, `splitv`, `stacking` and `tabbed`; floating windows; workspaces per monitor; marks, a scratchpad and binding modes; rules that match a window by its application id or title. Everything is done from the keyboard first, and with the mouse for what it is natural for (focus, moving a floating window, resizing a split).
+- **It is the third session of the desktop, not a replacement of the others.** The sysdeck desktop session keeps niri, and sway is the second one before this exists (see Gates); `sysdeck-wm` would be offered by the login screen beside them, and **never the only one**, so a bug in it never leaves a machine with no way in.
+- **Not goals:** effects and animations beyond what helps to see what moved, plugins or scripting of any kind (they are attack surface), and being a whole desktop: the bar, the launcher, notifications and the screen locker are other programs (sysdeck's own, or the ones the session already uses).
+
+## 1. Security
+
+The compositor sees everything typed, including the password of the screen locker, and everything on screen. It is the most privileged program of the session without being root.
+
+- **Written in Rust, no `unsafe` of ours.** The library it stands on (`smithay`, which is also what niri is built on) has its own `unsafe`, behind its API; that is the dependency's, as the PTY is for the terminal. Before it is added its license and what it does are checked (it is believed to be MIT, which is compatible with GPL-3.0-or-later; this is to be verified, not assumed), and so is every crate it brings.
+- **No panics from what comes from outside.** A client, the configuration file and the IPC socket are untrusted. In the crate `unwrap`, `expect`, `panic!`, indexing that may fail and unchecked arithmetic are denied by lint; an error in a client's request disconnects **that client** and never ends the session. Sizes, counts and lengths are bounded **before** anything is allocated: windows and surfaces per client, buffers and their sizes, the size of a clipboard offer, the length of a title, the size of the configuration and of an IPC message.
+- **Privileged protocols are not given to every client.** Seeing the screen (`screencopy`, `export-dmabuf`), pressing keys for another program (`virtual-keyboard`, `input-method`), seeing or controlling other windows (`foreign-toplevel-management`), changing the outputs (`output-management`, `gamma-control`) and `layer-shell`, `session-lock` and `idle-inhibit` are only for the clients the session itself started (matched by the process id from the socket, not by what the client says it is), or the ones a portal hands a restricted socket (`wp-security-context`, so a sandboxed application has the protocols of a sandboxed application). A client that asks for one it was not given gets a protocol error, not a silent success. Screen sharing goes through `xdg-desktop-portal` with a question to the user, never as a side door.
+- **The screen locker cannot be bypassed.** With `ext-session-lock` the compositor shows nothing but its own blank surface from the moment the lock is requested until the locker says unlock; **if the locker dies, the screen stays locked** (the compositor does not unlock itself), input goes only to the locker, and no screenshot, screen sharing or window switching is possible meanwhile.
+- **Input is not shared between clients.** A client gets keys and pointer events only while it has the focus; there are no global grabs for ordinary clients. The shortcuts of the window manager are decided by the compositor before any client sees the key.
+- **The clipboard and drag and drop are brokered:** one client's offer is copied to another only when that one has the focus and asks; sizes are bounded; the primary selection can be turned off.
+- **X11 applications through `xwayland-satellite`** (as the desktop session already does), not an X server embedded in the compositor: a bug in an X client or in the X server stays out of the compositor. It is said plainly that X11 applications can still read each other's windows and keys, as they always could.
+- **Least privilege on the machine:** it runs as the user, in a logind session, and gets the screen and the input devices through `libseat` (logind), so it needs **no setuid and no root**. The configuration is read from the user's own folder only; a change to it is validated whole and the old configuration is kept if the new one is not understood.
+- **Everything that matters is audited:** the compositor's own log has what was granted to whom (a privileged protocol, a lock, an unlock) and never keys, titles of windows or the contents of anything.
+
+## 2. Stability
+
+A compositor that stops takes the whole session with it, and the user's unsaved work. So it does less, and what it does is boring.
+
+- **A short list of features, finished, before a long one.** Each protocol added has tests and is tried with real programs before the next.
+- **The event loop never blocks:** every read, write and call to another process is non-blocking or on its own thread; a client that does not answer (a hung one) is marked unresponsive and left alone, never waited for.
+- **The graphics are allowed to fail without ending the session:** a lost GPU or a failed atomic commit is retried and, if it keeps failing, the compositor falls back to the software renderer (pixman) and says so; a monitor unplugged or plugged in is a normal event; a client buffer that is wrong is that client's error.
+- **The configuration can be wrong:** an error is told on screen and in the log, and the last good configuration stays.
+- **Tests in layers:** unit tests of the tree of containers (the part with most logic, which has no graphics at all), tests with a headless backend and fake clients for the protocols, fuzzing of the parsers (configuration, IPC) and of the requests of a client, and mutation tests of the tree, as the rest of the project. Real clients (a terminal, a browser, a toolkit of each kind) are tried on a virtual machine before each step is called done.
+- **Crash is told, not hidden:** a systemd unit for the session that logs why it ended, so a crash is a report and not a mystery. The session returns to the login screen.
+
+## 3. Performance
+
+The budget is stated first so that it is measured and not felt.
+
+- **Nothing is drawn that did not change:** frames are drawn from damage only, synchronized to the screen's refresh, with direct scanout of a full-screen window when the hardware allows it. **An idle desktop uses no CPU** (no timers that wake it without a reason).
+- **Targets to measure on the headless backend and a real GPU, written into a test or a script before they are claimed:** time to draw a frame, delay from a key press to the window changing, memory of the compositor with N windows, and CPU at idle. A change that makes one of them worse needs its reason in the PR.
+- **No allocation in the path of a frame** that can be avoided; the tree of containers is small and is walked, not rebuilt.
+- **Variable refresh and fractional scaling are options**, off until they are proven on the hardware; the default is the plain path that always works.
+
+## 4. Compatibility
+
+Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
+
+- **First (an ordinary program does not start without them):** `wl_compositor`, `wl_shm`, `xdg-shell`, `xdg-decoration` (the compositor draws the borders), `wl_seat`, `wl_data_device`, `wl_output`, `viewporter`, `fractional-scale`, `presentation-time`, `linux-dmabuf`, `single-pixel-buffer`, `cursor-shape`.
+- **Second (the desktop needs them):** `layer-shell` (bar, launcher, notifications), `ext-session-lock`, `ext-idle-notify` (what `sysdeck-sessiond` already uses), `idle-inhibit`, `xdg-activation`, `foreign-toplevel` (a task list), `xdg-output`, and `xdg-desktop-portal` support for file choosers and screen sharing.
+- **Third (when asked for):** `text-input` and `input-method` for writing in other languages, `tablet`, `pointer-constraints` and `relative-pointer` for games, `output-management` for the Display panel (as it speaks the niri socket today, behind its `Compositor` trait).
+- **X11 applications** through `xwayland-satellite`; **HiDPI and several monitors** with the scale of each, reusing what the login screen and the Display panel already know.
+- **Configuration and IPC:** a file in a format of our own, bounded and with errors that say the line (not a copy of the i3 one: an i3 configuration is a program with `exec` and variables, which is the opposite of what is wanted here). An IPC socket for sysdeck itself, with bounded messages, behind the same `Compositor` trait. **Compatibility with the i3 IPC protocol is not a goal.** Compatibility of the concept and the keys is.
+
+## Gates: what has to be true before it starts
+
+1. The login screen is built and in use (`docs/design/login.md`).
+2. sway has been the second session for long enough to know what is really missed from i3 and what is not.
+3. A review of the list of protocols above, each with who may use it and why, is agreed.
+4. Every dependency it would bring has its license checked.
+
+## Steps, each its own change, each tried before the next
+
+0. **The tree** (`sysdeck-wm-tree`): containers, splits, layouts, workspaces, focus and moves, with no graphics, fully unit tested.
+1. **Nested:** the compositor as a window inside another one (winit backend), with `xdg-shell` clients tiled by the tree.
+2. **On the screen:** the DRM backend with `libseat`, tried on a virtual machine (virt-manager) before any real one, with the software renderer as fallback.
+3. **The session:** `layer-shell`, `ext-session-lock`, idle, activation, the privileged protocols with their rules, portals.
+4. **The desktop:** XWayland through the satellite, several monitors, scaling, the IPC for sysdeck, the NixOS and RPM packaging.
+5. **Daily use** on one real machine, with niri or sway still installed beside it.
+
+Mistakes found at one step are fixed at that step, never carried to the next.
