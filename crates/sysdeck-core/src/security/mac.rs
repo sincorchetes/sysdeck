@@ -20,6 +20,9 @@ use crate::units::clean;
 mod status;
 pub use status::{Status, status};
 
+/// Where SELinux says (and is told) whether it enforces, under the root of the system.
+pub const SELINUX_ENFORCE: &str = "sys/fs/selinux/enforce";
+
 const MAX_BYTES: u64 = 256;
 
 /// The access control the kernel runs.
@@ -49,7 +52,7 @@ pub fn detect(root: &Path) -> Mac {
     let lsm = read(&root.join("sys/kernel/security/lsm")).unwrap_or_default();
     let has = |name: &str| lsm.split(',').any(|l| l.trim() == name);
     if has("selinux") {
-        let enforce = read(&root.join("sys/fs/selinux/enforce")).unwrap_or_default();
+        let enforce = read(&root.join(SELINUX_ENFORCE)).unwrap_or_default();
         return Mac::SeLinux {
             enforcing: enforce.trim() == "1",
         };

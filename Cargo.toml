@@ -35,6 +35,7 @@ sysdeck-networkd = { path = "crates/sysdeck-networkd" }
 sysdeck-boot = { path = "crates/sysdeck-boot" }
 sysdeck-sysctl = { path = "crates/sysdeck-sysctl" }
 sysdeck-sysctld = { path = "crates/sysdeck-sysctld" }
+sysdeck-selinuxd = { path = "crates/sysdeck-selinuxd" }
 sysdeck-updates = { path = "crates/sysdeck-updates" }
 sysdeck-packages = { path = "crates/sysdeck-packages" }
 
