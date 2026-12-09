@@ -143,7 +143,7 @@ async fn settle(changes: &mut Changes) {
 async fn act(power: Power, command: Command, out: Outbox, follow_up: Option<mpsc::Sender<()>>) {
     let result = power.run(&command).await;
     if command == Command::ReadSession {
-        let session = session_form::load(power.connection()).await;
+        let session = session_form::load(power.connection(), power.sys()).await;
         out.send(Message::Session(session)).await;
     }
     let ok = result.is_ok();

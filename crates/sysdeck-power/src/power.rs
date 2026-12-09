@@ -312,6 +312,11 @@ impl Power {
         Ok(select(one(PROFILES).await?, one(UPOWER).await?))
     }
 
+    /// Where `/sys` is read from.
+    pub(crate) fn sys(&self) -> PathBuf {
+        self.sys.clone()
+    }
+
     pub(crate) fn connection(&self) -> &Connection {
         &self.connection
     }
