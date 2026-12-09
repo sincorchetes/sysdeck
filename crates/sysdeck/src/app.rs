@@ -8,8 +8,8 @@ use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 use sysdeck_core::config::Store;
 
 use crate::{
-    help, help::HelpModal, hits::Hits, nix_modal::NixModal, prompt::Prompt, registry,
-    startup::Startup,
+    calendar::Calendar, clock, help, help::HelpModal, hits::Hits, nix_modal::NixModal,
+    prompt::Prompt, registry, startup::Startup,
 };
 
 pub struct App {
@@ -24,6 +24,8 @@ pub struct App {
     help: HelpModal,
     /// The NixOS configuration of the selected panel, opened with `#`.
     nix: NixModal,
+    /// The calendar over the corner, opened from the clock.
+    calendar: Calendar,
     /// Whether the module list shows only the icons, to leave more room for the work area.
     folded: bool,
     bare: bare::Bare,
@@ -52,6 +54,7 @@ impl App {
             prompt: Prompt::default(),
             help: HelpModal::default(),
             nix: NixModal::default(),
+            calendar: Calendar::default(),
             panels,
             selected: 0,
             focus: Focus::Sidebar,
@@ -163,6 +166,11 @@ impl App {
         self.prompt.apply(ask);
     }
 
+    /// The calendar, for the screen to draw.
+    pub(crate) fn calendar(&self) -> &Calendar {
+        &self.calendar
+    }
+
     /// The help modal, for the screen to draw.
     pub fn help_modal_mut(&mut self) -> &mut HelpModal {
         &mut self.help
@@ -197,6 +205,10 @@ impl App {
             self.help.handle_key(code);
             return vec![];
         }
+        if self.calendar.is_open() {
+            self.calendar.handle_key(code);
+            return vec![];
+        }
         if self.focus == Focus::Work
             && let Some(panel) = self.selected_panel_mut().filter(|p| p.captures_text())
         {
@@ -224,6 +236,7 @@ impl App {
                 self.toggle_fold();
                 return self.remember_fold();
             }
+            (Focus::Sidebar, KeyCode::Char('c')) => self.calendar.open(clock::today()),
             (Focus::Sidebar, KeyCode::Enter | KeyCode::Right | KeyCode::Char('l')) => {
                 if !self.panels.is_empty() {
                     self.focus = Focus::Work;
@@ -261,6 +274,7 @@ impl App {
             && !self.prompt.is_active()
             && !self.help.is_open()
             && !self.nix.is_open()
+            && !self.calendar.is_open()
             && self.selected_panel_mut().is_some_and(|p| p.captures_text());
         if !captured {
             let chord = self.terminal_chord(key);
@@ -299,6 +313,8 @@ impl App {
 mod bare;
 #[cfg(test)]
 mod bare_tests;
+#[cfg(test)]
+mod calendar_tests;
 #[cfg(test)]
 mod click_tests;
 mod handoff;
