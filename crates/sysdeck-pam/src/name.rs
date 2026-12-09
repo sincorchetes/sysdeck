@@ -10,6 +10,10 @@ use std::{error::Error, ffi::CString, fmt};
 pub const MAX_USER: usize = 256;
 /// The longest service name, in bytes.
 pub const MAX_SERVICE: usize = 64;
+/// The longest name and value of an environment variable, and the longest terminal name.
+pub const MAX_ENV_NAME: usize = 64;
+pub const MAX_ENV_VALUE: usize = 1024;
+pub const MAX_TTY: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InvalidName {
@@ -77,6 +81,71 @@ impl UserName {
     /// For the call to PAM. It cannot fail: a name with a NUL was refused.
     pub fn to_c_string(&self) -> CString {
         c_string(&self.0)
+    }
+}
+
+/// The name of an environment variable the manager gives PAM: 1 to [`MAX_ENV_NAME`] ASCII letters,
+/// digits or `_`, not starting with a digit. What the manager may set is its own policy; this only
+/// keeps `NAME=value` from being something else (an `=` in the name would move the value).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvName(String);
+
+impl EnvName {
+    pub fn new(name: &str) -> Result<Self, InvalidName> {
+        check_length(name, MAX_ENV_NAME)?;
+        let starts_well = name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        if !starts_well || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(InvalidName::NotAllowed);
+        }
+        Ok(Self(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The value of an environment variable the manager gives PAM: at most [`MAX_ENV_VALUE`] bytes with
+/// no control character. It may be empty (`NAME=`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvValue(String);
+
+impl EnvValue {
+    pub fn new(value: &str) -> Result<Self, InvalidName> {
+        if value.len() > MAX_ENV_VALUE {
+            return Err(InvalidName::TooLong);
+        }
+        if value.chars().any(char::is_control) {
+            return Err(InvalidName::NotAllowed);
+        }
+        Ok(Self(value.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The terminal of the login (`tty3`, `/dev/tty3`): 1 to [`MAX_TTY`] ASCII letters, digits, `/`,
+/// `.`, `_` or `-`. `pam_systemd` and the audit read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TtyName(String);
+
+impl TtyName {
+    pub fn new(name: &str) -> Result<Self, InvalidName> {
+        check_length(name, MAX_TTY)?;
+        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
+        if !name.chars().all(plain) {
+            return Err(InvalidName::NotAllowed);
+        }
+        Ok(Self(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 

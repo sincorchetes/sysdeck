@@ -34,7 +34,8 @@
 use std::marker::PhantomData;
 
 use crate::{
-    AccountFailure, Conversation, Failure, Service, Step, UserName, raw::Raw, session::OpenSession,
+    AccountFailure, Conversation, EnvName, EnvValue, Failure, Service, Step, TtyName, UserName,
+    raw::Raw, session::OpenSession,
 };
 
 /// Started: nothing has been asked of PAM yet.
@@ -106,6 +107,20 @@ impl<State: sealed::UserKnown> Login<State> {
 }
 
 impl Login<Authorized> {
+    /// Gives PAM a variable of the environment of the session, which modules read: `pam_systemd`
+    /// takes the seat, the VT, the type and the class of the session from here. What may be set
+    /// is the manager's decision, and nothing that the greeter sends goes through here.
+    pub fn set_env(&mut self, name: &EnvName, value: &EnvValue) -> Result<(), Failure> {
+        let code = self.raw.set_env(name, value);
+        Failure::check(Step::Session, code)
+    }
+
+    /// Tells PAM the terminal of the login (`PAM_TTY`), which `pam_systemd` and the audit read.
+    pub fn set_tty(&mut self, tty: &TtyName) -> Result<(), Failure> {
+        let code = self.raw.set_tty(tty);
+        Failure::check(Step::Session, code)
+    }
+
     /// Establishes the credentials, opens the session, and establishes them again once it is open
     /// (the order of `login` and OpenSSH, because modules differ on when they expect it). If a step
     /// fails what was done before is undone as the login is dropped.
@@ -125,6 +140,10 @@ impl Login<Authorized> {
     }
 }
 
+#[cfg(test)]
+mod env_tests;
+#[cfg(test)]
+mod module_support;
 #[cfg(test)]
 mod module_tests;
 #[cfg(test)]

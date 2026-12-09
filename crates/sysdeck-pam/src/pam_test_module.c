@@ -13,6 +13,10 @@
  *   user=NAME         refuse any other user, before asking anything
  *   account=KIND      `expired` or `new_authtok`: what the check of the account answers
  *   fail_setcred=N    make `pam_setcred` fail when its flags include the bit N
+ *   putenv=N=V        at `open_session`, add N=V to the environment of PAM (as a module would)
+ *
+ * At `open_session` it also writes down the terminal (`tty X`) and every variable of the
+ * environment of PAM (`env N=V`), as a module such as pam_systemd would read them.
  *
  * It is not a model of how to write a module. It is insecure on purpose.
  */
@@ -156,6 +160,22 @@ PAM_EXTERN int pam_sm_open_session(pam_handle_t *pamh, int flags, int argc, cons
     const char *log = arg(argc, argv, "log");
     watch(pamh, log);
     note(log, "open_session");
+
+    const char *added = arg(argc, argv, "putenv");
+    if (added != NULL) {
+        pam_putenv(pamh, added);
+    }
+    const void *tty = NULL;
+    if (pam_get_item(pamh, PAM_TTY, &tty) == PAM_SUCCESS && tty != NULL) {
+        note(log, "tty %s", (const char *)tty);
+    }
+    /* What a module such as pam_systemd would read from the environment of PAM. */
+    char **list = pam_getenvlist(pamh);
+    for (int i = 0; list != NULL && list[i] != NULL; i++) {
+        note(log, "env %s", list[i]);
+        free(list[i]);
+    }
+    free(list);
     return PAM_SUCCESS;
 }
 
