@@ -18,6 +18,7 @@
     cargo-llvm-cov # coverage
     cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
     cargo-deny # licenses, advisories and sources of every dependency
+    linux-pam # libpam and its headers: sysdeck-pam links against it and checks its layouts
   ];
 
   # The tests of the Updates and Packages panels also run against the real PackageKit daemon with
