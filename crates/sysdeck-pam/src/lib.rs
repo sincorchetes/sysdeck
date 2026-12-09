@@ -20,6 +20,8 @@ mod session;
 mod wipe;
 
 #[cfg(test)]
+mod layout_tests;
+#[cfg(test)]
 mod testing;
 
 pub use conversation::{Conversation, Reply, Style};
