@@ -8,6 +8,12 @@
 #![deny(unsafe_code)]
 
 mod conversation;
+// Not used by anything yet: the next change calls it from `pam_start`.
+#[allow(
+    dead_code,
+    reason = "used by the next change, which starts a PAM transaction"
+)]
+mod converse;
 mod failure;
 mod name;
 mod secret;
