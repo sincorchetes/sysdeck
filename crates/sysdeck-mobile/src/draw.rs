@@ -53,9 +53,14 @@ fn show(panel: &mut MobilePanel, frame: &mut Frame, area: Rect) {
         Constraint::Length(1),
     ])
     .areas(area);
-    let (lines, cursor_line) = lines(panel);
+    let (lines, cursor_line, row_lines) = lines(panel);
     panel.scroll.reveal(cursor_line, usize::from(list.height));
     panel.scroll.show(frame, list, lines);
+    let cursor_row = row_lines
+        .iter()
+        .position(|l| *l == cursor_line)
+        .unwrap_or(0);
+    sysdeck_panel::click::lines_of_rows(list, panel.scroll.offset(), &row_lines, cursor_row);
     frame.render_widget(Paragraph::new(details(panel)), detail);
     let deleting = panel
         .deleting
@@ -78,17 +83,20 @@ fn heading(text: String) -> Line<'static> {
 
 /// The lines of the list, and which of them the cursor is on: the titles of the modems, the
 /// modems, a blank line, the titles of the profiles and the profiles.
-fn lines(panel: &MobilePanel) -> (Vec<Line<'static>>, usize) {
+/// The lines of the list, the line of the cursor, and the line each row is on.
+fn lines(panel: &MobilePanel) -> (Vec<Line<'static>>, usize, Vec<usize>) {
     let Some(snapshot) = panel.snapshot() else {
-        return (vec![], 0);
+        return (vec![], 0, vec![]);
     };
     let cursor = panel.current();
     let mut lines = vec![heading(modem_titles())];
+    let mut row_lines = vec![];
     let mut at = 0;
     for (index, modem) in snapshot.modems.iter().enumerate() {
         if cursor == Some(Row::Modem(index)) {
             at = lines.len();
         }
+        row_lines.push(lines.len());
         lines.push(modem_row(modem, cursor == Some(Row::Modem(index))));
     }
     if snapshot.modems.is_empty() {
@@ -100,9 +108,10 @@ fn lines(panel: &MobilePanel) -> (Vec<Line<'static>>, usize) {
         if cursor == Some(Row::Profile(index)) {
             at = lines.len();
         }
+        row_lines.push(lines.len());
         lines.push(profile_row(profile, cursor == Some(Row::Profile(index))));
     }
-    (lines, at)
+    (lines, at, row_lines)
 }
 
 fn modem_titles() -> String {

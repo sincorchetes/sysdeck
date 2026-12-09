@@ -56,6 +56,12 @@ impl UfwView {
         };
         let height = usize::from(area.height);
         let offset = self.cursor.saturating_sub(height.saturating_sub(1));
+        // Only the rules are rows; the message of an empty or failed list is not.
+        let rules = match &self.rules {
+            Load::Ready(rules) => rules.len(),
+            _ => 0,
+        };
+        sysdeck_panel::click::list(area, offset, rules, self.cursor);
         let visible: Vec<_> = lines.into_iter().skip(offset).take(height).collect();
         frame.render_widget(Paragraph::new(visible), area);
     }
