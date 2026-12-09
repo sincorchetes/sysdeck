@@ -4,6 +4,8 @@
 //! The text is untrusted: a process can influence names and paths in it, so every value is cleaned
 //! and cut, and a line that does not look right is left out, never an error.
 
+use sysdeck_core::security::fields::{clean, fields};
+
 /// Most characters of a value, and of a whole line.
 const MOST_VALUE: usize = 200;
 const MOST_LINE: usize = 400;
@@ -99,43 +101,6 @@ fn permissions(line: &str) -> Option<String> {
     let inside = line.split_once('{')?.1.split_once('}')?.0;
     let list: Vec<&str> = inside.split_whitespace().collect();
     (!list.is_empty()).then(|| list.join(","))
-}
-
-/// The `key=value` and `key="quoted value"` pairs of a line, in order.
-fn fields(line: &str) -> Vec<(&str, &str)> {
-    let mut found = Vec::new();
-    let mut rest = line;
-    while let Some(start) = rest.find(|c: char| !c.is_whitespace()) {
-        rest = &rest[start..];
-        let token_end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        let Some(equals) = rest[..token_end].find('=') else {
-            rest = &rest[token_end..];
-            continue;
-        };
-        let key = &rest[..equals];
-        let after = &rest[equals + 1..];
-        let (value, used) = match after.strip_prefix('"') {
-            Some(quoted) => match quoted.find('"') {
-                Some(end) => (&quoted[..end], equals + 1 + 1 + end + 1),
-                None => (quoted, rest.len()),
-            },
-            None => {
-                let end = after.find(char::is_whitespace).unwrap_or(after.len());
-                (&after[..end], equals + 1 + end)
-            }
-        };
-        found.push((key, value));
-        rest = &rest[used..];
-    }
-    found
-}
-
-/// Text safe to draw: control characters (escape sequences among them) replaced, and cut.
-pub fn clean(text: &str, most: usize) -> String {
-    text.chars()
-        .map(|c| if c.is_control() { '?' } else { c })
-        .take(most)
-        .collect()
 }
 
 #[cfg(test)]

@@ -16,6 +16,8 @@ pub fn panel() -> Box<dyn PanelView> {
         sysdeck_serviceaudit::panel(),
         #[cfg(feature = "auditlog")]
         sysdeck_auditlog::panel(),
+        #[cfg(feature = "auditevents")]
+        sysdeck_auditevents::panel(),
         #[cfg(feature = "accesscontrol")]
         sysdeck_accesscontrol::panel(),
     ];
