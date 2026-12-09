@@ -55,6 +55,8 @@ pub struct AppsPanel {
     pub(crate) modal: Option<Modal>,
     pub(crate) notice: Option<(String, bool)>,
     pub(crate) pending_command: Option<String>,
+    /// An application was started and nobody asked yet, which closes a launcher.
+    launched: bool,
     pub(crate) declarative: bool,
     requests: mpsc::Sender<Request>,
     waiting: Option<mpsc::Receiver<Request>>,
@@ -86,6 +88,7 @@ impl AppsPanel {
             modal: None,
             notice: None,
             pending_command: None,
+            launched: false,
             declarative: false,
             requests,
             waiting: Some(waiting),
@@ -124,6 +127,10 @@ impl PanelView for AppsPanel {
 
     fn nixos_note(&self) -> Option<Cow<'static, str>> {
         self.declarative.then(|| t!("nixos_note"))
+    }
+
+    fn take_launched(&mut self) -> bool {
+        std::mem::take(&mut self.launched)
     }
 
     fn take_command(&mut self) -> Option<String> {
@@ -188,7 +195,10 @@ impl PanelView for AppsPanel {
             }
             Message::Done(Ok(outcome)) => {
                 let text = match outcome {
-                    Outcome::Launched(unit) => t!("launched", unit = unit).into_owned(),
+                    Outcome::Launched(unit) => {
+                        self.launched = true;
+                        t!("launched", unit = unit).into_owned()
+                    }
                     Outcome::Pinned { name, on: true } => t!("pinned_on", name = name).into_owned(),
                     Outcome::Pinned { name, on: false } => {
                         t!("pinned_off", name = name).into_owned()

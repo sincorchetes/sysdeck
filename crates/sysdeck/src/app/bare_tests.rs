@@ -128,3 +128,62 @@ fn pasted_text_goes_only_to_a_panel_in_use_that_takes_it() {
     app.paste("kept");
     assert_eq!(log.borrow().pasted, ["kept"]);
 }
+
+fn launcher() -> (App, SharedLog) {
+    let (apps, log) = fake("apps");
+    let (terminal, _) = fake("terminal");
+    let mut app = App::with_panels(vec![apps, terminal]);
+    app.start_as_launcher();
+    (app, log)
+}
+
+fn launched(app: &mut App, log: &SharedLog) {
+    log.borrow_mut().launched = true;
+    app.apply(Update {
+        panel: "apps",
+        message: Box::new(()),
+    });
+}
+
+#[test]
+fn the_launcher_starts_on_the_apps_alone_with_the_filter_open() {
+    let (app, log) = launcher();
+
+    assert_eq!((app.selected(), app.focus()), (0, Focus::Work));
+    assert!(app.is_bare());
+    assert!(
+        log.borrow()
+            .keys
+            .iter()
+            .any(|(k, _)| *k == KeyCode::Char('/'))
+    );
+}
+
+#[test]
+fn the_launcher_closes_when_an_application_is_started() {
+    let (mut app, log) = launcher();
+
+    launched(&mut app, &log);
+
+    assert!(app.should_quit);
+}
+
+#[test]
+fn the_launcher_closes_with_esc_and_not_to_a_module_list() {
+    let (mut app, _) = launcher();
+
+    app.handle_key(KeyCode::Esc);
+
+    assert!(app.should_quit);
+}
+
+#[test]
+fn an_application_started_from_the_ordinary_dashboard_does_not_close_it() {
+    let (apps, log) = fake("apps");
+    let mut app = App::with_panels(vec![apps]);
+    app.handle_key(KeyCode::Enter);
+
+    launched(&mut app, &log);
+
+    assert!(!app.should_quit);
+}

@@ -135,3 +135,16 @@ fn creates_custom_favorite_via_option_form_and_filters_catalog() {
     p.declarative = true;
     assert!(p.nixos_note().unwrap().contains("config.toml"));
 }
+
+#[test]
+fn it_says_once_that_an_application_was_started() {
+    let mut p = panel();
+    assert!(!p.take_launched());
+
+    p.apply(Box::new(Message::Done(Ok(Outcome::Launched(
+        "app.service".to_owned(),
+    )))));
+
+    assert!(p.take_launched());
+    assert!(!p.take_launched());
+}

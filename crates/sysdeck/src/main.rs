@@ -28,18 +28,19 @@ async fn main() -> io::Result<()> {
     {
         return brightness(word).await;
     }
-    let as_terminal = match arguments.as_slice() {
-        [] => false,
-        [only] if only == "--terminal" => true,
+    let start = match arguments.as_slice() {
+        [] => Start::Dashboard,
+        [only] if only == "--terminal" => Start::Terminal,
+        [only] if only == "--apps" => Start::Apps,
         _ => {
             return Err(io::Error::other(
-                "usage: sysdeck [--terminal | --brightness LIGHT-DIRECTION]",
+                "usage: sysdeck [--terminal | --apps | --brightness LIGHT-DIRECTION]",
             ));
         }
     };
     sysdeck::i18n::init();
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal, as_terminal).await;
+    let result = run(&mut terminal, start).await;
     ratatui::restore();
     result
 }
@@ -64,19 +65,33 @@ async fn brightness(_: &str) -> io::Result<()> {
     Err(io::Error::other("this build has no Display module"))
 }
 
-async fn run(terminal: &mut ratatui::DefaultTerminal, as_terminal: bool) -> io::Result<()> {
+/// How sysdeck was started: the dashboard, as a terminal or as a launcher.
+#[derive(Clone, Copy)]
+enum Start {
+    Dashboard,
+    Terminal,
+    Apps,
+}
+
+async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
     let mut startup = Startup::load();
     startup.apply(on_console());
-    if as_terminal {
-        // Asked for by name, so a module list that leaves it out does not apply.
-        startup.config.disabled.retain(|id| id != "terminal");
+    // Asked for by name, so a module list that leaves it out does not apply.
+    match start {
+        Start::Terminal => startup.config.disabled.retain(|id| id != "terminal"),
+        Start::Apps => startup.config.disabled.retain(|id| id != "apps"),
+        Start::Dashboard => {}
     }
     let mut app = App::configured(startup);
-    if as_terminal {
-        app.start_as_terminal();
+    let mut jobs = Vec::new();
+    match start {
+        Start::Terminal => app.start_as_terminal(),
+        Start::Apps => jobs = app.start_as_launcher(),
+        Start::Dashboard => {}
     }
-    spawn_all(app.start(), &tx);
+    jobs.extend(app.start());
+    spawn_all(jobs, &tx);
     let mut agent = start_agent().await;
 
     let mut events = EventStream::new();

@@ -45,6 +45,7 @@ binds {
 
     Mod+Return hotkey-overlay-title="Terminal" { spawn "sysdeck-window" "--terminal"; }
     Mod+Space hotkey-overlay-title="sysdeck: modules and apps" { spawn "sysdeck-window"; }
+    Mod+D hotkey-overlay-title="Launch an application" { spawn "sysdeck-window" "--apps"; }
     Super+Alt+L hotkey-overlay-title="Lock the screen" { spawn "@locker@" "--color" "1e1e2e"; }
 
     Mod+Q repeat=false { close-window; }
