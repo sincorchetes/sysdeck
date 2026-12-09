@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-session-exec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Drops from root to the user who logged in and replaces itself with their session"
+
+# No `unsafe` here, and no PAM: this program runs as root and does one thing. Everything it calls
+# that needs `unsafe` is inside `nix`, whose functions are safe (see docs/design/pam-binding.md, D1).
+[dependencies]
+nix = { version = "0.31.4", default-features = false, features = ["fs", "process", "signal", "user"] }

@@ -4679,6 +4679,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-session-exec"
+version = "0.1.0"
+dependencies = [
+ "nix 0.31.4",
+]
+
+[[package]]
 name = "sysdeck-sessiond"
 version = "0.1.0"
 dependencies = [
