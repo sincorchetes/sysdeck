@@ -133,11 +133,10 @@ fn a_click_on_a_row_of_the_bond_moves_there_and_changes_the_mode_or_a_member() {
 
     let keys: Vec<Vec<KeyCode>> = click::take().into_iter().map(|r| r.keys).collect();
 
-    // The name is chosen; then the mode, and the two members.
+    // The name is chosen and has nothing to change; then the mode, and the two members.
     assert_eq!(
         keys,
         [
-            vec![],
             vec![KeyCode::Down, KeyCode::Right],
             vec![KeyCode::Down, KeyCode::Down, KeyCode::Char(' ')],
             vec![
@@ -147,9 +146,6 @@ fn a_click_on_a_row_of_the_bond_moves_there_and_changes_the_mode_or_a_member() {
                 KeyCode::Char(' ')
             ],
         ]
-        .into_iter()
-        .filter(|k: &Vec<KeyCode>| !k.is_empty())
-        .collect::<Vec<_>>()
     );
 }
 
