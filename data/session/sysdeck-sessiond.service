@@ -1,5 +1,5 @@
 [Unit]
-Description=sysdeck session service (lid, low battery, lock before sleep)
+Description=sysdeck session service (lid, idle, low battery, lock before sleep)
 PartOf=graphical-session.target
 After=graphical-session.target
 

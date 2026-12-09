@@ -3,10 +3,13 @@
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use sysdeck_core::session_power::{Action, SessionPower, Supply};
+use sysdeck_core::session_power::{Action, IdleThen, SessionPower, Supply};
 use zbus::{Connection, OwnedFd, OwnedObjectPath, Proxy, proxy::CacheProperties};
 
-use crate::watch::{Reading, Watch};
+use crate::{
+    idle::Idle,
+    watch::{Reading, Watch},
+};
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
@@ -54,19 +57,28 @@ impl Session {
     }
 
     /// Looks at the machine and does what the choices say about what changed.
-    pub async fn look(&mut self, power: &SessionPower) -> zbus::Result<()> {
-        let orders = self.watch.read(power, self.reading().await?);
+    /// Returns where the power comes from, which decides the choices that apply.
+    pub async fn look(&mut self, power: &SessionPower) -> zbus::Result<Supply> {
+        let reading = self.reading().await?;
+        let orders = self.watch.read(power, reading);
         if !orders.hold_lid {
             self.lid_lock = None;
         } else if self.lid_lock.is_none() {
             self.lid_lock = Some(self.inhibit("handle-lid-switch", "block").await?);
         }
-        match orders.act {
-            Some(action) => self.act(action).await,
-            None => Ok(()),
+        if let Some(action) = orders.act {
+            self.act(action).await?;
         }
+        Ok(reading.supply)
     }
 
+    /// The machine has been idle long enough for this.
+    pub async fn idled(&self, then: IdleThen) -> zbus::Result<()> {
+        match then {
+            IdleThen::Lock => self.lock().await,
+            IdleThen::Do(action) => self.act(action).await,
+        }
+    }
     /// Asks to be waited for before the machine sleeps, to lock the screen first.
     pub async fn delay_sleep(&mut self) -> zbus::Result<()> {
         self.sleep_lock = Some(self.inhibit("sleep", "delay").await?);
@@ -84,8 +96,13 @@ impl Session {
         locked
     }
 
-    /// Follows the machine until the buses go away.
-    pub async fn run(&mut self, choices: impl Fn() -> SessionPower) -> zbus::Result<()> {
+    /// Follows the machine until the buses go away. Without `idle` nothing is done about
+    /// idleness; the lid, the battery and sleeping are still followed.
+    pub async fn run(
+        &mut self,
+        choices: impl Fn() -> SessionPower,
+        mut idle: Option<Idle>,
+    ) -> zbus::Result<()> {
         let logind = login(&self.system).await?;
         let mut sleeps = logind.receive_signal("PrepareForSleep").await?;
         let changes = proxy(
@@ -100,14 +117,34 @@ impl Session {
         let mut tick = tokio::time::interval(LOOK_EVERY);
         loop {
             tokio::select! {
-                _ = tick.tick() => report(self.look(&choices()).await),
-                Some(_) = changes.next() => report(self.look(&choices()).await),
+                _ = tick.tick() => self.look_and_plan(&choices(), &mut idle).await,
+                Some(_) = changes.next() => self.look_and_plan(&choices(), &mut idle).await,
                 Some(signal) = sleeps.next() => {
                     let about_to = signal.body().deserialize()?;
                     report(self.sleeping(about_to).await);
                 }
+                due = next_due(&mut idle) => match due {
+                    Some(then) => report(self.idled(then).await),
+                    None => {
+                        eprintln!("sysdeck-sessiond: idleness is no longer followed");
+                        idle = None;
+                    }
+                },
                 else => return Ok(()),
             }
+        }
+    }
+
+    async fn look_and_plan(&mut self, power: &SessionPower, idle: &mut Option<Idle>) {
+        match self.look(power).await {
+            Ok(supply) => {
+                if let Some(idle) = idle
+                    && let Err(error) = idle.follow(power.on(supply).idle_steps())
+                {
+                    eprintln!("sysdeck-sessiond: {error}");
+                }
+            }
+            Err(error) => report(Err(error)),
         }
     }
 
@@ -183,6 +220,14 @@ impl Session {
         tokio::time::timeout(LOCK_PATIENCE, finished)
             .await
             .unwrap_or_else(|_| Err(zbus::Error::Failure("locking took too long".to_owned())))
+    }
+}
+
+/// What is due next; never ready when idleness is not followed.
+async fn next_due(idle: &mut Option<Idle>) -> Option<IdleThen> {
+    match idle {
+        Some(idle) => idle.due().await,
+        None => std::future::pending().await,
     }
 }
 
