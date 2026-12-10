@@ -1,4 +1,5 @@
 use super::*;
+use crate::wipe::WIPED;
 
 #[test]
 fn a_new_secret_is_empty() {
@@ -102,6 +103,16 @@ fn reading_the_limit_exactly_works_and_a_short_stream_is_an_error() {
     let mut short: &[u8] = b"abc";
     let error = Secret::read_from(&mut short, 4).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
+}
+
+#[test]
+fn dropping_a_secret_wipes_its_whole_block() {
+    let secret = Secret::from_bytes(b"gone").unwrap();
+    let before = WIPED.get();
+
+    drop(secret);
+
+    assert_eq!(WIPED.get() - before, MAX_SECRET);
 }
 
 #[test]

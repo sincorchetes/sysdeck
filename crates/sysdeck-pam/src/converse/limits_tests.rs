@@ -8,7 +8,7 @@ use super::{
     support::{answer, call, run, scripted},
     *,
 };
-use crate::testing::{checked_free, freed};
+use crate::testing::{checked_free, freed, freed_sizes};
 
 #[test]
 fn from_one_to_thirty_two_messages_only() {
@@ -176,6 +176,16 @@ fn nothing_is_handed_over_when_the_step_fails() {
     let outcome = call(&mut handler, &[(1, b"a"), (99, b"b")]);
 
     assert!(!outcome.handed_over, "`out` keeps what PAM had put there");
+}
+
+#[test]
+fn every_block_is_wiped_and_freed_whole_the_nul_and_the_array_included() {
+    let (mut handler, _) = scripted(vec![answer(b"abc"), answer(b""), Reply::Cancel]);
+
+    call(&mut handler, &[(1, b"a"), (1, b"b"), (1, b"c")]);
+
+    // Each answer with its NUL (an empty one is a block too), then the three entries.
+    assert_eq!(freed_sizes(), [4, 1, 3 * size_of::<PamResponse>()]);
 }
 
 struct Panics;

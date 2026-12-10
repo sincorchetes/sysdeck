@@ -175,6 +175,23 @@ fn credentials_that_fail_to_be_reinitialized_are_rolled_back_and_pam_end_is_told
 }
 
 #[test]
+fn closing_tells_what_failed() {
+    // Bit 4 is DELETE_CRED: the session closes and the credentials are not deleted.
+    let s = setup("fail_setcred=4");
+    let session = login(&s, "ana", None)
+        .authenticate()
+        .unwrap()
+        .check_account()
+        .unwrap()
+        .open_session()
+        .unwrap();
+
+    let failure = session.close().unwrap_err();
+
+    assert_eq!((failure.kind(), failure.code()), (Kind::Unavailable, 17));
+}
+
+#[test]
 fn credentials_that_fail_to_be_established_open_and_delete_nothing() {
     let s = setup("password=hunter2 fail_setcred=2");
     let authorized = login(&s, "ana", Some(PASSWORD))

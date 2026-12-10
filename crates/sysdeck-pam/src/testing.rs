@@ -1,7 +1,7 @@
 //! A folder of our own for the tests that need files, removed when the test ends.
 
 use std::{
-    cell::Cell,
+    cell::RefCell,
     ffi::c_void,
     fs,
     os::unix::fs::PermissionsExt,
@@ -12,11 +12,11 @@ use std::{
 };
 
 thread_local! {
-    static FREED: Cell<usize> = const { Cell::new(0) };
+    static FREED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Frees as `free` does, after checking that what is freed was wiped first: a block cannot be read
-/// once it is freed, so this is where it has to be looked at. Counts the blocks it frees.
+/// once it is freed, so this is where it has to be looked at. Keeps the size of each block.
 #[allow(unsafe_code)]
 pub(crate) unsafe fn checked_free(block: *mut c_void, size: usize) {
     // SAFETY: the caller passes a live block of `size` bytes, which is freed just below.
@@ -25,18 +25,23 @@ pub(crate) unsafe fn checked_free(block: *mut c_void, size: usize) {
         bytes.iter().all(|&b| b == 0),
         "a block was freed before it was wiped"
     );
-    FREED.with(|freed| freed.set(freed.get() + 1));
+    FREED.with_borrow_mut(|freed| freed.push(size));
     // SAFETY: the block came from `calloc` and is not freed twice.
     unsafe { libc::free(block) };
 }
 
 /// How many blocks `checked_free` freed since `forget_frees`.
 pub(crate) fn freed() -> usize {
-    FREED.with(Cell::get)
+    FREED.with_borrow(Vec::len)
+}
+
+/// The sizes of those blocks, in the order they were freed.
+pub(crate) fn freed_sizes() -> Vec<usize> {
+    FREED.with_borrow(Vec::clone)
 }
 
 pub(crate) fn forget_frees() {
-    FREED.with(|freed| freed.set(0));
+    FREED.with_borrow_mut(Vec::clear);
 }
 
 /// The PAM module of the tests, in C (see the comment at its top).
