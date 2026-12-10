@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use super::*;
+use crate::ipc::{ErrorKind, Greetd, MessageKind, Request, Response};
 
 /// greetd answering with what it was given, and remembering what it was asked.
 struct Script {
@@ -67,7 +68,7 @@ fn a_user_a_password_and_a_session_start_the_session() {
     assert_eq!(login.step(), &Step::Started);
 
     assert_eq!(
-        login.greetd.seen,
+        login.backend.seen,
         [
             Request::CreateSession {
                 username: "ana".into()
@@ -124,7 +125,7 @@ fn messages_that_ask_nothing_are_told_and_answered_with_nothing() {
     assert!(matches!(login.step(), Step::Asking { .. }));
     let nothing = Request::PostAuthMessageResponse { response: None };
     assert_eq!(
-        login.greetd.seen.iter().filter(|r| **r == nothing).count(),
+        login.backend.seen.iter().filter(|r| **r == nothing).count(),
         2
     );
 }
@@ -141,7 +142,7 @@ fn a_wrong_password_is_told_and_the_login_starts_over() {
 
     assert_eq!(login.step(), &Step::User);
     assert_eq!(login.notes(), [Note::Rejected]);
-    assert_eq!(login.greetd.seen.last(), Some(&Request::CancelSession));
+    assert_eq!(login.backend.seen.last(), Some(&Request::CancelSession));
 }
 
 #[test]
@@ -150,7 +151,10 @@ fn another_refusal_is_told_in_the_words_of_greetd_without_control_characters() {
 
     login.begin("ana").unwrap();
 
-    assert_eq!(login.notes(), [Note::Failed("no [31mway".into())]);
+    assert_eq!(
+        login.notes(),
+        [Note::Failed(Failure::Words("no [31mway".into()))]
+    );
     assert_eq!(login.step(), &Step::User);
 }
 
@@ -162,7 +166,7 @@ fn a_name_that_cannot_be_one_is_not_sent() {
         login.begin(user).unwrap();
 
         assert_eq!(login.notes(), [Note::BadUser], "{user:?}");
-        assert!(login.greetd.seen.is_empty());
+        assert!(login.backend.seen.is_empty());
     }
 }
 
@@ -190,7 +194,7 @@ fn an_answer_is_cut_to_the_limit() {
 
     let Some(Request::PostAuthMessageResponse {
         response: Some(sent),
-    }) = login.greetd.seen.last()
+    }) = login.backend.seen.last()
     else {
         panic!("no answer was sent");
     };
@@ -205,7 +209,7 @@ fn nothing_happens_out_of_turn() {
     login.start(&session()).unwrap();
 
     assert_eq!(login.step(), &Step::User);
-    assert!(login.greetd.seen.is_empty());
+    assert!(login.backend.seen.is_empty());
 }
 
 #[test]
@@ -219,7 +223,10 @@ fn a_session_that_greetd_refuses_to_start_starts_the_login_over() {
     login.start(&session()).unwrap();
 
     assert_eq!(login.step(), &Step::User);
-    assert_eq!(login.notes(), [Note::Failed("cannot execute".into())]);
+    assert_eq!(
+        login.notes(),
+        [Note::Failed(Failure::Words("cannot execute".into()))]
+    );
 }
 
 #[test]
@@ -234,10 +241,10 @@ fn cancelling_goes_back_to_the_name_and_a_started_session_cannot_be_cancelled() 
     login.answer("x").unwrap();
     login.start(&session()).unwrap();
     assert_eq!(login.step(), &Step::Started);
-    let asked = login.greetd.seen.len();
+    let asked = login.backend.seen.len();
     login.cancel();
     assert_eq!(login.step(), &Step::Started);
-    assert_eq!(login.greetd.seen.len(), asked, "nothing was sent");
+    assert_eq!(login.backend.seen.len(), asked, "nothing was sent");
 }
 
 #[test]

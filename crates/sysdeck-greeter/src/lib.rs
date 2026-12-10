@@ -1,8 +1,10 @@
-//! The login screen of sysdeck: what it says to greetd, the steps of a login and how they are
-//! drawn. greetd does the privileged part (PAM, the session in logind, starting the session);
-//! this crate is the unprivileged side that asks it to. The sessions it offers come from
-//! `sysdeck_entry::catalog`, which only trusts places that root owns.
+//! The login screen of sysdeck: the steps of a login and how they are drawn. This crate is the
+//! unprivileged side: it asks a [`backend::Backend`] to log someone in. That is our manager
+//! ([`entry`]), which also says which sessions there are, or greetd ([`ipc`]), for which the
+//! sessions come from `sysdeck_entry::catalog`, which only trusts places that root owns.
 
+pub mod backend;
+pub mod entry;
 pub mod ipc;
 pub mod login;
 pub mod run;

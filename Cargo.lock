@@ -4423,6 +4423,8 @@ dependencies = [
  "sys-locale",
  "sysdeck-core",
  "sysdeck-entry",
+ "sysdeck-entry-worker",
+ "sysdeck-pam",
  "sysdeck-testutil",
 ]
 
