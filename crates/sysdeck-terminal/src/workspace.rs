@@ -11,7 +11,7 @@ use ratatui::{
 use sysdeck_panel::{Job, palette};
 
 use crate::{
-    layout::{Direction, Node, PaneId},
+    layout::{Direction, Node, PaneId, Path},
     pane::Pane,
     pump::{self, Event},
     session::Spawner,
@@ -19,6 +19,8 @@ use crate::{
 };
 
 mod placement;
+mod report;
+mod resize;
 
 pub use placement::Heading;
 
@@ -45,6 +47,12 @@ pub struct Workspace {
     /// The pane where the mouse button went down and has not come up: it is the one that
     /// keeps selecting, wherever the pointer goes.
     dragging: Option<PaneId>,
+    /// The pane whose program was told that a button went down and not yet that it came up.
+    reporting: Option<PaneId>,
+    /// The area the panes of the active tab were last laid out in, and the divider being
+    /// dragged in it.
+    area: Rect,
+    resizing: Option<Path>,
 }
 
 impl Workspace {
@@ -57,6 +65,9 @@ impl Workspace {
             next_id: 1,
             placed: Vec::new(),
             dragging: None,
+            reporting: None,
+            area: Rect::default(),
+            resizing: None,
         }
     }
 
@@ -232,6 +243,7 @@ impl Workspace {
             return;
         }
         let area = tab_bar::draw(frame, area, self.tabs.len(), self.active);
+        self.area = area;
         let tab = &self.tabs[self.active];
         let (focused, rects) = (tab.focused, tab.root.rects(area));
         self.placed.clone_from(&rects);

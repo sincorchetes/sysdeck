@@ -13,9 +13,11 @@ use crate::{
     paste,
     pump::{self, Kind},
     screen::Screen,
-    selection::{Cell, Selection},
+    selection::Selection,
     session::{Session, Size, Spawner},
 };
+
+mod mouse;
 
 /// Least lines `Shift+PageUp` moves.
 const MIN_SCROLL: usize = 1;
@@ -54,16 +56,6 @@ pub struct Pane {
     waiting: Option<Waiting>,
     /// The area last drawn, to tell which cell of the screen the mouse is on.
     area: Rect,
-}
-
-/// The cell of a screen of `size` drawn at `area` that is under the mouse. What is
-/// outside the area counts as the nearest edge, so a drag that leaves the pane keeps
-/// selecting up to its border.
-fn cell_at(area: Rect, size: Size, column: u16, row: u16) -> Cell {
-    Cell {
-        row: row.saturating_sub(area.y).min(size.rows - 1),
-        col: column.saturating_sub(area.x).min(size.cols - 1),
-    }
 }
 
 impl Pane {
@@ -218,39 +210,6 @@ impl Pane {
                 live.screen.scroll_forward(lines);
             }
         }
-    }
-
-    /// The mouse went down: a new selection starts there and the old one is gone.
-    pub fn begin_selection(&mut self, column: u16, row: u16) {
-        let area = self.area;
-        if let State::Live(live) = &mut self.state {
-            let at = cell_at(area, live.screen.size(), column, row);
-            live.selection = Some(Selection::start(at));
-        }
-    }
-
-    /// The mouse moved with the button down.
-    pub fn extend_selection(&mut self, column: u16, row: u16) {
-        let area = self.area;
-        if let State::Live(live) = &mut self.state
-            && let Some(selection) = &mut live.selection
-        {
-            selection.extend(cell_at(area, live.screen.size(), column, row));
-        }
-    }
-
-    pub fn clear_selection(&mut self) {
-        if let State::Live(live) = &mut self.state {
-            live.selection = None;
-        }
-    }
-
-    /// What is selected, as text.
-    pub fn selected_text(&self) -> Option<String> {
-        let State::Live(live) = &self.state else {
-            return None;
-        };
-        live.selection.as_ref()?.text(live.screen.view())
     }
 
     pub fn draw(&mut self, frame: &mut Frame, area: Rect) {

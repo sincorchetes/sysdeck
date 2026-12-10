@@ -12,7 +12,9 @@ key_literal: Enviar un Ctrl+B literal al programa
 key_scroll: Desplazarse por el historial
 key_wheel: Desplazar el historial del panel bajo el puntero
 key_click: Dar el foco al panel bajo el puntero
-key_select: Seleccionar texto con el ratón; se copia al soltar, y se quita cuando el programa imprime o escribes
+key_select: Seleccionar texto con el ratón; se copia al soltar. Si el programa usa el ratón, lo recibe él
+key_select_own: Seleccionar con sysdeck sobre un programa que usa el ratón
+key_resize: Arrastrar el borde entre dos paneles para redimensionarlos
 key_new_tab: Nueva pestaña
 key_switch_tab: Pestaña siguiente y anterior
 key_split_rows: Dividir el panel, uno encima del otro

@@ -12,7 +12,9 @@ key_literal: Send a literal Ctrl+B to the program
 key_scroll: Scroll through the history
 key_wheel: Scroll the history of the pane under the pointer
 key_click: Give the focus to the pane under the pointer
-key_select: Select text with the mouse; it is copied when you let go, and clears when the program prints or you type
+key_select: Select text with the mouse; it is copied when you let go. A program that takes the mouse gets it instead
+key_select_own: Select with sysdeck over a program that takes the mouse
+key_resize: Drag the border between two panes to resize them
 key_new_tab: New tab
 key_switch_tab: Next and previous tab
 key_split_rows: Split the pane, one above the other
