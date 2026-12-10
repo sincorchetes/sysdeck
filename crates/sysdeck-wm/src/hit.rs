@@ -21,10 +21,22 @@ pub struct Hit {
 #[allow(clippy::arithmetic_side_effects)]
 impl State {
     pub fn hit(&self, at: Point<f64, Logical>) -> Hit {
+        if self.lock.is_locked() {
+            return self.lock_hit();
+        }
         self.menu_hit(at)
             .or_else(|| self.floating_hit(at))
             .or_else(|| self.tiled_hit(at))
             .unwrap_or_default()
+    }
+
+    /// Behind the lock there is nothing to point at.
+    fn lock_hit(&self) -> Hit {
+        let surface = self.lock.surface().cloned();
+        Hit {
+            surface: surface.map(|surface| (surface, (0.0, 0.0).into())),
+            ..Hit::default()
+        }
     }
 
     fn menu_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {

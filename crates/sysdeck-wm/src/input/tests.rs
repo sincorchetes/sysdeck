@@ -17,6 +17,7 @@ const Q: u32 = 24;
 const E: u32 = 26;
 const LEFT: u32 = 113;
 const SPACE: u32 = 65;
+const X: u32 = 53;
 
 fn compositor() -> State {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
@@ -33,7 +34,10 @@ fn compositor() -> State {
 
 /// What the last of these keys does when each is pressed while the ones before stay held.
 fn chord(codes: &[u32]) -> Option<Action> {
-    let mut state = compositor();
+    chord_on(&mut compositor(), codes)
+}
+
+fn chord_on(state: &mut State, codes: &[u32]) -> Option<Action> {
     codes
         .iter()
         .map(|&code| state.shortcut(code.into(), KeyState::Pressed, InputTime::from_millis(0)))
@@ -82,4 +86,13 @@ fn a_held_floating_window_follows_the_pointer() {
         ..area
     };
     assert_eq!(state.desktop.floating_area(window), Some(moved));
+}
+
+#[test]
+fn behind_the_lock_no_shortcut_works_but_the_one_that_locks() {
+    let mut state = compositor();
+    state.lock_now();
+    assert_eq!(chord_on(&mut state, &[ALT, SHIFT, Q]), None);
+    assert_eq!(chord_on(&mut state, &[ALT, SHIFT, E]), None);
+    assert_eq!(chord_on(&mut state, &[ALT, SHIFT, X]), Some(Action::Lock));
 }

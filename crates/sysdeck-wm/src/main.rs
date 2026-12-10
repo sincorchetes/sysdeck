@@ -7,6 +7,7 @@ mod handlers;
 mod hit;
 mod input;
 mod keys;
+mod lock;
 mod popups;
 mod screen;
 mod state;

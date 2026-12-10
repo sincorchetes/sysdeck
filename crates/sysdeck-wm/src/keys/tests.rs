@@ -67,6 +67,7 @@ fn the_other_shortcuts() {
         assert_eq!(action(&held(false), key), Some(expected));
     }
     assert_eq!(action(&held(true), Keysym::space), Some(Action::Float));
+    assert_eq!(action(&held(true), Keysym::x), Some(Action::Lock));
     assert_eq!(action(&held(true), Keysym::q), Some(Action::Close));
     assert_eq!(action(&held(true), Keysym::e), Some(Action::Quit));
     assert_eq!(action(&held(false), Keysym::q), None);
