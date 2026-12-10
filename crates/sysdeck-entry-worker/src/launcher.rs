@@ -1,0 +1,66 @@
+//! Starting the session as the user, through `sysdeck-session-exec` (decision D1), and waiting
+//! for it to end. The worker stays as root to close the PAM session afterwards.
+
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+    process::{Command, ExitStatus, Stdio},
+};
+
+use sysdeck_pam::UserName;
+
+use crate::Environment;
+
+pub trait Launcher {
+    /// Runs the session and returns when it ends.
+    fn run(
+        &mut self,
+        user: &UserName,
+        command: &[String],
+        environment: &Environment,
+    ) -> io::Result<ExitStatus>;
+}
+
+pub struct HelperLauncher {
+    helper: PathBuf,
+}
+
+impl HelperLauncher {
+    /// `helper` is the full path of `sysdeck-session-exec`: it is run as root, so it is never
+    /// looked for in a `PATH`.
+    pub fn new(helper: impl Into<PathBuf>) -> Self {
+        Self {
+            helper: helper.into(),
+        }
+    }
+}
+
+impl Launcher for HelperLauncher {
+    fn run(
+        &mut self,
+        user: &UserName,
+        command: &[String],
+        environment: &Environment,
+    ) -> io::Result<ExitStatus> {
+        // The helper starts as root: nothing in its environment, so that no variable reaches the
+        // loader. The environment of the session goes on its input.
+        let mut child = Command::new(&self.helper)
+            .arg(user.as_str())
+            .args(command)
+            .env_clear()
+            .stdin(Stdio::piped())
+            .spawn()?;
+        let written = child
+            .stdin
+            .take()
+            .expect("the input was asked to be a pipe")
+            .write_all(&environment.input());
+        // Waited for whatever happened to the write, so that no process is left behind.
+        let status = child.wait()?;
+        written?;
+        Ok(status)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -21,11 +21,12 @@ use crate::{
 /// (`pam_faillock`) and by the supervisor.
 pub const MAX_ATTEMPTS: usize = 3;
 
-/// A user who is in, and the session to start for them.
-#[derive(Debug)]
-pub struct Ready<L> {
+/// A user who is in, the session to start for them, and the greeter, which waits to hear that it
+/// was started.
+pub struct Ready<L, S> {
     pub login: L,
     pub session: Session,
+    pub(crate) greeter: Greeter<S>,
 }
 
 enum Outcome<L> {
@@ -41,7 +42,7 @@ pub fn serve<S, P>(
     link: S,
     pam: &mut P,
     catalog: &Catalog,
-) -> Result<Option<Ready<P::Login>>, ProtocolError>
+) -> Result<Option<Ready<P::Login, S>>, ProtocolError>
 where
     S: Read + Write + 'static,
     P: Pam,
@@ -59,7 +60,11 @@ where
                 match attempt(&greeter, pam, &user)? {
                     Outcome::In(login) => {
                         if let Some(session) = choose(&greeter, catalog)? {
-                            return Ok(Some(Ready { login, session }));
+                            return Ok(Some(Ready {
+                                login,
+                                session,
+                                greeter,
+                            }));
                         }
                     }
                     Outcome::Out => {}
