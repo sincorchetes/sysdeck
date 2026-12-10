@@ -4,7 +4,8 @@
 
 use sysdeck_entry::protocol::{Event, Reason};
 use sysdeck_pam::{
-    AccountFailure, AccountKind, Authorized, Conversation, Failure, Kind, Login, Service, UserName,
+    AccountFailure, AccountKind, Authorized, Conversation, EnvName, EnvValue, EnvVar, Failure,
+    Kind, Login, OpenSession, Service, TtyName, UserName,
 };
 
 /// Why PAM did not let the user in, with the code for the journal.
@@ -52,6 +53,54 @@ pub trait Pam {
         user: &UserName,
         conversation: Box<dyn Conversation>,
     ) -> Result<Self::Login, Refusal>;
+}
+
+/// What is done with a user who is in, up to their session being open. Dropping it, at either
+/// step, undoes what was done.
+pub trait AuthorizedLogin {
+    type Open: OpenLogin;
+
+    /// The user PAM says is logging in, which may not be the one typed.
+    fn user(&self) -> Result<UserName, Failure>;
+    fn set_env(&mut self, name: &EnvName, value: &EnvValue) -> Result<(), Failure>;
+    fn set_tty(&mut self, tty: &TtyName) -> Result<(), Failure>;
+    fn open(self) -> Result<Self::Open, Failure>;
+}
+
+pub trait OpenLogin {
+    /// The environment PAM built for the session.
+    fn env(&self) -> Result<Vec<EnvVar>, Failure>;
+    fn close(self) -> Result<(), Failure>;
+}
+
+impl AuthorizedLogin for Login<Authorized> {
+    type Open = OpenSession;
+
+    fn user(&self) -> Result<UserName, Failure> {
+        Login::user(self)
+    }
+
+    fn set_env(&mut self, name: &EnvName, value: &EnvValue) -> Result<(), Failure> {
+        Login::set_env(self, name, value)
+    }
+
+    fn set_tty(&mut self, tty: &TtyName) -> Result<(), Failure> {
+        Login::set_tty(self, tty)
+    }
+
+    fn open(self) -> Result<OpenSession, Failure> {
+        self.open_session()
+    }
+}
+
+impl OpenLogin for OpenSession {
+    fn env(&self) -> Result<Vec<EnvVar>, Failure> {
+        OpenSession::env(self)
+    }
+
+    fn close(self) -> Result<(), Failure> {
+        OpenSession::close(self)
+    }
 }
 
 /// The PAM of the system, with the service of the manager.

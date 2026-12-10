@@ -1,0 +1,101 @@
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+use sysdeck_entry::catalog::Session;
+
+use super::*;
+use crate::Account;
+
+/// A folder with a script in the place of the helper, removed when the test ends.
+struct Helper(PathBuf);
+
+impl Helper {
+    fn new(script: &str) -> Self {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "sysdeck-launcher-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("helper");
+        fs::write(
+            &path,
+            format!("#!/bin/sh\ncd {}\n{script}\n", dir.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        Self(dir)
+    }
+
+    fn run(&self, user: &str) -> io::Result<ExitStatus> {
+        let user = UserName::new(user).unwrap();
+        let account = Account {
+            uid: 1000,
+            home: "/home/ana".into(),
+            shell: "/bin/sh".into(),
+        };
+        let session = Session {
+            id: "sway".into(),
+            name: "Sway".into(),
+            command: vec![],
+            desktops: vec![],
+        };
+        let environment = Environment::new(&user, &account, &session, &[]);
+        let command = ["sway".to_owned(), "--x".to_owned()];
+        HelperLauncher::new(self.0.join("helper")).run(&user, &command, &environment)
+    }
+
+    fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.0.join(name)).unwrap()
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn the_helper_gets_the_user_and_the_command_and_reads_the_environment_from_its_input() {
+    // The script gets no environment, so it names where `cat` is. Its shell sets `PWD` and a few
+    // of its own: `HOME` and `USER` it does not.
+    let helper = Helper::new(
+        "PATH=/run/current-system/sw/bin:/usr/bin:/bin\n\
+         printf '%s\\n' \"$@\" > args\ncat > input\n\
+         printf '%s' \"${HOME-unset} ${USER-unset}\" > env\nexit 3",
+    );
+
+    let status = helper.run("ana").unwrap();
+
+    assert_eq!(status.code(), Some(3));
+    assert_eq!(helper.read("args"), "ana\nsway\n--x\n");
+    assert!(helper.read("input").contains("HOME=/home/ana\0"));
+    assert_eq!(helper.read("env"), "unset unset");
+}
+
+#[test]
+fn a_helper_that_is_not_there_is_an_error() {
+    let user = UserName::new("ana").unwrap();
+    let helper = Helper::new("");
+    let account = Account {
+        uid: 1000,
+        home: "/".into(),
+        shell: "/bin/sh".into(),
+    };
+    let session = Session {
+        id: "sway".into(),
+        name: "Sway".into(),
+        command: vec![],
+        desktops: vec![],
+    };
+    let environment = Environment::new(&user, &account, &session, &[]);
+
+    let mut launcher = HelperLauncher::new(helper.0.join("missing"));
+
+    assert!(launcher.run(&user, &[], &environment).is_err());
+}

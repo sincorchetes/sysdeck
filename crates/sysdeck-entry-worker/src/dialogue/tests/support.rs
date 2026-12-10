@@ -21,7 +21,7 @@ use crate::{Pam, Ready, Refusal, serve};
 /// What the manager wrote.
 type Written = Rc<RefCell<Vec<u8>>>;
 
-struct Link {
+pub struct Link {
     greeter: Cursor<Vec<u8>>,
     manager: Written,
 }
@@ -143,7 +143,7 @@ fn catalog() -> Catalog {
 }
 
 pub struct Run {
-    pub result: Result<Option<Ready<String>>, ProtocolError>,
+    pub result: Result<Option<Ready<String, Link>>, ProtocolError>,
     pub sent: Vec<Event>,
     pub pam: FakePam,
 }
