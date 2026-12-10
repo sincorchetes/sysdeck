@@ -23,7 +23,7 @@ fn open(path: &Path) -> Option<Connection> {
     if text.contains(['?', '#', '%']) {
         return None;
     }
-    let connection = Connection::open_with_flags(
+    let mut connection = Connection::open_with_flags(
         format!("file:{text}?immutable=1&mode=ro"),
         OpenFlags::SQLITE_OPEN_READ_ONLY
             | OpenFlags::SQLITE_OPEN_URI
