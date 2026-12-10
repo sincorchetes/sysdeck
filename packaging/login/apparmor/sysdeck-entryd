@@ -1,0 +1,42 @@
+# The login manager of sysdeck. A FIRST DRAFT, IN COMPLAIN MODE: it blocks nothing and only
+# writes down what it would. It is to be completed from those lines (`install.sh logs`) and
+# enforced only after it has been tried.
+abi <abi/3.0>,
+
+include <tunables/global>
+
+profile sysdeck-entryd /usr/local/libexec/sysdeck-login/sysdeck-entryd flags=(complain) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/authentication>
+  include <abstractions/wutmp>
+
+  capability audit_write,
+  capability chown,
+  capability dac_read_search,
+  capability ipc_lock,
+  capability kill,
+  capability setgid,
+  capability setuid,
+  capability sys_resource,
+
+  network unix stream,
+  network netlink raw,
+
+  /usr/local/libexec/sysdeck-login/sysdeck-entryd mr,
+  # The worker stays in this profile. The session helper leaves it: what it starts is the
+  # session of the user, which must not be confined by the login manager.
+  /usr/local/libexec/sysdeck-login/sysdeck-entry-worker mrix,
+  /usr/local/libexec/sysdeck-login/sysdeck-session-exec Ux,
+  /{usr/,}bin/systemctl Ux,
+
+  /run/sysdeck/ r,
+  /run/sysdeck/* rwk,
+  /usr/share/wayland-sessions/ r,
+  /usr/share/wayland-sessions/* r,
+  /usr/local/share/wayland-sessions/ r,
+  /usr/local/share/wayland-sessions/* r,
+  /dev/null rw,
+  owner @{PROC}/@{pid}/loginuid rw,
+  owner @{PROC}/@{pid}/fd/ r,
+}

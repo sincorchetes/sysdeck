@@ -1,0 +1,17 @@
+#%PAM-1.0
+# Logins of users through sysdeck-entryd (AlmaLinux, RHEL, Fedora).
+auth       optional     pam_faildelay.so delay=2000000
+auth       substack     password-auth
+auth       include      postlogin
+# Nobody logs in as root; the worker and the session helper refuse it too.
+account    required     pam_succeed_if.so uid ne 0 quiet
+account    required     pam_nologin.so
+account    include      password-auth
+password   include      password-auth
+session    required     pam_selinux.so close
+session    required     pam_loginuid.so
+session    required     pam_selinux.so open
+session    optional     pam_keyinit.so force revoke
+session    required     pam_namespace.so
+session    include      password-auth
+session    include      postlogin

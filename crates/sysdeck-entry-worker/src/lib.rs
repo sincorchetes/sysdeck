@@ -22,6 +22,6 @@ pub use audit::{Audited, note};
 pub use dialogue::{MAX_ATTEMPTS, Ready, serve};
 pub use environment::Environment;
 pub use harden::{CoreLimit, Process, ThisProcess, harden};
-pub use launcher::{HelperLauncher, Launcher};
+pub use launcher::{AfterGreeter, HelperLauncher, Launcher};
 pub use pam::{AuthorizedLogin, OpenLogin, Pam, Refusal, SystemPam};
 pub use session::{Seat, SessionError, run_session};

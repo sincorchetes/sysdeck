@@ -80,6 +80,52 @@ fn the_helper_gets_the_user_and_the_command_and_reads_the_environment_from_its_i
     assert_eq!(helper.read("env"), "unset unset");
 }
 
+/// Writes down, in the folder of `systemctl`, that the session ran.
+struct Marks(PathBuf);
+
+impl Launcher for Marks {
+    fn run(&mut self, _: &UserName, _: &[String], _: &Environment) -> io::Result<ExitStatus> {
+        let mut log = fs::read_to_string(self.0.join("log")).unwrap_or_default();
+        log.push_str("session\n");
+        fs::write(self.0.join("log"), log)?;
+        Command::new("true").status()
+    }
+}
+
+#[test]
+fn the_greeter_is_stopped_before_the_session_runs_and_failing_to_does_not_keep_the_user_out() {
+    let user = UserName::new("ana").unwrap();
+    let account = Account {
+        uid: 1000,
+        home: "/".into(),
+        shell: "/bin/sh".into(),
+    };
+    let session = Session {
+        id: "sway".into(),
+        name: "Sway".into(),
+        command: vec![],
+        desktops: vec![],
+    };
+    let environment = Environment::new(&user, &account, &session, &[]);
+    for (ending, program) in [("exit 0", "helper"), ("exit 1", "helper"), ("", "missing")] {
+        let systemctl = Helper::new(&format!("echo \"$@\" >> log\n{ending}"));
+        let mut launcher = AfterGreeter::new(Marks(systemctl.0.clone()), systemctl.0.join(program));
+
+        launcher.run(&user, &[], &environment).unwrap();
+
+        let stop = if program == "helper" {
+            "stop sysdeck-greeter.service\n"
+        } else {
+            ""
+        };
+        assert_eq!(
+            systemctl.read("log"),
+            format!("{stop}session\n"),
+            "{ending}"
+        );
+    }
+}
+
 #[test]
 fn a_helper_that_is_not_there_is_an_error() {
     let user = UserName::new("ana").unwrap();
