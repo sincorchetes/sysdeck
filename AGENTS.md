@@ -98,6 +98,13 @@ Mandatory:
 - Mutation
 - Types
 
+## Temporary files
+
+- `/tmp` is a file system in memory. Check it from time to time (`df -h /tmp`, and what is in it), and always before long builds or mutation runs: filling it wastes time and tokens.
+- Delete what our work left there once it is not needed (scratch clones and builds, copies of `cargo mutants`, test folders and sockets). Never delete what another program or session may be using: make sure a socket is not bound and a folder is ours.
+- Code and tests remove what they create there, also when the process they started is killed.
+- `cargo mutants` builds in a copy under `TMPDIR`, and with `test_workspace` (`.cargo/mutants.toml`) the whole workspace does not fit: for one crate pass `--test-workspace false`, or set `TMPDIR` on disk.
+
 ## Development environment
 
 - **devenv** (NixOS).
