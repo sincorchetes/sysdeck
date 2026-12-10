@@ -8,7 +8,11 @@
 
 #![allow(unsafe_code)]
 
-use std::{cell::RefCell, ffi::CString, rc::Rc};
+use std::{
+    cell::RefCell,
+    ffi::{CStr, CString},
+    rc::Rc,
+};
 
 use super::*;
 use crate::MAX_SECRET;
@@ -145,7 +149,7 @@ pub(crate) fn run(data: &[u8]) -> c_int {
     if code == PAM_SUCCESS {
         take_as_pam_does(out, &answered.borrow());
     } else {
-        assert_eq!(out, sentinel, "a failure hands nothing to PAM");
+        assert!(out.is_null(), "a failure hands nothing to PAM");
     }
     code
 }

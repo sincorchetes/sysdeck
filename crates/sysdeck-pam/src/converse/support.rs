@@ -1,6 +1,11 @@
 #![allow(unsafe_code)]
 
-use std::{cell::RefCell, collections::VecDeque, ffi::CString, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    ffi::{CStr, CString},
+    rc::Rc,
+};
 
 use super::*;
 use crate::testing::{checked_free, forget_frees};
@@ -76,7 +81,9 @@ pub(super) fn run(
     // SAFETY: the pointers are those of live messages, `out` can be written and `appdata` is a
     // box nothing else uses.
     let code = unsafe { converse_with(checked_free, count, pointers, &mut out, appdata) };
-    let handed_over = out != sentinel;
+    // The callback nulls it first, so the sentinel never survives a call.
+    assert_ne!(out, sentinel, "`out` was not written");
+    let handed_over = !out.is_null();
     let mut answers = vec![];
     if handed_over {
         for index in 0..usize::try_from(count).unwrap() {
