@@ -6,14 +6,14 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use sysdeck_entry::catalog::Session;
 
 use crate::{
-    ipc::Greetd,
+    backend::Backend,
     login::{Login, Step},
 };
 
 /// The most characters typed in one line: what [`Login`] takes at most.
 const MAX_TYPED: usize = 1024;
 
-pub struct Screen<G: Greetd> {
+pub struct Screen<G: Backend> {
     login: Login<G>,
     sessions: Vec<Session>,
     selected: usize,
@@ -23,7 +23,7 @@ pub struct Screen<G: Greetd> {
     lost: bool,
 }
 
-impl<G: Greetd> Screen<G> {
+impl<G: Backend> Screen<G> {
     pub fn new(greetd: G, sessions: Vec<Session>) -> Self {
         Self {
             login: Login::new(greetd),

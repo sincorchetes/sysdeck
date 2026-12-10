@@ -32,6 +32,19 @@ fn drawn(screen: &Screen<Script>, width: u16, height: u16) -> String {
 }
 
 #[test]
+fn each_reason_of_the_manager_has_its_own_words() {
+    for (reason, words) in [
+        (Reason::MustChangePassword, "password has expired"),
+        (Reason::AccountExpired, "account has expired"),
+        (Reason::AccountDenied, "may not log in"),
+        (Reason::Unavailable, "cannot do it now"),
+        (Reason::UnknownSession, "session is not available"),
+    ] {
+        assert!(said(reason).contains(words), "{reason:?}");
+    }
+}
+
+#[test]
 fn the_first_thing_asked_is_the_user() {
     let mut screen = screen(vec![]);
     type_text(&mut screen, "ana");
