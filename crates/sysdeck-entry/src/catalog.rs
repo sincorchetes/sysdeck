@@ -140,8 +140,12 @@ impl Catalog {
 
 /// Where the sessions are by default: the data folders the system names and the one of NixOS.
 pub fn default_dirs() -> Vec<PathBuf> {
-    let data = std::env::var("XDG_DATA_DIRS")
-        .ok()
+    dirs_in(std::env::var("XDG_DATA_DIRS").ok())
+}
+
+/// [`default_dirs`] for what `XDG_DATA_DIRS` holds.
+fn dirs_in(data_dirs: Option<String>) -> Vec<PathBuf> {
+    let data = data_dirs
         .filter(|dirs| !dirs.is_empty())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned());
     data.split(':')

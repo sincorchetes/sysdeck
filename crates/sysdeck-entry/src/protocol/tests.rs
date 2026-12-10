@@ -4,13 +4,14 @@ use sysdeck_pam::{MAX_SECRET, Secret};
 
 use super::*;
 
+mod limits;
+
 // The type bytes, as they are on the wire.
 const HELLO: u8 = 1;
 const BEGIN: u8 = 3;
 const ANSWER: u8 = 4;
 const START: u8 = 5;
 const CANCEL: u8 = 6;
-const EVENT_SESSIONS: u8 = 2;
 const EVENT_PROMPT: u8 = 3;
 
 fn request_bytes(request: &Request) -> Vec<u8> {
@@ -138,38 +139,6 @@ fn an_answer_goes_as_its_bytes_and_nothing_else() {
 }
 
 #[test]
-fn an_answer_of_exactly_the_limit_goes_and_one_more_is_refused() {
-    let full = Request::Answer(Some(Secret::from_bytes(&[5; MAX_SECRET]).unwrap()));
-    assert_eq!(
-        answer_bytes(&request(&request_bytes(&full)).unwrap()).len(),
-        MAX_SECRET
-    );
-
-    let mut payload = vec![ANSWER, 1];
-    payload.extend_from_slice(&u16::try_from(MAX_SECRET + 1).unwrap().to_be_bytes());
-    payload.extend_from_slice(&[5; MAX_SECRET + 1]);
-    assert_eq!(
-        malformed(request(&frame(&payload))),
-        "an answer that is too long"
-    );
-}
-
-#[test]
-fn a_message_longer_than_the_limit_is_refused_before_its_body_is_read() {
-    // Only the header is there: reading the body would be an end of stream, not `Oversized`.
-    for len in [u32::try_from(MAX_FRAME).unwrap() + 1, u32::MAX] {
-        assert!(matches!(
-            request(&len.to_be_bytes()),
-            Err(ProtocolError::Oversized)
-        ));
-        assert!(matches!(
-            event(&len.to_be_bytes()),
-            Err(ProtocolError::Oversized)
-        ));
-    }
-}
-
-#[test]
 fn an_empty_message_an_unknown_one_and_one_with_bytes_left_are_refused() {
     assert_eq!(malformed(request(&frame(&[]))), "an empty message");
     assert_eq!(malformed(request(&frame(&[99]))), "an unknown message");
@@ -275,32 +244,6 @@ fn a_flag_is_zero_or_one() {
     assert_eq!(
         malformed(event(&frame(&[EVENT_PROMPT, 2, 0, 0]))),
         "a flag that is neither 0 nor 1"
-    );
-}
-
-#[test]
-fn the_list_of_sessions_has_its_limits() {
-    let many = |n: usize| {
-        (0..n)
-            .map(|i| info(&format!("s{i}"), "Session"))
-            .collect::<Vec<_>>()
-    };
-    let mut sink = vec![];
-
-    assert!(Event::Sessions(many(MAX_SESSIONS)).write(&mut sink).is_ok());
-    assert_eq!(
-        malformed(Event::Sessions(many(MAX_SESSIONS + 1)).write(&mut sink)),
-        "too many sessions"
-    );
-    assert_eq!(
-        malformed(Event::Sessions(vec![info("bad id", "x")]).write(&mut sink)),
-        "an id that cannot name a session"
-    );
-
-    let count = u16::try_from(MAX_SESSIONS + 1).unwrap().to_be_bytes();
-    assert_eq!(
-        malformed(event(&frame(&[EVENT_SESSIONS, count[0], count[1]]))),
-        "too many sessions"
     );
 }
 

@@ -56,6 +56,18 @@ fn a_hidden_entry_or_one_with_no_command_or_name_is_left_out() {
 }
 
 #[test]
+fn with_no_language_no_translation_is_taken() {
+    assert_eq!(parsed("Name=A\nName[]=B\nExec=x", "").unwrap().name, "A");
+}
+
+#[test]
+fn only_a_percent_and_a_letter_is_a_field_code_and_a_backslash_outside_quotes_is_itself() {
+    let session = parsed("Name=A\nExec=run ab x %ab %f a\\b", "en").unwrap();
+
+    assert_eq!(session.command, ["run", "ab", "x", "%ab", "a\\b"]);
+}
+
+#[test]
 fn only_the_desktop_entry_group_is_read() {
     let text = "[Other]\nName=No\nExec=no\n[Desktop Entry]\nName=Yes\nExec=yes\n[Desktop Action a]\nExec=no\n";
 
