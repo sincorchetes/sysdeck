@@ -26,17 +26,37 @@ pub struct SystemHost {
     pub lock: PathBuf,
 }
 
-impl Host for SystemHost {
-    fn start_greeter(&mut self) -> io::Result<()> {
-        // Not waited for to be up: it connects here, so waiting would be waiting for ourselves.
+impl SystemHost {
+    /// Asks systemd for a start without waiting for it to be up: the greeter connects here, so
+    /// waiting would be waiting for ourselves.
+    fn start(&self, unit: &str) -> io::Result<()> {
         let status = Command::new(&self.systemctl)
-            .args(["--no-block", "start", GREETER_UNIT])
+            .args(["--no-block", "start", unit])
             .status()?;
         if status.success() {
             Ok(())
         } else {
             Err(io::Error::other(format!("systemctl ended with {status}")))
         }
+    }
+}
+
+impl Host for SystemHost {
+    fn start_greeter(&mut self) -> io::Result<()> {
+        self.start(GREETER_UNIT)
+    }
+
+    fn greeter_running(&mut self) -> bool {
+        // A `systemctl` that cannot be run says nothing: taken as running, so that a broken
+        // machine is not given a console over a greeter that works.
+        Command::new(&self.systemctl)
+            .args(["--quiet", "is-active", GREETER_UNIT])
+            .status()
+            .map_or(true, |status| status.success())
+    }
+
+    fn console(&mut self) -> io::Result<()> {
+        self.start(&format!("getty@tty{}.service", self.vt))
     }
 
     fn serve(&mut self, connection: UnixStream) -> io::Result<ExitStatus> {

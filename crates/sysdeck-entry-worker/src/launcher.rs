@@ -62,5 +62,56 @@ impl Launcher for HelperLauncher {
     }
 }
 
+const GREETER_UNIT: &str = "sysdeck-greeter.service";
+
+/// Runs a session only once the greeter's unit has stopped. The greeter hanging up is not
+/// enough: its compositor is still there for a moment, holding the screen.
+pub struct AfterGreeter<L> {
+    session: L,
+    systemctl: PathBuf,
+}
+
+impl<L> AfterGreeter<L> {
+    pub fn new(session: L, systemctl: impl Into<PathBuf>) -> Self {
+        Self {
+            session,
+            systemctl: systemctl.into(),
+        }
+    }
+
+    /// Returns when the unit is stopped.
+    fn stop_greeter(&self) -> io::Result<()> {
+        let status = Command::new(&self.systemctl)
+            .args(["stop", GREETER_UNIT])
+            .env_clear()
+            .stdin(Stdio::null())
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!("systemctl ended with {status}")))
+        }
+    }
+}
+
+impl<L: Launcher> Launcher for AfterGreeter<L> {
+    fn run(
+        &mut self,
+        user: &UserName,
+        command: &[String],
+        environment: &Environment,
+    ) -> io::Result<ExitStatus> {
+        // The user is in and the greeter has left: not stopping its unit is not a reason to
+        // keep them out.
+        if let Err(error) = self.stop_greeter() {
+            crate::note(
+                &mut io::stderr(),
+                &format!("the greeter's unit was not stopped: {error}"),
+            );
+        }
+        self.session.run(user, command, environment)
+    }
+}
+
 #[cfg(test)]
 mod tests;

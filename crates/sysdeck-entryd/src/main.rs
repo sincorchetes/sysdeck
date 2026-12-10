@@ -5,7 +5,7 @@
 use std::{error::Error, fs::File, io, path::Path, process::ExitCode, time::Duration};
 
 use nix::unistd::User;
-use sysdeck_entryd::{Host, Limit, SystemHost, bind, handle};
+use sysdeck_entryd::{Host, Limit, SystemHost, Watch, arrives, bind, handle};
 
 const SOCKET: &str = "/run/sysdeck/entry.sock";
 const SEAT_LOCK: &str = "/run/sysdeck/seat0.lock";
@@ -13,6 +13,8 @@ const GREETER_USER: &str = "sysdeck-greeter";
 const WORKER: &str = "sysdeck-entry-worker";
 /// Conversations a minute, each of at most three attempts.
 const CONVERSATIONS: usize = 10;
+/// How often, with nothing connected, the greeter is looked at.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
 
 fn main() -> ExitCode {
     match run() {
@@ -42,16 +44,22 @@ fn run() -> Result<(), Box<dyn Error>> {
     };
     host.start_greeter()?;
     let mut limit = Limit::new(CONVERSATIONS, Duration::from_secs(60));
-    for connection in listener.incoming() {
-        handle(
-            &mut host,
-            &mut limit,
-            greeter,
-            connection?,
-            &mut io::stderr(),
-        );
+    let mut watch = Watch::default();
+    loop {
+        if arrives(&listener, LOOK_EVERY)? {
+            let (connection, _) = listener.accept()?;
+            watch.connected();
+            handle(
+                &mut host,
+                &mut limit,
+                greeter,
+                connection,
+                &mut io::stderr(),
+            );
+        } else {
+            watch.idle(&mut host, &mut io::stderr());
+        }
     }
-    Ok(())
 }
 
 /// After a restart of this service a session may still be running, with its worker: the greeter

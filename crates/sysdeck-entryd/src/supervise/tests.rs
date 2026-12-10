@@ -18,6 +18,14 @@ impl Host for Fake {
         Ok(())
     }
 
+    fn greeter_running(&mut self) -> bool {
+        unreachable!("handling a connection does not look")
+    }
+
+    fn console(&mut self) -> io::Result<()> {
+        unreachable!("handling a connection does not give up")
+    }
+
     fn serve(&mut self, _: UnixStream) -> io::Result<ExitStatus> {
         self.log.push("worker".into());
         match self.worker {

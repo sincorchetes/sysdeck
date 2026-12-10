@@ -1,0 +1,9 @@
+#%PAM-1.0
+# Logins of users through sysdeck-entryd (Arch Linux).
+auth       optional     pam_faildelay.so delay=2000000
+auth       include      system-login
+# Nobody logs in as root; the worker and the session helper refuse it too.
+account    required     pam_succeed_if.so uid ne 0 quiet
+account    include      system-login
+password   include      system-login
+session    include      system-login
