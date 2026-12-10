@@ -2,8 +2,12 @@
 # Logins of users through sysdeck-entryd (Arch Linux).
 auth       optional     pam_faildelay.so delay=2000000
 auth       include      system-login
+# Unlocks the keyring with the password just typed; skipped if the module is not installed.
+-auth      optional     pam_gnome_keyring.so
 # Nobody logs in as root; the worker and the session helper refuse it too.
 account    required     pam_succeed_if.so uid ne 0 quiet
 account    include      system-login
 password   include      system-login
+-password  optional     pam_gnome_keyring.so use_authtok
 session    include      system-login
+-session   optional     pam_gnome_keyring.so auto_start
