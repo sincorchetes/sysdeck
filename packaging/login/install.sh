@@ -146,6 +146,16 @@ do_uninstall() {
 do_logs() {
   journalctl -b --no-pager -u sysdeck-entryd.service -u sysdeck-greeter.service
   journalctl -b --no-pager -t sysdeck-entryd -t sysdeck-entry-worker
+  # PAM moves the login screen to a scope of its own, so -u does not see what it says.
+  local greeter
+  if greeter=$(id -u sysdeck-greeter 2>/dev/null); then
+    echo "--- the login screen"
+    journalctl -b --no-pager "_UID=$greeter"
+    ps -o pid,tty,stat,args -u "$greeter" || echo "no processes"
+  fi
+  echo "--- graphics"
+  ls -l /dev/dri || true
+  systemd-detect-virt || true
   if selinux_active && command -v ausearch >/dev/null; then
     echo "--- SELinux denials"
     ausearch -m AVC,USER_AVC,SELINUX_ERR -ts boot 2>/dev/null || echo "none"
