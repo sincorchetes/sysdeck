@@ -1,7 +1,8 @@
 # Trying the sysdeck login manager
 
-**Experimental.** None of this has run as root on a real machine. Use a virtual machine with a
-snapshot. The design and what is not verified are in `docs/design/login.md`.
+**Experimental.** It has been tried only on virtual machines: AlmaLinux 10, Ubuntu 24.04,
+Debian 13 and Arch. Use one with a snapshot. The design and what is not verified are in
+`docs/design/login.md`.
 
 ## Before you start
 
@@ -35,8 +36,8 @@ sudo reboot
 ```
 
 On AlmaLinux and other SELinux systems the installer loads a policy module of its own, so
-SELinux stays enforcing. It has not passed the whole list below yet: if something fails, set
-`SELINUX=permissive` in `/etc/selinux/config`, reboot and send the logs.
+SELinux stays enforcing. If something fails there, set `SELINUX=permissive` in
+`/etc/selinux/config`, reboot and send the logs.
 
 ## From the RPM
 
