@@ -27,7 +27,7 @@ StateDirectory=sysdeck-greeter
 WorkingDirectory=/var/lib/sysdeck-greeter
 ExecStartPre=-+/usr/bin/chvt 1
 # cage, with the keyboard of the machine.
-ExecStart=/usr/local/libexec/sysdeck-login/greeter-compositor
+ExecStart=@LIBEXEC@/greeter-compositor
 # Never restarted by systemd: it leaves when a session starts, and only the supervisor, which
 # knows when the session ends, brings it back.
 Restart=no

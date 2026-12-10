@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        23%{?dist}
+Release:        24%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -28,6 +28,8 @@ BuildRequires:  clang-devel
 BuildRequires:  kernel-headers
 BuildRequires:  glibc-devel
 BuildRequires:  systemd-rpm-macros
+# The login manager links PAM.
+BuildRequires:  pam-devel
 
 Requires:       dbus
 Requires:       polkit
@@ -59,6 +61,26 @@ Recommends:     libxkbcommon-x11
 Shows sysdeck in a window drawn with the GPU, so no other terminal is needed. Apart from the
 rest so that a server does not carry graphics libraries.
 
+%package login
+Summary:        The login manager of sysdeck (experimental)
+Requires:       cage
+Requires:       pam
+Requires:       systemd
+# Loaded when the screen is drawn, so rpm cannot find them by itself.
+Requires:       libwayland-client
+Requires:       libxkbcommon
+Requires:       vulkan-loader
+Requires:       mesa-vulkan-drivers
+Requires:       dejavu-sans-mono-fonts
+Requires(post): policycoreutils
+Requires(post): selinux-policy-base
+
+%description login
+A login screen in place of GDM: a supervisor, a worker that talks to PAM and an unprivileged
+screen. Experimental. Installing it changes nothing about how the machine logs in: enable it with
+'systemctl enable --force sysdeck-entryd.service', and go back with
+'systemctl enable --force gdm.service'.
+
 %prep
 %autosetup -n %{name}-%{version} -a 1
 # The crates are in vendor-crates/, so cargo needs no network. (vendor/ is rustables, patched by us.)
@@ -74,10 +96,12 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window \
+    -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter
 
 %install
-%make_install -C packaging install-window \
+%make_install -C packaging install-window install-login \
+    LOGINDIR=%{_libexecdir}/sysdeck-login SYSCONFDIR=%{_sysconfdir} \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
     DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} TMPFILESDIR=%{_tmpfilesdir} \
     UDEVDIR=%{_udevrulesdir} TARGET=%{_builddir}/%{name}-%{version}/target/release
@@ -119,11 +143,34 @@ fi
 # each on its first call.
 %systemd_postun_with_restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service sysdeck-selinuxd.service
 
+%post login
+systemd-sysusers %{_sysusersdir}/sysdeck-login.conf >/dev/null 2>&1 || :
+if selinuxenabled 2>/dev/null; then
+    # What the domain of display managers lacks, and the labels. A failure is shown.
+    semodule -i %{_datadir}/selinux/packages/sysdeck_login.cil \
+        %{_datadir}/selinux/packages/sysdeck_login_files.cil || :
+    restorecon -RF %{_libexecdir}/sysdeck-login %{_unitdir}/sysdeck-greeter.service || :
+fi
+
+%preun login
+# Removed for good: no longer the display manager. Not stopped: a session may be open.
+if [ $1 -eq 0 ]; then
+    systemctl disable sysdeck-entryd.service >/dev/null 2>&1 || :
+fi
+
+%postun login
+if [ $1 -eq 0 ] && selinuxenabled 2>/dev/null; then
+    semodule -r sysdeck_login_files sysdeck_login || :
+fi
+
 %files
 %license LICENSE
 %{_bindir}/sysdeck
 %{_libexecdir}/%{name}/
 %{_unitdir}/sysdeck*.service
+# Those of the login manager, which the glob above takes too.
+%exclude %{_unitdir}/sysdeck-entryd.service
+%exclude %{_unitdir}/sysdeck-greeter.service
 %{_unitdir}/sysdeck-ufw-run.socket
 %{_sysusersdir}/%{name}.conf
 %{_tmpfilesdir}/%{name}.conf
@@ -139,7 +186,21 @@ fi
 %{_datadir}/applications/sysdeck.desktop
 %{_datadir}/applications/sysdeck-terminal.desktop
 
+%files login
+%license LICENSE
+%{_libexecdir}/sysdeck-login/
+%{_unitdir}/sysdeck-entryd.service
+%{_unitdir}/sysdeck-greeter.service
+%{_sysusersdir}/sysdeck-login.conf
+%config(noreplace) %{_sysconfdir}/pam.d/sysdeck-entry
+%config(noreplace) %{_sysconfdir}/pam.d/sysdeck-greeter
+%{_datadir}/selinux/packages/sysdeck_login.cil
+%{_datadir}/selinux/packages/sysdeck_login_files.cil
+
 %changelog
+* Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-24
+- The login manager, in the package sysdeck-login.
+
 * Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-23
 - The window and its menu entries, in the package sysdeck-window.
 

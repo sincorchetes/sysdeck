@@ -7,7 +7,7 @@ Conflicts=getty@tty1.service
 OnFailure=getty@tty1.service
 
 [Service]
-ExecStart=/usr/local/libexec/sysdeck-login/sysdeck-entryd 1
+ExecStart=@LIBEXEC@/sysdeck-entryd 1
 # The language of the machine, for the names of the sessions.
 EnvironmentFile=-/etc/locale.conf
 EnvironmentFile=-/etc/default/locale
