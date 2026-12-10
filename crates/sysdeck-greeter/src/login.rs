@@ -1,22 +1,18 @@
-//! The steps of a login, as greetd lets them happen: a user name, then whatever PAM asks (a
-//! password, a code), then the session to start. This holds no screen and no words of its own:
-//! the screen shows [`Login::step`] and the [`Note`]s in its own language.
-//!
-//! What greetd or PAM say is shown to the user, so it goes through [`clean`]: an escape sequence
-//! is not text.
+//! The steps of a login: a user name, then whatever PAM asks (a password, a code), then the
+//! session to start. This holds no screen and no words of its own: the screen shows
+//! [`Login::step`] and the [`Note`]s in its own language. Who logs in is a [`Backend`].
 
 use std::io;
 
 use sysdeck_entry::catalog::Session;
 
-use crate::ipc::{ErrorKind, Greetd, MessageKind, Request, Response};
+use crate::backend::{Backend, Failure, Reply};
 
 /// The longest user name and the longest answer taken, in characters.
 const MAX_USER: usize = 256;
 const MAX_ANSWER: usize = 1024;
-/// The most messages PAM may send before it asks or ends: a greetd that never stops is cut off.
+/// The most messages PAM may send before it asks or ends: one that never stops is cut off.
 const MAX_MESSAGES: usize = 16;
-const MAX_TEXT: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
@@ -26,7 +22,7 @@ pub enum Step {
     Asking { prompt: String, secret: bool },
     /// The user is in: only the session to start is missing.
     Ready,
-    /// greetd took the session; the greeter has nothing left to do.
+    /// The session was taken; the greeter has nothing left to do.
     Started,
 }
 
@@ -37,22 +33,22 @@ pub enum Note {
     Pam { text: String, error: bool },
     /// The name is empty, too long or has control characters.
     BadUser,
-    /// A wrong password or an unknown user: greetd does not tell which.
+    /// A wrong password or an unknown user: which is not told.
     Rejected,
-    /// greetd refused for another reason, in its own words.
-    Failed(String),
+    /// Refused for another reason.
+    Failed(Failure),
 }
 
-pub struct Login<G: Greetd> {
-    greetd: G,
+pub struct Login<B: Backend> {
+    backend: B,
     step: Step,
     notes: Vec<Note>,
 }
 
-impl<G: Greetd> Login<G> {
-    pub fn new(greetd: G) -> Self {
+impl<B: Backend> Login<B> {
+    pub fn new(backend: B) -> Self {
         Self {
-            greetd,
+            backend,
             step: Step::User,
             notes: vec![],
         }
@@ -75,10 +71,8 @@ impl<G: Greetd> Login<G> {
             self.notes.push(Note::BadUser);
             return Ok(());
         }
-        let response = self.greetd.call(&Request::CreateSession {
-            username: user.to_owned(),
-        })?;
-        self.advance(response)
+        let reply = self.backend.begin(user)?;
+        self.advance(reply)
     }
 
     /// The answer to what PAM asked. Anywhere else it does nothing.
@@ -87,10 +81,9 @@ impl<G: Greetd> Login<G> {
             return Ok(());
         }
         self.notes.clear();
-        let response = self.greetd.call(&Request::PostAuthMessageResponse {
-            response: Some(text.chars().take(MAX_ANSWER).collect()),
-        })?;
-        self.advance(response)
+        let text: String = text.chars().take(MAX_ANSWER).collect();
+        let reply = self.backend.answer(Some(&text))?;
+        self.advance(reply)
     }
 
     /// Starts `session` for the user who is in. Anywhere else it does nothing.
@@ -98,89 +91,53 @@ impl<G: Greetd> Login<G> {
         if self.step != Step::Ready {
             return Ok(());
         }
-        let response = self.greetd.call(&Request::StartSession {
-            cmd: session.command.clone(),
-            env: session.env(),
-        })?;
-        match response {
-            Response::Success => self.step = Step::Started,
-            other => self.refused(other),
-        }
-        Ok(())
+        let reply = self.backend.start(session)?;
+        self.advance(reply)
     }
 
     /// Gives up the login in progress, and goes back to asking for a name.
     pub fn cancel(&mut self) {
         if self.step != Step::Started {
-            // greetd may have nothing to cancel; either way the screen starts over.
-            let _ = self.greetd.call(&Request::CancelSession);
+            self.backend.cancel();
             self.step = Step::User;
         }
     }
 
-    /// Takes what greetd answered, answering again to the messages that ask nothing.
-    fn advance(&mut self, mut response: Response) -> io::Result<()> {
+    /// Takes a reply, answering again to the messages that ask nothing.
+    fn advance(&mut self, mut reply: Reply) -> io::Result<()> {
         for _ in 0..MAX_MESSAGES {
-            match response {
-                Response::Success => {
+            let note = match reply {
+                Reply::Ready => {
                     self.step = Step::Ready;
                     return Ok(());
                 }
-                Response::AuthMessage {
-                    auth_message_type: kind @ (MessageKind::Visible | MessageKind::Secret),
-                    auth_message,
-                } => {
-                    self.step = Step::Asking {
-                        prompt: clean(&auth_message),
-                        secret: kind == MessageKind::Secret,
-                    };
+                Reply::Started => {
+                    self.step = Step::Started;
                     return Ok(());
                 }
-                Response::AuthMessage {
-                    auth_message_type,
-                    auth_message,
-                } => {
-                    self.notes.push(Note::Pam {
-                        text: clean(&auth_message),
-                        error: auth_message_type == MessageKind::Error,
-                    });
-                    response = self
-                        .greetd
-                        .call(&Request::PostAuthMessageResponse { response: None })?;
-                }
-                refused @ Response::Error { .. } => {
-                    self.refused(refused);
+                Reply::Ask { prompt, secret } => {
+                    self.step = Step::Asking { prompt, secret };
                     return Ok(());
                 }
-            }
+                Reply::Tell { text, error } => {
+                    self.notes.push(Note::Pam { text, error });
+                    reply = self.backend.answer(None)?;
+                    continue;
+                }
+                Reply::Rejected => Note::Rejected,
+                Reply::Failed(failure) => Note::Failed(failure),
+            };
+            // A refusal: it is told, and the login starts over.
+            self.notes.push(note);
+            self.cancel();
+            return Ok(());
         }
-        self.notes
-            .push(Note::Failed("too many messages from PAM".to_owned()));
+        self.notes.push(Note::Failed(Failure::Words(
+            "too many messages from PAM".to_owned(),
+        )));
         self.cancel();
         Ok(())
     }
-
-    /// An answer that is a refusal: it is told, and the login starts over.
-    fn refused(&mut self, response: Response) {
-        let note = match response {
-            Response::Error {
-                error_type: ErrorKind::AuthError,
-                ..
-            } => Note::Rejected,
-            Response::Error { description, .. } => Note::Failed(clean(&description)),
-            _ => Note::Failed("greetd answered something unexpected".to_owned()),
-        };
-        self.notes.push(note);
-        self.cancel();
-    }
-}
-
-/// Text for the screen from outside: no control characters, and short.
-fn clean(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_TEXT)
-        .collect()
 }
 
 #[cfg(test)]

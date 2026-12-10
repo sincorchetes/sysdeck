@@ -11,8 +11,11 @@ rust-i18n.workspace = true
 sys-locale = "0.3.2"
 sysdeck-core.workspace = true
 sysdeck-entry.workspace = true
+sysdeck-pam.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 
 [dev-dependencies]
+# The greeter is also tried against the conversation of the real worker.
+sysdeck-entry-worker.workspace = true
 sysdeck-testutil.workspace = true

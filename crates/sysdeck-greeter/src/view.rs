@@ -8,9 +8,10 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph},
 };
 use rust_i18n::t;
+use sysdeck_entry::protocol::Reason;
 
 use crate::{
-    ipc::Greetd,
+    backend::{Backend, Failure},
     login::{Note, Step},
     screen::Screen,
 };
@@ -20,7 +21,7 @@ const WIDTH: u16 = 60;
 const CURSOR: char = '▏';
 const MASK: char = '•';
 
-pub fn draw<G: Greetd>(frame: &mut Frame, screen: &Screen<G>) {
+pub fn draw<G: Backend>(frame: &mut Frame, screen: &Screen<G>) {
     let mut lines = body(screen);
     lines.push(Line::raw(""));
     lines.extend(notes(screen));
@@ -37,7 +38,7 @@ pub fn draw<G: Greetd>(frame: &mut Frame, screen: &Screen<G>) {
 }
 
 /// What the step asks, and what is typed so far.
-fn body<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
+fn body<G: Backend>(screen: &Screen<G>) -> Vec<Line<'static>> {
     match screen.login().step() {
         Step::User => vec![Line::raw(format!(
             "{} {}{CURSOR}",
@@ -57,7 +58,7 @@ fn body<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
     }
 }
 
-fn sessions<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
+fn sessions<G: Backend>(screen: &Screen<G>) -> Vec<Line<'static>> {
     if screen.sessions().is_empty() {
         return vec![Line::raw(t!("no_sessions").to_string())];
     }
@@ -75,7 +76,7 @@ fn sessions<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
     lines
 }
 
-fn notes<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
+fn notes<G: Backend>(screen: &Screen<G>) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = screen
         .login()
         .notes()
@@ -84,7 +85,8 @@ fn notes<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
             Note::Pam { text, .. } => text.clone(),
             Note::BadUser => t!("bad_user").to_string(),
             Note::Rejected => t!("rejected").to_string(),
-            Note::Failed(reason) => t!("failed", reason = reason).to_string(),
+            Note::Failed(Failure::Words(words)) => t!("failed", reason = words).to_string(),
+            Note::Failed(Failure::Reason(reason)) => said(*reason),
         })
         .map(Line::raw)
         .collect();
@@ -94,7 +96,19 @@ fn notes<G: Greetd>(screen: &Screen<G>) -> Vec<Line<'static>> {
     lines
 }
 
-fn help<G: Greetd>(screen: &Screen<G>) -> String {
+/// A code of the manager, in the language of the screen.
+fn said(reason: Reason) -> String {
+    match reason {
+        Reason::MustChangePassword => t!("reason_must_change_password"),
+        Reason::AccountExpired => t!("reason_account_expired"),
+        Reason::AccountDenied => t!("reason_account_denied"),
+        Reason::Unavailable => t!("reason_unavailable"),
+        Reason::UnknownSession => t!("reason_unknown_session"),
+    }
+    .to_string()
+}
+
+fn help<G: Backend>(screen: &Screen<G>) -> String {
     match screen.login().step() {
         Step::User => t!("help_user"),
         Step::Asking { .. } => t!("help_asking"),

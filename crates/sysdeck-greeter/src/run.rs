@@ -6,7 +6,7 @@ use std::io;
 use crossterm::event::{Event, KeyEventKind};
 use ratatui::{Terminal, backend::Backend};
 
-use crate::{ipc::Greetd, screen::Screen, view::draw};
+use crate::{backend::Backend as Login, screen::Screen, view::draw};
 
 /// Runs `screen` until the session it asked for is started. An error of the terminal or of
 /// `next` ends it: greetd then starts the greeter again, which is better than a dead screen.
@@ -18,7 +18,7 @@ pub fn run<B, G>(
 where
     B: Backend,
     B::Error: std::error::Error + Send + Sync + 'static,
-    G: Greetd,
+    G: Login,
 {
     loop {
         terminal

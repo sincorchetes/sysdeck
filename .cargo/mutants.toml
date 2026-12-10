@@ -10,6 +10,7 @@ exclude_globs = [
     "crates/sysdeck-signalsd/src/main.rs",
     "crates/sysdeck-entry-worker/src/main.rs",
     "crates/sysdeck-entryd/src/main.rs",
+    "crates/sysdeck-greeter/src/main.rs",
     "crates/sysdeck-testutil/**",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
