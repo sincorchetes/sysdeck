@@ -1,6 +1,6 @@
 # Window manager (compositor) of our own
 
-Decision record for a tiling window manager in the concept of i3, written by sysdeck. **Nothing of it is built, and it is not started**: this fixes what must be true if it is ever done, and what has to happen before. Read it before writing any line of it; the rules in `AGENTS.md` still apply.
+Decision record for a tiling window manager in the concept of i3, written by sysdeck. **Started 2026-12-10** (the user's choice, over using niri or sway for the workspace first): step 0 is built and nothing of it is on a screen. Read it before writing any line of it; the rules in `AGENTS.md` still apply.
 
 Decided 2026-12-09, asked for by the user, who set the order of what matters: **security, stability, performance and compatibility**. When two of them pull apart, the first one wins: a feature that cannot be made safe is not built, and a faster path that can crash the session is not taken.
 
@@ -59,13 +59,15 @@ Programs must run as they would under sway or niri, and what they need is listed
 ## Gates: what has to be true before it starts
 
 1. The login screen is built and in use (`docs/design/login.md`).
-2. sway has been the second session for long enough to know what is really missed from i3 and what is not.
+2. ~~sway has been the second session for long enough to know what is really missed from i3 and what is not.~~ Waived by the user on 2026-12-10.
+
+Gates 3 and 4 are still open. Step 0 brings no protocol and no dependency; they are due before step 1.
 3. A review of the list of protocols above, each with who may use it and why, is agreed.
 4. Every dependency it would bring has its license checked.
 
 ## Steps, each its own change, each tried before the next
 
-0. **The tree** (`sysdeck-wm-tree`): containers, splits, layouts, workspaces, focus and moves, with no graphics, fully unit tested.
+0. **(built 2026-12-10) The tree** (`sysdeck-wm-tree`): containers, splits, layouts, workspaces, focus and moves, with no graphics, fully unit tested. Ten numbered workspaces, at most 256 windows and 16 containers one inside another; `unwrap`, indexing and unchecked arithmetic are denied by lint. **Not yet:** floating windows, resizing, marks, the scratchpad, workspaces per monitor and going around from one edge to the other with the focus; when a window closes, the focus goes to the one before it in its container, not to the one focused before as in i3.
 1. **Nested:** the compositor as a window inside another one (winit backend), with `xdg-shell` clients tiled by the tree.
 2. **On the screen:** the DRM backend with `libseat`, tried on a virtual machine (virt-manager) before any real one, with the software renderer as fallback.
 3. **The session:** `layer-shell`, `ext-session-lock`, idle, activation, the privileged protocols with their rules, portals.

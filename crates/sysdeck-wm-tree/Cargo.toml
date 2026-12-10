@@ -1,0 +1,20 @@
+[package]
+name = "sysdeck-wm-tree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The tree of windows and workspaces of the window manager, with no graphics"
+
+# No dependencies: this is the logic alone (docs/design/compositor.md, step 0).
+[dependencies]
+
+# What reaches the window manager from outside must never end the session.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
