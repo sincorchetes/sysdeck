@@ -40,6 +40,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         .ok_or("usage: sysdeck-entry-worker SEAT VT, with the greeter's socket as input")?;
     // Before a byte of the greeter is read.
     let core_limit = harden(&mut ThisProcess)?;
+    let _seat = hold_seat()?;
     let greeter = take_input()?;
     let catalog = catalog();
     let mut pam = Audited::new(SystemPam::new(Service::new(PAM_SERVICE)?), io::stderr());
@@ -54,6 +55,18 @@ fn run() -> Result<(), Box<dyn Error>> {
     let status = run_session(ready, &seat, &SystemAccounts, &mut launcher)?;
     log(&format!("the session ended: {status}"));
     Ok(())
+}
+
+/// Locks the file the supervisor names, for as long as this process lives: a supervisor that is
+/// restarted waits for it and does not put the greeter over a running session. The session does
+/// not inherit it (it is closed on exec).
+fn hold_seat() -> io::Result<Option<File>> {
+    let Some(path) = std::env::var_os("SYSDECK_SEAT_LOCK") else {
+        return Ok(None);
+    };
+    let file = File::options().create(true).append(true).open(path)?;
+    file.lock()?;
+    Ok(Some(file))
 }
 
 fn log(line: &str) {
