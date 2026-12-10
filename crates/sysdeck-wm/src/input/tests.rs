@@ -3,10 +3,11 @@
 use smithay::backend::input::InputTime;
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
-use sysdeck_wm_tree::Direction;
+use sysdeck_wm_tree::{Direction, Rect};
 
 use super::*;
 use crate::app::App;
+use crate::floating::DragKind;
 use crate::sync::ExplicitSync;
 
 // Codes of the evdev keymap.
@@ -15,6 +16,7 @@ const SHIFT: u32 = 50;
 const Q: u32 = 24;
 const E: u32 = 26;
 const LEFT: u32 = 113;
+const SPACE: u32 = 65;
 
 fn compositor() -> State {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
@@ -52,4 +54,32 @@ fn shift_with_a_letter_closes_and_quits() {
     assert_eq!(chord(&[ALT, SHIFT, Q]), Some(Action::Close));
     assert_eq!(chord(&[ALT, SHIFT, E]), Some(Action::Quit));
     assert_eq!(chord(&[SHIFT, ALT, Q]), Some(Action::Close));
+}
+
+#[test]
+fn shift_with_space_makes_a_window_float() {
+    assert_eq!(chord(&[ALT, SHIFT, SPACE]), Some(Action::Float));
+}
+
+#[test]
+fn a_held_floating_window_follows_the_pointer() {
+    let mut state = compositor();
+    let window = state.new_window_id();
+    state.desktop.open(window).unwrap();
+    let area = Rect {
+        x: 100,
+        y: 50,
+        width: 200,
+        height: 100,
+    };
+    assert!(!state.start_drag(window, DragKind::Move, 0x110, (0.0, 0.0).into()));
+    state.desktop.float(window, area);
+    assert!(state.start_drag(window, DragKind::Move, 0x110, (10.0, 10.0).into()));
+    state.drag_to((40.0, 0.0).into());
+    let moved = Rect {
+        x: 130,
+        y: 40,
+        ..area
+    };
+    assert_eq!(state.desktop.floating_area(window), Some(moved));
 }

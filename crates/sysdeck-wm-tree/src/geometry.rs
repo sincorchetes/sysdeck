@@ -4,13 +4,9 @@ use crate::WindowId;
 use crate::node::{Container, Node};
 use crate::{Axis, Layout};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rect {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
+mod rect;
+
+pub use rect::Rect;
 
 /// A window that is seen, and where.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +14,7 @@ pub struct Placement {
     pub window: WindowId,
     pub area: Rect,
     pub focused: bool,
+    pub floating: bool,
 }
 
 /// A title bar. A window beside others has its own; stacked and tabbed ones are listed together
@@ -30,6 +27,7 @@ pub struct Title {
     pub focused: bool,
     /// Whether what it names is the one its container shows or last had the focus in.
     pub chosen: bool,
+    pub floating: bool,
 }
 
 /// What is seen of a workspace.
@@ -37,47 +35,6 @@ pub struct Title {
 pub struct Scene {
     pub windows: Vec<Placement>,
     pub titles: Vec<Title>,
-}
-
-impl Rect {
-    /// Part `index` of `count` equal ones along an axis. The pixels left over go to the first
-    /// parts, so the parts cover the whole of it.
-    fn part(self, axis: Axis, index: u32, count: u32) -> Self {
-        let length = match axis {
-            Axis::Horizontal => self.width,
-            Axis::Vertical => self.height,
-        };
-        let size = length.checked_div(count).unwrap_or(0);
-        let left_over = length.checked_rem(count).unwrap_or(0);
-        let start = size
-            .saturating_mul(index)
-            .saturating_add(index.min(left_over));
-        let size = size.saturating_add(u32::from(index < left_over));
-        match axis {
-            Axis::Horizontal => Self {
-                x: self.x.saturating_add_unsigned(start),
-                width: size,
-                ..self
-            },
-            Axis::Vertical => Self {
-                y: self.y.saturating_add_unsigned(start),
-                height: size,
-                ..self
-            },
-        }
-    }
-
-    /// A strip of this height at the top, as far as there is room, and what is left under it.
-    fn cut_top(self, height: u32) -> (Self, Self) {
-        let height = height.min(self.height);
-        let top = Self { height, ..self };
-        let rest = Self {
-            y: self.y.saturating_add_unsigned(height),
-            height: self.height.saturating_sub(height),
-            ..self
-        };
-        (top, rest)
-    }
 }
 
 impl Container {
@@ -107,10 +64,12 @@ impl Container {
                         area: title,
                         focused,
                         chosen,
+                        floating: false,
                     });
                     scene.windows.push(Placement {
                         window: *window,
                         area: body,
+                        floating: false,
                         focused,
                     });
                 }
@@ -140,6 +99,7 @@ impl Container {
                     area: titles.part(axis, index, count),
                     focused,
                     chosen,
+                    floating: false,
                 });
             }
             match child {
@@ -147,6 +107,7 @@ impl Container {
                 Node::Window(window) => scene.windows.push(Placement {
                     window: *window,
                     area: body,
+                    floating: false,
                     focused,
                 }),
                 Node::Container(inner) => inner.place(body, bar, focused, scene),

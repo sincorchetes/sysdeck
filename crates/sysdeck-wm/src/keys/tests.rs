@@ -56,6 +56,7 @@ fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
 fn the_other_shortcuts() {
     let plain = [
         (Keysym::Return, Action::Terminal),
+        (Keysym::space, Action::FocusMode),
         (Keysym::h, Action::Split(Axis::Horizontal)),
         (Keysym::v, Action::Split(Axis::Vertical)),
         (Keysym::s, Action::Layout(Layout::Stacking)),
@@ -65,6 +66,7 @@ fn the_other_shortcuts() {
     for (key, expected) in plain {
         assert_eq!(action(&held(false), key), Some(expected));
     }
+    assert_eq!(action(&held(true), Keysym::space), Some(Action::Float));
     assert_eq!(action(&held(true), Keysym::q), Some(Action::Close));
     assert_eq!(action(&held(true), Keysym::e), Some(Action::Quit));
     assert_eq!(action(&held(false), Keysym::q), None);

@@ -2,11 +2,12 @@
 //! column with windows 2 and 3, where `*` marks the focused one. `S` is stacked and `T` tabbed.
 
 mod arrange;
+mod floating;
 mod moving;
 mod placing;
 
 use super::*;
-use crate::node::Node;
+use crate::node::{Container, Node};
 
 fn write(container: &Container, focused: bool) -> String {
     let letter = match container.layout {
@@ -32,7 +33,7 @@ fn write(container: &Container, focused: bool) -> String {
 }
 
 fn tree(desktop: &Desktop) -> String {
-    write(desktop.shown().unwrap(), true)
+    write(&desktop.shown().unwrap().tiled, true)
 }
 
 fn with_windows(count: u64) -> Desktop {
