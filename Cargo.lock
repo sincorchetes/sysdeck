@@ -4960,6 +4960,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-wm-tree"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeckd"
 version = "0.1.0"
 dependencies = [
