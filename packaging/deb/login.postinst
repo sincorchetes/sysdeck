@@ -1,0 +1,15 @@
+#!/bin/sh
+# What has to be told to the machine for the login manager. Nothing is enabled: installing does
+# not change how the machine logs in.
+set -e
+
+if [ "$1" = configure ]; then
+    systemd-sysusers sysdeck-login.conf
+    if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+        apparmor_parser -r /etc/apparmor.d/sysdeck-entryd || :
+    fi
+    # Not restarted on an upgrade: a session may be open.
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || :
+    fi
+fi
