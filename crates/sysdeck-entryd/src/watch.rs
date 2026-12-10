@@ -1,37 +1,47 @@
-//! While nobody is connected: that the greeter is there, and a console when it will not stay.
+//! That the greeter is there, and a console when it will not stay.
 //! A mistake of ours must not leave a machine with a blank screen and no way in.
 //!
 //! This does not rely on how the greeter ends, which its window and compositor may not tell, and
 //! nothing but the supervisor starts it again, so it never comes back over a session.
 
-use std::io::Write;
+use std::{
+    collections::VecDeque,
+    io::Write,
+    time::{Duration, Instant},
+};
 
 use crate::Host;
 
-/// How many times the greeter may be found gone, with nothing connected, before the console.
-const MOST: u32 = 3;
+/// How many times the greeter is started again in [`WITHIN`] before the console. Counted by time
+/// and not by connections: a greeter connects as soon as it is up, also one that then crashes.
+const MOST: usize = 3;
+const WITHIN: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct Watch {
-    gone: u32,
+    /// When the greeter was last started again.
+    restarts: VecDeque<Instant>,
+    gave_up: bool,
 }
 
 impl Watch {
-    /// A connection arrived, so the greeter works.
-    pub fn connected(&mut self) {
-        self.gone = 0;
-    }
-
-    /// Nothing arrived for a while.
-    pub fn idle(&mut self, host: &mut impl Host, journal: &mut impl Write) {
-        // Past `MOST` the console was given: it is left alone.
-        if self.gone > MOST || host.greeter_running() {
+    /// Starts the greeter again if it is gone. Once the console is given, it is left alone.
+    pub fn look(&mut self, host: &mut impl Host, now: Instant, journal: &mut impl Write) {
+        if self.gave_up || host.greeter_running() {
             return;
         }
-        self.gone += 1;
-        let (what, result) = if self.gone > MOST {
+        while self
+            .restarts
+            .front()
+            .is_some_and(|&then| now >= then + WITHIN)
+        {
+            self.restarts.pop_front();
+        }
+        let (what, result) = if self.restarts.len() >= MOST {
+            self.gave_up = true;
             ("giving the console back", host.console())
         } else {
+            self.restarts.push_back(now);
             ("starting the greeter again", host.start_greeter())
         };
         // A journal that cannot be written to must not stop the fallback.

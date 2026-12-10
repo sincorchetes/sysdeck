@@ -60,7 +60,7 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 - [ ] Logging out brings the screen back.
 - [ ] `systemctl restart sysdeck-entryd` with a session open: the session stays and the screen
       does not take it over.
-- [ ] Killing `cage` in a loop ends at a text console on tty1.
+- [ ] Killing `cage` four times within a minute ends at a text console on tty1.
 - [ ] A locked account (`passwd -l`) and an expired one (`chage -E 0`) are refused with a reason.
 
 ## What is a draft
