@@ -4310,6 +4310,7 @@ name = "sysdeck-entry-worker"
 version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
+ "rustix 1.1.6",
  "sysdeck-entry",
  "sysdeck-pam",
  "sysdeck-session-exec",

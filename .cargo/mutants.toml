@@ -8,6 +8,7 @@ exclude_globs = [
     "crates/sysdeck/src/main.rs",
     "crates/sysdeckd/src/main.rs",
     "crates/sysdeck-signalsd/src/main.rs",
+    "crates/sysdeck-entry-worker/src/main.rs",
     "crates/sysdeck-testutil/**",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
@@ -24,6 +25,8 @@ exclude_re = [
     # would exercise: the binding has its own tests, and these are tried on the virtual machine.
     "<impl AuthorizedLogin for Login<Authorized>>",
     "<impl OpenLogin for OpenSession>",
+    # MCL_CURRENT and MCL_FUTURE share no bit, so `^` is the same value as `|`.
+    "replace \\| with \\^ in <impl Process for ThisProcess>::lock_memory",
     # PAM_DELETE_CRED and PAM_SILENT share no bit, so `^` is the same value as `|`.
     "replace \\| with \\^ in Raw::delete_credentials",
 ]

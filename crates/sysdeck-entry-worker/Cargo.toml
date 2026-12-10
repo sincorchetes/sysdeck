@@ -8,6 +8,7 @@ description = "The worker of the login manager: one conversation with the greete
 # No `unsafe` here: what needs it is in `sysdeck-pam`.
 [dependencies]
 nix = { version = "0.31.4", default-features = false, features = ["user"] }
+rustix = { workspace = true, features = ["mm", "stdio"] }
 sysdeck-entry.workspace = true
 sysdeck-pam.workspace = true
 

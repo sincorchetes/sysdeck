@@ -125,6 +125,36 @@ fn a_session_that_cannot_be_run_is_still_closed_and_so_is_one_that_fails_to_clos
 }
 
 #[test]
+fn the_seat_is_a_seat_and_one_of_the_virtual_terminals() {
+    let seat = |args: &[&str]| Seat::from_args(args.iter().map(|a| (*a).to_owned()));
+    let long = format!("seat{}", "x".repeat(60));
+    let too_long = format!("{long}x");
+
+    assert_eq!(
+        seat(&["seat0", "1"]),
+        Some(Seat {
+            name: "seat0".into(),
+            vt: 1
+        })
+    );
+    assert!(seat(&["seat-a_b", "63"]).is_some());
+    assert!(seat(&[&long, "2"]).is_some());
+    for wrong in [
+        &[][..],
+        &["seat0"],
+        &["seat0", "0"],
+        &["seat0", "64"],
+        &["seat0", "x"],
+        &["tty0", "1"],
+        &["seat0 x", "1"],
+        &[&too_long, "1"],
+        &["seat0", "1", "more"],
+    ] {
+        assert_eq!(seat(wrong), None, "{wrong:?}");
+    }
+}
+
+#[test]
 fn each_error_says_what_failed() {
     let failure = Failure::check(sysdeck_pam::Step::Session, 14).unwrap_err();
     for (error, shown) in [
