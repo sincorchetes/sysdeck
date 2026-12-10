@@ -26,6 +26,20 @@ pub struct Seat {
     pub vt: u32,
 }
 
+/// The last virtual terminal Linux has.
+const MAX_VT: u32 = 63;
+
+impl Seat {
+    /// From the arguments of the worker: `SEAT VT`.
+    pub fn from_args(mut args: impl Iterator<Item = String>) -> Option<Self> {
+        let (name, vt) = (args.next()?, args.next()?);
+        let vt: u32 = vt.parse().ok()?;
+        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_');
+        let named = name.starts_with("seat") && name.len() <= 64 && name.chars().all(plain);
+        (named && (1..=MAX_VT).contains(&vt) && args.next().is_none()).then_some(Self { name, vt })
+    }
+}
+
 #[derive(Debug)]
 pub enum SessionError {
     Account(AccountError),

@@ -1,0 +1,87 @@
+//! `sysdeck-entry-worker SEAT VT`, with the connection of the greeter as its input. The
+//! supervisor runs it as root, one for each connection, with a clean environment; what it writes
+//! on its error output goes to the journal.
+#![forbid(unsafe_code)]
+
+use std::{
+    error::Error,
+    fs::File,
+    io,
+    os::{fd::AsFd, unix::net::UnixStream},
+    path::PathBuf,
+    process::ExitCode,
+    time::Duration,
+};
+
+use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
+use sysdeck_entry_worker::{
+    Audited, HelperLauncher, Seat, SystemAccounts, SystemPam, ThisProcess, harden, note,
+    run_session, serve,
+};
+use sysdeck_pam::Service;
+
+const PAM_SERVICE: &str = "sysdeck-entry";
+const HELPER: &str = "sysdeck-session-exec";
+/// How long the greeter has to leave once it is told the session starts.
+const LEAVE_WITHIN: Duration = Duration::from_secs(10);
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            log(&error.to_string());
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let seat = Seat::from_args(std::env::args().skip(1))
+        .ok_or("usage: sysdeck-entry-worker SEAT VT, with the greeter's socket as input")?;
+    // Before a byte of the greeter is read.
+    let core_limit = harden(&mut ThisProcess)?;
+    let greeter = take_input()?;
+    let catalog = catalog();
+    let mut pam = Audited::new(SystemPam::new(Service::new(PAM_SERVICE)?), io::stderr());
+    let Some(ready) = serve(greeter.try_clone()?, &mut pam, &catalog)? else {
+        log("the connection ended with nobody logged in");
+        return Ok(());
+    };
+    core_limit.restore(&mut ThisProcess)?;
+    greeter.set_read_timeout(Some(LEAVE_WITHIN))?;
+    log(&format!("starting the session {}", ready.session.id));
+    let mut launcher = HelperLauncher::new(helper()?);
+    let status = run_session(ready, &seat, &SystemAccounts, &mut launcher)?;
+    log(&format!("the session ended: {status}"));
+    Ok(())
+}
+
+fn log(line: &str) {
+    note(&mut io::stderr(), line);
+}
+
+/// The socket given as input, which is then `/dev/null`: nothing that a module of PAM runs can
+/// talk to the greeter through it.
+fn take_input() -> io::Result<UnixStream> {
+    let socket = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
+    rustix::stdio::dup2_stdin(File::open("/dev/null")?)?;
+    Ok(socket)
+}
+
+fn catalog() -> Catalog {
+    let locale = std::env::var("LANG").unwrap_or_default();
+    let catalog = Catalog::load(&default_dirs(), &locale, &Trust::root());
+    for distrust in catalog.rejected() {
+        log(&format!(
+            "left out, not to be trusted: {} ({:?})",
+            distrust.path.display(),
+            distrust.why
+        ));
+    }
+    catalog
+}
+
+/// The helper is installed beside the worker.
+fn helper() -> io::Result<PathBuf> {
+    Ok(std::env::current_exe()?.with_file_name(HELPER))
+}
