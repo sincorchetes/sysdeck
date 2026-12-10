@@ -3,6 +3,8 @@
 auth       optional     pam_faildelay.so delay=2000000
 auth       requisite    pam_nologin.so
 @include common-auth
+# Unlocks the keyring with the password just typed; skipped if the module is not installed.
+-auth      optional     pam_gnome_keyring.so
 # Nobody logs in as root; the worker and the session helper refuse it too.
 account    required     pam_succeed_if.so uid ne 0 quiet
 @include common-account
@@ -12,4 +14,6 @@ session    required     pam_limits.so
 session    required     pam_env.so readenv=1
 session    required     pam_env.so readenv=1 envfile=/etc/default/locale
 @include common-session
+-session   optional     pam_gnome_keyring.so auto_start
 @include common-password
+-password  optional     pam_gnome_keyring.so use_authtok
