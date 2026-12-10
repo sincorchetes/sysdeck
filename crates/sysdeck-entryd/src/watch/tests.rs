@@ -1,4 +1,4 @@
-use std::{io, os::unix::net::UnixStream, process::ExitStatus, time::Duration};
+use std::{io, os::unix::net::UnixStream, process::ExitStatus};
 
 use super::*;
 
@@ -39,10 +39,11 @@ impl Host for Fake {
     fn pause(&mut self, _: Duration) {}
 }
 
-fn idle(watch: &mut Watch, host: &mut Fake, times: usize) -> String {
+/// Looks at each of these seconds after `start`.
+fn look(watch: &mut Watch, host: &mut Fake, start: Instant, seconds: &[u64]) -> String {
     let mut journal = Vec::new();
-    for _ in 0..times {
-        watch.idle(host, &mut journal);
+    for &second in seconds {
+        watch.look(host, start + Duration::from_secs(second), &mut journal);
     }
     String::from_utf8(journal).unwrap()
 }
@@ -54,7 +55,14 @@ fn a_greeter_that_runs_is_left_alone() {
         ..Fake::default()
     };
 
-    assert_eq!(idle(&mut Watch::default(), &mut host, 10), "");
+    let journal = look(
+        &mut Watch::default(),
+        &mut host,
+        Instant::now(),
+        &[0, 5, 10],
+    );
+
+    assert_eq!(journal, "");
     assert!(host.log.is_empty());
 }
 
@@ -62,22 +70,21 @@ fn a_greeter_that_runs_is_left_alone() {
 fn a_greeter_that_will_not_stay_is_started_three_times_and_then_the_console_given_once() {
     let mut host = Fake::default();
 
-    let journal = idle(&mut Watch::default(), &mut host, 10);
+    let seconds = [0, 5, 10, 15, 20, 200];
+    let journal = look(&mut Watch::default(), &mut host, Instant::now(), &seconds);
 
     assert_eq!(host.log, ["greeter", "greeter", "greeter", "console"]);
     assert!(journal.ends_with("the greeter is not running: giving the console back\n"));
 }
 
 #[test]
-fn a_connection_forgets_what_came_before() {
+fn restarts_older_than_a_minute_are_forgotten() {
     let mut host = Fake::default();
-    let mut watch = Watch::default();
-    idle(&mut watch, &mut host, 3);
+    let seconds = [0, 5, 10, 60, 65, 70];
 
-    watch.connected();
-    idle(&mut watch, &mut host, 3);
+    look(&mut Watch::default(), &mut host, Instant::now(), &seconds);
 
-    assert!(!host.log.contains(&"console"));
+    assert_eq!(host.log, ["greeter"; 6]);
 }
 
 #[test]
@@ -87,7 +94,12 @@ fn what_fails_is_written_down() {
         ..Fake::default()
     };
 
-    let journal = idle(&mut Watch::default(), &mut host, 4);
+    let journal = look(
+        &mut Watch::default(),
+        &mut host,
+        Instant::now(),
+        &[0, 5, 10, 15],
+    );
 
     assert!(journal.contains("starting the greeter again failed: no systemd"));
     assert!(journal.contains("giving the console back failed: no systemd"));
