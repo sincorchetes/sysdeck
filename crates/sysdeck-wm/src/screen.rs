@@ -5,39 +5,24 @@ use std::error::Error;
 use std::time::Instant;
 
 use smithay::backend::renderer::damage::OutputDamageTracker;
-use smithay::backend::renderer::element::Kind;
-use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
-use smithay::backend::renderer::element::render_elements;
-use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
-use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
-use smithay::desktop::space::{SpaceRenderElements, space_render_elements};
 use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::LoopHandle;
-use smithay::utils::{Logical, Physical, Point, Rectangle, Size, Transform};
+use smithay::utils::{Physical, Rectangle, Size, Transform};
 
 use crate::app::App;
 use crate::state::State;
-use crate::tiling::{BORDER, tile};
 use crate::titles::Titles;
+use elements::compose;
 use timings::Timings;
 
 mod dmabuf;
+mod elements;
 mod syncobj;
 mod timings;
 
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
-const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
-
-// Everything a frame is made of.
-render_elements! {
-    Element<=GlesRenderer>;
-    Window=SpaceRenderElements<GlesRenderer, WaylandSurfaceRenderElement<GlesRenderer>>,
-    Frame=SolidColorRenderElement,
-    Title=MemoryRenderBufferRenderElement<GlesRenderer>,
-}
-
 pub struct Screen {
     backend: WinitGraphicsBackend<GlesRenderer>,
     output: Output,
@@ -114,40 +99,11 @@ impl Screen {
     fn render(&mut self, state: &State) -> Result<(), Box<dyn Error>> {
         let started = Instant::now();
         let scene = state.scene();
-        let focused = scene.windows.iter().find(|window| window.focused);
-        let frame = frame_around(focused.map(|window| tile(window.area)));
         let titles = self.titles.draw(&scene.titles, state);
         let whole = Rectangle::from_size(self.backend.window_size());
         {
             let (renderer, mut target) = self.backend.bind()?;
-            // Front to back: windows and their menus, then what is drawn around them.
-            let mut elements: Vec<Element> =
-                space_render_elements(renderer, [&state.space], &self.output, 1.0)?
-                    .into_iter()
-                    .map(Element::from)
-                    .collect();
-            elements.extend(frame.iter().map(|(buffer, at)| {
-                let at = at.to_physical(1);
-                Element::from(SolidColorRenderElement::from_buffer(
-                    buffer,
-                    at,
-                    1.0,
-                    1.0,
-                    Kind::Unspecified,
-                ))
-            }));
-            for (picture, at) in &titles {
-                let element = MemoryRenderBufferRenderElement::from_buffer(
-                    renderer,
-                    at.to_f64().to_physical(1.0),
-                    picture,
-                    None,
-                    None,
-                    None,
-                    Kind::Unspecified,
-                )?;
-                elements.push(element.into());
-            }
+            let elements = compose(renderer, state, &scene, &titles)?;
             self.damage
                 .render_output(renderer, &mut target, 0, &elements, BACKGROUND)?;
         }
@@ -170,26 +126,4 @@ fn set_size(output: &Output, size: Size<i32, Physical>) {
         Some((0, 0).into()),
     );
     output.set_preferred(mode);
-}
-
-/// The four sides of the frame of the focused window.
-fn frame_around(
-    tile: Option<Rectangle<i32, Logical>>,
-) -> Vec<(SolidColorBuffer, Point<i32, Logical>)> {
-    let Some(tile) = tile else {
-        return Vec::new();
-    };
-    let (x, y) = (tile.loc.x, tile.loc.y);
-    let (width, height) = (tile.size.w, tile.size.h);
-    let right = x.saturating_add(width).saturating_sub(BORDER);
-    let bottom = y.saturating_add(height).saturating_sub(BORDER);
-    [
-        ((x, y), (width, BORDER)),
-        ((x, bottom), (width, BORDER)),
-        ((x, y), (BORDER, height)),
-        ((right, y), (BORDER, height)),
-    ]
-    .into_iter()
-    .map(|(at, size)| (SolidColorBuffer::new(size, FRAME), at.into()))
-    .collect()
 }

@@ -24,6 +24,7 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
+use crate::floating::Drag;
 use crate::sync::ExplicitSync;
 
 pub struct State {
@@ -55,6 +56,10 @@ pub struct State {
     next_window: u64,
     /// Keys taken as shortcuts and not yet released: their release is not for the client.
     pub taken_keys: HashSet<Keycode>,
+    /// Windows that have not drawn anything yet.
+    pub unseen: HashSet<WindowId>,
+    /// The floating window held with the pointer.
+    pub drag: Option<Drag>,
     pub needs_redraw: bool,
 }
 
@@ -93,6 +98,8 @@ impl State {
             space: Space::default(),
             next_window: 0,
             taken_keys: HashSet::new(),
+            unseen: HashSet::new(),
+            drag: None,
             needs_redraw: true,
         })
     }

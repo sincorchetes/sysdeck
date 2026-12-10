@@ -54,14 +54,8 @@ impl CompositorHandler for State {
             while let Some(parent) = get_parent(&root) {
                 root = parent;
             }
-            let window = self.window_of(&root).and_then(|id| self.windows.get(&id));
-            if let Some(window) = window {
-                window.on_commit();
-                if let Some(top) = window.toplevel()
-                    && !top.is_initial_configure_sent()
-                {
-                    top.send_configure();
-                }
+            if let Some(id) = self.window_of(&root) {
+                self.committed(id);
             }
         }
         self.popups.commit(surface);

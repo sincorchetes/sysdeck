@@ -1,0 +1,60 @@
+//! What is asked of a [`Desktop`] about its floating windows.
+
+use super::Desktop;
+use crate::{Rect, WindowId};
+
+impl Desktop {
+    /// Takes a tiled window out of its tree to float at `area`, which includes its title bar.
+    /// A width of zero says its size is not known yet. False if the window is nowhere.
+    pub fn float(&mut self, window: WindowId, area: Rect) -> bool {
+        let Some(workspace) = self.workspaces.iter_mut().find(|w| w.contains(window)) else {
+            return false;
+        };
+        workspace.remove(window);
+        workspace.add_floating(window, area);
+        true
+    }
+
+    /// The focused window floats at `area`, or goes back to the tree if it floats.
+    pub fn toggle_floating(&mut self, area: Rect) {
+        if let Some(workspace) = self.shown_mut() {
+            workspace.toggle_floating(area);
+        }
+    }
+
+    /// Gives the focus to the floating windows, or back to the tiled ones.
+    pub fn toggle_focus(&mut self) {
+        if let Some(workspace) = self.shown_mut() {
+            workspace.toggle_focus();
+        }
+    }
+
+    /// Where a window floats, in whatever workspace. `None` if it does not float.
+    pub fn floating_area(&self, window: WindowId) -> Option<Rect> {
+        self.workspaces
+            .iter()
+            .flat_map(|workspace| &workspace.floating)
+            .find(|floating| floating.window == window)
+            .map(|floating| floating.area)
+    }
+
+    pub fn set_floating_area(&mut self, window: WindowId, area: Rect) {
+        let floating = self
+            .workspaces
+            .iter_mut()
+            .flat_map(|workspace| &mut workspace.floating)
+            .find(|floating| floating.window == window);
+        if let Some(floating) = floating {
+            floating.area = area;
+        }
+    }
+
+    /// Brings back the floating windows whose title bar could no longer be reached.
+    pub fn keep_within(&mut self, screen: Rect, bar: u32) {
+        for floating in self.workspaces.iter_mut().flat_map(|w| &mut w.floating) {
+            if floating.area.width > 0 {
+                floating.area = floating.area.kept_within(screen, bar);
+            }
+        }
+    }
+}

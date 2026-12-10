@@ -2,7 +2,9 @@
 //! compositor (`docs/design/compositor.md`, step 1). PROGRAM is started inside it.
 
 mod app;
+mod floating;
 mod handlers;
+mod hit;
 mod input;
 mod keys;
 mod popups;

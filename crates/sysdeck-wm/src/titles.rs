@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use cosmic_text::{Attrs, Buffer, Color, FontSystem, Metrics, Shaping, SwashCache, Wrap};
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
-use smithay::utils::{Logical, Point, Transform};
+use smithay::utils::Transform;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use sysdeck_wm_tree::{Title, WindowId};
@@ -42,12 +42,8 @@ impl Titles {
         }
     }
 
-    /// The picture of each title bar and where it goes. Pictures not asked for are forgotten.
-    pub fn draw(
-        &mut self,
-        titles: &[Title],
-        state: &State,
-    ) -> Vec<(MemoryRenderBuffer, Point<i32, Logical>)> {
+    /// Each title bar with its picture. Pictures not asked for are forgotten.
+    pub fn draw(&mut self, titles: &[Title], state: &State) -> Vec<(Title, MemoryRenderBuffer)> {
         let mut kept = HashMap::new();
         let mut pictures = Vec::new();
         for title in titles {
@@ -65,7 +61,7 @@ impl Titles {
                     .remove(&key)
                     .unwrap_or_else(|| self.picture(&key))
             });
-            pictures.push((picture.clone(), (title.area.x, title.area.y).into()));
+            pictures.push((*title, picture.clone()));
         }
         self.drawn = kept;
         pictures

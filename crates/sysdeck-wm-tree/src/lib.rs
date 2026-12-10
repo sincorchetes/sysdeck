@@ -13,6 +13,7 @@ mod geometry;
 mod model;
 mod motion;
 mod node;
+mod workspace;
 
 pub use desktop::{Desktop, WorkspaceNumber};
 pub use geometry::{Placement, Rect, Scene, Title};

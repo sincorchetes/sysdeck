@@ -3,7 +3,7 @@
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
-use smithay::wayland::shell::xdg::ToplevelSurface;
+use smithay::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
 use crate::state::State;
@@ -32,19 +32,9 @@ impl State {
             surface.send_close();
             return;
         }
-        surface.with_pending_state(|state| {
-            // Tiled windows do not draw their own shadows and corners.
-            for edge in [
-                xdg_toplevel::State::TiledLeft,
-                xdg_toplevel::State::TiledRight,
-                xdg_toplevel::State::TiledTop,
-                xdg_toplevel::State::TiledBottom,
-            ] {
-                state.states.set(edge);
-            }
-        });
         let window = smithay::desktop::Window::new_wayland_window(surface);
         self.windows.insert(id, window);
+        self.unseen.insert(id);
         self.arrange();
     }
 
@@ -53,13 +43,14 @@ impl State {
             return;
         };
         self.desktop.close(id);
+        self.unseen.remove(&id);
         if let Some(window) = self.windows.remove(&id) {
             self.space.unmap_elem(&window);
         }
         self.arrange();
     }
 
-    fn screen_area(&self) -> Option<Rect> {
+    pub fn screen_area(&self) -> Option<Rect> {
         let output = self.space.outputs().next()?;
         let area = self.space.output_geometry(output)?;
         Some(Rect {
@@ -90,6 +81,9 @@ impl State {
     /// after any change of the tree or of the screen.
     pub fn arrange(&mut self) {
         self.close_menu();
+        if let Some(screen) = self.screen_area() {
+            self.desktop.keep_within(screen, TITLE);
+        }
         let placed = self.scene().windows;
         for (id, window) in &self.windows {
             if !placed.iter().any(|p| p.window == *id) {
@@ -102,7 +96,13 @@ impl State {
             };
             let inner = shrink(tile(place.area), BORDER);
             if let Some(top) = window.toplevel() {
-                top.with_pending_state(|state| state.size = Some(inner.size));
+                top.with_pending_state(|state| {
+                    set_tiled(&mut state.states, !place.floating);
+                    // A floating window keeps the size its program chose.
+                    if !place.floating {
+                        state.size = Some(inner.size);
+                    }
+                });
             }
             self.space.map_element(window.clone(), inner.loc, false);
         }
@@ -128,6 +128,22 @@ impl State {
         }
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
+        }
+    }
+}
+
+/// Tiled windows are told so: they do not draw their own shadows and corners.
+fn set_tiled(states: &mut ToplevelStateSet, tiled: bool) {
+    for edge in [
+        xdg_toplevel::State::TiledLeft,
+        xdg_toplevel::State::TiledRight,
+        xdg_toplevel::State::TiledTop,
+        xdg_toplevel::State::TiledBottom,
+    ] {
+        if tiled {
+            states.set(edge);
+        } else {
+            states.unset(edge);
         }
     }
 }
