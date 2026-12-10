@@ -6,6 +6,8 @@ use smithay::reexports::wayland_server::Display;
 use sysdeck_wm_tree::Direction;
 
 use super::*;
+use crate::app::App;
+use crate::sync::ExplicitSync;
 
 // Codes of the evdev keymap.
 const ALT: u32 = 64;
@@ -15,9 +17,16 @@ const E: u32 = 26;
 const LEFT: u32 = 113;
 
 fn compositor() -> State {
-    let events: EventLoop<()> = EventLoop::try_new().unwrap();
+    let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
     let display: Display<State> = Display::new().unwrap();
-    State::new(&display.handle(), events.get_signal(), "unused".into()).unwrap()
+    let sync = ExplicitSync::new(events.handle());
+    State::new(
+        &display.handle(),
+        events.get_signal(),
+        "unused".into(),
+        sync,
+    )
+    .unwrap()
 }
 
 /// What the last of these keys does when each is pressed while the ones before stay held.

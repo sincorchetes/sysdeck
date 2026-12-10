@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Instant;
 
@@ -23,6 +24,8 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
+use crate::sync::ExplicitSync;
+
 pub struct State {
     pub display: DisplayHandle,
     pub stop: LoopSignal,
@@ -35,6 +38,7 @@ pub struct State {
     pub dmabuf: DmabufState,
     /// Buffers of programs that wait for the renderer to take them.
     pub imports: Vec<(Dmabuf, ImportNotifier)>,
+    pub sync: ExplicitSync,
     pub data_device: DataDeviceState,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
@@ -59,6 +63,7 @@ impl State {
         display: &DisplayHandle,
         stop: LoopSignal,
         socket: OsString,
+        sync: ExplicitSync,
     ) -> Result<Self, Box<dyn Error>> {
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(display, "seat0");
@@ -75,6 +80,7 @@ impl State {
             shm: ShmState::new::<Self>(display, vec![]),
             dmabuf: DmabufState::new(),
             imports: Vec::new(),
+            sync,
             data_device: DataDeviceState::new::<Self>(display),
             seat_state,
             seat,
@@ -121,9 +127,18 @@ impl State {
 #[derive(Default)]
 pub struct ClientState {
     pub compositor: CompositorClientState,
+    gone: AtomicBool,
+}
+
+impl ClientState {
+    pub fn is_gone(&self) -> bool {
+        self.gone.load(Ordering::Relaxed)
+    }
 }
 
 impl ClientData for ClientState {
     fn initialized(&self, _client: ClientId) {}
-    fn disconnected(&self, _client: ClientId, _reason: DisconnectReason) {}
+    fn disconnected(&self, _client: ClientId, _reason: DisconnectReason) {
+        self.gone.store(true, Ordering::Relaxed);
+    }
 }
