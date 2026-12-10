@@ -63,7 +63,7 @@ pub fn toward(placed: &[(PaneId, Rect)], from: PaneId, heading: Heading) -> Opti
 }
 
 impl Workspace {
-    fn pane_at(&self, column: u16, row: u16) -> Option<PaneId> {
+    pub(super) fn pane_at(&self, column: u16, row: u16) -> Option<PaneId> {
         let at = Position::new(column, row);
         self.placed
             .iter()

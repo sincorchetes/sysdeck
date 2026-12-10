@@ -1,20 +1,21 @@
 //! The mouse over the window: reports for the program, and zooming with the wheel.
 
+use crossterm::event::KeyModifiers;
+use sysdeck_terminal::host::{Mouse, mouse_report};
 use winit::{
     dpi::PhysicalPosition,
     event::{ElementState, MouseButton, MouseScrollDelta},
 };
 
 use super::Running;
-use crate::input::{self, Mouse};
 
 impl Running {
     fn mouse(&mut self, event: Mouse) {
         let view = self.screen.screen();
-        let report = input::mouse(
+        let report = mouse_report(
             event,
-            self.pointer.0,
-            self.pointer.1,
+            KeyModifiers::NONE,
+            self.pointer,
             view.mouse_protocol_mode(),
             view.mouse_protocol_encoding(),
         );

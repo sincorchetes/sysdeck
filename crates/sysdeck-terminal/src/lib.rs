@@ -16,6 +16,7 @@ mod paste;
 mod pump;
 mod replies;
 pub use replies::{Colors, Replies};
+mod report;
 mod screen;
 mod selection;
 mod session;
@@ -28,6 +29,7 @@ pub mod host {
     pub use crate::{
         keys::encode as encode_key,
         paste::bytes as paste_bytes,
+        report::{Mouse, report as mouse_report},
         screen::Screen,
         session::{Session, Size, Spawned, Spawner},
         system::SystemSpawner,

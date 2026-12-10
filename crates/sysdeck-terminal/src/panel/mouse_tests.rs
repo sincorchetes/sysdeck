@@ -140,6 +140,37 @@ fn the_wheel_moves_the_pane_under_the_pointer_not_the_focused_one() {
 }
 
 #[test]
+fn dragging_the_border_between_two_panes_resizes_them() {
+    let (mut terminal, record) = opened();
+    command(&mut terminal, KeyCode::Char('|'));
+    text(&mut terminal, 40, 6);
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Drag(MouseButton::Left),
+    ] {
+        let column = if matches!(kind, MouseEventKind::Down(_)) {
+            20
+        } else {
+            30
+        };
+        terminal.handle_mouse(mouse(kind, column, 2));
+    }
+    terminal.handle_mouse(mouse(MouseEventKind::Up(MouseButton::Left), 30, 2));
+    record.lock().unwrap().resizes.clear();
+    text(&mut terminal, 40, 6);
+    let widths: Vec<u16> = record
+        .lock()
+        .unwrap()
+        .resizes
+        .iter()
+        .map(|s| s.cols)
+        .collect();
+    assert_eq!(widths, [28, 8]);
+    assert_eq!(terminal.take_clipboard(), None);
+    assert_eq!(terminal.workspace.focused_id(), Some(2));
+}
+
+#[test]
 fn the_wheel_on_a_program_that_ended_does_nothing() {
     let (mut terminal, _) = opened();
     output(&mut terminal, 1, Kind::Ended);
