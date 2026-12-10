@@ -99,6 +99,8 @@ Every use is in `ffi.rs`, `converse.rs`, `raw.rs`, `envlist.rs` or `wipe.rs`, `#
 | U11 | `wipe.rs` | `write_volatile` of zero to each byte | The byte comes from a `&mut [u8]`, so it is valid and exclusive. Volatile, with a compiler fence, so the write is not removed as dead before the free |
 | U12 | `raw.rs`: `start_with` | `Box::from_raw` of the conversation when `pam_start` fails | The box was made just above. `pam_start` copies the `pam_conv` struct into the handle, which it frees on every failure, and does not call the conversation, so nothing keeps the pointer (`pam_start.c`) |
 
+**Review (2026-12-10), rows U1 to U12.** Done by the maintainer in four blocks with the code in front, with the answers of a second assistant; the author of the code set the questions, so it is not an audit by an independent expert. U1 was checked against the headers of AlmaLinux 10 and the test of the layouts run there. What it changed: user and terminal names that could reach another path are refused (#289); a message is read with a bound, `*resp` is nulled first and the crate does not build with `panic = "abort"` (#290); rows U11 and U12, which were missing; why U9 reads to the NUL (#291). Left as an assumption: no module calls the conversation from two threads (U5). Open, outside this crate: the greeter keeps what is typed in a `String` that is not wiped.
+
 There is no `unsafe impl` (no `Send`, no `Sync`), no `transmute`, no pointer arithmetic outside U3 and U9, and no `unsafe` in the public API.
 
 ## The session sequence
