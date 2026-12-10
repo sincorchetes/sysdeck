@@ -20,6 +20,8 @@ use crate::state::State;
 use crate::tiling::{BORDER, tile};
 use crate::titles::Titles;
 
+mod dmabuf;
+
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
 const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
 
@@ -67,12 +69,14 @@ impl Screen {
             WinitEvent::Focus(_) => {}
         })?;
 
-        Ok(Self {
+        let mut screen = Self {
             backend,
             output,
             damage,
             titles: Titles::new(),
-        })
+        };
+        screen.offer_dmabuf(state);
+        Ok(screen)
     }
 
     pub fn redraw_if_needed(&mut self, state: &mut State) {
