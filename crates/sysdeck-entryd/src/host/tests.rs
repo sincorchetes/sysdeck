@@ -87,6 +87,33 @@ fn the_greeter_is_started_through_systemctl_without_waiting_for_it() {
 }
 
 #[test]
+fn the_greeter_is_running_if_systemd_says_so_or_cannot_be_asked() {
+    let active = Fakes::new("printf '%s ' \"$@\" > got");
+    assert!(active.host().greeter_running());
+    assert_eq!(
+        fs::read_to_string(active.0.join("got")).unwrap(),
+        "--quiet is-active sysdeck-greeter.service "
+    );
+    assert!(!Fakes::new("exit 3").host().greeter_running());
+
+    let mut lost = active.host();
+    lost.systemctl = active.0.join("missing");
+    assert!(lost.greeter_running());
+}
+
+#[test]
+fn the_console_is_the_getty_of_the_same_terminal() {
+    let fakes = Fakes::new("printf '%s ' \"$@\" > got");
+
+    fakes.host().console().unwrap();
+
+    assert_eq!(
+        fs::read_to_string(fakes.0.join("got")).unwrap(),
+        "--no-block start getty@tty1.service "
+    );
+}
+
+#[test]
 fn a_pause_lasts_what_it_is_asked_to() {
     let wait = Duration::from_millis(20);
     let before = Instant::now();

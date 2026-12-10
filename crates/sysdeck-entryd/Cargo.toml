@@ -8,4 +8,4 @@ description = "The supervisor of the login manager: the socket of the greeter an
 # No PAM and nothing of the protocol: this process never reads what the greeter says.
 [dependencies]
 nix = { version = "0.31.4", default-features = false, features = ["user"] }
-rustix = { workspace = true, features = ["net"] }
+rustix = { workspace = true, features = ["event", "net"] }

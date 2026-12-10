@@ -8,8 +8,10 @@ mod host;
 mod limit;
 mod socket;
 mod supervise;
+mod watch;
 
 pub use host::SystemHost;
 pub use limit::Limit;
-pub use socket::{bind, peer_uid};
+pub use socket::{arrives, bind, peer_uid};
 pub use supervise::{Host, handle};
+pub use watch::Watch;

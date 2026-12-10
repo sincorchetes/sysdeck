@@ -13,6 +13,9 @@ use crate::{Limit, peer_uid};
 pub trait Host {
     /// Starts the greeter; one that is already running is left as it is.
     fn start_greeter(&mut self) -> io::Result<()>;
+    fn greeter_running(&mut self) -> bool;
+    /// Puts the text console back where the greeter was, which stops the greeter.
+    fn console(&mut self) -> io::Result<()>;
     /// Runs a worker for this connection and returns when it ends, which for a login that worked
     /// is when the session ends.
     fn serve(&mut self, connection: UnixStream) -> io::Result<ExitStatus>;

@@ -2,6 +2,7 @@ use std::{
     os::unix::fs::MetadataExt,
     path::PathBuf,
     sync::atomic::{AtomicUsize, Ordering},
+    time::Instant,
 };
 
 use super::*;
@@ -44,6 +45,21 @@ fn the_socket_is_for_its_owner_alone_and_the_kernel_says_who_connects() {
     assert_eq!(made.permissions().mode() & 0o777, MODE);
     assert_eq!(made.uid(), folder.uid());
     assert_eq!(peer_uid(&connection).unwrap(), folder.uid());
+}
+
+#[test]
+fn a_connection_that_waits_is_seen_and_none_is_waited_for_only_so_long() {
+    let folder = Folder::new();
+    let path = folder.0.join("entry.sock");
+    let listener = bind(&path, folder.uid()).unwrap();
+    let wait = Duration::from_millis(20);
+
+    let before = Instant::now();
+    assert!(!arrives(&listener, wait).unwrap());
+    assert!(before.elapsed() >= wait);
+
+    let _greeter = UnixStream::connect(&path).unwrap();
+    assert!(arrives(&listener, wait).unwrap());
 }
 
 #[test]

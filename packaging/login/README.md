@@ -1,0 +1,69 @@
+# Trying the sysdeck login manager
+
+**Experimental.** None of this has run as root on a real machine. Use a virtual machine with a
+snapshot. The design and what is not verified are in `docs/design/login.md`.
+
+## Before you start
+
+- Keep a way in that does not depend on it: a snapshot, SSH, or a console on Ctrl+Alt+F3. Log in
+  on that console once to see it works.
+- Review `crates/sysdeck-pam` first (`docs/design/pam-binding.md` lists every `unsafe`).
+
+Packages (a compositor for the screen, what the build needs, and software Vulkan for a virtual
+machine with no GPU):
+
+| System | Command |
+| --- | --- |
+| AlmaLinux 10 | `dnf install epel-release && dnf install cage sway gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon policycoreutils-python-utils` |
+| Debian / Ubuntu | `apt install cage sway gcc pkg-config libpam0g-dev mesa-vulkan-drivers libxkbcommon0 apparmor-utils` |
+| Arch | `pacman -S cage sway gcc pkgconf pam vulkan-swrast libxkbcommon` |
+
+Rust comes from [rustup](https://rustup.rs). `sway` is only a session to log into; any
+Wayland session in `/usr/share/wayland-sessions` does.
+
+## Install
+
+```sh
+# As your user, from the top of the repository.
+cargo build --release --locked -p sysdeck-entryd -p sysdeck-entry-worker \
+    -p sysdeck-session-exec -p sysdeck-greeter -p sysdeck-window
+
+sudo bash packaging/login/install.sh install   # changes nothing about how the machine logs in
+sudo bash packaging/login/install.sh enable    # from the next boot
+sudo reboot
+```
+
+On AlmaLinux and other SELinux systems, do the first boots in permissive mode
+(`sudo setenforce 0`, or `SELINUX=permissive` in `/etc/selinux/config`), collect the denials and
+only then enforce.
+
+## Getting out
+
+- Ctrl+Alt+F3 (the compositor allows changing consoles).
+- If the screen will not stay up, the supervisor gives `getty@tty1` back by itself.
+- Boot loader: add `systemd.unit=multi-user.target` to the kernel line.
+- `sudo bash packaging/login/install.sh disable` (or `uninstall`) and reboot.
+
+## What to try
+
+Tick each on each system; for anything that fails, send `sudo bash packaging/login/install.sh logs`.
+
+- [ ] The screen appears after boot, with the sessions of the machine.
+- [ ] A wrong password, three times: the same message each time, and it can be tried again.
+- [ ] A user that does not exist gets the same message as a wrong password.
+- [ ] `root` cannot log in.
+- [ ] A right password starts the session, as your user (`id`), with `sudo` working.
+- [ ] `loginctl show-session $XDG_SESSION_ID` says seat0, tty1, wayland, class user.
+- [ ] `echo $XDG_RUNTIME_DIR` is set, and `ulimit -c` and `ulimit -l` are the usual ones.
+- [ ] On SELinux, `id -Z` in the session is the user's context, not `xdm_t`.
+- [ ] Logging out brings the screen back.
+- [ ] `systemctl restart sysdeck-entryd` with a session open: the session stays and the screen
+      does not take it over.
+- [ ] Killing `cage` in a loop ends at a text console on tty1.
+- [ ] A locked account (`passwd -l`) and an expired one (`chage -E 0`) are refused with a reason.
+
+## What is a draft
+
+- **SELinux:** `sysdeck-entryd` is labelled `xdm_exec_t`, the domain the distribution already has
+  for display managers. If denials remain, send them; a module of our own is written from them.
+- **AppArmor:** the profile is in complain mode and blocks nothing.

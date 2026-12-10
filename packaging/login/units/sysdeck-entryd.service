@@ -1,0 +1,25 @@
+[Unit]
+Description=sysdeck login manager
+Documentation=https://github.com/sincorchetes/sysdeck
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
+Conflicts=getty@tty1.service
+# If it fails, the text console it replaced comes back.
+OnFailure=getty@tty1.service
+
+[Service]
+ExecStart=/usr/local/libexec/sysdeck-login/sysdeck-entryd 1
+# The language of the machine, for the names of the sessions.
+EnvironmentFile=-/etc/locale.conf
+EnvironmentFile=-/etc/default/locale
+RuntimeDirectory=sysdeck
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+# Stopping or restarting it does not kill the sessions that are open.
+KillMode=process
+
+# NO sandbox here (no ProtectSystem, PrivateTmp, NoNewPrivileges or CapabilityBoundingSet):
+# the session of the user descends from this service and would inherit every restriction, with
+# no sudo and nothing to write to. The same for LimitMEMLOCK and LimitCORE.
+
+[Install]
+Alias=display-manager.service

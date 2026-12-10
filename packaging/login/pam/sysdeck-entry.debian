@@ -1,0 +1,15 @@
+#%PAM-1.0
+# Logins of users through sysdeck-entryd (Debian, Ubuntu).
+auth       optional     pam_faildelay.so delay=2000000
+auth       requisite    pam_nologin.so
+@include common-auth
+# Nobody logs in as root; the worker and the session helper refuse it too.
+account    required     pam_succeed_if.so uid ne 0 quiet
+@include common-account
+session    required     pam_loginuid.so
+session    optional     pam_keyinit.so force revoke
+session    required     pam_limits.so
+session    required     pam_env.so readenv=1
+session    required     pam_env.so readenv=1 envfile=/etc/default/locale
+@include common-session
+@include common-password

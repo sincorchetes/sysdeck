@@ -15,13 +15,15 @@ use std::{
 
 use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
 use sysdeck_entry_worker::{
-    Audited, HelperLauncher, Seat, SystemAccounts, SystemPam, ThisProcess, harden, note,
-    run_session, serve,
+    AfterGreeter, Audited, HelperLauncher, Seat, SystemAccounts, SystemPam, ThisProcess, harden,
+    note, run_session, serve,
 };
 use sysdeck_pam::Service;
 
 const PAM_SERVICE: &str = "sysdeck-entry";
 const HELPER: &str = "sysdeck-session-exec";
+/// By its full path: the worker has no `PATH`.
+const SYSTEMCTL: &str = "/usr/bin/systemctl";
 /// How long the greeter has to leave once it is told the session starts.
 const LEAVE_WITHIN: Duration = Duration::from_secs(10);
 
@@ -51,7 +53,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     core_limit.restore(&mut ThisProcess)?;
     greeter.set_read_timeout(Some(LEAVE_WITHIN))?;
     log(&format!("starting the session {}", ready.session.id));
-    let mut launcher = HelperLauncher::new(helper()?);
+    let mut launcher = AfterGreeter::new(HelperLauncher::new(helper()?), SYSTEMCTL);
     let status = run_session(ready, &seat, &SystemAccounts, &mut launcher)?;
     log(&format!("the session ended: {status}"));
     Ok(())
