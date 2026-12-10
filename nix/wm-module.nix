@@ -6,13 +6,14 @@ let
   cfg = config.programs.sysdeck.wm;
   keyboard = config.services.xserver.xkb;
 
-  # The keyboard of the configuration, unless the user says another.
+  # The keyboard of the configuration and our lock screen, unless the user says another.
   wrapped = pkgs.symlinkJoin {
     name = "sysdeck-wm-wrapped";
     paths = [ cfg.package ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram $out/bin/sysdeck-wm \
+        --set-default SYSDECK_WM_LOCKER ${lib.getExe cfg.lockPackage} \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -32,9 +33,21 @@ in
       defaultText = lib.literalExpression "pkgs.callPackage ./wm-package.nix { }";
       description = "The package with `sysdeck-wm`.";
     };
+
+    lockPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./lock-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./lock-package.nix { }";
+      description = "The package with `sysdeck-lock`, the lock screen.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ wrapped pkgs.foot ];
+    # Only authentication is asked of it, with a wait after a wrong password.
+    security.pam.services.sysdeck-lock.failDelay = {
+      enable = true;
+      delay = 2000000;
+    };
   };
 }

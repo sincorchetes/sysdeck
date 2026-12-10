@@ -29,6 +29,7 @@ in
     cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
     cargo-deny # licenses, advisories and sources of every dependency
     linux-pam # libpam and its headers: sysdeck-pam links against it and checks its layouts
+    libxkbcommon # found with pkg-config by the build of smithay-client-toolkit (sysdeck-lock)
   ];
 
   # The tests of the Updates and Packages panels also run against the real PackageKit daemon with

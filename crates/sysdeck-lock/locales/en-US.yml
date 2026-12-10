@@ -1,0 +1,4 @@
+_version: 1
+lock.prompt: "Type your password and press Enter"
+lock.checking: "Checking…"
+lock.wrong: "That password is not right"
