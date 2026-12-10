@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -64,6 +64,8 @@ rest so that a server does not carry graphics libraries.
 %package login
 Summary:        The login manager of sysdeck (experimental)
 Requires:       cage
+# chvt, to bring the screen to the front.
+Requires:       kbd
 Requires:       pam
 Requires:       systemd
 # Loaded when the screen is drawn, so rpm cannot find them by itself.
@@ -188,6 +190,7 @@ fi
 
 %files login
 %license LICENSE
+%doc %{_datadir}/doc/sysdeck-login/README.md
 %{_libexecdir}/sysdeck-login/
 %{_unitdir}/sysdeck-entryd.service
 %{_unitdir}/sysdeck-greeter.service
@@ -198,6 +201,9 @@ fi
 %{_datadir}/selinux/packages/sysdeck_login_files.cil
 
 %changelog
+* Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-25
+- sysdeck-login requires kbd.
+
 * Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-24
 - The login manager, in the package sysdeck-login.
 

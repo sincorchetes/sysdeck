@@ -1,11 +1,12 @@
 #!/bin/sh
-# Makes sysdeck's .deb, in $1 (default target/deb), on the Debian or Ubuntu it is run on: it
-# builds with cargo, installs into a folder with the same Makefile the RPM uses, and packs that.
+# Makes sysdeck's .debs (sysdeck, sysdeck-window and sysdeck-login) in $1 (default target/deb),
+# on the Debian or Ubuntu it is run on: it builds with cargo, installs into folders with the same
+# Makefile the RPM uses, and packs them.
 #
 # The distribution's rustc is too old, so cargo comes from rustup (https://rustup.rs). What else
 # the build needs:
 #
-#   sudo apt install build-essential clang libclang-dev pkg-config linux-libc-dev dpkg-dev
+#   sudo apt install build-essential clang libclang-dev libpam0g-dev pkg-config linux-libc-dev dpkg-dev
 set -eu
 
 top=$(cd "$(dirname "$0")/../.." && pwd)
@@ -28,34 +29,69 @@ libc=$(dpkg-query -W -f '${Version}' libc6 | sed 's/-.*//')
 
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd \
+    -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window -p sysdeck-entryd \
+    -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter
 
-root=$(mktemp -d)
-trap 'rm -rf "$root"' EXIT
-chmod 0755 "$root"
-make -C packaging install DESTDIR="$root" TARGET="${CARGO_TARGET_DIR:-$top/target}/release"
-install -Dm0644 LICENSE "$root/usr/share/doc/sysdeck/copyright"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$out"
 
-mkdir -p "$root/DEBIAN"
-cat >"$root/DEBIAN/control" <<EOF
-Package: sysdeck
-Version: $version-$release
-Architecture: $arch
-Maintainer: Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com>
-Section: admin
-Priority: optional
+# Installs into the folder of package $1 with the targets and variables given after it.
+stage() {
+    root=$work/$1
+    shift
+    mkdir -p "$root/DEBIAN"
+    chmod 0755 "$root"
+    make -C packaging "$@" DESTDIR="$root" TARGET="${CARGO_TARGET_DIR:-$top/target}/release"
+    install -Dm0644 LICENSE "$root/usr/share/doc/${root##*/}/copyright"
+}
+
+# Packs the folder of package $1; its fields of dependencies and description come on stdin.
+pack() {
+    {
+        printf 'Package: %s\nVersion: %s-%s\nArchitecture: %s\n' "$1" "$version" "$release" "$arch"
+        printf 'Maintainer: Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com>\n'
+        printf 'Section: admin\nPriority: optional\n'
+        printf 'Homepage: https://github.com/sincorchetes/sysdeck\n'
+        cat
+    } >"$work/$1/DEBIAN/control"
+    dpkg-deb --root-owner-group --build "$work/$1" "$out/$1_$version-${release}_$arch.deb"
+}
+
+stage sysdeck install
+install -m0755 packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm "$work/sysdeck/DEBIAN/"
+install -m0644 packaging/deb/triggers "$work/sysdeck/DEBIAN/"
+pack sysdeck <<EOF
 Depends: libc6 (>= $libc), libgcc-s1, dbus, polkitd, systemd, udev
 Recommends: packagekit, network-manager, udisks2
 Suggests: usbguard, bolt, fwupd, podman | docker.io, ufw
-Homepage: https://github.com/sincorchetes/sysdeck
 Description: terminal dashboard to manage a Linux machine, and its system services
  Network, audio, power, services, journal, packages, firewall and more, without
  a command to remember. What needs a privilege is done by small system services,
  each with a user of its own, started on demand by D-Bus and asking polkit
  before they do anything.
 EOF
-install -m0755 packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm "$root/DEBIAN/"
-install -m0644 packaging/deb/triggers "$root/DEBIAN/"
 
-mkdir -p "$out"
-dpkg-deb --root-owner-group --build "$root" "$out/sysdeck_$version-${release}_$arch.deb"
+stage sysdeck-window install-window
+pack sysdeck-window <<EOF
+Depends: sysdeck (= $version-$release), libc6 (>= $libc), libgcc-s1, libwayland-client0, libxkbcommon0, libvulkan1
+Recommends: mesa-vulkan-drivers, libx11-6, libxcursor1, libxi6, libxkbcommon-x11-0
+Description: sysdeck in a window of its own, with its menu entries
+ Shows sysdeck in a window drawn with the GPU, so no other terminal is needed.
+EOF
+
+stage sysdeck-login install-login PAM_FAMILY=debian LOGINDIR=/usr/libexec/sysdeck-login
+for script in postinst prerm postrm; do
+    install -m0755 "packaging/deb/login.$script" "$work/sysdeck-login/DEBIAN/$script"
+done
+printf '/etc/%s\n' pam.d/sysdeck-entry pam.d/sysdeck-greeter apparmor.d/sysdeck-entryd \
+    >"$work/sysdeck-login/DEBIAN/conffiles"
+pack sysdeck-login <<EOF
+Depends: libc6 (>= $libc), libgcc-s1, libpam0g, libpam-modules, libpam-runtime, libpam-systemd, systemd, cage, kbd, libwayland-client0, libxkbcommon0, libvulkan1, mesa-vulkan-drivers, fonts-dejavu-core
+Recommends: libpam-gnome-keyring, apparmor
+Description: the login manager of sysdeck (experimental)
+ A login screen in place of GDM: a supervisor, a worker that talks to PAM and an
+ unprivileged screen. Installing it changes nothing about how the machine logs
+ in; /usr/share/doc/sysdeck-login/README.md says how to enable it.
+EOF
