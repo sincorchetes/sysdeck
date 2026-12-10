@@ -1,6 +1,6 @@
 # The Wayland protocols of `sysdeck-wm`, and who may use each
 
-**Approved: not yet.** This is the proposal for gate 3 of `docs/design/compositor.md`. No line of the compositor that speaks one of these is written before it is approved.
+**Approved by the user on 2026-12-10**, closing gate 3 of `docs/design/compositor.md`, with the two changes it makes to that file.
 
 ## Who a client is
 
