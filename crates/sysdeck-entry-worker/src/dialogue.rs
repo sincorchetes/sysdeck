@@ -99,8 +99,16 @@ where
     S: Read + Write + 'static,
     P: Pam,
 {
-    let user = UserName::new(user)
-        .map_err(|_| ProtocolError::Malformed("a name that cannot be a user's"))?;
+    // A name that cannot be a user's is answered as a wrong password: a person may type it. It is
+    // not written down, as it could be a password typed in the wrong place.
+    let Ok(user) = UserName::new(user) else {
+        crate::note(
+            &mut std::io::stderr(),
+            "refused a name that cannot be a user's",
+        );
+        greeter.send(&Event::Rejected)?;
+        return Ok(Outcome::Out);
+    };
     let result = pam.authorize(&user, Box::new(greeter.clone()));
     // Looked at first: a module that ignores a cancel and says yes must not let anyone in.
     match greeter.take_interrupt() {
