@@ -1,0 +1,19 @@
+[package]
+name = "sysdeck-lock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The client side of `ext-session-lock`: MIT, already in the build through winit.
+smithay-client-toolkit = "0.19.2"
+cosmic-text = "0.19"
+nix = { version = "0.31.4", default-features = false, features = ["user"] }
+rust-i18n.workspace = true
+rustix.workspace = true
+sys-locale = "0.3.2"
+sysdeck-core.workspace = true
+sysdeck-pam.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
