@@ -5,6 +5,7 @@ mod app;
 mod handlers;
 mod input;
 mod keys;
+mod popups;
 mod screen;
 mod state;
 mod tiling;

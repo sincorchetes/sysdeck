@@ -87,7 +87,11 @@ impl XdgShellHandler for State {
     }
 
     fn new_popup(&mut self, popup: PopupSurface, positioner: PositionerState) {
-        popup.with_pending_state(|state| state.geometry = positioner.get_geometry());
+        popup.with_pending_state(|state| {
+            state.geometry = positioner.get_geometry();
+            state.positioner = positioner;
+        });
+        self.keep_on_screen(&popup);
         let popup = PopupKind::Xdg(popup);
         if find_popup_root_surface(&popup).is_ok()
             && let Err(error) = self.popups.track_popup(popup)
@@ -101,12 +105,15 @@ impl XdgShellHandler for State {
             state.geometry = positioner.get_geometry();
             state.positioner = positioner;
         });
+        self.keep_on_screen(&popup);
         popup.send_repositioned(token);
         self.needs_redraw = true;
     }
 
-    // Menus that grab the input are not supported yet.
-    fn grab(&mut self, _popup: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {}
+    // There is one seat, ours.
+    fn grab(&mut self, popup: PopupSurface, _seat: wl_seat::WlSeat, serial: Serial) {
+        self.grab_for(popup, serial);
+    }
 }
 
 /// The compositor draws the frames: a client that asks to draw its own is told no.
