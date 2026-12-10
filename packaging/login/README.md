@@ -14,12 +14,13 @@ machine with no GPU):
 
 | System | Command |
 | --- | --- |
-| AlmaLinux 10 | `dnf install epel-release && dnf install cage sway gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon policycoreutils-python-utils` |
+| AlmaLinux 10 | `dnf install epel-release && dnf install cage git gcc pkgconf pam-devel mesa-vulkan-drivers libxkbcommon dejavu-sans-mono-fonts policycoreutils-python-utils` |
 | Debian / Ubuntu | `apt install cage sway gcc pkg-config libpam0g-dev mesa-vulkan-drivers libxkbcommon0 apparmor-utils` |
 | Arch | `pacman -S cage sway gcc pkgconf pam vulkan-swrast libxkbcommon` |
 
-Rust comes from [rustup](https://rustup.rs). `sway` is only a session to log into; any
-Wayland session in `/usr/share/wayland-sessions` does.
+Rust comes from [rustup](https://rustup.rs). You also need a session to log into: any Wayland
+session in `/usr/share/wayland-sessions`. `sway` above is only that. EPEL 10 has no `sway`, so
+install AlmaLinux with a graphical environment and log into GNOME.
 
 ## Install
 
@@ -33,9 +34,9 @@ sudo bash packaging/login/install.sh enable    # from the next boot
 sudo reboot
 ```
 
-On AlmaLinux and other SELinux systems, do the first boots in permissive mode
-(`sudo setenforce 0`, or `SELINUX=permissive` in `/etc/selinux/config`), collect the denials and
-only then enforce.
+On AlmaLinux and other SELinux systems, do the first boots in permissive mode: set
+`SELINUX=permissive` in `/etc/selinux/config` before rebooting (`setenforce 0` does not survive
+a reboot). Collect the denials and only then enforce.
 
 ## Getting out
 
