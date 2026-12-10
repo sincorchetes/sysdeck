@@ -21,6 +21,37 @@ pub struct SessionInfo {
     pub name: String,
 }
 
+/// Why a login or the start of a session failed. A code and not a sentence: the greeter says it
+/// in the language of the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    /// The password has expired and must be changed on a console.
+    MustChangePassword = 1,
+    AccountExpired = 2,
+    AccountDenied = 3,
+    /// The login service could not do it: the system is wrong, not the user.
+    Unavailable = 4,
+    /// The session asked for is not one that is offered.
+    UnknownSession = 5,
+}
+
+impl Reason {
+    const ALL: [Self; 5] = [
+        Self::MustChangePassword,
+        Self::AccountExpired,
+        Self::AccountDenied,
+        Self::Unavailable,
+        Self::UnknownSession,
+    ];
+
+    fn from_byte(byte: u8) -> Result<Self, ProtocolError> {
+        Self::ALL
+            .into_iter()
+            .find(|&reason| reason as u8 == byte)
+            .ok_or(ProtocolError::Malformed("an unknown reason"))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     /// The first message: the version of the protocol that is spoken.
@@ -42,8 +73,8 @@ pub enum Event {
     Ready,
     /// A wrong password or an unknown user: the same event for both, so it does not tell which.
     Rejected,
-    /// The login failed for another reason, in words that are safe to show.
-    Failed(String),
+    /// The login failed for another reason.
+    Failed(Reason),
     /// The session was started.
     Started,
 }
@@ -68,7 +99,7 @@ impl Event {
             },
             READY => Self::Ready,
             REJECTED => Self::Rejected,
-            FAILED => Self::Failed(wire::text(&mut body, MAX_TEXT)?),
+            FAILED => Self::Failed(Reason::from_byte(wire::byte(&mut body)?)?),
             STARTED => Self::Started,
             _ => return Err(ProtocolError::Malformed("an unknown message")),
         };
@@ -99,9 +130,9 @@ impl Event {
             }
             Self::Ready => payload.push(READY),
             Self::Rejected => payload.push(REJECTED),
-            Self::Failed(text) => {
+            Self::Failed(reason) => {
                 payload.push(FAILED);
-                wire::put_text(&mut payload, text, MAX_TEXT)?;
+                payload.push(*reason as u8);
             }
             Self::Started => payload.push(STARTED),
         }

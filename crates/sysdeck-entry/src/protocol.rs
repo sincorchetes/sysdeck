@@ -20,7 +20,7 @@ mod wire;
 
 use std::{fmt, io};
 
-pub use event::{Event, SessionInfo};
+pub use event::{Event, Reason, SessionInfo};
 pub use request::Request;
 
 /// The version of the protocol, in the first message each side sends.
@@ -89,5 +89,7 @@ pub fn valid_session_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
+#[cfg(test)]
+mod reason_tests;
 #[cfg(test)]
 mod tests;

@@ -110,7 +110,11 @@ fn every_event_survives_the_trip() {
         },
         Event::Ready,
         Event::Rejected,
-        Event::Failed("no space left".into()),
+        Event::Failed(Reason::MustChangePassword),
+        Event::Failed(Reason::AccountExpired),
+        Event::Failed(Reason::AccountDenied),
+        Event::Failed(Reason::Unavailable),
+        Event::Failed(Reason::UnknownSession),
         Event::Started,
     ];
     for original in events {
