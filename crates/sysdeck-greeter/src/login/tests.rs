@@ -62,7 +62,7 @@ fn a_user_a_password_and_a_session_start_the_session() {
             secret: true
         }
     );
-    login.answer("hunter2").unwrap();
+    login.answer(secret("hunter2")).unwrap();
     assert_eq!(login.step(), &Step::Ready);
     login.start(&session()).unwrap();
     assert_eq!(login.step(), &Step::Started);
@@ -138,7 +138,7 @@ fn a_wrong_password_is_told_and_the_login_starts_over() {
     ]);
     login.begin("ana").unwrap();
 
-    login.answer("wrong").unwrap();
+    login.answer(secret("wrong")).unwrap();
 
     assert_eq!(login.step(), &Step::User);
     assert_eq!(login.notes(), [Note::Rejected]);
@@ -185,27 +185,15 @@ fn what_is_asked_is_shown_without_control_characters() {
     );
 }
 
-#[test]
-fn an_answer_is_cut_to_the_limit() {
-    let mut login = login(vec![ask(MessageKind::Secret, "Password: ")]);
-    login.begin("ana").unwrap();
-
-    login.answer(&"p".repeat(MAX_ANSWER + 50)).unwrap();
-
-    let Some(Request::PostAuthMessageResponse {
-        response: Some(sent),
-    }) = login.backend.seen.last()
-    else {
-        panic!("no answer was sent");
-    };
-    assert_eq!(sent.len(), MAX_ANSWER);
+fn secret(text: &str) -> Secret {
+    Secret::from_bytes(text.as_bytes()).unwrap()
 }
 
 #[test]
 fn nothing_happens_out_of_turn() {
     let mut login = login(vec![]);
 
-    login.answer("x").unwrap();
+    login.answer(secret("x")).unwrap();
     login.start(&session()).unwrap();
 
     assert_eq!(login.step(), &Step::User);
@@ -238,7 +226,7 @@ fn cancelling_goes_back_to_the_name_and_a_started_session_cannot_be_cancelled() 
     assert_eq!(login.step(), &Step::User);
 
     login.begin("ana").unwrap();
-    login.answer("x").unwrap();
+    login.answer(secret("x")).unwrap();
     login.start(&session()).unwrap();
     assert_eq!(login.step(), &Step::Started);
     let asked = login.backend.seen.len();

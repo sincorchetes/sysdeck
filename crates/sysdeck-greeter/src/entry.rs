@@ -121,14 +121,8 @@ where
         }
     }
 
-    fn answer(&mut self, text: Option<&str>) -> io::Result<Reply> {
-        let secret = match text.map(|text| Secret::from_bytes(text.as_bytes())) {
-            None => None,
-            Some(Ok(secret)) => Some(secret),
-            // Longer than PAM takes: refused, never cut into another password.
-            Some(Err(_)) => return Ok(Reply::Rejected),
-        };
-        self.exchange(&Request::Answer(secret))
+    fn answer(&mut self, text: Option<Secret>) -> io::Result<Reply> {
+        self.exchange(&Request::Answer(text))
     }
 
     fn start(&mut self, session: &Session) -> io::Result<Reply> {
