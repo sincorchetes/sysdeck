@@ -25,13 +25,9 @@ EnvironmentFile=-/etc/default/locale
 Environment=HOME=/var/lib/sysdeck-greeter XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=greeter XDG_SEAT=seat0 XDG_VTNR=1
 StateDirectory=sysdeck-greeter
 WorkingDirectory=/var/lib/sysdeck-greeter
-# The keyboard of the machine, or a password would be typed on another one. The files override
-# these defaults: vconsole.conf (where `localectl` writes) or Debian's.
-Environment=XKBLAYOUT=us XKBMODEL=pc105 XKBVARIANT= XKBOPTIONS=
-EnvironmentFile=-/etc/vconsole.conf
-EnvironmentFile=-/etc/default/keyboard
 ExecStartPre=-+/usr/bin/chvt 1
-ExecStart=/usr/bin/env XKB_DEFAULT_LAYOUT=${XKBLAYOUT} XKB_DEFAULT_MODEL=${XKBMODEL} XKB_DEFAULT_VARIANT=${XKBVARIANT} XKB_DEFAULT_OPTIONS=${XKBOPTIONS} /usr/bin/cage -s -- /usr/local/libexec/sysdeck-login/sysdeck-window --greeter
+# cage, with the keyboard of the machine.
+ExecStart=/usr/local/libexec/sysdeck-login/greeter-compositor
 # Never restarted by systemd: it leaves when a session starts, and only the supervisor, which
 # knows when the session ends, brings it back.
 Restart=no
