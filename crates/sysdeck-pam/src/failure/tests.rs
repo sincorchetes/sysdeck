@@ -123,6 +123,24 @@ fn the_raw_code_is_kept_for_the_journal() {
 }
 
 #[test]
+fn each_kind_says_what_happened() {
+    let shown = |step, code| Failure::check(step, code).unwrap_err().to_string();
+    assert_eq!(shown(Step::Authenticate, 7), "login rejected");
+    assert_eq!(
+        shown(Step::Session, 4),
+        "the login service is not available"
+    );
+    assert_eq!(shown(Step::Session, 26), "the login was aborted");
+
+    let shown = |code| AccountFailure::check(code).unwrap_err().to_string();
+    assert_eq!(shown(12), "the password must be changed");
+    assert_eq!(shown(13), "the account has expired");
+    assert_eq!(shown(6), "the account may not log in");
+    assert_eq!(shown(4), "the login service is not available");
+    assert_eq!(shown(26), "the login was aborted");
+}
+
+#[test]
 fn what_is_shown_never_has_the_code_in_it() {
     let shown = |code, step| Failure::check(step, code).unwrap_err().to_string();
     for (code, _) in KNOWN {

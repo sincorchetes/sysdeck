@@ -16,6 +16,14 @@ pub(crate) fn wipe(buffer: &mut [u8]) {
         unsafe { std::ptr::write_volatile(byte, 0) };
     }
     compiler_fence(Ordering::SeqCst);
+    #[cfg(test)]
+    WIPED.set(WIPED.get() + buffer.len());
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The bytes wiped by this thread, for what is freed right after and cannot be looked at.
+    pub(crate) static WIPED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
