@@ -1,0 +1,17 @@
+; What the domain of display managers (xdm_t), where sysdeck-entryd runs, lacks to manage its
+; login screen. Loaded with `semodule -i`.
+
+; The unit of the login screen has a type of its own, so that xdm_t is not given every unit.
+(type sysdeck_greeter_unit_t)
+(roletype object_r sysdeck_greeter_unit_t)
+(typeattributeset file_type (sysdeck_greeter_unit_t))
+(typeattributeset non_security_file_type (sysdeck_greeter_unit_t))
+(typeattributeset non_auth_file_type (sysdeck_greeter_unit_t))
+; What lets systemd read it as a unit.
+(typeattributeset systemd_unit_file_type (sysdeck_greeter_unit_t))
+
+(allow xdm_t sysdeck_greeter_unit_t (service (start stop status)))
+
+; The text console it gives back when the login screen will not stay up.
+(optional sysdeck_login_console
+    (allow xdm_t getty_unit_file_t (service (start status))))

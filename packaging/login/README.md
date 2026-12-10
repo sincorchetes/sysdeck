@@ -34,9 +34,9 @@ sudo bash packaging/login/install.sh enable    # from the next boot
 sudo reboot
 ```
 
-On AlmaLinux and other SELinux systems, do the first boots in permissive mode: set
-`SELINUX=permissive` in `/etc/selinux/config` before rebooting (`setenforce 0` does not survive
-a reboot). Collect the denials and only then enforce.
+On AlmaLinux and other SELinux systems the installer loads a policy module of its own, so
+SELinux stays enforcing. It has not passed the whole list below yet: if something fails, set
+`SELINUX=permissive` in `/etc/selinux/config`, reboot and send the logs.
 
 ## Getting out
 
@@ -66,5 +66,6 @@ Tick each on each system; for anything that fails, send `sudo bash packaging/log
 ## What is a draft
 
 - **SELinux:** `sysdeck-entryd` is labelled `xdm_exec_t`, the domain the distribution already has
-  for display managers. If denials remain, send them; a module of our own is written from them.
+  for display managers. `selinux/sysdeck_login.cil` adds what that domain lacks: starting and
+  stopping the unit of the login screen, which has a type of its own, and starting the console.
 - **AppArmor:** the profile is in complain mode and blocks nothing.
