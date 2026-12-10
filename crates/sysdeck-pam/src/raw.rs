@@ -190,7 +190,7 @@ impl Raw {
 
     #[allow(unsafe_code)]
     pub(crate) fn set_tty(&mut self, tty: &TtyName) -> c_int {
-        let tty = CString::new(tty.as_str()).expect("a checked terminal name has no NUL");
+        let tty = tty.to_c_string();
         // SAFETY (U2): the handle is live; `tty` outlives the call and `pam_set_item` copies it.
         let code = unsafe { pam_set_item(self.handle, PAM_TTY, tty.as_ptr().cast::<c_void>()) };
         self.done(code)

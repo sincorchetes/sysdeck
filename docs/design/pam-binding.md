@@ -21,7 +21,7 @@ Login<Authorized>  ─ open_session()   ─▶ OpenSession             or Failur
 OpenSession        ─ close()          ─▶ ()                      (also on drop)
 ```
 
-- `Service` and `UserName` are checked values (no NUL, not empty, no control character, at most 256 bytes), never bare strings: a NUL would cut the name PAM sees.
+- `Service` and `UserName` are checked values (no NUL, not empty, no control character, at most 256 bytes), never bare strings: a NUL would cut the name PAM sees. A `UserName` also has no `/` or `:` and is neither `.` nor `..`, because modules build paths with it and `:` separates the fields of `passwd` (found in review, 2026-12-10); anything else stays, for `ana@example.org` and `DOMAIN\ana`. The manager answers such a name as a wrong password. A `TtyName` has no `..`.
 - **One transaction per attempt.** A wrong answer ends it; the manager starts a new one for the next try, with the user it already has. PAM allows calling `pam_authenticate` again on the same handle, but then what a module remembered (tries, the token) lives on between attempts, and a clean handle is easier to reason about.
 - **After `authenticate` the user is read back** with `user()` (`pam_get_item(PAM_USER)`): a module may have changed it, and what must be logged in is what PAM says, not what was typed. The pointer PAM returns is inside the handle and valid until the next PAM call, so it is copied at once.
 - `Login<Authorized>` can set what the manager decides before the session opens: `set_tty` (`PAM_TTY`) and `set_env(name, value)` (`pam_putenv`). Nothing from the greeter goes through here (audit M-7); the manager chooses the names, and the binding only checks that they are well formed.

@@ -17,6 +17,26 @@ fn a_wrong_password_and_an_unknown_user_are_answered_the_same() {
 }
 
 #[test]
+fn a_name_that_cannot_be_a_user_is_rejected_without_asking_pam_and_counts_as_an_attempt() {
+    let requests = [
+        hello(),
+        begin("a/b"),
+        begin(".."),
+        begin("ana"),
+        begin("bob"),
+    ];
+
+    let done = run(&requests, vec![no(7)]);
+
+    assert!(matches!(done.result, Ok(None)));
+    assert_eq!(
+        done.sent,
+        [WELCOME, Event::Rejected, Event::Rejected, Event::Rejected]
+    );
+    assert_eq!(done.pam.users, ["ana"]);
+}
+
+#[test]
 fn an_account_that_may_not_log_in_is_told_why() {
     for (code, reason) in [
         (12, Reason::MustChangePassword),
