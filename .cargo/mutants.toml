@@ -20,6 +20,10 @@ exclude_re = [
     "src/i18n.rs.*replace init with",
     "<impl Backend for Kernel>",
     "replace dump_rules",
+    # One-line delegations of the worker to `sysdeck-pam`, which only a PAM service of the system
+    # would exercise: the binding has its own tests, and these are tried on the virtual machine.
+    "<impl AuthorizedLogin for Login<Authorized>>",
+    "<impl OpenLogin for OpenSession>",
     # PAM_DELETE_CRED and PAM_SILENT share no bit, so `^` is the same value as `|`.
     "replace \\| with \\^ in Raw::delete_credentials",
 ]

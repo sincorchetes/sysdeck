@@ -22,6 +22,15 @@ pub(crate) enum Interrupt {
     Broken(ProtocolError),
 }
 
+impl From<Interrupt> for ProtocolError {
+    fn from(interrupt: Interrupt) -> Self {
+        match interrupt {
+            Interrupt::Cancelled => Self::Malformed("the login was cancelled"),
+            Interrupt::Broken(error) => error,
+        }
+    }
+}
+
 struct Wire<S> {
     link: S,
     interrupt: Option<Interrupt>,
