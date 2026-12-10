@@ -89,6 +89,14 @@ impl Secret {
         Ok(())
     }
 
+    /// Keeps the first `len` bytes and wipes the rest, as when a character is erased. A `len`
+    /// past the end changes nothing.
+    pub fn truncate(&mut self, len: usize) {
+        let len = len.min(self.len);
+        wipe(&mut self.block[len..self.len]);
+        self.len = len;
+    }
+
     /// Wipes the whole block, so the secret can be typed again or dropped.
     pub fn clear(&mut self) {
         wipe(&mut self.block);

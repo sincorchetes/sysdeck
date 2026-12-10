@@ -5,12 +5,12 @@
 use std::io;
 
 use sysdeck_entry::catalog::Session;
+use sysdeck_pam::Secret;
 
 use crate::backend::{Backend, Failure, Reply};
 
-/// The longest user name and the longest answer taken, in characters.
+/// The longest user name taken, in characters.
 const MAX_USER: usize = 256;
-const MAX_ANSWER: usize = 1024;
 /// The most messages PAM may send before it asks or ends: one that never stops is cut off.
 const MAX_MESSAGES: usize = 16;
 
@@ -76,14 +76,20 @@ impl<B: Backend> Login<B> {
     }
 
     /// The answer to what PAM asked. Anywhere else it does nothing.
-    pub fn answer(&mut self, text: &str) -> io::Result<()> {
+    pub fn answer(&mut self, text: Secret) -> io::Result<()> {
         if !matches!(self.step, Step::Asking { .. }) {
             return Ok(());
         }
         self.notes.clear();
-        let text: String = text.chars().take(MAX_ANSWER).collect();
-        let reply = self.backend.answer(Some(&text))?;
+        let reply = self.backend.answer(Some(text))?;
         self.advance(reply)
+    }
+
+    /// An answer that cannot be sent as it was typed: told as a wrong one, and the login starts
+    /// over.
+    pub fn refuse(&mut self) {
+        self.notes = vec![Note::Rejected];
+        self.cancel();
     }
 
     /// Starts `session` for the user who is in. Anywhere else it does nothing.

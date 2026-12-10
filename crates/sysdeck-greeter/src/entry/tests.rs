@@ -131,7 +131,7 @@ fn each_event_is_a_reply_and_a_session_is_started_by_its_id() {
             secret: true
         }
     );
-    assert_eq!(entry.answer(Some("pw")).unwrap(), Reply::Ready);
+    assert_eq!(entry.answer(pw()).unwrap(), Reply::Ready);
     assert_eq!(entry.start(&session).unwrap(), Reply::Started);
     assert_eq!(entry.answer(None).unwrap(), Reply::Rejected);
     assert_eq!(
@@ -165,21 +165,14 @@ fn an_answer_is_never_sent_again_and_a_dead_link_is_not_used() {
     let (connect, written) = manager(vec![welcome(), welcome()]);
     let mut entry = Entry::new(connect).unwrap();
 
-    assert!(entry.answer(Some("pw")).is_err());
-    assert!(entry.answer(Some("pw")).is_err());
+    assert!(entry.answer(pw()).is_err());
+    assert!(entry.answer(pw()).is_err());
 
     assert_eq!(asked(&written), ["answer pw"]);
 }
 
-#[test]
-fn an_answer_longer_than_pam_takes_is_refused_and_not_sent() {
-    let (connect, written) = manager(vec![welcome()]);
-    let mut entry = Entry::new(connect).unwrap();
-
-    let reply = entry.answer(Some(&"p".repeat(513))).unwrap();
-
-    assert_eq!(reply, Reply::Rejected);
-    assert!(asked(&written).is_empty());
+fn pw() -> Option<Secret> {
+    Some(Secret::from_bytes(b"pw").unwrap())
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use sysdeck_pam::MAX_SECRET;
+
 use super::*;
 use crate::testing::{Script, password_prompt, session, wrong_password};
 
@@ -65,10 +67,43 @@ fn control_combinations_and_control_characters_are_not_text() {
 }
 
 #[test]
-fn a_line_has_a_limit() {
+fn a_line_has_a_limit_and_erasing_takes_back_what_was_over_it_first() {
     let mut screen = screen(vec![]);
-    type_text(&mut screen, &"a".repeat(MAX_TYPED + 50));
-    assert_eq!(screen.typed().chars().count(), MAX_TYPED);
+    type_text(&mut screen, &"a".repeat(MAX_SECRET - 1));
+    // Two bytes do not fit in the one left, and nothing after them is taken.
+    type_text(&mut screen, "\u{e9}b");
+    assert_eq!(screen.typed().len(), MAX_SECRET - 1);
+
+    screen.key(press(KeyCode::Backspace));
+    screen.key(press(KeyCode::Backspace));
+    assert_eq!(screen.typed().len(), MAX_SECRET - 1);
+    screen.key(press(KeyCode::Backspace));
+    assert_eq!(screen.typed().len(), MAX_SECRET - 2);
+}
+
+#[test]
+fn erasing_takes_a_whole_character() {
+    let mut screen = screen(vec![]);
+    type_text(&mut screen, "jos\u{e9}");
+
+    screen.key(press(KeyCode::Backspace));
+
+    assert_eq!(screen.typed(), "jos");
+}
+
+#[test]
+fn an_answer_longer_than_pam_takes_is_refused_and_not_sent_cut() {
+    // A second reply would be taken by an answer that was sent.
+    let mut screen = screen(vec![password_prompt()]);
+    type_text(&mut screen, "ana");
+    screen.key(press(KeyCode::Enter));
+    type_text(&mut screen, &"p".repeat(MAX_SECRET + 1));
+
+    screen.key(press(KeyCode::Enter));
+
+    assert_eq!(*screen.login().step(), Step::User);
+    assert_eq!(screen.login().notes(), [crate::login::Note::Rejected]);
+    assert_eq!(screen.typed(), "");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 use std::io;
 
 use sysdeck_entry::{catalog::Session, protocol::Reason};
+use sysdeck_pam::Secret;
 
 use crate::ipc::{ErrorKind, Greetd, MessageKind, Request, Response};
 
@@ -42,7 +43,7 @@ pub enum Reply {
 pub trait Backend {
     fn begin(&mut self, user: &str) -> io::Result<Reply>;
     /// `None` answers a message that asked nothing.
-    fn answer(&mut self, text: Option<&str>) -> io::Result<Reply>;
+    fn answer(&mut self, text: Option<Secret>) -> io::Result<Reply>;
     fn start(&mut self, session: &Session) -> io::Result<Reply>;
     /// Gives up the login in progress, if there is one.
     fn cancel(&mut self);
@@ -56,9 +57,10 @@ impl<G: Greetd> Backend for G {
         Ok(reply(response, Reply::Ready))
     }
 
-    fn answer(&mut self, text: Option<&str>) -> io::Result<Reply> {
+    /// The protocol of greetd is JSON, so here the answer is copied and not wiped.
+    fn answer(&mut self, text: Option<Secret>) -> io::Result<Reply> {
         let response = self.call(&Request::PostAuthMessageResponse {
-            response: text.map(str::to_owned),
+            response: text.map(|text| String::from_utf8_lossy(text.as_bytes()).into_owned()),
         })?;
         Ok(reply(response, Reply::Ready))
     }
