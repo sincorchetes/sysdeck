@@ -15,7 +15,7 @@ mod motion;
 mod node;
 
 pub use desktop::{Desktop, WorkspaceNumber};
-pub use geometry::{Placement, Rect};
+pub use geometry::{Placement, Rect, Scene, Title};
 pub use model::{Axis, Direction, Layout, Refused, WindowId};
 
 /// The most windows there can be, in all the workspaces together.

@@ -3,7 +3,7 @@
 use std::iter;
 
 use crate::node::Container;
-use crate::{Axis, Direction, Layout, MAX_WINDOWS, Placement, Rect, Refused, WORKSPACES, WindowId};
+use crate::{Axis, Direction, Layout, MAX_WINDOWS, Rect, Refused, Scene, WORKSPACES, WindowId};
 
 /// A workspace, from 1 to [`WORKSPACES`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,13 +131,14 @@ impl Desktop {
         }
     }
 
-    /// Where the windows seen in the workspace shown go, on a screen of this area.
-    pub fn place(&self, area: Rect) -> Vec<Placement> {
-        let mut seen = Vec::new();
+    /// Where the windows and titles seen in the workspace shown go, on a screen of this area,
+    /// with title bars `bar` high.
+    pub fn place(&self, area: Rect, bar: u32) -> Scene {
+        let mut scene = Scene::default();
         if let Some(workspace) = self.shown() {
-            workspace.place(area, true, &mut seen);
+            workspace.place(area, bar, true, &mut scene);
         }
-        seen
+        scene
     }
 
     fn shown(&self) -> Option<&Container> {

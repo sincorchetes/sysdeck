@@ -5,11 +5,11 @@ use std::env;
 use std::ffi::OsString;
 
 use smithay::backend::input::{
-    AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, KeyState,
+    AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
     KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
 };
 use smithay::desktop::WindowSurfaceType;
-use smithay::input::keyboard::FilterResult;
+use smithay::input::keyboard::{FilterResult, Keycode};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
@@ -29,17 +29,22 @@ impl State {
     }
 
     fn key<B: InputBackend>(&mut self, event: &B::KeyboardKeyEvent) {
-        let Some(keyboard) = self.seat.get_keyboard() else {
-            return;
-        };
-        let code = event.key_code();
-        let pressed = event.state() == KeyState::Pressed;
+        if let Some(action) = self.shortcut(event.key_code(), event.state(), Event::time(event)) {
+            self.run(action);
+        }
+    }
+
+    /// Takes a key: a shortcut is returned and kept from the client, anything else goes on
+    /// to the focused one.
+    fn shortcut(&mut self, code: Keycode, key_state: KeyState, time: InputTime) -> Option<Action> {
+        let keyboard = self.seat.get_keyboard()?;
+        let pressed = key_state == KeyState::Pressed;
         let action = keyboard.input(
             self,
             code,
-            event.state(),
+            key_state,
             SERIAL_COUNTER.next_serial(),
-            Event::time(event),
+            time,
             |state, modifiers, key| {
                 if !pressed {
                     return match state.taken_keys.remove(&code) {
@@ -59,9 +64,7 @@ impl State {
                 }
             },
         );
-        if let Some(Some(action)) = action {
-            self.run(action);
-        }
+        action.flatten()
     }
 
     fn run(&mut self, action: Action) {
@@ -151,11 +154,13 @@ impl State {
             return;
         };
         if event.state() == ButtonState::Pressed && !pointer.is_grabbed() {
-            let clicked = self
-                .space
-                .element_under(pointer.current_location())
-                .and_then(|(window, _)| window.toplevel())
-                .and_then(|top| self.window_of(top.wl_surface()));
+            let location = pointer.current_location();
+            let clicked = self.title_at(location).or_else(|| {
+                self.space
+                    .element_under(location)
+                    .and_then(|(window, _)| window.toplevel())
+                    .and_then(|top| self.window_of(top.wl_surface()))
+            });
             if let Some(id) = clicked
                 && self.desktop.focused() != Some(id)
                 && self.desktop.focus_window(id)
@@ -197,3 +202,7 @@ impl State {
         pointer.frame(self);
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;
