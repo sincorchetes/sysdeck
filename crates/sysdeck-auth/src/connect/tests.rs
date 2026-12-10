@@ -1,6 +1,5 @@
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     sync::atomic::{AtomicU32, Ordering},
 };
 
@@ -22,6 +21,15 @@ fn tempdir() -> PathBuf {
     ));
     fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// A fake helper kept in the repository. Writing one here and running it would race
+/// with the tests that spawn: a child forked meanwhile inherits the open file, and
+/// running it fails with `ETXTBSY`.
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
 }
 
 #[test]
@@ -74,16 +82,9 @@ async fn through_the_socket_the_user_and_the_cookie_go_first_one_per_line() {
 #[tokio::test]
 async fn without_the_socket_the_helper_program_is_spawned() {
     let dir = tempdir();
-    let program = dir.join("polkit-agent-helper-1");
-    fs::write(
-        &program,
-        "#!/bin/sh\nread cookie\necho \"PAM_TEXT_INFO user=$1 cookie=$cookie\"\necho SUCCESS\n",
-    )
-    .unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     let helper = SystemHelper::new(
         dir.join("missing.socket"),
-        vec![dir.join("absent"), program],
+        vec![dir.join("absent"), fixture("helper-success.sh")],
     );
 
     let mut session = helper.open("alice", "c00k1e").await.unwrap();
@@ -97,14 +98,10 @@ async fn without_the_socket_the_helper_program_is_spawned() {
 
 #[tokio::test]
 async fn a_socket_nobody_listens_on_falls_back_to_the_program() {
-    let dir = tempdir();
-    let socket = dir.join("stale.socket");
+    let socket = tempdir().join("stale.socket");
     drop(UnixListener::bind(&socket).unwrap()); // the file stays, the listener is gone
-    let program = dir.join("helper");
-    fs::write(&program, "#!/bin/sh\nread cookie\necho FAILURE\n").unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
 
-    let mut session = SystemHelper::new(socket, vec![program])
+    let mut session = SystemHelper::new(socket, vec![fixture("helper-failure.sh")])
         .open("alice", "c00k1e")
         .await
         .unwrap();
