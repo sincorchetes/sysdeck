@@ -117,22 +117,22 @@ do_install() {
   say "installed. Nothing has changed about how this machine logs in: run 'install.sh enable'."
 }
 
+# The unit file the display manager of the machine is, if there is one.
 current_manager() {
   local link=$units/display-manager.service
-  [ -L "$link" ] && basename "$(readlink -f "$link")" || true
+  [ -L "$link" ] && readlink -f "$link" || true
 }
 
 do_enable() {
   [ -x "$libexec/sysdeck-entryd" ] || die "run 'install.sh install' first"
   local previous
   previous=$(current_manager)
-  if [ -n "$previous" ] && [ "$previous" != sysdeck-entryd.service ]; then
-    say "disabling $previous (kept installed; 'install.sh disable' puts it back)"
+  if [ -n "$previous" ] && [ "${previous##*/}" != sysdeck-entryd.service ]; then
+    say "in place of $previous (kept installed; 'install.sh disable' puts it back)"
     install -d -m0755 "$state"
     echo "$previous" >"$state/previous-display-manager"
-    systemctl disable "$previous"
   fi
-  systemctl enable sysdeck-entryd.service
+  systemctl enable --force sysdeck-entryd.service
   if [ "$(systemctl get-default)" != graphical.target ]; then
     say "the default target is not graphical: 'systemctl set-default graphical.target'"
   fi
@@ -145,7 +145,9 @@ do_disable() {
   if [ -s "$state/previous-display-manager" ]; then
     local previous
     previous=$(cat "$state/previous-display-manager")
-    systemctl enable "$previous"
+    # By hand: on Debian the units of display managers cannot be enabled.
+    ln -sfn "$previous" "$units/display-manager.service"
+    systemctl daemon-reload
     say "$previous is the display manager again from the next boot"
   fi
 }

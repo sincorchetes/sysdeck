@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# Removed for good: no longer the display manager. Not stopped: a session may be open.
+if [ "$1" = remove ]; then
+    systemctl disable sysdeck-entryd.service || :
+    if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+        apparmor_parser -R /etc/apparmor.d/sysdeck-entryd || :
+    fi
+fi

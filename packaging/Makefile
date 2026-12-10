@@ -53,6 +53,7 @@ LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdec
 LOGIN_SUBST = sed -e 's|@LIBEXEC@|$(LOGINDIR)|g'
 
 install-login:
+	install -Dm0644 login/README.md $(DESTDIR)$(DATADIR)/doc/sysdeck-login/README.md
 	for p in $(LOGIN_PROGRAMS); do \
 		install -Dm0755 $(TARGET)/$$p $(DESTDIR)$(LOGINDIR)/$$p; \
 	done
@@ -63,9 +64,12 @@ install-login:
 	install -Dm0644 login/sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck-login.conf
 	install -Dm0644 login/pam/sysdeck-entry.$(PAM_FAMILY) $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-entry
 	install -Dm0644 login/pam/sysdeck-greeter $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-greeter
-	for m in sysdeck_login sysdeck_login_files; do \
+	# The security policy of the family: SELinux modules, an AppArmor profile, or none.
+	if [ "$(PAM_FAMILY)" = rhel ]; then for m in sysdeck_login sysdeck_login_files; do \
 		install -Dm0644 login/selinux/$$m.cil $(DESTDIR)$(DATADIR)/selinux/packages/$$m.cil; \
-	done
+	done; fi
+	if [ "$(PAM_FAMILY)" = debian ]; then $(LOGIN_SUBST) login/apparmor/sysdeck-entryd \
+		| install -Dm0644 /dev/stdin $(DESTDIR)$(SYSCONFDIR)/apparmor.d/sysdeck-entryd; fi
 
 # The window and its menu entries, apart: a server has no use for them. Build it first with
 # `cargo build --release --locked -p sysdeck-window`.

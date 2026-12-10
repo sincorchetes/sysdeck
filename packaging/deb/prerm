@@ -2,5 +2,11 @@
 set -e
 
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-    systemctl stop 'sysdeck*.socket' 'sysdeck*.service' || :
+    # Named one by one: a glob would take the login manager too.
+    systemctl stop 'sysdeck*.socket' 'sysdeck-ufw-run@*.service' \
+            sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service \
+            sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
+            sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service \
+            sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
+            sysdeck-selinuxd.service || :
 fi

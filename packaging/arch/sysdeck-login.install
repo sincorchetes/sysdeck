@@ -1,0 +1,23 @@
+# Nothing is enabled: installing does not change how the machine logs in. Nothing is restarted on
+# an upgrade either: a session may be open.
+post_install() {
+    systemd-sysusers sysdeck-login.conf
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || :
+    fi
+}
+
+post_upgrade() {
+    post_install
+}
+
+pre_remove() {
+    # No longer the display manager. Not stopped: a session may be open.
+    systemctl disable sysdeck-entryd.service || :
+}
+
+post_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || :
+    fi
+}

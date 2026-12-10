@@ -50,6 +50,25 @@ sudo systemctl enable --force gdm               # to go back
 journalctl -b -t sysdeck-entryd -t sysdeck-entry-worker -t greeter-compositor -t cage
 ```
 
+## From the .deb or the Arch package
+
+`packaging/deb/docker-deb.sh debian:trixie` (or `ubuntu:24.04`) and `packaging/arch/docker-arch.sh`
+make them with Docker.
+
+```sh
+sudo apt install ./sysdeck-login_*.deb                 # Debian, Ubuntu
+sudo pacman -U sysdeck-login-*.pkg.tar.zst             # Arch
+sudo systemctl enable --force sysdeck-entryd           # from the next boot
+```
+
+To go back, name the unit the machine had. On Debian and Ubuntu it cannot be enabled, so the link
+is made by hand:
+
+```sh
+sudo ln -sf /usr/lib/systemd/system/gdm3.service /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload          # Arch: sudo systemctl enable --force gdm
+```
+
 ## Getting out
 
 - Ctrl+Alt+F3 (the compositor allows changing consoles).

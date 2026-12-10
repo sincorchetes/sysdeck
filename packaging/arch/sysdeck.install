@@ -18,13 +18,23 @@ post_upgrade() {
     post_install
     if [ -d /run/systemd/system ]; then
         # A service that is running is started again, with the new program.
-        systemctl try-restart 'sysdeck*.service' || :
+        # Named one by one: a glob would take the login manager too.
+        systemctl try-restart sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service \
+            sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
+            sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service \
+            sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
+            sysdeck-selinuxd.service || :
     fi
 }
 
 pre_remove() {
     if [ -d /run/systemd/system ]; then
-        systemctl stop 'sysdeck*.service' || :
+        systemctl stop 'sysdeck-ufw-run@*.service' \
+            sysdeckd.service sysdeck-signalsd.service sysdeck-priorityd.service \
+            sysdeck-powerd.service sysdeck-fand.service sysdeck-gpud.service \
+            sysdeck-repod.service sysdeck-groupd.service sysdeck-ufwd.service \
+            sysdeck-sysctld.service sysdeck-logindd.service sysdeck-netd.service \
+            sysdeck-selinuxd.service || :
     fi
 }
 
