@@ -61,6 +61,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         screen,
     };
     event_loop.run(None, &mut app, |app| {
+        app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {
             eprintln!("sysdeck-wm: could not answer the clients: {error}");
