@@ -14,6 +14,7 @@ pub enum Action {
     Terminal,
     Float,
     FocusMode,
+    Lock,
     Close,
     Quit,
 }
@@ -43,6 +44,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::Return, false) => Some(Action::Terminal),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),
+        (Keysym::x, true) => Some(Action::Lock),
         (Keysym::q, true) => Some(Action::Close),
         (Keysym::e, true) => Some(Action::Quit),
         (Keysym::h, false) => Some(Action::Split(Axis::Horizontal)),

@@ -7,6 +7,7 @@ use std::time::Instant;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
+use smithay::desktop::utils::send_frames_surface_tree;
 use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::{Physical, Rectangle, Size, Transform};
@@ -22,6 +23,7 @@ mod elements;
 mod syncobj;
 mod timings;
 
+const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
 pub struct Screen {
     backend: WinitGraphicsBackend<GlesRenderer>,
@@ -54,6 +56,7 @@ impl Screen {
             WinitEvent::Resized { size, .. } => {
                 set_size(&app.screen.output, size);
                 app.state.arrange();
+                app.state.size_lock_surface();
             }
             WinitEvent::Input(event) => app.state.input(event),
             WinitEvent::Redraw => app.screen.draw(&mut app.state),
@@ -87,8 +90,16 @@ impl Screen {
         }
         // The clients that wait to draw their next frame are told they may.
         let elapsed = state.started.elapsed();
-        for window in state.space.elements() {
+        // Windows behind the lock are not asked to draw.
+        let seen = state.space.elements().filter(|_| !state.lock.is_locked());
+        for window in seen {
             window.send_frame(&self.output, elapsed, None, |_, _| {
+                Some(self.output.clone())
+            });
+        }
+        state.lock.shown();
+        if let Some(surface) = state.lock.surface() {
+            send_frames_surface_tree(surface, &self.output, elapsed, None, |_, _| {
                 Some(self.output.clone())
             });
         }
@@ -104,8 +115,13 @@ impl Screen {
         {
             let (renderer, mut target) = self.backend.bind()?;
             let elements = compose(renderer, state, &scene, &titles)?;
+            let background = if state.lock.is_locked() {
+                BLACK
+            } else {
+                BACKGROUND
+            };
             self.damage
-                .render_output(renderer, &mut target, 0, &elements, BACKGROUND)?;
+                .render_output(renderer, &mut target, 0, &elements, background)?;
         }
         // Handing the frame over may wait for the host, so it is not counted.
         self.timings.add(started.elapsed());

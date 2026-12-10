@@ -47,7 +47,7 @@ impl State {
         let kind = PopupKind::Xdg(popup.clone());
         let root = find_popup_root_surface(&kind).ok().filter(|root| {
             let window = self.window_of(root);
-            window.is_some() && window == self.desktop.focused()
+            !self.lock.is_locked() && window.is_some() && window == self.desktop.focused()
         });
         let Some(root) = root else {
             popup.send_popup_done();

@@ -24,6 +24,25 @@ pub struct App {
     pub screen: Screen,
 }
 
+/// Does something once, the seconds that an environment variable says from now.
+fn after(
+    events: &EventLoop<'static, App>,
+    variable: &str,
+    action: fn(&mut State),
+) -> Result<(), Box<dyn Error>> {
+    let seconds = env::var(variable)
+        .ok()
+        .and_then(|seconds| seconds.parse().ok());
+    if let Some(seconds) = seconds {
+        let timer = Timer::from_duration(Duration::from_secs(seconds));
+        events.handle().insert_source(timer, move |_, _, app| {
+            action(&mut app.state);
+            TimeoutAction::Drop
+        })?;
+    }
+    Ok(())
+}
+
 pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     let mut event_loop: EventLoop<'static, App> = EventLoop::try_new()?;
     let display: Display<State> = Display::new()?;
@@ -70,21 +89,14 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         state,
         screen,
     };
-    // For measuring: it can be told to leave after a while, and to say what its frames took.
-    let limit = env::var("SYSDECK_WM_SECONDS")
-        .ok()
-        .and_then(|seconds| seconds.parse().ok())
-        .map(Duration::from_secs);
-    if let Some(limit) = limit {
-        event_loop
-            .handle()
-            .insert_source(Timer::from_duration(limit), |_, _, app| {
-                app.state.stop.stop();
-                TimeoutAction::Drop
-            })?;
-    }
+    // For measuring and trying: leave after a while, or lock where no key can be pressed.
+    after(&event_loop, "SYSDECK_WM_SECONDS", |state| state.stop.stop())?;
+    after(&event_loop, "SYSDECK_WM_LOCK_AFTER", State::lock_screen)?;
     event_loop.run(None, &mut app, |app| {
         app.state.sync.forget_the_gone();
+        if app.state.lock.lost_surface() {
+            app.state.needs_redraw = true;
+        }
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {

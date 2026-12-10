@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -25,6 +26,7 @@ use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::floating::Drag;
+use crate::lock::Lock;
 use crate::sync::ExplicitSync;
 
 pub struct State {
@@ -40,6 +42,7 @@ pub struct State {
     /// Buffers of programs that wait for the renderer to take them.
     pub imports: Vec<(Dmabuf, ImportNotifier)>,
     pub sync: ExplicitSync,
+    pub lock: Lock,
     pub data_device: DataDeviceState,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
@@ -86,6 +89,7 @@ impl State {
             dmabuf: DmabufState::new(),
             imports: Vec::new(),
             sync,
+            lock: Lock::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             seat_state,
             seat,
@@ -111,22 +115,30 @@ impl State {
 
     /// Starts a program inside this compositor, never in the host's.
     pub fn start(&self, program: &OsStr, arguments: &[OsString]) {
-        let child = Command::new(program)
-            .args(arguments)
-            .env("WAYLAND_DISPLAY", &self.socket)
-            .env_remove("WAYLAND_SOCKET")
-            .env_remove("DISPLAY")
-            .spawn();
-        match child {
-            // Waited for, so it does not stay as a zombie.
-            Ok(mut child) => {
-                thread::spawn(move || child.wait());
-            }
-            Err(error) => eprintln!(
+        let mut command = self.command(program);
+        command.args(arguments);
+        if let Err(error) = self.run_command(command) {
+            eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
                 program.to_string_lossy()
-            ),
+            );
         }
+    }
+
+    pub fn command(&self, program: &OsStr) -> Command {
+        let mut command = Command::new(program);
+        command
+            .env("WAYLAND_DISPLAY", &self.socket)
+            .env_remove("WAYLAND_SOCKET")
+            .env_remove("DISPLAY");
+        command
+    }
+
+    pub fn run_command(&self, mut command: Command) -> io::Result<()> {
+        let mut child = command.spawn()?;
+        // Waited for, so it does not stay as a zombie.
+        thread::spawn(move || child.wait());
+        Ok(())
     }
 }
 
@@ -135,9 +147,22 @@ impl State {
 pub struct ClientState {
     pub compositor: CompositorClientState,
     gone: AtomicBool,
+    may_lock: bool,
 }
 
 impl ClientState {
+    /// The program started to lock the screen.
+    pub fn locker() -> Self {
+        Self {
+            may_lock: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn may_lock(&self) -> bool {
+        self.may_lock
+    }
+
     pub fn is_gone(&self) -> bool {
         self.gone.load(Ordering::Relaxed)
     }

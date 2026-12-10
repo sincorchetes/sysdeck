@@ -57,7 +57,9 @@ impl State {
                 }
                 let action = key
                     .raw_latin_sym_or_raw_current_sym()
-                    .and_then(|key| keys::action(modifiers, key));
+                    .and_then(|key| keys::action(modifiers, key))
+                    // Behind the lock every key is for the locker, except to start it again.
+                    .filter(|action| !state.lock.is_locked() || *action == Action::Lock);
                 match action {
                     Some(action) => {
                         state.taken_keys.insert(code);
@@ -102,6 +104,10 @@ impl State {
                 let terminal =
                     env::var_os("SYSDECK_WM_TERMINAL").unwrap_or_else(|| OsString::from("foot"));
                 self.start(&terminal, &[]);
+                Ok(())
+            }
+            Action::Lock => {
+                self.lock_screen();
                 Ok(())
             }
             Action::Close => {

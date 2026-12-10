@@ -40,6 +40,13 @@ pub fn compose(
         titles,
         elements: Vec::new(),
     };
+    if state.lock.is_locked() {
+        // Nothing of the windows, not even behind the surface of the locker.
+        if let Some(surface) = state.lock.surface() {
+            frame.surfaces(surface, (0, 0).into());
+        }
+        return Ok(frame.elements);
+    }
     for window in state.space.elements().rev() {
         frame.menus(window);
     }
