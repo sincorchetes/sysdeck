@@ -1,4 +1,10 @@
 inputs:
+  # Only for the nightly toolchain of Miri and cargo-fuzz; the shell itself stays on stable.
+  fenix:
+    url: github:nix-community/fenix
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
   git-hooks:
     url: github:cachix/git-hooks.nix
     inputs:

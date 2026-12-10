@@ -9,3 +9,7 @@ description = "The binding to PAM of the login manager, and the type that holds 
 # be blamed for.
 [dependencies]
 libc = "0.2"
+
+[lints.rust]
+# Set by `cargo fuzz`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }

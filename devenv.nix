@@ -1,5 +1,14 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
+let
+  # Miri and cargo-fuzz only run on nightly. It is not put on PATH: the scripts that need it do.
+  nightly = inputs.fenix.packages.${pkgs.stdenv.hostPlatform.system}.complete.withComponents [
+    "cargo"
+    "rustc"
+    "miri"
+    "rust-src"
+  ];
+in
 {
   # https://devenv.sh/languages/
   languages.rust = {
@@ -15,6 +24,7 @@
     dbus # dbus-daemon: every integration test starts its own private bus
     cargo-nextest # unit and integration tests
     cargo-mutants # mutation tests
+    cargo-fuzz # fuzzing of the callback of sysdeck-pam (t-fuzz)
     cargo-llvm-cov # coverage
     cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
     cargo-deny # licenses, advisories and sources of every dependency
@@ -55,6 +65,13 @@
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
   scripts.t-int.exec = "cargo nextest run --workspace --tests \"$@\"";
   scripts.t-mut.exec = "cargo mutants \"$@\"";
+  # What of sysdeck-pam does not call libpam or `cc`, which Miri cannot run.
+  scripts.t-miri.exec = ''
+    PATH=${nightly}/bin:$PATH cargo miri test -p sysdeck-pam --lib -- --skip login:: --skip layout_tests "$@"
+  '';
+  scripts.t-fuzz.exec = ''
+    cd "$DEVENV_ROOT/crates/sysdeck-pam" && PATH=${nightly}/bin:$PATH cargo fuzz run converse "$@"
+  '';
   scripts.t-types.exec = "cargo clippy --workspace --all-targets -- -D warnings";
   scripts.t-audit.exec = "cargo audit \"$@\"";
   scripts.t-deny.exec = "cargo deny check \"$@\"";

@@ -1,0 +1,23 @@
+[package]
+name = "sysdeck-pam-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sysdeck-pam = { path = ".." }
+
+[[bin]]
+name = "converse"
+path = "fuzz_targets/converse.rs"
+test = false
+doc = false
+bench = false
+
+# Its own workspace: it only builds on nightly, with `cargo fuzz` (`t-fuzz` of devenv).
+[workspace]
