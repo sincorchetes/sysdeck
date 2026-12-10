@@ -5,25 +5,36 @@ use std::error::Error;
 
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
+use smithay::backend::renderer::element::render_elements;
 use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
 use smithay::desktop::space::render_output;
 use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::LoopHandle;
-use smithay::utils::{Logical, Physical, Rectangle, Size, Transform};
+use smithay::utils::{Logical, Physical, Point, Rectangle, Size, Transform};
 
 use crate::app::App;
 use crate::state::State;
-use crate::tiling::BORDER;
+use crate::tiling::{BORDER, tile};
+use crate::titles::Titles;
 
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
 const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
+
+// What the compositor draws of its own.
+render_elements! {
+    Decoration<=GlesRenderer>;
+    Frame=SolidColorRenderElement,
+    Title=MemoryRenderBufferRenderElement<GlesRenderer>,
+}
 
 pub struct Screen {
     backend: WinitGraphicsBackend<GlesRenderer>,
     output: Output,
     damage: OutputDamageTracker,
+    titles: Titles,
 }
 
 impl Screen {
@@ -60,6 +71,7 @@ impl Screen {
             backend,
             output,
             damage,
+            titles: Titles::new(),
         })
     }
 
@@ -87,17 +99,33 @@ impl Screen {
     }
 
     fn render(&mut self, state: &State) -> Result<(), Box<dyn Error>> {
-        let frame = frame_around(state.focused_tile());
+        let scene = state.scene();
+        let focused = scene.windows.iter().find(|window| window.focused);
+        let frame = frame_around(focused.map(|window| tile(window.area)));
+        let titles = self.titles.draw(&scene.titles, state);
         let whole = Rectangle::from_size(self.backend.window_size());
         {
             let (renderer, mut target) = self.backend.bind()?;
-            let frame: Vec<SolidColorRenderElement> = frame
+            let mut decorations: Vec<Decoration> = frame
                 .iter()
                 .map(|(buffer, at)| {
                     let at = at.to_physical(1);
                     SolidColorRenderElement::from_buffer(buffer, at, 1.0, 1.0, Kind::Unspecified)
+                        .into()
                 })
                 .collect();
+            for (picture, at) in &titles {
+                let element = MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    at.to_f64().to_physical(1.0),
+                    picture,
+                    None,
+                    None,
+                    None,
+                    Kind::Unspecified,
+                )?;
+                decorations.push(element.into());
+            }
             render_output(
                 &self.output,
                 renderer,
@@ -105,7 +133,7 @@ impl Screen {
                 1.0,
                 0,
                 [&state.space],
-                &frame,
+                &decorations,
                 &mut self.damage,
                 BACKGROUND,
             )?;
@@ -129,10 +157,10 @@ fn set_size(output: &Output, size: Size<i32, Physical>) {
     output.set_preferred(mode);
 }
 
-/// The four sides of the frame of the focused tile.
+/// The four sides of the frame of the focused window.
 fn frame_around(
     tile: Option<Rectangle<i32, Logical>>,
-) -> Vec<(SolidColorBuffer, smithay::utils::Point<i32, Logical>)> {
+) -> Vec<(SolidColorBuffer, Point<i32, Logical>)> {
     let Some(tile) = tile else {
         return Vec::new();
     };
