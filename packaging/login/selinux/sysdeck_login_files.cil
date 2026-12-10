@@ -1,0 +1,5 @@
+; The labels of the files as the package installs them (`login/install.sh`, which installs under
+; /usr/local, sets its own with `semanage`). Loaded with `sysdeck_login.cil`, then `restorecon`.
+(filecon "/usr/libexec/sysdeck-login/sysdeck-entryd" file (system_u object_r xdm_exec_t ((s0) (s0))))
+(filecon "/usr/lib/systemd/system/sysdeck-greeter\.service" file
+    (system_u object_r sysdeck_greeter_unit_t ((s0) (s0))))

@@ -19,7 +19,8 @@ libexec=/usr/local/libexec/sysdeck-login
 units=/etc/systemd/system
 state=/var/lib/sysdeck-login
 apparmor_profile=/etc/apparmor.d/sysdeck-entryd
-virtio_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
+# Written by earlier versions of this script; the launcher of the compositor does it now.
+old_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
 # SELinux names the units of /etc by their path under /usr/lib, and refuses a rule for the other.
 greeter_unit_rule=/usr/lib/systemd/system/sysdeck-greeter.service
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
@@ -70,13 +71,14 @@ label_selinux() {
   restorecon -RF "$libexec"
 }
 
-# On the virtio card of a virtual machine the screen only repainted when the mouse moved,
-# unless the compositor draws with the processor.
-configure_virtio_gpu() {
-  [ -d /sys/bus/virtio/drivers/virtio_gpu ] || return 0
-  say "virtio graphics: the login screen is composed without the GPU"
-  install -d -m0755 "$(dirname "$virtio_dropin")"
-  printf '[Service]\nEnvironment=WLR_RENDERER=pixman\n' >"$virtio_dropin"
+# Copies $1 to $2 with mode $3, writing in where the programs are.
+place() {
+  sed "s|@LIBEXEC@|$libexec|g" "$1" | install -m"$3" /dev/stdin "$2"
+}
+
+remove_old_dropin() {
+  rm -f "$old_dropin"
+  rmdir "$(dirname "$old_dropin")" 2>/dev/null || true
 }
 
 do_install() {
@@ -88,7 +90,7 @@ do_install() {
   for program in "${programs[@]}"; do
     install -m0755 "$target/$program" "$libexec/$program"
   done
-  install -m0755 "$here/greeter-compositor" "$libexec/greeter-compositor"
+  place "$here/greeter-compositor" "$libexec/greeter-compositor" 0755
   say "user of the login screen"
   install -Dm0644 "$here/sysusers.conf" /etc/sysusers.d/sysdeck-login.conf
   systemd-sysusers /etc/sysusers.d/sysdeck-login.conf
@@ -96,8 +98,11 @@ do_install() {
   install -m0644 "$here/pam/sysdeck-entry.$distro" /etc/pam.d/sysdeck-entry
   install -m0644 "$here/pam/sysdeck-greeter" /etc/pam.d/sysdeck-greeter
   say "units"
-  install -m0644 "$here"/units/*.service "$units/"
-  configure_virtio_gpu
+  local unit
+  for unit in sysdeck-entryd.service sysdeck-greeter.service; do
+    place "$here/units/$unit" "$units/$unit" 0644
+  done
+  remove_old_dropin
   if selinux_active; then
     say "SELinux: sysdeck-entryd runs in the domain of display managers"
     label_selinux
@@ -106,7 +111,7 @@ do_install() {
   systemctl daemon-reload
   if apparmor_active; then
     say "AppArmor: profile loaded in complain mode (it blocks nothing)"
-    install -m0644 "$here/apparmor/sysdeck-entryd" "$apparmor_profile"
+    place "$here/apparmor/sysdeck-entryd" "$apparmor_profile" 0644
     apparmor_parser -r "$apparmor_profile"
   fi
   say "installed. Nothing has changed about how this machine logs in: run 'install.sh enable'."
@@ -155,8 +160,8 @@ do_uninstall() {
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
     rm -f "$apparmor_profile"
   fi
-  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service" "$virtio_dropin"
-  rmdir "$(dirname "$virtio_dropin")" 2>/dev/null || true
+  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service"
+  remove_old_dropin
   rm -f /etc/pam.d/sysdeck-entry /etc/pam.d/sysdeck-greeter /etc/sysusers.d/sysdeck-login.conf
   rm -rf "$libexec" "$state" /var/lib/sysdeck-greeter /run/sysdeck
   userdel sysdeck-greeter 2>/dev/null || true

@@ -5,7 +5,7 @@ abi <abi/3.0>,
 
 include <tunables/global>
 
-profile sysdeck-entryd /usr/local/libexec/sysdeck-login/sysdeck-entryd flags=(complain) {
+profile sysdeck-entryd @LIBEXEC@/sysdeck-entryd flags=(complain) {
   include <abstractions/base>
   include <abstractions/nameservice>
   include <abstractions/authentication>
@@ -23,11 +23,11 @@ profile sysdeck-entryd /usr/local/libexec/sysdeck-login/sysdeck-entryd flags=(co
   network unix stream,
   network netlink raw,
 
-  /usr/local/libexec/sysdeck-login/sysdeck-entryd mr,
+  @LIBEXEC@/sysdeck-entryd mr,
   # The worker stays in this profile. The session helper leaves it: what it starts is the
   # session of the user, which must not be confined by the login manager.
-  /usr/local/libexec/sysdeck-login/sysdeck-entry-worker mrix,
-  /usr/local/libexec/sysdeck-login/sysdeck-session-exec Ux,
+  @LIBEXEC@/sysdeck-entry-worker mrix,
+  @LIBEXEC@/sysdeck-session-exec Ux,
   /{usr/,}bin/systemctl Ux,
 
   /run/sysdeck/ r,
