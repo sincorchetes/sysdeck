@@ -161,13 +161,47 @@ fn the_greeter_chooses_by_id_and_is_never_told_the_command() {
 
 #[test]
 fn the_default_folders_follow_the_data_folders_and_include_the_one_of_nixos() {
-    let dirs = default_dirs();
+    let nixos = "/run/current-system/sw/share/wayland-sessions";
+    let paths = |dirs: &[&str]| dirs.iter().map(PathBuf::from).collect::<Vec<_>>();
 
-    assert!(dirs.contains(&PathBuf::from(
-        "/run/current-system/sw/share/wayland-sessions"
-    )));
-    assert!(
-        dirs.iter()
-            .all(|d| d.ends_with("wayland-sessions") && d.is_absolute())
+    assert_eq!(
+        dirs_in(Some("/a:relative:/b".into())),
+        paths(&["/a/wayland-sessions", "/b/wayland-sessions", nixos])
     );
+    for unset in [None, Some(String::new())] {
+        assert_eq!(
+            dirs_in(unset),
+            paths(&[
+                "/usr/local/share/wayland-sessions",
+                "/usr/share/wayland-sessions",
+                nixos
+            ])
+        );
+    }
+    assert!(default_dirs().contains(&PathBuf::from(nixos)));
+}
+
+#[test]
+fn a_file_just_under_the_limit_is_read_whole() {
+    let scratch = Scratch::new("under");
+    let dir = scratch.dir("sessions", 0o755);
+    // 15 000 bytes of comments before the command.
+    let padding = "# x\n".repeat(3750);
+    scratch.file(
+        "sessions/late.desktop",
+        &entry(&format!("Name=A\n{padding}Exec=late")),
+        0o644,
+    );
+
+    let catalog = Catalog::load(&[dir], "en", &scratch.trust());
+
+    assert_eq!(names(&catalog), [("A", "late")]);
+}
+
+#[test]
+fn a_program_runs_if_it_is_a_file_or_a_name_found_in_the_path() {
+    assert!(runs("/bin/sh"));
+    assert!(runs("sh"));
+    assert!(!runs("/sysdeck-no-such-program"));
+    assert!(!runs("sysdeck-no-such-program"));
 }
