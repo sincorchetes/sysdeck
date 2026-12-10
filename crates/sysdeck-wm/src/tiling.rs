@@ -89,6 +89,7 @@ impl State {
     /// Puts every window where the tree says, and gives the keyboard to the focused one. Called
     /// after any change of the tree or of the screen.
     pub fn arrange(&mut self) {
+        self.close_menu();
         let placed = self.scene().windows;
         for (id, window) in &self.windows {
             if !placed.iter().any(|p| p.window == *id) {

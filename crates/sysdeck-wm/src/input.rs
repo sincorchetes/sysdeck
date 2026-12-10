@@ -155,12 +155,13 @@ impl State {
         };
         if event.state() == ButtonState::Pressed && !pointer.is_grabbed() {
             let location = pointer.current_location();
-            let clicked = self.title_at(location).or_else(|| {
-                self.space
-                    .element_under(location)
-                    .and_then(|(window, _)| window.toplevel())
-                    .and_then(|top| self.window_of(top.wl_surface()))
-            });
+            // A window or its menu is drawn over the titles, so it is asked first.
+            let clicked = self
+                .space
+                .element_under(location)
+                .and_then(|(window, _)| window.toplevel())
+                .and_then(|top| self.window_of(top.wl_surface()))
+                .or_else(|| self.title_at(location));
             if let Some(id) = clicked
                 && self.desktop.focused() != Some(id)
                 && self.desktop.focus_window(id)
