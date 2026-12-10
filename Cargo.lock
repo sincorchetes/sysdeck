@@ -4306,6 +4306,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-entry-worker"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-entry",
+ "sysdeck-pam",
+]
+
+[[package]]
 name = "sysdeck-ethernet"
 version = "0.1.0"
 dependencies = [

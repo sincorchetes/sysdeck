@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-entry-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The worker of the login manager: one conversation with the greeter and with PAM"
+
+# No `unsafe` here: what needs it is in `sysdeck-pam`.
+[dependencies]
+sysdeck-entry.workspace = true
+sysdeck-pam.workspace = true
