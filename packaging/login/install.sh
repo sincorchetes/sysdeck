@@ -19,6 +19,7 @@ libexec=/usr/local/libexec/sysdeck-login
 units=/etc/systemd/system
 state=/var/lib/sysdeck-login
 apparmor_profile=/etc/apparmor.d/sysdeck-entryd
+virtio_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
@@ -63,6 +64,15 @@ label_selinux() {
   restorecon -RF "$libexec"
 }
 
+# On the virtio card of a virtual machine the screen only repainted when the mouse moved,
+# unless the compositor draws with the processor.
+configure_virtio_gpu() {
+  [ -d /sys/bus/virtio/drivers/virtio_gpu ] || return 0
+  say "virtio graphics: the login screen is composed without the GPU"
+  install -d -m0755 "$(dirname "$virtio_dropin")"
+  printf '[Service]\nEnvironment=WLR_RENDERER=pixman\n' >"$virtio_dropin"
+}
+
 do_install() {
   local distro program
   distro=$(family)
@@ -80,6 +90,7 @@ do_install() {
   install -m0644 "$here/pam/sysdeck-greeter" /etc/pam.d/sysdeck-greeter
   say "units"
   install -m0644 "$here"/units/*.service "$units/"
+  configure_virtio_gpu
   systemctl daemon-reload
   if selinux_active; then
     say "SELinux: sysdeck-entryd runs in the domain of display managers"
@@ -135,7 +146,8 @@ do_uninstall() {
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
     rm -f "$apparmor_profile"
   fi
-  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service"
+  rm -f "$units/sysdeck-entryd.service" "$units/sysdeck-greeter.service" "$virtio_dropin"
+  rmdir "$(dirname "$virtio_dropin")" 2>/dev/null || true
   rm -f /etc/pam.d/sysdeck-entry /etc/pam.d/sysdeck-greeter /etc/sysusers.d/sysdeck-login.conf
   rm -rf "$libexec" "$state" /var/lib/sysdeck-greeter /run/sysdeck
   userdel sysdeck-greeter 2>/dev/null || true
