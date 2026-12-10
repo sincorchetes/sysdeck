@@ -25,8 +25,13 @@ impl Fakes {
             "#!/bin/sh\nPATH=/run/current-system/sw/bin:/usr/bin:/bin\ncd {}\n{script}\n",
             dir.display()
         );
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let source = dir.join("source");
+        fs::write(&source, script).unwrap();
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o755)).unwrap();
+        // Copied by another process: a thread of this one that forks while the program is open
+        // for writing would make running it fail ("Text file busy").
+        let copied = Command::new("cp").args([&source, &path]).status().unwrap();
+        assert!(copied.success());
         Self(dir)
     }
 
