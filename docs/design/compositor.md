@@ -57,7 +57,7 @@ What that asks of the compositor, each measured before it is claimed: explicit s
 - **License:** `smithay` 0.7.0 with the features for DRM, GBM, EGL, libinput, libseat, udev, winit, the desktop helpers, the GLES, pixman and multi-card renderers and the Wayland frontend resolves to crates under MIT, Apache-2.0, ISC, Zlib, BSD, Unlicense and Unicode-3.0 terms (from `cargo metadata`), all compatible with GPL-3.0-or-later. **Still to be reviewed:** what each crate does, and the C libraries it links (libdrm, libgbm, EGL, libinput, libseat, libudev, pixman, xkbcommon).
 - **What 0.7.0 has** (looked for in its source, none of it run): explicit sync, direct scanout and planes, variable refresh, a renderer for several cards, `fifo` and `commit-timing`, and a workaround for NVIDIA drivers older than 560.35.03.
 - **What was not found in it:** asynchronous page flips (tearing, for games), color management or HDR, and a Vulkan renderer.
-- **Open:** 0.7.0 (June 2025) is still the last release. Whether to use it or to pin a commit of its repository (niri is reported to do so; not checked) is decided before step 1.
+- **Open:** 0.7.0 (June 2025) is still the last release. niri and `cosmic-comp`, the compositor of COSMIC, are both built on `smithay` and both pin a newer commit of its repository (read in their `Cargo.toml` on 2026-12-10; `cosmic-comp` declares 0.7.0 and patches it). Whether to use the release or to pin a commit is decided before step 1. `cosmic-comp` is GPL-3.0-only: copying code of it would bind ours to version 3 alone. niri is GPL-3.0-or-later, as we are.
 
 ## 4. Compatibility
 
