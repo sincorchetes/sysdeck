@@ -8,6 +8,7 @@ mod keys;
 mod screen;
 mod state;
 mod tiling;
+mod titles;
 
 use std::process::ExitCode;
 

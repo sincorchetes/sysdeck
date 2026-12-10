@@ -2,14 +2,16 @@
 
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Rectangle, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::ToplevelSurface;
-use sysdeck_wm_tree::{Rect, WindowId};
+use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
 use crate::state::State;
 
 /// The room left around each window, where the focused one has its frame.
-pub const BORDER: i32 = 3;
+pub const BORDER: i32 = 2;
+/// The height of a title bar.
+pub const TITLE: u32 = 22;
 
 impl State {
     pub fn window_of(&self, surface: &WlSurface) -> Option<WindowId> {
@@ -68,19 +70,26 @@ impl State {
         })
     }
 
-    /// Where the focused window's tile is, frame included.
-    pub fn focused_tile(&self) -> Option<Rectangle<i32, Logical>> {
-        let placed = self.desktop.place(self.screen_area()?);
-        placed.into_iter().find(|p| p.focused).map(|p| tile(p.area))
+    /// What is seen now, on the screen there is.
+    pub fn scene(&self) -> Scene {
+        self.screen_area()
+            .map(|area| self.desktop.place(area, TITLE))
+            .unwrap_or_default()
+    }
+
+    /// The window whose title bar is under a point.
+    pub fn title_at(&self, point: Point<f64, Logical>) -> Option<WindowId> {
+        self.scene()
+            .titles
+            .into_iter()
+            .find(|title| tile(title.area).to_f64().contains(point))
+            .map(|title| title.window)
     }
 
     /// Puts every window where the tree says, and gives the keyboard to the focused one. Called
     /// after any change of the tree or of the screen.
     pub fn arrange(&mut self) {
-        let Some(area) = self.screen_area() else {
-            return;
-        };
-        let placed = self.desktop.place(area);
+        let placed = self.scene().windows;
         for (id, window) in &self.windows {
             if !placed.iter().any(|p| p.window == *id) {
                 self.space.unmap_elem(window);
@@ -122,7 +131,7 @@ impl State {
     }
 }
 
-fn tile(area: Rect) -> Rectangle<i32, Logical> {
+pub fn tile(area: Rect) -> Rectangle<i32, Logical> {
     let side = |length: u32| i32::try_from(length).unwrap_or(i32::MAX);
     Rectangle::new(
         (area.x, area.y).into(),

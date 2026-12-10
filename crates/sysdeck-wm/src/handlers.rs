@@ -82,6 +82,10 @@ impl XdgShellHandler for State {
         self.remove_window(surface.wl_surface());
     }
 
+    fn title_changed(&mut self, _surface: ToplevelSurface) {
+        self.needs_redraw = true;
+    }
+
     fn new_popup(&mut self, popup: PopupSurface, positioner: PositionerState) {
         popup.with_pending_state(|state| state.geometry = positioner.get_geometry());
         let popup = PopupKind::Xdg(popup);
