@@ -1,0 +1,40 @@
+{ config, lib, pkgs, ... }:
+
+# The window manager of sysdeck. It can only run as a window inside a session, so there is no
+# entry in the login screen yet (docs/design/compositor.md, step 2).
+let
+  cfg = config.programs.sysdeck.wm;
+  keyboard = config.services.xserver.xkb;
+
+  # The keyboard of the configuration, unless the user says another.
+  wrapped = pkgs.symlinkJoin {
+    name = "sysdeck-wm-wrapped";
+    paths = [ cfg.package ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/sysdeck-wm \
+        --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
+        --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
+        --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
+    '';
+  };
+in
+{
+  options.programs.sysdeck.wm = {
+    enable = lib.mkEnableOption ''
+      `sysdeck-wm`, the window manager of sysdeck (EXPERIMENTAL; run it from a terminal of your
+      session). It also installs foot, the terminal its Alt+Return opens
+    '';
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./wm-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./wm-package.nix { }";
+      description = "The package with `sysdeck-wm`.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ wrapped pkgs.foot ];
+  };
+}

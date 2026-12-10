@@ -42,6 +42,7 @@ impl Fakes {
             seat: "seat0".into(),
             vt: 1,
             lang: "es_ES.UTF-8".into(),
+            data_dirs: None,
             lock: "/run/sysdeck/seat0.lock".into(),
         }
     }
@@ -56,7 +57,7 @@ impl Drop for Fakes {
 #[test]
 fn the_worker_gets_the_seat_the_connection_as_its_input_and_only_what_is_named() {
     let fakes = Fakes::new(
-        "printf '%s ' \"$@\" \"$LANG\" \"$SYSDECK_SEAT_LOCK\" \"${HOME-unset}\" > got\n\
+        "printf '%s ' \"$@\" \"$LANG\" \"$SYSDECK_SEAT_LOCK\" \"${HOME-unset}\" \"${XDG_DATA_DIRS-unset}\" > got\n\
          echo hello >&0\nexit 4",
     );
     let (connection, mut greeter) = UnixStream::pair().unwrap();
@@ -66,11 +67,26 @@ fn the_worker_gets_the_seat_the_connection_as_its_input_and_only_what_is_named()
     assert_eq!(status.code(), Some(4));
     assert_eq!(
         fs::read_to_string(fakes.0.join("got")).unwrap(),
-        "seat0 1 es_ES.UTF-8 /run/sysdeck/seat0.lock unset "
+        "seat0 1 es_ES.UTF-8 /run/sysdeck/seat0.lock unset unset "
     );
     let mut said = String::new();
     greeter.read_to_string(&mut said).unwrap();
     assert_eq!(said, "hello\n");
+}
+
+#[test]
+fn the_worker_is_told_where_the_sessions_are_when_the_unit_says() {
+    let fakes = Fakes::new("printf '%s' \"$XDG_DATA_DIRS\" > got");
+    let (connection, _greeter) = UnixStream::pair().unwrap();
+    let mut host = fakes.host();
+    host.data_dirs = Some("/nix/store/x-desktops/share".into());
+
+    host.serve(connection).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(fakes.0.join("got")).unwrap(),
+        "/nix/store/x-desktops/share"
+    );
 }
 
 #[test]

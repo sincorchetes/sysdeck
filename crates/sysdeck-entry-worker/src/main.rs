@@ -22,8 +22,12 @@ use sysdeck_pam::Service;
 
 const PAM_SERVICE: &str = "sysdeck-entry";
 const HELPER: &str = "sysdeck-session-exec";
-/// By its full path: the worker has no `PATH`.
-const SYSTEMCTL: &str = "/usr/bin/systemctl";
+/// By its full path: the worker has no `PATH`. Where it is not in `/usr/bin` (NixOS), the build
+/// says where.
+const SYSTEMCTL: &str = match option_env!("SYSDECK_SYSTEMCTL") {
+    Some(path) => path,
+    None => "/usr/bin/systemctl",
+};
 /// How long the greeter has to leave once it is told the session starts.
 const LEAVE_WITHIN: Duration = Duration::from_secs(10);
 

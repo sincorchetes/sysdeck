@@ -47,6 +47,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         seat: "seat0".into(),
         vt,
         lang: std::env::var_os("LANG").unwrap_or_default(),
+        data_dirs: std::env::var_os("XDG_DATA_DIRS"),
         lock: SEAT_LOCK.into(),
     };
     host.start_greeter()?;
