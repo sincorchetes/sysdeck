@@ -116,6 +116,19 @@ fn dropping_a_secret_wipes_its_whole_block() {
 }
 
 #[test]
+fn truncating_wipes_what_is_cut_off_and_no_more() {
+    let mut secret = Secret::from_bytes(b"hunter2").unwrap();
+    let before = WIPED.get();
+
+    secret.truncate(4);
+    secret.truncate(4);
+    secret.truncate(100);
+
+    assert_eq!(secret.as_bytes(), b"hunt");
+    assert_eq!(WIPED.get() - before, 3);
+}
+
+#[test]
 fn debug_does_not_show_what_it_holds() {
     let shown = format!("{:?}", Secret::from_bytes(b"hunter2").unwrap());
     assert_eq!(shown, "Secret(..)");
