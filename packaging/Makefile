@@ -42,7 +42,30 @@ PERMISSIONS = power saving charge fan gpu
 
 SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
 
-.PHONY: install install-window uninstall activate
+.PHONY: install install-window install-login uninstall activate
+
+# The login manager, as the package sysdeck-login installs it; it changes nothing about how the
+# machine logs in. `login/install.sh` is the way to try it from the repository.
+LOGINDIR    ?= $(PREFIX)/libexec/sysdeck-login
+SYSCONFDIR  ?= /etc
+PAM_FAMILY  ?= rhel
+LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window
+LOGIN_SUBST = sed -e 's|@LIBEXEC@|$(LOGINDIR)|g'
+
+install-login:
+	for p in $(LOGIN_PROGRAMS); do \
+		install -Dm0755 $(TARGET)/$$p $(DESTDIR)$(LOGINDIR)/$$p; \
+	done
+	$(LOGIN_SUBST) login/greeter-compositor | install -Dm0755 /dev/stdin $(DESTDIR)$(LOGINDIR)/greeter-compositor
+	for u in sysdeck-entryd sysdeck-greeter; do \
+		$(LOGIN_SUBST) login/units/$$u.service | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/$$u.service; \
+	done
+	install -Dm0644 login/sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck-login.conf
+	install -Dm0644 login/pam/sysdeck-entry.$(PAM_FAMILY) $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-entry
+	install -Dm0644 login/pam/sysdeck-greeter $(DESTDIR)$(SYSCONFDIR)/pam.d/sysdeck-greeter
+	for m in sysdeck_login sysdeck_login_files; do \
+		install -Dm0644 login/selinux/$$m.cil $(DESTDIR)$(DATADIR)/selinux/packages/$$m.cil; \
+	done
 
 # The window and its menu entries, apart: a server has no use for them. Build it first with
 # `cargo build --release --locked -p sysdeck-window`.

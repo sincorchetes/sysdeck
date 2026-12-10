@@ -38,6 +38,18 @@ On AlmaLinux and other SELinux systems the installer loads a policy module of it
 SELinux stays enforcing. It has not passed the whole list below yet: if something fails, set
 `SELINUX=permissive` in `/etc/selinux/config`, reboot and send the logs.
 
+## From the RPM
+
+On AlmaLinux 10, instead of the steps above. If `install.sh` was used before, run
+`sudo bash packaging/login/install.sh uninstall` first: its units would hide the package's.
+
+```sh
+sudo dnf install ./sysdeck-login-*.rpm          # changes nothing about how the machine logs in
+sudo systemctl enable --force sysdeck-entryd    # from the next boot
+sudo systemctl enable --force gdm               # to go back
+journalctl -b -t sysdeck-entryd -t sysdeck-entry-worker -t greeter-compositor -t cage
+```
+
 ## Getting out
 
 - Ctrl+Alt+F3 (the compositor allows changing consoles).

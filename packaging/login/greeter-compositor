@@ -21,4 +21,10 @@ if [ -n "$layout" ]; then
     [ -z "$options" ] || export XKB_DEFAULT_OPTIONS="$options"
 fi
 
-exec /usr/bin/cage -s -- /usr/local/libexec/sysdeck-login/sysdeck-window --greeter
+# On the virtio card of a virtual machine the screen only repainted when the mouse moved, unless
+# the compositor draws with the processor.
+if [ -d /sys/bus/virtio/drivers/virtio_gpu ]; then
+    export WLR_RENDERER="${WLR_RENDERER:-pixman}"
+fi
+
+exec /usr/bin/cage -s -- @LIBEXEC@/sysdeck-window --greeter
