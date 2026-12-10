@@ -88,6 +88,7 @@ do_install() {
   for program in "${programs[@]}"; do
     install -m0755 "$target/$program" "$libexec/$program"
   done
+  install -m0755 "$here/greeter-compositor" "$libexec/greeter-compositor"
   say "user of the login screen"
   install -Dm0644 "$here/sysusers.conf" /etc/sysusers.d/sysdeck-login.conf
   systemd-sysusers /etc/sysusers.d/sysdeck-login.conf
