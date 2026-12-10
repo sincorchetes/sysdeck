@@ -111,6 +111,10 @@ impl State {
     }
 
     fn give_focus(&mut self) {
+        // A window that opens or closes behind the lock does not take the keyboard.
+        if self.lock.is_locked() {
+            return;
+        }
         let focused = self.desktop.focused();
         let mut surface = None;
         for (id, window) in &self.windows {
