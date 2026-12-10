@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-entryd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The supervisor of the login manager: the socket of the greeter and a worker for each connection"
+
+# No PAM and nothing of the protocol: this process never reads what the greeter says.
+[dependencies]
+nix = { version = "0.31.4", default-features = false, features = ["user"] }
+rustix = { workspace = true, features = ["net"] }

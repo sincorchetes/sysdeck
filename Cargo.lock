@@ -4317,6 +4317,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-entryd"
+version = "0.1.0"
+dependencies = [
+ "nix 0.31.4",
+ "rustix 1.1.6",
+]
+
+[[package]]
 name = "sysdeck-ethernet"
 version = "0.1.0"
 dependencies = [

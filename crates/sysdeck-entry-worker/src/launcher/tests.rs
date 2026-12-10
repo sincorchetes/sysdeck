@@ -22,12 +22,14 @@ impl Helper {
         ));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("helper");
-        fs::write(
-            &path,
-            format!("#!/bin/sh\ncd {}\n{script}\n", dir.display()),
-        )
-        .unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let source = dir.join("source");
+        let script = format!("#!/bin/sh\ncd {}\n{script}\n", dir.display());
+        fs::write(&source, script).unwrap();
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o755)).unwrap();
+        // Copied by another process: a thread of this one that forks while the program is open
+        // for writing would make running it fail ("Text file busy").
+        let copied = Command::new("cp").args([&source, &path]).status().unwrap();
+        assert!(copied.success());
         Self(dir)
     }
 
