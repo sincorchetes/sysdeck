@@ -22,8 +22,7 @@ pub trait Host {
     fn pause(&mut self, wait: Duration);
 }
 
-/// Serves a connection of the user `greeter`, and brings the greeter back when it is done. Any
-/// other user is hung up on. Nothing here stops the supervisor: failures are written down.
+/// Serves a connection of the user `greeter`. Any other user is hung up on. Nothing here stops the supervisor: failures are written down.
 pub fn handle(
     host: &mut impl Host,
     limit: &mut Limit,
@@ -52,9 +51,6 @@ pub fn handle(
         Ok(status) if status.success() => {}
         Ok(status) => note(format!("the worker ended with {status}")),
         Err(error) => note(format!("the worker could not be run: {error}")),
-    }
-    if let Err(error) = host.start_greeter() {
-        note(format!("the greeter could not be started: {error}"));
     }
 }
 

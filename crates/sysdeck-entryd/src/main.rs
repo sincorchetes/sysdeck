@@ -2,7 +2,14 @@
 //! library for what it does.
 #![forbid(unsafe_code)]
 
-use std::{error::Error, fs::File, io, path::Path, process::ExitCode, time::Duration};
+use std::{
+    error::Error,
+    fs::File,
+    io,
+    path::Path,
+    process::ExitCode,
+    time::{Duration, Instant},
+};
 
 use nix::unistd::User;
 use sysdeck_entryd::{Host, Limit, SystemHost, Watch, arrives, bind, handle};
@@ -48,7 +55,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     loop {
         if arrives(&listener, LOOK_EVERY)? {
             let (connection, _) = listener.accept()?;
-            watch.connected();
             handle(
                 &mut host,
                 &mut limit,
@@ -56,9 +62,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                 connection,
                 &mut io::stderr(),
             );
-        } else {
-            watch.idle(&mut host, &mut io::stderr());
         }
+        // Also right after a connection, so the screen is back as soon as a session ends.
+        watch.look(&mut host, Instant::now(), &mut io::stderr());
     }
 }
 
