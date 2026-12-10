@@ -7,6 +7,7 @@ use std::process::Command;
 use std::thread;
 use std::time::Instant;
 
+use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::desktop::{PopupManager, Space, Window};
 use smithay::input::keyboard::Keycode;
 use smithay::input::{Seat, SeatState};
@@ -14,6 +15,7 @@ use smithay::reexports::calloop::LoopSignal;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::dmabuf::{DmabufState, ImportNotifier};
 use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::xdg::XdgShellState;
@@ -30,6 +32,9 @@ pub struct State {
     pub compositor: CompositorState,
     pub xdg_shell: XdgShellState,
     pub shm: ShmState,
+    pub dmabuf: DmabufState,
+    /// Buffers of programs that wait for the renderer to take them.
+    pub imports: Vec<(Dmabuf, ImportNotifier)>,
     pub data_device: DataDeviceState,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
@@ -66,6 +71,8 @@ impl State {
             compositor: CompositorState::new::<Self>(display),
             xdg_shell: XdgShellState::new::<Self>(display),
             shm: ShmState::new::<Self>(display, vec![]),
+            dmabuf: DmabufState::new(),
+            imports: Vec::new(),
             data_device: DataDeviceState::new::<Self>(display),
             seat_state,
             seat,
