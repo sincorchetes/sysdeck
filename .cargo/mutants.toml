@@ -9,6 +9,8 @@ exclude_globs = [
     "crates/sysdeckd/src/main.rs",
     "crates/sysdeck-signalsd/src/main.rs",
     "crates/sysdeck-testutil/**",
+    # The harness of the fuzzer is test code.
+    "crates/sysdeck-pam/src/converse/fuzzing.rs",
 ]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
 # `impl Backend for Kernel` and `dump_rules` are one-line delegations to rustables' netlink dumps. Without

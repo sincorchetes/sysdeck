@@ -24,6 +24,12 @@ mod layout_tests;
 #[cfg(test)]
 mod testing;
 
+/// The entry of the fuzzer (`fuzz/`). It exists only in a build made by `cargo fuzz`.
+#[cfg(fuzzing)]
+pub fn fuzz_converse(data: &[u8]) {
+    converse::fuzzing::run(data);
+}
+
 pub use conversation::{Conversation, Reply, Style};
 pub use envlist::{EnvVar, MAX_ENV_ENTRIES, MAX_ENV_ENTRY};
 pub use failure::{AccountFailure, AccountKind, Failure, Kind, Step};
