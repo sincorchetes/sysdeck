@@ -8,14 +8,17 @@ use smithay::backend::input::{
     AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
     KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
 };
-use smithay::desktop::WindowSurfaceType;
 use smithay::input::keyboard::{FilterResult, Keycode};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 
+use crate::floating::DragKind;
 use crate::keys::{self, Action};
 use crate::state::State;
+
+// The codes of the buttons of a mouse, as the kernel names them.
+const LEFT: u32 = 0x110;
+const RIGHT: u32 = 0x111;
 
 impl State {
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
@@ -87,6 +90,14 @@ impl State {
                 self.desktop.send_to(number);
                 Ok(())
             }
+            Action::Float => {
+                self.toggle_floating();
+                Ok(())
+            }
+            Action::FocusMode => {
+                self.desktop.toggle_focus();
+                Ok(())
+            }
             Action::Terminal => {
                 let terminal =
                     env::var_os("SYSDECK_WM_TERMINAL").unwrap_or_else(|| OsString::from("foot"));
@@ -126,7 +137,11 @@ impl State {
             return;
         };
         let location = event.position_transformed(area.size);
-        let under = self.surface_under(location);
+        // While a window is held, no client has the pointer.
+        let under = match self.drag {
+            Some(_) => None,
+            None => self.hit(location).surface,
+        };
         let motion = MotionEvent {
             location,
             serial: SERIAL_COUNTER.next_serial(),
@@ -134,40 +149,25 @@ impl State {
         };
         pointer.motion(self, under, &motion);
         pointer.frame(self);
-    }
-
-    /// The surface under a point of the screen, and where that surface starts.
-    // Points inside the screen, in logical pixels: these sums cannot overflow.
-    #[allow(clippy::arithmetic_side_effects)]
-    fn surface_under(
-        &self,
-        location: Point<f64, Logical>,
-    ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        let (window, origin) = self.space.element_under(location)?;
-        let (surface, at) =
-            window.surface_under(location - origin.to_f64(), WindowSurfaceType::ALL)?;
-        Some((surface, (at + origin).to_f64()))
+        self.drag_to(location);
     }
 
     fn button<B: InputBackend>(&mut self, event: &B::PointerButtonEvent) {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
-        if event.state() == ButtonState::Pressed && !pointer.is_grabbed() {
-            let location = pointer.current_location();
-            // A window or its menu is drawn over the titles, so it is asked first.
-            let clicked = self
-                .space
-                .element_under(location)
-                .and_then(|(window, _)| window.toplevel())
-                .and_then(|top| self.window_of(top.wl_surface()))
-                .or_else(|| self.title_at(location));
-            if let Some(id) = clicked
-                && self.desktop.focused() != Some(id)
-                && self.desktop.focus_window(id)
-            {
-                self.arrange();
+        // The buttons of a held window are ours until the one that holds it is let go.
+        if let Some(drag) = &self.drag {
+            if event.state() == ButtonState::Released && event.button_code() == drag.button {
+                self.drag = None;
             }
+            return;
+        }
+        if event.state() == ButtonState::Pressed
+            && !pointer.is_grabbed()
+            && self.press(event.button_code(), pointer.current_location())
+        {
+            return;
         }
         let button = ButtonEvent {
             button: event.button_code(),
@@ -177,6 +177,28 @@ impl State {
         };
         pointer.button(self, &button);
         pointer.frame(self);
+    }
+
+    /// Gives the focus to what is clicked. True if the press took hold of a floating window
+    /// and is not for the client.
+    fn press(&mut self, button: u32, at: Point<f64, Logical>) -> bool {
+        let hit = self.hit(at);
+        let Some(id) = hit.window else {
+            return false;
+        };
+        if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {
+            self.arrange();
+        }
+        let alt = self
+            .seat
+            .get_keyboard()
+            .is_some_and(|keyboard| keyboard.modifier_state().alt);
+        let kind = match button {
+            LEFT if alt || hit.on_title => DragKind::Move,
+            RIGHT if alt => DragKind::Resize,
+            _ => return false,
+        };
+        self.start_drag(id, kind, button, at)
     }
 
     fn scroll<B: InputBackend>(&mut self, event: &B::PointerAxisEvent) {

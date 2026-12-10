@@ -1,0 +1,107 @@
+//! What is under a point of the screen, in the order it is drawn: menus, floating windows,
+//! tiled windows and their titles.
+
+use smithay::desktop::{Window, WindowSurfaceType};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point};
+use sysdeck_wm_tree::WindowId;
+
+use crate::state::State;
+use crate::tiling::tile;
+
+#[derive(Default)]
+pub struct Hit {
+    pub window: Option<WindowId>,
+    /// The surface of a client there, and where that surface starts.
+    pub surface: Option<(WlSurface, Point<f64, Logical>)>,
+    pub on_title: bool,
+}
+
+// Points inside the screen, in logical pixels: these sums cannot overflow.
+#[allow(clippy::arithmetic_side_effects)]
+impl State {
+    pub fn hit(&self, at: Point<f64, Logical>) -> Hit {
+        self.menu_hit(at)
+            .or_else(|| self.floating_hit(at))
+            .or_else(|| self.tiled_hit(at))
+            .unwrap_or_default()
+    }
+
+    fn menu_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+        self.space.elements().rev().find_map(|window| {
+            let origin = self.origin_of(window)?;
+            let kinds = WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE;
+            let (surface, offset) = window.surface_under(at - origin.to_f64(), kinds)?;
+            Some(Hit {
+                window: self.id_of(window),
+                surface: Some((surface, (offset + origin).to_f64())),
+                on_title: false,
+            })
+        })
+    }
+
+    fn floating_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+        let scene = self.scene();
+        let id = scene
+            .windows
+            .iter()
+            .rev()
+            .filter(|placed| placed.floating)
+            .map(|placed| placed.window)
+            .find(|id| {
+                let area = self.desktop.floating_area(*id);
+                area.is_some_and(|area| tile(area).to_f64().contains(at))
+            })?;
+        let surface = self
+            .windows
+            .get(&id)
+            .and_then(|window| self.surface_of(window, at));
+        let on_title = scene
+            .titles
+            .iter()
+            .any(|title| title.window == id && tile(title.area).to_f64().contains(at));
+        Some(Hit {
+            window: Some(id),
+            surface,
+            on_title,
+        })
+    }
+
+    fn tiled_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+        if let Some((window, origin)) = self.space.element_under(at) {
+            let kinds = WindowSurfaceType::ALL;
+            let surface = window.surface_under(at - origin.to_f64(), kinds);
+            return Some(Hit {
+                window: self.id_of(window),
+                surface: surface.map(|(surface, offset)| (surface, (offset + origin).to_f64())),
+                on_title: false,
+            });
+        }
+        self.title_at(at).map(|window| Hit {
+            window: Some(window),
+            surface: None,
+            on_title: true,
+        })
+    }
+
+    /// Where the surface of a window starts, shadows it may draw included.
+    fn origin_of(&self, window: &Window) -> Option<Point<i32, Logical>> {
+        let location = self.space.element_location(window)?;
+        Some(location - window.geometry().loc)
+    }
+
+    fn surface_of(
+        &self,
+        window: &Window,
+        at: Point<f64, Logical>,
+    ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        let origin = self.origin_of(window)?;
+        let (surface, offset) =
+            window.surface_under(at - origin.to_f64(), WindowSurfaceType::ALL)?;
+        Some((surface, (offset + origin).to_f64()))
+    }
+
+    fn id_of(&self, window: &Window) -> Option<WindowId> {
+        self.window_of(window.toplevel()?.wl_surface())
+    }
+}

@@ -2,7 +2,7 @@
 
 use std::iter;
 
-use crate::node::Container;
+use crate::workspace::Workspace;
 use crate::{Axis, Direction, Layout, MAX_WINDOWS, Rect, Refused, Scene, WORKSPACES, WindowId};
 
 /// A workspace, from 1 to [`WORKSPACES`].
@@ -25,14 +25,14 @@ impl WorkspaceNumber {
 
 #[derive(Debug)]
 pub struct Desktop {
-    workspaces: Vec<Container>,
+    workspaces: Vec<Workspace>,
     current: WorkspaceNumber,
 }
 
 impl Default for Desktop {
     fn default() -> Self {
         Self {
-            workspaces: iter::repeat_with(Container::default)
+            workspaces: iter::repeat_with(Workspace::default)
                 .take(usize::from(WORKSPACES))
                 .collect(),
             current: WorkspaceNumber(1),
@@ -54,23 +54,21 @@ impl Desktop {
         if self.workspaces.iter().any(|w| w.contains(window)) {
             return Err(Refused::AlreadyOpen);
         }
-        let open: usize = self.workspaces.iter().map(Container::window_count).sum();
+        let open: usize = self.workspaces.iter().map(Workspace::window_count).sum();
         if open >= MAX_WINDOWS {
             return Err(Refused::TooManyWindows);
         }
         if let Some(workspace) = self.shown_mut() {
-            workspace.add_beside_focus(window);
+            workspace.add_tiled(window);
         }
         Ok(())
     }
 
     /// Takes a window out of whatever workspace it is in. False if it is in none.
     pub fn close(&mut self, window: WindowId) -> bool {
-        self.workspaces.iter_mut().any(|workspace| {
-            let removed = workspace.remove_window(window);
-            workspace.prune();
-            removed
-        })
+        self.workspaces
+            .iter_mut()
+            .any(|workspace| workspace.remove(window).is_some())
     }
 
     /// Gives the focus to a window, showing its workspace.
@@ -98,18 +96,18 @@ impl Desktop {
     }
 
     /// The next window opened beside the focused one goes along this axis, with it, in a
-    /// container of their own.
+    /// container of their own. Floating windows have no containers.
     pub fn split(&mut self, axis: Axis) -> Result<(), Refused> {
-        match self.shown_mut() {
-            Some(workspace) => workspace.split_focused(axis),
+        match self.shown_tiled() {
+            Some(workspace) => workspace.tiled.split_focused(axis),
             None => Ok(()),
         }
     }
 
     /// How the container of the focused window shows its children.
     pub fn set_layout(&mut self, layout: Layout) {
-        if let Some(workspace) = self.shown_mut() {
-            workspace.set_focused_layout(layout);
+        if let Some(workspace) = self.shown_tiled() {
+            workspace.tiled.set_focused_layout(layout);
         }
     }
 
@@ -125,9 +123,14 @@ impl Desktop {
         if number == self.current {
             return;
         }
-        self.close(window);
+        let floated = self
+            .shown_mut()
+            .and_then(|workspace| workspace.remove(window));
         if let Some(workspace) = self.workspaces.get_mut(number.index()) {
-            workspace.add_beside_focus(window);
+            match floated.flatten() {
+                Some(area) => workspace.add_floating(window, area),
+                None => workspace.add_tiled(window),
+            }
         }
     }
 
@@ -136,19 +139,27 @@ impl Desktop {
     pub fn place(&self, area: Rect, bar: u32) -> Scene {
         let mut scene = Scene::default();
         if let Some(workspace) = self.shown() {
-            workspace.place(area, bar, true, &mut scene);
+            workspace.place(area, bar, &mut scene);
         }
         scene
     }
 
-    fn shown(&self) -> Option<&Container> {
+    fn shown(&self) -> Option<&Workspace> {
         self.workspaces.get(self.current.index())
     }
 
-    fn shown_mut(&mut self) -> Option<&mut Container> {
+    /// The workspace shown, when its focus is in the tree.
+    fn shown_tiled(&mut self) -> Option<&mut Workspace> {
+        self.shown_mut()
+            .filter(|workspace| !workspace.floating_has_focus())
+    }
+
+    fn shown_mut(&mut self) -> Option<&mut Workspace> {
         self.workspaces.get_mut(self.current.index())
     }
 }
+
+mod floating;
 
 #[cfg(test)]
 mod tests;

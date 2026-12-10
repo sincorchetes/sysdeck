@@ -150,7 +150,7 @@ fn nested_to_the_limit() -> Desktop {
 #[test]
 fn containers_are_not_nested_without_end() {
     let mut desktop = nested_to_the_limit();
-    assert_eq!(desktop.shown().unwrap().depth(), crate::MAX_DEPTH);
+    assert_eq!(desktop.shown().unwrap().tiled.depth(), crate::MAX_DEPTH);
     let before = tree(&desktop);
     assert_eq!(desktop.split(Axis::Vertical), Err(Refused::TooDeep));
     assert_eq!(desktop.move_window(Direction::Up), Err(Refused::TooDeep));

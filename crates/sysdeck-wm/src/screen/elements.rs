@@ -1,0 +1,166 @@
+//! What a frame is made of, from the front to the back: menus, each floating window with its
+//! title and frame, the tiled windows, and what is drawn around them.
+
+use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
+use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
+use smithay::backend::renderer::element::render_elements;
+use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
+use smithay::backend::renderer::element::surface::{
+    WaylandSurfaceRenderElement, render_elements_from_surface_tree,
+};
+use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
+use smithay::desktop::{PopupManager, Window};
+use smithay::utils::{Logical, Point, Rectangle};
+use sysdeck_wm_tree::{Placement, Scene, Title};
+
+use crate::state::State;
+use crate::tiling::{BORDER, tile};
+
+const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
+/// Around a floating window without the focus, so what is under it does not show through.
+const EDGE: [f32; 4] = [0.19, 0.2, 0.27, 1.0];
+
+render_elements! {
+    pub Element<=GlesRenderer>;
+    Surface=WaylandSurfaceRenderElement<GlesRenderer>,
+    Frame=SolidColorRenderElement,
+    Title=MemoryRenderBufferRenderElement<GlesRenderer>,
+}
+
+pub fn compose(
+    renderer: &mut GlesRenderer,
+    state: &State,
+    scene: &Scene,
+    titles: &[(Title, MemoryRenderBuffer)],
+) -> Result<Vec<Element>, GlesError> {
+    let mut frame = Frame {
+        renderer,
+        state,
+        titles,
+        elements: Vec::new(),
+    };
+    for window in state.space.elements().rev() {
+        frame.menus(window);
+    }
+    for placed in scene.windows.iter().rev().filter(|p| p.floating) {
+        frame.floating(placed)?;
+    }
+    for placed in scene.windows.iter().filter(|p| !p.floating) {
+        frame.window(placed);
+        if placed.focused {
+            frame.frame_around(tile(placed.area));
+        }
+    }
+    for (title, picture) in titles.iter().filter(|(title, _)| !title.floating) {
+        frame.title(title, picture)?;
+    }
+    Ok(frame.elements)
+}
+
+struct Frame<'a> {
+    renderer: &'a mut GlesRenderer,
+    state: &'a State,
+    titles: &'a [(Title, MemoryRenderBuffer)],
+    elements: Vec<Element>,
+}
+
+// Places on the screen, in pixels: these sums cannot overflow.
+#[allow(clippy::arithmetic_side_effects)]
+impl Frame<'_> {
+    fn menus(&mut self, window: &Window) {
+        let (Some(at), Some(top)) = (self.state.space.element_location(window), window.toplevel())
+        else {
+            return;
+        };
+        for (popup, offset) in PopupManager::popups_for_surface(top.wl_surface()) {
+            let at = at + offset - popup.geometry().loc;
+            self.surfaces(popup.wl_surface(), at);
+        }
+    }
+
+    fn window(&mut self, placed: &Placement) {
+        let Some(window) = self.state.windows.get(&placed.window) else {
+            return;
+        };
+        let at = self.state.space.element_location(window);
+        if let (Some(at), Some(top)) = (at, window.toplevel()) {
+            self.surfaces(top.wl_surface(), at - window.geometry().loc);
+        }
+    }
+
+    fn floating(&mut self, placed: &Placement) -> Result<(), GlesError> {
+        let Some(area) = self.state.desktop.floating_area(placed.window) else {
+            return Ok(());
+        };
+        self.window(placed);
+        let titles = self.titles;
+        for (title, picture) in titles {
+            if title.floating && title.window == placed.window {
+                self.title(title, picture)?;
+            }
+        }
+        let color = if placed.focused { FRAME } else { EDGE };
+        self.solid(tile(area), color);
+        Ok(())
+    }
+
+    fn surfaces(
+        &mut self,
+        surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+        at: Point<i32, Logical>,
+    ) {
+        self.elements
+            .extend(render_elements_from_surface_tree::<_, Element>(
+                self.renderer,
+                surface,
+                at.to_physical(1),
+                1.0,
+                1.0,
+                Kind::Unspecified,
+            ));
+    }
+
+    fn title(&mut self, title: &Title, picture: &MemoryRenderBuffer) -> Result<(), GlesError> {
+        let at: Point<i32, Logical> = (title.area.x, title.area.y).into();
+        let element = MemoryRenderBufferRenderElement::from_buffer(
+            self.renderer,
+            at.to_f64().to_physical(1.0),
+            picture,
+            None,
+            None,
+            None,
+            Kind::Unspecified,
+        )?;
+        self.elements.push(element.into());
+        Ok(())
+    }
+
+    /// The four sides of the frame of the focused tiled window.
+    fn frame_around(&mut self, area: Rectangle<i32, Logical>) {
+        let (x, y) = (area.loc.x, area.loc.y);
+        let (width, height) = (area.size.w, area.size.h);
+        let right = x.saturating_add(width).saturating_sub(BORDER);
+        let bottom = y.saturating_add(height).saturating_sub(BORDER);
+        for (at, size) in [
+            ((x, y), (width, BORDER)),
+            ((x, bottom), (width, BORDER)),
+            ((x, y), (BORDER, height)),
+            ((right, y), (BORDER, height)),
+        ] {
+            self.solid(Rectangle::new(at.into(), size.into()), FRAME);
+        }
+    }
+
+    fn solid(&mut self, area: Rectangle<i32, Logical>, color: [f32; 4]) {
+        let buffer = SolidColorBuffer::new(area.size, color);
+        let element = SolidColorRenderElement::from_buffer(
+            &buffer,
+            area.loc.to_physical(1),
+            1.0,
+            1.0,
+            Kind::Unspecified,
+        );
+        self.elements.push(element.into());
+    }
+}
