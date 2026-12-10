@@ -31,4 +31,5 @@ ExecStart=/usr/bin/cage -s -- /usr/local/libexec/sysdeck-login/sysdeck-window --
 # knows when the session ends, brings it back.
 Restart=no
 NoNewPrivileges=yes
-ProtectHome=yes
+# Not ProtectHome=: it also empties /run/user, where the compositor makes its Wayland socket.
+InaccessiblePaths=-/home -/root
