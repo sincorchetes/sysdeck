@@ -1,7 +1,9 @@
 //! Shared helpers for integration tests.
 
 use std::{
+    fs,
     io::{BufRead, BufReader},
+    os::unix::fs::DirBuilderExt,
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::atomic::{AtomicU32, Ordering},
@@ -34,11 +36,12 @@ pub fn has_cap_net_admin() -> bool {
 /// The configuration of the throwaway bus: like a session bus, but with no folder of
 /// services to start. A name nobody serves on it is just missing, so a test never starts the
 /// real obexd, portal or anything else that is installed on the machine.
+/// `{folder}` is where its socket goes.
 const CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig>
   <type>session</type>
-  <listen>unix:tmpdir=/tmp</listen>
+  <listen>unix:dir={folder}</listen>
   <auth>EXTERNAL</auth>
   <policy context="default">
     <allow send_destination="*" eavesdrop="true"/>
@@ -56,18 +59,29 @@ const CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bu
 pub struct PrivateBus {
     child: Child,
     address: String,
-    config: PathBuf,
+    /// Holds the configuration and the socket: the daemon is killed, so it cannot remove
+    /// its socket itself.
+    folder: PathBuf,
 }
 
 impl PrivateBus {
     pub fn start() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let config = std::env::temp_dir().join(format!(
-            "sysdeck-bus-{}-{}.conf",
+        // In `/tmp` and not in `TMPDIR`: the path of a socket has to be short.
+        let folder = PathBuf::from("/tmp").join(format!(
+            "sysdeck-bus-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        std::fs::write(&config, CONFIG).expect("write the configuration of the private bus");
+        // What a test that was killed left under the same number.
+        let _ = fs::remove_dir_all(&folder);
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&folder)
+            .expect("create the folder of the private bus");
+        let config = folder.join("bus.conf");
+        let listening = CONFIG.replace("{folder}", &folder.display().to_string());
+        fs::write(&config, listening).expect("write the configuration of the private bus");
         let mut child = Command::new("dbus-daemon")
             .arg("--nofork")
             .arg("--print-address")
@@ -84,7 +98,7 @@ impl PrivateBus {
         Self {
             child,
             address,
-            config,
+            folder,
         }
     }
 
@@ -111,13 +125,22 @@ impl Drop for PrivateBus {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = std::fs::remove_file(&self.config);
+        let _ = fs::remove_dir_all(&self.folder);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bus_leaves_nothing_behind() {
+        let bus = PrivateBus::start();
+        let folder = bus.folder.clone();
+        assert!(bus.address().contains(&folder.display().to_string()));
+        drop(bus);
+        assert!(!folder.exists());
+    }
 
     /// The real daemon, on a bus of our own: it answers, and it is the dummy backend.
     #[tokio::test(flavor = "multi_thread")]
