@@ -1,11 +1,14 @@
 //! The event loop: the clients of the socket, the window of the host and what to redraw.
 
+use std::env;
 use std::error::Error;
 use std::ffi::OsString;
 use std::os::fd::AsFd;
 use std::sync::Arc;
+use std::time::Duration;
 
 use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction};
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
@@ -60,6 +63,19 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         state,
         screen,
     };
+    // For measuring: it can be told to leave after a while, and to say what its frames took.
+    let limit = env::var("SYSDECK_WM_SECONDS")
+        .ok()
+        .and_then(|seconds| seconds.parse().ok())
+        .map(Duration::from_secs);
+    if let Some(limit) = limit {
+        event_loop
+            .handle()
+            .insert_source(Timer::from_duration(limit), |_, _, app| {
+                app.state.stop.stop();
+                TimeoutAction::Drop
+            })?;
+    }
     event_loop.run(None, &mut app, |app| {
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
@@ -67,5 +83,8 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
             eprintln!("sysdeck-wm: could not answer the clients: {error}");
         }
     })?;
+    if env::var_os("SYSDECK_WM_TIMINGS").is_some() {
+        eprintln!("sysdeck-wm: {}", app.screen.timings.summary());
+    }
     Ok(())
 }
