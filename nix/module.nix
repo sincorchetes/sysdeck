@@ -187,6 +187,8 @@ let
   };
 in
 {
+  imports = [ ./login-module.nix ./wm-module.nix ];
+
   options.services.sysdeckd = {
     enable = lib.mkEnableOption "the sysdeck system service (sysdeckd)";
 
