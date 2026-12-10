@@ -41,7 +41,9 @@ pub(crate) unsafe fn take(list: *mut *mut c_char, free: Free) -> Result<Vec<EnvV
         if entry.is_null() {
             break;
         }
-        // SAFETY: a non-null entry is a NUL-terminated string.
+        // SAFETY: a non-null entry is a NUL-terminated string. Unlike a message of the
+        // conversation, which a module writes, `libpam` itself copies these (`_pam_strdup`), and
+        // the whole length is needed to wipe and free them.
         let bytes = unsafe { CStr::from_ptr(entry) }.to_bytes();
         if count >= MAX_ENV_ENTRIES || bytes.len() > MAX_ENV_ENTRY {
             refused = true;
