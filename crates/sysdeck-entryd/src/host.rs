@@ -22,6 +22,9 @@ pub struct SystemHost {
     pub vt: u32,
     /// The language of the machine, for the names of the sessions.
     pub lang: OsString,
+    /// `XDG_DATA_DIRS` of the unit, where NixOS keeps the sessions. Root sets it, and the
+    /// files found are still checked for who owns them.
+    pub data_dirs: Option<OsString>,
     /// The file the worker holds locked while it lives (see `sysdeck-entry-worker`).
     pub lock: PathBuf,
 }
@@ -62,9 +65,13 @@ impl Host for SystemHost {
     fn serve(&mut self, connection: UnixStream) -> io::Result<ExitStatus> {
         // A clean environment: nothing of the supervisor's reaches a root process that reads
         // passwords but what is named here.
-        Command::new(&self.worker)
+        let mut worker = Command::new(&self.worker);
+        worker.env_clear();
+        if let Some(dirs) = &self.data_dirs {
+            worker.env("XDG_DATA_DIRS", dirs);
+        }
+        worker
             .args([&self.seat, &self.vt.to_string()])
-            .env_clear()
             .env("LANG", &self.lang)
             .env("SYSDECK_SEAT_LOCK", &self.lock)
             .stdin(Stdio::from(OwnedFd::from(connection)))

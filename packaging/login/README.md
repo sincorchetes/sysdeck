@@ -1,7 +1,7 @@
 # Trying the sysdeck login manager
 
 **Experimental.** It has been tried only on virtual machines: AlmaLinux 10, Ubuntu 24.04,
-Debian 13 and Arch. Use one with a snapshot. The design and what is not verified are in
+Debian 13, Arch and NixOS (see "On NixOS" below). Use one with a snapshot. The design and what is not verified are in
 `docs/design/login.md`.
 
 ## Before you start
@@ -38,6 +38,36 @@ sudo reboot
 On AlmaLinux and other SELinux systems the installer loads a policy module of its own, so
 SELinux stays enforcing. If something fails there, set `SELINUX=permissive` in
 `/etc/selinux/config`, reboot and send the logs.
+
+## On NixOS
+
+With `nix/module.nix` already imported, add this to the machine. The login manager goes only in a
+boot entry of its own, so the usual one stays exactly as it was:
+
+```nix
+{ lib, ... }:
+{
+  programs.sysdeck.wm.enable = true;  # the window manager, to run inside your session
+
+  specialisation.sysdeck-login.configuration = {
+    services.displayManager.gdm.enable = lib.mkForce false;
+    # NixOS turns LightDM on by itself when no other is.
+    services.xserver.displayManager.lightdm.enable = lib.mkForce false;
+    programs.sysdeck.login.enable = true;
+  };
+}
+```
+
+`sudo nixos-rebuild boot`, reboot and pick the entry named `sysdeck-login` in the boot menu; to go
+back, reboot into the usual one. **In that entry GNOME may not lock the screen** (it locks
+through GDM): do not leave the machine unattended. Logs:
+`journalctl -b -u sysdeck-entryd -u sysdeck-greeter`.
+
+`sysdeck-wm` is a command for a terminal of your session (`sysdeck-wm foot`): it has no entry in
+the login screen until it can drive the screen by itself.
+
+A test in a virtual machine types a user and a password on the screen:
+`nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'`.
 
 ## From the RPM
 

@@ -1,0 +1,173 @@
+{ config, lib, pkgs, ... }:
+
+# The login manager of sysdeck on NixOS: the same two units, user and PAM services as
+# `packaging/login` for the other distributions (a change is made in both places).
+# EXPERIMENTAL. It never turns another login screen off: whoever tries it does, best in a
+# `specialisation`, so the usual boot entry stays as it was (docs/design/login.md).
+let
+  cfg = config.programs.sysdeck.login;
+  libexec = "${cfg.package}/libexec/sysdeck-login";
+  keyboard = config.services.xserver.xkb;
+
+  greeterCompositor = pkgs.writeTextFile {
+    name = "sysdeck-greeter-compositor";
+    executable = true;
+    text = builtins.replaceStrings
+      [ "/usr/bin/cage" "@LIBEXEC@" ]
+      [ "${pkgs.cage}/bin/cage" libexec ]
+      (builtins.readFile ../packaging/login/greeter-compositor);
+  };
+
+  # What the two units have in common.
+  ordering = {
+    after = [ "systemd-user-sessions.service" "plymouth-quit-wait.service" "getty@tty1.service" ];
+    conflicts = [ "getty@tty1.service" ];
+    # A rebuild must not close the sessions that are open.
+    restartIfChanged = false;
+  };
+
+  pamModule = name: "${config.security.pam.package}/lib/security/${name}.so";
+in
+{
+  options.programs.sysdeck.login = {
+    enable = lib.mkEnableOption ''
+      the sysdeck login manager as the login screen (EXPERIMENTAL). Turn the other display
+      managers off yourself, preferably only in a specialisation
+    '';
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./login-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./login-package.nix { }";
+      description = "The package with the programs of the login manager.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = [{
+      assertion = !(config.services.displayManager.gdm.enable
+        || config.services.displayManager.sddm.enable
+        || config.services.xserver.displayManager.lightdm.enable
+        || config.services.greetd.enable);
+      message = ''
+        programs.sysdeck.login needs the screen for itself: set services.displayManager.gdm,
+        services.displayManager.sddm, services.xserver.displayManager.lightdm and
+        services.greetd to enable = false (lib.mkForce) where you enable it.
+      '';
+    }];
+
+    users.users.sysdeck-greeter = {
+      isSystemUser = true;
+      group = "sysdeck-greeter";
+      home = "/var/lib/sysdeck-greeter";
+      description = "sysdeck login screen";
+    };
+    users.groups.sysdeck-greeter = { };
+
+    hardware.graphics.enable = true;
+    fonts.enableDefaultPackages = lib.mkDefault true;
+    systemd.defaultUnit = "graphical.target";
+    # The list of sessions, as greetd's module asks for it.
+    services.displayManager.enable = lib.mkDefault true;
+    # So a rebuild does not start a text console over the login screen.
+    systemd.services."autovt@tty1".enable = false;
+
+    security.pam.services.sysdeck-entry = {
+      startSession = true;
+      setLoginUid = true;
+      allowNullPassword = false;
+      failDelay = {
+        enable = true;
+        delay = 2000000;
+      };
+      enableGnomeKeyring = lib.mkDefault config.services.gnome.gnome-keyring.enable;
+      # Nobody logs in as root; the worker and the session helper refuse it too.
+      rules.account.sysdeck-no-root = {
+        order = config.security.pam.services.sysdeck-entry.rules.account.unix.order - 10;
+        control = "required";
+        modulePath = pamModule "pam_succeed_if";
+        args = [ "uid" "ne" "0" "quiet" ];
+      };
+    };
+
+    # The session of the login screen itself, opened by systemd (PAMName=). Only its own user.
+    security.pam.services.sysdeck-greeter.text = ''
+      auth     required ${pamModule "pam_succeed_if"} user = sysdeck-greeter quiet
+      auth     required ${pamModule "pam_permit"}
+      account  required ${pamModule "pam_succeed_if"} user = sysdeck-greeter quiet
+      account  required ${pamModule "pam_permit"}
+      password required ${pamModule "pam_deny"}
+      session  required ${pamModule "pam_succeed_if"} user = sysdeck-greeter quiet
+      session  required ${pamModule "pam_loginuid"}
+      session  required ${pamModule "pam_env"} conffile=/etc/pam/environment readenv=0
+      session  required ${config.systemd.package}/lib/security/pam_systemd.so
+    '';
+
+    systemd.services.sysdeck-entryd = ordering // {
+      description = "sysdeck login manager";
+      wantedBy = [ "graphical.target" ];
+      aliases = [ "display-manager.service" ];
+      # If it fails, the text console it replaced comes back.
+      onFailure = [ "getty@tty1.service" ];
+      environment = {
+        LANG = config.i18n.defaultLocale;
+        # NixOS keeps the sessions in a folder of its own.
+        XDG_DATA_DIRS = "${config.services.displayManager.sessionData.desktops}/share";
+      };
+      serviceConfig = {
+        ExecStart = "${libexec}/sysdeck-entryd 1";
+        RuntimeDirectory = "sysdeck";
+        RuntimeDirectoryMode = "0755";
+        RuntimeDirectoryPreserve = "yes";
+        # Stopping or restarting it does not kill the sessions that are open.
+        KillMode = "process";
+        # NO sandbox: the session of the user descends from this service and would inherit it.
+      };
+    };
+
+    systemd.services.sysdeck-greeter = ordering // {
+      description = "sysdeck login screen";
+      partOf = [ "sysdeck-entryd.service" ];
+      unitConfig = {
+        StartLimitIntervalSec = 60;
+        StartLimitBurst = 5;
+      };
+      # busctl and sed, for the keyboard of the machine.
+      path = [ config.systemd.package pkgs.gnused ];
+      environment = {
+        HOME = "/var/lib/sysdeck-greeter";
+        LANG = config.i18n.defaultLocale;
+        XDG_SESSION_TYPE = "wayland";
+        XDG_SESSION_CLASS = "greeter";
+        XDG_SEAT = "seat0";
+        XDG_VTNR = "1";
+        # The keyboard of the configuration, unless systemd-localed says another.
+        XKB_DEFAULT_LAYOUT = keyboard.layout;
+        XKB_DEFAULT_VARIANT = keyboard.variant;
+        XKB_DEFAULT_OPTIONS = keyboard.options;
+      };
+      serviceConfig = {
+        # systemd opens the logind session, so the compositor gets the screen from logind.
+        User = "sysdeck-greeter";
+        PAMName = "sysdeck-greeter";
+        TTYPath = "/dev/tty1";
+        TTYReset = "yes";
+        TTYVHangup = "yes";
+        TTYVTDisallocate = "yes";
+        StandardInput = "tty-fail";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        UtmpIdentifier = "tty1";
+        UtmpMode = "user";
+        StateDirectory = "sysdeck-greeter";
+        WorkingDirectory = "/var/lib/sysdeck-greeter";
+        ExecStartPre = "-+${pkgs.kbd}/bin/chvt 1";
+        ExecStart = "${greeterCompositor}";
+        # Never restarted by systemd: the supervisor brings it back when the session ends.
+        Restart = "no";
+        NoNewPrivileges = true;
+        InaccessiblePaths = [ "-/home" "-/root" ];
+      };
+    };
+  };
+}
