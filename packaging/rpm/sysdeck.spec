@@ -8,7 +8,7 @@
 
 Name:           sysdeck
 Version:        0.1.0
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        Terminal dashboard to manage a Linux machine, and its system services
 # The license of the program. The crates built into it are MIT, Apache-2.0, ISC and the like; the
 # list of them is in the vendored tarball.
@@ -42,6 +42,23 @@ firewall and more, without a command to remember. What needs a privilege is done
 services, each with a user of its own and only the capability it needs, started on demand by D-Bus
 and asking polkit before they do anything.
 
+%package window
+Summary:        sysdeck in a window of its own, with its menu entries
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+# Loaded when it runs, so rpm cannot find them by itself.
+Requires:       libwayland-client
+Requires:       libxkbcommon
+Requires:       vulkan-loader
+Recommends:     mesa-vulkan-drivers
+Recommends:     libX11
+Recommends:     libXcursor
+Recommends:     libXi
+Recommends:     libxkbcommon-x11
+
+%description window
+Shows sysdeck in a window drawn with the GPU, so no other terminal is needed. Apart from the
+rest so that a server does not carry graphics libraries.
+
 %prep
 %autosetup -n %{name}-%{version} -a 1
 # The crates are in vendor-crates/, so cargo needs no network. (vendor/ is rustables, patched by us.)
@@ -57,10 +74,10 @@ EOF
 %build
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
-    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
+    -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window
 
 %install
-%make_install -C packaging \
+%make_install -C packaging install-window \
     PREFIX=%{_prefix} BINDIR=%{_bindir} LIBEXECDIR=%{_libexecdir}/%{name} \
     DATADIR=%{_datadir} UNITDIR=%{_unitdir} SYSUSERSDIR=%{_sysusersdir} TMPFILESDIR=%{_tmpfilesdir} \
     UDEVDIR=%{_udevrulesdir} TARGET=%{_builddir}/%{name}-%{version}/target/release
@@ -116,7 +133,16 @@ fi
 %{_datadir}/polkit-1/actions/org.sysdeck.policy
 %{_datadir}/polkit-1/rules.d/60-sysdeck.rules
 
+%files window
+%license LICENSE
+%{_bindir}/sysdeck-window
+%{_datadir}/applications/sysdeck.desktop
+%{_datadir}/applications/sysdeck-terminal.desktop
+
 %changelog
+* Thu Dec 10 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-23
+- The window and its menu entries, in the package sysdeck-window.
+
 * Mon Dec 07 2026 Álvaro Castillo <31448043+sincorchetes@users.noreply.github.com> - 0.1.0-22
 - The service that creates, deletes and updates groups (sysdeck-groupd).
 
