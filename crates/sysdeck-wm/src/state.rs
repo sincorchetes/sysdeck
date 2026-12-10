@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Instant;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
-use smithay::desktop::{PopupManager, Space, Window};
+use smithay::desktop::{PopupGrab, PopupManager, Space, Window};
 use smithay::input::keyboard::Keycode;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::LoopSignal;
@@ -39,6 +39,8 @@ pub struct State {
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
     pub popups: PopupManager,
+    /// The menu that holds the input.
+    pub menu: Option<PopupGrab<State>>,
     // Held so their globals stay announced.
     _output_manager: OutputManagerState,
     _decorations: XdgDecorationState,
@@ -77,6 +79,7 @@ impl State {
             seat_state,
             seat,
             popups: PopupManager::default(),
+            menu: None,
             _output_manager: OutputManagerState::new_with_xdg_output::<Self>(display),
             _decorations: XdgDecorationState::new::<Self>(display),
             desktop: Desktop::default(),

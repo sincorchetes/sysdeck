@@ -9,9 +9,10 @@ use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::render_elements;
 use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
+use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
-use smithay::desktop::space::render_output;
+use smithay::desktop::space::{SpaceRenderElements, space_render_elements};
 use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Size, Transform};
@@ -28,9 +29,10 @@ mod timings;
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
 const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
 
-// What the compositor draws of its own.
+// Everything a frame is made of.
 render_elements! {
-    Decoration<=GlesRenderer>;
+    Element<=GlesRenderer>;
+    Window=SpaceRenderElements<GlesRenderer, WaylandSurfaceRenderElement<GlesRenderer>>,
     Frame=SolidColorRenderElement,
     Title=MemoryRenderBufferRenderElement<GlesRenderer>,
 }
@@ -116,14 +118,22 @@ impl Screen {
         let whole = Rectangle::from_size(self.backend.window_size());
         {
             let (renderer, mut target) = self.backend.bind()?;
-            let mut decorations: Vec<Decoration> = frame
-                .iter()
-                .map(|(buffer, at)| {
-                    let at = at.to_physical(1);
-                    SolidColorRenderElement::from_buffer(buffer, at, 1.0, 1.0, Kind::Unspecified)
-                        .into()
-                })
-                .collect();
+            // Front to back: windows and their menus, then what is drawn around them.
+            let mut elements: Vec<Element> =
+                space_render_elements(renderer, [&state.space], &self.output, 1.0)?
+                    .into_iter()
+                    .map(Element::from)
+                    .collect();
+            elements.extend(frame.iter().map(|(buffer, at)| {
+                let at = at.to_physical(1);
+                Element::from(SolidColorRenderElement::from_buffer(
+                    buffer,
+                    at,
+                    1.0,
+                    1.0,
+                    Kind::Unspecified,
+                ))
+            }));
             for (picture, at) in &titles {
                 let element = MemoryRenderBufferRenderElement::from_buffer(
                     renderer,
@@ -134,19 +144,10 @@ impl Screen {
                     None,
                     Kind::Unspecified,
                 )?;
-                decorations.push(element.into());
+                elements.push(element.into());
             }
-            render_output(
-                &self.output,
-                renderer,
-                &mut target,
-                1.0,
-                0,
-                [&state.space],
-                &decorations,
-                &mut self.damage,
-                BACKGROUND,
-            )?;
+            self.damage
+                .render_output(renderer, &mut target, 0, &elements, BACKGROUND)?;
         }
         // Handing the frame over may wait for the host, so it is not counted.
         self.timings.add(started.elapsed());
