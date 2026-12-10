@@ -7,5 +7,10 @@ description = "The worker of the login manager: one conversation with the greete
 
 # No `unsafe` here: what needs it is in `sysdeck-pam`.
 [dependencies]
+nix = { version = "0.31.4", default-features = false, features = ["user"] }
 sysdeck-entry.workspace = true
 sysdeck-pam.workspace = true
+
+# The tests read the environment with the parser of the program that receives it.
+[dev-dependencies]
+sysdeck-session-exec = { path = "../sysdeck-session-exec" }
