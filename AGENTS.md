@@ -76,7 +76,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Login manager of our own (replacing GDM): `sysdeck-entryd` with PAM and privilege separation, greeter, sessions | `docs/design/login.md` |
 | Audit of greetd, OpenSSH, login, GDM, SDDM, LightDM and the PAM crates: the evidence for our own manager and PAM binding | `docs/design/login-audit.md` |
 | The binding to PAM (`sysdeck-pam`): API, each `unsafe` with its reason, tests, open decisions | `docs/design/pam-binding.md` |
-| Window manager of our own (i3 concept; only its tree of windows is built) | `docs/design/compositor.md` |
+| Window manager of our own (i3 concept; only its tree of windows is built) | `docs/design/compositor.md`, `compositor-protocols.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
 
