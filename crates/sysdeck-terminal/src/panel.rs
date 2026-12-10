@@ -112,6 +112,8 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Wheel", t!("key_wheel")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("Drag", t!("key_select")),
+                Shortcut::new("Alt+Drag", t!("key_select_own")),
+                Shortcut::new("Drag ┃", t!("key_resize")),
             ],
         ),
         ShortcutGroup::new(
@@ -196,6 +198,9 @@ impl PanelView for Terminal {
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        if self.workspace.resize_mouse(mouse) || self.workspace.report_mouse(mouse) {
+            return vec![];
+        }
         let (column, row) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => self.workspace.press_at(column, row),
@@ -261,6 +266,8 @@ mod layout_tests;
 mod mouse_tests;
 #[cfg(test)]
 mod navigation_tests;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod selection_tests;
 #[cfg(test)]

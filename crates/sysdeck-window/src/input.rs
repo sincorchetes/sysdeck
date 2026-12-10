@@ -1,4 +1,4 @@
-//! Keys and the mouse of the window, as what a terminal program expects to read.
+//! Keys of the window, as what a terminal program expects to read.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
@@ -74,49 +74,8 @@ pub fn key(
     sysdeck_terminal::host::encode_key(event, application_cursor)
 }
 
-/// What the mouse did. Buttons are numbered as terminals do: left, middle, right.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mouse {
-    Press(u8),
-    Release(u8),
-    /// Moving with a button held.
-    Drag(u8),
-    WheelUp,
-    WheelDown,
-}
-
-/// The report of a mouse event at a cell, in the SGR form, for a program that asked for the
-/// mouse. `None` when it did not, or did not ask for this kind of event.
-pub fn mouse(
-    event: Mouse,
-    row: u16,
-    col: u16,
-    mode: vt100::MouseProtocolMode,
-    encoding: vt100::MouseProtocolEncoding,
-) -> Option<Vec<u8>> {
-    use vt100::MouseProtocolMode as Mode;
-    let ignored = matches!(
-        (mode, event),
-        (Mode::None, _)
-            | (Mode::Press, Mouse::Release(_) | Mouse::Drag(_))
-            | (Mode::PressRelease, Mouse::Drag(_))
-    );
-    if ignored || encoding != vt100::MouseProtocolEncoding::Sgr {
-        return None;
-    }
-    let (code, end) = match event {
-        Mouse::Press(button) => (button, 'M'),
-        Mouse::Release(button) => (button, 'm'),
-        Mouse::Drag(button) => (button + 32, 'M'),
-        Mouse::WheelUp => (64, 'M'),
-        Mouse::WheelDown => (65, 'M'),
-    };
-    Some(format!("\x1b[<{code};{};{}{end}", col + 1, row + 1).into_bytes())
-}
-
 #[cfg(test)]
 mod tests {
-    use vt100::{MouseProtocolEncoding as Encoding, MouseProtocolMode as Mode};
     use winit::keyboard::SmolStr;
 
     use super::*;
@@ -146,20 +105,5 @@ mod tests {
         let control = ModifiersState::CONTROL;
         let c = key(&character("c"), Some("\u{3}"), control, false);
         assert_eq!(c, Some(vec![3]));
-    }
-
-    #[test]
-    fn the_mouse_is_reported_only_as_the_program_asked() {
-        let sgr = Encoding::Sgr;
-        let got = mouse(Mouse::Press(0), 2, 5, Mode::PressRelease, sgr);
-        assert_eq!(got, Some(b"\x1b[<0;6;3M".to_vec()));
-        let got = mouse(Mouse::Release(0), 0, 0, Mode::PressRelease, sgr);
-        assert_eq!(got, Some(b"\x1b[<0;1;1m".to_vec()));
-        let got = mouse(Mouse::Drag(0), 0, 0, Mode::ButtonMotion, sgr);
-        assert_eq!(got, Some(b"\x1b[<32;1;1M".to_vec()));
-        assert_eq!(mouse(Mouse::Drag(0), 0, 0, Mode::PressRelease, sgr), None);
-        assert_eq!(mouse(Mouse::WheelUp, 0, 0, Mode::None, sgr), None);
-        let old = Encoding::Default;
-        assert_eq!(mouse(Mouse::Press(0), 0, 0, Mode::PressRelease, old), None);
     }
 }

@@ -5,7 +5,14 @@
 
 use ratatui::layout::Rect;
 
+mod divider;
+
+pub use divider::Path;
+
 pub type PaneId = u32;
+
+/// A split's whole length, in the parts its first side's share is counted in.
+const WHOLE: u16 = 1000;
 
 /// How a split divides its area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +28,8 @@ pub enum Node {
     Leaf(PaneId),
     Split {
         direction: Direction,
+        /// How much of the length the first side takes, out of [`WHOLE`].
+        share: u16,
         first: Box<Node>,
         second: Box<Node>,
     },
@@ -46,6 +55,7 @@ impl Node {
             Node::Leaf(id) if *id == target => {
                 *self = Node::Split {
                     direction,
+                    share: WHOLE / 2,
                     first: Box::new(Node::Leaf(target)),
                     second: Box::new(Node::Leaf(new)),
                 };
@@ -66,11 +76,13 @@ impl Node {
             Node::Leaf(_) => Some(self),
             Node::Split {
                 direction,
+                share,
                 first,
                 second,
             } => match (first.without(target), second.without(target)) {
                 (Some(first), Some(second)) => Some(Node::Split {
                     direction,
+                    share,
                     first: Box::new(first),
                     second: Box::new(second),
                 }),
@@ -79,17 +91,18 @@ impl Node {
         }
     }
 
-    /// The area of every pane inside `area`. A split gives the first half the rounded
-    /// down share, so the two always add up to the whole.
+    /// The area of every pane inside `area`. A split gives the first side its share
+    /// rounded down, so the two always add up to the whole.
     pub fn rects(&self, area: Rect) -> Vec<(PaneId, Rect)> {
         match self {
             Node::Leaf(id) => vec![(*id, area)],
             Node::Split {
                 direction,
+                share,
                 first,
                 second,
             } => {
-                let (a, b) = halves(area, *direction);
+                let (a, b) = halves(area, *direction, *share);
                 let mut all = first.rects(a);
                 all.extend(second.rects(b));
                 all
@@ -98,10 +111,14 @@ impl Node {
     }
 }
 
-fn halves(area: Rect, direction: Direction) -> (Rect, Rect) {
+fn halves(area: Rect, direction: Direction, share: u16) -> (Rect, Rect) {
+    let part = |length: u16| {
+        let cells = u32::from(length) * u32::from(share) / u32::from(WHOLE);
+        u16::try_from(cells).unwrap_or(length).min(length)
+    };
     match direction {
         Direction::Columns => {
-            let left = area.width / 2;
+            let left = part(area.width);
             (
                 Rect {
                     width: left,
@@ -115,7 +132,7 @@ fn halves(area: Rect, direction: Direction) -> (Rect, Rect) {
             )
         }
         Direction::Rows => {
-            let top = area.height / 2;
+            let top = part(area.height);
             (
                 Rect {
                     height: top,
