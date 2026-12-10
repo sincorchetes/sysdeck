@@ -46,6 +46,19 @@ The budget is stated first so that it is measured and not felt.
 - **No allocation in the path of a frame** that can be avoided; the tree of containers is small and is walked, not rebuilt.
 - **Variable refresh and fractional scaling are options**, off until they are proven on the hardware; the default is the plain path that always works.
 
+### The graphics cards (asked for by the user, 2026-12-10)
+
+Stable, fast and able to grow (monitors, windows, more than one card) on **amdgpu, Intel `xe` and `i915`, and NVIDIA with its proprietary driver and with its open kernel modules**. The order of what matters, at the top of this file, does not change. A card is **supported only once it was measured and used on that hardware**: a virtual machine has none of them, so it says nothing about any.
+
+What that asks of the compositor, each measured before it is claimed: explicit sync (`linux-drm-syncobj-v1`), direct scanout and overlay planes with a fallback when the driver refuses, the cursor on its own plane, dmabuf feedback, a loop of drawing for each monitor that starts as late as it safely can, more than one card (laptops with two), and variable refresh.
+
+## Dependencies: first review (2026-12-10)
+
+- **License:** `smithay` 0.7.0 with the features for DRM, GBM, EGL, libinput, libseat, udev, winit, the desktop helpers, the GLES, pixman and multi-card renderers and the Wayland frontend resolves to crates under MIT, Apache-2.0, ISC, Zlib, BSD, Unlicense and Unicode-3.0 terms (from `cargo metadata`), all compatible with GPL-3.0-or-later. **Still to be reviewed:** what each crate does, and the C libraries it links (libdrm, libgbm, EGL, libinput, libseat, libudev, pixman, xkbcommon).
+- **What 0.7.0 has** (looked for in its source, none of it run): explicit sync, direct scanout and planes, variable refresh, a renderer for several cards, `fifo` and `commit-timing`, and a workaround for NVIDIA drivers older than 560.35.03.
+- **What was not found in it:** asynchronous page flips (tearing, for games), color management or HDR, and a Vulkan renderer.
+- **Open:** 0.7.0 (June 2025) is still the last release. Whether to use it or to pin a commit of its repository (niri is reported to do so; not checked) is decided before step 1.
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
