@@ -82,20 +82,22 @@ The declarations written by hand, with the values read in the headers:
 
 ## The `unsafe`, one by one
 
-Every use is in `ffi.rs` or `converse.rs`, `#[allow(unsafe_code)]` on the smallest item that needs it, with a `SAFETY` comment that is the row of this table. A reviewer's job is to check each row against the code.
+Every use is in `ffi.rs`, `converse.rs`, `raw.rs`, `envlist.rs` or `wipe.rs`, `#[allow(unsafe_code)]` on the smallest item that needs it, with a `SAFETY` comment that is the row of this table. A reviewer's job is to check each row against the code.
 
 | # | Where | What | Why it holds |
 | --- | --- | --- | --- |
 | U1 | `extern "C"` block | Declares the PAM functions | The signatures are those of `pam_appl.h`; types are `c_int`, `c_char`, `c_uint` of `std::ffi`. Checked at link time by name only: see "Tests" for the rest |
 | U2 | each call of a PAM function | Passes the handle and strings | The handle came from a successful `pam_start`, is non-null and has not been ended: the states and the `Drop` guard are the only way to hold it. Strings are `CString`s that outlive the call |
-| U3 | `converse` | Reads `msg[i]` and `msg_style` | `num_msg` is checked to be 1 to 32 and the array and the output pointer to be non-null before anything is read; each `msg[i]` is checked non-null |
-| U4 | `converse` | Reads the text with `CStr::from_ptr` | PAM guarantees a NUL-terminated string. It cannot be checked without reading it, so the contract is trusted; a text longer than 512 bytes is then refused as the conversation error |
-| U5 | `converse` | Turns `appdata_ptr` into `&mut Box<dyn Conversation>` | The pointer is the one `start` made from a box the login owns; only this callback uses it, and only during a PAM call made through `&mut self` of the login, in one thread, so there is no other reference |
-| U6 | `converse` | `calloc` the responses and each answer, `free` them | Sizes are checked (32 × 16 bytes; at most 513 bytes an answer). On success PAM owns them and frees them (`_pam_drop_reply`). On any error everything allocated is **wiped and freed** here, and `*resp` is left as it was |
-| U7 | `converse` | `catch_unwind` around the call into the manager | A panic must not cross `extern "C"`. It becomes `PAM_CONV_ERR`, with U6's cleanup |
+| U3 | `converse` | Reads `msg[i]` and `msg_style` | The output pointer is checked and set to null first, so no failure leaves PAM a pointer; `num_msg` is checked to be 1 to 32 and the array to be non-null before anything is read; each `msg[i]` is checked non-null. `msg` is an array of pointers, as Linux-PAM passes it |
+| U4 | `bounded_text` | Reads the text up to its NUL | PAM guarantees a NUL-terminated string; at most 513 bytes are read anyway, so a module that forgot the NUL gets the conversation error and not a process that reads on until it dies (review, 2026-12-10) |
+| U5 | `converse` | Turns `appdata_ptr` into `&mut Box<dyn Conversation>` | The pointer is the one `start` made from a box the login owns; only this callback uses it, and only during a PAM call made through `&mut self` of the login, in one thread, so there is no other reference. **Assumption:** no module calls the conversation from two threads at once, which Linux-PAM does not allow of a handle |
+| U6 | `converse` | `calloc` the responses and each answer, `free` them | Sizes are checked (32 × 16 bytes; at most 513 bytes an answer). On success PAM owns them and frees them (`_pam_drop_reply`). On any error everything allocated is **wiped and freed** here, and `*resp` is left null |
+| U7 | `converse` | `catch_unwind` around the call into the manager | A panic must not cross `extern "C"`. It becomes `PAM_CONV_ERR`, with U6's cleanup. The crate does not build with `panic = "abort"`, which would skip both |
 | U8 | `user()` | `pam_get_item(PAM_USER)` result to `CStr` | The pointer is inside the handle and valid until the next PAM call; it is copied before any |
 | U9 | `envlist.rs`: `take` | Walks and frees the `pam_getenvlist` array | A NULL-terminated array of `malloc`'d strings, which the caller frees. The walk stops at the NULL; the entries are copied (at most 256 of at most 4096 bytes: more is a failure, not a cut; an entry that is not `NAME=value` with a plain name is left out), and then **every string and the array are wiped and freed once**, whatever was found. The free is a parameter, so the tests check the wipe at each release |
 | U10 | `Drop` of the guard | `pam_close_session`, `pam_setcred(DELETE_CRED)`, `pam_end(status)` | Runs once (a flag), in this order, only for what was opened; errors are ignored there because there is nobody to tell, and the guard of a login that never opened a session only calls `pam_end` |
+| U11 | `wipe.rs` | `write_volatile` of zero to each byte | The byte comes from a `&mut [u8]`, so it is valid and exclusive. Volatile, with a compiler fence, so the write is not removed as dead before the free |
+| U12 | `raw.rs`: `start_with` | `Box::from_raw` of the conversation when `pam_start` fails | The box was made just above. `pam_start` copies the `pam_conv` struct into the handle, which it frees on every failure, and does not call the conversation, so nothing keeps the pointer (`pam_start.c`) |
 
 There is no `unsafe impl` (no `Send`, no `Sync`), no `transmute`, no pointer arithmetic outside U3 and U9, and no `unsafe` in the public API.
 
