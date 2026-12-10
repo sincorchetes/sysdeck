@@ -15,6 +15,7 @@ use smithay::wayland::socket::ListeningSocketSource;
 
 use crate::screen::Screen;
 use crate::state::{ClientState, State};
+use crate::sync::ExplicitSync;
 
 /// What the sources of the event loop work on.
 pub struct App {
@@ -24,12 +25,18 @@ pub struct App {
 }
 
 pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
-    let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
+    let mut event_loop: EventLoop<'static, App> = EventLoop::try_new()?;
     let display: Display<State> = Display::new()?;
     let socket = ListeningSocketSource::new_auto()?;
     let name = socket.socket_name().to_os_string();
 
-    let mut state = State::new(&display.handle(), event_loop.get_signal(), name.clone())?;
+    let sync = ExplicitSync::new(event_loop.handle());
+    let mut state = State::new(
+        &display.handle(),
+        event_loop.get_signal(),
+        name.clone(),
+        sync,
+    )?;
     let screen = Screen::open(&event_loop.handle(), &mut state)?;
 
     event_loop
@@ -77,6 +84,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
             })?;
     }
     event_loop.run(None, &mut app, |app| {
+        app.state.sync.forget_the_gone();
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {

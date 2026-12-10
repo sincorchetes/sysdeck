@@ -24,6 +24,7 @@ use crate::titles::Titles;
 use timings::Timings;
 
 mod dmabuf;
+mod syncobj;
 mod timings;
 
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
@@ -83,6 +84,7 @@ impl Screen {
             timings: Timings::default(),
         };
         screen.offer_dmabuf(state);
+        screen.offer_syncobj(state);
         Ok(screen)
     }
 

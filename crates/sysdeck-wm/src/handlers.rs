@@ -11,7 +11,8 @@ use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::utils::Serial;
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    CompositorClientState, CompositorHandler, CompositorState, get_parent, is_sync_subsurface,
+    CompositorClientState, CompositorHandler, CompositorState, add_pre_commit_hook, get_parent,
+    is_sync_subsurface,
 };
 use smithay::wayland::output::OutputHandler;
 use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
@@ -26,6 +27,7 @@ use smithay::wayland::shell::xdg::{
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
 use crate::state::{ClientState, State};
+use crate::sync::wait_for_picture;
 
 impl CompositorHandler for State {
     fn compositor_state(&mut self) -> &mut CompositorState {
@@ -39,6 +41,10 @@ impl CompositorHandler for State {
             .get_data::<ClientState>()
             .expect("a client without its state")
             .compositor
+    }
+
+    fn new_surface(&mut self, surface: &WlSurface) {
+        add_pre_commit_hook::<Self, _>(surface, wait_for_picture);
     }
 
     fn commit(&mut self, surface: &WlSurface) {
