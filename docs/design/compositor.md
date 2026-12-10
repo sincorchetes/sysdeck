@@ -81,6 +81,18 @@ Nested in a Weston with no screen, 1920×1080, on a GeForce RTX 4060 Ti with NVI
 
 **To look into:** with the animation the compositor uses far more processor than composing explains (0.16 ms of the 16 ms of a frame is 1 %). Not known yet where the rest goes; every frame is redrawn whole and handed over through the host. **Not measured:** the delay from a key to the pixel, anything on a real screen, `amdgpu`, `xe`, and other compositors (sway, tried the same way, never drew a frame).
 
+### The size of things on each screen (asked for by the user, 2026-12-10)
+
+Plugging a laptop into a television must not leave text nobody can read until something is configured. **Not built:** today the scale is 1, there is one screen and the titles have a fixed size.
+
+1. **A monitor or a built-in panel:** a scale from its resolution and physical size.
+2. **A television** (very large, or saying it is one): a larger one, because it is read from across a room, where the physical size alone would choose 1. A size a screen declares is not trusted when it cannot be true.
+3. **A shortcut makes it larger or smaller at once**, with nothing to open.
+4. **What was chosen is remembered for that screen** and used the next time it is connected.
+5. **The login screen follows the same rule**, since nothing can be configured there.
+
+It belongs to step 2, where the compositor drives real screens.
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
