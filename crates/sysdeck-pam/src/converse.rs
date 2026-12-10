@@ -9,7 +9,7 @@
 //! Nothing here calls PAM, so it is tested by calling it by hand.
 
 use std::{
-    ffi::{CStr, c_char, c_int, c_void},
+    ffi::{c_char, c_int, c_void},
     mem::{offset_of, size_of},
     panic::{AssertUnwindSafe, catch_unwind},
     ptr, slice,
@@ -28,6 +28,10 @@ use crate::{
 compile_error!("sysdeck-pam is the binding to Linux-PAM and needs Linux");
 #[cfg(not(target_pointer_width = "64"))]
 compile_error!("the layouts of sysdeck-pam were checked for 64-bit targets only");
+// A panic is caught at the callback, and the answers are wiped as it unwinds. A build that aborts
+// instead, set from anywhere, would skip both.
+#[cfg(not(panic = "unwind"))]
+compile_error!("sysdeck-pam wipes passwords while unwinding and needs panic = \"unwind\"");
 
 /// `struct pam_message`: `{ int msg_style; const char *msg; }`.
 #[repr(C)]
@@ -188,11 +192,17 @@ unsafe fn converse_with(
     out: *mut *mut PamResponse,
     appdata: *mut c_void,
 ) -> c_int {
+    if out.is_null() {
+        return PAM_CONV_ERR;
+    }
+    // Null before anything else, so that no failure leaves PAM with a pointer that was not ours.
+    // SAFETY: `out` is non-null, and PAM gives the address of a pointer to be written.
+    unsafe { *out = ptr::null_mut() };
     let count = match usize::try_from(num_msg) {
         Ok(count) if (1..=MAX_NUM_MSG).contains(&count) => count,
         _ => return PAM_CONV_ERR,
     };
-    if msg.is_null() || out.is_null() || appdata.is_null() {
+    if msg.is_null() || appdata.is_null() {
         return PAM_CONV_ERR;
     }
     // SAFETY: `appdata` is the pointer that `start` made from a box the login owns, and only this
@@ -246,12 +256,8 @@ unsafe fn ask_one(
     if msg.is_null() {
         return Err(PAM_CONV_ERR);
     }
-    // SAFETY: PAM guarantees a NUL-terminated string. That cannot be checked without reading it,
-    // so the contract is trusted; one that is too long is refused afterwards.
-    let text = unsafe { CStr::from_ptr(msg) }.to_bytes();
-    if text.len() > MAX_MSG_SIZE {
-        return Err(PAM_CONV_ERR);
-    }
+    // SAFETY: PAM guarantees a NUL-terminated string.
+    let text = unsafe { bounded_text(msg) }.ok_or(PAM_CONV_ERR)?;
     match (conversation.ask(style, text), style.asks()) {
         (Reply::Answer(secret), true) => Ok(Some(secret)),
         (Reply::Nothing, false) => Ok(None),
@@ -259,6 +265,20 @@ unsafe fn ask_one(
         // dropped, so wiped).
         _ => Err(PAM_CONV_ERR),
     }
+}
+
+/// The bytes of `text` before its NUL, or `None` if there is none in the first
+/// [`MAX_MSG_SIZE`] + 1: a module that forgot it is not read on until the process dies.
+///
+/// # Safety
+///
+/// `text` is readable up to its NUL, or for [`MAX_MSG_SIZE`] + 1 bytes, and lives for `'a`.
+#[allow(unsafe_code)]
+unsafe fn bounded_text<'a>(text: *const c_char) -> Option<&'a [u8]> {
+    // SAFETY: each byte is read only if none before it was the NUL.
+    let length = (0..=MAX_MSG_SIZE).find(|&at| unsafe { *text.add(at) } == 0)?;
+    // SAFETY: these `length` bytes were just read.
+    Some(unsafe { slice::from_raw_parts(text.cast::<u8>(), length) })
 }
 
 #[cfg(any(fuzzing, test))]

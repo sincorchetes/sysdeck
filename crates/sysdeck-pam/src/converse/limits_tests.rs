@@ -175,7 +175,24 @@ fn nothing_is_handed_over_when_the_step_fails() {
 
     let outcome = call(&mut handler, &[(1, b"a"), (99, b"b")]);
 
-    assert!(!outcome.handed_over, "`out` keeps what PAM had put there");
+    assert!(!outcome.handed_over, "`out` is left null");
+}
+
+#[test]
+fn a_text_with_no_nul_is_refused_without_reading_past_the_limit() {
+    // Exactly the bytes that may be read: Miri and the sanitizer see one more.
+    let unterminated = vec![b'a'; MAX_MSG_SIZE + 1].into_boxed_slice();
+    let message = PamMessage {
+        msg_style: 4,
+        msg: unterminated.as_ptr().cast(),
+    };
+    let pointers = [ptr::from_ref(&message)];
+    let (mut handler, log) = scripted(vec![Reply::Nothing]);
+
+    let outcome = run(&mut handler, 1, pointers.as_ptr());
+
+    assert_eq!(outcome.code, PAM_CONV_ERR);
+    assert!(log.borrow().is_empty());
 }
 
 #[test]
