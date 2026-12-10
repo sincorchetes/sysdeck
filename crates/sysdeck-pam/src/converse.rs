@@ -261,6 +261,8 @@ unsafe fn ask_one(
     }
 }
 
+#[cfg(any(fuzzing, test))]
+pub(crate) mod fuzzing;
 #[cfg(test)]
 mod happy_tests;
 #[cfg(test)]
