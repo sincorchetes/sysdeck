@@ -69,6 +69,18 @@ The user's idea: a synthesis of Weston, `cosmic-comp`, niri and `smithay`. Read 
 
 **The synthesis, as the plan to be proven by measurement:** a thread of drawing for each monitor, fed with a copy of where the windows go and no lock shared with the rest; a start of drawing that adapts to measured times, with a fixed margin when they cannot be trusted; on NVIDIA, try to measure with the fences of explicit sync (a hypothesis, not tried); planes tested before they are used and enabled per hardware once measured; and **the measures come first** (frame time, key press to pixel, CPU at idle), taken the same way on niri, `cosmic-comp` and sway on the same machine. "Faster than them" is claimed only with those numbers.
 
+### First measures (2026-12-10, `crates/sysdeck-wm/measure.sh`)
+
+Nested in a Weston with no screen, 1920×1080, on a GeForce RTX 4060 Ti with NVIDIA's open modules. A baseline to compare changes with, not a claim.
+
+| Load | CPU of one processor | Memory (resident / private) | Composing a frame (median / 99 %) |
+| --- | --- | --- | --- |
+| 1 terminal, still | 0 % | 79 / 26 MB | too few frames to say |
+| 30 terminals, still | 0 % | 91 / 36 MB | 0.84 / 3.1 ms (62 frames, while they opened) |
+| an animation at 60 frames a second | 11 to 16 % | 76 / 27 MB | 0.16 / 0.6 ms |
+
+**To look into:** with the animation the compositor uses far more processor than composing explains (0.16 ms of the 16 ms of a frame is 1 %). Not known yet where the rest goes; every frame is redrawn whole and handed over through the host. **Not measured:** the delay from a key to the pixel, anything on a real screen, `amdgpu`, `xe`, and other compositors (sway, tried the same way, never drew a frame).
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.

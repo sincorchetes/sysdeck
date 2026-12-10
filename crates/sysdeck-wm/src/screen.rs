@@ -2,6 +2,7 @@
 //! changed and left alone when nothing did.
 
 use std::error::Error;
+use std::time::Instant;
 
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::Kind;
@@ -19,8 +20,10 @@ use crate::app::App;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
 use crate::titles::Titles;
+use timings::Timings;
 
 mod dmabuf;
+mod timings;
 
 const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
 const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
@@ -37,6 +40,7 @@ pub struct Screen {
     output: Output,
     damage: OutputDamageTracker,
     titles: Titles,
+    pub timings: Timings,
 }
 
 impl Screen {
@@ -74,6 +78,7 @@ impl Screen {
             output,
             damage,
             titles: Titles::new(),
+            timings: Timings::default(),
         };
         screen.offer_dmabuf(state);
         Ok(screen)
@@ -103,6 +108,7 @@ impl Screen {
     }
 
     fn render(&mut self, state: &State) -> Result<(), Box<dyn Error>> {
+        let started = Instant::now();
         let scene = state.scene();
         let focused = scene.windows.iter().find(|window| window.focused);
         let frame = frame_around(focused.map(|window| tile(window.area)));
@@ -142,6 +148,8 @@ impl Screen {
                 BACKGROUND,
             )?;
         }
+        // Handing the frame over may wait for the host, so it is not counted.
+        self.timings.add(started.elapsed());
         self.backend.submit(Some(&[whole]))?;
         Ok(())
     }
