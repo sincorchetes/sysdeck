@@ -56,6 +56,11 @@ check() {
 }
 
 label_selinux() {
+  local greeter_unit="$units/sysdeck-greeter.service"
+  semodule -i "$here/selinux/sysdeck_login.cil"
+  semanage fcontext -a -t sysdeck_greeter_unit_t "$greeter_unit" 2>/dev/null ||
+    semanage fcontext -m -t sysdeck_greeter_unit_t "$greeter_unit"
+  restorecon -F "$greeter_unit"
   # The domain of display managers, which the policy of the distribution already allows to log
   # users in. The worker stays in it; PAM moves the session to the user's own.
   local entryd="$libexec/sysdeck-entryd"
@@ -91,11 +96,12 @@ do_install() {
   say "units"
   install -m0644 "$here"/units/*.service "$units/"
   configure_virtio_gpu
-  systemctl daemon-reload
   if selinux_active; then
     say "SELinux: sysdeck-entryd runs in the domain of display managers"
     label_selinux
   fi
+  # After the labels, which systemd reads when it loads a unit.
+  systemctl daemon-reload
   if apparmor_active; then
     say "AppArmor: profile loaded in complain mode (it blocks nothing)"
     install -m0644 "$here/apparmor/sysdeck-entryd" "$apparmor_profile"
@@ -141,6 +147,7 @@ do_uninstall() {
   do_disable
   if selinux_active; then
     semanage fcontext -d "$libexec/sysdeck-entryd" 2>/dev/null || true
+    semanage fcontext -d "$units/sysdeck-greeter.service" 2>/dev/null || true
   fi
   if [ -f "$apparmor_profile" ]; then
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
@@ -151,6 +158,10 @@ do_uninstall() {
   rm -f /etc/pam.d/sysdeck-entry /etc/pam.d/sysdeck-greeter /etc/sysusers.d/sysdeck-login.conf
   rm -rf "$libexec" "$state" /var/lib/sysdeck-greeter /run/sysdeck
   userdel sysdeck-greeter 2>/dev/null || true
+  # Last: a module cannot go while a file or a rule still names its type.
+  if selinux_active; then
+    semodule -r sysdeck_login 2>/dev/null || true
+  fi
   systemctl daemon-reload
   say "uninstalled"
 }
