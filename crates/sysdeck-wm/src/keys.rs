@@ -1,0 +1,87 @@
+//! The shortcuts: those of i3, with Alt as the modifier because the host keeps Super.
+
+use smithay::input::keyboard::{Keysym, ModifiersState};
+use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Focus(Direction),
+    Move(Direction),
+    Split(Axis),
+    Layout(Layout),
+    Show(WorkspaceNumber),
+    SendTo(WorkspaceNumber),
+    Terminal,
+    Close,
+    Quit,
+}
+
+/// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
+/// so Shift does not change what it is called. `None`: the key is for the client.
+pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
+    if !modifiers.alt || modifiers.ctrl || modifiers.logo {
+        return None;
+    }
+    let shift = modifiers.shift;
+    if let Some(direction) = direction(key) {
+        return Some(if shift {
+            Action::Move(direction)
+        } else {
+            Action::Focus(direction)
+        });
+    }
+    if let Some(number) = workspace(key) {
+        return Some(if shift {
+            Action::SendTo(number)
+        } else {
+            Action::Show(number)
+        });
+    }
+    match (key, shift) {
+        (Keysym::Return, false) => Some(Action::Terminal),
+        (Keysym::q, true) => Some(Action::Close),
+        (Keysym::e, true) => Some(Action::Quit),
+        (Keysym::h, false) => Some(Action::Split(Axis::Horizontal)),
+        (Keysym::v, false) => Some(Action::Split(Axis::Vertical)),
+        (Keysym::s, false) => Some(Action::Layout(Layout::Stacking)),
+        (Keysym::w, false) => Some(Action::Layout(Layout::Tabbed)),
+        (Keysym::e, false) => Some(Action::Layout(Layout::SplitHorizontal)),
+        _ => None,
+    }
+}
+
+/// The arrows, and the home row as i3 has it (`ñ` is where `;` is on a Spanish keyboard).
+fn direction(key: Keysym) -> Option<Direction> {
+    match key {
+        Keysym::Left | Keysym::j => Some(Direction::Left),
+        Keysym::Down | Keysym::k => Some(Direction::Down),
+        Keysym::Up | Keysym::l => Some(Direction::Up),
+        Keysym::Right | Keysym::semicolon | Keysym::ntilde => Some(Direction::Right),
+        _ => None,
+    }
+}
+
+/// `1` to `9` are those workspaces and `0` is the tenth.
+fn workspace(key: Keysym) -> Option<WorkspaceNumber> {
+    let digits = [
+        Keysym::_1,
+        Keysym::_2,
+        Keysym::_3,
+        Keysym::_4,
+        Keysym::_5,
+        Keysym::_6,
+        Keysym::_7,
+        Keysym::_8,
+        Keysym::_9,
+        Keysym::_0,
+    ];
+    (1..).zip(digits).find_map(|(number, digit)| {
+        (digit == key)
+            .then(|| WorkspaceNumber::new(number))
+            .flatten()
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;

@@ -1,0 +1,152 @@
+//! The screen while we are nested: a window of the host, drawn with OpenGL when something
+//! changed and left alone when nothing did.
+
+use std::error::Error;
+
+use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::backend::winit::{self, WinitEvent, WinitGraphicsBackend};
+use smithay::desktop::space::render_output;
+use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
+use smithay::reexports::calloop::LoopHandle;
+use smithay::utils::{Logical, Physical, Rectangle, Size, Transform};
+
+use crate::app::App;
+use crate::state::State;
+use crate::tiling::BORDER;
+
+const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
+const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
+
+pub struct Screen {
+    backend: WinitGraphicsBackend<GlesRenderer>,
+    output: Output,
+    damage: OutputDamageTracker,
+}
+
+impl Screen {
+    pub fn open(events: &LoopHandle<'_, App>, state: &mut State) -> Result<Self, Box<dyn Error>> {
+        let (backend, host) = winit::init::<GlesRenderer>()?;
+        let output = Output::new(
+            "nested-1".to_string(),
+            PhysicalProperties {
+                size: (0, 0).into(),
+                subpixel: Subpixel::Unknown,
+                make: "sysdeck".into(),
+                model: "nested".into(),
+                serial_number: String::new(),
+            },
+        );
+        // The global lives as long as the compositor.
+        output.create_global::<State>(&state.display);
+        set_size(&output, backend.window_size());
+        state.space.map_output(&output, (0, 0));
+        let damage = OutputDamageTracker::from_output(&output);
+
+        events.insert_source(host, |event, _, app| match event {
+            WinitEvent::Resized { size, .. } => {
+                set_size(&app.screen.output, size);
+                app.state.arrange();
+            }
+            WinitEvent::Input(event) => app.state.input(event),
+            WinitEvent::Redraw => app.screen.draw(&mut app.state),
+            WinitEvent::CloseRequested => app.state.stop.stop(),
+            WinitEvent::Focus(_) => {}
+        })?;
+
+        Ok(Self {
+            backend,
+            output,
+            damage,
+        })
+    }
+
+    pub fn redraw_if_needed(&mut self, state: &mut State) {
+        if state.needs_redraw {
+            state.needs_redraw = false;
+            self.backend.window().request_redraw();
+        }
+    }
+
+    fn draw(&mut self, state: &mut State) {
+        if let Err(error) = self.render(state) {
+            eprintln!("sysdeck-wm: could not draw: {error}");
+            return;
+        }
+        // The clients that wait to draw their next frame are told they may.
+        let elapsed = state.started.elapsed();
+        for window in state.space.elements() {
+            window.send_frame(&self.output, elapsed, None, |_, _| {
+                Some(self.output.clone())
+            });
+        }
+        state.space.refresh();
+        state.popups.cleanup();
+    }
+
+    fn render(&mut self, state: &State) -> Result<(), Box<dyn Error>> {
+        let frame = frame_around(state.focused_tile());
+        let whole = Rectangle::from_size(self.backend.window_size());
+        {
+            let (renderer, mut target) = self.backend.bind()?;
+            let frame: Vec<SolidColorRenderElement> = frame
+                .iter()
+                .map(|(buffer, at)| {
+                    let at = at.to_physical(1);
+                    SolidColorRenderElement::from_buffer(buffer, at, 1.0, 1.0, Kind::Unspecified)
+                })
+                .collect();
+            render_output(
+                &self.output,
+                renderer,
+                &mut target,
+                1.0,
+                0,
+                [&state.space],
+                &frame,
+                &mut self.damage,
+                BACKGROUND,
+            )?;
+        }
+        self.backend.submit(Some(&[whole]))?;
+        Ok(())
+    }
+}
+
+fn set_size(output: &Output, size: Size<i32, Physical>) {
+    let mode = Mode {
+        size,
+        refresh: 60_000,
+    };
+    output.change_current_state(
+        Some(mode),
+        Some(Transform::Flipped180),
+        None,
+        Some((0, 0).into()),
+    );
+    output.set_preferred(mode);
+}
+
+/// The four sides of the frame of the focused tile.
+fn frame_around(
+    tile: Option<Rectangle<i32, Logical>>,
+) -> Vec<(SolidColorBuffer, smithay::utils::Point<i32, Logical>)> {
+    let Some(tile) = tile else {
+        return Vec::new();
+    };
+    let (x, y) = (tile.loc.x, tile.loc.y);
+    let (width, height) = (tile.size.w, tile.size.h);
+    let right = x.saturating_add(width).saturating_sub(BORDER);
+    let bottom = y.saturating_add(height).saturating_sub(BORDER);
+    [
+        ((x, y), (width, BORDER)),
+        ((x, bottom), (width, BORDER)),
+        ((x, y), (BORDER, height)),
+        ((right, y), (BORDER, height)),
+    ]
+    .into_iter()
+    .map(|(at, size)| (SolidColorBuffer::new(size, FRAME), at.into()))
+    .collect()
+}

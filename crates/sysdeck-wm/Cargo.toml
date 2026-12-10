@@ -1,0 +1,28 @@
+[package]
+name = "sysdeck-wm"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The window manager of sysdeck: a Wayland compositor that tiles like i3"
+publish = false
+
+# A workspace of its own, with its own lock file: see docs/design/compositor.md.
+[workspace]
+
+[dependencies]
+smithay = { git = "https://github.com/Smithay/smithay", rev = "18f064c34da9d5d4aa32f0ba44408e5934f2475c", default-features = false, features = [
+    "backend_winit",
+    "desktop",
+    "wayland_frontend",
+] }
+sysdeck-wm-tree = { path = "../sysdeck-wm-tree" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
