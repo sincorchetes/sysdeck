@@ -60,15 +60,18 @@ impl Service {
     }
 }
 
-/// The name of the user who logs in: 1 to [`MAX_USER`] bytes with no control character. PAM and
-/// its modules decide whether such a user exists; this only keeps the name whole.
+/// The name of the user who logs in: 1 to [`MAX_USER`] bytes with no control character, `/` or
+/// `:`, and neither `.` nor `..`. Modules build paths with it (`pam_faillock`, `pam_mkhomedir`) and
+/// `:` separates the fields of `passwd`. Anything else is left in (`ana@example.org`,
+/// `DOMAIN\ana`): PAM and its modules decide whether such a user exists.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserName(String);
 
 impl UserName {
     pub fn new(name: &str) -> Result<Self, InvalidName> {
         check_length(name, MAX_USER)?;
-        if name.chars().any(char::is_control) {
+        let breaks = |c: char| c.is_control() || matches!(c, '/' | ':');
+        if matches!(name, "." | "..") || name.chars().any(breaks) {
             return Err(InvalidName::NotAllowed);
         }
         Ok(Self(name.to_owned()))
@@ -130,7 +133,8 @@ impl EnvValue {
 }
 
 /// The terminal of the login (`tty3`, `/dev/tty3`): 1 to [`MAX_TTY`] ASCII letters, digits, `/`,
-/// `.`, `_` or `-`. `pam_systemd` and the audit read it.
+/// `.`, `_` or `-`, and no `..`. `pam_systemd` and the audit read it; nothing here opens it, and
+/// whoever one day does cannot be led out of `/dev`'s subfolders by it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TtyName(String);
 
@@ -138,7 +142,7 @@ impl TtyName {
     pub fn new(name: &str) -> Result<Self, InvalidName> {
         check_length(name, MAX_TTY)?;
         let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
-        if !name.chars().all(plain) {
+        if name.contains("..") || !name.chars().all(plain) {
             return Err(InvalidName::NotAllowed);
         }
         Ok(Self(name.to_owned()))
@@ -146,6 +150,11 @@ impl TtyName {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// For the call to PAM. It cannot fail: a name with a NUL was refused.
+    pub fn to_c_string(&self) -> CString {
+        c_string(&self.0)
     }
 }
 

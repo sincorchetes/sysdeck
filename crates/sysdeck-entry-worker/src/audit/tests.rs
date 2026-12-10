@@ -56,7 +56,7 @@ fn a_long_name_is_cut_and_one_with_quotes_stays_inside_its_quotes() {
         format!("login of \"{}\": accepted by PAM\n", "a".repeat(MAX_SHOWN))
     );
     assert_eq!(
-        written("x\": accepted", Ok(())),
-        "login of \"x\\\": accepted\": accepted by PAM\n"
+        written("x\" accepted", Ok(())),
+        "login of \"x\\\" accepted\": accepted by PAM\n"
     );
 }
