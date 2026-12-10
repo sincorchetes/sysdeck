@@ -244,3 +244,6 @@ impl Drop for Raw {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
