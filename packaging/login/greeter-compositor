@@ -1,0 +1,24 @@
+#!/bin/sh
+# Starts the compositor of the login screen with the keyboard of the machine: a password must not
+# be typed on another one than the one it was set with. systemd-localed is asked, as `localectl`
+# does, because each distribution keeps it in a file of its own. With no answer the compositor
+# takes its default.
+set -eu
+
+property() {
+    busctl get-property org.freedesktop.locale1 /org/freedesktop/locale1 \
+        org.freedesktop.locale1 "$1" 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'
+}
+
+layout=$(property X11Layout)
+if [ -n "$layout" ]; then
+    export XKB_DEFAULT_LAYOUT="$layout"
+    model=$(property X11Model)
+    [ -z "$model" ] || export XKB_DEFAULT_MODEL="$model"
+    variant=$(property X11Variant)
+    [ -z "$variant" ] || export XKB_DEFAULT_VARIANT="$variant"
+    options=$(property X11Options)
+    [ -z "$options" ] || export XKB_DEFAULT_OPTIONS="$options"
+fi
+
+exec /usr/bin/cage -s -- /usr/local/libexec/sysdeck-login/sysdeck-window --greeter
