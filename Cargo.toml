@@ -1,6 +1,8 @@
 [workspace]
 members = ["crates/*"]
-exclude = ["vendor"]
+# sysdeck-wm is a workspace of its own: it depends on a commit of smithay, and the packages that
+# are built offline must not need it (docs/design/compositor.md).
+exclude = ["vendor", "crates/sysdeck-wm"]
 resolver = "3"
 
 [workspace.package]

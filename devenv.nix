@@ -59,7 +59,8 @@ in
   # The linker that cargo uses here is the one of devenv (clang with lld), not the wrapper of nix,
   # so it does not add the folders of the packages by itself: `-lpam` of sysdeck-pam is found
   # through this.
-  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam ];
+  # `-lxkbcommon` of sysdeck-wm is found the same way.
+  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam pkgs.libxkbcommon ];
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";
