@@ -59,6 +59,16 @@ What that asks of the compositor, each measured before it is claimed: explicit s
 - **What was not found in it:** asynchronous page flips (tearing, for games), color management or HDR, and a Vulkan renderer.
 - **Open:** 0.7.0 (June 2025) is still the last release. niri and `cosmic-comp`, the compositor of COSMIC, are both built on `smithay` and both pin a newer commit of its repository (read in their `Cargo.toml` on 2026-12-10; `cosmic-comp` declares 0.7.0 and patches it). Whether to use the release or to pin a commit is decided before step 1. `cosmic-comp` is GPL-3.0-only: copying code of it would bind ours to version 3 alone. niri is GPL-3.0-or-later, as we are.
 
+## What others do, and what we take (first reading, 2026-12-10)
+
+The user's idea: a synthesis of Weston, `cosmic-comp`, niri and `smithay`. Read in their sources (weston `98bca6c`, cosmic-comp `e822b9a`, niri `7aa0d0e`, smithay `18f064c`); nothing was built or measured.
+
+- **When a frame is drawn.** Weston starts a fixed time before the screen's refresh (7 ms, configurable). `cosmic-comp` draws each monitor on a thread of its own and starts as late as the time its last submissions took allows; **on NVIDIA it draws at once**, because the driver reports the flip early and there is nothing to measure. niri draws a queued monitor from its main loop with no deliberate delay seen.
+- **Planes.** Weston looks for a layout of planes with test commits. Both Rust ones use `smithay`'s `DrmCompositor`; niri leaves overlay planes off by default (its comment: odd performance on the author's system) and `cosmic-comp` skips them with a full-screen window or animations.
+- **Weston also has** tearing, color management and timeline tracing, and is MIT licensed.
+
+**The synthesis, as the plan to be proven by measurement:** a thread of drawing for each monitor, fed with a copy of where the windows go and no lock shared with the rest; a start of drawing that adapts to measured times, with a fixed margin when they cannot be trusted; on NVIDIA, try to measure with the fences of explicit sync (a hypothesis, not tried); planes tested before they are used and enabled per hardware once measured; and **the measures come first** (frame time, key press to pixel, CPU at idle), taken the same way on niri, `cosmic-comp` and sway on the same machine. "Faster than them" is claimed only with those numbers.
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
