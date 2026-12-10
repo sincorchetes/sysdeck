@@ -28,6 +28,7 @@ sysdeck-core = { path = "crates/sysdeck-core" }
 sysdeck-packagekit = { path = "crates/sysdeck-packagekit" }
 sysdeck-packagekit-view = { path = "crates/sysdeck-packagekit-view" }
 sysdeck-entry = { path = "crates/sysdeck-entry" }
+sysdeck-entry-worker = { path = "crates/sysdeck-entry-worker" }
 sysdeck-pam = { path = "crates/sysdeck-pam" }
 sysdeck-session-exec = { path = "crates/sysdeck-session-exec" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
