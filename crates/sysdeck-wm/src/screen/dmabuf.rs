@@ -6,6 +6,7 @@
 use std::fs;
 use std::mem;
 use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::egl::EGLDevice;
@@ -43,12 +44,8 @@ impl Screen {
     /// Announces the protocol with the formats of the card that draws the screen. Without a
     /// device to name, programs are told the formats alone (version 3).
     pub(super) fn offer_dmabuf(&mut self, state: &mut State) {
-        let renderer = self.backend.renderer();
-        let formats = renderer.dmabuf_formats();
-        let device = EGLDevice::device_for_display(renderer.egl_context().display())
-            .ok()
-            .and_then(|device| device.render_device_path().ok())
-            .and_then(|path| fs::metadata(path).ok());
+        let formats = self.backend.renderer().dmabuf_formats();
+        let device = self.render_node().and_then(|path| fs::metadata(path).ok());
         let feedback = device.and_then(|node| {
             DmabufFeedbackBuilder::new(node.rdev(), formats.clone())
                 .build()
@@ -65,6 +62,13 @@ impl Screen {
                 state.dmabuf.create_global::<State>(&state.display, formats);
             }
         }
+    }
+
+    /// The render device of the card that draws the screen.
+    pub(super) fn render_node(&mut self) -> Option<PathBuf> {
+        let display = self.backend.renderer().egl_context().display();
+        let device = EGLDevice::device_for_display(display).ok()?;
+        device.render_device_path().ok()
     }
 
     pub fn take_buffers(&mut self, state: &mut State) {

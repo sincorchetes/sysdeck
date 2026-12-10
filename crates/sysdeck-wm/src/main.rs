@@ -8,6 +8,7 @@ mod keys;
 mod popups;
 mod screen;
 mod state;
+mod sync;
 mod tiling;
 mod titles;
 
