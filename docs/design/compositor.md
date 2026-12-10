@@ -85,7 +85,7 @@ Programs must run as they would under sway or niri, and what they need is listed
 2. ~~sway has been the second session for long enough to know what is really missed from i3 and what is not.~~ Waived by the user on 2026-12-10.
 
 Gates 3 and 4 are still open. Step 0 brings no protocol and no dependency; they are due before step 1.
-3. A review of the list of protocols above, each with who may use it and why, is agreed.
+3. A review of the list of protocols above, each with who may use it and why, is agreed. (Proposed in `docs/design/compositor-protocols.md`, not agreed yet.)
 4. Every dependency it would bring has its license checked.
 
 ## Steps, each its own change, each tried before the next

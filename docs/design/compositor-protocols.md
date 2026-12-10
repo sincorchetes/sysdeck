@@ -1,0 +1,77 @@
+# The Wayland protocols of `sysdeck-wm`, and who may use each
+
+**Approved: not yet.** This is the proposal for gate 3 of `docs/design/compositor.md`. No line of the compositor that speaks one of these is written before it is approved.
+
+## Who a client is
+
+| Level | Who | How it is known |
+| --- | --- | --- |
+| **Session** | The parts of the desktop: bar, launcher, notifications, locker, portal | The compositor starts them itself and gives each **a socket already connected** (`WAYLAND_SOCKET`). The connection is the identity |
+| **Application** | Any program of the user | Connects to the public socket |
+| **Sandboxed** | Flatpak and the like | Connects through a socket of `wp-security-context` |
+
+This **changes** what `compositor.md` says (matching the process id of the socket): an id can be reused or inherited, a connection made by the compositor cannot be claimed by another.
+
+**What this does not protect from:** an unsandboxed program of the same user can change files that session programs load, or trace them where the system allows it. The levels keep programs from *asking* for what they should not have; the wall against a hostile program is the sandbox.
+
+A client that asks for a protocol above its level **does not see it announced**; if it binds it anyway, that is a protocol error and a line in the log.
+
+## For every client, sandboxed ones too
+
+| Protocol | What it is for | Limit |
+| --- | --- | --- |
+| `wl_compositor`, `wl_subcompositor`, `wl_shm`, `xdg-shell` | A window | Surfaces, windows and buffer sizes per client |
+| `linux-dmabuf`, `linux-drm-syncobj` | Pictures from the graphics card, with explicit sync | Formats the card really takes |
+| `wl_seat`, `wl_output`, `xdg-output`, `cursor-shape` | Keyboard, pointer, monitors | Input only with the focus |
+| `wl_data_device`, primary selection | Copy, paste, drag and drop | Only with the focus; sizes bounded |
+| `xdg-decoration`, `viewporter`, `fractional-scale`, `single-pixel-buffer`, `alpha-modifier` | How it looks | |
+| `presentation-time`, `fifo`, `commit-timing`, `content-type` | When it is shown | |
+| `xdg-activation` | Asking for the focus | Only with a token from a real key or click, short lived |
+| `idle-inhibit` | A video keeps the screen on | **Only while its window is seen** |
+| `text-input` | Writing in other languages | Only with the focus |
+| `pointer-constraints`, `relative-pointer`, `pointer-gestures`, `tablet` | Games, drawing | Only with the focus; a key of the compositor always frees the pointer |
+
+`idle-inhibit` is a change too: `compositor.md` has it for the session only, which would stop browsers and video players from keeping the screen on.
+
+## Applications, not sandboxed ones
+
+| Protocol | What it allows | Limit |
+| --- | --- | --- |
+| `ext-idle-notify` | Knowing that the user is away (`sysdeck-sessiond` uses it) | |
+| `xdg-foreign` | A dialog of one program over a window of another | |
+| `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **The user is asked**, per program; a fixed key always gives them back |
+| `wp-security-context` | A sandbox making its restricted socket | |
+
+## The session only
+
+| Protocol | What it allows, so why it is closed | Who |
+| --- | --- | --- |
+| `ext-image-copy-capture` | **Seeing the screen** | The portal, which asks the user; the screenshot of the session |
+| `ext-session-lock` | Taking the whole screen and input | The locker |
+| `layer-shell` | Drawing over every window | Bar, launcher, notifications |
+| `ext-data-control` | **Reading the clipboard at any time** | The clipboard history, if there is one |
+| `ext-foreign-toplevel-list` and a control of windows | Titles of everything open | Bar, portal |
+| `virtual-keyboard`, `input-method` | **Typing for the user** | The on-screen keyboard or input method of the session |
+| output management | Changing the monitors | sysdeck's Display panel, through the compositor's own socket |
+
+## Not offered
+
+| Protocol | Why |
+| --- | --- |
+| `wlr-screencopy`, `wlr-data-control` | Older forms of two above. **Cost:** `grim` and `wl-clipboard` of today may not work; checked before step 3 |
+| `virtual-pointer`, `libei` | Clicking for the user: no use of ours yet |
+| `drm-lease` | Virtual reality headsets |
+| Gamma control | Night light would be a feature of the compositor, not a client's |
+
+## Later, each with its own decision
+
+Tearing control (games) and color management (HDR): `smithay` has neither. A list of workspaces for bars (`ext-workspace`): not found in `smithay` either.
+
+## What exists to build on
+
+Looked for in `smithay` at `18f064c` (2026-12-09): image copy capture, virtual keyboard and pointer, layer shell, session lock, data control and the list of windows are there. **To be written by us:** output management, the control of windows, tearing control, color management. Image copy capture is **not** in release 0.7.0.
+
+## Open
+
+- How the portal, a service of the user's systemd and not a child of the compositor, gets its session socket. Without an answer there is no screen sharing (step 3).
+- Which of these `xwayland-satellite` needs: to be read in its source before step 4.
