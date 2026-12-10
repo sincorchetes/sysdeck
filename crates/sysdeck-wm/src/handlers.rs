@@ -1,0 +1,199 @@
+//! What the protocols ask of the compositor.
+
+use smithay::backend::renderer::utils::on_commit_buffer_handler;
+use smithay::desktop::{PopupKind, find_popup_root_surface};
+use smithay::input::dnd::{DnDGrab, DndGrabHandler, GrabType, Source};
+use smithay::input::pointer::{CursorImageStatus, Focus};
+use smithay::input::{Seat, SeatHandler, SeatState};
+use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
+use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_seat, wl_surface::WlSurface};
+use smithay::reexports::wayland_server::{Client, Resource};
+use smithay::utils::Serial;
+use smithay::wayland::buffer::BufferHandler;
+use smithay::wayland::compositor::{
+    CompositorClientState, CompositorHandler, CompositorState, get_parent, is_sync_subsurface,
+};
+use smithay::wayland::output::OutputHandler;
+use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
+use smithay::wayland::selection::SelectionHandler;
+use smithay::wayland::selection::data_device::{
+    DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
+};
+use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
+use smithay::wayland::shell::xdg::{
+    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+};
+use smithay::wayland::shm::{ShmHandler, ShmState};
+
+use crate::state::{ClientState, State};
+
+impl CompositorHandler for State {
+    fn compositor_state(&mut self) -> &mut CompositorState {
+        &mut self.compositor
+    }
+
+    // Every client is inserted by us with a `ClientState`: there is no other way in.
+    #[allow(clippy::expect_used)]
+    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        &client
+            .get_data::<ClientState>()
+            .expect("a client without its state")
+            .compositor
+    }
+
+    fn commit(&mut self, surface: &WlSurface) {
+        on_commit_buffer_handler::<Self>(surface);
+        if !is_sync_subsurface(surface) {
+            let mut root = surface.clone();
+            while let Some(parent) = get_parent(&root) {
+                root = parent;
+            }
+            let window = self.window_of(&root).and_then(|id| self.windows.get(&id));
+            if let Some(window) = window {
+                window.on_commit();
+                if let Some(top) = window.toplevel()
+                    && !top.is_initial_configure_sent()
+                {
+                    top.send_configure();
+                }
+            }
+        }
+        self.popups.commit(surface);
+        if let Some(PopupKind::Xdg(popup)) = self.popups.find_popup(surface)
+            && !popup.is_initial_configure_sent()
+            && let Err(error) = popup.send_configure()
+        {
+            eprintln!("sysdeck-wm: a popup could not be configured: {error}");
+        }
+        self.needs_redraw = true;
+    }
+}
+
+impl XdgShellHandler for State {
+    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
+        &mut self.xdg_shell
+    }
+
+    fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        self.add_window(surface);
+    }
+
+    fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.remove_window(surface.wl_surface());
+    }
+
+    fn new_popup(&mut self, popup: PopupSurface, positioner: PositionerState) {
+        popup.with_pending_state(|state| state.geometry = positioner.get_geometry());
+        let popup = PopupKind::Xdg(popup);
+        if find_popup_root_surface(&popup).is_ok()
+            && let Err(error) = self.popups.track_popup(popup)
+        {
+            eprintln!("sysdeck-wm: a popup was refused: {error}");
+        }
+    }
+
+    fn reposition_request(&mut self, popup: PopupSurface, positioner: PositionerState, token: u32) {
+        popup.with_pending_state(|state| {
+            state.geometry = positioner.get_geometry();
+            state.positioner = positioner;
+        });
+        popup.send_repositioned(token);
+        self.needs_redraw = true;
+    }
+
+    // Menus that grab the input are not supported yet.
+    fn grab(&mut self, _popup: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {}
+}
+
+/// The compositor draws the frames: a client that asks to draw its own is told no.
+impl XdgDecorationHandler for State {
+    fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        server_side(&toplevel);
+    }
+
+    fn request_mode(&mut self, toplevel: ToplevelSurface, _mode: Mode) {
+        server_side(&toplevel);
+    }
+
+    fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        server_side(&toplevel);
+    }
+
+    fn decoration_destroyed(&mut self, _toplevel: ToplevelSurface) {}
+}
+
+// Asked for by the type of the pointer focus; the protocol itself is not announced yet.
+impl PointerConstraintsHandler for State {}
+
+fn server_side(toplevel: &ToplevelSurface) {
+    toplevel.with_pending_state(|state| state.decoration_mode = Some(Mode::ServerSide));
+    if toplevel.is_initial_configure_sent() {
+        toplevel.send_pending_configure();
+    }
+}
+
+impl BufferHandler for State {
+    fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
+}
+
+impl ShmHandler for State {
+    fn shm_state(&self) -> &ShmState {
+        &self.shm
+    }
+}
+
+impl SeatHandler for State {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+
+    // The host draws the pointer while we are a window inside it.
+    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
+
+    // The clipboard is offered only to the client with the keyboard.
+    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
+        let client = focused.and_then(|surface| self.display.get_client(surface.id()).ok());
+        set_data_device_focus(&self.display, seat, client);
+    }
+}
+
+impl SelectionHandler for State {
+    type SelectionUserData = ();
+}
+
+impl DataDeviceHandler for State {
+    fn data_device_state(&mut self) -> &mut DataDeviceState {
+        &mut self.data_device
+    }
+}
+
+impl DndGrabHandler for State {}
+
+impl WaylandDndGrabHandler for State {
+    fn dnd_requested<S: Source>(
+        &mut self,
+        source: S,
+        _icon: Option<WlSurface>,
+        seat: Seat<Self>,
+        serial: Serial,
+        kind: GrabType,
+    ) {
+        let pointer = seat.get_pointer();
+        let start = pointer.as_ref().and_then(|p| p.grab_start_data());
+        match (kind, pointer, start) {
+            (GrabType::Pointer, Some(pointer), Some(start)) => {
+                let grab = DnDGrab::new_pointer(&self.display, start, source, seat);
+                pointer.set_grab(self, grab, serial, Focus::Keep);
+            }
+            _ => source.cancel(),
+        }
+    }
+}
+
+impl OutputHandler for State {}
+
+smithay::delegate_dispatch2!(State);

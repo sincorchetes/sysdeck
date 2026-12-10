@@ -1,0 +1,23 @@
+//! `sysdeck-wm [PROGRAM [ARG...]]`: the window manager, for now as a window inside another
+//! compositor (`docs/design/compositor.md`, step 1). PROGRAM is started inside it.
+
+mod app;
+mod handlers;
+mod input;
+mod keys;
+mod screen;
+mod state;
+mod tiling;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let program: Vec<_> = std::env::args_os().skip(1).collect();
+    match app::run(&program) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("sysdeck-wm: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
