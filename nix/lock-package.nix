@@ -1,0 +1,29 @@
+{ lib, rustPlatform, pkg-config, libxkbcommon, linux-pam }:
+
+# `sysdeck-lock`, the lock screen of `sysdeck-wm`.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-lock";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      ../crates
+      ../vendor
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "--package" "sysdeck-lock" ];
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon linux-pam ];
+  doCheck = false;
+
+  meta = {
+    description = "The lock screen of sysdeck-wm";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-lock";
+    platforms = lib.platforms.linux;
+  };
+}

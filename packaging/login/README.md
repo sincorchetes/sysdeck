@@ -64,7 +64,8 @@ through GDM): do not leave the machine unattended. Logs:
 `journalctl -b -u sysdeck-entryd -u sysdeck-greeter`.
 
 `sysdeck-wm` is a command for a terminal of your session (`sysdeck-wm foot`): it has no entry in
-the login screen until it can drive the screen by itself.
+the login screen until it can drive the screen by itself. Alt+Shift+x locks its window with
+`sysdeck-lock` (`docs/design/lock.md`).
 
 A test in a virtual machine types a user and a password on the screen:
 `nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'`.
