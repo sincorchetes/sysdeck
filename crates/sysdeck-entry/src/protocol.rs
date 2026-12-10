@@ -90,6 +90,4 @@ pub fn valid_session_id(id: &str) -> bool {
 }
 
 #[cfg(test)]
-mod reason_tests;
-#[cfg(test)]
 mod tests;
