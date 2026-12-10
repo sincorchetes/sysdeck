@@ -20,6 +20,8 @@ units=/etc/systemd/system
 state=/var/lib/sysdeck-login
 apparmor_profile=/etc/apparmor.d/sysdeck-entryd
 virtio_dropin=$units/sysdeck-greeter.service.d/10-virtio-gpu.conf
+# SELinux names the units of /etc by their path under /usr/lib, and refuses a rule for the other.
+greeter_unit_rule=/usr/lib/systemd/system/sysdeck-greeter.service
 programs=(sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
@@ -56,11 +58,10 @@ check() {
 }
 
 label_selinux() {
-  local greeter_unit="$units/sysdeck-greeter.service"
   semodule -i "$here/selinux/sysdeck_login.cil"
-  semanage fcontext -a -t sysdeck_greeter_unit_t "$greeter_unit" 2>/dev/null ||
-    semanage fcontext -m -t sysdeck_greeter_unit_t "$greeter_unit"
-  restorecon -F "$greeter_unit"
+  semanage fcontext -a -t sysdeck_greeter_unit_t "$greeter_unit_rule" 2>/dev/null ||
+    semanage fcontext -m -t sysdeck_greeter_unit_t "$greeter_unit_rule"
+  restorecon -F "$units/sysdeck-greeter.service"
   # The domain of display managers, which the policy of the distribution already allows to log
   # users in. The worker stays in it; PAM moves the session to the user's own.
   local entryd="$libexec/sysdeck-entryd"
@@ -147,7 +148,7 @@ do_uninstall() {
   do_disable
   if selinux_active; then
     semanage fcontext -d "$libexec/sysdeck-entryd" 2>/dev/null || true
-    semanage fcontext -d "$units/sysdeck-greeter.service" 2>/dev/null || true
+    semanage fcontext -d "$greeter_unit_rule" 2>/dev/null || true
   fi
   if [ -f "$apparmor_profile" ]; then
     apparmor_parser -R "$apparmor_profile" 2>/dev/null || true
