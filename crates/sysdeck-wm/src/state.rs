@@ -114,6 +114,7 @@ impl State {
         // The keyboard layout comes from XKB_DEFAULT_LAYOUT and its siblings.
         seat.add_keyboard(Default::default(), 200, 25)?;
         seat.add_pointer();
+        let compat = Compat::new(display);
         Ok(Self {
             display: display.clone(),
             stop,
@@ -129,7 +130,7 @@ impl State {
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),
             data_device: DataDeviceState::new::<Self>(display),
-            data_control: DataControl::new(display),
+            data_control: DataControl::new(display, compat.selected()),
             seat_state,
             seat,
             popups: PopupManager::default(),
@@ -153,7 +154,7 @@ impl State {
             shot: None,
             x_display: None,
             _extensions: Extensions::new(display),
-            compat: Compat::new(display),
+            compat,
             colors: sysdeck_look::current(),
         })
     }

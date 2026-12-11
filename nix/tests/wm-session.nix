@@ -20,7 +20,7 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
-    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file pkgs.xterm pkgs.xdpyinfo pkgs.wayland-utils pkgs.weston ];
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file pkgs.xterm pkgs.xdpyinfo pkgs.wayland-utils pkgs.weston pkgs.dbus ];
     # A sound card that plays nowhere, for the volume keys.
     services.pipewire = {
       enable = true;
@@ -98,6 +98,11 @@ pkgs.testers.runNixOSTest {
         "wp_content_type_manager_v1",
     ]:
         assert wanted in announced, wanted
+    # A clipboard manager reads and sets the selection of the middle button too.
+    machine.succeed(f"su alice -c '{runtime} timeout 10 wl-copy --primary middle >/dev/null 2>&1'")
+    machine.wait_until_succeeds(
+        f"su alice -c '{runtime} timeout 10 wl-paste --primary' | grep -qx middle", timeout=30
+    )
 
     # The pointer takes the shapes of the cursor theme: over the terminal, that of text.
     machine.succeed(f"su alice -c '{runtime} wayland-info' | grep -q wp_cursor_shape_manager_v1")
@@ -171,11 +176,20 @@ pkgs.testers.runNixOSTest {
     desktop = (
         "su alice -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus "
     )
+    # What the notifications say to their programs is kept, to see the click.
     machine.succeed(
-        desktop + "notify-send -a mail -t 0 \"New message 🎉\" \"Lunch at two? 🍕\"'"
+        desktop + "dbus-monitor --session \"type='signal',interface='org.freedesktop.Notifications'\" "
+        "> /tmp/signals 2>&1 &'"
+    )
+    machine.sleep(2)
+    # With the action of clicking, which is what lets a click bring its program forward.
+    machine.succeed(
+        desktop + "notify-send -a mail -t 0 -A default=Open \"New message 🎉\" \"Lunch at two? 🍕\" "
+        ">/dev/null 2>&1 &'"
     )
     machine.succeed(
-        desktop + "notify-send -a power -u critical \"Battery low\" \"Plug it in\"'"
+        desktop + "notify-send -a power -u critical -A default=Open \"Battery low\" \"Plug it in\" "
+        ">/dev/null 2>&1 &'"
     )
     machine.sleep(3)
     machine.screenshot("notifications")
@@ -187,6 +201,9 @@ pkgs.testers.runNixOSTest {
     machine.send_monitor_command("mouse_button 0")
     machine.sleep(2)
     machine.screenshot("one-closed")
+    # The click was told to the program, with what lets it come forward, before the action.
+    machine.wait_until_succeeds("grep -q ActivationToken /tmp/signals", timeout=20)
+    machine.succeed("grep -q ActionInvoked /tmp/signals")
 
     # Other colors are worn at once by the bar and the windows, and by the next lock.
     machine.succeed(

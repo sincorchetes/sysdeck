@@ -83,10 +83,12 @@ impl PointerHandler for Screen {
     ) {
         for event in events {
             if let PointerEventKind::Press {
-                button: BTN_LEFT, ..
+                button: BTN_LEFT,
+                serial,
+                ..
             } = event.kind
             {
-                self.click(&event.surface, event.position.1);
+                self.click(&event.surface, event.position.1, serial);
             }
         }
     }

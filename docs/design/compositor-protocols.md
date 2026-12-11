@@ -41,7 +41,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `xdg-foreign` | A dialog of one program over a window of another | |
 | `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **The user is asked**, per program; a fixed key always gives them back |
 | `wp-security-context` | A sandbox making its restricted socket | |
-| `ext-data-control`, `wlr-data-control` | **Reading and setting the clipboard at any time**, with no window | Built 2026-12-11. No selection of the middle button |
+| `ext-data-control`, `wlr-data-control` | **Reading and setting the clipboard at any time**, with no window | Built 2026-12-11. **The selection of the middle button too** (the user's choice, 2026-12-11, for clipboard managers as CopyQ: any program can read what is merely selected) |
 
 **The clipboard is open to every program** (the user's choice, 2026-12-11, replacing "the session only"): clipboard managers, the one sysdeck may have later among them, and tools such as `wl-clipboard` work as on KDE, sway or niri. The cost, said when it was chosen: any program of the user can read what is copied, passwords included. When sandboxes get their own socket (`wp-security-context`) they are not given it.
 

@@ -27,10 +27,11 @@ pub enum Request {
 }
 
 /// What the screen has to say back to the programs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Closed(u32, Why),
-    Clicked(u32),
+    /// With what lets its program come forward, where the compositor gives such a thing.
+    Clicked(u32, Option<String>),
 }
 
 struct Service {
@@ -49,9 +50,10 @@ impl Service {
 
 #[interface(name = "org.freedesktop.Notifications")]
 impl Service {
-    /// Plain text only: no markup, no pictures, no buttons.
+    /// Plain text only: no markup and no pictures. Of the actions there is the one of clicking
+    /// the notification; programs do not offer even that unless `actions` is said.
     fn get_capabilities(&self) -> Vec<String> {
-        vec!["body".to_owned()]
+        vec!["body".to_owned(), "actions".to_owned()]
     }
 
     fn get_server_information(&self) -> (String, String, String, String) {
@@ -124,7 +126,14 @@ async fn emit(connection: &Connection, outcome: Outcome) -> zbus::Result<()> {
                 .emit_signal(to, PATH, NAME, "NotificationClosed", &body)
                 .await
         }
-        Outcome::Clicked(id) => {
+        Outcome::Clicked(id, token) => {
+            // Before the action, so the program has it when it acts.
+            if let Some(token) = token {
+                let body = (id, token);
+                connection
+                    .emit_signal(to, PATH, NAME, "ActivationToken", &body)
+                    .await?;
+            }
             let body = (id, "default");
             connection
                 .emit_signal(to, PATH, NAME, "ActionInvoked", &body)

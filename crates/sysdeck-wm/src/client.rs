@@ -84,6 +84,10 @@ impl ClientState {
         self.role == Role::Locker
     }
 
+    pub fn is_notifier(&self) -> bool {
+        self.role == Role::Notifier
+    }
+
     pub fn is_bar(&self) -> bool {
         self.role == Role::Bar
     }

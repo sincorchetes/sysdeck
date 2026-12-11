@@ -1,9 +1,11 @@
 //! `ext-data-control`, and `wlr-data-control` for the tools that only know that one: reading
-//! and setting the clipboard with no window. Offered to every program (the user's choice,
-//! `docs/design/compositor-protocols.md`): any of them can read what is copied.
+//! and setting the clipboard with no window, the selection of the middle button too. Offered to
+//! every program (the user's choice, `docs/design/compositor-protocols.md`): any of them can
+//! read what is copied or selected.
 
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::wayland::selection::ext_data_control as ext;
+use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::selection::wlr_data_control as wlr;
 
 use crate::state::State;
@@ -14,11 +16,10 @@ pub struct DataControl {
 }
 
 impl DataControl {
-    pub fn new(display: &DisplayHandle) -> Self {
+    pub fn new(display: &DisplayHandle, selected: &PrimarySelectionState) -> Self {
         Self {
-            // The selection of the middle button is not offered.
-            ext: ext::DataControlState::new::<State, _>(display, None, |_| true),
-            wlr: wlr::DataControlState::new::<State, _>(display, None, |_| true),
+            ext: ext::DataControlState::new::<State, _>(display, Some(selected), |_| true),
+            wlr: wlr::DataControlState::new::<State, _>(display, Some(selected), |_| true),
         }
     }
 }
