@@ -8,6 +8,7 @@ use std::ffi::OsString;
 
 use smithay::backend::input::InputTime;
 use smithay::input::pointer::MotionEvent;
+use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
@@ -15,9 +16,11 @@ use smithay::utils::{IsAlive, SERIAL_COUNTER};
 use smithay::wayland::session_lock::{
     LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
 };
+use sysdeck_wm_tree::OutputId;
 
 use crate::client::ClientState;
 use crate::logind::Hint;
+use crate::monitors::id_of;
 use crate::state::State;
 
 const LOCKER: &str = "sysdeck-lock";
@@ -27,7 +30,10 @@ pub struct Lock {
     locked: bool,
     /// Who is told the screen is locked, once a frame without the windows has been drawn.
     waiting: Option<SessionLocker>,
-    surface: Option<LockSurface>,
+    /// One for each screen the locker covered.
+    surfaces: Vec<(OutputId, LockSurface)>,
+    /// The screens that have shown a locked frame since the locker asked.
+    seen: Vec<OutputId>,
     /// The client of the locker we started, to know whether it is still there.
     locker: Option<Client>,
     /// Tells logind whether the screen is locked.
@@ -40,7 +46,8 @@ impl Lock {
             protocol: SessionLockManagerState::new::<State, _>(display, is_locker),
             locked: false,
             waiting: None,
-            surface: None,
+            surfaces: Vec::new(),
+            seen: Vec::new(),
             locker: None,
             hint: Hint::default(),
         }
@@ -50,27 +57,42 @@ impl Lock {
         self.locked
     }
 
-    /// The surface that is shown instead of everything else.
-    pub fn surface(&self) -> Option<&WlSurface> {
-        let surface = self.surface.as_ref()?.wl_surface();
-        surface.alive().then_some(surface)
+    /// The surface that is shown on a screen instead of everything else.
+    pub fn surface_on(&self, screen: OutputId) -> Option<&WlSurface> {
+        self.surfaces()
+            .find(|(of, _)| *of == screen)
+            .map(|(_, surface)| surface)
     }
 
-    /// True once after the surface of the locker is gone: what it drew must leave the screen.
+    fn surfaces(&self) -> impl Iterator<Item = (OutputId, &WlSurface)> {
+        self.surfaces
+            .iter()
+            .map(|(screen, surface)| (*screen, surface.wl_surface()))
+            .filter(|(_, surface)| surface.alive())
+    }
+
+    /// True once after a surface of the locker is gone: what it drew must leave the screen.
     pub fn lost_surface(&mut self) -> bool {
-        let lost = self
-            .surface
-            .as_ref()
-            .is_some_and(|s| !s.wl_surface().alive());
-        if lost {
-            self.surface = None;
-        }
-        lost
+        let before = self.surfaces.len();
+        self.surfaces.retain(|(_, s)| s.wl_surface().alive());
+        self.surfaces.len() != before
     }
 
-    /// Called once a locked frame is on the screen.
-    pub fn shown(&mut self) {
-        if let Some(waiting) = self.waiting.take() {
+    /// A screen was unplugged.
+    pub fn forget(&mut self, screen: OutputId) {
+        self.surfaces.retain(|(of, _)| *of != screen);
+    }
+
+    /// A locked frame is on a screen. The locker is told when every screen has one.
+    fn shown(&mut self, screen: OutputId, screens: &[OutputId]) {
+        if self.waiting.is_none() {
+            return;
+        }
+        self.seen.push(screen);
+        if screens.iter().all(|screen| self.seen.contains(screen))
+            && let Some(waiting) = self.waiting.take()
+        {
+            self.seen.clear();
             waiting.lock();
             self.hint.set(true);
         }
@@ -131,22 +153,36 @@ impl State {
         self.needs_redraw = true;
     }
 
+    /// The keyboard goes to the surface on the screen that had it, or to any.
     pub fn focus_lock_surface(&mut self) {
-        let surface = self.lock.surface().cloned();
+        let current = self.lock.surface_on(self.desktop.focused_output());
+        let surface = current
+            .or_else(|| self.lock.surfaces().next().map(|(_, surface)| surface))
+            .cloned();
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
         }
     }
 
-    /// The lock surface covers the whole screen.
-    pub fn size_lock_surface(&self) {
-        let (Some(surface), Some(screen)) = (&self.lock.surface, self.screen_area()) else {
-            return;
-        };
-        surface.with_pending_state(|state| {
-            state.size = Some((screen.width, screen.height).into());
-        });
-        surface.send_configure();
+    /// Each lock surface covers the whole of its screen.
+    pub fn size_lock_surfaces(&self) {
+        for (screen, surface) in &self.lock.surfaces {
+            let Some(area) = self.output(*screen).and_then(|o| self.area_of(o)) else {
+                continue;
+            };
+            surface.with_pending_state(|state| {
+                state.size = Some((area.width, area.height).into());
+            });
+            surface.send_configure();
+        }
+    }
+
+    /// A frame drawn while locked is on this screen.
+    pub fn locked_frame_shown(&mut self, output: &Output) {
+        if let Some(screen) = id_of(output) {
+            let screens = self.screen_ids();
+            self.lock.shown(screen, &screens);
+        }
     }
 }
 
@@ -157,10 +193,11 @@ impl SessionLockHandler for State {
 
     fn lock(&mut self, confirmation: SessionLocker) {
         // A second locker is refused (by dropping the confirmation) while the first holds on.
-        if self.lock.locked && self.lock.surface().is_some() {
+        if self.lock.locked && self.lock.surfaces().next().is_some() {
             return;
         }
-        self.lock.surface = None;
+        self.lock.surfaces.clear();
+        self.lock.seen.clear();
         self.lock.waiting = Some(confirmation);
         self.lock_now();
     }
@@ -168,15 +205,18 @@ impl SessionLockHandler for State {
     fn unlock(&mut self) {
         self.lock.locked = false;
         self.lock.waiting = None;
-        self.lock.surface = None;
+        self.lock.surfaces.clear();
         self.lock.hint.set(false);
         self.arrange();
     }
 
-    // There is one screen while nested.
-    fn new_surface(&mut self, surface: LockSurface, _output: WlOutput) {
-        self.lock.surface = Some(surface);
-        self.size_lock_surface();
+    fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
+        let Some(screen) = Output::from_resource(&output).as_ref().and_then(id_of) else {
+            return;
+        };
+        self.lock.forget(screen);
+        self.lock.surfaces.push((screen, surface));
+        self.size_lock_surfaces();
         self.focus_lock_surface();
         self.needs_redraw = true;
     }

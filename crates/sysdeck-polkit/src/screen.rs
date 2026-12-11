@@ -133,6 +133,14 @@ impl Screen {
         self.dirty = true;
     }
 
+    pub fn taken_away(&mut self) {
+        self.window = None;
+    }
+
+    pub fn screen_gone(&mut self) {
+        self.dirty = true;
+    }
+
     fn draw_if_dirty(&mut self) {
         if std::mem::take(&mut self.dirty)
             && let Err(error) = self.draw()

@@ -11,11 +11,13 @@ use smithay::backend::renderer::element::surface::{
 };
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::desktop::{PopupManager, Window};
+use smithay::output::Output;
 use smithay::utils::{Logical, Point, Rectangle};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
 use super::solid;
 use super::solids::Solids;
+use crate::monitors::id_of;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
 
@@ -26,32 +28,39 @@ render_elements! {
     Title=MemoryRenderBufferRenderElement<GlesRenderer>,
 }
 
+/// The frame of one screen. Places are those of all the screens together; `Frame` counts them
+/// from the corner of this one.
 pub fn compose(
     renderer: &mut GlesRenderer,
     state: &State,
+    output: &Output,
     scene: &Scene,
     titles: &[(Title, MemoryRenderBuffer)],
     solids: &mut Solids,
 ) -> Result<Vec<Element>, GlesError> {
     solids.restart();
+    let corner = state.space.output_geometry(output).map(|area| area.loc);
     let mut frame = Frame {
         renderer,
         state,
+        corner: corner.unwrap_or_default(),
         titles,
         solids,
         elements: Vec::new(),
     };
     if state.lock.is_locked() {
         // Nothing of the windows, not even behind the surface of the locker.
-        if let Some(surface) = state.lock.surface() {
-            frame.surfaces(surface, (0, 0).into());
+        if let Some(surface) = id_of(output).and_then(|id| state.lock.surface_on(id)) {
+            frame.surfaces(surface, frame.corner);
         }
         return Ok(frame.elements);
     }
-    for window in state.space.elements().rev() {
-        frame.menus(window);
+    for placed in scene.windows.iter().rev() {
+        if let Some(window) = state.windows.get(&placed.window) {
+            frame.menus(window);
+        }
     }
-    for (surface, at) in state.layer_surfaces() {
+    for (surface, at) in state.layer_surfaces(output) {
         frame.surfaces(&surface, at);
     }
     for placed in scene.windows.iter().rev().filter(|p| p.floating) {
@@ -63,7 +72,8 @@ pub fn compose(
             frame.frame_around(tile(placed.area));
         }
     }
-    for (title, picture) in titles.iter().filter(|(title, _)| !title.floating) {
+    let here = |title: &Title| scene.titles.iter().any(|t| t.window == title.window);
+    for (title, picture) in titles.iter().filter(|(t, _)| !t.floating && here(t)) {
         frame.title(title, picture)?;
     }
     Ok(frame.elements)
@@ -72,6 +82,7 @@ pub fn compose(
 struct Frame<'a> {
     renderer: &'a mut GlesRenderer,
     state: &'a State,
+    corner: Point<i32, Logical>,
     titles: &'a [(Title, MemoryRenderBuffer)],
     solids: &'a mut Solids,
     elements: Vec<Element>,
@@ -133,7 +144,7 @@ impl Frame<'_> {
             .extend(render_elements_from_surface_tree::<_, Element>(
                 self.renderer,
                 surface,
-                at.to_physical(1),
+                (at - self.corner).to_physical(1),
                 1.0,
                 1.0,
                 Kind::Unspecified,
@@ -144,7 +155,7 @@ impl Frame<'_> {
         let at: Point<i32, Logical> = (title.area.x, title.area.y).into();
         let element = MemoryRenderBufferRenderElement::from_buffer(
             self.renderer,
-            at.to_f64().to_physical(1.0),
+            (at - self.corner).to_f64().to_physical(1.0),
             picture,
             None,
             None,
@@ -172,7 +183,8 @@ impl Frame<'_> {
         }
     }
 
-    fn solid(&mut self, area: Rectangle<i32, Logical>, color: [f32; 4]) {
+    fn solid(&mut self, mut area: Rectangle<i32, Logical>, color: [f32; 4]) {
+        area.loc -= self.corner;
         let element = self.solids.next(area, color);
         self.elements.extend(element.map(Element::from));
     }

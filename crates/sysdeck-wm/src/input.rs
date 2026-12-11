@@ -13,10 +13,6 @@ use crate::floating::DragKind;
 use crate::keys::{self, Action};
 use crate::state::State;
 
-fn side(length: u32) -> i32 {
-    i32::try_from(length).unwrap_or(i32::MAX)
-}
-
 // The codes of the buttons of a mouse, as the kernel names them.
 const LEFT: u32 = 0x110;
 const RIGHT: u32 = 0x111;
@@ -97,29 +93,33 @@ impl State {
         action.flatten()
     }
 
-    /// A pointer that says where it is, as the host's does.
+    /// A pointer that says where it is, as the host's does: over all the screens together.
     fn motion<B: InputBackend>(&mut self, event: &B::PointerMotionAbsoluteEvent) {
-        let Some(area) = self.screen_area() else {
-            return;
-        };
-        let size = (side(area.width), side(area.height));
-        let location = event.position_transformed(size.into());
-        self.point_at(location, event.time());
+        let all = self
+            .space
+            .outputs()
+            .fold((0, 0), |(width, height), output| {
+                let size = self.space.output_geometry(output).map(|area| area.size);
+                size.map_or((width, height), |size| {
+                    (size.w.saturating_add(width), height.max(size.h))
+                })
+            });
+        let location = event.position_transformed(all.into());
+        if let Some(location) = self.on_screens(location) {
+            self.point_at(location, event.time());
+        }
     }
 
     /// A mouse or a touchpad, which say how far they went.
     fn moved<B: InputBackend>(&mut self, event: &B::PointerMotionEvent) {
-        let (Some(area), Some(pointer)) = (self.screen_area(), self.seat.get_pointer()) else {
+        let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
         let (from, by) = (pointer.current_location(), event.delta());
-        // The last pixel of the screen, not the one after it.
-        let last = |side: u32| f64::from(side.saturating_sub(1));
-        let location = (
-            (from.x + by.x).clamp(0.0, last(area.width)),
-            (from.y + by.y).clamp(0.0, last(area.height)),
-        );
-        let moved = self.moved_by(location.into(), by, event.delta_unaccel(), event.time());
+        let Some(location) = self.on_screens((from.x + by.x, from.y + by.y).into()) else {
+            return;
+        };
+        let moved = self.moved_by(location, by, event.delta_unaccel(), event.time());
         if let Some(location) = moved {
             self.point_at(location, event.time());
         }
@@ -130,6 +130,7 @@ impl State {
             return;
         };
         self.needs_redraw |= self.bare;
+        self.follow_pointer(pointer.current_location(), location);
         // While a window is held, no client has the pointer.
         let under = match self.drag {
             Some(_) => None,
@@ -178,6 +179,8 @@ impl State {
     fn press(&mut self, button: u32, at: Point<f64, Logical>) -> bool {
         let hit = self.hit(at);
         let Some(id) = hit.window else {
+            // On the bar or the background of another screen: the keyboard goes there.
+            self.focus_screen_at(at);
             return false;
         };
         if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {

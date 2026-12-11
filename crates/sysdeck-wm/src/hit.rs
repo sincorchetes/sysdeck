@@ -7,6 +7,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
 use sysdeck_wm_tree::WindowId;
 
+use crate::monitors::id_of;
 use crate::state::State;
 use crate::tiling::tile;
 
@@ -23,7 +24,7 @@ pub struct Hit {
 impl State {
     pub fn hit(&self, at: Point<f64, Logical>) -> Hit {
         if self.lock.is_locked() {
-            return self.lock_hit();
+            return self.lock_hit(at);
         }
         self.menu_hit(at)
             .or_else(|| self.layer_hit(at))
@@ -33,10 +34,14 @@ impl State {
     }
 
     /// Behind the lock there is nothing to point at.
-    fn lock_hit(&self) -> Hit {
-        let surface = self.lock.surface().cloned();
+    fn lock_hit(&self, at: Point<f64, Logical>) -> Hit {
+        let surface = self.output_at(at).and_then(|output| {
+            let origin = self.space.output_geometry(output)?.loc;
+            let surface = self.lock.surface_on(id_of(output)?)?;
+            Some((surface.clone(), origin.to_f64()))
+        });
         Hit {
-            surface: surface.map(|surface| (surface, (0.0, 0.0).into())),
+            surface,
             ..Hit::default()
         }
     }
@@ -56,7 +61,7 @@ impl State {
 
     /// The bar takes the pointer but never the keyboard: it is no window.
     fn layer_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
-        self.layer_surfaces()
+        self.layer_surfaces(self.output_at(at)?)
             .into_iter()
             .find_map(|(surface, origin)| {
                 let (under, place) =

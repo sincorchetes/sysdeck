@@ -8,6 +8,7 @@ use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, WindowId};
 
 use crate::launcher::{self, is_launcher};
+use crate::monitors::id_of;
 use crate::state::State;
 use crate::tiling::{BORDER, TITLE};
 
@@ -63,10 +64,10 @@ impl State {
         }
         self.desktop.float(window, Rect::default());
         // No size: the program chooses it. The launcher's follows the screen.
-        let screen = self.work_area().filter(|_| is_launcher(top));
+        let screen = self.work_area_for(window).filter(|_| is_launcher(top));
         let size = screen.map(|screen| launcher::size(screen.width, screen.height).into());
         // One that asked for the whole screen keeps the size of the screen.
-        if self.desktop.fullscreen() != Some(window) {
+        if !self.fills_its_screen(window) {
             top.with_pending_state(|state| state.size = size);
         }
         self.arrange();
@@ -76,10 +77,11 @@ impl State {
     /// put in the middle of the screen.
     fn fit_floating(&mut self, id: WindowId) {
         // Filling the screen, what it draws says nothing of its size as a floating window.
-        if self.desktop.fullscreen() == Some(id) {
+        if self.fills_its_screen(id) {
             return;
         }
-        let (Some(area), Some(screen)) = (self.desktop.floating_area(id), self.work_area()) else {
+        let (Some(area), Some(screen)) = (self.desktop.floating_area(id), self.work_area_for(id))
+        else {
             return;
         };
         let Some(drawn) = self.windows.get(&id).map(|window| window.geometry().size) else {
@@ -156,9 +158,10 @@ impl State {
                     ..area
                 };
                 self.desktop.set_floating_area(window, moved);
+                self.take_along(window, to);
             }
             DragKind::Resize => {
-                let Some(screen) = self.work_area() else {
+                let Some(screen) = self.work_area_for(window) else {
                     return;
                 };
                 let size = inside(area);
@@ -173,6 +176,27 @@ impl State {
             }
         }
         self.arrange();
+    }
+
+    /// A window dragged to another screen goes to what that screen shows.
+    fn take_along(&mut self, window: WindowId, pointer: Point<f64, Logical>) {
+        let Some(there) = self.output_at(pointer).and_then(id_of) else {
+            return;
+        };
+        if self.desktop.output_of(window) == Some(there) || !self.desktop.focus_window(window) {
+            return;
+        }
+        self.desktop.send_to_output(there);
+        self.desktop.focus_window(window);
+    }
+
+    fn work_area_for(&self, window: WindowId) -> Option<Rect> {
+        self.work_area_of(self.output_of_window(window)?)
+    }
+
+    fn fills_its_screen(&self, window: WindowId) -> bool {
+        let screen = self.desktop.output_of(window);
+        screen.and_then(|screen| self.desktop.fullscreen_on(screen)) == Some(window)
     }
 
     /// Asks a program for a size. It answers with what it draws.

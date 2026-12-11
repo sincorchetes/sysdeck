@@ -63,8 +63,13 @@ fn said(current: bool, occupied: bool) -> Shown {
 impl State {
     fn workspace_states(&self) -> Vec<Shown> {
         let current = self.desktop.current();
+        let screens = self.screen_ids();
         numbers()
-            .map(|n| said(n == current, self.desktop.is_occupied(n)))
+            .map(|n| {
+                // One on another screen is listed too, but only one is the active one.
+                let seen = screens.iter().any(|s| self.desktop.shown_on(*s) == Some(n));
+                said(n == current, seen || self.desktop.is_occupied(n))
+            })
             .collect()
     }
 

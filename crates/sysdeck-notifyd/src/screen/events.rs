@@ -23,9 +23,9 @@ use smithay_client_toolkit::{
 use super::Screen;
 
 impl LayerShellHandler for Screen {
-    // The compositor takes the surface away: it is leaving.
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.closed = true;
+    // The screen it was on is gone. It is drawn again once the screen is known to be gone.
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        self.taken_away(layer);
     }
 
     fn configure(
@@ -142,7 +142,10 @@ impl OutputHandler for Screen {
 
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    // What was on it moves to another screen.
+    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
+        self.screen_gone();
+    }
 }
 
 impl ShmHandler for Screen {
