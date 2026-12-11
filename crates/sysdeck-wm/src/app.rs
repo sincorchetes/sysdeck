@@ -13,6 +13,7 @@ use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction};
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
 
+use crate::logind;
 use crate::screen::Screen;
 use crate::state::{ClientState, State};
 use crate::sync::ExplicitSync;
@@ -55,8 +56,12 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         event_loop.get_signal(),
         name.clone(),
         sync,
+        event_loop.handle(),
     )?;
     let screen = Screen::open(&event_loop.handle(), &mut state)?;
+    if state.bare {
+        state.lock.hint = logind::follow(&event_loop.handle());
+    }
 
     event_loop
         .handle()
@@ -97,6 +102,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         if app.state.lock.lost_surface() {
             app.state.needs_redraw = true;
         }
+        app.state.look_for_inhibitors();
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {

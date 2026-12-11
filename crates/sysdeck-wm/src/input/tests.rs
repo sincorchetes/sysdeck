@@ -28,6 +28,7 @@ fn compositor() -> State {
         events.get_signal(),
         "unused".into(),
         sync,
+        events.handle(),
     )
     .unwrap()
 }

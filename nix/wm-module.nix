@@ -19,7 +19,11 @@ let
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
     '';
   };
-  session = pkgs.callPackage ./wm-session.nix { sysdeck-wm = wrapped; };
+  session = pkgs.callPackage ./wm-session.nix {
+    sysdeck-wm = wrapped;
+    sysdeck = config.programs.sysdeck.package;
+    inherit (cfg.session) lockMinutes;
+  };
 in
 {
   options.programs.sysdeck.wm = {
@@ -27,6 +31,15 @@ in
       the "sysdeck window manager" session in the login screen (EXPERIMENTAL; it enables the
       window manager too)
     '';
+
+    session.lockMinutes = lib.mkOption {
+      type = lib.types.nullOr (lib.types.ints.between 1 1440);
+      default = 10;
+      description = ''
+        Minutes with no input after which the session locks the screen, where the user chose
+        no time in the Power module. `null` for none: it still locks before sleeping.
+      '';
+    };
 
     enable = lib.mkEnableOption ''
       `sysdeck-wm`, the window manager of sysdeck (EXPERIMENTAL; run it from a terminal of your
@@ -53,6 +66,8 @@ in
     programs.sysdeck.wm.enable = true;
     services.displayManager.sessionPackages = [ session ];
     systemd.packages = [ session ];
+    # `sysdeck-sessiond` asks it for the power supply and the lid.
+    services.upower.enable = lib.mkDefault true;
   })
 
   (lib.mkIf cfg.enable {
