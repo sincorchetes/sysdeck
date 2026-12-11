@@ -5,7 +5,7 @@ use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::render_elements;
-use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
+use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
@@ -14,6 +14,7 @@ use smithay::desktop::{PopupManager, Window};
 use smithay::utils::{Logical, Point, Rectangle};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
+use super::solids::Solids;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
 
@@ -33,11 +34,14 @@ pub fn compose(
     state: &State,
     scene: &Scene,
     titles: &[(Title, MemoryRenderBuffer)],
+    solids: &mut Solids,
 ) -> Result<Vec<Element>, GlesError> {
+    solids.restart();
     let mut frame = Frame {
         renderer,
         state,
         titles,
+        solids,
         elements: Vec::new(),
     };
     if state.lock.is_locked() {
@@ -69,6 +73,7 @@ struct Frame<'a> {
     renderer: &'a mut GlesRenderer,
     state: &'a State,
     titles: &'a [(Title, MemoryRenderBuffer)],
+    solids: &'a mut Solids,
     elements: Vec<Element>,
 }
 
@@ -160,14 +165,7 @@ impl Frame<'_> {
     }
 
     fn solid(&mut self, area: Rectangle<i32, Logical>, color: [f32; 4]) {
-        let buffer = SolidColorBuffer::new(area.size, color);
-        let element = SolidColorRenderElement::from_buffer(
-            &buffer,
-            area.loc.to_physical(1),
-            1.0,
-            1.0,
-            Kind::Unspecified,
-        );
-        self.elements.push(element.into());
+        let element = self.solids.next(area, color);
+        self.elements.extend(element.map(Element::from));
     }
 }
