@@ -7,6 +7,8 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 
 mod draw;
 mod job;
+pub mod keys;
+pub mod media;
 mod model;
 mod nixos;
 mod panel;

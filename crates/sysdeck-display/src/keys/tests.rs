@@ -71,3 +71,17 @@ fn a_machine_without_that_light_asks_nothing() {
     assert_eq!(plan(&lights, Light::Keyboard, 1), None);
     assert_eq!(plan(&[], Light::Screen, 1), None);
 }
+
+#[test]
+fn the_one_key_of_a_keyboard_goes_up_and_then_off() {
+    assert_eq!(
+        Light::parse("keyboard-cycle"),
+        Some((Light::Keyboard, CYCLE))
+    );
+    assert_eq!(Light::parse("screen-cycle"), None);
+    let at = |value| [light(Subsystem::Leds, "asus::kbd_backlight", value, 3)];
+    let next = |lights: &[Device]| value(plan(lights, Light::Keyboard, CYCLE)).1;
+    assert_eq!(next(&at(0)), 1);
+    assert_eq!(next(&at(2)), 3);
+    assert_eq!(next(&at(3)), 0);
+}

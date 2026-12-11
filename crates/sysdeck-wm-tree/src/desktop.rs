@@ -167,6 +167,7 @@ impl Desktop {
 }
 
 mod floating;
+mod fullscreen;
 
 #[cfg(test)]
 mod tests;

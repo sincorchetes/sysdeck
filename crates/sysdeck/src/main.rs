@@ -23,10 +23,13 @@ use zbus::Connection;
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if let [flag, word] = arguments.as_slice()
-        && flag == "--brightness"
-    {
-        return brightness(word).await;
+    if let [flag, word] = arguments.as_slice() {
+        match flag.as_str() {
+            "--brightness" => return brightness(word).await,
+            "--volume" => return volume(word).await,
+            "--media" => return media(word).await,
+            _ => {}
+        }
     }
     let start = match arguments.as_slice() {
         [] => Start::Dashboard,
@@ -34,7 +37,8 @@ async fn main() -> io::Result<()> {
         [only] if only == "--apps" => Start::Apps,
         _ => {
             return Err(io::Error::other(
-                "usage: sysdeck [--terminal | --apps | --brightness LIGHT-DIRECTION]",
+                "usage: sysdeck [--terminal | --apps | --brightness LIGHT-DIRECTION \
+                 | --volume WHAT | --media WHAT]",
             ));
         }
     };
@@ -63,6 +67,34 @@ async fn brightness(word: &str) -> io::Result<()> {
 #[cfg(not(feature = "display"))]
 async fn brightness(_: &str) -> io::Result<()> {
     Err(io::Error::other("this build has no Display module"))
+}
+
+/// `sysdeck --volume up`: the volume keys of the desktop, as `--brightness`.
+#[cfg(feature = "audio")]
+async fn volume(word: &str) -> io::Result<()> {
+    use sysdeck_audio::keys::{Key, press};
+    let key = Key::parse(word)
+        .ok_or_else(|| io::Error::other("usage: sysdeck --volume up|down|mute|mic-mute"))?;
+    press(key).await.map_err(io::Error::other)
+}
+
+/// `sysdeck --media next`: the media keys, for whatever is playing.
+#[cfg(feature = "audio")]
+async fn media(word: &str) -> io::Result<()> {
+    use sysdeck_audio::media::{Key, press};
+    let key = Key::parse(word)
+        .ok_or_else(|| io::Error::other("usage: sysdeck --media play-pause|next|previous|stop"))?;
+    press(key).await.map_err(io::Error::other)
+}
+
+#[cfg(not(feature = "audio"))]
+async fn volume(_: &str) -> io::Result<()> {
+    Err(io::Error::other("this build has no Audio module"))
+}
+
+#[cfg(not(feature = "audio"))]
+async fn media(_: &str) -> io::Result<()> {
+    Err(io::Error::other("this build has no Audio module"))
 }
 
 /// How sysdeck was started: the dashboard, as a terminal or as a launcher.
