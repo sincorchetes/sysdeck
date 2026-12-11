@@ -4,6 +4,7 @@ use smithay::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
 use crate::shot::Shot;
+use crate::wishes::Sizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -23,6 +24,8 @@ pub enum Action {
     /// Turns the touchpads off and on.
     Touchpad,
     Screenshot(Shot),
+    /// How large things are on the screen with the keyboard.
+    Size(Sizing),
     Lock,
     Close,
     Quit,
@@ -75,8 +78,11 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         };
         return Some(Action::Screenshot(shot));
     }
-    if !modifiers.alt || modifiers.ctrl || modifiers.logo {
+    if !modifiers.alt || modifiers.logo {
         return None;
+    }
+    if modifiers.ctrl {
+        return sizing(key).map(Action::Size);
     }
     let shift = modifiers.shift;
     if let Some(direction) = direction(key) {
@@ -107,6 +113,17 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::s, false) => Some(Action::Layout(Layout::Stacking)),
         (Keysym::w, false) => Some(Action::Layout(Layout::Tabbed)),
         (Keysym::e, false) => Some(Action::Layout(Layout::SplitHorizontal)),
+        _ => None,
+    }
+}
+
+/// Plus and minus, wherever the keyboard has them, and zero to leave it to the screen.
+fn sizing(key: Keysym) -> Option<Sizing> {
+    match key {
+        // `=` is the key of `+` on an English keyboard.
+        Keysym::plus | Keysym::equal | Keysym::KP_Add => Some(Sizing::Larger),
+        Keysym::minus | Keysym::KP_Subtract => Some(Sizing::Smaller),
+        Keysym::_0 | Keysym::KP_0 => Some(Sizing::Automatic),
         _ => None,
     }
 }

@@ -5,7 +5,7 @@ use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::client::protocol::{
     wl_keyboard, wl_output, wl_pointer, wl_seat, wl_surface,
 };
-use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
+use smithay_client_toolkit::reexports::client::{Connection, QueueHandle, delegate_noop};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers};
 use smithay_client_toolkit::seat::pointer::{
@@ -21,6 +21,9 @@ use smithay_client_toolkit::{
     delegate_registry, delegate_seat, delegate_shm, registry_handlers,
 };
 
+use wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport;
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
+
 use super::Chooser;
 
 impl LayerShellHandler for Chooser {
@@ -33,10 +36,10 @@ impl LayerShellHandler for Chooser {
         _: &Connection,
         _: &QueueHandle<Self>,
         _: &LayerSurface,
-        _: LayerSurfaceConfigure,
+        configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
-        self.configure();
+        self.configure(configure.new_size);
     }
 }
 
@@ -238,3 +241,6 @@ delegate_keyboard!(Chooser);
 delegate_pointer!(Chooser);
 delegate_shm!(Chooser);
 delegate_registry!(Chooser);
+// Neither of them says anything.
+delegate_noop!(Chooser: ignore WpViewporter);
+delegate_noop!(Chooser: ignore WpViewport);

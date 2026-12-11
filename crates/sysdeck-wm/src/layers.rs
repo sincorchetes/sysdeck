@@ -19,6 +19,7 @@ use sysdeck_wm_tree::Rect;
 
 use crate::client::ClientState;
 use crate::monitors::id_of;
+use crate::scaling::tell_scale;
 use crate::state::State;
 
 const BAR: &str = "sysdeck-bar";
@@ -142,6 +143,7 @@ impl State {
     pub fn send_layer_frames(&self, output: &Output) {
         let elapsed = self.started.elapsed();
         for layer in layer_map_for_output(output).layers() {
+            layer.with_surfaces(|_, states| tell_scale(states, output));
             layer.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
         }
     }

@@ -89,8 +89,8 @@ impl Transform {
 pub struct Settings {
     pub on: bool,
     pub mode: Option<Mode>,
-    /// Only niri takes a scale, a rotation and a position.
     pub scale: Option<f64>,
+    /// Only niri takes a rotation and a position.
     pub transform: Transform,
     pub position: Option<(i32, i32)>,
     /// Only `sysdeck-wm` takes a side.
@@ -120,8 +120,9 @@ pub struct Screen {
     /// Maker and model, cleaned.
     pub label: String,
     pub modes: Vec<Mode>,
-    /// The mode in use.
+    /// The mode and the scale in use.
     pub current: Option<Mode>,
+    pub current_scale: Option<f64>,
     pub now: Settings,
 }
 

@@ -27,6 +27,15 @@ struct Key {
     height: u32,
     look: paint::Look,
     colors: Colors,
+    /// The scale of the screen it is on, as a percentage: drawn at its pixels, it is sharp.
+    percent: u16,
+}
+
+impl Key {
+    /// A length of the screen in the pixels of the picture.
+    fn pixels(&self, length: u32) -> u32 {
+        length.saturating_mul(u32::from(self.percent)).div_ceil(100)
+    }
 }
 
 pub struct Titles {
@@ -45,16 +54,21 @@ impl Titles {
     }
 
     /// Each title bar with its picture. Pictures not asked for are forgotten.
-    pub fn draw(&mut self, titles: &[Title], state: &State) -> Vec<(Title, MemoryRenderBuffer)> {
+    pub fn draw(
+        &mut self,
+        titles: &[(Title, u16)],
+        state: &State,
+    ) -> Vec<(Title, MemoryRenderBuffer)> {
         let mut kept = HashMap::new();
         let mut pictures = Vec::new();
-        for title in titles {
+        for (title, percent) in titles {
             let key = Key {
                 text: clean(&state.title_of(title.window)),
                 width: title.area.width,
                 height: title.area.height,
                 look: paint::Look::of(title),
                 colors: state.colors,
+                percent: *percent,
             };
             if key.width == 0 || key.height == 0 {
                 continue;
@@ -72,10 +86,13 @@ impl Titles {
 
     fn picture(&mut self, key: &Key) -> MemoryRenderBuffer {
         let background = key.look.background(key.colors);
-        let mut canvas = paint::Canvas::new(key.width, key.height, background);
-        let mut text = Buffer::new(&mut self.fonts, Metrics::new(13.0, key.height as f32));
+        let (width, height) = (key.pixels(key.width), key.pixels(key.height));
+        let margin = key.pixels(paint::MARGIN);
+        let mut canvas = paint::Canvas::new(width, height, margin, background);
+        let size = 13.0 * f32::from(key.percent) / 100.0;
+        let mut text = Buffer::new(&mut self.fonts, Metrics::new(size, height as f32));
         text.set_wrap(Wrap::None);
-        text.set_size(Some(canvas.text_width() as f32), Some(key.height as f32));
+        text.set_size(Some(canvas.text_width() as f32), Some(height as f32));
         text.set_text(&key.text, &Attrs::new(), Shaping::Advanced, None);
         text.shape_until_scroll(&mut self.fonts, false);
         let [red, green, blue] = key.look.foreground(key.colors);
@@ -86,8 +103,8 @@ impl Titles {
             |x, y, width, height, color| canvas.blend(x, y, width, height, color.as_rgba()),
         );
         let size = (
-            i32::try_from(key.width).unwrap_or(i32::MAX),
-            i32::try_from(key.height).unwrap_or(i32::MAX),
+            i32::try_from(width).unwrap_or(i32::MAX),
+            i32::try_from(height).unwrap_or(i32::MAX),
         );
         MemoryRenderBuffer::from_slice(
             canvas.pixels(),

@@ -21,7 +21,7 @@ fn on_the_left() -> Settings {
     Settings {
         on: true,
         mode: Some(mode(HD)),
-        scale: None,
+        scale: Some(1.25),
         transform: Transform::Normal,
         position: None,
         side: Some(Side::Left),
@@ -39,8 +39,10 @@ fn the_monitors_are_those_the_compositor_says() {
             on: true,
             mode: None,
             side: Some(Side::Above),
+            scale: None,
         },
         now: Some(HD),
+        now_scale: Some(150),
         modes: vec![HD],
     };
     let tv = Entry::wanted("HDMI-A-1", Wish::default());
@@ -54,6 +56,7 @@ fn the_monitors_are_those_the_compositor_says() {
     assert_eq!(first.current, Some(mode(HD)));
     assert_eq!(first.modes, [mode(HD)]);
     assert_eq!((first.now.mode, first.now.side), (None, Some(Side::Above)));
+    assert_eq!((first.now.scale, first.current_scale), (None, Some(1.5)));
 }
 
 #[test]
@@ -66,6 +69,7 @@ fn a_change_is_on_trial_until_it_is_kept() {
             on: true,
             mode: Some(HD),
             side: Some(Side::Left),
+            scale: Some(125),
         },
     );
 

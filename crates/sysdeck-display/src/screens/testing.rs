@@ -55,6 +55,7 @@ pub fn desk_screen() -> Screen {
         label: "Acme Wide".into(),
         modes: vec![MODE],
         current: Some(MODE),
+        current_scale: Some(1.0),
         now: Settings {
             on: true,
             mode: Some(MODE),

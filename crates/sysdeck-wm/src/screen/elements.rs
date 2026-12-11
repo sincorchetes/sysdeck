@@ -12,7 +12,7 @@ use smithay::backend::renderer::element::surface::{
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::desktop::{PopupManager, Window};
 use smithay::output::Output;
-use smithay::utils::{Logical, Point, Rectangle};
+use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
 use super::solid;
@@ -44,6 +44,7 @@ pub fn compose(
         renderer,
         state,
         corner: corner.unwrap_or_default(),
+        scale: output.current_scale().fractional_scale().into(),
         titles,
         solids,
         elements: Vec::new(),
@@ -83,6 +84,7 @@ struct Frame<'a> {
     renderer: &'a mut GlesRenderer,
     state: &'a State,
     corner: Point<i32, Logical>,
+    scale: Scale<f64>,
     titles: &'a [(Title, MemoryRenderBuffer)],
     solids: &'a mut Solids,
     elements: Vec<Element>,
@@ -140,26 +142,40 @@ impl Frame<'_> {
         surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
         at: Point<i32, Logical>,
     ) {
+        let at = self.pixels(at);
         self.elements
             .extend(render_elements_from_surface_tree::<_, Element>(
                 self.renderer,
                 surface,
-                (at - self.corner).to_physical(1),
-                1.0,
+                at,
+                self.scale,
                 1.0,
                 Kind::Unspecified,
             ));
     }
 
+    /// A place of all the screens together, in pixels of this one.
+    fn pixels(&self, at: Point<i32, Logical>) -> Point<i32, Physical> {
+        (at - self.corner)
+            .to_f64()
+            .to_physical(self.scale)
+            .to_i32_round()
+    }
+
     fn title(&mut self, title: &Title, picture: &MemoryRenderBuffer) -> Result<(), GlesError> {
         let at: Point<i32, Logical> = (title.area.x, title.area.y).into();
+        let size = tile(title.area).size;
+        // All of the picture, which has the pixels of the screen. Left unsaid it would be
+        // only the part of it as large as the room it takes.
+        let picture_size = size.to_f64().to_physical(self.scale);
+        let whole = Rectangle::from_size((picture_size.w, picture_size.h).into());
         let element = MemoryRenderBufferRenderElement::from_buffer(
             self.renderer,
-            (at - self.corner).to_f64().to_physical(1.0),
+            self.pixels(at).to_f64(),
             picture,
             None,
-            None,
-            None,
+            Some(whole),
+            Some(size),
             Kind::Unspecified,
         )?;
         self.elements.push(element.into());
@@ -185,7 +201,7 @@ impl Frame<'_> {
 
     fn solid(&mut self, mut area: Rectangle<i32, Logical>, color: [f32; 4]) {
         area.loc -= self.corner;
-        let element = self.solids.next(area, color);
+        let element = self.solids.next(area, self.scale, color);
         self.elements.extend(element.map(Element::from));
     }
 }

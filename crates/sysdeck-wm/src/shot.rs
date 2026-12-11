@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use sysdeck_wm_tree::{Rect, Scene};
 
 use crate::client::ClientState;
+use crate::monitors::percent_of;
 use crate::state::State;
 
 const PROGRAM: &str = "sysdeck-shot";
@@ -43,16 +44,13 @@ impl State {
                     return Ok(());
                 };
                 // The picture is of the screen with the keyboard, counted from its corner.
-                let Some(screen) = self.screen_area() else {
+                let (Some(screen), Some(output)) = (self.screen_area(), self.current_output())
+                else {
                     return Ok(());
                 };
-                let numbers = [
-                    area.x.saturating_sub(screen.x).max(0),
-                    area.y.saturating_sub(screen.y).max(0),
-                ];
+                let numbers = in_pixels(area, screen, percent_of(output));
                 let mut mode = vec![OsString::from("--crop")];
                 mode.extend(numbers.map(|n| OsString::from(n.to_string())));
-                mode.extend([area.width, area.height].map(|n| OsString::from(n.to_string())));
                 mode
             }
         };
@@ -64,6 +62,19 @@ impl State {
         self.start_session_program(&program, &arguments, ClientState::shot())?;
         Ok(())
     }
+}
+
+/// Where an area is in the picture of its screen: left, top, width and height in pixels.
+fn in_pixels(area: Rect, screen: Rect, percent: u16) -> [u32; 4] {
+    let from = |at: i32, start: i32| u32::try_from(at.saturating_sub(start)).unwrap_or(0);
+    let scaled = |length: u32| length.saturating_mul(u32::from(percent)) / 100;
+    [
+        from(area.x, screen.x),
+        from(area.y, screen.y),
+        area.width,
+        area.height,
+    ]
+    .map(scaled)
 }
 
 /// The focused window and its title bar together.
@@ -157,6 +168,15 @@ mod tests {
         assert_eq!(focused_area(&scene), Some(rect(100, 46, 80, 150)));
         scene.windows.retain(|p| !p.focused);
         assert_eq!(focused_area(&scene), None);
+    }
+
+    #[test]
+    fn the_crop_is_counted_in_pixels_from_the_corner_of_its_screen() {
+        let screen = rect(1000, 0, 800, 600);
+        let area = rect(1010, 20, 100, 50);
+        assert_eq!(in_pixels(area, screen, 100), [10, 20, 100, 50]);
+        assert_eq!(in_pixels(area, screen, 150), [15, 30, 150, 75]);
+        assert_eq!(in_pixels(rect(990, 0, 10, 10), screen, 200), [0, 0, 20, 20]);
     }
 
     #[test]

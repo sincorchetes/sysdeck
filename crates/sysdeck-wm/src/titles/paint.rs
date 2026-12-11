@@ -3,8 +3,8 @@
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::Title;
 
-/// The room before and after the text.
-const MARGIN: u32 = 8;
+/// The room before and after the text, on a screen with no scale.
+pub const MARGIN: u32 = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Look {
@@ -46,21 +46,23 @@ fn bytes(Rgb(red, green, blue): Rgb) -> [u8; 3] {
 /// An opaque picture, four bytes a pixel: red, green, blue, alpha.
 pub struct Canvas {
     width: u32,
+    margin: u32,
     pixels: Vec<u8>,
 }
 
 impl Canvas {
-    pub fn new(width: u32, height: u32, [red, green, blue]: [u8; 3]) -> Self {
+    pub fn new(width: u32, height: u32, margin: u32, [red, green, blue]: [u8; 3]) -> Self {
         let count = (width as usize).saturating_mul(height as usize);
         Self {
             width,
+            margin,
             pixels: [red, green, blue, 255].repeat(count),
         }
     }
 
     /// The width left for text between the margins.
     pub fn text_width(&self) -> u32 {
-        self.width.saturating_sub(MARGIN.saturating_mul(2))
+        self.width.saturating_sub(self.margin.saturating_mul(2))
     }
 
     pub fn pixels(&self) -> &[u8] {
@@ -71,9 +73,9 @@ impl Canvas {
     /// counted from the margin; what falls outside the margins is left out.
     pub fn blend(&mut self, x: i32, y: i32, width: u32, height: u32, color: [u8; 4]) {
         let [red, green, blue, alpha] = color;
-        let left = i64::from(x).saturating_add(i64::from(MARGIN));
-        let first = i64::from(MARGIN);
-        let end = i64::from(self.width.saturating_sub(MARGIN));
+        let left = i64::from(x).saturating_add(i64::from(self.margin));
+        let first = i64::from(self.margin);
+        let end = i64::from(self.width.saturating_sub(self.margin));
         for row in 0..i64::from(height) {
             let y = i64::from(y).saturating_add(row);
             for column in 0..i64::from(width) {
@@ -113,7 +115,7 @@ mod tests {
 
     #[test]
     fn text_is_blended_inside_the_margins_only() {
-        let mut canvas = Canvas::new(20, 2, [0, 0, 0]);
+        let mut canvas = Canvas::new(20, 2, MARGIN, [0, 0, 0]);
         canvas.blend(-100, 0, 200, 1, [200, 100, 50, 255]);
         let lit: Vec<usize> = canvas
             .pixels()

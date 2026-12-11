@@ -1,4 +1,46 @@
 use super::*;
+use crate::text::runs;
+
+#[test]
+fn with_a_scale_everything_takes_that_many_pixels() {
+    assert_eq!(
+        [scale_of(-1), scale_of(0), scale_of(2), scale_of(9)],
+        [1, 1, 2, 4]
+    );
+    // Two by two of the screen, four by four of the surface.
+    let mut pixels = [0u8; 64];
+    Canvas::scaled(&mut pixels, 2, 2).rectangle(1, 1, 1, 1, Color::rgb(7, 7, 7));
+    let painted = |pixels: &[u8]| -> Vec<usize> {
+        let all = pixels.as_chunks::<4>().0.iter().enumerate();
+        all.filter(|(_, p)| p[0] != 0).map(|(at, _)| at).collect()
+    };
+    assert_eq!(painted(&pixels), [10, 11, 14, 15]);
+
+    let mut rounded = [0u8; 64];
+    Canvas::scaled(&mut rounded, 2, 2).rounded(0, 1, 2, 1, 0, Color::rgb(7, 7, 7));
+    assert_eq!(painted(&rounded), (8..16).collect::<Vec<_>>());
+}
+
+#[test]
+fn text_is_drawn_larger_at_a_scale() {
+    let mut writer = Writer::new();
+    let mut line = writer.line("MM", 10.0);
+    let mut extent = |scale: u32| {
+        let side = 40 * scale;
+        let mut pixels = vec![0u8; (side * side * 4) as usize];
+        let mut canvas = Canvas::scaled(&mut pixels, 40, scale);
+        writer.draw(&mut canvas, &mut line, 5, 5, Color::rgb(255, 255, 255));
+        let lit = pixels.as_chunks::<4>().0.iter().zip(0..);
+        lit.filter(|(p, _)| p[0] != 0)
+            .map(|(_, at): (_, u32)| (at % side, at / side))
+            .fold((side, 0), |(left, right), (x, _)| {
+                (left.min(x), right.max(x))
+            })
+    };
+    let (one, two) = (extent(1), extent(2));
+    assert!(two.0.abs_diff(one.0 * 2) <= 2, "{one:?} {two:?}");
+    assert!(two.1.abs_diff(one.1 * 2) <= 3, "{one:?} {two:?}");
+}
 
 #[test]
 fn a_color_of_the_profile_is_drawn_as_it_is() {

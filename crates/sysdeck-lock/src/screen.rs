@@ -3,28 +3,24 @@
 use std::error::Error;
 
 use rust_i18n::t;
-use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
-use smithay_client_toolkit::output::{OutputHandler, OutputState};
+use smithay_client_toolkit::compositor::CompositorState;
+use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
+use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm};
 use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
-use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
+use smithay_client_toolkit::registry::RegistryState;
 use smithay_client_toolkit::seat::SeatState;
-use smithay_client_toolkit::session_lock::{
-    SessionLock, SessionLockHandler, SessionLockState, SessionLockSurface,
-    SessionLockSurfaceConfigure,
-};
+use smithay_client_toolkit::session_lock::{SessionLock, SessionLockState, SessionLockSurface};
+use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
-use smithay_client_toolkit::shm::{Shm, ShmHandler};
-use smithay_client_toolkit::{
-    delegate_compositor, delegate_output, delegate_registry, delegate_session_lock, delegate_shm,
-    registry_handlers,
-};
+use sysdeck_canvas::Canvas;
 
 use crate::Owner;
 use crate::auth;
 use crate::picture::{Painter, Words};
 use crate::prompt::{Key, Prompt, Status};
+
+mod handlers;
 
 /// The largest side of a monitor that is drawn: sizes come from the compositor.
 const LARGEST: u32 = 16_384;
@@ -33,6 +29,8 @@ struct Covered {
     surface: SessionLockSurface,
     output: wl_output::WlOutput,
     size: Option<(u32, u32)>,
+    /// The pixels drawn to each of the screen.
+    scale: u32,
 }
 
 pub struct Screen {
@@ -130,6 +128,7 @@ impl Screen {
             surface,
             output,
             size: None,
+            scale: 1,
         });
     }
 
@@ -160,126 +159,22 @@ impl Screen {
             line: &line,
             wrong: status == Status::Wrong,
         };
-        let (wide, high) = (i32::try_from(width)?, i32::try_from(height)?);
+        let scale = covered.scale;
+        let (wide, high) = (
+            i32::try_from(width.saturating_mul(scale))?,
+            i32::try_from(height.saturating_mul(scale))?,
+        );
         let stride = wide.checked_mul(4).ok_or("too wide")?;
         let (buffer, canvas) =
             self.pool
                 .create_buffer(wide, high, stride, wl_shm::Format::Argb8888)?;
-        self.painter.paint(canvas, width, height, &words);
+        let mut canvas = Canvas::scaled(canvas, width, scale);
+        self.painter.paint(&mut canvas, height, &words);
         let surface = covered.surface.wl_surface();
+        surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();
         Ok(())
     }
 }
-
-impl SessionLockHandler for Screen {
-    fn locked(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {}
-
-    // Refused or taken away: there is nothing we may show.
-    fn finished(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {
-        self.done = Some(false);
-    }
-
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        surface: SessionLockSurface,
-        configure: SessionLockSurfaceConfigure,
-        _serial: u32,
-    ) {
-        let (width, height) = configure.new_size;
-        let ours = self
-            .covered
-            .iter_mut()
-            .find(|c| c.surface.wl_surface() == surface.wl_surface());
-        if let Some(covered) = ours {
-            covered.size = Some((width.min(LARGEST), height.min(LARGEST)));
-            self.draw_all();
-        }
-    }
-}
-
-impl OutputHandler for Screen {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.outputs
-    }
-
-    // Surfaces are asked for as soon as a monitor is known: the compositor says locked only
-    // when it has something to show.
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
-        self.cover(output);
-    }
-
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-
-    fn output_destroyed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        output: wl_output::WlOutput,
-    ) {
-        self.covered.retain(|c| c.output != output);
-    }
-}
-
-impl CompositorHandler for Screen {
-    fn scale_factor_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
-    ) {
-    }
-
-    fn transform_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: wl_output::Transform,
-    ) {
-    }
-
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-
-    fn surface_enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-
-    fn surface_leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
-    ) {
-    }
-}
-
-impl ShmHandler for Screen {
-    fn shm_state(&mut self) -> &mut Shm {
-        &mut self.shm
-    }
-}
-
-impl ProvidesRegistryState for Screen {
-    fn registry(&mut self) -> &mut RegistryState {
-        &mut self.registry
-    }
-    registry_handlers![OutputState, SeatState];
-}
-
-delegate_compositor!(Screen);
-delegate_output!(Screen);
-delegate_session_lock!(Screen);
-delegate_shm!(Screen);
-delegate_registry!(Screen);
