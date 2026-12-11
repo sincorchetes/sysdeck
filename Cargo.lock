@@ -4236,6 +4236,7 @@ dependencies = [
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-core",
+ "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
  "wayland-protocols",
@@ -4276,6 +4277,7 @@ name = "sysdeck-canvas"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "sysdeck-look",
 ]
 
 [[package]]
@@ -4508,6 +4510,7 @@ dependencies = [
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-core",
+ "sysdeck-look",
  "sysdeck-pam",
  "sysdeck-testutil",
 ]
@@ -4538,6 +4541,14 @@ dependencies = [
  "systemd-journal-sdk-log-writer",
  "systemd-journal-sdk-registry",
  "tokio",
+]
+
+[[package]]
+name = "sysdeck-look"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "toml",
 ]
 
 [[package]]
@@ -4590,11 +4601,9 @@ name = "sysdeck-notifyd"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
- "ratatui",
  "smithay-client-toolkit",
  "sysdeck-canvas",
- "sysdeck-core",
- "sysdeck-panel",
+ "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -4659,6 +4668,7 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
 ]

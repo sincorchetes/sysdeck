@@ -8,6 +8,11 @@ use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Weigh
 
 pub use cosmic_text::Color;
 
+/// A color of the profile, opaque.
+pub fn color(sysdeck_look::Rgb(red, green, blue): sysdeck_look::Rgb) -> Color {
+    Color::rgb(red, green, blue)
+}
+
 /// The pixels of a surface, `width` to a row.
 pub struct Canvas<'a> {
     pixels: &'a mut [u8],

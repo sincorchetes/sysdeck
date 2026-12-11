@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::calloop::{EventLoop, Interest, Mode, PostAction};
+use smithay::reexports::calloop::{EventLoop, Interest, LoopHandle, Mode, PostAction};
 use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
+use sysdeck_look::Watch;
 
 use crate::logind;
 use crate::screen::Screen;
@@ -42,6 +43,27 @@ fn after(
         })?;
     }
     Ok(())
+}
+
+/// Redraws when the user chooses other colors.
+fn follow_colors(events: &LoopHandle<'static, App>) {
+    let watch = match Watch::of_user() {
+        Ok(watch) => watch,
+        Err(error) => {
+            return eprintln!("sysdeck-wm: the colors will not follow a change: {error}");
+        }
+    };
+    let source = Generic::new(watch, Interest::READ, Mode::Level);
+    let inserted = events.insert_source(source, |_, watch, app| {
+        if let Some(colors) = watch.changed() {
+            app.state.colors = colors;
+            app.state.needs_redraw = true;
+        }
+        Ok(PostAction::Continue)
+    });
+    if let Err(error) = inserted {
+        eprintln!("sysdeck-wm: the colors will not follow a change: {error}");
+    }
 }
 
 pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
@@ -85,6 +107,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         "sysdeck-wm: listening on WAYLAND_DISPLAY={}",
         name.to_string_lossy()
     );
+    follow_colors(&event_loop.handle());
     state.start_bar();
     state.start_notifier();
     if let Some((first, arguments)) = program.split_first() {

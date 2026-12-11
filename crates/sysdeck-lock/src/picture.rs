@@ -1,12 +1,9 @@
 //! The picture of the lock screen: who is locked out, a mark for each character typed and one
 //! line of text.
 
-use sysdeck_canvas::{Canvas, Color, Writer};
+use sysdeck_canvas::{Canvas, Color, Writer, color};
+use sysdeck_look::Colors;
 
-const BACKGROUND: Color = Color::rgb(0x1e, 0x1e, 0x2e);
-const TEXT: Color = Color::rgb(0xcd, 0xd6, 0xf4);
-const DIM: Color = Color::rgb(0x93, 0x99, 0xb2);
-const WRONG: Color = Color::rgb(0xf3, 0x8b, 0xa8);
 /// The most marks drawn: how long a long password is stays untold.
 const MARKS: usize = 32;
 
@@ -17,23 +14,36 @@ pub struct Words<'a> {
     pub wrong: bool,
 }
 
-#[derive(Default)]
 pub struct Painter {
     writer: Writer,
+    /// Those of the profile of the user.
+    colors: Colors,
 }
 
 impl Painter {
+    pub fn new(colors: Colors) -> Self {
+        Self {
+            writer: Writer::new(),
+            colors,
+        }
+    }
+
     /// Fills `pixels`, of `width` by `height`.
     pub fn paint(&mut self, pixels: &mut [u8], width: u32, height: u32, words: &Words<'_>) {
         let mut canvas = Canvas::new(pixels, width);
-        canvas.fill(BACKGROUND);
+        canvas.fill(color(self.colors.base));
         let marks = "•".repeat(words.typed.min(MARKS));
-        let color = if words.wrong { WRONG } else { DIM };
+        let text = color(self.colors.text);
+        let said = color(if words.wrong {
+            self.colors.bad
+        } else {
+            self.colors.muted
+        });
         let middle = i32::try_from(height / 2).unwrap_or(0);
         let lines = [
-            (words.user, 32.0, middle.saturating_sub(80), TEXT),
-            (marks.as_str(), 32.0, middle.saturating_sub(20), TEXT),
-            (words.line, 18.0, middle.saturating_add(50), color),
+            (words.user, 32.0, middle.saturating_sub(80), text),
+            (marks.as_str(), 32.0, middle.saturating_sub(20), text),
+            (words.line, 18.0, middle.saturating_add(50), said),
         ];
         for (text, size, top, color) in lines {
             self.centred(&mut canvas, text, size, top, color);
@@ -49,6 +59,8 @@ impl Painter {
 
 #[cfg(test)]
 mod tests {
+    use sysdeck_look::{MOCHA, Rgb};
+
     use super::*;
 
     const WIDTH: u32 = 400;
@@ -62,7 +74,8 @@ mod tests {
 
     /// The left, right, top and bottom of what is not background.
     fn drawn(canvas: &[u8]) -> (u32, u32, u32, u32) {
-        let background = [0x2e, 0x1e, 0x1e, 0xff];
+        let Rgb(red, green, blue) = MOCHA.base;
+        let background = [blue, green, red, 0xff];
         let places = canvas.as_chunks::<4>().0.iter().zip(0..);
         places
             .filter(|(pixel, _)| **pixel != background)
@@ -74,7 +87,7 @@ mod tests {
 
     #[test]
     fn the_words_are_in_the_middle_one_under_another() {
-        let mut painter = Painter::default();
+        let mut painter = Painter::new(MOCHA);
         let mut words = Words {
             user: "MMMM",
             typed: 0,
@@ -97,7 +110,7 @@ mod tests {
 
     #[test]
     fn a_refusal_looks_different_and_long_passwords_all_look_the_same() {
-        let mut painter = Painter::default();
+        let mut painter = Painter::new(MOCHA);
         let mut words = Words {
             user: "alice",
             typed: MARKS,

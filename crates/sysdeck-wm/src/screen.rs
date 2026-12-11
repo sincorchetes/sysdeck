@@ -9,6 +9,7 @@ use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::desktop::utils::send_frames_surface_tree;
 use smithay::output::Output;
 use smithay::reexports::calloop::LoopHandle;
+use sysdeck_look::Rgb;
 
 use crate::app::App;
 use crate::state::State;
@@ -29,7 +30,12 @@ mod timings;
 mod tty;
 
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
-const BACKGROUND: [f32; 4] = [0.12, 0.12, 0.18, 1.0];
+
+/// A color of the profile as the renderer takes it.
+fn solid(Rgb(red, green, blue): Rgb) -> [f32; 4] {
+    let part = |value: u8| f32::from(value) / 255.0;
+    [part(red), part(green), part(blue), 1.0]
+}
 
 pub enum Screen {
     Nested(Box<Nested>),
@@ -110,7 +116,7 @@ fn background(state: &State) -> [f32; 4] {
     if state.lock.is_locked() {
         BLACK
     } else {
-        BACKGROUND
+        solid(state.colors.base)
     }
 }
 

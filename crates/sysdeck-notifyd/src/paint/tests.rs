@@ -1,4 +1,4 @@
-use crate::look::{self, Look};
+use sysdeck_look::{Colors as Look, MOCHA, Rgb};
 
 use super::*;
 
@@ -18,7 +18,7 @@ fn notice(app: &str, summary: &str, body: &str, level: Option<u8>) -> Notice {
 fn painted(sheets: &mut [Sheet]) -> (Vec<u8>, Vec<(u32, u32)>) {
     let mut writer = Writer::new();
     let mut pixels = vec![0u8; (WIDTH * height(sheets) * 4) as usize];
-    let spans = draw(&mut writer, &mut pixels, look::of(None), sheets);
+    let spans = draw(&mut writer, &mut pixels, MOCHA, sheets);
     (pixels, spans)
 }
 
@@ -28,14 +28,14 @@ fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
 }
 
 /// As the shared memory has it: blue first.
-fn bytes(color: Color) -> [u8; 4] {
-    [color.b(), color.g(), color.r(), 0xff]
+fn bytes(Rgb(red, green, blue): Rgb) -> [u8; 4] {
+    [blue, green, red, 0xff]
 }
 
 #[test]
 fn a_box_grows_with_what_it_says() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut tall = |n: Notice| Sheet::new(&mut writer, look, &n).height();
     let summary = tall(notice("", "Hello", "", None));
     // One line of 14 points and the border and padding around it.
@@ -50,7 +50,7 @@ fn a_box_grows_with_what_it_says() {
 #[test]
 fn boxes_go_one_under_another_with_clear_space_between() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut sheets = [
         Sheet::new(&mut writer, look, &notice("", "one", "", None)),
         Sheet::new(&mut writer, look, &notice("", "two", "", None)),
@@ -71,7 +71,7 @@ fn boxes_go_one_under_another_with_clear_space_between() {
 #[test]
 fn an_urgent_one_has_the_edge_of_trouble() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut urgent = notice("", "battery", "", None);
     urgent.urgency = Urgency::Critical;
     let mut sheets = [Sheet::new(&mut writer, look, &urgent)];
@@ -82,7 +82,7 @@ fn an_urgent_one_has_the_edge_of_trouble() {
 #[test]
 fn the_border_is_two_wide_all_round() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut sheets = [Sheet::new(&mut writer, look, &notice("", "x", "", None))];
     let (pixels, _) = painted(&mut sheets);
     let (edge, inside) = (bytes(look.accent), bytes(look.surface));
@@ -115,7 +115,7 @@ fn ink(pixels: &[u8], rows: u32, look: Look) -> (u32, u32, u32, u32) {
 #[test]
 fn the_words_start_inside_the_padding_one_under_another() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut one = [Sheet::new(&mut writer, look, &notice("", "HHH", "", None))];
     let (pixels, spans) = painted(&mut one);
     let (left, _, top, bottom) = ink(&pixels, spans[0].1, look);
@@ -135,7 +135,7 @@ fn the_words_start_inside_the_padding_one_under_another() {
 #[test]
 fn the_bar_goes_from_one_padding_to_the_other() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut sheets = [Sheet::new(&mut writer, look, &notice("", "", "", Some(50)))];
     let (pixels, _) = painted(&mut sheets);
     // 14 of border and padding, 8 of gap and half of the bar.
@@ -156,7 +156,7 @@ fn the_bar_goes_from_one_padding_to_the_other() {
 #[test]
 fn there_is_a_gap_between_each_two_boxes() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut make = || Sheet::new(&mut writer, look, &notice("", "x", "", None));
     let three = [make(), make(), make()];
     assert_eq!(height(&three), 3 * 48 + 2 * 8);
@@ -167,7 +167,7 @@ fn there_is_a_gap_between_each_two_boxes() {
 #[test]
 fn the_bar_is_filled_as_far_as_the_level() {
     let mut writer = Writer::new();
-    let look = look::of(None);
+    let look = MOCHA;
     let mut sheets = [Sheet::new(&mut writer, look, &notice("", "", "", Some(50)))];
     let (pixels, spans) = painted(&mut sheets);
     // The middle row of the bar, 8 under the padding.

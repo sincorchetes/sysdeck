@@ -11,6 +11,7 @@ rustPlatform.buildRustPackage {
       # The tree of windows takes its version and license from the workspace.
       ../Cargo.toml
       ../crates/sysdeck-wm-tree
+      ../crates/sysdeck-look
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
     ];
   };
