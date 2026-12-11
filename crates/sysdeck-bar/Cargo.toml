@@ -1,0 +1,25 @@
+[package]
+name = "sysdeck-bar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The bar of sysdeck-wm: workspaces, clock and battery"
+
+[dependencies]
+# The client side of `layer-shell`: MIT, already in the build through winit.
+smithay-client-toolkit = "0.19.2"
+# The client side of `ext-workspace`: MIT.
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+# Local time: Unlicense or MIT, already in the build.
+jiff = "1.1.0"
+# Waits for UPower on the thread of the battery: MIT or Apache-2.0.
+futures-lite = "2.6"
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-canvas.workspace = true
+sysdeck-core.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

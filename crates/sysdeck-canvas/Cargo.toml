@@ -1,0 +1,10 @@
+[package]
+name = "sysdeck-canvas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rectangles and lines of text drawn into the pixels of a Wayland surface"
+
+[dependencies]
+# MIT or Apache-2.0, the same version sysdeck-window uses.
+cosmic-text = "0.19"

@@ -25,6 +25,7 @@ zbus = "6.5.0"
 
 sysdeck-audit = { path = "crates/sysdeck-audit" }
 sysdeck-auth = { path = "crates/sysdeck-auth" }
+sysdeck-canvas = { path = "crates/sysdeck-canvas" }
 sysdeck-authz = { path = "crates/sysdeck-authz" }
 sysdeck-core = { path = "crates/sysdeck-core" }
 sysdeck-packagekit = { path = "crates/sysdeck-packagekit" }

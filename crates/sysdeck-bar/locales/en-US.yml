@@ -1,0 +1,10 @@
+_version: 1
+bar.monday: "Mon"
+bar.tuesday: "Tue"
+bar.wednesday: "Wed"
+bar.thursday: "Thu"
+bar.friday: "Fri"
+bar.saturday: "Sat"
+bar.sunday: "Sun"
+bar.battery: "Battery %{percent}%"
+bar.charging: "Charging %{percent}%"

@@ -1,6 +1,7 @@
 //! What is under a point of the screen, in the order it is drawn: menus, floating windows,
 //! tiled windows and their titles.
 
+use smithay::desktop::utils::under_from_surface_tree;
 use smithay::desktop::{Window, WindowSurfaceType};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
@@ -25,6 +26,7 @@ impl State {
             return self.lock_hit();
         }
         self.menu_hit(at)
+            .or_else(|| self.bar_hit(at))
             .or_else(|| self.floating_hit(at))
             .or_else(|| self.tiled_hit(at))
             .unwrap_or_default()
@@ -50,6 +52,20 @@ impl State {
                 on_title: false,
             })
         })
+    }
+
+    /// The bar takes the pointer but never the keyboard: it is no window.
+    fn bar_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+        self.bar_surfaces()
+            .into_iter()
+            .find_map(|(surface, origin)| {
+                let (under, place) =
+                    under_from_surface_tree(&surface, at, origin, WindowSurfaceType::ALL)?;
+                Some(Hit {
+                    surface: Some((under, place.to_f64())),
+                    ..Hit::default()
+                })
+            })
     }
 
     fn floating_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {

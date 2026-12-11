@@ -15,7 +15,8 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     virtualisation.memorySize = 2048;
-    virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+    # A mouse that says how far it moves, to click on the bar.
+    virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci -device virtio-mouse-pci" ];
   };
 
   testScript = ''
@@ -43,6 +44,22 @@ pkgs.testers.runNixOSTest {
         machine.succeed(user + "is-active graphical-session.target")
     finally:
         print(machine.execute("journalctl -t sysdeck-wm --no-pager | tail -n 40")[1])
+
+    # The bar: on another workspace, a click on the first button comes back to the terminal.
+    machine.succeed("pgrep -u alice -f bin/sysdeck-bar")
+    machine.send_key("meta_l-2")
+    machine.sleep(2)
+    machine.screenshot("second")
+    machine.send_monitor_command("mouse_move -3000 -3000")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_move 8 8")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_button 1")
+    machine.send_monitor_command("mouse_button 0")
+    machine.sleep(2)
+    machine.screenshot("first")
+    machine.send_chars("touch /tmp/back-by-the-bar\n")
+    machine.wait_for_file("/tmp/back-by-the-bar", timeout=20)
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

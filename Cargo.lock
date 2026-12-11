@@ -1204,6 +1204,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
 
 [[package]]
+name = "futures-lite"
+version = "2.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28aadd44bf60a243dd4f49b467a5ff30fee9e4dbaed326795d433ffa8a561730"
+dependencies = [
+ "fastrand",
+ "futures-core",
+ "futures-io",
+ "parking",
+ "pin-project-lite",
+]
+
+[[package]]
 name = "futures-macro"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2700,6 +2713,12 @@ checksum = "6e6eb142958d64335fb0e345c5b9ead2ecd6fc438c307e9d7d3c4fd428dbaf12"
 dependencies = [
  "libm",
 ]
+
+[[package]]
+name = "parking"
+version = "2.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
 
 [[package]]
 name = "parking_lot"
@@ -4206,6 +4225,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-bar"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "jiff",
+ "rust-i18n",
+ "smithay-client-toolkit",
+ "sys-locale",
+ "sysdeck-canvas",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "wayland-protocols",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-bluetooth"
 version = "0.1.0"
 dependencies = [
@@ -4232,6 +4268,13 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-canvas"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
 ]
 
 [[package]]
@@ -4457,12 +4500,12 @@ dependencies = [
 name = "sysdeck-lock"
 version = "0.1.0"
 dependencies = [
- "cosmic-text",
  "nix 0.31.4",
  "rust-i18n",
  "rustix 1.1.6",
  "smithay-client-toolkit",
  "sys-locale",
+ "sysdeck-canvas",
  "sysdeck-core",
  "sysdeck-pam",
  "sysdeck-testutil",
