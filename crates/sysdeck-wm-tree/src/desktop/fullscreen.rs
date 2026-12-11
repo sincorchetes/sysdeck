@@ -2,7 +2,7 @@
 //! have one. It fills the screen while it has the focus, with the floating windows still over
 //! it (its dialogs); with the focus on another tiled window the tree is seen again.
 
-use super::Desktop;
+use super::{Desktop, OutputId};
 use crate::{Placement, Rect, Scene, WindowId};
 
 impl Desktop {
@@ -39,11 +39,21 @@ impl Desktop {
         self.shown()?.filling()
     }
 
-    /// What is seen of the workspace shown when a window fills the whole `screen`: it, and the
+    /// The window that fills this screen now.
+    pub fn fullscreen_on(&self, output: OutputId) -> Option<WindowId> {
+        self.workspace_on(output)?.filling()
+    }
+
+    /// What is seen when a window fills the whole `screen` with the keyboard: it, and the
     /// floating windows over it. `None` when none does.
     pub fn place_fullscreen(&self, screen: Rect, bar: u32) -> Option<Scene> {
-        let window = self.fullscreen()?;
-        let mut scene = self.place(screen, bar);
+        self.place_fullscreen_on(self.focused_output(), screen, bar)
+    }
+
+    /// The same for any screen.
+    pub fn place_fullscreen_on(&self, output: OutputId, screen: Rect, bar: u32) -> Option<Scene> {
+        let window = self.fullscreen_on(output)?;
+        let mut scene = self.place_on(output, screen, bar);
         scene.titles.retain(|t| t.floating && t.window != window);
         let focused = self.focused() == Some(window);
         scene.windows.retain(|p| p.floating && p.window != window);

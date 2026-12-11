@@ -1,4 +1,4 @@
-//! The workspaces, one of them shown: what a compositor talks to.
+//! The workspaces, one of them shown on each screen: what a compositor talks to.
 
 use std::iter;
 
@@ -26,7 +26,10 @@ impl WorkspaceNumber {
 #[derive(Debug)]
 pub struct Desktop {
     workspaces: Vec<Workspace>,
-    current: WorkspaceNumber,
+    /// The screens, in the order they came; there is always one.
+    views: Vec<View>,
+    /// The screen the keyboard is on.
+    focused: usize,
 }
 
 impl Default for Desktop {
@@ -35,14 +38,21 @@ impl Default for Desktop {
             workspaces: iter::repeat_with(Workspace::default)
                 .take(usize::from(WORKSPACES))
                 .collect(),
-            current: WorkspaceNumber(1),
+            views: vec![View {
+                id: OutputId(0),
+                shown: WorkspaceNumber(1),
+            }],
+            focused: 0,
         }
     }
 }
 
 impl Desktop {
+    /// The workspace shown on the screen with the keyboard.
     pub fn current(&self) -> WorkspaceNumber {
-        self.current
+        self.views
+            .get(self.focused)
+            .map_or(WorkspaceNumber(1), |view| view.shown)
     }
 
     /// Whether there is any window in a workspace.
@@ -85,7 +95,7 @@ impl Desktop {
             .zip(&mut self.workspaces)
             .find_map(|(number, workspace)| workspace.focus_window(window).then_some(number));
         if let Some(number) = found {
-            self.current = number;
+            self.show(number);
         }
         found.is_some()
     }
@@ -118,8 +128,17 @@ impl Desktop {
         }
     }
 
+    /// Shows a workspace: on the screen that has it already, which gets the keyboard, or on
+    /// the one that has the keyboard.
     pub fn show(&mut self, number: WorkspaceNumber) {
-        self.current = number;
+        match self.views.iter().position(|view| view.shown == number) {
+            Some(at) => self.focused = at,
+            None => {
+                if let Some(view) = self.views.get_mut(self.focused) {
+                    view.shown = number;
+                }
+            }
+        }
     }
 
     /// Sends the focused window to another workspace. The one shown does not change.
@@ -127,7 +146,7 @@ impl Desktop {
         let Some(window) = self.focused() else {
             return;
         };
-        if number == self.current {
+        if number == self.current() {
             return;
         }
         let floated = self
@@ -141,18 +160,14 @@ impl Desktop {
         }
     }
 
-    /// Where the windows and titles seen in the workspace shown go, on a screen of this area,
-    /// with title bars `bar` high.
+    /// Where the windows and titles seen on the screen with the keyboard go, on an area of
+    /// this size, with title bars `bar` high.
     pub fn place(&self, area: Rect, bar: u32) -> Scene {
-        let mut scene = Scene::default();
-        if let Some(workspace) = self.shown() {
-            workspace.place(area, bar, &mut scene);
-        }
-        scene
+        self.place_on(self.focused_output(), area, bar)
     }
 
     fn shown(&self) -> Option<&Workspace> {
-        self.workspaces.get(self.current.index())
+        self.workspaces.get(self.current().index())
     }
 
     /// The workspace shown, when its focus is in the tree.
@@ -162,12 +177,16 @@ impl Desktop {
     }
 
     fn shown_mut(&mut self) -> Option<&mut Workspace> {
-        self.workspaces.get_mut(self.current.index())
+        let at = self.current().index();
+        self.workspaces.get_mut(at)
     }
 }
 
 mod floating;
 mod fullscreen;
+mod outputs;
+use outputs::View;
+pub use outputs::{MAX_OUTPUTS, OutputId};
 
 #[cfg(test)]
 mod tests;

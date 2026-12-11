@@ -15,7 +15,7 @@ mod motion;
 mod node;
 mod workspace;
 
-pub use desktop::{Desktop, WorkspaceNumber};
+pub use desktop::{Desktop, MAX_OUTPUTS, OutputId, WorkspaceNumber};
 pub use geometry::{Placement, Rect, Scene, Title};
 pub use model::{Axis, Direction, Layout, Refused, WindowId};
 

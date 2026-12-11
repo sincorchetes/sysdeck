@@ -5,6 +5,7 @@ mod arrange;
 mod floating;
 mod fullscreen;
 mod moving;
+mod outputs;
 mod placing;
 
 use super::*;
