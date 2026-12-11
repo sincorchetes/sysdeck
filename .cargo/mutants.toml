@@ -15,6 +15,10 @@ exclude_globs = [
     # The Wayland side of the lock screen: `nix/tests/lock.nix` runs it in a virtual machine.
     "crates/sysdeck-lock/src/main.rs",
     "crates/sysdeck-lock/src/screen.rs",
+    # The Wayland side of the bar: `nix/tests/wm-session.nix` runs it in a virtual machine.
+    "crates/sysdeck-bar/src/main.rs",
+    "crates/sysdeck-bar/src/screen.rs",
+    "crates/sysdeck-bar/src/screen/events.rs",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
 ]
@@ -23,6 +27,10 @@ exclude_globs = [
 # CAP_NET_ADMIN the kernel refuses before they matter, so mutants there cannot be told apart;
 # `tests/netlink_read.rs` exercises them for real when run with the capability.
 exclude_re = [
+    # The thread of the battery asks the system bus; what it reads and when it tells are tested
+    # beside it.
+    "battery.rs:.*replace follow with",
+    "battery.rs:.* in follow$",
     # The keyboard of the lock screen, tried by `nix/tests/lock.nix`.
     "<impl (SeatHandler|KeyboardHandler) for Screen>",
     # PAM accepting a password needs a real one: `nix/tests/lock.nix` types it.

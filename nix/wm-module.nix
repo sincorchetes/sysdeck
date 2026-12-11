@@ -6,7 +6,8 @@ let
   cfg = config.programs.sysdeck.wm;
   keyboard = config.services.xserver.xkb;
 
-  # The keyboard of the configuration and our lock screen, unless the user says another.
+  # The keyboard of the configuration, our lock screen and our bar, unless the user says
+  # another.
   wrapped = pkgs.symlinkJoin {
     name = "sysdeck-wm-wrapped";
     paths = [ cfg.package ];
@@ -14,6 +15,7 @@ let
     postBuild = ''
       wrapProgram $out/bin/sysdeck-wm \
         --set-default SYSDECK_WM_LOCKER ${lib.getExe cfg.lockPackage} \
+        --set-default SYSDECK_WM_BAR ${lib.getExe cfg.barPackage} \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -58,6 +60,13 @@ in
       default = pkgs.callPackage ./lock-package.nix { };
       defaultText = lib.literalExpression "pkgs.callPackage ./lock-package.nix { }";
       description = "The package with `sysdeck-lock`, the lock screen.";
+    };
+
+    barPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./bar-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./bar-package.nix { }";
+      description = "The package with `sysdeck-bar`, the bar at the top of the screen.";
     };
   };
 

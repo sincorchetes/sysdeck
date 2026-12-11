@@ -63,7 +63,7 @@ impl State {
 
     /// What is seen now, on the screen there is.
     pub fn scene(&self) -> Scene {
-        self.screen_area()
+        self.work_area()
             .map(|area| self.desktop.place(area, TITLE))
             .unwrap_or_default()
     }
@@ -81,8 +81,8 @@ impl State {
     /// after any change of the tree or of the screen.
     pub fn arrange(&mut self) {
         self.close_menu();
-        if let Some(screen) = self.screen_area() {
-            self.desktop.keep_within(screen, TITLE);
+        if let Some(area) = self.work_area() {
+            self.desktop.keep_within(area, TITLE);
         }
         let placed = self.scene().windows;
         for (id, window) in &self.windows {
