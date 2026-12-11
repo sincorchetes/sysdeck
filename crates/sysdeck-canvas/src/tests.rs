@@ -93,29 +93,88 @@ fn the_corners_are_alike_and_never_bigger_than_half() {
 }
 
 #[test]
-fn a_framed_box_has_its_border_all_round() {
-    let (edge, fill) = (Color::rgb(1, 1, 1), Color::rgb(2, 2, 2));
-    let mut pixels = vec![0u8; 40 * 40 * 4];
-    Canvas::new(&mut pixels, 40).framed(4, 40, 30, edge, fill);
+fn a_panel_is_a_square_with_a_thin_line_round_it() {
+    let (line, fill) = (Color::rgb(1, 1, 1), Color::rgb(2, 2, 2));
+    let mut pixels = vec![0u8; 40 * 50 * 4];
+    Canvas::new(&mut pixels, 40).panel(4, 40, 40, line, fill);
     let at = |x: usize, y: usize| pixels[(y * 40 + x) * 4];
+    // Lines at 6 from the sides and the bottom, 9 from the top, two thick.
     for (x, y) in [
-        (20, 4),
-        (20, 5),
-        (20, 32),
-        (20, 33),
-        (0, 19),
-        (1, 19),
-        (38, 19),
-        (39, 19),
+        (20, 13),
+        (20, 14),
+        (20, 36),
+        (20, 37),
+        (6, 24),
+        (7, 24),
+        (32, 24),
+        (33, 24),
     ] {
         assert_eq!(at(x, y), 1, "{x} {y}");
     }
-    for (x, y) in [(20, 6), (20, 31), (2, 19), (37, 19)] {
+    for (x, y) in [
+        (0, 4),
+        (39, 43),
+        (20, 12),
+        (20, 15),
+        (5, 24),
+        (8, 24),
+        (34, 24),
+        (20, 38),
+    ] {
         assert_eq!(at(x, y), 2, "{x} {y}");
     }
-    // The inner corner follows the outer one.
-    assert_eq!((at(3, 8), at(4, 8)), (1, 2));
-    assert_eq!((at(0, 4), at(20, 3), at(20, 34)), (0, 0, 0));
+    assert_eq!((at(20, 3), at(20, 44)), (0, 0));
+    assert_eq!((at(8, 15), at(9, 15)), (1, 2), "the inner corner");
+    assert_eq!((SIDE, TOP), (8, 11));
+}
+
+#[test]
+fn in_monospace_every_letter_is_as_wide() {
+    let mut writer = Writer::monospace();
+    let narrow = writer.line("iiii", 20.0).width();
+    assert_eq!(narrow, writer.line("MMMM", 20.0).width());
+    let mut proportional = Writer::new();
+    assert!(proportional.line("iiii", 20.0).width() < proportional.line("MMMM", 20.0).width());
+}
+
+#[test]
+fn a_long_title_is_cut_before_the_far_corner() {
+    let (line, fill) = (Color::rgb(1, 1, 1), Color::rgb(2, 2, 2));
+    let mut pixels = vec![0u8; 200 * 60 * 4];
+    let mut canvas = Canvas::new(&mut pixels, 200);
+    canvas.panel(0, 200, 60, line, fill);
+    Writer::monospace().title(&mut canvas, 0, &"M".repeat(80), Color::rgb(9, 9, 9), fill);
+    let ink = |x: usize| (1..19).any(|y| ![0, 1, 2].contains(&pixels[(y * 200 + x) * 4]));
+    assert!((100..150).any(ink));
+    assert!(!(176..200).any(ink));
+}
+
+#[test]
+fn emoji_are_cut_apart_to_be_drawn_in_color() {
+    assert_eq!(
+        runs("ab 🎉🍕 ñ"),
+        [("ab ", false), ("🎉🍕", true), (" ñ", false)]
+    );
+    assert_eq!(runs("👩\u{200d}💻"), [("👩\u{200d}💻", true)]);
+    assert_eq!(runs("♪ song"), [("♪ song", false)]);
+    assert!(runs("").is_empty());
+}
+
+#[test]
+fn the_title_opens_the_line_it_sits_on() {
+    let (line, fill) = (Color::rgb(1, 1, 1), Color::rgb(2, 2, 2));
+    let mut writer = Writer::monospace();
+    let mut pixels = vec![0u8; 200 * 60 * 4];
+    let mut canvas = Canvas::new(&mut pixels, 200);
+    canvas.panel(0, 200, 60, line, fill);
+    writer.title(&mut canvas, 0, "name", Color::rgb(9, 9, 9), fill);
+    let at = |x: usize, y: usize| pixels[(y * 200 + x) * 4];
+    // Open from 4 before the name; closed before that and after it.
+    assert_eq!((at(13, 9), at(15, 9), at(180, 9)), (1, 2, 1));
+    // Four letters of 13 points are about 31 wide: open to 4 past them.
+    assert_eq!((at(51, 9), at(60, 9)), (2, 1));
+    let inked = (1..19).any(|y| (18..50).any(|x| at(x, y) != 1 && at(x, y) != 2));
+    assert!(inked);
 }
 
 #[test]

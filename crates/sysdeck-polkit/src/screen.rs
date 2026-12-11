@@ -63,7 +63,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         layer_shell: LayerShell::bind(&globals, &handle)?,
         pool: SlotPool::new(4096, &shm)?,
         shm,
-        writer: Writer::new(),
+        writer: Writer::monospace(),
         prompt: Prompt::default(),
         window: None,
         configured: false,
