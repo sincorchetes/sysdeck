@@ -4417,6 +4417,7 @@ dependencies = [
  "rust-i18n",
  "serde_json",
  "sysdeck-core",
+ "sysdeck-monitors",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
@@ -4645,6 +4646,13 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-monitors"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
 ]
 
 [[package]]

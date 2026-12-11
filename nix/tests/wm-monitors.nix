@@ -156,6 +156,46 @@ pkgs.testers.runNixOSTest {
         machine.sleep(5)
         assert machine.succeed(outputs).count("interface: 'wl_output'") == 1
         look("back")
+
+        # sysdeck lists both in its Display panel, and puts the second one on the left.
+        plug("on")
+        machine.send_chars("sysdeck\n")
+        machine.sleep(4)
+        for _ in range(12):
+            machine.send_key("down")
+        machine.send_key("ret")
+        machine.sleep(2)
+        look("panel")
+        for key in ["down", "ret", "down", "down", "right", "ret", "y"]:
+            machine.send_key(key)
+            machine.sleep(1)
+        machine.sleep(3)
+        look("trial")
+        machine.send_key("y")
+        saved = "/home/alice/.config/sysdeck/monitors"
+        machine.wait_until_succeeds(f"grep -q 'Virtual-2 on .*side=left' {saved}", timeout=20)
+        machine.wait_until_succeeds(outputs + " | grep -q 'x: -1024'", timeout=20)
+        machine.sleep(3)
+        look("left")
+        machine.send_key("q")
+        machine.sleep(2)
+
+        # A change on trial that nobody keeps is forgotten by the compositor itself.
+        count = outputs + " | grep -c \"interface: 'wl_output'\""
+        session = "/run/user/$(id -u alice)/sysdeck-wm/wayland-1"
+        machine.succeed(f"su alice -c 'echo monitor Virtual-2 off > /tmp/t' && cp /tmp/t {session}/trial")
+        machine.wait_until_succeeds(f"test $({count}) -eq 1", timeout=15)
+        machine.wait_until_succeeds(f"test $({count}) -eq 2", timeout=40)
+
+        # The first screen can be turned off while there is another, and comes back without it.
+        machine.succeed(f"su alice -c 'echo monitor Virtual-1 off > {saved}'")
+        machine.wait_until_succeeds(f"test $({count}) -eq 1", timeout=20)
+        machine.succeed("grep -qx disabled /sys/class/drm/card0-Virtual-1/enabled")
+        look("only-second")
+        cable("off")
+        machine.wait_until_succeeds("grep -qx enabled /sys/class/drm/card0-Virtual-1/enabled", timeout=20)
+        machine.sleep(3)
+        look("first-again")
         machine.succeed(wm)
     finally:
         print(machine.execute("journalctl -t sysdeck-wm --no-pager | tail -n 40")[1])

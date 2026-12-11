@@ -12,6 +12,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml
       ../crates/sysdeck-wm-tree
       ../crates/sysdeck-look
+      ../crates/sysdeck-monitors
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
     ];
   };

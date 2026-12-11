@@ -2,16 +2,12 @@
 //! kept in time, and the clock is here, so it runs whatever happens to the screen. If sysdeck
 //! is closed first, the change lasts until the session ends: it was never saved.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use sysdeck_panel::{Job, Outbox};
 use tokio::{sync::mpsc, task, time};
 
-use super::{
-    file,
-    model::{Screen, Settings, is_the_last_one_on},
-    niri::{Compositor, Niri},
-};
+use super::model::{Compositor, Screen, Settings, is_the_last_one_on};
 use crate::ID;
 
 pub const TRIAL_SECONDS: u8 = 15;
@@ -45,17 +41,12 @@ struct Trial {
 
 struct Worker {
     compositor: Arc<dyn Compositor>,
-    saved_in: Option<PathBuf>,
     out: Outbox,
 }
 
-pub fn job(niri: Niri, commands: mpsc::Receiver<Command>) -> Job {
+pub fn job(compositor: Arc<dyn Compositor>, commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| {
-        let worker = Worker {
-            compositor: Arc::new(niri),
-            saved_in: file::of_user(),
-            out,
-        };
+        let worker = Worker { compositor, out };
         worker.run(commands, Duration::from_secs(1))
     })
 }
@@ -111,13 +102,11 @@ impl Worker {
         }
     }
 
-    fn keep(&self, trial: &Trial) -> Message {
-        let Some(path) = &self.saved_in else {
-            return Message::Failed("there is no home to save it in".into());
-        };
-        match file::save(path, &trial.name, &trial.after) {
+    async fn keep(&self, trial: Trial) -> Message {
+        let saved = self.call(move |c| c.keep(&trial.name, &trial.after)).await;
+        match saved {
             Ok(()) => Message::Kept,
-            Err(e) => Message::Failed(e.to_string()),
+            Err(reason) => Message::Failed(reason),
         }
     }
 
@@ -133,7 +122,10 @@ impl Worker {
                     Err(reason) => Message::Failed(reason),
                 })
             }
-            Some(Command::Keep) => trial.take().map(|t| self.keep(&t)),
+            Some(Command::Keep) => match trial.take() {
+                Some(t) => Some(self.keep(t).await),
+                None => None,
+            },
             Some(Command::Undo) => match trial.take() {
                 Some(t) => Some(self.put_back(t).await),
                 None => None,

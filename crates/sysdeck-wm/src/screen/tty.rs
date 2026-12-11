@@ -26,6 +26,7 @@ use crate::app::App;
 use crate::state::State;
 use monitor::{Monitor, Queued};
 
+mod connectors;
 mod events;
 mod hotplug;
 mod monitor;
@@ -93,6 +94,7 @@ impl Tty {
             events: events.clone(),
             active: true,
         };
+        state.follow_wishes(events);
         tty.scan(state);
         if tty.monitors.is_empty() {
             return Err("no monitor is connected".into());
@@ -101,6 +103,13 @@ impl Tty {
         // The pointer starts where it is seen.
         state.point_at_the_middle();
         Ok(tty)
+    }
+
+    /// Applies what is wanted of the monitors; on return if another console has the screen.
+    pub fn set_up_again(&mut self, state: &mut State) {
+        if self.active {
+            self.scan(state);
+        }
     }
 
     pub fn take_buffers(&mut self, state: &mut State) {

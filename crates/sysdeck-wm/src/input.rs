@@ -7,7 +7,7 @@ use smithay::backend::input::{
 };
 use smithay::input::keyboard::{FilterResult, Keycode};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
-use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 
 use crate::floating::DragKind;
 use crate::keys::{self, Action};
@@ -95,16 +95,14 @@ impl State {
 
     /// A pointer that says where it is, as the host's does: over all the screens together.
     fn motion<B: InputBackend>(&mut self, event: &B::PointerMotionAbsoluteEvent) {
-        let all = self
-            .space
-            .outputs()
-            .fold((0, 0), |(width, height), output| {
-                let size = self.space.output_geometry(output).map(|area| area.size);
-                size.map_or((width, height), |size| {
-                    (size.w.saturating_add(width), height.max(size.h))
-                })
-            });
-        let location = event.position_transformed(all.into());
+        let areas = self.space.outputs();
+        let areas = areas.filter_map(|output| self.space.output_geometry(output));
+        let Some(all) = areas.reduce(Rectangle::merge) else {
+            return;
+        };
+        // Places on screens, in logical pixels: this sum cannot overflow.
+        #[allow(clippy::arithmetic_side_effects)]
+        let location = event.position_transformed(all.size) + all.loc.to_f64();
         if let Some(location) = self.on_screens(location) {
             self.point_at(location, event.time());
         }

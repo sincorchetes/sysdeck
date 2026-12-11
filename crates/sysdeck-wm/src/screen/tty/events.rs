@@ -33,12 +33,7 @@ pub fn listen(
         if let UdevEvent::Changed { device_id } = event
             && device_id == card.dev_id()
         {
-            app.on_tty(|screen, state| {
-                // Away from the console nothing can be set up: it is looked at on return.
-                if screen.active {
-                    screen.scan(state);
-                }
-            });
+            app.on_tty(Tty::set_up_again);
         }
     })?;
 

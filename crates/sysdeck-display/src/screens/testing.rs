@@ -14,7 +14,7 @@ use std::{
 use serde_json::{Value, json};
 
 use super::{
-    model::{Mode, Screen, Settings, Transform},
+    model::{Kind, Mode, Screen, Settings, Transform},
     niri::Niri,
 };
 
@@ -50,15 +50,18 @@ impl Drop for TempDir {
 
 pub fn desk_screen() -> Screen {
     Screen {
+        kind: Kind::Niri,
         name: "DP-1".into(),
         label: "Acme Wide".into(),
         modes: vec![MODE],
+        current: Some(MODE),
         now: Settings {
             on: true,
             mode: Some(MODE),
             scale: Some(1.0),
             transform: Transform::Normal,
             position: Some((0, 0)),
+            side: None,
         },
     }
 }
@@ -115,7 +118,11 @@ impl FakeNiri {
     }
 
     pub fn client(&self) -> Niri {
-        Niri::at(self.socket.clone())
+        self.saving_in(None)
+    }
+
+    pub fn saving_in(&self, file: Option<PathBuf>) -> Niri {
+        Niri::at(self.socket.clone(), file)
     }
 
     /// The changes asked for, in order.

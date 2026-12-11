@@ -1,0 +1,89 @@
+use sysdeck_monitors::Side;
+
+use super::*;
+use crate::screens::testing::TempDir;
+
+const HD: sysdeck_monitors::Mode = sysdeck_monitors::Mode {
+    width: 1920,
+    height: 1080,
+    refresh: 60_000,
+};
+
+fn desktop(home: &TempDir) -> (SysdeckWm, Folders) {
+    let folders = Folders {
+        config: home.path().join("config"),
+        session: home.path().join("session"),
+    };
+    (SysdeckWm::at(folders.clone()), folders)
+}
+
+fn on_the_left() -> Settings {
+    Settings {
+        on: true,
+        mode: Some(mode(HD)),
+        scale: None,
+        transform: Transform::Normal,
+        position: None,
+        side: Some(Side::Left),
+    }
+}
+
+#[test]
+fn the_monitors_are_those_the_compositor_says() {
+    let home = TempDir::new();
+    let (wm, folders) = desktop(&home);
+    assert_eq!(wm.screens(), Ok(vec![]));
+    let seen = Entry {
+        name: "eDP-1".into(),
+        wish: Wish {
+            on: true,
+            mode: None,
+            side: Some(Side::Above),
+        },
+        now: Some(HD),
+        modes: vec![HD],
+    };
+    let tv = Entry::wanted("HDMI-A-1", Wish::default());
+    write(&folders.seen(), &[seen, tv]).unwrap();
+
+    let screens = wm.screens().unwrap();
+    let labels: Vec<_> = screens.iter().map(|s| s.label.clone()).collect();
+    assert_eq!(labels, [t!("built_in"), t!("external")]);
+    let first = screens.first().unwrap();
+    assert_eq!(first.kind, Kind::SysdeckWm);
+    assert_eq!(first.current, Some(mode(HD)));
+    assert_eq!(first.modes, [mode(HD)]);
+    assert_eq!((first.now.mode, first.now.side), (None, Some(Side::Above)));
+}
+
+#[test]
+fn a_change_is_on_trial_until_it_is_kept() {
+    let home = TempDir::new();
+    let (wm, folders) = desktop(&home);
+    let wanted = Entry::wanted(
+        "HDMI-A-1",
+        Wish {
+            on: true,
+            mode: Some(HD),
+            side: Some(Side::Left),
+        },
+    );
+
+    wm.apply("HDMI-A-1", &on_the_left()).unwrap();
+    assert_eq!(
+        read(&folders.trial()).unwrap(),
+        std::slice::from_ref(&wanted)
+    );
+    assert!(!folders.saved().exists());
+
+    let other = Entry::wanted("DP-1", Wish::default());
+    write(&folders.saved(), std::slice::from_ref(&other)).unwrap();
+    wm.keep("HDMI-A-1", &on_the_left()).unwrap();
+    assert_eq!(read(&folders.saved()).unwrap(), [other, wanted]);
+    assert!(!folders.trial().exists());
+    // With no trial left there is nothing to forget.
+    assert_eq!(wm.keep("HDMI-A-1", &on_the_left()), Ok(()));
+    // One that cannot be forgotten is said.
+    fs::create_dir_all(folders.trial()).unwrap();
+    assert!(wm.keep("HDMI-A-1", &on_the_left()).is_err());
+}

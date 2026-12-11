@@ -8,8 +8,7 @@ use crate::screens::testing::{FakeNiri, TempDir, desk_screen};
 fn worker(fake: &FakeNiri, folder: &TempDir) -> Worker {
     let (sender, _updates) = mpsc::channel(8);
     Worker {
-        compositor: Arc::new(fake.client()),
-        saved_in: Some(folder.path().join("outputs.kdl")),
+        compositor: Arc::new(fake.saving_in(Some(folder.path().join("outputs.kdl")))),
         out: Outbox::new(ID, sender),
     }
 }

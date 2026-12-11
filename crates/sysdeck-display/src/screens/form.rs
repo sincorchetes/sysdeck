@@ -1,15 +1,29 @@
 //! The form of one monitor.
 
 use rust_i18n::t;
+use sysdeck_monitors::Side;
 use sysdeck_panel::{OptionForm, OptionRow};
 
-use super::model::{Mode, SCALES, Screen, Settings, Transform};
+use super::model::{Kind, Mode, SCALES, Screen, Settings, Transform};
 
-const ON: usize = 0;
-const MODE: usize = 1;
-const SCALE: usize = 2;
-const ROTATION: usize = 3;
-const POSITION: usize = 4;
+#[derive(Clone, Copy, PartialEq)]
+enum Row {
+    On,
+    Mode,
+    Scale,
+    Rotation,
+    Position,
+    Side,
+}
+
+/// What each compositor lets be asked, in the order it is shown.
+fn rows(kind: Kind) -> &'static [Row] {
+    match kind {
+        Kind::Niri => &[Row::On, Row::Mode, Row::Scale, Row::Rotation, Row::Position],
+        Kind::SysdeckWm => &[Row::On, Row::Mode, Row::Side],
+    }
+}
+
 /// `-32768,-32768`
 const MAX_POSITION: usize = 13;
 /// Farther than any desk.
@@ -26,7 +40,7 @@ fn scales(screen: &Screen) -> Vec<f64> {
     scales
 }
 
-/// The first choice of mode and scale is to let niri decide.
+/// The first choice of mode, scale and side is to let the compositor decide.
 fn with_automatic<T>(items: &[T], label: impl Fn(&T) -> String) -> Vec<String> {
     let automatic = t!("automatic").into_owned();
     std::iter::once(automatic)
@@ -39,35 +53,59 @@ fn at<T: PartialEq>(items: &[T], now: Option<T>) -> usize {
         .map_or(0, |at| at + 1)
 }
 
-pub fn open(screen: &Screen) -> OptionForm {
+pub fn side_label(side: &Side) -> String {
+    match side {
+        Side::Left => t!("side_left"),
+        Side::Right => t!("side_right"),
+        Side::Above => t!("side_above"),
+        Side::Below => t!("side_below"),
+    }
+    .into_owned()
+}
+
+fn field(row: Row, screen: &Screen) -> OptionRow {
     let now = screen.now;
-    let scales = scales(screen);
-    let rotations = Transform::ALL.map(|r| r.config().to_owned()).to_vec();
-    let position = now
-        .position
-        .map_or(String::new(), |(x, y)| format!("{x},{y}"));
-    let rows = vec![
-        OptionRow::toggle(t!("row_on"), now.on),
-        OptionRow::choice(
+    match row {
+        Row::On => OptionRow::toggle(t!("row_on"), now.on),
+        Row::Mode => OptionRow::choice(
             t!("row_mode"),
             with_automatic(&screen.modes, |m: &Mode| m.label()),
             at(&screen.modes, now.mode),
         ),
-        OptionRow::choice(
-            t!("row_scale"),
-            with_automatic(&scales, |s| format!("{s}")),
-            at(&scales, now.scale),
-        ),
-        OptionRow::choice(t!("row_rotation"), rotations, now.transform as usize),
-        OptionRow::text(
+        Row::Scale => {
+            let scales = scales(screen);
+            OptionRow::choice(
+                t!("row_scale"),
+                with_automatic(&scales, |s| format!("{s}")),
+                at(&scales, now.scale),
+            )
+        }
+        Row::Rotation => {
+            let rotations = Transform::ALL.map(|r| r.config().to_owned()).to_vec();
+            OptionRow::choice(t!("row_rotation"), rotations, now.transform as usize)
+        }
+        Row::Position => OptionRow::text(
             t!("row_position"),
-            position,
+            now.position
+                .map_or(String::new(), |(x, y)| format!("{x},{y}")),
             |c| c.is_ascii_digit() || "-, ".contains(c),
             MAX_POSITION,
             t!("automatic"),
         ),
-    ];
-    OptionForm::new(t!("monitor_title", name = screen.name), rows)
+        Row::Side => OptionRow::choice(
+            t!("row_side"),
+            with_automatic(&Side::ALL, side_label),
+            at(&Side::ALL, now.side),
+        ),
+    }
+}
+
+pub fn open(screen: &Screen) -> OptionForm {
+    let fields = rows(screen.kind)
+        .iter()
+        .map(|row| field(*row, screen))
+        .collect();
+    OptionForm::new(t!("monitor_title", name = screen.name), fields)
 }
 
 /// `x,y`, or nothing to let niri place it.
@@ -88,15 +126,22 @@ fn position(typed: &str) -> Result<Option<(i32, i32)>, ()> {
 
 /// What the form asks for. `Err` has the row to blame and why.
 pub fn read(form: &OptionForm, screen: &Screen) -> Result<Settings, (usize, String)> {
-    let chosen = |row: usize| form.chosen(row).checked_sub(1);
+    let place = |row: Row| rows(screen.kind).iter().position(|r| *r == row);
+    // The choice after "automatic", of a row this compositor has.
+    let chosen = |row: Row| place(row).and_then(|at| form.chosen(at).checked_sub(1));
     let scales = scales(screen);
+    let rotation = place(Row::Rotation).map_or(0, |at| form.chosen(at));
+    let typed = match place(Row::Position) {
+        Some(at) => position(form.typed(at)).map_err(|()| (at, t!("bad_position").into_owned()))?,
+        None => None,
+    };
     Ok(Settings {
-        on: form.toggled(ON),
-        mode: chosen(MODE).and_then(|at| screen.modes.get(at).copied()),
-        scale: chosen(SCALE).and_then(|at| scales.get(at).copied()),
-        transform: Transform::ALL[form.chosen(ROTATION).min(Transform::ALL.len() - 1)],
-        position: position(form.typed(POSITION))
-            .map_err(|()| (POSITION, t!("bad_position").into_owned()))?,
+        on: place(Row::On).is_some_and(|at| form.toggled(at)),
+        mode: chosen(Row::Mode).and_then(|at| screen.modes.get(at).copied()),
+        scale: chosen(Row::Scale).and_then(|at| scales.get(at).copied()),
+        transform: Transform::ALL[rotation.min(Transform::ALL.len() - 1)],
+        position: typed,
+        side: chosen(Row::Side).and_then(|at| Side::ALL.get(at).copied()),
     })
 }
 
@@ -116,6 +161,36 @@ mod tests {
         let mut screen = desk_screen();
         screen.now.scale = Some(1.1);
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
+    }
+
+    #[test]
+    fn sysdeck_wm_is_asked_for_a_side_and_not_for_what_it_cannot_do() {
+        let mut screen = desk_screen();
+        screen.kind = Kind::SysdeckWm;
+        screen.now = Settings {
+            scale: None,
+            position: None,
+            side: Some(Side::Above),
+            ..screen.now
+        };
+        assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
+        assert_eq!(rows(screen.kind).len(), 3);
+        screen.now.side = None;
+        assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
+    }
+
+    #[test]
+    fn each_side_has_its_own_words_after_automatic() {
+        let words = with_automatic(&Side::ALL, side_label);
+        let keys = [
+            "automatic",
+            "side_left",
+            "side_right",
+            "side_above",
+            "side_below",
+        ];
+        assert_eq!(words, keys.map(|key| t!(key).into_owned()));
+        assert!(words.iter().all(|word| !word.is_empty()));
     }
 
     #[test]

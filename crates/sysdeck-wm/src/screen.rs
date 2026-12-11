@@ -76,6 +76,13 @@ impl Screen {
         }
     }
 
+    /// What is wanted of the monitors changed. While nested they are the host's.
+    pub fn set_up_again(&mut self, state: &mut State) {
+        if let Self::Tty(screen) = self {
+            screen.set_up_again(state);
+        }
+    }
+
     pub fn timings(&self) -> &Timings {
         match self {
             Self::Nested(screen) => &screen.painter.timings,
