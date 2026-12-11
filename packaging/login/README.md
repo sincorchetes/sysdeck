@@ -63,9 +63,11 @@ back, reboot into the usual one. **In that entry GNOME may not lock the screen**
 through GDM): do not leave the machine unattended. Logs:
 `journalctl -b -u sysdeck-entryd -u sysdeck-greeter`.
 
-`sysdeck-wm` is a command for a terminal of your session (`sysdeck-wm foot`): it has no entry in
-the login screen until it can drive the screen by itself. Alt+Shift+x locks its window with
-`sysdeck-lock` (`docs/design/lock.md`).
+`sysdeck-wm` runs as a window from a terminal of your session (`sysdeck-wm foot`), or on the
+bare screen from a text console. Add `programs.sysdeck.wm.session.enable = true;` to also choose
+it in the login screen. There Super+Return opens a terminal, Super+Shift+X locks with
+`sysdeck-lock` (`docs/design/lock.md`) and Super+Shift+E leaves; as a window, Alt takes the place
+of Super.
 
 A test in a virtual machine types a user and a password on the screen:
 `nix build --impure --expr 'import ./nix/tests/login.nix { pkgs = import <nixpkgs> { }; }'`.
