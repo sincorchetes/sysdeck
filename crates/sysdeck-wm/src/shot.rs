@@ -42,7 +42,14 @@ impl State {
                 let Some(area) = focused_area(&self.scene()) else {
                     return Ok(());
                 };
-                let numbers = [area.x.max(0), area.y.max(0)];
+                // The picture is of the screen with the keyboard, counted from its corner.
+                let Some(screen) = self.screen_area() else {
+                    return Ok(());
+                };
+                let numbers = [
+                    area.x.saturating_sub(screen.x).max(0),
+                    area.y.saturating_sub(screen.y).max(0),
+                ];
                 let mut mode = vec![OsString::from("--crop")];
                 mode.extend(numbers.map(|n| OsString::from(n.to_string())));
                 mode.extend([area.width, area.height].map(|n| OsString::from(n.to_string())));

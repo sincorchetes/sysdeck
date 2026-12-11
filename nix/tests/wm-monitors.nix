@@ -1,0 +1,163 @@
+{ pkgs }:
+
+# `sysdeck-wm` with a second monitor plugged and unplugged while it runs: it goes to the right,
+# with its bar and its lock, and nothing is lost when it leaves. Run it with:
+#   nix build --impure --expr 'import ./nix/tests/wm-monitors.nix { pkgs = import <nixpkgs> { }; }'
+pkgs.testers.runNixOSTest {
+  name = "sysdeck-wm-monitors";
+
+  nodes.machine = { config, pkgs, ... }: {
+    imports = [ ../module.nix ];
+    programs.sysdeck.wm.enable = true;
+    environment.systemPackages = [ pkgs.foot pkgs.wayland-utils pkgs.libnotify ];
+    users.users.alice = {
+      isNormalUser = true;
+      password = "secret-of-alice";
+    };
+    # A session of logind on the first console, as a login screen would make it.
+    systemd.services.wm = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-user-sessions.service" "getty@tty1.service" ];
+      conflicts = [ "getty@tty1.service" ];
+      environment.XDG_SESSION_TYPE = "wayland";
+      environment.SYSDECK_WM_TERMINAL = "foot";
+      path = [ config.system.path ];
+      serviceConfig = {
+        User = "alice";
+        PAMName = "login";
+        WorkingDirectory = "/home/alice";
+        TTYPath = "/dev/tty1";
+        TTYReset = true;
+        StandardInput = "tty-fail";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        ExecStartPre = "+${pkgs.kbd}/bin/chvt 1";
+        ExecStart = "${config.system.path}/bin/sysdeck-wm foot";
+      };
+    };
+    hardware.graphics.enable = true;
+    fonts.packages = [ pkgs.dejavu_fonts ];
+    virtualisation.memorySize = 2048;
+    # The second one has another size than the first, so a window tells which it is on.
+    boot.kernelParams = [ "video=Virtual-2:1024x768" ];
+    virtualisation.qemu.options = [
+      "-vga none -device virtio-gpu-pci,id=gpu0,max_outputs=2 -device virtio-mouse-pci"
+    ];
+  };
+
+  testScript = ''
+    import os
+
+    wm = "pgrep -u alice -f bin/sysdeck-wm"
+    locker = "pgrep -u alice -f bin/sysdeck-lock"
+    second = "/sys/class/drm/card0-Virtual-2/"
+    outputs = (
+        "su alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1 "
+        "wayland-info -i wl_output'"
+    )
+
+    def cable(state: str) -> None:
+        machine.succeed(f"echo {state} > {second}status")
+        # A real cable makes the kernel say the card changed; forcing a virtual one does not.
+        machine.succeed("udevadm trigger --action=change --name-match=/dev/dri/card0")
+
+    def plug(state: str) -> None:
+        cable(state)
+        wanted = "enabled" if state == "on" else "disabled"
+        try:
+            machine.wait_until_succeeds(f"grep -qx {wanted} {second}enabled", timeout=20)
+        except Exception:
+            print(machine.execute(f"head {second}status {second}enabled {second}modes")[1])
+            raise
+        machine.sleep(5)
+
+    def look(name: str) -> None:
+        machine.screenshot(name)
+        out = os.environ.get("out", ".")
+        machine.send_monitor_command(f"screendump {out}/{name}-second.ppm gpu0 1")
+        machine.sleep(1)
+
+    def columns(file: str) -> int:
+        """The width of the terminal that has the keyboard."""
+        machine.send_chars(f"stty size > /tmp/{file}\n")
+        machine.wait_until_succeeds(f"grep -q ' ' /tmp/{file}", timeout=20)
+        return int(machine.succeed(f"cat /tmp/{file}").split()[1])
+
+    try:
+        machine.wait_until_succeeds("journalctl -t sysdeck-wm | grep -q listening", timeout=90)
+        machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=30)
+        machine.sleep(8)
+        alone = columns("alone")
+
+        plug("on")
+        look("plugged")
+        assert machine.succeed(outputs).count("interface: 'wl_output'") == 2
+        # Nothing moved: the terminal is still on the first one, as wide as it was.
+        assert columns("kept") == alone
+
+        # Workspace 2 is on the second screen: a terminal opened there is narrower.
+        machine.send_key("meta_l-2")
+        machine.send_key("meta_l-ret")
+        machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) -eq 2")
+        machine.sleep(5)
+        there = columns("there")
+        assert there < alone, f"{there} >= {alone}"
+        look("one-on-each")
+
+        # The pointer takes the keyboard with it when it crosses. It started on the first one.
+        machine.send_monitor_command("mouse_move 3000 0")
+        machine.sleep(2)
+        assert columns("crossed") == there
+        machine.send_monitor_command("mouse_move -3000 0")
+        machine.sleep(2)
+        assert columns("left") == alone
+        machine.send_monitor_command("mouse_move 3000 0")
+        machine.sleep(2)
+        assert columns("right") == there
+
+        # Both are locked, and one password unlocks both.
+        machine.send_key("meta_l-shift-x")
+        machine.wait_until_succeeds(locker)
+        machine.sleep(6)
+        look("locked")
+        machine.send_chars("secret-of-alice\n")
+        machine.wait_until_fails(locker, timeout=30)
+        machine.sleep(3)
+
+        # Unplugged: its window stays in workspace 2, which the first screen can show.
+        plug("off")
+        look("unplugged")
+        assert machine.succeed(outputs).count("interface: 'wl_output'") == 1
+        machine.succeed("pgrep -u alice -f bin/sysdeck-bar")
+        machine.succeed("pgrep -u alice -f bin/sysdeck-notifyd")
+        assert columns("alone-again") == alone
+        machine.send_key("meta_l-2")
+        machine.sleep(2)
+        assert columns("brought") == alone
+        look("brought")
+
+        # Plugged while locked: nothing of the windows shows there.
+        machine.send_key("meta_l-shift-x")
+        machine.wait_until_succeeds(locker)
+        machine.sleep(4)
+        plug("on")
+        look("plugged-locked")
+        machine.send_chars("secret-of-alice\n")
+        machine.wait_until_fails(locker, timeout=30)
+        machine.sleep(3)
+
+        # And once more, from another console.
+        machine.send_key("ctrl-alt-f2")
+        machine.wait_until_succeeds("test $(fgconsole) -eq 2")
+        cable("off")
+        machine.sleep(3)
+        machine.send_key("ctrl-alt-f1")
+        machine.wait_until_succeeds("test $(fgconsole) -eq 1")
+        machine.sleep(5)
+        assert machine.succeed(outputs).count("interface: 'wl_output'") == 1
+        look("back")
+        machine.succeed(wm)
+    finally:
+        print(machine.execute("journalctl -t sysdeck-wm --no-pager | tail -n 40")[1])
+  '';
+}

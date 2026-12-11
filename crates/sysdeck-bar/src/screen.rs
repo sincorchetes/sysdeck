@@ -9,12 +9,12 @@ use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
 use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay_client_toolkit::reexports::calloop::{
-    EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction,
+    EventLoop, Interest, LoopHandle, Mode, PostAction,
 };
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
-use smithay_client_toolkit::reexports::client::Connection;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::reexports::client::protocol::wl_shm;
+use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm};
+use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::registry::RegistryState;
 use smithay_client_toolkit::seat::SeatState;
 use smithay_client_toolkit::shell::WaylandSurface;
@@ -36,6 +36,8 @@ mod events;
 
 /// The widest screen that is drawn: sizes come from the compositor.
 const WIDEST: u32 = 16_384;
+/// The most screens with a strip.
+const SCREENS: usize = 8;
 
 pub struct Bar {
     pub registry: RegistryState,
@@ -44,16 +46,24 @@ pub struct Bar {
     pub shm: Shm,
     pool: SlotPool,
     painter: Painter,
-    layer: LayerSurface,
-    /// `None` until the compositor says how wide.
-    width: Option<u32>,
+    compositor: CompositorState,
+    layer_shell: LayerShell,
+    queue: QueueHandle<Bar>,
+    /// One for each screen.
+    strips: Vec<Strip>,
     /// To ask for a workspace; `None` where the compositor lists none.
     manager: Option<ExtWorkspaceManagerV1>,
     pub workspaces: Workspaces<ExtWorkspaceHandleV1>,
     charge: Option<Charge>,
     words: String,
     dirty: bool,
-    stop: LoopSignal,
+}
+
+struct Strip {
+    output: wl_output::WlOutput,
+    layer: LayerSurface,
+    /// `None` until the compositor says how wide.
+    width: Option<u32>,
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
@@ -61,20 +71,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let (globals, queue) = registry_queue_init::<Bar>(&connection)?;
     let handle = queue.handle();
     let mut events: EventLoop<'static, Bar> = EventLoop::try_new()?;
-
-    let surface = CompositorState::bind(&globals, &handle)?.create_surface(&handle);
-    let layer = LayerShell::bind(&globals, &handle)?.create_layer_surface(
-        &handle,
-        surface,
-        Layer::Top,
-        Some("sysdeck-bar"),
-        None,
-    );
-    layer.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT);
-    layer.set_size(0, HEIGHT);
-    layer.set_exclusive_zone(i32::try_from(HEIGHT)?);
-    layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-    layer.commit();
 
     let shm = Shm::bind(&globals, &handle)?;
     let mut bar = Bar {
@@ -84,14 +80,15 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         pool: SlotPool::new(4096, &shm)?,
         shm,
         painter: Painter::new(sysdeck_look::current()),
-        layer,
-        width: None,
+        compositor: CompositorState::bind(&globals, &handle)?,
+        layer_shell: LayerShell::bind(&globals, &handle)?,
+        queue: handle.clone(),
+        strips: Vec::new(),
         manager: globals.bind(&handle, 1..=1, ()).ok(),
         workspaces: Workspaces::default(),
         charge: None,
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
-        stop: events.get_signal(),
     };
 
     WaylandSource::new(connection, queue).insert(events.handle())?;
@@ -147,13 +144,43 @@ impl Bar {
         self.dirty = true;
     }
 
-    pub fn resize(&mut self, width: u32) {
-        self.width = Some(width.clamp(1, WIDEST));
-        self.dirty = true;
+    /// A screen is there: it gets a strip of its own.
+    pub fn cover(&mut self, output: wl_output::WlOutput) {
+        if self.strips.len() >= SCREENS || self.strips.iter().any(|s| s.output == output) {
+            return;
+        }
+        let layer = self.layer_shell.create_layer_surface(
+            &self.queue,
+            self.compositor.create_surface(&self.queue),
+            Layer::Top,
+            Some("sysdeck-bar"),
+            Some(&output),
+        );
+        layer.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_size(0, HEIGHT);
+        layer.set_exclusive_zone(i32::try_from(HEIGHT).unwrap_or(0));
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        layer.commit();
+        self.strips.push(Strip {
+            output,
+            layer,
+            width: None,
+        });
     }
 
-    pub fn close(&self) {
-        self.stop.stop();
+    pub fn uncover(&mut self, output: &wl_output::WlOutput) {
+        self.strips.retain(|s| s.output != *output);
+    }
+
+    pub fn taken_away(&mut self, layer: &LayerSurface) {
+        self.strips.retain(|s| s.layer != *layer);
+    }
+
+    pub fn resize(&mut self, layer: &LayerSurface, width: u32) {
+        if let Some(strip) = self.strips.iter_mut().find(|s| s.layer == *layer) {
+            strip.width = Some(width.clamp(1, WIDEST));
+            self.dirty = true;
+        }
     }
 
     /// A click at `x` shows the workspace of the button there.
@@ -169,16 +196,23 @@ impl Bar {
     }
 
     fn draw_if_dirty(&mut self) {
-        let Some(width) = self.width.filter(|_| self.dirty) else {
+        if !std::mem::take(&mut self.dirty) {
             return;
-        };
-        self.dirty = false;
-        if let Err(error) = self.draw(width) {
-            eprintln!("sysdeck-bar: could not draw: {error}");
+        }
+        for at in 0..self.strips.len() {
+            if let Err(error) = self.draw(at) {
+                eprintln!("sysdeck-bar: could not draw: {error}");
+            }
         }
     }
 
-    fn draw(&mut self, width: u32) -> Result<(), Box<dyn Error>> {
+    fn draw(&mut self, at: usize) -> Result<(), Box<dyn Error>> {
+        let Some(strip) = self.strips.get(at) else {
+            return Ok(());
+        };
+        let Some(width) = strip.width else {
+            return Ok(());
+        };
         let (wide, high) = (i32::try_from(width)?, i32::try_from(HEIGHT)?);
         let stride = wide.checked_mul(4).ok_or("too wide")?;
         let (buffer, canvas) =
@@ -193,7 +227,7 @@ impl Bar {
             })
             .collect();
         self.painter.paint(canvas, width, &buttons, &self.words);
-        let surface = self.layer.wl_surface();
+        let surface = strip.layer.wl_surface();
         buffer.attach_to(surface)?;
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();

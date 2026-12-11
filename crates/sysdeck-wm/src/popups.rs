@@ -22,7 +22,8 @@ impl State {
             return;
         };
         let window = self.window_of(&root).and_then(|id| self.windows.get(&id));
-        let output = self.space.outputs().next();
+        let id = self.window_of(&root);
+        let output = id.and_then(|id| self.output_of_window(id));
         let (Some(window), Some(output)) = (window, output) else {
             return;
         };
