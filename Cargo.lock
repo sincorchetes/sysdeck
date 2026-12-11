@@ -4586,6 +4586,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-notifyd"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "ratatui",
+ "smithay-client-toolkit",
+ "sysdeck-canvas",
+ "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-packagekit"
 version = "0.1.0"
 dependencies = [

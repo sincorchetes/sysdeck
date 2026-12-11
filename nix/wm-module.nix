@@ -16,6 +16,7 @@ let
       wrapProgram $out/bin/sysdeck-wm \
         --set-default SYSDECK_WM_LOCKER ${lib.getExe cfg.lockPackage} \
         --set-default SYSDECK_WM_BAR ${lib.getExe cfg.barPackage} \
+        --set-default SYSDECK_WM_NOTIFIER ${lib.getExe cfg.notifierPackage} \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -68,6 +69,13 @@ in
       defaultText = lib.literalExpression "pkgs.callPackage ./bar-package.nix { }";
       description = "The package with `sysdeck-bar`, the bar at the top of the screen.";
     };
+
+    notifierPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./notifyd-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./notifyd-package.nix { }";
+      description = "The package with `sysdeck-notifyd`, which shows the notifications.";
+    };
   };
 
   config = lib.mkMerge [
@@ -93,6 +101,8 @@ in
 
   (lib.mkIf cfg.enable {
     environment.systemPackages = [ wrapped ];
+    # Notifications draw emoji in color.
+    fonts.packages = [ pkgs.noto-fonts-color-emoji ];
     # Its terminal is sysdeck's own window.
     programs.sysdeck.window.enable = true;
     # logind asks polkit before it changes console (Ctrl+Alt+F1 to F12).

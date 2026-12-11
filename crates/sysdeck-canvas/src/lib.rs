@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Wrap};
+use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap};
 
 pub use cosmic_text::Color;
 
@@ -28,6 +28,34 @@ impl<'a> Canvas<'a> {
         let value = [color.b(), color.g(), color.r(), 0xff];
         for pixel in self.pixels.as_chunks_mut::<4>().0 {
             *pixel = value;
+        }
+    }
+
+    /// A rectangle with round corners, opaque where it is: for a surface that is transparent
+    /// around it.
+    pub fn rounded(
+        &mut self,
+        left: u32,
+        top: u32,
+        width: u32,
+        height: u32,
+        radius: u32,
+        color: Color,
+    ) {
+        let radius = radius.min(width / 2).min(height / 2);
+        let value = [color.b(), color.g(), color.r(), 0xff];
+        let stride = (self.width as usize).saturating_mul(4).max(4);
+        let rows = self.pixels.chunks_exact_mut(stride);
+        let rows = rows.skip(top as usize).take(height as usize);
+        for (row, y) in rows.zip(0..) {
+            // How far this row is cut in from each side by the curve of its corner.
+            let from_edge = u32::min(y, height - 1 - y);
+            let cut = inset(radius, from_edge);
+            let pixels = row.as_chunks_mut::<4>().0.iter_mut();
+            let inside = pixels
+                .skip(left.saturating_add(cut) as usize)
+                .take(width.saturating_sub(cut.saturating_mul(2)) as usize);
+            inside.for_each(|pixel| *pixel = value);
         }
     }
 
@@ -61,6 +89,17 @@ impl<'a> Canvas<'a> {
     }
 }
 
+/// The cut of a round corner of `radius` on the row `from_edge` rows into it.
+fn inset(radius: u32, from_edge: u32) -> u32 {
+    if from_edge >= radius {
+        return 0;
+    }
+    // Pythagoras from the center of the curve, at the middle of the row.
+    let up = f64::from(radius - from_edge) - 0.5;
+    let across = (f64::from(radius).powi(2) - up.powi(2)).max(0.0).sqrt();
+    radius.saturating_sub(across.round() as u32)
+}
+
 /// Puts a color over the blue, green and red of one pixel; what was its alpha is left.
 fn mix(pixel: &mut [u8], color: Color) {
     let alpha = u16::from(color.a());
@@ -80,6 +119,12 @@ pub struct Writer {
 pub struct Line(Buffer);
 
 impl Line {
+    /// How tall what was shaped is, all its lines.
+    pub fn height(&self) -> u32 {
+        let height = self.0.layout_runs().count() as f32 * self.0.metrics().line_height;
+        height.ceil() as u32
+    }
+
     pub fn width(&self) -> f32 {
         self.0
             .layout_runs()
@@ -103,6 +148,19 @@ impl Writer {
         buffer.set_wrap(Wrap::None);
         buffer.set_size(None, Some(metrics.line_height));
         buffer.set_text(text, &Attrs::new(), Shaping::Advanced, None);
+        buffer.shape_until_scroll(&mut self.fonts, false);
+        Line(buffer)
+    }
+
+    /// Shapes `text` wrapped to `width`, keeping at most `lines` of them.
+    pub fn paragraph(&mut self, text: &str, size: f32, width: f32, lines: u8, bold: bool) -> Line {
+        let metrics = Metrics::new(size, size * 1.4);
+        let mut buffer = Buffer::new(&mut self.fonts, metrics);
+        buffer.set_wrap(Wrap::WordOrGlyph);
+        buffer.set_size(Some(width), Some(metrics.line_height * f32::from(lines)));
+        let weight = if bold { Weight::BOLD } else { Weight::NORMAL };
+        let attributes = Attrs::new().weight(weight);
+        buffer.set_text(text, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
         Line(buffer)
     }

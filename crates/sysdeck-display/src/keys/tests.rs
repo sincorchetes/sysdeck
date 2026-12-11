@@ -85,3 +85,16 @@ fn the_one_key_of_a_keyboard_goes_up_and_then_off() {
     assert_eq!(next(&at(2)), 3);
     assert_eq!(next(&at(3)), 0);
 }
+
+#[test]
+fn what_a_key_leaves_is_told_as_a_percent_of_the_light() {
+    let lights = machine();
+    let after = |light, direction| left(&lights, &plan(&lights, light, direction).unwrap());
+    assert_eq!(after(Light::Screen, 1), 55);
+    assert_eq!(after(Light::Keyboard, 1), 67);
+    assert_eq!(left(&lights, &Command::Refresh), 0);
+    // Rounded to the nearest, not down.
+    let eight = [light(Subsystem::Leds, "asus::kbd_backlight", 0, 8)];
+    let one = plan(&eight, Light::Keyboard, 1).unwrap();
+    assert_eq!(left(&eight, &one), 13);
+}

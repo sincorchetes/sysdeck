@@ -15,7 +15,7 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
-    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot ];
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify ];
     # A sound card that plays nowhere, for the volume keys.
     services.pipewire = {
       enable = true;
@@ -123,6 +123,34 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(volume + " | grep -q 'Volume: 0.40'", timeout=20)
     machine.send_key("audiomute")
     machine.wait_until_succeeds(volume + " | grep -q MUTED", timeout=20)
+    # The key also told what it did, with a bar.
+    machine.screenshot("volume-notice")
+
+    # A notification of any program, in the colors chosen for sysdeck, until it is clicked.
+    machine.succeed("pgrep -u alice -f bin/sysdeck-notifyd")
+    machine.succeed(
+        "su alice -c 'mkdir -p ~/.config/sysdeck && "
+        "printf \"profile = \\\"gruvbox\\\"\\n\" > ~/.config/sysdeck/config.toml'"
+    )
+    desktop = (
+        "su alice -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus "
+    )
+    machine.succeed(
+        desktop + "notify-send -a mail -t 0 \"New message 🎉\" \"Lunch at two? 🍕\"'"
+    )
+    machine.succeed(
+        desktop + "notify-send -a power -u critical \"Battery low\" \"Plug it in\"'"
+    )
+    machine.sleep(3)
+    machine.screenshot("notifications")
+    machine.send_monitor_command("mouse_move 3000 -3000")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_move -60 40")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_button 1")
+    machine.send_monitor_command("mouse_button 0")
+    machine.sleep(2)
+    machine.screenshot("one-closed")
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

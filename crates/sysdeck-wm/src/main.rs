@@ -3,7 +3,6 @@
 
 mod actions;
 mod app;
-mod bar;
 mod clipboard;
 mod floating;
 mod handlers;
@@ -12,6 +11,7 @@ mod idle;
 mod input;
 mod keys;
 mod launcher;
+mod layers;
 mod lock;
 mod logind;
 mod popups;
