@@ -28,6 +28,7 @@ use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
+use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
@@ -85,6 +86,8 @@ pub struct State {
     /// The console asked for with Ctrl+Alt+F1 to F12.
     pub switch_to: Option<i32>,
     pub touchpads: Touchpads,
+    /// The colors of the profile chosen in sysdeck.
+    pub colors: Colors,
 }
 
 impl State {
@@ -135,6 +138,7 @@ impl State {
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
             touchpads: Touchpads::default(),
+            colors: sysdeck_look::current(),
         })
     }
 

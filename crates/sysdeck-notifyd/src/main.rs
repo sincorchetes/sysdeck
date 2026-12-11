@@ -5,7 +5,6 @@
 #![forbid(unsafe_code)]
 
 mod bus;
-mod look;
 mod notice;
 mod paint;
 mod screen;

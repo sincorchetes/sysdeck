@@ -72,7 +72,7 @@ pub fn run(owner: Owner) -> Result<(), Box<dyn Error>> {
         compositor: CompositorState::bind(&globals, &queue)?,
         shm,
         pool,
-        painter: Painter::default(),
+        painter: Painter::new(sysdeck_look::current()),
         lock: Some(lock),
         covered: Vec::new(),
         connection: connection.clone(),

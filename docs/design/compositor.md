@@ -99,6 +99,10 @@ It belongs to step 2, where the compositor drives real screens.
 
 **The keys typed with Fn** (volume, microphone, brightness of the screen and of the keyboard, play, next, previous, stop) are taken by the compositor with whatever is held, **behind the lock too**, and done by starting `sysdeck --volume`, `--brightness` or `--media` (`audio.md`, `desktop.md`). The level they leave is shown (`notifications.md`). Since 2026-12-11 also the key of the **touchpad**, which the compositor turns off and on itself (libinput, bare screen only, off until pressed again or the session ends), and `F14` for noise cancelling (`audio.md`). **Not handled:** the keys of the projector, the camera and those of a maker's own.
 
+### Colors (built 2026-12-11)
+
+Asked for by the user: the whole desktop wears the **color profile chosen in the settings of sysdeck** (`profile` of `config.toml`): the borders, titles and background of `sysdeck-wm`, the bar, the notifications and the lock screen. The profiles are defined once, in `sysdeck-look`, which the dashboard uses too. The compositor and the bar are told of a saved change by inotify on the folder of the configuration (made if it is not there) and redraw at once; nothing looks now and then. The notifications read it for each one and the lock screen when it starts. **The login screen does not follow it:** nobody has logged in.
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.

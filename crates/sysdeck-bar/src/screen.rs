@@ -6,8 +6,11 @@ use jiff::ZonedDateTime;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
+use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay_client_toolkit::reexports::calloop::{EventLoop, LoopSignal};
+use smithay_client_toolkit::reexports::calloop::{
+    EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction,
+};
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::Connection;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
@@ -20,6 +23,7 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
+use sysdeck_look::Watch;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
@@ -79,7 +83,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         seats: SeatState::new(&globals, &handle),
         pool: SlotPool::new(4096, &shm)?,
         shm,
-        painter: Painter::default(),
+        painter: Painter::new(sysdeck_look::current()),
         layer,
         width: None,
         manager: globals.bind(&handle, 1..=1, ()).ok(),
@@ -104,8 +108,30 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     })?;
     battery::follow(tell);
+    follow_colors(&events.handle())?;
 
     events.run(None, &mut bar, Bar::draw_if_dirty)?;
+    Ok(())
+}
+
+/// Redraws when the user chooses other colors. With nothing to watch they stay as they were
+/// at the start.
+fn follow_colors(events: &LoopHandle<'static, Bar>) -> Result<(), Box<dyn Error>> {
+    let watch = match Watch::of_user() {
+        Ok(watch) => watch,
+        Err(error) => {
+            eprintln!("sysdeck-bar: the colors will not follow a change: {error}");
+            return Ok(());
+        }
+    };
+    let source = Generic::new(watch, Interest::READ, Mode::Level);
+    events.insert_source(source, |_, watch, bar| {
+        if let Some(colors) = watch.changed() {
+            bar.painter.colors = colors;
+            bar.changed();
+        }
+        Ok(PostAction::Continue)
+    })?;
     Ok(())
 }
 
