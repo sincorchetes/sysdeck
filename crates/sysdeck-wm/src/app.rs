@@ -110,6 +110,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     follow_colors(&event_loop.handle());
     state.start_bar();
     state.start_notifier();
+    state.start_agent();
     if let Some((first, arguments)) = program.split_first() {
         state.start(first, arguments);
     }

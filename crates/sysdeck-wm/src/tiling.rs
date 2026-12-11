@@ -142,7 +142,7 @@ impl State {
         self.needs_redraw = true;
     }
 
-    fn give_focus(&mut self) {
+    pub fn give_focus(&mut self) {
         // A window that opens or closes behind the lock does not take the keyboard.
         if self.lock.is_locked() {
             return;
@@ -162,6 +162,8 @@ impl State {
                 }
             }
         }
+        // While a password is being asked, whatever opens or moves does not take the keys.
+        let surface = self.exclusive_surface().or(surface);
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
         }

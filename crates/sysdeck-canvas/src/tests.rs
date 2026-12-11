@@ -93,6 +93,32 @@ fn the_corners_are_alike_and_never_bigger_than_half() {
 }
 
 #[test]
+fn a_framed_box_has_its_border_all_round() {
+    let (edge, fill) = (Color::rgb(1, 1, 1), Color::rgb(2, 2, 2));
+    let mut pixels = vec![0u8; 40 * 40 * 4];
+    Canvas::new(&mut pixels, 40).framed(4, 40, 30, edge, fill);
+    let at = |x: usize, y: usize| pixels[(y * 40 + x) * 4];
+    for (x, y) in [
+        (20, 4),
+        (20, 5),
+        (20, 32),
+        (20, 33),
+        (0, 19),
+        (1, 19),
+        (38, 19),
+        (39, 19),
+    ] {
+        assert_eq!(at(x, y), 1, "{x} {y}");
+    }
+    for (x, y) in [(20, 6), (20, 31), (2, 19), (37, 19)] {
+        assert_eq!(at(x, y), 2, "{x} {y}");
+    }
+    // The inner corner follows the outer one.
+    assert_eq!((at(3, 8), at(4, 8)), (1, 2));
+    assert_eq!((at(0, 4), at(20, 3), at(20, 34)), (0, 0, 0));
+}
+
+#[test]
 fn a_corner_cuts_less_the_further_from_the_edge() {
     let cuts: Vec<u32> = (0..6).map(|row| inset(5, row)).collect();
     assert_eq!(cuts, [3, 1, 1, 0, 0, 0]);

@@ -15,7 +15,7 @@ mod icons;
 mod nix_draw;
 mod nix_modal;
 pub mod osd;
-pub mod prompt;
+pub use sysdeck_auth::prompt;
 mod prompt_draw;
 pub mod registry;
 pub mod startup;

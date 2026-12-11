@@ -6,7 +6,7 @@ use zbus::Connection;
 use crate::{
     agent::{AGENT_PATH, Agent, Ask},
     connect::SystemHelper,
-    register::{RegisterError, register},
+    register::{RegisterError, register, register_session},
 };
 
 /// Serves the agent on `conn` and registers it with polkit. Returns the channel on
@@ -23,6 +23,22 @@ pub async fn serve(
         .await
         .map_err(|error| RegisterError::Failed(error.to_string()))?;
     register(conn, locale).await?;
+    Ok(asks)
+}
+
+/// As [`serve`], for every program of a session of logind: the agent of a desktop.
+pub async fn serve_session(
+    conn: &Connection,
+    helper: SystemHelper,
+    locale: &str,
+    session: &str,
+) -> Result<mpsc::Receiver<Ask>, RegisterError> {
+    let (agent, asks) = Agent::new(helper, Handle::current());
+    conn.object_server()
+        .at(AGENT_PATH, agent)
+        .await
+        .map_err(|error| RegisterError::Failed(error.to_string()))?;
+    register_session(conn, locale, session).await?;
     Ok(asks)
 }
 

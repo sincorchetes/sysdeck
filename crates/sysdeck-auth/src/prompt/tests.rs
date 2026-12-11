@@ -1,5 +1,7 @@
+use tokio::sync::oneshot;
+
 use super::*;
-use crate::{app::App, fake::fake};
+use crate::Challenge;
 
 fn challenge() -> Challenge {
     Challenge {
@@ -24,7 +26,7 @@ fn asking(echo: bool) -> (Prompt, oneshot::Receiver<Option<String>>) {
 
 fn type_text(prompt: &mut Prompt, text: &str) {
     for c in text.chars() {
-        assert!(prompt.handle_key(KeyCode::Char(c)));
+        assert!(prompt.handle_key(Key::Char(c)));
     }
 }
 
@@ -32,10 +34,7 @@ fn type_text(prompt: &mut Prompt, text: &str) {
 fn nothing_is_on_screen_until_a_request_begins() {
     let mut prompt = Prompt::default();
     assert!(!prompt.is_active());
-    assert!(
-        !prompt.handle_key(KeyCode::Char('q')),
-        "the keys are not ours"
-    );
+    assert!(!prompt.handle_key(Key::Char('q')), "the keys are not ours");
 }
 
 #[test]
@@ -52,7 +51,7 @@ fn a_request_shows_what_polkit_asked_before_any_question() {
 fn typed_text_is_answered_with_enter() {
     let (mut prompt, mut answer) = asking(false);
     type_text(&mut prompt, "hunter2");
-    prompt.handle_key(KeyCode::Enter);
+    prompt.handle_key(Key::Enter);
     assert_eq!(answer.try_recv().unwrap(), Some("hunter2".to_owned()));
     let request = prompt.request().unwrap();
     assert!(request.question.is_none(), "the question is answered");
@@ -63,15 +62,15 @@ fn typed_text_is_answered_with_enter() {
 fn backspace_removes_the_last_character() {
     let (mut prompt, mut answer) = asking(false);
     type_text(&mut prompt, "abc");
-    prompt.handle_key(KeyCode::Backspace);
-    prompt.handle_key(KeyCode::Enter);
+    prompt.handle_key(Key::Backspace);
+    prompt.handle_key(Key::Enter);
     assert_eq!(answer.try_recv().unwrap(), Some("ab".to_owned()));
 }
 
 #[test]
 fn backspace_on_nothing_typed_is_harmless() {
     let (mut prompt, _answer) = asking(false);
-    assert!(prompt.handle_key(KeyCode::Backspace));
+    assert!(prompt.handle_key(Key::Backspace));
     assert_eq!(prompt.request().unwrap().typed, "");
 }
 
@@ -79,7 +78,7 @@ fn backspace_on_nothing_typed_is_harmless() {
 fn escape_gives_up_the_question() {
     let (mut prompt, mut answer) = asking(false);
     type_text(&mut prompt, "half");
-    prompt.handle_key(KeyCode::Esc);
+    prompt.handle_key(Key::Escape);
     assert_eq!(answer.try_recv().unwrap(), None);
     assert!(prompt.request().unwrap().typed.is_empty());
     assert!(
@@ -92,7 +91,7 @@ fn escape_gives_up_the_question() {
 fn escape_with_no_question_hides_the_prompt() {
     let mut prompt = Prompt::default();
     prompt.apply(Ask::Begin(challenge()));
-    assert!(prompt.handle_key(KeyCode::Esc));
+    assert!(prompt.handle_key(Key::Escape));
     assert!(!prompt.is_active());
 }
 
@@ -108,14 +107,14 @@ fn characters_are_not_collected_when_nothing_is_asked() {
 fn enter_with_no_question_does_nothing() {
     let mut prompt = Prompt::default();
     prompt.apply(Ask::Begin(challenge()));
-    assert!(prompt.handle_key(KeyCode::Enter));
+    assert!(prompt.handle_key(Key::Enter));
     assert!(prompt.is_active());
 }
 
 #[test]
 fn every_key_is_taken_while_a_request_is_on_screen() {
     let (mut prompt, _answer) = asking(false);
-    for code in [KeyCode::Tab, KeyCode::Up, KeyCode::F(1), KeyCode::Left] {
+    for code in [Key::Other, Key::Char('x')] {
         assert!(prompt.handle_key(code), "{code:?}");
     }
 }
@@ -218,40 +217,4 @@ fn a_new_request_replaces_an_old_one_and_its_question_gives_up() {
     }));
     assert_eq!(prompt.request().unwrap().challenge.user, "bob");
     assert!(answer.try_recv().is_err(), "the question was dropped");
-}
-
-#[test]
-fn the_app_gives_the_prompt_every_key_and_the_panels_none() {
-    let (panel, log) = fake("a");
-    let mut app = App::with_panels(vec![panel]);
-    app.apply_ask(Ask::Begin(challenge()));
-
-    let jobs = app.handle_key(KeyCode::Char('q'));
-
-    assert!(jobs.is_empty());
-    assert!(!app.should_quit, "a q typed in a password does not quit");
-    assert!(log.borrow().keys.is_empty());
-}
-
-#[test]
-fn the_app_goes_back_to_normal_once_the_request_ends() {
-    let (panel, _log) = fake("a");
-    let mut app = App::with_panels(vec![panel]);
-    app.apply_ask(Ask::Begin(challenge()));
-    app.apply_ask(Ask::End);
-
-    app.handle_key(KeyCode::Char('q'));
-
-    assert!(app.should_quit);
-}
-
-#[test]
-fn the_app_exposes_the_prompt_the_agent_feeds() {
-    let (panel, _log) = fake("a");
-    let mut app = App::with_panels(vec![panel]);
-    assert!(!app.prompt().is_active());
-
-    app.apply_ask(Ask::Begin(challenge()));
-
-    assert_eq!(app.prompt().request().unwrap().challenge, challenge());
 }
