@@ -36,6 +36,7 @@ use crate::floating::Drag;
 use crate::idle::Idle;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
+use crate::pointer::Extensions;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::touchpad::Touchpads;
@@ -88,6 +89,9 @@ pub struct State {
     pub touchpads: Touchpads,
     /// A screenshot asked for and not yet taken.
     pub shot: Option<Shot>,
+    /// The display of X programs, once `xwayland-satellite` was started.
+    pub x_display: Option<OsString>,
+    _extensions: Extensions,
     /// The colors of the profile chosen in sysdeck.
     pub colors: Colors,
 }
@@ -141,6 +145,8 @@ impl State {
             switch_to: None,
             touchpads: Touchpads::default(),
             shot: None,
+            x_display: None,
+            _extensions: Extensions::new(display),
             colors: sysdeck_look::current(),
         })
     }
@@ -207,6 +213,10 @@ impl State {
             .env("WAYLAND_DISPLAY", &self.socket)
             .env_remove("WAYLAND_SOCKET")
             .env_remove("DISPLAY");
+        // Never the host's: ours, or none.
+        if let Some(display) = &self.x_display {
+            command.env("DISPLAY", display);
+        }
         command
     }
 

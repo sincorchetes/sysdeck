@@ -11,7 +11,7 @@ let
   # The first program of the compositor, once its socket exists: tells the user's services where
   # it is, starts those of a graphical session and opens a terminal, so the screen is not empty.
   startup = writeShellScript "sysdeck-wm-startup" ''
-    ${dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID
+    ${dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID
     ${systemd}/bin/systemctl --user start ${target}
     exec sysdeck-window --terminal
   '';
@@ -24,7 +24,7 @@ let
       export XDG_CURRENT_DESKTOP=sysdeck XDG_SESSION_TYPE=wayland
       ${systemd}/bin/systemd-cat -t sysdeck-wm ${sysdeck-wm}/bin/sysdeck-wm ${startup}
       ${systemd}/bin/systemctl --user stop ${target}
-      ${systemd}/bin/systemctl --user unset-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_ID
+      ${systemd}/bin/systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_ID
     '
   '';
 in

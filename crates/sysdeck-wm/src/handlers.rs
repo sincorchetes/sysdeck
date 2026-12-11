@@ -17,7 +17,6 @@ use smithay::wayland::compositor::{
     is_sync_subsurface,
 };
 use smithay::wayland::output::OutputHandler;
-use smithay::wayland::pointer_constraints::PointerConstraintsHandler;
 use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
@@ -145,9 +144,6 @@ impl XdgDecorationHandler for State {
 
     fn decoration_destroyed(&mut self, _toplevel: ToplevelSurface) {}
 }
-
-// Asked for by the type of the pointer focus; the protocol itself is not announced yet.
-impl PointerConstraintsHandler for State {}
 
 fn server_side(toplevel: &ToplevelSurface) {
     toplevel.with_pending_state(|state| state.decoration_mode = Some(Mode::ServerSide));
