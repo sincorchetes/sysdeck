@@ -14,13 +14,10 @@ use smithay::desktop::{PopupManager, Window};
 use smithay::utils::{Logical, Point, Rectangle};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
+use super::solid;
 use super::solids::Solids;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
-
-const FRAME: [f32; 4] = [0.54, 0.71, 0.98, 1.0];
-/// Around a floating window without the focus, so what is under it does not show through.
-const EDGE: [f32; 4] = [0.19, 0.2, 0.27, 1.0];
 
 render_elements! {
     pub Element<=GlesRenderer>;
@@ -115,8 +112,15 @@ impl Frame<'_> {
                 self.title(title, picture)?;
             }
         }
-        let color = if placed.focused { FRAME } else { EDGE };
-        self.solid(tile(area), color);
+        // The surface color around one without the focus, so what is under it does not show
+        // through.
+        let colors = self.state.colors;
+        let around = if placed.focused {
+            colors.accent
+        } else {
+            colors.surface
+        };
+        self.solid(tile(area), solid(around));
         Ok(())
     }
 
@@ -163,7 +167,8 @@ impl Frame<'_> {
             ((x, y), (BORDER, height)),
             ((right, y), (BORDER, height)),
         ] {
-            self.solid(Rectangle::new(at.into(), size.into()), FRAME);
+            let accent = solid(self.state.colors.accent);
+            self.solid(Rectangle::new(at.into(), size.into()), accent);
         }
     }
 

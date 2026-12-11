@@ -1,6 +1,12 @@
 use super::*;
 
 #[test]
+fn a_color_of_the_profile_is_drawn_as_it_is() {
+    let drawn = color(sysdeck_look::Rgb(1, 2, 3));
+    assert_eq!(drawn, Color::rgba(1, 2, 3, 255));
+}
+
+#[test]
 fn half_a_letter_is_half_the_way() {
     let mut pixels = [100u8; 4];
     Canvas::new(&mut pixels, 1).blend(0, 0, Color::rgba(200, 200, 200, 128));

@@ -152,6 +152,19 @@ pkgs.testers.runNixOSTest {
     machine.sleep(2)
     machine.screenshot("one-closed")
 
+    # Other colors are worn at once by the bar and the windows, and by the next lock.
+    machine.succeed(
+        "su alice -c 'printf \"profile = \\\"latte\\\"\\n\" > ~/.config/sysdeck/config.toml'"
+    )
+    machine.sleep(3)
+    machine.screenshot("latte")
+    machine.send_key("meta_l-shift-x")
+    machine.wait_until_succeeds(locker)
+    machine.sleep(6)
+    machine.screenshot("latte-locked")
+    machine.send_chars("secret-of-alice\n")
+    machine.wait_until_fails(locker)
+
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)
     machine.sleep(6)

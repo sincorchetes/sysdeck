@@ -9,6 +9,7 @@ use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::utils::Transform;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
+use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Title, WindowId};
 
 use crate::state::State;
@@ -25,6 +26,7 @@ struct Key {
     width: u32,
     height: u32,
     look: paint::Look,
+    colors: Colors,
 }
 
 pub struct Titles {
@@ -52,6 +54,7 @@ impl Titles {
                 width: title.area.width,
                 height: title.area.height,
                 look: paint::Look::of(title),
+                colors: state.colors,
             };
             if key.width == 0 || key.height == 0 {
                 continue;
@@ -68,13 +71,14 @@ impl Titles {
     }
 
     fn picture(&mut self, key: &Key) -> MemoryRenderBuffer {
-        let mut canvas = paint::Canvas::new(key.width, key.height, key.look.background());
+        let background = key.look.background(key.colors);
+        let mut canvas = paint::Canvas::new(key.width, key.height, background);
         let mut text = Buffer::new(&mut self.fonts, Metrics::new(13.0, key.height as f32));
         text.set_wrap(Wrap::None);
         text.set_size(Some(canvas.text_width() as f32), Some(key.height as f32));
         text.set_text(&key.text, &Attrs::new(), Shaping::Advanced, None);
         text.shape_until_scroll(&mut self.fonts, false);
-        let [red, green, blue] = key.look.foreground();
+        let [red, green, blue] = key.look.foreground(key.colors);
         text.draw(
             &mut self.fonts,
             &mut self.glyphs,

@@ -23,10 +23,10 @@ use smithay_client_toolkit::shm::slot::SlotPool;
 use sysdeck_canvas::Writer;
 
 use crate::bus::{self, Outcome, Request};
-use crate::look::{self, Look};
 use crate::paint::{self, Sheet, WIDTH};
 use crate::songs;
 use crate::store::{Store, Why};
+use sysdeck_look::Colors as Look;
 
 mod events;
 
@@ -179,7 +179,7 @@ impl Screen {
         if !std::mem::take(&mut self.dirty) {
             return;
         }
-        let look = look::current();
+        let look = sysdeck_look::current();
         for place in [Place::Pile, Place::Passing] {
             if let Err(error) = self.draw(place, look) {
                 eprintln!("sysdeck-notifyd: could not draw: {error}");

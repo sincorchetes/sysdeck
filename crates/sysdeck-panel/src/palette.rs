@@ -51,36 +51,10 @@ impl Profile {
 
     pub fn colors(self) -> Colors {
         match self {
-            Self::Mocha => Colors {
-                base: Color::Rgb(30, 30, 46),
-                surface: Color::Rgb(49, 50, 68),
-                text: Color::Rgb(205, 214, 244),
-                accent: Color::Rgb(137, 180, 250),
-                muted: Color::Rgb(108, 112, 134),
-                good: Color::Rgb(166, 227, 161),
-                warn: Color::Rgb(249, 226, 175),
-                bad: Color::Rgb(243, 139, 168),
-            },
-            Self::Latte => Colors {
-                base: Color::Rgb(239, 241, 245),
-                surface: Color::Rgb(204, 208, 218),
-                text: Color::Rgb(76, 79, 105),
-                accent: Color::Rgb(30, 102, 245),
-                muted: Color::Rgb(124, 127, 147),
-                good: Color::Rgb(64, 160, 43),
-                warn: Color::Rgb(223, 142, 29),
-                bad: Color::Rgb(210, 15, 57),
-            },
-            Self::Gruvbox => Colors {
-                base: Color::Rgb(40, 40, 40),
-                surface: Color::Rgb(60, 56, 54),
-                text: Color::Rgb(235, 219, 178),
-                accent: Color::Rgb(131, 165, 152),
-                muted: Color::Rgb(146, 131, 116),
-                good: Color::Rgb(184, 187, 38),
-                warn: Color::Rgb(250, 189, 47),
-                bad: Color::Rgb(251, 73, 52),
-            },
+            // The values the desktop draws with too.
+            Self::Mocha | Self::Latte | Self::Gruvbox => {
+                exact(sysdeck_look::colors(Some(self.key())))
+            }
             Self::Basic16 => Colors {
                 base: Color::Black,
                 surface: Color::DarkGray,
@@ -100,6 +74,20 @@ impl Profile {
             .position(|p| *p == self)
             .and_then(|i| u8::try_from(i).ok())
             .unwrap_or(0)
+    }
+}
+
+fn exact(look: sysdeck_look::Colors) -> Colors {
+    let color = |sysdeck_look::Rgb(red, green, blue)| Color::Rgb(red, green, blue);
+    Colors {
+        base: color(look.base),
+        surface: color(look.surface),
+        text: color(look.text),
+        accent: color(look.accent),
+        muted: color(look.muted),
+        good: color(look.good),
+        warn: color(look.warn),
+        bad: color(look.bad),
     }
 }
 

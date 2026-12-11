@@ -11,10 +11,7 @@ smithay-client-toolkit = "0.19.2"
 # Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
 futures-lite = "2.6"
 sysdeck-canvas.workspace = true
-sysdeck-core.workspace = true
-# The color profiles, the same the dashboard draws with.
-sysdeck-panel.workspace = true
-ratatui.workspace = true
+sysdeck-look.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

@@ -1,10 +1,10 @@
 //! The boxes, in the shape of the password window of sysdeck: round corners, a border of the
 //! accent color, a title and the text on the surface color.
 
-use sysdeck_canvas::{Canvas, Color, Line, Writer};
+use sysdeck_canvas::{Canvas, Color, Line, Writer, color};
 
-use crate::look::Look;
 use crate::notice::{Notice, Urgency};
+use sysdeck_look::Colors as Look;
 
 pub const WIDTH: u32 = 360;
 /// Between two boxes.
@@ -27,12 +27,12 @@ pub struct Sheet {
 impl Sheet {
     pub fn new(writer: &mut Writer, look: Look, notice: &Notice) -> Self {
         let urgent = notice.urgency == Urgency::Critical;
-        let edge = if urgent { look.bad } else { look.accent };
+        let edge = color(if urgent { look.bad } else { look.accent });
         let width = TEXT_WIDTH as f32;
         let parts = [
             (&notice.app, 11.0, 1, false, edge),
-            (&notice.summary, 14.0, 2, true, look.text),
-            (&notice.body, 13.0, 4, false, look.text),
+            (&notice.summary, 14.0, 2, true, color(look.text)),
+            (&notice.body, 13.0, 4, false, color(look.text)),
         ];
         let lines = parts
             .into_iter()
@@ -64,7 +64,7 @@ impl Sheet {
             inner.0,
             inner.1,
             RADIUS - BORDER,
-            look.surface,
+            color(look.surface),
         );
         let left = BORDER + PADDING;
         let mut y = top + BORDER + PADDING;
@@ -74,8 +74,15 @@ impl Sheet {
         }
         if let Some(level) = self.level {
             let full = TEXT_WIDTH * u32::from(level.min(100)) / 100;
-            canvas.rounded(left, y + GAP, TEXT_WIDTH, BAR, BAR_RADIUS, look.muted);
-            canvas.rounded(left, y + GAP, full, BAR, BAR_RADIUS, look.accent);
+            canvas.rounded(
+                left,
+                y + GAP,
+                TEXT_WIDTH,
+                BAR,
+                BAR_RADIUS,
+                color(look.muted),
+            );
+            canvas.rounded(left, y + GAP, full, BAR, BAR_RADIUS, color(look.accent));
         }
     }
 }

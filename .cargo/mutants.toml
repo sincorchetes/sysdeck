@@ -38,6 +38,10 @@ exclude_re = [
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
     "sysdeck-display/src/keys.rs:.*replace step ->",
     "sysdeck/src/osd.rs:.*replace show with",
+    # Only reads two variables of the environment for `folder_from`, which is tested.
+    "sysdeck-look/src/chosen.rs:.*replace folder ->",
+    # Flags of one bit each: `^` of two of them is the same as `|`.
+    "sysdeck-look/src/watch.rs:.*replace \\| with \\^ in Watch::of",
     "battery.rs:.*replace follow with",
     "battery.rs:.* in follow$",
     # The keyboard of the lock screen, tried by `nix/tests/lock.nix`.

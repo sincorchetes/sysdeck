@@ -1,5 +1,6 @@
 //! The pixels of a title bar: its colors, its background and the text laid over it.
 
+use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::Title;
 
 /// The room before and after the text.
@@ -22,21 +23,24 @@ impl Look {
         }
     }
 
-    pub fn background(self) -> [u8; 3] {
-        match self {
-            Self::Focused => [137, 180, 250],
-            Self::Chosen => [69, 71, 90],
-            Self::Other => [41, 42, 55],
-        }
+    pub fn background(self, colors: Colors) -> [u8; 3] {
+        bytes(match self {
+            Self::Focused => colors.accent,
+            Self::Chosen => colors.muted,
+            Self::Other => colors.surface,
+        })
     }
 
-    pub fn foreground(self) -> [u8; 3] {
-        match self {
-            Self::Focused => [24, 24, 37],
-            Self::Chosen => [205, 214, 244],
-            Self::Other => [147, 153, 178],
-        }
+    pub fn foreground(self, colors: Colors) -> [u8; 3] {
+        bytes(match self {
+            Self::Focused | Self::Chosen => colors.base,
+            Self::Other => colors.text,
+        })
     }
+}
+
+fn bytes(Rgb(red, green, blue): Rgb) -> [u8; 3] {
+    [red, green, blue]
 }
 
 /// An opaque picture, four bytes a pixel: red, green, blue, alpha.
@@ -119,6 +123,17 @@ mod tests {
             .map(|(index, _)| index)
             .collect();
         assert_eq!(lit, (8..12).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_title_can_be_read_in_every_profile() {
+        for key in ["mocha", "latte", "gruvbox", "basic16"] {
+            let colors = sysdeck_look::colors(Some(key));
+            for look in [Look::Focused, Look::Chosen, Look::Other] {
+                assert_ne!(look.background(colors), look.foreground(colors), "{key}");
+            }
+            assert_eq!(Look::Focused.background(colors), bytes(colors.accent));
+        }
     }
 
     #[test]
