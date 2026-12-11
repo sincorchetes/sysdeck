@@ -96,3 +96,17 @@ fn behind_the_lock_no_shortcut_works_but_the_one_that_locks() {
     assert_eq!(chord_on(&mut state, &[ALT, SHIFT, E]), None);
     assert_eq!(chord_on(&mut state, &[ALT, SHIFT, X]), Some(Action::Lock));
 }
+
+#[test]
+fn on_the_bare_screen_super_does_what_alt_did() {
+    const SUPER: u32 = 133;
+    let mut state = compositor();
+    state.on_bare_screen();
+    assert_eq!(chord_on(&mut state, &[ALT, SHIFT, Q]), None);
+    let mut state = compositor();
+    state.on_bare_screen();
+    assert_eq!(
+        chord_on(&mut state, &[SUPER, SHIFT, Q]),
+        Some(Action::Close)
+    );
+}

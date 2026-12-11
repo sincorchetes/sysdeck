@@ -29,6 +29,11 @@ in
     cargo-audit # known vulnerabilities (RustSec) of what Cargo.lock names
     cargo-deny # licenses, advisories and sources of every dependency
     linux-pam # libpam and its headers: sysdeck-pam links against it and checks its layouts
+    # What sysdeck-wm links to drive a screen by itself, found with pkg-config.
+    libgbm
+    libinput
+    seatd # libseat
+    udev
     libxkbcommon # found with pkg-config by the build of smithay-client-toolkit (sysdeck-lock)
   ];
 
@@ -55,13 +60,17 @@ in
     libxcursor
     libxi
     linux-pam
+    libgbm
+    libinput
+    seatd
+    udev
   ]);
 
   # The linker that cargo uses here is the one of devenv (clang with lld), not the wrapper of nix,
   # so it does not add the folders of the packages by itself: `-lpam` of sysdeck-pam is found
   # through this.
   # `-lxkbcommon` of sysdeck-wm is found the same way.
-  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam pkgs.libxkbcommon ];
+  env.LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.linux-pam pkgs.libxkbcommon pkgs.libgbm pkgs.libinput pkgs.seatd pkgs.udev ];
 
   # https://devenv.sh/scripts/
   scripts.t-unit.exec = "cargo nextest run --workspace --lib \"$@\"";

@@ -65,6 +65,8 @@ in
     users.groups.sysdeck-greeter = { };
 
     hardware.graphics.enable = true;
+    # logind asks polkit before it changes console: the way out with Ctrl+Alt+F3.
+    security.polkit.enable = lib.mkDefault true;
     fonts.enableDefaultPackages = lib.mkDefault true;
     systemd.defaultUnit = "graphical.target";
     # The list of sessions, as greetd's module asks for it.
