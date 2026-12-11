@@ -22,6 +22,7 @@ use crate::sync::ExplicitSync;
 
 /// What the sources of the event loop work on.
 pub struct App {
+    pub events: LoopHandle<'static, App>,
     pub display: Display<State>,
     pub state: State,
     pub screen: Screen,
@@ -118,6 +119,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     }
 
     let mut app = App {
+        events: event_loop.handle(),
         display,
         state,
         screen,
@@ -138,6 +140,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
             eprintln!("sysdeck-wm: could not answer the clients: {error}");
         }
     })?;
+    app.state.forget_session_files();
     if env::var_os("SYSDECK_WM_TIMINGS").is_some() {
         eprintln!("sysdeck-wm: {}", app.screen.timings().summary());
     }

@@ -1,60 +1,105 @@
-//! Which monitors are plugged in, at the mode each prefers: those that came are driven and
-//! those that left are let go.
+//! Matching what is driven to what is plugged in and wanted: monitors that came or were turned
+//! on are driven, those that left or were turned off are let go, and the others take the mode
+//! asked for.
 
 use std::error::Error;
 use std::time::Duration;
 
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags};
-use smithay::backend::drm::DrmDevice;
 use smithay::backend::drm::compositor::DrmCompositor;
 use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::drm::control::{
-    Device, Mode, ModeTypeFlags, ResourceHandles, connector, crtc,
-};
+use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
 
 use super::Tty;
+use super::connectors::{Plugged, plugged};
 use super::monitor::Monitor;
 use crate::state::State;
 
 /// How long a monitor that left is still known to clients that are about to ask for it.
 const FORGOTTEN_AFTER: Duration = Duration::from_secs(5);
 
-/// A monitor that is plugged in.
-struct Plugged {
-    info: connector::Info,
-    mode: Mode,
-}
-
 impl Tty {
     /// Looks again at what is plugged in.
     pub fn scan(&mut self, state: &mut State) {
-        let plugged = match plugged(&self.drm) {
+        let plugged = match plugged(&self.drm, &state.wishes) {
             Ok(plugged) => plugged,
             Err(error) => return eprintln!("sysdeck-wm: could not look for monitors: {error}"),
         };
-        let still = |monitor: &Monitor| {
+        self.let_go_of_the_others(state, &plugged);
+        self.change_modes(&plugged);
+        for new in plugged.iter().filter(|new| new.on) {
+            self.drive_if_not(state, new);
+        }
+        // Better one that was not wanted than none to see.
+        if let (true, Some(first)) = (self.monitors.is_empty(), plugged.first()) {
+            self.drive_if_not(state, first);
+        }
+        state.screens_changed();
+        let seen: Vec<_> = plugged
+            .iter()
+            .map(|p| {
+                let driven = self.monitor_at(p.info.handle());
+                p.entry(driven.map(|monitor| monitor.mode))
+            })
+            .collect();
+        state.tell_monitors(&seen);
+        state.needs_redraw = true;
+    }
+
+    fn monitor_at(&self, connector: connector::Handle) -> Option<&Monitor> {
+        self.monitors.iter().find(|m| m.connector == connector)
+    }
+
+    fn let_go_of_the_others(&mut self, state: &mut State, plugged: &[Plugged]) {
+        let wanted = |monitor: &Monitor| {
             plugged
                 .iter()
-                .any(|p| p.info.handle() == monitor.connector && p.mode == monitor.mode)
+                .any(|p| p.info.handle() == monitor.connector && p.on)
         };
-        let (kept, gone): (Vec<_>, Vec<_>) = self.monitors.drain(..).partition(still);
+        let (kept, gone): (Vec<_>, Vec<_>) = self.monitors.drain(..).partition(wanted);
         self.monitors = kept;
         for monitor in gone {
-            self.let_go(state, monitor);
+            // Turned off and not unplugged: the user asked, and is followed.
+            let turned_off = plugged.iter().any(|p| p.info.handle() == monitor.connector);
+            if turned_off {
+                state.turn_off_screen(&monitor.output);
+            } else {
+                state.remove_screen(&monitor.output);
+            }
+            self.withdraw(state, monitor);
         }
-        for new in &plugged {
-            let handle = new.info.handle();
-            if self.monitors.iter().any(|m| m.connector == handle) {
+    }
+
+    fn change_modes(&mut self, plugged: &[Plugged]) {
+        for monitor in &mut self.monitors {
+            let found = plugged
+                .iter()
+                .find(|p| p.info.handle() == monitor.connector);
+            let Some(mode) = found.map(|p| p.mode).filter(|mode| *mode != monitor.mode) else {
+                continue;
+            };
+            if let Err(error) = monitor.compositor.use_mode(mode) {
+                eprintln!("sysdeck-wm: a monitor kept its mode: {error}");
                 continue;
             }
-            if let Err(error) = self.drive(state, new) {
-                eprintln!("sysdeck-wm: a monitor was left off: {error}");
-            }
+            monitor.mode = mode;
+            let mode = OutputMode::from(mode);
+            monitor
+                .output
+                .change_current_state(Some(mode), None, None, None);
+            monitor.output.set_preferred(mode);
         }
-        state.needs_redraw = true;
+    }
+
+    fn drive_if_not(&mut self, state: &mut State, new: &Plugged) {
+        if self.monitor_at(new.info.handle()).is_none()
+            && let Err(error) = self.drive(state, new)
+        {
+            eprintln!("sysdeck-wm: {} was left off: {error}", new.name);
+        }
     }
 
     fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
@@ -65,7 +110,7 @@ impl Tty {
         let surface = self
             .drm
             .create_surface(crtc, new.mode, &[new.info.handle()])?;
-        let output = described(&new.info, new.mode);
+        let output = described(new);
         let compositor = DrmCompositor::new(
             &output,
             surface,
@@ -110,8 +155,8 @@ impl Tty {
             .find(|crtc| self.monitors.iter().all(|m| m.crtc != *crtc))
     }
 
-    fn let_go(&self, state: &mut State, monitor: Monitor) {
-        state.remove_screen(&monitor.output);
+    /// Stops announcing a monitor that is gone.
+    fn withdraw(&self, state: &mut State, monitor: Monitor) {
         let global = monitor.global;
         state.display.disable_global::<State>(global.clone());
         let timer = Timer::from_duration(FORGOTTEN_AFTER);
@@ -125,41 +170,11 @@ impl Tty {
     }
 }
 
-/// The monitors connected, the one built into the computer first: it is the one on the left.
-fn plugged(drm: &DrmDevice) -> std::io::Result<Vec<Plugged>> {
-    let mut found: Vec<Plugged> = drm
-        .resource_handles()?
-        .connectors()
-        .iter()
-        .filter_map(|handle| drm.get_connector(*handle, true).ok())
-        .filter(|info| info.state() == connector::State::Connected)
-        .filter_map(|info| {
-            let mode = preferred(info.modes())?;
-            Some(Plugged { info, mode })
-        })
-        .collect();
-    found.sort_by_key(|plugged| !is_built_in(plugged.info.interface()));
-    Ok(found)
-}
-
-fn preferred(modes: &[Mode]) -> Option<Mode> {
-    modes
-        .iter()
-        .find(|mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED))
-        .or_else(|| modes.first())
-        .copied()
-}
-
-fn is_built_in(interface: connector::Interface) -> bool {
-    use connector::Interface::{DSI, EmbeddedDisplayPort, LVDS};
-    matches!(interface, EmbeddedDisplayPort | LVDS | DSI)
-}
-
-fn described(info: &connector::Info, mode: Mode) -> Output {
-    let (width, height) = info.size().unwrap_or((0, 0));
+fn described(new: &Plugged) -> Output {
+    let (width, height) = new.info.size().unwrap_or((0, 0));
     let side = |millimeters: u32| i32::try_from(millimeters).unwrap_or(0);
     let output = Output::new(
-        format!("{}-{}", info.interface().as_str(), info.interface_id()),
+        new.name.clone(),
         PhysicalProperties {
             size: (side(width), side(height)).into(),
             subpixel: Subpixel::Unknown,
@@ -168,24 +183,8 @@ fn described(info: &connector::Info, mode: Mode) -> Output {
             serial_number: String::new(),
         },
     );
-    let mode = OutputMode::from(mode);
+    let mode = OutputMode::from(new.mode);
     output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
     output.set_preferred(mode);
     output
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_screen_of_a_laptop_is_built_in_and_a_tv_is_not() {
-        use connector::Interface::{DSI, DisplayPort, EmbeddedDisplayPort, HDMIA, LVDS, Virtual};
-        assert!(
-            [EmbeddedDisplayPort, LVDS, DSI]
-                .into_iter()
-                .all(is_built_in)
-        );
-        assert!(![HDMIA, DisplayPort, Virtual].into_iter().any(is_built_in));
-    }
 }

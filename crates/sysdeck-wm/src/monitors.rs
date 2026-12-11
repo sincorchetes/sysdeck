@@ -5,6 +5,7 @@ use smithay::backend::input::InputTime;
 use smithay::desktop::layer_map_for_output;
 use smithay::output::Output;
 use smithay::utils::{Logical, Point};
+use sysdeck_monitors::{Placed, is_built_in, place};
 use sysdeck_wm_tree::{OutputId, Rect, WindowId};
 
 use crate::state::State;
@@ -47,16 +48,37 @@ impl State {
         self.keep_pointer_on_screens();
     }
 
-    /// Places the screens in a row and everything on them again.
+    /// A screen the user turned off. What it showed goes where they are looking, if they were
+    /// looking at it: sysdeck, to confirm the change, may be there.
+    pub fn turn_off_screen(&mut self, output: &Output) {
+        let focused = self.desktop.focused_output();
+        let shown = id_of(output)
+            .filter(|id| *id == focused)
+            .and_then(|id| self.desktop.shown_on(id));
+        self.remove_screen(output);
+        if let Some(number) = shown {
+            self.desktop.show(number);
+            self.arrange();
+        }
+    }
+
+    /// Places the screens beside each other and everything on them again. The one built into
+    /// the computer is the first, and so the one a TV goes to the right of.
     pub fn screens_changed(&mut self) {
-        let outputs: Vec<Output> = self.space.outputs().cloned().collect();
-        let mut x = 0_i32;
-        for output in &outputs {
-            output.change_current_state(None, None, None, Some((x, 0).into()));
-            self.space.map_output(output, (x, 0));
+        let mut outputs: Vec<Output> = self.space.outputs().cloned().collect();
+        outputs.sort_by_key(|output| !is_built_in(&output.name()));
+        let sizes: Vec<_> = outputs
+            .iter()
+            .map(|output| {
+                let area = self.area_of(output).unwrap_or_default();
+                let side = self.wishes.of(&output.name()).side;
+                (area.width, area.height, side)
+            })
+            .collect();
+        for (output, Placed { x, y }) in outputs.iter().zip(place(&sizes)) {
+            output.change_current_state(None, None, None, Some((x, y).into()));
+            self.space.map_output(output, (x, y));
             layer_map_for_output(output).arrange();
-            let width = self.space.output_geometry(output).map_or(0, |a| a.size.w);
-            x = x.saturating_add(width);
         }
         self.arrange();
         self.size_lock_surfaces();

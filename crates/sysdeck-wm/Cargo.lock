@@ -1552,6 +1552,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-monitors"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+]
+
+[[package]]
 name = "sysdeck-wm"
 version = "0.1.0"
 dependencies = [
@@ -1559,6 +1566,7 @@ dependencies = [
  "futures-lite",
  "smithay",
  "sysdeck-look",
+ "sysdeck-monitors",
  "sysdeck-wm-tree",
  "zbus",
 ]

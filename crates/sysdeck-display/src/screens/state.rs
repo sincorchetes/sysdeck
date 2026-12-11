@@ -1,5 +1,7 @@
 //! What the panel knows about the monitors and what its keys do with them.
 
+use std::sync::Arc;
+
 use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_panel::{OptionForm, OptionOutcome};
@@ -8,8 +10,7 @@ use tokio::sync::mpsc;
 use super::{
     form,
     job::{Command, Message},
-    model::{Screen, is_the_last_one_on},
-    niri::Niri,
+    model::{Compositor, Screen, is_the_last_one_on},
 };
 
 const QUEUED_COMMANDS: usize = 8;
@@ -23,12 +24,12 @@ pub struct Screens {
     pub notice: Option<String>,
     commands: mpsc::Sender<Command>,
     /// The compositor and the commands, until the job takes them.
-    waiting: Option<(Niri, mpsc::Receiver<Command>)>,
+    waiting: Option<(Arc<dyn Compositor>, mpsc::Receiver<Command>)>,
 }
 
 impl Screens {
-    /// `niri` is `None` outside a niri session: there are no monitors to manage then.
-    pub fn new(niri: Option<Niri>) -> Self {
+    /// With no compositor that can be asked there are no monitors to manage.
+    pub fn new(compositor: Option<Arc<dyn Compositor>>) -> Self {
         let (commands, receiver) = mpsc::channel(QUEUED_COMMANDS);
         Self {
             list: vec![],
@@ -36,13 +37,13 @@ impl Screens {
             trial: None,
             notice: None,
             commands,
-            waiting: niri.map(|niri| (niri, receiver)),
+            waiting: compositor.map(|compositor| (compositor, receiver)),
         }
     }
 
     pub fn job(&mut self) -> Option<sysdeck_panel::Job> {
-        let (niri, commands) = self.waiting.take()?;
-        Some(super::job::job(niri, commands))
+        let (compositor, commands) = self.waiting.take()?;
+        Some(super::job::job(compositor, commands))
     }
 
     /// Whether every key is for the form or the trial.

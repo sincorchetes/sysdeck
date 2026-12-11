@@ -10,7 +10,10 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::model::{Mode, Screen, Settings, Transform};
+use super::{
+    file,
+    model::{Compositor, Kind, Mode, Screen, Settings, Transform},
+};
 
 const MAX_REPLY: u64 = 256 * 1024;
 const MAX_SCREENS: usize = 16;
@@ -19,25 +22,23 @@ const MAX_NAME: usize = 32;
 const MAX_LABEL: usize = 80;
 const PATIENCE: Duration = Duration::from_secs(3);
 
-/// What can be done with the monitors, so tests need no compositor.
-pub trait Compositor: Send + Sync + 'static {
-    fn screens(&self) -> Result<Vec<Screen>, String>;
-    fn apply(&self, name: &str, settings: &Settings) -> Result<(), String>;
-}
-
 pub struct Niri {
     socket: PathBuf,
+    /// `outputs.kdl`, where a confirmed change is saved.
+    saved_in: Option<PathBuf>,
 }
 
 impl Niri {
-    pub fn at(socket: PathBuf) -> Self {
-        Self { socket }
+    pub fn at(socket: PathBuf, saved_in: Option<PathBuf>) -> Self {
+        Self { socket, saved_in }
     }
 
     /// The running niri, if this session is one.
     pub fn of_session() -> Option<Self> {
         let socket = PathBuf::from(std::env::var_os("NIRI_SOCKET")?);
-        socket.is_absolute().then(|| Self::at(socket))
+        socket
+            .is_absolute()
+            .then(|| Self::at(socket, file::of_user()))
     }
 
     fn ask(&self, request: &Value) -> Result<Value, String> {
@@ -82,6 +83,12 @@ impl Compositor for Niri {
             }
         }
         Ok(())
+    }
+
+    fn keep(&self, name: &str, settings: &Settings) -> Result<(), String> {
+        let path = self.saved_in.as_ref();
+        let path = path.ok_or("there is no home to save it in")?;
+        file::save(path, name, settings).map_err(|e| e.to_string())
     }
 }
 
@@ -147,9 +154,11 @@ fn screen(output: &Value) -> Option<Screen> {
         .and_then(Value::as_u64)
         .and_then(|at| modes.get(usize::try_from(at).ok()?).copied().flatten());
     Some(Screen {
+        kind: Kind::Niri,
         name: name.to_owned(),
         label: clean(&format!("{} {}", text("make"), text("model"))),
         modes: modes.into_iter().flatten().collect(),
+        current,
         now: now(output.get("logical"), current),
     })
 }
@@ -174,6 +183,7 @@ fn now(logical: Option<&Value>, mode: Option<Mode>) -> Settings {
             .map(Transform::from_wire)
             .unwrap_or_default(),
         position: number("x").zip(number("y")),
+        side: None,
     }
 }
 

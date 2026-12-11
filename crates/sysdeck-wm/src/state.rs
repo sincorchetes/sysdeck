@@ -40,13 +40,14 @@ use crate::pointer::Extensions;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::touchpad::Touchpads;
+use crate::wishes::Wishes;
 use crate::workspaces::Workspaces;
 
 pub struct State {
     pub display: DisplayHandle,
     pub stop: LoopSignal,
     pub started: Instant,
-    socket: OsString,
+    pub socket: OsString,
 
     pub compositor: CompositorState,
     pub xdg_shell: XdgShellState,
@@ -74,6 +75,8 @@ pub struct State {
     pub windows: HashMap<WindowId, Window>,
     pub space: Space<Window>,
     next_window: u64,
+    /// What the user wants of each monitor.
+    pub wishes: Wishes,
     /// The number the last screen connected was given.
     pub last_output: u32,
     /// Keys taken as shortcuts and not yet released: their release is not for the client.
@@ -139,6 +142,7 @@ impl State {
             space: Space::default(),
             next_window: 0,
             last_output: 0,
+            wishes: Wishes::default(),
             taken_keys: HashSet::new(),
             unseen: HashSet::new(),
             drag: None,

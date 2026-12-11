@@ -16,7 +16,7 @@ working: Working...
 backlight_title: Screen brightness
 keyboard_title: Keyboard
 none: "No screen or keyboard backlight found: the kernel lists none. A monitor on a desktop is set on the monitor itself."
-nixos_note: "Nothing to add to the configuration: systemd keeps the brightness by itself, and the monitors you confirm are saved in outputs.kdl in your home, so both survive a rebuild."
+nixos_note: "Nothing to add to the configuration: systemd keeps the brightness by itself, and the monitors you confirm are saved in your home, so both survive a rebuild."
 key_monitor: Set up the monitor under the cursor
 monitors_title: Monitors
 monitor_title: "Monitor %{name}"
@@ -25,6 +25,13 @@ row_mode: Resolution
 row_scale: Scale
 row_rotation: Rotation
 row_position: "Position (x,y)"
+row_side: Place
+side_left: "To the left"
+side_right: "To the right"
+side_above: Above
+side_below: Below
+built_in: "Built-in screen"
+external: "External screen"
 automatic: Automatic
 "off": "Off"
 bad_position: "Two numbers, as 2560,0, or nothing"

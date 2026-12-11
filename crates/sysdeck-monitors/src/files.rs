@@ -1,0 +1,138 @@
+//! Where the files are, all of the user alone. `monitors` beside sysdeck's configuration is
+//! what was confirmed and lasts; in the folder of the running session, `seen` is what the
+//! compositor says and `trial` a change not confirmed yet.
+
+use std::ffi::OsString;
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Component, Path, PathBuf};
+
+use crate::{Entry, parse, render};
+
+const MAX_BYTES: u64 = 64 * 1024;
+
+#[derive(Debug, Clone)]
+pub struct Folders {
+    /// `~/.config/sysdeck`
+    pub config: PathBuf,
+    /// `$XDG_RUNTIME_DIR/sysdeck-wm/<display>`
+    pub session: PathBuf,
+}
+
+impl Folders {
+    /// Those of the user, for the compositor that listens on `display`.
+    pub fn of_user(display: &OsString) -> Option<Self> {
+        let absolute = |name| {
+            std::env::var_os(name)
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+        };
+        let config = absolute("XDG_CONFIG_HOME")
+            .or_else(|| absolute("HOME").map(|home| home.join(".config")))?;
+        Self::in_folders(config, &absolute("XDG_RUNTIME_DIR")?, display)
+    }
+
+    fn in_folders(config: PathBuf, runtime: &Path, display: &OsString) -> Option<Self> {
+        let mut parts = Path::new(display).components();
+        // One plain name: it becomes part of a path.
+        let (Some(Component::Normal(display)), None) = (parts.next(), parts.next()) else {
+            return None;
+        };
+        Some(Self {
+            config: config.join("sysdeck"),
+            session: runtime.join("sysdeck-wm").join(display),
+        })
+    }
+
+    pub fn saved(&self) -> PathBuf {
+        self.config.join("monitors")
+    }
+
+    pub fn seen(&self) -> PathBuf {
+        self.session.join("seen")
+    }
+
+    pub fn trial(&self) -> PathBuf {
+        self.session.join("trial")
+    }
+}
+
+/// The entries of a file; none if it is not there.
+pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
+    match fs::metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e),
+        Ok(found) if !found.is_file() || found.len() > MAX_BYTES => {
+            Err(io::Error::other("it is not a small file"))
+        }
+        Ok(_) => Ok(parse(&fs::read_to_string(path)?)),
+    }
+}
+
+/// Writes the whole file through one of its own renamed over it, so it is never read halfway.
+pub fn write(path: &Path, entries: &[Entry]) -> io::Result<()> {
+    let folder = path.parent().ok_or_else(|| io::Error::other("no folder"))?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
+    let temporary = folder.join(format!(".monitors.{}", std::process::id()));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temporary)?;
+    file.write_all(render(entries).as_bytes())?;
+    fs::rename(&temporary, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+    use crate::Wish;
+    use crate::testing::TempDir;
+
+    #[test]
+    fn a_file_is_written_for_the_user_alone_and_read_back() {
+        let home = TempDir::new();
+        let path = home.path().join("deep/monitors");
+        assert_eq!(read(&path).unwrap(), []);
+        let entries = vec![Entry::wanted("DP-1", Wish::default())];
+        write(&path, &entries).unwrap();
+        assert_eq!(read(&path).unwrap(), entries);
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn a_big_file_or_a_folder_is_not_read() {
+        let home = TempDir::new();
+        let path = home.path().join("monitors");
+        let most = usize::try_from(MAX_BYTES).unwrap();
+        fs::write(&path, "#".repeat(most)).unwrap();
+        assert!(read(&path).is_ok());
+        fs::write(&path, "#".repeat(most + 1)).unwrap();
+        assert!(read(&path).is_err());
+        assert!(read(home.path()).is_err());
+        // Not being there is one thing; not being reachable is an error.
+        assert!(read(&path.join("under-a-file")).is_err());
+    }
+
+    #[test]
+    fn the_display_is_one_plain_name() {
+        let of = |display: &str| {
+            Folders::in_folders("/c".into(), Path::new("/r"), &OsString::from(display))
+        };
+        let folders = of("wayland-1").unwrap();
+        assert_eq!(folders.saved(), Path::new("/c/sysdeck/monitors"));
+        assert_eq!(folders.seen(), Path::new("/r/sysdeck-wm/wayland-1/seen"));
+        assert_eq!(folders.trial(), Path::new("/r/sysdeck-wm/wayland-1/trial"));
+        for bad in ["", "..", "/x", "a/b"] {
+            assert!(of(bad).is_none(), "{bad}");
+        }
+    }
+}

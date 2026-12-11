@@ -7,7 +7,7 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::palette;
 
-use super::{model::Screen, state::Screens};
+use super::{form::side_label, model::Screen, state::Screens};
 
 fn summary(screen: &Screen) -> String {
     let now = screen.now;
@@ -15,9 +15,10 @@ fn summary(screen: &Screen) -> String {
         return t!("off").into_owned();
     }
     let mut parts = vec![];
-    parts.extend(now.mode.map(|m| m.label()));
+    parts.extend(screen.current.map(|m| m.label()));
     parts.extend(now.scale.map(|s| format!("x{s}")));
     parts.extend(now.position.map(|(x, y)| format!("{x},{y}")));
+    parts.extend(now.side.map(|side| side_label(&side)));
     parts.join("  ")
 }
 

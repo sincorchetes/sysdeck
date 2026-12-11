@@ -14,7 +14,7 @@ use crate::{
     draw,
     job::{self, Message},
     model::Device,
-    screens::{self, niri::Niri, state::Screens},
+    screens::{self, state::Screens},
 };
 
 /// Commands that can wait for the job. A person does not press keys faster than logind answers,
@@ -51,8 +51,7 @@ impl DisplayPanel {
             pending: 0,
             declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
-            // Tests bring a compositor of their own, even when they run under niri.
-            screens: Screens::new(Niri::of_session().filter(|_| !cfg!(test))),
+            screens: Screens::new(screens::of_session()),
             commands,
             waiting: Some(waiting),
         }

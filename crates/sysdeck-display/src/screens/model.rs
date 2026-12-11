@@ -1,4 +1,6 @@
-//! A monitor as niri tells it, and what can be asked of it.
+//! A monitor as a compositor tells it, and what can be asked of it.
+
+use sysdeck_monitors::Side;
 
 /// The scales offered; the one in use is offered too.
 pub const SCALES: [f64; 9] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
@@ -82,23 +84,44 @@ impl Transform {
     }
 }
 
-/// What is asked of a monitor. `None` leaves it to niri.
+/// What is asked of a monitor. `None` leaves it to the compositor.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     pub on: bool,
     pub mode: Option<Mode>,
+    /// Only niri takes a scale, a rotation and a position.
     pub scale: Option<f64>,
     pub transform: Transform,
     pub position: Option<(i32, i32)>,
+    /// Only `sysdeck-wm` takes a side.
+    pub side: Option<Side>,
+}
+
+/// Which compositor, and so what can be asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Niri,
+    SysdeckWm,
+}
+
+/// What can be done with the monitors, so tests need no compositor.
+pub trait Compositor: Send + Sync + 'static {
+    fn screens(&self) -> Result<Vec<Screen>, String>;
+    fn apply(&self, name: &str, settings: &Settings) -> Result<(), String>;
+    /// Saves a change that was confirmed.
+    fn keep(&self, name: &str, settings: &Settings) -> Result<(), String>;
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Screen {
+    pub kind: Kind,
     /// The connector, such as `DP-1`.
     pub name: String,
     /// Maker and model, cleaned.
     pub label: String,
     pub modes: Vec<Mode>,
+    /// The mode in use.
+    pub current: Option<Mode>,
     pub now: Settings,
 }
 
