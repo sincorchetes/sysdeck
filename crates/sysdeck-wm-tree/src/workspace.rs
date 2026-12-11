@@ -144,11 +144,13 @@ impl Workspace {
 impl Workspace {
     /// What is seen of it on a screen of this area, with title bars `bar` high. The floating
     /// windows come last, each over the one before.
-    pub fn place(&self, area: Rect, bar: u32, scene: &mut Scene) {
+    /// `keyboard`: whether its screen has it, so one of its windows is the focused one.
+    pub fn place(&self, area: Rect, bar: u32, keyboard: bool, scene: &mut Scene) {
         let on_floating = self.floating_has_focus();
-        self.tiled.place(area, bar, !on_floating, scene);
+        self.tiled.place(area, bar, keyboard && !on_floating, scene);
         for (index, floating) in self.floating.iter().enumerate() {
-            let focused = on_floating && Some(index) == self.floating.len().checked_sub(1);
+            let top = Some(index) == self.floating.len().checked_sub(1);
+            let focused = keyboard && on_floating && top;
             let (title, body) = floating.area.cut_top(bar);
             if floating.area.width > 0 {
                 scene.titles.push(Title {
