@@ -16,7 +16,7 @@ working: Trabajando...
 backlight_title: Brillo de pantalla
 keyboard_title: Teclado
 none: "No se encontró ninguna luz de pantalla ni de teclado: el kernel no lista ninguna. El monitor de un sobremesa se ajusta en el propio monitor."
-nixos_note: "Nada que añadir a la configuración: systemd conserva el brillo por sí mismo y los monitores que confirmas se guardan en outputs.kdl en tu carpeta personal, así que ambos sobreviven a una reconstrucción."
+nixos_note: "Nada que añadir a la configuración: systemd conserva el brillo por sí mismo y los monitores que confirmas se guardan en tu carpeta personal, así que ambos sobreviven a una reconstrucción."
 key_monitor: Configurar el monitor bajo el cursor
 monitors_title: Monitores
 monitor_title: "Monitor %{name}"
@@ -25,6 +25,13 @@ row_mode: Resolución
 row_scale: Escala
 row_rotation: Rotación
 row_position: "Posición (x,y)"
+row_side: Colocación
+side_left: "A la izquierda"
+side_right: "A la derecha"
+side_above: Arriba
+side_below: Abajo
+built_in: "Pantalla integrada"
+external: "Pantalla externa"
 automatic: Automático
 "off": Apagado
 bad_position: "Dos números, como 2560,0, o nada"

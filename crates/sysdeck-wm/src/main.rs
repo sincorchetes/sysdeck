@@ -25,6 +25,7 @@ mod sync;
 mod tiling;
 mod titles;
 mod touchpad;
+mod wishes;
 mod workspaces;
 mod xwayland;
 

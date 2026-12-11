@@ -1,8 +1,9 @@
 use super::*;
-use crate::screens::testing::desk_screen;
+use crate::screens::{niri::Niri, testing::desk_screen};
 
 fn panel_with_one_screen() -> (Screens, mpsc::Receiver<Command>) {
-    let mut screens = Screens::new(Some(Niri::at("/nowhere".into())));
+    let niri = Niri::at("/nowhere".into(), None);
+    let mut screens = Screens::new(Some(Arc::new(niri)));
     let (_, commands) = screens.waiting.take().unwrap();
     screens.apply(Message::Screens(vec![desk_screen()]));
     (screens, commands)
