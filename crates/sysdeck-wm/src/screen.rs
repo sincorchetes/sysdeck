@@ -4,12 +4,13 @@
 use std::collections::HashMap;
 use std::env;
 use std::error::Error;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::desktop::utils::{send_frames_surface_tree, with_surfaces_surface_tree};
 use smithay::output::Output;
 use smithay::reexports::calloop::LoopHandle;
+use smithay::utils::{Clock, Monotonic};
 use sysdeck_look::Rgb;
 
 use crate::app::App;
@@ -30,6 +31,7 @@ mod elements;
 mod nested;
 mod solids;
 mod syncobj;
+mod theme;
 mod timings;
 mod tty;
 
@@ -147,7 +149,8 @@ fn background(state: &State) -> [f32; 4] {
 
 /// The clients that wait to draw their next frame are told they may.
 fn ask_for_frames(state: &mut State, output: &Output) {
-    let elapsed = state.started.elapsed();
+    // The clock of `presentation-time`, so a program can compare the two.
+    let elapsed = Duration::from(Clock::<Monotonic>::new().now());
     let screen = id_of(output);
     // Windows behind the lock are not asked to draw.
     if !state.lock.is_locked() {
@@ -163,6 +166,7 @@ fn ask_for_frames(state: &mut State, output: &Output) {
         with_surfaces_surface_tree(surface, |_, states| tell_scale(states, output));
         send_frames_surface_tree(surface, output, elapsed, None, |_, _| Some(output.clone()));
     }
+    state.release_fifo(output);
     state.space.refresh();
     state.popups.cleanup();
 }

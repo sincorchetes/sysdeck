@@ -4,9 +4,12 @@
 
 use smithay::backend::input::InputTime;
 use smithay::input::pointer::{PointerHandle, RelativeMotionEvent};
+use smithay::input::tablet::TabletSeatHandler;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::wayland::fifo::FifoManagerState;
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::pointer_constraints::{
     PointerConstraint, PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
@@ -20,6 +23,7 @@ use crate::state::State;
 pub struct Extensions {
     _viewporter: ViewporterState,
     _fractional: FractionalScaleManagerState,
+    _fifo: FifoManagerState,
     _relative: RelativePointerManagerState,
     _constraints: PointerConstraintsState,
 }
@@ -29,6 +33,7 @@ impl Extensions {
         Self {
             _viewporter: ViewporterState::new::<State>(display),
             _fractional: FractionalScaleManagerState::new::<State>(display),
+            _fifo: FifoManagerState::new::<State>(display),
             _relative: RelativePointerManagerState::new::<State>(display),
             _constraints: PointerConstraintsState::new::<State>(display),
         }
@@ -36,6 +41,12 @@ impl Extensions {
 }
 
 impl State {
+    /// `cursor-shape`: a program says the shape by name and we draw it from the theme.
+    pub fn offer_cursor_shapes(&mut self) {
+        // The global lives as long as the compositor.
+        CursorShapeManagerState::new::<Self>(&self.display);
+    }
+
     /// A mouse moved by `delta`, from where the pointer is. Returns where the pointer goes:
     /// `None` if a program keeps it where it is.
     pub fn moved_by(
@@ -99,6 +110,11 @@ fn activate(surface: &WlSurface, pointer: &PointerHandle<State>) {
             constraint.activate();
         }
     });
+}
+
+/// `cursor-shape` also covers the tools of drawing tablets, which are not offered yet.
+impl TabletSeatHandler for State {
+    type ToolFocus = WlSurface;
 }
 
 impl PointerConstraintsHandler for State {

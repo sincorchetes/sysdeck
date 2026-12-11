@@ -8,6 +8,7 @@ use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
 use smithay::reexports::drm::control::{Mode, connector, crtc};
 use smithay::reexports::wayland_server::backend::GlobalId;
@@ -16,8 +17,12 @@ use super::super::cursor::Cursor;
 use super::super::{Painter, background};
 use crate::state::State;
 
-pub type Compositor =
-    DrmCompositor<GbmAllocator<DrmDeviceFd>, GbmFramebufferExporter<DrmDeviceFd>, (), DrmDeviceFd>;
+pub type Compositor = DrmCompositor<
+    GbmAllocator<DrmDeviceFd>,
+    GbmFramebufferExporter<DrmDeviceFd>,
+    OutputPresentationFeedback,
+    DrmDeviceFd,
+>;
 
 /// A frame handed to the kernel and not yet on the monitor.
 pub struct Queued {
@@ -46,7 +51,7 @@ impl Monitor {
         &mut self,
         renderer: &mut GlesRenderer,
         painter: &mut Painter,
-        cursor: &Cursor,
+        cursor: &mut Cursor,
         state: &State,
     ) -> Result<bool, Box<dyn Error>> {
         let started = Instant::now();
@@ -68,7 +73,8 @@ impl Monitor {
             drawn.sync.wait()?;
         }
         painter.took(started);
-        self.compositor.queue_frame(())?;
+        let feedback = state.feedback_for(&self.output);
+        self.compositor.queue_frame(feedback)?;
         Ok(true)
     }
 
@@ -76,7 +82,7 @@ impl Monitor {
     fn pointer(
         &self,
         renderer: &mut GlesRenderer,
-        cursor: &Cursor,
+        cursor: &mut Cursor,
         state: &State,
     ) -> Result<Vec<super::super::elements::Element>, Box<dyn Error>> {
         let at = state.seat.get_pointer().map(|p| p.current_location());
