@@ -173,7 +173,7 @@ impl App {
             .with_title(self.mode.title())
             // The name of its desktop file, so the desktop knows which entry this is.
             .with_name(self.mode.app_id(), self.mode.app_id())
-            .with_inner_size(LogicalSize::new(1100.0, 720.0));
+            .with_inner_size(LogicalSize::<u32>::from(self.mode.size()));
         let window = event_loop
             .create_window(attributes)
             .map_err(|e| e.to_string())?;
