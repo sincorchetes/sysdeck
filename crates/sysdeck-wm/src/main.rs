@@ -15,6 +15,7 @@ mod launcher;
 mod layers;
 mod lock;
 mod logind;
+mod pointer;
 mod popups;
 mod screen;
 mod shot;
@@ -24,6 +25,7 @@ mod tiling;
 mod titles;
 mod touchpad;
 mod workspaces;
+mod xwayland;
 
 use std::process::ExitCode;
 

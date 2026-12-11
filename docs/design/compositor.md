@@ -103,6 +103,12 @@ It belongs to step 2, where the compositor drives real screens.
 
 Asked for by the user: the whole desktop wears the **color profile chosen in the settings of sysdeck** (`profile` of `config.toml`): the borders, titles and background of `sysdeck-wm`, the bar, the notifications and the lock screen. The profiles are defined once, in `sysdeck-look`, which the dashboard uses too. The compositor and the bar are told of a saved change by inotify on the folder of the configuration (made if it is not there) and redraw at once; nothing looks now and then. The notifications read it for each one and the lock screen when it starts. **The login screen does not follow it:** nobody has logged in.
 
+### X11 programs (built 2026-12-11)
+
+For games and Steam, as decided above: **`xwayland-satellite`** (MPL-2.0), a program of its own, an ordinary client of ours with no privilege, which the compositor starts with the first display nobody has (`SYSDECK_WM_XWAYLAND`; empty is none; NixOS `programs.sysdeck.wm.xwayland`). Programs started afterwards, and the services of the user, get its `DISPLAY`. Its source was read first: it needs `xdg_wm_base`, `wl_compositor`, `wl_subcompositor`, `wl_shm` and `wp_viewporter`, the last added now. Added for games too: **`relative-pointer`** and **`pointer-constraints`** (lock and confine), only for the surface under the pointer, so a shortcut to another window or workspace gives the pointer back. X11 programs can read each other's windows and keys, as they always could.
+
+**Not verified:** Steam or any game; the locked and confined pointer (no program of the test asks for them); it is not started again if it stops.
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.

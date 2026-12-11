@@ -1,0 +1,107 @@
+//! What games ask of the pointer: how far the mouse moved (`relative-pointer`) and keeping it
+//! where it is or inside their window (`pointer-constraints`). Only for the window under the
+//! pointer, so moving to another window or workspace gives the pointer back.
+
+use smithay::backend::input::InputTime;
+use smithay::input::pointer::{PointerHandle, RelativeMotionEvent};
+use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point};
+use smithay::wayland::pointer_constraints::{
+    PointerConstraint, PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
+};
+use smithay::wayland::relative_pointer::RelativePointerManagerState;
+use smithay::wayland::viewporter::ViewporterState;
+
+use crate::state::State;
+
+/// Held so their globals stay announced.
+pub struct Extensions {
+    _viewporter: ViewporterState,
+    _relative: RelativePointerManagerState,
+    _constraints: PointerConstraintsState,
+}
+
+impl Extensions {
+    pub fn new(display: &DisplayHandle) -> Self {
+        Self {
+            _viewporter: ViewporterState::new::<State>(display),
+            _relative: RelativePointerManagerState::new::<State>(display),
+            _constraints: PointerConstraintsState::new::<State>(display),
+        }
+    }
+}
+
+impl State {
+    /// A mouse moved by `delta`, from where the pointer is. Returns where the pointer goes:
+    /// `None` if a program keeps it where it is.
+    pub fn moved_by(
+        &mut self,
+        to: Point<f64, Logical>,
+        delta: Point<f64, Logical>,
+        delta_unaccel: Point<f64, Logical>,
+        time: InputTime,
+    ) -> Option<Point<f64, Logical>> {
+        let pointer = self.seat.get_pointer()?;
+        let under = self.hit(pointer.current_location()).surface;
+        let motion = RelativeMotionEvent {
+            delta,
+            delta_unaccel,
+            time,
+        };
+        pointer.relative_motion(self, under.clone(), &motion);
+        let Some((surface, origin)) = under else {
+            return Some(to);
+        };
+        let (locked, confined) = with_pointer_constraint(&surface, &pointer, |constraint| {
+            match constraint.filter(|c| c.is_active()).as_deref() {
+                Some(PointerConstraint::Locked(_)) => (true, false),
+                Some(PointerConstraint::Confined(_)) => (false, true),
+                None => (false, false),
+            }
+        });
+        if locked {
+            pointer.frame(self);
+            return None;
+        }
+        // Confined: it moves only while it stays over the same surface.
+        if confined
+            && !self
+                .hit(to)
+                .surface
+                .is_some_and(|(there, at)| there == surface && at == origin)
+        {
+            pointer.frame(self);
+            return None;
+        }
+        Some(to)
+    }
+
+    /// Gives a program the constraint it asked for, once the pointer is over its surface.
+    pub fn activate_constraint(&mut self) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        if let Some(surface) = pointer.current_focus() {
+            activate(&surface, &pointer);
+        }
+    }
+}
+
+fn activate(surface: &WlSurface, pointer: &PointerHandle<State>) {
+    with_pointer_constraint(surface, pointer, |constraint| {
+        if let Some(constraint) = constraint
+            && !constraint.is_active()
+        {
+            constraint.activate();
+        }
+    });
+}
+
+impl PointerConstraintsHandler for State {
+    fn new_constraint(&mut self, surface: &WlSurface, pointer: &PointerHandle<Self>) {
+        if pointer.current_focus().as_ref() == Some(surface) {
+            activate(surface, pointer);
+        }
+    }
+}
