@@ -29,6 +29,9 @@ exclude_globs = [
 exclude_re = [
     # The thread of the battery asks the system bus; what it reads and when it tells are tested
     # beside it.
+    # One key press on the sound server or the session bus of the user: what it does there is
+    # tested through the function it calls, and in `nix/tests/wm-session.nix`.
+    "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
     "battery.rs:.*replace follow with",
     "battery.rs:.* in follow$",
     # The keyboard of the lock screen, tried by `nix/tests/lock.nix`.

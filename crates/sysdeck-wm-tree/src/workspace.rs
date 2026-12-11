@@ -20,6 +20,8 @@ pub struct Workspace {
     pub floating: Vec<Floating>,
     /// Whether the focus is among the floating windows: then the one on top has it.
     on_floating: bool,
+    /// The window that is to fill the screen.
+    pub fullscreen: Option<WindowId>,
 }
 
 impl Workspace {
@@ -45,6 +47,14 @@ impl Workspace {
         }
     }
 
+    /// The window that fills the screen now: the one meant to, while it has the focus or a
+    /// floating window over it does.
+    pub fn filling(&self) -> Option<WindowId> {
+        self.fullscreen.filter(|window| {
+            self.floating_has_focus() || self.tiled.focused_window() == Some(*window)
+        })
+    }
+
     pub fn add_tiled(&mut self, window: WindowId) {
         self.tiled.add_beside_focus(window);
         self.on_floating = false;
@@ -58,6 +68,9 @@ impl Workspace {
     /// Takes a window out: `Some` with where it floated, `Some(None)` if it was tiled and
     /// `None` if it is not here.
     pub fn remove(&mut self, window: WindowId) -> Option<Option<Rect>> {
+        if self.fullscreen == Some(window) {
+            self.fullscreen = None;
+        }
         if let Some(index) = self.floating.iter().position(|f| f.window == window) {
             return Some(Some(self.floating.remove(index).area));
         }
@@ -150,6 +163,7 @@ impl Workspace {
                 window: floating.window,
                 area: body,
                 focused,
+                fullscreen: false,
                 floating: true,
             });
         }

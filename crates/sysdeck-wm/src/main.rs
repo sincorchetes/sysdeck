@@ -1,6 +1,7 @@
 //! `sysdeck-wm [PROGRAM [ARG...]]`: the window manager, for now as a window inside another
 //! compositor (`docs/design/compositor.md`, step 1). PROGRAM is started inside it.
 
+mod actions;
 mod app;
 mod bar;
 mod clipboard;

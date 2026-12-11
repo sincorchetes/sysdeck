@@ -6,6 +6,7 @@ use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
+use crate::floating::inside;
 use crate::state::State;
 
 /// The room left around each window, where the focused one has its frame.
@@ -50,6 +51,18 @@ impl State {
         self.arrange();
     }
 
+    /// A program asks to fill the screen, or to stop. It is answered whether or not anything
+    /// changed, as the protocol asks; before its first commit the first answer says it.
+    pub fn ask_fullscreen(&mut self, surface: &ToplevelSurface, wanted: bool) {
+        if let Some(id) = self.window_of(surface.wl_surface()) {
+            self.desktop.set_fullscreen(id, wanted);
+            self.arrange();
+        }
+        if surface.is_initial_configure_sent() {
+            surface.send_configure();
+        }
+    }
+
     pub fn screen_area(&self) -> Option<Rect> {
         let output = self.space.outputs().next()?;
         let area = self.space.output_geometry(output)?;
@@ -63,6 +76,13 @@ impl State {
 
     /// What is seen now, on the screen there is.
     pub fn scene(&self) -> Scene {
+        // A window that fills the screen covers what the bar keeps for itself.
+        let whole = self
+            .screen_area()
+            .and_then(|screen| self.desktop.place_fullscreen(screen, TITLE));
+        if let Some(scene) = whole {
+            return scene;
+        }
         self.work_area()
             .map(|area| self.desktop.place(area, TITLE))
             .unwrap_or_default()
@@ -94,13 +114,25 @@ impl State {
             let Some(window) = self.windows.get(&place.window) else {
                 continue;
             };
-            let inner = shrink(tile(place.area), BORDER);
+            let border = if place.fullscreen { 0 } else { BORDER };
+            let inner = shrink(tile(place.area), border);
             if let Some(top) = window.toplevel() {
+                // What a floating window goes back to after filling the screen.
+                let floated = self.desktop.floating_area(place.window);
+                let floated = floated.filter(|area| area.width > 0).map(inside);
                 top.with_pending_state(|state| {
-                    set_tiled(&mut state.states, !place.floating);
+                    let filled = state.states.contains(xdg_toplevel::State::Fullscreen);
+                    set(
+                        &mut state.states,
+                        xdg_toplevel::State::Fullscreen,
+                        place.fullscreen,
+                    );
+                    set_tiled(&mut state.states, !place.floating && !place.fullscreen);
                     // A floating window keeps the size its program chose.
                     if !place.floating {
                         state.size = Some(inner.size);
+                    } else if filled {
+                        state.size = floated;
                     }
                 });
             }
@@ -144,11 +176,15 @@ fn set_tiled(states: &mut ToplevelStateSet, tiled: bool) {
         xdg_toplevel::State::TiledTop,
         xdg_toplevel::State::TiledBottom,
     ] {
-        if tiled {
-            states.set(edge);
-        } else {
-            states.unset(edge);
-        }
+        set(states, edge, tiled);
+    }
+}
+
+fn set(states: &mut ToplevelStateSet, which: xdg_toplevel::State, on: bool) {
+    if on {
+        states.set(which);
+    } else {
+        states.unset(which);
     }
 }
 

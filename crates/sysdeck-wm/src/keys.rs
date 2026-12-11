@@ -14,7 +14,10 @@ pub enum Action {
     Terminal,
     Launcher,
     Float,
+    Fullscreen,
     FocusMode,
+    /// A key of the laptop, done by `sysdeck` with this flag and word.
+    Sysdeck(&'static str, &'static str),
     Lock,
     Close,
     Quit,
@@ -25,6 +28,29 @@ pub fn console(key: Keysym) -> Option<i32> {
     let first = Keysym::XF86_Switch_VT_1.raw();
     let number = key.raw().checked_sub(first)?.checked_add(1)?;
     (number <= 12).then(|| i32::try_from(number).ok()).flatten()
+}
+
+/// The keys of a laptop that need nothing held (those typed with Fn): volume, brightness and
+/// what is playing. They work behind the lock too.
+pub fn hardware(key: Keysym) -> Option<Action> {
+    let (flag, word) = match key {
+        Keysym::XF86_AudioRaiseVolume => ("--volume", "up"),
+        Keysym::XF86_AudioLowerVolume => ("--volume", "down"),
+        Keysym::XF86_AudioMute => ("--volume", "mute"),
+        Keysym::XF86_AudioMicMute => ("--volume", "mic-mute"),
+        Keysym::XF86_MonBrightnessUp => ("--brightness", "screen-up"),
+        Keysym::XF86_MonBrightnessDown => ("--brightness", "screen-down"),
+        Keysym::XF86_KbdBrightnessUp => ("--brightness", "keyboard-up"),
+        Keysym::XF86_KbdBrightnessDown => ("--brightness", "keyboard-down"),
+        Keysym::XF86_KbdLightOnOff => ("--brightness", "keyboard-cycle"),
+        // Some keyboards say play, others pause, with one key for both.
+        Keysym::XF86_AudioPlay | Keysym::XF86_AudioPause => ("--media", "play-pause"),
+        Keysym::XF86_AudioNext => ("--media", "next"),
+        Keysym::XF86_AudioPrev => ("--media", "previous"),
+        Keysym::XF86_AudioStop => ("--media", "stop"),
+        _ => return None,
+    };
+    Some(Action::Sysdeck(flag, word))
 }
 
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
@@ -51,6 +77,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
     match (key, shift) {
         (Keysym::Return, false) => Some(Action::Terminal),
         (Keysym::d, false) => Some(Action::Launcher),
+        (Keysym::f, false) => Some(Action::Fullscreen),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),
         (Keysym::x, true) => Some(Action::Lock),

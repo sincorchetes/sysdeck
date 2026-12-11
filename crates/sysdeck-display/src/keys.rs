@@ -12,6 +12,9 @@ use crate::{
     read,
 };
 
+/// The direction of the key that goes around.
+const CYCLE: i32 = 0;
+
 /// Which light a key is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
@@ -20,12 +23,14 @@ pub enum Light {
 }
 
 impl Light {
-    /// From the word a key bind passes: `screen-up`, `keyboard-down`...
+    /// From the word a key bind passes: `screen-up`, `keyboard-down`... `keyboard-cycle` is
+    /// the single key of some laptops: brighter, and off again after the brightest.
     pub fn parse(word: &str) -> Option<(Self, i32)> {
         let (light, way) = word.split_once('-')?;
         let direction = match way {
             "up" => 1,
             "down" => -1,
+            "cycle" if light == "keyboard" => CYCLE,
             _ => return None,
         };
         match light {
@@ -49,7 +54,11 @@ fn plan(lights: &[Device], light: Light, direction: i32) -> Option<Command> {
     Some(Command::Set {
         subsystem: device.subsystem,
         name: device.name.clone(),
-        value: device.stepped(direction),
+        value: match direction {
+            CYCLE if device.value >= device.max => 0,
+            CYCLE => device.stepped(1),
+            _ => device.stepped(direction),
+        },
     })
 }
 

@@ -5,7 +5,7 @@ use rust_i18n::t;
 
 use super::{AudioPanel, Pending, Row};
 use crate::{
-    model::{STEP, Snapshot, Target, at_percent, percent},
+    model::{Snapshot, Target, at_percent, nudged, percent},
     sound::Action,
 };
 
@@ -18,8 +18,8 @@ impl AudioPanel {
             KeyCode::PageUp => self.page(false),
             KeyCode::Home => self.jump(false),
             KeyCode::End => self.jump(true),
-            KeyCode::Char('+' | '=' | ']') => self.nudge(i64::from(STEP)),
-            KeyCode::Char('-' | '[') => self.nudge(-i64::from(STEP)),
+            KeyCode::Char('+' | '=' | ']') => self.nudge(true),
+            KeyCode::Char('-' | '[') => self.nudge(false),
             KeyCode::Char(c @ '1'..='9') => self.level(u32::from(c) - u32::from('0')),
             KeyCode::Char('0') => self.level(10),
             KeyCode::Char('m') => self.toggle_mute(),
@@ -38,19 +38,12 @@ impl AudioPanel {
         }
     }
 
-    /// Moves the volume by `by` percent, from the nearest multiple of the step in that
-    /// direction, so a level that is not one lands on one at the first press.
-    fn nudge(&mut self, by: i64) {
+    /// Moves the volume one step up or down.
+    fn nudge(&mut self, up: bool) {
         let Some((_, raw)) = self.adjustable() else {
             return;
         };
-        let (now, step) = (i64::from(percent(&raw)), i64::from(STEP));
-        let to = if by > 0 {
-            (now / step + 1) * step
-        } else {
-            (now - 1).div_euclid(step) * step
-        };
-        self.set_level(u32::try_from(to.max(0)).unwrap_or(0));
+        self.set_level(nudged(percent(&raw), up));
     }
 
     /// `tens` is 1 to 10: ten to a hundred percent.

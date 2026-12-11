@@ -43,6 +43,16 @@ pub fn percent(raw: &[u32]) -> u32 {
     u32::try_from((sum * 100 + whole / 2) / whole).unwrap_or(u32::MAX)
 }
 
+/// The percent one press away: the nearest multiple of the step in that direction, so a level
+/// that is not one lands on one at the first press.
+pub fn nudged(now: u32, up: bool) -> u32 {
+    if up {
+        (now / STEP).saturating_add(1).saturating_mul(STEP)
+    } else {
+        now.saturating_sub(1) / STEP * STEP
+    }
+}
+
 /// The channels at `target` percent (at most [`MAX_PERCENT`]), keeping the balance between
 /// them: each is scaled by the same amount. Silent channels all go to the same level.
 pub fn at_percent(raw: &[u32], target: u32) -> Vec<u32> {

@@ -10,6 +10,8 @@ use crate::sound::Trouble;
 
 /// How long the server has to answer before the connection is given up.
 const PATIENCE: Duration = Duration::from_secs(3);
+/// The length a server expects of a cookie: any other is an invalid request.
+const COOKIE: usize = 256;
 
 pub(super) struct Conn {
     socket: BufReader<UnixStream>,
@@ -37,9 +39,8 @@ impl Conn {
             version: protocol::MAX_VERSION,
             sequence: 0,
         };
-        let cookie = pulseaudio::cookie_path_from_env()
-            .and_then(|path| std::fs::read(path).ok())
-            .unwrap_or_default();
+        let kept = pulseaudio::cookie_path_from_env().and_then(|path| std::fs::read(path).ok());
+        let cookie = cookie(kept);
         let auth = AuthParams {
             version: protocol::MAX_VERSION,
             supports_shm: false,
@@ -97,6 +98,27 @@ impl Conn {
     }
 }
 
+/// The cookie of the user, or zeros where there is none yet (a user for whom no other program
+/// made one): `pipewire-pulse` takes any, as its socket is the user's own.
+fn cookie(kept: Option<Vec<u8>>) -> Vec<u8> {
+    kept.filter(|cookie| cookie.len() == COOKIE)
+        .unwrap_or_else(|| vec![0; COOKIE])
+}
+
 fn other(error: &dyn std::fmt::Display) -> Trouble {
     Trouble::Other(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cookie_of_the_wrong_length_or_none_is_sent_as_zeros() {
+        let kept = vec![7; COOKIE];
+        assert_eq!(cookie(Some(kept.clone())), kept);
+        for missing in [None, Some(vec![]), Some(vec![7; 100])] {
+            assert_eq!(cookie(missing), vec![0; 256]);
+        }
+    }
 }

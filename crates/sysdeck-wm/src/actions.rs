@@ -1,0 +1,93 @@
+//! What a shortcut does once it was taken.
+
+use std::env;
+use std::ffi::{OsStr, OsString};
+
+use crate::keys::Action;
+use crate::state::State;
+
+impl State {
+    pub fn run(&mut self, action: Action) {
+        let done = match action {
+            Action::Focus(direction) => {
+                self.desktop.focus(direction);
+                Ok(())
+            }
+            Action::Move(direction) => self.desktop.move_window(direction),
+            Action::Split(axis) => self.desktop.split(axis),
+            Action::Layout(layout) => {
+                self.desktop.set_layout(layout);
+                Ok(())
+            }
+            Action::Show(number) => {
+                self.desktop.show(number);
+                Ok(())
+            }
+            Action::SendTo(number) => {
+                self.desktop.send_to(number);
+                Ok(())
+            }
+            Action::Float => {
+                self.toggle_floating();
+                Ok(())
+            }
+            Action::FocusMode => {
+                self.desktop.toggle_focus();
+                Ok(())
+            }
+            Action::Terminal => {
+                self.open_terminal();
+                Ok(())
+            }
+            Action::Launcher => {
+                self.toggle_launcher();
+                Ok(())
+            }
+            Action::Lock => {
+                self.lock_screen();
+                Ok(())
+            }
+            Action::Fullscreen => {
+                self.desktop.toggle_fullscreen();
+                Ok(())
+            }
+            Action::Sysdeck(flag, word) => {
+                let arguments = [OsString::from(flag), OsString::from(word)];
+                self.start(OsStr::new("sysdeck"), &arguments);
+                // Nothing of the windows changed.
+                return;
+            }
+            Action::Close => {
+                self.close_focused();
+                Ok(())
+            }
+            Action::Quit => {
+                self.stop.stop();
+                Ok(())
+            }
+        };
+        if let Err(refused) = done {
+            eprintln!("sysdeck-wm: not done: {refused:?}");
+        }
+        self.arrange();
+    }
+
+    /// Asks the focused window to close: the client decides, and may ask the user first.
+    fn close_focused(&self) {
+        let window = self.desktop.focused().and_then(|id| self.windows.get(&id));
+        if let Some(top) = window.and_then(|window| window.toplevel()) {
+            top.send_close();
+        }
+    }
+
+    /// Our own terminal, or the program `SYSDECK_WM_TERMINAL` names.
+    fn open_terminal(&self) {
+        match env::var_os("SYSDECK_WM_TERMINAL") {
+            Some(terminal) => self.start(&terminal, &[]),
+            None => self.start(
+                OsStr::new("sysdeck-window"),
+                &[OsString::from("--terminal")],
+            ),
+        }
+    }
+}

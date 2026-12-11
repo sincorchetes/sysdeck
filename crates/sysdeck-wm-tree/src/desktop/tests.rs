@@ -3,6 +3,7 @@
 
 mod arrange;
 mod floating;
+mod fullscreen;
 mod moving;
 mod placing;
 
