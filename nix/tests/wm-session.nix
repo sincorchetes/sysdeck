@@ -6,7 +6,7 @@
 pkgs.testers.runNixOSTest {
   name = "sysdeck-wm-session";
 
-  nodes.machine = {
+  nodes.machine = { pkgs, ... }: {
     imports = [ ../module.nix ];
     programs.sysdeck.login.enable = true;
     programs.sysdeck.wm.session.enable = true;
@@ -14,6 +14,7 @@ pkgs.testers.runNixOSTest {
       isNormalUser = true;
       password = "secret-of-alice";
     };
+    environment.systemPackages = [ pkgs.wl-clipboard ];
     virtualisation.memorySize = 2048;
     # A mouse that says how far it moves, to click on the bar.
     virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci -device virtio-mouse-pci" ];
@@ -34,7 +35,7 @@ pkgs.testers.runNixOSTest {
     machine.send_chars("\n")
 
     try:
-        machine.wait_until_succeeds("pgrep -u alice -x foot")
+        machine.wait_until_succeeds("pgrep -u alice -f 'sysdeck-window --terminal'", timeout=60)
         machine.sleep(8)
         machine.screenshot("session")
         machine.send_chars("touch /tmp/in-session\n")
@@ -60,6 +61,16 @@ pkgs.testers.runNixOSTest {
     machine.screenshot("first")
     machine.send_chars("touch /tmp/back-by-the-bar\n")
     machine.wait_for_file("/tmp/back-by-the-bar", timeout=20)
+
+    # A program with no window sets the clipboard, and the terminal pastes it.
+    runtime = "XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1"
+    machine.succeed(f"su alice -c '{runtime} wl-copy touch /tmp/pasted >/dev/null 2>&1'")
+    machine.succeed(f"su alice -c '{runtime} wl-paste' | grep -qx 'touch /tmp/pasted'")
+    machine.send_key("ctrl-shift-v")
+    machine.sleep(1)
+    machine.send_chars("\n")
+    machine.wait_for_file("/tmp/pasted", timeout=20)
+    machine.screenshot("pasted")
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

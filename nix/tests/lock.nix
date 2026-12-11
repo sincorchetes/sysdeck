@@ -9,6 +9,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { config, pkgs, ... }: {
     imports = [ ../module.nix ];
     programs.sysdeck.wm.enable = true;
+    environment.systemPackages = [ pkgs.foot ];
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
