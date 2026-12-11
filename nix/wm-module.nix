@@ -1,7 +1,7 @@
 { config, lib, pkgs, ... }:
 
-# The window manager of sysdeck. It can only run as a window inside a session, so there is no
-# entry in the login screen yet (docs/design/compositor.md, step 2).
+# The window manager of sysdeck: a command, and if asked an entry in the login screen
+# (docs/design/compositor.md).
 let
   cfg = config.programs.sysdeck.wm;
   keyboard = config.services.xserver.xkb;
@@ -19,9 +19,15 @@ let
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
     '';
   };
+  session = pkgs.callPackage ./wm-session.nix { sysdeck-wm = wrapped; };
 in
 {
   options.programs.sysdeck.wm = {
+    session.enable = lib.mkEnableOption ''
+      the "sysdeck window manager" session in the login screen (EXPERIMENTAL; it enables the
+      window manager too)
+    '';
+
     enable = lib.mkEnableOption ''
       `sysdeck-wm`, the window manager of sysdeck (EXPERIMENTAL; run it from a terminal of your
       session). It also installs foot, the terminal its Alt+Return opens
@@ -42,7 +48,14 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkMerge [
+  (lib.mkIf cfg.session.enable {
+    programs.sysdeck.wm.enable = true;
+    services.displayManager.sessionPackages = [ session ];
+    systemd.packages = [ session ];
+  })
+
+  (lib.mkIf cfg.enable {
     environment.systemPackages = [ wrapped pkgs.foot ];
     # logind asks polkit before it changes console (Ctrl+Alt+F1 to F12).
     security.polkit.enable = lib.mkDefault true;
@@ -51,5 +64,6 @@ in
       enable = true;
       delay = 2000000;
     };
-  };
+  })
+  ];
 }
