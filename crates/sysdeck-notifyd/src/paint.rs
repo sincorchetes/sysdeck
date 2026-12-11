@@ -1,7 +1,7 @@
-//! The boxes, in the shape of the password window of sysdeck: round corners, a border of the
-//! accent color, a title and the text on the surface color.
+//! The boxes, as the panels of the dashboard: a thin line of the accent color around a square
+//! of the base color, the name on the line, and everything in the monospace font.
 
-use sysdeck_canvas::{BORDER, Canvas, Color, Line, Writer, color};
+use sysdeck_canvas::{Canvas, Color, Line, SIDE, TOP, Writer, color};
 
 use crate::notice::{Notice, Urgency};
 use sysdeck_look::Colors as Look;
@@ -9,17 +9,18 @@ use sysdeck_look::Colors as Look;
 pub const WIDTH: u32 = 360;
 /// Between two boxes.
 const GAP: u32 = 8;
-const PADDING: u32 = 12;
-const TEXT_WIDTH: u32 = WIDTH - 2 * (BORDER + PADDING);
+const PADDING: u32 = 10;
+const TEXT_WIDTH: u32 = WIDTH - 2 * (SIDE + PADDING);
 const BAR: u32 = 8;
-/// Half of it, so its ends are round.
-const BAR_RADIUS: u32 = 4;
+/// The name of a notice that comes with none.
+const OURS: &str = "sysdeck";
 
 /// A box with its text shaped, so its height is known before there is anywhere to draw it.
 pub struct Sheet {
     lines: Vec<(Line, Color)>,
     level: Option<u8>,
     edge: Color,
+    name: String,
 }
 
 impl Sheet {
@@ -28,7 +29,6 @@ impl Sheet {
         let edge = color(if urgent { look.bad } else { look.accent });
         let width = TEXT_WIDTH as f32;
         let parts = [
-            (&notice.app, 11.0, 1, false, edge),
             (&notice.summary, 14.0, 2, true, color(look.text)),
             (&notice.body, 13.0, 4, false, color(look.text)),
         ];
@@ -43,35 +43,35 @@ impl Sheet {
             lines,
             level: notice.level,
             edge,
+            name: if notice.app.is_empty() {
+                OURS.to_owned()
+            } else {
+                notice.app.clone()
+            },
         }
     }
 
     pub fn height(&self) -> u32 {
         let text: u32 = self.lines.iter().map(|(line, _)| line.height()).sum();
         let bar = self.level.map_or(0, |_| BAR + GAP);
-        text + bar + 2 * (BORDER + PADDING)
+        text + bar + TOP + SIDE + 2 * PADDING
     }
 
     fn draw(&mut self, writer: &mut Writer, canvas: &mut Canvas<'_>, look: Look, top: u32) {
         let height = self.height();
-        canvas.framed(top, WIDTH, height, self.edge, color(look.surface));
-        let left = BORDER + PADDING;
-        let mut y = top + BORDER + PADDING;
+        let fill = color(look.base);
+        canvas.panel(top, WIDTH, height, self.edge, fill);
+        writer.title(canvas, top, &self.name, self.edge, fill);
+        let left = SIDE + PADDING;
+        let mut y = top + TOP + PADDING;
         for (line, color) in &mut self.lines {
             writer.draw(canvas, line, signed(left), signed(y), *color);
             y += line.height();
         }
         if let Some(level) = self.level {
             let full = TEXT_WIDTH * u32::from(level.min(100)) / 100;
-            canvas.rounded(
-                left,
-                y + GAP,
-                TEXT_WIDTH,
-                BAR,
-                BAR_RADIUS,
-                color(look.muted),
-            );
-            canvas.rounded(left, y + GAP, full, BAR, BAR_RADIUS, color(look.accent));
+            canvas.rounded(left, y + GAP, TEXT_WIDTH, BAR, 0, color(look.surface));
+            canvas.rounded(left, y + GAP, full, BAR, 0, color(look.accent));
         }
     }
 }
