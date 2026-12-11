@@ -119,7 +119,10 @@ impl State {
             (from.x + by.x).clamp(0.0, last(area.width)),
             (from.y + by.y).clamp(0.0, last(area.height)),
         );
-        self.point_at(location.into(), event.time());
+        let moved = self.moved_by(location.into(), by, event.delta_unaccel(), event.time());
+        if let Some(location) = moved {
+            self.point_at(location, event.time());
+        }
     }
 
     pub fn point_at(&mut self, location: Point<f64, Logical>, time: InputTime) {
@@ -139,6 +142,7 @@ impl State {
         };
         pointer.motion(self, under, &motion);
         pointer.frame(self);
+        self.activate_constraint();
         self.drag_to(location);
     }
 

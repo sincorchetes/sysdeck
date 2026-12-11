@@ -20,7 +20,7 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
-    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file ];
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file pkgs.xterm pkgs.xdpyinfo ];
     # A sound card that plays nowhere, for the volume keys.
     services.pipewire = {
       enable = true;
@@ -208,6 +208,23 @@ pkgs.testers.runNixOSTest {
     # The keyboard is back where it was once the area is chosen.
     machine.send_chars("touch /tmp/after-shot\n")
     machine.wait_for_file("/tmp/after-shot", timeout=20)
+
+    # An X11 program finds a display, gets a window of ours and the keyboard.
+    machine.send_chars("xdpyinfo > /tmp/xinfo\n")
+    machine.wait_until_succeeds("grep -q dimensions /tmp/xinfo", timeout=30)
+    machine.succeed(user + "show-environment | grep -q '^DISPLAY=:'")
+    machine.send_chars("xterm >/tmp/xterm.log 2>&1 &\n")
+    try:
+        # By its command line: the program may be wrapped under another name.
+        machine.wait_until_succeeds("pgrep -u alice -f '(^|/)xterm( |$)'", timeout=30)
+    finally:
+        print(machine.execute("cat /tmp/xterm.log; pgrep -u alice -af xterm")[1])
+    machine.sleep(5)
+    machine.send_chars("touch /tmp/in-xterm\n")
+    machine.wait_for_file("/tmp/in-xterm", timeout=30)
+    machine.screenshot("x11")
+    machine.send_chars("exit\n")
+    machine.wait_until_fails("pgrep -u alice -f '(^|/)xterm( |$)'", timeout=30)
 
     # What needs a password is asked for in a window of ours.
     machine.succeed("pgrep -u alice -f bin/sysdeck-polkit")

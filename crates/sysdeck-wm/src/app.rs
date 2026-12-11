@@ -109,6 +109,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         name.to_string_lossy()
     );
     follow_colors(&event_loop.handle());
+    state.start_xwayland();
     state.start_bar();
     state.start_notifier();
     state.start_agent();
