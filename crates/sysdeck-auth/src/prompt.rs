@@ -2,12 +2,21 @@
 //! typed so far. While a request is being served it takes every key, so a `q` typed
 //! in a password does not quit the program.
 
-use crossterm::event::KeyCode;
-use sysdeck_auth::{Ask, Challenge};
+use crate::{Ask, Challenge};
 use tokio::sync::oneshot;
 
 /// How many messages from PAM stay on screen.
 const NOTICES_SHOWN: usize = 3;
+
+/// A key pressed on the prompt, whatever the screen reads keys with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Char(char),
+    Backspace,
+    Enter,
+    Escape,
+    Other,
+}
 
 /// A question from PAM waiting for text.
 #[derive(Debug)]
@@ -87,24 +96,24 @@ impl Prompt {
 
     /// Handles a key if a request is on screen; `false` means it was not for the prompt.
     /// Enter answers, Esc gives up (or hides the prompt if nothing is being asked).
-    pub fn handle_key(&mut self, code: KeyCode) -> bool {
+    pub fn handle_key(&mut self, code: Key) -> bool {
         let Some(request) = &mut self.request else {
             return false;
         };
         let mut hide = false;
         match code {
-            KeyCode::Char(c) if request.question.is_some() => request.typed.push(c),
-            KeyCode::Backspace => {
+            Key::Char(c) if request.question.is_some() => request.typed.push(c),
+            Key::Backspace => {
                 request.typed.pop();
             }
-            KeyCode::Enter => {
+            Key::Enter => {
                 if let Some(question) = request.question.take() {
                     let _ = question
                         .reply
                         .send(Some(std::mem::take(&mut request.typed)));
                 }
             }
-            KeyCode::Esc => match request.question.take() {
+            Key::Escape => match request.question.take() {
                 Some(question) => {
                     request.typed.clear();
                     let _ = question.reply.send(None);

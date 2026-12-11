@@ -17,6 +17,7 @@ let
         --set-default SYSDECK_WM_LOCKER ${lib.getExe cfg.lockPackage} \
         --set-default SYSDECK_WM_BAR ${lib.getExe cfg.barPackage} \
         --set-default SYSDECK_WM_NOTIFIER ${lib.getExe cfg.notifierPackage} \
+        --set-default SYSDECK_WM_AGENT ${lib.getExe cfg.agentPackage} \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -85,6 +86,13 @@ in
       default = pkgs.callPackage ./notifyd-package.nix { };
       defaultText = lib.literalExpression "pkgs.callPackage ./notifyd-package.nix { }";
       description = "The package with `sysdeck-notifyd`, which shows the notifications.";
+    };
+
+    agentPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./polkit-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./polkit-package.nix { }";
+      description = "The package with `sysdeck-polkit`, which asks for passwords.";
     };
   };
 

@@ -10,8 +10,13 @@ pkgs.testers.runNixOSTest {
     imports = [ ../module.nix ];
     programs.sysdeck.login.enable = true;
     programs.sysdeck.wm.session.enable = true;
+    # `pkexec` only to have something that asks for a password: NixOS leaves it out of a
+    # machine with no desktop, and the module does not turn it on.
+    security.polkit.enablePkexecWrapper = true;
     users.users.alice = {
       isNormalUser = true;
+      # An administrator, whose password polkit asks for.
+      extraGroups = [ "wheel" ];
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
@@ -164,6 +169,22 @@ pkgs.testers.runNixOSTest {
     machine.screenshot("latte-locked")
     machine.send_chars("secret-of-alice\n")
     machine.wait_until_fails(locker)
+
+    # What needs a password is asked for in a window of ours.
+    machine.succeed("pgrep -u alice -f bin/sysdeck-polkit")
+    machine.send_chars("pkexec touch /root/by-polkit\n")
+    machine.sleep(4)
+    machine.send_chars("not-it\n")
+    machine.sleep(5)
+    machine.screenshot("polkit")
+    machine.fail("test -e /root/by-polkit")
+    machine.send_chars("secret-of-alice\n")
+    machine.wait_for_file("/root/by-polkit", timeout=30)
+    machine.sleep(2)
+    machine.screenshot("polkit-done")
+    # The keyboard is back where it was.
+    machine.send_chars("touch /tmp/after-polkit\n")
+    machine.wait_for_file("/tmp/after-polkit", timeout=20)
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

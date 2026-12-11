@@ -4674,6 +4674,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-polkit"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "rustix 1.1.6",
+ "smithay-client-toolkit",
+ "sys-locale",
+ "sysdeck-auth",
+ "sysdeck-canvas",
+ "sysdeck-core",
+ "sysdeck-look",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-power"
 version = "0.1.0"
 dependencies = [

@@ -1,7 +1,7 @@
 //! The boxes, in the shape of the password window of sysdeck: round corners, a border of the
 //! accent color, a title and the text on the surface color.
 
-use sysdeck_canvas::{Canvas, Color, Line, Writer, color};
+use sysdeck_canvas::{BORDER, Canvas, Color, Line, Writer, color};
 
 use crate::notice::{Notice, Urgency};
 use sysdeck_look::Colors as Look;
@@ -9,9 +9,7 @@ use sysdeck_look::Colors as Look;
 pub const WIDTH: u32 = 360;
 /// Between two boxes.
 const GAP: u32 = 8;
-const BORDER: u32 = 2;
 const PADDING: u32 = 12;
-const RADIUS: u32 = 10;
 const TEXT_WIDTH: u32 = WIDTH - 2 * (BORDER + PADDING);
 const BAR: u32 = 8;
 /// Half of it, so its ends are round.
@@ -56,16 +54,7 @@ impl Sheet {
 
     fn draw(&mut self, writer: &mut Writer, canvas: &mut Canvas<'_>, look: Look, top: u32) {
         let height = self.height();
-        canvas.rounded(0, top, WIDTH, height, RADIUS, self.edge);
-        let inner = (WIDTH - 2 * BORDER, height - 2 * BORDER);
-        canvas.rounded(
-            BORDER,
-            top + BORDER,
-            inner.0,
-            inner.1,
-            RADIUS - BORDER,
-            color(look.surface),
-        );
+        canvas.framed(top, WIDTH, height, self.edge, color(look.surface));
         let left = BORDER + PADDING;
         let mut y = top + BORDER + PADDING;
         for (line, color) in &mut self.lines {

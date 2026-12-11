@@ -10,15 +10,18 @@ use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
 use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, DisplayHandle};
+use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
 use smithay::utils::{Logical, Point};
-use smithay::wayland::shell::wlr_layer::{self, Layer, WlrLayerShellHandler, WlrLayerShellState};
+use smithay::wayland::shell::wlr_layer::{
+    self, KeyboardInteractivity, Layer, WlrLayerShellHandler, WlrLayerShellState,
+};
 use sysdeck_wm_tree::Rect;
 
 use crate::state::{ClientState, State};
 
 const BAR: &str = "sysdeck-bar";
 const NOTIFIER: &str = "sysdeck-notifyd";
+const AGENT: &str = "sysdeck-polkit";
 /// A bar has one surface and the notifications two; this leaves room without leaving it open.
 const MOST_SURFACES: usize = 8;
 
@@ -46,6 +49,31 @@ impl State {
     /// Starts `sysdeck-notifyd`, or what `SYSDECK_WM_NOTIFIER` names.
     pub fn start_notifier(&mut self) {
         self.start_drawer("SYSDECK_WM_NOTIFIER", NOTIFIER, ClientState::notifier());
+    }
+
+    /// Starts `sysdeck-polkit`, or what `SYSDECK_WM_AGENT` names. Only on the bare screen:
+    /// nested, the session of logind is the host's, with its own agent.
+    pub fn start_agent(&mut self) {
+        if self.bare {
+            self.start_drawer("SYSDECK_WM_AGENT", AGENT, ClientState::agent());
+        }
+    }
+
+    /// The window that is asking for a password, which has the keyboard while it is there.
+    pub fn exclusive_surface(&self) -> Option<WlSurface> {
+        let output = self.space.outputs().next()?;
+        let map = layer_map_for_output(output);
+        map.layers()
+            .rev()
+            .find(|layer| {
+                let wants = layer.cached_state().keyboard_interactivity;
+                let may = layer.wl_surface().client().is_some_and(|client| {
+                    let state = client.get_data::<ClientState>();
+                    state.is_some_and(ClientState::may_take_the_keyboard)
+                });
+                wants == KeyboardInteractivity::Exclusive && may
+            })
+            .map(|layer| layer.wl_surface().clone())
     }
 
     fn start_drawer(&mut self, variable: &str, usual: &str, client: ClientState) {
@@ -137,6 +165,11 @@ impl State {
         if self.work_area() != before {
             self.arrange();
         }
+        // A window that asks for a password takes the keyboard as soon as it says so.
+        if self.exclusive_surface().as_ref() == Some(surface) {
+            self.close_menu();
+            self.give_focus();
+        }
     }
 }
 
@@ -182,6 +215,13 @@ impl WlrLayerShellHandler for State {
         // A notification that goes must not close an open menu, as arranging would.
         if self.work_area() != before {
             self.arrange();
+        }
+        // The keyboard goes back to the window that had it, if this one had taken it.
+        if surface.wl_surface().client().is_some_and(|client| {
+            let state = client.get_data::<ClientState>();
+            state.is_some_and(ClientState::may_take_the_keyboard)
+        }) {
+            self.give_focus();
         }
         self.needs_redraw = true;
     }

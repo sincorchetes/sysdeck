@@ -23,6 +23,9 @@ exclude_globs = [
     "crates/sysdeck-notifyd/src/main.rs",
     "crates/sysdeck-notifyd/src/screen.rs",
     "crates/sysdeck-notifyd/src/screen/events.rs",
+    # The Wayland side and the agent of the password window, run by `nix/tests/wm-session.nix`.
+    "crates/sysdeck-polkit/src/main.rs",
+    "crates/sysdeck-polkit/src/screen.rs",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
 ]
@@ -38,6 +41,7 @@ exclude_re = [
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
     "sysdeck-display/src/keys.rs:.*replace step ->",
     "sysdeck/src/osd.rs:.*replace show with",
+    "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
     # Only reads two variables of the environment for `folder_from`, which is tested.
     "sysdeck-look/src/chosen.rs:.*replace folder ->",
     # Flags of one bit each: `^` of two of them is the same as `|`.

@@ -51,6 +51,27 @@ pub async fn register(conn: &Connection, locale: &str) -> Result<(), RegisterErr
         .map_err(|error| classify(&error.to_string()))
 }
 
+/// Registers the agent for a whole session of logind (`XDG_SESSION_ID`): what the agent of a
+/// desktop does, so that any program of the session is asked through it.
+pub async fn register_session(
+    conn: &Connection,
+    locale: &str,
+    session: &str,
+) -> Result<(), RegisterError> {
+    authority(conn)
+        .await?
+        .register_authentication_agent(of_session(session), locale, AGENT_PATH)
+        .await
+        .map_err(|error| classify(&error.to_string()))
+}
+
+fn of_session(id: &str) -> Subject<'_> {
+    (
+        "unix-session",
+        HashMap::from([("session-id", Variant::from(id))]),
+    )
+}
+
 /// Withdraws the registration, for a clean exit; polkit also forgets an agent whose
 /// connection closes.
 pub async fn unregister(conn: &Connection) -> Result<(), RegisterError> {
@@ -113,6 +134,15 @@ mod tests {
             9000
         );
         assert_eq!(details.len(), 2);
+    }
+
+    #[test]
+    fn the_subject_of_a_session_names_it_by_its_id() {
+        let (kind, details) = of_session("3");
+        assert_eq!(kind, "unix-session");
+        let id = details["session-id"].try_clone().unwrap();
+        assert_eq!(String::try_from(id).unwrap(), "3");
+        assert_eq!(details.len(), 1);
     }
 
     #[test]

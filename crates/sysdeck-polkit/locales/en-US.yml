@@ -1,0 +1,6 @@
+_version: 1
+auth.title: "Authentication required"
+auth.as_user: "Authenticating as %{user}"
+auth.waiting: "Waiting for the system…"
+auth.attempts_left: "Wrong password. Attempts left: %{count}"
+auth.help: "Enter: accept · Esc: cancel"

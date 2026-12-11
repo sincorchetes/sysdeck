@@ -227,6 +227,7 @@ enum Role {
     Locker,
     Bar,
     Notifier,
+    Agent,
 }
 
 impl ClientState {
@@ -256,7 +257,21 @@ impl ClientState {
 
     /// Whether it may draw over the windows (`layer-shell`).
     pub fn may_draw_over(&self) -> bool {
-        matches!(self.role, Role::Bar | Role::Notifier)
+        matches!(self.role, Role::Bar | Role::Notifier | Role::Agent)
+    }
+
+    /// The program that asks for passwords.
+    pub fn agent() -> Self {
+        Self {
+            role: Role::Agent,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a surface of it may keep the keyboard to itself: only to ask for a password,
+    /// so that nothing else can take the keys.
+    pub fn may_take_the_keyboard(&self) -> bool {
+        self.role == Role::Agent
     }
 
     pub fn may_lock(&self) -> bool {

@@ -8,8 +8,14 @@ use sysdeck_panel::{Focus, Job, PanelView, ShortcutGroup, Update};
 use sysdeck_core::config::Store;
 
 use crate::{
-    calendar::Calendar, clock, help, help::HelpModal, hits::Hits, nix_modal::NixModal,
-    prompt::Prompt, registry, startup::Startup,
+    calendar::Calendar,
+    clock, help,
+    help::HelpModal,
+    hits::Hits,
+    nix_modal::NixModal,
+    prompt::{self, Prompt},
+    registry,
+    startup::Startup,
 };
 
 pub struct App {
@@ -194,7 +200,7 @@ impl App {
     /// key while it has the focus, `?` included: there it is text.
     /// Returns the work to start.
     pub fn handle_key(&mut self, code: KeyCode) -> Vec<Job> {
-        if self.prompt.handle_key(code) {
+        if self.prompt.handle_key(prompt_key(code)) {
             return vec![];
         }
         if self.nix.is_open() {
@@ -310,6 +316,17 @@ impl App {
     }
 }
 
+/// A key of the terminal as the password prompt takes it.
+fn prompt_key(code: KeyCode) -> prompt::Key {
+    match code {
+        KeyCode::Char(c) => prompt::Key::Char(c),
+        KeyCode::Backspace => prompt::Key::Backspace,
+        KeyCode::Enter => prompt::Key::Enter,
+        KeyCode::Esc => prompt::Key::Escape,
+        _ => prompt::Key::Other,
+    }
+}
+
 mod bare;
 #[cfg(test)]
 mod bare_tests;
@@ -331,5 +348,7 @@ mod key_event_tests;
 mod mouse_tests;
 #[cfg(test)]
 mod nix_tests;
+#[cfg(test)]
+mod prompt_tests;
 #[cfg(test)]
 mod tests;
