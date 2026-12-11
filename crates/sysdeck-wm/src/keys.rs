@@ -19,6 +19,13 @@ pub enum Action {
     Quit,
 }
 
+/// The console that Ctrl+Alt+F1 to F12 ask for: the keyboard gives them a symbol of their own.
+pub fn console(key: Keysym) -> Option<i32> {
+    let first = Keysym::XF86_Switch_VT_1.raw();
+    let number = key.raw().checked_sub(first)?.checked_add(1)?;
+    (number <= 12).then(|| i32::try_from(number).ok()).flatten()
+}
+
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {

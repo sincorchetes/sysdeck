@@ -1,4 +1,4 @@
-{ lib, rustPlatform, patchelf, libxkbcommon, libGL, wayland }:
+{ lib, rustPlatform, patchelf, pkg-config, libxkbcommon, libGL, wayland, libgbm, libinput, seatd, udev }:
 
 # `sysdeck-wm`, a workspace of its own with its own lock file (docs/design/compositor.md).
 rustPlatform.buildRustPackage {
@@ -21,16 +21,17 @@ rustPlatform.buildRustPackage {
     lockFile = ../crates/sysdeck-wm/Cargo.lock;
     outputHashes."smithay-0.7.0" = "sha256-GdZLBlWz9Jcz3Wplj7/OExLrrHBbTpJwvR3XWWV+Ikg=";
   };
-  buildInputs = [ libxkbcommon ];
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon libgbm libinput seatd udev ];
   doCheck = false;
 
-  # Loaded when it runs, to be a window of another compositor.
+  # Loaded when it runs.
   postFixup = ''
-    ${patchelf}/bin/patchelf --add-rpath ${lib.makeLibraryPath [ libxkbcommon libGL wayland ]} $out/bin/sysdeck-wm
+    ${patchelf}/bin/patchelf --add-rpath ${lib.makeLibraryPath [ libxkbcommon libGL wayland libgbm libinput seatd udev ]} $out/bin/sysdeck-wm
   '';
 
   meta = {
-    description = "The window manager of sysdeck, for now as a window inside another compositor";
+    description = "The window manager of sysdeck";
     license = lib.licenses.gpl3Plus;
     mainProgram = "sysdeck-wm";
     platforms = lib.platforms.linux;

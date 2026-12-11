@@ -74,3 +74,14 @@ fn the_other_shortcuts() {
     assert_eq!(action(&held(false), Keysym::a), None);
     assert_eq!(action(&held(true), Keysym::h), None);
 }
+
+#[test]
+fn the_switch_symbols_name_their_console() {
+    assert_eq!(console(Keysym::XF86_Switch_VT_1), Some(1));
+    assert_eq!(console(Keysym::XF86_Switch_VT_12), Some(12));
+    assert_eq!(console(Keysym::F1), None);
+    assert_eq!(
+        console(Keysym::new(Keysym::XF86_Switch_VT_12.raw() + 1)),
+        None
+    );
+}

@@ -6,7 +6,7 @@ use std::ffi::OsString;
 
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
-    KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+    KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
 use smithay::input::keyboard::{FilterResult, Keycode};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
@@ -15,6 +15,10 @@ use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use crate::floating::DragKind;
 use crate::keys::{self, Action};
 use crate::state::State;
+
+fn side(length: u32) -> i32 {
+    i32::try_from(length).unwrap_or(i32::MAX)
+}
 
 // The codes of the buttons of a mouse, as the kernel names them.
 const LEFT: u32 = 0x110;
@@ -25,6 +29,7 @@ impl State {
         match event {
             InputEvent::Keyboard { event, .. } => self.key::<B>(&event),
             InputEvent::PointerMotionAbsolute { event, .. } => self.motion::<B>(&event),
+            InputEvent::PointerMotion { event, .. } => self.moved::<B>(&event),
             InputEvent::PointerButton { event, .. } => self.button::<B>(&event),
             InputEvent::PointerAxis { event, .. } => self.scroll::<B>(&event),
             _ => {}
@@ -55,9 +60,15 @@ impl State {
                         false => FilterResult::Forward,
                     };
                 }
+                if let Some(console) = keys::console(key.modified_sym()) {
+                    state.switch_to = Some(console);
+                    state.taken_keys.insert(code);
+                    return FilterResult::Intercept(None);
+                }
+                let held = state.as_shortcut(modifiers);
                 let action = key
                     .raw_latin_sym_or_raw_current_sym()
-                    .and_then(|key| keys::action(modifiers, key))
+                    .and_then(|key| keys::action(&held, key))
                     // Behind the lock every key is for the locker, except to start it again.
                     .filter(|action| !state.lock.is_locked() || *action == Action::Lock);
                 match action {
@@ -133,16 +144,36 @@ impl State {
         }
     }
 
+    /// A pointer that says where it is, as the host's does.
     fn motion<B: InputBackend>(&mut self, event: &B::PointerMotionAbsoluteEvent) {
-        let area = self
-            .space
-            .outputs()
-            .next()
-            .and_then(|output| self.space.output_geometry(output));
-        let (Some(area), Some(pointer)) = (area, self.seat.get_pointer()) else {
+        let Some(area) = self.screen_area() else {
             return;
         };
-        let location = event.position_transformed(area.size);
+        let size = (side(area.width), side(area.height));
+        let location = event.position_transformed(size.into());
+        self.point_at(location, event.time());
+    }
+
+    /// A mouse or a touchpad, which say how far they went.
+    fn moved<B: InputBackend>(&mut self, event: &B::PointerMotionEvent) {
+        let (Some(area), Some(pointer)) = (self.screen_area(), self.seat.get_pointer()) else {
+            return;
+        };
+        let (from, by) = (pointer.current_location(), event.delta());
+        // The last pixel of the screen, not the one after it.
+        let last = |side: u32| f64::from(side.saturating_sub(1));
+        let location = (
+            (from.x + by.x).clamp(0.0, last(area.width)),
+            (from.y + by.y).clamp(0.0, last(area.height)),
+        );
+        self.point_at(location.into(), event.time());
+    }
+
+    pub fn point_at(&mut self, location: Point<f64, Logical>, time: InputTime) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        self.needs_redraw |= self.bare;
         // While a window is held, no client has the pointer.
         let under = match self.drag {
             Some(_) => None,
@@ -151,7 +182,7 @@ impl State {
         let motion = MotionEvent {
             location,
             serial: SERIAL_COUNTER.next_serial(),
-            time: event.time(),
+            time,
         };
         pointer.motion(self, under, &motion);
         pointer.frame(self);
@@ -195,13 +226,13 @@ impl State {
         if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {
             self.arrange();
         }
-        let alt = self
+        let main = self
             .seat
             .get_keyboard()
-            .is_some_and(|keyboard| keyboard.modifier_state().alt);
+            .is_some_and(|keyboard| self.as_shortcut(&keyboard.modifier_state()).alt);
         let kind = match button {
-            LEFT if alt || hit.on_title => DragKind::Move,
-            RIGHT if alt => DragKind::Resize,
+            LEFT if main || hit.on_title => DragKind::Move,
+            RIGHT if main => DragKind::Resize,
             _ => return false,
         };
         self.start_drag(id, kind, button, at)
