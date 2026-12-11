@@ -4,13 +4,16 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use sysdeck_core::session_power::{Action, IdleThen, SessionPower, Supply};
-use zbus::{Connection, OwnedFd, OwnedObjectPath, Proxy, proxy::CacheProperties};
+use zbus::{Connection, OwnedFd, Proxy, proxy::CacheProperties};
 
 use crate::{
     idle::Idle,
     notify::{self, Urgency},
     watch::{Reading, Watch},
 };
+
+mod locking;
+pub use locking::{LOCK_UNIT, Locker};
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
@@ -23,10 +26,6 @@ const SYSTEMD: &str = "org.freedesktop.systemd1";
 const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
 const SYSTEMD_MANAGER: &str = "org.freedesktop.systemd1.Manager";
 
-/// The user unit that locks the screen; it is ready once the screen is locked.
-pub const LOCK_UNIT: &str = "sysdeck-lock.service";
-/// Less than the 5 seconds logind waits for a delay lock by default.
-const LOCK_PATIENCE: Duration = Duration::from_secs(4);
 /// How often to look again even if nothing was announced: the battery and the choices.
 const LOOK_EVERY: Duration = Duration::from_secs(10);
 
@@ -36,6 +35,7 @@ pub struct Session {
     watch: Watch,
     lid_lock: Option<OwnedFd>,
     sleep_lock: Option<OwnedFd>,
+    locker: Locker,
 }
 
 impl Session {
@@ -46,7 +46,12 @@ impl Session {
             watch: Watch::default(),
             lid_lock: None,
             sleep_lock: None,
+            locker: Locker::default(),
         }
+    }
+
+    pub fn locking_with(self, locker: Locker) -> Self {
+        Self { locker, ..self }
     }
 
     pub fn holds_lid(&self) -> bool {
@@ -218,29 +223,8 @@ impl Session {
         logind.call(run, &(false,)).await
     }
 
-    /// Starts the lock unit and waits until systemd says how it went.
     async fn lock(&self) -> zbus::Result<()> {
-        let systemd = proxy(&self.user, SYSTEMD, SYSTEMD_PATH, SYSTEMD_MANAGER).await?;
-        // Without a subscription systemd announces nothing; a second one is refused.
-        let _ = systemd.call_method("Subscribe", &()).await;
-        let mut removed = systemd.receive_signal("JobRemoved").await?;
-        let job: OwnedObjectPath = systemd.call("StartUnit", &(LOCK_UNIT, "replace")).await?;
-        let finished = async {
-            while let Some(signal) = removed.next().await {
-                let (_, path, _, result): (u32, OwnedObjectPath, String, String) =
-                    signal.body().deserialize()?;
-                if path == job {
-                    return match result.as_str() {
-                        "done" => Ok(()),
-                        _ => Err(zbus::Error::Failure(format!("locking: {result:.20}"))),
-                    };
-                }
-            }
-            Err(zbus::Error::Failure("locking: no answer".to_owned()))
-        };
-        tokio::time::timeout(LOCK_PATIENCE, finished)
-            .await
-            .unwrap_or_else(|_| Err(zbus::Error::Failure("locking took too long".to_owned())))
+        self.locker.lock(&self.system, &self.user).await
     }
 }
 

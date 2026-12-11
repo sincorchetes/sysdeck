@@ -26,6 +26,13 @@ const RIGHT: u32 = 0x111;
 
 impl State {
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
+        // A device that comes or goes is nobody at the keyboard.
+        if !matches!(
+            event,
+            InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }
+        ) {
+            self.idle.activity();
+        }
         match event {
             InputEvent::Keyboard { event, .. } => self.key::<B>(&event),
             InputEvent::PointerMotionAbsolute { event, .. } => self.motion::<B>(&event),

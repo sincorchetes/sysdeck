@@ -145,6 +145,15 @@ impl SessionPower {
             .filter(|action| crossed && *action != Action::Nothing)
     }
 
+    /// With `minutes` for each supply where no time to lock was chosen: for a desktop where
+    /// nothing else would ever lock the screen.
+    pub fn locking_after(mut self, minutes: Option<u16>) -> Self {
+        for choices in [&mut self.mains, &mut self.battery] {
+            choices.lock_minutes = choices.lock_minutes.or(minutes);
+        }
+        self.sanitized()
+    }
+
     pub fn is_unset(&self) -> bool {
         *self == Self::default()
     }

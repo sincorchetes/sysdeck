@@ -20,6 +20,7 @@ use smithay::wayland::session_lock::{
     LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
 };
 
+use crate::logind::Hint;
 use crate::state::{ClientState, State};
 
 const LOCKER: &str = "sysdeck-lock";
@@ -32,6 +33,8 @@ pub struct Lock {
     surface: Option<LockSurface>,
     /// The client of the locker we started, to know whether it is still there.
     locker: Option<Client>,
+    /// Tells logind whether the screen is locked.
+    pub hint: Hint,
 }
 
 impl Lock {
@@ -42,6 +45,7 @@ impl Lock {
             waiting: None,
             surface: None,
             locker: None,
+            hint: Hint::default(),
         }
     }
 
@@ -71,6 +75,7 @@ impl Lock {
     pub fn shown(&mut self) {
         if let Some(waiting) = self.waiting.take() {
             waiting.lock();
+            self.hint.set(true);
         }
     }
 
@@ -177,6 +182,7 @@ impl SessionLockHandler for State {
         self.lock.locked = false;
         self.lock.waiting = None;
         self.lock.surface = None;
+        self.lock.hint.set(false);
         self.arrange();
     }
 
