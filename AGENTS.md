@@ -80,6 +80,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Lock screen of `sysdeck-wm` | `docs/design/lock.md` |
 | Bar of `sysdeck-wm` | `docs/design/bar.md` |
 | Screenshots of `sysdeck-wm` and the clipboard keeper | `docs/design/screenshots.md` |
+| Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
