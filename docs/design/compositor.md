@@ -109,6 +109,10 @@ For games and Steam, as decided above: **`xwayland-satellite`** (MPL-2.0), a pro
 
 **Not verified:** Steam or any game; the locked and confined pointer (no program of the test asks for them); it is not started again if it stops.
 
+### Several screens (decided 2026-12-11, being built)
+
+The user chose that a second screen **extends** the desktop (not mirrors it) and **rescales itself** when it is connected. As in i3: each screen shows one of the ten workspaces, one screen has the keyboard, and unplugging loses nothing. **Part 1 built:** the tree knows screens (`sysdeck-wm-tree`, `desktop/outputs.rs`); the compositor still drives one. **Part 2:** monitors connected and unplugged while running, side by side, with the bar and the lock on each. **Part 3:** the scale of each screen (see "The size of things on each screen").
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
