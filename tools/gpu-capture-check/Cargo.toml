@@ -1,0 +1,13 @@
+[package]
+name = "sysdeck-gpu-capture-check"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Whether this graphics card can give pictures of the screen through its buffers"
+
+[dependencies]
+# MIT. Without its default features, which need libwayland.
+gbm = { version = "0.18", default-features = false }
+
+# Run by hand on a machine, apart from the workspace of sysdeck.
+[workspace]
