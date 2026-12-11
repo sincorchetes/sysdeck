@@ -1,0 +1,5 @@
+_version: 1
+shot.folder: "Screenshots"
+shot.saved: "Screenshot saved and copied"
+shot.failed: "The screenshot could not be saved"
+shot.hint: "Drag to choose an area · Enter: all · Esc: cancel"

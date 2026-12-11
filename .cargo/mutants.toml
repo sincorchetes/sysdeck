@@ -26,6 +26,11 @@ exclude_globs = [
     # The Wayland side and the agent of the password window, run by `nix/tests/wm-session.nix`.
     "crates/sysdeck-polkit/src/main.rs",
     "crates/sysdeck-polkit/src/screen.rs",
+    # The Wayland, D-Bus and process side of screenshots, run by `nix/tests/wm-session.nix`.
+    "crates/sysdeck-shot/src/screen.rs",
+    "crates/sysdeck-shot/src/screen/events.rs",
+    "crates/sysdeck-shot/src/keep.rs",
+    "crates/sysdeck-clipboard/src/main.rs",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
 ]
@@ -41,6 +46,9 @@ exclude_re = [
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
     "sysdeck-display/src/keys.rs:.*replace step ->",
     "sysdeck/src/osd.rs:.*replace show with",
+    # Needs a compositor to serve the clipboard: tried by `nix/tests/wm-session.nix`.
+    "sysdeck-clipboard/src/lib.rs:.*replace keep ->",
+    "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
     # Only reads two variables of the environment for `folder_from`, which is tested.
     "sysdeck-look/src/chosen.rs:.*replace folder ->",

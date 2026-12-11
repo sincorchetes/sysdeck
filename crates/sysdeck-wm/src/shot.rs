@@ -1,0 +1,172 @@
+//! Screenshots. The picture is taken here, where it is composed, and handed to a program we
+//! start for it, in a file only the user can read that it removes at once: no protocol lets any
+//! other program see the screen.
+
+use std::env;
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+
+use sysdeck_wm_tree::{Rect, Scene};
+
+use crate::client::ClientState;
+use crate::state::State;
+
+const PROGRAM: &str = "sysdeck-shot";
+
+/// What of the screen a key asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shot {
+    /// The part the user drags over.
+    Area,
+    Screen,
+    /// The window with the focus, its title with it.
+    Window,
+}
+
+impl State {
+    /// Takes the picture just composed: `pixels` are red, green, blue and alpha.
+    pub fn take_shot(&mut self, shot: Shot, width: u32, height: u32, pixels: &[u8]) {
+        if let Err(error) = self.hand_over(shot, width, height, pixels) {
+            eprintln!("sysdeck-wm: no screenshot: {error}");
+        }
+    }
+
+    fn hand_over(&mut self, shot: Shot, width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
+        let mode = match shot {
+            Shot::Area => vec![OsString::from("--select")],
+            Shot::Screen => Vec::new(),
+            Shot::Window => {
+                let Some(area) = focused_area(&self.scene()) else {
+                    return Ok(());
+                };
+                let numbers = [area.x.max(0), area.y.max(0)];
+                let mut mode = vec![OsString::from("--crop")];
+                mode.extend(numbers.map(|n| OsString::from(n.to_string())));
+                mode.extend([area.width, area.height].map(|n| OsString::from(n.to_string())));
+                mode
+            }
+        };
+        let folder = env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?;
+        let file = write_picture(Path::new(&folder), width, height, pixels)?;
+        let program = env::var_os("SYSDECK_WM_SHOT").unwrap_or_else(|| OsString::from(PROGRAM));
+        let mut arguments = vec![file.into_os_string()];
+        arguments.extend(mode);
+        self.start_session_program(&program, &arguments, ClientState::shot())?;
+        Ok(())
+    }
+}
+
+/// The focused window and its title bar together.
+fn focused_area(scene: &Scene) -> Option<Rect> {
+    let window = scene.windows.iter().find(|placed| placed.focused)?;
+    let title = scene
+        .titles
+        .iter()
+        .find(|title| title.window == window.window);
+    let area = window.area;
+    let Some(title) = title.map(|title| title.area) else {
+        return Some(area);
+    };
+    let x = area.x.min(title.x);
+    let y = area.y.min(title.y);
+    let right = edge(area.x, area.width).max(edge(title.x, title.width));
+    let bottom = edge(area.y, area.height).max(edge(title.y, title.height));
+    Some(Rect {
+        x,
+        y,
+        width: u32::try_from(right.saturating_sub(x)).ok()?,
+        height: u32::try_from(bottom.saturating_sub(y)).ok()?,
+    })
+}
+
+fn edge(start: i32, length: u32) -> i32 {
+    start.saturating_add(i32::try_from(length).unwrap_or(i32::MAX))
+}
+
+/// The width, the height and the pixels, in a new file of the user alone.
+fn write_picture(folder: &Path, width: u32, height: u32, pixels: &[u8]) -> io::Result<PathBuf> {
+    let path = folder.join("sysdeck-shot.raw");
+    // One left behind by a program that stopped is replaced, never written over.
+    let _ = fs::remove_file(&path);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)?;
+    file.write_all(&width.to_le_bytes())?;
+    file.write_all(&height.to_le_bytes())?;
+    file.write_all(pixels)?;
+    Ok(path)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use sysdeck_wm_tree::{Placement, Title, WindowId};
+
+    use super::*;
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    fn placed(window: u64, area: Rect, focused: bool) -> Placement {
+        Placement {
+            window: WindowId(window),
+            area,
+            focused,
+            floating: false,
+            fullscreen: false,
+        }
+    }
+
+    #[test]
+    fn a_window_is_taken_with_its_title() {
+        let mut scene = Scene {
+            windows: vec![
+                placed(1, rect(0, 22, 100, 200), false),
+                placed(2, rect(100, 46, 80, 150), true),
+            ],
+            titles: vec![Title {
+                window: WindowId(2),
+                area: rect(100, 24, 80, 22),
+                focused: true,
+                chosen: true,
+                floating: false,
+            }],
+        };
+        assert_eq!(focused_area(&scene), Some(rect(100, 24, 80, 172)));
+        scene.titles.clear();
+        assert_eq!(focused_area(&scene), Some(rect(100, 46, 80, 150)));
+        scene.windows.retain(|p| !p.focused);
+        assert_eq!(focused_area(&scene), None);
+    }
+
+    #[test]
+    fn the_picture_is_written_for_the_user_alone_and_replaced() {
+        let name = format!("sysdeck-wm-shot-{}", std::process::id());
+        let folder = env::temp_dir().join(name);
+        fs::create_dir_all(&folder).unwrap();
+
+        write_picture(&folder, 9, 9, &[0; 4]).unwrap();
+        let file = write_picture(&folder, 1, 2, &[7; 8]).unwrap();
+
+        assert_eq!(
+            fs::read(&file).unwrap(),
+            [1, 0, 0, 0, 2, 0, 0, 0, 7, 7, 7, 7, 7, 7, 7, 7]
+        );
+        let mode = fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
