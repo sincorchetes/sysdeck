@@ -10,8 +10,11 @@ impl Desktop {
         let Some(workspace) = self.workspaces.iter_mut().find(|w| w.contains(window)) else {
             return false;
         };
+        let filling = workspace.fullscreen;
         workspace.remove(window);
         workspace.add_floating(window, area);
+        // A program may ask for the whole screen before it is known to be a dialog.
+        workspace.fullscreen = filling;
         true
     }
 

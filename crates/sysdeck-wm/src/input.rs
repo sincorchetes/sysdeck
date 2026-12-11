@@ -1,9 +1,6 @@
 //! What the host window sends: keys are shortcuts or go to the focused client, and the pointer
 //! goes to what is under it.
 
-use std::env;
-use std::ffi::{OsStr, OsString};
-
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
     KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
@@ -75,9 +72,13 @@ impl State {
                 let held = state.as_shortcut(modifiers);
                 let action = key
                     .raw_latin_sym_or_raw_current_sym()
-                    .and_then(|key| keys::action(&held, key))
-                    // Behind the lock every key is for the locker, except to start it again.
-                    .filter(|action| !state.lock.is_locked() || *action == Action::Lock);
+                    .and_then(|key| keys::hardware(key).or_else(|| keys::action(&held, key)))
+                    // Behind the lock every key is for the locker, except to start it again
+                    // and those of the volume, the light and what is playing.
+                    .filter(|action| {
+                        !state.lock.is_locked()
+                            || matches!(action, Action::Lock | Action::Sysdeck(..))
+                    });
                 match action {
                     Some(action) => {
                         state.taken_keys.insert(code);
@@ -88,80 +89,6 @@ impl State {
             },
         );
         action.flatten()
-    }
-
-    fn run(&mut self, action: Action) {
-        let done = match action {
-            Action::Focus(direction) => {
-                self.desktop.focus(direction);
-                Ok(())
-            }
-            Action::Move(direction) => self.desktop.move_window(direction),
-            Action::Split(axis) => self.desktop.split(axis),
-            Action::Layout(layout) => {
-                self.desktop.set_layout(layout);
-                Ok(())
-            }
-            Action::Show(number) => {
-                self.desktop.show(number);
-                Ok(())
-            }
-            Action::SendTo(number) => {
-                self.desktop.send_to(number);
-                Ok(())
-            }
-            Action::Float => {
-                self.toggle_floating();
-                Ok(())
-            }
-            Action::FocusMode => {
-                self.desktop.toggle_focus();
-                Ok(())
-            }
-            Action::Terminal => {
-                self.open_terminal();
-                Ok(())
-            }
-            Action::Launcher => {
-                self.toggle_launcher();
-                Ok(())
-            }
-            Action::Lock => {
-                self.lock_screen();
-                Ok(())
-            }
-            Action::Close => {
-                self.close_focused();
-                Ok(())
-            }
-            Action::Quit => {
-                self.stop.stop();
-                Ok(())
-            }
-        };
-        if let Err(refused) = done {
-            eprintln!("sysdeck-wm: not done: {refused:?}");
-        }
-        self.arrange();
-    }
-
-    /// Asks the focused window to close: the client decides, and may ask the user first.
-    fn close_focused(&self) {
-        let window = self.desktop.focused().and_then(|id| self.windows.get(&id));
-        if let Some(top) = window.and_then(|window| window.toplevel()) {
-            top.send_close();
-        }
-    }
-
-    /// Our own terminal, or the program `SYSDECK_WM_TERMINAL` names.
-    fn open_terminal(&self) {
-        match env::var_os("SYSDECK_WM_TERMINAL") {
-            Some(terminal) => self.start(&terminal, &[]),
-            None => self.start(
-                OsStr::new("sysdeck-window"),
-                &[OsString::from("--terminal")],
-            ),
-        }
     }
 
     /// A pointer that says where it is, as the host's does.
@@ -245,6 +172,10 @@ impl State {
         };
         if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {
             self.arrange();
+        }
+        // What fills the screen is not moved nor resized.
+        if self.desktop.fullscreen() == Some(id) {
+            return false;
         }
         let main = self
             .seat

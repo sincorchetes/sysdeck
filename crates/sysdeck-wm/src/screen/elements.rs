@@ -62,7 +62,7 @@ pub fn compose(
     }
     for placed in scene.windows.iter().filter(|p| !p.floating) {
         frame.window(placed);
-        if placed.focused {
+        if placed.focused && !placed.fullscreen {
             frame.frame_around(tile(placed.area));
         }
     }

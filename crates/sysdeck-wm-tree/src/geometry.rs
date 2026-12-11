@@ -15,6 +15,8 @@ pub struct Placement {
     pub area: Rect,
     pub focused: bool,
     pub floating: bool,
+    /// Over the whole screen, with no title and no border.
+    pub fullscreen: bool,
 }
 
 /// A title bar. A window beside others has its own; stacked and tabbed ones are listed together
@@ -71,6 +73,7 @@ impl Container {
                         area: body,
                         floating: false,
                         focused,
+                        fullscreen: false,
                     });
                 }
                 Node::Container(inner) => inner.place(area, bar, focused, scene),
@@ -109,6 +112,7 @@ impl Container {
                     area: body,
                     floating: false,
                     focused,
+                    fullscreen: false,
                 }),
                 Node::Container(inner) => inner.place(body, bar, focused, scene),
             }

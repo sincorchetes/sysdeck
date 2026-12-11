@@ -53,10 +53,42 @@ fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
 }
 
 #[test]
+fn the_keys_of_the_laptop_are_done_by_sysdeck() {
+    for (key, flag, word) in [
+        (Keysym::XF86_AudioRaiseVolume, "--volume", "up"),
+        (Keysym::XF86_AudioLowerVolume, "--volume", "down"),
+        (Keysym::XF86_AudioMute, "--volume", "mute"),
+        (Keysym::XF86_AudioMicMute, "--volume", "mic-mute"),
+        (Keysym::XF86_MonBrightnessUp, "--brightness", "screen-up"),
+        (
+            Keysym::XF86_MonBrightnessDown,
+            "--brightness",
+            "screen-down",
+        ),
+        (Keysym::XF86_KbdBrightnessUp, "--brightness", "keyboard-up"),
+        (
+            Keysym::XF86_KbdBrightnessDown,
+            "--brightness",
+            "keyboard-down",
+        ),
+        (Keysym::XF86_KbdLightOnOff, "--brightness", "keyboard-cycle"),
+        (Keysym::XF86_AudioPlay, "--media", "play-pause"),
+        (Keysym::XF86_AudioPause, "--media", "play-pause"),
+        (Keysym::XF86_AudioNext, "--media", "next"),
+        (Keysym::XF86_AudioPrev, "--media", "previous"),
+        (Keysym::XF86_AudioStop, "--media", "stop"),
+    ] {
+        assert_eq!(hardware(key), Some(Action::Sysdeck(flag, word)));
+    }
+    assert_eq!(hardware(Keysym::f), None);
+}
+
+#[test]
 fn the_other_shortcuts() {
     let plain = [
         (Keysym::Return, Action::Terminal),
         (Keysym::d, Action::Launcher),
+        (Keysym::f, Action::Fullscreen),
         (Keysym::space, Action::FocusMode),
         (Keysym::h, Action::Split(Axis::Horizontal)),
         (Keysym::v, Action::Split(Axis::Vertical)),

@@ -16,9 +16,17 @@ pkgs.testers.runNixOSTest {
     };
     # foot only to be an application that the launcher finds.
     environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot ];
+    # A sound card that plays nowhere, for the volume keys.
+    services.pipewire = {
+      enable = true;
+      pulse.enable = true;
+    };
     virtualisation.memorySize = 2048;
     # A mouse that says how far it moves, to click on the bar.
-    virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci -device virtio-mouse-pci" ];
+    virtualisation.qemu.options = [
+      "-vga none -device virtio-gpu-pci -device virtio-mouse-pci"
+      "-audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0"
+    ];
   };
 
   testScript = ''
@@ -91,6 +99,30 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_fails(launcher, timeout=30)
     machine.sleep(3)
     machine.screenshot("launched")
+
+    # Super+F fills the screen with the focused window and gives it back; a program can ask.
+    machine.send_key("meta_l-f")
+    machine.sleep(2)
+    machine.screenshot("fullscreen")
+    machine.send_key("meta_l-f")
+    machine.sleep(2)
+    machine.screenshot("tiled-again")
+    machine.send_chars("foot --fullscreen\n")
+    machine.sleep(3)
+    machine.screenshot("asked-fullscreen")
+    machine.send_chars("exit\n")
+    machine.sleep(2)
+
+    # The volume keys change the volume of the user.
+    sound = "su alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) wpctl "
+    machine.wait_until_succeeds(sound + "set-volume @DEFAULT_AUDIO_SINK@ 40%'", timeout=30)
+    volume = sound + "get-volume @DEFAULT_AUDIO_SINK@'"
+    machine.send_key("volumeup")
+    machine.wait_until_succeeds(volume + " | grep -q 'Volume: 0.45'", timeout=20)
+    machine.send_key("volumedown")
+    machine.wait_until_succeeds(volume + " | grep -q 'Volume: 0.40'", timeout=20)
+    machine.send_key("audiomute")
+    machine.wait_until_succeeds(volume + " | grep -q MUTED", timeout=20)
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

@@ -65,13 +65,20 @@ impl State {
         // No size: the program chooses it. The launcher's follows the screen.
         let screen = self.work_area().filter(|_| is_launcher(top));
         let size = screen.map(|screen| launcher::size(screen.width, screen.height).into());
-        top.with_pending_state(|state| state.size = size);
+        // One that asked for the whole screen keeps the size of the screen.
+        if self.desktop.fullscreen() != Some(window) {
+            top.with_pending_state(|state| state.size = size);
+        }
         self.arrange();
     }
 
     /// The area of a floating window follows the size its program drew. The first time, it is
     /// put in the middle of the screen.
     fn fit_floating(&mut self, id: WindowId) {
+        // Filling the screen, what it draws says nothing of its size as a floating window.
+        if self.desktop.fullscreen() == Some(id) {
+            return;
+        }
         let (Some(area), Some(screen)) = (self.desktop.floating_area(id), self.work_area()) else {
             return;
         };
@@ -209,7 +216,7 @@ fn around(drawn: Size<i32, Logical>) -> (u32, u32) {
 }
 
 /// The size asked of the program of a floating window of this area.
-fn inside(area: Rect) -> Size<i32, Logical> {
+pub fn inside(area: Rect) -> Size<i32, Logical> {
     let side = |length: u32| {
         let length = i32::try_from(length).unwrap_or(i32::MAX);
         length.saturating_sub(BORDER.saturating_mul(2)).max(1)

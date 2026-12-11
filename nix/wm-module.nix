@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, options, lib, pkgs, ... }:
 
 # The window manager of sysdeck: a command, and if asked an entry in the login screen
 # (docs/design/compositor.md).
@@ -71,6 +71,18 @@ in
   };
 
   config = lib.mkMerge [
+  {
+    # Without the session nothing reads that time, and the screen would never lock by itself.
+    warnings = lib.optional
+      (!cfg.session.enable
+        && options.programs.sysdeck.wm.session.lockMinutes.highestPrio
+        < (lib.mkOptionDefault null).priority)
+      ''
+        programs.sysdeck.wm.session.lockMinutes is set but programs.sysdeck.wm.session.enable
+        is not: it does nothing, and the screen will not lock by itself.
+      '';
+  }
+
   (lib.mkIf cfg.session.enable {
     programs.sysdeck.wm.enable = true;
     services.displayManager.sessionPackages = [ session ];

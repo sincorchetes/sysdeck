@@ -63,7 +63,9 @@ impl State {
 
     /// The surfaces of the bar and where each starts, the front one first.
     pub fn bar_surfaces(&self) -> Vec<(WlSurface, Point<i32, Logical>)> {
-        let Some(output) = self.space.outputs().next() else {
+        // A window that fills the screen is over the bar: neither seen nor clicked.
+        let covered = self.desktop.fullscreen().is_some();
+        let Some(output) = self.space.outputs().next().filter(|_| !covered) else {
             return Vec::new();
         };
         let map = layer_map_for_output(output);
