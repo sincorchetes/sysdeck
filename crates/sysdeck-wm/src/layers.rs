@@ -1,6 +1,7 @@
-//! The bar: a program of the session, started with a connection of its own, which is the only
-//! one offered `layer-shell` and the list of workspaces. What it keeps for itself at an edge of
-//! the screen is not given to windows.
+//! What is drawn over the windows (`layer-shell`): the bar and the notifications, programs of
+//! the session started with a connection of their own, the only ones offered it. What one keeps
+//! for itself at an edge of the screen is not given to windows. A window that fills the screen
+//! covers them, all but those of the overlay.
 
 use std::env;
 use std::ffi::OsString;
@@ -17,13 +18,19 @@ use sysdeck_wm_tree::Rect;
 use crate::state::{ClientState, State};
 
 const BAR: &str = "sysdeck-bar";
-/// A bar has one surface; this leaves room without leaving it open.
-const MOST_SURFACES: usize = 4;
+const NOTIFIER: &str = "sysdeck-notifyd";
+/// A bar has one surface and the notifications two; this leaves room without leaving it open.
+const MOST_SURFACES: usize = 8;
 
 pub fn layer_shell(display: &DisplayHandle) -> WlrLayerShellState {
-    WlrLayerShellState::new_with_filter::<State, _>(display, is_bar)
+    WlrLayerShellState::new_with_filter::<State, _>(display, |client| {
+        client
+            .get_data::<ClientState>()
+            .is_some_and(ClientState::may_draw_over)
+    })
 }
 
+/// Whether a client is the bar: only it is told of the workspaces.
 pub fn is_bar(client: &Client) -> bool {
     client
         .get_data::<ClientState>()
@@ -33,11 +40,20 @@ pub fn is_bar(client: &Client) -> bool {
 impl State {
     /// Starts `sysdeck-bar`, or what `SYSDECK_WM_BAR` names; an empty name is no bar.
     pub fn start_bar(&mut self) {
-        let program = env::var_os("SYSDECK_WM_BAR").unwrap_or_else(|| OsString::from(BAR));
+        self.start_drawer("SYSDECK_WM_BAR", BAR, ClientState::bar());
+    }
+
+    /// Starts `sysdeck-notifyd`, or what `SYSDECK_WM_NOTIFIER` names.
+    pub fn start_notifier(&mut self) {
+        self.start_drawer("SYSDECK_WM_NOTIFIER", NOTIFIER, ClientState::notifier());
+    }
+
+    fn start_drawer(&mut self, variable: &str, usual: &str, client: ClientState) {
+        let program = env::var_os(variable).unwrap_or_else(|| OsString::from(usual));
         if program.is_empty() {
             return;
         }
-        if let Err(error) = self.start_session_program(&program, ClientState::bar()) {
+        if let Err(error) = self.start_session_program(&program, client) {
             eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
                 program.to_string_lossy()
@@ -61,16 +77,20 @@ impl State {
         })
     }
 
-    /// The surfaces of the bar and where each starts, the front one first.
-    pub fn bar_surfaces(&self) -> Vec<(WlSurface, Point<i32, Logical>)> {
-        // A window that fills the screen is over the bar: neither seen nor clicked.
-        let covered = self.desktop.fullscreen().is_some();
-        let Some(output) = self.space.outputs().next().filter(|_| !covered) else {
+    /// The surfaces drawn over the windows and where each starts, the front one first.
+    pub fn layer_surfaces(&self) -> Vec<(WlSurface, Point<i32, Logical>)> {
+        let Some(output) = self.space.outputs().next() else {
             return Vec::new();
         };
+        // A window that fills the screen is over all but the overlay: neither seen nor clicked.
+        let covered = self.desktop.fullscreen().is_some();
         let map = layer_map_for_output(output);
-        map.layers()
-            .rev()
+        // The overlay first; among equals the newest, which `rev` gives.
+        let overlay = |layer: &&LayerSurface| layer.layer() == Layer::Overlay;
+        let front = map.layers().rev().filter(overlay);
+        let rest = map.layers().rev().filter(|l| !overlay(l) && !covered);
+        front
+            .chain(rest)
             .filter_map(|layer| {
                 let (placed, own) = (map.layer_geometry(layer)?.loc, layer.geometry().loc);
                 let at = Point::from((
@@ -82,7 +102,7 @@ impl State {
             .collect()
     }
 
-    pub fn send_bar_frames(&self, output: &Output) {
+    pub fn send_layer_frames(&self, output: &Output) {
         let elapsed = self.started.elapsed();
         for layer in layer_map_for_output(output).layers() {
             layer.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
@@ -151,6 +171,7 @@ impl WlrLayerShellHandler for State {
         let Some(output) = self.space.outputs().next().cloned() else {
             return;
         };
+        let before = self.work_area();
         {
             let mut map = layer_map_for_output(&output);
             let found = map.layers().find(|l| *l.layer_surface() == surface);
@@ -158,6 +179,10 @@ impl WlrLayerShellHandler for State {
                 map.unmap_layer(&layer);
             }
         }
-        self.arrange();
+        // A notification that goes must not close an open menu, as arranging would.
+        if self.work_area() != before {
+            self.arrange();
+        }
+        self.needs_redraw = true;
     }
 }

@@ -12,6 +12,7 @@ use sysdeck::{
     app::App,
     clipboard::osc52,
     clock,
+    osd::{self, Changed},
     startup::{Startup, on_console},
     ui,
 };
@@ -24,6 +25,7 @@ use zbus::Connection;
 async fn main() -> io::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let [flag, word] = arguments.as_slice() {
+        sysdeck::i18n::init();
         match flag.as_str() {
             "--brightness" => return brightness(word).await,
             "--volume" => return volume(word).await,
@@ -59,9 +61,15 @@ async fn brightness(word: &str) -> io::Result<()> {
             "usage: sysdeck --brightness screen-up|screen-down|keyboard-up|keyboard-down",
         )
     })?;
-    step(std::path::Path::new("/"), light, direction)
+    let percent = step(std::path::Path::new("/"), light, direction)
         .await
-        .map_err(io::Error::other)
+        .map_err(io::Error::other)?;
+    osd::show(match light {
+        Light::Screen => Changed::Screen(percent),
+        Light::Keyboard => Changed::Keyboard(percent),
+    })
+    .await;
+    Ok(())
 }
 
 #[cfg(not(feature = "display"))]
@@ -75,7 +83,14 @@ async fn volume(word: &str) -> io::Result<()> {
     use sysdeck_audio::keys::{Key, press};
     let key = Key::parse(word)
         .ok_or_else(|| io::Error::other("usage: sysdeck --volume up|down|mute|mic-mute"))?;
-    press(key).await.map_err(io::Error::other)
+    let level = press(key).await.map_err(io::Error::other)?;
+    let (percent, muted) = (level.percent, level.muted);
+    osd::show(match key {
+        Key::MicMute => Changed::Microphone { percent, muted },
+        _ => Changed::Volume { percent, muted },
+    })
+    .await;
+    Ok(())
 }
 
 /// `sysdeck --media next`: the media keys, for whatever is playing.

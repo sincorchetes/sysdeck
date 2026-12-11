@@ -1,0 +1,22 @@
+[package]
+name = "sysdeck-notifyd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Notifications and on-screen notices of sysdeck-wm"
+
+[dependencies]
+# The client side of `layer-shell`: MIT, already in the build through winit.
+smithay-client-toolkit = "0.19.2"
+# Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
+futures-lite = "2.6"
+sysdeck-canvas.workspace = true
+sysdeck-core.workspace = true
+# The color profiles, the same the dashboard draws with.
+sysdeck-panel.workspace = true
+ratatui.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

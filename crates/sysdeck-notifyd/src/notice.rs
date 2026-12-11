@@ -1,0 +1,139 @@
+//! What a program asked to be shown, made safe: all of it comes from outside.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use zbus::{OwnedVariant, Variant};
+
+const MOST_APP: usize = 40;
+const MOST_SUMMARY: usize = 160;
+const MOST_BODY: usize = 400;
+/// The longest a notice that says a time stays.
+const LONGEST: Duration = Duration::from_secs(60);
+const USUAL: Duration = Duration::from_secs(6);
+const SHORT: Duration = Duration::from_secs(3);
+/// How long a notice about a level or a song stays.
+const BRIEF: Duration = Duration::from_millis(1800);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Urgency {
+    Low,
+    Normal,
+    Critical,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub app: String,
+    pub summary: String,
+    pub body: String,
+    pub urgency: Urgency,
+    /// `None`: until it is closed.
+    pub lasts: Option<Duration>,
+    /// A percent to draw as a bar.
+    pub level: Option<u8>,
+    /// Shown for a moment in the middle, one at a time, and not kept in the pile.
+    pub passing: bool,
+    /// Whether the program wants to be told of a click.
+    pub clickable: bool,
+}
+
+/// The arguments of `Notify` that are kept.
+pub fn notice(
+    app: &str,
+    summary: &str,
+    body: &str,
+    actions: &[String],
+    hints: &HashMap<String, OwnedVariant>,
+    expire: i32,
+) -> Notice {
+    let urgency = urgency(hints.get("urgency"));
+    let level = level(hints.get("value"));
+    // The hint that volume tools use so that each notice takes the place of the one before.
+    let passing = hints.contains_key("x-canonical-private-synchronous");
+    Notice {
+        app: clean(app, MOST_APP),
+        summary: clean(summary, MOST_SUMMARY),
+        body: clean(&without_markup(body), MOST_BODY),
+        urgency,
+        lasts: lasts(expire, urgency, passing),
+        level,
+        passing,
+        // Keys and names come in turns.
+        clickable: actions.iter().step_by(2).any(|key| key == "default"),
+    }
+}
+
+fn urgency(hint: Option<&OwnedVariant>) -> Urgency {
+    match hint.map(|value| &**value) {
+        Some(Variant::U8(0)) => Urgency::Low,
+        Some(Variant::U8(2)) => Urgency::Critical,
+        _ => Urgency::Normal,
+    }
+}
+
+fn level(hint: Option<&OwnedVariant>) -> Option<u8> {
+    match hint.map(|value| &**value) {
+        Some(Variant::I32(percent)) => u8::try_from((*percent).clamp(0, 100)).ok(),
+        _ => None,
+    }
+}
+
+fn lasts(expire: i32, urgency: Urgency, passing: bool) -> Option<Duration> {
+    if passing {
+        return Some(BRIEF);
+    }
+    // A critical one stays until it is seen, whatever it says.
+    if urgency == Urgency::Critical {
+        return None;
+    }
+    match u64::try_from(expire) {
+        Ok(0) => None,
+        Ok(milliseconds) => Some(Duration::from_millis(milliseconds).min(LONGEST)),
+        // -1: ours to choose.
+        Err(_) if urgency == Urgency::Low => Some(SHORT),
+        Err(_) => Some(USUAL),
+    }
+}
+
+/// Line breaks are kept; other control characters are not, and neither are the marks that
+/// turn text around.
+pub fn clean(text: &str, most: usize) -> String {
+    text.chars()
+        .map(|c| if c == '\t' { ' ' } else { c })
+        .filter(|c| *c == '\n' || !c.is_control())
+        .filter(|c| !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        .take(most)
+        .collect()
+}
+
+/// Some programs send tags even when told we draw plain text.
+fn without_markup(body: &str) -> String {
+    let mut plain = String::new();
+    let mut rest = body;
+    while let Some(open) = rest.find('<') {
+        let (before, tag) = rest.split_at(open);
+        plain.push_str(before);
+        let is_tag = tag
+            .chars()
+            .nth(1)
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '/');
+        match tag.find('>').filter(|_| is_tag) {
+            Some(close) => rest = tag.get(close + 1..).unwrap_or_default(),
+            None => {
+                plain.push('<');
+                rest = tag.get(1..).unwrap_or_default();
+            }
+        }
+    }
+    plain.push_str(rest);
+    plain
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+#[cfg(test)]
+mod tests;

@@ -19,6 +19,10 @@ exclude_globs = [
     "crates/sysdeck-bar/src/main.rs",
     "crates/sysdeck-bar/src/screen.rs",
     "crates/sysdeck-bar/src/screen/events.rs",
+    # The Wayland side of the notifications, run by `nix/tests/wm-session.nix`.
+    "crates/sysdeck-notifyd/src/main.rs",
+    "crates/sysdeck-notifyd/src/screen.rs",
+    "crates/sysdeck-notifyd/src/screen/events.rs",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
 ]
@@ -32,6 +36,8 @@ exclude_re = [
     # One key press on the sound server or the session bus of the user: what it does there is
     # tested through the function it calls, and in `nix/tests/wm-session.nix`.
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
+    "sysdeck-display/src/keys.rs:.*replace step ->",
+    "sysdeck/src/osd.rs:.*replace show with",
     "battery.rs:.*replace follow with",
     "battery.rs:.* in follow$",
     # The keyboard of the lock screen, tried by `nix/tests/lock.nix`.

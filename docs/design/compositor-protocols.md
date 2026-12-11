@@ -51,7 +51,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | --- | --- | --- |
 | `ext-image-copy-capture` | **Seeing the screen** | The portal, which asks the user; the screenshot of the session |
 | `ext-session-lock` | Taking the whole screen and input | The locker |
-| `layer-shell` | Drawing over every window | Bar, launcher, notifications |
+| `layer-shell` | Drawing over every window | Bar, launcher, notifications (built for the bar and the notifications) |
 | `ext-foreign-toplevel-list` and a control of windows | Titles of everything open | Bar, portal |
 | `virtual-keyboard`, `input-method` | **Typing for the user** | The on-screen keyboard or input method of the session |
 | output management | Changing the monitors | sysdeck's Display panel, through the compositor's own socket |

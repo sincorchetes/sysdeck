@@ -123,7 +123,7 @@ fn ask_for_frames(state: &mut State, output: &Output) {
         window.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
     }
     if !state.lock.is_locked() {
-        state.send_bar_frames(output);
+        state.send_layer_frames(output);
     }
     if let Some(surface) = state.lock.surface() {
         send_frames_surface_tree(surface, output, elapsed, None, |_, _| Some(output.clone()));

@@ -31,10 +31,10 @@ use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
-use crate::bar::layer_shell;
 use crate::clipboard::DataControl;
 use crate::floating::Drag;
 use crate::idle::Idle;
+use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::sync::ExplicitSync;
 use crate::workspaces::Workspaces;
@@ -219,6 +219,7 @@ enum Role {
     Application,
     Locker,
     Bar,
+    Notifier,
 }
 
 impl ClientState {
@@ -236,6 +237,19 @@ impl ClientState {
             role: Role::Bar,
             ..Self::default()
         }
+    }
+
+    /// The program started to show notifications.
+    pub fn notifier() -> Self {
+        Self {
+            role: Role::Notifier,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it may draw over the windows (`layer-shell`).
+    pub fn may_draw_over(&self) -> bool {
+        matches!(self.role, Role::Bar | Role::Notifier)
     }
 
     pub fn may_lock(&self) -> bool {

@@ -45,6 +45,69 @@ fn a_rectangle_is_cut_at_the_edges() {
 }
 
 #[test]
+fn a_rounded_rectangle_is_opaque_and_leaves_its_corners_out() {
+    const SIDE: u32 = 20;
+    let mut pixels = vec![0u8; (SIDE * SIDE * 4) as usize];
+    Canvas::new(&mut pixels, SIDE).rounded(2, 3, 14, 10, 4, Color::rgb(1, 2, 3));
+    let at = |x: u32, y: u32| {
+        let start = ((y * SIDE + x) * 4) as usize;
+        pixels[start..start + 4].to_vec()
+    };
+    // The middle, and the middle of each side.
+    for (x, y) in [(9, 8), (2, 8), (15, 8), (9, 3), (9, 12)] {
+        assert_eq!(at(x, y), [3, 2, 1, 0xff], "{x} {y}");
+    }
+    // The four corners and what is outside.
+    for (x, y) in [
+        (2, 3),
+        (15, 3),
+        (2, 12),
+        (15, 12),
+        (1, 8),
+        (16, 8),
+        (9, 2),
+        (9, 13),
+    ] {
+        assert_eq!(at(x, y), [0, 0, 0, 0], "{x} {y}");
+    }
+}
+
+#[test]
+fn the_corners_are_alike_and_never_bigger_than_half() {
+    let painted = |width: u32, height: u32, radius| {
+        let mut pixels = vec![0u8; (width * height * 4) as usize];
+        Canvas::new(&mut pixels, width).rounded(0, 0, width, height, radius, Color::rgb(9, 9, 9));
+        let rows = pixels.chunks((width * 4) as usize);
+        rows.map(|row| row.iter().step_by(4).filter(|b| **b == 9).count())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(painted(14, 10, 4), [10, 12, 14, 14, 14, 14, 14, 14, 12, 10]);
+    assert_eq!(painted(14, 6, 100), painted(14, 6, 3));
+    assert_eq!(painted(6, 14, 100), painted(6, 14, 3));
+}
+
+#[test]
+fn a_corner_cuts_less_the_further_from_the_edge() {
+    let cuts: Vec<u32> = (0..6).map(|row| inset(5, row)).collect();
+    assert_eq!(cuts, [3, 1, 1, 0, 0, 0]);
+    assert_eq!(inset(0, 0), 0);
+}
+
+#[test]
+fn a_paragraph_wraps_and_stops_at_its_lines() {
+    let mut writer = Writer::new();
+    let words = "one two three four five six seven eight nine ten ".repeat(4);
+    let one = writer.paragraph("one", 10.0, 100.0, 3, false);
+    assert_eq!(one.height(), 14);
+    let many = writer.paragraph(&words, 10.0, 100.0, 3, false);
+    assert_eq!(many.height(), 42);
+    assert!(many.width() <= 100.0);
+    let bold = writer.paragraph("MMMMMM", 20.0, 500.0, 1, true);
+    let plain = writer.paragraph("MMMMMM", 20.0, 500.0, 1, false);
+    assert!(bold.width() >= plain.width());
+}
+
+#[test]
 fn a_line_is_wider_with_more_letters_and_is_drawn_where_asked() {
     let mut writer = Writer::new();
     let mut short = writer.line("MM", 20.0);

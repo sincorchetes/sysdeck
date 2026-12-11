@@ -105,8 +105,14 @@ async fn a_press_reads_the_server_and_asks_it_for_the_change() {
         asked: std::sync::Mutex::default(),
     };
     let there = server(machine(50));
-    press_on(&there, Key::Mute).await.unwrap();
-    assert_eq!(there.asked.lock().unwrap().len(), 1);
+    let level = |percent, muted| Level { percent, muted };
+    assert_eq!(press_on(&there, Key::Mute).await.unwrap(), level(50, true));
+    assert_eq!(press_on(&there, Key::Up).await.unwrap(), level(55, false));
+    assert_eq!(
+        press_on(&there, Key::MicMute).await.unwrap(),
+        level(40, true)
+    );
+    assert_eq!(there.asked.lock().unwrap().len(), 3);
 
     let mut empty = machine(50);
     empty.devices.clear();

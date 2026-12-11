@@ -86,6 +86,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         name.to_string_lossy()
     );
     state.start_bar();
+    state.start_notifier();
     if let Some((first, arguments)) = program.split_first() {
         state.start(first, arguments);
     }

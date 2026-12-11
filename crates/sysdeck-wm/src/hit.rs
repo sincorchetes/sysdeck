@@ -26,7 +26,7 @@ impl State {
             return self.lock_hit();
         }
         self.menu_hit(at)
-            .or_else(|| self.bar_hit(at))
+            .or_else(|| self.layer_hit(at))
             .or_else(|| self.floating_hit(at))
             .or_else(|| self.tiled_hit(at))
             .unwrap_or_default()
@@ -55,8 +55,8 @@ impl State {
     }
 
     /// The bar takes the pointer but never the keyboard: it is no window.
-    fn bar_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
-        self.bar_surfaces()
+    fn layer_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+        self.layer_surfaces()
             .into_iter()
             .find_map(|(surface, origin)| {
                 let (under, place) =

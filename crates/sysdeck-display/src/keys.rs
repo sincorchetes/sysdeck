@@ -63,11 +63,24 @@ fn plan(lights: &[Device], light: Light, direction: i32) -> Option<Command> {
 }
 
 /// One step of a light, read from `sys` and asked of logind. A machine without that light says so.
-pub async fn step(sys: &Path, light: Light, direction: i32) -> Result<(), String> {
+pub async fn step(sys: &Path, light: Light, direction: i32) -> Result<u8, String> {
     let lights = read::read(sys);
     let command = plan(&lights, light, direction).ok_or("there is no such light here")?;
     let system = Connection::system().await.map_err(|e| e.to_string())?;
-    Logind::new(system).run(&command, &lights).await
+    Logind::new(system).run(&command, &lights).await?;
+    Ok(left(&lights, &command))
+}
+
+/// The percent a light is at once `command` is done.
+fn left(lights: &[Device], command: &Command) -> u8 {
+    let Command::Set { name, value, .. } = command else {
+        return 0;
+    };
+    let max = lights.iter().find(|d| d.name == *name).map_or(0, |d| d.max);
+    let percent = (u64::from(*value) * 100 + u64::from(max / 2))
+        .checked_div(u64::from(max))
+        .unwrap_or(0);
+    u8::try_from(percent.min(100)).unwrap_or(0)
 }
 
 #[cfg(test)]

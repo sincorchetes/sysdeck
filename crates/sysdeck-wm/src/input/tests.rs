@@ -46,6 +46,14 @@ fn chord_on(state: &mut State, codes: &[u32]) -> Option<Action> {
         .flatten()
 }
 
+/// A laptop sends `KEY_MICMUTE` or `F20` for it, by the codes of the kernel plus eight.
+#[test]
+fn the_microphone_key_is_known_however_the_laptop_sends_it() {
+    let muted = Some(Action::Sysdeck("--volume", "mic-mute"));
+    assert_eq!(chord(&[248 + 8]), muted);
+    assert_eq!(chord(&[190 + 8]), muted);
+}
+
 #[test]
 fn shift_with_an_arrow_moves() {
     assert_eq!(
