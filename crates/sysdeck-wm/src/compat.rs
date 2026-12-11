@@ -20,6 +20,7 @@ use smithay::wayland::xdg_activation::{
 };
 use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 
+use crate::client::ClientState;
 use crate::state::State;
 
 /// How long a program has to use what lets it come forward.
@@ -50,6 +51,11 @@ impl Compat {
             _gestures: PointerGesturesState::new::<State>(display),
         }
     }
+
+    /// The selection of the middle button, which clipboard managers read too.
+    pub fn selected(&self) -> &PrimarySelectionState {
+        &self.primary
+    }
 }
 
 impl PrimarySelectionHandler for State {
@@ -66,8 +72,15 @@ impl XdgForeignHandler for State {
 
 impl State {
     /// Whether the program that asks is the one the user is using, and asks because of
-    /// something they did there: only then may it hand the focus on.
+    /// something they did there: only then may it hand the focus on. Our notifications may
+    /// too, for the program of the one that was clicked, though they never have the keyboard.
     fn may_hand_on_the_focus(&self, data: &XdgActivationTokenData) -> bool {
+        if self.lock.is_locked() {
+            return false;
+        }
+        if self.is_notifier(data) {
+            return true;
+        }
         let Some((serial, seat)) = &data.serial else {
             return false;
         };
@@ -77,9 +90,20 @@ impl State {
         let focused = keyboard.current_focus();
         let focused = focused.and_then(|surface| self.display.get_client(surface.id()).ok());
         Seat::<Self>::from_resource(seat).as_ref() == Some(&self.seat)
-            && !self.lock.is_locked()
             && focused.is_some_and(|client| data.client_id == Some(client.id()))
             && since_it_had_the_keyboard(*serial, keyboard.last_enter())
+    }
+}
+
+impl State {
+    /// Known by the connection we gave it, which nothing else can have.
+    fn is_notifier(&self, data: &XdgActivationTokenData) -> bool {
+        let client = data.client_id.clone();
+        let known = client.and_then(|id| self.display.backend_handle().get_client_data(id).ok());
+        known.is_some_and(|data| {
+            let state = data.downcast_ref::<ClientState>();
+            state.is_some_and(ClientState::is_notifier)
+        })
     }
 }
 

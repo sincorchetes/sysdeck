@@ -6,6 +6,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use futures_lite::future::block_on;
+use smithay_client_toolkit::activation::ActivationState;
 use smithay_client_toolkit::compositor::{CompositorState, Region};
 use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::calloop::EventLoop;
@@ -28,6 +29,7 @@ use crate::songs;
 use crate::store::{Store, Why};
 use sysdeck_look::Colors as Look;
 
+mod activation;
 mod events;
 
 /// From the edges of the screen.
@@ -63,6 +65,7 @@ pub struct Screen {
     /// Where each box of the pile is, and whose it is.
     shown: Vec<((u32, u32), u32, bool)>,
     outcomes: mpsc::Sender<Outcome>,
+    activation: Option<ActivationState>,
     queue: QueueHandle<Screen>,
     dirty: bool,
 }
@@ -93,6 +96,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         surfaces: Vec::new(),
         shown: Vec::new(),
         outcomes,
+        activation: ActivationState::bind(&globals, &handle).ok(),
         queue: handle,
         dirty: false,
     };
@@ -145,26 +149,6 @@ impl Screen {
     fn tell(&self, outcome: Outcome) {
         // Only fails with the bus gone, and the programs with it.
         let _ = self.outcomes.send(outcome);
-    }
-
-    /// A click at `y` on the pile closes the box there.
-    pub fn click(&mut self, surface: &wl_surface::WlSurface, y: f64) {
-        let pile = self
-            .surfaces
-            .iter()
-            .any(|s| s.place == Place::Pile && s.layer.wl_surface() == surface);
-        let spans: Vec<_> = self.shown.iter().map(|(span, ..)| *span).collect();
-        let found = paint::at(&spans, y).filter(|_| pile);
-        let Some(&(_, id, clickable)) = found.and_then(|at| self.shown.get(at)) else {
-            return;
-        };
-        if self.store.remove(id) {
-            if clickable {
-                self.tell(Outcome::Clicked(id));
-            }
-            self.tell(Outcome::Closed(id, Why::Dismissed));
-            self.dirty = true;
-        }
     }
 
     pub fn configured(&mut self, layer: &LayerSurface) {
