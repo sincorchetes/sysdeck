@@ -18,11 +18,17 @@ pub enum Changed {
     Microphone { percent: u8, muted: bool },
     Screen(u8),
     Keyboard(u8),
+    NoiseCancelling(bool),
+    Touchpad(bool),
 }
 
-/// The words and the level of the bar.
-fn words(changed: Changed) -> (String, u8) {
+/// The words, and the level of the bar for what has one.
+fn words(changed: Changed) -> (String, Option<u8>) {
     let (text, percent) = match changed {
+        Changed::NoiseCancelling(true) => return (t!("osd.noise_on").into_owned(), None),
+        Changed::NoiseCancelling(false) => return (t!("osd.noise_off").into_owned(), None),
+        Changed::Touchpad(true) => return (t!("osd.touchpad_on").into_owned(), None),
+        Changed::Touchpad(false) => return (t!("osd.touchpad_off").into_owned(), None),
         Changed::Volume {
             percent,
             muted: false,
@@ -42,16 +48,17 @@ fn words(changed: Changed) -> (String, u8) {
         Changed::Screen(percent) => (t!("osd.brightness"), percent),
         Changed::Keyboard(percent) => (t!("osd.keyboard"), percent),
     };
-    (format!("{text}  {percent}%"), percent)
+    (format!("{text}  {percent}%"), Some(percent))
 }
 
 async fn show_on(session: &Connection, changed: Changed) -> zbus::Result<()> {
     let (summary, percent) = words(changed);
     // The hints that on-screen displays understand: one takes the place of the one before.
-    let hints: HashMap<&str, Variant<'_>> = HashMap::from([
-        ("value", Variant::I32(i32::from(percent))),
-        ("x-canonical-private-synchronous", Variant::from("sysdeck")),
-    ]);
+    let mut hints: HashMap<&str, Variant<'_>> =
+        HashMap::from([("x-canonical-private-synchronous", Variant::from("sysdeck"))]);
+    if let Some(percent) = percent {
+        hints.insert("value", Variant::I32(i32::from(percent)));
+    }
     let arguments = (
         "sysdeck",
         0u32,

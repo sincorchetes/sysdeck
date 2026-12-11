@@ -70,14 +70,20 @@ impl State {
                     return FilterResult::Intercept(None);
                 }
                 let held = state.as_shortcut(modifiers);
-                let action = key
+                let touchpad = (code.raw() == keys::TOUCHPAD_CODE).then_some(Action::Touchpad);
+                let named = key
                     .raw_latin_sym_or_raw_current_sym()
-                    .and_then(|key| keys::hardware(key).or_else(|| keys::action(&held, key)))
+                    .and_then(|key| keys::hardware(key).or_else(|| keys::action(&held, key)));
+                let action = touchpad
+                    .or(named)
                     // Behind the lock every key is for the locker, except to start it again
                     // and those of the volume, the light and what is playing.
                     .filter(|action| {
                         !state.lock.is_locked()
-                            || matches!(action, Action::Lock | Action::Sysdeck(..))
+                            || matches!(
+                                action,
+                                Action::Lock | Action::Sysdeck(..) | Action::Touchpad
+                            )
                     });
                 match action {
                     Some(action) => {
