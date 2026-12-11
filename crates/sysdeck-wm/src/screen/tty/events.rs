@@ -3,11 +3,12 @@
 
 use std::error::Error;
 
-use smithay::backend::drm::{DrmDeviceNotifier, DrmEvent};
+use smithay::backend::drm::{DrmDeviceNotifier, DrmEvent, DrmNode};
 use smithay::backend::input::InputEvent;
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
 use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
 use smithay::backend::session::{Event as SessionEvent, Session};
+use smithay::backend::udev::{UdevBackend, UdevEvent};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::Libinput;
 
@@ -17,12 +18,28 @@ use crate::app::App;
 pub fn listen(
     events: &LoopHandle<'static, App>,
     session: &LibSeatSession,
+    card: DrmNode,
     drm: DrmDeviceNotifier,
     seat: LibSeatSessionNotifier,
 ) -> Result<Libinput, Box<dyn Error>> {
     events.insert_source(drm, |event, _, app| match event {
-        DrmEvent::VBlank(_) => app.on_tty(Tty::shown),
+        DrmEvent::VBlank(crtc) => app.on_tty(|screen, state| screen.shown(crtc, state)),
         DrmEvent::Error(error) => eprintln!("sysdeck-wm: the graphics card: {error}"),
+    })?;
+
+    // A monitor plugged or unplugged is a change of the card.
+    let udev = UdevBackend::new(session.seat())?;
+    events.insert_source(udev, move |event, _, app| {
+        if let UdevEvent::Changed { device_id } = event
+            && device_id == card.dev_id()
+        {
+            app.on_tty(|screen, state| {
+                // Away from the console nothing can be set up: it is looked at on return.
+                if screen.active {
+                    screen.scan(state);
+                }
+            });
+        }
     })?;
 
     let mut libinput = Libinput::new_with_udev(LibinputSessionInterface::from(session.clone()));

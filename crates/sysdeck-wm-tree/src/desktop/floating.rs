@@ -1,6 +1,6 @@
 //! What is asked of a [`Desktop`] about its floating windows.
 
-use super::Desktop;
+use super::{Desktop, OutputId};
 use crate::{Rect, WindowId};
 
 impl Desktop {
@@ -52,9 +52,14 @@ impl Desktop {
         }
     }
 
-    /// Brings back the floating windows whose title bar could no longer be reached.
-    pub fn keep_within(&mut self, screen: Rect, bar: u32) {
-        for floating in self.workspaces.iter_mut().flat_map(|w| &mut w.floating) {
+    /// Brings back the floating windows whose title bar could no longer be reached, among
+    /// those of what this screen shows.
+    pub fn keep_within(&mut self, output: OutputId, screen: Rect, bar: u32) {
+        let Some(shown) = self.shown_on(output) else {
+            return;
+        };
+        let workspace = self.workspaces.get_mut(shown.index());
+        for floating in workspace.into_iter().flat_map(|w| &mut w.floating) {
             if floating.area.width > 0 {
                 floating.area = floating.area.kept_within(screen, bar);
             }

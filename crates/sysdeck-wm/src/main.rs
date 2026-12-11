@@ -15,6 +15,7 @@ mod launcher;
 mod layers;
 mod lock;
 mod logind;
+mod monitors;
 mod pointer;
 mod popups;
 mod screen;

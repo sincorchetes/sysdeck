@@ -34,19 +34,19 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::{
 use super::Bar;
 
 impl LayerShellHandler for Bar {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.close();
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        self.taken_away(layer);
     }
 
     fn configure(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &LayerSurface,
+        layer: &LayerSurface,
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
-        self.resize(configure.new_size.0);
+        self.resize(layer, configure.new_size.0);
     }
 }
 
@@ -169,7 +169,7 @@ impl PointerHandler for Bar {
     }
 }
 
-// The bar has one surface of a fixed height on the one screen there is.
+// Each strip has a fixed height, and no scale yet.
 impl CompositorHandler for Bar {
     fn scale_factor_changed(
         &mut self,
@@ -215,11 +215,20 @@ impl OutputHandler for Bar {
         &mut self.outputs
     }
 
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
+        self.cover(output);
+    }
 
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn output_destroyed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        output: wl_output::WlOutput,
+    ) {
+        self.uncover(&output);
+    }
 }
 
 impl ShmHandler for Bar {

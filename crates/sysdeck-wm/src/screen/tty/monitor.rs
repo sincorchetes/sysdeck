@@ -1,66 +1,93 @@
-//! Choosing what to drive: the first monitor that is connected, at the mode it prefers.
+//! One monitor: the connector it is plugged into, what drives it and the frame on its way.
 
 use std::error::Error;
+use std::time::Instant;
 
-use smithay::backend::drm::{DrmDevice, DrmSurface};
-use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
-use smithay::reexports::drm::control::{Device, ModeTypeFlags, connector};
-use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::backend::allocator::gbm::GbmAllocator;
+use smithay::backend::drm::DrmDeviceFd;
+use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
+use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::output::Output;
+use smithay::reexports::drm::control::{Mode, connector, crtc};
+use smithay::reexports::wayland_server::backend::GlobalId;
 
+use super::super::cursor::Cursor;
+use super::super::{Painter, background};
 use crate::state::State;
 
-pub fn first(
-    drm: &mut DrmDevice,
-    display: &DisplayHandle,
-) -> Result<(DrmSurface, Output), Box<dyn Error>> {
-    let resources = drm.resource_handles()?;
-    let monitor = resources
-        .connectors()
-        .iter()
-        .filter_map(|handle| drm.get_connector(*handle, true).ok())
-        .find(|c| c.state() == connector::State::Connected && !c.modes().is_empty())
-        .ok_or("no monitor is connected")?;
-    let modes = monitor.modes();
-    let mode = modes
-        .iter()
-        .find(|mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED))
-        .or_else(|| modes.first())
-        .copied()
-        .ok_or("the monitor has no mode")?;
-    let controller = monitor
-        .encoders()
-        .iter()
-        .filter_map(|handle| drm.get_encoder(*handle).ok())
-        .find_map(|encoder| {
-            let possible = resources.filter_crtcs(encoder.possible_crtcs());
-            possible.first().copied()
-        })
-        .ok_or("nothing can drive the monitor")?;
-    let surface = drm.create_surface(controller, mode, &[monitor.handle()])?;
+pub type Compositor =
+    DrmCompositor<GbmAllocator<DrmDeviceFd>, GbmFramebufferExporter<DrmDeviceFd>, (), DrmDeviceFd>;
 
-    let (width, height) = monitor.size().unwrap_or((0, 0));
-    let output = Output::new(
-        format!(
-            "{}-{}",
-            monitor.interface().as_str(),
-            monitor.interface_id()
-        ),
-        PhysicalProperties {
-            size: (
-                i32::try_from(width).unwrap_or(0),
-                i32::try_from(height).unwrap_or(0),
-            )
-                .into(),
-            subpixel: Subpixel::Unknown,
-            make: "unknown".into(),
-            model: "unknown".into(),
-            serial_number: String::new(),
-        },
-    );
-    // The global lives as long as the compositor.
-    output.create_global::<State>(display);
-    let mode = Mode::from(mode);
-    output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
-    output.set_preferred(mode);
-    Ok((surface, output))
+/// A frame handed to the kernel and not yet on the monitor.
+pub struct Queued {
+    /// Whether it was drawn locked, so the locker can be told once it is seen.
+    pub locked: bool,
+}
+
+pub struct Monitor {
+    pub connector: connector::Handle,
+    pub crtc: crtc::Handle,
+    pub mode: Mode,
+    pub output: Output,
+    /// What announces it to the clients.
+    pub global: GlobalId,
+    pub compositor: Compositor,
+    pub queued: Option<Queued>,
+    /// Something changed since it was last drawn.
+    pub dirty: bool,
+    /// A timer will ask for frames: there is no vblank to do it.
+    pub waiting: bool,
+}
+
+impl Monitor {
+    /// Draws and hands the frame to the kernel. False if nothing changed.
+    pub fn render(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        painter: &mut Painter,
+        cursor: &Cursor,
+        state: &State,
+    ) -> Result<bool, Box<dyn Error>> {
+        let started = Instant::now();
+        let mut elements = self.pointer(renderer, cursor, state)?;
+        elements.extend(painter.elements(renderer, state, &self.output)?);
+        let frame = self.compositor.render_frame(
+            renderer,
+            &elements,
+            background(state),
+            FrameFlags::DEFAULT,
+        )?;
+        if frame.is_empty {
+            return Ok(false);
+        }
+        // Some drivers cannot be told to wait for the drawing: then we do.
+        if frame.needs_sync()
+            && let PrimaryPlaneElement::Swapchain(drawn) = &frame.primary_element
+        {
+            drawn.sync.wait()?;
+        }
+        painter.took(started);
+        self.compositor.queue_frame(())?;
+        Ok(true)
+    }
+
+    /// The pointer, on the monitor it is over.
+    fn pointer(
+        &self,
+        renderer: &mut GlesRenderer,
+        cursor: &Cursor,
+        state: &State,
+    ) -> Result<Vec<super::super::elements::Element>, Box<dyn Error>> {
+        let at = state.seat.get_pointer().map(|p| p.current_location());
+        let at = at.unwrap_or_default();
+        let corner = state.space.output_geometry(&self.output);
+        let Some(corner) = corner.filter(|_| state.output_at(at) == Some(&self.output)) else {
+            return Ok(Vec::new());
+        };
+        // A place on a screen less its corner: this cannot overflow.
+        #[allow(clippy::arithmetic_side_effects)]
+        let at = at - corner.loc.to_f64();
+        Ok(cursor.elements(renderer, &state.cursor, at)?)
+    }
 }

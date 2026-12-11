@@ -121,7 +121,7 @@ fn a_window_of_unknown_size_has_no_title_yet() {
     let mut desktop = with_windows(1);
     desktop.float(WindowId(1), Rect::default());
     assert!(desktop.place(SCREEN, 20).titles.is_empty());
-    desktop.keep_within(SCREEN, 20);
+    desktop.keep_within(OutputId(0), SCREEN, 20);
     assert_eq!(desktop.floating_area(WindowId(1)), Some(Rect::default()));
 }
 
@@ -130,9 +130,20 @@ fn a_floating_window_is_kept_where_it_can_be_reached() {
     let mut desktop = two_floating();
     desktop.set_floating_area(WindowId(2), at(-900, -50));
     desktop.set_floating_area(WindowId(3), at(5000, 5000));
-    desktop.keep_within(SCREEN, 20);
+    desktop.keep_within(OutputId(0), SCREEN, 20);
     assert_eq!(desktop.floating_area(WindowId(2)), Some(at(-160, 0)));
     assert_eq!(desktop.floating_area(WindowId(3)), Some(at(960, 580)));
+}
+
+#[test]
+fn only_what_the_screen_shows_is_brought_to_it() {
+    let mut desktop = two_floating();
+    desktop.add_output(OutputId(1));
+    let right = Rect { x: 1000, ..SCREEN };
+    desktop.keep_within(OutputId(1), right, 20);
+    assert_eq!(desktop.floating_area(WindowId(3)), Some(at(20, 20)));
+    desktop.keep_within(OutputId(9), right, 20);
+    assert_eq!(desktop.floating_area(WindowId(3)), Some(at(20, 20)));
 }
 
 #[test]

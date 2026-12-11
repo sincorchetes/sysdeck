@@ -1,6 +1,7 @@
 //! The screen: a window of the host while nested, or the monitor itself. What is drawn is the
 //! same in both, and only when something changed.
 
+use std::collections::HashMap;
 use std::env;
 use std::error::Error;
 use std::time::Instant;
@@ -12,6 +13,7 @@ use smithay::reexports::calloop::LoopHandle;
 use sysdeck_look::Rgb;
 
 use crate::app::App;
+use crate::monitors::id_of;
 use crate::state::State;
 use crate::titles::Titles;
 use elements::{Element, compose};
@@ -85,7 +87,8 @@ impl Screen {
 /// What both screens draw with.
 pub struct Painter {
     titles: Titles,
-    solids: Solids,
+    /// One for each screen: what changed is told apart for each.
+    solids: HashMap<u32, Solids>,
     timings: Timings,
 }
 
@@ -93,7 +96,7 @@ impl Painter {
     fn new() -> Self {
         Self {
             titles: Titles::new(),
-            solids: Solids::default(),
+            solids: HashMap::new(),
             timings: Timings::default(),
         }
     }
@@ -102,10 +105,14 @@ impl Painter {
         &mut self,
         renderer: &mut GlesRenderer,
         state: &State,
+        output: &Output,
     ) -> Result<Vec<Element>, GlesError> {
-        let scene = state.scene();
-        let titles = self.titles.draw(&scene.titles, state);
-        compose(renderer, state, &scene, &titles, &mut self.solids)
+        // The titles of every screen, so that those of the others are not forgotten.
+        let titles = self.titles.draw(&state.scene().titles, state);
+        let screen = id_of(output).map_or(0, |id| id.0);
+        let solids = self.solids.entry(screen).or_default();
+        let scene = state.scene_of(output);
+        compose(renderer, state, output, &scene, &titles, solids)
     }
 
     fn took(&mut self, since: Instant) {
@@ -124,15 +131,17 @@ fn background(state: &State) -> [f32; 4] {
 /// The clients that wait to draw their next frame are told they may.
 fn ask_for_frames(state: &mut State, output: &Output) {
     let elapsed = state.started.elapsed();
+    let screen = id_of(output);
     // Windows behind the lock are not asked to draw.
-    let seen = state.space.elements().filter(|_| !state.lock.is_locked());
-    for window in seen {
-        window.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
-    }
     if !state.lock.is_locked() {
+        for placed in state.scene_of(output).windows {
+            if let Some(window) = state.windows.get(&placed.window) {
+                window.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
+            }
+        }
         state.send_layer_frames(output);
     }
-    if let Some(surface) = state.lock.surface() {
+    if let Some(surface) = screen.and_then(|id| state.lock.surface_on(id)) {
         send_frames_surface_tree(surface, output, elapsed, None, |_, _| Some(output.clone()));
     }
     state.space.refresh();

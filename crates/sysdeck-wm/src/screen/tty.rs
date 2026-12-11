@@ -1,62 +1,51 @@
-//! The screen with no host: one monitor, driven through the kernel (DRM), with the session,
-//! the keyboard and the pointer that `libseat` and `libinput` give.
+//! The screen with no host: the monitors of one graphics card, driven through the kernel (DRM),
+//! with the session, the keyboard and the pointer that `libseat` and `libinput` give.
 
 use std::error::Error;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
-use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
-use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
+use smithay::backend::allocator::format::FormatSet;
+use smithay::backend::allocator::gbm::GbmDevice;
 use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmNode};
-use smithay::backend::input::InputTime;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::multigpu::GpuManager;
 use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
 use smithay::backend::session::Session;
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::backend::udev::{all_gpus, primary_gpu};
-use smithay::output::Output;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::reexports::drm::control::{connector, crtc};
 use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
 
 use super::cursor::Cursor;
-use super::{Painter, Screen, ask_for_frames, background, capture, dmabuf, syncobj};
+use super::{Painter, Screen, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
+use monitor::{Monitor, Queued};
 
 mod events;
+mod hotplug;
 mod monitor;
-
-type Compositor =
-    DrmCompositor<GbmAllocator<DrmDeviceFd>, GbmFramebufferExporter<DrmDeviceFd>, (), DrmDeviceFd>;
 
 /// How long a program waits for its next frame when nothing on the screen changed.
 const IDLE_FRAME: Duration = Duration::from_millis(16);
-
-/// A frame handed to the kernel and not yet on the monitor.
-struct Queued {
-    /// Whether it was drawn locked, so the locker can be told once it is seen.
-    locked: bool,
-}
 
 pub struct Tty {
     session: LibSeatSession,
     libinput: Libinput,
     drm: DrmDevice,
+    gbm: GbmDevice<DrmDeviceFd>,
     gpus: GpuManager<GbmGlesBackend<GlesRenderer, DrmDeviceFd>>,
     card: DrmNode,
-    compositor: Compositor,
-    output: Output,
+    /// What the renderer can draw into.
+    formats: FormatSet,
+    monitors: Vec<Monitor>,
     cursor: Cursor,
     pub(super) painter: Painter,
     events: LoopHandle<'static, App>,
-    queued: Option<Queued>,
-    /// A timer will ask for frames: there is no vblank to do it.
-    waiting: bool,
     /// False while another console is on the screen.
     active: bool,
 }
@@ -77,13 +66,11 @@ impl Tty {
         };
         let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
         let card = DrmDeviceFd::new(DeviceFd::from(session.open(&path, flags)?));
-        let (mut drm, drm_events) = DrmDevice::new(card.clone(), true)?;
+        let (drm, drm_events) = DrmDevice::new(card.clone(), true)?;
         let gbm = GbmDevice::new(card.clone())?;
         let node = DrmNode::from_file(&card)?;
         let mut gpus = GpuManager::new(GbmGlesBackend::default())?;
         gpus.as_mut().add_node(node, gbm.clone())?;
-
-        let (surface, output) = monitor::first(&mut drm, &state.display)?;
         let formats = {
             let mut renderer = gpus.single_renderer(&node)?;
             let renderer: &mut GlesRenderer = renderer.as_mut();
@@ -91,40 +78,29 @@ impl Tty {
             syncobj::offer(renderer, state);
             renderer.egl_context().dmabuf_render_formats().clone()
         };
-        let compositor = DrmCompositor::new(
-            &output,
-            surface,
-            None,
-            GbmAllocator::new(
-                gbm.clone(),
-                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
-            ),
-            GbmFramebufferExporter::new(gbm.clone(), NodeFilter::All),
-            [Fourcc::Argb8888, Fourcc::Xrgb8888],
-            formats,
-            drm.cursor_size(),
-            Some(gbm),
-        )?;
-        state.space.map_output(&output, (0, 0));
-        state.on_bare_screen();
-        point_at_the_middle(state);
-
-        let libinput = events::listen(events, &session, drm_events, seat_events)?;
-        Ok(Self {
+        let libinput = events::listen(events, &session, node, drm_events, seat_events)?;
+        let mut tty = Self {
             session,
             libinput,
             drm,
+            gbm,
             gpus,
             card: node,
-            compositor,
-            output,
+            formats,
+            monitors: Vec::new(),
             cursor: Cursor::new(),
             painter: Painter::new(),
             events: events.clone(),
-            queued: None,
-            waiting: false,
             active: true,
-        })
+        };
+        tty.scan(state);
+        if tty.monitors.is_empty() {
+            return Err("no monitor is connected".into());
+        }
+        state.on_bare_screen();
+        // The pointer starts where it is seen.
+        state.point_at_the_middle();
+        Ok(tty)
     }
 
     pub fn take_buffers(&mut self, state: &mut State) {
@@ -143,79 +119,88 @@ impl Tty {
         {
             eprintln!("sysdeck-wm: could not change console: {error}");
         }
-        // One frame at a time: the next one is drawn when this one is on the monitor.
-        if !state.needs_redraw || self.queued.is_some() || !self.active {
+        if !self.active {
             return;
         }
-        state.needs_redraw = false;
-        match self.render(state) {
+        if std::mem::take(&mut state.needs_redraw) {
+            self.monitors.iter_mut().for_each(|m| m.dirty = true);
+        }
+        // One frame at a time on each: the next is drawn when this one is on the monitor.
+        let ready: Vec<_> = self
+            .monitors
+            .iter()
+            .filter(|m| m.dirty && m.queued.is_none())
+            .map(|m| m.connector)
+            .collect();
+        for connector in ready {
+            self.draw(connector, state);
+        }
+    }
+
+    fn draw(&mut self, connector: connector::Handle, state: &mut State) {
+        let Some(monitor) = self.monitors.iter_mut().find(|m| m.connector == connector) else {
+            return;
+        };
+        monitor.dirty = false;
+        let drawn = self
+            .gpus
+            .single_renderer(&self.card)
+            .map_err(Box::<dyn Error>::from)
+            .and_then(|mut renderer| {
+                monitor.render(renderer.as_mut(), &mut self.painter, &self.cursor, state)
+            });
+        match drawn {
             Ok(true) => {
-                self.queued = Some(Queued {
+                monitor.queued = Some(Queued {
                     locked: state.lock.is_locked(),
                 });
-                ask_for_frames(state, &self.output);
+                ask_for_frames(state, &monitor.output);
             }
             // The monitor already shows exactly this.
             Ok(false) => {
-                state.lock.shown();
-                self.ask_for_frames_later();
+                if state.lock.is_locked() {
+                    state.locked_frame_shown(&monitor.output);
+                }
+                self.ask_for_frames_later(connector);
             }
             Err(error) => eprintln!("sysdeck-wm: could not draw: {error}"),
         }
     }
 
-    /// Draws and hands the frame to the kernel. False if nothing changed.
-    fn render(&mut self, state: &State) -> Result<bool, Box<dyn Error>> {
-        let started = Instant::now();
-        let mut renderer = self.gpus.single_renderer(&self.card)?;
-        let renderer: &mut GlesRenderer = renderer.as_mut();
-        let at = state.seat.get_pointer().map(|p| p.current_location());
-        let mut elements = self
-            .cursor
-            .elements(renderer, &state.cursor, at.unwrap_or_default())?;
-        elements.extend(self.painter.elements(renderer, state)?);
-        let frame = self.compositor.render_frame(
-            renderer,
-            &elements,
-            background(state),
-            FrameFlags::DEFAULT,
-        )?;
-        if frame.is_empty {
-            return Ok(false);
-        }
-        // Some drivers cannot be told to wait for the drawing: then we do.
-        if frame.needs_sync()
-            && let PrimaryPlaneElement::Swapchain(drawn) = &frame.primary_element
-        {
-            drawn.sync.wait()?;
-        }
-        self.painter.took(started);
-        self.compositor.queue_frame(())?;
-        Ok(true)
-    }
-
-    fn ask_for_frames_later(&mut self) {
-        if self.waiting {
+    fn ask_for_frames_later(&mut self, connector: connector::Handle) {
+        let Some(monitor) = self.monitors.iter_mut().find(|m| m.connector == connector) else {
+            return;
+        };
+        if monitor.waiting {
             return;
         }
         let timer = Timer::from_duration(IDLE_FRAME);
-        let inserted = self.events.insert_source(timer, |_, _, app| {
-            if let Screen::Tty(screen) = &mut app.screen {
-                screen.waiting = false;
-                ask_for_frames(&mut app.state, &screen.output);
-            }
+        let inserted = self.events.insert_source(timer, move |_, _, app| {
+            app.on_tty(|screen, state| {
+                let found = screen
+                    .monitors
+                    .iter_mut()
+                    .find(|m| m.connector == connector);
+                if let Some(monitor) = found {
+                    monitor.waiting = false;
+                    ask_for_frames(state, &monitor.output);
+                }
+            });
             TimeoutAction::Drop
         });
-        self.waiting = inserted.is_ok();
+        monitor.waiting = inserted.is_ok();
     }
 
-    /// The frame queued is on the monitor.
-    fn shown(&mut self, state: &mut State) {
-        if let Err(error) = self.compositor.frame_submitted() {
+    /// The frame queued on a monitor is seen.
+    fn shown(&mut self, crtc: crtc::Handle, state: &mut State) {
+        let Some(monitor) = self.monitors.iter_mut().find(|m| m.crtc == crtc) else {
+            return;
+        };
+        if let Err(error) = monitor.compositor.frame_submitted() {
             eprintln!("sysdeck-wm: a frame was lost: {error}");
         }
-        if self.queued.take().is_some_and(|frame| frame.locked) {
-            state.lock.shown();
+        if monitor.queued.take().is_some_and(|frame| frame.locked) {
+            state.locked_frame_shown(&monitor.output);
         }
     }
 
@@ -230,16 +215,18 @@ impl Tty {
         if self.libinput.resume().is_err() {
             eprintln!("sysdeck-wm: the keyboard and the pointer did not come back");
         }
-        if let Err(error) = self
-            .drm
-            .activate(false)
-            .and_then(|()| self.compositor.reset_state())
-        {
+        if let Err(error) = self.drm.activate(false) {
             eprintln!("sysdeck-wm: the screen did not come back: {error}");
         }
+        for monitor in &mut self.monitors {
+            if let Err(error) = monitor.compositor.reset_state() {
+                eprintln!("sysdeck-wm: a monitor did not come back: {error}");
+            }
+            monitor.queued = None;
+        }
         self.active = true;
-        self.queued = None;
-        state.needs_redraw = true;
+        // Monitors may have come or gone while we were away.
+        self.scan(state);
     }
 }
 
@@ -248,14 +235,5 @@ impl App {
         if let Screen::Tty(screen) = &mut self.screen {
             act(screen, &mut self.state);
         }
-    }
-}
-
-/// The pointer starts where it is seen.
-fn point_at_the_middle(state: &mut State) {
-    if let Some(screen) = state.screen_area() {
-        let middle = |side: u32| f64::from(side) / 2.0;
-        let at = (middle(screen.width), middle(screen.height)).into();
-        state.point_at(at, InputTime::now());
     }
 }

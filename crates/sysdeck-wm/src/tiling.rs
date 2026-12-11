@@ -1,5 +1,6 @@
 //! Between the tree and the screen: each window gets the size and place the tree says.
 
+use smithay::output::Output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
@@ -7,6 +8,7 @@ use smithay::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
 use crate::floating::inside;
+use crate::monitors::id_of;
 use crate::state::State;
 
 /// The room left around each window, where the focused one has its frame.
@@ -63,28 +65,28 @@ impl State {
         }
     }
 
-    pub fn screen_area(&self) -> Option<Rect> {
-        let output = self.space.outputs().next()?;
-        let area = self.space.output_geometry(output)?;
-        Some(Rect {
-            x: area.loc.x,
-            y: area.loc.y,
-            width: u32::try_from(area.size.w).ok()?,
-            height: u32::try_from(area.size.h).ok()?,
-        })
+    /// What is seen now on every screen.
+    pub fn scene(&self) -> Scene {
+        let mut scene = Scene::default();
+        for output in self.space.outputs() {
+            let seen = self.scene_of(output);
+            scene.windows.extend(seen.windows);
+            scene.titles.extend(seen.titles);
+        }
+        scene
     }
 
-    /// What is seen now, on the screen there is.
-    pub fn scene(&self) -> Scene {
+    /// What is seen on one screen.
+    pub fn scene_of(&self, output: &Output) -> Scene {
+        let (Some(id), Some(screen)) = (id_of(output), self.area_of(output)) else {
+            return Scene::default();
+        };
         // A window that fills the screen covers what the bar keeps for itself.
-        let whole = self
-            .screen_area()
-            .and_then(|screen| self.desktop.place_fullscreen(screen, TITLE));
-        if let Some(scene) = whole {
-            return scene;
+        if let Some(whole) = self.desktop.place_fullscreen_on(id, screen, TITLE) {
+            return whole;
         }
-        self.work_area()
-            .map(|area| self.desktop.place(area, TITLE))
+        self.work_area_of(output)
+            .map(|area| self.desktop.place_on(id, area, TITLE))
             .unwrap_or_default()
     }
 
@@ -101,8 +103,10 @@ impl State {
     /// after any change of the tree or of the screen.
     pub fn arrange(&mut self) {
         self.close_menu();
-        if let Some(area) = self.work_area() {
-            self.desktop.keep_within(area, TITLE);
+        for output in self.space.outputs() {
+            if let (Some(id), Some(area)) = (id_of(output), self.work_area_of(output)) {
+                self.desktop.keep_within(id, area, TITLE);
+            }
         }
         let placed = self.scene().windows;
         for (id, window) in &self.windows {

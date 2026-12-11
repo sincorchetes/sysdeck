@@ -37,8 +37,9 @@ fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
 }
 
 impl LayerShellHandler for Screen {
+    // The screen it was on is gone. It is drawn again once the screen is known to be gone.
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.closed = true;
+        self.taken_away();
     }
 
     fn configure(
@@ -193,7 +194,10 @@ impl OutputHandler for Screen {
 
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    // A question being asked moves to another screen.
+    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
+        self.screen_gone();
+    }
 }
 
 impl ShmHandler for Screen {

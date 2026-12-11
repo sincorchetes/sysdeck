@@ -18,6 +18,7 @@ use smithay::wayland::shell::wlr_layer::{
 use sysdeck_wm_tree::Rect;
 
 use crate::client::ClientState;
+use crate::monitors::id_of;
 use crate::state::State;
 
 const BAR: &str = "sysdeck-bar";
@@ -62,19 +63,20 @@ impl State {
 
     /// The window that is asking for a password, which has the keyboard while it is there.
     pub fn exclusive_surface(&self) -> Option<WlSurface> {
-        let output = self.space.outputs().next()?;
-        let map = layer_map_for_output(output);
-        map.layers()
-            .rev()
-            .find(|layer| {
-                let wants = layer.cached_state().keyboard_interactivity;
-                let may = layer.wl_surface().client().is_some_and(|client| {
-                    let state = client.get_data::<ClientState>();
-                    state.is_some_and(ClientState::may_take_the_keyboard)
-                });
-                wants == KeyboardInteractivity::Exclusive && may
-            })
-            .map(|layer| layer.wl_surface().clone())
+        self.space.outputs().find_map(|output| {
+            let map = layer_map_for_output(output);
+            map.layers()
+                .rev()
+                .find(|layer| {
+                    let wants = layer.cached_state().keyboard_interactivity;
+                    let may = layer.wl_surface().client().is_some_and(|client| {
+                        let state = client.get_data::<ClientState>();
+                        state.is_some_and(ClientState::may_take_the_keyboard)
+                    });
+                    wants == KeyboardInteractivity::Exclusive && may
+                })
+                .map(|layer| layer.wl_surface().clone())
+        })
     }
 
     fn start_drawer(&mut self, variable: &str, usual: &str, client: ClientState) {
@@ -90,10 +92,15 @@ impl State {
         }
     }
 
-    /// The part of the screen left for windows.
+    /// The part of the screen with the keyboard left for windows.
     pub fn work_area(&self) -> Option<Rect> {
-        let screen = self.screen_area()?;
-        let map = layer_map_for_output(self.space.outputs().next()?);
+        self.work_area_of(self.current_output()?)
+    }
+
+    /// The part of a screen left for windows.
+    pub fn work_area_of(&self, output: &Output) -> Option<Rect> {
+        let screen = self.area_of(output)?;
+        let map = layer_map_for_output(output);
         if map.layers().next().is_none() {
             return Some(screen);
         }
@@ -106,13 +113,14 @@ impl State {
         })
     }
 
-    /// The surfaces drawn over the windows and where each starts, the front one first.
-    pub fn layer_surfaces(&self) -> Vec<(WlSurface, Point<i32, Logical>)> {
-        let Some(output) = self.space.outputs().next() else {
+    /// The surfaces drawn over the windows of a screen and where each starts, the front one
+    /// first.
+    pub fn layer_surfaces(&self, output: &Output) -> Vec<(WlSurface, Point<i32, Logical>)> {
+        let (Some(id), Some(screen)) = (id_of(output), self.area_of(output)) else {
             return Vec::new();
         };
         // A window that fills the screen is over all but the overlay: neither seen nor clicked.
-        let covered = self.desktop.fullscreen().is_some();
+        let covered = self.desktop.fullscreen_on(id).is_some();
         let map = layer_map_for_output(output);
         // The overlay first; among equals the newest, which `rev` gives.
         let overlay = |layer: &&LayerSurface| layer.layer() == Layer::Overlay;
@@ -123,8 +131,8 @@ impl State {
             .filter_map(|layer| {
                 let (placed, own) = (map.layer_geometry(layer)?.loc, layer.geometry().loc);
                 let at = Point::from((
-                    placed.x.saturating_sub(own.x),
-                    placed.y.saturating_sub(own.y),
+                    screen.x.saturating_add(placed.x).saturating_sub(own.x),
+                    screen.y.saturating_add(placed.y).saturating_sub(own.y),
                 ));
                 Some((layer.wl_surface().clone(), at))
             })
@@ -138,21 +146,22 @@ impl State {
         }
     }
 
-    /// The screen changed its size.
-    pub fn screen_resized(&mut self) {
-        if let Some(output) = self.space.outputs().next() {
-            layer_map_for_output(output).arrange();
-        }
-        self.arrange();
-        self.size_lock_surface();
+    /// The screen a surface drawn over the windows is on.
+    fn output_of_layer(&self, surface: &WlSurface) -> Option<Output> {
+        let on = |output: &&Output| {
+            let map = layer_map_for_output(output);
+            map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+                .is_some()
+        };
+        self.space.outputs().find(on).cloned()
     }
 
     /// Run on every commit: a surface of the bar may ask for another size or place.
     pub fn committed_layer(&mut self, surface: &WlSurface) {
-        let Some(output) = self.space.outputs().next().cloned() else {
+        let Some(output) = self.output_of_layer(surface) else {
             return;
         };
-        let before = self.work_area();
+        let before = self.work_area_of(&output);
         {
             let mut map = layer_map_for_output(&output);
             let found = map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL);
@@ -163,7 +172,7 @@ impl State {
             // The first one answers the first commit; later ones go only if something changed.
             layer.layer_surface().send_pending_configure();
         }
-        if self.work_area() != before {
+        if self.work_area_of(&output) != before {
             self.arrange();
         }
         // A window that asks for a password takes the keyboard as soon as it says so.
@@ -179,19 +188,21 @@ impl WlrLayerShellHandler for State {
         &mut self.layer_shell
     }
 
-    // There is one screen, whatever was asked for.
+    /// On the screen asked for, or else on the one with the keyboard.
     fn new_layer_surface(
         &mut self,
         surface: wlr_layer::LayerSurface,
-        _output: Option<WlOutput>,
+        output: Option<WlOutput>,
         _layer: Layer,
         namespace: String,
     ) {
-        let Some(output) = self.space.outputs().next() else {
+        let asked = output.as_ref().and_then(Output::from_resource);
+        let asked = asked.filter(|asked| id_of(asked).is_some());
+        let Some(output) = asked.or_else(|| self.current_output().cloned()) else {
             surface.send_close();
             return;
         };
-        let mut map = layer_map_for_output(output);
+        let mut map = layer_map_for_output(&output);
         if map.layers().count() >= MOST_SURFACES {
             surface.send_close();
             return;
@@ -202,20 +213,20 @@ impl WlrLayerShellHandler for State {
     }
 
     fn layer_destroyed(&mut self, surface: wlr_layer::LayerSurface) {
-        let Some(output) = self.space.outputs().next().cloned() else {
-            return;
-        };
-        let before = self.work_area();
-        {
-            let mut map = layer_map_for_output(&output);
-            let found = map.layers().find(|l| *l.layer_surface() == surface);
-            if let Some(layer) = found.cloned() {
-                map.unmap_layer(&layer);
+        // A screen that was unplugged took its surfaces with it: nothing left to unmap.
+        if let Some(output) = self.output_of_layer(surface.wl_surface()) {
+            let before = self.work_area_of(&output);
+            {
+                let mut map = layer_map_for_output(&output);
+                let found = map.layers().find(|l| *l.layer_surface() == surface);
+                if let Some(layer) = found.cloned() {
+                    map.unmap_layer(&layer);
+                }
             }
-        }
-        // A notification that goes must not close an open menu, as arranging would.
-        if self.work_area() != before {
-            self.arrange();
+            // A notification that goes must not close an open menu, as arranging would.
+            if self.work_area_of(&output) != before {
+                self.arrange();
+            }
         }
         // The keyboard goes back to the window that had it, if this one had taken it. Asked of
         // the keyboard and not of the program, which may be gone already.

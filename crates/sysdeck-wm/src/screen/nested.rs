@@ -37,7 +37,7 @@ impl Nested {
         // The global lives as long as the compositor.
         output.create_global::<State>(&state.display);
         set_size(&output, backend.window_size());
-        state.space.map_output(&output, (0, 0));
+        state.add_screen(&output);
         let damage = OutputDamageTracker::from_output(&output);
 
         events.insert_source(host, |event, _, app| {
@@ -47,7 +47,7 @@ impl Nested {
             match event {
                 WinitEvent::Resized { size, .. } => {
                     set_size(&screen.output, size);
-                    app.state.screen_resized();
+                    app.state.screens_changed();
                 }
                 WinitEvent::Input(event) => app.state.input(event),
                 WinitEvent::Redraw => screen.draw(&mut app.state),
@@ -83,7 +83,7 @@ impl Nested {
             eprintln!("sysdeck-wm: could not draw: {error}");
             return;
         }
-        state.lock.shown();
+        state.locked_frame_shown(&self.output);
         ask_for_frames(state, &self.output);
     }
 
@@ -92,7 +92,7 @@ impl Nested {
         let whole = Rectangle::from_size(self.backend.window_size());
         {
             let (renderer, mut target) = self.backend.bind()?;
-            let elements = self.painter.elements(renderer, state)?;
+            let elements = self.painter.elements(renderer, state, &self.output)?;
             self.damage
                 .render_output(renderer, &mut target, 0, &elements, background(state))?;
         }

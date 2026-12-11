@@ -28,10 +28,11 @@ fn compose(
     painter: &mut Painter,
     state: &State,
 ) -> Result<(u32, u32, Vec<u8>), Box<dyn Error>> {
-    let screen = state.screen_area().ok_or("there is no screen")?;
+    let output = state.current_output().ok_or("there is no screen")?;
+    let screen = state.area_of(output).ok_or("there is no screen")?;
     let (width, height) = (i32::try_from(screen.width)?, i32::try_from(screen.height)?);
     let size: Size<i32, Buffer> = (width, height).into();
-    let elements = painter.elements(renderer, state)?;
+    let elements = painter.elements(renderer, state, output)?;
     let mut target: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, size)?;
     let mut framebuffer = renderer.bind(&mut target)?;
     OutputDamageTracker::new((width, height), 1.0, Transform::Normal).render_output(

@@ -74,6 +74,8 @@ pub struct State {
     pub windows: HashMap<WindowId, Window>,
     pub space: Space<Window>,
     next_window: u64,
+    /// The number the last screen connected was given.
+    pub last_output: u32,
     /// Keys taken as shortcuts and not yet released: their release is not for the client.
     pub taken_keys: HashSet<Keycode>,
     /// Windows that have not drawn anything yet.
@@ -136,6 +138,7 @@ impl State {
             windows: HashMap::new(),
             space: Space::default(),
             next_window: 0,
+            last_output: 0,
             taken_keys: HashSet::new(),
             unseen: HashSet::new(),
             drag: None,

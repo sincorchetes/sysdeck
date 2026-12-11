@@ -1,0 +1,184 @@
+//! The screens that are connected, side by side from left to right in the order they came, each
+//! with the number the tree of windows knows it by.
+
+use smithay::backend::input::InputTime;
+use smithay::desktop::layer_map_for_output;
+use smithay::output::Output;
+use smithay::utils::{Logical, Point};
+use sysdeck_wm_tree::{OutputId, Rect, WindowId};
+
+use crate::state::State;
+
+/// The number of a screen, if it was added.
+pub fn id_of(output: &Output) -> Option<OutputId> {
+    output.user_data().get::<OutputId>().copied()
+}
+
+impl State {
+    /// A screen was connected: it goes to the right of the others. False if there are too many.
+    pub fn add_screen(&mut self, output: &Output) -> bool {
+        self.last_output = self.last_output.saturating_add(1);
+        let id = OutputId(self.last_output);
+        if self.space.outputs().next().is_none() {
+            // The first one takes the place of the screen the tree had.
+            self.desktop
+                .rename_output(self.desktop.focused_output(), id);
+        } else if !self.desktop.add_output(id) {
+            return false;
+        }
+        output.user_data().insert_if_missing_threadsafe(|| id);
+        self.space.map_output(output, (0, 0));
+        self.screens_changed();
+        true
+    }
+
+    /// A screen was unplugged. Its windows stay in their workspace, which is no longer shown.
+    pub fn remove_screen(&mut self, output: &Output) {
+        for layer in layer_map_for_output(output).layers() {
+            layer.layer_surface().send_close();
+        }
+        output.leave_all();
+        self.space.unmap_output(output);
+        if let Some(id) = id_of(output) {
+            self.desktop.remove_output(id);
+            self.lock.forget(id);
+        }
+        self.screens_changed();
+        self.keep_pointer_on_screens();
+    }
+
+    /// Places the screens in a row and everything on them again.
+    pub fn screens_changed(&mut self) {
+        let outputs: Vec<Output> = self.space.outputs().cloned().collect();
+        let mut x = 0_i32;
+        for output in &outputs {
+            output.change_current_state(None, None, None, Some((x, 0).into()));
+            self.space.map_output(output, (x, 0));
+            layer_map_for_output(output).arrange();
+            let width = self.space.output_geometry(output).map_or(0, |a| a.size.w);
+            x = x.saturating_add(width);
+        }
+        self.arrange();
+        self.size_lock_surfaces();
+        if self.lock.is_locked() {
+            self.focus_lock_surface();
+        }
+    }
+
+    pub fn screen_ids(&self) -> Vec<OutputId> {
+        self.space.outputs().filter_map(id_of).collect()
+    }
+
+    pub fn output(&self, id: OutputId) -> Option<&Output> {
+        self.space
+            .outputs()
+            .find(|output| id_of(output) == Some(id))
+    }
+
+    /// The screen with the keyboard.
+    pub fn current_output(&self) -> Option<&Output> {
+        self.output(self.desktop.focused_output())
+    }
+
+    /// The screen a window is seen on; the one with the keyboard for one that is not seen.
+    pub fn output_of_window(&self, window: WindowId) -> Option<&Output> {
+        let seen = self.desktop.output_of(window);
+        seen.and_then(|id| self.output(id))
+            .or_else(|| self.current_output())
+    }
+
+    pub fn output_at(&self, point: Point<f64, Logical>) -> Option<&Output> {
+        self.space.output_under(point).next()
+    }
+
+    pub fn area_of(&self, output: &Output) -> Option<Rect> {
+        let area = self.space.output_geometry(output)?;
+        Some(Rect {
+            x: area.loc.x,
+            y: area.loc.y,
+            width: u32::try_from(area.size.w).ok()?,
+            height: u32::try_from(area.size.h).ok()?,
+        })
+    }
+
+    /// The area of the screen with the keyboard.
+    pub fn screen_area(&self) -> Option<Rect> {
+        self.area_of(self.current_output()?)
+    }
+
+    /// The nearest point to this one that is on a screen.
+    pub fn on_screens(&self, point: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
+        let areas: Vec<Rect> = self
+            .space
+            .outputs()
+            .filter_map(|output| self.area_of(output))
+            .collect();
+        nearest(&areas, point)
+    }
+
+    /// The pointer crossed to another screen: the keyboard goes with it.
+    pub fn follow_pointer(&mut self, from: Point<f64, Logical>, to: Point<f64, Logical>) {
+        let before = self.output_at(from).and_then(id_of);
+        let Some(now) = self.output_at(to).and_then(id_of) else {
+            return;
+        };
+        if before != Some(now) {
+            self.focus_screen_at(to);
+        }
+    }
+
+    /// Gives the keyboard to the screen under a point, if it did not have it.
+    pub fn focus_screen_at(&mut self, at: Point<f64, Logical>) {
+        let Some(there) = self.output_at(at).and_then(id_of) else {
+            return;
+        };
+        let held = self.drag.is_some() || self.menu.as_ref().is_some_and(|m| !m.has_ended());
+        if held || self.lock.is_locked() || there == self.desktop.focused_output() {
+            return;
+        }
+        if self.desktop.focus_output(there) {
+            self.give_focus();
+            self.needs_redraw = true;
+        }
+    }
+
+    /// Puts the pointer in the middle of the screen with the keyboard.
+    pub fn point_at_the_middle(&mut self) {
+        let Some(area) = self.screen_area() else {
+            return;
+        };
+        let middle = |start: i32, side: u32| f64::from(start) + f64::from(side) / 2.0;
+        let at = (middle(area.x, area.width), middle(area.y, area.height));
+        self.point_at(at.into(), InputTime::now());
+    }
+
+    fn keep_pointer_on_screens(&mut self) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        if self.output_at(pointer.current_location()).is_none() {
+            self.point_at_the_middle();
+        }
+    }
+}
+
+/// The nearest point inside any of the areas; their last pixel, not the one after it.
+fn nearest(areas: &[Rect], point: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
+    let within = |value: f64, start: i32, side: u32| {
+        let first = f64::from(start);
+        value.clamp(first, first + f64::from(side.saturating_sub(1)))
+    };
+    let distance = |to: &Point<f64, Logical>| (to.x - point.x).powi(2) + (to.y - point.y).powi(2);
+    areas
+        .iter()
+        .map(|area| {
+            Point::from((
+                within(point.x, area.x, area.width),
+                within(point.y, area.y, area.height),
+            ))
+        })
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+}
+
+#[cfg(test)]
+mod tests;

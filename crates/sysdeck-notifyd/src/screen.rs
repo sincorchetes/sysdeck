@@ -63,7 +63,6 @@ pub struct Screen {
     outcomes: mpsc::Sender<Outcome>,
     queue: QueueHandle<Screen>,
     dirty: bool,
-    pub closed: bool,
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
@@ -94,7 +93,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         outcomes,
         queue: handle,
         dirty: false,
-        closed: false,
     };
     WaylandSource::new(connection, queue).insert(events.handle())?;
     events
@@ -104,7 +102,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
                 screen.take(request);
             }
         })?;
-    while !screen.closed {
+    // Only the compositor going ends it, which is an error of the connection.
+    loop {
         // Nothing wakes us but a message or the time of the next notice to go.
         let wait = screen
             .store
@@ -114,7 +113,6 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         screen.expire();
         screen.draw_if_dirty();
     }
-    Ok(())
 }
 
 impl Screen {
@@ -173,6 +171,14 @@ impl Screen {
             surface.configured = true;
             self.dirty = true;
         }
+    }
+
+    pub fn taken_away(&mut self, layer: &LayerSurface) {
+        self.surfaces.retain(|s| s.layer != *layer);
+    }
+
+    pub fn screen_gone(&mut self) {
+        self.dirty = true;
     }
 
     fn draw_if_dirty(&mut self) {
