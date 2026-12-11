@@ -2,6 +2,7 @@
 //! compositor (`docs/design/compositor.md`, step 1). PROGRAM is started inside it.
 
 mod app;
+mod bar;
 mod floating;
 mod handlers;
 mod hit;
@@ -16,6 +17,7 @@ mod state;
 mod sync;
 mod tiling;
 mod titles;
+mod workspaces;
 
 use std::process::ExitCode;
 

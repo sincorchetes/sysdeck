@@ -4,7 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
 use std::io;
-use std::process::Command;
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
+use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Instant;
@@ -15,22 +18,25 @@ use smithay::input::keyboard::{Keycode, ModifiersState};
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
-use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::dmabuf::{DmabufState, ImportNotifier};
 use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
+use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::XdgShellState;
 use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
+use crate::bar::layer_shell;
 use crate::floating::Drag;
 use crate::idle::Idle;
 use crate::lock::Lock;
 use crate::sync::ExplicitSync;
+use crate::workspaces::Workspaces;
 
 pub struct State {
     pub display: DisplayHandle,
@@ -47,6 +53,8 @@ pub struct State {
     pub sync: ExplicitSync,
     pub lock: Lock,
     pub idle: Idle,
+    pub layer_shell: WlrLayerShellState,
+    pub workspaces: Workspaces,
     pub data_device: DataDeviceState,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
@@ -101,6 +109,8 @@ impl State {
             sync,
             lock: Lock::new(display),
             idle: Idle::new(display, events),
+            layer_shell: layer_shell(display),
+            workspaces: Workspaces::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             seat_state,
             seat,
@@ -156,6 +166,24 @@ impl State {
         }
     }
 
+    /// Starts a program of the session: it gets a connection of its own as its input, which
+    /// no other program can reach, and so what that connection is allowed to ask for.
+    pub fn start_session_program(
+        &mut self,
+        program: &OsStr,
+        client: ClientState,
+    ) -> io::Result<Client> {
+        let (ours, theirs) = UnixStream::pair()?;
+        let client = self.display.insert_client(ours, Arc::new(client))?;
+        let mut command = self.command(program);
+        command
+            .env_remove("WAYLAND_DISPLAY")
+            .env("WAYLAND_SOCKET", "0")
+            .stdin(Stdio::from(OwnedFd::from(theirs)));
+        self.run_command(command)?;
+        Ok(client)
+    }
+
     pub fn command(&self, program: &OsStr) -> Command {
         let mut command = Command::new(program);
         command
@@ -178,20 +206,41 @@ impl State {
 pub struct ClientState {
     pub compositor: CompositorClientState,
     gone: AtomicBool,
-    may_lock: bool,
+    role: Role,
+}
+
+/// What a client may ask for. The session ones are the programs we start ourselves.
+#[derive(Default, PartialEq, Eq)]
+enum Role {
+    #[default]
+    Application,
+    Locker,
+    Bar,
 }
 
 impl ClientState {
     /// The program started to lock the screen.
     pub fn locker() -> Self {
         Self {
-            may_lock: true,
+            role: Role::Locker,
+            ..Self::default()
+        }
+    }
+
+    /// The program started to be the bar.
+    pub fn bar() -> Self {
+        Self {
+            role: Role::Bar,
             ..Self::default()
         }
     }
 
     pub fn may_lock(&self) -> bool {
-        self.may_lock
+        self.role == Role::Locker
+    }
+
+    pub fn is_bar(&self) -> bool {
+        self.role == Role::Bar
     }
 
     pub fn is_gone(&self) -> bool {

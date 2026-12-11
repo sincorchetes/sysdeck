@@ -59,6 +59,7 @@ impl CompositorHandler for State {
             }
         }
         self.popups.commit(surface);
+        self.committed_layer(surface);
         if let Some(PopupKind::Xdg(popup)) = self.popups.find_popup(surface)
             && !popup.is_initial_configure_sent()
             && let Err(error) = popup.send_configure()

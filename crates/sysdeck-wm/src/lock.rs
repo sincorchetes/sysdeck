@@ -5,10 +5,6 @@
 
 use std::env;
 use std::ffi::OsString;
-use std::os::fd::OwnedFd;
-use std::os::unix::net::UnixStream;
-use std::process::Stdio;
-use std::sync::Arc;
 
 use smithay::backend::input::InputTime;
 use smithay::input::pointer::MotionEvent;
@@ -108,18 +104,8 @@ impl State {
         }
     }
 
-    /// The locker gets a connection of its own as its input, which no other program can reach.
     fn start_locker(&mut self, program: &OsString) -> std::io::Result<()> {
-        let (ours, theirs) = UnixStream::pair()?;
-        let client = self
-            .display
-            .insert_client(ours, Arc::new(ClientState::locker()))?;
-        let mut command = self.command(program);
-        command
-            .env_remove("WAYLAND_DISPLAY")
-            .env("WAYLAND_SOCKET", "0")
-            .stdin(Stdio::from(OwnedFd::from(theirs)));
-        self.run_command(command)?;
+        let client = self.start_session_program(program, ClientState::locker())?;
         self.lock.locker = Some(client);
         Ok(())
     }

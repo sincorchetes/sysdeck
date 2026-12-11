@@ -1,0 +1,161 @@
+//! The bar: a program of the session, started with a connection of its own, which is the only
+//! one offered `layer-shell` and the list of workspaces. What it keeps for itself at an edge of
+//! the screen is not given to windows.
+
+use std::env;
+use std::ffi::OsString;
+
+use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
+use smithay::output::Output;
+use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
+use smithay::utils::{Logical, Point};
+use smithay::wayland::shell::wlr_layer::{self, Layer, WlrLayerShellHandler, WlrLayerShellState};
+use sysdeck_wm_tree::Rect;
+
+use crate::state::{ClientState, State};
+
+const BAR: &str = "sysdeck-bar";
+/// A bar has one surface; this leaves room without leaving it open.
+const MOST_SURFACES: usize = 4;
+
+pub fn layer_shell(display: &DisplayHandle) -> WlrLayerShellState {
+    WlrLayerShellState::new_with_filter::<State, _>(display, is_bar)
+}
+
+pub fn is_bar(client: &Client) -> bool {
+    client
+        .get_data::<ClientState>()
+        .is_some_and(ClientState::is_bar)
+}
+
+impl State {
+    /// Starts `sysdeck-bar`, or what `SYSDECK_WM_BAR` names; an empty name is no bar.
+    pub fn start_bar(&mut self) {
+        let program = env::var_os("SYSDECK_WM_BAR").unwrap_or_else(|| OsString::from(BAR));
+        if program.is_empty() {
+            return;
+        }
+        if let Err(error) = self.start_session_program(&program, ClientState::bar()) {
+            eprintln!(
+                "sysdeck-wm: could not start {}: {error}",
+                program.to_string_lossy()
+            );
+        }
+    }
+
+    /// The part of the screen left for windows.
+    pub fn work_area(&self) -> Option<Rect> {
+        let screen = self.screen_area()?;
+        let map = layer_map_for_output(self.space.outputs().next()?);
+        if map.layers().next().is_none() {
+            return Some(screen);
+        }
+        let free = map.non_exclusive_zone();
+        Some(Rect {
+            x: screen.x.saturating_add(free.loc.x),
+            y: screen.y.saturating_add(free.loc.y),
+            width: u32::try_from(free.size.w).ok()?,
+            height: u32::try_from(free.size.h).ok()?,
+        })
+    }
+
+    /// The surfaces of the bar and where each starts, the front one first.
+    pub fn bar_surfaces(&self) -> Vec<(WlSurface, Point<i32, Logical>)> {
+        let Some(output) = self.space.outputs().next() else {
+            return Vec::new();
+        };
+        let map = layer_map_for_output(output);
+        map.layers()
+            .rev()
+            .filter_map(|layer| {
+                let (placed, own) = (map.layer_geometry(layer)?.loc, layer.geometry().loc);
+                let at = Point::from((
+                    placed.x.saturating_sub(own.x),
+                    placed.y.saturating_sub(own.y),
+                ));
+                Some((layer.wl_surface().clone(), at))
+            })
+            .collect()
+    }
+
+    pub fn send_bar_frames(&self, output: &Output) {
+        let elapsed = self.started.elapsed();
+        for layer in layer_map_for_output(output).layers() {
+            layer.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
+        }
+    }
+
+    /// The screen changed its size.
+    pub fn screen_resized(&mut self) {
+        if let Some(output) = self.space.outputs().next() {
+            layer_map_for_output(output).arrange();
+        }
+        self.arrange();
+        self.size_lock_surface();
+    }
+
+    /// Run on every commit: a surface of the bar may ask for another size or place.
+    pub fn committed_layer(&mut self, surface: &WlSurface) {
+        let Some(output) = self.space.outputs().next().cloned() else {
+            return;
+        };
+        let before = self.work_area();
+        {
+            let mut map = layer_map_for_output(&output);
+            let found = map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL);
+            let Some(layer) = found.cloned() else {
+                return;
+            };
+            map.arrange();
+            // The first one answers the first commit; later ones go only if something changed.
+            layer.layer_surface().send_pending_configure();
+        }
+        if self.work_area() != before {
+            self.arrange();
+        }
+    }
+}
+
+impl WlrLayerShellHandler for State {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell
+    }
+
+    // There is one screen, whatever was asked for.
+    fn new_layer_surface(
+        &mut self,
+        surface: wlr_layer::LayerSurface,
+        _output: Option<WlOutput>,
+        _layer: Layer,
+        namespace: String,
+    ) {
+        let Some(output) = self.space.outputs().next() else {
+            surface.send_close();
+            return;
+        };
+        let mut map = layer_map_for_output(output);
+        if map.layers().count() >= MOST_SURFACES {
+            surface.send_close();
+            return;
+        }
+        if let Err(error) = map.map_layer(&LayerSurface::new(surface, namespace)) {
+            eprintln!("sysdeck-wm: a surface of the bar was refused: {error}");
+        }
+    }
+
+    fn layer_destroyed(&mut self, surface: wlr_layer::LayerSurface) {
+        let Some(output) = self.space.outputs().next().cloned() else {
+            return;
+        };
+        {
+            let mut map = layer_map_for_output(&output);
+            let found = map.layers().find(|l| *l.layer_surface() == surface);
+            if let Some(layer) = found.cloned() {
+                map.unmap_layer(&layer);
+            }
+        }
+        self.arrange();
+    }
+}

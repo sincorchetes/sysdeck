@@ -68,8 +68,7 @@ impl State {
     /// The area of a floating window follows the size its program drew. The first time, it is
     /// put in the middle of the screen.
     fn fit_floating(&mut self, id: WindowId) {
-        let (Some(area), Some(screen)) = (self.desktop.floating_area(id), self.screen_area())
-        else {
+        let (Some(area), Some(screen)) = (self.desktop.floating_area(id), self.work_area()) else {
             return;
         };
         let Some(drawn) = self.windows.get(&id).map(|window| window.geometry().size) else {
@@ -98,7 +97,7 @@ impl State {
 
     /// Makes the focused window float, or tiles it again.
     pub fn toggle_floating(&mut self) {
-        let (Some(id), Some(screen)) = (self.desktop.focused(), self.screen_area()) else {
+        let (Some(id), Some(screen)) = (self.desktop.focused(), self.work_area()) else {
             return;
         };
         let three_fifths = |side: u32| side.saturating_mul(3).checked_div(5).unwrap_or(0);
@@ -148,7 +147,7 @@ impl State {
                 self.desktop.set_floating_area(window, moved);
             }
             DragKind::Resize => {
-                let Some(screen) = self.screen_area() else {
+                let Some(screen) = self.work_area() else {
                     return;
                 };
                 let size = inside(area);

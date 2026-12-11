@@ -47,8 +47,7 @@ impl Nested {
             match event {
                 WinitEvent::Resized { size, .. } => {
                     set_size(&screen.output, size);
-                    app.state.arrange();
-                    app.state.size_lock_surface();
+                    app.state.screen_resized();
                 }
                 WinitEvent::Input(event) => app.state.input(event),
                 WinitEvent::Redraw => screen.draw(&mut app.state),

@@ -85,6 +85,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         "sysdeck-wm: listening on WAYLAND_DISPLAY={}",
         name.to_string_lossy()
     );
+    state.start_bar();
     if let Some((first, arguments)) = program.split_first() {
         state.start(first, arguments);
     }
@@ -103,6 +104,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
             app.state.needs_redraw = true;
         }
         app.state.look_for_inhibitors();
+        app.state.tell_workspaces();
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {

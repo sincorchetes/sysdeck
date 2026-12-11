@@ -45,6 +45,13 @@ impl Desktop {
         self.current
     }
 
+    /// Whether there is any window in a workspace.
+    pub fn is_occupied(&self, number: WorkspaceNumber) -> bool {
+        self.workspaces
+            .get(number.index())
+            .is_some_and(|workspace| workspace.window_count() > 0)
+    }
+
     pub fn focused(&self) -> Option<WindowId> {
         self.shown()?.focused_window()
     }
