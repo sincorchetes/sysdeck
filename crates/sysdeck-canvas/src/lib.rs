@@ -8,6 +8,10 @@ use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Weigh
 
 pub use cosmic_text::Color;
 
+/// The border of a [`Canvas::framed`] box and the radius of its corners.
+pub const BORDER: u32 = 2;
+const RADIUS: u32 = 10;
+
 /// A color of the profile, opaque.
 pub fn color(sysdeck_look::Rgb(red, green, blue): sysdeck_look::Rgb) -> Color {
     Color::rgb(red, green, blue)
@@ -62,6 +66,20 @@ impl<'a> Canvas<'a> {
                 .take(width.saturating_sub(cut.saturating_mul(2)) as usize);
             inside.for_each(|pixel| *pixel = value);
         }
+    }
+
+    /// The box of the desktop, as the password window of the dashboard is: round corners, a
+    /// border of `edge` and `fill` inside.
+    pub fn framed(&mut self, top: u32, width: u32, height: u32, edge: Color, fill: Color) {
+        self.rounded(0, top, width, height, RADIUS, edge);
+        self.rounded(
+            BORDER,
+            top.saturating_add(BORDER),
+            width.saturating_sub(BORDER.saturating_mul(2)),
+            height.saturating_sub(BORDER.saturating_mul(2)),
+            RADIUS - BORDER,
+            fill,
+        );
     }
 
     /// Paints a rectangle; what falls outside the picture is left out.

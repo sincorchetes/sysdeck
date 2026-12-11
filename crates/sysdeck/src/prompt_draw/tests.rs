@@ -1,5 +1,5 @@
-use crossterm::event::KeyCode;
 use ratatui::{Terminal, backend::TestBackend};
+use sysdeck_auth::prompt::Key;
 use sysdeck_auth::{Ask, Challenge};
 use tokio::sync::oneshot;
 
@@ -30,7 +30,7 @@ fn asking(message: &str, echo: bool, typed: &str) -> Prompt {
         reply,
     });
     for c in typed.chars() {
-        prompt.handle_key(KeyCode::Char(c));
+        prompt.handle_key(Key::Char(c));
     }
     prompt
 }

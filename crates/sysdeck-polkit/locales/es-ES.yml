@@ -1,0 +1,6 @@
+_version: 1
+auth.title: "Autenticación necesaria"
+auth.as_user: "Autenticando como %{user}"
+auth.waiting: "Esperando al sistema…"
+auth.attempts_left: "Contraseña incorrecta. Intentos restantes: %{count}"
+auth.help: "Intro: aceptar · Esc: cancelar"
