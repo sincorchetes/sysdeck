@@ -7,6 +7,10 @@ osd:
   microphone_off: Micrófono apagado
   brightness: Brillo
   keyboard: Luz del teclado
+  noise_on: Cancelación de ruido activada
+  noise_off: Cancelación de ruido desactivada
+  touchpad_on: Panel táctil activado
+  touchpad_off: Panel táctil desactivado
 calendar:
   title: Calendario
   week: Sm

@@ -54,6 +54,16 @@ fn the_microphone_key_is_known_however_the_laptop_sends_it() {
     assert_eq!(chord(&[190 + 8]), muted);
 }
 
+/// The keys of an ASUS Vivobook: `F14` for its microphone with waves, and the touchpad.
+#[test]
+fn the_noise_and_touchpad_keys_of_the_laptop_are_known() {
+    assert_eq!(
+        chord(&[184 + 8]),
+        Some(Action::Sysdeck("--volume", "noise-cancel"))
+    );
+    assert_eq!(chord(&[530 + 8]), Some(Action::Touchpad));
+}
+
 #[test]
 fn shift_with_an_arrow_moves() {
     assert_eq!(

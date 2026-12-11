@@ -9,7 +9,7 @@ use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface}
 use smithay::backend::session::libseat::{LibSeatSession, LibSeatSessionNotifier};
 use smithay::backend::session::{Event as SessionEvent, Session};
 use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::input::{Device, Libinput};
+use smithay::reexports::input::Libinput;
 
 use super::Tty;
 use crate::app::App;
@@ -31,8 +31,10 @@ pub fn listen(
         .map_err(|()| "libinput could not take the seat")?;
     let input = LibinputInputBackend::new(libinput.clone());
     events.insert_source(input, |event, _, app| {
-        if let InputEvent::DeviceAdded { device } = &event {
-            enable_tapping(device.clone());
+        match &event {
+            InputEvent::DeviceAdded { device } => app.state.touchpads.add(device.clone()),
+            InputEvent::DeviceRemoved { device } => app.state.touchpads.remove(device),
+            _ => {}
         }
         app.state.input(event);
     })?;
@@ -42,13 +44,4 @@ pub fn listen(
         SessionEvent::ActivateSession => app.on_tty(Tty::resume),
     })?;
     Ok(libinput)
-}
-
-/// A touch of the touchpad is a click.
-fn enable_tapping(mut touchpad: Device) {
-    if touchpad.config_tap_finger_count() > 0
-        && let Err(error) = touchpad.config_tap_set_enabled(true)
-    {
-        eprintln!("sysdeck-wm: tapping could not be turned on: {error:?}");
-    }
 }

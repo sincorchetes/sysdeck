@@ -20,6 +20,7 @@ mod state;
 mod sync;
 mod tiling;
 mod titles;
+mod touchpad;
 mod workspaces;
 
 use std::process::ExitCode;

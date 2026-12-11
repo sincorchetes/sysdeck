@@ -105,7 +105,7 @@ async fn a_press_reads_the_server_and_asks_it_for_the_change() {
         asked: std::sync::Mutex::default(),
     };
     let there = server(machine(50));
-    let level = |percent, muted| Level { percent, muted };
+    let level = |percent, muted| Left::Level { percent, muted };
     assert_eq!(press_on(&there, Key::Mute).await.unwrap(), level(50, true));
     assert_eq!(press_on(&there, Key::Up).await.unwrap(), level(55, false));
     assert_eq!(
@@ -122,10 +122,44 @@ async fn a_press_reads_the_server_and_asks_it_for_the_change() {
 }
 
 #[test]
+fn the_noise_key_goes_to_the_filtered_microphone_and_back() {
+    let mut snapshot = machine(50);
+    // With no filtered microphone there is nothing to change.
+    assert_eq!(plan(&snapshot, Key::NoiseCancel), None);
+
+    let mut filtered = device(4, false, false, 100);
+    filtered.id = NOISE_CANCELLING.to_owned();
+    snapshot.devices.push(filtered);
+    let to = |id: &str| {
+        Some(Action::Default {
+            output: false,
+            id: id.to_owned(),
+        })
+    };
+    let on = plan(&snapshot, Key::NoiseCancel);
+    assert_eq!(on, to(NOISE_CANCELLING));
+    assert_eq!(left(&snapshot, &on.unwrap()), Left::NoiseCancelling(true));
+
+    for device in &mut snapshot.devices {
+        if !device.output {
+            device.default = device.id == NOISE_CANCELLING;
+        }
+    }
+    let off = plan(&snapshot, Key::NoiseCancel);
+    assert_eq!(off, to("device-3"));
+    assert_eq!(left(&snapshot, &off.unwrap()), Left::NoiseCancelling(false));
+
+    // Alone, there is nothing to go back to.
+    snapshot.devices.retain(|d| d.output || d.default);
+    assert_eq!(plan(&snapshot, Key::NoiseCancel), None);
+}
+
+#[test]
 fn each_word_is_a_key() {
     assert_eq!(Key::parse("up"), Some(Key::Up));
     assert_eq!(Key::parse("down"), Some(Key::Down));
     assert_eq!(Key::parse("mute"), Some(Key::Mute));
     assert_eq!(Key::parse("mic-mute"), Some(Key::MicMute));
+    assert_eq!(Key::parse("noise-cancel"), Some(Key::NoiseCancel));
     assert_eq!(Key::parse("louder"), None);
 }

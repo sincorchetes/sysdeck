@@ -97,7 +97,7 @@ It belongs to step 2, where the compositor drives real screens.
 
 **Full screen:** `Super+F`, or what a program asks for. One per workspace; it covers the bar and has no title or border. It fills the screen while it has the focus, with floating windows (its dialogs) still over it; with the focus on another tiled window the tree is seen again, and coming back fills the screen once more. This differs from i3, where the focus cannot leave.
 
-**The keys typed with Fn** (volume, microphone, brightness of the screen and of the keyboard, play, next, previous, stop) are taken by the compositor with whatever is held, **behind the lock too**, and done by starting `sysdeck --volume`, `--brightness` or `--media` (`audio.md`, `desktop.md`). Nothing is shown on screen when they change. **Not handled:** the keys of the touchpad, the projector, the camera and those of a maker's own.
+**The keys typed with Fn** (volume, microphone, brightness of the screen and of the keyboard, play, next, previous, stop) are taken by the compositor with whatever is held, **behind the lock too**, and done by starting `sysdeck --volume`, `--brightness` or `--media` (`audio.md`, `desktop.md`). The level they leave is shown (`notifications.md`). Since 2026-12-11 also the key of the **touchpad**, which the compositor turns off and on itself (libinput, bare screen only, off until pressed again or the session ends), and `F14` for noise cancelling (`audio.md`). **Not handled:** the keys of the projector, the camera and those of a maker's own.
 
 ## 4. Compatibility
 

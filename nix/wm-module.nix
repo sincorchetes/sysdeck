@@ -35,6 +35,16 @@ in
       window manager too)
     '';
 
+    session.noiseCancelling = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        A second microphone in PipeWire with the noise taken out of the first (RNNoise). The
+        key of the microphone with waves changes between the two. It is there for every desktop
+        of the machine.
+      '';
+    };
+
     session.lockMinutes = lib.mkOption {
       type = lib.types.nullOr (lib.types.ints.between 1 1440);
       default = 10;
@@ -97,6 +107,12 @@ in
     systemd.packages = [ session ];
     # `sysdeck-sessiond` asks it for the power supply and the lid.
     services.upower.enable = lib.mkDefault true;
+  })
+
+  (lib.mkIf (cfg.session.enable && cfg.session.noiseCancelling) {
+    services.pipewire.extraLadspaPackages = [ pkgs.rnnoise-plugin ];
+    services.pipewire.extraConfig.pipewire."90-sysdeck-noise-cancel"=
+      import ./noise-cancel.nix;
   })
 
   (lib.mkIf cfg.enable {

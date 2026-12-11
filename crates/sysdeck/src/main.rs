@@ -30,6 +30,7 @@ async fn main() -> io::Result<()> {
             "--brightness" => return brightness(word).await,
             "--volume" => return volume(word).await,
             "--media" => return media(word).await,
+            "--touchpad" => return touchpad(word).await,
             _ => {}
         }
     }
@@ -80,16 +81,29 @@ async fn brightness(_: &str) -> io::Result<()> {
 /// `sysdeck --volume up`: the volume keys of the desktop, as `--brightness`.
 #[cfg(feature = "audio")]
 async fn volume(word: &str) -> io::Result<()> {
-    use sysdeck_audio::keys::{Key, press};
-    let key = Key::parse(word)
-        .ok_or_else(|| io::Error::other("usage: sysdeck --volume up|down|mute|mic-mute"))?;
-    let level = press(key).await.map_err(io::Error::other)?;
-    let (percent, muted) = (level.percent, level.muted);
-    osd::show(match key {
-        Key::MicMute => Changed::Microphone { percent, muted },
-        _ => Changed::Volume { percent, muted },
+    use sysdeck_audio::keys::{Key, Left, press};
+    let key = Key::parse(word).ok_or_else(|| {
+        io::Error::other("usage: sysdeck --volume up|down|mute|mic-mute|noise-cancel")
+    })?;
+    osd::show(match press(key).await.map_err(io::Error::other)? {
+        Left::Level { percent, muted } if key == Key::MicMute => {
+            Changed::Microphone { percent, muted }
+        }
+        Left::Level { percent, muted } => Changed::Volume { percent, muted },
+        Left::NoiseCancelling(on) => Changed::NoiseCancelling(on),
     })
     .await;
+    Ok(())
+}
+
+/// `sysdeck --touchpad off`: only says it, for the window manager, which turned it off.
+async fn touchpad(word: &str) -> io::Result<()> {
+    let on = match word {
+        "on" => true,
+        "off" => false,
+        _ => return Err(io::Error::other("usage: sysdeck --touchpad on|off")),
+    };
+    osd::show(Changed::Touchpad(on)).await;
     Ok(())
 }
 

@@ -47,6 +47,10 @@ impl State {
                 self.lock_screen();
                 Ok(())
             }
+            Action::Touchpad => {
+                self.toggle_touchpad();
+                return;
+            }
             Action::Fullscreen => {
                 self.desktop.toggle_fullscreen();
                 Ok(())
