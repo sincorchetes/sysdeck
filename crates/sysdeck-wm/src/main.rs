@@ -10,6 +10,7 @@ mod hit;
 mod idle;
 mod input;
 mod keys;
+mod launcher;
 mod lock;
 mod logind;
 mod popups;

@@ -122,6 +122,10 @@ impl State {
                 self.open_terminal();
                 Ok(())
             }
+            Action::Launcher => {
+                self.toggle_launcher();
+                Ok(())
+            }
             Action::Lock => {
                 self.lock_screen();
                 Ok(())

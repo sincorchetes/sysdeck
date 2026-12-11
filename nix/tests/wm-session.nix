@@ -14,7 +14,8 @@ pkgs.testers.runNixOSTest {
       isNormalUser = true;
       password = "secret-of-alice";
     };
-    environment.systemPackages = [ pkgs.wl-clipboard ];
+    # foot only to be an application that the launcher finds.
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot ];
     virtualisation.memorySize = 2048;
     # A mouse that says how far it moves, to click on the bar.
     virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci -device virtio-mouse-pci" ];
@@ -71,6 +72,25 @@ pkgs.testers.runNixOSTest {
     machine.send_chars("\n")
     machine.wait_for_file("/tmp/pasted", timeout=20)
     machine.screenshot("pasted")
+
+    # Super+D opens the launcher and closes it again; what is chosen in it starts.
+    launcher = "pgrep -u alice -f 'sysdeck-window --apps'"
+    machine.send_key("meta_l-d")
+    machine.wait_until_succeeds(launcher, timeout=30)
+    machine.sleep(5)
+    machine.send_key("meta_l-d")
+    machine.wait_until_fails(launcher, timeout=30)
+    machine.send_key("meta_l-d")
+    machine.wait_until_succeeds(launcher, timeout=30)
+    machine.sleep(5)
+    machine.send_chars("foot")
+    machine.sleep(2)
+    machine.screenshot("launcher")
+    machine.send_chars("\n")
+    machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=30)
+    machine.wait_until_fails(launcher, timeout=30)
+    machine.sleep(3)
+    machine.screenshot("launched")
 
     machine.send_key("meta_l-shift-x")
     machine.wait_until_succeeds(locker)

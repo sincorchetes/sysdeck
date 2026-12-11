@@ -56,6 +56,7 @@ fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
 fn the_other_shortcuts() {
     let plain = [
         (Keysym::Return, Action::Terminal),
+        (Keysym::d, Action::Launcher),
         (Keysym::space, Action::FocusMode),
         (Keysym::h, Action::Split(Axis::Horizontal)),
         (Keysym::v, Action::Split(Axis::Vertical)),

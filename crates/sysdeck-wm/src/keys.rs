@@ -12,6 +12,7 @@ pub enum Action {
     Show(WorkspaceNumber),
     SendTo(WorkspaceNumber),
     Terminal,
+    Launcher,
     Float,
     FocusMode,
     Lock,
@@ -49,6 +50,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
     }
     match (key, shift) {
         (Keysym::Return, false) => Some(Action::Terminal),
+        (Keysym::d, false) => Some(Action::Launcher),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),
         (Keysym::x, true) => Some(Action::Lock),

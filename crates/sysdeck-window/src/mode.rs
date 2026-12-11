@@ -47,6 +47,14 @@ impl Mode {
         }
     }
 
+    /// The width and height the window asks to open with. The launcher is a small one.
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            Self::Apps => (640, 420),
+            _ => (1100, 720),
+        }
+    }
+
     pub fn app_id(self) -> &'static str {
         match self {
             Self::Dashboard => "sysdeck",
@@ -72,6 +80,14 @@ mod tests {
         assert_eq!(given(&["--greeter"]), Some(Mode::Greeter));
         assert_eq!(given(&["--other"]), None);
         assert_eq!(given(&["--terminal", "x"]), None);
+    }
+
+    #[test]
+    fn only_the_launcher_is_small() {
+        assert_eq!(Mode::Apps.size(), (640, 420));
+        for mode in [Mode::Dashboard, Mode::Terminal, Mode::Greeter] {
+            assert_eq!(mode.size(), (1100, 720));
+        }
     }
 
     #[test]

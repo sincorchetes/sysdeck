@@ -7,6 +7,7 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, WindowId};
 
+use crate::launcher::{self, is_launcher};
 use crate::state::State;
 use crate::tiling::{BORDER, TITLE};
 
@@ -54,14 +55,17 @@ impl State {
         }
     }
 
-    /// A dialog is not tiled.
+    /// A dialog is not tiled, nor is the launcher.
     fn float_if_dialog(&mut self, window: WindowId, top: &ToplevelSurface) {
-        if self.desktop.floating_area(window).is_some() || !is_dialog(top) {
+        let floats = is_dialog(top) || is_launcher(top);
+        if self.desktop.floating_area(window).is_some() || !floats {
             return;
         }
         self.desktop.float(window, Rect::default());
-        // No size: the program chooses it.
-        top.with_pending_state(|state| state.size = None);
+        // No size: the program chooses it. The launcher's follows the screen.
+        let screen = self.work_area().filter(|_| is_launcher(top));
+        let size = screen.map(|screen| launcher::size(screen.width, screen.height).into());
+        top.with_pending_state(|state| state.size = size);
         self.arrange();
     }
 
