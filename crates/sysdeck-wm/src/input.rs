@@ -32,7 +32,7 @@ impl State {
             InputEvent::PointerMotion { event, .. } => self.moved::<B>(&event),
             InputEvent::PointerButton { event, .. } => self.button::<B>(&event),
             InputEvent::PointerAxis { event, .. } => self.scroll::<B>(&event),
-            _ => {}
+            event => self.gesture::<B>(event),
         }
     }
 
