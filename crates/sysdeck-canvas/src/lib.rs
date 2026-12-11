@@ -4,13 +4,44 @@
 
 #![forbid(unsafe_code)]
 
-use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap};
+use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap};
 
 pub use cosmic_text::Color;
 
-/// The border of a [`Canvas::framed`] box and the radius of its corners.
-pub const BORDER: u32 = 2;
-const RADIUS: u32 = 10;
+/// How far the line of a [`Canvas::panel`] is from its edges, and how thick it is.
+const INSET: u32 = 6;
+const LINE: u32 = 2;
+/// Where the top line is: lower than the others, for the title that sits on it.
+const HEAD: u32 = 9;
+/// The corners of a panel are all but square, as those the dashboard draws.
+const RADIUS: u32 = 5;
+/// The corner inside the line, which follows the outer one.
+const INNER_RADIUS: u32 = 3;
+/// What a panel takes from each side and the bottom, and from the top, before its content.
+pub const SIDE: u32 = INSET + LINE;
+pub const TOP: u32 = HEAD + LINE;
+
+/// The font whose emoji are in color, which the NixOS module installs.
+const EMOJI: &str = "Noto Color Emoji";
+
+/// Whether a character is an emoji, or joins or colors one.
+fn is_emoji(c: char) -> bool {
+    matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{200d}' | '\u{fe0f}')
+}
+
+/// The text cut where it goes from emoji to the rest and back.
+fn runs(text: &str) -> Vec<(&str, bool)> {
+    let mut parts = Vec::new();
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let emoji = is_emoji(first);
+        let end = rest.find(|c| is_emoji(c) != emoji).unwrap_or(rest.len());
+        let (part, after) = rest.split_at(end);
+        parts.push((part, emoji));
+        rest = after;
+    }
+    parts
+}
 
 /// A color of the profile, opaque.
 pub fn color(sysdeck_look::Rgb(red, green, blue): sysdeck_look::Rgb) -> Color {
@@ -68,16 +99,20 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// The box of the desktop, as the password window of the dashboard is: round corners, a
-    /// border of `edge` and `fill` inside.
-    pub fn framed(&mut self, top: u32, width: u32, height: u32, edge: Color, fill: Color) {
-        self.rounded(0, top, width, height, RADIUS, edge);
+    /// A panel as the dashboard draws them: a square of `fill` with a thin `line` around, on
+    /// whose top [`Writer::title`] puts the name.
+    pub fn panel(&mut self, top: u32, width: u32, height: u32, line: Color, fill: Color) {
+        self.rounded(0, top, width, height, 0, fill);
+        let inner = width.saturating_sub(INSET.saturating_mul(2));
+        let tall = height.saturating_sub(HEAD.saturating_add(INSET));
+        let from = top.saturating_add(HEAD);
+        self.rounded(INSET, from, inner, tall, RADIUS, line);
         self.rounded(
-            BORDER,
-            top.saturating_add(BORDER),
-            width.saturating_sub(BORDER.saturating_mul(2)),
-            height.saturating_sub(BORDER.saturating_mul(2)),
-            RADIUS - BORDER,
+            INSET + LINE,
+            from.saturating_add(LINE),
+            inner.saturating_sub(LINE.saturating_mul(2)),
+            tall.saturating_sub(LINE.saturating_mul(2)),
+            INNER_RADIUS,
             fill,
         );
     }
@@ -136,6 +171,7 @@ fn mix(pixel: &mut [u8], color: Color) {
 pub struct Writer {
     fonts: FontSystem,
     glyphs: SwashCache,
+    family: Family<'static>,
 }
 
 /// A line of text ready to be drawn.
@@ -161,7 +197,44 @@ impl Writer {
         Self {
             fonts: FontSystem::new(),
             glyphs: SwashCache::new(),
+            family: Family::SansSerif,
         }
+    }
+
+    /// Writes with the monospace font of the system, as a terminal does.
+    pub fn monospace() -> Self {
+        Self {
+            family: Family::Monospace,
+            ..Self::new()
+        }
+    }
+
+    /// The name of a [`Canvas::panel`] that starts at `top`, on its top line, which is
+    /// opened for it.
+    pub fn title(
+        &mut self,
+        canvas: &mut Canvas<'_>,
+        top: u32,
+        text: &str,
+        color: Color,
+        fill: Color,
+    ) {
+        let room = canvas
+            .width()
+            .saturating_sub((INSET + 24).saturating_mul(2));
+        let mut name = self.paragraph(text, 13.0, room as f32, 1, true);
+        let left = INSET + 12;
+        let wide = name.width().ceil() as u32;
+        canvas.rounded(left - 4, top.saturating_add(HEAD), wide + 8, LINE, 0, fill);
+        let signed = |at: u32| i32::try_from(at).unwrap_or(i32::MAX);
+        // A line of 13 points is 18 high: its middle on the line.
+        self.draw(
+            canvas,
+            &mut name,
+            signed(left),
+            signed(top.saturating_add(1)),
+            color,
+        );
     }
 
     /// Shapes `text` as one line, its height 1.4 times its `size`.
@@ -170,7 +243,8 @@ impl Writer {
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         buffer.set_wrap(Wrap::None);
         buffer.set_size(None, Some(metrics.line_height));
-        buffer.set_text(text, &Attrs::new(), Shaping::Advanced, None);
+        let attributes = Attrs::new().family(self.family);
+        buffer.set_text(text, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
         Line(buffer)
     }
@@ -182,8 +256,14 @@ impl Writer {
         buffer.set_wrap(Wrap::WordOrGlyph);
         buffer.set_size(Some(width), Some(metrics.line_height * f32::from(lines)));
         let weight = if bold { Weight::BOLD } else { Weight::NORMAL };
-        let attributes = Attrs::new().weight(weight);
-        buffer.set_text(text, &attributes, Shaping::Advanced, None);
+        let attributes = Attrs::new().family(self.family).weight(weight);
+        // A monospace font may have a drawing of its own for an emoji, in one color.
+        let pictured = Attrs::new().family(Family::Name(EMOJI));
+        let spans = runs(text).into_iter().map(|(part, emoji)| {
+            let with = if emoji { &pictured } else { &attributes };
+            (part, with.clone())
+        });
+        buffer.set_rich_text(spans, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
         Line(buffer)
     }
