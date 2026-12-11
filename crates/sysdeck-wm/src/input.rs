@@ -2,7 +2,7 @@
 //! goes to what is under it.
 
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, ButtonState, Event, InputBackend, InputEvent, InputTime, KeyState,
@@ -119,9 +119,7 @@ impl State {
                 Ok(())
             }
             Action::Terminal => {
-                let terminal =
-                    env::var_os("SYSDECK_WM_TERMINAL").unwrap_or_else(|| OsString::from("foot"));
-                self.start(&terminal, &[]);
+                self.open_terminal();
                 Ok(())
             }
             Action::Lock => {
@@ -148,6 +146,17 @@ impl State {
         let window = self.desktop.focused().and_then(|id| self.windows.get(&id));
         if let Some(top) = window.and_then(|window| window.toplevel()) {
             top.send_close();
+        }
+    }
+
+    /// Our own terminal, or the program `SYSDECK_WM_TERMINAL` names.
+    fn open_terminal(&self) {
+        match env::var_os("SYSDECK_WM_TERMINAL") {
+            Some(terminal) => self.start(&terminal, &[]),
+            None => self.start(
+                OsStr::new("sysdeck-window"),
+                &[OsString::from("--terminal")],
+            ),
         }
     }
 

@@ -1,4 +1,4 @@
-{ lib, runCommand, writeShellScript, bashInteractive, systemd, dbus, foot, sysdeck-wm
+{ lib, runCommand, writeShellScript, bashInteractive, systemd, dbus, sysdeck-wm
 , sysdeck, lockMinutes }:
 
 # The entry of a login screen that starts `sysdeck-wm` on the bare screen.
@@ -13,7 +13,7 @@ let
   startup = writeShellScript "sysdeck-wm-startup" ''
     ${dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID
     ${systemd}/bin/systemctl --user start ${target}
-    exec ${foot}/bin/foot
+    exec sysdeck-window --terminal
   '';
 
   # A login shell, so the session has the environment of a login on a console.

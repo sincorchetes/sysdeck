@@ -41,6 +41,9 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `xdg-foreign` | A dialog of one program over a window of another | |
 | `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **The user is asked**, per program; a fixed key always gives them back |
 | `wp-security-context` | A sandbox making its restricted socket | |
+| `ext-data-control`, `wlr-data-control` | **Reading and setting the clipboard at any time**, with no window | Built 2026-12-11. No selection of the middle button |
+
+**The clipboard is open to every program** (the user's choice, 2026-12-11, replacing "the session only"): clipboard managers, the one sysdeck may have later among them, and tools such as `wl-clipboard` work as on KDE, sway or niri. The cost, said when it was chosen: any program of the user can read what is copied, passwords included. When sandboxes get their own socket (`wp-security-context`) they are not given it.
 
 ## The session only
 
@@ -49,7 +52,6 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `ext-image-copy-capture` | **Seeing the screen** | The portal, which asks the user; the screenshot of the session |
 | `ext-session-lock` | Taking the whole screen and input | The locker |
 | `layer-shell` | Drawing over every window | Bar, launcher, notifications |
-| `ext-data-control` | **Reading the clipboard at any time** | The clipboard history, if there is one |
 | `ext-foreign-toplevel-list` and a control of windows | Titles of everything open | Bar, portal |
 | `virtual-keyboard`, `input-method` | **Typing for the user** | The on-screen keyboard or input method of the session |
 | output management | Changing the monitors | sysdeck's Display panel, through the compositor's own socket |
@@ -58,7 +60,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 
 | Protocol | Why |
 | --- | --- |
-| `wlr-screencopy`, `wlr-data-control` | Older forms of two above. **Cost:** `grim` and `wl-clipboard` of today may not work; checked before step 3 |
+| `wlr-screencopy` | Older form of one above. **Cost:** `grim` of today may not work; checked before step 3 |
 | `virtual-pointer`, `libei` | Clicking for the user: no use of ours yet |
 | `drm-lease` | Virtual reality headsets |
 | Gamma control | Night light would be a feature of the compositor, not a client's |
