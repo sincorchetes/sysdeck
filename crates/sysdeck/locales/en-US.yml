@@ -1,5 +1,12 @@
 _version: 1
 help_sidebar: " ?: help · ↑/k ↓/j: navigate · Enter/l: open · b: fold · c: calendar · Ctrl+B m: terminal · q: quit"
+osd:
+  volume: Volume
+  muted: Muted
+  microphone: Microphone
+  microphone_off: Microphone off
+  brightness: Brightness
+  keyboard: Keyboard light
 calendar:
   title: Calendar
   week: Wk

@@ -16,7 +16,7 @@ use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, R
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
 use sysdeck_wm_tree::{WORKSPACES, WorkspaceNumber};
 
-use crate::bar::is_bar;
+use crate::layers::is_bar;
 use crate::state::State;
 
 /// Only the bar binds it, once.

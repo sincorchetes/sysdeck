@@ -58,15 +58,40 @@ fn volume(device: &Device, up: bool) -> Action {
     }
 }
 
-async fn press_on(sound: &dyn Sound, key: Key) -> Result<(), Trouble> {
+/// How what was pressed for is left, to be shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Level {
+    pub percent: u8,
+    pub muted: bool,
+}
+
+/// What the device will be once `action` is done.
+fn left(snapshot: &Snapshot, action: &Action) -> Level {
+    let device = |target| snapshot.devices.iter().find(|d| d.target() == target);
+    let (volume, muted) = match action {
+        Action::Volume { target, raw } => (percent(raw), device(*target).is_some_and(|d| d.muted)),
+        Action::Mute { target, muted } => {
+            (device(*target).map_or(0, |d| percent(&d.volume)), *muted)
+        }
+        Action::Default { .. } | Action::Profile { .. } => (0, false),
+    };
+    Level {
+        percent: u8::try_from(volume).unwrap_or(u8::MAX),
+        muted,
+    }
+}
+
+async fn press_on(sound: &dyn Sound, key: Key) -> Result<Level, Trouble> {
     let snapshot = sound.read().await?;
     let action = plan(&snapshot, key)
         .ok_or_else(|| Trouble::Other("there is no such device here".to_owned()))?;
-    sound.act(action).await
+    let level = left(&snapshot, &action);
+    sound.act(action).await?;
+    Ok(level)
 }
 
 /// One press, on the sound server of the user.
-pub async fn press(key: Key) -> Result<(), String> {
+pub async fn press(key: Key) -> Result<Level, String> {
     press_on(&Pulse, key)
         .await
         .map_err(|trouble| match trouble {

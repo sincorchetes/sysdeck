@@ -54,7 +54,7 @@ pub fn compose(
     for window in state.space.elements().rev() {
         frame.menus(window);
     }
-    for (surface, at) in state.bar_surfaces() {
+    for (surface, at) in state.layer_surfaces() {
         frame.surfaces(&surface, at);
     }
     for placed in scene.windows.iter().rev().filter(|p| p.floating) {
