@@ -9,6 +9,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { config, pkgs, ... }: {
     imports = [ ../module.nix ];
     programs.sysdeck.wm.enable = true;
+    environment.systemPackages = [ pkgs.foot ];
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
@@ -19,6 +20,9 @@ pkgs.testers.runNixOSTest {
       after = [ "systemd-user-sessions.service" "getty@tty1.service" ];
       conflicts = [ "getty@tty1.service" ];
       environment.XDG_SESSION_TYPE = "wayland";
+      # A plain terminal: this test is of the compositor.
+      environment.SYSDECK_WM_TERMINAL = "foot";
+      path = [ config.system.path ];
       serviceConfig = {
         User = "alice";
         PAMName = "login";

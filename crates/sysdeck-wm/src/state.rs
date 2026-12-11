@@ -32,6 +32,7 @@ use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
 use crate::bar::layer_shell;
+use crate::clipboard::DataControl;
 use crate::floating::Drag;
 use crate::idle::Idle;
 use crate::lock::Lock;
@@ -56,6 +57,7 @@ pub struct State {
     pub layer_shell: WlrLayerShellState,
     pub workspaces: Workspaces,
     pub data_device: DataDeviceState,
+    pub data_control: DataControl,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
     pub popups: PopupManager,
@@ -112,6 +114,7 @@ impl State {
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),
             data_device: DataDeviceState::new::<Self>(display),
+            data_control: DataControl::new(display),
             seat_state,
             seat,
             popups: PopupManager::default(),

@@ -45,7 +45,7 @@ in
 
     enable = lib.mkEnableOption ''
       `sysdeck-wm`, the window manager of sysdeck (EXPERIMENTAL; run it from a terminal of your
-      session). It also installs foot, the terminal its Alt+Return opens
+      session). It also installs `sysdeck-window`, the terminal its Alt+Return opens
     '';
 
     package = lib.mkOption {
@@ -80,7 +80,9 @@ in
   })
 
   (lib.mkIf cfg.enable {
-    environment.systemPackages = [ wrapped pkgs.foot ];
+    environment.systemPackages = [ wrapped ];
+    # Its terminal is sysdeck's own window.
+    programs.sysdeck.window.enable = true;
     # logind asks polkit before it changes console (Ctrl+Alt+F1 to F12).
     security.polkit.enable = lib.mkDefault true;
     # Only authentication is asked of it, with a wait after a wrong password.

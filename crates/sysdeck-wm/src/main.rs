@@ -3,6 +3,7 @@
 
 mod app;
 mod bar;
+mod clipboard;
 mod floating;
 mod handlers;
 mod hit;
