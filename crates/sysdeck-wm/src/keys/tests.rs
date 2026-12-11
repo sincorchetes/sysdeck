@@ -84,6 +84,23 @@ fn the_keys_of_the_laptop_are_done_by_sysdeck() {
 }
 
 #[test]
+fn the_print_key_asks_for_what_is_held_with_it() {
+    let held = |alt, shift, ctrl| ModifiersState {
+        alt,
+        shift,
+        ctrl,
+        ..Default::default()
+    };
+    let print = |modifiers| action(&modifiers, Keysym::Print);
+    let shot = |shot| Some(Action::Screenshot(shot));
+    assert_eq!(print(held(false, false, false)), shot(Shot::Area));
+    assert_eq!(print(held(false, true, false)), shot(Shot::Screen));
+    assert_eq!(print(held(true, false, false)), shot(Shot::Window));
+    assert_eq!(print(held(true, true, false)), shot(Shot::Window));
+    assert_eq!(print(held(false, false, true)), None);
+}
+
+#[test]
 fn the_other_shortcuts() {
     let plain = [
         (Keysym::Return, Action::Terminal),

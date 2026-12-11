@@ -3,6 +3,8 @@
 use smithay::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
+use crate::shot::Shot;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Focus(Direction),
@@ -20,6 +22,7 @@ pub enum Action {
     Sysdeck(&'static str, &'static str),
     /// Turns the touchpads off and on.
     Touchpad,
+    Screenshot(Shot),
     Lock,
     Close,
     Quit,
@@ -64,6 +67,14 @@ pub fn hardware(key: Keysym) -> Option<Action> {
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
+    if key == Keysym::Print && !modifiers.ctrl {
+        let shot = match (modifiers.alt, modifiers.shift) {
+            (true, _) => Shot::Window,
+            (false, true) => Shot::Screen,
+            (false, false) => Shot::Area,
+        };
+        return Some(Action::Screenshot(shot));
+    }
     if !modifiers.alt || modifiers.ctrl || modifiers.logo {
         return None;
     }

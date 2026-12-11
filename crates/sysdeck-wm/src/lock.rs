@@ -16,8 +16,9 @@ use smithay::wayland::session_lock::{
     LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
 };
 
+use crate::client::ClientState;
 use crate::logind::Hint;
-use crate::state::{ClientState, State};
+use crate::state::State;
 
 const LOCKER: &str = "sysdeck-lock";
 
@@ -105,7 +106,7 @@ impl State {
     }
 
     fn start_locker(&mut self, program: &OsString) -> std::io::Result<()> {
-        let client = self.start_session_program(program, ClientState::locker())?;
+        let client = self.start_session_program(program, &[], ClientState::locker())?;
         self.lock.locker = Some(client);
         Ok(())
     }

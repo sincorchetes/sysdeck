@@ -3,6 +3,7 @@
 
 mod actions;
 mod app;
+mod client;
 mod clipboard;
 mod floating;
 mod handlers;
@@ -16,6 +17,7 @@ mod lock;
 mod logind;
 mod popups;
 mod screen;
+mod shot;
 mod state;
 mod sync;
 mod tiling;

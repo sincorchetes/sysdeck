@@ -18,6 +18,8 @@ let
         --set-default SYSDECK_WM_BAR ${lib.getExe cfg.barPackage} \
         --set-default SYSDECK_WM_NOTIFIER ${lib.getExe cfg.notifierPackage} \
         --set-default SYSDECK_WM_AGENT ${lib.getExe cfg.agentPackage} \
+        --set-default SYSDECK_WM_SHOT ${lib.getExe cfg.shotPackage} \
+        --set-default SYSDECK_CLIPBOARD ${lib.getExe cfg.clipboardPackage} \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -93,6 +95,20 @@ in
       default = pkgs.callPackage ./polkit-package.nix { };
       defaultText = lib.literalExpression "pkgs.callPackage ./polkit-package.nix { }";
       description = "The package with `sysdeck-polkit`, which asks for passwords.";
+    };
+
+    shotPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./shot-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./shot-package.nix { }";
+      description = "The package with `sysdeck-shot`, which keeps screenshots.";
+    };
+
+    clipboardPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./clipboard-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./clipboard-package.nix { }";
+      description = "The package with `sysdeck-clipboard`, which keeps what was copied.";
     };
   };
 

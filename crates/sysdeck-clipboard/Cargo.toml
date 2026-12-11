@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-clipboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Keeps what was copied on the clipboard: the core of the clipboard of the desktop"
+
+[dependencies]
+# Offers data on the clipboard through data-control: MIT or Apache-2.0, already in the build
+# through arboard.
+wl-clipboard-rs = "0.9.5"

@@ -8,7 +8,6 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Instant;
 
@@ -18,9 +17,8 @@ use smithay::input::keyboard::{Keycode, ModifiersState};
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
-use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::reexports::wayland_server::{Client, DisplayHandle};
-use smithay::wayland::compositor::{CompositorClientState, CompositorState};
+use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::dmabuf::{DmabufState, ImportNotifier};
 use smithay::wayland::output::OutputManagerState;
 use smithay::wayland::selection::data_device::DataDeviceState;
@@ -32,11 +30,13 @@ use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
+use crate::client::ClientState;
 use crate::clipboard::DataControl;
 use crate::floating::Drag;
 use crate::idle::Idle;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
+use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::touchpad::Touchpads;
 use crate::workspaces::Workspaces;
@@ -86,6 +86,8 @@ pub struct State {
     /// The console asked for with Ctrl+Alt+F1 to F12.
     pub switch_to: Option<i32>,
     pub touchpads: Touchpads,
+    /// A screenshot asked for and not yet taken.
+    pub shot: Option<Shot>,
     /// The colors of the profile chosen in sysdeck.
     pub colors: Colors,
 }
@@ -138,6 +140,7 @@ impl State {
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
             touchpads: Touchpads::default(),
+            shot: None,
             colors: sysdeck_look::current(),
         })
     }
@@ -181,13 +184,17 @@ impl State {
     pub fn start_session_program(
         &mut self,
         program: &OsStr,
+        arguments: &[OsString],
         client: ClientState,
     ) -> io::Result<Client> {
         let (ours, theirs) = UnixStream::pair()?;
         let client = self.display.insert_client(ours, Arc::new(client))?;
         let mut command = self.command(program);
         command
+            .args(arguments)
             .env_remove("WAYLAND_DISPLAY")
+            // For what it starts itself, which connects as any program does.
+            .env("SYSDECK_WM_DISPLAY", &self.socket)
             .env("WAYLAND_SOCKET", "0")
             .stdin(Stdio::from(OwnedFd::from(theirs)));
         self.run_command(command)?;
@@ -208,88 +215,5 @@ impl State {
         // Waited for, so it does not stay as a zombie.
         thread::spawn(move || child.wait());
         Ok(())
-    }
-}
-
-/// What is kept for each client.
-#[derive(Default)]
-pub struct ClientState {
-    pub compositor: CompositorClientState,
-    gone: AtomicBool,
-    role: Role,
-}
-
-/// What a client may ask for. The session ones are the programs we start ourselves.
-#[derive(Default, PartialEq, Eq)]
-enum Role {
-    #[default]
-    Application,
-    Locker,
-    Bar,
-    Notifier,
-    Agent,
-}
-
-impl ClientState {
-    /// The program started to lock the screen.
-    pub fn locker() -> Self {
-        Self {
-            role: Role::Locker,
-            ..Self::default()
-        }
-    }
-
-    /// The program started to be the bar.
-    pub fn bar() -> Self {
-        Self {
-            role: Role::Bar,
-            ..Self::default()
-        }
-    }
-
-    /// The program started to show notifications.
-    pub fn notifier() -> Self {
-        Self {
-            role: Role::Notifier,
-            ..Self::default()
-        }
-    }
-
-    /// Whether it may draw over the windows (`layer-shell`).
-    pub fn may_draw_over(&self) -> bool {
-        matches!(self.role, Role::Bar | Role::Notifier | Role::Agent)
-    }
-
-    /// The program that asks for passwords.
-    pub fn agent() -> Self {
-        Self {
-            role: Role::Agent,
-            ..Self::default()
-        }
-    }
-
-    /// Whether a surface of it may keep the keyboard to itself: only to ask for a password,
-    /// so that nothing else can take the keys.
-    pub fn may_take_the_keyboard(&self) -> bool {
-        self.role == Role::Agent
-    }
-
-    pub fn may_lock(&self) -> bool {
-        self.role == Role::Locker
-    }
-
-    pub fn is_bar(&self) -> bool {
-        self.role == Role::Bar
-    }
-
-    pub fn is_gone(&self) -> bool {
-        self.gone.load(Ordering::Relaxed)
-    }
-}
-
-impl ClientData for ClientState {
-    fn initialized(&self, _client: ClientId) {}
-    fn disconnected(&self, _client: ClientId, _reason: DisconnectReason) {
-        self.gone.store(true, Ordering::Relaxed);
     }
 }

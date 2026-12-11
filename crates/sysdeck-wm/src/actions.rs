@@ -47,6 +47,12 @@ impl State {
                 self.lock_screen();
                 Ok(())
             }
+            Action::Screenshot(shot) => {
+                // Taken by the screen, which composes it, before anything moves.
+                self.shot = Some(shot);
+                self.needs_redraw = true;
+                return;
+            }
             Action::Touchpad => {
                 self.toggle_touchpad();
                 return;

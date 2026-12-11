@@ -1,0 +1,30 @@
+{ lib, rustPlatform, pkg-config, libxkbcommon }:
+
+# `sysdeck-clipboard`, which keeps what was copied.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-clipboard";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      # Not the compositor: a workspace of its own, with a large `target/` where it was built.
+      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
+      ../vendor
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "--package" "sysdeck-clipboard" ];
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon ];
+  doCheck = false;
+
+  meta = {
+    description = "The clipboard of sysdeck-wm";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-clipboard";
+    platforms = lib.platforms.linux;
+  };
+}
