@@ -31,6 +31,7 @@ use sysdeck_wm_tree::{Desktop, WindowId};
 use crate::app::App;
 use crate::client::ClientState;
 use crate::clipboard::DataControl;
+use crate::compat::Compat;
 use crate::floating::Drag;
 use crate::idle::Idle;
 use crate::layers::layer_shell;
@@ -95,6 +96,7 @@ pub struct State {
     /// The display of X programs, once `xwayland-satellite` was started.
     pub x_display: Option<OsString>,
     _extensions: Extensions,
+    pub compat: Compat,
     /// The colors of the profile chosen in sysdeck.
     pub colors: Colors,
 }
@@ -151,6 +153,7 @@ impl State {
             shot: None,
             x_display: None,
             _extensions: Extensions::new(display),
+            compat: Compat::new(display),
             colors: sysdeck_look::current(),
         })
     }

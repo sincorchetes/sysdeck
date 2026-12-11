@@ -119,6 +119,10 @@ The user chose that a second screen **extends** the desktop (not mirrors it) and
 
 **Timing:** `presentation-time` (bare screen) tells a program when each of its frames reached the monitor, and `fifo` holds its next picture until the one before had its turn; windows not seen anywhere are let go too. **Not offered: `commit-timing`.** The compositor draws only when something changes, so a picture asked for a later moment would need a clock of its own to wake it; that is still to be done.
 
+### What ordinary programs expect (built 2026-12-11)
+
+**The selection of the middle button** (primary selection), only for the program with the keyboard and **not** through `data-control`. **Bringing a window forward** (`xdg-activation`): a program may hand the focus on only if it has the keyboard, with something the user did since it had it; what it gets lasts ten seconds, is used once, and does nothing while locked. The window is focused, showing its workspace (i3 would only mark it as urgent when hidden). **Touchpad gestures** go to what is under the pointer; the compositor keeps none. **`xdg-foreign`**, **`single-pixel-buffer`**, **`alpha-modifier`** and **`content-type`**. **Not yet:** a click on a notification does not bring its program forward (our notifications do not ask for this).
+
 ## 4. Compatibility
 
 Programs must run as they would under sway or niri, and what they need is listed so none is forgotten.
