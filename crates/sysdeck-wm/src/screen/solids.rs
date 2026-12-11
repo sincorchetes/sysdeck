@@ -3,7 +3,7 @@
 
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::solid::{SolidColorBuffer, SolidColorRenderElement};
-use smithay::utils::{Logical, Rectangle};
+use smithay::utils::{Logical, Rectangle, Scale};
 
 #[derive(Default)]
 pub struct Solids {
@@ -20,6 +20,7 @@ impl Solids {
     pub fn next(
         &mut self,
         area: Rectangle<i32, Logical>,
+        scale: Scale<f64>,
         color: [f32; 4],
     ) -> Option<SolidColorRenderElement> {
         if self.used == self.buffers.len() {
@@ -31,8 +32,8 @@ impl Solids {
         self.used = self.used.saturating_add(1);
         Some(SolidColorRenderElement::from_buffer(
             buffer,
-            area.loc.to_physical(1),
-            1.0,
+            area.loc.to_f64().to_physical(scale).to_i32_round(),
+            scale,
             1.0,
             Kind::Unspecified,
         ))
@@ -52,7 +53,7 @@ mod tests {
     fn asked(solids: &mut Solids, width: i32, color: [f32; 4]) -> SolidColorRenderElement {
         solids.restart();
         let area = Rectangle::new((0, 0).into(), (width, 2).into());
-        solids.next(area, color).unwrap()
+        solids.next(area, 1.0.into(), color).unwrap()
     }
 
     #[test]
@@ -73,7 +74,7 @@ mod tests {
         let mut solids = Solids::default();
         let first = asked(&mut solids, 10, RED);
         let area = Rectangle::new((0, 5).into(), (10, 2).into());
-        let second = solids.next(area, RED).unwrap();
+        let second = solids.next(area, 1.0.into(), RED).unwrap();
         assert_ne!(first.id(), second.id());
     }
 }

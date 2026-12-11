@@ -4951,6 +4951,7 @@ dependencies = [
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-testutil",
+ "wayland-protocols",
  "zbus",
 ]
 

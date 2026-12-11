@@ -88,6 +88,7 @@ impl Monitor {
         // A place on a screen less its corner: this cannot overflow.
         #[allow(clippy::arithmetic_side_effects)]
         let at = at - corner.loc.to_f64();
-        Ok(cursor.elements(renderer, &state.cursor, at)?)
+        let scale = self.output.current_scale().fractional_scale();
+        Ok(cursor.elements(renderer, &state.cursor, at, scale)?)
     }
 }

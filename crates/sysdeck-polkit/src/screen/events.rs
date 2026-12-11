@@ -151,8 +151,9 @@ impl CompositorHandler for Screen {
         _: &Connection,
         _: &QueueHandle<Self>,
         _: &wl_surface::WlSurface,
-        _: i32,
+        said: i32,
     ) {
+        self.rescale(said);
     }
 
     fn transform_changed(

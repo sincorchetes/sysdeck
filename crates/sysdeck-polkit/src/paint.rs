@@ -114,11 +114,11 @@ impl Sheet {
         lines + TOP + SIDE + 2 * PADDING
     }
 
-    /// Fills `pixels`, [`WIDTH`] by [`Self::height`].
-    pub fn draw(&mut self, writer: &mut Writer, pixels: &mut [u8], colors: Colors) {
+    /// Fills `pixels`, [`WIDTH`] by [`Self::height`], with `scale` of them to each.
+    pub fn draw(&mut self, writer: &mut Writer, (pixels, scale): (&mut [u8], u32), colors: Colors) {
         pixels.fill(0);
         let height = self.height();
-        let mut canvas = Canvas::new(pixels, WIDTH);
+        let mut canvas = Canvas::scaled(pixels, WIDTH, scale);
         let (edge, fill) = (color(colors.accent), color(colors.base));
         canvas.panel(0, WIDTH, height, edge, fill);
         writer.title(&mut canvas, 0, &self.1, edge, fill);

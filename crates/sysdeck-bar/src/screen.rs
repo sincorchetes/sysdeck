@@ -13,7 +13,7 @@ use smithay_client_toolkit::reexports::calloop::{
 };
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm};
+use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
 use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::registry::RegistryState;
 use smithay_client_toolkit::seat::SeatState;
@@ -23,6 +23,7 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
+use sysdeck_canvas::{Canvas, scale_of};
 use sysdeck_look::Watch;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
@@ -64,6 +65,8 @@ struct Strip {
     layer: LayerSurface,
     /// `None` until the compositor says how wide.
     width: Option<u32>,
+    /// The pixels drawn to each of the screen.
+    scale: u32,
 }
 
 pub fn run() -> Result<(), Box<dyn Error>> {
@@ -165,6 +168,7 @@ impl Bar {
             output,
             layer,
             width: None,
+            scale: 1,
         });
     }
 
@@ -174,6 +178,17 @@ impl Bar {
 
     pub fn taken_away(&mut self, layer: &LayerSurface) {
         self.strips.retain(|s| s.layer != *layer);
+    }
+
+    pub fn rescale(&mut self, surface: &wl_surface::WlSurface, said: i32) {
+        let strip = self
+            .strips
+            .iter_mut()
+            .find(|s| s.layer.wl_surface() == surface);
+        if let Some(strip) = strip {
+            strip.scale = scale_of(said);
+            self.dirty = true;
+        }
     }
 
     pub fn resize(&mut self, layer: &LayerSurface, width: u32) {
@@ -213,7 +228,11 @@ impl Bar {
         let Some(width) = strip.width else {
             return Ok(());
         };
-        let (wide, high) = (i32::try_from(width)?, i32::try_from(HEIGHT)?);
+        let scale = strip.scale;
+        let (wide, high) = (
+            i32::try_from(width.saturating_mul(scale))?,
+            i32::try_from(HEIGHT.saturating_mul(scale))?,
+        );
         let stride = wide.checked_mul(4).ok_or("too wide")?;
         let (buffer, canvas) =
             self.pool
@@ -226,8 +245,10 @@ impl Bar {
                 active: workspace.active,
             })
             .collect();
-        self.painter.paint(canvas, width, &buttons, &self.words);
+        let mut canvas = Canvas::scaled(canvas, width, scale);
+        self.painter.paint(&mut canvas, &buttons, &self.words);
         let surface = strip.layer.wl_surface();
+        surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();

@@ -28,9 +28,8 @@ impl Painter {
         }
     }
 
-    /// Fills `pixels`, of `width` by `height`.
-    pub fn paint(&mut self, pixels: &mut [u8], width: u32, height: u32, words: &Words<'_>) {
-        let mut canvas = Canvas::new(pixels, width);
+    /// Fills a canvas `height` high.
+    pub fn paint(&mut self, canvas: &mut Canvas<'_>, height: u32, words: &Words<'_>) {
         canvas.fill(color(self.colors.base));
         let marks = "•".repeat(words.typed.min(MARKS));
         let text = color(self.colors.text);
@@ -46,7 +45,7 @@ impl Painter {
             (words.line, 18.0, middle.saturating_add(50), said),
         ];
         for (text, size, top, color) in lines {
-            self.centred(&mut canvas, text, size, top, color);
+            self.centred(canvas, text, size, top, color);
         }
     }
 
@@ -68,7 +67,7 @@ mod tests {
 
     fn picture(painter: &mut Painter, words: &Words<'_>) -> Vec<u8> {
         let mut canvas = vec![0; (WIDTH * HEIGHT * 4) as usize];
-        painter.paint(&mut canvas, WIDTH, HEIGHT, words);
+        painter.paint(&mut Canvas::new(&mut canvas, WIDTH), HEIGHT, words);
         canvas
     }
 

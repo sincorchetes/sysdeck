@@ -10,6 +10,12 @@ use sysdeck_wm_tree::{OutputId, Rect, WindowId};
 
 use crate::state::State;
 
+/// How large things are on a screen, as a percentage.
+pub fn percent_of(output: &Output) -> u16 {
+    // A conversion from a float saturates.
+    (output.current_scale().fractional_scale() * 100.0).round() as u16
+}
+
 /// The number of a screen, if it was added.
 pub fn id_of(output: &Output) -> Option<OutputId> {
     output.user_data().get::<OutputId>().copied()

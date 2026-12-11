@@ -94,6 +94,7 @@ mod tests {
 
     use super::*;
     use crate::Wish;
+
     use crate::testing::TempDir;
 
     #[test]

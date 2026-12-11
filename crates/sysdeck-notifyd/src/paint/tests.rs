@@ -22,7 +22,7 @@ fn sheet(writer: &mut Writer, notice: &Notice) -> Sheet {
 fn painted(sheets: &mut [Sheet]) -> (Vec<u8>, Vec<(u32, u32)>) {
     let mut writer = Writer::monospace();
     let mut pixels = vec![0u8; (WIDTH * height(sheets) * 4) as usize];
-    let spans = draw(&mut writer, &mut pixels, MOCHA, sheets);
+    let spans = draw(&mut writer, (&mut pixels, 1), MOCHA, sheets);
     (pixels, spans)
 }
 

@@ -44,6 +44,27 @@ fn a_direction_moves_the_focus_and_with_shift_the_window() {
 }
 
 #[test]
+fn with_control_plus_and_minus_change_the_size_of_things() {
+    let ctrl = ModifiersState {
+        ctrl: true,
+        ..held(false)
+    };
+    for (key, sizing) in [
+        (Keysym::plus, Sizing::Larger),
+        (Keysym::equal, Sizing::Larger),
+        (Keysym::KP_Add, Sizing::Larger),
+        (Keysym::minus, Sizing::Smaller),
+        (Keysym::KP_Subtract, Sizing::Smaller),
+        (Keysym::_0, Sizing::Automatic),
+        (Keysym::KP_0, Sizing::Automatic),
+    ] {
+        assert_eq!(action(&ctrl, key), Some(Action::Size(sizing)), "{key:?}");
+    }
+    assert_eq!(action(&ctrl, Keysym::_1), None);
+    assert_eq!(action(&held(false), Keysym::plus), None);
+}
+
+#[test]
 fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
     for (key, number) in [(Keysym::_1, 1), (Keysym::_9, 9), (Keysym::_0, 10)] {
         let number = WorkspaceNumber::new(number).unwrap();

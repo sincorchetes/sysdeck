@@ -211,9 +211,14 @@ impl SessionLockHandler for State {
     }
 
     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
-        let Some(screen) = Output::from_resource(&output).as_ref().and_then(id_of) else {
+        let Some(output) = Output::from_resource(&output) else {
             return;
         };
+        let Some(screen) = id_of(&output) else {
+            return;
+        };
+        // So that the locker knows the scale to draw at.
+        output.enter(surface.wl_surface());
         self.lock.forget(screen);
         self.lock.surfaces.push((screen, surface));
         self.size_lock_surfaces();

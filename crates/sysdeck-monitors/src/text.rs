@@ -1,13 +1,13 @@
 //! The lines of the files:
 //!
 //! ```text
-//! monitor HDMI-A-1 on mode=1920x1080@60000 side=left now=1920x1080@60000
+//! monitor HDMI-A-1 on mode=1920x1080@60000 side=left scale=150 now=1920x1080@60000
 //! mode 1920x1080@60000
 //! ```
 //!
 //! A `mode` line is one more mode of the monitor above it.
 
-use crate::{Entry, MAX_MODES, MAX_MONITORS, Mode, Side, Wish};
+use crate::{Entry, MAX_MODES, MAX_MONITORS, Mode, SCALES, Side, Wish};
 
 const MAX_NAME: usize = 32;
 const HEADER: &str = "# Written by sysdeck. Changes made by hand may be lost.\n";
@@ -23,8 +23,14 @@ pub fn render(entries: &[Entry]) -> String {
         if let Some(side) = entry.wish.side {
             text.push_str(&format!(" side={}", side.name()));
         }
+        if let Some(scale) = entry.wish.scale {
+            text.push_str(&format!(" scale={scale}"));
+        }
         if let Some(mode) = entry.now {
             text.push_str(&format!(" now={}", written(mode)));
+        }
+        if let Some(scale) = entry.now_scale {
+            text.push_str(&format!(" now-scale={scale}"));
         }
         text.push('\n');
         for mode in entry.modes.iter().take(MAX_MODES) {
@@ -77,6 +83,8 @@ fn entry<'a>(mut words: impl Iterator<Item = &'a str>) -> Option<Entry> {
             ("mode", value) => found.wish.mode = Some(read_mode(value)?),
             ("side", value) => found.wish.side = Some(Side::named(value)?),
             ("now", value) => found.now = Some(read_mode(value)?),
+            ("scale", value) => found.wish.scale = Some(read_scale(value)?),
+            ("now-scale", value) => found.now_scale = Some(read_scale(value)?),
             _ => return None,
         }
     }
@@ -89,6 +97,13 @@ fn is_plain_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+}
+
+/// A percentage within what is offered.
+fn read_scale(text: &str) -> Option<u16> {
+    let (smallest, largest) = (SCALES.first()?, SCALES.last()?);
+    let scale = text.parse().ok()?;
+    (*smallest..=*largest).contains(&scale).then_some(scale)
 }
 
 fn written(mode: Mode) -> String {

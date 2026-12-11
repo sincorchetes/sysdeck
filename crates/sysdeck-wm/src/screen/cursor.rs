@@ -60,6 +60,7 @@ impl Cursor {
         renderer: &mut GlesRenderer,
         image: &CursorImageStatus,
         at: Point<f64, Logical>,
+        scale: f64,
     ) -> Result<Vec<Element>, GlesError> {
         match image {
             CursorImageStatus::Hidden => Ok(Vec::new()),
@@ -75,8 +76,8 @@ impl Cursor {
                 Ok(render_elements_from_surface_tree(
                     renderer,
                     surface,
-                    at.to_physical(1.0).to_i32_round(),
-                    1.0,
+                    at.to_physical(scale).to_i32_round(),
+                    scale,
                     1.0,
                     Kind::Cursor,
                 ))
@@ -85,7 +86,7 @@ impl Cursor {
             CursorImageStatus::Named(_) => {
                 let arrow = MemoryRenderBufferRenderElement::from_buffer(
                     renderer,
-                    at.to_physical(1.0),
+                    at.to_physical(scale),
                     &self.arrow,
                     None,
                     None,

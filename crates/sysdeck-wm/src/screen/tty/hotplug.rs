@@ -9,7 +9,7 @@ use smithay::backend::allocator::Fourcc;
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags};
 use smithay::backend::drm::compositor::DrmCompositor;
 use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
-use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Subpixel};
+use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
 
@@ -37,6 +37,7 @@ impl Tty {
         if let (true, Some(first)) = (self.monitors.is_empty(), plugged.first()) {
             self.drive_if_not(state, first);
         }
+        self.rescale(&plugged);
         state.screens_changed();
         let seen: Vec<_> = plugged
             .iter()
@@ -91,6 +92,17 @@ impl Tty {
                 .output
                 .change_current_state(Some(mode), None, None, None);
             monitor.output.set_preferred(mode);
+        }
+    }
+
+    fn rescale(&self, plugged: &[Plugged]) {
+        for monitor in &self.monitors {
+            let found = plugged
+                .iter()
+                .find(|p| p.info.handle() == monitor.connector);
+            if let Some(wanted) = found {
+                set_scale(&monitor.output, wanted.scale);
+            }
         }
     }
 
@@ -186,5 +198,13 @@ fn described(new: &Plugged) -> Output {
     let mode = OutputMode::from(new.mode);
     output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
     output.set_preferred(mode);
+    set_scale(&output, new.scale);
     output
+}
+
+fn set_scale(output: &Output, percent: u16) {
+    let scale = f64::from(percent) / 100.0;
+    if output.current_scale().fractional_scale() != scale {
+        output.change_current_state(None, None, Some(Scale::Fractional(scale)), None);
+    }
 }

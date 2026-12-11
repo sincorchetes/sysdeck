@@ -9,7 +9,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { config, pkgs, ... }: {
     imports = [ ../module.nix ];
     programs.sysdeck.wm.enable = true;
-    environment.systemPackages = [ pkgs.foot pkgs.wayland-utils pkgs.libnotify ];
+    environment.systemPackages = [ pkgs.foot pkgs.wayland-utils pkgs.libnotify pkgs.file ];
     users.users.alice = {
       isNormalUser = true;
       password = "secret-of-alice";
@@ -89,6 +89,44 @@ pkgs.testers.runNixOSTest {
         machine.sleep(8)
         alone = columns("alone")
 
+        # Super+Ctrl+plus makes things larger on this screen, and it is remembered.
+        saved = "/home/alice/.config/sysdeck/monitors"
+        for percent in [125, 150, 175, 200]:
+            machine.send_key("meta_l-ctrl-equal")
+            machine.wait_until_succeeds(f"grep -q 'Virtual-1 on .*scale={percent}' {saved}", timeout=20)
+            machine.sleep(2)
+        machine.sleep(3)
+        large = columns("large")
+        # About half: the width of a letter is rounded to whole pixels.
+        assert alone * 2 / 5 < large < alone * 3 / 5, f"{large} is not half of {alone}"
+        notify = (
+            "su alice -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) "
+            "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus "
+            "notify-send -t 4000 Twice \"as large\"'"
+        )
+        machine.succeed(notify)
+        machine.sleep(2)
+        machine.screenshot("scaled")
+        # A picture of the screen has its pixels, whatever the scale.
+        machine.send_key("shift-print")
+        shots = "/home/alice/Pictures/Screenshots"
+        machine.wait_until_succeeds(f"file {shots}/*.png | grep -q '1280 x 800'", timeout=30)
+        machine.send_key("print")
+        machine.sleep(4)
+        machine.screenshot("scaled-choosing")
+        machine.send_key("esc")
+        machine.sleep(2)
+        machine.send_key("meta_l-shift-x")
+        machine.wait_until_succeeds(locker)
+        machine.sleep(6)
+        machine.screenshot("scaled-locked")
+        machine.send_chars("secret-of-alice\n")
+        machine.wait_until_fails(locker, timeout=30)
+        machine.sleep(3)
+        machine.send_key("meta_l-ctrl-0")
+        machine.sleep(4)
+        assert columns("automatic") == alone
+
         plug("on")
         look("plugged")
         assert machine.succeed(outputs).count("interface: 'wl_output'") == 2
@@ -166,13 +204,12 @@ pkgs.testers.runNixOSTest {
         machine.send_key("ret")
         machine.sleep(2)
         look("panel")
-        for key in ["down", "ret", "down", "down", "right", "ret", "y"]:
+        for key in ["down", "ret", "down", "down", "down", "right", "ret", "y"]:
             machine.send_key(key)
             machine.sleep(1)
         machine.sleep(3)
         look("trial")
         machine.send_key("y")
-        saved = "/home/alice/.config/sysdeck/monitors"
         machine.wait_until_succeeds(f"grep -q 'Virtual-2 on .*side=left' {saved}", timeout=20)
         machine.wait_until_succeeds(outputs + " | grep -q 'x: -1024'", timeout=20)
         machine.sleep(3)

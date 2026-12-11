@@ -40,18 +40,18 @@ impl Painter {
         }
     }
 
-    /// Fills `pixels`, `width` by [`HEIGHT`].
-    pub fn paint(&mut self, pixels: &mut [u8], width: u32, buttons: &[Button<'_>], words: &str) {
-        let mut canvas = Canvas::new(pixels, width);
+    /// Fills a canvas as high as [`HEIGHT`].
+    pub fn paint(&mut self, canvas: &mut Canvas<'_>, buttons: &[Button<'_>], words: &str) {
+        let width = canvas.width();
         canvas.fill(color(self.colors.base));
         let lefts = (0..).map(|at: u32| at.saturating_mul(BUTTON));
         for (button, left) in buttons.iter().zip(lefts) {
-            self.button(&mut canvas, button, i32::try_from(left).unwrap_or(i32::MAX));
+            self.button(canvas, button, i32::try_from(left).unwrap_or(i32::MAX));
         }
         let mut line = self.writer.line(words, SIZE);
         let left = (width as f32 - line.width() - MARGIN).max(0.0) as i32;
         let text = color(self.colors.text);
-        self.writer.draw(&mut canvas, &mut line, left, TOP, text);
+        self.writer.draw(canvas, &mut line, left, TOP, text);
     }
 
     fn button(&mut self, canvas: &mut Canvas<'_>, button: &Button<'_>, left: i32) {
@@ -79,7 +79,8 @@ mod tests {
 
     fn picture(buttons: &[Button<'_>], words: &str) -> Vec<u8> {
         let mut pixels = vec![0; (WIDTH * HEIGHT * 4) as usize];
-        Painter::new(MOCHA).paint(&mut pixels, WIDTH, buttons, words);
+        let mut canvas = Canvas::new(&mut pixels, WIDTH);
+        Painter::new(MOCHA).paint(&mut canvas, buttons, words);
         pixels
     }
 
@@ -148,7 +149,7 @@ mod tests {
             name: "1",
             active: true,
         }];
-        Painter::new(LATTE).paint(&mut pixels, WIDTH, &buttons, "");
+        Painter::new(LATTE).paint(&mut Canvas::new(&mut pixels, WIDTH), &buttons, "");
         let at = |x: usize| pixels[x * 4..x * 4 + 3].to_vec();
         let bytes = |Rgb(red, green, blue): Rgb| vec![blue, green, red];
         assert_eq!(at(1), bytes(LATTE.accent));

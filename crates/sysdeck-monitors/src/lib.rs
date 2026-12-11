@@ -4,6 +4,7 @@
 
 mod files;
 mod place;
+mod scale;
 mod text;
 mod watch;
 
@@ -12,6 +13,7 @@ mod testing;
 
 pub use files::{Folders, read, write};
 pub use place::{Placed, is_built_in, place};
+pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
 pub use watch::Watch;
 
@@ -60,6 +62,8 @@ pub struct Wish {
     pub on: bool,
     pub mode: Option<Mode>,
     pub side: Option<Side>,
+    /// A percentage, one of [`SCALES`].
+    pub scale: Option<u16>,
 }
 
 impl Default for Wish {
@@ -68,6 +72,7 @@ impl Default for Wish {
             on: true,
             mode: None,
             side: None,
+            scale: None,
         }
     }
 }
@@ -80,6 +85,8 @@ pub struct Entry {
     pub wish: Wish,
     /// The mode in use; only the compositor says it.
     pub now: Option<Mode>,
+    /// The scale in use; only the compositor says it.
+    pub now_scale: Option<u16>,
     /// The modes offered; only the compositor says them.
     pub modes: Vec<Mode>,
 }
@@ -90,6 +97,7 @@ impl Entry {
             name: name.to_owned(),
             wish,
             now: None,
+            now_scale: None,
             modes: Vec::new(),
         }
     }

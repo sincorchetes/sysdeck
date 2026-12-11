@@ -5,7 +5,7 @@ use std::io;
 use smithay::backend::drm::DrmDevice;
 use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::{Device, Mode, ModeTypeFlags, connector};
-use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, is_built_in};
+use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, automatic, is_built_in};
 
 use crate::wishes::Wishes;
 
@@ -16,6 +16,8 @@ pub struct Plugged {
     pub wish: Wish,
     /// The one wanted if it offers it, or else the one it prefers.
     pub mode: Mode,
+    /// The scale wanted, or else the one for its size, as a percentage.
+    pub scale: u16,
     /// Whether it is to be driven.
     pub on: bool,
 }
@@ -38,11 +40,16 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
                 .find(|mode| wanted == Some(told(**mode)))
                 .copied()
                 .or_else(|| preferred(info.modes()))?;
+            let millimeters = info.size().unwrap_or((0, 0));
+            let scale = wish
+                .scale
+                .unwrap_or_else(|| automatic(mode.size(), millimeters));
             Some(Plugged {
                 info,
                 name,
                 wish,
                 mode,
+                scale,
                 on: wish.on,
             })
         })
@@ -74,6 +81,7 @@ impl Plugged {
                 ..self.wish
             },
             now: driven.map(told),
+            now_scale: driven.map(|_| self.scale),
             modes,
         }
     }

@@ -169,15 +169,16 @@ impl PointerHandler for Bar {
     }
 }
 
-// Each strip has a fixed height, and no scale yet.
+// Each strip has a fixed height.
 impl CompositorHandler for Bar {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
+        surface: &wl_surface::WlSurface,
+        said: i32,
     ) {
+        self.rescale(surface, said);
     }
 
     fn transform_changed(

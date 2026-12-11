@@ -9,13 +9,33 @@ use std::time::Duration;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
-use sysdeck_monitors::{Entry, Folders, Watch, Wish, read, wish_of, with, write};
+use sysdeck_monitors::{Entry, Folders, Watch, Wish, read, step, wish_of, with, write};
 
 use crate::app::App;
+use crate::monitors::percent_of;
 use crate::state::State;
 
 /// Longer than sysdeck waits to be told to keep a change.
 const TRIAL: Duration = Duration::from_secs(20);
+
+/// What a shortcut asks of the size of things.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sizing {
+    Larger,
+    Smaller,
+    Automatic,
+}
+
+impl Sizing {
+    /// The scale to want, from the one in use.
+    fn from(self, now: u16) -> Option<u16> {
+        match self {
+            Self::Larger => Some(step(now, true)),
+            Self::Smaller => Some(step(now, false)),
+            Self::Automatic => None,
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct Wishes {
@@ -75,6 +95,25 @@ impl State {
         });
         if let Err(error) = inserted {
             eprintln!("sysdeck-wm: the monitors will not follow sysdeck: {error}");
+        }
+    }
+
+    /// A shortcut changes the size of things on the screen with the keyboard: what is chosen is
+    /// saved for that screen, and read back like any other wish.
+    pub fn resize_screen(&mut self, sizing: Sizing) {
+        let (Some(folders), Some(output)) = (&self.wishes.folders, self.current_output()) else {
+            return;
+        };
+        let (name, now, path) = (output.name(), percent_of(output), folders.saved());
+        let saved = read(&path).and_then(|saved| {
+            let wish = Wish {
+                scale: sizing.from(now),
+                ..wish_of(&saved, &name)
+            };
+            write(&path, &with(saved, Entry::wanted(&name, wish)))
+        });
+        if let Err(error) = saved {
+            eprintln!("sysdeck-wm: could not keep the size of {name}: {error}");
         }
     }
 

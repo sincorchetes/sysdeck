@@ -35,6 +35,8 @@ impl SysdeckWm {
                 refresh: mode.refresh,
             }),
             side: settings.side,
+            // A conversion from a float saturates; the file takes only what is offered.
+            scale: settings.scale.map(|scale| (scale * 100.0).round() as u16),
         };
         read(path)
             .and_then(|entries| write(path, &with(entries, Entry::wanted(name, wish))))
@@ -50,6 +52,11 @@ fn mode(mode: sysdeck_monitors::Mode) -> Mode {
     }
 }
 
+/// A percentage as the panel counts scales.
+pub fn factor(percent: u16) -> f64 {
+    f64::from(percent) / 100.0
+}
+
 fn screen(entry: Entry) -> Screen {
     let label = if is_built_in(&entry.name) {
         t!("built_in")
@@ -61,10 +68,11 @@ fn screen(entry: Entry) -> Screen {
         label: label.into_owned(),
         modes: entry.modes.into_iter().map(mode).collect(),
         current: entry.now.map(mode),
+        current_scale: entry.now_scale.map(factor),
         now: Settings {
             on: entry.wish.on,
             mode: entry.wish.mode.map(mode),
-            scale: None,
+            scale: entry.wish.scale.map(factor),
             transform: Transform::Normal,
             position: None,
             side: entry.wish.side,

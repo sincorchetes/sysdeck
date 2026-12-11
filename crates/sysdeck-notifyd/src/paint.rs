@@ -90,12 +90,12 @@ pub fn height(sheets: &[Sheet]) -> u32 {
 /// Draws the boxes one under another on a canvas [`WIDTH`] wide, and says where each one is.
 pub fn draw(
     writer: &mut Writer,
-    pixels: &mut [u8],
+    (pixels, scale): (&mut [u8], u32),
     look: Look,
     sheets: &mut [Sheet],
 ) -> Vec<(u32, u32)> {
     pixels.fill(0);
-    let mut canvas = Canvas::new(pixels, WIDTH);
+    let mut canvas = Canvas::scaled(pixels, WIDTH, scale);
     let mut top = 0;
     let mut spans = Vec::new();
     for sheet in sheets {
