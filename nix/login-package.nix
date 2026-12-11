@@ -11,7 +11,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
-      ../crates
+      # Not the compositor: a workspace of its own, with a large `target/` where it was built.
+      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
       ../vendor
     ];
   };

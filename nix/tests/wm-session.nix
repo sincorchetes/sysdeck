@@ -50,6 +50,33 @@ pkgs.testers.runNixOSTest {
     machine.send_chars("secret-of-alice\n")
     machine.wait_until_fails(locker)
 
+    # logind can ask for the lock and is told of it; it cannot ask to unlock.
+    machine.succeed(user + "is-active sysdeck-wm-sessiond.service")
+    session = machine.succeed(
+        "loginctl list-sessions --no-legend | awk '$3 == \"alice\" && $4 == \"seat0\" {print $1}'"
+    ).strip()
+    hint = f"loginctl show-session {session} -p LockedHint --value"
+    machine.succeed(hint + " | grep -qx no")
+    machine.succeed(f"loginctl lock-session {session}")
+    machine.wait_until_succeeds(hint + " | grep -qx yes")
+    machine.succeed(f"loginctl unlock-session {session}")
+    machine.sleep(5)
+    machine.succeed(locker)
+    machine.succeed(hint + " | grep -qx yes")
+    machine.send_chars("secret-of-alice\n")
+    machine.wait_until_succeeds(hint + " | grep -qx no")
+
+    # One minute with nobody there locks it.
+    machine.succeed(
+        "su alice -c 'mkdir -p ~/.config/sysdeck && "
+        "printf \"[session_power.mains]\\nlock_minutes = 1\\n\" > ~/.config/sysdeck/config.toml'"
+    )
+    machine.sleep(30)
+    machine.fail(locker)
+    machine.wait_until_succeeds(hint + " | grep -qx yes", timeout=120)
+    machine.send_chars("secret-of-alice\n")
+    machine.wait_until_succeeds(hint + " | grep -qx no")
+
     machine.send_key("meta_l-shift-e")
     machine.wait_until_succeeds(greeter)
     machine.wait_until_fails(user + "is-active graphical-session.target")

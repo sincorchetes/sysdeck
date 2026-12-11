@@ -99,3 +99,23 @@ fn unknown_actions_and_impossible_times_are_dropped() {
     assert_eq!(power.mains, Choices::default());
     assert_eq!(power.battery, choices("suspend", 1, MAX_MINUTES));
 }
+
+#[test]
+fn a_default_time_to_lock_fills_only_what_was_not_chosen() {
+    let mut power = SessionPower::default();
+    power.mains.lock_minutes = Some(30);
+
+    let locking = power.clone().locking_after(Some(10));
+
+    assert_eq!(locking.mains.lock_minutes, Some(30));
+    assert_eq!(locking.battery.lock_minutes, Some(10));
+    assert_eq!(power.clone().locking_after(None), power);
+    assert_eq!(power.locking_after(Some(0)).battery.lock_minutes, None);
+}
+
+#[test]
+fn the_longest_wait_is_a_day_and_nothing_chosen_is_unset() {
+    assert_eq!(MAX_MINUTES, 1440);
+    assert!(SessionPower::default().is_unset());
+    assert!(!SessionPower::default().locking_after(Some(1)).is_unset());
+}

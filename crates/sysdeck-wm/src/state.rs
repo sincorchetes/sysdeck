@@ -14,7 +14,7 @@ use smithay::desktop::{PopupGrab, PopupManager, Space, Window};
 use smithay::input::keyboard::{Keycode, ModifiersState};
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
-use smithay::reexports::calloop::LoopSignal;
+use smithay::reexports::calloop::{LoopHandle, LoopSignal};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
@@ -26,7 +26,9 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationState;
 use smithay::wayland::shm::ShmState;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
+use crate::app::App;
 use crate::floating::Drag;
+use crate::idle::Idle;
 use crate::lock::Lock;
 use crate::sync::ExplicitSync;
 
@@ -44,6 +46,7 @@ pub struct State {
     pub imports: Vec<(Dmabuf, ImportNotifier)>,
     pub sync: ExplicitSync,
     pub lock: Lock,
+    pub idle: Idle,
     pub data_device: DataDeviceState,
     pub seat_state: SeatState<State>,
     pub seat: Seat<State>,
@@ -78,6 +81,7 @@ impl State {
         stop: LoopSignal,
         socket: OsString,
         sync: ExplicitSync,
+        events: LoopHandle<'static, App>,
     ) -> Result<Self, Box<dyn Error>> {
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(display, "seat0");
@@ -96,6 +100,7 @@ impl State {
             imports: Vec::new(),
             sync,
             lock: Lock::new(display),
+            idle: Idle::new(display, events),
             data_device: DataDeviceState::new::<Self>(display),
             seat_state,
             seat,

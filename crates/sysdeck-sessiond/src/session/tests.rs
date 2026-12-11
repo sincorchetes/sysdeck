@@ -4,7 +4,7 @@ use std::{
 };
 
 use sysdeck_testutil::PrivateBus;
-use zbus::{interface, object_server::SignalEmitter};
+use zbus::{OwnedObjectPath, interface, object_server::SignalEmitter};
 
 use super::*;
 
