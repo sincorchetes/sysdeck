@@ -86,6 +86,19 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_file("/tmp/pasted", timeout=20)
     machine.screenshot("pasted")
 
+    # What ordinary programs expect is announced.
+    announced = machine.succeed(f"su alice -c '{runtime} wayland-info'")
+    for wanted in [
+        "zwp_primary_selection_device_manager_v1",
+        "xdg_activation_v1",
+        "zxdg_exporter_v2",
+        "zwp_pointer_gestures_v1",
+        "wp_single_pixel_buffer_manager_v1",
+        "wp_alpha_modifier_v1",
+        "wp_content_type_manager_v1",
+    ]:
+        assert wanted in announced, wanted
+
     # The pointer takes the shapes of the cursor theme: over the terminal, that of text.
     machine.succeed(f"su alice -c '{runtime} wayland-info' | grep -q wp_cursor_shape_manager_v1")
     machine.send_monitor_command("mouse_move 3000 3000")
