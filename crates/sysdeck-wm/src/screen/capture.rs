@@ -29,13 +29,15 @@ fn compose(
     state: &State,
 ) -> Result<(u32, u32, Vec<u8>), Box<dyn Error>> {
     let output = state.current_output().ok_or("there is no screen")?;
-    let screen = state.area_of(output).ok_or("there is no screen")?;
-    let (width, height) = (i32::try_from(screen.width)?, i32::try_from(screen.height)?);
+    // The picture has the pixels of the screen, whatever its scale.
+    let mode = output.current_mode().ok_or("there is no screen")?;
+    let (width, height) = (mode.size.w, mode.size.h);
     let size: Size<i32, Buffer> = (width, height).into();
+    let scale = output.current_scale().fractional_scale();
     let elements = painter.elements(renderer, state, output)?;
     let mut target: GlesTexture = renderer.create_buffer(Fourcc::Abgr8888, size)?;
     let mut framebuffer = renderer.bind(&mut target)?;
-    OutputDamageTracker::new((width, height), 1.0, Transform::Normal).render_output(
+    OutputDamageTracker::new((width, height), scale, Transform::Normal).render_output(
         renderer,
         &mut framebuffer,
         0,
@@ -45,5 +47,5 @@ fn compose(
     let mapping =
         renderer.copy_framebuffer(&framebuffer, Rectangle::from_size(size), Fourcc::Abgr8888)?;
     let pixels = renderer.map_texture(&mapping)?.to_vec();
-    Ok((screen.width, screen.height, pixels))
+    Ok((u32::try_from(width)?, u32::try_from(height)?, pixels))
 }

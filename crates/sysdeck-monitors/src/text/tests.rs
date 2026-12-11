@@ -20,8 +20,10 @@ fn what_is_written_is_read_back() {
                 on: true,
                 mode: Some(SMALL),
                 side: Some(Side::Left),
+                scale: Some(150),
             },
             now: Some(HD),
+            now_scale: Some(125),
             modes: vec![HD, SMALL],
         },
         Entry::wanted(
@@ -68,6 +70,17 @@ fn the_modes_of_a_monitor_left_out_are_not_given_to_the_one_before() {
     for zero in ["0x1@1", "1x0@1", "1x1@0"] {
         assert_eq!(read_mode(zero), None, "{zero}");
     }
+}
+
+#[test]
+fn a_scale_outside_what_is_offered_is_not_taken() {
+    for scale in ["99", "301", "0", "x"] {
+        assert!(parse(&format!("monitor A on scale={scale}")).is_empty());
+    }
+    assert_eq!(
+        parse("monitor A on scale=100\nmonitor B on scale=300").len(),
+        2
+    );
 }
 
 #[test]

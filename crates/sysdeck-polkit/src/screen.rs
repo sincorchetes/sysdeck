@@ -22,7 +22,7 @@ use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use sysdeck_auth::prompt::{Key, Prompt};
 use sysdeck_auth::{Ask, SystemHelper, polkit_locale, serve_session};
-use sysdeck_canvas::Writer;
+use sysdeck_canvas::{Writer, scale_of};
 
 use crate::paint::{Sheet, WIDTH};
 
@@ -40,6 +40,8 @@ pub struct Screen {
     prompt: Prompt,
     window: Option<LayerSurface>,
     configured: bool,
+    /// The pixels drawn to each of the screen.
+    scale: u32,
     queue: QueueHandle<Screen>,
     dirty: bool,
     pub closed: bool,
@@ -67,6 +69,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         prompt: Prompt::default(),
         window: None,
         configured: false,
+        scale: 1,
         queue: handle,
         dirty: false,
         closed: false,
@@ -133,6 +136,11 @@ impl Screen {
         self.dirty = true;
     }
 
+    pub fn rescale(&mut self, said: i32) {
+        self.scale = scale_of(said);
+        self.dirty = true;
+    }
+
     pub fn taken_away(&mut self) {
         self.window = None;
     }
@@ -165,13 +173,18 @@ impl Screen {
         if !self.configured {
             return Ok(());
         }
-        let (wide, high) = (i32::try_from(WIDTH)?, i32::try_from(height)?);
+        let scale = self.scale;
+        let (wide, high) = (
+            i32::try_from(WIDTH.saturating_mul(scale))?,
+            i32::try_from(height.saturating_mul(scale))?,
+        );
         let (buffer, canvas) =
             self.pool
                 .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
-        sheet.draw(&mut self.writer, canvas, sysdeck_look::current());
+        sheet.draw(&mut self.writer, (canvas, scale), sysdeck_look::current());
         window.set_size(WIDTH, height);
         let surface = window.wl_surface();
+        surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;
         surface.damage_buffer(0, 0, wide, high);
         surface.commit();

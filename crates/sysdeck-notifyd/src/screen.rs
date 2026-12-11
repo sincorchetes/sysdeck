@@ -20,7 +20,7 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shell::wlr_layer::{Anchor, Layer, LayerShell, LayerSurface};
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
-use sysdeck_canvas::Writer;
+use sysdeck_canvas::{Writer, scale_of};
 
 use crate::bus::{self, Outcome, Request};
 use crate::paint::{self, Sheet, WIDTH};
@@ -45,6 +45,8 @@ pub struct Surface {
     place: Place,
     layer: LayerSurface,
     configured: bool,
+    /// The pixels drawn to each of the screen.
+    scale: u32,
 }
 
 pub struct Screen {
@@ -173,6 +175,17 @@ impl Screen {
         }
     }
 
+    pub fn rescale(&mut self, surface: &wl_surface::WlSurface, said: i32) {
+        let ours = self
+            .surfaces
+            .iter_mut()
+            .find(|s| s.layer.wl_surface() == surface);
+        if let Some(ours) = ours {
+            ours.scale = scale_of(said);
+            self.dirty = true;
+        }
+    }
+
     pub fn taken_away(&mut self, layer: &LayerSurface) {
         self.surfaces.retain(|s| s.layer != *layer);
     }
@@ -223,13 +236,18 @@ impl Screen {
         let Some(surface) = self.surfaces.get(at).filter(|s| s.configured) else {
             return Ok(());
         };
-        let (wide, high) = (i32::try_from(WIDTH)?, i32::try_from(height)?);
+        let scale = surface.scale;
+        let (wide, high) = (
+            i32::try_from(WIDTH.saturating_mul(scale))?,
+            i32::try_from(height.saturating_mul(scale))?,
+        );
         let (buffer, canvas) =
             self.pool
                 .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
-        let spans = paint::draw(&mut self.writer, canvas, look, &mut sheets);
+        let spans = paint::draw(&mut self.writer, (canvas, scale), look, &mut sheets);
         surface.layer.set_size(WIDTH, height);
         let below = surface.layer.wl_surface();
+        below.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(below)?;
         below.damage_buffer(0, 0, wide, high);
         below.commit();
@@ -266,6 +284,7 @@ impl Screen {
             place,
             layer,
             configured: false,
+            scale: 1,
         })
     }
 }

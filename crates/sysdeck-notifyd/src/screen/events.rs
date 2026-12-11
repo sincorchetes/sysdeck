@@ -92,15 +92,16 @@ impl PointerHandler for Screen {
     }
 }
 
-// The surfaces have sizes of our choosing on the one screen there is.
+// The surfaces have sizes of our choosing.
 impl CompositorHandler for Screen {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
+        surface: &wl_surface::WlSurface,
+        said: i32,
     ) {
+        self.rescale(surface, said);
     }
 
     fn transform_changed(

@@ -7,13 +7,14 @@ use std::error::Error;
 use std::time::Instant;
 
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
-use smithay::desktop::utils::send_frames_surface_tree;
+use smithay::desktop::utils::{send_frames_surface_tree, with_surfaces_surface_tree};
 use smithay::output::Output;
 use smithay::reexports::calloop::LoopHandle;
 use sysdeck_look::Rgb;
 
 use crate::app::App;
-use crate::monitors::id_of;
+use crate::monitors::{id_of, percent_of};
+use crate::scaling::tell_scale;
 use crate::state::State;
 use crate::titles::Titles;
 use elements::{Element, compose};
@@ -115,7 +116,16 @@ impl Painter {
         output: &Output,
     ) -> Result<Vec<Element>, GlesError> {
         // The titles of every screen, so that those of the others are not forgotten.
-        let titles = self.titles.draw(&state.scene().titles, state);
+        let all: Vec<_> = state
+            .space
+            .outputs()
+            .flat_map(|output| {
+                let percent = percent_of(output);
+                let titles = state.scene_of(output).titles;
+                titles.into_iter().map(move |title| (title, percent))
+            })
+            .collect();
+        let titles = self.titles.draw(&all, state);
         let screen = id_of(output).map_or(0, |id| id.0);
         let solids = self.solids.entry(screen).or_default();
         let scene = state.scene_of(output);
@@ -143,12 +153,14 @@ fn ask_for_frames(state: &mut State, output: &Output) {
     if !state.lock.is_locked() {
         for placed in state.scene_of(output).windows {
             if let Some(window) = state.windows.get(&placed.window) {
+                window.with_surfaces(|_, states| tell_scale(states, output));
                 window.send_frame(output, elapsed, None, |_, _| Some(output.clone()));
             }
         }
         state.send_layer_frames(output);
     }
     if let Some(surface) = screen.and_then(|id| state.lock.surface_on(id)) {
+        with_surfaces_surface_tree(surface, |_, states| tell_scale(states, output));
         send_frames_surface_tree(surface, output, elapsed, None, |_, _| Some(output.clone()));
     }
     state.space.refresh();

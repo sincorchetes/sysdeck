@@ -159,6 +159,7 @@ fn screen(output: &Value) -> Option<Screen> {
         label: clean(&format!("{} {}", text("make"), text("model"))),
         modes: modes.into_iter().flatten().collect(),
         current,
+        current_scale: now(output.get("logical"), current).scale,
         now: now(output.get("logical"), current),
     })
 }

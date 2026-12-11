@@ -7,6 +7,7 @@ use smithay::input::pointer::{PointerHandle, RelativeMotionEvent};
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
+use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::pointer_constraints::{
     PointerConstraint, PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
 };
@@ -18,6 +19,7 @@ use crate::state::State;
 /// Held so their globals stay announced.
 pub struct Extensions {
     _viewporter: ViewporterState,
+    _fractional: FractionalScaleManagerState,
     _relative: RelativePointerManagerState,
     _constraints: PointerConstraintsState,
 }
@@ -26,6 +28,7 @@ impl Extensions {
     pub fn new(display: &DisplayHandle) -> Self {
         Self {
             _viewporter: ViewporterState::new::<State>(display),
+            _fractional: FractionalScaleManagerState::new::<State>(display),
             _relative: RelativePointerManagerState::new::<State>(display),
             _constraints: PointerConstraintsState::new::<State>(display),
         }

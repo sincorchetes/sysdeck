@@ -57,6 +57,11 @@ impl State {
                 self.toggle_touchpad();
                 return;
             }
+            Action::Size(sizing) => {
+                // The screen is set up again when the file that says so is read.
+                self.resize_screen(sizing);
+                return;
+            }
             Action::Fullscreen => {
                 self.desktop.toggle_fullscreen();
                 Ok(())

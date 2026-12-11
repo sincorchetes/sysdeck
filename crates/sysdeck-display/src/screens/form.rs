@@ -4,7 +4,10 @@ use rust_i18n::t;
 use sysdeck_monitors::Side;
 use sysdeck_panel::{OptionForm, OptionRow};
 
-use super::model::{Kind, Mode, SCALES, Screen, Settings, Transform};
+use super::{
+    model::{Kind, Mode, SCALES, Screen, Settings, Transform},
+    own::factor,
+};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Row {
@@ -20,7 +23,7 @@ enum Row {
 fn rows(kind: Kind) -> &'static [Row] {
     match kind {
         Kind::Niri => &[Row::On, Row::Mode, Row::Scale, Row::Rotation, Row::Position],
-        Kind::SysdeckWm => &[Row::On, Row::Mode, Row::Side],
+        Kind::SysdeckWm => &[Row::On, Row::Mode, Row::Scale, Row::Side],
     }
 }
 
@@ -30,7 +33,10 @@ const MAX_POSITION: usize = 13;
 const FARTHEST: i32 = 32_767;
 
 fn scales(screen: &Screen) -> Vec<f64> {
-    let mut scales = SCALES.to_vec();
+    let mut scales = match screen.kind {
+        Kind::Niri => SCALES.to_vec(),
+        Kind::SysdeckWm => sysdeck_monitors::SCALES.into_iter().map(factor).collect(),
+    };
     if let Some(now) = screen.now.scale
         && !scales.contains(&now)
     {
@@ -168,13 +174,14 @@ mod tests {
         let mut screen = desk_screen();
         screen.kind = Kind::SysdeckWm;
         screen.now = Settings {
-            scale: None,
+            scale: Some(1.25),
             position: None,
             side: Some(Side::Above),
             ..screen.now
         };
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
-        assert_eq!(rows(screen.kind).len(), 3);
+        assert_eq!(rows(screen.kind).len(), 4);
+        assert_eq!(scales(&screen), [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]);
         screen.now.side = None;
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
     }

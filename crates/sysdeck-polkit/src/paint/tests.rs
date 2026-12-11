@@ -109,7 +109,7 @@ fn the_box_is_as_tall_as_its_lines_and_framed_in_the_accent() {
     assert_eq!(height, 139);
 
     let mut pixels = vec![0u8; (WIDTH * height * 4) as usize];
-    sheet.draw(&mut writer, &mut pixels, MOCHA);
+    sheet.draw(&mut writer, (&mut pixels, 1), MOCHA);
     let at = |x: u32, y: u32| {
         let start = ((y * WIDTH + x) * 4) as usize;
         pixels[start..start + 3].to_vec()
@@ -135,7 +135,7 @@ fn the_box_is_as_tall_as_its_lines_and_framed_in_the_accent() {
     let tall = sheet.height();
     assert!(tall > height, "{tall} {height}");
     let mut pixels = vec![0u8; (WIDTH * tall * 4) as usize];
-    sheet.draw(&mut writer, &mut pixels, MOCHA);
+    sheet.draw(&mut writer, (&mut pixels, 1), MOCHA);
     let surface = bytes(MOCHA.base);
     let at = |x: u32, y: u32| {
         let start = ((y * WIDTH + x) * 4) as usize;

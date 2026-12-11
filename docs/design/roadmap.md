@@ -2,6 +2,25 @@
 
 Decision records moved out of `AGENTS.md` unchanged (order of work, the NixOS configuration modal). Read this before changing the area; the rules in `AGENTS.md` still apply.
 
+## Asked for on 2026-12-11, to do
+
+Noted as the user listed them; each gets its own decision in its area file before it is built.
+
+- **Window decorations of `sysdeck-wm`** in the style of sysdeck, as the notifications are, instead of i3's title bars.
+- **Dim the screen** when the computer is not being used.
+- **Lock screen** with the style of the login screen.
+- **Power menu** (power off, suspend, reboot, hibernate), both in sysdeck and in the window manager.
+- **Calendar and weather** from the date and time of the bar.
+- **Compatibility** of the window manager: keep going.
+- **Printing** management panel.
+- **Remove niri**: no longer used (session, configuration and the Display panel's backend).
+- **Keyring.**
+- **Clipboard manager** with history.
+- **MPRIS (bug):** what is playing in Spotify is not shown.
+- **Performance review.**
+- **Backup of sysdeck's own configuration** (to be decided: there is little to configure).
+- **Nerd Fonts as a dependency** of the packages and modules, so the icons never show as boxes.
+
 - Now: design and build the **console** (TUI).
 - Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is read from `/proc` (see Design); polkit authorization comes first (see Architecture, Authorization), then signalling processes, changing their niceness and a cgroup tree in the tasks panel (all three exist now), each with its own decision recorded here.
 - **Firewall management** (later, a submenu of the Firewall panel). It must respect how the distribution manages the firewall: on **NixOS** the firewall is declarative, so the panel only points the user to `configuration.nix` or their flake and does not change rules; on imperative distributions (Ubuntu, Fedora, AlmaLinux...) the rules can be managed from sysdeck.

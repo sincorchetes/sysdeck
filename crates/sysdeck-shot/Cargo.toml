@@ -12,6 +12,8 @@ png = "0.18"
 jiff = "1.1.0"
 # The client side of `layer-shell`: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"
+# The client side of `viewporter`: MIT, already in the build.
+wayland-protocols = { version = "0.32.13", features = ["client"] }
 futures-lite = "2.6"
 rust-i18n.workspace = true
 sys-locale = "0.3.2"
