@@ -15,6 +15,7 @@ use crate::state::State;
 use crate::titles::Titles;
 use elements::{Element, compose};
 use nested::Nested;
+use solids::Solids;
 use timings::Timings;
 use tty::Tty;
 
@@ -22,6 +23,7 @@ mod cursor;
 mod dmabuf;
 mod elements;
 mod nested;
+mod solids;
 mod syncobj;
 mod timings;
 mod tty;
@@ -76,6 +78,7 @@ impl Screen {
 /// What both screens draw with.
 pub struct Painter {
     titles: Titles,
+    solids: Solids,
     timings: Timings,
 }
 
@@ -83,6 +86,7 @@ impl Painter {
     fn new() -> Self {
         Self {
             titles: Titles::new(),
+            solids: Solids::default(),
             timings: Timings::default(),
         }
     }
@@ -94,7 +98,7 @@ impl Painter {
     ) -> Result<Vec<Element>, GlesError> {
         let scene = state.scene();
         let titles = self.titles.draw(&scene.titles, state);
-        compose(renderer, state, &scene, &titles)
+        compose(renderer, state, &scene, &titles, &mut self.solids)
     }
 
     fn took(&mut self, since: Instant) {
