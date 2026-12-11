@@ -9,7 +9,6 @@ use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::desktop::{PopupGrab, PopupManager, Space, Window};
@@ -46,7 +45,6 @@ use crate::workspaces::Workspaces;
 pub struct State {
     pub display: DisplayHandle,
     pub stop: LoopSignal,
-    pub started: Instant,
     pub socket: OsString,
 
     pub compositor: CompositorState,
@@ -117,7 +115,6 @@ impl State {
         Ok(Self {
             display: display.clone(),
             stop,
-            started: Instant::now(),
             socket,
             compositor: CompositorState::new::<Self>(display),
             xdg_shell: XdgShellState::new::<Self>(display),

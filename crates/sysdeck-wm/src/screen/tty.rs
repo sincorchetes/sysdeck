@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use smithay::backend::allocator::format::FormatSet;
 use smithay::backend::allocator::gbm::GbmDevice;
-use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmNode};
+use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::multigpu::GpuManager;
 use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
@@ -24,6 +24,7 @@ use super::cursor::Cursor;
 use super::{Painter, Screen, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
+use crate::timing::seen;
 use monitor::{Monitor, Queued};
 
 mod connectors;
@@ -100,6 +101,11 @@ impl Tty {
             return Err("no monitor is connected".into());
         }
         state.on_bare_screen();
+        state.offer_presentation();
+        // Programs name a shape only if we can draw it.
+        if tty.cursor.has_theme() {
+            state.offer_cursor_shapes();
+        }
         // The pointer starts where it is seen.
         state.point_at_the_middle();
         Ok(tty)
@@ -156,7 +162,12 @@ impl Tty {
             .single_renderer(&self.card)
             .map_err(Box::<dyn Error>::from)
             .and_then(|mut renderer| {
-                monitor.render(renderer.as_mut(), &mut self.painter, &self.cursor, state)
+                monitor.render(
+                    renderer.as_mut(),
+                    &mut self.painter,
+                    &mut self.cursor,
+                    state,
+                )
             });
         match drawn {
             Ok(true) => {
@@ -201,12 +212,14 @@ impl Tty {
     }
 
     /// The frame queued on a monitor is seen.
-    fn shown(&mut self, crtc: crtc::Handle, state: &mut State) {
+    fn shown(&mut self, crtc: crtc::Handle, when: Option<DrmEventMetadata>, state: &mut State) {
         let Some(monitor) = self.monitors.iter_mut().find(|m| m.crtc == crtc) else {
             return;
         };
-        if let Err(error) = monitor.compositor.frame_submitted() {
-            eprintln!("sysdeck-wm: a frame was lost: {error}");
+        match monitor.compositor.frame_submitted() {
+            Ok(Some(feedback)) => seen(feedback, &monitor.output, when),
+            Ok(None) => {}
+            Err(error) => eprintln!("sysdeck-wm: a frame was lost: {error}"),
         }
         if monitor.queued.take().is_some_and(|frame| frame.locked) {
             state.locked_frame_shown(&monitor.output);

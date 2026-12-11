@@ -22,8 +22,11 @@ pub fn listen(
     drm: DrmDeviceNotifier,
     seat: LibSeatSessionNotifier,
 ) -> Result<Libinput, Box<dyn Error>> {
-    events.insert_source(drm, |event, _, app| match event {
-        DrmEvent::VBlank(crtc) => app.on_tty(|screen, state| screen.shown(crtc, state)),
+    events.insert_source(drm, |event, metadata, app| match event {
+        DrmEvent::VBlank(crtc) => {
+            let when = metadata.take();
+            app.on_tty(|screen, state| screen.shown(crtc, when, state));
+        }
         DrmEvent::Error(error) => eprintln!("sysdeck-wm: the graphics card: {error}"),
     })?;
 

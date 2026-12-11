@@ -20,7 +20,7 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
-    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file pkgs.xterm pkgs.xdpyinfo ];
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file pkgs.xterm pkgs.xdpyinfo pkgs.wayland-utils pkgs.weston ];
     # A sound card that plays nowhere, for the volume keys.
     services.pipewire = {
       enable = true;
@@ -85,6 +85,24 @@ pkgs.testers.runNixOSTest {
     machine.send_chars("\n")
     machine.wait_for_file("/tmp/pasted", timeout=20)
     machine.screenshot("pasted")
+
+    # The pointer takes the shapes of the cursor theme: over the terminal, that of text.
+    machine.succeed(f"su alice -c '{runtime} wayland-info' | grep -q wp_cursor_shape_manager_v1")
+    machine.send_monitor_command("mouse_move 3000 3000")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_move -500 -300")
+    machine.sleep(2)
+    machine.screenshot("pointer")
+
+    # A program is told when each of its pictures reached the screen.
+    machine.succeed(f"su alice -c '{runtime} wayland-info' | grep -q wp_fifo_manager_v1")
+    machine.execute(
+        f"su alice -c '{runtime} timeout 5 stdbuf -oL weston-presentation-shm "
+        "> /tmp/presented 2>&1'"
+    )
+    print(machine.execute("head -n 20 /tmp/presented")[1])
+    machine.succeed("grep -q p2p /tmp/presented")
+    machine.sleep(2)
 
     # Super+D opens the launcher and closes it again; what is chosen in it starts.
     launcher = "pgrep -u alice -f 'sysdeck-window --apps'"

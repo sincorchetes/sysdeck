@@ -1,5 +1,5 @@
-//! The pointer on the bare screen, where no host draws it: the picture a client set, or an
-//! arrow of our own.
+//! The pointer on the bare screen, where no host draws it: the picture a client set, the shape
+//! it named from the cursor theme, or an arrow of our own where there is no theme.
 
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::Kind;
@@ -9,10 +9,11 @@ use smithay::backend::renderer::element::memory::{
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
-use smithay::utils::{Logical, Point, Transform};
+use smithay::utils::{Logical, Physical, Point, Rectangle, Transform};
 use smithay::wayland::compositor::with_states;
 
 use super::elements::Element;
+use super::theme::{Picture, Theme};
 
 /// `#` is the black edge, `.` the white inside and a space nothing. The tip is the hotspot.
 const ARROW: [&str; 17] = [
@@ -38,6 +39,7 @@ const WIDE: usize = 12;
 
 pub struct Cursor {
     arrow: MemoryRenderBuffer,
+    theme: Theme,
 }
 
 impl Cursor {
@@ -52,11 +54,16 @@ impl Cursor {
                 Transform::Normal,
                 None,
             ),
+            theme: Theme::load(),
         }
     }
 
+    pub fn has_theme(&self) -> bool {
+        self.theme.is_there()
+    }
+
     pub fn elements(
-        &self,
+        &mut self,
         renderer: &mut GlesRenderer,
         image: &CursorImageStatus,
         at: Point<f64, Logical>,
@@ -82,21 +89,48 @@ impl Cursor {
                     Kind::Cursor,
                 ))
             }
-            // Shapes by name are not offered: whatever is named is the arrow.
-            CursorImageStatus::Named(_) => {
-                let arrow = MemoryRenderBufferRenderElement::from_buffer(
-                    renderer,
-                    at.to_physical(scale),
-                    &self.arrow,
-                    None,
-                    None,
-                    None,
-                    Kind::Cursor,
-                )?;
-                Ok(vec![arrow.into()])
+            CursorImageStatus::Named(shape) => {
+                let element = match self.theme.picture(*shape, scale) {
+                    Some(picture) => themed(renderer, picture, at, scale)?,
+                    None => MemoryRenderBufferRenderElement::from_buffer(
+                        renderer,
+                        at.to_physical(scale),
+                        &self.arrow,
+                        None,
+                        None,
+                        None,
+                        Kind::Cursor,
+                    )?,
+                };
+                Ok(vec![element.into()])
             }
         }
     }
+}
+
+/// A picture of the theme, which has the pixels of the screen: drawn one to one.
+fn themed(
+    renderer: &mut GlesRenderer,
+    picture: &Picture,
+    at: Point<f64, Logical>,
+    scale: f64,
+) -> Result<MemoryRenderBufferRenderElement<GlesRenderer>, GlesError> {
+    let (hot_x, hot_y) = picture.hotspot;
+    let pointed = at.to_physical(scale);
+    let corner: Point<f64, Physical> =
+        (pointed.x - f64::from(hot_x), pointed.y - f64::from(hot_y)).into();
+    let whole = Rectangle::from_size((f64::from(picture.width), f64::from(picture.height)).into());
+    // The room it takes with no scale, so that it comes out at its own pixels.
+    let room = |side: u32| (f64::from(side) / scale).round() as i32;
+    MemoryRenderBufferRenderElement::from_buffer(
+        renderer,
+        corner,
+        &picture.buffer,
+        None,
+        Some(whole),
+        Some((room(picture.width), room(picture.height)).into()),
+        Kind::Cursor,
+    )
 }
 
 fn pixels() -> Vec<u8> {
