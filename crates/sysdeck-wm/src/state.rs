@@ -37,6 +37,7 @@ use crate::idle::Idle;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::sync::ExplicitSync;
+use crate::touchpad::Touchpads;
 use crate::workspaces::Workspaces;
 
 pub struct State {
@@ -83,6 +84,7 @@ pub struct State {
     pub cursor: CursorImageStatus,
     /// The console asked for with Ctrl+Alt+F1 to F12.
     pub switch_to: Option<i32>,
+    pub touchpads: Touchpads,
 }
 
 impl State {
@@ -132,6 +134,7 @@ impl State {
             bare: false,
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
+            touchpads: Touchpads::default(),
         })
     }
 

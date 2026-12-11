@@ -7,6 +7,10 @@ osd:
   microphone_off: Microphone off
   brightness: Brightness
   keyboard: Keyboard light
+  noise_on: Noise cancelling on
+  noise_off: Noise cancelling off
+  touchpad_on: Touchpad on
+  touchpad_off: Touchpad off
 calendar:
   title: Calendar
   week: Wk

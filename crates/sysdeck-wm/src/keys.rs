@@ -18,6 +18,8 @@ pub enum Action {
     FocusMode,
     /// A key of the laptop, done by `sysdeck` with this flag and word.
     Sysdeck(&'static str, &'static str),
+    /// Turns the touchpads off and on.
+    Touchpad,
     Lock,
     Close,
     Quit,
@@ -30,10 +32,16 @@ pub fn console(key: Keysym) -> Option<i32> {
     (number <= 12).then(|| i32::try_from(number).ok()).flatten()
 }
 
-/// The keys of a laptop that need nothing held (those typed with Fn): volume, brightness and
-/// what is playing. They work behind the lock too.
+/// `KEY_TOUCHPAD_TOGGLE` of the kernel plus eight: not every keyboard map gives it a symbol.
+pub const TOUCHPAD_CODE: u32 = 530 + 8;
+
+/// The keys of a laptop that need nothing held (those typed with Fn): volume, brightness,
+/// what is playing and the touchpad. They work behind the lock too.
 pub fn hardware(key: Keysym) -> Option<Action> {
     let (flag, word) = match key {
+        Keysym::XF86_TouchpadToggle => return Some(Action::Touchpad),
+        // `F14`, which is what an ASUS sends for the key of its microphone with waves.
+        Keysym::XF86_Launch5 => ("--volume", "noise-cancel"),
         Keysym::XF86_AudioRaiseVolume => ("--volume", "up"),
         Keysym::XF86_AudioLowerVolume => ("--volume", "down"),
         Keysym::XF86_AudioMute => ("--volume", "mute"),

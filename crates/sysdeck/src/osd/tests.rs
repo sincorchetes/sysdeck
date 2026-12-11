@@ -68,5 +68,13 @@ fn each_change_has_its_words() {
         "Microphone off  30%"
     );
     assert_eq!(said(Changed::Keyboard(66)), "Keyboard light  66%");
-    assert_eq!(words(Changed::Keyboard(66)).1, 66);
+    assert_eq!(words(Changed::Keyboard(66)).1, Some(66));
+    for (changed, text) in [
+        (Changed::NoiseCancelling(true), "Noise cancelling on"),
+        (Changed::NoiseCancelling(false), "Noise cancelling off"),
+        (Changed::Touchpad(true), "Touchpad on"),
+        (Changed::Touchpad(false), "Touchpad off"),
+    ] {
+        assert_eq!(words(changed), (text.to_owned(), None));
+    }
 }
