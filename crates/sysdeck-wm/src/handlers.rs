@@ -163,7 +163,11 @@ impl SeatHandler for State {
     }
 
     // The host draws the pointer while we are a window inside it.
-    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: CursorImageStatus) {}
+    // Nested, the host draws its own pointer; on the bare screen we draw this.
+    fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {
+        self.cursor = image;
+        self.needs_redraw |= self.bare;
+    }
 
     // The clipboard is offered only to the client with the keyboard.
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {

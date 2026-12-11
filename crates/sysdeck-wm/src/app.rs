@@ -104,7 +104,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         }
     })?;
     if env::var_os("SYSDECK_WM_TIMINGS").is_some() {
-        eprintln!("sysdeck-wm: {}", app.screen.timings.summary());
+        eprintln!("sysdeck-wm: {}", app.screen.timings().summary());
     }
     Ok(())
 }

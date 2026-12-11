@@ -44,6 +44,8 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ wrapped pkgs.foot ];
+    # logind asks polkit before it changes console (Ctrl+Alt+F1 to F12).
+    security.polkit.enable = lib.mkDefault true;
     # Only authentication is asked of it, with a wait after a wrong password.
     security.pam.services.sysdeck-lock.failDelay = {
       enable = true;

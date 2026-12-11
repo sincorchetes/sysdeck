@@ -11,7 +11,8 @@ use std::time::Instant;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::desktop::{PopupGrab, PopupManager, Space, Window};
-use smithay::input::keyboard::Keycode;
+use smithay::input::keyboard::{Keycode, ModifiersState};
+use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::LoopSignal;
 use smithay::reexports::wayland_server::DisplayHandle;
@@ -64,6 +65,11 @@ pub struct State {
     /// The floating window held with the pointer.
     pub drag: Option<Drag>,
     pub needs_redraw: bool,
+    /// There is no host: we draw the pointer, and Super is the key of the shortcuts.
+    pub bare: bool,
+    pub cursor: CursorImageStatus,
+    /// The console asked for with Ctrl+Alt+F1 to F12.
+    pub switch_to: Option<i32>,
 }
 
 impl State {
@@ -105,7 +111,27 @@ impl State {
             unseen: HashSet::new(),
             drag: None,
             needs_redraw: true,
+            bare: false,
+            cursor: CursorImageStatus::default_named(),
+            switch_to: None,
         })
+    }
+
+    pub fn on_bare_screen(&mut self) {
+        self.bare = true;
+    }
+
+    /// What was held, as the shortcuts see it: they are written for Alt, and on the bare
+    /// screen Super takes its place.
+    pub fn as_shortcut(&self, held: &ModifiersState) -> ModifiersState {
+        if !self.bare {
+            return *held;
+        }
+        ModifiersState {
+            alt: held.logo,
+            logo: held.alt,
+            ..*held
+        }
     }
 
     pub fn new_window_id(&mut self) -> WindowId {
