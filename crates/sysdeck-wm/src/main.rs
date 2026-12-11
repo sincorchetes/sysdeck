@@ -24,6 +24,7 @@ mod shot;
 mod state;
 mod sync;
 mod tiling;
+mod timing;
 mod titles;
 mod touchpad;
 mod wishes;

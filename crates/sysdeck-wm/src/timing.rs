@@ -1,0 +1,133 @@
+//! When a picture is seen. `presentation-time` tells a program the moment each of its frames
+//! reached the screen, which video players use to keep picture and sound together. `fifo` holds
+//! a program's next picture until the one before had its turn, which games use not to run ahead.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use smithay::backend::drm::{DrmEventMetadata, DrmEventTime};
+use smithay::desktop::layer_map_for_output;
+use smithay::desktop::utils::{
+    OutputPresentationFeedback, take_presentation_feedback_surface_tree, with_surfaces_surface_tree,
+};
+use smithay::output::Output;
+use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
+use smithay::reexports::wayland_server::backend::ClientId;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Client, Resource};
+use smithay::utils::{Clock, Monotonic, Time};
+use smithay::wayland::compositor::{CompositorHandler, SurfaceData};
+use smithay::wayland::fifo::FifoBarrierCachedState;
+use smithay::wayland::presentation::{PresentationState, Refresh};
+
+use crate::monitors::id_of;
+use crate::state::State;
+
+/// Tells the programs of a frame when it reached the monitor, by the clock of the card if it
+/// says.
+pub fn seen(
+    mut feedback: OutputPresentationFeedback,
+    output: &Output,
+    when: Option<DrmEventMetadata>,
+) {
+    let refresh = output.current_mode().and_then(|mode| lasts(mode.refresh));
+    let refresh = refresh.map_or(Refresh::Unknown, Refresh::fixed);
+    let card = when.as_ref().and_then(|metadata| match metadata.time {
+        DrmEventTime::Monotonic(time) => Some(time).filter(|time| !time.is_zero()),
+        DrmEventTime::Realtime(_) => None,
+    });
+    let sequence = when.map_or(0, |metadata| u64::from(metadata.sequence));
+    let (time, flags) = match card {
+        Some(time) => (
+            Time::<Monotonic>::from(time),
+            Kind::Vsync | Kind::HwClock | Kind::HwCompletion,
+        ),
+        None => (Clock::<Monotonic>::new().now(), Kind::Vsync),
+    };
+    feedback.presented(time, refresh, sequence, flags);
+}
+
+/// How long a frame lasts at a refresh in thousandths of a hertz.
+fn lasts(millihertz: i32) -> Option<Duration> {
+    let millihertz = u64::try_from(millihertz).ok()?;
+    1_000_000_000_000_u64
+        .checked_div(millihertz)
+        .map(Duration::from_nanos)
+}
+
+impl State {
+    /// Only where there is a monitor to say when: not while nested.
+    pub fn offer_presentation(&mut self) {
+        // The global lives as long as the compositor.
+        let clock = Clock::<Monotonic>::new().id() as u32;
+        PresentationState::new::<Self>(&self.display, clock);
+    }
+
+    /// Who is to be told when the frame about to be shown on a screen is seen.
+    pub fn feedback_for(&self, output: &Output) -> OutputPresentationFeedback {
+        let mut feedback = OutputPresentationFeedback::new(output);
+        let on = |_: &WlSurface, _: &SurfaceData| Some(output.clone());
+        let no_flags = |_: &WlSurface, _: &SurfaceData| Kind::empty();
+        if self.lock.is_locked() {
+            if let Some(surface) = id_of(output).and_then(|id| self.lock.surface_on(id)) {
+                take_presentation_feedback_surface_tree(surface, &mut feedback, on, no_flags);
+            }
+            return feedback;
+        }
+        for placed in self.scene_of(output).windows {
+            if let Some(window) = self.windows.get(&placed.window) {
+                window.take_presentation_feedback(&mut feedback, on, no_flags);
+            }
+        }
+        for layer in layer_map_for_output(output).layers() {
+            layer.take_presentation_feedback(&mut feedback, on, no_flags);
+        }
+        feedback
+    }
+
+    /// A frame of a screen had its turn: what waited for it may go on. Windows that are not
+    /// seen anywhere are let go too, or their programs would stop where they are.
+    pub fn release_fifo(&mut self, output: &Output) {
+        let mut waiting: HashMap<ClientId, Client> = HashMap::new();
+        let mut release = |surface: &WlSurface, states: &SurfaceData| {
+            let mut cached = states.cached_state.get::<FifoBarrierCachedState>();
+            if let Some(barrier) = cached.current().barrier.take() {
+                barrier.signal();
+                if let Some(client) = surface.client() {
+                    waiting.insert(client.id(), client);
+                }
+            }
+        };
+        for (id, window) in &self.windows {
+            let seen_on = self.desktop.output_of(*id);
+            if seen_on.is_none() || seen_on == id_of(output) {
+                window.with_surfaces(&mut release);
+            }
+        }
+        // The map is let go before the commits are taken, which look at it again.
+        for layer in layer_map_for_output(output).layers() {
+            layer.with_surfaces(&mut release);
+        }
+        if let Some(surface) = id_of(output).and_then(|id| self.lock.surface_on(id)) {
+            with_surfaces_surface_tree(surface, &mut release);
+        }
+        let display = self.display.clone();
+        for client in waiting.into_values() {
+            self.client_compositor_state(&client)
+                .blocker_cleared(self, &display);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frame_lasts_the_inverse_of_the_refresh() {
+        assert_eq!(lasts(50_000), Some(Duration::from_millis(20)));
+        assert_eq!(lasts(60_000), Some(Duration::from_nanos(16_666_666)));
+        assert_eq!(lasts(0), None);
+        assert_eq!(lasts(-1), None);
+    }
+}

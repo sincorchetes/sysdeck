@@ -23,6 +23,9 @@ let
         --set-default SYSDECK_WM_XWAYLAND "${
           lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
         }" \
+        --set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
+        --set-default XCURSOR_SIZE ${toString cfg.cursor.size} \
+        --suffix XCURSOR_PATH : ${cfg.cursor.package}/share/icons \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
         --set-default XKB_DEFAULT_VARIANT ${lib.escapeShellArg keyboard.variant} \
         --set-default XKB_DEFAULT_OPTIONS ${lib.escapeShellArg keyboard.options}
@@ -105,6 +108,20 @@ in
       default = pkgs.callPackage ./shot-package.nix { };
       defaultText = lib.literalExpression "pkgs.callPackage ./shot-package.nix { }";
       description = "The package with `sysdeck-shot`, which keeps screenshots.";
+    };
+
+    cursor = {
+      package = lib.mkPackageOption pkgs "adwaita-icon-theme" { };
+      theme = lib.mkOption {
+        type = lib.types.str;
+        default = "Adwaita";
+        description = "The cursor theme of the window manager, found in `cursor.package`.";
+      };
+      size = lib.mkOption {
+        type = lib.types.ints.between 16 96;
+        default = 24;
+        description = "The size of the pointer on a screen with no scale.";
+      };
     };
 
     xwayland = {

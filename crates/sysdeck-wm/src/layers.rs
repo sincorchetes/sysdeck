@@ -5,13 +5,14 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::time::Duration;
 
 use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
 use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::utils::{IsAlive, Logical, Point};
+use smithay::utils::{Clock, IsAlive, Logical, Monotonic, Point};
 use smithay::wayland::shell::wlr_layer::{
     self, KeyboardInteractivity, Layer, WlrLayerShellHandler, WlrLayerShellState,
 };
@@ -141,7 +142,7 @@ impl State {
     }
 
     pub fn send_layer_frames(&self, output: &Output) {
-        let elapsed = self.started.elapsed();
+        let elapsed = Duration::from(Clock::<Monotonic>::new().now());
         for layer in layer_map_for_output(output).layers() {
             layer.with_surfaces(|_, states| tell_scale(states, output));
             layer.send_frame(output, elapsed, None, |_, _| Some(output.clone()));

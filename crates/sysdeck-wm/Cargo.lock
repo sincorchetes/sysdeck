@@ -1568,6 +1568,7 @@ dependencies = [
  "sysdeck-look",
  "sysdeck-monitors",
  "sysdeck-wm-tree",
+ "xcursor",
  "zbus",
 ]
 
