@@ -28,7 +28,8 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
-use crate::state::{ClientState, State};
+use crate::client::ClientState;
+use crate::state::State;
 use crate::sync::wait_for_picture;
 
 impl CompositorHandler for State {

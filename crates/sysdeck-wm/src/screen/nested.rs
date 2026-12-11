@@ -10,7 +10,7 @@ use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::{Physical, Rectangle, Size, Transform};
 
-use super::{Painter, Screen, ask_for_frames, background, dmabuf, syncobj};
+use super::{Painter, Screen, ask_for_frames, background, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
 
@@ -75,6 +75,7 @@ impl Nested {
 
     pub fn take_buffers(&mut self, state: &mut State) {
         dmabuf::take_buffers(self.backend.renderer(), state);
+        capture::if_asked(self.backend.renderer(), &mut self.painter, state);
     }
 
     fn draw(&mut self, state: &mut State) {

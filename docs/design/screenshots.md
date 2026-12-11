@@ -1,0 +1,19 @@
+# Screenshots and what keeps them on the clipboard
+
+Decided 2026-12-11 with the user. Read this before changing them; the rules in `AGENTS.md` still apply.
+
+## Keys
+
+`Print` chooses an area by dragging, `Shift+Print` takes the whole screen and `Super+Print` the focused window with its title (`Alt` when nested). Not behind the lock.
+
+## The design
+
+- **The compositor takes the picture**, composing once more into memory, without the pointer, at the moment of the key: the screen is frozen for choosing. **No protocol lets a program see the screen** (`ext-image-copy-capture` is still not offered).
+- **It hands it to `sysdeck-shot`**, which it starts with a connection of its own (`layer-shell` and the keyboard), through a file of mode 0600 in `XDG_RUNTIME_DIR` that is removed as soon as it is read.
+- **`sysdeck-shot`** keeps all of it, the window's part, or what is dragged over (`Enter`: all; `Esc`: nothing). It saves a PNG, **readable only by the user**, in the pictures folder of `user-dirs.dirs` (else `~/Pictures`), in `Screenshots` (`Capturas` in Spanish), copies it and sends a notification with the path.
+- **`sysdeck-clipboard`** keeps what was copied: on Wayland the clipboard holds nothing, the program that copied must stay. It takes a type and up to 64 MB on its input and stays until something else is copied (`wl-clipboard-rs`, MIT or Apache-2.0, through data-control). It is **the core of the clipboard manager** to come (the user asked for it not to be done twice).
+- Dependencies new: `png` (MIT or Apache-2.0).
+
+## Limits and what comes next
+
+One screen. The editor (shapes, lines, text and pixelating, as Gradia) is the next part: it is not built. A screenshot taken while another is being chosen replaces the file waiting to be read.

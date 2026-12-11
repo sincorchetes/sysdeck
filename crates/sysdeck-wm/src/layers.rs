@@ -11,13 +11,14 @@ use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::utils::{Logical, Point};
+use smithay::utils::{IsAlive, Logical, Point};
 use smithay::wayland::shell::wlr_layer::{
     self, KeyboardInteractivity, Layer, WlrLayerShellHandler, WlrLayerShellState,
 };
 use sysdeck_wm_tree::Rect;
 
-use crate::state::{ClientState, State};
+use crate::client::ClientState;
+use crate::state::State;
 
 const BAR: &str = "sysdeck-bar";
 const NOTIFIER: &str = "sysdeck-notifyd";
@@ -81,7 +82,7 @@ impl State {
         if program.is_empty() {
             return;
         }
-        if let Err(error) = self.start_session_program(&program, client) {
+        if let Err(error) = self.start_session_program(&program, &[], client) {
             eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
                 program.to_string_lossy()
@@ -216,11 +217,10 @@ impl WlrLayerShellHandler for State {
         if self.work_area() != before {
             self.arrange();
         }
-        // The keyboard goes back to the window that had it, if this one had taken it.
-        if surface.wl_surface().client().is_some_and(|client| {
-            let state = client.get_data::<ClientState>();
-            state.is_some_and(ClientState::may_take_the_keyboard)
-        }) {
+        // The keyboard goes back to the window that had it, if this one had taken it. Asked of
+        // the keyboard and not of the program, which may be gone already.
+        let held = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        if held.is_none_or(|held| held == *surface.wl_surface() || !held.alive()) {
             self.give_focus();
         }
         self.needs_redraw = true;

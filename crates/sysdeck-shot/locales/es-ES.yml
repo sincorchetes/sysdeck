@@ -1,0 +1,5 @@
+_version: 1
+shot.folder: "Capturas"
+shot.saved: "Captura guardada y copiada"
+shot.failed: "No se pudo guardar la captura"
+shot.hint: "Arrastra para elegir un área · Intro: todo · Esc: cancelar"

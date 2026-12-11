@@ -24,7 +24,7 @@ use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
 
 use super::cursor::Cursor;
-use super::{Painter, Screen, ask_for_frames, background, dmabuf, syncobj};
+use super::{Painter, Screen, ask_for_frames, background, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
 
@@ -129,7 +129,10 @@ impl Tty {
 
     pub fn take_buffers(&mut self, state: &mut State) {
         match self.gpus.single_renderer(&self.card) {
-            Ok(mut renderer) => dmabuf::take_buffers(renderer.as_mut(), state),
+            Ok(mut renderer) => {
+                dmabuf::take_buffers(renderer.as_mut(), state);
+                capture::if_asked(renderer.as_mut(), &mut self.painter, state);
+            }
             Err(error) => eprintln!("sysdeck-wm: no renderer: {error}"),
         }
     }

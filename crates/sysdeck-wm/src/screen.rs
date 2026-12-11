@@ -20,6 +20,7 @@ use solids::Solids;
 use timings::Timings;
 use tty::Tty;
 
+mod capture;
 mod cursor;
 mod dmabuf;
 mod elements;

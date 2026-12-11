@@ -20,7 +20,7 @@ pkgs.testers.runNixOSTest {
       password = "secret-of-alice";
     };
     # foot only to be an application that the launcher finds.
-    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify ];
+    environment.systemPackages = [ pkgs.wl-clipboard pkgs.foot pkgs.libnotify pkgs.file ];
     # A sound card that plays nowhere, for the volume keys.
     services.pipewire = {
       enable = true;
@@ -169,6 +169,45 @@ pkgs.testers.runNixOSTest {
     machine.screenshot("latte-locked")
     machine.send_chars("secret-of-alice\n")
     machine.wait_until_fails(locker)
+
+    # Print drags out an area, with Shift the whole screen and with Super the focused window.
+    shots = "/home/alice/Pictures/Screenshots"
+    count = lambda n: machine.wait_until_succeeds(
+        f"test $(ls {shots}/*.png 2>/dev/null | wc -l) -eq {n}", timeout=30
+    )
+    machine.send_key("shift-print")
+    count(1)
+    machine.sleep(2)
+    machine.send_key("meta_l-print")
+    count(2)
+    machine.sleep(2)
+    machine.send_key("print")
+    machine.wait_until_succeeds("pgrep -u alice -f bin/sysdeck-shot", timeout=20)
+    machine.sleep(3)
+    machine.send_monitor_command("mouse_move -3000 -3000")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_move 150 100")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_button 1")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_move 200 150")
+    machine.sleep(2)
+    machine.screenshot("selecting")
+    machine.send_monitor_command("mouse_button 0")
+    count(3)
+    machine.wait_until_fails("pgrep -u alice -f bin/sysdeck-shot", timeout=20)
+    print(machine.succeed(f"cd {shots} && file *.png"))
+    machine.succeed(f"su alice -c '{runtime} wl-paste --list-types' | grep -qx image/png")
+    machine.succeed(f"su alice -c '{runtime} wl-paste' > /tmp/pasted.png && head -c 4 /tmp/pasted.png | grep -q PNG")
+    machine.sleep(2)
+    machine.screenshot("shot-saved")
+    for number, name in enumerate(machine.succeed(f"ls -tr {shots}").split()):
+        machine.succeed(f"cp {shots}/{name} /tmp/shot-{number}.png")
+        machine.copy_from_machine(f"/tmp/shot-{number}.png", "")
+
+    # The keyboard is back where it was once the area is chosen.
+    machine.send_chars("touch /tmp/after-shot\n")
+    machine.wait_for_file("/tmp/after-shot", timeout=20)
 
     # What needs a password is asked for in a window of ours.
     machine.succeed("pgrep -u alice -f bin/sysdeck-polkit")

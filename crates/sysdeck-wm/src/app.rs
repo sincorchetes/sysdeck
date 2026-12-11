@@ -14,9 +14,10 @@ use smithay::reexports::wayland_server::Display;
 use smithay::wayland::socket::ListeningSocketSource;
 use sysdeck_look::Watch;
 
+use crate::client::ClientState;
 use crate::logind;
 use crate::screen::Screen;
-use crate::state::{ClientState, State};
+use crate::state::State;
 use crate::sync::ExplicitSync;
 
 /// What the sources of the event loop work on.

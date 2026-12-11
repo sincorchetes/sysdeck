@@ -13,7 +13,8 @@ use smithay::wayland::drm_syncobj::{
 };
 
 use crate::app::App;
-use crate::state::{ClientState, State};
+use crate::client::ClientState;
+use crate::state::State;
 use waiting::Waiting;
 
 mod waiting;

@@ -1,0 +1,24 @@
+[package]
+name = "sysdeck-shot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Takes a screenshot of sysdeck-wm: chooses an area, saves it and copies it"
+
+[dependencies]
+# PNG files: MIT or Apache-2.0.
+png = "0.18"
+# Local time for the name of the file: Unlicense or MIT, already in the build.
+jiff = "1.1.0"
+# The client side of `layer-shell`: MIT, already in the build through winit.
+smithay-client-toolkit = "0.19.2"
+futures-lite = "2.6"
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-canvas.workspace = true
+sysdeck-core.workspace = true
+sysdeck-look.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

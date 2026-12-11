@@ -1,0 +1,30 @@
+{ lib, rustPlatform, pkg-config, libxkbcommon }:
+
+# `sysdeck-shot`, the screenshots of `sysdeck-wm`.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-shot";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      # Not the compositor: a workspace of its own, with a large `target/` where it was built.
+      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
+      ../vendor
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "--package" "sysdeck-shot" ];
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon ];
+  doCheck = false;
+
+  meta = {
+    description = "Screenshots of sysdeck-wm";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-shot";
+    platforms = lib.platforms.linux;
+  };
+}

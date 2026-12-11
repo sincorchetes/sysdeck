@@ -1,0 +1,87 @@
+//! Keeping what was copied: on Wayland the clipboard holds nothing itself, the program that
+//! copied has to stay and give the data to whoever pastes. This does that for programs that
+//! leave right after copying, and is where the history of the clipboard will grow.
+
+#![forbid(unsafe_code)]
+
+use std::error::Error;
+use std::io::Read;
+
+use wl_clipboard_rs::copy::{MimeType, Options, Source};
+
+/// The most that is kept: a screenshot of a very large screen is well under it.
+pub const MOST: u64 = 64 * 1024 * 1024;
+
+/// A type of content: `type/subtype` of plain characters.
+pub fn is_type(text: &str) -> bool {
+    let plain = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    };
+    text.len() <= 100
+        && text
+            .split_once('/')
+            .is_some_and(|(kind, sub)| plain(kind) && plain(sub))
+}
+
+/// All of `from`, refused if it is more than is kept or nothing at all.
+pub fn take(from: impl Read) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut content = Vec::new();
+    // One more than the most, to know there was more.
+    from.take(MOST + 1).read_to_end(&mut content)?;
+    if content.is_empty() {
+        return Err("there is nothing to copy".into());
+    }
+    if content.len() as u64 > MOST {
+        return Err("too much to keep on the clipboard".into());
+    }
+    Ok(content)
+}
+
+/// Puts `content` on the clipboard and stays until another program copies something else.
+pub fn keep(kind: &str, content: Vec<u8>) -> Result<(), Box<dyn Error>> {
+    let mut options = Options::new();
+    options.foreground(true);
+    options.copy(
+        Source::Bytes(content.into_boxed_slice()),
+        MimeType::Specific(kind.to_owned()),
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::repeat;
+
+    use super::*;
+
+    #[test]
+    fn only_a_plain_type_is_taken() {
+        for good in ["image/png", "text/plain", "application/vnd.x+json"] {
+            assert!(is_type(good), "{good}");
+        }
+        for bad in [
+            "",
+            "image",
+            "/png",
+            "image/",
+            "image/p ng",
+            "a/b;c",
+            "a/b/c",
+        ] {
+            assert!(!is_type(bad), "{bad}");
+        }
+        assert!(!is_type(&format!("a/{}", "b".repeat(100))));
+    }
+
+    #[test]
+    fn what_is_copied_is_something_and_not_too_much() {
+        assert_eq!(MOST, 67_108_864);
+        assert_eq!(take(&b"data"[..]).unwrap(), b"data");
+        assert!(take(&b""[..]).is_err());
+        assert_eq!(take(repeat(0).take(MOST)).unwrap().len() as u64, MOST);
+        assert!(take(repeat(0).take(MOST + 1)).is_err());
+    }
+}
