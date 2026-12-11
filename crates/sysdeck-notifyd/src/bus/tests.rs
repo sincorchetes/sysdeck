@@ -63,7 +63,7 @@ async fn a_program_can_close_it_and_ask_what_we_do() {
     assert!(matches!(requests.try_recv(), Ok(Request::Close(7))));
 
     let can: Vec<String> = proxy.call("GetCapabilities", &()).await.unwrap();
-    assert_eq!(can, ["body"]);
+    assert_eq!(can, ["body", "actions"]);
     let (name, _, _, spec): (String, String, String, String) =
         proxy.call("GetServerInformation", &()).await.unwrap();
     assert_eq!((name.as_str(), spec.as_str()), ("sysdeck-notifyd", "1.2"));
@@ -82,14 +82,19 @@ async fn programs_are_told_of_a_click_and_of_the_closing() {
     let (proxy, _requests, server, _bus) = served().await;
     let mut closed = proxy.receive_signal("NotificationClosed").await.unwrap();
     let mut clicked = proxy.receive_signal("ActionInvoked").await.unwrap();
+    let mut activation = proxy.receive_signal("ActivationToken").await.unwrap();
     let (tell, outcomes) = mpsc::channel();
     report(server, outcomes);
 
-    tell.send(Outcome::Clicked(3)).unwrap();
+    tell.send(Outcome::Clicked(3, Some("come".to_owned())))
+        .unwrap();
     tell.send(Outcome::Closed(3, Why::Dismissed)).unwrap();
 
     let body: (u32, String) = clicked.next().await.unwrap().body().deserialize().unwrap();
     assert_eq!(body, (3, "default".to_owned()));
+    let message = activation.next().await.unwrap();
+    let body: (u32, String) = message.body().deserialize().unwrap();
+    assert_eq!(body, (3, "come".to_owned()));
     let body: (u32, u32) = closed.next().await.unwrap().body().deserialize().unwrap();
     assert_eq!(body, (3, 2));
 }
