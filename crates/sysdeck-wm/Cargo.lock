@@ -1564,6 +1564,7 @@ version = "0.1.0"
 dependencies = [
  "cosmic-text",
  "futures-lite",
+ "rustix 1.1.6",
  "smithay",
  "sysdeck-look",
  "sysdeck-monitors",
