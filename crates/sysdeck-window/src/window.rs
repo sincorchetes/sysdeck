@@ -45,6 +45,7 @@ struct Running {
     font_points: f32,
     wheel: zoom::Wheel,
     last_draw: Instant,
+    resized_to: Option<(u32, u32)>,
 }
 
 pub struct App {
@@ -84,9 +85,20 @@ impl Running {
         let _ = self.program.session.write_all(bytes);
     }
 
+    /// Keeps only the last size asked: a drag sends many, and the GPU takes one per frame.
     fn resize(&mut self, width: u32, height: u32) {
-        self.surface.resize(width, height);
-        self.fit();
+        self.resized_to = Some((width, height));
+        self.surface.window.request_redraw();
+    }
+
+    /// Applies the size asked since the last frame, if it is not the one already held.
+    fn apply_resize(&mut self) {
+        let Some((width, height)) = self.resized_to.take() else {
+            return;
+        };
+        if self.surface.resize(width, height) {
+            self.fit();
+        }
     }
 
     /// Tells the program how many cells the window holds now.
@@ -129,6 +141,7 @@ impl Running {
     }
 
     fn redraw(&mut self) {
+        self.apply_resize();
         let view = self.screen.screen();
         let cells = grid::cells(view);
         if let Err(reason) = self.surface.draw(&cells, grid::cursor(view)) {
@@ -205,6 +218,7 @@ impl App {
             font_points: zoom::DEFAULT_POINTS,
             wheel: zoom::Wheel::default(),
             last_draw: Instant::now(),
+            resized_to: None,
         })
     }
 }

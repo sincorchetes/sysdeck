@@ -9,6 +9,7 @@ mod compat;
 mod floating;
 mod gestures;
 mod handlers;
+mod held;
 mod hit;
 mod idle;
 mod input;

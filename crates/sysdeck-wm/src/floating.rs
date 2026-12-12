@@ -23,11 +23,13 @@ pub enum DragKind {
 
 /// A floating window held with a button of the pointer.
 pub struct Drag {
-    window: WindowId,
+    pub(crate) window: WindowId,
     kind: DragKind,
     pub button: u32,
     from: Point<f64, Logical>,
     area: Rect,
+    /// The last size asked while the program had not answered the one before.
+    pub(crate) wanted: Option<Size<i32, Logical>>,
 }
 
 impl State {
@@ -52,6 +54,7 @@ impl State {
                     self.float_if_dialog(id, &top);
                 }
                 self.fit_floating(id);
+                self.ask_wanted(id);
             }
         }
     }
@@ -136,6 +139,7 @@ impl State {
             button,
             from,
             area,
+            wanted: None,
         });
         self.drag.is_some()
     }
@@ -172,7 +176,7 @@ impl State {
                     width.clamp(SMALLEST, limit(screen.width)),
                     height.clamp(SMALLEST, limit(screen.height)),
                 );
-                self.ask_size(window, size.into());
+                self.ask_during_drag(window, size.into());
             }
         }
         self.arrange();
@@ -200,7 +204,7 @@ impl State {
     }
 
     /// Asks a program for a size. It answers with what it draws.
-    fn ask_size(&self, id: WindowId, size: Size<i32, Logical>) {
+    pub(crate) fn ask_size(&self, id: WindowId, size: Size<i32, Logical>) {
         let Some(top) = self.windows.get(&id).and_then(Window::toplevel) else {
             return;
         };
