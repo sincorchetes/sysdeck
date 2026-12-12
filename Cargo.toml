@@ -27,6 +27,7 @@ sysdeck-audit = { path = "crates/sysdeck-audit" }
 sysdeck-auth = { path = "crates/sysdeck-auth" }
 sysdeck-canvas = { path = "crates/sysdeck-canvas" }
 sysdeck-look = { path = "crates/sysdeck-look" }
+sysdeck-mpris = { path = "crates/sysdeck-mpris" }
 sysdeck-monitors = { path = "crates/sysdeck-monitors" }
 sysdeck-authz = { path = "crates/sysdeck-authz" }
 sysdeck-core = { path = "crates/sysdeck-core" }
