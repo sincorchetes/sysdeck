@@ -19,7 +19,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). To do: a click to pause and resume.
 - **Performance review.**
 - **Backup of sysdeck's own configuration** (to be decided: there is little to configure).
-- **Nerd Fonts as a dependency** of the packages and modules, so the icons never show as boxes.
+- **Nerd Fonts as a dependency** (built 2026-12-12 for NixOS: the module installs `nerd-fonts.symbols-only` with the dashboard, the window and the desktop). **To do:** the same for the RPM, deb and Arch packages (`packaging.md`).
 
 - Now: design and build the **console** (TUI).
 - Next: the other panels (Bluetooth, WiFi, Ethernet, VPN, Audio), then firewall management. The tasks panel exists (per systemd unit); per-process detail is read from `/proc` (see Design); polkit authorization comes first (see Architecture, Authorization), then signalling processes, changing their niceness and a cgroup tree in the tasks panel (all three exist now), each with its own decision recorded here.
