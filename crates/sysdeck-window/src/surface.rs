@@ -93,10 +93,15 @@ impl Surface {
         self.renderer.cell
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        self.config.width = width.max(1);
-        self.config.height = height.max(1);
+    /// Configures the surface for this size. `false` when it already had it.
+    pub fn resize(&mut self, width: u32, height: u32) -> bool {
+        let size = (width.max(1), height.max(1));
+        if size == self.pixels() {
+            return false;
+        }
+        (self.config.width, self.config.height) = size;
         self.surface.configure(&self.device, &self.config);
+        true
     }
 
     pub fn draw(&mut self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Result<(), String> {

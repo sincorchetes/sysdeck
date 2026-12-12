@@ -153,7 +153,7 @@ impl State {
         // The buttons of a held window are ours until the one that holds it is let go.
         if let Some(drag) = &self.drag {
             if event.state() == ButtonState::Released && event.button_code() == drag.button {
-                self.drag = None;
+                self.end_drag();
             }
             return;
         }
