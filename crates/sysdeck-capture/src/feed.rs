@@ -3,11 +3,13 @@
 //! does not change cannot keep a closed share alive.
 
 use std::error::Error;
+use std::io;
 use std::os::fd::AsFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::Timespec;
+use wayland_client::backend::WaylandError;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::Options;
@@ -118,7 +120,8 @@ impl Capturer {
             if stop.load(Ordering::Relaxed) {
                 return Ok(false);
             }
-            self.queue.flush()?;
+            // A full socket is not a failure: what was not sent goes at the next turn.
+            patient(self.queue.flush())?;
             // Only reads what the compositor sent; nothing is waited for without a limit.
             if let Some(guard) = self.queue.prepare_read() {
                 let readable = {
@@ -128,7 +131,8 @@ impl Capturer {
                     fds.iter().any(|fd| fd.revents().contains(PollFlags::IN))
                 };
                 if readable {
-                    guard.read()?;
+                    // What was there may be gone by now: nothing is lost, it is waited for again.
+                    patient(guard.read().map(|_| ()))?;
                 }
             }
         }
@@ -197,5 +201,27 @@ impl Drop for Feed<'_> {
         self.source.destroy();
         // Only fails if the connection is gone, and then there is nothing to tell.
         let _ = self.capturer.queue.flush();
+    }
+}
+
+/// A socket that has nothing to give or no room to take yet is to be tried again, not an error.
+fn patient(result: Result<(), WaylandError>) -> Result<(), WaylandError> {
+    match result {
+        Err(WaylandError::Io(error)) if error.kind() == io::ErrorKind::WouldBlock => Ok(()),
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_socket_that_would_block_is_waited_for_and_any_other_error_is_one() {
+        let blocked = |kind| Err(WaylandError::Io(io::Error::from(kind)));
+        assert!(patient(blocked(io::ErrorKind::WouldBlock)).is_ok());
+        assert!(patient(blocked(io::ErrorKind::BrokenPipe)).is_err());
+        assert!(patient(blocked(io::ErrorKind::PermissionDenied)).is_err());
+        assert!(patient(Ok(())).is_ok());
     }
 }

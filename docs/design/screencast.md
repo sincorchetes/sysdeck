@@ -51,3 +51,20 @@ nix build --impure --expr 'with (builtins.getFlake "nixpkgs").legacyPackages.x86
 4. **The bar** shows that the screen is being captured. **Built 2026-12-12**: the compositor writes how many sessions of capture are open to the file `capture` of its session folder, and the bar shows `● Screen seen` while there is one (see `bar.md`).
 
 Later, each its own step: a window as source (needs the list of windows, for the session only), the `Screenshot` portal.
+
+## Tried in a virtual machine
+
+Written 2026-12-12: `nix/tests/wm-capture.nix` starts `sysdeck-wm` on the bare screen of a NixOS machine (virtio-gpu, rendering by software with llvmpipe) and goes through the whole chain. Run it with `nix build --impure --expr 'import ./nix/tests/wm-capture.nix { pkgs = import <nixpkgs> { }; }'`. **It passes**, in about 30 seconds of machine:
+
+- the compositor starts the portal, which takes `org.freedesktop.impl.portal.desktop.sysdeck` on the bus of the session;
+- `Ctrl+Print` starts the recorder, which saves a video of `~/Videos` and the same key stops it; the video is H.264 of the size of the screen (1280 by 800) and its first picture is not empty, so what the compositor drew into the buffer of the card is what the screen shows;
+- the portal, asked as `xdg-desktop-portal` asks it (`CreateSession`, `SelectSources`, `Start`): the window to choose is there, `Enter` shares the first screen, a node `sysdeck-screen` is in PipeWire, and closing the session takes it away.
+
+**What the machine showed that nothing else did**, all fixed and kept in the test:
+
+- A renderer of software gives EGL no render node, so the capture was refused. The compositor offers the node of the card it drives when EGL gives none (only for the capture; what `linux-dmabuf` announces to the rest is as it was).
+- The kernel makes no dumb buffers on a render node, which is how a renderer of software makes them: for that case the card itself is used, and `sysdeck-capture` opens the node by number whether it is a render node or the card. With a real card nothing changes: EGL gives the render node, as before.
+- Waiting for the compositor failed with `EAGAIN` when the socket had nothing to read after all. It is waited for again now; a full socket on writing too.
+- Errors of the card said only `Permission denied`; each step says which it was.
+
+**Still not tried:** a real card (the RTX 4060 Ti: the check of 2b, `--try-capture`), the sound, `xdg-desktop-portal` itself (the test asks our portal directly), and a recorder or browser reading the node. The drawing of the pointer, the cut of an area and the resize were not part of this machine.

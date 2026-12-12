@@ -28,21 +28,33 @@ pub struct Buffer {
     pub modifier: u64,
 }
 
+/// Says which step failed: an error of the system alone (`Permission denied`) tells nothing.
+fn at<E: std::fmt::Display>(step: &'static str) -> impl FnOnce(E) -> Box<dyn Error> {
+    move |error| format!("{step}: {error}").into()
+}
+
 impl Card {
-    /// The card whose render node has the number the compositor named.
+    /// The card whose node (render, or the card itself) has the number the compositor named.
     pub fn open(device: u64) -> Result<Self, Box<dyn Error>> {
-        let node = fs::read_dir("/dev/dri")?
+        let node = fs::read_dir("/dev/dri")
+            .map_err(at("listing /dev/dri"))?
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| {
                 let name = path.file_name().and_then(|name| name.to_str());
-                name.is_some_and(|name| name.starts_with("renderD"))
+                // The card itself too, for a renderer of software: the kernel makes no dumb
+                // buffers on a render node, and that is what it makes them with.
+                name.is_some_and(|name| name.starts_with("renderD") || name.starts_with("card"))
             })
             .find(|path| fs::metadata(path).is_ok_and(|node| node.rdev() == device))
             .ok_or("the card the compositor draws with is not here")?;
-        let file = OpenOptions::new().read(true).write(true).open(node)?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&node)
+            .map_err(at("opening the render node"))?;
         Ok(Self {
-            device: Device::new(file)?,
+            device: Device::new(file).map_err(at("starting gbm on the card"))?,
         })
     }
 
@@ -54,15 +66,18 @@ impl Card {
         }
         let format = Format::try_from(offer.format).map_err(|_| "a format that is not known")?;
         let modifiers = offer.modifiers.iter().copied().map(Modifier::from);
-        let object = self.device.create_buffer_object_with_modifiers2::<()>(
-            width,
-            height,
-            format,
-            modifiers,
-            BufferObjectFlags::RENDERING,
-        )?;
+        let object = self
+            .device
+            .create_buffer_object_with_modifiers2::<()>(
+                width,
+                height,
+                format,
+                modifiers,
+                BufferObjectFlags::RENDERING,
+            )
+            .map_err(at("making the buffer on the card"))?;
         Ok(Buffer {
-            fd: object.fd()?,
+            fd: object.fd().map_err(at("sharing the buffer"))?,
             stride: object.stride(),
             offset: object.offset(0),
             modifier: u64::from(object.modifier()),
@@ -77,9 +92,12 @@ impl Card {
 impl Buffer {
     /// What the compositor drew, as the card keeps it: `stride` bytes for each row.
     pub fn read(&self) -> Result<Vec<u8>, Box<dyn Error>> {
-        let rows = self.object.map(0, 0, self.width, self.height, |mapped| {
-            (mapped.stride(), mapped.buffer().to_vec())
-        })?;
+        let rows = self
+            .object
+            .map(0, 0, self.width, self.height, |mapped| {
+                (mapped.stride(), mapped.buffer().to_vec())
+            })
+            .map_err(at("reading the buffer"))?;
         let (stride, bytes) = rows;
         if stride != self.stride {
             return Err("the card changed the rows of the buffer".into());

@@ -1,0 +1,135 @@
+{ pkgs }:
+
+# Seeing the screen on the bare screen of a virtual machine (docs/design/screencast.md): the
+# recorder started by its key, and the portal asked over D-Bus, with the window to choose and the
+# stream of PipeWire. The card of the machine is the one of the test: whatever it can draw into.
+# Run it with:
+#   nix build --impure --expr 'import ./nix/tests/wm-capture.nix { pkgs = import <nixpkgs> { }; }'
+pkgs.testers.runNixOSTest {
+  name = "sysdeck-wm-capture";
+
+  nodes.machine = { config, pkgs, ... }: {
+    imports = [ ../module.nix ];
+    programs.sysdeck.wm.enable = true;
+    environment.systemPackages = [ pkgs.foot pkgs.ffmpeg pkgs.pipewire ];
+    users.users.alice = {
+      isNormalUser = true;
+      password = "secret-of-alice";
+    };
+    services.pipewire.enable = true;
+    # A session of logind on the first console, as a login screen would make it.
+    systemd.services.wm = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-user-sessions.service" "getty@tty1.service" ];
+      conflicts = [ "getty@tty1.service" ];
+      environment.XDG_SESSION_TYPE = "wayland";
+      environment.XDG_CURRENT_DESKTOP = "sysdeck";
+      # A plain terminal: this test is of the capture.
+      environment.SYSDECK_WM_TERMINAL = "foot";
+      path = [ config.system.path ];
+      serviceConfig = {
+        User = "alice";
+        PAMName = "login";
+        WorkingDirectory = "/home/alice";
+        TTYPath = "/dev/tty1";
+        TTYReset = true;
+        StandardInput = "tty-fail";
+        StandardOutput = "journal";
+        StandardError = "journal";
+        ExecStartPre = "+${pkgs.kbd}/bin/chvt 1";
+        ExecStart = "${config.system.path}/bin/sysdeck-wm foot";
+      };
+    };
+    hardware.graphics.enable = true;
+    fonts.packages = [ pkgs.dejavu_fonts ];
+    virtualisation.memorySize = 3072;
+    virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci -device virtio-mouse-pci" ];
+  };
+
+  testScript = ''
+    as_alice = "su alice -c '{}'"
+    runtime = "XDG_RUNTIME_DIR=/run/user/$(id -u alice)"
+    portal = "pgrep -u alice -f bin/xdg-desktop-portal-sysdeck"
+    recorder = "pgrep -u alice -f bin/sysdeck-record"
+
+    def alice(command):
+        return as_alice.format(f"{runtime} {command}")
+
+    def journal():
+        print(machine.execute("journalctl --no-pager | grep -i 'sysdeck\\|portal' | tail -n 60")[1])
+        print(machine.execute("ls -l /dev/dri")[1])
+
+    try:
+        machine.wait_until_succeeds("journalctl -t sysdeck-wm | grep -q listening", timeout=90)
+        machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=30)
+        # The compositor starts the portal, which takes its name on the bus of the session.
+        machine.wait_until_succeeds(portal, timeout=30)
+        machine.wait_until_succeeds(
+            alice(
+                "busctl --user list | "
+                "grep -q org.freedesktop.impl.portal.desktop.sysdeck"
+            ),
+            timeout=30,
+        )
+    finally:
+        journal()
+    machine.sleep(5)
+    machine.screenshot("start")
+
+    # The recorder: Ctrl+Print starts it, the same key stops it, and what it keeps is a video of
+    # the screen and not of nothing.
+    machine.send_key("ctrl-print")
+    try:
+        machine.wait_until_succeeds(recorder, timeout=30)
+        machine.wait_until_succeeds("ls /home/alice/Videos/sysdeck-*.mp4", timeout=30)
+        machine.sleep(5)
+    finally:
+        journal()
+    machine.send_key("ctrl-print")
+    machine.wait_until_fails(recorder, timeout=60)
+    video = machine.succeed("ls /home/alice/Videos/sysdeck-*.mp4").strip()
+    shape = machine.succeed(
+        f"ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height "
+        f"-of csv=p=0 {video}"
+    ).strip()
+    print("the video:", shape)
+    assert shape.startswith("h264,"), shape
+    # What was drawn into the buffer of the card is what the screen shows: not zeros.
+    first = machine.succeed(
+        f"ffmpeg -v error -i {video} -frames:v 1 -f rawvideo -pix_fmt rgb24 - | tr -d '\\000' | wc -c"
+    )
+    assert int(first) > 1000, first
+    # Nothing is left to say that it still records.
+    machine.fail("ls /run/user/$(id -u alice)/sysdeck-wm/*/record-stop")
+
+    # The portal, as `xdg-desktop-portal` asks it: a session, what it wants, and the start,
+    # which waits for the user to choose in the window of ours.
+    request = "/org/freedesktop/portal/desktop/request/test/1"
+    session = "/org/freedesktop/portal/desktop/session/test/1"
+    name = "org.freedesktop.impl.portal.desktop.sysdeck"
+    cast = "org.freedesktop.impl.portal.ScreenCast"
+    call = f"busctl --user call {name} /org/freedesktop/portal/desktop {cast}"
+    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request} {session} test.app 0")).startswith("ua{sv} 0")
+    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}2 {session} test.app 0"))
+    machine.execute(
+        alice(f"{call} Start 'oossa{{sv}}' {request}3 {session} test.app \"\" 0 > /tmp/started 2>&1 &")
+    )
+    # The window to choose is there, over everything, and Enter shares the first screen.
+    machine.sleep(5)
+    machine.screenshot("choosing")
+    machine.send_key("ret")
+    try:
+        machine.wait_until_succeeds("grep -q streams /tmp/started", timeout=60)
+    finally:
+        print(machine.execute("cat /tmp/started")[1])
+        journal()
+    started = machine.succeed("cat /tmp/started")
+    assert started.startswith("ua{sv} 0 "), started
+    # A node of PipeWire that programs can read, as the portal said.
+    machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
+    machine.screenshot("shared")
+    # Closing the session ends the stream.
+    machine.succeed(alice(f"busctl --user call {name} {session} org.freedesktop.impl.portal.Session Close"))
+    machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
+  '';
+}

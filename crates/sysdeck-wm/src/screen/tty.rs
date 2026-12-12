@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use smithay::backend::allocator::format::FormatSet;
 use smithay::backend::allocator::gbm::GbmDevice;
-use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode};
+use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode, NodeType};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::multigpu::GpuManager;
 use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
@@ -77,7 +77,9 @@ impl Tty {
             let mut renderer = gpus.single_renderer(&node)?;
             let renderer: &mut GlesRenderer = renderer.as_mut();
             dmabuf::offer(renderer, state);
-            state.capture.offer(renderer);
+            state
+                .capture
+                .offer(renderer, node.dev_path_with_type(NodeType::Primary));
             syncobj::offer(renderer, state);
             renderer.egl_context().dmabuf_render_formats().clone()
         };

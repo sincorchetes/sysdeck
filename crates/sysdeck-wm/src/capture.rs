@@ -3,6 +3,7 @@
 //! of the graphics card that the program hands over, and only when the screen changed.
 
 use std::env;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use smithay::backend::allocator::{Fourcc, Modifier};
@@ -90,8 +91,12 @@ impl Capture {
     }
 
     /// What the card that draws the screen can draw into, once the renderer is known.
-    pub fn offer(&mut self, renderer: &GlesRenderer) {
-        self.dma = dma_of(renderer);
+    ///
+    /// `card` is the node of the card the compositor drives, for a renderer of
+    /// software, which EGL gives no render node (and the kernel gives no dumb buffers on one):
+    /// the pictures are then made on that card.
+    pub fn offer(&mut self, renderer: &GlesRenderer, card: Option<PathBuf>) {
+        self.dma = dma_of(renderer, card);
     }
 
     pub fn constraints_for(&self, output: &Output) -> Option<BufferConstraints> {
@@ -126,8 +131,8 @@ fn served(session: &SessionRef) -> &AtomicU64 {
     }
 }
 
-fn dma_of(renderer: &GlesRenderer) -> Option<DmabufConstraints> {
-    let node = DrmNode::from_path(render_node(renderer)?).ok()?;
+fn dma_of(renderer: &GlesRenderer, card: Option<PathBuf>) -> Option<DmabufConstraints> {
+    let node = DrmNode::from_path(render_node(renderer).or(card)?).ok()?;
     let mut formats: Vec<(Fourcc, Vec<Modifier>)> = Vec::new();
     for format in renderer.egl_context().dmabuf_render_formats().iter() {
         if !FORMATS.contains(&format.code) {

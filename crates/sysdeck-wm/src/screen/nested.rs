@@ -58,7 +58,7 @@ impl Nested {
 
         dmabuf::offer(backend.renderer(), state);
         syncobj::offer(backend.renderer(), state);
-        state.capture.offer(backend.renderer());
+        state.capture.offer(backend.renderer(), None);
         Ok(Self {
             backend,
             output,
