@@ -107,28 +107,6 @@ mod tests {
     }
 
     #[test]
-    fn the_desktop_session_opens_the_window_only_in_ways_it_knows() {
-        let config = include_str!("../../../data/session/niri.kdl");
-        let mut opened = Vec::new();
-        for (_, rest) in config
-            .lines()
-            .filter_map(|line| line.split_once("\"sysdeck-window\""))
-        {
-            let arguments: Vec<String> = rest
-                .split(';')
-                .next()
-                .unwrap_or_default()
-                .split_whitespace()
-                .filter_map(|word| word.strip_prefix('"')?.strip_suffix('"'))
-                .map(str::to_owned)
-                .collect();
-            opened.push(Mode::from_arguments(&arguments).expect("arguments it takes"));
-        }
-        assert!(opened.contains(&Mode::Terminal) && opened.contains(&Mode::Dashboard));
-        assert!(opened.contains(&Mode::Apps));
-    }
-
-    #[test]
     fn each_mode_has_its_desktop_file() {
         for (mode, entry) in [
             (

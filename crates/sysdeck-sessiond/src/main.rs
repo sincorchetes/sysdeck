@@ -10,9 +10,8 @@ async fn main() -> zbus::Result<()> {
     rust_i18n::set_locale(sysdeck_core::locale::resolve_locale(
         sys_locale::get_locale().as_deref(),
     ));
-    // Both are said by the unit of a desktop that needs them.
-    let way = std::env::var("SYSDECK_SESSIOND_LOCK").ok();
-    let locker = Locker::chosen(way.as_deref(), std::env::var("XDG_SESSION_ID").ok());
+    let locker = Locker::of(std::env::var("XDG_SESSION_ID").ok());
+    // Said by the unit of the desktop that needs it.
     let lock_minutes = std::env::var("SYSDECK_SESSIOND_LOCK_MINUTES")
         .ok()
         .and_then(|minutes| minutes.parse().ok());

@@ -24,8 +24,6 @@ row_on: Encendido
 row_mode: Resolución
 row_scale: Escala
 row_rate: "Frecuencia"
-row_rotation: Rotación
-row_position: "Posición (x,y)"
 row_side: Colocación
 side_left: "A la izquierda"
 side_right: "A la derecha"
@@ -35,7 +33,6 @@ built_in: "Pantalla integrada"
 external: "Pantalla externa"
 automatic: Automático
 "off": Apagado
-bad_position: "Dos números, como 2560,0, o nada"
 last_monitor: Es el único monitor encendido
 ask_try: "¿Probarlo? Se deshace en %{seconds} s si no lo conservas. (y/n)"
 trial: "¿Conservar estos ajustes? y: conservar · n: deshacer · se deshace en %{seconds} s"

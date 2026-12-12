@@ -4,8 +4,7 @@
 # The entry of a login screen that starts `sysdeck-wm` on the bare screen.
 let
   target = "sysdeck-wm-session.target";
-  # `sysdeck-sessiond` as this desktop needs it: it locks by asking logind, which the
-  # compositor listens to.
+  # `sysdeck-sessiond`, which locks by asking logind, which the compositor listens to.
   sessiond = "sysdeck-wm-sessiond.service";
 
   # The first program of the compositor, once its socket exists: tells the user's services where
@@ -42,7 +41,7 @@ runCommand "sysdeck-wm-session"
     printf '%s\n' '[Unit]' 'Description=sysdeck session service for sysdeck-wm' \
       'PartOf=${target}' 'After=graphical-session.target' '[Service]' \
       'ExecStart=${sysdeck}/bin/sysdeck-sessiond' 'Restart=on-failure' 'RestartSec=5' \
-      'NoNewPrivileges=yes' 'Environment=SYSDECK_SESSIOND_LOCK=logind' \
+      'NoNewPrivileges=yes' \
       ${lib.optionalString (lockMinutes != null)
         "'Environment=SYSDECK_SESSIOND_LOCK_MINUTES=${toString lockMinutes}'"} \
       > $out/lib/systemd/user/${sessiond}

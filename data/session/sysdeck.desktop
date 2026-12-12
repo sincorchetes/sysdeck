@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=sysdeck desktop
-Name[es]=Escritorio sysdeck
-Comment=Tiling desktop run from sysdeck
-Comment[es]=Escritorio en mosaico manejado desde sysdeck
-Exec=@session@
-Type=Application
-DesktopNames=niri

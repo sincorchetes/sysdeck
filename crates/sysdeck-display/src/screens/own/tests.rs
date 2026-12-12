@@ -20,12 +20,9 @@ fn desktop(home: &TempDir) -> (SysdeckWm, Folders) {
 fn on_the_left() -> Settings {
     Settings {
         on: true,
-        mode: None,
         size: Some((1920, 1080)),
         rate: Some(60_000),
         scale: Some(1.25),
-        transform: Transform::Normal,
-        position: None,
         side: Some(Side::Left),
     }
 }
@@ -55,10 +52,9 @@ fn the_monitors_are_those_the_compositor_says() {
     let labels: Vec<_> = screens.iter().map(|s| s.label.clone()).collect();
     assert_eq!(labels, [t!("built_in"), t!("external")]);
     let first = screens.first().unwrap();
-    assert_eq!(first.kind, Kind::SysdeckWm);
     assert_eq!(first.current, Some(mode(HD)));
     assert_eq!(first.modes, [mode(HD)]);
-    assert_eq!((first.now.mode, first.now.side), (None, Some(Side::Above)));
+    assert_eq!((first.now.size, first.now.side), (None, Some(Side::Above)));
     assert_eq!((first.now.scale, first.current_scale), (None, Some(1.5)));
 }
 
