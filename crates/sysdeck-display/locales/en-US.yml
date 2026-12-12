@@ -23,6 +23,7 @@ monitor_title: "Monitor %{name}"
 row_on: "On"
 row_mode: Resolution
 row_scale: Scale
+row_rate: "Refresh rate"
 row_rotation: Rotation
 row_position: "Position (x,y)"
 row_side: Place

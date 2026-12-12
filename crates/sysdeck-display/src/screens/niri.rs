@@ -185,6 +185,8 @@ fn now(logical: Option<&Value>, mode: Option<Mode>) -> Settings {
             .unwrap_or_default(),
         position: number("x").zip(number("y")),
         side: None,
+        size: None,
+        rate: None,
     }
 }
 
