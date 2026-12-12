@@ -9,10 +9,12 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use crate::capture::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
+use wayland_client::Connection;
+
 use crate::capture::{Capturer, Picture};
 
 pub fn run(file: &Path) -> Result<(), Box<dyn Error>> {
-    let mut capturer = Capturer::connect()?;
+    let mut capturer = Capturer::connect(&Connection::connect_to_env()?)?;
     for screen in capturer.screens() {
         println!(
             "screen {:?} {:?} at {:?}",

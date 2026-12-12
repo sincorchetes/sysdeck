@@ -55,7 +55,7 @@ impl ClientState {
     pub fn may_draw_over(&self) -> bool {
         matches!(
             self.role,
-            Role::Bar | Role::Notifier | Role::Agent | Role::Shot
+            Role::Bar | Role::Notifier | Role::Agent | Role::Shot | Role::Portal
         )
     }
 
@@ -91,7 +91,7 @@ impl ClientState {
     /// Whether a surface of it may keep the keyboard to itself: only to ask for a password,
     /// so that nothing else can take the keys.
     pub fn may_take_the_keyboard(&self) -> bool {
-        matches!(self.role, Role::Agent | Role::Shot)
+        matches!(self.role, Role::Agent | Role::Shot | Role::Portal)
     }
 
     pub fn may_lock(&self) -> bool {
@@ -145,10 +145,25 @@ mod tests {
     }
 
     #[test]
-    fn the_portal_draws_over_nothing_and_takes_no_keys() {
+    fn the_portal_has_a_window_to_ask_in_and_nothing_more() {
         let portal = ClientState::portal();
-        assert!(!portal.may_draw_over());
-        assert!(!portal.may_take_the_keyboard());
+        // Its window to choose is over the others and has the keyboard, like the password one.
+        assert!(portal.may_draw_over());
+        assert!(portal.may_take_the_keyboard());
         assert!(!portal.may_lock());
+        assert!(!portal.is_bar());
+        assert!(!portal.is_notifier());
+    }
+
+    #[test]
+    fn the_others_that_draw_over_cannot_see_the_screen() {
+        for other in [
+            ClientState::bar(),
+            ClientState::agent(),
+            ClientState::notifier(),
+        ] {
+            assert!(other.may_draw_over());
+            assert!(!other.may_see_the_screen());
+        }
     }
 }

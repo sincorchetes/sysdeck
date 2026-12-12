@@ -4824,6 +4824,12 @@ version = "0.1.0"
 dependencies = [
  "futures-lite",
  "gbm",
+ "rust-i18n",
+ "smithay-client-toolkit",
+ "sys-locale",
+ "sysdeck-canvas",
+ "sysdeck-core",
+ "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
  "wayland-client",

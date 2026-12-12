@@ -52,10 +52,10 @@ pub struct Capturer {
 }
 
 impl Capturer {
-    /// Connects the way a program of the session does: with the connection it was started with.
-    pub fn connect() -> Result<Self, Box<dyn Error>> {
-        let connection = Connection::connect_to_env()?;
-        let (globals, mut queue) = registry_queue_init::<Seen>(&connection)?;
+    /// Works over the connection the program was started with. There is one: the compositor
+    /// gives it once, and the window to choose shares it.
+    pub fn connect(connection: &Connection) -> Result<Self, Box<dyn Error>> {
+        let (globals, mut queue) = registry_queue_init::<Seen>(connection)?;
         let qh = queue.handle();
         let copy = globals
             .bind::<ExtImageCopyCaptureManagerV1, _, _>(&qh, 1..=1, ())

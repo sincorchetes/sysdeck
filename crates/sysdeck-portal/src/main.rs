@@ -3,7 +3,10 @@
 
 #![forbid(unsafe_code)]
 
+mod asking;
 mod capture;
+mod chooser;
+mod oneshot;
 mod service;
 mod sessions;
 mod sharer;
@@ -16,9 +19,19 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use futures_lite::future::block_on;
+use sysdeck_core::locale::resolve_locale;
+use wayland_client::Connection as Wayland;
 use zbus::Connection;
 
+use asking::Asking;
+use capture::Capturer;
+use chooser::Chooser;
+use sharer::{Sharer, Unavailable};
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
 fn main() -> ExitCode {
+    rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match start() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -42,10 +55,43 @@ fn start() -> Result<(), Box<dyn Error>> {
     }
 }
 
+/// The sharer that asks the user, if the compositor lets this program see the screen and draw
+/// a window; otherwise one that says no, so that no program is left waiting.
+fn sharer() -> Arc<dyn Sharer> {
+    match asking() {
+        Ok(asking) => Arc::new(asking),
+        Err(error) => {
+            eprintln!("xdg-desktop-portal-sysdeck: the screen cannot be shared: {error}");
+            Arc::new(Unavailable)
+        }
+    }
+}
+
+fn asking() -> Result<Asking, Box<dyn Error>> {
+    // The compositor gives one connection, once: the capture and the window both use it.
+    let connection = Wayland::connect_to_env()?;
+    let capturer = Capturer::connect(&connection)?;
+    let chooser = Chooser::start(connection)?;
+    Ok(Asking::new(chooser, capturer))
+}
+
 async fn run() -> zbus::Result<()> {
     let connection = Connection::session().await?;
-    service::serve(&connection, Arc::new(sharer::Unavailable)).await?;
+    service::serve(&connection, sharer()).await?;
     // The connection answers on its own; this only keeps the program alive.
     std::future::pending::<()>().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_testutil::assert_same_keys;
+
+    #[test]
+    fn every_word_is_in_every_language() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
 }

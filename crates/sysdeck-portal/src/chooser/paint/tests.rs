@@ -1,0 +1,57 @@
+use super::*;
+use crate::capture::Screen;
+
+fn choice() -> Choice {
+    let screen = |name: &str| Screen {
+        name: name.to_owned(),
+        position: (0, 0),
+        size: (2560, 1440),
+    };
+    Choice::new(vec![screen("DP-1"), screen("HDMI-A-1")]).unwrap()
+}
+
+fn text(lines: &[(String, Role)]) -> Vec<&str> {
+    lines.iter().map(|(text, _)| text.as_str()).collect()
+}
+
+#[test]
+fn the_window_names_the_program_and_lists_every_screen_with_the_one_chosen_marked() {
+    rust_i18n::set_locale("en-US");
+    let lines = words("org.example.Meet", &choice());
+    let shown = text(&lines);
+    assert!(shown[1].starts_with("org.example.Meet wants to see your screen"));
+    assert!(shown.contains(&"● 1  DP-1  2560x1440"));
+    assert!(shown.contains(&"○ 2  HDMI-A-1  2560x1440"));
+    let chosen: Vec<_> = lines.iter().filter(|(_, r)| *r == Role::Chosen).collect();
+    assert_eq!(chosen.len(), 1);
+}
+
+#[test]
+fn a_program_with_no_name_is_called_a_program() {
+    rust_i18n::set_locale("en-US");
+    for name in ["", "  ", "\u{7}\n"] {
+        let lines = words(name, &choice());
+        assert!(text(&lines)[1].starts_with("A program wants"));
+    }
+}
+
+#[test]
+fn what_comes_from_outside_has_no_control_characters_and_an_end() {
+    let long = format!("a\u{1b}[31m{}", "b".repeat(500));
+    let cleaned = clean(&long);
+    assert!(!cleaned.contains('\u{1b}'));
+    assert_eq!(cleaned.chars().count(), LONGEST);
+    assert_eq!(clean("a\nb\tc"), "abc");
+}
+
+#[test]
+fn the_screens_say_their_own_name_cleaned() {
+    rust_i18n::set_locale("en-US");
+    let screen = Screen {
+        name: "DP\u{1b}-1".to_owned(),
+        position: (0, 0),
+        size: (1, 2),
+    };
+    let lines = words("x", &Choice::new(vec![screen]).unwrap());
+    assert!(text(&lines).contains(&"● 1  DP-1  1x2"));
+}

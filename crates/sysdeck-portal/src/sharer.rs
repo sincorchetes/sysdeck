@@ -17,16 +17,9 @@ pub struct Stream {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a real sharer comes with steps 2b to 2d")
-    )]
+    #[cfg_attr(not(test), expect(dead_code, reason = "the stream comes with step 2d"))]
     Streams(Vec<Stream>),
     /// The user said no, or closed the window.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a real sharer comes with steps 2b to 2d")
-    )]
     Cancelled,
     Failed,
 }
@@ -40,10 +33,6 @@ impl Withdrawn {
         self.0.store(true, Ordering::Relaxed);
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the window to choose looks at it (step 2c)")
-    )]
     pub fn is_withdrawn(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }

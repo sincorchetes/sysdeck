@@ -1,0 +1,5 @@
+_version: 1
+portal.title: "Compartir la pantalla"
+portal.asks: "%{app} quiere ver tu pantalla. Elige la que compartir."
+portal.unknown_app: "Un programa"
+portal.help: "↑↓ o 1-9: elegir · Enter: compartir · Esc: cancelar"
