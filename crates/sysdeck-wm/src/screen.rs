@@ -18,6 +18,7 @@ use crate::monitors::{id_of, percent_of};
 use crate::scaling::tell_scale;
 use crate::state::State;
 use crate::titles::Titles;
+pub use dmabuf::render_node;
 use elements::{Element, compose};
 use nested::Nested;
 use solids::Solids;

@@ -29,6 +29,7 @@ use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
+use crate::capture::Capture;
 use crate::client::ClientState;
 use crate::clipboard::DataControl;
 use crate::compat::Compat;
@@ -55,6 +56,8 @@ pub struct State {
     pub dmabuf: DmabufState,
     /// Buffers of programs that wait for the renderer to take them.
     pub imports: Vec<(Dmabuf, ImportNotifier)>,
+    /// Who sees the screen, and what they wait for.
+    pub capture: Capture,
     pub sync: ExplicitSync,
     pub lock: Lock,
     pub idle: Idle,
@@ -127,6 +130,7 @@ impl State {
             shm: ShmState::new::<Self>(display, vec![]),
             dmabuf: DmabufState::new(),
             imports: Vec::new(),
+            capture: Capture::new(display),
             sync,
             lock: Lock::new(display),
             idle: Idle::new(display, events),

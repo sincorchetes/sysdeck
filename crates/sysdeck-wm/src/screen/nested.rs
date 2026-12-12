@@ -58,6 +58,7 @@ impl Nested {
 
         dmabuf::offer(backend.renderer(), state);
         syncobj::offer(backend.renderer(), state);
+        state.capture.offer(backend.renderer());
         Ok(Self {
             backend,
             output,
@@ -76,6 +77,7 @@ impl Nested {
     pub fn take_buffers(&mut self, state: &mut State) {
         dmabuf::take_buffers(self.backend.renderer(), state);
         capture::if_asked(self.backend.renderer(), &mut self.painter, state);
+        capture::serve(self.backend.renderer(), &mut self.painter, state);
     }
 
     fn draw(&mut self, state: &mut State) {
@@ -84,6 +86,7 @@ impl Nested {
             return;
         }
         state.locked_frame_shown(&self.output);
+        state.capture.screen_drawn();
         ask_for_frames(state, &self.output);
     }
 

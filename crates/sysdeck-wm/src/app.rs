@@ -115,6 +115,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     state.start_bar();
     state.start_notifier();
     state.start_agent();
+    state.start_portal();
     if let Some((first, arguments)) = program.split_first() {
         state.start(first, arguments);
     }

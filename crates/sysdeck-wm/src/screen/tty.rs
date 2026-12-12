@@ -77,6 +77,7 @@ impl Tty {
             let mut renderer = gpus.single_renderer(&node)?;
             let renderer: &mut GlesRenderer = renderer.as_mut();
             dmabuf::offer(renderer, state);
+            state.capture.offer(renderer);
             syncobj::offer(renderer, state);
             renderer.egl_context().dmabuf_render_formats().clone()
         };
@@ -123,6 +124,7 @@ impl Tty {
             Ok(mut renderer) => {
                 dmabuf::take_buffers(renderer.as_mut(), state);
                 capture::if_asked(renderer.as_mut(), &mut self.painter, state);
+                capture::serve(renderer.as_mut(), &mut self.painter, state);
             }
             Err(error) => eprintln!("sysdeck-wm: no renderer: {error}"),
         }
@@ -174,6 +176,7 @@ impl Tty {
                 monitor.queued = Some(Queued {
                     locked: state.lock.is_locked(),
                 });
+                state.capture.screen_drawn();
                 ask_for_frames(state, &monitor.output);
             }
             // The monitor already shows exactly this.

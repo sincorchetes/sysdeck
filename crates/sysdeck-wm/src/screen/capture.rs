@@ -2,14 +2,19 @@
 //! not part of it.
 
 use std::error::Error;
+use std::fmt::Display;
+use std::time::Duration;
 
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::backend::renderer::{Bind, ExportMem, Offscreen};
-use smithay::utils::{Buffer, Rectangle, Size, Transform};
+use smithay::utils::{Buffer, Clock, Monotonic, Rectangle, Size, Transform};
+use smithay::wayland::dmabuf::get_dmabuf;
+use smithay::wayland::image_copy_capture::{CaptureFailureReason, Frame, SessionRef};
 
 use super::{Painter, background};
+use crate::capture::output_of;
 use crate::state::State;
 
 /// Takes the shot that was asked for, if one was.
@@ -21,6 +26,62 @@ pub fn if_asked(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut 
         Ok((width, height, pixels)) => state.take_shot(shot, width, height, &pixels),
         Err(error) => eprintln!("sysdeck-wm: no screenshot: {error}"),
     }
+}
+
+/// Gives the pictures that programs of the session asked to see: each frame that waits for a
+/// picture it has not had is drawn into the buffer of the card that came with it.
+pub fn serve(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut State) {
+    // Nothing of what is behind the lock is shown, and a program waits for it to go.
+    if state.lock.is_locked() {
+        return;
+    }
+    let presented = Duration::from(Clock::<Monotonic>::new().now());
+    for (session, frame) in state.capture.due() {
+        match draw_into(renderer, painter, state, &session, &frame) {
+            Ok(()) => {
+                state.capture.note_served(&session);
+                frame.success(Transform::Normal, None, presented);
+            }
+            Err(reason) => frame.fail(reason),
+        }
+    }
+}
+
+fn draw_into(
+    renderer: &mut GlesRenderer,
+    painter: &mut Painter,
+    state: &State,
+    session: &SessionRef,
+    frame: &Frame,
+) -> Result<(), CaptureFailureReason> {
+    let output = output_of(&session.source()).ok_or(CaptureFailureReason::Stopped)?;
+    let mode = output.current_mode().ok_or(CaptureFailureReason::Stopped)?;
+    let told = session.current_constraints().map(|c| c.size);
+    // The screen changed its size since the program was told: it asks again with the new one.
+    if told != Some((mode.size.w, mode.size.h).into())
+        && let Some(constraints) = state.capture.constraints_for(&output)
+    {
+        session.update_constraints(constraints);
+        return Err(CaptureFailureReason::BufferConstraints);
+    }
+    let mut buffer = get_dmabuf(&frame.buffer())
+        .map_err(|_| CaptureFailureReason::BufferConstraints)?
+        .clone();
+    let scale = output.current_scale().fractional_scale();
+    let elements = painter.elements(renderer, state, &output).map_err(failed)?;
+    let mut target = renderer.bind(&mut buffer).map_err(failed)?;
+    let mut tracker =
+        OutputDamageTracker::new((mode.size.w, mode.size.h), scale, Transform::Normal);
+    let drawn = tracker
+        .render_output(renderer, &mut target, 0, &elements, background(state))
+        .map_err(failed)?;
+    // The program reads it as soon as it is told: the card has to be done.
+    drawn.sync.wait().map_err(failed)
+}
+
+fn failed(error: impl Display) -> CaptureFailureReason {
+    eprintln!("sysdeck-wm: a picture of the screen was not given: {error}");
+    CaptureFailureReason::Unknown
 }
 
 fn compose(

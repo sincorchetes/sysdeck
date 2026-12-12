@@ -1,0 +1,198 @@
+//! Seeing the screen (`ext-image-copy-capture`): offered only to the portal, the program we
+//! start for it, which asks the user before it shares anything. The pictures go into buffers
+//! of the graphics card that the program hands over, and only when the screen changed.
+
+use std::env;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use smithay::backend::allocator::{Fourcc, Modifier};
+use smithay::backend::drm::DrmNode;
+use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::output::{Output, WeakOutput};
+use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::utils::{Buffer, Size};
+use smithay::wayland::image_capture_source::{
+    ImageCaptureSource, ImageCaptureSourceHandler, OutputCaptureSourceHandler,
+    OutputCaptureSourceState,
+};
+use smithay::wayland::image_copy_capture::{
+    BufferConstraints, CaptureFailureReason, DmabufConstraints, Frame, ImageCopyCaptureHandler,
+    ImageCopyCaptureState, Session, SessionRef,
+};
+
+use crate::client::ClientState;
+use crate::screen::render_node;
+use crate::state::State;
+
+const PORTAL: &str = "SYSDECK_WM_PORTAL";
+/// A program asks for one frame at a time; this keeps a broken one from piling them up.
+const MOST_WAITING: usize = 16;
+/// The formats of eight bits for each color, the ones a stream of video is made of.
+const FORMATS: [Fourcc; 4] = [
+    Fourcc::Argb8888,
+    Fourcc::Xrgb8888,
+    Fourcc::Abgr8888,
+    Fourcc::Xbgr8888,
+];
+
+/// The picture of a session that was last given: compared with the pictures drawn since.
+struct Served(AtomicU64);
+
+pub struct Capture {
+    copy: ImageCopyCaptureState,
+    // Held so the global stays announced.
+    _outputs: OutputCaptureSourceState,
+    /// What the card of the screen can draw into; none until the screen is open.
+    dma: Option<DmabufConstraints>,
+    sessions: Vec<Session>,
+    waiting: Vec<(SessionRef, Frame)>,
+    /// How many pictures of the screen were drawn: a frame waits for one it has not had.
+    drawn: u64,
+}
+
+impl Capture {
+    pub fn new(display: &DisplayHandle) -> Self {
+        Self {
+            copy: ImageCopyCaptureState::new_with_filter::<State, _>(display, may_see),
+            _outputs: OutputCaptureSourceState::new_with_filter::<State, _>(display, may_see),
+            dma: None,
+            sessions: Vec::new(),
+            waiting: Vec::new(),
+            // One more than any session has had, so the first frame is given at once.
+            drawn: 1,
+        }
+    }
+
+    /// The screen was drawn again.
+    pub fn screen_drawn(&mut self) {
+        self.drawn = self.drawn.saturating_add(1);
+    }
+
+    /// The frames that have a picture they have not had. None while there is nothing to wait
+    /// for them.
+    pub fn due(&mut self) -> Vec<(SessionRef, Frame)> {
+        let drawn = self.drawn;
+        let (due, waiting) = std::mem::take(&mut self.waiting)
+            .into_iter()
+            .partition(|(session, _)| served(session).load(Ordering::Relaxed) < drawn);
+        self.waiting = waiting;
+        due
+    }
+
+    /// Notes that the session was given the last picture.
+    pub fn note_served(&self, session: &SessionRef) {
+        served(session).store(self.drawn, Ordering::Relaxed);
+    }
+
+    /// What the card that draws the screen can draw into, once the renderer is known.
+    pub fn offer(&mut self, renderer: &GlesRenderer) {
+        self.dma = dma_of(renderer);
+    }
+
+    pub fn constraints_for(&self, output: &Output) -> Option<BufferConstraints> {
+        let mode = output.current_mode()?;
+        let size: Size<i32, Buffer> = (mode.size.w, mode.size.h).into();
+        Some(BufferConstraints {
+            size,
+            // No memory shared with the program: it would need `unsafe`.
+            shm: Vec::new(),
+            dma: Some(self.dma.clone()?),
+        })
+    }
+}
+
+fn may_see(client: &smithay::reexports::wayland_server::Client) -> bool {
+    client
+        .get_data::<ClientState>()
+        .is_some_and(ClientState::may_see_the_screen)
+}
+
+fn served(session: &SessionRef) -> &AtomicU64 {
+    session
+        .user_data()
+        .insert_if_missing_threadsafe(|| Served(AtomicU64::new(0)));
+    match session.user_data().get::<Served>() {
+        Some(Served(value)) => value,
+        // Inserted just above: this is only here so that no panic is possible.
+        None => {
+            static NEVER: AtomicU64 = AtomicU64::new(0);
+            &NEVER
+        }
+    }
+}
+
+fn dma_of(renderer: &GlesRenderer) -> Option<DmabufConstraints> {
+    let node = DrmNode::from_path(render_node(renderer)?).ok()?;
+    let mut formats: Vec<(Fourcc, Vec<Modifier>)> = Vec::new();
+    for format in renderer.egl_context().dmabuf_render_formats().iter() {
+        if !FORMATS.contains(&format.code) {
+            continue;
+        }
+        match formats.iter_mut().find(|(code, _)| *code == format.code) {
+            Some((_, modifiers)) => modifiers.push(format.modifier),
+            None => formats.push((format.code, vec![format.modifier])),
+        }
+    }
+    (!formats.is_empty()).then_some(DmabufConstraints { node, formats })
+}
+
+/// The screen a source was made from, if it is still there.
+pub fn output_of(source: &ImageCaptureSource) -> Option<Output> {
+    source.user_data().get::<WeakOutput>()?.upgrade()
+}
+
+impl State {
+    /// Starts the program that asks the user before the screen is shared: what
+    /// `SYSDECK_WM_PORTAL` names, and nothing while it is not set (the portal is not there yet).
+    pub fn start_portal(&mut self) {
+        let Some(program) = env::var_os(PORTAL).filter(|name| !name.is_empty()) else {
+            return;
+        };
+        if let Err(error) = self.start_session_program(&program, &[], ClientState::portal()) {
+            eprintln!(
+                "sysdeck-wm: could not start {}: {error}",
+                program.to_string_lossy()
+            );
+        }
+    }
+}
+
+impl ImageCaptureSourceHandler for State {}
+
+impl OutputCaptureSourceHandler for State {
+    fn output_capture_source_state(&mut self) -> &mut OutputCaptureSourceState {
+        &mut self.capture._outputs
+    }
+
+    fn output_source_created(&mut self, source: ImageCaptureSource, output: &Output) {
+        source
+            .user_data()
+            .insert_if_missing_threadsafe(|| output.downgrade());
+    }
+}
+
+impl ImageCopyCaptureHandler for State {
+    fn image_copy_capture_state(&mut self) -> &mut ImageCopyCaptureState {
+        &mut self.capture.copy
+    }
+
+    fn capture_constraints(&mut self, source: &ImageCaptureSource) -> Option<BufferConstraints> {
+        self.capture.constraints_for(&output_of(source)?)
+    }
+
+    fn new_session(&mut self, session: Session) {
+        self.capture.sessions.push(session);
+    }
+
+    fn frame(&mut self, session: &SessionRef, frame: Frame) {
+        if self.capture.waiting.len() >= MOST_WAITING {
+            frame.fail(CaptureFailureReason::Unknown);
+            return;
+        }
+        self.capture.waiting.push((session.clone(), frame));
+    }
+
+    fn session_destroyed(&mut self, session: SessionRef) {
+        self.capture.sessions.retain(|kept| *kept != session);
+    }
+}

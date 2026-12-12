@@ -23,6 +23,7 @@ enum Role {
     Notifier,
     Agent,
     Shot,
+    Portal,
 }
 
 impl ClientState {
@@ -64,6 +65,19 @@ impl ClientState {
             role: Role::Shot,
             ..Self::default()
         }
+    }
+
+    /// The program that asks the user before the screen is shared.
+    pub fn portal() -> Self {
+        Self {
+            role: Role::Portal,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it may see the screen (`ext-image-copy-capture`): only the portal, which asks.
+    pub fn may_see_the_screen(&self) -> bool {
+        self.role == Role::Portal
     }
 
     /// The program that asks for passwords.
@@ -108,5 +122,33 @@ impl ClientData for ClientState {
             );
         }
         self.gone.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ClientState;
+
+    #[test]
+    fn only_the_portal_sees_the_screen() {
+        assert!(ClientState::portal().may_see_the_screen());
+        for other in [
+            ClientState::default(),
+            ClientState::locker(),
+            ClientState::bar(),
+            ClientState::notifier(),
+            ClientState::agent(),
+            ClientState::shot(),
+        ] {
+            assert!(!other.may_see_the_screen());
+        }
+    }
+
+    #[test]
+    fn the_portal_draws_over_nothing_and_takes_no_keys() {
+        let portal = ClientState::portal();
+        assert!(!portal.may_draw_over());
+        assert!(!portal.may_take_the_keyboard());
+        assert!(!portal.may_lock());
     }
 }
