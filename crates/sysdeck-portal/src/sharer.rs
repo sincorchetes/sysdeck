@@ -41,7 +41,14 @@ pub type Pending<'a> = Pin<Box<dyn Future<Output = Outcome> + Send + 'a>>;
 
 pub trait Sharer: Send + Sync + 'static {
     /// Asks the user, every time, what to share, and starts sharing it.
-    fn share<'a>(&'a self, app_id: &'a str, session: &'a str, withdrawn: Withdrawn) -> Pending<'a>;
+    /// `pointer`: whether the program wants the pointer in the picture.
+    fn share<'a>(
+        &'a self,
+        app_id: &'a str,
+        session: &'a str,
+        pointer: bool,
+        withdrawn: Withdrawn,
+    ) -> Pending<'a>;
 
     /// The session ended: whatever it shared stops.
     fn stop(&self, session: &str);
@@ -51,7 +58,7 @@ pub trait Sharer: Send + Sync + 'static {
 pub struct Unavailable;
 
 impl Sharer for Unavailable {
-    fn share<'a>(&'a self, _: &'a str, _: &'a str, _: Withdrawn) -> Pending<'a> {
+    fn share<'a>(&'a self, _: &'a str, _: &'a str, _: bool, _: Withdrawn) -> Pending<'a> {
         Box::pin(async {
             eprintln!("xdg-desktop-portal-sysdeck: there is nothing to share the screen with yet");
             Outcome::Failed

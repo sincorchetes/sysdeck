@@ -45,11 +45,22 @@ pub struct Feed<'c> {
 
 impl Capturer {
     /// Starts following a screen. `stop` gives up the wait for the compositor, with an error.
-    pub fn open(&mut self, screen: usize, stop: &AtomicBool) -> Result<Feed<'_>, Box<dyn Error>> {
+    pub fn open(
+        &mut self,
+        screen: usize,
+        pointer: bool,
+        stop: &AtomicBool,
+    ) -> Result<Feed<'_>, Box<dyn Error>> {
         let qh = self.queue.handle();
         let output = self.seen.output(screen).ok_or("there is no such screen")?;
         let source = self.sources.create_source(output, &qh, ());
-        let session = self.copy.create_session(&source, Options::empty(), &qh, ());
+        // Asked of the compositor, which draws it where it is the one that draws the pointer.
+        let options = if pointer {
+            Options::PaintCursors
+        } else {
+            Options::empty()
+        };
+        let session = self.copy.create_session(&source, options, &qh, ());
         self.seen.start_session();
         if !self.dispatch_until(Seen::constraints_done, stop)? {
             return Err("the capture was stopped".into());

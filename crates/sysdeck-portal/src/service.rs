@@ -21,8 +21,10 @@ const OTHER: u32 = 2;
 
 /// Source types, as a mask: only whole screens.
 const MONITOR: u32 = 1;
-/// Cursor modes, as a mask: the pointer is not in the picture.
+/// Cursor modes, as a mask: the pointer is not in the picture, or is drawn in it. Not as a
+/// separate stream of data (metadata): programs that ask for it are told no.
 const HIDDEN: u32 = 1;
+const EMBEDDED: u32 = 2;
 /// The most screens one session may share.
 const MOST_STREAMS: usize = 8;
 
@@ -91,7 +93,7 @@ impl ScreenCast {
 
     #[zbus(property)]
     fn available_cursor_modes(&self) -> u32 {
-        HIDDEN
+        HIDDEN | EMBEDDED
     }
 
     #[zbus(property, name = "version")]
@@ -147,9 +149,18 @@ impl ScreenCast {
         if types & MONITOR == 0 {
             return (OTHER, Results::new());
         }
+        // A program that does not say asks for no pointer. One that asks for the pointer as
+        // data on the side, or for several modes at once, is told no.
+        let cursor = options
+            .get("cursor_mode")
+            .and_then(|value| u32::try_from(value.clone()).ok())
+            .unwrap_or(HIDDEN);
+        if cursor != HIDDEN && cursor != EMBEDDED {
+            return (OTHER, Results::new());
+        }
         match self
             .sessions()
-            .advance(session_handle.as_str(), Step::Selected)
+            .select(session_handle.as_str(), cursor == EMBEDDED)
         {
             Ok(()) => (DONE, Results::new()),
             Err(refused) => refused_answer(&refused),
@@ -175,10 +186,11 @@ impl ScreenCast {
         let request = Request {
             withdrawn: withdrawn.clone(),
         };
+        let pointer = self.sessions().wants_pointer(session_handle.as_str());
         let exported = matches!(server.at(handle.as_str(), request).await, Ok(None));
         let outcome = self
             .sharer
-            .share(app_id, session_handle.as_str(), withdrawn)
+            .share(app_id, session_handle.as_str(), pointer, withdrawn)
             .await;
         if exported {
             let _ = server.remove::<Request, _>(handle.as_str()).await;

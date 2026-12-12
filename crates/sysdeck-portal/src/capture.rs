@@ -86,7 +86,7 @@ impl Capturer {
     /// One picture of the screen, the way it is now.
     pub fn grab(&mut self, screen: usize) -> Result<Picture, Box<dyn Error>> {
         let never = AtomicBool::new(false);
-        let mut feed = self.open(screen, &never)?;
+        let mut feed = self.open(screen, false, &never)?;
         feed.next(&never)?
             .ok_or_else(|| "the capture was stopped".into())
     }

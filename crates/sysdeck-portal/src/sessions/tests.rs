@@ -84,3 +84,27 @@ fn a_request_handle_must_be_in_the_request_folder() {
     assert_eq!(check_request(&format!("{REQUEST_FOLDER}x/1")), Ok(()));
     assert_eq!(check_request(&path(1)), Err(Refused::BadPath));
 }
+
+#[test]
+fn the_pointer_is_wanted_only_when_the_program_said_so_and_it_can_change_its_mind() {
+    let mut sessions = Sessions::default();
+    sessions.create(&path(1), "").unwrap();
+    assert!(!sessions.wants_pointer(&path(1)));
+    sessions.select(&path(1), true).unwrap();
+    assert!(sessions.wants_pointer(&path(1)));
+    sessions.select(&path(1), false).unwrap();
+    assert!(!sessions.wants_pointer(&path(1)));
+    assert!(!sessions.wants_pointer(&path(9)));
+}
+
+#[test]
+fn selecting_is_refused_for_an_unknown_session_or_one_that_started() {
+    let mut sessions = Sessions::default();
+    assert_eq!(sessions.select(&path(9), true), Err(Refused::Unknown));
+    sessions.create(&path(1), "").unwrap();
+    sessions.select(&path(1), true).unwrap();
+    sessions.advance(&path(1), Step::Started).unwrap();
+    assert_eq!(sessions.select(&path(1), false), Err(Refused::WrongStep));
+    // What it said before stays.
+    assert!(sessions.wants_pointer(&path(1)));
+}

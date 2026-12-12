@@ -71,10 +71,17 @@ impl Drop for Share {
 /// be made the answer is an error, or nothing if the thread died.
 pub fn start(
     connection: Connection,
-    screen: usize,
+    source: Source,
 ) -> (Share, oneshot::Receiver<Result<u32, String>>) {
-    let follower = move |feeding| follow(&connection, screen, feeding);
+    let follower = move |feeding| follow(&connection, source, feeding);
     start_with(Box::new(follower), None)
+}
+
+/// What is shared: a screen of the list, with the pointer in the picture or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Source {
+    pub screen: usize,
+    pub pointer: bool,
 }
 
 /// Where the pictures come from: something that puts them in the slot until told to stop.
@@ -183,7 +190,7 @@ fn run(
 }
 
 /// Follows the screen and puts each picture in the slot, until told to stop or it cannot.
-fn follow(connection: &Connection, screen: usize, feeding: Feeding) {
+fn follow(connection: &Connection, source: Source, feeding: Feeding) {
     let Feeding {
         stop,
         tell,
@@ -192,7 +199,7 @@ fn follow(connection: &Connection, screen: usize, feeding: Feeding) {
     } = feeding;
     let followed = (|| -> Result<(), Box<dyn Error>> {
         let mut capturer = Capturer::connect(connection)?;
-        let mut feed = capturer.open(screen, &stop)?;
+        let mut feed = capturer.open(source.screen, source.pointer, &stop)?;
         // Only fails if the loop gave up waiting for it.
         let _ = spec.send(Ok(feed.spec()));
         while let Some(picture) = feed.next(&stop)? {

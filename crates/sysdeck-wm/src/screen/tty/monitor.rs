@@ -55,7 +55,7 @@ impl Monitor {
         state: &State,
     ) -> Result<bool, Box<dyn Error>> {
         let started = Instant::now();
-        let mut elements = self.pointer(renderer, cursor, state)?;
+        let mut elements = cursor.over(renderer, state, &self.output)?;
         elements.extend(painter.elements(renderer, state, &self.output)?);
         let frame = self.compositor.render_frame(
             renderer,
@@ -76,25 +76,5 @@ impl Monitor {
         let feedback = state.feedback_for(&self.output);
         self.compositor.queue_frame(feedback)?;
         Ok(true)
-    }
-
-    /// The pointer, on the monitor it is over.
-    fn pointer(
-        &self,
-        renderer: &mut GlesRenderer,
-        cursor: &mut Cursor,
-        state: &State,
-    ) -> Result<Vec<super::super::elements::Element>, Box<dyn Error>> {
-        let at = state.seat.get_pointer().map(|p| p.current_location());
-        let at = at.unwrap_or_default();
-        let corner = state.space.output_geometry(&self.output);
-        let Some(corner) = corner.filter(|_| state.output_at(at) == Some(&self.output)) else {
-            return Ok(Vec::new());
-        };
-        // A place on a screen less its corner: this cannot overflow.
-        #[allow(clippy::arithmetic_side_effects)]
-        let at = at - corner.loc.to_f64();
-        let scale = self.output.current_scale().fractional_scale();
-        Ok(cursor.elements(renderer, &state.cursor, at, scale)?)
     }
 }

@@ -9,11 +9,13 @@ use smithay::backend::renderer::element::memory::{
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
+use smithay::output::Output;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Transform};
 use smithay::wayland::compositor::with_states;
 
 use super::elements::Element;
 use super::theme::{Picture, Theme};
+use crate::state::State;
 
 /// `#` is the black edge, `.` the white inside and a space nothing. The tip is the hotspot.
 const ARROW: [&str; 17] = [
@@ -60,6 +62,26 @@ impl Cursor {
 
     pub fn has_theme(&self) -> bool {
         self.theme.is_there()
+    }
+
+    /// The pointer as it is seen on `output`: nothing if it is over another screen.
+    pub fn over(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        state: &State,
+        output: &Output,
+    ) -> Result<Vec<Element>, GlesError> {
+        let at = state.seat.get_pointer().map(|p| p.current_location());
+        let at = at.unwrap_or_default();
+        let corner = state.space.output_geometry(output);
+        let Some(corner) = corner.filter(|_| state.output_at(at) == Some(output)) else {
+            return Ok(Vec::new());
+        };
+        // A place on a screen less its corner: this cannot overflow.
+        #[allow(clippy::arithmetic_side_effects)]
+        let at = at - corner.loc.to_f64();
+        let scale = output.current_scale().fractional_scale();
+        self.elements(renderer, &state.cursor, at, scale)
     }
 
     pub fn elements(

@@ -10,7 +10,7 @@ use wayland_client::Connection;
 use crate::capture::{Capturer, Screen};
 use crate::chooser::{Answer, Chooser};
 use crate::sharer::{Outcome, Pending, Sharer, Stream, Withdrawn};
-use crate::stream::{self, Share};
+use crate::stream::{self, Share, Source};
 
 pub struct Asking {
     chooser: Chooser,
@@ -37,8 +37,8 @@ impl Asking {
         Ok(Capturer::connect(&self.connection)?.screens())
     }
 
-    async fn share_screen(&self, session: &str, index: usize, screen: Screen) -> Outcome {
-        let (share, node) = stream::start(self.connection.clone(), index);
+    async fn share_screen(&self, session: &str, source: Source, screen: Screen) -> Outcome {
+        let (share, node) = stream::start(self.connection.clone(), source);
         match node.await {
             Some(Ok(node)) => {
                 self.shares().insert(session.to_owned(), share);
@@ -58,7 +58,13 @@ impl Asking {
 }
 
 impl Sharer for Asking {
-    fn share<'a>(&'a self, app_id: &'a str, session: &'a str, withdrawn: Withdrawn) -> Pending<'a> {
+    fn share<'a>(
+        &'a self,
+        app_id: &'a str,
+        session: &'a str,
+        pointer: bool,
+        withdrawn: Withdrawn,
+    ) -> Pending<'a> {
         Box::pin(async move {
             let screens = match self.screens() {
                 Ok(screens) => screens,
@@ -72,7 +78,13 @@ impl Sharer for Asking {
                 Answer::Unavailable => Outcome::Failed,
                 // The window lists the same screens it was given, and no more than it shows.
                 Answer::Chose(index) => match screens.into_iter().nth(index) {
-                    Some(screen) => self.share_screen(session, index, screen).await,
+                    Some(screen) => {
+                        let source = Source {
+                            screen: index,
+                            pointer,
+                        };
+                        self.share_screen(session, source, screen).await
+                    }
                     None => Outcome::Failed,
                 },
             }

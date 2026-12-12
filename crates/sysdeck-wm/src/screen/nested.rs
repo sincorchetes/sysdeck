@@ -77,7 +77,7 @@ impl Nested {
     pub fn take_buffers(&mut self, state: &mut State) {
         dmabuf::take_buffers(self.backend.renderer(), state);
         capture::if_asked(self.backend.renderer(), &mut self.painter, state);
-        capture::serve(self.backend.renderer(), &mut self.painter, state);
+        capture::serve(self.backend.renderer(), &mut self.painter, None, state);
     }
 
     fn draw(&mut self, state: &mut State) {

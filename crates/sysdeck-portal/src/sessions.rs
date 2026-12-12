@@ -31,9 +31,16 @@ pub enum Refused {
     WrongStep,
 }
 
+/// What is kept of a session.
+struct Entry {
+    step: Step,
+    /// The pointer is to be in the picture.
+    pointer: bool,
+}
+
 #[derive(Default)]
 pub struct Sessions {
-    open: HashMap<String, Step>,
+    open: HashMap<String, Entry>,
 }
 
 impl Sessions {
@@ -48,23 +55,37 @@ impl Sessions {
         if self.open.len() >= MOST_SESSIONS {
             return Err(Refused::TooMany);
         }
-        self.open.insert(session.to_owned(), Step::Created);
+        let entry = Entry {
+            step: Step::Created,
+            pointer: false,
+        };
+        self.open.insert(session.to_owned(), entry);
+        Ok(())
+    }
+
+    /// What the program asked for is understood: whether it wants the pointer in the picture.
+    /// It may be said again until the session starts.
+    pub fn select(&mut self, session: &str, pointer: bool) -> Result<(), Refused> {
+        self.advance(session, Step::Selected)?;
+        if let Some(entry) = self.open.get_mut(session) {
+            entry.pointer = pointer;
+        }
         Ok(())
     }
 
     /// Moves a session to `to`, if it is at the step before.
     pub fn advance(&mut self, session: &str, to: Step) -> Result<(), Refused> {
-        let step = self.open.get_mut(session).ok_or(Refused::Unknown)?;
+        let entry = self.open.get_mut(session).ok_or(Refused::Unknown)?;
         let allowed = match to {
             // What is asked for may be changed until it starts.
-            Step::Selected => matches!(step, Step::Created | Step::Selected),
-            Step::Started => *step == Step::Selected,
+            Step::Selected => matches!(entry.step, Step::Created | Step::Selected),
+            Step::Started => entry.step == Step::Selected,
             Step::Created => false,
         };
         if !allowed {
             return Err(Refused::WrongStep);
         }
-        *step = to;
+        entry.step = to;
         Ok(())
     }
 
@@ -74,7 +95,12 @@ impl Sessions {
     }
 
     pub fn step_of(&self, session: &str) -> Option<Step> {
-        self.open.get(session).copied()
+        self.open.get(session).map(|entry| entry.step)
+    }
+
+    /// Whether the session wants the pointer in the picture.
+    pub fn wants_pointer(&self, session: &str) -> bool {
+        self.open.get(session).is_some_and(|entry| entry.pointer)
     }
 }
 

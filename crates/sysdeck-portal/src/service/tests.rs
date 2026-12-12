@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use sysdeck_testutil::PrivateBus;
 use zbus::{ObjectPath, Proxy};
@@ -15,12 +15,15 @@ const SCREEN: Stream = Stream {
 };
 
 struct Fake {
+    /// Whether the last program that started asked for the pointer in the picture.
+    pointer: AtomicBool,
     answer: fn() -> Outcome,
     stopped: AtomicUsize,
 }
 
 impl Sharer for Fake {
-    fn share<'a>(&'a self, _: &'a str, _: &'a str, _: Withdrawn) -> Pending<'a> {
+    fn share<'a>(&'a self, _: &'a str, _: &'a str, pointer: bool, _: Withdrawn) -> Pending<'a> {
+        self.pointer.store(pointer, Ordering::Relaxed);
         Box::pin(async { (self.answer)() })
     }
 
@@ -35,6 +38,7 @@ async fn served(answer: fn() -> Outcome) -> (Proxy<'static>, Arc<Fake>, Connecti
     let bus = PrivateBus::start();
     let server = bus.connect().await;
     let fake = Arc::new(Fake {
+        pointer: AtomicBool::new(false),
         answer,
         stopped: AtomicUsize::new(0),
     });
@@ -56,9 +60,16 @@ async fn create(proxy: &Proxy<'_>, session: &str) -> Answer {
 }
 
 async fn select(proxy: &Proxy<'_>, types: Option<u32>) -> u32 {
+    select_with(proxy, types, None).await
+}
+
+async fn select_with(proxy: &Proxy<'_>, types: Option<u32>, cursor: Option<u32>) -> u32 {
     let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
     if let Some(types) = types {
         options.insert("types", Variant::from(types));
+    }
+    if let Some(cursor) = cursor {
+        options.insert("cursor_mode", Variant::from(cursor));
     }
     let arguments = (path(REQUEST), path(SESSION), "org.example", options);
     let answer: Answer = proxy.call("SelectSources", &arguments).await.unwrap();
@@ -86,7 +97,8 @@ async fn it_says_what_it_offers() {
             .get_property::<u32>("AvailableCursorModes")
             .await
             .unwrap(),
-        1
+        // Hidden and embedded; not as data on the side.
+        3
     );
     assert_eq!(proxy.get_property::<u32>("version").await.unwrap(), 5);
 }
@@ -181,4 +193,29 @@ async fn closing_a_session_stops_what_it_shared_and_frees_its_name() {
     // The name can be used again.
     assert_eq!(create(&proxy, SESSION).await.0, DONE);
     drop(server);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_pointer_is_in_the_picture_only_if_the_program_asks() {
+    for (cursor, wanted) in [(None, false), (Some(1), false), (Some(2), true)] {
+        let (proxy, fake, _server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
+        create(&proxy, SESSION).await;
+        assert_eq!(select_with(&proxy, None, cursor).await, DONE);
+        assert_eq!(start(&proxy).await.0, DONE);
+        assert_eq!(fake.pointer.load(Ordering::Relaxed), wanted, "{cursor:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cursor_mode_that_is_not_offered_is_refused() {
+    let (proxy, _fake, _server, _bus) = served(|| Outcome::Failed).await;
+    create(&proxy, SESSION).await;
+    // The pointer as data on the side, both at once, and none of them.
+    for cursor in [4, 3, 0, 8] {
+        assert_eq!(
+            select_with(&proxy, None, Some(cursor)).await,
+            OTHER,
+            "{cursor}"
+        );
+    }
 }

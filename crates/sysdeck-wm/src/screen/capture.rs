@@ -1,5 +1,5 @@
-//! Composing once more, into memory instead of the screen, and reading it back. The pointer is
-//! not part of it.
+//! Composing once more, into memory instead of the screen, and reading it back (screenshots,
+//! with no pointer) or into the buffer of a program of the session (the pointer if it asks).
 
 use std::error::Error;
 use std::fmt::Display;
@@ -13,6 +13,7 @@ use smithay::utils::{Buffer, Clock, Monotonic, Rectangle, Size, Transform};
 use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::image_copy_capture::{CaptureFailureReason, Frame, SessionRef};
 
+use super::cursor::Cursor;
 use super::{Painter, background};
 use crate::capture::output_of;
 use crate::state::State;
@@ -30,14 +31,22 @@ pub fn if_asked(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut 
 
 /// Gives the pictures that programs of the session asked to see: each frame that waits for a
 /// picture it has not had is drawn into the buffer of the card that came with it.
-pub fn serve(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut State) {
+/// The pointer is drawn in the pictures of the sessions that asked for it, where we draw it
+/// (`cursor`); while nested the host does, and it is not there.
+pub fn serve(
+    renderer: &mut GlesRenderer,
+    painter: &mut Painter,
+    mut cursor: Option<&mut Cursor>,
+    state: &mut State,
+) {
     // Nothing of what is behind the lock is shown, and a program waits for it to go.
     if state.lock.is_locked() {
         return;
     }
     let presented = Duration::from(Clock::<Monotonic>::new().now());
     for (session, frame) in state.capture.due() {
-        match draw_into(renderer, painter, state, &session, &frame) {
+        let pointer = cursor.as_deref_mut().filter(|_| session.draw_cursor());
+        match draw_into(renderer, painter, pointer, state, &session, &frame) {
             Ok(()) => {
                 state.capture.note_served(&session);
                 frame.success(Transform::Normal, None, presented);
@@ -50,6 +59,7 @@ pub fn serve(renderer: &mut GlesRenderer, painter: &mut Painter, state: &mut Sta
 fn draw_into(
     renderer: &mut GlesRenderer,
     painter: &mut Painter,
+    pointer: Option<&mut Cursor>,
     state: &State,
     session: &SessionRef,
     frame: &Frame,
@@ -68,7 +78,12 @@ fn draw_into(
         .map_err(|_| CaptureFailureReason::BufferConstraints)?
         .clone();
     let scale = output.current_scale().fractional_scale();
-    let elements = painter.elements(renderer, state, &output).map_err(failed)?;
+    // The pointer first: what comes first is on top.
+    let mut elements = match pointer {
+        Some(cursor) => cursor.over(renderer, state, &output).map_err(failed)?,
+        None => Vec::new(),
+    };
+    elements.extend(painter.elements(renderer, state, &output).map_err(failed)?);
     let mut target = renderer.bind(&mut buffer).map_err(failed)?;
     let mut tracker =
         OutputDamageTracker::new((mode.size.w, mode.size.h), scale, Transform::Normal);

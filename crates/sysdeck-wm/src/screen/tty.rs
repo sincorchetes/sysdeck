@@ -124,7 +124,8 @@ impl Tty {
             Ok(mut renderer) => {
                 dmabuf::take_buffers(renderer.as_mut(), state);
                 capture::if_asked(renderer.as_mut(), &mut self.painter, state);
-                capture::serve(renderer.as_mut(), &mut self.painter, state);
+                let cursor = Some(&mut self.cursor);
+                capture::serve(renderer.as_mut(), &mut self.painter, cursor, state);
             }
             Err(error) => eprintln!("sysdeck-wm: no renderer: {error}"),
         }
