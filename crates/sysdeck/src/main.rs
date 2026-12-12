@@ -38,9 +38,10 @@ async fn main() -> io::Result<()> {
         [] => Start::Dashboard,
         [only] if only == "--terminal" => Start::Terminal,
         [only] if only == "--apps" => Start::Apps,
+        [only] if only == "--power" => Start::Power,
         _ => {
             return Err(io::Error::other(
-                "usage: sysdeck [--terminal | --apps | --brightness LIGHT-DIRECTION \
+                "usage: sysdeck [--terminal | --apps | --power | --brightness LIGHT-DIRECTION \
                  | --volume WHAT | --media WHAT]",
             ));
         }
@@ -132,6 +133,7 @@ enum Start {
     Dashboard,
     Terminal,
     Apps,
+    Power,
 }
 
 async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Result<()> {
@@ -142,6 +144,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     match start {
         Start::Terminal => startup.config.disabled.retain(|id| id != "terminal"),
         Start::Apps => startup.config.disabled.retain(|id| id != "apps"),
+        Start::Power => startup.config.disabled.retain(|id| id != "session"),
         Start::Dashboard => {}
     }
     let mut app = App::configured(startup);
@@ -149,6 +152,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     match start {
         Start::Terminal => app.start_as_terminal(),
         Start::Apps => jobs = app.start_as_launcher(),
+        Start::Power => jobs = app.start_as_session_menu(),
         Start::Dashboard => {}
     }
     jobs.extend(app.start());

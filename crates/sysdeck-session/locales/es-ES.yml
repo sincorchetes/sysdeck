@@ -1,0 +1,20 @@
+_version: 1
+title: Sesión
+help: " j/k: mover · Enter: elegir · 1-6: elegir por número · h: volver"
+keys_session: Sesión
+key_move: Mover
+key_choose: Elegir qué hacer
+key_numbers: Elegir por su número
+key_yes: Sí, hacerlo
+key_no: No, dejarlo
+lock: Bloquear la pantalla
+log_out: Cerrar sesión
+suspend: Suspender
+hibernate: Hibernar
+reboot: Reiniciar
+power_off: Apagar
+ask_log_out: ¿Cerrar la sesión y todo lo que hay abierto en ella?
+ask_reboot: ¿Reiniciar el equipo?
+ask_power_off: ¿Apagar el equipo?
+answers: "y: sí · n: no"
+failed: "No se pudo hacer: %{error}"

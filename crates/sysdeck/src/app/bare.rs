@@ -7,14 +7,16 @@ use super::App;
 
 const TERMINAL: &str = "terminal";
 const APPS: &str = "apps";
+const SESSION: &str = "session";
 
 #[derive(Default)]
 pub(super) struct Bare {
     hidden: bool,
     /// Started as a terminal: it closes when its last program ends, as terminals do.
     quits_with_program: bool,
-    /// Started as a launcher: it closes once an application is started, or with `Esc`.
-    launcher: bool,
+    /// Started as a launcher, with the id of its panel: it closes once something is started, or
+    /// with `Esc`.
+    launcher: Option<&'static str>,
     /// `Ctrl+B` was typed where the terminal is not the one reading the keys.
     leader: bool,
 }
@@ -31,7 +33,7 @@ impl App {
         self.bare = Bare {
             hidden: true,
             quits_with_program: true,
-            launcher: false,
+            launcher: None,
             leader: false,
         };
     }
@@ -40,7 +42,16 @@ impl App {
     /// is typed as the search. Without that
     /// panel in this build, sysdeck starts as usual.
     pub fn start_as_launcher(&mut self) -> Vec<Job> {
-        let Some(at) = self.panels.iter().position(|p| p.id() == APPS) else {
+        self.start_alone(APPS)
+    }
+
+    /// Starts with the Session panel alone, in a small window that closes once something is done.
+    pub fn start_as_session_menu(&mut self) -> Vec<Job> {
+        self.start_alone(SESSION)
+    }
+
+    fn start_alone(&mut self, id: &'static str) -> Vec<Job> {
+        let Some(at) = self.panels.iter().position(|p| p.id() == id) else {
             return vec![];
         };
         self.selected = at;
@@ -48,21 +59,20 @@ impl App {
         self.bare = Bare {
             hidden: true,
             quits_with_program: true,
-            launcher: true,
+            launcher: Some(id),
             leader: false,
         };
         self.panels[at].show_compact();
         self.open_selected()
     }
 
-    /// Whether the launcher is what is on screen.
+    /// Whether the launcher (or the session menu) is what is on screen.
     pub(super) fn in_launcher(&self) -> bool {
-        self.bare.launcher
-            && self.focus == Focus::Work
+        self.focus == Focus::Work
             && self
-                .panels
-                .get(self.selected)
-                .is_some_and(|p| p.id() == APPS)
+                .bare
+                .launcher
+                .is_some_and(|id| self.panels.get(self.selected).is_some_and(|p| p.id() == id))
     }
 
     /// The terminal's `Ctrl+B m` typed anywhere else, so the same keys that brought the list

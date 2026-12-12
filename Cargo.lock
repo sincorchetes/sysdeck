@@ -4180,6 +4180,7 @@ dependencies = [
  "sysdeck-security",
  "sysdeck-sensors",
  "sysdeck-services",
+ "sysdeck-session",
  "sysdeck-settings",
  "sysdeck-sysctl",
  "sysdeck-sysinfo",
@@ -4906,6 +4907,19 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-session"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",

@@ -9,7 +9,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **Window decorations of `sysdeck-wm`** in the style of sysdeck, as the notifications are, instead of i3's title bars. **Built 2026-12-12**, see `compositor.md`.
 - **Dim the screen** when the computer is not being used.
 - **Lock screen** with the style of the login screen.
-- **Power menu** (power off, suspend, reboot, hibernate), both in sysdeck and in the window manager.
+- **Power menu**: built 2026-12-12 (`desktop.md`, "Session menu").
 - **Calendar and weather** from the date and time of the bar.
 - **Compatibility** of the window manager: keep going.
 - **Printing** management panel.
