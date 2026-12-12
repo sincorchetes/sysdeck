@@ -19,6 +19,7 @@ let
         --set-default SYSDECK_WM_NOTIFIER ${lib.getExe cfg.notifierPackage} \
         --set-default SYSDECK_WM_AGENT ${lib.getExe cfg.agentPackage} \
         --set-default SYSDECK_WM_SHOT ${lib.getExe cfg.shotPackage} \
+        --set-default SYSDECK_WM_PORTAL ${lib.getExe cfg.portalPackage} \
         --set-default SYSDECK_CLIPBOARD ${lib.getExe cfg.clipboardPackage} \
         --set-default SYSDECK_WM_XWAYLAND "${
           lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
@@ -110,6 +111,16 @@ in
       description = "The package with `sysdeck-shot`, which keeps screenshots.";
     };
 
+    portalPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./portal-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./portal-package.nix { }";
+      description = ''
+        The package with `xdg-desktop-portal-sysdeck`, which asks before the screen is shared.
+        The compositor starts it, and `xdg-desktop-portal` uses it in a session of sysdeck.
+      '';
+    };
+
     cursor = {
       package = lib.mkPackageOption pkgs "adwaita-icon-theme" { };
       theme = lib.mkOption {
@@ -174,6 +185,12 @@ in
     fonts.packages = [ pkgs.noto-fonts-color-emoji ];
     # Its terminal is sysdeck's own window.
     programs.sysdeck.window.enable = true;
+    # Programs ask for the screen through `xdg-desktop-portal`, which here is backed by ours.
+    xdg.portal = {
+      enable = lib.mkDefault true;
+      extraPortals = [ cfg.portalPackage ];
+      configPackages = [ cfg.portalPackage ];
+    };
     # logind asks polkit before it changes console (Ctrl+Alt+F1 to F12).
     security.polkit.enable = lib.mkDefault true;
     # Only authentication is asked of it, with a wait after a wrong password.
