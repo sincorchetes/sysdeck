@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The session menu of sysdeck: lock, log out, suspend, hibernate, reboot and power off"
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+sysdeck-panel.workspace = true
+tokio = { workspace = true, features = ["time"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time", "rt", "macros", "sync"] }

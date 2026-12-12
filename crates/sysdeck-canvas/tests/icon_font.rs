@@ -30,10 +30,10 @@ fn icons_in_code() -> BTreeSet<u32> {
         let text = fs::read_to_string(file).unwrap();
         for piece in text.split("\\u{").skip(1) {
             let digits = piece.split('}').next().unwrap_or_default();
-            if let Ok(code) = u32::from_str_radix(digits, 16) {
-                if PRIVATE_USE.contains(&code) {
-                    icons.insert(code);
-                }
+            if let Ok(code) = u32::from_str_radix(digits, 16)
+                && PRIVATE_USE.contains(&code)
+            {
+                icons.insert(code);
             }
         }
     }

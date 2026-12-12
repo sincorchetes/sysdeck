@@ -16,6 +16,8 @@ pub enum Action {
     SendTo(WorkspaceNumber),
     Terminal,
     Launcher,
+    /// The menu to lock, log out, suspend, reboot and power off.
+    Session,
     Float,
     Fullscreen,
     FocusMode,
@@ -108,6 +110,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::x, true) => Some(Action::Lock),
         (Keysym::q, true) => Some(Action::Close),
         (Keysym::e, true) => Some(Action::Quit),
+        (Keysym::p, true) => Some(Action::Session),
         (Keysym::h, false) => Some(Action::Split(Axis::Horizontal)),
         (Keysym::v, false) => Some(Action::Split(Axis::Vertical)),
         (Keysym::s, false) => Some(Action::Layout(Layout::Stacking)),

@@ -155,6 +155,48 @@ fn the_launcher_starts_on_the_apps_alone_drawn_compact() {
 }
 
 #[test]
+fn the_session_menu_starts_alone_on_its_own_panel_and_not_on_the_apps() {
+    let (apps, apps_log) = fake("apps");
+    let (session, session_log) = fake("session");
+    let mut app = App::with_panels(vec![apps, session]);
+
+    app.start_as_session_menu();
+
+    assert_eq!((app.selected(), app.focus()), (1, Focus::Work));
+    assert!(app.is_bare());
+    assert!(session_log.borrow().compact);
+    assert!(!apps_log.borrow().compact);
+}
+
+#[test]
+fn the_session_menu_closes_with_esc_and_when_something_is_done() {
+    let (session, log) = fake("session");
+    let mut app = App::with_panels(vec![session]);
+    app.start_as_session_menu();
+    app.handle_key(KeyCode::Esc);
+    assert!(app.should_quit);
+
+    let (session, log_again) = fake("session");
+    let mut app = App::with_panels(vec![session]);
+    app.start_as_session_menu();
+    log_again.borrow_mut().launched = true;
+    app.apply(Update {
+        panel: "session",
+        message: Box::new(()),
+    });
+    assert!(app.should_quit);
+    drop(log);
+}
+
+#[test]
+fn asking_for_the_session_menu_without_its_panel_starts_as_usual() {
+    let (apps, _) = fake("apps");
+    let mut app = App::with_panels(vec![apps]);
+    assert!(app.start_as_session_menu().is_empty());
+    assert!(!app.is_bare());
+}
+
+#[test]
 fn a_launcher_that_asks_to_give_the_focus_back_closes_instead_of_showing_the_list() {
     let (mut app, log) = launcher();
     log.borrow_mut().capturing = true;

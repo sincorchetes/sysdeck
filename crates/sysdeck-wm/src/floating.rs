@@ -65,7 +65,7 @@ impl State {
         self.desktop.float(window, Rect::default());
         // No size: the program chooses it. The launcher's follows the screen.
         let screen = self.work_area_for(window).filter(|_| is_launcher(top));
-        let size = screen.map(|screen| launcher::size(screen.width, screen.height).into());
+        let size = screen.map(|screen| launcher::size(top, screen.width, screen.height).into());
         // One that asked for the whole screen keeps the size of the screen.
         if !self.fills_its_screen(window) {
             top.with_pending_state(|state| state.size = size);

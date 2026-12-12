@@ -141,6 +141,8 @@ fn the_other_shortcuts() {
     assert_eq!(action(&held(true), Keysym::x), Some(Action::Lock));
     assert_eq!(action(&held(true), Keysym::q), Some(Action::Close));
     assert_eq!(action(&held(true), Keysym::e), Some(Action::Quit));
+    assert_eq!(action(&held(true), Keysym::p), Some(Action::Session));
+    assert_eq!(action(&held(false), Keysym::p), None);
     assert_eq!(action(&held(false), Keysym::q), None);
     assert_eq!(action(&held(false), Keysym::a), None);
     assert_eq!(action(&held(true), Keysym::h), None);

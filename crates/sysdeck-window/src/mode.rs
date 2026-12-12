@@ -6,6 +6,8 @@ pub enum Mode {
     Terminal,
     /// The launcher: the Apps module alone, which closes once something is started.
     Apps,
+    /// The session menu: lock, log out, suspend, reboot and power off, in a small window.
+    Power,
     /// The login screen, shown by a kiosk compositor that greetd starts.
     Greeter,
 }
@@ -16,6 +18,7 @@ impl Mode {
             [] => Some(Self::Dashboard),
             [only] if only == "--terminal" => Some(Self::Terminal),
             [only] if only == "--apps" => Some(Self::Apps),
+            [only] if only == "--power" => Some(Self::Power),
             [only] if only == "--greeter" => Some(Self::Greeter),
             _ => None,
         }
@@ -35,6 +38,7 @@ impl Mode {
             Self::Dashboard | Self::Greeter => vec![],
             Self::Terminal => vec!["--terminal".to_owned()],
             Self::Apps => vec!["--apps".to_owned()],
+            Self::Power => vec!["--power".to_owned()],
         }
     }
 
@@ -43,6 +47,7 @@ impl Mode {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck Terminal",
             Self::Apps => "sysdeck Apps",
+            Self::Power => "sysdeck Session",
             Self::Greeter => "sysdeck Login",
         }
     }
@@ -51,6 +56,7 @@ impl Mode {
     pub fn size(self) -> (u32, u32) {
         match self {
             Self::Apps => (640, 420),
+            Self::Power => (360, 260),
             _ => (1100, 720),
         }
     }
@@ -60,6 +66,7 @@ impl Mode {
             Self::Dashboard => "sysdeck",
             Self::Terminal => "sysdeck-terminal",
             Self::Apps => "sysdeck-apps",
+            Self::Power => "sysdeck-power",
             Self::Greeter => "sysdeck-greeter",
         }
     }
@@ -77,14 +84,16 @@ mod tests {
         assert_eq!(given(&[]), Some(Mode::Dashboard));
         assert_eq!(given(&["--terminal"]), Some(Mode::Terminal));
         assert_eq!(given(&["--apps"]), Some(Mode::Apps));
+        assert_eq!(given(&["--power"]), Some(Mode::Power));
         assert_eq!(given(&["--greeter"]), Some(Mode::Greeter));
         assert_eq!(given(&["--other"]), None);
         assert_eq!(given(&["--terminal", "x"]), None);
     }
 
     #[test]
-    fn only_the_launcher_is_small() {
+    fn only_the_launcher_and_the_session_menu_are_small() {
         assert_eq!(Mode::Apps.size(), (640, 420));
+        assert_eq!(Mode::Power.size(), (360, 260));
         for mode in [Mode::Dashboard, Mode::Terminal, Mode::Greeter] {
             assert_eq!(mode.size(), (1100, 720));
         }
@@ -94,14 +103,18 @@ mod tests {
     fn each_mode_starts_sysdeck_its_way() {
         assert!(Mode::Dashboard.arguments().is_empty());
         assert_eq!(Mode::Terminal.arguments(), ["--terminal"]);
+        assert_eq!(Mode::Power.arguments(), ["--power"]);
         assert_ne!(Mode::Dashboard.app_id(), Mode::Terminal.app_id());
+        // The window manager floats and toggles the small windows by these names.
+        assert_eq!(Mode::Apps.app_id(), "sysdeck-apps");
+        assert_eq!(Mode::Power.app_id(), "sysdeck-power");
     }
 
     #[test]
     fn the_login_screen_runs_the_greeter_with_nothing_else_and_the_rest_run_sysdeck() {
         assert_eq!(Mode::Greeter.program(), "sysdeck-greeter");
         assert!(Mode::Greeter.arguments().is_empty());
-        for mode in [Mode::Dashboard, Mode::Terminal, Mode::Apps] {
+        for mode in [Mode::Dashboard, Mode::Terminal, Mode::Apps, Mode::Power] {
             assert_eq!(mode.program(), "sysdeck");
         }
     }
