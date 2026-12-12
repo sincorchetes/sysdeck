@@ -7,13 +7,10 @@ use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, WindowId};
 
+use crate::framing::{around, inside, resized};
 use crate::launcher::{self, is_launcher};
 use crate::monitors::id_of;
 use crate::state::State;
-use crate::tiling::{BORDER, TITLE};
-
-/// The smallest a window can be made with the pointer.
-const SMALLEST: i32 = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragKind {
@@ -78,7 +75,15 @@ impl State {
 
     /// The area of a floating window follows the size its program drew. The first time, it is
     /// put in the middle of the screen.
-    fn fit_floating(&mut self, id: WindowId) {
+    pub(crate) fn fit_floating(&mut self, id: WindowId) {
+        // The pointer decides the size of a window it resizes, until it is let go.
+        let resized = self
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.window == id && drag.kind == DragKind::Resize);
+        if resized {
+            return;
+        }
         // Filling the screen, what it draws says nothing of its size as a floating window.
         if self.fills_its_screen(id) {
             return;
@@ -168,15 +173,10 @@ impl State {
                 let Some(screen) = self.work_area_for(window) else {
                     return;
                 };
-                let size = inside(area);
-                let limit = |length: u32| i32::try_from(length).unwrap_or(i32::MAX).max(SMALLEST);
-                let width = size.w.saturating_add(right);
-                let height = size.h.saturating_add(down);
-                let size = (
-                    width.clamp(SMALLEST, limit(screen.width)),
-                    height.clamp(SMALLEST, limit(screen.height)),
-                );
-                self.ask_during_drag(window, size.into());
+                let (frame, size) = resized(area, screen, right, down);
+                // The frame follows the pointer now; the program catches up when it can.
+                self.desktop.set_floating_area(window, frame);
+                self.ask_during_drag(window, size);
             }
         }
         self.arrange();
@@ -235,23 +235,6 @@ fn is_fixed(min: Size<i32, Logical>, max: Size<i32, Logical>) -> bool {
     min.w > 0 && min.h > 0 && min == max
 }
 
-/// The area a floating window takes when its program draws this size.
-fn around(drawn: Size<i32, Logical>) -> (u32, u32) {
-    let side = |length: i32| u32::try_from(length.saturating_add(BORDER.saturating_mul(2)));
-    let width = side(drawn.w).unwrap_or(0);
-    let height = side(drawn.h).unwrap_or(0).saturating_add(TITLE);
-    (width, height)
-}
-
-/// The size asked of the program of a floating window of this area.
-pub fn inside(area: Rect) -> Size<i32, Logical> {
-    let side = |length: u32| {
-        let length = i32::try_from(length).unwrap_or(i32::MAX);
-        length.saturating_sub(BORDER.saturating_mul(2)).max(1)
-    };
-    (side(area.width), side(area.height.saturating_sub(TITLE))).into()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,19 +245,5 @@ mod tests {
         assert!(!is_fixed((0, 0).into(), (0, 0).into()));
         assert!(!is_fixed((300, 200).into(), (600, 200).into()));
         assert!(!is_fixed((300, 0).into(), (300, 0).into()));
-    }
-
-    #[test]
-    fn the_size_asked_for_an_area_gives_that_area_back() {
-        let drawn = Size::from((300, 200));
-        let (width, height) = around(drawn);
-        let area = Rect {
-            x: 0,
-            y: 0,
-            width,
-            height,
-        };
-        assert_eq!(inside(area), drawn);
-        assert_eq!(inside(Rect::default()), Size::from((1, 1)));
     }
 }
