@@ -1,10 +1,16 @@
-//! The pixels of a title bar: its colors, its background and the text laid over it.
+//! The pixels of a title bar, as the panels of sysdeck: a thin line along the top with the
+//! name sitting on it, and the sides coming down from it to meet the frame of the window.
 
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::Title;
 
-/// The room before and after the text, on a screen with no scale.
-pub const MARGIN: u32 = 8;
+/// The room before the text, on a screen with no scale.
+pub const MARGIN: u32 = 12;
+/// How thick the line is, and how far down it is, for the name to sit on it.
+pub const LINE: u32 = 2;
+pub const HEAD: u32 = 9;
+/// The room of the line left open on each side of the name.
+pub const GAP: u32 = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Look {
@@ -23,18 +29,13 @@ impl Look {
         }
     }
 
-    pub fn background(self, colors: Colors) -> [u8; 3] {
+    /// The color of the line and of the name: the accent where the keyboard is, the color of
+    /// the text for the one a container shows, and a quiet one for the others.
+    pub fn ink(self, colors: Colors) -> [u8; 3] {
         bytes(match self {
             Self::Focused => colors.accent,
-            Self::Chosen => colors.muted,
-            Self::Other => colors.surface,
-        })
-    }
-
-    pub fn foreground(self, colors: Colors) -> [u8; 3] {
-        bytes(match self {
-            Self::Focused | Self::Chosen => colors.base,
-            Self::Other => colors.text,
+            Self::Chosen => colors.text,
+            Self::Other => colors.muted,
         })
     }
 }
@@ -67,6 +68,20 @@ impl Canvas {
 
     pub fn pixels(&self) -> &[u8] {
         &self.pixels
+    }
+
+    /// Paints a rectangle of one color; what falls outside the picture is left out.
+    pub fn rectangle(&mut self, x: u32, y: u32, width: u32, height: u32, color: [u8; 3]) {
+        let [red, green, blue] = color;
+        let rows = self
+            .pixels
+            .chunks_exact_mut((self.width as usize).saturating_mul(4).max(4));
+        for row in rows.skip(y as usize).take(height as usize) {
+            let pixels = row.as_chunks_mut::<4>().0.iter_mut();
+            for pixel in pixels.skip(x as usize).take(width as usize) {
+                *pixel = [red, green, blue, 255];
+            }
+        }
     }
 
     /// Lays a rectangle of text color over what is there, as much as its alpha says. `x` is
@@ -115,7 +130,7 @@ mod tests {
 
     #[test]
     fn text_is_blended_inside_the_margins_only() {
-        let mut canvas = Canvas::new(20, 2, MARGIN, [0, 0, 0]);
+        let mut canvas = Canvas::new(20, 2, 8, [0, 0, 0]);
         canvas.blend(-100, 0, 200, 1, [200, 100, 50, 255]);
         let lit: Vec<usize> = canvas
             .pixels()
@@ -132,10 +147,26 @@ mod tests {
         for key in ["mocha", "latte", "gruvbox", "basic16"] {
             let colors = sysdeck_look::colors(Some(key));
             for look in [Look::Focused, Look::Chosen, Look::Other] {
-                assert_ne!(look.background(colors), look.foreground(colors), "{key}");
+                assert_ne!(look.ink(colors), bytes(colors.base), "{key}");
             }
-            assert_eq!(Look::Focused.background(colors), bytes(colors.accent));
+            assert_eq!(Look::Focused.ink(colors), bytes(colors.accent));
+            assert_ne!(Look::Focused.ink(colors), Look::Other.ink(colors), "{key}");
+            assert_ne!(bytes(colors.muted), bytes(colors.base), "{key}");
         }
+    }
+
+    #[test]
+    fn a_rectangle_is_painted_where_it_is_and_cut_at_the_edges() {
+        let mut canvas = Canvas::new(4, 3, 0, [0, 0, 0]);
+        canvas.rectangle(2, 1, 9, 9, [7, 8, 9]);
+        let painted: Vec<usize> = canvas
+            .pixels()
+            .chunks(4)
+            .enumerate()
+            .filter(|(_, pixel)| pixel.first() == Some(&7))
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(painted, [6, 7, 10, 11]);
     }
 
     #[test]
