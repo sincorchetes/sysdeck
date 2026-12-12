@@ -23,7 +23,12 @@ impl State {
         if self.waiting_for_answer(window) {
             return;
         }
-        let wanted = self.drag.as_mut().and_then(|drag| drag.wanted.take());
+        // Any window commits during a drag, but the size waiting is the held one's.
+        let wanted = self
+            .drag
+            .as_mut()
+            .filter(|drag| drag.window == window)
+            .and_then(|drag| drag.wanted.take());
         if let Some(size) = wanted {
             self.ask_size(window, size);
         }
