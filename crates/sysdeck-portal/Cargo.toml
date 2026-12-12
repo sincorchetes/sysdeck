@@ -12,6 +12,11 @@ path = "src/main.rs"
 [dependencies]
 # Waits for D-Bus on the thread that makes the calls: MIT or Apache-2.0.
 futures-lite = "2.6"
+# Buffers of the graphics card: MIT. Without its default features, which need libwayland.
+gbm = { version = "0.18", default-features = false }
+# The client side of `ext-image-copy-capture` and `linux-dmabuf`: MIT, already in the build.
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 zbus.workspace = true
 
 [dev-dependencies]
