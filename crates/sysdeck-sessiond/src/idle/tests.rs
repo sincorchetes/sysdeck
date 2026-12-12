@@ -19,7 +19,8 @@ use wayland_server::{
 
 use super::*;
 
-/// A compositor that says "idle" at once to whatever is asked of it, and records the waits.
+/// A compositor that says "idle" at once to whatever is asked of it, then that somebody is back,
+/// and records the waits.
 struct Compositor(Sender<u32>);
 
 impl Serve<Notifier, ()> for Compositor {
@@ -33,7 +34,9 @@ impl Serve<Notifier, ()> for Compositor {
         data: &mut DataInit<'_, Self>,
     ) {
         if let Request::GetIdleNotification { id, timeout, .. } = request {
-            data.init(id, ()).idled();
+            let notification = data.init(id, ());
+            notification.idled();
+            notification.resumed();
             compositor.0.send(timeout).unwrap();
         }
     }
@@ -101,14 +104,14 @@ fn compositor() -> (Idle, Receiver<u32>) {
     (Idle::over(connection).unwrap(), waits)
 }
 
-fn lock_after(minutes: u16) -> IdleStep {
+fn lock_after(minutes: u32) -> IdleStep {
     IdleStep {
-        minutes,
+        seconds: minutes * 60,
         then: IdleThen::Lock,
     }
 }
 
-async fn due(idle: &mut Idle) -> IdleThen {
+async fn due(idle: &mut Idle) -> Heard {
     tokio::time::timeout(Duration::from_secs(5), idle.due())
         .await
         .expect("the compositor answers")
@@ -123,15 +126,31 @@ async fn each_step_is_asked_for_in_milliseconds_and_told_when_due() {
     idle.follow(vec![
         lock_after(5),
         IdleStep {
-            minutes: 30,
+            seconds: 30 * 60,
             then: suspend,
         },
     ])
     .unwrap();
     let told = [due(&mut idle).await, due(&mut idle).await];
 
-    assert_eq!(told, [IdleThen::Lock, suspend]);
+    // Somebody coming back after these says nothing: only the dimming is undone by it.
+    assert_eq!(told, [Heard::Due(IdleThen::Lock), Heard::Due(suspend)]);
     assert_eq!(waits.try_iter().collect::<Vec<_>>(), [300_000, 1_800_000]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn somebody_coming_back_is_told_only_after_a_dimming() {
+    let (mut idle, waits) = compositor();
+
+    idle.follow(vec![IdleStep {
+        seconds: 30,
+        then: IdleThen::Dim,
+    }])
+    .unwrap();
+    let told = [due(&mut idle).await, due(&mut idle).await];
+
+    assert_eq!(told, [Heard::Due(IdleThen::Dim), Heard::Active]);
+    assert_eq!(waits.try_iter().collect::<Vec<_>>(), [30_000]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

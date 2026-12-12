@@ -23,15 +23,24 @@ type Failure = Box<dyn Error + Send + Sync>;
 /// A plan has two steps at most, so more than this waiting means nobody is listening.
 const WAITING: usize = 8;
 
+/// What the compositor said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heard {
+    /// The machine has been idle long enough for this.
+    Due(IdleThen),
+    /// Somebody is back after the screen was dimmed.
+    Active,
+}
+
 /// Where the thread that reads the compositor passes on what it says.
-struct Announced(mpsc::Sender<IdleThen>);
+struct Announced(mpsc::Sender<Heard>);
 
 pub struct Idle {
     connection: Connection,
     handle: QueueHandle<Announced>,
     seat: WlSeat,
     notifier: ExtIdleNotifierV1,
-    announced: mpsc::Receiver<IdleThen>,
+    announced: mpsc::Receiver<Heard>,
     plan: Vec<IdleStep>,
     waiting: Vec<ExtIdleNotificationV1>,
 }
@@ -73,7 +82,7 @@ impl Idle {
         }
         self.waiting.drain(..).for_each(|old| old.destroy());
         for step in &plan {
-            let milliseconds = u32::from(step.minutes) * 60_000;
+            let milliseconds = step.seconds.saturating_mul(1000);
             let notification = self.notifier.get_idle_notification(
                 milliseconds,
                 &self.seat,
@@ -87,8 +96,8 @@ impl Idle {
         Ok(())
     }
 
-    /// The next thing that is due; `None` once the compositor is gone.
-    pub async fn due(&mut self) -> Option<IdleThen> {
+    /// The next thing the compositor says; `None` once it is gone.
+    pub async fn due(&mut self) -> Option<Heard> {
         self.announced.recv().await
     }
 }
@@ -102,10 +111,14 @@ impl Dispatch<ExtIdleNotificationV1, IdleThen> for Announced {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let Event::Idled = event {
-            // A full channel means the same steps are already waiting.
-            let _ = announced.0.try_send(*then);
-        }
+        let heard = match event {
+            Event::Idled => Heard::Due(*then),
+            // Only the dimming is undone by somebody coming back.
+            Event::Resumed if *then == IdleThen::Dim => Heard::Active,
+            _ => return,
+        };
+        // A full channel means the same steps are already waiting.
+        let _ = announced.0.try_send(heard);
     }
 }
 

@@ -9,8 +9,19 @@ fn choices(idle: &str, idle_minutes: u16, lock_minutes: u16) -> Choices {
     }
 }
 
-fn step(minutes: u16, then: IdleThen) -> IdleStep {
-    IdleStep { minutes, then }
+fn step(minutes: u32, then: IdleThen) -> IdleStep {
+    IdleStep {
+        seconds: minutes * 60,
+        then,
+    }
+}
+
+/// The dimming that comes `DIM_LEAD_SECONDS` before a lock after `minutes`.
+fn dim_before_lock_at(minutes: u32) -> IdleStep {
+    IdleStep {
+        seconds: minutes * 60 - DIM_LEAD_SECONDS,
+        then: IdleThen::Dim,
+    }
 }
 
 #[test]
@@ -26,11 +37,44 @@ fn idle_steps_come_soonest_first() {
     let suspend = IdleThen::Do(Action::Suspend);
     assert_eq!(
         choices("suspend", 30, 5).idle_steps(),
-        [step(5, IdleThen::Lock), step(30, suspend)]
+        [
+            dim_before_lock_at(5),
+            step(5, IdleThen::Lock),
+            step(30, suspend)
+        ]
     );
     assert_eq!(
         choices("suspend", 5, 30).idle_steps(),
-        [step(5, suspend), step(30, IdleThen::Lock)]
+        [
+            step(5, suspend),
+            dim_before_lock_at(30),
+            step(30, IdleThen::Lock)
+        ]
+    );
+}
+
+#[test]
+fn the_screen_is_dimmed_only_before_a_lock_and_never_before_the_first_second() {
+    assert_eq!(DIM_LEAD_SECONDS, 30);
+    let lock_in_a_minute = choices("nothing", 30, 1).idle_steps();
+    assert_eq!(
+        lock_in_a_minute,
+        [
+            IdleStep {
+                seconds: 30,
+                then: IdleThen::Dim
+            },
+            step(1, IdleThen::Lock)
+        ]
+    );
+    let only_suspend = Choices {
+        idle: Some("suspend".to_owned()),
+        idle_minutes: Some(5),
+        ..Choices::default()
+    };
+    assert_eq!(
+        only_suspend.idle_steps(),
+        [step(5, IdleThen::Do(Action::Suspend))]
     );
 }
 
@@ -38,14 +82,16 @@ fn idle_steps_come_soonest_first() {
 fn when_both_are_due_at_once_the_screen_is_locked_first() {
     let steps = choices("hibernate", 10, 10).idle_steps();
 
-    assert_eq!(steps[0].then, IdleThen::Lock);
+    assert_eq!(steps[0].then, IdleThen::Dim);
+    assert_eq!(steps[1].then, IdleThen::Lock);
+    assert_eq!(steps[2].then, IdleThen::Do(Action::Hibernate));
 }
 
 #[test]
 fn an_idle_action_of_nothing_or_with_no_time_is_no_step() {
     assert_eq!(
         choices("nothing", 30, 5).idle_steps(),
-        [step(5, IdleThen::Lock)]
+        [dim_before_lock_at(5), step(5, IdleThen::Lock)]
     );
     let no_time = Choices {
         idle: Some("suspend".to_owned()),
