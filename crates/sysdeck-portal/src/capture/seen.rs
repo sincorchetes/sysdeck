@@ -99,6 +99,11 @@ impl Seen {
         self.ended = None;
     }
 
+    /// A new frame is asked for: how the one before ended is forgotten.
+    pub fn start_frame(&mut self) {
+        self.ended = None;
+    }
+
     pub fn constraints_done(&self) -> bool {
         self.session.done
     }

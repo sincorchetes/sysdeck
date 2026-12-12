@@ -1,0 +1,180 @@
+//! A screen followed over time: the session and the buffer are made once and every picture
+//! reuses them. Waiting for the compositor can be given up at any moment, so that a screen that
+//! does not change cannot keep a closed share alive.
+
+use std::error::Error;
+use std::os::fd::AsFd;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use rustix::event::{PollFd, PollFlags, poll};
+use rustix::fs::Timespec;
+use wayland_client::protocol::wl_buffer::WlBuffer;
+use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
+use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::Options;
+use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
+use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1::Flags;
+
+use super::choose::{best, device_of};
+use super::gpu::{Buffer, Card};
+use super::seen::{Ended, Seen};
+use super::{Capturer, Picture};
+
+/// How long to wait for the compositor before looking at whether to give up.
+const LOOK_AGAIN: Timespec = Timespec {
+    tv_sec: 0,
+    tv_nsec: 100_000_000,
+};
+
+/// What the pictures of a feed are like, which does not change while it lasts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Spec {
+    pub width: u32,
+    pub height: u32,
+    /// The `fourcc` code of the format of each pixel.
+    pub format: u32,
+    pub stride: u32,
+}
+
+pub struct Feed<'c> {
+    capturer: &'c mut Capturer,
+    source: ExtImageCaptureSourceV1,
+    session: ExtImageCopyCaptureSessionV1,
+    buffer: Buffer,
+    wl_buffer: WlBuffer,
+}
+
+impl Capturer {
+    /// Starts following a screen. `stop` gives up the wait for the compositor, with an error.
+    pub fn open(&mut self, screen: usize, stop: &AtomicBool) -> Result<Feed<'_>, Box<dyn Error>> {
+        let qh = self.queue.handle();
+        let output = self.seen.output(screen).ok_or("there is no such screen")?;
+        let source = self.sources.create_source(output, &qh, ());
+        let session = self.copy.create_session(&source, Options::empty(), &qh, ());
+        self.seen.start_session();
+        if !self.dispatch_until(Seen::constraints_done, stop)? {
+            return Err("the capture was stopped".into());
+        }
+        let (width, height) = self.seen.buffer_size();
+        let offer = best(self.seen.offers()).ok_or("no format of the screen can be read")?;
+        let device = self
+            .seen
+            .device()
+            .and_then(|bytes| device_of(&bytes))
+            .ok_or("the compositor did not say which card draws")?;
+        let buffer = Card::open(device)?.make(width, height, offer)?;
+        let params = self.dmabuf.create_params(&qh, ());
+        let (high, low) = (buffer.modifier >> 32, buffer.modifier & 0xffff_ffff);
+        params.add(
+            buffer.fd.as_fd(),
+            0,
+            buffer.offset,
+            buffer.stride,
+            u32::try_from(high)?,
+            u32::try_from(low)?,
+        );
+        let wl_buffer = params.create_immed(
+            i32::try_from(width)?,
+            i32::try_from(height)?,
+            buffer.format,
+            Flags::empty(),
+            &qh,
+            (),
+        );
+        params.destroy();
+        Ok(Feed {
+            capturer: self,
+            source,
+            session,
+            buffer,
+            wl_buffer,
+        })
+    }
+
+    /// Answers the compositor until `done` is true. False if `stop` was set first.
+    fn dispatch_until(
+        &mut self,
+        done: impl Fn(&Seen) -> bool,
+        stop: &AtomicBool,
+    ) -> Result<bool, Box<dyn Error>> {
+        loop {
+            self.queue.dispatch_pending(&mut self.seen)?;
+            if self.seen.session_stopped() {
+                return Err("the compositor stopped the capture".into());
+            }
+            if done(&self.seen) {
+                return Ok(true);
+            }
+            if stop.load(Ordering::Relaxed) {
+                return Ok(false);
+            }
+            self.queue.flush()?;
+            // Only reads what the compositor sent; nothing is waited for without a limit.
+            if let Some(guard) = self.queue.prepare_read() {
+                let readable = {
+                    let fd = guard.connection_fd();
+                    let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+                    poll(&mut fds, Some(&LOOK_AGAIN))?;
+                    fds.iter().any(|fd| fd.revents().contains(PollFlags::IN))
+                };
+                if readable {
+                    guard.read()?;
+                }
+            }
+        }
+    }
+}
+
+impl Feed<'_> {
+    pub fn spec(&self) -> Spec {
+        Spec {
+            width: self.buffer.width,
+            height: self.buffer.height,
+            format: self.buffer.format,
+            stride: self.buffer.stride,
+        }
+    }
+
+    /// The next picture: it waits until the screen changed. `None` if `stop` was set first.
+    pub fn next(&mut self, stop: &AtomicBool) -> Result<Option<Picture>, Box<dyn Error>> {
+        let qh = self.capturer.queue.handle();
+        let (width, height) = (
+            i32::try_from(self.buffer.width)?,
+            i32::try_from(self.buffer.height)?,
+        );
+        self.capturer.seen.start_frame();
+        let frame = self.session.create_frame(&qh, ());
+        frame.attach_buffer(&self.wl_buffer);
+        frame.damage_buffer(0, 0, width, height);
+        frame.capture();
+        let finished = self
+            .capturer
+            .dispatch_until(|seen| seen.ended().is_some(), stop);
+        frame.destroy();
+        if !finished? {
+            return Ok(None);
+        }
+        match self.capturer.seen.ended() {
+            Some(Ended::Ready) => Ok(Some(Picture {
+                width: self.buffer.width,
+                height: self.buffer.height,
+                format: self.buffer.format,
+                stride: self.buffer.stride,
+                pixels: self.buffer.read()?,
+            })),
+            Some(Ended::Failed(reason)) => {
+                Err(format!("the compositor gave no picture: {reason}").into())
+            }
+            None => Ok(None),
+        }
+    }
+}
+
+impl Drop for Feed<'_> {
+    fn drop(&mut self) {
+        self.wl_buffer.destroy();
+        self.session.destroy();
+        self.source.destroy();
+        // Only fails if the connection is gone, and then there is nothing to tell.
+        let _ = self.capturer.queue.flush();
+    }
+}

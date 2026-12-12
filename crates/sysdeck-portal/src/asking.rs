@@ -1,55 +1,86 @@
-//! The sharer that asks the user in a window of ours, every time, before anything is shared.
+//! The sharer that asks the user in a window of ours, every time, before anything is shared,
+//! and then shares the screen chosen as a stream of PipeWire.
 
+use std::collections::HashMap;
+use std::error::Error;
 use std::sync::{Mutex, MutexGuard};
+
+use wayland_client::Connection;
 
 use crate::capture::{Capturer, Screen};
 use crate::chooser::{Answer, Chooser};
-use crate::sharer::{Outcome, Pending, Sharer, Withdrawn};
+use crate::sharer::{Outcome, Pending, Sharer, Stream, Withdrawn};
+use crate::stream::{self, Share};
 
 pub struct Asking {
     chooser: Chooser,
-    capturer: Mutex<Capturer>,
+    connection: Connection,
+    /// What each session is sharing.
+    shares: Mutex<HashMap<String, Share>>,
 }
 
 impl Asking {
-    pub fn new(chooser: Chooser, capturer: Capturer) -> Self {
+    pub fn new(chooser: Chooser, connection: Connection) -> Self {
         Self {
             chooser,
-            capturer: Mutex::new(capturer),
+            connection,
+            shares: Mutex::new(HashMap::new()),
         }
     }
 
-    fn capturer(&self) -> MutexGuard<'_, Capturer> {
-        self.capturer
-            .lock()
-            .unwrap_or_else(|gone| gone.into_inner())
+    fn shares(&self) -> MutexGuard<'_, HashMap<String, Share>> {
+        self.shares.lock().unwrap_or_else(|gone| gone.into_inner())
     }
 
-    fn screens(&self) -> Vec<Screen> {
-        self.capturer().screens()
+    /// The screens as they are now, so those plugged in after the portal started are there.
+    fn screens(&self) -> Result<Vec<Screen>, Box<dyn Error>> {
+        Ok(Capturer::connect(&self.connection)?.screens())
+    }
+
+    async fn share_screen(&self, session: &str, index: usize, screen: Screen) -> Outcome {
+        let (share, node) = stream::start(self.connection.clone(), index);
+        match node.await {
+            Some(Ok(node)) => {
+                self.shares().insert(session.to_owned(), share);
+                Outcome::Streams(vec![Stream {
+                    node,
+                    position: screen.position,
+                    size: screen.size,
+                }])
+            }
+            Some(Err(error)) => {
+                eprintln!("xdg-desktop-portal-sysdeck: no stream: {error}");
+                Outcome::Failed
+            }
+            None => Outcome::Failed,
+        }
     }
 }
 
 impl Sharer for Asking {
-    fn share<'a>(
-        &'a self,
-        app_id: &'a str,
-        _session: &'a str,
-        withdrawn: Withdrawn,
-    ) -> Pending<'a> {
+    fn share<'a>(&'a self, app_id: &'a str, session: &'a str, withdrawn: Withdrawn) -> Pending<'a> {
         Box::pin(async move {
-            match self.chooser.ask(app_id, self.screens(), withdrawn).await {
+            let screens = match self.screens() {
+                Ok(screens) => screens,
+                Err(error) => {
+                    eprintln!("xdg-desktop-portal-sysdeck: no screens: {error}");
+                    return Outcome::Failed;
+                }
+            };
+            match self.chooser.ask(app_id, screens.clone(), withdrawn).await {
                 Answer::Declined => Outcome::Cancelled,
                 Answer::Unavailable => Outcome::Failed,
-                Answer::Chose(index) => {
-                    // The stream over PipeWire is the next step: the choice is made and
-                    // there is nothing to share it with yet.
-                    eprintln!("xdg-desktop-portal-sysdeck: screen {index} chosen, no stream yet");
-                    Outcome::Failed
-                }
+                // The window lists the same screens it was given, and no more than it shows.
+                Answer::Chose(index) => match screens.into_iter().nth(index) {
+                    Some(screen) => self.share_screen(session, index, screen).await,
+                    None => Outcome::Failed,
+                },
             }
         })
     }
 
-    fn stop(&self, _session: &str) {}
+    /// Dropping the share ends it.
+    fn stop(&self, session: &str) {
+        self.shares().remove(session);
+    }
 }

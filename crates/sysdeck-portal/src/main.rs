@@ -10,6 +10,7 @@ mod oneshot;
 mod service;
 mod sessions;
 mod sharer;
+mod stream;
 mod try_capture;
 
 use std::env;
@@ -70,9 +71,10 @@ fn sharer() -> Arc<dyn Sharer> {
 fn asking() -> Result<Asking, Box<dyn Error>> {
     // The compositor gives one connection, once: the capture and the window both use it.
     let connection = Wayland::connect_to_env()?;
-    let capturer = Capturer::connect(&connection)?;
-    let chooser = Chooser::start(connection)?;
-    Ok(Asking::new(chooser, capturer))
+    // The compositor must let this program see the screen: said now, not at the first share.
+    Capturer::connect(&connection)?;
+    let chooser = Chooser::start(connection.clone())?;
+    Ok(Asking::new(chooser, connection))
 }
 
 async fn run() -> zbus::Result<()> {

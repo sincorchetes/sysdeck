@@ -33,6 +33,7 @@ in
     libgbm
     libinput
     seatd # libseat
+    pipewire # libpipewire: the crate of the portal (sysdeck-portal) links against it
     udev
     libxkbcommon # found with pkg-config by the build of smithay-client-toolkit (sysdeck-lock)
   ];

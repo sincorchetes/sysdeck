@@ -12,7 +12,11 @@ path = "src/main.rs"
 [dependencies]
 # Waits for D-Bus on the thread that makes the calls: MIT or Apache-2.0.
 futures-lite = "2.6"
+# The streams of pictures that programs read: MIT. Needs libpipewire and, to build, libclang.
+pipewire = { version = "0.9", features = ["v0_3_34"] }
 rust-i18n.workspace = true
+# Waits for the compositor with a limit: MIT or Apache-2.0, already in the build.
+rustix = { workspace = true, features = ["event", "fs"] }
 # The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"
 sys-locale = "0.3.2"

@@ -17,7 +17,6 @@ pub struct Stream {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
-    #[cfg_attr(not(test), expect(dead_code, reason = "the stream comes with step 2d"))]
     Streams(Vec<Stream>),
     /// The user said no, or closed the window.
     Cancelled,
