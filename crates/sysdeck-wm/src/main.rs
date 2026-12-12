@@ -15,6 +15,7 @@ mod idle;
 mod input;
 mod keys;
 mod launcher;
+mod limits;
 mod layers;
 mod lock;
 mod logind;
