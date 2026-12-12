@@ -7,7 +7,7 @@ Decision records moved out of `AGENTS.md` unchanged (order of work, the NixOS co
 Noted as the user listed them; each gets its own decision in its area file before it is built.
 
 - **Window decorations of `sysdeck-wm`** in the style of sysdeck, as the notifications are, instead of i3's title bars. **Built 2026-12-12**, see `compositor.md`.
-- **Dim the screen** when the computer is not being used.
+- **Dim the screen** when the computer is not being used: built 2026-12-12 for the backlight of the built-in screen (`lock.md`, "Dimming"). **To do:** monitors on a cable have no backlight, so there the compositor would have to darken what it draws; and a time of its own in the Power panel, not only "30 seconds before the lock".
 - **Lock screen** with the style of the login screen.
 - **Power menu**: built 2026-12-12 (`desktop.md`, "Session menu").
 - **Calendar and weather** from the date and time of the bar.

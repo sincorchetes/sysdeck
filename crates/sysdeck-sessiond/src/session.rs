@@ -7,12 +7,14 @@ use sysdeck_core::session_power::{Action, IdleThen, SessionPower, Supply};
 use zbus::{Connection, OwnedFd, Proxy, proxy::CacheProperties};
 
 use crate::{
-    idle::Idle,
+    idle::{Heard, Idle},
     notify::{self, Urgency},
     watch::{Reading, Watch},
 };
 
+mod dimming;
 mod locking;
+pub use dimming::Dimmer;
 pub use locking::Locker;
 
 const LOGIN: &str = "org.freedesktop.login1";
@@ -33,6 +35,7 @@ pub struct Session {
     lid_lock: Option<OwnedFd>,
     sleep_lock: Option<OwnedFd>,
     locker: Locker,
+    dimmer: Dimmer,
 }
 
 impl Session {
@@ -44,7 +47,17 @@ impl Session {
             lid_lock: None,
             sleep_lock: None,
             locker: Locker::default(),
+            dimmer: Dimmer::default(),
         }
+    }
+
+    /// Dims the backlights found in this folder instead of those of the machine.
+    pub fn dimming_with(self, dimmer: Dimmer) -> Self {
+        Self { dimmer, ..self }
+    }
+
+    pub fn is_dimmed(&self) -> bool {
+        self.dimmer.is_dimmed()
     }
 
     pub fn locking_with(self, locker: Locker) -> Self {
@@ -92,12 +105,18 @@ impl Session {
     }
 
     /// The machine has been idle long enough for this.
-    pub async fn idled(&self, then: IdleThen) -> zbus::Result<()> {
+    pub async fn idled(&mut self, then: IdleThen) -> zbus::Result<()> {
         match then {
+            IdleThen::Dim => self.dimmer.dim(&self.system).await,
             IdleThen::Lock => self.lock().await,
             IdleThen::Do(action) => self.act_and_tell(action).await,
         }
     }
+    /// Somebody is back: the screen gets its light again.
+    pub async fn woke(&mut self) -> zbus::Result<()> {
+        self.dimmer.restore(&self.system).await
+    }
+
     /// Asks to be waited for before the machine sleeps, to lock the screen first.
     pub async fn delay_sleep(&mut self) -> zbus::Result<()> {
         self.sleep_lock = Some(self.inhibit("sleep", "delay").await?);
@@ -147,7 +166,8 @@ impl Session {
                     report(self.sleeping(about_to).await);
                 }
                 due = next_due(&mut idle) => match due {
-                    Some(then) => report(self.idled(then).await),
+                    Some(Heard::Due(then)) => report(self.idled(then).await),
+                    Some(Heard::Active) => report(self.woke().await),
                     None => {
                         eprintln!("sysdeck-sessiond: idleness is no longer followed");
                         idle = None;
@@ -226,7 +246,7 @@ impl Session {
 }
 
 /// What is due next; never ready when idleness is not followed.
-async fn next_due(idle: &mut Option<Idle>) -> Option<IdleThen> {
+async fn next_due(idle: &mut Option<Idle>) -> Option<Heard> {
     match idle {
         Some(idle) => idle.due().await,
         None => std::future::pending().await,
