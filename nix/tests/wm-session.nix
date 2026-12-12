@@ -36,6 +36,8 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     greeter = "pgrep -u sysdeck-greeter -x sysdeck-greeter"
+    # The icons of sysdeck come with the module, not with what the user happens to have.
+    machine.succeed("fc-list | grep -qi 'Symbols Nerd Font'")
     locker = "pgrep -u alice -f bin/sysdeck-lock"
     user = "systemctl --user -M alice@ "
 

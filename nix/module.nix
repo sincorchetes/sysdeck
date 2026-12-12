@@ -257,6 +257,10 @@ in
   config = lib.mkMerge [
     (lib.mkIf (tui.enable || tui.window.enable || tui.desktop.enable) {
       environment.systemPackages = [ tui.package ];
+      # The icons of the modules are Nerd Font symbols. This font has only those, so a terminal
+      # that does not draw them with its own font finds them here, and the window of sysdeck
+      # always does.
+      fonts.packages = [ pkgs.nerd-fonts.symbols-only ];
     })
 
     (lib.mkIf (tui.window.enable || tui.desktop.enable) {
