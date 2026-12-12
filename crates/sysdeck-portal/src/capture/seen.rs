@@ -5,11 +5,11 @@ use wayland_client::globals::{GlobalList, GlobalListContents};
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::wl_registry::WlRegistry;
-use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
+use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
-    self, ExtImageCopyCaptureFrameV1,
+    self, ExtImageCopyCaptureFrameV1, FailureReason,
 };
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_session_v1::{
@@ -28,6 +28,8 @@ const MOST_NAME: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ended {
     Ready,
+    /// The screen is not the size the buffer was made for: it has to be made again.
+    Resized,
     Failed(String),
 }
 
@@ -207,7 +209,11 @@ impl Dispatch<ExtImageCopyCaptureFrameV1, ()> for Seen {
         match event {
             ext_image_copy_capture_frame_v1::Event::Ready => seen.ended = Some(Ended::Ready),
             ext_image_copy_capture_frame_v1::Event::Failed { reason } => {
-                seen.ended = Some(Ended::Failed(format!("{reason:?}")));
+                seen.ended = Some(match reason {
+                    // What the buffer was made for is not what the screen is now.
+                    WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
+                    other => Ended::Failed(format!("{other:?}")),
+                });
             }
             _ => {}
         }

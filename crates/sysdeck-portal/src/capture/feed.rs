@@ -145,8 +145,8 @@ impl Feed<'_> {
         }
     }
 
-    /// The next picture: it waits until the screen changed. `None` if `stop` was set first.
-    pub fn next(&mut self, stop: &AtomicBool) -> Result<Option<Picture>, Box<dyn Error>> {
+    /// The next picture: it waits until the screen changed.
+    pub fn next(&mut self, stop: &AtomicBool) -> Result<Next, Box<dyn Error>> {
         let qh = self.capturer.queue.handle();
         let (width, height) = (
             i32::try_from(self.buffer.width)?,
@@ -162,22 +162,32 @@ impl Feed<'_> {
             .dispatch_until(|seen| seen.ended().is_some(), stop);
         frame.destroy();
         if !finished? {
-            return Ok(None);
+            return Ok(Next::Stopped);
         }
         match self.capturer.seen.ended() {
-            Some(Ended::Ready) => Ok(Some(Picture {
+            Some(Ended::Ready) => Ok(Next::Picture(Picture {
                 width: self.buffer.width,
                 height: self.buffer.height,
                 format: self.buffer.format,
                 stride: self.buffer.stride,
                 pixels: self.buffer.read()?,
             })),
+            Some(Ended::Resized) => Ok(Next::Resized),
             Some(Ended::Failed(reason)) => {
                 Err(format!("the compositor gave no picture: {reason}").into())
             }
-            None => Ok(None),
+            None => Ok(Next::Stopped),
         }
     }
+}
+
+/// What asking for a picture came to.
+pub enum Next {
+    Picture(Picture),
+    /// `stop` was set while waiting.
+    Stopped,
+    /// The screen is not the size of the buffer: open it again to follow it.
+    Resized,
 }
 
 impl Drop for Feed<'_> {

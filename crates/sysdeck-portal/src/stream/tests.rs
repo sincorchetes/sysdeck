@@ -2,14 +2,13 @@
 //! touched, and follow a screen that is made up. Without `pipewire` on the path they say so
 //! and pass: the machine of the user has it, a bare one may not.
 
-use std::fs;
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use futures_lite::future::block_on;
 
+use super::daemon::Daemon;
 use super::*;
 use crate::capture::XRGB8888;
 
@@ -20,104 +19,41 @@ const SPEC: Spec = Spec {
     stride: 256,
 };
 
-/// What a daemon needs for programs to make streams: no devices, no session manager.
-const MINIMAL: &str = "
-context.properties = {
-    core.daemon = true
-    core.name = pipewire-0
-}
-context.spa-libs = {
-    support.* = support/libspa-support
-}
-context.modules = [
-    { name = libpipewire-module-rt flags = [ ifexists nofail ] }
-    { name = libpipewire-module-protocol-native }
-    { name = libpipewire-module-access }
-    { name = libpipewire-module-client-node }
-    { name = libpipewire-module-adapter }
-    { name = libpipewire-module-metadata }
-    { name = libpipewire-module-link-factory }
-]
-";
-
-/// A PipeWire that lives while this does, and takes its folder with it.
-struct Daemon {
-    child: Child,
-    folder: PathBuf,
-}
-
-impl Daemon {
-    fn start(name: &str) -> Option<Self> {
-        let folder =
-            std::env::temp_dir().join(format!("sysdeck-portal-{name}-{}", std::process::id()));
-        fs::create_dir_all(&folder).ok()?;
-        // Not the configuration of the user: it may need modules this test has no use for.
-        let config = folder.join("minimal.conf");
-        fs::write(&config, MINIMAL).ok()?;
-        let child = Command::new("pipewire")
-            .arg("-c")
-            .arg(&config)
-            .env("PIPEWIRE_RUNTIME_DIR", &folder)
-            .env("XDG_RUNTIME_DIR", &folder)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok();
-        let Some(child) = child else {
-            let _ = fs::remove_dir_all(&folder);
-            return None;
-        };
-        let daemon = Self { child, folder };
-        let socket = daemon.socket();
-        let started = Instant::now();
-        while !socket.exists() {
-            if started.elapsed() > Duration::from_secs(10) {
-                return None;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        Some(daemon)
-    }
-
-    fn socket(&self) -> PathBuf {
-        self.folder.join("pipewire-0")
-    }
-
-    /// What `pw-dump` says is there, or nothing if it cannot be asked.
-    fn dump(&self) -> Option<String> {
-        let out = Command::new("pw-dump")
-            .env("PIPEWIRE_RUNTIME_DIR", &self.folder)
-            .env("XDG_RUNTIME_DIR", &self.folder)
-            .output()
-            .ok()?;
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+/// A picture of a screen like `spec`, every byte of the same shade.
+fn shaded(spec: Spec, shade: u8) -> Picture {
+    Picture {
+        width: spec.width,
+        height: spec.height,
+        format: spec.format,
+        stride: spec.stride,
+        pixels: vec![shade; (spec.stride * spec.height) as usize],
     }
 }
 
-impl Drop for Daemon {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = fs::remove_dir_all(&self.folder);
-    }
-}
+/// The screen made smaller: what a change of resolution looks like to the stream.
+const SMALL: Spec = Spec {
+    width: 32,
+    height: 16,
+    format: XRGB8888,
+    stride: 128,
+};
 
-/// A screen that is a gradient and changes about twenty times a second.
-fn gradient() -> Follower {
-    Box::new(|feeding: Feeding| {
+/// A screen that is a gradient and changes about twenty times a second. After `resize_after`
+/// pictures, if there is a number, it is `SMALL`.
+fn screen(resize_after: Option<u32>) -> Follower {
+    Box::new(move |feeding: Feeding| {
         let _ = feeding.spec.send(Ok(SPEC));
-        let mut shade = 0u8;
+        let (mut shade, mut sent, mut now) = (0u8, 0u32, SPEC);
         while !feeding.stop.load(Ordering::Relaxed) {
+            if resize_after == Some(sent) {
+                now = SMALL;
+                if feeding.tell.send(Message::Format(now)).is_err() {
+                    break;
+                }
+            }
             shade = shade.wrapping_add(7);
-            let pixels = vec![shade; (SPEC.stride * SPEC.height) as usize];
-            let picture = Picture {
-                width: SPEC.width,
-                height: SPEC.height,
-                format: SPEC.format,
-                stride: SPEC.stride,
-                pixels,
-            };
-            *feeding.slot.lock().unwrap() = Some(picture);
+            *feeding.slot.lock().unwrap() = Some(shaded(now, shade));
+            sent += 1;
             if feeding.tell.send(Message::Frame).is_err() {
                 break;
             }
@@ -125,6 +61,10 @@ fn gradient() -> Follower {
         }
         let _ = feeding.tell.send(Message::Quit);
     })
+}
+
+fn gradient() -> Follower {
+    screen(None)
 }
 
 /// Waits for a node on another thread, so that a mistake is a failure and not a hang.
@@ -206,27 +146,15 @@ fn port_of(daemon: &Daemon, kind: &str, node: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-#[test]
-fn a_program_that_reads_the_stream_gets_the_picture_that_was_drawn() {
-    let Some(daemon) = Daemon::start("read") else {
-        eprintln!("no pipewire here: not tried");
-        return;
-    };
-    let (_share, node) = start_with(gradient(), Some(daemon.socket()));
-    node_of(node).expect("an answer").expect("a node");
-    let (ready_tx, ready) = mpsc::channel();
-    let (got_tx, got) = mpsc::channel();
-    let _reader = reader::read_one(daemon.socket(), SPEC, ready_tx, got_tx);
-    ready
-        .recv_timeout(Duration::from_secs(10))
-        .expect("a reader");
+/// Links the output of the stream to the reader, as a session manager would.
+fn link(daemon: &Daemon) {
     let mut ports = None;
-    let linked = wait_until(|| {
-        ports = port_of(&daemon, "-o", "sysdeck-screen").zip(port_of(&daemon, "-i", "test-reader"));
+    let found = wait_until(|| {
+        ports = port_of(daemon, "-o", "sysdeck-screen").zip(port_of(daemon, "-i", "test-reader"));
         ports.is_some()
     });
     assert!(
-        linked,
+        found,
         "the ports were not there: {}",
         daemon.dump().unwrap_or_default()
     );
@@ -238,11 +166,69 @@ fn a_program_that_reads_the_stream_gets_the_picture_that_was_drawn() {
         .status()
         .expect("pw-link");
     assert!(status.success(), "could not link {from} to {to}");
+}
+
+/// A share of `follower` with a reader linked to it.
+fn read(
+    daemon: &Daemon,
+    follower: Follower,
+) -> (
+    Share,
+    mpsc::Receiver<reader::Got>,
+    std::thread::JoinHandle<()>,
+) {
+    let (share, node) = start_with(follower, Some(daemon.socket()));
+    node_of(node).expect("an answer").expect("a node");
+    let (ready_tx, ready) = mpsc::channel();
+    let (got_tx, got) = mpsc::channel();
+    let reader = reader::read(daemon.socket(), ready_tx, got_tx);
+    ready
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a reader");
+    link(daemon);
+    (share, got, reader)
+}
+
+#[test]
+fn a_program_that_reads_the_stream_gets_the_picture_that_was_drawn() {
+    let Some(daemon) = Daemon::start("read") else {
+        eprintln!("no pipewire here: not tried");
+        return;
+    };
+    let (_share, got, _reader) = read(&daemon, gradient());
     let picture = got
         .recv_timeout(Duration::from_secs(10))
         .expect("a picture");
     assert_eq!(picture.size, SPEC.stride * SPEC.height);
     assert_eq!(i64::from(picture.stride), i64::from(SPEC.stride));
+    assert_eq!(picture.screen, (SPEC.width, SPEC.height));
     // The gradient fills every byte with the same shade, which is not zero.
     assert_ne!(picture.first_byte, 0);
+}
+
+#[test]
+fn a_change_of_size_is_told_to_the_reader_and_the_pictures_go_on() {
+    let Some(daemon) = Daemon::start("resize") else {
+        eprintln!("no pipewire here: not tried");
+        return;
+    };
+    let (_share, got, _reader) = read(&daemon, screen(Some(20)));
+    let started = Instant::now();
+    let (mut before, mut after) = (None, None);
+    while started.elapsed() < Duration::from_secs(15) && after.is_none() {
+        let Ok(picture) = got.recv_timeout(Duration::from_secs(5)) else {
+            break;
+        };
+        if picture.screen == (SPEC.width, SPEC.height) {
+            before = Some(picture);
+        } else if picture.screen == (SMALL.width, SMALL.height) {
+            after = Some(picture);
+        }
+    }
+    let before = before.expect("a picture of the size before");
+    let after = after.expect("a picture of the size after");
+    assert_eq!(before.size, SPEC.stride * SPEC.height);
+    // What came is as big as the new size says, not what was left of the old one.
+    assert_eq!(after.size, SMALL.stride * SMALL.height);
+    assert_eq!(i64::from(after.stride), i64::from(SMALL.stride));
 }

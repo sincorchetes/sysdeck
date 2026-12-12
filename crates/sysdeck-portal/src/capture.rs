@@ -19,7 +19,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
-pub use feed::Spec;
+pub use feed::{Feed, Next, Spec};
 
 use seen::Seen;
 
@@ -87,7 +87,10 @@ impl Capturer {
     pub fn grab(&mut self, screen: usize) -> Result<Picture, Box<dyn Error>> {
         let never = AtomicBool::new(false);
         let mut feed = self.open(screen, false, &never)?;
-        feed.next(&never)?
-            .ok_or_else(|| "the capture was stopped".into())
+        match feed.next(&never)? {
+            Next::Picture(picture) => Ok(picture),
+            Next::Resized => Err("the screen changed its size".into()),
+            Next::Stopped => Err("the capture was stopped".into()),
+        }
     }
 }

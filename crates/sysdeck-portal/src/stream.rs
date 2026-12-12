@@ -7,7 +7,11 @@
 //! from the first to the second in one slot (only the newest matters), and the second is told
 //! with a message, which is what makes PipeWire ask for a buffer.
 
+mod follow;
 mod video;
+
+#[cfg(test)]
+mod daemon;
 
 #[cfg(test)]
 mod reader;
@@ -33,8 +37,9 @@ use pw::spa::utils::Direction;
 use pw::stream::{StreamFlags, StreamRc, StreamState};
 use wayland_client::Connection;
 
-use crate::capture::{Capturer, Picture, Spec};
+use crate::capture::{Picture, Spec};
 use crate::oneshot;
+use follow::follow;
 
 /// How long the screen may take to be followed before there is nothing to share.
 const START_WAIT: Duration = Duration::from_secs(5);
@@ -43,6 +48,8 @@ const START_WAIT: Duration = Duration::from_secs(5);
 enum Message {
     /// A new picture is in the slot.
     Frame,
+    /// The screen is another size: what the programs that read are told of the pictures changes.
+    Format(Spec),
     /// Nothing more will come.
     Quit,
 }
@@ -153,6 +160,7 @@ fn run(
             *pw::keys::MEDIA_ROLE => "Screen",
         },
     )?;
+    let waiting = slot.clone();
     let data = Data {
         slot,
         reply: Some(reply),
@@ -183,39 +191,32 @@ fn run(
             // Fails while nothing reads the stream: the picture waits in the slot.
             let _ = driven.trigger_process();
         }
+        Message::Format(spec) => {
+            // A picture of the size before is no use to those who read the new one.
+            waiting
+                .lock()
+                .unwrap_or_else(|gone| gone.into_inner())
+                .take();
+            if let Err(error) = renegotiate(&driven, &spec) {
+                eprintln!("xdg-desktop-portal-sysdeck: the new size was not said: {error}");
+            }
+        }
         Message::Quit => quit.quit(),
     });
     mainloop.run();
     Ok(())
 }
 
-/// Follows the screen and puts each picture in the slot, until told to stop or it cannot.
-fn follow(connection: &Connection, source: Source, feeding: Feeding) {
-    let Feeding {
-        stop,
-        tell,
-        slot,
-        spec,
-    } = feeding;
-    let followed = (|| -> Result<(), Box<dyn Error>> {
-        let mut capturer = Capturer::connect(connection)?;
-        let mut feed = capturer.open(source.screen, source.pointer, &stop)?;
-        // Only fails if the loop gave up waiting for it.
-        let _ = spec.send(Ok(feed.spec()));
-        while let Some(picture) = feed.next(&stop)? {
-            *slot.lock().unwrap_or_else(|gone| gone.into_inner()) = Some(picture);
-            if tell.send(Message::Frame).is_err() {
-                break;
-            }
-        }
-        Ok(())
-    })();
-    if let Err(error) = followed {
-        let _ = spec.send(Err(error.to_string()));
-        eprintln!("xdg-desktop-portal-sysdeck: the screen is no longer followed: {error}");
-    }
-    stop.store(true, Ordering::Relaxed);
-    let _ = tell.send(Message::Quit);
+/// Tells the programs that read the stream what the pictures are like now.
+fn renegotiate(stream: &pw::stream::Stream, spec: &Spec) -> Result<(), Box<dyn Error>> {
+    let format = video::format_param(spec).ok_or("the pictures have no format to offer")?;
+    let buffers = video::buffers_param(spec).ok_or("the pictures have no size to offer")?;
+    let mut params = [
+        Pod::from_bytes(&format).ok_or("a format that cannot be said")?,
+        Pod::from_bytes(&buffers).ok_or("buffers that cannot be said")?,
+    ];
+    stream.update_params(&mut params)?;
+    Ok(())
 }
 
 /// What the callbacks of the stream share.
