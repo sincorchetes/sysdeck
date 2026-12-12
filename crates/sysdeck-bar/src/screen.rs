@@ -30,6 +30,7 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::Ext
 
 use crate::battery::{self, Charge};
 use crate::picture::{Button, HEIGHT, Painter, button_at};
+use crate::playing;
 use crate::status;
 use crate::workspaces::Workspaces;
 
@@ -56,6 +57,8 @@ pub struct Bar {
     manager: Option<ExtWorkspaceManagerV1>,
     pub workspaces: Workspaces<ExtWorkspaceHandleV1>,
     charge: Option<Charge>,
+    /// What is playing, if anything.
+    song: Option<String>,
     words: String,
     dirty: bool,
 }
@@ -90,6 +93,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         manager: globals.bind(&handle, 1..=1, ()).ok(),
         workspaces: Workspaces::default(),
         charge: None,
+        song: None,
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };
@@ -108,6 +112,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     })?;
     battery::follow(tell);
+    let (tell, songs) = channel::channel();
+    events.handle().insert_source(songs, |event, _, bar| {
+        if let Event::Msg(song) = event {
+            bar.song = song;
+            bar.changed();
+        }
+    })?;
+    playing::follow(tell);
     follow_colors(&events.handle())?;
 
     events.run(None, &mut bar, Bar::draw_if_dirty)?;
@@ -246,7 +258,8 @@ impl Bar {
             })
             .collect();
         let mut canvas = Canvas::scaled(canvas, width, scale);
-        self.painter.paint(&mut canvas, &buttons, &self.words);
+        let song = self.song.as_deref();
+        self.painter.paint(&mut canvas, &buttons, &self.words, song);
         let surface = strip.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;

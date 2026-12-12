@@ -5,6 +5,7 @@
 
 mod battery;
 mod picture;
+mod playing;
 mod screen;
 mod status;
 mod workspaces;

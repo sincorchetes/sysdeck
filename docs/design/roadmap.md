@@ -16,7 +16,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **Remove niri**: no longer used (session, configuration and the Display panel's backend).
 - **Keyring.**
 - **Clipboard manager** with history.
-- **MPRIS (bug):** what is playing in Spotify is not shown.
+- **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). To do: a click to pause and resume.
 - **Performance review.**
 - **Backup of sysdeck's own configuration** (to be decided: there is little to configure).
 - **Nerd Fonts as a dependency** of the packages and modules, so the icons never show as boxes.

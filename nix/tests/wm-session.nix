@@ -205,6 +205,18 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("grep -q ActivationToken /tmp/signals", timeout=20)
     machine.succeed("grep -q ActionInvoked /tmp/signals")
 
+    # A player that starts a song is shown in the bar (that it goes when the player stops is
+    # tried by the unit tests: each `busctl` is a player of its own).
+    machine.sleep(5)
+    machine.succeed(
+        desktop + "busctl --user emit /org/mpris/MediaPlayer2 "
+        "org.freedesktop.DBus.Properties PropertiesChanged \"sa{sv}as\" "
+        "org.mpris.MediaPlayer2.Player 2 PlaybackStatus s Playing "
+        "Metadata a{sv} 2 xesam:title s \"Bar song\" xesam:artist as 1 Band 0'"
+    )
+    machine.sleep(2)
+    machine.screenshot("playing")
+
     # Other colors are worn at once by the bar and the windows, and by the next lock.
     machine.succeed(
         "su alice -c 'printf \"profile = \\\"latte\\\"\\n\" > ~/.config/sysdeck/config.toml'"

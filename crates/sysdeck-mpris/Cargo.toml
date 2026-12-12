@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-mpris"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the media players of the session are playing (MPRIS)"
+
+[dependencies]
+# Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
+futures-lite = "2.6"
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

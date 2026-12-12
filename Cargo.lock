@@ -4311,6 +4311,7 @@ dependencies = [
  "sysdeck-canvas",
  "sysdeck-core",
  "sysdeck-look",
+ "sysdeck-mpris",
  "sysdeck-testutil",
  "tokio",
  "wayland-protocols",
@@ -4656,6 +4657,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-mpris"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-netd"
 version = "0.1.0"
 dependencies = [
@@ -4693,6 +4704,7 @@ dependencies = [
  "smithay-client-toolkit",
  "sysdeck-canvas",
  "sysdeck-look",
+ "sysdeck-mpris",
  "sysdeck-testutil",
  "tokio",
  "zbus",
