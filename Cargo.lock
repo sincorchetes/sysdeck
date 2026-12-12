@@ -4792,6 +4792,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-portal"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-power"
 version = "0.1.0"
 dependencies = [

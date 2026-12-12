@@ -1,0 +1,22 @@
+[package]
+name = "sysdeck-portal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The portal of sysdeck-wm: asks the user before the screen is shared"
+
+[[bin]]
+name = "xdg-desktop-portal-sysdeck"
+path = "src/main.rs"
+
+[dependencies]
+# Waits for D-Bus on the thread that makes the calls: MIT or Apache-2.0.
+futures-lite = "2.6"
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unsafe_code = "forbid"
