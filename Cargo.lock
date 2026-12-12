@@ -5025,6 +5025,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-record"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "jiff",
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-capture",
+ "sysdeck-core",
+ "sysdeck-monitors",
+ "sysdeck-testutil",
+ "wayland-client",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-repod"
 version = "0.1.0"
 dependencies = [

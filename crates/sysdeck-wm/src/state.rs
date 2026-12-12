@@ -99,6 +99,8 @@ pub struct State {
     pub touchpads: Touchpads,
     /// A screenshot asked for and not yet taken.
     pub shot: Option<Shot>,
+    /// The recorder, while there is one.
+    pub recording: Option<Client>,
     /// The display of X programs, once `xwayland-satellite` was started.
     pub x_display: Option<OsString>,
     _extensions: Extensions,
@@ -160,6 +162,7 @@ impl State {
             switch_to: None,
             touchpads: Touchpads::default(),
             shot: None,
+            recording: None,
             x_display: None,
             _extensions: Extensions::new(display),
             compat,

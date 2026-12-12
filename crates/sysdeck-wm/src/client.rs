@@ -24,6 +24,7 @@ enum Role {
     Agent,
     Shot,
     Portal,
+    Recorder,
 }
 
 impl ClientState {
@@ -75,9 +76,18 @@ impl ClientState {
         }
     }
 
-    /// Whether it may see the screen (`ext-image-copy-capture`): only the portal, which asks.
+    /// The program that records the screen, started by the key of recording.
+    pub fn recorder() -> Self {
+        Self {
+            role: Role::Recorder,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it may see the screen (`ext-image-copy-capture`): the portal, which asks, and the
+    /// recorder, which the user started with a key of its own.
     pub fn may_see_the_screen(&self) -> bool {
-        self.role == Role::Portal
+        matches!(self.role, Role::Portal | Role::Recorder)
     }
 
     /// The program that asks for passwords.
@@ -130,8 +140,9 @@ mod tests {
     use super::ClientState;
 
     #[test]
-    fn only_the_portal_sees_the_screen() {
+    fn only_the_portal_and_the_recorder_see_the_screen() {
         assert!(ClientState::portal().may_see_the_screen());
+        assert!(ClientState::recorder().may_see_the_screen());
         for other in [
             ClientState::default(),
             ClientState::locker(),

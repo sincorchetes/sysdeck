@@ -22,6 +22,23 @@ pub fn open(folders: &Folders) -> u64 {
     get(&folders.capture()).unwrap_or(0)
 }
 
+/// Asks the recorder that is running to stop: the compositor writes it when the key of
+/// recording is pressed again, and the recorder looks for it while it records.
+pub fn ask_stop(folders: &Folders) -> io::Result<()> {
+    put(folders, "record-stop", 1)
+}
+
+/// Whether the recorder was asked to stop.
+pub fn stop_asked(folders: &Folders) -> bool {
+    get(&folders.record_stop()).is_some()
+}
+
+/// Forgets a request to stop: a recorder does it when it starts, so that one left by another
+/// is not taken for its own.
+pub fn clear_stop(folders: &Folders) -> io::Result<()> {
+    take_away(&folders.record_stop())
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -79,5 +96,35 @@ mod tests {
             .map(|entry| entry.unwrap().file_name())
             .collect();
         assert_eq!(names, ["capture"]);
+    }
+
+    #[test]
+    fn a_request_to_stop_is_seen_until_it_is_forgotten() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        assert!(!stop_asked(&folders));
+        ask_stop(&folders).unwrap();
+        assert!(stop_asked(&folders));
+        let mode = fs::metadata(folders.record_stop())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        clear_stop(&folders).unwrap();
+        assert!(!stop_asked(&folders));
+        // Nothing asked is not an error.
+        clear_stop(&folders).unwrap();
+    }
+
+    #[test]
+    fn stopping_and_counting_do_not_get_mixed_up() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        ask_stop(&folders).unwrap();
+        assert_eq!(open(&folders), 0);
+        set(&folders, 2).unwrap();
+        assert!(stop_asked(&folders));
+        set(&folders, 0).unwrap();
+        assert!(stop_asked(&folders));
     }
 }

@@ -118,7 +118,17 @@ fn the_print_key_asks_for_what_is_held_with_it() {
     assert_eq!(print(held(false, true, false)), shot(Shot::Screen));
     assert_eq!(print(held(true, false, false)), shot(Shot::Window));
     assert_eq!(print(held(true, true, false)), shot(Shot::Window));
-    assert_eq!(print(held(false, false, true)), None);
+    // With Ctrl it records: Shift adds the sound.
+    assert_eq!(
+        print(held(false, false, true)),
+        Some(Action::Record { sound: false })
+    );
+    assert_eq!(
+        print(held(false, true, true)),
+        Some(Action::Record { sound: true })
+    );
+    // Ctrl and Alt are the consoles, not ours.
+    assert_eq!(print(held(true, false, true)), None);
 }
 
 #[test]

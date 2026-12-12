@@ -1,0 +1,223 @@
+//! These record a screen that is made up with the real `ffmpeg`, and look at the file with
+//! `ffprobe`. Without them on the path they say so and pass: the machine of the user has
+//! them, a bare one may not.
+
+use std::fs;
+use std::process::Command;
+use std::time::Duration;
+
+use sysdeck_capture::XRGB8888;
+
+use super::*;
+
+/// A folder of the test that goes away with it.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("sysdeck-record-{name}-{}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn spec(width: u32, height: u32) -> Spec {
+    Spec {
+        width,
+        height,
+        format: XRGB8888,
+        stride: width * 4,
+    }
+}
+
+/// A screen that changes about twenty-five times a second.
+fn gradient(spec: Spec) -> Source {
+    Box::new(move |feeding: Feeding| {
+        let _ = feeding.spec.send(Ok(spec));
+        let mut shade = 0u8;
+        while !feeding.stop.load(Ordering::Relaxed) {
+            shade = shade.wrapping_add(5);
+            *feeding.slot.lock().unwrap() = Some(Picture {
+                width: spec.width,
+                height: spec.height,
+                format: spec.format,
+                stride: spec.stride,
+                pixels: vec![shade; (spec.stride * spec.height) as usize],
+            });
+            thread::sleep(Duration::from_millis(40));
+        }
+    })
+}
+
+fn is_there(program: &str) -> bool {
+    Command::new(program)
+        .arg("-version")
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+fn after(seconds: f64) -> impl Fn() -> bool {
+    let started = Instant::now();
+    move || started.elapsed().as_secs_f64() >= seconds
+}
+
+/// What `ffprobe` says of the first video stream: codec, width, height and seconds.
+fn probe(file: &Path) -> Option<(String, u32, u32, f64)> {
+    let out = Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
+        .arg("stream=codec_name,width,height:format=duration")
+        .args(["-of", "default=noprint_wrappers=1"])
+        .arg(file)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let value = |key: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+            .map(str::to_owned)
+    };
+    Some((
+        value("codec_name")?,
+        value("width")?.parse().ok()?,
+        value("height")?.parse().ok()?,
+        value("duration")?.parse().ok()?,
+    ))
+}
+
+fn settings<'a>(folder: &'a Path, stop: &'a dyn Fn() -> bool) -> Settings<'a> {
+    Settings {
+        encoder: OsString::from("ffmpeg"),
+        folder,
+        sound: false,
+        stop_asked: stop,
+    }
+}
+
+#[test]
+fn a_screen_that_changes_becomes_a_video_of_the_size_and_length_it_had() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("video");
+    let stop = after(2.0);
+    let file = record(
+        gradient(spec(64, 32)),
+        &settings(&folder.0, &stop),
+        &ZonedDateTime::now(),
+    )
+    .unwrap();
+    assert_eq!(file.parent(), Some(folder.0.as_path()));
+    let (codec, width, height, seconds) = probe(&file).expect("a video");
+    assert_eq!(codec, "h264");
+    assert_eq!((width, height), (64, 32));
+    assert!((1.0..=4.0).contains(&seconds), "{seconds} seconds");
+}
+
+#[test]
+fn a_size_that_is_odd_is_made_even_so_the_encoder_takes_it() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("odd");
+    let stop = after(1.0);
+    let file = record(
+        gradient(spec(63, 31)),
+        &settings(&folder.0, &stop),
+        &ZonedDateTime::now(),
+    )
+    .unwrap();
+    let (_, width, height, _) = probe(&file).expect("a video");
+    assert_eq!((width, height), (62, 30));
+}
+
+#[test]
+fn it_never_writes_over_a_file_that_is_there() {
+    if !is_there("ffmpeg") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("over");
+    let now = ZonedDateTime::now();
+    let taken = folder.0.join(file_name(&now));
+    fs::write(&taken, b"mine").unwrap();
+    let stop = after(0.5);
+    let result = record(gradient(spec(64, 32)), &settings(&folder.0, &stop), &now);
+    assert!(result.is_err());
+    assert_eq!(fs::read(&taken).unwrap(), b"mine");
+}
+
+#[test]
+fn an_encoder_that_is_not_there_or_dies_is_an_error_and_not_a_hang() {
+    let folder = Folder::new("dead");
+    let never = || false;
+    for encoder in ["sysdeck-no-such-encoder", "false"] {
+        let mut settings = settings(&folder.0, &never);
+        settings.encoder = OsString::from(encoder);
+        let started = Instant::now();
+        let result = record(gradient(spec(64, 32)), &settings, &ZonedDateTime::now());
+        assert!(result.is_err(), "{encoder}");
+        assert!(started.elapsed() < Duration::from_secs(10), "{encoder}");
+    }
+}
+
+#[test]
+fn a_screen_that_cannot_be_followed_is_an_error() {
+    let folder = Folder::new("none");
+    let never = || false;
+    let broken: Source = Box::new(|feeding: Feeding| {
+        let _ = feeding.spec.send(Err("no such screen".to_owned()));
+    });
+    let result = record(broken, &settings(&folder.0, &never), &ZonedDateTime::now());
+    assert_eq!(result.unwrap_err().to_string(), "no such screen");
+}
+
+#[test]
+fn pictures_in_a_format_with_no_name_are_refused() {
+    let folder = Folder::new("format");
+    let never = || false;
+    let strange = Spec {
+        format: 0x1234,
+        ..spec(64, 32)
+    };
+    let result = record(
+        gradient(strange),
+        &settings(&folder.0, &never),
+        &ZonedDateTime::now(),
+    );
+    assert!(result.is_err());
+}
+
+#[test]
+fn a_screen_that_ends_ends_the_recording_and_what_was_recorded_is_kept() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("ends");
+    let never = || false;
+    let short: Source = Box::new(|feeding: Feeding| {
+        let _ = feeding.spec.send(Ok(spec(64, 32)));
+        for shade in [10u8, 90, 170] {
+            let picture = Picture {
+                width: 64,
+                height: 32,
+                format: XRGB8888,
+                stride: 256,
+                pixels: vec![shade; 256 * 32],
+            };
+            *feeding.slot.lock().unwrap() = Some(picture);
+            thread::sleep(Duration::from_millis(300));
+        }
+        // The screen changed its size, or the compositor stopped it.
+        feeding.stop.store(true, Ordering::Relaxed);
+    });
+    let file = record(short, &settings(&folder.0, &never), &ZonedDateTime::now()).unwrap();
+    let (_, width, height, seconds) = probe(&file).expect("a video");
+    assert_eq!((width, height), (64, 32));
+    assert!(seconds > 0.3, "{seconds} seconds");
+}

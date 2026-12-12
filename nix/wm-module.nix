@@ -20,6 +20,7 @@ let
         --set-default SYSDECK_WM_AGENT ${lib.getExe cfg.agentPackage} \
         --set-default SYSDECK_WM_SHOT ${lib.getExe cfg.shotPackage} \
         --set-default SYSDECK_WM_PORTAL ${lib.getExe cfg.portalPackage} \
+        --set-default SYSDECK_WM_RECORD ${lib.getExe cfg.recordPackage} \
         --set-default SYSDECK_CLIPBOARD ${lib.getExe cfg.clipboardPackage} \
         --set-default SYSDECK_WM_XWAYLAND "${
           lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
@@ -118,6 +119,16 @@ in
       description = ''
         The package with `xdg-desktop-portal-sysdeck`, which asks before the screen is shared.
         The compositor starts it, and `xdg-desktop-portal` uses it in a session of sysdeck.
+      '';
+    };
+
+    recordPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./record-package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./record-package.nix { }";
+      description = ''
+        The package with `sysdeck-record`, which records the screen to `~/Videos` with
+        Ctrl+Print (and the sound too with Ctrl+Shift+Print).
       '';
     };
 

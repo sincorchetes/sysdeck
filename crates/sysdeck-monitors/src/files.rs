@@ -62,6 +62,11 @@ impl Folders {
         self.session.join("capture")
     }
 
+    /// The request to stop recording, see [`crate::capture::ask_stop`].
+    pub fn record_stop(&self) -> PathBuf {
+        self.session.join("record-stop")
+    }
+
     /// The request to dim the screens, see [`crate::dim`].
     pub fn dim(&self) -> PathBuf {
         self.session.join("dim")

@@ -4,7 +4,7 @@ Decided 2026-12-11 with the user. Read this before changing them; the rules in `
 
 ## Keys
 
-`Print` chooses an area by dragging, `Shift+Print` takes the whole screen and `Super+Print` the focused window with its title (`Alt` when nested). Not behind the lock.
+`Print` chooses an area by dragging, `Shift+Print` takes the whole screen and `Super+Print` the focused window with its title (`Alt` when nested). Not behind the lock. `Ctrl+Print` records the screen instead (`Ctrl+Shift+Print` with sound), see `screencast.md`.
 
 ## The design
 

@@ -1,0 +1,176 @@
+//! One recording: pictures of the screen go, at a steady rate, to the program that encodes,
+//! until the user asks to stop, the screen cannot be followed any more or the encoder dies.
+//! Whatever ends it, the file is closed so that what was recorded can be played.
+
+use std::error::Error;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use jiff::ZonedDateTime;
+use sysdeck_capture::{Capturer, Next, Picture, Spec};
+use wayland_client::Connection;
+
+use crate::ffmpeg::{self, RATE, Recipe};
+use crate::frames::{pack, pixel_format};
+use crate::output::file_name;
+
+/// How long the screen may take to be followed before there is nothing to record.
+const START_WAIT: Duration = Duration::from_secs(5);
+/// How long the encoder may take to close the file once it has all the pictures.
+const FINISH_WAIT: Duration = Duration::from_secs(15);
+
+/// The newest picture not yet written.
+type Slot = Arc<Mutex<Option<Picture>>>;
+
+/// What the one that follows the screen is given to work with.
+pub struct Feeding {
+    pub stop: Arc<AtomicBool>,
+    pub slot: Slot,
+    pub spec: mpsc::Sender<Result<Spec, String>>,
+}
+
+/// Where the pictures come from: something that puts them in the slot until told to stop.
+pub type Source = Box<dyn FnOnce(Feeding) + Send>;
+
+/// What a recording is made with.
+pub struct Settings<'a> {
+    pub encoder: OsString,
+    pub folder: &'a Path,
+    pub sound: bool,
+    /// Whether the user asked to stop.
+    pub stop_asked: &'a dyn Fn() -> bool,
+}
+
+/// Records until it ends, and says where the video is.
+pub fn record(
+    source: Source,
+    settings: &Settings<'_>,
+    now: &ZonedDateTime,
+) -> Result<PathBuf, Box<dyn Error>> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let slot = Slot::default();
+    let (spec_tx, spec_rx) = mpsc::channel();
+    let feeding = Feeding {
+        stop: stop.clone(),
+        slot: slot.clone(),
+        spec: spec_tx,
+    };
+    thread::spawn(move || source(feeding));
+    let spec = match spec_rx.recv_timeout(START_WAIT) {
+        Ok(Ok(spec)) => spec,
+        Ok(Err(error)) => return Err(error.into()),
+        Err(RecvTimeoutError::Timeout) => return Err("the screen took too long to follow".into()),
+        Err(RecvTimeoutError::Disconnected) => return Err("the screen was not followed".into()),
+    };
+    let result = encode(&spec, settings, now, &stop, &slot);
+    // Whatever came of it, the screen is followed no more.
+    stop.store(true, Ordering::Relaxed);
+    result
+}
+
+fn encode(
+    spec: &Spec,
+    settings: &Settings<'_>,
+    now: &ZonedDateTime,
+    stop: &AtomicBool,
+    slot: &Slot,
+) -> Result<PathBuf, Box<dyn Error>> {
+    let pixel =
+        pixel_format(spec.format).ok_or("the pictures are in a format that is not known")?;
+    let file = settings.folder.join(file_name(now));
+    let recipe = Recipe {
+        width: spec.width,
+        height: spec.height,
+        pixel,
+        sound: settings.sound,
+        file: &file,
+    };
+    let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;
+    let mut input = child.stdin.take().ok_or("the encoder has no input")?;
+    let written = write_pictures(&mut input, settings, stop, slot);
+    // Closing its input is what tells it that there is no more, so it closes the file.
+    drop(input);
+    let status = finish(&mut child)?;
+    written?;
+    if !status {
+        return Err("the encoder failed".into());
+    }
+    Ok(file)
+}
+
+/// One picture each tick, the newest, or the one before if the screen did not change.
+fn write_pictures(
+    input: &mut impl Write,
+    settings: &Settings<'_>,
+    stop: &AtomicBool,
+    slot: &Slot,
+) -> Result<(), Box<dyn Error>> {
+    let tick = Duration::from_secs(1) / RATE;
+    let mut next = Instant::now();
+    let mut last: Option<Picture> = None;
+    let mut packed = Vec::new();
+    while !stop.load(Ordering::Relaxed) && !(settings.stop_asked)() {
+        if let Some(picture) = slot.lock().unwrap_or_else(|gone| gone.into_inner()).take() {
+            last = Some(picture);
+        }
+        if let Some(picture) = &last {
+            pack(picture, &mut packed)?;
+            // Fails when the encoder is gone: nothing more can be recorded.
+            input.write_all(&packed)?;
+        }
+        next += tick;
+        thread::sleep(next.saturating_duration_since(Instant::now()));
+    }
+    Ok(())
+}
+
+/// Waits for the encoder to be done, and ends it if it takes too long. Whether it succeeded.
+fn finish(child: &mut std::process::Child) -> Result<bool, Box<dyn Error>> {
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status.success());
+        }
+        if started.elapsed() > FINISH_WAIT {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("the encoder did not finish".into());
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The screen of the compositor, followed on a thread of its own with the pointer in it:
+/// the one named, or the first.
+pub fn screen(connection: Connection, name: Option<String>) -> Source {
+    Box::new(move |feeding: Feeding| {
+        let Feeding { stop, slot, spec } = feeding;
+        let followed = (|| -> Result<(), Box<dyn Error>> {
+            let mut capturer = Capturer::connect(&connection)?;
+            let wanted = |screen: &sysdeck_capture::Screen| Some(&screen.name) == name.as_ref();
+            let index = capturer.screens().iter().position(wanted).unwrap_or(0);
+            let mut feed = capturer.open(index, true, &stop)?;
+            // Only fails if the recording gave up waiting for it.
+            let _ = spec.send(Ok(feed.spec()));
+            // The size of a video cannot change: a screen that does, ends it.
+            while let Next::Picture(picture) = feed.next(&stop)? {
+                *slot.lock().unwrap_or_else(|gone| gone.into_inner()) = Some(picture);
+            }
+            Ok(())
+        })();
+        if let Err(error) = followed {
+            let _ = spec.send(Err(error.to_string()));
+            eprintln!("sysdeck-record: the screen is no longer followed: {error}");
+        }
+        stop.store(true, Ordering::Relaxed);
+    })
+}
+
+#[cfg(test)]
+mod tests;

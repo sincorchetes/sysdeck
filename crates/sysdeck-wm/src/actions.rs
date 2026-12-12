@@ -57,6 +57,10 @@ impl State {
                 self.needs_redraw = true;
                 return;
             }
+            Action::Record { sound } => {
+                self.toggle_recording(sound);
+                return;
+            }
             Action::Touchpad => {
                 self.toggle_touchpad();
                 return;
