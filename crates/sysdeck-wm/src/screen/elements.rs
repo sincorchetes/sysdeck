@@ -69,8 +69,8 @@ pub fn compose(
     }
     for placed in scene.windows.iter().filter(|p| !p.floating) {
         frame.window(placed);
-        if placed.focused && !placed.fullscreen {
-            frame.frame_around(tile(placed.area));
+        if !placed.fullscreen {
+            frame.frame_around(tile(placed.area), placed.focused);
         }
     }
     let here = |title: &Title| scene.titles.iter().any(|t| t.window == title.window);
@@ -125,13 +125,12 @@ impl Frame<'_> {
                 self.title(title, picture)?;
             }
         }
-        // The surface color around one without the focus, so what is under it does not show
-        // through.
+        // The frame, so that what is under it does not show through.
         let colors = self.state.colors;
         let around = if placed.focused {
             colors.accent
         } else {
-            colors.surface
+            colors.muted
         };
         self.solid(tile(area), solid(around));
         Ok(())
@@ -182,8 +181,8 @@ impl Frame<'_> {
         Ok(())
     }
 
-    /// The four sides of the frame of the focused tiled window.
-    fn frame_around(&mut self, area: Rectangle<i32, Logical>) {
+    /// The four sides of the frame of a tiled window: the accent where the keyboard is.
+    fn frame_around(&mut self, area: Rectangle<i32, Logical>, focused: bool) {
         let (x, y) = (area.loc.x, area.loc.y);
         let (width, height) = (area.size.w, area.size.h);
         let right = x.saturating_add(width).saturating_sub(BORDER);
@@ -194,8 +193,9 @@ impl Frame<'_> {
             ((x, y), (BORDER, height)),
             ((right, y), (BORDER, height)),
         ] {
-            let accent = solid(self.state.colors.accent);
-            self.solid(Rectangle::new(at.into(), size.into()), accent);
+            let colors = self.state.colors;
+            let color = solid(if focused { colors.accent } else { colors.muted });
+            self.solid(Rectangle::new(at.into(), size.into()), color);
         }
     }
 
