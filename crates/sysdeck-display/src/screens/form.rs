@@ -13,6 +13,8 @@ use super::{
 enum Row {
     On,
     Mode,
+    Size,
+    Rate,
     Scale,
     Rotation,
     Position,
@@ -23,7 +25,7 @@ enum Row {
 fn rows(kind: Kind) -> &'static [Row] {
     match kind {
         Kind::Niri => &[Row::On, Row::Mode, Row::Scale, Row::Rotation, Row::Position],
-        Kind::SysdeckWm => &[Row::On, Row::Mode, Row::Scale, Row::Side],
+        Kind::SysdeckWm => &[Row::On, Row::Size, Row::Rate, Row::Scale, Row::Side],
     }
 }
 
@@ -54,6 +56,30 @@ fn with_automatic<T>(items: &[T], label: impl Fn(&T) -> String) -> Vec<String> {
         .collect()
 }
 
+/// The sizes the monitor has, once each, as it lists them.
+fn sizes(screen: &Screen) -> Vec<(u16, u16)> {
+    let mut sizes: Vec<(u16, u16)> = Vec::new();
+    for mode in &screen.modes {
+        let size = (mode.width, mode.height);
+        if !sizes.contains(&size) {
+            sizes.push(size);
+        }
+    }
+    sizes
+}
+
+/// The rates the monitor has, once each, the highest first.
+fn rates(screen: &Screen) -> Vec<u32> {
+    let mut rates: Vec<u32> = screen.modes.iter().map(|mode| mode.refresh).collect();
+    rates.sort_unstable_by(|a, b| b.cmp(a));
+    rates.dedup();
+    rates
+}
+
+fn rate_label(rate: &u32) -> String {
+    format!("{:.2} Hz", f64::from(*rate) / 1000.0)
+}
+
 fn at<T: PartialEq>(items: &[T], now: Option<T>) -> usize {
     now.and_then(|now| items.iter().position(|i| *i == now))
         .map_or(0, |at| at + 1)
@@ -78,6 +104,22 @@ fn field(row: Row, screen: &Screen) -> OptionRow {
             with_automatic(&screen.modes, |m: &Mode| m.label()),
             at(&screen.modes, now.mode),
         ),
+        Row::Size => {
+            let sizes = sizes(screen);
+            OptionRow::choice(
+                t!("row_mode"),
+                with_automatic(&sizes, |(w, h)| format!("{w}x{h}")),
+                at(&sizes, now.size),
+            )
+        }
+        Row::Rate => {
+            let rates = rates(screen);
+            OptionRow::choice(
+                t!("row_rate"),
+                with_automatic(&rates, rate_label),
+                at(&rates, now.rate),
+            )
+        }
         Row::Scale => {
             let scales = scales(screen);
             OptionRow::choice(
@@ -144,6 +186,8 @@ pub fn read(form: &OptionForm, screen: &Screen) -> Result<Settings, (usize, Stri
     Ok(Settings {
         on: place(Row::On).is_some_and(|at| form.toggled(at)),
         mode: chosen(Row::Mode).and_then(|at| screen.modes.get(at).copied()),
+        size: chosen(Row::Size).and_then(|at| sizes(screen).get(at).copied()),
+        rate: chosen(Row::Rate).and_then(|at| rates(screen).get(at).copied()),
         scale: chosen(Row::Scale).and_then(|at| scales.get(at).copied()),
         transform: Transform::ALL[rotation.min(Transform::ALL.len() - 1)],
         position: typed,
@@ -174,16 +218,37 @@ mod tests {
         let mut screen = desk_screen();
         screen.kind = Kind::SysdeckWm;
         screen.now = Settings {
+            mode: None,
+            size: Some((2560, 1440)),
+            rate: Some(143_912),
             scale: Some(1.25),
             position: None,
             side: Some(Side::Above),
             ..screen.now
         };
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
-        assert_eq!(rows(screen.kind).len(), 4);
+        assert_eq!(rows(screen.kind).len(), 5);
         assert_eq!(scales(&screen), [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]);
         screen.now.side = None;
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
+    }
+
+    #[test]
+    fn the_sizes_and_the_rates_are_listed_once_each() {
+        let mut screen = desk_screen();
+        let mode = |width, height, hertz: u32| Mode {
+            width,
+            height,
+            refresh: hertz * 1000,
+        };
+        screen.modes = vec![
+            mode(1920, 1080, 60),
+            mode(1920, 1080, 144),
+            mode(2560, 1440, 60),
+        ];
+        assert_eq!(sizes(&screen), [(1920, 1080), (2560, 1440)]);
+        assert_eq!(rates(&screen), [144_000, 60_000]);
+        assert_eq!(rate_label(&59_940), "59.94 Hz");
     }
 
     #[test]

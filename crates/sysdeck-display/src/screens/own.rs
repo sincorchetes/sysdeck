@@ -29,11 +29,8 @@ impl SysdeckWm {
     fn put(path: &Path, name: &str, settings: &Settings) -> Result<(), String> {
         let wish = Wish {
             on: settings.on,
-            mode: settings.mode.map(|mode| sysdeck_monitors::Mode {
-                width: mode.width,
-                height: mode.height,
-                refresh: mode.refresh,
-            }),
+            size: settings.size,
+            rate: settings.rate,
             side: settings.side,
             // A conversion from a float saturates; the file takes only what is offered.
             scale: settings.scale.map(|scale| (scale * 100.0).round() as u16),
@@ -71,7 +68,9 @@ fn screen(entry: Entry) -> Screen {
         current_scale: entry.now_scale.map(factor),
         now: Settings {
             on: entry.wish.on,
-            mode: entry.wish.mode.map(mode),
+            mode: None,
+            size: entry.wish.size,
+            rate: entry.wish.rate,
             scale: entry.wish.scale.map(factor),
             transform: Transform::Normal,
             position: None,

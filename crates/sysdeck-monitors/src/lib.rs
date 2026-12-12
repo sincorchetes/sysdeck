@@ -3,6 +3,7 @@
 //! and each reads the other's file. What is read is bounded and what makes no sense is left out.
 
 mod files;
+mod modes;
 mod place;
 mod scale;
 mod text;
@@ -12,6 +13,7 @@ mod watch;
 mod testing;
 
 pub use files::{Folders, read, write};
+pub use modes::pick;
 pub use place::{Placed, is_built_in, place};
 pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
@@ -60,7 +62,10 @@ impl Side {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Wish {
     pub on: bool,
-    pub mode: Option<Mode>,
+    /// The size in pixels: the one the monitor prefers if not said.
+    pub size: Option<(u16, u16)>,
+    /// In thousandths of a hertz: the highest of that size if not said.
+    pub rate: Option<u32>,
     pub side: Option<Side>,
     /// A percentage, one of [`SCALES`].
     pub scale: Option<u16>,
@@ -70,7 +75,8 @@ impl Default for Wish {
     fn default() -> Self {
         Self {
             on: true,
-            mode: None,
+            size: None,
+            rate: None,
             side: None,
             scale: None,
         }

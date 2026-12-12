@@ -63,6 +63,8 @@ pub fn desk_screen() -> Screen {
             transform: Transform::Normal,
             position: Some((0, 0)),
             side: None,
+            size: None,
+            rate: None,
         },
     }
 }

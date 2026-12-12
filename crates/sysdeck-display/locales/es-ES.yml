@@ -23,6 +23,7 @@ monitor_title: "Monitor %{name}"
 row_on: Encendido
 row_mode: Resolución
 row_scale: Escala
+row_rate: "Frecuencia"
 row_rotation: Rotación
 row_position: "Posición (x,y)"
 row_side: Colocación
