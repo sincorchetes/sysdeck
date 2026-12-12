@@ -7,7 +7,7 @@ use std::{ffi::OsString, fs, io, path::Path};
 use rust_i18n::t;
 use sysdeck_monitors::{Entry, Folders, Wish, is_built_in, read, with, write};
 
-use super::model::{Compositor, Kind, Mode, Screen, Settings, Transform};
+use super::model::{Compositor, Mode, Screen, Settings};
 
 pub struct SysdeckWm {
     folders: Folders,
@@ -61,19 +61,15 @@ fn screen(entry: Entry) -> Screen {
         t!("external")
     };
     Screen {
-        kind: Kind::SysdeckWm,
         label: label.into_owned(),
         modes: entry.modes.into_iter().map(mode).collect(),
         current: entry.now.map(mode),
         current_scale: entry.now_scale.map(factor),
         now: Settings {
             on: entry.wish.on,
-            mode: None,
             size: entry.wish.size,
             rate: entry.wish.rate,
             scale: entry.wish.scale.map(factor),
-            transform: Transform::Normal,
-            position: None,
             side: entry.wish.side,
         },
         name: entry.name,

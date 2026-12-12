@@ -6,10 +6,6 @@ let
   tui = config.programs.sysdeck;
   # One package holds every program, so the services and the dashboard are built once.
   defaultPackage = pkgs.callPackage ./package.nix { };
-  session = pkgs.callPackage ./session.nix {
-    niri = config.programs.niri.package;
-    sysdeck = tui.package;
-  };
 
   daemon = lib.getExe' cfg.package "sysdeckd";
   busName = "org.sysdeck.Daemon1";
@@ -187,7 +183,14 @@ let
   };
 in
 {
-  imports = [ ./login-module.nix ./wm-module.nix ];
+  imports = [
+    ./login-module.nix
+    ./wm-module.nix
+    (lib.mkRemovedOptionModule [ "programs" "sysdeck" "desktop" "enable" ] ''
+      The niri session was removed on 2026-12-12. Use programs.sysdeck.wm.session.enable, the
+      session of sysdeck-wm, our own window manager.
+    '')
+  ];
 
   options.services.sysdeckd = {
     enable = lib.mkEnableOption "the sysdeck system service (sysdeckd)";
@@ -248,14 +251,10 @@ in
       `sysdeck` command, which the window runs)
     '';
 
-    desktop.enable = lib.mkEnableOption ''
-      the "sysdeck desktop" session in the login screen: niri with sysdeck's keys (it also enables
-      niri and the window)
-    '';
   };
 
   config = lib.mkMerge [
-    (lib.mkIf (tui.enable || tui.window.enable || tui.desktop.enable) {
+    (lib.mkIf (tui.enable || tui.window.enable) {
       environment.systemPackages = [ tui.package ];
       # The icons of the modules are Nerd Font symbols. This font has only those, so a terminal
       # that does not draw them with its own font finds them here, and the window of sysdeck
@@ -263,35 +262,8 @@ in
       fonts.packages = [ pkgs.nerd-fonts.symbols-only ];
     })
 
-    (lib.mkIf (tui.window.enable || tui.desktop.enable) {
+    (lib.mkIf tui.window.enable {
       environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
-    })
-
-    (lib.mkIf tui.desktop.enable {
-      programs.niri.enable = true;
-      # The user units of the session service and the screen lock come with the session.
-      services.displayManager.sessionPackages = [ session ];
-      systemd.packages = [ session ];
-      # Where the session service learns of the lid and the battery.
-      services.upower.enable = true;
-      # What X11 programs, Steam among them, need under niri.
-      environment.systemPackages = [ pkgs.xwayland-satellite ];
-      security.pam.services.swaylock = { };
-    })
-
-    # niri's own advice for NVIDIA: without it the driver keeps video memory it no longer uses.
-    (lib.mkIf (tui.desktop.enable && lib.elem "nvidia" config.services.xserver.videoDrivers) {
-      environment.etc."nvidia/nvidia-application-profiles-rc.d/50-sysdeck-niri.json".text =
-        builtins.toJSON {
-          rules = [{
-            pattern = { feature = "procname"; matches = "niri"; };
-            profile = "Limit Free Buffer Pool On Wayland Compositors";
-          }];
-          profiles = [{
-            name = "Limit Free Buffer Pool On Wayland Compositors";
-            settings = [{ key = "GLVidHeapReuseRatio"; value = 0; }];
-          }];
-        };
     })
 
     (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable) {

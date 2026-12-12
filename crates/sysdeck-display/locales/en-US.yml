@@ -24,8 +24,6 @@ row_on: "On"
 row_mode: Resolution
 row_scale: Scale
 row_rate: "Refresh rate"
-row_rotation: Rotation
-row_position: "Position (x,y)"
 row_side: Place
 side_left: "To the left"
 side_right: "To the right"
@@ -35,7 +33,6 @@ built_in: "Built-in screen"
 external: "External screen"
 automatic: Automatic
 "off": "Off"
-bad_position: "Two numbers, as 2560,0, or nothing"
 last_monitor: It is the only monitor on
 ask_try: "Try it? It is undone in %{seconds} s unless you keep it. (y/n)"
 trial: "Keep these settings? y: keep · n: undo · undone in %{seconds} s"

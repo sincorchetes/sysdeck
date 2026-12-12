@@ -1,21 +1,16 @@
-//! A niri of our own on a socket, and the monitor it has.
+//! What the tests of the monitors share: a folder of their own, a monitor, and a compositor
+//! that has said it has that monitor.
 
 use std::{
-    io::{BufRead, BufReader, Write},
-    os::unix::net::UnixListener,
     path::PathBuf,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicU32, Ordering},
-    },
-    thread,
+    sync::atomic::{AtomicU32, Ordering},
 };
 
-use serde_json::{Value, json};
+use sysdeck_monitors::{Entry, Folders, Wish, write};
 
 use super::{
-    model::{Kind, Mode, Screen, Settings, Transform},
-    niri::Niri,
+    model::{Mode, Screen, Settings},
+    own::SysdeckWm,
 };
 
 pub const MODE: Mode = Mode {
@@ -50,86 +45,38 @@ impl Drop for TempDir {
 
 pub fn desk_screen() -> Screen {
     Screen {
-        kind: Kind::Niri,
         name: "DP-1".into(),
-        label: "Acme Wide".into(),
+        label: "External screen".into(),
         modes: vec![MODE],
         current: Some(MODE),
         current_scale: Some(1.0),
         now: Settings {
             on: true,
-            mode: Some(MODE),
-            scale: Some(1.0),
-            transform: Transform::Normal,
-            position: Some((0, 0)),
-            side: None,
             size: None,
             rate: None,
+            scale: None,
+            side: None,
         },
     }
 }
 
-fn outputs() -> Value {
-    json!({"Ok": {"Outputs": {"DP-1": {
-        "name": "DP-1", "make": "Acme", "model": "Wide", "current_mode": 0,
-        "modes": [{"width": 2560, "height": 1440, "refresh_rate": 143_912}],
-        "logical": {"x": 0, "y": 0, "scale": 1.0, "transform": "Normal"},
-    }}}})
-}
-
-pub struct FakeNiri {
-    socket: PathBuf,
-    asked: Arc<Mutex<Vec<Value>>>,
-    _folder: TempDir,
-}
-
-impl FakeNiri {
-    pub fn start() -> Self {
-        Self::answering(json!({"Ok": {"OutputConfigChanged": "Applied"}}))
-    }
-
-    pub fn refusing(reason: &str) -> Self {
-        Self::answering(json!({"Err": reason}))
-    }
-
-    fn answering(change: Value) -> Self {
-        let folder = TempDir::new();
-        let socket = folder.path().join("niri.sock");
-        let listener = UnixListener::bind(&socket).unwrap();
-        let asked = Arc::new(Mutex::new(Vec::new()));
-        let seen = asked.clone();
-        thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let mut line = String::new();
-                BufReader::new(&stream).read_line(&mut line).unwrap();
-                let request: Value = serde_json::from_str(&line).unwrap();
-                let reply = if request == json!("Outputs") {
-                    outputs()
-                } else {
-                    seen.lock().unwrap().push(request);
-                    change.clone()
-                };
-                writeln!(stream, "{reply}").unwrap();
-            }
-        });
-        Self {
-            socket,
-            asked,
-            _folder: folder,
-        }
-    }
-
-    pub fn client(&self) -> Niri {
-        self.saving_in(None)
-    }
-
-    pub fn saving_in(&self, file: Option<PathBuf>) -> Niri {
-        Niri::at(self.socket.clone(), file)
-    }
-
-    /// The changes asked for, in order.
-    pub fn asked(&self) -> Vec<Value> {
-        self.asked.lock().unwrap().clone()
-    }
+/// The compositor of a session in which `DP-1` is the only monitor, with its folders.
+pub fn compositor_with_one_monitor(home: &TempDir) -> (SysdeckWm, Folders) {
+    let folders = Folders {
+        config: home.path().join("config"),
+        session: home.path().join("session"),
+    };
+    let seen = Entry {
+        name: "DP-1".to_owned(),
+        wish: Wish::default(),
+        now: Some(sysdeck_monitors::Mode {
+            width: MODE.width,
+            height: MODE.height,
+            refresh: MODE.refresh,
+        }),
+        now_scale: Some(100),
+        modes: Vec::new(),
+    };
+    write(&folders.seen(), &[seen]).unwrap();
+    (SysdeckWm::at(folders.clone()), folders)
 }

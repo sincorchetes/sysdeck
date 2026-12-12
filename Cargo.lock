@@ -4416,7 +4416,6 @@ dependencies = [
  "crossterm",
  "ratatui",
  "rust-i18n",
- "serde_json",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-panel",

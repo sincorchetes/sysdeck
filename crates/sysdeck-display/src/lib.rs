@@ -1,4 +1,4 @@
-//! The Display panel: the monitors (under niri), and the brightness of screens and keyboard.
+//! The Display panel: the monitors (under `sysdeck-wm`), and the brightness of screens and keyboard.
 //!
 //! The lights are read from `/sys` (read-only) and changed through `systemd-logind`
 //! (`SetBrightness` of the session of the user), which is how a program without privileges is
