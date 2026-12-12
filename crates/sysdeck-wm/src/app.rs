@@ -69,6 +69,7 @@ fn follow_colors(events: &LoopHandle<'static, App>) {
 }
 
 pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
+    crate::limits::raise_open_files();
     let mut event_loop: EventLoop<'static, App> = EventLoop::try_new()?;
     let display: Display<State> = Display::new()?;
     let socket = ListeningSocketSource::new_auto()?;

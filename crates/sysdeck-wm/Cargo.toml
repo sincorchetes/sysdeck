@@ -34,6 +34,8 @@ zbus = { version = "6.5", default-features = false, features = ["default-rt", "p
 xcursor = "0.3"
 # Waits for those calls on the thread that makes them: MIT or Apache-2.0.
 futures-lite = "2.6"
+# Raises the limit of open descriptors: MIT or Apache-2.0, already in the build through smithay.
+rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
 
 [lints.rust]
 unsafe_code = "forbid"
