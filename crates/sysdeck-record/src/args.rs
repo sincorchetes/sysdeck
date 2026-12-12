@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 
 use crate::frames::Crop;
+use crate::sound::Sound;
 
 /// The longest name of a screen kept: it comes from the compositor, but it is only compared.
 const LONGEST: usize = 64;
@@ -10,21 +11,27 @@ const LONGEST: usize = 64;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Args {
     /// Record what the microphone of the session hears too.
-    pub sound: bool,
+    pub sound: Sound,
     /// The screen to record, by name; the first one if none is said or it is not there.
     pub output: Option<String>,
     /// Only this part of the screen, in the pixels of its picture.
     pub area: Option<Crop>,
 }
 
-/// `[--sound] [--output NAME] [--area X Y WIDTH HEIGHT]`. Anything else is an error: nobody
+/// `[--sound mic|desktop|both] [--output NAME] [--area X Y WIDTH HEIGHT]`. Anything else is an error: nobody
 /// else starts this program.
 pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
     let mut args = Args::default();
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
         match argument.to_str() {
-            Some("--sound") => args.sound = true,
+            Some("--sound") => {
+                let word = arguments
+                    .next()
+                    .ok_or("--sound needs mic, desktop or both")?;
+                let sound = word.to_str().and_then(Sound::parse);
+                args.sound = sound.ok_or("--sound needs mic, desktop or both")?;
+            }
             Some("--output") => {
                 let name = arguments
                     .next()

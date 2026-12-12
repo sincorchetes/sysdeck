@@ -10,6 +10,7 @@ mod frames;
 mod notify;
 mod output;
 mod session;
+mod sound;
 
 use std::env;
 use std::error::Error;

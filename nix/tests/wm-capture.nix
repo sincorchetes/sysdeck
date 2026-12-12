@@ -16,7 +16,11 @@ pkgs.testers.runNixOSTest {
       isNormalUser = true;
       password = "secret-of-alice";
     };
-    services.pipewire.enable = true;
+    services.pipewire = {
+      enable = true;
+      # What a recorder asks for sound through: the monitor of the output by default.
+      pulse.enable = true;
+    };
     # A session of logind on the first console, as a login screen would make it.
     systemd.services.wm = {
       wantedBy = [ "multi-user.target" ];
@@ -108,6 +112,24 @@ pkgs.testers.runNixOSTest {
     # Nothing is left to say that it still records.
     machine.fail("ls /run/user/$(id -u alice)/sysdeck-wm/*/record-stop")
 
+    # With Shift, the sound too: what the machine plays, by default, which here is the monitor of
+    # an output that plays nowhere. The video has a track of sound besides the one of pictures.
+    machine.send_key("ctrl-shift-print")
+    try:
+        machine.wait_until_succeeds(recorder, timeout=30)
+        machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 2", timeout=30)
+        machine.sleep(5)
+    finally:
+        journal()
+    machine.send_key("ctrl-print")
+    machine.wait_until_fails(recorder, timeout=60)
+    loud = machine.succeed("ls -t /home/alice/Videos/sysdeck-*.mp4 | head -n 1").strip()
+    tracks = machine.succeed(
+        f"ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 {loud}"
+    )
+    print("the tracks:", tracks)
+    assert "aac,audio" in tracks and "h264,video" in tracks, tracks
+
     # A part of the screen: Ctrl+Super+Print (Alt, nested) shows the screen to drag over, the part dragged is
     # what is recorded, and the same key as before stops it.
     machine.send_key("ctrl-meta_l-print")
@@ -122,7 +144,7 @@ pkgs.testers.runNixOSTest {
     machine.send_monitor_command("mouse_button 0")
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
-        machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 2", timeout=30)
+        machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 3", timeout=30)
         machine.sleep(4)
     finally:
         journal()

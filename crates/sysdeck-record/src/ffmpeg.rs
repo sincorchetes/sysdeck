@@ -7,6 +7,11 @@ use std::io;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
+use crate::sound::Sound;
+
+/// What mixes the two inputs of sound, which are the second and the third of the program.
+const MIX: &str = "[1:a][2:a]amix=inputs=2:duration=longest[sound]";
+
 /// How many pictures a second the video has.
 pub const RATE: u32 = 30;
 
@@ -16,7 +21,7 @@ pub struct Recipe<'a> {
     pub height: u32,
     /// The name `ffmpeg` gives to the bytes of a pixel.
     pub pixel: &'a str,
-    pub sound: bool,
+    pub sound: Sound,
     pub file: &'a Path,
 }
 
@@ -46,22 +51,29 @@ pub fn arguments(recipe: &Recipe<'_>) -> Vec<OsString> {
         "-i",
         "pipe:0",
     ];
-    if recipe.sound {
-        // What the sound server of the session plays by default for a microphone.
+    let sources = recipe.sound.sources();
+    for source in sources {
+        // What the sound server of the session gives: the microphone, or what is played.
         words.extend([
             "-use_wallclock_as_timestamps",
             "1",
             "-f",
             "pulse",
             "-i",
-            "default",
+            source,
         ]);
     }
     words.extend([
         "-vf", &video, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
     ]);
-    if recipe.sound {
-        words.extend(["-c:a", "aac"]);
+    if sources.len() > 1 {
+        // Both are mixed into one track; the pictures are the first input.
+        words.extend(["-filter_complex", MIX, "-map", "0:v", "-map", "[sound]"]);
+    }
+    if !sources.is_empty() {
+        // The sound is live and never ends: the pictures do, when their input is closed, and
+        // the file is closed with them.
+        words.extend(["-c:a", "aac", "-shortest"]);
     }
     let mut out: Vec<OsString> = words.into_iter().map(OsString::from).collect();
     out.push(recipe.file.as_os_str().to_owned());

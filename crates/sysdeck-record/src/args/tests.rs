@@ -1,4 +1,5 @@
 use super::*;
+use crate::sound::Sound;
 
 fn parsed(words: &[&str]) -> Result<Args, String> {
     parse(words.iter().map(OsString::from))
@@ -12,12 +13,18 @@ fn with_nothing_it_records_the_first_screen_whole_and_without_sound() {
 #[test]
 fn the_sound_and_the_screen_are_asked_for_in_any_order() {
     let wanted = || Args {
-        sound: true,
+        sound: Sound::Desktop,
         output: Some("DP-1".to_owned()),
         area: None,
     };
-    assert_eq!(parsed(&["--sound", "--output", "DP-1"]), Ok(wanted()));
-    assert_eq!(parsed(&["--output", "DP-1", "--sound"]), Ok(wanted()));
+    assert_eq!(
+        parsed(&["--sound", "desktop", "--output", "DP-1"]),
+        Ok(wanted())
+    );
+    assert_eq!(
+        parsed(&["--output", "DP-1", "--sound", "desktop"]),
+        Ok(wanted())
+    );
 }
 
 #[test]
@@ -60,4 +67,23 @@ fn a_name_that_is_too_long_is_cut() {
     let long = "x".repeat(500);
     let args = parsed(&["--output", &long]).unwrap();
     assert_eq!(args.output.unwrap().chars().count(), LONGEST);
+}
+
+#[test]
+fn each_sound_is_asked_for_by_its_word() {
+    for (word, sound) in [
+        ("mic", Sound::Microphone),
+        ("desktop", Sound::Desktop),
+        ("both", Sound::Both),
+    ] {
+        assert_eq!(parsed(&["--sound", word]).unwrap().sound, sound, "{word}");
+    }
+}
+
+#[test]
+fn a_sound_with_no_word_or_a_word_that_is_not_one_is_refused() {
+    assert!(parsed(&["--sound"]).is_err());
+    assert!(parsed(&["--sound", "loud"]).is_err());
+    // The word is not taken from what follows: that is another option.
+    assert!(parsed(&["--sound", "--output", "DP-1"]).is_err());
 }

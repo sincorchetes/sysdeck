@@ -19,6 +19,7 @@ use wayland_client::Connection;
 use crate::ffmpeg::{self, RATE, Recipe};
 use crate::frames::{Crop, pack, pixel_format};
 use crate::output::file_name;
+use crate::sound::Sound;
 
 /// How long the screen may take to be followed before there is nothing to record.
 const START_WAIT: Duration = Duration::from_secs(5);
@@ -42,7 +43,7 @@ pub type Source = Box<dyn FnOnce(Feeding) + Send>;
 pub struct Settings<'a> {
     pub encoder: OsString,
     pub folder: &'a Path,
-    pub sound: bool,
+    pub sound: Sound,
     /// Only this part of the screen, if there is one.
     pub crop: Option<Crop>,
     /// How long the encoder may take to close the file once it has all the pictures.

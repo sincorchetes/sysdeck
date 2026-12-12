@@ -10,6 +10,7 @@ use sysdeck_capture::XRGB8888;
 
 use super::*;
 use crate::frames::Crop;
+use crate::sound::Sound;
 
 /// A folder of the test that goes away with it.
 struct Folder(PathBuf);
@@ -96,7 +97,7 @@ fn settings<'a>(folder: &'a Path, stop: &'a dyn Fn() -> bool) -> Settings<'a> {
     Settings {
         encoder: OsString::from("ffmpeg"),
         folder,
-        sound: false,
+        sound: Sound::Nothing,
         crop: None,
         finish_wait: Duration::from_secs(5),
         stop_asked: stop,

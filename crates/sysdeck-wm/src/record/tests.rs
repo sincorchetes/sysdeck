@@ -96,7 +96,10 @@ fn the_recorder_is_told_the_sound_and_the_screen_with_the_keyboard() {
     let (mut state, _display) = compositor();
     // No screen yet, and no sound.
     assert!(state.recorder_arguments(false).is_empty());
-    assert_eq!(words(&state.recorder_arguments(true)), ["--sound"]);
+    assert_eq!(
+        words(&state.recorder_arguments(true)),
+        ["--sound", "desktop"]
+    );
     a_screen_is_there(&mut state, "DP-9");
     assert_eq!(
         words(&state.recorder_arguments(false)),
@@ -104,7 +107,7 @@ fn the_recorder_is_told_the_sound_and_the_screen_with_the_keyboard() {
     );
     assert_eq!(
         words(&state.recorder_arguments(true)),
-        ["--sound", "--output", "DP-9"]
+        ["--sound", "desktop", "--output", "DP-9"]
     );
 }
 
@@ -119,7 +122,7 @@ fn the_key_of_a_part_waits_for_the_user_to_drag_and_the_screen_is_composed() {
     assert!(state.needs_redraw);
     assert_eq!(
         words(&state.pending_area.clone().unwrap()),
-        ["--sound", "--output", "DP-9"]
+        ["--sound", "desktop", "--output", "DP-9"]
     );
     // Nothing was started yet: that is for when the part is chosen.
     assert!(state.recording.is_none());
@@ -194,4 +197,16 @@ fn only_a_recorder_that_has_not_gone_is_running() {
     a_recorder_is_there(&mut state, &display);
     assert!(state.recording.as_ref().is_some_and(running));
     assert!(state.stop_recording(&home.folders()));
+}
+
+#[test]
+fn the_key_with_shift_records_what_is_played_unless_the_user_chose_another() {
+    assert_eq!(sound_mode(None), "desktop");
+    assert_eq!(sound_mode(Some(OsStr::new("desktop"))), "desktop");
+    assert_eq!(sound_mode(Some(OsStr::new("mic"))), "mic");
+    assert_eq!(sound_mode(Some(OsStr::new("both"))), "both");
+    // Anything else is not one of the three, and nothing of it reaches the recorder.
+    for other in ["", "loud", "MIC", "mic both", "--output"] {
+        assert_eq!(sound_mode(Some(OsStr::new(other))), "desktop", "{other}");
+    }
 }

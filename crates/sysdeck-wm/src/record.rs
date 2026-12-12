@@ -4,7 +4,7 @@
 //! The program and what it saves are in `docs/design/screencast.md`.
 
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 use smithay::reexports::wayland_server::Client;
 use sysdeck_monitors::{Folders, capture};
@@ -14,6 +14,19 @@ use crate::shot::Shot;
 use crate::state::State;
 
 const PROGRAM: &str = "sysdeck-record";
+
+/// What of the sound the key with `Shift` records: `mic`, `desktop` or `both`.
+const SOUND: &str = "SYSDECK_WM_RECORD_SOUND";
+
+/// What the user chose with `SYSDECK_WM_RECORD_SOUND`, if it is one of the three: what the
+/// machine plays, which is what is wanted most, if it is not said or is something else.
+fn sound_mode(wanted: Option<&OsStr>) -> &'static str {
+    match wanted.and_then(OsStr::to_str) {
+        Some("mic") => "mic",
+        Some("both") => "both",
+        _ => "desktop",
+    }
+}
 
 /// Whether the program of a connection is still there.
 fn running(client: &Client) -> bool {
@@ -108,7 +121,9 @@ impl State {
     fn recorder_arguments(&self, sound: bool) -> Vec<OsString> {
         let mut arguments = Vec::new();
         if sound {
+            let wanted = env::var_os(SOUND);
             arguments.push(OsString::from("--sound"));
+            arguments.push(OsString::from(sound_mode(wanted.as_deref())));
         }
         if let Some(output) = self.current_output() {
             arguments.push(OsString::from("--output"));
