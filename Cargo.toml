@@ -81,6 +81,7 @@ sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
 sysdeck-display = { path = "crates/sysdeck-display" }
 sysdeck-dns = { path = "crates/sysdeck-dns" }
+sysdeck-session = { path = "crates/sysdeck-session" }
 sysdeck-firewall = { path = "crates/sysdeck-firewall" }
 sysdeck-tasks = { path = "crates/sysdeck-tasks" }
 sysdeck-terminal = { path = "crates/sysdeck-terminal" }

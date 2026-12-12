@@ -1,0 +1,20 @@
+_version: 1
+title: Session
+help: " j/k: move · Enter: choose · 1-6: choose by number · h: back"
+keys_session: Session
+key_move: Move
+key_choose: Choose what to do
+key_numbers: Choose by its number
+key_yes: Yes, do it
+key_no: No, leave it
+lock: Lock the screen
+log_out: Log out
+suspend: Suspend
+hibernate: Hibernate
+reboot: Reboot
+power_off: Power off
+ask_log_out: Log out and close everything in this session?
+ask_reboot: Reboot the machine?
+ask_power_off: Power the machine off?
+answers: "y: yes · n: no"
+failed: "It could not be done: %{error}"

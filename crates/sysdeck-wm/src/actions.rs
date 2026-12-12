@@ -39,6 +39,10 @@ impl State {
                 self.open_terminal();
                 Ok(())
             }
+            Action::Session => {
+                self.toggle_session_menu();
+                Ok(())
+            }
             Action::Launcher => {
                 self.toggle_launcher();
                 Ok(())

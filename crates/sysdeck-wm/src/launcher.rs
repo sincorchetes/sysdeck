@@ -1,5 +1,6 @@
-//! The launcher: `sysdeck-window --apps`, a small window that floats in the middle. Its key
-//! opens it, and closes it again instead of opening a second one.
+//! The small windows of sysdeck that float in the middle: the launcher (`sysdeck-window
+//! --apps`) and the session menu (`sysdeck-window --power`). Its key opens each, and closes it
+//! again instead of opening a second one.
 
 use std::ffi::{OsStr, OsString};
 
@@ -10,27 +11,41 @@ use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 use crate::state::State;
 
 /// The name the launcher gives its window.
-const APP_ID: &str = "sysdeck-apps";
+const LAUNCHER: &str = "sysdeck-apps";
+/// The name the session menu gives its window.
+const SESSION: &str = "sysdeck-power";
 
-/// Any program can take the name: all it gets by it is to float.
-pub fn is_launcher(top: &ToplevelSurface) -> bool {
+fn app_id(top: &ToplevelSurface) -> Option<String> {
     with_states(top.wl_surface(), |states| {
         let data = states.data_map.get::<XdgToplevelSurfaceData>();
         data.and_then(|data| data.lock().ok())
-            .is_some_and(|data| data.app_id.as_deref() == Some(APP_ID))
+            .and_then(|data| data.app_id.clone())
     })
 }
 
-/// The size asked of the launcher on a screen of this width and height: two fifths and half
-/// of it, neither too small to read nor stretched across a large one.
-pub fn size(width: u32, height: u32) -> (i32, i32) {
+/// Any program can take the name: all it gets by it is to float.
+pub fn is_launcher(top: &ToplevelSurface) -> bool {
+    app_id(top).is_some_and(|id| id == LAUNCHER || id == SESSION)
+}
+
+/// The size asked of a small window on a screen of this width and height. The launcher takes two
+/// fifths and half of it, neither too small to read nor stretched across a large one; the menu,
+/// six lines, takes less.
+pub fn size(top: &ToplevelSurface, width: u32, height: u32) -> (i32, i32) {
+    if app_id(top).is_some_and(|id| id == SESSION) {
+        return fit(width, height, (360, 260), (360, 260));
+    }
+    fit(width, height, (480, 360), (960, 720))
+}
+
+fn fit(width: u32, height: u32, least: (u32, u32), most: (u32, u32)) -> (i32, i32) {
     let side = |screen: u32, share: u32, least: u32, most: u32| {
         let wanted = share.clamp(least, most).min(screen);
         i32::try_from(wanted).unwrap_or(i32::MAX)
     };
     (
-        side(width, (width / 5).saturating_mul(2), 480, 960),
-        side(height, height / 2, 360, 720),
+        side(width, (width / 5).saturating_mul(2), least.0, most.0),
+        side(height, height / 2, least.1, most.1),
     )
 }
 
@@ -38,10 +53,19 @@ impl State {
     /// Closes the launcher if it is in sight; else opens one, closing one left on another
     /// workspace.
     pub fn toggle_launcher(&self) {
+        self.toggle_small_window(LAUNCHER, "--apps");
+    }
+
+    /// The same for the session menu.
+    pub fn toggle_session_menu(&self) {
+        self.toggle_small_window(SESSION, "--power");
+    }
+
+    fn toggle_small_window(&self, name: &str, flag: &str) {
         let open = self.windows.values().find_map(|window| {
             window
                 .toplevel()
-                .filter(|top| is_launcher(top))
+                .filter(|top| app_id(top).is_some_and(|id| id == name))
                 .map(|top| (window, top))
         });
         let in_sight = |window: &Window| self.space.elements().any(|shown| shown == window);
@@ -51,7 +75,7 @@ impl State {
                 return;
             }
         }
-        self.start(OsStr::new("sysdeck-window"), &[OsString::from("--apps")]);
+        self.start(OsStr::new("sysdeck-window"), &[OsString::from(flag)]);
     }
 }
 
@@ -61,11 +85,18 @@ mod tests {
 
     #[test]
     fn it_grows_with_the_screen_between_its_bounds() {
-        assert_eq!(size(1920, 1080), (768, 540));
-        assert_eq!(size(2560, 1440), (960, 720));
-        assert_eq!(size(3840, 2160), (960, 720));
-        assert_eq!(size(1024, 600), (480, 360));
+        assert_eq!(fit(1920, 1080, (480, 360), (960, 720)), (768, 540));
+        assert_eq!(fit(2560, 1440, (480, 360), (960, 720)), (960, 720));
+        assert_eq!(fit(3840, 2160, (480, 360), (960, 720)), (960, 720));
+        assert_eq!(fit(1024, 600, (480, 360), (960, 720)), (480, 360));
         // Never larger than the screen.
-        assert_eq!(size(320, 200), (320, 200));
+        assert_eq!(fit(320, 200, (480, 360), (960, 720)), (320, 200));
+    }
+
+    #[test]
+    fn the_menu_is_the_same_small_size_on_any_screen() {
+        for (width, height) in [(1280, 720), (1920, 1080), (3840, 2160)] {
+            assert_eq!(fit(width, height, (360, 260), (360, 260)), (360, 260));
+        }
     }
 }
