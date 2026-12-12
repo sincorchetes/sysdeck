@@ -68,7 +68,7 @@ fn draw_into(
     let mode = output.current_mode().ok_or(CaptureFailureReason::Stopped)?;
     let told = session.current_constraints().map(|c| c.size);
     // The screen changed its size since the program was told: it asks again with the new one.
-    if told != Some((mode.size.w, mode.size.h).into())
+    if size_changed(told, (mode.size.w, mode.size.h))
         && let Some(constraints) = state.capture.constraints_for(&output)
     {
         session.update_constraints(constraints);
@@ -124,4 +124,28 @@ fn compose(
         renderer.copy_framebuffer(&framebuffer, Rectangle::from_size(size), Fourcc::Abgr8888)?;
     let pixels = renderer.map_texture(&mapping)?.to_vec();
     Ok((u32::try_from(width)?, u32::try_from(height)?, pixels))
+}
+
+/// Whether the screen is another size than the one a program was told.
+fn size_changed(told: Option<Size<i32, Buffer>>, now: (i32, i32)) -> bool {
+    told != Some(now.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_size_is_the_same_only_if_both_sides_are() {
+        let told = Some(Size::<i32, Buffer>::from((1920, 1080)));
+        assert!(!size_changed(told, (1920, 1080)));
+        assert!(size_changed(told, (1920, 1081)));
+        assert!(size_changed(told, (1919, 1080)));
+        assert!(size_changed(told, (1080, 1920)));
+    }
+
+    #[test]
+    fn a_program_that_was_told_nothing_is_told_the_size() {
+        assert!(size_changed(None, (1920, 1080)));
+    }
 }

@@ -23,7 +23,7 @@ use crate::output::file_name;
 /// How long the screen may take to be followed before there is nothing to record.
 const START_WAIT: Duration = Duration::from_secs(5);
 /// How long the encoder may take to close the file once it has all the pictures.
-const FINISH_WAIT: Duration = Duration::from_secs(15);
+pub const FINISH_WAIT: Duration = Duration::from_secs(15);
 
 /// The newest picture not yet written.
 type Slot = Arc<Mutex<Option<Picture>>>;
@@ -45,6 +45,8 @@ pub struct Settings<'a> {
     pub sound: bool,
     /// Only this part of the screen, if there is one.
     pub crop: Option<Crop>,
+    /// How long the encoder may take to close the file once it has all the pictures.
+    pub finish_wait: Duration,
     /// Whether the user asked to stop.
     pub stop_asked: &'a dyn Fn() -> bool,
 }
@@ -104,7 +106,7 @@ fn encode(
     let written = write_pictures(&mut input, settings, stop, slot);
     // Closing its input is what tells it that there is no more, so it closes the file.
     drop(input);
-    let status = finish(&mut child)?;
+    let status = finish(&mut child, settings.finish_wait)?;
     written?;
     if !status {
         return Err("the encoder failed".into());
@@ -139,19 +141,25 @@ fn write_pictures(
 }
 
 /// Waits for the encoder to be done, and ends it if it takes too long. Whether it succeeded.
-fn finish(child: &mut std::process::Child) -> Result<bool, Box<dyn Error>> {
+fn finish(child: &mut std::process::Child, wait: Duration) -> Result<bool, Box<dyn Error>> {
     let started = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(status.success());
         }
-        if started.elapsed() > FINISH_WAIT {
+        if started.elapsed() > wait {
             let _ = child.kill();
             let _ = child.wait();
             return Err("the encoder did not finish".into());
         }
         thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// Which of the screens to record: the one with the name that was said, or the first.
+fn pick_screen(screens: &[sysdeck_capture::Screen], name: Option<&str>) -> usize {
+    name.and_then(|name| screens.iter().position(|screen| screen.name == name))
+        .unwrap_or(0)
 }
 
 /// The screen of the compositor, followed on a thread of its own with the pointer in it:
@@ -161,8 +169,7 @@ pub fn screen(connection: Connection, name: Option<String>) -> Source {
         let Feeding { stop, slot, spec } = feeding;
         let followed = (|| -> Result<(), Box<dyn Error>> {
             let mut capturer = Capturer::connect(&connection)?;
-            let wanted = |screen: &sysdeck_capture::Screen| Some(&screen.name) == name.as_ref();
-            let index = capturer.screens().iter().position(wanted).unwrap_or(0);
+            let index = pick_screen(&capturer.screens(), name.as_deref());
             let mut feed = capturer.open(index, true, &stop)?;
             // Only fails if the recording gave up waiting for it.
             let _ = spec.send(Ok(feed.spec()));

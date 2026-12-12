@@ -175,3 +175,13 @@ fn the_switch_symbols_name_their_console() {
         None
     );
 }
+
+#[test]
+fn the_key_of_the_touchpad_is_the_one_of_the_kernel_plus_eight() {
+    assert_eq!(TOUCHPAD_CODE, 538);
+    assert_eq!(
+        hardware(Keysym::XF86_TouchpadToggle),
+        Some(Action::Touchpad)
+    );
+    assert_eq!(hardware(Keysym::a), None);
+}

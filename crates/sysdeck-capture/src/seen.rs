@@ -35,9 +35,36 @@ pub enum Ended {
 
 struct Known {
     proxy: WlOutput,
+    place: Place,
+}
+
+/// What a screen says of itself.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Place {
     name: String,
     position: (i32, i32),
     size: (i32, i32),
+}
+
+impl Place {
+    fn apply(&mut self, event: wl_output::Event) {
+        match event {
+            wl_output::Event::Geometry { x, y, .. } => self.position = (x, y),
+            wl_output::Event::Mode { width, height, .. } => self.size = (width, height),
+            wl_output::Event::Name { name } => {
+                self.name = name.chars().take(MOST_NAME).collect();
+            }
+            _ => {}
+        }
+    }
+
+    fn screen(&self) -> Screen {
+        Screen {
+            name: self.name.clone(),
+            position: self.position,
+            size: self.size,
+        }
+    }
 }
 
 /// What a session of capture said of the pictures it can give.
@@ -76,9 +103,7 @@ impl Seen {
     pub fn add_output(&mut self, proxy: WlOutput) {
         self.outputs.push(Known {
             proxy,
-            name: String::new(),
-            position: (0, 0),
-            size: (0, 0),
+            place: Place::default(),
         });
     }
 
@@ -87,12 +112,10 @@ impl Seen {
     }
 
     pub fn screens(&self) -> Vec<Screen> {
-        let known = |known: &Known| Screen {
-            name: known.name.clone(),
-            position: known.position,
-            size: known.size,
-        };
-        self.outputs.iter().map(known).collect()
+        self.outputs
+            .iter()
+            .map(|known| known.place.screen())
+            .collect()
     }
 
     /// A new session: what the last one said, and how its frame ended, is forgotten.
@@ -129,6 +152,44 @@ impl Seen {
     pub fn ended(&self) -> Option<Ended> {
         self.ended.clone()
     }
+
+    /// What a session of capture said.
+    fn session_event(&mut self, event: ext_image_copy_capture_session_v1::Event) {
+        let session = &mut self.session;
+        match event {
+            ext_image_copy_capture_session_v1::Event::BufferSize { width, height } => {
+                // A new batch of what is allowed replaces the one before.
+                if session.done {
+                    *session = Constraints::default();
+                }
+                session.size = (width, height);
+            }
+            ext_image_copy_capture_session_v1::Event::DmabufDevice { device } => {
+                session.device = Some(device);
+            }
+            ext_image_copy_capture_session_v1::Event::DmabufFormat { format, modifiers } => {
+                keep(&mut session.offers, format, modifiers_of(&modifiers));
+            }
+            ext_image_copy_capture_session_v1::Event::Done => session.done = true,
+            ext_image_copy_capture_session_v1::Event::Stopped => session.stopped = true,
+            _ => {}
+        }
+    }
+
+    /// How the frame asked for ended.
+    fn frame_event(&mut self, event: ext_image_copy_capture_frame_v1::Event) {
+        match event {
+            ext_image_copy_capture_frame_v1::Event::Ready => self.ended = Some(Ended::Ready),
+            ext_image_copy_capture_frame_v1::Event::Failed { reason } => {
+                self.ended = Some(match reason {
+                    // What the buffer was made for is not what the screen is now.
+                    WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
+                    other => Ended::Failed(format!("{other:?}")),
+                });
+            }
+            _ => {}
+        }
+    }
 }
 
 impl Dispatch<WlRegistry, GlobalListContents> for Seen {
@@ -152,16 +213,8 @@ impl Dispatch<WlOutput, usize> for Seen {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let Some(known) = seen.outputs.get_mut(*index) else {
-            return;
-        };
-        match event {
-            wl_output::Event::Geometry { x, y, .. } => known.position = (x, y),
-            wl_output::Event::Mode { width, height, .. } => known.size = (width, height),
-            wl_output::Event::Name { name } => {
-                known.name = name.chars().take(MOST_NAME).collect();
-            }
-            _ => {}
+        if let Some(known) = seen.outputs.get_mut(*index) {
+            known.place.apply(event);
         }
     }
 }
@@ -175,25 +228,7 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for Seen {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        let session = &mut seen.session;
-        match event {
-            ext_image_copy_capture_session_v1::Event::BufferSize { width, height } => {
-                // A new batch of what is allowed replaces the one before.
-                if session.done {
-                    *session = Constraints::default();
-                }
-                session.size = (width, height);
-            }
-            ext_image_copy_capture_session_v1::Event::DmabufDevice { device } => {
-                session.device = Some(device);
-            }
-            ext_image_copy_capture_session_v1::Event::DmabufFormat { format, modifiers } => {
-                keep(&mut session.offers, format, modifiers_of(&modifiers));
-            }
-            ext_image_copy_capture_session_v1::Event::Done => session.done = true,
-            ext_image_copy_capture_session_v1::Event::Stopped => session.stopped = true,
-            _ => {}
-        }
+        seen.session_event(event);
     }
 }
 
@@ -206,17 +241,7 @@ impl Dispatch<ExtImageCopyCaptureFrameV1, ()> for Seen {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        match event {
-            ext_image_copy_capture_frame_v1::Event::Ready => seen.ended = Some(Ended::Ready),
-            ext_image_copy_capture_frame_v1::Event::Failed { reason } => {
-                seen.ended = Some(match reason {
-                    // What the buffer was made for is not what the screen is now.
-                    WEnum::Value(FailureReason::BufferConstraints) => Ended::Resized,
-                    other => Ended::Failed(format!("{other:?}")),
-                });
-            }
-            _ => {}
-        }
+        seen.frame_event(event);
     }
 }
 
@@ -226,3 +251,6 @@ delegate_noop!(Seen: ignore ExtImageCaptureSourceV1);
 delegate_noop!(Seen: ignore ZwpLinuxDmabufV1);
 delegate_noop!(Seen: ignore ZwpLinuxBufferParamsV1);
 delegate_noop!(Seen: ignore WlBuffer);
+
+#[cfg(test)]
+mod tests;

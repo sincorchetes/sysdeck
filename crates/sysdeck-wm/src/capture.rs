@@ -80,7 +80,7 @@ impl Capture {
         let drawn = self.drawn;
         let (due, waiting) = std::mem::take(&mut self.waiting)
             .into_iter()
-            .partition(|(session, _)| served(session).load(Ordering::Relaxed) < drawn);
+            .partition(|(session, _)| is_due(served(session).load(Ordering::Relaxed), drawn));
         self.waiting = waiting;
         due
     }
@@ -133,17 +133,30 @@ fn served(session: &SessionRef) -> &AtomicU64 {
 
 fn dma_of(renderer: &GlesRenderer, card: Option<PathBuf>) -> Option<DmabufConstraints> {
     let node = DrmNode::from_path(render_node(renderer).or(card)?).ok()?;
+    let drawable = renderer.egl_context().dmabuf_render_formats().iter();
+    let formats = group(drawable.map(|format| (format.code, format.modifier)));
+    (!formats.is_empty()).then_some(DmabufConstraints { node, formats })
+}
+
+/// The formats a picture is made in, each with the modifiers it can be drawn with: only those
+/// of eight bits for each color, the ones a stream of video is made of.
+fn group(drawable: impl IntoIterator<Item = (Fourcc, Modifier)>) -> Vec<(Fourcc, Vec<Modifier>)> {
     let mut formats: Vec<(Fourcc, Vec<Modifier>)> = Vec::new();
-    for format in renderer.egl_context().dmabuf_render_formats().iter() {
-        if !FORMATS.contains(&format.code) {
+    for (code, modifier) in drawable {
+        if !FORMATS.contains(&code) {
             continue;
         }
-        match formats.iter_mut().find(|(code, _)| *code == format.code) {
-            Some((_, modifiers)) => modifiers.push(format.modifier),
-            None => formats.push((format.code, vec![format.modifier])),
+        match formats.iter_mut().find(|(kept, _)| *kept == code) {
+            Some((_, modifiers)) => modifiers.push(modifier),
+            None => formats.push((code, vec![modifier])),
         }
     }
-    (!formats.is_empty()).then_some(DmabufConstraints { node, formats })
+    formats
+}
+
+/// Whether a session that was given the picture of `served` has not had the one of `drawn`.
+fn is_due(served: u64, drawn: u64) -> bool {
+    served < drawn
 }
 
 /// The screen a source was made from, if it is still there.
@@ -218,16 +231,22 @@ impl State {
     /// Says, in the folder of the session, how many sessions of capture are open, when that
     /// changed: the bar shows that the screen is being seen.
     pub fn tell_capture(&mut self) {
+        if let Some(folders) = Folders::of_user(&self.socket) {
+            self.tell_capture_in(&folders);
+        }
+    }
+
+    fn tell_capture_in(&mut self, folders: &Folders) {
         let open = self.capture.open();
         if open == self.capture.told {
             return;
         }
         self.capture.told = open;
-        let Some(folders) = Folders::of_user(&self.socket) else {
-            return;
-        };
-        if let Err(error) = capture::set(&folders, open) {
+        if let Err(error) = capture::set(folders, open) {
             eprintln!("sysdeck-wm: could not tell that the screen is seen: {error}");
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

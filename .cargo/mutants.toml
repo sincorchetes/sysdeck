@@ -15,6 +15,8 @@ exclude_globs = [
     # The Wayland side of the lock screen: `nix/tests/lock.nix` runs it in a virtual machine.
     "crates/sysdeck-lock/src/main.rs",
     "crates/sysdeck-lock/src/screen.rs",
+    # The startup of the recorder: arguments, the connection and the folder of the session.
+    "crates/sysdeck-record/src/main.rs",
     # The Wayland side of the bar: `nix/tests/wm-session.nix` runs it in a virtual machine.
     "crates/sysdeck-bar/src/main.rs",
     "crates/sysdeck-bar/src/screen.rs",
@@ -71,4 +73,21 @@ exclude_re = [
     "replace \\| with \\^ in <impl Process for ThisProcess>::lock_memory",
     # PAM_DELETE_CRED and PAM_SILENT share no bit, so `^` is the same value as `|`.
     "replace \\| with \\^ in Raw::delete_credentials",
+    # The Wayland and card side of the client of the capture: it needs a compositor and a card,
+    # and `nix/tests/wm-capture.nix` runs it in a virtual machine (an H.264 video that is not
+    # empty, and the portal with its node of PipeWire). What it keeps from the compositor
+    # (`seen.rs`) and the pure rules (`choose.rs`, `split_modifier`, `is_node`, `patient`) are
+    # tested here.
+    "sysdeck-capture/src/feed.rs:.*(Capturer::open|Capturer::dispatch_until|Feed<'_>::next|impl Drop for Feed)",
+    "sysdeck-capture/src/gpu.rs:.*(Card::open|Card::make|Buffer::read)",
+    "sysdeck-capture/src/lib.rs:.*Capturer::(connect|screens|grab)",
+    # The `Dispatch` of each object is one line that hands the event to what is tested here
+    # (`session_event`, `frame_event`, `Place::apply`); it takes a proxy that a compositor made.
+    "sysdeck-capture/src/seen.rs:.*(output_globals|Seen::(next_output|add_output|output|screens)|Dispatch<(WlOutput|ExtImageCopyCapture(Session|Frame)V1))",
+    # The recorder: the folder is `~/Videos`, the notification goes to the bus of the session,
+    # and what it records is run by `nix/tests/wm-capture.nix`.
+    "sysdeck-record/src/output.rs:.*replace folder ->",
+    "sysdeck-record/src/notify.rs:.*replace tell with",
+    # Two instants that are the same one: `>` and `>=` are not told apart by any wait.
+    "sysdeck-record/src/session.rs:.*replace > with >= in finish",
 ]

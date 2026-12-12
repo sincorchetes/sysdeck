@@ -42,9 +42,7 @@ impl Card {
             .map(|entry| entry.path())
             .filter(|path| {
                 let name = path.file_name().and_then(|name| name.to_str());
-                // The card itself too, for a renderer of software: the kernel makes no dumb
-                // buffers on a render node, and that is what it makes them with.
-                name.is_some_and(|name| name.starts_with("renderD") || name.starts_with("card"))
+                name.is_some_and(is_node)
             })
             .find(|path| fs::metadata(path).is_ok_and(|node| node.rdev() == device))
             .ok_or("the card the compositor draws with is not here")?;
@@ -103,5 +101,27 @@ impl Buffer {
             return Err("the card changed the rows of the buffer".into());
         }
         Ok(bytes)
+    }
+}
+
+/// Whether a name of `/dev/dri` is a node of a card to make buffers on: the render node, or
+/// the card itself, for a renderer of software (the kernel makes no dumb buffers on a render
+/// node, and that is what it makes them with). Not the `controlD` of old kernels.
+fn is_node(name: &str) -> bool {
+    name.starts_with("renderD") || name.starts_with("card")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_render_nodes_and_the_cards_are_nodes_and_nothing_else_of_dri_is() {
+        for node in ["renderD128", "renderD129", "card0", "card1"] {
+            assert!(is_node(node), "{node}");
+        }
+        for other in ["by-path", "controlD64", "", "render", "Card0", "xcard0"] {
+            assert!(!is_node(other), "{other}");
+        }
     }
 }

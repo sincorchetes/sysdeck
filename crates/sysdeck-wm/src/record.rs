@@ -1,4 +1,4 @@
-//! Recording the screen with keys of its own: `Ctrl+Print` for the screen, `Ctrl+Alt+Print` for
+//! Recording the screen with keys of its own: `Ctrl+Print` for the screen, `Ctrl+Super+Print` (`Ctrl+Alt+Print` nested) for
 //! a part of it that the user drags over, and with `Shift` the sound too. The compositor starts
 //! `sysdeck-record` with a connection that may see the screen, and the same key asks it to stop.
 //! The program and what it saves are in `docs/design/screencast.md`.
@@ -26,17 +26,39 @@ impl State {
     /// The key of recording: stops the recording that is going on, or starts one of the
     /// screen with the keyboard.
     pub fn toggle_recording(&mut self, sound: bool) {
-        if self.stop_recording() {
-            return;
+        match Folders::of_user(&self.socket) {
+            Some(folders) => self.toggle_recording_in(&folders, sound),
+            None => eprintln!("sysdeck-wm: no folder to say that recording stops in"),
         }
-        let arguments = self.recorder_arguments(sound);
-        self.start_recorder(arguments);
     }
 
     /// The key of recording a part: stops the recording that is going on, or lets the user
     /// drag over the screen. What is chosen comes back in a file (`follow_pick`).
     pub fn record_area(&mut self, sound: bool) {
-        if self.stop_recording() {
+        match Folders::of_user(&self.socket) {
+            Some(folders) => self.record_area_in(&folders, sound),
+            None => eprintln!("sysdeck-wm: no folder to say that recording stops in"),
+        }
+    }
+
+    /// The user chose a part: the recording of it starts. A part that nobody waits for is
+    /// forgotten.
+    pub fn follow_pick(&mut self) {
+        if let Some(folders) = Folders::of_user(&self.socket) {
+            self.follow_pick_in(&folders);
+        }
+    }
+
+    fn toggle_recording_in(&mut self, folders: &Folders, sound: bool) {
+        if self.stop_recording(folders) {
+            return;
+        }
+        let arguments = self.recorder_arguments(sound);
+        self.start_recorder(folders, arguments);
+    }
+
+    fn record_area_in(&mut self, folders: &Folders, sound: bool) {
+        if self.stop_recording(folders) {
             return;
         }
         self.pending_area = Some(self.recorder_arguments(sound));
@@ -45,45 +67,33 @@ impl State {
         self.needs_redraw = true;
     }
 
-    /// The user chose a part: the recording of it starts. A part that nobody waits for is
-    /// forgotten.
-    pub fn follow_pick(&mut self) {
-        let Some(folders) = Folders::of_user(&self.socket) else {
+    fn follow_pick_in(&mut self, folders: &Folders) {
+        let Some([x, y, width, height]) = capture::picked(folders) else {
             return;
         };
-        let Some([x, y, width, height]) = capture::picked(&folders) else {
-            return;
-        };
-        let _ = capture::clear_pick(&folders);
+        let _ = capture::clear_pick(folders);
         let Some(mut arguments) = self.pending_area.take() else {
             return;
         };
         arguments.push(OsString::from("--area"));
         arguments.extend([x, y, width, height].map(|number| OsString::from(number.to_string())));
-        self.start_recorder(arguments);
+        self.start_recorder(folders, arguments);
     }
 
     /// Asks the recording that is going on to stop. Whether there was one.
-    fn stop_recording(&mut self) -> bool {
+    fn stop_recording(&mut self, folders: &Folders) -> bool {
         if !self.recording.as_ref().is_some_and(running) {
             return false;
         }
-        match Folders::of_user(&self.socket) {
-            Some(folders) => {
-                if let Err(error) = capture::ask_stop(&folders) {
-                    eprintln!("sysdeck-wm: could not ask the recording to stop: {error}");
-                }
-            }
-            None => eprintln!("sysdeck-wm: no folder to say that recording stops in"),
+        if let Err(error) = capture::ask_stop(folders) {
+            eprintln!("sysdeck-wm: could not ask the recording to stop: {error}");
         }
         true
     }
 
-    fn start_recorder(&mut self, arguments: Vec<OsString>) {
-        if let Some(folders) = Folders::of_user(&self.socket) {
-            // One left by a recording that ended badly is not for this one.
-            let _ = capture::clear_stop(&folders);
-        }
+    fn start_recorder(&mut self, folders: &Folders, arguments: Vec<OsString>) {
+        // One left by a recording that ended badly is not for this one.
+        let _ = capture::clear_stop(folders);
         let program = env::var_os("SYSDECK_WM_RECORD").unwrap_or_else(|| OsString::from(PROGRAM));
         match self.start_session_program(&program, &arguments, ClientState::recorder()) {
             Ok(client) => self.recording = Some(client),
@@ -107,3 +117,6 @@ impl State {
         arguments
     }
 }
+
+#[cfg(test)]
+mod tests;

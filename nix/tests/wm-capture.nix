@@ -82,11 +82,17 @@ pkgs.testers.runNixOSTest {
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("ls /home/alice/Videos/sysdeck-*.mp4", timeout=30)
+        # The compositor says that the screen is seen, which the bar shows.
+        machine.wait_until_succeeds(
+            "ls /run/user/$(id -u alice)/sysdeck-wm/*/capture", timeout=30
+        )
         machine.sleep(5)
     finally:
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
+    # And that it is not any more.
+    machine.wait_until_fails("ls /run/user/$(id -u alice)/sysdeck-wm/*/capture", timeout=30)
     video = machine.succeed("ls /home/alice/Videos/sysdeck-*.mp4").strip()
     shape = machine.succeed(
         f"ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height "
@@ -101,6 +107,35 @@ pkgs.testers.runNixOSTest {
     assert int(first) > 1000, first
     # Nothing is left to say that it still records.
     machine.fail("ls /run/user/$(id -u alice)/sysdeck-wm/*/record-stop")
+
+    # A part of the screen: Ctrl+Super+Print (Alt, nested) shows the screen to drag over, the part dragged is
+    # what is recorded, and the same key as before stops it.
+    machine.send_key("ctrl-meta_l-print")
+    machine.sleep(4)
+    machine.screenshot("dragging")
+    machine.send_monitor_command("mouse_move -3000 -3000")
+    machine.send_monitor_command("mouse_move 100 100")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_button 1")
+    machine.send_monitor_command("mouse_move 300 200")
+    machine.sleep(1)
+    machine.send_monitor_command("mouse_button 0")
+    try:
+        machine.wait_until_succeeds(recorder, timeout=30)
+        machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 2", timeout=30)
+        machine.sleep(4)
+    finally:
+        journal()
+    machine.send_key("ctrl-print")
+    machine.wait_until_fails(recorder, timeout=60)
+    part = machine.succeed("ls -t /home/alice/Videos/sysdeck-*.mp4 | head -n 1").strip()
+    size = machine.succeed(
+        f"ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 {part}"
+    ).strip()
+    print("the part:", size)
+    width, height = (int(side) for side in size.split(","))
+    # Smaller than the screen, and more than a click.
+    assert 20 < width < 1280 and 20 < height < 800, size
 
     # The portal, as `xdg-desktop-portal` asks it: a session, what it wants, and the start,
     # which waits for the user to choose in the window of ours.
