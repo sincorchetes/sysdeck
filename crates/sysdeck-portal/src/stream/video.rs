@@ -8,7 +8,7 @@ use pipewire::spa::pod::{Object, Property, PropertyFlags, Value};
 use pipewire::spa::sys;
 use pipewire::spa::utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Id, Rectangle};
 
-use crate::capture::{ABGR8888, ARGB8888, Spec, XBGR8888, XRGB8888};
+use sysdeck_capture::{ABGR8888, ARGB8888, Spec, XBGR8888, XRGB8888};
 
 /// The fewest and most buffers the programs may ask the stream to have.
 const FEWEST: i32 = 2;

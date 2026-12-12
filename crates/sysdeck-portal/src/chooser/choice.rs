@@ -1,6 +1,6 @@
 //! What the user is choosing from and what the keys do to it. No screen is chosen until Enter.
 
-use crate::capture::Screen;
+use sysdeck_capture::Screen;
 
 /// The most screens listed: the keys 1 to 9 reach them.
 pub const MOST_SCREENS: usize = 9;

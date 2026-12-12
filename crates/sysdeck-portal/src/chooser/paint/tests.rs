@@ -1,5 +1,5 @@
 use super::*;
-use crate::capture::Screen;
+use sysdeck_capture::Screen;
 
 fn choice() -> Choice {
     let screen = |name: &str| Screen {

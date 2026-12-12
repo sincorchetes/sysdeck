@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use wayland_client::Connection;
 
 use super::{Feeding, Message, Slot, Source};
-use crate::capture::{Capturer, Feed, Next};
+use sysdeck_capture::{Capturer, Feed, Next};
 
 /// The most times in a row the screen may change before a picture comes: a compositor that
 /// keeps refusing the buffer is not followed.

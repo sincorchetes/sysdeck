@@ -13,9 +13,9 @@ use std::thread;
 use smithay_client_toolkit::reexports::calloop::channel;
 use wayland_client::Connection;
 
-use crate::capture::Screen;
 use crate::oneshot;
 use crate::sharer::Withdrawn;
+use sysdeck_capture::Screen;
 
 /// One question for the user.
 pub struct Ask {

@@ -37,9 +37,9 @@ use pw::spa::utils::Direction;
 use pw::stream::{StreamFlags, StreamRc, StreamState};
 use wayland_client::Connection;
 
-use crate::capture::{Picture, Spec};
 use crate::oneshot;
 use follow::follow;
+use sysdeck_capture::{Picture, Spec};
 
 /// How long the screen may take to be followed before there is nothing to share.
 const START_WAIT: Duration = Duration::from_secs(5);

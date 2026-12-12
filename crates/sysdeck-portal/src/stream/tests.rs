@@ -10,7 +10,7 @@ use futures_lite::future::block_on;
 
 use super::daemon::Daemon;
 use super::*;
-use crate::capture::XRGB8888;
+use sysdeck_capture::XRGB8888;
 
 const SPEC: Spec = Spec {
     width: 64,

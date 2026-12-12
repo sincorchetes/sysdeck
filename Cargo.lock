@@ -4522,6 +4522,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-capture"
+version = "0.1.0"
+dependencies = [
+ "gbm",
+ "rustix 1.1.6",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "sysdeck-clipboard"
 version = "0.1.0"
 dependencies = [
@@ -4961,19 +4971,17 @@ name = "sysdeck-portal"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
- "gbm",
  "pipewire",
  "rust-i18n",
- "rustix 1.1.6",
  "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
+ "sysdeck-capture",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
  "wayland-client",
- "wayland-protocols",
  "zbus",
 ]
 

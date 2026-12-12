@@ -15,19 +15,15 @@ futures-lite = "2.6"
 # The streams of pictures that programs read: MIT. Needs libpipewire and, to build, libclang.
 pipewire = { version = "0.9", features = ["v0_3_34"] }
 rust-i18n.workspace = true
-# Waits for the compositor with a limit: MIT or Apache-2.0, already in the build.
-rustix = { workspace = true, features = ["event", "fs"] }
 # The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"
 sys-locale = "0.3.2"
 sysdeck-canvas.workspace = true
+sysdeck-capture.workspace = true
 sysdeck-core.workspace = true
 sysdeck-look.workspace = true
-# Buffers of the graphics card: MIT. Without its default features, which need libwayland.
-gbm = { version = "0.18", default-features = false }
-# The client side of `ext-image-copy-capture` and `linux-dmabuf`: MIT, already in the build.
+# `Connection`, the one the compositor gives: MIT, already in the build.
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 zbus.workspace = true
 
 [dev-dependencies]

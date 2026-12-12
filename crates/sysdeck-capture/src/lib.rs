@@ -1,6 +1,9 @@
 //! Seeing the screen through the compositor: `ext-image-copy-capture`, offered only to the
-//! connection `sysdeck-wm` gives the portal, into a buffer of the graphics card that is made
-//! here, handed over as a `dmabuf` and read once the compositor has drawn into it.
+//! connections `sysdeck-wm` gives the portal and the recorder, into a buffer of the graphics
+//! card that is made here, handed over as a `dmabuf` and read once the compositor has drawn
+//! into it.
+
+#![forbid(unsafe_code)]
 
 mod choose;
 mod feed;

@@ -4,7 +4,6 @@
 #![forbid(unsafe_code)]
 
 mod asking;
-mod capture;
 mod chooser;
 mod oneshot;
 mod service;
@@ -25,9 +24,9 @@ use wayland_client::Connection as Wayland;
 use zbus::Connection;
 
 use asking::Asking;
-use capture::Capturer;
 use chooser::Chooser;
 use sharer::{Sharer, Unavailable};
+use sysdeck_capture::Capturer;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

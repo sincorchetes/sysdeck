@@ -7,10 +7,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use wayland_client::Connection;
 
-use crate::capture::{Capturer, Screen};
 use crate::chooser::{Answer, Chooser};
 use crate::sharer::{Outcome, Pending, Sharer, Stream, Withdrawn};
 use crate::stream::{self, Share, Source};
+use sysdeck_capture::{Capturer, Screen};
 
 pub struct Asking {
     chooser: Chooser,
