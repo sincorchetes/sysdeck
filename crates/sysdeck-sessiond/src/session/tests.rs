@@ -224,7 +224,7 @@ async fn a_lock_that_fails_is_told_and_the_machine_still_sleeps() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn idleness_locks_or_acts_as_the_step_says() {
-    let (session, machine, _server, _bus) = fake().await;
+    let (mut session, machine, _server, _bus) = fake().await;
 
     session.idled(IdleThen::Lock).await.unwrap();
     session.idled(IdleThen::Do(Action::Suspend)).await.unwrap();

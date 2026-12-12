@@ -66,15 +66,21 @@ pub struct Choices {
     pub lock_minutes: Option<u16>,
 }
 
-/// Something to do once the machine has been idle for `minutes`.
+/// How long before the screen locks it is dimmed, to say so: a few seconds in which a touch of
+/// the keyboard still saves the session from being locked.
+pub const DIM_LEAD_SECONDS: u32 = 30;
+
+/// Something to do once the machine has been idle for `seconds`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IdleStep {
-    pub minutes: u16,
+    pub seconds: u32,
     pub then: IdleThen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdleThen {
+    /// Dim the screen: the lock is about to come. Activity undoes it.
+    Dim,
     Lock,
     Do(Action),
 }
@@ -84,10 +90,11 @@ impl Choices {
         self.lid.as_deref().and_then(Action::from_key)
     }
 
-    /// What to do while idle, soonest first. Locking comes first when both are due at once.
+    /// What to do while idle, soonest first. Locking comes first when both are due at once, and
+    /// the screen is dimmed [`DIM_LEAD_SECONDS`] before it locks.
     pub fn idle_steps(&self) -> Vec<IdleStep> {
         let lock = self.lock_minutes.map(|minutes| IdleStep {
-            minutes,
+            seconds: u32::from(minutes) * 60,
             then: IdleThen::Lock,
         });
         let act = self
@@ -97,11 +104,17 @@ impl Choices {
             .filter(|action| *action != Action::Nothing)
             .zip(self.idle_minutes)
             .map(|(action, minutes)| IdleStep {
-                minutes,
+                seconds: u32::from(minutes) * 60,
                 then: IdleThen::Do(action),
             });
-        let mut steps: Vec<_> = lock.into_iter().chain(act).collect();
-        steps.sort_by_key(|step| step.minutes);
+        let dim = lock
+            .and_then(|lock| lock.seconds.checked_sub(DIM_LEAD_SECONDS))
+            .map(|seconds| IdleStep {
+                seconds,
+                then: IdleThen::Dim,
+            });
+        let mut steps: Vec<_> = lock.into_iter().chain(act).chain(dim).collect();
+        steps.sort_by_key(|step| step.seconds);
         steps
     }
 
