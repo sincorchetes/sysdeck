@@ -153,8 +153,15 @@ impl Screen {
             Status::Checking => t!("lock.checking"),
             Status::Wrong => t!("lock.wrong"),
         };
+        let (title, user, label) = (
+            t!("lock.title"),
+            t!("lock.user", name = self.owner.user.as_str()),
+            t!("lock.password"),
+        );
         let words = Words {
-            user: self.owner.user.as_str(),
+            title: &title,
+            user: &user,
+            label: &label,
             typed: self.prompt.length(),
             line: &line,
             wrong: status == Status::Wrong,

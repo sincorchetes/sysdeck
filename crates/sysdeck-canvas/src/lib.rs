@@ -116,13 +116,27 @@ impl<'a> Canvas<'a> {
     /// A panel as the dashboard draws them: a square of `fill` with a thin `line` around, on
     /// whose top [`Writer::title`] puts the name.
     pub fn panel(&mut self, top: u32, width: u32, height: u32, line: Color, fill: Color) {
-        self.rounded(0, top, width, height, 0, fill);
+        self.panel_at(0, top, width, height, line, fill);
+    }
+
+    /// The same panel with its left side `left` pixels from the edge: a box in the middle of a
+    /// surface that is larger.
+    pub fn panel_at(
+        &mut self,
+        left: u32,
+        top: u32,
+        width: u32,
+        height: u32,
+        line: Color,
+        fill: Color,
+    ) {
+        self.rounded(left, top, width, height, 0, fill);
         let inner = width.saturating_sub(INSET.saturating_mul(2));
         let tall = height.saturating_sub(HEAD.saturating_add(INSET));
         let from = top.saturating_add(HEAD);
-        self.rounded(INSET, from, inner, tall, RADIUS, line);
+        self.rounded(left.saturating_add(INSET), from, inner, tall, RADIUS, line);
         self.rounded(
-            INSET + LINE,
+            left.saturating_add(INSET + LINE),
             from.saturating_add(LINE),
             inner.saturating_sub(LINE.saturating_mul(2)),
             tall.saturating_sub(LINE.saturating_mul(2)),
@@ -182,5 +196,7 @@ fn mix(pixel: &mut [u8], color: Color) {
     }
 }
 
+#[cfg(test)]
+mod offset_tests;
 #[cfg(test)]
 mod tests;

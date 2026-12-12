@@ -4941,6 +4941,7 @@ dependencies = [
  "rust-i18n",
  "sys-locale",
  "sysdeck-core",
+ "sysdeck-monitors",
  "sysdeck-testutil",
  "tokio",
  "wayland-client",
