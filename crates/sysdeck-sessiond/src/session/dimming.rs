@@ -1,16 +1,19 @@
 //! Dims the screen before it locks, and gives its light back to whoever comes back.
 //!
-//! Only the backlight of a screen built into the machine can be dimmed this way: a monitor on a
-//! cable has none. The light is read from `/sys/class/backlight` and set through logind
-//! (`SetBrightness` of the session), which is how a program with no privileges does it; nothing
-//! is written to `/sys`. What comes from `/sys` is bounded before it is used.
+//! The backlight of a screen built into the machine is lowered: it is read from
+//! `/sys/class/backlight` and set through logind (`SetBrightness` of the session), which is how a
+//! program with no privileges does it; nothing is written to `/sys`, and what comes from there is
+//! bounded before it is used. A monitor on a cable has no backlight, so the compositor is asked
+//! to draw darker over it, with a file (`sysdeck_monitors::dim`).
 
 use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
+use sysdeck_monitors::{Folders, dim};
 use zbus::{Connection, Proxy};
 
 const BACKLIGHTS: &str = "/sys/class/backlight";
@@ -32,11 +35,15 @@ struct Dimmed {
 pub struct Dimmer {
     folder: PathBuf,
     dimmed: Option<Dimmed>,
+    /// Where the compositor of the session is asked to draw darker, if there is one.
+    compositor: Option<Folders>,
+    asked_of_compositor: bool,
 }
 
 impl Default for Dimmer {
     fn default() -> Self {
-        Self::at(BACKLIGHTS)
+        let display = std::env::var_os("WAYLAND_DISPLAY");
+        Self::at(BACKLIGHTS).asking(display.and_then(|display| Folders::of_user(&display)))
     }
 }
 
@@ -45,19 +52,38 @@ impl Dimmer {
         Self {
             folder: folder.into(),
             dimmed: None,
+            compositor: None,
+            asked_of_compositor: false,
         }
+    }
+
+    /// Asks the compositor that keeps its files in these folders to dim what has no backlight.
+    pub fn asking(self, compositor: Option<Folders>) -> Self {
+        Self { compositor, ..self }
     }
 
     pub fn is_dimmed(&self) -> bool {
-        self.dimmed.is_some()
+        self.dimmed.is_some() || self.asked_of_compositor
     }
 
-    /// Lowers the light, once: dimmed again while dimmed is not dimmed twice, which would lose
-    /// the light to give back. Nothing happens on a machine with no backlight.
+    /// Dims, once: dimmed again while dimmed is not dimmed twice, which would lose the light to
+    /// give back. A machine with no backlight is left to the compositor.
     pub(super) async fn dim(&mut self, system: &Connection) -> zbus::Result<()> {
-        if self.dimmed.is_some() {
+        if self.is_dimmed() {
             return Ok(());
         }
+        if let Some(compositor) = &self.compositor {
+            match dim::ask(compositor, request()) {
+                Ok(()) => self.asked_of_compositor = true,
+                Err(error) => {
+                    eprintln!("sysdeck-sessiond: the compositor was not asked to dim: {error}")
+                }
+            }
+        }
+        self.lower(system).await
+    }
+
+    async fn lower(&mut self, system: &Connection) -> zbus::Result<()> {
         let Some((name, before)) = finest(&self.folder) else {
             return Ok(());
         };
@@ -72,6 +98,12 @@ impl Dimmer {
 
     /// Gives the light back, unless somebody set another one meanwhile: that is theirs.
     pub(super) async fn restore(&mut self, system: &Connection) -> zbus::Result<()> {
+        if let Some(compositor) = &self.compositor
+            && std::mem::take(&mut self.asked_of_compositor)
+            && let Err(error) = dim::clear(compositor)
+        {
+            eprintln!("sysdeck-sessiond: the request to dim was not taken away: {error}");
+        }
         let Some(dimmed) = self.dimmed.take() else {
             return Ok(());
         };
@@ -80,6 +112,14 @@ impl Dimmer {
         }
         set(system, &dimmed.name, dimmed.before).await
     }
+}
+
+/// A number nobody used before: the time, to the nanosecond.
+fn request() -> u64 {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
 }
 
 async fn set(system: &Connection, name: &str, value: u32) -> zbus::Result<()> {
@@ -137,5 +177,7 @@ fn number(path: &Path) -> Option<u32> {
     text.trim().parse().ok()
 }
 
+#[cfg(test)]
+mod overlay_tests;
 #[cfg(test)]
 mod tests;

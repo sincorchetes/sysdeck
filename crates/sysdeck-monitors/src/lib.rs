@@ -2,6 +2,7 @@
 //! them: the compositor writes the monitors it sees, sysdeck writes what the user wants of them,
 //! and each reads the other's file. What is read is bounded and what makes no sense is left out.
 
+pub mod dim;
 mod files;
 mod modes;
 mod place;

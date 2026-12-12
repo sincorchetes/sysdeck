@@ -1,4 +1,7 @@
 _version: 1
+lock.title: "Bloqueado"
+lock.user: "Usuario: %{name}"
+lock.password: "Contraseña: "
 lock.prompt: "Escribe tu contraseña y pulsa Intro"
 lock.checking: "Comprobando…"
 lock.wrong: "Esa contraseña no es correcta"

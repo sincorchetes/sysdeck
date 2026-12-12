@@ -1,14 +1,28 @@
-//! The picture of the lock screen: who is locked out, a mark for each character typed and one
+//! The picture of the lock screen: the box of the login screen, in the middle of the screen with
+//! its name on the top line. In it, who is locked out, a mark for each character typed and one
 //! line of text.
 
-use sysdeck_canvas::{Canvas, Color, Writer, color};
+use sysdeck_canvas::{Canvas, SIDE, TOP, Writer, color};
 use sysdeck_look::Colors;
 
 /// The most marks drawn: how long a long password is stays untold.
 const MARKS: usize = 32;
+/// The width of the box, in pixels of the screen.
+const WIDTH: u32 = 480;
+const PADDING: u32 = 14;
+const CURSOR: char = '▏';
+const MASK: char = '•';
+/// The size of the lines of the box, and of the one that says how it went.
+const BIG: f32 = 16.0;
+const SMALL: f32 = 13.0;
 
 pub struct Words<'a> {
+    /// What the box is called, on its top line.
+    pub title: &'a str,
+    /// Who is locked out, as it is to be read: `User: alice`.
     pub user: &'a str,
+    /// What goes before the marks: `Password: `.
+    pub label: &'a str,
     pub typed: usize,
     pub line: &'a str,
     pub wrong: bool,
@@ -23,103 +37,66 @@ pub struct Painter {
 impl Painter {
     pub fn new(colors: Colors) -> Self {
         Self {
-            writer: Writer::new(),
+            // The font of a terminal, as the login screen and the dashboard have.
+            writer: Writer::monospace(),
             colors,
         }
     }
 
     /// Fills a canvas `height` high.
     pub fn paint(&mut self, canvas: &mut Canvas<'_>, height: u32, words: &Words<'_>) {
-        canvas.fill(color(self.colors.base));
-        let marks = "•".repeat(words.typed.min(MARKS));
-        let text = color(self.colors.text);
-        let said = color(if words.wrong {
-            self.colors.bad
-        } else {
-            self.colors.muted
-        });
-        let middle = i32::try_from(height / 2).unwrap_or(0);
-        let lines = [
-            (words.user, 32.0, middle.saturating_sub(80), text),
-            (marks.as_str(), 32.0, middle.saturating_sub(20), text),
-            (words.line, 18.0, middle.saturating_add(50), said),
+        let (edge, fill) = (color(self.colors.accent), color(self.colors.base));
+        canvas.fill(fill);
+        let marks = MASK.to_string().repeat(words.typed.min(MARKS));
+        let typed = format!("{}{marks}{CURSOR}", words.label);
+        let room = WIDTH.saturating_sub(2 * (SIDE + PADDING));
+        let wide = room as f32;
+        let mut lines = [
+            (
+                self.writer.paragraph(words.user, BIG, wide, 1, false),
+                false,
+            ),
+            (self.writer.paragraph(&typed, BIG, wide, 1, false), false),
+            (
+                self.writer.paragraph(words.line, SMALL, wide, 2, false),
+                true,
+            ),
         ];
-        for (text, size, top, color) in lines {
-            self.centred(canvas, text, size, top, color);
+        let gap = lines[0].0.height() / 2;
+        let inside: u32 = lines.iter().map(|(line, _)| line.height()).sum::<u32>() + 2 * gap;
+        let box_height = inside + TOP + SIDE + 2 * PADDING;
+        let left = canvas.width().saturating_sub(WIDTH) / 2;
+        let top = height.saturating_sub(box_height) / 2;
+        canvas.panel_at(left, top, WIDTH, box_height, edge, fill);
+        self.writer
+            .title_in(canvas, (left, top, room), words.title, edge, fill);
+        let x = signed(left + SIDE + PADDING);
+        let mut y = top + TOP + PADDING;
+        for (line, status) in &mut lines {
+            let ink = if *status {
+                self.status_color(words.wrong)
+            } else {
+                color(self.colors.text)
+            };
+            self.writer.draw(canvas, line, x, signed(y), ink);
+            y += line.height() + gap;
         }
     }
 
-    fn centred(&mut self, canvas: &mut Canvas<'_>, text: &str, size: f32, top: i32, color: Color) {
-        let mut line = self.writer.line(text, size);
-        let left = ((canvas.width() as f32 - line.width()) / 2.0).max(0.0) as i32;
-        self.writer.draw(canvas, &mut line, left, top, color);
+    fn status_color(&self, wrong: bool) -> sysdeck_canvas::Color {
+        color(if wrong {
+            self.colors.bad
+        } else {
+            self.colors.muted
+        })
     }
+}
+
+fn signed(at: u32) -> i32 {
+    i32::try_from(at).unwrap_or(i32::MAX)
 }
 
 #[cfg(test)]
-mod tests {
-    use sysdeck_look::{MOCHA, Rgb};
-
-    use super::*;
-
-    const WIDTH: u32 = 400;
-    const HEIGHT: u32 = 300;
-
-    fn picture(painter: &mut Painter, words: &Words<'_>) -> Vec<u8> {
-        let mut canvas = vec![0; (WIDTH * HEIGHT * 4) as usize];
-        painter.paint(&mut Canvas::new(&mut canvas, WIDTH), HEIGHT, words);
-        canvas
-    }
-
-    /// The left, right, top and bottom of what is not background.
-    fn drawn(canvas: &[u8]) -> (u32, u32, u32, u32) {
-        let Rgb(red, green, blue) = MOCHA.base;
-        let background = [blue, green, red, 0xff];
-        let places = canvas.as_chunks::<4>().0.iter().zip(0..);
-        places
-            .filter(|(pixel, _)| **pixel != background)
-            .map(|(_, at)| (at % WIDTH, at / WIDTH))
-            .fold((WIDTH, 0, HEIGHT, 0), |(l, r, t, b), (x, y)| {
-                (l.min(x), r.max(x), t.min(y), b.max(y))
-            })
-    }
-
-    #[test]
-    fn the_words_are_in_the_middle_one_under_another() {
-        let mut painter = Painter::new(MOCHA);
-        let mut words = Words {
-            user: "MMMM",
-            typed: 0,
-            line: "",
-            wrong: false,
-        };
-        let (left, right, top, bottom) = drawn(&picture(&mut painter, &words));
-        assert!((left + right).abs_diff(WIDTH) < 8, "{left} {right}");
-        // The name starts 80 pixels over the middle and is one line of 45 high.
-        assert!(top >= 79 && bottom <= 115, "{top} {bottom}");
-
-        words.typed = 3;
-        let (.., bottom) = drawn(&picture(&mut painter, &words));
-        assert!((130..=175).contains(&bottom), "{bottom}");
-
-        words.line = "MMMM";
-        let (.., bottom) = drawn(&picture(&mut painter, &words));
-        assert!((200..=225).contains(&bottom), "{bottom}");
-    }
-
-    #[test]
-    fn a_refusal_looks_different_and_long_passwords_all_look_the_same() {
-        let mut painter = Painter::new(MOCHA);
-        let mut words = Words {
-            user: "alice",
-            typed: MARKS,
-            line: "no",
-            wrong: false,
-        };
-        let asking = picture(&mut painter, &words);
-        words.typed = MARKS + 10;
-        assert!(picture(&mut painter, &words) == asking);
-        words.wrong = true;
-        assert!(picture(&mut painter, &words) != asking);
-    }
-}
+mod layout_tests;
+#[cfg(test)]
+mod tests;
