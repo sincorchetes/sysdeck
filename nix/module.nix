@@ -248,14 +248,13 @@ in
 
     font = lib.mkOption {
       type = lib.types.listOf lib.types.package;
-      default = [ pkgs.nerd-fonts.symbols-only ];
-      defaultText = lib.literalExpression "[ pkgs.nerd-fonts.symbols-only ]";
+      default = [ (pkgs.callPackage ./icon-font.nix { }) ];
+      defaultText = lib.literalExpression "[ (pkgs.callPackage ./icon-font.nix { }) ]";
       example = lib.literalExpression "[ pkgs.nerd-fonts.jetbrains-mono ]";
       description = ''
-        The fonts installed so the icons of the modules (Nerd Font symbols) are drawn. The
-        default has only those symbols and nothing else. The licenses of the icon sets inside a
-        Nerd Font are listed in `docs/design/packaging.md`. Choose any
-        Nerd Font here, or set it to `[ ]` to bring your own (or use `ascii_icons`).
+        The fonts installed so the icons of the modules are drawn. The default is the font of our
+        own (`tools/icon-font`, SIL OFL), with just those icons. Put any Nerd Font here instead,
+        or `[ ]` to install none (and bring your own, or use `ascii_icons`).
       '';
     };
 
