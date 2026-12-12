@@ -11,6 +11,7 @@ let
 in
 {
   # https://devenv.sh/languages/
+  languages.python.enable = true;
   languages.rust = {
     enable = true;
     components = [ "rustc" "cargo" "clippy" "rustfmt" "rust-analyzer" ];
