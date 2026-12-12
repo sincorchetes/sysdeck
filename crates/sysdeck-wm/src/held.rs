@@ -34,7 +34,11 @@ impl State {
         if let Some(window) = self.drag.as_ref().map(|drag| drag.window) {
             self.ask_wanted(window);
         }
-        self.drag = None;
+        let window = self.drag.take().map(|drag| drag.window);
+        if let Some(window) = window {
+            self.fit_floating(window);
+            self.arrange();
+        }
     }
 
     fn waiting_for_answer(&self, window: WindowId) -> bool {

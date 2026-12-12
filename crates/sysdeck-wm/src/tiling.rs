@@ -7,7 +7,7 @@ use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::{ToplevelStateSet, ToplevelSurface};
 use sysdeck_wm_tree::{Rect, Scene, WindowId};
 
-use crate::floating::inside;
+use crate::framing::inside;
 use crate::monitors::id_of;
 use crate::state::State;
 
