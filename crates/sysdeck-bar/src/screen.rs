@@ -3,6 +3,7 @@
 use std::error::Error;
 
 use jiff::ZonedDateTime;
+use rust_i18n::t;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
@@ -29,7 +30,8 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtW
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
 use crate::battery::{self, Charge};
-use crate::picture::{Button, HEIGHT, Painter, button_at};
+use crate::capturing;
+use crate::picture::{Button, HEIGHT, Painter, Said, button_at};
 use crate::playing;
 use crate::status;
 use crate::workspaces::Workspaces;
@@ -59,6 +61,8 @@ pub struct Bar {
     charge: Option<Charge>,
     /// What is playing, if anything.
     song: Option<String>,
+    /// A program is seeing the screen.
+    capturing: bool,
     words: String,
     dirty: bool,
 }
@@ -94,6 +98,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         workspaces: Workspaces::default(),
         charge: None,
         song: None,
+        capturing: false,
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };
@@ -121,6 +126,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     })?;
     playing::follow(tell);
     follow_colors(&events.handle())?;
+    capturing::follow(&events.handle(), &mut bar)?;
 
     events.run(None, &mut bar, Bar::draw_if_dirty)?;
     Ok(())
@@ -157,6 +163,12 @@ impl Bar {
 
     pub fn changed(&mut self) {
         self.dirty = true;
+    }
+
+    /// A program starts or stops seeing the screen.
+    pub fn seen(&mut self, seen: bool) {
+        self.dirty |= seen != self.capturing;
+        self.capturing = seen;
     }
 
     /// A screen is there: it gets a strip of its own.
@@ -259,7 +271,13 @@ impl Bar {
             .collect();
         let mut canvas = Canvas::scaled(canvas, width, scale);
         let song = self.song.as_deref();
-        self.painter.paint(&mut canvas, &buttons, &self.words, song);
+        let notice = self.capturing.then(|| t!("bar.capturing").into_owned());
+        let said = Said {
+            words: &self.words,
+            song,
+            notice: notice.as_deref(),
+        };
+        self.painter.paint(&mut canvas, &buttons, said);
         let surface = strip.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;

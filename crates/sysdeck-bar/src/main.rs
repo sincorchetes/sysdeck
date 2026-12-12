@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 mod battery;
+mod capturing;
 mod picture;
 mod playing;
 mod screen;

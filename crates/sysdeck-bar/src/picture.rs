@@ -15,6 +15,17 @@ const GAP: f32 = 24.0;
 /// Less room than this and what is playing is not shown.
 const LEAST: f32 = 60.0;
 
+/// What the right of the bar says.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Said<'a> {
+    /// The battery, the day and the time.
+    pub words: &'a str,
+    /// What is playing.
+    pub song: Option<&'a str>,
+    /// That the screen is being seen.
+    pub notice: Option<&'a str>,
+}
+
 pub struct Button<'a> {
     pub name: &'a str,
     pub active: bool,
@@ -44,28 +55,38 @@ impl Painter {
         }
     }
 
-    /// Fills a canvas as high as [`HEIGHT`]. What is playing goes between the buttons and the
-    /// words, where there is room for it.
-    pub fn paint(
-        &mut self,
-        canvas: &mut Canvas<'_>,
-        buttons: &[Button<'_>],
-        words: &str,
-        song: Option<&str>,
-    ) {
+    /// Fills a canvas as high as [`HEIGHT`]. The notice that the screen is seen goes before the
+    /// words, and what is playing before that, where there is room for it.
+    pub fn paint(&mut self, canvas: &mut Canvas<'_>, buttons: &[Button<'_>], said: Said<'_>) {
         let width = canvas.width();
         canvas.fill(color(self.colors.base));
         let lefts = (0..).map(|at: u32| at.saturating_mul(BUTTON));
         for (button, left) in buttons.iter().zip(lefts) {
             self.button(canvas, button, i32::try_from(left).unwrap_or(i32::MAX));
         }
-        let mut line = self.writer.line(words, SIZE);
+        let mut line = self.writer.line(said.words, SIZE);
         let left = (width as f32 - line.width() - MARGIN).max(0.0) as i32;
         let text = color(self.colors.text);
         self.writer.draw(canvas, &mut line, left, TOP, text);
-        if let Some(song) = song {
-            self.song(canvas, buttons.len(), left as f32, song);
+        let mut before = left as f32;
+        if let Some(notice) = said.notice {
+            before = self.notice(canvas, buttons.len(), before, notice);
         }
+        if let Some(song) = said.song {
+            self.song(canvas, buttons.len(), before, song);
+        }
+    }
+
+    /// Right before the words, in the color of what is wrong so that it is not missed. It is
+    /// not left out for lack of room: it is cut, but it stays. Returns where it starts.
+    fn notice(&mut self, canvas: &mut Canvas<'_>, buttons: usize, words: f32, text: &str) -> f32 {
+        let start = buttons as f32 * BUTTON as f32 + MARGIN;
+        let room = (words - GAP - start).max(LEAST);
+        let mut line = self.writer.paragraph(text, SIZE, room, 1, true);
+        let left = (words - GAP - line.width()).max(start);
+        self.writer
+            .draw(canvas, &mut line, left as i32, TOP, color(self.colors.bad));
+        left
     }
 
     /// Right before the words, cut where it would reach the buttons.
@@ -112,7 +133,12 @@ mod tests {
     fn with_song(buttons: &[Button<'_>], words: &str, song: Option<&str>) -> Vec<u8> {
         let mut pixels = vec![0; (WIDTH * HEIGHT * 4) as usize];
         let mut canvas = Canvas::new(&mut pixels, WIDTH);
-        Painter::new(MOCHA).paint(&mut canvas, buttons, words, song);
+        let said = Said {
+            words,
+            song,
+            notice: None,
+        };
+        Painter::new(MOCHA).paint(&mut canvas, buttons, said);
         pixels
     }
 
@@ -181,7 +207,8 @@ mod tests {
             name: "1",
             active: true,
         }];
-        Painter::new(LATTE).paint(&mut Canvas::new(&mut pixels, WIDTH), &buttons, "", None);
+        let mut canvas = Canvas::new(&mut pixels, WIDTH);
+        Painter::new(LATTE).paint(&mut canvas, &buttons, Said::default());
         let at = |x: usize| pixels[x * 4..x * 4 + 3].to_vec();
         let bytes = |Rgb(red, green, blue): Rgb| vec![blue, green, red];
         assert_eq!(at(1), bytes(LATTE.accent));
@@ -222,6 +249,79 @@ mod tests {
         let narrow = columns(&with_song(&buttons, crowded, Some("♪ Song")));
         let words_only = columns(&picture(&buttons, crowded));
         assert_eq!(narrow, words_only);
+    }
+
+    /// The columns of a picture with a notice where something is of the color of what is wrong.
+    fn red_columns(buttons: &[Button<'_>], said: Said<'_>) -> Vec<u32> {
+        let mut pixels = vec![0; (WIDTH * HEIGHT * 4) as usize];
+        let mut canvas = Canvas::new(&mut pixels, WIDTH);
+        Painter::new(MOCHA).paint(&mut canvas, buttons, said);
+        let Rgb(red, green, blue) = MOCHA.bad;
+        let mut found: Vec<u32> = pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(0..)
+            .filter(|(pixel, _)| **pixel == [blue, green, red, 0xff])
+            .map(|(_, at)| at % WIDTH)
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+
+    fn noticed<'a>(words: &'a str, song: Option<&'a str>) -> Said<'a> {
+        Said {
+            words,
+            song,
+            notice: Some("● Screen seen"),
+        }
+    }
+
+    #[test]
+    fn the_notice_is_in_the_color_of_what_is_wrong_and_only_when_there_is_one() {
+        let alone = Said {
+            words: "12:00",
+            ..Said::default()
+        };
+        assert!(red_columns(&[], alone).is_empty());
+        assert!(!red_columns(&[], noticed("12:00", None)).is_empty());
+    }
+
+    #[test]
+    fn the_notice_is_before_the_words_with_a_gap_and_never_over_the_buttons() {
+        let button = |name| Button {
+            name,
+            active: false,
+        };
+        let buttons = [button("1"), button("2")];
+        let words_start = columns(&picture(&buttons, "12:00"))
+            .into_iter()
+            .find(|x| *x > 100)
+            .unwrap();
+        let found = red_columns(&buttons, noticed("12:00", None));
+        let (first, last) = (found.first().unwrap(), found.last().unwrap());
+        assert!(*first >= 56, "{found:?}");
+        assert!(
+            (20..=30).contains(&(words_start - last)),
+            "{last} {words_start}"
+        );
+    }
+
+    #[test]
+    fn what_is_playing_moves_before_the_notice_and_the_notice_stays_when_there_is_no_room() {
+        let buttons = [Button {
+            name: "1",
+            active: false,
+        }];
+        let with_song = red_columns(&buttons, noticed("12:00", Some("♪ Song")));
+        let without = red_columns(&buttons, noticed("12:00", None));
+        // The notice does not move for a song.
+        assert_eq!(with_song, without);
+        // With the words of a machine with a battery there is little room, and it is still there.
+        let crowded = red_columns(&buttons, noticed("Battery 87%    Fri 12   12:00", None));
+        assert!(!crowded.is_empty());
+        assert!(crowded.iter().all(|x| *x >= 28), "{crowded:?}");
     }
 
     #[test]

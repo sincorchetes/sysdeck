@@ -5,63 +5,29 @@
 //! It holds a number that is new for each request, so that a compositor that already
 //! undimmed on its own, at the first key, is not told again by the file still being there.
 
-use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::Path;
+use std::io;
 
 use crate::Folders;
-
-/// More than a number of this kind takes.
-const LONGEST: u64 = 32;
+use crate::number::{get, put, take_away};
 
 /// Asks for the screens to be dimmed, with a `request` that has not been used before.
 pub fn ask(folders: &Folders, request: u64) -> io::Result<()> {
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&folders.session)?;
-    let path = folders.dim();
-    let temporary = folders.session.join(format!(".dim.{}", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)?;
-    file.write_all(request.to_string().as_bytes())?;
-    fs::rename(&temporary, path)
+    put(folders, "dim", request)
 }
 
 /// Takes the request away. Nothing asked is not an error.
 pub fn clear(folders: &Folders) -> io::Result<()> {
-    match fs::remove_file(folders.dim()) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
+    take_away(&folders.dim())
 }
 
 /// The request that is there, if there is one that makes sense.
 pub fn asked(folders: &Folders) -> Option<u64> {
-    read_number(&folders.dim())
-}
-
-fn read_number(path: &Path) -> Option<u64> {
-    let mut text = String::new();
-    // One byte more than is believed, to tell a long file from one that just fits.
-    fs::File::open(path)
-        .ok()?
-        .take(LONGEST + 1)
-        .read_to_string(&mut text)
-        .ok()?;
-    if u64::try_from(text.len()).ok()? > LONGEST {
-        return None;
-    }
-    text.trim().parse().ok()
+    get(&folders.dim())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;

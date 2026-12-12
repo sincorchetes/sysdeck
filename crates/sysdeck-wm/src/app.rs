@@ -136,6 +136,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         }
         app.state.look_for_inhibitors();
         app.state.tell_workspaces();
+        app.state.tell_capture();
         app.screen.take_buffers(&mut app.state);
         app.screen.redraw_if_needed(&mut app.state);
         if let Err(error) = app.display.flush_clients() {

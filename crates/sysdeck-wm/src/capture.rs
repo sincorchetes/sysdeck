@@ -20,6 +20,8 @@ use smithay::wayland::image_copy_capture::{
     ImageCopyCaptureState, Session, SessionRef,
 };
 
+use sysdeck_monitors::{Folders, capture};
+
 use crate::client::ClientState;
 use crate::screen::render_node;
 use crate::state::State;
@@ -48,6 +50,8 @@ pub struct Capture {
     waiting: Vec<(SessionRef, Frame)>,
     /// How many pictures of the screen were drawn: a frame waits for one it has not had.
     drawn: u64,
+    /// How many sessions the bar was last told of.
+    told: u64,
 }
 
 impl Capture {
@@ -60,6 +64,7 @@ impl Capture {
             waiting: Vec::new(),
             // One more than any session has had, so the first frame is given at once.
             drawn: 1,
+            told: 0,
         }
     }
 
@@ -194,5 +199,30 @@ impl ImageCopyCaptureHandler for State {
 
     fn session_destroyed(&mut self, session: SessionRef) {
         self.capture.sessions.retain(|kept| *kept != session);
+    }
+}
+
+impl Capture {
+    /// How many sessions of capture are open.
+    fn open(&self) -> u64 {
+        u64::try_from(self.sessions.len()).unwrap_or(u64::MAX)
+    }
+}
+
+impl State {
+    /// Says, in the folder of the session, how many sessions of capture are open, when that
+    /// changed: the bar shows that the screen is being seen.
+    pub fn tell_capture(&mut self) {
+        let open = self.capture.open();
+        if open == self.capture.told {
+            return;
+        }
+        self.capture.told = open;
+        let Some(folders) = Folders::of_user(&self.socket) else {
+            return;
+        };
+        if let Err(error) = capture::set(&folders, open) {
+            eprintln!("sysdeck-wm: could not tell that the screen is seen: {error}");
+        }
     }
 }

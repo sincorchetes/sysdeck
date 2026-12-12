@@ -57,6 +57,11 @@ impl Folders {
         self.session.join("trial")
     }
 
+    /// How many sessions of capture are open, see [`crate::capture`].
+    pub fn capture(&self) -> PathBuf {
+        self.session.join("capture")
+    }
+
     /// The request to dim the screens, see [`crate::dim`].
     pub fn dim(&self) -> PathBuf {
         self.session.join("dim")

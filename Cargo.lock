@@ -4476,6 +4476,7 @@ dependencies = [
  "sysdeck-canvas",
  "sysdeck-core",
  "sysdeck-look",
+ "sysdeck-monitors",
  "sysdeck-mpris",
  "sysdeck-testutil",
  "tokio",
