@@ -246,6 +246,20 @@ in
       description = "The sysdeck package that provides the `sysdeck` command.";
     };
 
+    font = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ pkgs.nerd-fonts.symbols-only ];
+      defaultText = lib.literalExpression "[ pkgs.nerd-fonts.symbols-only ]";
+      example = lib.literalExpression "[ pkgs.nerd-fonts.jetbrains-mono ]";
+      description = ''
+        The fonts installed so the icons of the modules (Nerd Font symbols) are drawn. The
+        default has only those symbols and nothing else. The licenses of the icon sets inside a
+        Nerd Font are listed in `docs/design/packaging.md`. Choose any
+        Nerd Font here, or set it to `[ ]` to bring your own (or use `ascii_icons`).
+      '';
+    };
+
+
     window.enable = lib.mkEnableOption ''
       `sysdeck-window` and its menu entries, sysdeck and sysdeck Terminal (it also installs the
       `sysdeck` command, which the window runs)
@@ -259,7 +273,7 @@ in
       # The icons of the modules are Nerd Font symbols. This font has only those, so a terminal
       # that does not draw them with its own font finds them here, and the window of sysdeck
       # always does.
-      fonts.packages = [ pkgs.nerd-fonts.symbols-only ];
+      fonts.packages = tui.font;
     })
 
     (lib.mkIf tui.window.enable {
