@@ -25,6 +25,8 @@ pub enum Shot {
     Screen,
     /// The window with the focus, its title with it.
     Window,
+    /// The part the user drags over, to record it: it is told, not kept.
+    PickArea,
 }
 
 impl State {
@@ -38,6 +40,7 @@ impl State {
     fn hand_over(&mut self, shot: Shot, width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
         let mode = match shot {
             Shot::Area => vec![OsString::from("--select")],
+            Shot::PickArea => vec![OsString::from("--pick")],
             Shot::Screen => Vec::new(),
             Shot::Window => {
                 let Some(area) = focused_area(&self.scene()) else {

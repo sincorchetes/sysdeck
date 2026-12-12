@@ -61,6 +61,10 @@ impl State {
                 self.toggle_recording(sound);
                 return;
             }
+            Action::RecordArea { sound } => {
+                self.record_area(sound);
+                return;
+            }
             Action::Touchpad => {
                 self.toggle_touchpad();
                 return;

@@ -17,7 +17,7 @@ use sysdeck_capture::{Capturer, Next, Picture, Spec};
 use wayland_client::Connection;
 
 use crate::ffmpeg::{self, RATE, Recipe};
-use crate::frames::{pack, pixel_format};
+use crate::frames::{Crop, pack, pixel_format};
 use crate::output::file_name;
 
 /// How long the screen may take to be followed before there is nothing to record.
@@ -43,6 +43,8 @@ pub struct Settings<'a> {
     pub encoder: OsString,
     pub folder: &'a Path,
     pub sound: bool,
+    /// Only this part of the screen, if there is one.
+    pub crop: Option<Crop>,
     /// Whether the user asked to stop.
     pub stop_asked: &'a dyn Fn() -> bool,
 }
@@ -83,10 +85,16 @@ fn encode(
 ) -> Result<PathBuf, Box<dyn Error>> {
     let pixel =
         pixel_format(spec.format).ok_or("the pictures are in a format that is not known")?;
+    // What is recorded is the part, or the whole screen; a part outside it is not recorded.
+    let (width, height) = match settings.crop {
+        Some(part) if part.fits(spec.width, spec.height) => (part.width, part.height),
+        Some(_) => return Err("the area to record is not inside the screen".into()),
+        None => (spec.width, spec.height),
+    };
     let file = settings.folder.join(file_name(now));
     let recipe = Recipe {
-        width: spec.width,
-        height: spec.height,
+        width,
+        height,
         pixel,
         sound: settings.sound,
         file: &file,
@@ -120,7 +128,7 @@ fn write_pictures(
             last = Some(picture);
         }
         if let Some(picture) = &last {
-            pack(picture, &mut packed)?;
+            pack(picture, settings.crop, &mut packed)?;
             // Fails when the encoder is gone: nothing more can be recorded.
             input.write_all(&packed)?;
         }

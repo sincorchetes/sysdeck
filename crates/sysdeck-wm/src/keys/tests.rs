@@ -127,8 +127,15 @@ fn the_print_key_asks_for_what_is_held_with_it() {
         print(held(false, true, true)),
         Some(Action::Record { sound: true })
     );
-    // Ctrl and Alt are the consoles, not ours.
-    assert_eq!(print(held(true, false, true)), None);
+    // With Alt too, a part of the screen. The consoles are the function keys, not this one.
+    assert_eq!(
+        print(held(true, false, true)),
+        Some(Action::RecordArea { sound: false })
+    );
+    assert_eq!(
+        print(held(true, true, true)),
+        Some(Action::RecordArea { sound: true })
+    );
 }
 
 #[test]

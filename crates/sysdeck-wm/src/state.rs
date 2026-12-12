@@ -101,6 +101,8 @@ pub struct State {
     pub shot: Option<Shot>,
     /// The recorder, while there is one.
     pub recording: Option<Client>,
+    /// What the recorder is told for the part of the screen that the user is choosing.
+    pub pending_area: Option<Vec<OsString>>,
     /// The display of X programs, once `xwayland-satellite` was started.
     pub x_display: Option<OsString>,
     _extensions: Extensions,
@@ -163,6 +165,7 @@ impl State {
             touchpads: Touchpads::default(),
             shot: None,
             recording: None,
+            pending_area: None,
             x_display: None,
             _extensions: Extensions::new(display),
             compat,

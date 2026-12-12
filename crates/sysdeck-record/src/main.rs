@@ -53,6 +53,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         encoder: env::var_os(ENCODER).unwrap_or_else(|| OsString::from("ffmpeg")),
         folder: &folder,
         sound: args.sound,
+        crop: args.area,
         stop_asked: &|| capture::stop_asked(&folders),
     };
     let saved = record(

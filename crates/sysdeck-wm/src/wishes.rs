@@ -153,6 +153,7 @@ impl App {
     fn wishes_changed(&mut self) {
         // The same folders hold the request to dim.
         self.state.follow_dim();
+        self.state.follow_pick();
         let before = self.state.wishes.trial.clone();
         let changed = self.state.wishes.read_again();
         if self.state.wishes.trial != before && !self.state.wishes.trial.is_empty() {

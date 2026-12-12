@@ -2,6 +2,8 @@
 
 use std::ffi::OsString;
 
+use crate::frames::Crop;
+
 /// The longest name of a screen kept: it comes from the compositor, but it is only compared.
 const LONGEST: usize = 64;
 
@@ -11,9 +13,12 @@ pub struct Args {
     pub sound: bool,
     /// The screen to record, by name; the first one if none is said or it is not there.
     pub output: Option<String>,
+    /// Only this part of the screen, in the pixels of its picture.
+    pub area: Option<Crop>,
 }
 
-/// `[--sound] [--output NAME]`. Anything else is an error: nobody else starts this program.
+/// `[--sound] [--output NAME] [--area X Y WIDTH HEIGHT]`. Anything else is an error: nobody
+/// else starts this program.
 pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
     let mut args = Args::default();
     let mut arguments = arguments.into_iter();
@@ -27,6 +32,24 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Args, Stri
                 let name = name.to_str().ok_or("the name of the screen is not text")?;
                 args.output = Some(name.chars().take(LONGEST).collect());
             }
+            Some("--area") => {
+                let mut number = || -> Result<u32, String> {
+                    let word = arguments.next().ok_or("--area needs four numbers")?;
+                    word.to_str()
+                        .and_then(|word| word.parse().ok())
+                        .ok_or_else(|| "--area needs four numbers".to_owned())
+                };
+                let (x, y, width, height) = (number()?, number()?, number()?, number()?);
+                if width == 0 || height == 0 {
+                    return Err("the area is nothing".to_owned());
+                }
+                args.area = Some(Crop {
+                    x,
+                    y,
+                    width,
+                    height,
+                });
+            }
             _ => return Err(format!("unknown argument {}", argument.to_string_lossy())),
         }
     }
@@ -34,43 +57,4 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Args, Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parsed(words: &[&str]) -> Result<Args, String> {
-        parse(words.iter().map(OsString::from))
-    }
-
-    #[test]
-    fn with_nothing_it_records_the_first_screen_without_sound() {
-        assert_eq!(parsed(&[]), Ok(Args::default()));
-    }
-
-    #[test]
-    fn the_sound_and_the_screen_are_asked_for_in_any_order() {
-        let wanted = Args {
-            sound: true,
-            output: Some("DP-1".to_owned()),
-        };
-        assert_eq!(parsed(&["--sound", "--output", "DP-1"]), Ok(wanted));
-        let again = Args {
-            sound: true,
-            output: Some("DP-1".to_owned()),
-        };
-        assert_eq!(parsed(&["--output", "DP-1", "--sound"]), Ok(again));
-    }
-
-    #[test]
-    fn anything_else_is_refused() {
-        assert!(parsed(&["--output"]).is_err());
-        assert!(parsed(&["--format", "gif"]).is_err());
-        assert!(parsed(&["file.mp4"]).is_err());
-    }
-
-    #[test]
-    fn a_name_that_is_too_long_is_cut() {
-        let long = "x".repeat(500);
-        let args = parsed(&["--output", &long]).unwrap();
-        assert_eq!(args.output.unwrap().chars().count(), LONGEST);
-    }
-}
+mod tests;

@@ -62,6 +62,11 @@ impl Folders {
         self.session.join("capture")
     }
 
+    /// The area to record, which the user chose by dragging, see [`crate::capture::pick`].
+    pub fn record_area(&self) -> PathBuf {
+        self.session.join("record-area")
+    }
+
     /// The request to stop recording, see [`crate::capture::ask_stop`].
     pub fn record_stop(&self) -> PathBuf {
         self.session.join("record-stop")

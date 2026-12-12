@@ -1,4 +1,4 @@
-//! `sysdeck-shot FILE [--select | --crop X Y W H]`: what `sysdeck-wm` starts with the picture
+//! `sysdeck-shot FILE [--select | --pick | --crop X Y W H]`: what `sysdeck-wm` starts with the picture
 //! it just took (see `docs/design/screenshots.md`). It keeps all of it, a part, or the part the
 //! user drags over; saves it, copies it and says so.
 
@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use sysdeck_core::locale::resolve_locale;
+use sysdeck_monitors::{Folders, capture};
 
 use crate::image::{Area, Image};
 
@@ -25,6 +26,8 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 enum Mode {
     All,
     Select,
+    /// Drag over the picture to say which part of the screen to record.
+    Pick,
     Crop(Area),
 }
 
@@ -42,7 +45,8 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let (file, mode) = parse(&arguments).ok_or("usage: sysdeck-shot FILE [--select]")?;
+    let (file, mode) =
+        parse(&arguments).ok_or("usage: sysdeck-shot FILE [--select | --pick | --crop X Y W H]")?;
     let image = File::open(&file).map_err(Box::from).and_then(Image::read);
     // The picture of the whole screen stays no longer than it takes to read it.
     let _ = fs::remove_file(&file);
@@ -51,6 +55,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         Mode::All => Some(image.whole()),
         Mode::Crop(area) => Some(area),
         Mode::Select => screen::choose(&image)?,
+        // Nothing is kept: the part chosen is told to whoever is waiting for it.
+        Mode::Pick => return pick(&image),
     };
     match area.and_then(|area| image.cut(area)) {
         Some(part) => keep::keep(&part),
@@ -59,12 +65,25 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 }
 
+/// Lets the user drag over the picture and says, in the folder of the session, which part
+/// was chosen: the compositor starts the recording of it. Giving up says nothing.
+fn pick(image: &Image) -> Result<(), Box<dyn Error>> {
+    let Some(area) = screen::choose(image)? else {
+        return Ok(());
+    };
+    let display = std::env::var_os("SYSDECK_WM_DISPLAY").ok_or("there is no compositor to tell")?;
+    let folders = Folders::of_user(&display).ok_or("there is no folder to tell it in")?;
+    capture::pick(&folders, [area.x, area.y, area.width, area.height])?;
+    Ok(())
+}
+
 fn parse(arguments: &[String]) -> Option<(PathBuf, Mode)> {
     let (file, rest) = arguments.split_first()?;
     let number = |text: &String| text.parse::<u32>().ok();
     let mode = match rest {
         [] => Mode::All,
         [only] if only == "--select" => Mode::Select,
+        [only] if only == "--pick" => Mode::Pick,
         [flag, x, y, width, height] if flag == "--crop" => Mode::Crop(Area {
             x: number(x)?,
             y: number(y)?,
@@ -95,6 +114,7 @@ mod tests {
             parsed(&["f", "--select"]),
             Some((file.clone(), Mode::Select))
         );
+        assert_eq!(parsed(&["f", "--pick"]), Some((file.clone(), Mode::Pick)));
         let area = Area {
             x: 1,
             y: 2,

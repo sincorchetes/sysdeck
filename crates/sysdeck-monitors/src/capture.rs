@@ -5,7 +5,7 @@
 use std::io;
 
 use crate::Folders;
-use crate::number::{get, put, take_away};
+use crate::number::{get, get_list, put, put_text, take_away};
 
 /// Says how many sessions of capture are open. None takes the file away.
 pub fn set(folders: &Folders, open: u64) -> io::Result<()> {
@@ -20,6 +20,26 @@ pub fn set(folders: &Folders, open: u64) -> io::Result<()> {
 /// what it said makes no sense.
 pub fn open(folders: &Folders) -> u64 {
     get(&folders.capture()).unwrap_or(0)
+}
+
+/// Says which part of the screen the user chose to record: left, top, width and height in the
+/// pixels of the picture of the screen. The program that asked them to drag writes it, and the
+/// compositor, which waits for it, starts the recorder with it.
+pub fn pick(folders: &Folders, area: [u32; 4]) -> io::Result<()> {
+    let [x, y, width, height] = area;
+    put_text(folders, "record-area", &format!("{x} {y} {width} {height}"))
+}
+
+/// The area that was chosen, if one was and it makes sense: four numbers and a size that is
+/// not nothing.
+pub fn picked(folders: &Folders) -> Option<[u32; 4]> {
+    let area = get_list::<4>(&folders.record_area())?;
+    (area[2] > 0 && area[3] > 0).then_some(area)
+}
+
+/// Forgets the area: whoever took it does, so that it is not used twice.
+pub fn clear_pick(folders: &Folders) -> io::Result<()> {
+    take_away(&folders.record_area())
 }
 
 /// Asks the recorder that is running to stop: the compositor writes it when the key of
@@ -126,5 +146,49 @@ mod tests {
         assert!(stop_asked(&folders));
         set(&folders, 0).unwrap();
         assert!(stop_asked(&folders));
+    }
+
+    #[test]
+    fn an_area_is_written_for_the_user_alone_read_and_forgotten() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        assert_eq!(picked(&folders), None);
+        pick(&folders, [10, 20, 300, 200]).unwrap();
+        assert_eq!(picked(&folders), Some([10, 20, 300, 200]));
+        let mode = fs::metadata(folders.record_area())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        clear_pick(&folders).unwrap();
+        assert_eq!(picked(&folders), None);
+        // Nothing chosen is not an error.
+        clear_pick(&folders).unwrap();
+    }
+
+    #[test]
+    fn what_is_not_an_area_is_not_one() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        fs::create_dir_all(&folders.session).unwrap();
+        let wrong = [
+            "",
+            "1 2 3",
+            "1 2 3 4 5",
+            "1 2 3 x",
+            "-1 2 3 4",
+            "1 2 0 4",
+            "1 2 3 0",
+            "1 2 3 99999999999",
+        ];
+        for text in wrong {
+            fs::write(folders.record_area(), text).unwrap();
+            assert_eq!(picked(&folders), None, "{text:?}");
+        }
+        // Too long to be believed, however many numbers it holds.
+        fs::write(folders.record_area(), format!("1 2 3 4{}", " ".repeat(200))).unwrap();
+        assert_eq!(picked(&folders), None);
+        fs::write(folders.record_area(), "  1   2 3\n4\n").unwrap();
+        assert_eq!(picked(&folders), Some([1, 2, 3, 4]));
     }
 }

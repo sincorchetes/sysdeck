@@ -20,6 +20,7 @@ sys-locale = "0.3.2"
 sysdeck-canvas.workspace = true
 sysdeck-core.workspace = true
 sysdeck-look.workspace = true
+sysdeck-monitors.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]

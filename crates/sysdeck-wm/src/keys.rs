@@ -30,6 +30,10 @@ pub enum Action {
     Record {
         sound: bool,
     },
+    /// The same, of a part of the screen that is chosen first by dragging.
+    RecordArea {
+        sound: bool,
+    },
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -76,9 +80,13 @@ pub fn hardware(key: Keysym) -> Option<Action> {
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
-    if key == Keysym::Print && modifiers.ctrl && !modifiers.alt {
-        return Some(Action::Record {
-            sound: modifiers.shift,
+    if key == Keysym::Print && modifiers.ctrl {
+        let sound = modifiers.shift;
+        // With Alt too, a part of the screen that the user drags over.
+        return Some(if modifiers.alt {
+            Action::RecordArea { sound }
+        } else {
+            Action::Record { sound }
         });
     }
     if key == Keysym::Print && !modifiers.ctrl {
