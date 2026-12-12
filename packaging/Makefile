@@ -102,11 +102,15 @@ install:
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
 	install -Dm0644 ../data/polkit/org.sysdeck.policy $(DESTDIR)$(DATADIR)/polkit-1/actions/org.sysdeck.policy
 	install -Dm0644 polkit-rules.js $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
+	# The font of the icons, with its license beside it, as the OFL asks.
+	install -Dm0644 ../data/fonts/sysdeck-icons.ttf $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons/sysdeck-icons.ttf
+	install -Dm0644 ../data/fonts/OFL.txt $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons/OFL.txt
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/sysdeck $(DESTDIR)$(BINDIR)/sysdeck-window
 	rm -f $(DESTDIR)$(DATADIR)/applications/sysdeck.desktop $(DESTDIR)$(DATADIR)/applications/sysdeck-terminal.desktop
 	rm -rf $(DESTDIR)$(LIBEXECDIR)
+	rm -rf $(DESTDIR)$(DATADIR)/fonts/sysdeck-icons
 	for s in $(SERVICES); do \
 		unit=$${s%%:*}; rest=$${s#*:}; bus=$${rest%%:*}; \
 		rm -f $(DESTDIR)$(UNITDIR)/$$unit.service \

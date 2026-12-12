@@ -84,6 +84,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
+| The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |
 
 ## Rendering
 
