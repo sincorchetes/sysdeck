@@ -1,16 +1,18 @@
-use serde_json::json;
+use sysdeck_monitors::read;
 use sysdeck_panel::Outbox;
 use tokio::sync::mpsc;
 
 use super::*;
-use crate::screens::testing::{FakeNiri, TempDir, desk_screen};
+use crate::screens::testing::{TempDir, compositor_with_one_monitor, desk_screen};
 
-fn worker(fake: &FakeNiri, folder: &TempDir) -> Worker {
+fn worker(home: &TempDir) -> (Worker, sysdeck_monitors::Folders) {
     let (sender, _updates) = mpsc::channel(8);
-    Worker {
-        compositor: Arc::new(fake.saving_in(Some(folder.path().join("outputs.kdl")))),
+    let (compositor, folders) = compositor_with_one_monitor(home);
+    let worker = Worker {
+        compositor: Arc::new(compositor),
         out: Outbox::new(ID, sender),
-    }
+    };
+    (worker, folders)
 }
 
 fn bigger() -> Command {
@@ -22,22 +24,22 @@ fn bigger() -> Command {
     }
 }
 
-fn last_scale(fake: &FakeNiri) -> serde_json::Value {
-    let asked = fake.asked();
-    let scales = asked.iter().rev();
-    let found = scales
-        .filter_map(|r| r["Output"]["action"]["Scale"]["scale"]["Specific"].as_f64())
-        .next();
-    json!(found)
+/// The scale last asked of `DP-1` in a file.
+fn scale_in(path: &std::path::Path) -> Option<u16> {
+    read(path)
+        .unwrap()
+        .first()
+        .and_then(|entry| entry.wish.scale)
 }
 
 #[tokio::test]
 async fn a_change_nobody_keeps_is_put_back() {
-    let (fake, folder) = (FakeNiri::start(), TempDir::new());
-    let worker = worker(&fake, &folder);
+    let home = TempDir::new();
+    let (worker, folders) = worker(&home);
     let mut trial = None;
     let started = worker.step(&mut trial, Some(bigger())).await;
     assert_eq!(started, Some(Message::Trial(TRIAL_SECONDS)));
+    assert_eq!(scale_in(&folders.trial()), Some(200));
     for left in (1..TRIAL_SECONDS).rev() {
         assert_eq!(
             worker.step(&mut trial, None).await,
@@ -45,26 +47,28 @@ async fn a_change_nobody_keeps_is_put_back() {
         );
     }
     assert_eq!(worker.step(&mut trial, None).await, Some(Message::PutBack));
-    assert_eq!(last_scale(&fake), json!(1.0));
-    assert!(!folder.path().join("outputs.kdl").exists());
+    // What it was: nothing chosen, and nothing saved.
+    assert_eq!(scale_in(&folders.trial()), None);
+    assert!(!folders.saved().exists());
 }
 
 #[tokio::test]
 async fn only_a_kept_change_is_saved() {
-    let (fake, folder) = (FakeNiri::start(), TempDir::new());
-    let worker = worker(&fake, &folder);
+    let home = TempDir::new();
+    let (worker, folders) = worker(&home);
     let mut trial = None;
     worker.step(&mut trial, Some(bigger())).await;
     let kept = worker.step(&mut trial, Some(Command::Keep)).await;
     assert_eq!(kept, Some(Message::Kept));
-    let saved = std::fs::read_to_string(folder.path().join("outputs.kdl")).unwrap();
-    assert!(saved.contains("scale 2"), "{saved}");
-    assert_eq!(last_scale(&fake), json!(2.0));
+    assert_eq!(scale_in(&folders.saved()), Some(200));
+    // The trial is over, so there is nothing left to forget.
+    assert!(!folders.trial().exists());
 }
 
 #[tokio::test]
 async fn the_only_monitor_is_not_turned_off() {
-    let (fake, folder) = (FakeNiri::start(), TempDir::new());
+    let home = TempDir::new();
+    let (worker, folders) = worker(&home);
     let mut settings = desk_screen().now;
     settings.on = false;
     let off = Command::Try {
@@ -72,7 +76,7 @@ async fn the_only_monitor_is_not_turned_off() {
         settings,
     };
     let mut trial = None;
-    let answer = worker(&fake, &folder).step(&mut trial, Some(off)).await;
+    let answer = worker.step(&mut trial, Some(off)).await;
     assert!(matches!(answer, Some(Message::Failed(_))));
-    assert!(fake.asked().is_empty());
+    assert!(!folders.trial().exists());
 }

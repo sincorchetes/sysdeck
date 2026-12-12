@@ -13,7 +13,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **Calendar and weather** from the date and time of the bar.
 - **Compatibility** of the window manager: keep going.
 - **Printing** management panel.
-- **Remove niri**: no longer used (session, configuration and the Display panel's backend).
+- **Remove niri**: built 2026-12-12 (session, configuration and the Display panel backend).
 - **Keyring.**
 - **Clipboard manager** with history.
 - **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). To do: a click to pause and resume.

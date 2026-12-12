@@ -4,7 +4,7 @@ use std::{
 };
 
 use sysdeck_testutil::PrivateBus;
-use zbus::{OwnedObjectPath, interface, object_server::SignalEmitter};
+use zbus::{OwnedObjectPath, interface};
 
 use super::*;
 
@@ -45,6 +45,13 @@ impl Logind {
             .push(format!("Suspend {interactive}"));
     }
 
+    fn get_session(&self, id: String) -> zbus::fdo::Result<OwnedObjectPath> {
+        match id.as_str() {
+            "auto" => Ok(OwnedObjectPath::try_from(SESSION_PATH).unwrap()),
+            _ => Err(zbus::fdo::Error::Failed("no such session".to_owned())),
+        }
+    }
+
     #[zbus(property)]
     fn docked(&self) -> bool {
         false
@@ -81,38 +88,26 @@ impl Battery {
     }
 }
 
-struct Systemd(Shared);
+const SESSION_PATH: &str = "/org/freedesktop/login1/session/auto";
 
-#[interface(name = "org.freedesktop.systemd1.Manager")]
-impl Systemd {
-    fn subscribe(&self) {}
+/// The session of logind, which locks when asked, or says why it cannot.
+struct LoginSession(Shared);
 
-    async fn start_unit(
-        &self,
-        name: String,
-        _mode: String,
-        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-    ) -> OwnedObjectPath {
-        let job = OwnedObjectPath::try_from("/org/freedesktop/systemd1/job/7").unwrap();
-        let result = {
-            let mut machine = self.0.lock().unwrap();
-            machine.calls.push(format!("StartUnit {name}"));
-            machine.lock_result
-        };
-        Self::job_removed(&emitter, 7, job.clone(), &name, result)
-            .await
-            .unwrap();
-        job
+#[interface(name = "org.freedesktop.login1.Session")]
+impl LoginSession {
+    fn lock(&self) -> zbus::fdo::Result<()> {
+        let mut machine = self.0.lock().unwrap();
+        machine.calls.push("Lock".to_owned());
+        match machine.lock_result {
+            "done" => Ok(()),
+            why => Err(zbus::fdo::Error::Failed(why.to_owned())),
+        }
     }
 
-    #[zbus(signal)]
-    async fn job_removed(
-        emitter: &SignalEmitter<'_>,
-        id: u32,
-        job: OwnedObjectPath,
-        unit: &str,
-        result: &str,
-    ) -> zbus::Result<()>;
+    #[zbus(property)]
+    fn locked_hint(&self) -> bool {
+        true
+    }
 }
 
 /// A machine on battery, its lid open, with logind, UPower and systemd on one private bus.
@@ -140,10 +135,10 @@ async fn fake() -> (Session, Shared, Connection, PrivateBus) {
         .await
         .unwrap();
     objects
-        .at(SYSTEMD_PATH, Systemd(machine.clone()))
+        .at(SESSION_PATH, LoginSession(machine.clone()))
         .await
         .unwrap();
-    for name in [LOGIN, UPOWER, SYSTEMD] {
+    for name in [LOGIN, UPOWER] {
         server.request_name(name).await.unwrap();
     }
     let session = Session::new(bus.connect().await, bus.connect().await);
@@ -211,11 +206,7 @@ async fn the_screen_is_locked_before_sleeping_and_the_next_sleep_waits_again() {
     assert!(session.delays_sleep());
     assert_eq!(
         calls(&machine),
-        [
-            "Inhibit sleep delay",
-            "StartUnit sysdeck-lock.service",
-            "Inhibit sleep delay"
-        ]
+        ["Inhibit sleep delay", "Lock", "Inhibit sleep delay"]
     );
 }
 
@@ -238,10 +229,7 @@ async fn idleness_locks_or_acts_as_the_step_says() {
     session.idled(IdleThen::Lock).await.unwrap();
     session.idled(IdleThen::Do(Action::Suspend)).await.unwrap();
 
-    assert_eq!(
-        calls(&machine),
-        ["StartUnit sysdeck-lock.service", "Suspend false"]
-    );
+    assert_eq!(calls(&machine), ["Lock", "Suspend false"]);
 }
 
 /// What the session's notification service was asked to show: the summary and the body.

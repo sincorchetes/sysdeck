@@ -59,14 +59,14 @@ async fn logind(locker_there: bool) -> (Connection, Arc<AtomicBool>, Connection,
 }
 
 fn of_session(id: &str) -> Locker {
-    Locker::chosen(Some("logind"), Some(id.to_owned()))
+    Locker::of(Some(id.to_owned()))
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn logind_is_asked_and_the_screen_is_waited_for() {
     let (system, locked, _server, _bus) = logind(true).await;
 
-    of_session("3").lock(&system, &system).await.unwrap();
+    of_session("3").lock(&system).await.unwrap();
 
     assert!(locked.load(Ordering::SeqCst));
 }
@@ -75,7 +75,7 @@ async fn logind_is_asked_and_the_screen_is_waited_for() {
 async fn a_screen_nobody_locks_is_a_failure() {
     let (system, _, _server, _bus) = logind(false).await;
 
-    let result = of_session("3").lock(&system, &system).await;
+    let result = of_session("3").lock(&system).await;
 
     assert!(result.unwrap_err().to_string().contains("too long"));
 }
@@ -84,21 +84,15 @@ async fn a_screen_nobody_locks_is_a_failure() {
 async fn a_session_logind_does_not_know_is_a_failure() {
     let (system, locked, _server, _bus) = logind(true).await;
 
-    assert!(of_session("9").lock(&system, &system).await.is_err());
+    assert!(of_session("9").lock(&system).await.is_err());
 
     assert!(!locked.load(Ordering::SeqCst));
 }
 
 #[test]
-fn logind_is_used_only_when_asked_for_and_with_a_session() {
-    let id = || Some("3".to_owned());
-    assert_eq!(Locker::chosen(None, id()), Locker::Unit);
-    assert_eq!(Locker::chosen(Some("unit"), id()), Locker::Unit);
-    assert_eq!(Locker::chosen(Some("logind"), None), Locker::Unit);
-    assert_eq!(
-        of_session("3"),
-        Locker::Logind {
-            session: "3".to_owned()
-        }
-    );
+fn the_session_is_the_one_said_or_else_the_one_of_this_service() {
+    assert_eq!(of_session("3").session, "3");
+    assert_eq!(Locker::of(None), Locker::default());
+    assert_eq!(Locker::of(Some(String::new())), Locker::default());
+    assert_eq!(Locker::default().session, "auto");
 }

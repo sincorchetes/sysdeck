@@ -1,8 +1,0 @@
-[Unit]
-Description=sysdeck screen lock
-PartOf=graphical-session.target
-
-[Service]
-# Forks once the screen is locked, which is what whoever starts this waits for.
-Type=forking
-ExecStart=@locker@ --daemonize --color 1e1e2e

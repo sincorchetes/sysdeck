@@ -13,7 +13,7 @@ use crate::{
 };
 
 mod locking;
-pub use locking::{LOCK_UNIT, Locker};
+pub use locking::Locker;
 
 const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
@@ -22,9 +22,6 @@ const UPOWER: &str = "org.freedesktop.UPower";
 const UPOWER_PATH: &str = "/org/freedesktop/UPower";
 const BATTERY_PATH: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const DEVICE: &str = "org.freedesktop.UPower.Device";
-const SYSTEMD: &str = "org.freedesktop.systemd1";
-const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
-const SYSTEMD_MANAGER: &str = "org.freedesktop.systemd1.Manager";
 
 /// How often to look again even if nothing was announced: the battery and the choices.
 const LOOK_EVERY: Duration = Duration::from_secs(10);
@@ -224,7 +221,7 @@ impl Session {
     }
 
     async fn lock(&self) -> zbus::Result<()> {
-        self.locker.lock(&self.system, &self.user).await
+        self.locker.lock(&self.system).await
     }
 }
 

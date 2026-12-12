@@ -143,7 +143,7 @@ impl PanelView for DisplayPanel {
         )]
     }
 
-    /// The bus and niri are only talked to once someone looks at the panel.
+    /// The bus and the compositor are only talked to once someone looks at the panel.
     fn on_open(&mut self) -> Vec<Job> {
         let mut jobs: Vec<Job> = self.screens.job().into_iter().collect();
         if let Some(commands) = self.waiting.take() {

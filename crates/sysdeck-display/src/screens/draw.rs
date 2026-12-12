@@ -17,7 +17,6 @@ fn summary(screen: &Screen) -> String {
     let mut parts = vec![];
     parts.extend(screen.current.map(|m| m.label()));
     parts.extend(screen.current_scale.map(|s| format!("x{s}")));
-    parts.extend(now.position.map(|(x, y)| format!("{x},{y}")));
     parts.extend(now.side.map(|side| side_label(&side)));
     parts.join("  ")
 }
