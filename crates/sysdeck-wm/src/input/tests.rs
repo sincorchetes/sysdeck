@@ -129,3 +129,23 @@ fn on_the_bare_screen_super_does_what_alt_did() {
         Some(Action::Close)
     );
 }
+
+#[test]
+fn the_size_waiting_in_a_drag_is_not_given_to_another_window() {
+    let mut state = compositor();
+    let (held, other) = (state.new_window_id(), state.new_window_id());
+    state.desktop.open(held).unwrap();
+    let area = Rect {
+        x: 100,
+        y: 50,
+        width: 200,
+        height: 100,
+    };
+    state.desktop.float(held, area);
+    assert!(state.start_drag(held, DragKind::Resize, 0x111, (0.0, 0.0).into()));
+    state.drag.as_mut().unwrap().wanted = Some((300, 200).into());
+    state.ask_wanted(other);
+    assert!(state.drag.as_ref().unwrap().wanted.is_some());
+    state.ask_wanted(held);
+    assert!(state.drag.as_ref().unwrap().wanted.is_none());
+}
