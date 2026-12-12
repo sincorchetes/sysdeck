@@ -225,7 +225,9 @@ pkgs.testers.runNixOSTest {
         plug("on")
         machine.send_chars("sysdeck\n")
         machine.sleep(4)
-        for _ in range(12):
+        # Display comes right after Session, which powers the machine off: a wrong count here
+        # is not harmless.
+        for _ in range(13):
             machine.send_key("down")
         machine.send_key("ret")
         machine.sleep(2)
@@ -259,6 +261,44 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("grep -qx enabled /sys/class/drm/card0-Virtual-1/enabled", timeout=20)
         machine.sleep(3)
         look("first-again")
+
+        # The lock is about to come: a monitor with no backlight is drawn darker (the session
+        # service asks with a file) until a key. A black veil of seven parts in ten leaves three
+        # in ten of the light, whatever is on the screen.
+        out = os.environ.get("out", ".")
+        def light() -> int:
+            machine.send_monitor_command(f"screendump {out}/dim.ppm gpu0 0")
+            machine.sleep(2)
+            data = open(f"{out}/dim.ppm", "rb").read()
+            # `P6`, the size, the depth, and then the pixels.
+            start = 0
+            for _ in range(3):
+                start = data.index(b"\n", start) + 1
+            return sum(data[start:])
+        def ask(request: int) -> None:
+            # Copied whole, as `trial` is: a file made by root and given to alice afterwards
+            # is closed before it is hers, and the compositor cannot read it then.
+            machine.succeed(f"su alice -c 'echo {request} > /tmp/dim' && cp /tmp/dim {session}/dim")
+        def ratio_is(low: float, high: float) -> None:
+            for _ in range(10):
+                if low < light() / bright < high:
+                    return
+                machine.sleep(1)
+            raise Exception(f"the light is {light() / bright}, not between {low} and {high}")
+        bright = light()
+        assert bright > 0
+        ask(1234)
+        ratio_is(0.2, 0.4)
+        machine.send_key("shift")
+        ratio_is(0.9, 1.1)
+        # The same request again, as every change in the folder brings: it is not obeyed twice.
+        ask(1234)
+        machine.sleep(3)
+        ratio_is(0.9, 1.1)
+        ask(1235)
+        ratio_is(0.2, 0.4)
+        machine.succeed(f"rm {session}/dim")
+        ratio_is(0.9, 1.1)
         machine.succeed(wm)
     finally:
         print(machine.execute("journalctl -t sysdeck-wm --no-pager | tail -n 40")[1])

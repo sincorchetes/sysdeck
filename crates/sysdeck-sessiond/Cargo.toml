@@ -9,6 +9,7 @@ futures-util.workspace = true
 rust-i18n.workspace = true
 sys-locale = "0.3.2"
 sysdeck-core.workspace = true
+sysdeck-monitors.workspace = true
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }

@@ -40,6 +40,7 @@ use crate::pointer::Extensions;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::touchpad::Touchpads;
+use crate::veil::Veil;
 use crate::wishes::Wishes;
 use crate::workspaces::Workspaces;
 
@@ -76,6 +77,8 @@ pub struct State {
     next_window: u64,
     /// What the user wants of each monitor.
     pub wishes: Wishes,
+    /// Darker over the monitors with no backlight, while the session service asks.
+    pub veil: Veil,
     /// The number the last screen connected was given.
     pub last_output: u32,
     /// Keys taken as shortcuts and not yet released: their release is not for the client.
@@ -143,6 +146,7 @@ impl State {
             next_window: 0,
             last_output: 0,
             wishes: Wishes::default(),
+            veil: Veil::default(),
             taken_keys: HashSet::new(),
             unseen: HashSet::new(),
             drag: None,

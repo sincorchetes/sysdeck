@@ -25,6 +25,7 @@ impl State {
             InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }
         ) {
             self.idle.activity();
+            self.lift_veil();
         }
         match event {
             InputEvent::Keyboard { event, .. } => self.key::<B>(&event),

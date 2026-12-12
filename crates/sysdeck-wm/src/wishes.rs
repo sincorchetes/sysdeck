@@ -52,6 +52,20 @@ impl Wishes {
         wish_of(&self.entries, name)
     }
 
+    /// The folders the files are in; none while nested.
+    pub fn folders(&self) -> Option<&Folders> {
+        self.folders.as_ref()
+    }
+
+    /// A session with its files in these folders, for the tests.
+    #[cfg(test)]
+    pub fn in_folders(folders: Folders) -> Self {
+        Self {
+            folders: Some(folders),
+            ..Self::default()
+        }
+    }
+
     /// Reads both files again. True if what is wanted changed.
     fn read_again(&mut self) -> bool {
         let Some(folders) = &self.folders else {
@@ -137,6 +151,8 @@ impl State {
 
 impl App {
     fn wishes_changed(&mut self) {
+        // The same folders hold the request to dim.
+        self.state.follow_dim();
         let before = self.state.wishes.trial.clone();
         let changed = self.state.wishes.read_again();
         if self.state.wishes.trial != before && !self.state.wishes.trial.is_empty() {

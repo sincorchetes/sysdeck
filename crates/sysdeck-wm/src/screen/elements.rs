@@ -20,6 +20,7 @@ use super::solids::Solids;
 use crate::monitors::id_of;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
+use crate::veil;
 
 render_elements! {
     pub Element<=GlesRenderer>;
@@ -54,6 +55,7 @@ pub fn compose(
         if let Some(surface) = id_of(output).and_then(|id| state.lock.surface_on(id)) {
             frame.surfaces(surface, frame.corner);
         }
+        frame.veil(output);
         return Ok(frame.elements);
     }
     for placed in scene.windows.iter().rev() {
@@ -77,6 +79,7 @@ pub fn compose(
     for (title, picture) in titles.iter().filter(|(t, _)| !t.floating && here(t)) {
         frame.title(title, picture)?;
     }
+    frame.veil(output);
     Ok(frame.elements)
 }
 
@@ -196,6 +199,21 @@ impl Frame<'_> {
             let colors = self.state.colors;
             let color = solid(if focused { colors.accent } else { colors.muted });
             self.solid(Rectangle::new(at.into(), size.into()), color);
+        }
+    }
+
+    /// Darker over all of this screen, in front of everything, if it is under the veil.
+    fn veil(&mut self, output: &Output) {
+        if !self.state.veil.covers(&output.name()) {
+            return;
+        }
+        let Some(area) = self.state.space.output_geometry(output) else {
+            return;
+        };
+        let whole = Rectangle::new((0, 0).into(), area.size);
+        let element = self.solids.next(whole, self.scale, veil::COLOR);
+        if let Some(element) = element {
+            self.elements.insert(0, element.into());
         }
     }
 

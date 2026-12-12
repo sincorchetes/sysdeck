@@ -56,6 +56,11 @@ impl Folders {
     pub fn trial(&self) -> PathBuf {
         self.session.join("trial")
     }
+
+    /// The request to dim the screens, see [`crate::dim`].
+    pub fn dim(&self) -> PathBuf {
+        self.session.join("dim")
+    }
 }
 
 /// The entries of a file; none if it is not there.

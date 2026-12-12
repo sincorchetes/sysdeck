@@ -29,6 +29,7 @@ mod tiling;
 mod timing;
 mod titles;
 mod touchpad;
+mod veil;
 mod wishes;
 mod workspaces;
 mod xwayland;

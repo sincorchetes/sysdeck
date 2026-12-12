@@ -82,8 +82,21 @@ impl Writer {
         let room = canvas
             .width()
             .saturating_sub((INSET + 24).saturating_mul(2));
+        self.title_in(canvas, (0, top, room), text, color, fill);
+    }
+
+    /// The name of a panel whose left side is `left` pixels from the edge, and whose name has
+    /// `room` to be written in: `(left, top, room)`.
+    pub fn title_in(
+        &mut self,
+        canvas: &mut Canvas<'_>,
+        (panel_left, top, room): (u32, u32, u32),
+        text: &str,
+        color: Color,
+        fill: Color,
+    ) {
         let mut name = self.paragraph(text, 13.0, room as f32, 1, true);
-        let left = INSET + 12;
+        let left = panel_left.saturating_add(INSET + 12);
         let wide = name.width().ceil() as u32;
         canvas.rounded(left - 4, top.saturating_add(HEAD), wide + 8, LINE, 0, fill);
         let signed = |at: u32| i32::try_from(at).unwrap_or(i32::MAX);

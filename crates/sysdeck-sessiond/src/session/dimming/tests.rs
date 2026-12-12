@@ -11,7 +11,7 @@ use zbus::interface;
 
 use super::*;
 
-type Calls = Arc<Mutex<Vec<String>>>;
+pub(super) type Calls = Arc<Mutex<Vec<String>>>;
 
 /// The session of logind, which remembers the lights it was asked to set.
 struct LoginSession(Calls);
@@ -27,10 +27,14 @@ impl LoginSession {
 }
 
 /// A folder of backlights of its own, taken away at the end.
-struct Sysfs(PathBuf);
+pub(super) struct Sysfs(PathBuf);
 
 impl Sysfs {
-    fn new() -> Self {
+    pub(super) fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    pub(super) fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let path =
@@ -39,14 +43,14 @@ impl Sysfs {
         Self(path)
     }
 
-    fn light(&self, name: &str, now: &str, max: &str) {
+    pub(super) fn light(&self, name: &str, now: &str, max: &str) {
         let dir = self.0.join(name);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("brightness"), format!("{now}\n")).unwrap();
         fs::write(dir.join("max_brightness"), format!("{max}\n")).unwrap();
     }
 
-    fn now(&self, name: &str, now: u32) {
+    pub(super) fn now(&self, name: &str, now: u32) {
         fs::write(self.0.join(name).join("brightness"), format!("{now}\n")).unwrap();
     }
 }
@@ -57,7 +61,7 @@ impl Drop for Sysfs {
     }
 }
 
-async fn logind() -> (Connection, Calls, Connection, PrivateBus) {
+pub(super) async fn logind() -> (Connection, Calls, Connection, PrivateBus) {
     let bus = PrivateBus::start();
     let calls = Calls::default();
     let server = bus.connect().await;
@@ -70,7 +74,7 @@ async fn logind() -> (Connection, Calls, Connection, PrivateBus) {
     (bus.connect().await, calls, server, bus)
 }
 
-fn asked(calls: &Calls) -> Vec<String> {
+pub(super) fn asked(calls: &Calls) -> Vec<String> {
     calls.lock().unwrap().clone()
 }
 
