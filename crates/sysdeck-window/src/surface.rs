@@ -17,6 +17,8 @@ pub struct Surface {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     renderer: Renderer,
+    /// `SYSDECK_WINDOW_TRACE` is set: stderr says which GPU is used and what a resize costs.
+    trace: bool,
     // Last, so it is dropped after the surface that points to it.
     pub window: Arc<Window>,
 }
@@ -43,6 +45,14 @@ impl Surface {
             ..Default::default()
         };
         let adapter = pollster::block_on(instance.request_adapter(&options)).map_err(reason)?;
+        let trace = std::env::var_os("SYSDECK_WINDOW_TRACE").is_some();
+        if trace {
+            let info = adapter.get_info();
+            eprintln!(
+                "sysdeck-window: {} ({:?}, {:?})",
+                info.name, info.device_type, info.backend
+            );
+        }
         let device_descriptor = wgpu::DeviceDescriptor::default();
         let (device, queue) =
             pollster::block_on(adapter.request_device(&device_descriptor)).map_err(reason)?;
@@ -75,6 +85,7 @@ impl Surface {
             surface,
             config,
             renderer,
+            trace,
             window,
         })
     }
@@ -100,12 +111,20 @@ impl Surface {
             return false;
         }
         (self.config.width, self.config.height) = size;
+        let started = std::time::Instant::now();
         self.surface.configure(&self.device, &self.config);
+        if self.trace {
+            eprintln!(
+                "sysdeck-window: configure {size:?} took {:?}",
+                started.elapsed()
+            );
+        }
         true
     }
 
     pub fn draw(&mut self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Result<(), String> {
         use wgpu::CurrentSurfaceTexture as Current;
+        let started = std::time::Instant::now();
         // A suboptimal frame is still drawn, and the surface is configured again only once
         // it is presented: wgpu refuses to configure while a frame of it is alive.
         let (frame, suboptimal) = match self.surface.get_current_texture() {
@@ -135,6 +154,9 @@ impl Surface {
         self.renderer
             .draw(&self.device, &self.queue, &view, size, cells, cursor)?;
         self.queue.present(frame);
+        if self.trace {
+            eprintln!("sysdeck-window: frame took {:?}", started.elapsed());
+        }
         if suboptimal {
             self.surface.configure(&self.device, &self.config);
         }
