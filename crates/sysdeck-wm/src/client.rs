@@ -99,7 +99,14 @@ impl ClientState {
 
 impl ClientData for ClientState {
     fn initialized(&self, _client: ClientId) {}
-    fn disconnected(&self, _client: ClientId, _reason: DisconnectReason) {
+    fn disconnected(&self, _client: ClientId, reason: DisconnectReason) {
+        // A program that leaves on its own is normal; one that is cut off says why.
+        if let DisconnectReason::ProtocolError(error) = reason {
+            eprintln!(
+                "sysdeck-wm: a program was disconnected: {} (object {}, code {})",
+                error.message, error.object_interface, error.code
+            );
+        }
         self.gone.store(true, Ordering::Relaxed);
     }
 }
