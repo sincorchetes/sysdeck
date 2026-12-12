@@ -4,8 +4,8 @@ use std::io;
 
 use smithay::backend::drm::DrmDevice;
 use smithay::output::Mode as OutputMode;
-use smithay::reexports::drm::control::{Device, Mode, ModeTypeFlags, connector};
-use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, automatic, is_built_in};
+use smithay::reexports::drm::control::{Device, Mode, ModeFlags, ModeTypeFlags, connector};
+use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, automatic, is_built_in, pick};
 
 use crate::wishes::Wishes;
 
@@ -14,7 +14,7 @@ pub struct Plugged {
     pub info: connector::Info,
     pub name: String,
     pub wish: Wish,
-    /// The one wanted if it offers it, or else the one it prefers.
+    /// The size wanted or else the one it prefers, at the rate wanted or else the highest.
     pub mode: Mode,
     /// The scale wanted, or else the one for its size, as a percentage.
     pub scale: u16,
@@ -33,13 +33,7 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .filter_map(|info| {
             let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
             let wish = wishes.of(&name);
-            let wanted = wish.mode;
-            let mode = info
-                .modes()
-                .iter()
-                .find(|mode| wanted == Some(told(**mode)))
-                .copied()
-                .or_else(|| preferred(info.modes()))?;
+            let mode = chosen(&info, wish)?;
             let millimeters = info.size().unwrap_or((0, 0));
             let scale = wish
                 .scale
@@ -58,6 +52,20 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
     found.sort_by_key(|plugged| !is_built_in(&plugged.name));
     never_all_off(found.iter_mut().map(|plugged| &mut plugged.on));
     Ok(found)
+}
+
+/// The mode to drive a monitor at: its size at the best rate there is, unless told otherwise.
+/// A mode that is interlaced is only taken if there is no other.
+fn chosen(info: &connector::Info, wish: Wish) -> Option<Mode> {
+    let progressive = |mode: &&Mode| !mode.flags().contains(ModeFlags::INTERLACE);
+    let mut usable: Vec<Mode> = info.modes().iter().filter(progressive).copied().collect();
+    if usable.is_empty() {
+        usable = info.modes().to_vec();
+    }
+    let offered: Vec<_> = usable.iter().map(|mode| told(*mode)).collect();
+    let preferred = preferred(&usable).map(told);
+    let picked = pick(&offered, preferred, wish.size, wish.rate)?;
+    usable.into_iter().find(|mode| told(*mode) == picked)
 }
 
 /// With every monitor wanted off, there would be nothing to see: then all are on.

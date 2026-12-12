@@ -1,7 +1,7 @@
 //! The lines of the files:
 //!
 //! ```text
-//! monitor HDMI-A-1 on mode=1920x1080@60000 side=left scale=150 now=1920x1080@60000
+//! monitor HDMI-A-1 on size=1920x1080 rate=60000 side=left scale=150 now=1920x1080@60000
 //! mode 1920x1080@60000
 //! ```
 //!
@@ -17,8 +17,11 @@ pub fn render(entries: &[Entry]) -> String {
     for entry in entries.iter().filter(|e| is_plain_name(&e.name)) {
         let on = if entry.wish.on { "on" } else { "off" };
         text.push_str(&format!("monitor {} {on}", entry.name));
-        if let Some(mode) = entry.wish.mode {
-            text.push_str(&format!(" mode={}", written(mode)));
+        if let Some((width, height)) = entry.wish.size {
+            text.push_str(&format!(" size={width}x{height}"));
+        }
+        if let Some(rate) = entry.wish.rate {
+            text.push_str(&format!(" rate={rate}"));
         }
         if let Some(side) = entry.wish.side {
             text.push_str(&format!(" side={}", side.name()));
@@ -79,16 +82,30 @@ fn entry<'a>(mut words: impl Iterator<Item = &'a str>) -> Option<Entry> {
         },
     );
     for word in words {
-        match word.split_once('=')? {
-            ("mode", value) => found.wish.mode = Some(read_mode(value)?),
-            ("side", value) => found.wish.side = Some(Side::named(value)?),
-            ("now", value) => found.now = Some(read_mode(value)?),
-            ("scale", value) => found.wish.scale = Some(read_scale(value)?),
-            ("now-scale", value) => found.now_scale = Some(read_scale(value)?),
-            _ => return None,
-        }
+        let (key, value) = word.split_once('=')?;
+        set(&mut found, key, value)?;
     }
     Some(found)
+}
+
+/// One `key=value` of a monitor; `None` if it makes no sense.
+fn set(found: &mut Entry, key: &str, value: &str) -> Option<()> {
+    match key {
+        // What was written before the rate was a choice of its own.
+        "mode" => {
+            let mode = read_mode(value)?;
+            found.wish.size = Some((mode.width, mode.height));
+            found.wish.rate = Some(mode.refresh);
+        }
+        "size" => found.wish.size = Some(read_size(value)?),
+        "rate" => found.wish.rate = Some(read_rate(value)?),
+        "side" => found.wish.side = Some(Side::named(value)?),
+        "now" => found.now = Some(read_mode(value)?),
+        "scale" => found.wish.scale = Some(read_scale(value)?),
+        "now-scale" => found.now_scale = Some(read_scale(value)?),
+        _ => return None,
+    }
+    Some(())
 }
 
 /// A connector name that can go into a file as it is.
@@ -104,6 +121,19 @@ fn read_scale(text: &str) -> Option<u16> {
     let (smallest, largest) = (SCALES.first()?, SCALES.last()?);
     let scale = text.parse().ok()?;
     (*smallest..=*largest).contains(&scale).then_some(scale)
+}
+
+/// `1920x1080`.
+fn read_size(text: &str) -> Option<(u16, u16)> {
+    let (width, height) = text.split_once('x')?;
+    let size = (width.parse().ok()?, height.parse().ok()?);
+    (size.0 > 0 && size.1 > 0).then_some(size)
+}
+
+/// In thousandths of a hertz, up to a thousand hertz.
+fn read_rate(text: &str) -> Option<u32> {
+    let rate = text.parse().ok()?;
+    (1..=1_000_000).contains(&rate).then_some(rate)
 }
 
 fn written(mode: Mode) -> String {

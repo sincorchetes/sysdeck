@@ -20,7 +20,9 @@ fn desktop(home: &TempDir) -> (SysdeckWm, Folders) {
 fn on_the_left() -> Settings {
     Settings {
         on: true,
-        mode: Some(mode(HD)),
+        mode: None,
+        size: Some((1920, 1080)),
+        rate: Some(60_000),
         scale: Some(1.25),
         transform: Transform::Normal,
         position: None,
@@ -37,7 +39,8 @@ fn the_monitors_are_those_the_compositor_says() {
         name: "eDP-1".into(),
         wish: Wish {
             on: true,
-            mode: None,
+            size: None,
+            rate: None,
             side: Some(Side::Above),
             scale: None,
         },
@@ -67,7 +70,8 @@ fn a_change_is_on_trial_until_it_is_kept() {
         "HDMI-A-1",
         Wish {
             on: true,
-            mode: Some(HD),
+            size: Some((1920, 1080)),
+            rate: Some(60_000),
             side: Some(Side::Left),
             scale: Some(125),
         },

@@ -18,7 +18,8 @@ fn what_is_written_is_read_back() {
             name: "HDMI-A-1".into(),
             wish: Wish {
                 on: true,
-                mode: Some(SMALL),
+                size: Some((SMALL.width, SMALL.height)),
+                rate: Some(SMALL.refresh),
                 side: Some(Side::Left),
                 scale: Some(150),
             },
@@ -69,6 +70,26 @@ fn the_modes_of_a_monitor_left_out_are_not_given_to_the_one_before() {
     assert_eq!(found.first().map(|e| e.modes.len()), Some(0));
     for zero in ["0x1@1", "1x0@1", "1x1@0"] {
         assert_eq!(read_mode(zero), None, "{zero}");
+    }
+}
+
+#[test]
+fn what_was_written_as_a_mode_is_a_size_and_a_rate() {
+    let found = parse("monitor A on mode=1280x720@50000\nmonitor B on size=800x600\n");
+    let wish = |at: usize| found.get(at).map(|e| (e.wish.size, e.wish.rate));
+    assert_eq!(wish(0), Some((Some((1280, 720)), Some(50_000))));
+    assert_eq!(wish(1), Some((Some((800, 600)), None)));
+    // What is written now is read back the same.
+    assert_eq!(parse(&render(&found)), found);
+    for bad in [
+        "size=0x1",
+        "size=1x0",
+        "size=1",
+        "rate=0",
+        "rate=1000001",
+        "rate=x",
+    ] {
+        assert!(parse(&format!("monitor A on {bad}")).is_empty(), "{bad}");
     }
 }
 

@@ -89,6 +89,32 @@ pkgs.testers.runNixOSTest {
         machine.sleep(8)
         alone = columns("alone")
 
+        # With nothing said the rate is the highest of the size in use; a rate chosen is kept.
+        seen = "/run/user/$(id -u alice)/sysdeck-wm/wayland-1/seen"
+        def in_use() -> tuple[str, int, list[int]]:
+            lines = machine.succeed(f"cat {seen}").splitlines()
+            start = next(i for i, l in enumerate(lines) if l.startswith("monitor Virtual-1 "))
+            now = next(w for w in lines[start].split() if w.startswith("now="))[4:]
+            size, rate = now.split("@")
+            rest = lines[start + 1:]
+            end = next((i for i, l in enumerate(rest) if l.startswith("monitor ")), len(rest))
+            same = [int(l.split()[1].split("@")[1]) for l in rest[:end]
+                    if l.split()[1].startswith(size + "@")]
+            return size, int(rate), same
+        size, rate, same = in_use()
+        assert rate == max(same), f"{rate} is not the highest of {same}"
+        lowest = min(same)
+        if lowest != rate:
+            machine.succeed(
+                f"su alice -c 'mkdir -p ~/.config/sysdeck && "
+                f"echo monitor Virtual-1 on size={size} rate={lowest} > ~/.config/sysdeck/monitors'"
+            )
+            machine.wait_until_succeeds(f"grep -q 'now={size}@{lowest}' {seen}", timeout=20)
+            machine.sleep(3)
+            machine.succeed("su alice -c 'rm ~/.config/sysdeck/monitors'")
+            machine.wait_until_succeeds(f"grep -q 'now={size}@{rate}' {seen}", timeout=20)
+            machine.sleep(3)
+
         # Super+Ctrl+plus makes things larger on this screen, and it is remembered.
         saved = "/home/alice/.config/sysdeck/monitors"
         for percent in [125, 150, 175, 200]:
@@ -204,7 +230,7 @@ pkgs.testers.runNixOSTest {
         machine.send_key("ret")
         machine.sleep(2)
         look("panel")
-        for key in ["down", "ret", "down", "down", "down", "right", "ret", "y"]:
+        for key in ["down", "ret", "down", "down", "down", "down", "right", "ret", "y"]:
             machine.send_key(key)
             machine.sleep(1)
         machine.sleep(3)

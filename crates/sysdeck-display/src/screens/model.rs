@@ -88,7 +88,11 @@ impl Transform {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     pub on: bool,
+    /// niri takes one mode, with its rate; `sysdeck-wm` a size and a rate apart.
     pub mode: Option<Mode>,
+    pub size: Option<(u16, u16)>,
+    /// In thousandths of a hertz.
+    pub rate: Option<u32>,
     pub scale: Option<f64>,
     /// Only niri takes a rotation and a position.
     pub transform: Transform,
