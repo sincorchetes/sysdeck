@@ -122,8 +122,16 @@ pkgs.testers.runNixOSTest {
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 2", timeout=30)
-        machine.sleep(5)
+        # Something is played to the output by default, so that what is recorded of it is not silence.
+        machine.execute(
+            alice(
+                "ffmpeg -loglevel error -re -f lavfi -i \"sine=frequency=440:duration=12\" "
+                "-f pulse sysdeck-test-tone > /tmp/tone.log 2>&1 &"
+            )
+        )
+        machine.sleep(6)
     finally:
+        print(machine.execute("cat /tmp/tone.log")[1])
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
@@ -135,6 +143,11 @@ pkgs.testers.runNixOSTest {
     )
     print("the tracks:", tracks)
     assert "aac,audio" in tracks and "h264,video" in tracks, tracks
+    # And the track is what was played, not silence: a tone of that loudness is far above -60 dB.
+    levels = machine.succeed(f"ffmpeg -hide_banner -i {loud} -vn -af volumedetect -f null - 2>&1")
+    print(levels)
+    mean = float(levels.split("mean_volume:")[1].split("dB")[0])
+    assert mean > -50.0, mean
 
     # A part of the screen: Ctrl+Super+Print (Alt, nested) shows the screen to drag over, the part dragged is
     # what is recorded, and the same key as before stops it.
