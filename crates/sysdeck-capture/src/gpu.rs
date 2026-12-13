@@ -69,16 +69,14 @@ impl Card {
         // A modifier the card can draw with is not always one it can map for reading (tiled
         // ones, on some drivers): each is tried alone, the linear one first, and only a
         // buffer that was read once is kept.
+        let mut last: Box<dyn Error> = "the compositor listed no modifier".into();
         for modifier in readable_first(&offer.modifiers) {
-            let made = self.device.create_buffer_object_with_modifiers2::<()>(
-                width,
-                height,
-                format,
-                [Modifier::from(modifier)].into_iter(),
-                BufferObjectFlags::RENDERING,
-            );
-            if let Some(buffer) = made.ok().and_then(|object| readable(object, offer.format)) {
-                return Ok(buffer);
+            let made = self
+                .make_with(width, height, format, modifier)
+                .map_err(at("making the buffer with a modifier"));
+            match made.and_then(|object| readable(object, offer.format)) {
+                Ok(buffer) => return Ok(buffer),
+                Err(error) => last = format!("modifier {modifier:#x}: {error}").into(),
             }
         }
         // Last, the card's own choice, which is what the check on a real machine proved.
@@ -86,7 +84,38 @@ impl Card {
             .device
             .create_buffer_object::<()>(width, height, format, BufferObjectFlags::RENDERING)
             .map_err(at("making the buffer on the card"))?;
-        readable(object, offer.format).ok_or_else(|| "no buffer the card draws can be read".into())
+        readable(object, offer.format).map_err(|error| {
+            format!("no buffer the card draws can be read ({last}; own choice: {error})").into()
+        })
+    }
+}
+
+impl Card {
+    /// A buffer with exactly `modifier`. The linear one is asked for with the flag for it:
+    /// on NVIDIA the linear modifier is refused together with `RENDERING`, and the tiled
+    /// buffer that `RENDERING` gives cannot be mapped.
+    fn make_with(
+        &self,
+        width: u32,
+        height: u32,
+        format: Format,
+        modifier: u64,
+    ) -> std::io::Result<BufferObject<()>> {
+        if modifier == u64::from(Modifier::Linear) {
+            return self.device.create_buffer_object::<()>(
+                width,
+                height,
+                format,
+                BufferObjectFlags::LINEAR,
+            );
+        }
+        self.device.create_buffer_object_with_modifiers2::<()>(
+            width,
+            height,
+            format,
+            [Modifier::from(modifier)].into_iter(),
+            BufferObjectFlags::RENDERING,
+        )
     }
 }
 
@@ -98,11 +127,11 @@ fn readable_first(modifiers: &[u64]) -> Vec<u64> {
     first.chain(rest).take(MOST_TRIED).collect()
 }
 
-/// The buffer, if a read of it works.
-fn readable(object: BufferObject<()>, format: u32) -> Option<Buffer> {
+/// The buffer, if a read of it works; otherwise the step that failed.
+fn readable(object: BufferObject<()>, format: u32) -> Result<Buffer, Box<dyn Error>> {
     let (width, height) = (object.width(), object.height());
     let buffer = Buffer {
-        fd: object.fd().ok()?,
+        fd: object.fd().map_err(at("exporting the buffer"))?,
         stride: object.stride(),
         offset: object.offset(0),
         modifier: u64::from(object.modifier()),
@@ -111,7 +140,7 @@ fn readable(object: BufferObject<()>, format: u32) -> Option<Buffer> {
         height,
         object,
     };
-    buffer.read().ok().map(|_| buffer)
+    buffer.read().map(|_| buffer)
 }
 
 impl Buffer {
