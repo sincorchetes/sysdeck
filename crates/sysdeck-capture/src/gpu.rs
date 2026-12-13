@@ -69,16 +69,22 @@ impl Card {
         // A modifier the card can draw with is not always one it can map for reading (tiled
         // ones, on some drivers): each is tried alone, the linear one first, and only a
         // buffer that was read once is kept.
-        let mut last: Box<dyn Error> = "the compositor listed no modifier".into();
+        let mut failures: Vec<String> = Vec::new();
         for modifier in readable_first(&offer.modifiers) {
             let made = self
                 .make_with(width, height, format, modifier)
                 .map_err(at("making the buffer with a modifier"));
             match made.and_then(|object| readable(object, offer.format)) {
                 Ok(buffer) => return Ok(buffer),
-                Err(error) => last = format!("modifier {modifier:#x}: {error}").into(),
+                Err(error) => failures.push(format!("modifier {modifier:#x}: {error}")),
             }
         }
+        let last = format!(
+            "{} of {} modifiers offered were tried: {}",
+            failures.len(),
+            offer.modifiers.len(),
+            failures.join("; ")
+        );
         // Last, the card's own choice, which is what the check on a real machine proved.
         let object = self
             .device
