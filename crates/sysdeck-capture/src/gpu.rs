@@ -11,6 +11,9 @@ use gbm::{BufferObject, BufferObjectFlags, Device, Format, Modifier};
 
 use super::choose::{Offer, sane};
 
+/// The most modifiers tried one by one when making a buffer that can be read.
+const MOST_TRIED: usize = 8;
+
 /// A card, by its render node.
 pub struct Card {
     device: Device<File>,
@@ -63,28 +66,52 @@ impl Card {
             return Err("the screen has a size that cannot be right".into());
         }
         let format = Format::try_from(offer.format).map_err(|_| "a format that is not known")?;
-        let modifiers = offer.modifiers.iter().copied().map(Modifier::from);
-        let object = self
-            .device
-            .create_buffer_object_with_modifiers2::<()>(
+        // A modifier the card can draw with is not always one it can map for reading (tiled
+        // ones, on some drivers): each is tried alone, the linear one first, and only a
+        // buffer that was read once is kept.
+        for modifier in readable_first(&offer.modifiers) {
+            let made = self.device.create_buffer_object_with_modifiers2::<()>(
                 width,
                 height,
                 format,
-                modifiers,
+                [Modifier::from(modifier)].into_iter(),
                 BufferObjectFlags::RENDERING,
-            )
+            );
+            if let Some(buffer) = made.ok().and_then(|object| readable(object, offer.format)) {
+                return Ok(buffer);
+            }
+        }
+        // Last, the card's own choice, which is what the check on a real machine proved.
+        let object = self
+            .device
+            .create_buffer_object::<()>(width, height, format, BufferObjectFlags::RENDERING)
             .map_err(at("making the buffer on the card"))?;
-        Ok(Buffer {
-            fd: object.fd().map_err(at("sharing the buffer"))?,
-            stride: object.stride(),
-            offset: object.offset(0),
-            modifier: u64::from(object.modifier()),
-            format: offer.format,
-            width,
-            height,
-            object,
-        })
+        readable(object, offer.format).ok_or_else(|| "no buffer the card draws can be read".into())
     }
+}
+
+/// The modifiers to try, the linear one first, no more than [`MOST_TRIED`].
+fn readable_first(modifiers: &[u64]) -> Vec<u64> {
+    let linear = u64::from(Modifier::Linear);
+    let first = modifiers.iter().copied().filter(|&m| m == linear);
+    let rest = modifiers.iter().copied().filter(|&m| m != linear);
+    first.chain(rest).take(MOST_TRIED).collect()
+}
+
+/// The buffer, if a read of it works.
+fn readable(object: BufferObject<()>, format: u32) -> Option<Buffer> {
+    let (width, height) = (object.width(), object.height());
+    let buffer = Buffer {
+        fd: object.fd().ok()?,
+        stride: object.stride(),
+        offset: object.offset(0),
+        modifier: u64::from(object.modifier()),
+        format,
+        width,
+        height,
+        object,
+    };
+    buffer.read().ok().map(|_| buffer)
 }
 
 impl Buffer {
@@ -114,6 +141,16 @@ fn is_node(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_linear_modifier_is_tried_first_and_few_are_tried() {
+        let linear = u64::from(Modifier::Linear);
+        let many: Vec<u64> = (1..=20).chain([linear]).collect();
+        let order = readable_first(&many);
+        assert_eq!(order.first(), Some(&linear));
+        assert_eq!(order.len(), MOST_TRIED);
+        assert!(readable_first(&[]).is_empty());
+    }
 
     #[test]
     fn the_render_nodes_and_the_cards_are_nodes_and_nothing_else_of_dri_is() {
