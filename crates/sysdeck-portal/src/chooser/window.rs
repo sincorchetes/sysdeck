@@ -29,7 +29,7 @@ use super::Ask;
 use super::choice::{Choice, Key, Verdict};
 use super::paint::{Sheet, WIDTH};
 use crate::oneshot;
-use crate::sharer::Withdrawn;
+use crate::sharer::{Wanted, Withdrawn};
 
 mod events;
 
@@ -40,6 +40,7 @@ const LOOK_AGAIN: Duration = Duration::from_millis(250);
 struct Current {
     app: String,
     choice: Choice,
+    wanted: Wanted,
     answer: oneshot::Sender<Option<usize>>,
     withdrawn: Withdrawn,
 }
@@ -116,11 +117,12 @@ pub fn run(
 impl Window {
     /// One question at a time: another that comes while one is open is not shown.
     fn take(&mut self, ask: Ask) {
-        let Some(choice) = Choice::new(ask.screens).filter(|_| self.current.is_none()) else {
+        let Some(choice) = Choice::new(ask.items).filter(|_| self.current.is_none()) else {
             return;
         };
         self.current = Some(Current {
             app: ask.app,
+            wanted: ask.wanted,
             choice,
             answer: ask.answer,
             withdrawn: ask.withdrawn,
@@ -192,7 +194,12 @@ impl Window {
             self.surface = None;
             return Ok(());
         };
-        let mut sheet = Sheet::new(&mut self.writer, &current.app, &current.choice);
+        let mut sheet = Sheet::new(
+            &mut self.writer,
+            &current.app,
+            &current.choice,
+            current.wanted,
+        );
         let height = sheet.height();
         let Some(surface) = &self.surface else {
             self.surface = Some(self.open(height));

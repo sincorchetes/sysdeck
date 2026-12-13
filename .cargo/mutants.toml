@@ -73,6 +73,18 @@ exclude_re = [
     "replace \\| with \\^ in <impl Process for ThisProcess>::lock_memory",
     # PAM_DELETE_CRED and PAM_SILENT share no bit, so `^` is the same value as `|`.
     "replace \\| with \\^ in Raw::delete_credentials",
+    # The portal: the bits of the types of sources and of the cursor modes share no bit, so `^`
+    # is the same value as `|`.
+    "replace \\| with \\^ in ScreenCast::(available_source_types|available_cursor_modes|select_sources)",
+    # What needs a compositor (the list of what may be chosen, which is built from its globals)
+    # or a session that is already gone (`stop` of a share that is not there) is run by
+    # `nix/tests/wm-capture.nix`; `Request::close` has nothing to see but the object going away,
+    # and the version of the interface is told to the bus, not used here.
+    "sysdeck-portal/src/asking.rs:.*(Asking::items|Sharer for Asking>::stop)",
+    "sysdeck-portal/src/service.rs:.*(Request::close|Session::version)",
+    # The size and the pixels of the window to choose: it is drawn by hand and looked at in the
+    # screenshots of `nix/tests/wm-capture.nix`; what it says is tested in `paint/tests.rs`.
+    "sysdeck-portal/src/chooser/paint.rs:.*(Sheet::(height|draw)|tall|replace [-*+] with [+*/-] *$)",
     # The Wayland and card side of the client of the capture: it needs a compositor and a card,
     # and `nix/tests/wm-capture.nix` runs it in a virtual machine (an H.264 video that is not
     # empty, and the portal with its node of PipeWire). What it keeps from the compositor

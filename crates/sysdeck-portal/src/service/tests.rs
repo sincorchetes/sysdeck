@@ -1,29 +1,30 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sysdeck_testutil::PrivateBus;
 use zbus::{ObjectPath, Proxy};
 
 use super::*;
-use crate::sharer::Pending;
+use crate::sharer::{Kind, Pending, Wanted};
 
 const SESSION: &str = "/org/freedesktop/portal/desktop/session/app/s1";
 const REQUEST: &str = "/org/freedesktop/portal/desktop/request/app/r1";
 const SCREEN: Stream = Stream {
     node: 42,
+    kind: Kind::Screen,
     position: (0, 0),
     size: (1920, 1080),
 };
 
 struct Fake {
-    /// Whether the last program that started asked for the pointer in the picture.
-    pointer: AtomicBool,
+    /// What the last program that started asked for.
+    wanted: std::sync::Mutex<Wanted>,
     answer: fn() -> Outcome,
     stopped: AtomicUsize,
 }
 
 impl Sharer for Fake {
-    fn share<'a>(&'a self, _: &'a str, _: &'a str, pointer: bool, _: Withdrawn) -> Pending<'a> {
-        self.pointer.store(pointer, Ordering::Relaxed);
+    fn share<'a>(&'a self, _: &'a str, _: &'a str, wanted: Wanted, _: Withdrawn) -> Pending<'a> {
+        *self.wanted.lock().unwrap() = wanted;
         Box::pin(async { (self.answer)() })
     }
 
@@ -38,7 +39,7 @@ async fn served(answer: fn() -> Outcome) -> (Proxy<'static>, Arc<Fake>, Connecti
     let bus = PrivateBus::start();
     let server = bus.connect().await;
     let fake = Arc::new(Fake {
-        pointer: AtomicBool::new(false),
+        wanted: std::sync::Mutex::new(Wanted::default()),
         answer,
         stopped: AtomicUsize::new(0),
     });
@@ -90,7 +91,8 @@ async fn it_says_what_it_offers() {
             .get_property::<u32>("AvailableSourceTypes")
             .await
             .unwrap(),
-        1
+        // Screens and windows; not monitors that are made up.
+        3
     );
     assert_eq!(
         proxy
@@ -136,10 +138,65 @@ async fn nothing_starts_before_the_sources_were_selected() {
 async fn a_session_that_asks_for_no_screen_is_refused() {
     let (proxy, _fake, _server, _bus) = served(|| Outcome::Failed).await;
     create(&proxy, SESSION).await;
-    // Windows only: not offered.
-    assert_eq!(select(&proxy, Some(2)).await, OTHER);
+    // Monitors that are made up only: not offered. Nor none at all.
+    assert_eq!(select(&proxy, Some(4)).await, OTHER);
+    assert_eq!(select(&proxy, Some(0)).await, OTHER);
     // Not saying is asking for screens.
     assert_eq!(select(&proxy, None).await, DONE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_may_be_chosen_is_what_the_program_asked_for() {
+    // The type, the pointer: screens (1), windows (2), both (3), and one that is not offered
+    // along with one that is (5).
+    let cases = [
+        (None, true, false),
+        (Some(1), true, false),
+        (Some(2), false, true),
+    ];
+    for (types, screens, windows) in cases
+        .into_iter()
+        .chain([(Some(3), true, true), (Some(5), true, false)])
+    {
+        let (proxy, fake, _server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
+        create(&proxy, SESSION).await;
+        assert_eq!(select(&proxy, types).await, DONE, "{types:?}");
+        assert_eq!(start(&proxy).await.0, DONE);
+        let wanted = *fake.wanted.lock().unwrap();
+        assert_eq!(
+            (wanted.screens, wanted.windows),
+            (screens, windows),
+            "{types:?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stream_says_whether_it_is_a_screen_or_a_window() {
+    for (kind, source_type) in [(Kind::Screen, 1u32), (Kind::Window, 2u32)] {
+        let (proxy, _fake, _server, _bus) = match kind {
+            Kind::Screen => served(|| Outcome::Streams(vec![SCREEN])).await,
+            Kind::Window => {
+                served(|| {
+                    Outcome::Streams(vec![Stream {
+                        kind: Kind::Window,
+                        ..SCREEN
+                    }])
+                })
+                .await
+            }
+        };
+        create(&proxy, SESSION).await;
+        select(&proxy, Some(3)).await;
+        let (code, results) = start(&proxy).await;
+        assert_eq!(code, DONE);
+        let streams: Vec<(u32, HashMap<String, OwnedVariant>)> =
+            results["streams"].clone().try_into().unwrap();
+        assert_eq!(
+            u32::try_from(streams[0].1["source_type"].clone()).unwrap(),
+            source_type
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -202,7 +259,7 @@ async fn the_pointer_is_in_the_picture_only_if_the_program_asks() {
         create(&proxy, SESSION).await;
         assert_eq!(select_with(&proxy, None, cursor).await, DONE);
         assert_eq!(start(&proxy).await.0, DONE);
-        assert_eq!(fake.pointer.load(Ordering::Relaxed), wanted, "{cursor:?}");
+        assert_eq!(fake.wanted.lock().unwrap().pointer, wanted, "{cursor:?}");
     }
 }
 

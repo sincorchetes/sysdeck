@@ -82,6 +82,8 @@ impl Capturer {
         }
         // Their names and sizes arrive after they are bound.
         queue.roundtrip(&mut seen)?;
+        // The windows are told after the list is bound, and their title and identifier after that.
+        queue.roundtrip(&mut seen)?;
         Ok(Self {
             queue,
             seen,

@@ -1,5 +1,13 @@
 use super::*;
+use crate::chooser::choice::Item;
+use crate::sharer::Wanted;
 use sysdeck_capture::Screen;
+
+const SCREENS: Wanted = Wanted {
+    pointer: false,
+    screens: true,
+    windows: false,
+};
 
 fn choice() -> Choice {
     let screen = |name: &str| Screen {
@@ -7,7 +15,11 @@ fn choice() -> Choice {
         position: (0, 0),
         size: (2560, 1440),
     };
-    Choice::new(vec![screen("DP-1"), screen("HDMI-A-1")]).unwrap()
+    Choice::new(vec![
+        Item::Screen(screen("DP-1")),
+        Item::Screen(screen("HDMI-A-1")),
+    ])
+    .unwrap()
 }
 
 fn text(lines: &[(String, Role)]) -> Vec<&str> {
@@ -17,7 +29,7 @@ fn text(lines: &[(String, Role)]) -> Vec<&str> {
 #[test]
 fn the_window_names_the_program_and_lists_every_screen_with_the_one_chosen_marked() {
     rust_i18n::set_locale("en-US");
-    let lines = words("org.example.Meet", &choice());
+    let lines = words("org.example.Meet", &choice(), SCREENS);
     let shown = text(&lines);
     assert!(shown[1].starts_with("org.example.Meet wants to see your screen"));
     assert!(shown.contains(&"● 1  DP-1  2560x1440"));
@@ -27,10 +39,26 @@ fn the_window_names_the_program_and_lists_every_screen_with_the_one_chosen_marke
 }
 
 #[test]
+fn the_first_line_says_whether_a_screen_a_window_or_either_is_asked() {
+    rust_i18n::set_locale("en-US");
+    let asked = |screens, windows| {
+        let wanted = Wanted {
+            pointer: false,
+            screens,
+            windows,
+        };
+        asks("x", wanted)
+    };
+    assert!(asked(true, false).contains("your screen."));
+    assert!(asked(false, true).contains("a window."));
+    assert!(asked(true, true).contains("screen or a window"));
+}
+
+#[test]
 fn a_program_with_no_name_is_called_a_program() {
     rust_i18n::set_locale("en-US");
     for name in ["", "  ", "\u{7}\n"] {
-        let lines = words(name, &choice());
+        let lines = words(name, &choice(), SCREENS);
         assert!(text(&lines)[1].starts_with("A program wants"));
     }
 }
@@ -52,6 +80,10 @@ fn the_screens_say_their_own_name_cleaned() {
         position: (0, 0),
         size: (1, 2),
     };
-    let lines = words("x", &Choice::new(vec![screen]).unwrap());
+    let lines = words(
+        "x",
+        &Choice::new(vec![Item::Screen(screen)]).unwrap(),
+        SCREENS,
+    );
     assert!(text(&lines).contains(&"● 1  DP-1  1x2"));
 }

@@ -3,6 +3,8 @@
 
 use std::collections::HashMap;
 
+use crate::sharer::Wanted;
+
 /// Sessions open at once, from every program together.
 pub const MOST_SESSIONS: usize = 16;
 /// The longest name or path we keep.
@@ -34,8 +36,8 @@ pub enum Refused {
 /// What is kept of a session.
 struct Entry {
     step: Step,
-    /// The pointer is to be in the picture.
-    pointer: bool,
+    /// What the program asked for.
+    wanted: Wanted,
 }
 
 #[derive(Default)]
@@ -57,18 +59,18 @@ impl Sessions {
         }
         let entry = Entry {
             step: Step::Created,
-            pointer: false,
+            wanted: Wanted::default(),
         };
         self.open.insert(session.to_owned(), entry);
         Ok(())
     }
 
-    /// What the program asked for is understood: whether it wants the pointer in the picture.
+    /// What the program asked for is understood: the pointer, and screens or windows.
     /// It may be said again until the session starts.
-    pub fn select(&mut self, session: &str, pointer: bool) -> Result<(), Refused> {
+    pub fn select(&mut self, session: &str, wanted: Wanted) -> Result<(), Refused> {
         self.advance(session, Step::Selected)?;
         if let Some(entry) = self.open.get_mut(session) {
-            entry.pointer = pointer;
+            entry.wanted = wanted;
         }
         Ok(())
     }
@@ -98,9 +100,12 @@ impl Sessions {
         self.open.get(session).map(|entry| entry.step)
     }
 
-    /// Whether the session wants the pointer in the picture.
-    pub fn wants_pointer(&self, session: &str) -> bool {
-        self.open.get(session).is_some_and(|entry| entry.pointer)
+    /// What the session asked for: nothing, until it said.
+    pub fn wanted(&self, session: &str) -> Wanted {
+        self.open
+            .get(session)
+            .map(|entry| entry.wanted)
+            .unwrap_or_default()
     }
 }
 

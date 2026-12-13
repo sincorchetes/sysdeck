@@ -6,13 +6,32 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// A screen being shared, as the program that asked sees it.
+/// What a stream shows: a whole screen or a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Screen,
+    Window,
+}
+
+/// A screen or a window being shared, as the program that asked sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stream {
     /// The node of PipeWire the picture comes out of.
     pub node: u32,
+    pub kind: Kind,
     pub position: (i32, i32),
     pub size: (i32, i32),
+}
+
+/// What the program asked for in `SelectSources`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Wanted {
+    /// The pointer in the picture.
+    pub pointer: bool,
+    /// Whole screens may be chosen.
+    pub screens: bool,
+    /// Windows may be chosen.
+    pub windows: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,12 +60,12 @@ pub type Pending<'a> = Pin<Box<dyn Future<Output = Outcome> + Send + 'a>>;
 
 pub trait Sharer: Send + Sync + 'static {
     /// Asks the user, every time, what to share, and starts sharing it.
-    /// `pointer`: whether the program wants the pointer in the picture.
+    /// `wanted`: what the program asked for, which bounds what the user may choose.
     fn share<'a>(
         &'a self,
         app_id: &'a str,
         session: &'a str,
-        pointer: bool,
+        wanted: Wanted,
         withdrawn: Withdrawn,
     ) -> Pending<'a>;
 
@@ -58,7 +77,7 @@ pub trait Sharer: Send + Sync + 'static {
 pub struct Unavailable;
 
 impl Sharer for Unavailable {
-    fn share<'a>(&'a self, _: &'a str, _: &'a str, _: bool, _: Withdrawn) -> Pending<'a> {
+    fn share<'a>(&'a self, _: &'a str, _: &'a str, _: Wanted, _: Withdrawn) -> Pending<'a> {
         Box::pin(async {
             eprintln!("xdg-desktop-portal-sysdeck: there is nothing to share the screen with yet");
             Outcome::Failed

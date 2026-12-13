@@ -68,7 +68,7 @@ fn gradient() -> Follower {
 }
 
 /// Waits for a node on another thread, so that a mistake is a failure and not a hang.
-fn node_of(wait: oneshot::Receiver<Result<u32, String>>) -> Option<Result<u32, String>> {
+fn node_of(wait: oneshot::Receiver<Result<Started, String>>) -> Option<Result<Started, String>> {
     let (tell, answer) = mpsc::channel();
     thread::spawn(move || {
         let _ = tell.send(block_on(wait));
@@ -94,7 +94,7 @@ fn a_stream_with_a_node_is_made_and_goes_away_when_the_share_stops() {
         return;
     };
     let (share, node) = start_with(gradient(), Some(daemon.socket()));
-    let node = node_of(node).expect("an answer").expect("a node");
+    let node = node_of(node).expect("an answer").expect("a node").node;
     assert!(node > 0);
     let Some(dump) = daemon.dump() else {
         eprintln!("no pw-dump here: the node was not looked for");

@@ -79,16 +79,32 @@ impl Drop for Share {
 pub fn start(
     connection: Connection,
     source: Source,
-) -> (Share, oneshot::Receiver<Result<u32, String>>) {
+) -> (Share, oneshot::Receiver<Result<Started, String>>) {
     let follower = move |feeding| follow(&connection, source, feeding);
     start_with(Box::new(follower), None)
 }
 
-/// What is shared: a screen of the list, with the pointer in the picture or not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What is followed: a screen of the list, or a window by the identifier the compositor lists it
+/// with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Screen(usize),
+    Window(String),
+}
+
+/// What is shared, with the pointer in the picture or not.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
-    pub screen: usize,
+    pub target: Target,
     pub pointer: bool,
+}
+
+/// What the program that asked is told when the stream is there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Started {
+    pub node: u32,
+    /// The size of its pictures, in pixels.
+    pub size: (i32, i32),
 }
 
 /// Where the pictures come from: something that puts them in the slot until told to stop.
@@ -106,7 +122,7 @@ struct Feeding {
 fn start_with(
     follower: Follower,
     remote: Option<PathBuf>,
-) -> (Share, oneshot::Receiver<Result<u32, String>>) {
+) -> (Share, oneshot::Receiver<Result<Started, String>>) {
     let stop = Arc::new(AtomicBool::new(false));
     let (reply, node) = oneshot::channel();
     let flag = stop.clone();
@@ -125,7 +141,7 @@ fn run(
     follower: Follower,
     remote: Option<&Path>,
     stop: &Arc<AtomicBool>,
-    reply: oneshot::Sender<Result<u32, String>>,
+    reply: oneshot::Sender<Result<Started, String>>,
 ) -> Result<(), Box<dyn Error>> {
     pw::init();
     let (tell, frames) = channel::<Message>();
@@ -164,6 +180,7 @@ fn run(
     let data = Data {
         slot,
         reply: Some(reply),
+        size: (i32::try_from(spec.width)?, i32::try_from(spec.height)?),
         quit: mainloop.clone(),
     };
     let _listener = stream
@@ -222,7 +239,9 @@ fn renegotiate(stream: &pw::stream::Stream, spec: &Spec) -> Result<(), Box<dyn E
 /// What the callbacks of the stream share.
 struct Data {
     slot: Slot,
-    reply: Option<oneshot::Sender<Result<u32, String>>>,
+    reply: Option<oneshot::Sender<Result<Started, String>>>,
+    /// The size of the pictures when it started.
+    size: (i32, i32),
     quit: MainLoopRc,
 }
 
@@ -232,7 +251,10 @@ impl Data {
             // Ready to be read: the program that asked can be told where.
             StreamState::Paused | StreamState::Streaming => {
                 if let Some(reply) = self.reply.take() {
-                    reply.send(Ok(node));
+                    reply.send(Ok(Started {
+                        node,
+                        size: self.size,
+                    }));
                 }
             }
             StreamState::Error(error) => {

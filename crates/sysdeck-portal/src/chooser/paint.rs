@@ -6,7 +6,8 @@ use rust_i18n::t;
 use sysdeck_canvas::{Canvas, Line, SIDE, TOP, Writer, color};
 use sysdeck_look::Colors;
 
-use super::choice::Choice;
+use super::choice::{Choice, Item};
+use crate::sharer::Wanted;
 
 pub const WIDTH: u32 = 480;
 const PADDING: u32 = 14;
@@ -32,28 +33,53 @@ pub fn clean(text: &str) -> String {
         .collect()
 }
 
+/// What the program says it asks for, as the first line: the screen, a window, or either.
+fn asks(app: &str, wanted: Wanted) -> String {
+    match (wanted.screens, wanted.windows) {
+        (true, true) => t!("portal.asks_either", app = app),
+        (false, true) => t!("portal.asks_window", app = app),
+        _ => t!("portal.asks", app = app),
+    }
+    .into_owned()
+}
+
+/// A line of the list: what is shared, its number, and what tells it from the others.
+fn line(item: &Item, index: usize, chosen: bool) -> String {
+    let mark = if chosen { MARK } else { NO_MARK };
+    let number = index.saturating_add(1);
+    match item {
+        Item::Screen(screen) => {
+            let (wide, high) = screen.size;
+            format!("{mark} {number}  {}  {wide}x{high}", clean(&screen.name))
+        }
+        Item::Window(window) => {
+            let title = clean(&window.title);
+            match clean(&window.app_id).as_str() {
+                "" => format!("{mark} {number}  {title}"),
+                app => format!("{mark} {number}  {title} — {app}"),
+            }
+        }
+    }
+}
+
 /// The lines of the window, from the top. `app` is what the program calls itself, which may be
 /// nothing, and cannot be trusted: the user decides by what they see on the list.
-pub fn words(app: &str, choice: &Choice) -> Vec<(String, Role)> {
+pub fn words(app: &str, choice: &Choice, wanted: Wanted) -> Vec<(String, Role)> {
     let app = match clean(app).trim() {
         "" => t!("portal.unknown_app").into_owned(),
         name => name.to_owned(),
     };
     let mut lines = vec![
         (t!("portal.title").into_owned(), Role::Title),
-        (t!("portal.asks", app = app).into_owned(), Role::What),
+        (asks(&app, wanted), Role::What),
         (String::new(), Role::Gap),
     ];
-    for (index, screen) in choice.screens().iter().enumerate() {
+    for (index, item) in choice.items().iter().enumerate() {
         let chosen = index == choice.selected();
-        let (wide, high) = screen.size;
-        let line = format!(
-            "{} {}  {}  {wide}x{high}",
-            if chosen { MARK } else { NO_MARK },
-            index.saturating_add(1),
-            clean(&screen.name),
-        );
-        lines.push((line, if chosen { Role::Chosen } else { Role::Quiet }));
+        lines.push((
+            line(item, index, chosen),
+            if chosen { Role::Chosen } else { Role::Quiet },
+        ));
     }
     lines.push((String::new(), Role::Gap));
     lines.push((t!("portal.help").into_owned(), Role::Quiet));
@@ -65,8 +91,8 @@ pub fn words(app: &str, choice: &Choice) -> Vec<(String, Role)> {
 pub struct Sheet(Vec<(Option<Line>, Role)>, String);
 
 impl Sheet {
-    pub fn new(writer: &mut Writer, app: &str, choice: &Choice) -> Self {
-        let mut words = words(app, choice).into_iter();
+    pub fn new(writer: &mut Writer, app: &str, choice: &Choice, wanted: Wanted) -> Self {
+        let mut words = words(app, choice, wanted).into_iter();
         let title = words.next().map(|(text, _)| text).unwrap_or_default();
         let lines = words
             .map(|(text, role)| {

@@ -9,7 +9,7 @@ use zbus::fdo::RequestNameFlags;
 use zbus::{Connection, ObjectPath, ObjectServer, OwnedVariant, Variant, interface};
 
 use crate::sessions::{Refused, Sessions, Step, check_request};
-use crate::sharer::{Outcome, Sharer, Stream, Withdrawn};
+use crate::sharer::{Kind, Outcome, Sharer, Stream, Wanted, Withdrawn};
 
 pub const NAME: &str = "org.freedesktop.impl.portal.desktop.sysdeck";
 pub const PATH: &str = "/org/freedesktop/portal/desktop";
@@ -19,8 +19,9 @@ const DONE: u32 = 0;
 const CANCELLED: u32 = 1;
 const OTHER: u32 = 2;
 
-/// Source types, as a mask: only whole screens.
+/// Source types, as a mask: whole screens and windows; not monitors that are made up.
 const MONITOR: u32 = 1;
+const WINDOW: u32 = 2;
 /// Cursor modes, as a mask: the pointer is not in the picture, or is drawn in it. Not as a
 /// separate stream of data (metadata): programs that ask for it are told no.
 const HIDDEN: u32 = 1;
@@ -88,7 +89,7 @@ impl Session {
 impl ScreenCast {
     #[zbus(property)]
     fn available_source_types(&self) -> u32 {
-        MONITOR
+        MONITOR | WINDOW
     }
 
     #[zbus(property)]
@@ -146,7 +147,7 @@ impl ScreenCast {
             .get("types")
             .and_then(|value| u32::try_from(value.clone()).ok())
             .unwrap_or(MONITOR);
-        if types & MONITOR == 0 {
+        if types & (MONITOR | WINDOW) == 0 {
             return (OTHER, Results::new());
         }
         // A program that does not say asks for no pointer. One that asks for the pointer as
@@ -158,10 +159,12 @@ impl ScreenCast {
         if cursor != HIDDEN && cursor != EMBEDDED {
             return (OTHER, Results::new());
         }
-        match self
-            .sessions()
-            .select(session_handle.as_str(), cursor == EMBEDDED)
-        {
+        let wanted = Wanted {
+            pointer: cursor == EMBEDDED,
+            screens: types & MONITOR != 0,
+            windows: types & WINDOW != 0,
+        };
+        match self.sessions().select(session_handle.as_str(), wanted) {
             Ok(()) => (DONE, Results::new()),
             Err(refused) => refused_answer(&refused),
         }
@@ -186,11 +189,11 @@ impl ScreenCast {
         let request = Request {
             withdrawn: withdrawn.clone(),
         };
-        let pointer = self.sessions().wants_pointer(session_handle.as_str());
+        let wanted = self.sessions().wanted(session_handle.as_str());
         let exported = matches!(server.at(handle.as_str(), request).await, Ok(None));
         let outcome = self
             .sharer
-            .share(app_id, session_handle.as_str(), pointer, withdrawn)
+            .share(app_id, session_handle.as_str(), wanted, withdrawn)
             .await;
         if exported {
             let _ = server.remove::<Request, _>(handle.as_str()).await;
@@ -237,7 +240,11 @@ fn streams_variant(streams: &[Stream]) -> Option<OwnedVariant> {
             let mut properties = Results::new();
             properties.insert("position".to_owned(), owned(stream.position)?);
             properties.insert("size".to_owned(), owned(stream.size)?);
-            properties.insert("source_type".to_owned(), owned(MONITOR)?);
+            let kind = match stream.kind {
+                Kind::Screen => MONITOR,
+                Kind::Window => WINDOW,
+            };
+            properties.insert("source_type".to_owned(), owned(kind)?);
             Some((stream.node, properties))
         })
         .collect();

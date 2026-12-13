@@ -85,26 +85,43 @@ fn a_request_handle_must_be_in_the_request_folder() {
     assert_eq!(check_request(&path(1)), Err(Refused::BadPath));
 }
 
+fn wanting(pointer: bool, screens: bool, windows: bool) -> Wanted {
+    Wanted {
+        pointer,
+        screens,
+        windows,
+    }
+}
+
 #[test]
-fn the_pointer_is_wanted_only_when_the_program_said_so_and_it_can_change_its_mind() {
+fn what_the_program_asked_for_is_kept_and_it_can_change_its_mind() {
     let mut sessions = Sessions::default();
     sessions.create(&path(1), "").unwrap();
-    assert!(!sessions.wants_pointer(&path(1)));
-    sessions.select(&path(1), true).unwrap();
-    assert!(sessions.wants_pointer(&path(1)));
-    sessions.select(&path(1), false).unwrap();
-    assert!(!sessions.wants_pointer(&path(1)));
-    assert!(!sessions.wants_pointer(&path(9)));
+    assert_eq!(sessions.wanted(&path(1)), Wanted::default());
+    sessions
+        .select(&path(1), wanting(true, true, false))
+        .unwrap();
+    assert_eq!(sessions.wanted(&path(1)), wanting(true, true, false));
+    sessions
+        .select(&path(1), wanting(false, false, true))
+        .unwrap();
+    assert_eq!(sessions.wanted(&path(1)), wanting(false, false, true));
+    // A session that is not there asked for nothing.
+    assert_eq!(sessions.wanted(&path(9)), Wanted::default());
 }
 
 #[test]
 fn selecting_is_refused_for_an_unknown_session_or_one_that_started() {
     let mut sessions = Sessions::default();
-    assert_eq!(sessions.select(&path(9), true), Err(Refused::Unknown));
+    let all = wanting(true, true, true);
+    assert_eq!(sessions.select(&path(9), all), Err(Refused::Unknown));
     sessions.create(&path(1), "").unwrap();
-    sessions.select(&path(1), true).unwrap();
+    sessions.select(&path(1), all).unwrap();
     sessions.advance(&path(1), Step::Started).unwrap();
-    assert_eq!(sessions.select(&path(1), false), Err(Refused::WrongStep));
+    assert_eq!(
+        sessions.select(&path(1), Wanted::default()),
+        Err(Refused::WrongStep)
+    );
     // What it said before stays.
-    assert!(sessions.wants_pointer(&path(1)));
+    assert_eq!(sessions.wanted(&path(1)), all);
 }

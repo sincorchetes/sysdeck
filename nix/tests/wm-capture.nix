@@ -225,5 +225,28 @@ pkgs.testers.runNixOSTest {
     # Closing the session ends the stream.
     machine.succeed(alice(f"busctl --user call {name} {session} org.freedesktop.impl.portal.Session Close"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
+
+    # A window, through the portal: the program says it may be a screen or a window, the list
+    # has the screen first and then the windows, and the second item is a window.
+    other = "/org/freedesktop/portal/desktop/session/test/2"
+    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}4 {other} test.app 0"))
+    machine.succeed(alice(f"{call} SelectSources 'oosa{{sv}}' {request}5 {other} test.app 1 types u 3"))
+    machine.execute(
+        alice(f"{call} Start 'oossa{{sv}}' {request}6 {other} test.app \"\" 0 > /tmp/started2 2>&1 &")
+    )
+    machine.sleep(5)
+    machine.screenshot("choosing-a-window")
+    machine.send_key("2")
+    machine.send_key("ret")
+    try:
+        machine.wait_until_succeeds("grep -q streams /tmp/started2", timeout=60)
+    finally:
+        print(machine.execute("cat /tmp/started2")[1])
+        journal()
+    # `source_type` 2 is a window.
+    machine.succeed("grep -q 'source_type\" u 2' /tmp/started2")
+    machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
+    machine.succeed(alice(f"busctl --user call {name} {other} org.freedesktop.impl.portal.Session Close"))
+    machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
   '';
 }

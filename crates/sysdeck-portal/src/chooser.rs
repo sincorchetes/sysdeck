@@ -2,7 +2,7 @@
 //! own, with its own queue on the connection the compositor gave the portal; the D-Bus side
 //! asks it and awaits the answer.
 
-mod choice;
+pub mod choice;
 mod paint;
 mod window;
 
@@ -14,14 +14,17 @@ use smithay_client_toolkit::reexports::calloop::channel;
 use wayland_client::Connection;
 
 use crate::oneshot;
+use crate::sharer::Wanted;
 use crate::sharer::Withdrawn;
-use sysdeck_capture::Screen;
+use choice::Item;
 
 /// One question for the user.
 pub struct Ask {
     /// What the program calls itself: it may say anything.
     app: String,
-    screens: Vec<Screen>,
+    items: Vec<Item>,
+    /// What the program asked for: it says what the window tells the user.
+    wanted: Wanted,
     answer: oneshot::Sender<Option<usize>>,
     withdrawn: Withdrawn,
 }
@@ -60,13 +63,20 @@ impl Chooser {
         }
     }
 
-    /// Asks which of `screens` to share. `withdrawn` closes the window if the program that
+    /// Asks which of `items` to share. `withdrawn` closes the window if the program that
     /// asked takes its request back.
-    pub async fn ask(&self, app: &str, screens: Vec<Screen>, withdrawn: Withdrawn) -> Answer {
+    pub async fn ask(
+        &self,
+        app: &str,
+        items: Vec<Item>,
+        wanted: Wanted,
+        withdrawn: Withdrawn,
+    ) -> Answer {
         let (answer, waiting) = oneshot::channel();
         let ask = Ask {
             app: app.to_owned(),
-            screens,
+            items,
+            wanted,
             answer,
             withdrawn,
         };

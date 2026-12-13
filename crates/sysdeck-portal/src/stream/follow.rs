@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use wayland_client::Connection;
 
-use super::{Feeding, Message, Slot, Source};
+use super::{Feeding, Message, Slot, Source, Target};
 use sysdeck_capture::{Capturer, Feed, Next};
 
 /// The most times in a row the screen may change before a picture comes: a compositor that
@@ -35,7 +35,10 @@ pub fn follow(connection: &Connection, source: Source, feeding: Feeding) {
         let mut first = true;
         let mut resizes = 0;
         loop {
-            let mut feed = capturer.open(source.screen, source.pointer, &stop)?;
+            let mut feed = match &source.target {
+                Target::Screen(screen) => capturer.open(*screen, source.pointer, &stop)?,
+                Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+            };
             if first {
                 // Only fails if the loop gave up waiting for it.
                 let _ = spec.send(Ok(feed.spec()));

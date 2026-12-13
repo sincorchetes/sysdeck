@@ -85,6 +85,15 @@ Built 2026-12-13. `Alt+r` (`Super+r` on the bare screen) records the window that
 - **`sysdeck-capture`** reads the list (`Capturer::windows`, bounded to 256, names cut) and opens a capture of a window by the identifier the compositor gave it (`open_window`). The list is generic over what stands for a window, so its rules are tested with numbers.
 - **`sysdeck-record --window ID`**: the compositor passes the identifier of the focused window; a window is recorded alone (an area or a screen with it is an error). The identifier is printable ASCII, 64 characters at most.
 - **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with two terminals, `Super+r` records the one with the focus as a video of 636 by 750, not of the screen (1280 by 800), and its first picture is not empty.
-- **Known limits:** the size of a video cannot change, so a window that is resized (by another that opens, for instance) **ends the recording**, which keeps what was recorded. The portal does not offer windows yet.
+- **Known limits:** the size of a video cannot change, so a window that is resized (by another that opens, for instance) **ends the recording**, which keeps what was recorded. The portal offers them (see "The portal offers windows").
 
 **Found by the machine on the way:** a key pressed right after a recorder goes out can be taken for a key to stop it, since the compositor has not yet seen the connection go. It is harmless (the key of recording is ignored for a moment) and the test waits.
+
+## The portal offers windows
+
+Built 2026-12-13. `SelectSources` takes `types` (screen 1, window 2; both by default) and `AvailableSourceTypes` says 3; a request with neither bit is refused. The window to choose lists, **as they are when asked** (not when the portal started), the screens first and then the windows, up to 16 items in all, and says in its first line whether the program wants a screen, a window or either (`portal.asks`, `portal.asks_window`, `portal.asks_either`). A window shows as `title — app`, both cleaned and cut, and is only a hint: what is shared is what the user picked from the list.
+
+- The choice is mapped to what is followed by a pure function (`asking::source_of`): a screen by its place in the list (the screens come first), a window by the identifier of the compositor, never by its place. The pointer is never drawn in a window, whatever was asked.
+- The stream says `source_type` 1 or 2. A window has position `(0, 0)` and the size of its first picture.
+- **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with `types` 3, the second item is a window, the answer says `source_type` 2 and there is a node of PipeWire.
+- **Not yet:** several sources at once (next step).
