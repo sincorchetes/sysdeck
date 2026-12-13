@@ -7,6 +7,7 @@ const SCREENS: Wanted = Wanted {
     pointer: false,
     screens: true,
     windows: false,
+    multiple: false,
 };
 
 fn choice() -> Choice {
@@ -46,6 +47,7 @@ fn the_first_line_says_whether_a_screen_a_window_or_either_is_asked() {
             pointer: false,
             screens,
             windows,
+            multiple: false,
         };
         asks("x", wanted)
     };
@@ -86,4 +88,18 @@ fn the_screens_say_their_own_name_cleaned() {
         SCREENS,
     );
     assert!(text(&lines).contains(&"● 1  DP-1  1x2"));
+}
+
+#[test]
+fn with_several_each_line_says_whether_it_is_marked_and_the_help_says_how() {
+    rust_i18n::set_locale("en-US");
+    let mut choice = choice().several(true);
+    choice.handle(crate::chooser::choice::Key::Space);
+    let lines = words("x", &choice, SCREENS);
+    let shown = text(&lines);
+    assert!(shown.contains(&"●[x] 1  DP-1  2560x1440"));
+    assert!(shown.contains(&"○[ ] 2  HDMI-A-1  2560x1440"));
+    assert!(shown.last().unwrap().contains("Space: mark"));
+    let single = words("x", &self::choice(), SCREENS);
+    assert!(!text(&single).last().unwrap().contains("Space"));
 }

@@ -2,22 +2,22 @@
 //! and then shares what was chosen, a screen or a window, as a stream of PipeWire.
 
 use std::collections::HashMap;
-use std::error::Error;
 use std::sync::{Mutex, MutexGuard};
 
-use sysdeck_capture::Capturer;
 use wayland_client::Connection;
 
 use crate::chooser::choice::Item;
 use crate::chooser::{Answer, Chooser};
+use crate::listing::{Listing, Snapshot};
 use crate::sharer::{Kind, Outcome, Pending, Sharer, Stream, Wanted, Withdrawn};
 use crate::stream::{self, Share, Source, Started, Target};
 
 pub struct Asking {
     chooser: Chooser,
+    listing: Listing,
     connection: Connection,
     /// What each session is sharing.
-    shares: Mutex<HashMap<String, Share>>,
+    shares: Mutex<HashMap<String, Vec<Share>>>,
 }
 
 /// What an item of the list is shared as: what to follow, and what the program is told of it
@@ -44,57 +44,90 @@ fn source_of(item: &Item, index: usize, pointer: bool) -> (Source, Kind, (i32, i
     }
 }
 
+/// What may be chosen of what there is: the screens first, then the windows, of what was
+/// asked for.
+fn items_of(now: Snapshot, wanted: Wanted) -> Vec<Item> {
+    let screens = if wanted.screens {
+        now.screens
+    } else {
+        Vec::new()
+    };
+    let windows = if wanted.windows {
+        now.windows
+    } else {
+        Vec::new()
+    };
+    let screens = screens.into_iter().map(Item::Screen);
+    screens
+        .chain(windows.into_iter().map(Item::Window))
+        .collect()
+}
+
 impl Asking {
-    pub fn new(chooser: Chooser, connection: Connection) -> Self {
+    pub fn new(chooser: Chooser, listing: Listing, connection: Connection) -> Self {
         Self {
             chooser,
+            listing,
             connection,
             shares: Mutex::new(HashMap::new()),
         }
     }
 
-    fn shares(&self) -> MutexGuard<'_, HashMap<String, Share>> {
+    fn shares(&self) -> MutexGuard<'_, HashMap<String, Vec<Share>>> {
         self.shares.lock().unwrap_or_else(|gone| gone.into_inner())
     }
 
-    /// What may be chosen as it is now, so that what was plugged in or opened after the portal
-    /// started is there: the screens first, then the windows, of what was asked for.
-    fn items(&self, wanted: Wanted) -> Result<Vec<Item>, Box<dyn Error>> {
-        let capturer = Capturer::connect(&self.connection)?;
-        let mut items = Vec::new();
-        if wanted.screens {
-            items.extend(capturer.screens().into_iter().map(Item::Screen));
-        }
-        if wanted.windows {
-            items.extend(capturer.windows().into_iter().map(Item::Window));
-        }
-        Ok(items)
-    }
-
-    async fn share_item(&self, session: &str, item: &Item, index: usize, pointer: bool) -> Outcome {
+    /// Starts the stream of one thing. `None` if it could not be followed.
+    async fn stream_of(&self, item: &Item, index: usize, pointer: bool) -> Option<(Share, Stream)> {
         let (source, kind, position) = source_of(item, index, pointer);
         let (share, started) = stream::start(self.connection.clone(), source);
         match started.await {
             Some(Ok(Started { node, size })) => {
-                self.shares().insert(session.to_owned(), share);
                 let size = match item {
                     Item::Screen(screen) => screen.size,
                     // A window is as big as its first picture.
                     Item::Window(_) => size,
                 };
-                Outcome::Streams(vec![Stream {
+                let stream = Stream {
                     node,
                     kind,
                     position,
                     size,
-                }])
+                };
+                Some((share, stream))
             }
             Some(Err(error)) => {
                 eprintln!("xdg-desktop-portal-sysdeck: no stream: {error}");
-                Outcome::Failed
+                None
             }
-            None => Outcome::Failed,
+            None => None,
         }
+    }
+
+    /// One stream for each thing chosen, or none at all: what was already started when one
+    /// fails is stopped by dropping it.
+    async fn share_items(
+        &self,
+        session: &str,
+        chosen: &[usize],
+        items: &[Item],
+        pointer: bool,
+    ) -> Outcome {
+        let mut shares = Vec::new();
+        let mut streams = Vec::new();
+        for &index in chosen {
+            // The window lists the same items it was given, and no more than it shows.
+            let Some(item) = items.get(index) else {
+                return Outcome::Failed;
+            };
+            let Some((share, stream)) = self.stream_of(item, index, pointer).await else {
+                return Outcome::Failed;
+            };
+            shares.push(share);
+            streams.push(stream);
+        }
+        self.shares().insert(session.to_owned(), shares);
+        Outcome::Streams(streams)
     }
 }
 
@@ -107,13 +140,7 @@ impl Sharer for Asking {
         withdrawn: Withdrawn,
     ) -> Pending<'a> {
         Box::pin(async move {
-            let items = match self.items(wanted) {
-                Ok(items) => items,
-                Err(error) => {
-                    eprintln!("xdg-desktop-portal-sysdeck: nothing to choose from: {error}");
-                    return Outcome::Failed;
-                }
-            };
+            let items = items_of(self.listing.now(), wanted);
             eprintln!(
                 "xdg-desktop-portal-sysdeck: asking {app_id} about {} items",
                 items.len()
@@ -125,11 +152,10 @@ impl Sharer for Asking {
             {
                 Answer::Declined => Outcome::Cancelled,
                 Answer::Unavailable => Outcome::Failed,
-                // The window lists the same items it was given, and no more than it shows.
-                Answer::Chose(index) => match items.get(index) {
-                    Some(item) => self.share_item(session, item, index, wanted.pointer).await,
-                    None => Outcome::Failed,
-                },
+                Answer::Chose(chosen) => {
+                    self.share_items(session, &chosen, &items, wanted.pointer)
+                        .await
+                }
             }
         })
     }

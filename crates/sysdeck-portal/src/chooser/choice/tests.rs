@@ -30,7 +30,7 @@ fn nothing_is_chosen_until_enter_and_the_first_is_the_one_waiting() {
     let mut choice = three();
     assert_eq!(choice.selected(), 0);
     assert_eq!(choice.handle(Key::Down), Verdict::Open);
-    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(1));
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![1]));
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn up_and_down_stop_at_the_ends_and_cross_from_screens_to_windows() {
         choice.handle(Key::Down);
     }
     assert_eq!(choice.selected(), 2);
-    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(2));
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![2]));
     choice.handle(Key::Up);
     assert_eq!(choice.selected(), 1);
 }
@@ -76,4 +76,51 @@ fn only_so_many_are_listed_and_the_arrows_reach_those_beyond_the_ninth() {
     // The number keys reach the first nine.
     choice.handle(Key::Number(9));
     assert_eq!(choice.selected(), 8);
+}
+
+fn several() -> Choice {
+    three().several(true)
+}
+
+#[test]
+fn with_one_to_choose_space_does_nothing_and_enter_shares_the_one_waiting() {
+    let mut choice = three();
+    choice.handle(Key::Space);
+    assert!(!choice.is_marked(0));
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![0]));
+}
+
+#[test]
+fn with_several_space_marks_and_unmarks_and_enter_shares_what_is_marked_in_order() {
+    let mut choice = several();
+    choice.handle(Key::Number(3));
+    choice.handle(Key::Space);
+    choice.handle(Key::Number(1));
+    choice.handle(Key::Space);
+    assert!(choice.is_marked(0) && choice.is_marked(2) && !choice.is_marked(1));
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![0, 2]));
+    choice.handle(Key::Space);
+    assert!(!choice.is_marked(0));
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![2]));
+}
+
+#[test]
+fn with_several_and_nothing_marked_enter_shares_the_one_waiting() {
+    let mut choice = several();
+    choice.handle(Key::Down);
+    assert_eq!(choice.handle(Key::Enter), Verdict::Chosen(vec![1]));
+}
+
+#[test]
+fn no_more_than_so_many_are_marked() {
+    let many: Vec<Item> = (0..MOST_ITEMS).map(|n| window(&n.to_string())).collect();
+    let mut choice = Choice::new(many).unwrap().several(true);
+    for _ in 0..MOST_ITEMS {
+        choice.handle(Key::Space);
+        choice.handle(Key::Down);
+    }
+    let Verdict::Chosen(chosen) = choice.handle(Key::Enter) else {
+        panic!("Enter chooses");
+    };
+    assert_eq!(chosen, (0..MOST_MARKED).collect::<Vec<_>>());
 }

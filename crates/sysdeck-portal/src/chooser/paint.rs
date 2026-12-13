@@ -44,8 +44,14 @@ fn asks(app: &str, wanted: Wanted) -> String {
 }
 
 /// A line of the list: what is shared, its number, and what tells it from the others.
-fn line(item: &Item, index: usize, chosen: bool) -> String {
+/// `ticked` is whether it is marked, when several may be shared.
+fn line(item: &Item, index: usize, chosen: bool, ticked: Option<bool>) -> String {
     let mark = if chosen { MARK } else { NO_MARK };
+    let mark = match ticked {
+        Some(true) => format!("{mark}[x]"),
+        Some(false) => format!("{mark}[ ]"),
+        None => mark.to_string(),
+    };
     let number = index.saturating_add(1);
     match item {
         Item::Screen(screen) => {
@@ -76,13 +82,19 @@ pub fn words(app: &str, choice: &Choice, wanted: Wanted) -> Vec<(String, Role)> 
     ];
     for (index, item) in choice.items().iter().enumerate() {
         let chosen = index == choice.selected();
+        let ticked = choice.is_several().then(|| choice.is_marked(index));
         lines.push((
-            line(item, index, chosen),
+            line(item, index, chosen, ticked),
             if chosen { Role::Chosen } else { Role::Quiet },
         ));
     }
     lines.push((String::new(), Role::Gap));
-    lines.push((t!("portal.help").into_owned(), Role::Quiet));
+    let help = if choice.is_several() {
+        t!("portal.help_several")
+    } else {
+        t!("portal.help")
+    };
+    lines.push((help.into_owned(), Role::Quiet));
     lines
 }
 

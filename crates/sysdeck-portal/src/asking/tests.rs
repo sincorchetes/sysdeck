@@ -47,3 +47,38 @@ fn the_place_in_the_list_of_a_window_is_not_used_to_find_it() {
         assert_eq!(source.target, Target::Window("same".to_owned()));
     }
 }
+
+fn now() -> Snapshot {
+    Snapshot {
+        screens: vec![Screen {
+            name: "DP-1".to_owned(),
+            position: (0, 0),
+            size: (1920, 1080),
+        }],
+        windows: vec![Window {
+            identifier: "abc".to_owned(),
+            title: "t".to_owned(),
+            app_id: "foot".to_owned(),
+        }],
+    }
+}
+
+fn wanting(screens: bool, windows: bool) -> Wanted {
+    Wanted {
+        pointer: false,
+        screens,
+        windows,
+        multiple: false,
+    }
+}
+
+#[test]
+fn the_list_has_the_screens_first_then_the_windows_of_what_was_asked_for() {
+    let both = items_of(now(), wanting(true, true));
+    assert!(matches!(both[..], [Item::Screen(_), Item::Window(_)]));
+    let screens = items_of(now(), wanting(true, false));
+    assert!(matches!(screens[..], [Item::Screen(_)]));
+    let windows = items_of(now(), wanting(false, true));
+    assert!(matches!(windows[..], [Item::Window(_)]));
+    assert!(items_of(now(), wanting(false, false)).is_empty());
+}

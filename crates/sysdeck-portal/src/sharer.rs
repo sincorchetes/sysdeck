@@ -32,6 +32,8 @@ pub struct Wanted {
     pub screens: bool,
     /// Windows may be chosen.
     pub windows: bool,
+    /// Several things may be shared at once.
+    pub multiple: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]

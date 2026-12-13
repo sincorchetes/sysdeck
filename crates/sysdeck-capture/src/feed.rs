@@ -152,22 +152,37 @@ impl Capturer {
             if stop.load(Ordering::Relaxed) {
                 return Ok(false);
             }
-            // A full socket is not a failure: what was not sent goes at the next turn.
-            patient(self.queue.flush())?;
-            // Only reads what the compositor sent; nothing is waited for without a limit.
-            if let Some(guard) = self.queue.prepare_read() {
-                let readable = {
-                    let fd = guard.connection_fd();
-                    let mut fds = [PollFd::new(&fd, PollFlags::IN)];
-                    poll(&mut fds, Some(&LOOK_AGAIN))?;
-                    fds.iter().any(|fd| fd.revents().contains(PollFlags::IN))
-                };
-                if readable {
-                    // What was there may be gone by now: nothing is lost, it is waited for again.
-                    patient(guard.read().map(|_| ()))?;
-                }
+            self.listen_once()?;
+        }
+    }
+
+    /// Sends what is waiting and reads what the compositor sent, for at most a moment: nothing
+    /// is waited for without a limit.
+    fn listen_once(&mut self) -> Result<(), Box<dyn Error>> {
+        // A full socket is not a failure: what was not sent goes at the next turn.
+        patient(self.queue.flush())?;
+        if let Some(guard) = self.queue.prepare_read() {
+            let readable = {
+                let fd = guard.connection_fd();
+                let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+                poll(&mut fds, Some(&LOOK_AGAIN))?;
+                fds.iter().any(|fd| fd.revents().contains(PollFlags::IN))
+            };
+            if readable {
+                // What was there may be gone by now: nothing is lost, it is waited for again.
+                patient(guard.read().map(|_| ()))?;
             }
         }
+        Ok(())
+    }
+
+    /// Takes in what the compositor said since the last time, for at most a moment, so that
+    /// the screens and windows listed are the ones there are.
+    pub fn keep_up(&mut self) -> Result<(), Box<dyn Error>> {
+        self.queue.dispatch_pending(&mut self.seen)?;
+        self.listen_once()?;
+        self.queue.dispatch_pending(&mut self.seen)?;
+        Ok(())
     }
 }
 

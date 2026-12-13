@@ -248,5 +248,35 @@ pkgs.testers.runNixOSTest {
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
     machine.succeed(alice(f"busctl --user call {name} {other} org.freedesktop.impl.portal.Session Close"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
+
+    # Several at once: the program says it may be many, the user marks the screen and a window
+    # with Space, and Enter shares both, each with a node of PipeWire of its own.
+    many = "/org/freedesktop/portal/desktop/session/test/3"
+    machine.succeed(alice(f"{call} CreateSession 'oosa{{sv}}' {request}7 {many} test.app 0"))
+    machine.succeed(
+        alice(f"{call} SelectSources 'oosa{{sv}}' {request}8 {many} test.app 2 types u 3 multiple b true")
+    )
+    machine.execute(
+        alice(f"{call} Start 'oossa{{sv}}' {request}9 {many} test.app \"\" 0 > /tmp/started3 2>&1 &")
+    )
+    machine.sleep(5)
+    machine.screenshot("choosing-several")
+    machine.send_key("1")
+    machine.send_key("spc")
+    machine.send_key("2")
+    machine.send_key("spc")
+    machine.send_key("ret")
+    try:
+        machine.wait_until_succeeds("grep -q streams /tmp/started3", timeout=60)
+    finally:
+        print(machine.execute("cat /tmp/started3")[1])
+        journal()
+    # Two streams, a screen and a window.
+    machine.succeed("grep -q 'a(ua{sv}) 2 ' /tmp/started3")
+    machine.succeed("grep -q 'source_type\" u 1' /tmp/started3")
+    machine.succeed("grep -q 'source_type\" u 2' /tmp/started3")
+    machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
+    machine.succeed(alice(f"busctl --user call {name} {many} org.freedesktop.impl.portal.Session Close"))
+    machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)
   '';
 }

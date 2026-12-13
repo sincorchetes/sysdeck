@@ -41,7 +41,7 @@ struct Current {
     app: String,
     choice: Choice,
     wanted: Wanted,
-    answer: oneshot::Sender<Option<usize>>,
+    answer: oneshot::Sender<Option<Vec<usize>>>,
     withdrawn: Withdrawn,
 }
 
@@ -117,7 +117,10 @@ pub fn run(
 impl Window {
     /// One question at a time: another that comes while one is open is not shown.
     fn take(&mut self, ask: Ask) {
-        let Some(choice) = Choice::new(ask.items).filter(|_| self.current.is_none()) else {
+        let Some(choice) = Choice::new(ask.items)
+            .map(|choice| choice.several(ask.wanted.multiple))
+            .filter(|_| self.current.is_none())
+        else {
             return;
         };
         self.current = Some(Current {
@@ -136,14 +139,14 @@ impl Window {
         };
         match current.choice.handle(key) {
             Verdict::Open => {}
-            Verdict::Chosen(index) => self.finish(Some(index)),
+            Verdict::Chosen(indexes) => self.finish(Some(indexes)),
             Verdict::Cancelled => self.finish(None),
         }
         self.dirty = true;
     }
 
     /// The user decided: the program that asked is told, and the window goes.
-    fn finish(&mut self, chosen: Option<usize>) {
+    fn finish(&mut self, chosen: Option<Vec<usize>>) {
         if let Some(current) = self.current.take() {
             current.answer.send(chosen);
         }

@@ -80,7 +80,11 @@ exclude_re = [
     # or a session that is already gone (`stop` of a share that is not there) is run by
     # `nix/tests/wm-capture.nix`; `Request::close` has nothing to see but the object going away,
     # and the version of the interface is told to the bus, not used here.
-    "sysdeck-portal/src/asking.rs:.*(Asking::items|Sharer for Asking>::stop)",
+    "sysdeck-portal/src/asking.rs:.*(Asking::stream_of|Sharer for Asking>::stop)",
+    # The list kept up and the beat only exist with a compositor to say something: the machine
+    # runs them (`nix/tests/wm-capture.nix`).
+    "sysdeck-portal/src/(listing|beat).rs:.*",
+    "sysdeck-capture/src/feed.rs:.*(Capturer::listen_once|Capturer::keep_up)",
     "sysdeck-portal/src/service.rs:.*(Request::close|Session::version)",
     # The size and the pixels of the window to choose: it is drawn by hand and looked at in the
     # screenshots of `nix/tests/wm-capture.nix`; what it says is tested in `paint/tests.rs`.

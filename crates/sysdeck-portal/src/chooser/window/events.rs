@@ -28,6 +28,7 @@ fn key_of(keysym: Keysym, text: Option<&str>) -> Option<Key> {
         Keysym::Down | Keysym::KP_Down | Keysym::j => Some(Key::Down),
         Keysym::Return | Keysym::KP_Enter => Some(Key::Enter),
         Keysym::Escape => Some(Key::Escape),
+        Keysym::space => Some(Key::Space),
         _ => {
             let digit = text?.chars().next()?.to_digit(10)?;
             Some(Key::Number(usize::try_from(digit).ok()?))
@@ -232,6 +233,7 @@ mod tests {
         assert_eq!(key_of(Keysym::Return, Some("\r")), Some(Key::Enter));
         assert_eq!(key_of(Keysym::KP_Enter, None), Some(Key::Enter));
         assert_eq!(key_of(Keysym::Escape, Some("\u{1b}")), Some(Key::Escape));
+        assert_eq!(key_of(Keysym::space, Some(" ")), Some(Key::Space));
     }
 
     #[test]

@@ -96,4 +96,14 @@ Built 2026-12-13. `SelectSources` takes `types` (screen 1, window 2; both by def
 - The choice is mapped to what is followed by a pure function (`asking::source_of`): a screen by its place in the list (the screens come first), a window by the identifier of the compositor, never by its place. The pointer is never drawn in a window, whatever was asked.
 - The stream says `source_type` 1 or 2. A window has position `(0, 0)` and the size of its first picture.
 - **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with `types` 3, the second item is a window, the answer says `source_type` 2 and there is a node of PipeWire.
-- **Not yet:** several sources at once (next step).
+- **Not yet:** see below for several at once.
+
+## The portal shares several things at once
+
+Built 2026-12-13. If `SelectSources` says `multiple`, the window to choose lets the user mark things with `Space` (`[x]` or `[ ]` before each line, and the help line says so); `Enter` shares what is marked, or the one waiting if nothing is. At most **8** may be marked (`MOST_MARKED`, the same as the most streams `Start` answers with). Without `multiple` the keys are as before and `Space` does nothing.
+
+- One capture session and one node of PipeWire for each thing, started one after the other; if one cannot be followed **none is shared** (what was started is dropped, and dropping stops it). The shares of a session are kept together and end together with it.
+- The program is told the streams in the order of the list (screens first). The pointer is drawn in each screen and never in a window.
+- **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with `types` 3 and `multiple`, marking the screen and a window gives two streams (`source_type` 1 and 2) and two nodes, and closing the session takes both away.
+- **Not yet:** the real `xdg-desktop-portal` has not been tried with it.
+- **Found by the machine on the way (2026-12-13):** with several captures and the window to choose reading from the one connection the compositor gives, a thread that waited for an answer that another had already read **waited until the compositor said something else** (the request for the list of windows hung half of the times). Two things were done: what may be chosen is **kept up by a thread of its own, started with the portal** (`src/listing.rs`, `Capturer::keep_up`), so asking never makes a new capture first; and a **beat** (`src/beat.rs`), a question to the compositor every 50 ms, makes sure whoever is waiting wakes. Both need a compositor and are run by `nix/tests/wm-capture.nix`.

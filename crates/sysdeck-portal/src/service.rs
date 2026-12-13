@@ -163,6 +163,10 @@ impl ScreenCast {
             pointer: cursor == EMBEDDED,
             screens: types & MONITOR != 0,
             windows: types & WINDOW != 0,
+            multiple: options
+                .get("multiple")
+                .and_then(|value| bool::try_from(value.clone()).ok())
+                .unwrap_or(false),
         };
         match self.sessions().select(session_handle.as_str(), wanted) {
             Ok(()) => (DONE, Results::new()),

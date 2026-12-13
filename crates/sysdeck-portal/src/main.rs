@@ -4,7 +4,9 @@
 #![forbid(unsafe_code)]
 
 mod asking;
+mod beat;
 mod chooser;
+mod listing;
 mod oneshot;
 mod service;
 mod sessions;
@@ -25,8 +27,8 @@ use zbus::Connection;
 
 use asking::Asking;
 use chooser::Chooser;
+use listing::Listing;
 use sharer::{Sharer, Unavailable};
-use sysdeck_capture::Capturer;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -71,9 +73,10 @@ fn asking() -> Result<Asking, Box<dyn Error>> {
     // The compositor gives one connection, once: the capture and the window both use it.
     let connection = Wayland::connect_to_env()?;
     // The compositor must let this program see the screen: said now, not at the first share.
-    Capturer::connect(&connection)?;
+    beat::start(&connection);
+    let listing = Listing::start(&connection)?;
     let chooser = Chooser::start(connection.clone())?;
-    Ok(Asking::new(chooser, connection))
+    Ok(Asking::new(chooser, listing, connection))
 }
 
 async fn run() -> zbus::Result<()> {

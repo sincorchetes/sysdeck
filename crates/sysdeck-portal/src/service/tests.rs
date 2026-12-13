@@ -276,3 +276,24 @@ async fn a_cursor_mode_that_is_not_offered_is_refused() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn several_things_are_allowed_only_if_the_program_asks_for_them() {
+    for (multiple, expected) in [(None, false), (Some(false), false), (Some(true), true)] {
+        let (proxy, fake, _server, _bus) = served(|| Outcome::Streams(vec![SCREEN])).await;
+        create(&proxy, SESSION).await;
+        let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
+        if let Some(multiple) = multiple {
+            options.insert("multiple", Variant::from(multiple));
+        }
+        let arguments = (path(REQUEST), path(SESSION), "org.example", options);
+        let answer: Answer = proxy.call("SelectSources", &arguments).await.unwrap();
+        assert_eq!(answer.0, DONE);
+        start(&proxy).await;
+        assert_eq!(
+            fake.wanted.lock().unwrap().multiple,
+            expected,
+            "{multiple:?}"
+        );
+    }
+}

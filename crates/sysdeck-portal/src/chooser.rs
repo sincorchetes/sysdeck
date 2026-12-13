@@ -25,15 +25,15 @@ pub struct Ask {
     items: Vec<Item>,
     /// What the program asked for: it says what the window tells the user.
     wanted: Wanted,
-    answer: oneshot::Sender<Option<usize>>,
+    answer: oneshot::Sender<Option<Vec<usize>>>,
     withdrawn: Withdrawn,
 }
 
 /// What came of asking.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The user chose this screen of the list.
-    Chose(usize),
+    /// The user chose these of the list, in its order: never none.
+    Chose(Vec<usize>),
     /// The user said no, or closed the window.
     Declined,
     /// There was no window to ask with, or it was busy.
@@ -84,7 +84,7 @@ impl Chooser {
             return Answer::Unavailable;
         }
         match waiting.await {
-            Some(Some(index)) => Answer::Chose(index),
+            Some(Some(indexes)) => Answer::Chose(indexes),
             Some(None) => Answer::Declined,
             None => Answer::Unavailable,
         }
