@@ -39,6 +39,7 @@ mod touchpad;
 mod veil;
 mod wishes;
 mod workspaces;
+mod xsockets;
 mod xwayland;
 
 use std::process::ExitCode;

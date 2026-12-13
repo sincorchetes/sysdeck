@@ -46,6 +46,7 @@ use crate::touchpad::Touchpads;
 use crate::veil::Veil;
 use crate::wishes::Wishes;
 use crate::workspaces::Workspaces;
+use crate::xwayland::XServer;
 
 pub struct State {
     pub display: DisplayHandle,
@@ -111,6 +112,8 @@ pub struct State {
     pub pending_area: Option<Vec<OsString>>,
     /// The display of X programs, once `xwayland-satellite` was started.
     pub x_display: Option<OsString>,
+    /// What listens for X programs and starts the satellite for them.
+    pub x_server: Option<XServer>,
     _extensions: Extensions,
     pub compat: Compat,
     /// The colors of the profile chosen in sysdeck.
@@ -175,6 +178,7 @@ impl State {
             recording: None,
             pending_area: None,
             x_display: None,
+            x_server: None,
             _extensions: Extensions::new(display),
             compat,
             colors: sysdeck_look::current(),
