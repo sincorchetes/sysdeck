@@ -20,6 +20,7 @@ use crate::ffmpeg::{self, RATE, Recipe};
 use crate::frames::{Crop, frame, pixel_format};
 use crate::output::file_name;
 use crate::quality::Quality;
+use crate::segments;
 use crate::sound::Sound;
 
 /// How long the screen may take to be followed before there is nothing to record.
@@ -56,6 +57,15 @@ pub struct Settings<'a> {
     pub finish_wait: Duration,
     /// Whether the user asked to stop.
     pub stop_asked: &'a dyn Fn() -> bool,
+    /// Whether the recording is paused: while it is, nothing is recorded.
+    pub paused: &'a dyn Fn() -> bool,
+}
+
+/// How the pictures of one piece of the video ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    Stopped,
+    Paused,
 }
 
 /// Records until it ends, and says where the video is.
@@ -101,44 +111,86 @@ fn encode(
         None => (spec.width, spec.height),
     };
     let file = settings.folder.join(file_name(now));
-    let recipe = Recipe {
-        width,
-        height,
-        pixel,
-        sound: settings.sound,
-        quality: settings.quality,
-        file: &file,
-    };
-    let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;
-    let mut input = child.stdin.take().ok_or("the encoder has no input")?;
-    let written = write_pictures(&mut input, settings, (width, height), stop, slot);
-    // Closing its input is what tells it that there is no more, so it closes the file.
-    drop(input);
-    let status = finish(&mut child, settings.finish_wait)?;
-    written?;
-    if !status {
-        return Err("the encoder failed".into());
-    }
+    let size = (width, height);
+    let mut parts = Vec::new();
+    let recorded = record_parts(&file, pixel, size, settings, (stop, slot), &mut parts);
+    // What was recorded is joined even if the end was bad, so that none of it is lost.
+    let joined = segments::join(&settings.encoder, &parts, settings.finish_wait);
+    recorded?;
+    joined?;
     Ok(file)
 }
 
-/// One picture each tick, the newest, or the one before if the screen did not change.
+/// The pieces of the video, one each time the recording goes on after a pause; the ones that
+/// were finished are in `parts`.
+fn record_parts(
+    file: &Path,
+    pixel: &str,
+    size: (u32, u32),
+    settings: &Settings<'_>,
+    (stop, slot): (&AtomicBool, &Slot),
+    parts: &mut Vec<PathBuf>,
+) -> Result<(), Box<dyn Error>> {
+    let mut last = None;
+    loop {
+        let part = segments::part_path(file, parts.len());
+        let recipe = Recipe {
+            width: size.0,
+            height: size.1,
+            pixel,
+            sound: settings.sound,
+            quality: settings.quality,
+            file: &part,
+        };
+        let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;
+        let mut input = child.stdin.take().ok_or("the encoder has no input")?;
+        let written = write_pictures(&mut input, settings, size, (stop, slot), &mut last);
+        // Closing its input is what tells it that there is no more, so it closes the file.
+        drop(input);
+        let status = finish(&mut child, settings.finish_wait)?;
+        let ended = written?;
+        if !status {
+            return Err("the encoder failed".into());
+        }
+        parts.push(part);
+        if ended == Ended::Stopped || !wait_while_paused(settings, stop) {
+            return Ok(());
+        }
+    }
+}
+
+/// Waits until the recording goes on. False if it was stopped while paused.
+fn wait_while_paused(settings: &Settings<'_>, stop: &AtomicBool) -> bool {
+    while (settings.paused)() {
+        if stop.load(Ordering::Relaxed) || (settings.stop_asked)() {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    !stop.load(Ordering::Relaxed) && !(settings.stop_asked)()
+}
+
+/// One picture each tick, the newest, or the one before if the screen did not change, until it
+/// is stopped or paused. `last` is kept from one piece to the next, so that a screen that did
+/// not change while paused still has a picture.
 fn write_pictures(
     input: &mut impl Write,
     settings: &Settings<'_>,
     size: (u32, u32),
-    stop: &AtomicBool,
-    slot: &Slot,
-) -> Result<(), Box<dyn Error>> {
+    (stop, slot): (&AtomicBool, &Slot),
+    last: &mut Option<Picture>,
+) -> Result<Ended, Box<dyn Error>> {
     let tick = Duration::from_secs(1) / RATE;
     let mut next = Instant::now();
-    let mut last: Option<Picture> = None;
     let mut packed = Vec::new();
     while !stop.load(Ordering::Relaxed) && !(settings.stop_asked)() {
-        if let Some(picture) = slot.lock().unwrap_or_else(|gone| gone.into_inner()).take() {
-            last = Some(picture);
+        if (settings.paused)() {
+            return Ok(Ended::Paused);
         }
-        if let Some(picture) = &last {
+        if let Some(picture) = slot.lock().unwrap_or_else(|gone| gone.into_inner()).take() {
+            *last = Some(picture);
+        }
+        if let Some(picture) = last.as_ref() {
             frame(picture, settings.crop, size, &mut packed)?;
             // Fails when the encoder is gone: nothing more can be recorded.
             input.write_all(&packed)?;
@@ -146,7 +198,7 @@ fn write_pictures(
         next += tick;
         thread::sleep(next.saturating_duration_since(Instant::now()));
     }
-    Ok(())
+    Ok(Ended::Stopped)
 }
 
 /// Waits for the encoder to be done, and ends it if it takes too long. Whether it succeeded.

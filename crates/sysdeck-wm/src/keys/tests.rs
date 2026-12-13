@@ -199,3 +199,21 @@ fn the_key_of_recording_a_window_is_r_and_with_shift_the_sound_too() {
     // Without Alt it is the key of a program.
     assert_eq!(action(&ModifiersState::default(), Keysym::r), None);
 }
+
+#[test]
+fn ctrl_and_pause_pauses_the_recording_and_pause_alone_is_for_the_program() {
+    let ctrl = ModifiersState {
+        ctrl: true,
+        ..ModifiersState::default()
+    };
+    assert_eq!(action(&ctrl, Keysym::Pause), Some(Action::PauseRecording));
+    let ctrl_shift = ModifiersState {
+        shift: true,
+        ..ctrl
+    };
+    assert_eq!(
+        action(&ctrl_shift, Keysym::Pause),
+        Some(Action::PauseRecording)
+    );
+    assert_eq!(action(&ModifiersState::default(), Keysym::Pause), None);
+}

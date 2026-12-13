@@ -72,6 +72,11 @@ impl Folders {
         self.session.join("record-stop")
     }
 
+    /// The recording is paused while this is there, see [`crate::capture::toggle_pause`].
+    pub fn record_pause(&self) -> PathBuf {
+        self.session.join("record-pause")
+    }
+
     /// The request to dim the screens, see [`crate::dim`].
     pub fn dim(&self) -> PathBuf {
         self.session.join("dim")

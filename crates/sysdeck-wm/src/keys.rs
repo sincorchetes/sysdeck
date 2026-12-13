@@ -38,6 +38,8 @@ pub enum Action {
     RecordWindow {
         sound: bool,
     },
+    /// Pauses the recording that is going on, or goes on with it.
+    PauseRecording,
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -84,6 +86,9 @@ pub fn hardware(key: Keysym) -> Option<Action> {
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
+    if key == Keysym::Pause && modifiers.ctrl {
+        return Some(Action::PauseRecording);
+    }
     if key == Keysym::Print && modifiers.ctrl {
         let sound = modifiers.shift;
         // With Alt too, a part of the screen that the user drags over.

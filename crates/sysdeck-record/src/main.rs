@@ -10,6 +10,7 @@ mod frames;
 mod notify;
 mod output;
 mod quality;
+mod segments;
 mod session;
 mod sound;
 
@@ -59,6 +60,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         crop: args.area,
         finish_wait: FINISH_WAIT,
         stop_asked: &|| capture::stop_asked(&folders),
+        paused: &|| capture::paused(&folders),
     };
     let saved = record(
         follow(connection, args.target()),
@@ -67,6 +69,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     );
     // What was asked is done, whether or not it came out.
     let _ = capture::clear_stop(&folders);
+    let _ = capture::clear_pause(&folders);
     let file = saved?;
     notify::tell(&t!("record.saved"), &file.to_string_lossy());
     Ok(())

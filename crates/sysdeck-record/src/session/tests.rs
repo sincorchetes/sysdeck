@@ -103,6 +103,7 @@ fn settings<'a>(folder: &'a Path, stop: &'a dyn Fn() -> bool) -> Settings<'a> {
         crop: None,
         finish_wait: Duration::from_secs(5),
         stop_asked: stop,
+        paused: &|| false,
     }
 }
 
@@ -380,4 +381,46 @@ fn a_screen_that_changes_its_size_goes_on_in_the_size_the_video_has() {
     let (_, width, height, seconds) = probe(&file).expect("a video");
     assert_eq!((width, height), (64, 32));
     assert!(seconds > 0.8, "{seconds} seconds");
+}
+
+#[test]
+fn a_recording_that_is_paused_leaves_out_the_pause_and_is_one_video() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("paused");
+    let started = Instant::now();
+    // Recording for the first second, paused for two, recording again for a second more.
+    let stop = move || started.elapsed().as_secs_f64() >= 4.2;
+    let paused = move || (1.0..3.2).contains(&started.elapsed().as_secs_f64());
+    let settings = Settings {
+        paused: &paused,
+        ..settings(&folder.0, &stop)
+    };
+    let file = record(gradient(spec(64, 32)), &settings, &ZonedDateTime::now()).unwrap();
+    let (_, width, height, seconds) = probe(&file).expect("a video");
+    assert_eq!((width, height), (64, 32));
+    // About two seconds of recording in four of waiting: not the time of the pause.
+    assert!((1.3..3.0).contains(&seconds), "{seconds} seconds");
+    let left: Vec<_> = fs::read_dir(&folder.0).unwrap().collect();
+    assert_eq!(left.len(), 1, "{left:?}");
+}
+
+#[test]
+fn a_recording_stopped_while_it_is_paused_keeps_what_was_recorded() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("stopped-paused");
+    let started = Instant::now();
+    let stop = move || started.elapsed().as_secs_f64() >= 2.5;
+    let paused = move || started.elapsed().as_secs_f64() >= 1.0;
+    let settings = Settings {
+        paused: &paused,
+        ..settings(&folder.0, &stop)
+    };
+    let file = record(gradient(spec(64, 32)), &settings, &ZonedDateTime::now()).unwrap();
+    let (_, _, _, seconds) = probe(&file).expect("a video");
+    assert!((0.5..1.8).contains(&seconds), "{seconds} seconds");
+    assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 1);
 }

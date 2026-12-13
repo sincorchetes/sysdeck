@@ -59,6 +59,30 @@ pub fn clear_stop(folders: &Folders) -> io::Result<()> {
     take_away(&folders.record_stop())
 }
 
+/// Pauses the recording that is going on, or goes on with it if it was paused: the compositor
+/// does it when the key of pausing is pressed, and the recorder looks for the file while it
+/// records. Whether it is paused now.
+pub fn toggle_pause(folders: &Folders) -> io::Result<bool> {
+    if paused(folders) {
+        take_away(&folders.record_pause())?;
+        Ok(false)
+    } else {
+        put(folders, "record-pause", 1)?;
+        Ok(true)
+    }
+}
+
+/// Whether the recording is paused.
+pub fn paused(folders: &Folders) -> bool {
+    get(&folders.record_pause()).is_some()
+}
+
+/// Forgets a pause: a recorder does it when it starts and when it ends, so that one left by
+/// another is not taken for its own.
+pub fn clear_pause(folders: &Folders) -> io::Result<()> {
+    take_away(&folders.record_pause())
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -134,6 +158,38 @@ mod tests {
         assert!(!stop_asked(&folders));
         // Nothing asked is not an error.
         clear_stop(&folders).unwrap();
+    }
+
+    #[test]
+    fn the_key_of_pausing_pauses_and_goes_on_by_turns_for_the_user_alone() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        assert!(!paused(&folders));
+        assert!(toggle_pause(&folders).unwrap());
+        assert!(paused(&folders));
+        let mode = fs::metadata(folders.record_pause())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert!(!toggle_pause(&folders).unwrap());
+        assert!(!paused(&folders));
+        // Forgetting what is not there is not an error, and what is there goes.
+        clear_pause(&folders).unwrap();
+        toggle_pause(&folders).unwrap();
+        clear_pause(&folders).unwrap();
+        assert!(!paused(&folders));
+    }
+
+    #[test]
+    fn pausing_and_stopping_do_not_get_mixed_up() {
+        let home = TempDir::new();
+        let folders = folders(&home);
+        toggle_pause(&folders).unwrap();
+        assert!(!stop_asked(&folders));
+        ask_stop(&folders).unwrap();
+        clear_stop(&folders).unwrap();
+        assert!(paused(&folders));
     }
 
     #[test]

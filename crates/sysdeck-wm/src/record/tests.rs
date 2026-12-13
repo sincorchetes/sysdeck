@@ -285,3 +285,28 @@ fn the_folder_is_told_to_the_recorder_only_if_it_is_a_complete_path() {
         );
     }
 }
+
+#[test]
+fn the_key_of_pausing_pauses_and_goes_on_only_while_a_recording_is_going_on() {
+    let (mut state, display) = compositor();
+    let home = Home::new();
+    state.pause_recording_in(&home.folders());
+    assert!(!capture::paused(&home.folders()));
+    a_recorder_is_there(&mut state, &display);
+    state.pause_recording_in(&home.folders());
+    assert!(capture::paused(&home.folders()));
+    state.pause_recording_in(&home.folders());
+    assert!(!capture::paused(&home.folders()));
+}
+
+#[test]
+fn a_new_recording_does_not_start_paused_and_pausing_is_not_stopping() {
+    let (mut state, display) = compositor();
+    let home = Home::new();
+    capture::toggle_pause(&home.folders()).unwrap();
+    state.start_recorder(&home.folders(), Vec::new());
+    assert!(!capture::paused(&home.folders()));
+    a_recorder_is_there(&mut state, &display);
+    state.pause_recording_in(&home.folders());
+    assert!(!capture::stop_asked(&home.folders()));
+}

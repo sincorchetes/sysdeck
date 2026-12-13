@@ -13,9 +13,9 @@ exclude_re = [
     # Counting the sessions needs sessions: with none, a count of zero is the right one.
     "src/capture.rs:.*replace Capture::open -> u64 with 0",
     # One line each: they take the folders of the user from the environment and hand them to the
-    # function that is tested (`toggle_recording_in`, `record_area_in`, `follow_pick_in`,
+    # function that is tested (`toggle_recording_in`, `record_area_in`, `follow_pick_in`, `pause_recording_in`,
     # `tell_capture_in`).
-    "src/(capture|record).rs:.*replace State::(tell_capture|toggle_recording|record_area|record_window|follow_pick) with",
+    "src/(capture|record).rs:.*replace State::(tell_capture|toggle_recording|record_area|record_window|follow_pick|pause_recording) with",
     # What takes a surface of a program (a toplevel of xdg), which only a client makes: the list
     # of windows is tried in the virtual machine, and what it decides (`renamed`, the handles,
     # the sizes) is tested.

@@ -93,12 +93,30 @@ pkgs.testers.runNixOSTest {
             "ls /run/user/$(id -u alice)/sysdeck-wm/*/capture", timeout=30
         )
         machine.sleep(5)
+        # Pausing: the key says so with a file, the recording stops being written, and the same
+        # key goes on with it.
+        machine.send_key("ctrl-pause")
+        machine.wait_until_succeeds("ls /run/user/$(id -u alice)/sysdeck-wm/*/record-pause", timeout=30)
+        machine.sleep(4)
+        machine.send_key("ctrl-pause")
+        machine.wait_until_fails("ls /run/user/$(id -u alice)/sysdeck-wm/*/record-pause", timeout=30)
+        machine.sleep(4)
     finally:
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
     # The compositor sees the connection of the recorder go before the next key is taken.
     machine.sleep(2)
+    # One video, with no piece of it left beside it; shorter than the time it took, which
+    # had the pause in it (13 seconds or so, of which 4 were not recorded).
+    machine.fail("ls -a /home/alice/Videos | grep -q part")
+    paused_length = float(
+        machine.succeed(
+            "ffprobe -v error -show_entries format=duration -of csv=p=0 /home/alice/Videos/sysdeck-*.mp4"
+        )
+    )
+    print("the length with a pause:", paused_length)
+    assert paused_length < 12.0, paused_length
     # And that it is not any more.
     machine.wait_until_fails("ls /run/user/$(id -u alice)/sysdeck-wm/*/capture", timeout=30)
     video = machine.succeed("ls /home/alice/Videos/sysdeck-*.mp4").strip()

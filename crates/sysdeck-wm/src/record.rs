@@ -111,6 +111,26 @@ impl State {
         }
     }
 
+    /// The key of pausing: pauses the recording that is going on, or goes on with it. With no
+    /// recording it does nothing.
+    pub fn pause_recording(&mut self) {
+        match Folders::of_user(&self.socket) {
+            Some(folders) => self.pause_recording_in(&folders),
+            None => eprintln!("sysdeck-wm: no folder to say that recording pauses in"),
+        }
+    }
+
+    fn pause_recording_in(&mut self, folders: &Folders) {
+        if !self.recording.as_ref().is_some_and(running) {
+            return;
+        }
+        match capture::toggle_pause(folders) {
+            Ok(true) => eprintln!("sysdeck-wm: the recording was paused"),
+            Ok(false) => eprintln!("sysdeck-wm: the recording goes on"),
+            Err(error) => eprintln!("sysdeck-wm: could not pause the recording: {error}"),
+        }
+    }
+
     /// The user chose a part: the recording of it starts. A part that nobody waits for is
     /// forgotten.
     pub fn follow_pick(&mut self) {
@@ -184,6 +204,7 @@ impl State {
     fn start_recorder(&mut self, folders: &Folders, arguments: Vec<OsString>) {
         // One left by a recording that ended badly is not for this one.
         let _ = capture::clear_stop(folders);
+        let _ = capture::clear_pause(folders);
         let program = env::var_os("SYSDECK_WM_RECORD").unwrap_or_else(|| OsString::from(PROGRAM));
         match self.start_session_program(&program, &arguments, ClientState::recorder()) {
             Ok(client) => self.recording = Some(client),

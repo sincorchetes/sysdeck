@@ -116,3 +116,11 @@ Built 2026-12-13. Two things the user chooses, as the sound is chosen: with the 
 - `SYSDECK_WM_RECORD_FOLDER`: a complete path, instead of `~/Videos`. The compositor passes it on only if it is complete, and the recorder looks again (`--folder`): complete, no `..`, no NUL, at most 4096 bytes. It is made for the user alone (mode 0700) if it is not there; a folder that is there keeps its mode. The file is never written over another.
 - **Tried:** the arguments, the folder made with its mode, and the factor in the arguments of `ffmpeg` (unit tests); not in the machine, which records in the default folder.
 - **Not yet:** the same choices in `config.toml` and the module of NixOS; pausing.
+
+## Pausing
+
+Built 2026-12-13. `Ctrl+Pause` pauses the recording that is going on, and the same key goes on with it; with no recording it does nothing. The compositor writes (or takes away) the file `record-pause` of the session folder, as it does for stopping (`sysdeck_monitors::capture::toggle_pause`), and the recorder looks for it while it records. A new recording never starts paused, and the recorder forgets the file when it ends.
+
+- **How:** the video of a pause has no hole and no frozen part: when it is paused the piece being written is closed, and when it goes on a new one is begun (the sound too, which is new input of the sound server). At the end the pieces are joined into the file, without encoding again (`ffmpeg -f concat -c copy`, `src/segments.rs`), and taken away. The pieces are hidden files next to the video (`.NAME.partN.mp4`); the list is a file for the user alone, with the quotes of a name escaped and a name with a line break refused. If the joining fails the pieces are **kept**, and the error says so, so nothing recorded is lost. Stopping while paused keeps what was recorded before. The last picture is kept from one piece to the next, so a screen that does not change while paused still has one.
+- **Tried:** with the real `ffmpeg` (a pause of two seconds in four leaves a video of about two; joining three pieces gives one as long as all of them and leaves no other file; a failing or slow joiner keeps the pieces) and in the machine (`Ctrl+Pause` makes and takes away the file, one video is left with no piece beside it, and it is shorter than the time it took).
+- **Not yet:** the bar does not say that it is paused.

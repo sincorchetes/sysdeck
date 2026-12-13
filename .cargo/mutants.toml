@@ -109,6 +109,10 @@ exclude_re = [
     "sysdeck-record/src/notify.rs:.*replace tell with",
     # Two instants that are the same one: `>` and `>=` are not told apart by any wait.
     "sysdeck-record/src/session.rs:.*replace > with >= in finish",
+    "sysdeck-record/src/segments.rs:.*replace > with >= in run_join",
+    # After a pause the wait only says whether to go on: a wrong answer makes empty pieces until
+    # the stop is seen, which are joined into the same video, so no file shows the difference.
+    "sysdeck-record/src/session.rs:.*(replace \\|\\| with && in record_parts|replace wait_while_paused|replace && with \\|\\| in wait_while_paused)",
     # The count of times in a row that the screen changed its size, in the loop that follows the
     # compositor: it needs one, and the machine runs it (`nix/tests/wm-capture.nix`).
     "sysdeck-record/src/session.rs:.*in follow",
