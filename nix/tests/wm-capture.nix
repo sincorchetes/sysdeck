@@ -141,13 +141,20 @@ pkgs.testers.runNixOSTest {
     machine.send_key("ctrl-meta_l-print")
     machine.sleep(4)
     machine.screenshot("dragging")
-    machine.send_monitor_command("mouse_move -3000 -3000")
-    machine.send_monitor_command("mouse_move 100 100")
-    machine.sleep(1)
-    machine.send_monitor_command("mouse_button 1")
-    machine.send_monitor_command("mouse_move 300 200")
-    machine.sleep(1)
-    machine.send_monitor_command("mouse_button 0")
+    # The pointer of the virtual machine does not always reach the window that waits for the drag
+    # the first time (it is only a machine's mouse), so the drag is tried again if nothing started.
+    for attempt in range(3):
+        machine.send_monitor_command("mouse_move -3000 -3000")
+        machine.send_monitor_command("mouse_move 100 100")
+        machine.sleep(1)
+        machine.send_monitor_command("mouse_button 1")
+        machine.send_monitor_command("mouse_move 300 200")
+        machine.sleep(1)
+        machine.send_monitor_command("mouse_button 0")
+        machine.sleep(3)
+        if machine.execute(recorder)[0] == 0:
+            break
+        print(f"the drag {attempt} started nothing")
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 3", timeout=30)
