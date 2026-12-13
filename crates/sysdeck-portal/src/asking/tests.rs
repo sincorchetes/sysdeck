@@ -31,10 +31,11 @@ fn a_screen_is_followed_by_its_place_in_the_list_with_the_pointer_if_it_was_aske
 }
 
 #[test]
-fn a_window_is_followed_by_its_identifier_and_has_no_pointer_even_if_it_was_asked() {
+fn a_window_is_followed_by_its_identifier_and_has_the_pointer_if_it_was_asked() {
     let (source, kind, position) = source_of(&window("abc123"), 4, true);
     assert_eq!(source.target, Target::Window("abc123".to_owned()));
-    assert!(!source.pointer);
+    assert!(source.pointer);
+    assert!(!source_of(&window("abc123"), 4, false).0.pointer);
     assert_eq!(kind, Kind::Window);
     assert_eq!(position, (0, 0));
 }

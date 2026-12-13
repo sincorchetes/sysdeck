@@ -2,6 +2,7 @@
 //! by the program, in the pixels of the screen it is on, and only it: nothing of what is around.
 
 use smithay::output::Output;
+use smithay::utils::{Logical, Point, Size};
 use smithay::wayland::foreign_toplevel_list::ForeignToplevelWeakHandle;
 use smithay::wayland::image_capture_source::ImageCaptureSource;
 use sysdeck_wm_tree::WindowId;
@@ -58,4 +59,18 @@ impl State {
             }
         }
     }
+}
+
+/// Where the pointer is in a window: counted from the corner of its geometry, in logical pixels.
+/// Nothing if it is not over it.
+pub fn pointer_in_window(
+    pointer: Point<f64, Logical>,
+    origin: Point<i32, Logical>,
+    size: Size<i32, Logical>,
+) -> Option<Point<f64, Logical>> {
+    // Places on a screen: these cannot overflow.
+    #[allow(clippy::arithmetic_side_effects)]
+    let inside = pointer - origin.to_f64();
+    let over = |at: f64, length: i32| at >= 0.0 && at < f64::from(length);
+    (over(inside.x, size.w) && over(inside.y, size.h)).then_some(inside)
 }

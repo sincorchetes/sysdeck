@@ -247,7 +247,7 @@ pub fn follow(connection: Connection, target: Target) -> Source {
             loop {
                 let mut feed = match &target {
                     Target::Screen(_) => capturer.open(index, true, &stop)?,
-                    Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+                    Target::Window(identifier) => capturer.open_window(identifier, true, &stop)?,
                 };
                 if first {
                     // Only fails if the recording gave up waiting for it.

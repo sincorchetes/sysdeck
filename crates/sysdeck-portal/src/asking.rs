@@ -36,8 +36,8 @@ fn source_of(item: &Item, index: usize, pointer: bool) -> (Source, Kind, (i32, i
         Item::Window(window) => {
             let source = Source {
                 target: Target::Window(window.identifier.clone()),
-                // The pointer is not drawn in a window.
-                pointer: false,
+                // The pointer is drawn in it, over the part of it that is over the window.
+                pointer,
             };
             (source, Kind::Window, (0, 0))
         }

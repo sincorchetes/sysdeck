@@ -274,3 +274,20 @@ fn a_window_that_has_no_surface_has_no_pictures() {
             .is_none()
     );
 }
+
+#[test]
+fn the_pointer_is_in_a_window_counted_from_its_corner_only_if_it_is_over_it() {
+    use super::subject::pointer_in_window;
+    use smithay::utils::{Logical, Point, Size};
+    let origin: Point<i32, Logical> = (100, 50).into();
+    let size: Size<i32, Logical> = (200, 100).into();
+    let at = |x: f64, y: f64| pointer_in_window((x, y).into(), origin, size);
+    assert_eq!(at(100.0, 50.0), Some((0.0, 0.0).into()));
+    assert_eq!(at(150.5, 120.0), Some((50.5, 70.0).into()));
+    assert_eq!(at(299.5, 149.5), Some((199.5, 99.5).into()));
+    // The edges that are outside: the one before the corner and the one at the far side.
+    assert_eq!(at(99.9, 60.0), None);
+    assert_eq!(at(120.0, 49.9), None);
+    assert_eq!(at(300.0, 60.0), None);
+    assert_eq!(at(120.0, 150.0), None);
+}

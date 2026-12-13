@@ -37,7 +37,9 @@ pub fn follow(connection: &Connection, source: Source, feeding: Feeding) {
         loop {
             let mut feed = match &source.target {
                 Target::Screen(screen) => capturer.open(*screen, source.pointer, &stop)?,
-                Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+                Target::Window(identifier) => {
+                    capturer.open_window(identifier, source.pointer, &stop)?
+                }
             };
             if first {
                 // Only fails if the loop gave up waiting for it.

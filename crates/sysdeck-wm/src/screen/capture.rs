@@ -11,6 +11,7 @@ use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::backend::renderer::{Bind, ExportMem, Offscreen};
+use smithay::desktop::PopupManager;
 use smithay::output::Output;
 use smithay::utils::{
     Buffer, Clock, Logical, Monotonic, Physical, Point, Rectangle, Scale, Size, Transform,
@@ -23,7 +24,7 @@ use sysdeck_wm_tree::WindowId;
 use super::cursor::Cursor;
 use super::elements::Element;
 use super::{Painter, background};
-use crate::capture::{Subject, subject_of};
+use crate::capture::{Subject, pointer_in_window, subject_of};
 use crate::state::State;
 
 /// Takes the shot that was asked for, if one was.
@@ -90,7 +91,7 @@ fn draw_into(
     let scale = output.current_scale().fractional_scale();
     let elements = match subject {
         Subject::Screen(_) => screen_elements(renderer, painter, pointer, state, &output)?,
-        Subject::Window(id) => window_elements(renderer, state, id, scale)?,
+        Subject::Window(id) => window_elements(renderer, pointer, state, id, scale)?,
     };
     let mut target = renderer.bind(&mut buffer).map_err(failed)?;
     let mut tracker = OutputDamageTracker::new((width, height), scale, Transform::Normal);
@@ -118,9 +119,12 @@ fn screen_elements(
 }
 
 /// What is drawn for a window: its own surfaces, with the corner of what the program says is
-/// its geometry at the corner of the picture. Nothing of what is around it.
+/// its geometry at the corner of the picture, and the menus it opened where they fall inside it;
+/// the pointer on top if it is over the window and the session asked for it. Nothing of what is
+/// around it.
 fn window_elements(
     renderer: &mut GlesRenderer,
+    pointer: Option<&mut Cursor>,
     state: &State,
     id: WindowId,
     scale: f64,
@@ -131,18 +135,56 @@ fn window_elements(
         .ok_or(CaptureFailureReason::Stopped)?;
     let top = window.toplevel().ok_or(CaptureFailureReason::Stopped)?;
     let corner = window.geometry().loc;
+    let physical = |at: Point<i32, Logical>| -> Point<i32, Physical> {
+        at.to_physical_precise_round(Scale::from(scale))
+    };
+    let mut elements = Vec::new();
+    if let Some(cursor) = pointer {
+        let pointer_at = state.seat.get_pointer().map(|p| p.current_location());
+        let over = pointer_at
+            .zip(state.space.element_location(window))
+            .and_then(|(pointer, origin)| {
+                pointer_in_window(pointer, origin, window.geometry().size)
+            });
+        if let Some(at) = over {
+            let image = &state.cursor;
+            elements.extend(
+                cursor
+                    .elements(renderer, image, at, scale)
+                    .map_err(failed)?,
+            );
+        }
+    }
+    // The menus are counted from the corner of the geometry, as on the screen, and are on top.
+    for (popup, offset) in PopupManager::popups_for_surface(top.wl_surface()) {
+        // Places inside a window: this cannot overflow.
+        #[allow(clippy::arithmetic_side_effects)]
+        let at = offset - popup.geometry().loc;
+        elements.extend(
+            render_elements_from_surface_tree(
+                renderer,
+                popup.wl_surface(),
+                physical(at),
+                Scale::from(scale),
+                1.0,
+                Kind::Unspecified,
+            )
+            .into_iter()
+            .map(Element::Surface),
+        );
+    }
     // The surface starts before its geometry: it is moved back so that the geometry is at 0, 0.
     let origin: Point<i32, Logical> = (corner.x.saturating_neg(), corner.y.saturating_neg()).into();
-    let place: Point<i32, Physical> = origin.to_physical_precise_round(Scale::from(scale));
     let surfaces = render_elements_from_surface_tree(
         renderer,
         top.wl_surface(),
-        place,
+        physical(origin),
         Scale::from(scale),
         1.0,
         Kind::Unspecified,
     );
-    Ok(surfaces.into_iter().map(Element::Surface).collect())
+    elements.extend(surfaces.into_iter().map(Element::Surface));
+    Ok(elements)
 }
 
 fn failed(error: impl Display) -> CaptureFailureReason {

@@ -252,7 +252,7 @@ impl State {
 
 mod subject;
 
-pub use subject::{Subject, subject_of};
+pub use subject::{Subject, pointer_in_window, subject_of};
 
 #[cfg(test)]
 mod tests;

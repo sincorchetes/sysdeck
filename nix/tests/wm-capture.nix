@@ -136,17 +136,19 @@ pkgs.testers.runNixOSTest {
 
     # With Shift, the sound too: what the machine plays, by default, which here is the monitor of
     # an output that plays nowhere. The video has a track of sound besides the one of pictures.
+    # Something is played to the output by default before it starts, so that there is an output
+    # and what is recorded of it is not silence.
+    machine.execute(
+        alice(
+            "ffmpeg -loglevel error -re -f lavfi -i \"sine=frequency=440:duration=20\" "
+            "-f pulse sysdeck-test-tone > /tmp/tone.log 2>&1 &"
+        )
+    )
+    machine.sleep(3)
     machine.send_key("ctrl-shift-print")
     try:
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 2", timeout=30)
-        # Something is played to the output by default, so that what is recorded of it is not silence.
-        machine.execute(
-            alice(
-                "ffmpeg -loglevel error -re -f lavfi -i \"sine=frequency=440:duration=12\" "
-                "-f pulse sysdeck-test-tone > /tmp/tone.log 2>&1 &"
-            )
-        )
         machine.sleep(6)
     finally:
         print(machine.execute("cat /tmp/tone.log")[1])
@@ -209,6 +211,8 @@ pkgs.testers.runNixOSTest {
     # and the same key stops it. With a second terminal the window is not the whole screen.
     machine.send_key("meta_l-ret")
     machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) -eq 2", timeout=30)
+    # The pointer over the window, which the recording draws on it.
+    machine.send_monitor_command("mouse_move 100 100")
     machine.sleep(4)
     machine.send_key("meta_l-r")
     try:
