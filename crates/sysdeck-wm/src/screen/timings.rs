@@ -13,9 +13,17 @@ pub struct Timings {
     composed: u64,
     scanned_out: u64,
     overlays: u64,
+    waits: u64,
+    longest_wait: Duration,
 }
 
 impl Timings {
+    /// The thread waited for the card to finish a frame, which the kernel could not be told to do.
+    pub fn waited(&mut self, took: Duration) {
+        self.waits = self.waits.saturating_add(1);
+        self.longest_wait = self.longest_wait.max(took);
+    }
+
     /// How a frame reached the screen: composed by us, or a program's own buffer shown by the
     /// primary plane with no drawing, plus the programs shown by planes of their own.
     pub fn plane(&mut self, scanned_out: bool, overlays: usize) {
@@ -31,8 +39,12 @@ impl Timings {
 
     pub fn planes(&self) -> String {
         format!(
-            "composed {} scanned_out {} overlay_elements {}",
-            self.composed, self.scanned_out, self.overlays
+            "composed {} scanned_out {} overlay_elements {} waits {} longest_wait_us {}",
+            self.composed,
+            self.scanned_out,
+            self.overlays,
+            self.waits,
+            self.longest_wait.as_micros()
         )
     }
 
@@ -83,9 +95,11 @@ mod tests {
         timings.plane(false, 0);
         timings.plane(true, 2);
         timings.plane(true, 1);
+        timings.waited(Duration::from_micros(300));
+        timings.waited(Duration::from_micros(120));
         assert_eq!(
             timings.planes(),
-            "composed 1 scanned_out 2 overlay_elements 3"
+            "composed 1 scanned_out 2 overlay_elements 3 waits 2 longest_wait_us 300"
         );
     }
 

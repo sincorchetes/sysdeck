@@ -75,7 +75,9 @@ impl Monitor {
         if frame.needs_sync()
             && let PrimaryPlaneElement::Swapchain(drawn) = &frame.primary_element
         {
+            let waiting = Instant::now();
             drawn.sync.wait()?;
+            painter.timings.waited(waiting.elapsed());
         }
         painter.took(started);
         let scanned_out = matches!(frame.primary_element, PrimaryPlaneElement::Element(_));
