@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use sysdeck_core::session_power::{Action, IdleThen, SessionPower, Supply};
-use zbus::{Connection, OwnedFd, Proxy, proxy::CacheProperties};
+use zbus::{Connection, OwnedFd};
 
 use crate::{
     idle::{Heard, Idle},
@@ -12,8 +12,10 @@ use crate::{
     watch::{Reading, Watch},
 };
 
+mod bus;
 mod dimming;
 mod locking;
+use bus::{login, proxy};
 pub use dimming::Dimmer;
 pub use locking::Locker;
 
@@ -33,6 +35,7 @@ pub struct Session {
     user: Connection,
     watch: Watch,
     lid_lock: Option<OwnedFd>,
+    power_key_lock: Option<OwnedFd>,
     sleep_lock: Option<OwnedFd>,
     locker: Locker,
     dimmer: Dimmer,
@@ -45,6 +48,7 @@ impl Session {
             user,
             watch: Watch::default(),
             lid_lock: None,
+            power_key_lock: None,
             sleep_lock: None,
             locker: Locker::default(),
             dimmer: Dimmer::default(),
@@ -68,6 +72,10 @@ impl Session {
         self.lid_lock.is_some()
     }
 
+    pub fn holds_power_key(&self) -> bool {
+        self.power_key_lock.is_some()
+    }
+
     pub fn delays_sleep(&self) -> bool {
         self.sleep_lock.is_some()
     }
@@ -82,6 +90,11 @@ impl Session {
         } else if self.lid_lock.is_none() {
             self.lid_lock = Some(self.inhibit("handle-lid-switch", "block").await?);
         }
+        if !orders.hold_power_key {
+            self.power_key_lock = None;
+        } else if self.power_key_lock.is_none() {
+            self.power_key_lock = Some(self.inhibit("handle-power-key", "block").await?);
+        }
         if let Some(percent) = orders.low_battery
             && let Some(action) = orders.act
         {
@@ -92,6 +105,16 @@ impl Session {
             self.act_and_tell(action).await?;
         }
         Ok(reading.supply)
+    }
+
+    /// The power button was pressed: does what was chosen for the supply in use. With nothing
+    /// chosen, logind was not held back and has already done what it does.
+    pub async fn power_button_pressed(&self, power: &SessionPower) -> zbus::Result<()> {
+        let reading = self.reading().await?;
+        match power.on(reading.supply).power_button_action() {
+            Some(action) => self.act_and_tell(action).await,
+            None => Ok(()),
+        }
     }
 
     /// Does `action`, and tells the user if it could not be done.
@@ -258,26 +281,6 @@ fn report(result: zbus::Result<()>) {
     if let Err(error) = result {
         eprintln!("sysdeck-sessiond: {error}");
     }
-}
-
-async fn login(system: &Connection) -> zbus::Result<Proxy<'static>> {
-    proxy(system, LOGIN, LOGIN_PATH, LOGIN_MANAGER).await
-}
-
-/// A proxy that asks every time: a cached answer could be the one from before the change.
-async fn proxy(
-    connection: &Connection,
-    destination: &'static str,
-    path: &'static str,
-    interface: &'static str,
-) -> zbus::Result<Proxy<'static>> {
-    zbus::proxy::Builder::new(connection)
-        .destination(destination)
-        .path(path)
-        .interface(interface)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await
 }
 
 #[cfg(test)]

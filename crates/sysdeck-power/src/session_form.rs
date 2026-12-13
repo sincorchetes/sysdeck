@@ -34,6 +34,7 @@ pub struct Session {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
     Lid(Supply),
+    PowerButton(Supply),
     Dim(Supply),
     Lock(Supply),
     Idle(Supply),
@@ -49,6 +50,7 @@ fn fields(laptop: bool) -> Vec<Field> {
             Field::Lock(s),
             Field::Idle(s),
             Field::IdleMinutes(s),
+            Field::PowerButton(s),
         ]
     };
     if !laptop {
@@ -73,6 +75,7 @@ pub struct SessionForm {
 fn label(field: Field, laptop: bool) -> String {
     let (name, supply) = match field {
         Field::Lid(s) => (t!("s_lid"), s),
+        Field::PowerButton(s) => (t!("s_power_button"), s),
         Field::Dim(s) => (t!("s_dim"), s),
         Field::Lock(s) => (t!("s_lock"), s),
         Field::Idle(s) => (t!("s_idle"), s),
@@ -89,6 +92,7 @@ fn label(field: Field, laptop: bool) -> String {
 fn chosen_action(power: &SessionPower, field: Field) -> Option<Action> {
     let key = match field {
         Field::Lid(s) => &power.on(s).lid,
+        Field::PowerButton(s) => &power.on(s).power_button,
         Field::Idle(s) => &power.on(s).idle,
         Field::LowBattery => &power.low_battery,
         Field::Dim(_) | Field::Lock(_) | Field::IdleMinutes(_) => return None,
@@ -98,8 +102,9 @@ fn chosen_action(power: &SessionPower, field: Field) -> Option<Action> {
 
 fn offers(field: Field, session: &Session) -> Vec<Action> {
     let chosen = chosen_action(&session.chosen, field);
-    // Doing nothing is a choice only for the lid: elsewhere it is the "none" row.
-    offered(&session.possible, chosen, matches!(field, Field::Lid(_)))
+    // Doing nothing is a choice only for the lid and the button: elsewhere it is the "none" row.
+    let ignorable = matches!(field, Field::Lid(_) | Field::PowerButton(_));
+    offered(&session.possible, chosen, ignorable)
 }
 
 fn row(field: Field, laptop: bool, session: &Session, offered: &[Action]) -> OptionRow {
@@ -108,9 +113,9 @@ fn row(field: Field, laptop: bool, session: &Session, offered: &[Action]) -> Opt
         Field::Dim(s) => dim_row(label, session.chosen.on(s).dim_minutes),
         Field::Lock(s) => minutes_row(label, session.chosen.on(s).lock_minutes),
         Field::IdleMinutes(s) => minutes_row(label, session.chosen.on(s).idle_minutes),
-        Field::Lid(_) | Field::Idle(_) | Field::LowBattery => {
+        Field::Lid(_) | Field::PowerButton(_) | Field::Idle(_) | Field::LowBattery => {
             let none = match field {
-                Field::Lid(_) => t!("s_system"),
+                Field::Lid(_) | Field::PowerButton(_) => t!("s_system"),
                 _ => t!("s_nothing"),
             };
             let chosen = chosen_action(&session.chosen, field);
@@ -143,6 +148,7 @@ impl SessionForm {
             let action = || picked(&self.form, at, &self.offered[at]).map(|a| a.key().to_owned());
             match *field {
                 Field::Lid(s) => of(&mut power, s).lid = action(),
+                Field::PowerButton(s) => of(&mut power, s).power_button = action(),
                 Field::Idle(s) => of(&mut power, s).idle = action(),
                 Field::LowBattery => power.low_battery = action(),
                 Field::Dim(s) => of(&mut power, s).dim_minutes = dim_minutes(&self.form, at)?,

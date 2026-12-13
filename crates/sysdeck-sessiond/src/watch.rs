@@ -16,6 +16,8 @@ pub struct Reading {
 pub struct Orders {
     /// Whether the lid is sysdeck's to handle: only while the user chose something for it.
     pub hold_lid: bool,
+    /// The same for the power button.
+    pub hold_power_key: bool,
     pub act: Option<Action>,
     /// The charge, when `act` is because the battery became low.
     pub low_battery: Option<u8>,
@@ -37,6 +39,7 @@ impl Watch {
         let by_battery = before.and_then(|before| low_battery(power, before, now));
         Orders {
             hold_lid: lid.is_some(),
+            hold_power_key: power.on(now.supply).power_button_action().is_some(),
             act: by_lid.or(by_battery),
             low_battery: by_lid
                 .is_none()

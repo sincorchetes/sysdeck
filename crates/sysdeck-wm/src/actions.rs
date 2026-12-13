@@ -92,6 +92,11 @@ impl State {
                 // Nothing of the windows changed.
                 return;
             }
+            Action::PowerButton => {
+                let arguments = [OsString::from("--power-button")];
+                self.start(OsStr::new("sysdeck-sessiond"), &arguments);
+                return;
+            }
             Action::Close => {
                 self.close_focused();
                 Ok(())

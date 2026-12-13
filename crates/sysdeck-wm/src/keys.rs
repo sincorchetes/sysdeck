@@ -25,6 +25,8 @@ pub enum Action {
     Sysdeck(&'static str, &'static str),
     /// Turns the touchpads off and on.
     Touchpad,
+    /// The power button: the session service does what was chosen for it, if anything.
+    PowerButton,
     Screenshot(Shot),
     /// Starts recording the screen, or stops the recording that is going on.
     Record {
@@ -62,6 +64,7 @@ pub const TOUCHPAD_CODE: u32 = 530 + 8;
 pub fn hardware(key: Keysym) -> Option<Action> {
     let (flag, word) = match key {
         Keysym::XF86_TouchpadToggle => return Some(Action::Touchpad),
+        Keysym::XF86_PowerOff => return Some(Action::PowerButton),
         // `F14`, which is what an ASUS sends for the key of its microphone with waves.
         Keysym::XF86_Launch5 => ("--volume", "noise-cancel"),
         Keysym::XF86_AudioRaiseVolume => ("--volume", "up"),

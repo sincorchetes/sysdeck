@@ -68,6 +68,9 @@ pub struct Choices {
     /// [`DIM_LEAD_SECONDS`] before the lock, if there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dim_minutes: Option<u16>,
+    /// What pressing the power button does, by the key of an [`Action`]; nothing ignores it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_button: Option<String>,
 }
 
 /// How long before the screen locks it is dimmed, to say so: a few seconds in which a touch of
@@ -92,6 +95,10 @@ pub enum IdleThen {
 impl Choices {
     pub fn lid_action(&self) -> Option<Action> {
         self.lid.as_deref().and_then(Action::from_key)
+    }
+
+    pub fn power_button_action(&self) -> Option<Action> {
+        self.power_button.as_deref().and_then(Action::from_key)
     }
 
     /// What to do while idle, soonest first. Locking comes first when both are due at once, and
@@ -137,6 +144,7 @@ impl Choices {
             idle_minutes: minutes(self.idle_minutes),
             lock_minutes: minutes(self.lock_minutes),
             dim_minutes: self.dim_minutes.filter(|m| *m <= MAX_MINUTES),
+            power_button: action(self.power_button),
         }
     }
 }

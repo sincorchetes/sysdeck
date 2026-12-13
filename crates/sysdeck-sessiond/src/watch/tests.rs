@@ -47,6 +47,7 @@ fn a_choice_of_nothing_holds_the_lid_and_does_nothing() {
         orders,
         Orders {
             hold_lid: true,
+            hold_power_key: false,
             act: None,
             low_battery: None,
         }
@@ -65,10 +66,28 @@ fn with_nothing_chosen_the_lid_is_left_to_the_system() {
         orders,
         Orders {
             hold_lid: false,
+            hold_power_key: false,
             act: None,
             low_battery: None,
         }
     );
+}
+
+#[test]
+fn the_power_key_is_held_only_for_a_supply_with_a_choice() {
+    let mut power = SessionPower::default();
+    power.battery.power_button = Some("suspend".to_owned());
+
+    let mains = Reading {
+        supply: Supply::Mains,
+        ..on_battery(false, 50)
+    };
+
+    let unplugged = Watch::default().read(&power, on_battery(false, 50));
+    let plugged = Watch::default().read(&power, mains);
+
+    assert!(unplugged.hold_power_key);
+    assert!(!plugged.hold_power_key);
 }
 
 #[test]

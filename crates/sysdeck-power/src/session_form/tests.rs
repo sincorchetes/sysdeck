@@ -40,8 +40,8 @@ fn i_asks_for_the_choices_and_the_form_opens_when_they_arrive() {
 
 #[test]
 fn a_desktop_is_offered_idleness_only_and_a_laptop_the_lid_and_battery_too() {
-    assert_eq!(fields(false).len(), 4);
-    assert_eq!(fields(true).len(), 11);
+    assert_eq!(fields(false).len(), 5);
+    assert_eq!(fields(true).len(), 13);
 }
 
 #[test]

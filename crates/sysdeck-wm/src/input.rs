@@ -79,7 +79,10 @@ impl State {
                         !state.lock.is_locked()
                             || matches!(
                                 action,
-                                Action::Lock | Action::Sysdeck(..) | Action::Touchpad
+                                Action::Lock
+                                    | Action::Sysdeck(..)
+                                    | Action::Touchpad
+                                    | Action::PowerButton
                             )
                     });
                 match action {

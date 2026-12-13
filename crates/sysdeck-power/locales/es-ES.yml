@@ -117,6 +117,7 @@ s_title: Tapa, inactividad y batería baja
 s_lid: tapa cerrada
 s_lock: bloquear tras (min)
 s_dim: oscurecer tras (min)
+s_power_button: botón de encendido
 s_dim_default: antes del bloqueo
 s_err_dim: "De 0 (nunca) a %{max} minutos, o vacío"
 s_idle: sin actividad

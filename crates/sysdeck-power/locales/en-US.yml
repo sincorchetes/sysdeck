@@ -117,6 +117,7 @@ s_title: Lid, idle and low battery
 s_lid: lid closed
 s_lock: lock after (min)
 s_dim: dim after (min)
+s_power_button: power button
 s_dim_default: before the lock
 s_err_dim: "From 0 (never) to %{max} minutes, or empty"
 s_idle: when idle

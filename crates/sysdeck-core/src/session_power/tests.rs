@@ -7,7 +7,19 @@ fn choices(idle: &str, idle_minutes: u16, lock_minutes: u16) -> Choices {
         idle_minutes: Some(idle_minutes),
         lock_minutes: Some(lock_minutes),
         dim_minutes: None,
+        power_button: None,
     }
+}
+
+#[test]
+fn the_power_button_is_an_action_and_an_unknown_one_is_dropped() {
+    let mut power = SessionPower::default();
+    power.battery.power_button = Some("suspend".to_owned());
+    power.mains.power_button = Some("reboot".to_owned());
+    let power = power.sanitized();
+    assert_eq!(power.battery.power_button_action(), Some(Action::Suspend));
+    assert_eq!(power.mains.power_button_action(), None);
+    assert_eq!(power.mains.power_button, None);
 }
 
 #[test]

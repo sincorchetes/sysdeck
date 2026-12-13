@@ -25,6 +25,10 @@ async fn main() -> zbus::Result<()> {
             })
             .locking_after(lock_minutes)
     };
+    // The window manager runs this when the power button is pressed, and it ends.
+    if std::env::args().nth(1).as_deref() == Some("--power-button") {
+        return session.power_button_pressed(&choices()).await;
+    }
     let idle = Idle::connect()
         .inspect_err(|e| eprintln!("sysdeck-sessiond: idleness is not followed: {e}"))
         .ok();

@@ -74,6 +74,11 @@ fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
 }
 
 #[test]
+fn the_power_button_is_left_to_the_session_service() {
+    assert_eq!(hardware(Keysym::XF86_PowerOff), Some(Action::PowerButton));
+}
+
+#[test]
 fn the_keys_of_the_laptop_are_done_by_sysdeck() {
     for (key, flag, word) in [
         (Keysym::XF86_AudioRaiseVolume, "--volume", "up"),
