@@ -82,6 +82,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Screenshots of `sysdeck-wm` and the clipboard keeper | `docs/design/screenshots.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
+| Known gaps of `sysdeck-wm` against the usual complaints about sway, Hyprland and Wayland (working list) | `docs/design/wm-gaps.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
 | The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |

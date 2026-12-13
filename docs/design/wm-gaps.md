@@ -1,0 +1,76 @@
+# Known gaps of `sysdeck-wm` against the usual complaints about i3, sway and Hyprland
+
+Written 2026-12-13, asked for by the user, after comparing our state with the complaints that users of other compositors repeat (sway, Hyprland, Wayland in general). It is a **working list to be refined**, not a decision: each row says what the other docs record, not what was tried. Where a row says "not known", nobody has looked yet. Update the row, with the date and how it was tried, when something changes; move a gap to its own decision record (`compositor.md`, `desktop.md`, `screencast.md`) once someone starts working on it.
+
+**Status words:** *built* (code exists and is in `main`), *tried in a VM*, *tried on hardware* (which one), *not yet* (the docs say so), *not known* (the docs do not say).
+
+## Hardware actually used
+
+Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a desktop with a GeForce RTX 4060 Ti (NVIDIA open modules). Nothing is claimed for `amdgpu`, `i915`, or NVIDIA's proprietary driver (`compositor.md`, "The graphics cards"). The nested runs were on the 4060 Ti.
+
+## Better by design than the others
+
+| Complaint | What we have | Where |
+| --- | --- | --- |
+| Only a compositor: bar, notices, lock, launcher must be assembled | Bar, notifications, lock screen, password window, clipboard keeper, screenshots, recorder, launcher and session menu ship with it | `bar.md`, `notifications.md`, `lock.md`, `screenshots.md`, `desktop.md` |
+| Sharing one window is not offered (the wlroots portal gives whole outputs) | Own portal offers screens and windows | `screencast.md` |
+| X11 programs start an X server at once | `xwayland-satellite` started when the first X program connects; tried nested 2026-12-13 | `compositor.md`, "X11 programs" |
+| Configuration that breaks with updates | Own `config.toml`; a change is validated whole and the last good one is kept | `compositor.md` §2, `config.md` |
+| A television leaves unreadable text | Scale chosen from resolution and physical size, a rule for TVs, shortcuts, remembered by connector | `compositor.md`, "The size of things" |
+| Plugging a monitor in or out | Udev hotplug, nothing is lost when one goes; tried in a VM only | `compositor.md`, "Several screens" |
+| Keys typed with Fn | Handled by the compositor, also while locked | `compositor.md` |
+
+## Same problem as the others
+
+| Gap | Detail | Next step |
+| --- | --- | --- |
+| **Sharing the screen does not work yet** | After choosing, the stream never existed: the portal could not map the card's buffer (`reading the buffer: Success (os error 0)`), so Brave said `no target node available` and OBS got a black or cancelled share. **Fix merged 2026-12-13 (#394), not yet tried**: modifiers are tried one by one, linear first, and only a buffer that was read once is kept. The user reports the same failure on Intel `xe`, so it is not NVIDIA alone. | Try on both machines; if it still fails, read the journal line `xdg-desktop-portal-sysdeck:` and decide again (see `screencast.md`) |
+| Chooser shows a second panel behind it | Seen in Brave (screen and window). Not explained; the log shows two `asking` lines in a row at one point, so a doubled `Start` is one guess. The window drops a second question while one is open without saying so. | Reproduce with the fix in place and look at what the compositor draws behind the layer |
+| The chooser lists the portal's own and other windows | A window of the portal itself and the sharing program appear in the list. | Decide what to leave out |
+| X11 programs are blurry | "X11 programs are stretched" at a fractional scale, as in sway. | Measure with `xwayland-satellite`, see whether it can ask for a scale of its own |
+| A crash loses the session | As any Wayland compositor. The session returns to the login screen and the journal says why. | Nothing to do beyond keeping the compositor boring |
+| NVIDIA on the bare screen | Measured nested only. | Run on the bare screen on the 4060 Ti and write what was seen |
+| Other cards | No `amdgpu`, `i915`, proprietary NVIDIA. | A person with that card, or leave unsupported and say so |
+
+## Not built
+
+| Gap | What the docs say |
+| --- | --- |
+| Mirroring of screens | "Not yet" (`compositor.md`, "Several screens"); needed for meetings with a projector |
+| Second graphics card | "Not yet" |
+| Moving the focus across screens with the arrows | "Not yet" |
+| A bar that shows the workspace of its own screen | Both bars mark the workspace with the keyboard; telling each its own "is still to be done" |
+| Input methods (Chinese, Japanese, Korean) | `text-input` and `input-method` are in the list "when asked for"; `desktop.md` says "input methods" are not yet |
+| `Screenshot` portal | "Later" (`screencast.md`) |
+| Marks, scratchpad, resizing tiled windows | "Not yet" in the tree (`compositor.md`, step 0) |
+| Pausing a recording, the folder and quality of recordings, a window as the source of a recording | "Not yet" (`screencast.md`, phase 3) |
+| Screens that appear after the portal started | "Not yet" in the chooser; not listed |
+| Rotation of a monitor | "Not yet" (`desktop.md`) |
+| Tearing, HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
+| `commit-timing` | Not offered; needs a clock of its own to wake the compositor |
+| Keys of the projector, the camera and a maker's own | "Not handled" |
+| Drawing tablets | "Not covered" |
+
+## Not known
+
+Nobody has looked, or the docs say nothing. Each deserves a test and a line here.
+
+- Drag and drop between X11 and Wayland programs.
+- Copy and paste between X11 and Wayland programs with complex content.
+- Java and JetBrains programs (menus, dialogs).
+- Steam and games; a locked or confined pointer (`compositor.md`: "Not verified").
+- Electron and Chromium alt-tab and focus behavior.
+- Position of windows when a monitor is unplugged and plugged again.
+- Suspend and wake with an external monitor; battery use while suspended (`sysdeck-sessiond` locks before sleep, but no one has measured a wake).
+- Fallback to the software renderer when the GPU is lost: a plan in `compositor.md` §2, not recorded as built.
+- Window rules (match by app id or title): in the design, not confirmed built.
+
+## By design, not a gap
+
+- **No command socket and no scripting or plugins** (`compositor.md` §4): outside programs cannot drive the compositor. Smaller attack surface, at the price of no external automation or global shortcuts from other programs.
+
+## How to use this list
+
+1. Pick a row, try it on the real machine, and write the date, the hardware and the result in the row.
+2. A row that needs a decision gets its own paragraph in the file of its area and a link from here.
+3. Delete a row when it is built and tried on hardware; keep the result in the area's file, not here.
