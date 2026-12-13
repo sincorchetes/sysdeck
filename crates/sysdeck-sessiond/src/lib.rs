@@ -4,6 +4,7 @@
 
 pub mod idle;
 pub mod notify;
+pub mod saver;
 pub mod session;
 pub mod watch;
 

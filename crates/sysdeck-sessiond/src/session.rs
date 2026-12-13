@@ -2,18 +2,18 @@
 
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use sysdeck_core::session_power::{Action, IdleThen, SessionPower, Supply};
+use tokio::sync::watch;
 use zbus::{Connection, OwnedFd};
 
 use crate::{
-    idle::{Heard, Idle},
     notify::{self, Urgency},
     watch::{Reading, Watch},
 };
 
 mod bus;
 mod dimming;
+mod follow;
 mod locking;
 use bus::{login, proxy};
 pub use dimming::Dimmer;
@@ -39,6 +39,8 @@ pub struct Session {
     sleep_lock: Option<OwnedFd>,
     locker: Locker,
     dimmer: Dimmer,
+    /// Whether a program asks for the screen to be left as it is (a game, a video).
+    holds: Option<watch::Receiver<bool>>,
 }
 
 impl Session {
@@ -52,6 +54,15 @@ impl Session {
             sleep_lock: None,
             locker: Locker::default(),
             dimmer: Dimmer::default(),
+            holds: None,
+        }
+    }
+
+    /// Leaves the screen alone while programs ask for it, as told by `saver::serve`.
+    pub fn holding_with(self, holds: watch::Receiver<bool>) -> Self {
+        Self {
+            holds: Some(holds),
+            ..self
         }
     }
 
@@ -161,59 +172,6 @@ impl Session {
         locked
     }
 
-    /// Follows the machine until the buses go away. Without `idle` nothing is done about
-    /// idleness; the lid, the battery and sleeping are still followed.
-    pub async fn run(
-        &mut self,
-        choices: impl Fn() -> SessionPower,
-        mut idle: Option<Idle>,
-    ) -> zbus::Result<()> {
-        let logind = login(&self.system).await?;
-        let mut sleeps = logind.receive_signal("PrepareForSleep").await?;
-        let changes = proxy(
-            &self.system,
-            UPOWER,
-            UPOWER_PATH,
-            "org.freedesktop.DBus.Properties",
-        )
-        .await?;
-        let mut changes = changes.receive_signal("PropertiesChanged").await?;
-        report(self.delay_sleep().await);
-        let mut tick = tokio::time::interval(LOOK_EVERY);
-        loop {
-            tokio::select! {
-                _ = tick.tick() => self.look_and_plan(&choices(), &mut idle).await,
-                Some(_) = changes.next() => self.look_and_plan(&choices(), &mut idle).await,
-                Some(signal) = sleeps.next() => {
-                    let about_to = signal.body().deserialize()?;
-                    report(self.sleeping(about_to).await);
-                }
-                due = next_due(&mut idle) => match due {
-                    Some(Heard::Due(then)) => report(self.idled(then).await),
-                    Some(Heard::Active) => report(self.woke().await),
-                    None => {
-                        eprintln!("sysdeck-sessiond: idleness is no longer followed");
-                        idle = None;
-                    }
-                },
-                else => return Ok(()),
-            }
-        }
-    }
-
-    async fn look_and_plan(&mut self, power: &SessionPower, idle: &mut Option<Idle>) {
-        match self.look(power).await {
-            Ok(supply) => {
-                if let Some(idle) = idle
-                    && let Err(error) = idle.follow(power.on(supply).idle_steps())
-                {
-                    eprintln!("sysdeck-sessiond: {error}");
-                }
-            }
-            Err(error) => report(Err(error)),
-        }
-    }
-
     async fn reading(&self) -> zbus::Result<Reading> {
         let upower = proxy(&self.system, UPOWER, UPOWER_PATH, UPOWER).await?;
         let battery = proxy(&self.system, UPOWER, BATTERY_PATH, DEVICE).await?;
@@ -265,21 +223,6 @@ impl Session {
 
     async fn lock(&self) -> zbus::Result<()> {
         self.locker.lock(&self.system).await
-    }
-}
-
-/// What is due next; never ready when idleness is not followed.
-async fn next_due(idle: &mut Option<Idle>) -> Option<Heard> {
-    match idle {
-        Some(idle) => idle.due().await,
-        None => std::future::pending().await,
-    }
-}
-
-/// A failure is written to the journal and the service goes on.
-fn report(result: zbus::Result<()>) {
-    if let Err(error) = result {
-        eprintln!("sysdeck-sessiond: {error}");
     }
 }
 

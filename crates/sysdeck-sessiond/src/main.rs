@@ -15,8 +15,14 @@ async fn main() -> zbus::Result<()> {
     let lock_minutes = std::env::var("SYSDECK_SESSIOND_LOCK_MINUTES")
         .ok()
         .and_then(|minutes| minutes.parse().ok());
-    let mut session = Session::new(Connection::system().await?, Connection::session().await?)
-        .locking_with(locker);
+    let user = Connection::session().await?;
+    let mut session = Session::new(Connection::system().await?, user.clone()).locking_with(locker);
+    match sysdeck_sessiond::saver::serve(&user).await {
+        Ok(holds) => session = session.holding_with(holds),
+        Err(error) => {
+            eprintln!("sysdeck-sessiond: programs cannot ask to keep the screen on: {error}")
+        }
+    }
     // Read each time, so a choice made in the panel applies without restarting anything.
     let choices = move || {
         Store::of_user()
