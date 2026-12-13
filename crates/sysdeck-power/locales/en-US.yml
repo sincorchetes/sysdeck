@@ -116,6 +116,9 @@ key_session: "Choose what the lid, being idle and a low battery do"
 s_title: Lid, idle and low battery
 s_lid: lid closed
 s_lock: lock after (min)
+s_dim: dim after (min)
+s_dim_default: before the lock
+s_err_dim: "From 0 (never) to %{max} minutes, or empty"
 s_idle: when idle
 s_idle_minutes: idle for (min)
 s_low_battery: At 15 % battery

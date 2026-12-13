@@ -6,7 +6,42 @@ fn choices(idle: &str, idle_minutes: u16, lock_minutes: u16) -> Choices {
         idle: Some(idle.to_owned()),
         idle_minutes: Some(idle_minutes),
         lock_minutes: Some(lock_minutes),
+        dim_minutes: None,
     }
+}
+
+#[test]
+fn a_chosen_dim_time_replaces_the_one_before_the_lock() {
+    let mut chosen = choices("nothing", 30, 10);
+    chosen.dim_minutes = Some(3);
+    assert_eq!(
+        chosen.idle_steps(),
+        [step(3, IdleThen::Dim), step(10, IdleThen::Lock)]
+    );
+    let only_dim = Choices {
+        dim_minutes: Some(2),
+        ..Choices::default()
+    };
+    assert_eq!(only_dim.idle_steps(), [step(2, IdleThen::Dim)]);
+}
+
+#[test]
+fn a_dim_time_of_zero_is_never_even_with_a_lock() {
+    let mut chosen = choices("nothing", 30, 10);
+    chosen.dim_minutes = Some(0);
+    assert_eq!(chosen.idle_steps(), [step(10, IdleThen::Lock)]);
+}
+
+#[test]
+fn a_dim_time_longer_than_a_day_is_dropped_and_zero_is_kept() {
+    let power = |m| {
+        let mut power = SessionPower::default();
+        power.mains.dim_minutes = Some(m);
+        power.sanitized().mains.dim_minutes
+    };
+    assert_eq!(power(0), Some(0));
+    assert_eq!(power(MAX_MINUTES), Some(MAX_MINUTES));
+    assert_eq!(power(MAX_MINUTES + 1), None);
 }
 
 fn step(minutes: u32, then: IdleThen) -> IdleStep {

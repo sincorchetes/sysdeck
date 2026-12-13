@@ -40,8 +40,8 @@ fn i_asks_for_the_choices_and_the_form_opens_when_they_arrive() {
 
 #[test]
 fn a_desktop_is_offered_idleness_only_and_a_laptop_the_lid_and_battery_too() {
-    assert_eq!(fields(false).len(), 3);
-    assert_eq!(fields(true).len(), 9);
+    assert_eq!(fields(false).len(), 4);
+    assert_eq!(fields(true).len(), 11);
 }
 
 #[test]
@@ -52,6 +52,8 @@ fn what_is_typed_is_saved_after_a_yes() {
     press(
         &mut panel,
         &[
+            KeyCode::Char('2'),
+            KeyCode::Down,
             KeyCode::Char('5'),
             KeyCode::Down,
             KeyCode::Right,
@@ -64,6 +66,7 @@ fn what_is_typed_is_saved_after_a_yes() {
     );
 
     let mut expected = SessionPower::default();
+    expected.mains.dim_minutes = Some(2);
     expected.mains.lock_minutes = Some(5);
     expected.mains.idle = Some("suspend".to_owned());
     expected.mains.idle_minutes = Some(30);
@@ -75,7 +78,10 @@ fn an_idle_action_with_no_time_or_an_impossible_one_is_refused() {
     for typed in ["", "0", "9999"] {
         let mut panel = machine();
         panel.open_session_form(session(SessionPower::default()));
-        press(&mut panel, &[KeyCode::Down, KeyCode::Right, KeyCode::Down]);
+        press(
+            &mut panel,
+            &[KeyCode::Down, KeyCode::Down, KeyCode::Right, KeyCode::Down],
+        );
         for c in typed.chars() {
             press(&mut panel, &[KeyCode::Char(c)]);
         }
@@ -84,6 +90,28 @@ fn an_idle_action_with_no_time_or_an_impossible_one_is_refused() {
 
         assert!(sent(&mut panel).is_empty(), "{typed:?}");
         assert!(panel.captures_text(), "{typed:?}");
+    }
+}
+
+#[test]
+fn dimming_takes_zero_as_never_and_refuses_what_is_too_long() {
+    for (typed, saved) in [("0", Some(0)), ("", None), ("9999", None)] {
+        let mut panel = machine();
+        panel.open_session_form(session(SessionPower::default()));
+        for c in typed.chars() {
+            press(&mut panel, &[KeyCode::Char(c)]);
+        }
+        press(&mut panel, &[KeyCode::Enter, KeyCode::Char('y')]);
+
+        let mut expected = SessionPower::default();
+        expected.mains.dim_minutes = saved;
+        let refused = typed == "9999";
+        let want = if refused {
+            vec![]
+        } else {
+            vec![Command::SaveSession(expected)]
+        };
+        assert_eq!(sent(&mut panel), want, "{typed:?}");
     }
 }
 

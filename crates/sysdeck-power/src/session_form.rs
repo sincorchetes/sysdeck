@@ -15,7 +15,7 @@ use sysdeck_panel::{OptionForm, OptionRow};
 use zbus::{Connection, Proxy};
 
 use crate::{
-    choice::{Choosing, action_row, minutes, minutes_row, offered, picked},
+    choice::{Choosing, action_row, dim_minutes, dim_row, minutes, minutes_row, offered, picked},
     panel::PowerPanel,
     power::Command,
 };
@@ -34,6 +34,7 @@ pub struct Session {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
     Lid(Supply),
+    Dim(Supply),
     Lock(Supply),
     Idle(Supply),
     IdleMinutes(Supply),
@@ -42,7 +43,14 @@ enum Field {
 
 /// A desktop has no lid and no battery to choose for.
 fn fields(laptop: bool) -> Vec<Field> {
-    let idle = |s| [Field::Lock(s), Field::Idle(s), Field::IdleMinutes(s)];
+    let idle = |s| {
+        [
+            Field::Dim(s),
+            Field::Lock(s),
+            Field::Idle(s),
+            Field::IdleMinutes(s),
+        ]
+    };
     if !laptop {
         return idle(Supply::Mains).to_vec();
     }
@@ -65,6 +73,7 @@ pub struct SessionForm {
 fn label(field: Field, laptop: bool) -> String {
     let (name, supply) = match field {
         Field::Lid(s) => (t!("s_lid"), s),
+        Field::Dim(s) => (t!("s_dim"), s),
         Field::Lock(s) => (t!("s_lock"), s),
         Field::Idle(s) => (t!("s_idle"), s),
         Field::IdleMinutes(s) => (t!("s_idle_minutes"), s),
@@ -82,7 +91,7 @@ fn chosen_action(power: &SessionPower, field: Field) -> Option<Action> {
         Field::Lid(s) => &power.on(s).lid,
         Field::Idle(s) => &power.on(s).idle,
         Field::LowBattery => &power.low_battery,
-        Field::Lock(_) | Field::IdleMinutes(_) => return None,
+        Field::Dim(_) | Field::Lock(_) | Field::IdleMinutes(_) => return None,
     };
     key.as_deref().and_then(Action::from_key)
 }
@@ -96,6 +105,7 @@ fn offers(field: Field, session: &Session) -> Vec<Action> {
 fn row(field: Field, laptop: bool, session: &Session, offered: &[Action]) -> OptionRow {
     let label = label(field, laptop);
     match field {
+        Field::Dim(s) => dim_row(label, session.chosen.on(s).dim_minutes),
         Field::Lock(s) => minutes_row(label, session.chosen.on(s).lock_minutes),
         Field::IdleMinutes(s) => minutes_row(label, session.chosen.on(s).idle_minutes),
         Field::Lid(_) | Field::Idle(_) | Field::LowBattery => {
@@ -135,6 +145,7 @@ impl SessionForm {
                 Field::Lid(s) => of(&mut power, s).lid = action(),
                 Field::Idle(s) => of(&mut power, s).idle = action(),
                 Field::LowBattery => power.low_battery = action(),
+                Field::Dim(s) => of(&mut power, s).dim_minutes = dim_minutes(&self.form, at)?,
                 Field::Lock(s) => of(&mut power, s).lock_minutes = minutes(&self.form, at)?,
                 Field::IdleMinutes(s) => {
                     let after = minutes(&self.form, at)?;

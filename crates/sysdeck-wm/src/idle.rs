@@ -1,5 +1,6 @@
 //! Telling that nobody is at the machine (`ext-idle-notify`), so that the session can lock it,
-//! and not telling it while a window that is seen asks to be left on (`idle-inhibit`).
+//! and not telling it while a window that is seen asks to be left on (`idle-inhibit`) or fills
+//! its screen.
 //!
 //! Written here because the one of `smithay` needs the state to be the data of the event loop.
 //! Input only notes when it happened: a timer asks that when it fires.
@@ -144,12 +145,21 @@ impl State {
     pub fn look_for_inhibitors(&mut self) {
         self.idle.inhibitors.retain(IsAlive::alive);
         let seen = !self.lock.is_locked()
-            && self
-                .idle
-                .inhibitors
-                .iter()
-                .any(|surface| self.is_seen(surface));
+            && (self.a_window_fills_its_screen()
+                || self
+                    .idle
+                    .inhibitors
+                    .iter()
+                    .any(|surface| self.is_seen(surface)));
         self.idle.hold(seen);
+    }
+
+    /// A window that fills its screen counts as asking to be left on, as a video does: games
+    /// do not ask for it, and the screen must not dim or lock under someone playing.
+    fn a_window_fills_its_screen(&self) -> bool {
+        self.windows.iter().any(|(id, window)| {
+            self.fills_its_screen(*id) && self.space.elements().any(|shown| shown == window)
+        })
     }
 
     fn is_seen(&self, surface: &WlSurface) -> bool {

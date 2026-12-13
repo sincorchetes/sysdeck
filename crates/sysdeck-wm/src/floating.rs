@@ -198,7 +198,7 @@ impl State {
         self.work_area_of(self.output_of_window(window)?)
     }
 
-    fn fills_its_screen(&self, window: WindowId) -> bool {
+    pub(crate) fn fills_its_screen(&self, window: WindowId) -> bool {
         let screen = self.desktop.output_of(window);
         screen.and_then(|screen| self.desktop.fullscreen_on(screen)) == Some(window)
     }

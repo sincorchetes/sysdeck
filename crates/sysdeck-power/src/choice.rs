@@ -88,6 +88,29 @@ pub(crate) fn minutes(form: &OptionForm, row: usize) -> Result<Option<u16>, (usi
     }
 }
 
+/// Empty dims just before the lock; 0 is never.
+pub(crate) fn dim_row(label: String, value: Option<u16>) -> OptionRow {
+    OptionRow::text(
+        label,
+        value.map(|m| m.to_string()).unwrap_or_default(),
+        |c| c.is_ascii_digit(),
+        4,
+        t!("s_dim_default"),
+    )
+}
+
+pub(crate) fn dim_minutes(form: &OptionForm, row: usize) -> Result<Option<u16>, (usize, String)> {
+    match form.typed(row) {
+        "" => Ok(None),
+        typed => typed
+            .parse::<u16>()
+            .ok()
+            .filter(|m| *m <= MAX_MINUTES)
+            .map(Some)
+            .ok_or_else(|| (row, t!("s_err_dim", max = MAX_MINUTES).into_owned())),
+    }
+}
+
 impl PowerPanel {
     /// A key while one of these forms is open.
     pub(crate) fn type_in_session_form(&mut self, code: KeyCode) {

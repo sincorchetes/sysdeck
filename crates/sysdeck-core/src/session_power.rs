@@ -64,6 +64,10 @@ pub struct Choices {
     /// Minutes with no input after which the screen is locked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lock_minutes: Option<u16>,
+    /// Minutes with no input after which the screen is dimmed; 0 is never. Unset dims
+    /// [`DIM_LEAD_SECONDS`] before the lock, if there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dim_minutes: Option<u16>,
 }
 
 /// How long before the screen locks it is dimmed, to say so: a few seconds in which a touch of
@@ -107,15 +111,21 @@ impl Choices {
                 seconds: u32::from(minutes) * 60,
                 then: IdleThen::Do(action),
             });
-        let dim = lock
-            .and_then(|lock| lock.seconds.checked_sub(DIM_LEAD_SECONDS))
-            .map(|seconds| IdleStep {
-                seconds,
-                then: IdleThen::Dim,
-            });
+        let dim = self.dim_seconds(lock).map(|seconds| IdleStep {
+            seconds,
+            then: IdleThen::Dim,
+        });
         let mut steps: Vec<_> = lock.into_iter().chain(act).chain(dim).collect();
         steps.sort_by_key(|step| step.seconds);
         steps
+    }
+
+    fn dim_seconds(&self, lock: Option<IdleStep>) -> Option<u32> {
+        match self.dim_minutes {
+            Some(0) => None,
+            Some(minutes) => Some(u32::from(minutes) * 60),
+            None => lock?.seconds.checked_sub(DIM_LEAD_SECONDS),
+        }
     }
 
     fn sanitized(self) -> Self {
@@ -126,6 +136,7 @@ impl Choices {
             idle: action(self.idle),
             idle_minutes: minutes(self.idle_minutes),
             lock_minutes: minutes(self.lock_minutes),
+            dim_minutes: self.dim_minutes.filter(|m| *m <= MAX_MINUTES),
         }
     }
 }

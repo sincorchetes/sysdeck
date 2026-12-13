@@ -116,6 +116,9 @@ key_session: "Elegir qué hacen la tapa, la inactividad y la batería baja"
 s_title: Tapa, inactividad y batería baja
 s_lid: tapa cerrada
 s_lock: bloquear tras (min)
+s_dim: oscurecer tras (min)
+s_dim_default: antes del bloqueo
+s_err_dim: "De 0 (nunca) a %{max} minutos, o vacío"
 s_idle: sin actividad
 s_idle_minutes: tras (min)
 s_low_battery: Con la batería al 15 %
