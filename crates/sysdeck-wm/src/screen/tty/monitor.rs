@@ -73,6 +73,10 @@ impl Monitor {
             drawn.sync.wait()?;
         }
         painter.took(started);
+        let scanned_out = matches!(frame.primary_element, PrimaryPlaneElement::Element(_));
+        painter
+            .timings
+            .plane(scanned_out, frame.overlay_elements.len());
         let feedback = state.feedback_for(&self.output);
         self.compositor.queue_frame(feedback)?;
         Ok(true)

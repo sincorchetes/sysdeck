@@ -145,7 +145,9 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     })?;
     app.state.forget_session_files();
     if env::var_os("SYSDECK_WM_TIMINGS").is_some() {
-        eprintln!("sysdeck-wm: {}", app.screen.timings().summary());
+        let timings = app.screen.timings();
+        eprintln!("sysdeck-wm: {} {}", timings.summary(), timings.planes());
+        eprintln!("sysdeck-wm: {}", app.state.buffers.summary());
     }
     Ok(())
 }

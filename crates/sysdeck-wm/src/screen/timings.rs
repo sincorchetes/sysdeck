@@ -10,9 +10,32 @@ const KEPT: usize = 4096;
 #[derive(Default)]
 pub struct Timings {
     last: VecDeque<Duration>,
+    composed: u64,
+    scanned_out: u64,
+    overlays: u64,
 }
 
 impl Timings {
+    /// How a frame reached the screen: composed by us, or a program's own buffer shown by the
+    /// primary plane with no drawing, plus the programs shown by planes of their own.
+    pub fn plane(&mut self, scanned_out: bool, overlays: usize) {
+        let counter = if scanned_out {
+            &mut self.scanned_out
+        } else {
+            &mut self.composed
+        };
+        *counter = counter.saturating_add(1);
+        let overlays = u64::try_from(overlays).unwrap_or(u64::MAX);
+        self.overlays = self.overlays.saturating_add(overlays);
+    }
+
+    pub fn planes(&self) -> String {
+        format!(
+            "composed {} scanned_out {} overlay_elements {}",
+            self.composed, self.scanned_out, self.overlays
+        )
+    }
+
     pub fn add(&mut self, took: Duration) {
         if self.last.len() >= KEPT {
             self.last.pop_front();
@@ -51,6 +74,18 @@ mod tests {
         assert_eq!(
             timings.summary(),
             "frames 101 median_us 51 p99_us 100 max_us 101"
+        );
+    }
+
+    #[test]
+    fn frames_are_told_apart_by_how_they_reached_the_screen() {
+        let mut timings = Timings::default();
+        timings.plane(false, 0);
+        timings.plane(true, 2);
+        timings.plane(true, 1);
+        assert_eq!(
+            timings.planes(),
+            "composed 1 scanned_out 2 overlay_elements 3"
         );
     }
 

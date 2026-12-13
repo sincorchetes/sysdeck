@@ -3,6 +3,7 @@
 
 mod actions;
 mod app;
+mod buffers;
 mod capture;
 mod client;
 mod clipboard;

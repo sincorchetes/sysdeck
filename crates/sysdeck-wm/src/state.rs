@@ -29,6 +29,7 @@ use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
+use crate::buffers::BufferKinds;
 use crate::capture::Capture;
 use crate::client::ClientState;
 use crate::clipboard::DataControl;
@@ -94,6 +95,8 @@ pub struct State {
     /// The floating window held with the pointer.
     pub drag: Option<Drag>,
     pub needs_redraw: bool,
+    /// What the programs commit, said at the end under `SYSDECK_WM_TIMINGS`.
+    pub buffers: BufferKinds,
     /// There is no host: we draw the pointer, and Super is the key of the shortcuts.
     pub bare: bool,
     pub cursor: CursorImageStatus,
@@ -163,6 +166,7 @@ impl State {
             unseen: HashSet::new(),
             drag: None,
             needs_redraw: true,
+            buffers: BufferKinds::default(),
             bare: false,
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
