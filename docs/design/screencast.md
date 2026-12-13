@@ -85,7 +85,7 @@ Built 2026-12-13. `Alt+r` (`Super+r` on the bare screen) records the window that
 - **`sysdeck-capture`** reads the list (`Capturer::windows`, bounded to 256, names cut) and opens a capture of a window by the identifier the compositor gave it (`open_window`). The list is generic over what stands for a window, so its rules are tested with numbers.
 - **`sysdeck-record --window ID`**: the compositor passes the identifier of the focused window; a window is recorded alone (an area or a screen with it is an error). The identifier is printable ASCII, 64 characters at most.
 - **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with two terminals, `Super+r` records the one with the focus as a video of 636 by 750, not of the screen (1280 by 800), and its first picture is not empty.
-- **Known limits:** the size of a video cannot change, so a window that is resized (by another that opens, for instance) **ends the recording**, which keeps what was recorded. The portal offers them (see "The portal offers windows").
+- **A window that is resized** (by another that opens, for instance) does not end the recording: it is followed again and what it shows goes in the corner of a black canvas of the size the video had (`frames::fit`; bigger is cut). Tried with `ffmpeg` (`session/tests.rs`) and in the machine (a third terminal opens during the recording). The portal offers windows (see "The portal offers windows").
 
 **Found by the machine on the way:** a key pressed right after a recorder goes out can be taken for a key to stop it, since the compositor has not yet seen the connection go. It is harmless (the key of recording is ignored for a moment) and the test waits.
 

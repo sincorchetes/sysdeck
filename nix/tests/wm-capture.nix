@@ -177,6 +177,11 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(recorder, timeout=30)
         machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 4", timeout=30)
         machine.sleep(4)
+        # A third terminal makes the one recorded smaller: the recording goes on.
+        machine.send_key("meta_l-ret")
+        machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) -eq 3", timeout=30)
+        machine.sleep(4)
+        machine.succeed(recorder)
     finally:
         journal()
     machine.send_key("meta_l-r")

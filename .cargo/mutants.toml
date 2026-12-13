@@ -109,4 +109,7 @@ exclude_re = [
     "sysdeck-record/src/notify.rs:.*replace tell with",
     # Two instants that are the same one: `>` and `>=` are not told apart by any wait.
     "sysdeck-record/src/session.rs:.*replace > with >= in finish",
+    # The count of times in a row that the screen changed its size, in the loop that follows the
+    # compositor: it needs one, and the machine runs it (`nix/tests/wm-capture.nix`).
+    "sysdeck-record/src/session.rs:.*in follow",
 ]

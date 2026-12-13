@@ -346,3 +346,36 @@ fn the_screen_that_was_named_is_the_one_and_otherwise_the_first() {
     assert_eq!(pick_screen(&screens, None), 0);
     assert_eq!(pick_screen(&[], Some("DP-1")), 0);
 }
+
+#[test]
+fn a_screen_that_changes_its_size_goes_on_in_the_size_the_video_has() {
+    if !is_there("ffmpeg") || !is_there("ffprobe") {
+        return eprintln!("no ffmpeg here: not tried");
+    }
+    let folder = Folder::new("resized");
+    let never = || false;
+    let changing: Source = Box::new(|feeding: Feeding| {
+        let _ = feeding.spec.send(Ok(spec(64, 32)));
+        for (width, height) in [(64u32, 32u32), (48, 40), (80, 20)] {
+            let picture = Picture {
+                width,
+                height,
+                format: XRGB8888,
+                stride: width * 4,
+                pixels: vec![120; (width * 4 * height) as usize],
+            };
+            *feeding.slot.lock().unwrap() = Some(picture);
+            thread::sleep(Duration::from_millis(400));
+        }
+        feeding.stop.store(true, Ordering::Relaxed);
+    });
+    let file = record(
+        changing,
+        &settings(&folder.0, &never),
+        &ZonedDateTime::now(),
+    )
+    .unwrap();
+    let (_, width, height, seconds) = probe(&file).expect("a video");
+    assert_eq!((width, height), (64, 32));
+    assert!(seconds > 0.8, "{seconds} seconds");
+}

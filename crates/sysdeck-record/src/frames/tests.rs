@@ -129,3 +129,60 @@ fn fitting_is_all_of_it_inside() {
     assert!(!crop.fits(3, 3));
     assert!(!crop.fits(4, 2));
 }
+
+#[test]
+fn a_smaller_picture_is_in_the_corner_of_a_black_canvas() {
+    // 1 by 2 pixels in a canvas of 2 by 3.
+    let pixels = vec![1, 1, 1, 1, 2, 2, 2, 2];
+    let mut out = Vec::new();
+    fit(&picture(1, 2, 4, pixels), (2, 3), &mut out).unwrap();
+    assert_eq!(
+        out,
+        vec![
+            1, 1, 1, 1, 0, 0, 0, 0, //
+            2, 2, 2, 2, 0, 0, 0, 0, //
+            0, 0, 0, 0, 0, 0, 0, 0,
+        ]
+    );
+}
+
+#[test]
+fn a_bigger_picture_is_cut_to_the_canvas() {
+    // 3 by 2 pixels in a canvas of 2 by 1: the first two pixels of the first row.
+    let pixels: Vec<u8> = (0..24).collect();
+    let mut out = Vec::new();
+    fit(&picture(3, 2, 12, pixels), (2, 1), &mut out).unwrap();
+    assert_eq!(out, (0..8).collect::<Vec<u8>>());
+}
+
+#[test]
+fn a_picture_of_the_size_of_the_canvas_is_as_it_is_and_one_that_is_cut_short_is_an_error() {
+    let pixels: Vec<u8> = (0..16).collect();
+    let mut out = vec![9];
+    fit(&picture(2, 2, 8, pixels.clone()), (2, 2), &mut out).unwrap();
+    assert_eq!(out, pixels);
+    assert!(fit(&picture(2, 2, 8, vec![0; 4]), (2, 2), &mut out).is_err());
+}
+
+#[test]
+fn a_frame_is_the_part_the_picture_or_the_picture_fitted_to_the_size_of_the_video() {
+    // A picture of 2 by 2 with a different byte in each pixel.
+    let pixels: Vec<u8> = (0..16).collect();
+    let whole = picture(2, 2, 8, pixels.clone());
+    let mut out = Vec::new();
+    // A part is the part, though the picture is not the size of the video.
+    let part = Crop {
+        x: 1,
+        y: 1,
+        width: 1,
+        height: 1,
+    };
+    frame(&whole, Some(part), (1, 1), &mut out).unwrap();
+    assert_eq!(out, vec![12, 13, 14, 15]);
+    // The size of the video: as it is.
+    frame(&whole, None, (2, 2), &mut out).unwrap();
+    assert_eq!(out, pixels);
+    // Another size: in the corner of the canvas.
+    frame(&whole, None, (3, 1), &mut out).unwrap();
+    assert_eq!(out, vec![0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0]);
+}

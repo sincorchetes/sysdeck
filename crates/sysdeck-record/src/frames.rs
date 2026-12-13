@@ -75,5 +75,53 @@ pub fn pack(picture: &Picture, crop: Option<Crop>, out: &mut Vec<u8>) -> Result<
     Ok(())
 }
 
+/// Puts `picture` in the corner of a black canvas of `size`, as `pack` does with its rows: for
+/// a picture that is not the size the video was started with, since that cannot change. What
+/// does not fit in the canvas is left out.
+pub fn fit(
+    picture: &Picture,
+    (width, height): (u32, u32),
+    out: &mut Vec<u8>,
+) -> Result<(), &'static str> {
+    let part = Crop {
+        x: 0,
+        y: 0,
+        width: width.min(picture.width),
+        height: height.min(picture.height),
+    };
+    let mut rows = Vec::new();
+    pack(picture, Some(part), &mut rows)?;
+    let number = |value: u32| usize::try_from(value).map_err(|_| "a picture too big");
+    let (wide, high) = (number(width)?, number(height)?);
+    let canvas_row = wide.checked_mul(4).ok_or("a picture too wide")?;
+    let kept_row = number(part.width)?.saturating_mul(4);
+    out.clear();
+    out.resize(canvas_row.checked_mul(high).ok_or("a picture too big")?, 0);
+    if kept_row == 0 {
+        return Ok(());
+    }
+    for (line, row) in rows.chunks_exact(kept_row).enumerate() {
+        let start = line * canvas_row;
+        out[start..start + kept_row].copy_from_slice(row);
+    }
+    Ok(())
+}
+
+/// What goes to the encoder for one picture of a video of `size`: the part, if there is one; the
+/// picture as it is; or, if the screen changed its size since the video began and the size of a
+/// video cannot change, the picture in the corner of a canvas of that size.
+pub fn frame(
+    picture: &Picture,
+    crop: Option<Crop>,
+    size: (u32, u32),
+    out: &mut Vec<u8>,
+) -> Result<(), &'static str> {
+    if crop.is_none() && (picture.width, picture.height) != size {
+        fit(picture, size, out)
+    } else {
+        pack(picture, crop, out)
+    }
+}
+
 #[cfg(test)]
 mod tests;

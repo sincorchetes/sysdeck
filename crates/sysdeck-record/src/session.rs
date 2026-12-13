@@ -17,7 +17,7 @@ use sysdeck_capture::{Capturer, Next, Picture, Spec};
 use wayland_client::Connection;
 
 use crate::ffmpeg::{self, RATE, Recipe};
-use crate::frames::{Crop, pack, pixel_format};
+use crate::frames::{Crop, frame, pixel_format};
 use crate::output::file_name;
 use crate::sound::Sound;
 
@@ -25,6 +25,10 @@ use crate::sound::Sound;
 const START_WAIT: Duration = Duration::from_secs(5);
 /// How long the encoder may take to close the file once it has all the pictures.
 pub const FINISH_WAIT: Duration = Duration::from_secs(15);
+
+/// The most times in a row the size may change before a picture comes: a compositor that keeps
+/// refusing the buffer is not followed.
+const MOST_RESIZES: u32 = 5;
 
 /// The newest picture not yet written.
 type Slot = Arc<Mutex<Option<Picture>>>;
@@ -104,7 +108,7 @@ fn encode(
     };
     let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;
     let mut input = child.stdin.take().ok_or("the encoder has no input")?;
-    let written = write_pictures(&mut input, settings, stop, slot);
+    let written = write_pictures(&mut input, settings, (width, height), stop, slot);
     // Closing its input is what tells it that there is no more, so it closes the file.
     drop(input);
     let status = finish(&mut child, settings.finish_wait)?;
@@ -119,6 +123,7 @@ fn encode(
 fn write_pictures(
     input: &mut impl Write,
     settings: &Settings<'_>,
+    size: (u32, u32),
     stop: &AtomicBool,
     slot: &Slot,
 ) -> Result<(), Box<dyn Error>> {
@@ -131,7 +136,7 @@ fn write_pictures(
             last = Some(picture);
         }
         if let Some(picture) = &last {
-            pack(picture, settings.crop, &mut packed)?;
+            frame(picture, settings.crop, size, &mut packed)?;
             // Fails when the encoder is gone: nothing more can be recorded.
             input.write_all(&packed)?;
         }
@@ -178,20 +183,39 @@ pub fn follow(connection: Connection, target: Target) -> Source {
         let Feeding { stop, slot, spec } = feeding;
         let followed = (|| -> Result<(), Box<dyn Error>> {
             let mut capturer = Capturer::connect(&connection)?;
-            let mut feed = match &target {
-                Target::Screen(name) => {
-                    let index = pick_screen(&capturer.screens(), name.as_deref());
-                    capturer.open(index, true, &stop)?
-                }
-                Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+            let index = match &target {
+                Target::Screen(name) => pick_screen(&capturer.screens(), name.as_deref()),
+                Target::Window(_) => 0,
             };
-            // Only fails if the recording gave up waiting for it.
-            let _ = spec.send(Ok(feed.spec()));
-            // The size of a video cannot change: a screen that does, ends it.
-            while let Next::Picture(picture) = feed.next(&stop)? {
-                *slot.lock().unwrap_or_else(|gone| gone.into_inner()) = Some(picture);
+            let mut first = true;
+            let mut resizes = 0;
+            loop {
+                let mut feed = match &target {
+                    Target::Screen(_) => capturer.open(index, true, &stop)?,
+                    Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+                };
+                if first {
+                    // Only fails if the recording gave up waiting for it.
+                    let _ = spec.send(Ok(feed.spec()));
+                    first = false;
+                }
+                // A screen or a window that changes its size is followed again, and what it
+                // shows is fitted to the size the video has.
+                loop {
+                    match feed.next(&stop)? {
+                        Next::Picture(picture) => {
+                            resizes = 0;
+                            *slot.lock().unwrap_or_else(|gone| gone.into_inner()) = Some(picture);
+                        }
+                        Next::Stopped => return Ok(()),
+                        Next::Resized => break,
+                    }
+                }
+                resizes += 1;
+                if resizes > MOST_RESIZES {
+                    return Err("the screen keeps changing its size".into());
+                }
             }
-            Ok(())
         })();
         if let Err(error) = followed {
             let _ = spec.send(Err(error.to_string()));
