@@ -87,7 +87,7 @@ impl Nested {
         }
         state.locked_frame_shown(&self.output);
         state.capture.screen_drawn();
-        ask_for_frames(state, &self.output);
+        ask_for_frames(state, &self.output, None);
     }
 
     fn render(&mut self, state: &State) -> Result<(), Box<dyn Error>> {

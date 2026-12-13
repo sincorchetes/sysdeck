@@ -175,15 +175,19 @@ impl Tty {
                 )
             });
         match drawn {
-            Ok(true) => {
+            Ok(Some(states)) => {
                 monitor.queued = Some(Queued {
                     locked: state.lock.is_locked(),
                 });
                 state.capture.screen_drawn();
-                ask_for_frames(state, &monitor.output);
+                let scanout = monitor
+                    .feedback
+                    .as_ref()
+                    .map(|feedback| (feedback, &states));
+                ask_for_frames(state, &monitor.output, scanout);
             }
             // The monitor already shows exactly this.
-            Ok(false) => {
+            Ok(None) => {
                 if state.lock.is_locked() {
                     state.locked_frame_shown(&monitor.output);
                 }
@@ -209,7 +213,7 @@ impl Tty {
                     .find(|m| m.connector == connector);
                 if let Some(monitor) = found {
                     monitor.waiting = false;
-                    ask_for_frames(state, &monitor.output);
+                    ask_for_frames(state, &monitor.output, None);
                 }
             });
             TimeoutAction::Drop

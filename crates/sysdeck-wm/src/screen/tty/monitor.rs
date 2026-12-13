@@ -7,6 +7,7 @@ use smithay::backend::allocator::gbm::GbmAllocator;
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::renderer::element::RenderElementStates;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
@@ -14,6 +15,7 @@ use smithay::reexports::drm::control::{Mode, connector, crtc};
 use smithay::reexports::wayland_server::backend::GlobalId;
 
 use super::super::cursor::Cursor;
+use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
 use crate::state::State;
 
@@ -38,6 +40,8 @@ pub struct Monitor {
     /// What announces it to the clients.
     pub global: GlobalId,
     pub compositor: Compositor,
+    /// What programs are told of the buffers to make for it; none if the planes said nothing.
+    pub feedback: Option<SurfaceFeedback>,
     pub queued: Option<Queued>,
     /// Something changed since it was last drawn.
     pub dirty: bool,
@@ -46,14 +50,15 @@ pub struct Monitor {
 }
 
 impl Monitor {
-    /// Draws and hands the frame to the kernel. False if nothing changed.
+    /// Draws and hands the frame to the kernel, and says what became of each element. None if
+    /// nothing changed.
     pub fn render(
         &mut self,
         renderer: &mut GlesRenderer,
         painter: &mut Painter,
         cursor: &mut Cursor,
         state: &State,
-    ) -> Result<bool, Box<dyn Error>> {
+    ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
         let started = Instant::now();
         let mut elements = cursor.over(renderer, state, &self.output)?;
         elements.extend(painter.elements(renderer, state, &self.output)?);
@@ -64,7 +69,7 @@ impl Monitor {
             FrameFlags::DEFAULT,
         )?;
         if frame.is_empty {
-            return Ok(false);
+            return Ok(None);
         }
         // Some drivers cannot be told to wait for the drawing: then we do.
         if frame.needs_sync()
@@ -77,8 +82,9 @@ impl Monitor {
         painter
             .timings
             .plane(scanned_out, frame.overlay_elements.len());
+        let states = frame.states.clone();
         let feedback = state.feedback_for(&self.output);
         self.compositor.queue_frame(feedback)?;
-        Ok(true)
+        Ok(Some(states))
     }
 }

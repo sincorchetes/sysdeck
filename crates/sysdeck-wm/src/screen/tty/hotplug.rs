@@ -13,6 +13,7 @@ use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Sub
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
 
+use super::super::dmabuf;
 use super::Tty;
 use super::connectors::{Plugged, plugged};
 use super::monitor::Monitor;
@@ -137,6 +138,7 @@ impl Tty {
             self.drm.cursor_size(),
             Some(self.gbm.clone()),
         )?;
+        let feedback = dmabuf::surface_feedback(self.card, compositor.surface(), &self.formats);
         if !state.add_screen(&output) {
             return Err("there are too many".into());
         }
@@ -148,6 +150,7 @@ impl Tty {
             output,
             global,
             compositor,
+            feedback,
             queued: None,
             dirty: true,
             waiting: false,

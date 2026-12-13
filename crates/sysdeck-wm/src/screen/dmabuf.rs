@@ -9,11 +9,15 @@ use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
 use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::allocator::format::FormatSet;
+use smithay::backend::drm::{DrmNode, DrmSurface, NodeType};
 use smithay::backend::egl::EGLDevice;
 use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::gles::GlesRenderer;
+use smithay::reexports::wayland_protocols::wp::linux_dmabuf::zv1::server::zwp_linux_dmabuf_feedback_v1::TrancheFlags;
 use smithay::wayland::dmabuf::{
-    DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier,
+    DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState,
+    ImportNotifier,
 };
 
 use crate::state::State;
@@ -61,6 +65,55 @@ pub fn offer(renderer: &GlesRenderer, state: &mut State) {
             state.dmabuf.create_global::<State>(&state.display, formats);
         }
     }
+}
+
+/// What a program is told about the buffers to make for one monitor: the formats to draw with
+/// and, for a program shown as it is on a plane, those the planes take, so the picture reaches
+/// the monitor with no drawing by us.
+pub struct SurfaceFeedback {
+    pub render: DmabufFeedback,
+    pub scanout: DmabufFeedback,
+}
+
+/// The feedback of a monitor, from the formats of the renderer and those its planes take. The
+/// planes' formats are cut to those we can draw, so a picture the planes refuse still has a
+/// way to the screen.
+pub fn surface_feedback(
+    card: DrmNode,
+    surface: &DrmSurface,
+    render_formats: &FormatSet,
+) -> Option<SurfaceFeedback> {
+    let render_node = card.node_with_type(NodeType::Render).and_then(Result::ok);
+    let render_device = render_node.unwrap_or(card).dev_id();
+    let scanout_device = surface.device_fd().dev_id().ok()?;
+    let planes = surface.planes();
+    let planes_formats: FormatSet = surface
+        .plane_info()
+        .formats
+        .iter()
+        .copied()
+        .chain(
+            planes
+                .overlay
+                .iter()
+                .flat_map(|plane| plane.formats.iter().copied()),
+        )
+        .collect::<FormatSet>()
+        .intersection(render_formats)
+        .copied()
+        .collect();
+    let builder = || DmabufFeedbackBuilder::new(render_device, render_formats.iter().copied());
+    let render = builder().build().ok()?;
+    let scanout = builder()
+        .add_preference_tranche(
+            scanout_device,
+            TrancheFlags::Scanout,
+            planes_formats,
+            4u32..=6,
+        )
+        .build()
+        .ok()?;
+    Some(SurfaceFeedback { render, scanout })
 }
 
 /// The render device of the card that draws the screen.

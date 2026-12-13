@@ -6,8 +6,15 @@ use std::env;
 use std::error::Error;
 use std::time::{Duration, Instant};
 
+use smithay::backend::renderer::element::utils::select_dmabuf_feedback;
+use smithay::backend::renderer::element::{
+    RenderElementStates, default_primary_scanout_output_compare,
+};
 use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
-use smithay::desktop::utils::{send_frames_surface_tree, with_surfaces_surface_tree};
+use smithay::desktop::utils::{
+    send_frames_surface_tree, surface_primary_scanout_output,
+    update_surface_primary_scanout_output, with_surfaces_surface_tree,
+};
 use smithay::output::Output;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::utils::{Clock, Monotonic};
@@ -18,6 +25,7 @@ use crate::monitors::{id_of, percent_of};
 use crate::scaling::tell_scale;
 use crate::state::State;
 use crate::titles::Titles;
+use dmabuf::SurfaceFeedback;
 pub use dmabuf::render_node;
 use elements::{Element, compose};
 use nested::Nested;
@@ -148,8 +156,37 @@ fn background(state: &State) -> [f32; 4] {
     }
 }
 
+/// What a frame that was just drawn tells the programs about the buffers to make next.
+type Scanout<'a> = (&'a SurfaceFeedback, &'a RenderElementStates);
+
+/// Tells each program on the monitor which formats the planes take, so one shown as it is,
+/// with no drawing, keeps being made in them and the others in those the card draws best.
+fn tell_buffers(state: &State, output: &Output, (feedback, states): Scanout) {
+    for placed in state.scene_of(output).windows {
+        let Some(window) = state.windows.get(&placed.window) else {
+            continue;
+        };
+        window.with_surfaces(|surface, data| {
+            update_surface_primary_scanout_output(
+                surface,
+                output,
+                data,
+                None,
+                states,
+                default_primary_scanout_output_compare,
+            );
+        });
+        window.send_dmabuf_feedback(output, surface_primary_scanout_output, |surface, _| {
+            select_dmabuf_feedback(surface, states, &feedback.render, &feedback.scanout)
+        });
+    }
+}
+
 /// The clients that wait to draw their next frame are told they may.
-fn ask_for_frames(state: &mut State, output: &Output) {
+fn ask_for_frames(state: &mut State, output: &Output, scanout: Option<Scanout>) {
+    if let Some(scanout) = scanout.filter(|_| !state.lock.is_locked()) {
+        tell_buffers(state, output, scanout);
+    }
     // The clock of `presentation-time`, so a program can compare the two.
     let elapsed = Duration::from(Clock::<Monotonic>::new().now());
     let screen = id_of(output);
