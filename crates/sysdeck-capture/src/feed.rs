@@ -56,6 +56,38 @@ impl Capturer {
         let qh = self.queue.handle();
         let output = self.seen.output(screen).ok_or("there is no such screen")?;
         let source = self.sources.create_source(output, &qh, ());
+        self.open_source(source, pointer, stop)
+    }
+
+    /// Starts following a window, by the identifier the compositor gave it in its list. The
+    /// pictures are of the window alone, and as big as it is.
+    pub fn open_window(
+        &mut self,
+        identifier: &str,
+        pointer: bool,
+        stop: &AtomicBool,
+    ) -> Result<Feed<'_>, Box<dyn Error>> {
+        let qh = self.queue.handle();
+        let handle = self
+            .seen
+            .windows
+            .handle_of(identifier)
+            .ok_or("there is no such window")?;
+        let manager = self
+            .window_sources
+            .as_ref()
+            .ok_or("the compositor does not let this program see a window")?;
+        let source = manager.create_source(handle, &qh, ());
+        self.open_source(source, pointer, stop)
+    }
+
+    fn open_source(
+        &mut self,
+        source: ExtImageCaptureSourceV1,
+        pointer: bool,
+        stop: &AtomicBool,
+    ) -> Result<Feed<'_>, Box<dyn Error>> {
+        let qh = self.queue.handle();
         // Asked of the compositor, which draws it where it is the one that draws the pointer.
         let options = if pointer {
             Options::PaintCursors

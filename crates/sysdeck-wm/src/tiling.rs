@@ -35,6 +35,7 @@ impl State {
             surface.send_close();
             return;
         }
+        self.announce_window(id, &surface);
         let window = smithay::desktop::Window::new_wayland_window(surface);
         self.windows.insert(id, window);
         self.unseen.insert(id);
@@ -46,6 +47,7 @@ impl State {
             return;
         };
         self.desktop.close(id);
+        self.forget_window(id);
         self.unseen.remove(&id);
         if let Some(window) = self.windows.remove(&id) {
             self.space.unmap_elem(&window);

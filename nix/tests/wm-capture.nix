@@ -62,6 +62,8 @@ pkgs.testers.runNixOSTest {
     def journal():
         print(machine.execute("journalctl --no-pager | grep -i 'sysdeck\\|portal' | tail -n 60")[1])
         print(machine.execute("ls -l /dev/dri")[1])
+        print(machine.execute("ls -la /run/user/$(id -u alice)/sysdeck-wm/*/")[1])
+        print(machine.execute("ps -u alice -o pid,etime,args | grep -i 'record\\|shot\\|ffmpeg'")[1])
 
     try:
         machine.wait_until_succeeds("journalctl -t sysdeck-wm | grep -q listening", timeout=90)
@@ -95,6 +97,8 @@ pkgs.testers.runNixOSTest {
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
+    # The compositor sees the connection of the recorder go before the next key is taken.
+    machine.sleep(2)
     # And that it is not any more.
     machine.wait_until_fails("ls /run/user/$(id -u alice)/sysdeck-wm/*/capture", timeout=30)
     video = machine.succeed("ls /home/alice/Videos/sysdeck-*.mp4").strip()
@@ -123,6 +127,8 @@ pkgs.testers.runNixOSTest {
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
+    # The compositor sees the connection of the recorder go before the next key is taken.
+    machine.sleep(2)
     loud = machine.succeed("ls -t /home/alice/Videos/sysdeck-*.mp4 | head -n 1").strip()
     tracks = machine.succeed(
         f"ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 {loud}"
@@ -150,6 +156,8 @@ pkgs.testers.runNixOSTest {
         journal()
     machine.send_key("ctrl-print")
     machine.wait_until_fails(recorder, timeout=60)
+    # The compositor sees the connection of the recorder go before the next key is taken.
+    machine.sleep(2)
     part = machine.succeed("ls -t /home/alice/Videos/sysdeck-*.mp4 | head -n 1").strip()
     size = machine.succeed(
         f"ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 {part}"
@@ -158,6 +166,35 @@ pkgs.testers.runNixOSTest {
     width, height = (int(side) for side in size.split(","))
     # Smaller than the screen, and more than a click.
     assert 20 < width < 1280 and 20 < height < 800, size
+
+    # A window: Super+r (Alt, nested) records the one that has the focus and nothing around it,
+    # and the same key stops it. With a second terminal the window is not the whole screen.
+    machine.send_key("meta_l-ret")
+    machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) -eq 2", timeout=30)
+    machine.sleep(4)
+    machine.send_key("meta_l-r")
+    try:
+        machine.wait_until_succeeds(recorder, timeout=30)
+        machine.wait_until_succeeds("test $(ls /home/alice/Videos/sysdeck-*.mp4 | wc -l) -eq 4", timeout=30)
+        machine.sleep(4)
+    finally:
+        journal()
+    machine.send_key("meta_l-r")
+    machine.wait_until_fails(recorder, timeout=60)
+    # The compositor sees the connection of the recorder go before the next key is taken.
+    machine.sleep(2)
+    window = machine.succeed("ls -t /home/alice/Videos/sysdeck-*.mp4 | head -n 1").strip()
+    size = machine.succeed(
+        f"ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 {window}"
+    ).strip()
+    print("the window:", size)
+    width, height = (int(side) for side in size.split(","))
+    # The size of the window, which is not that of the screen, and what it shows is not empty.
+    assert 100 < width < 1000 and 100 < height <= 800, size
+    drawn = machine.succeed(
+        f"ffmpeg -v error -i {window} -frames:v 1 -f rawvideo -pix_fmt rgb24 - | tr -d '\\000' | wc -c"
+    )
+    assert int(drawn) > 1000, drawn
 
     # The portal, as `xdg-desktop-portal` asks it: a session, what it wants, and the start,
     # which waits for the user to choose in the window of ours.

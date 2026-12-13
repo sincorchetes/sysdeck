@@ -33,6 +33,7 @@ mod sync;
 mod tiling;
 mod timing;
 mod titles;
+mod toplevels;
 mod touchpad;
 mod veil;
 mod wishes;

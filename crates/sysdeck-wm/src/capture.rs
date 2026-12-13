@@ -99,9 +99,9 @@ impl Capture {
         self.dma = dma_of(renderer, card);
     }
 
-    pub fn constraints_for(&self, output: &Output) -> Option<BufferConstraints> {
-        let mode = output.current_mode()?;
-        let size: Size<i32, Buffer> = (mode.size.w, mode.size.h).into();
+    /// What pictures of this size in pixels are asked to be made of.
+    pub fn constraints_of_size(&self, size: (i32, i32)) -> Option<BufferConstraints> {
+        let size: Size<i32, Buffer> = size.into();
         Some(BufferConstraints {
             size,
             // No memory shared with the program: it would need `unsafe`.
@@ -111,7 +111,7 @@ impl Capture {
     }
 }
 
-fn may_see(client: &smithay::reexports::wayland_server::Client) -> bool {
+pub fn may_see(client: &smithay::reexports::wayland_server::Client) -> bool {
     client
         .get_data::<ClientState>()
         .is_some_and(ClientState::may_see_the_screen)
@@ -200,7 +200,9 @@ impl ImageCopyCaptureHandler for State {
     }
 
     fn capture_constraints(&mut self, source: &ImageCaptureSource) -> Option<BufferConstraints> {
-        self.capture.constraints_for(&output_of(source)?)
+        let subject = subject_of(self, source)?;
+        let (_, size) = self.subject_pixels(&subject)?;
+        self.capture.constraints_of_size(size)
     }
 
     fn new_session(&mut self, session: Session) {
@@ -247,6 +249,10 @@ impl State {
         }
     }
 }
+
+mod subject;
+
+pub use subject::{Subject, subject_of};
 
 #[cfg(test)]
 mod tests;

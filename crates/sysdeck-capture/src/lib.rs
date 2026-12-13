@@ -9,6 +9,7 @@ mod choose;
 mod feed;
 mod gpu;
 mod seen;
+mod windows;
 
 use std::error::Error;
 use std::sync::atomic::AtomicBool;
@@ -16,6 +17,8 @@ use std::sync::atomic::AtomicBool;
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_output::WlOutput;
 use wayland_client::{Connection, EventQueue};
+use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1;
+use wayland_protocols::ext::image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1;
 use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1;
@@ -23,6 +26,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
 pub use feed::{Feed, Next, Spec};
+pub use windows::Window;
 
 use seen::Seen;
 
@@ -49,6 +53,8 @@ pub struct Capturer {
     seen: Seen,
     copy: ExtImageCopyCaptureManagerV1,
     sources: ExtOutputImageCaptureSourceManagerV1,
+    /// What makes a source of a window; none if the compositor does not offer windows.
+    window_sources: Option<ExtForeignToplevelImageCaptureSourceManagerV1>,
     dmabuf: ZwpLinuxDmabufV1,
 }
 
@@ -63,6 +69,9 @@ impl Capturer {
             .map_err(|_| "the compositor does not let this program see the screen")?;
         let sources = globals.bind(&qh, 1..=1, ())?;
         let dmabuf = globals.bind(&qh, 3..=4, ())?;
+        // The windows are a thing more: a compositor that does not list them still gives screens.
+        let window_sources = globals.bind(&qh, 1..=1, ()).ok();
+        let _list: Option<ExtForeignToplevelListV1> = globals.bind(&qh, 1..=1, ()).ok();
         let mut seen = Seen::default();
         for (name, version) in seen::output_globals(&globals) {
             let index = seen.next_output();
@@ -78,12 +87,18 @@ impl Capturer {
             seen,
             copy,
             sources,
+            window_sources,
             dmabuf,
         })
     }
 
     pub fn screens(&self) -> Vec<Screen> {
         self.seen.screens()
+    }
+
+    /// The windows that are open now, as the compositor lists them: none if it does not.
+    pub fn windows(&self) -> Vec<Window> {
+        self.seen.windows.open()
     }
 
     /// One picture of the screen, the way it is now.

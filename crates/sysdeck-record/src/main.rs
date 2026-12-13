@@ -23,7 +23,7 @@ use sysdeck_core::locale::resolve_locale;
 use sysdeck_monitors::{Folders, capture};
 use wayland_client::Connection;
 
-use session::{FINISH_WAIT, Settings, record, screen};
+use session::{FINISH_WAIT, Settings, follow, record};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -59,7 +59,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         stop_asked: &|| capture::stop_asked(&folders),
     };
     let saved = record(
-        screen(connection, args.output),
+        follow(connection, args.target()),
         &settings,
         &ZonedDateTime::now(),
     );

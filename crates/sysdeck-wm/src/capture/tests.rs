@@ -8,7 +8,9 @@ use smithay::reexports::wayland_server::Display;
 use super::*;
 use crate::app::App;
 use crate::sync::ExplicitSync;
+use smithay::wayland::image_capture_source::ToplevelCaptureSourceHandler;
 use sysdeck_monitors::Folders;
+use sysdeck_wm_tree::WindowId;
 
 fn compositor() -> State {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
@@ -130,9 +132,9 @@ fn a_screen_is_offered_with_its_size_the_formats_of_the_card_and_no_shared_memor
     let mut state = compositor();
     let screen = screen_of("DP-9", (2560, 1440));
     // With no card to draw on there is nothing to offer.
-    assert!(state.capture.constraints_for(&screen).is_none());
+    assert!(offered(&state, &screen).is_none());
     state.capture.dma = Some(a_card());
-    let constraints = state.capture.constraints_for(&screen).unwrap();
+    let constraints = offered(&state, &screen).unwrap();
     assert_eq!((constraints.size.w, constraints.size.h), (2560, 1440));
     assert!(constraints.shm.is_empty());
     let dma = constraints.dma.unwrap();
@@ -153,7 +155,7 @@ fn a_screen_with_no_mode_is_not_offered() {
             serial_number: String::new(),
         },
     );
-    assert!(state.capture.constraints_for(&screen).is_none());
+    assert!(offered(&state, &screen).is_none());
 }
 
 #[test]
@@ -218,4 +220,57 @@ fn how_many_are_seen_is_said_only_when_it_changed_and_none_takes_the_file_away()
     capture::set(&folders, 5).unwrap();
     state.tell_capture_in(&folders);
     assert_eq!(capture::open(&folders), 5);
+}
+
+/// What a program is offered for a screen, as when it asks with a source made of it.
+fn offered(state: &State, screen: &Output) -> Option<BufferConstraints> {
+    let (_, size) = state.subject_pixels(&Subject::Screen(screen.clone()))?;
+    state.capture.constraints_of_size(size)
+}
+
+#[test]
+fn a_window_is_the_pixels_of_its_size_on_the_screen_it_is_on() {
+    use super::subject::window_pixels;
+    assert_eq!(window_pixels((800, 600), 1.0), Some((800, 600)));
+    assert_eq!(window_pixels((800, 600), 2.0), Some((1600, 1200)));
+    assert_eq!(window_pixels((801, 601), 1.5), Some((1202, 902)));
+    // A window with no size is nothing to see, and one that is huge is held to what can be.
+    for none in [(0, 600), (800, 0), (-1, 5), (5, -1)] {
+        assert_eq!(window_pixels(none, 1.0), None, "{none:?}");
+    }
+    assert_eq!(window_pixels((100, 100), 0.0), None);
+    assert_eq!(window_pixels((i32::MAX, 10), 1.0), Some((16_384, 10)));
+}
+
+#[test]
+fn a_source_made_of_a_window_is_that_window_while_it_is_there() {
+    use smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle;
+    let mut state = compositor();
+    let handle: ForeignToplevelHandle = state.toplevels.open(WindowId(3), "t".into(), "a".into());
+    let source = ImageCaptureSource::new();
+    state.toplevel_source_created(source.clone(), handle);
+    assert_eq!(
+        subject_of(&state, &source),
+        Some(Subject::Window(WindowId(3)))
+    );
+    // The window is gone: so is what was made of it.
+    state.forget_window(WindowId(3));
+    assert_eq!(subject_of(&state, &source), None);
+    assert!(state.capture_constraints(&source).is_none());
+}
+
+#[test]
+fn a_window_that_has_no_surface_has_no_pictures() {
+    let mut state = compositor();
+    state.capture.dma = Some(a_card());
+    let handle = state.toplevels.open(WindowId(4), "t".into(), "a".into());
+    let source = ImageCaptureSource::new();
+    state.toplevel_source_created(source.clone(), handle);
+    // There is a handle, but no window of the compositor to draw: nothing is offered.
+    assert!(state.capture_constraints(&source).is_none());
+    assert!(
+        state
+            .subject_pixels(&Subject::Window(WindowId(4)))
+            .is_none()
+    );
 }

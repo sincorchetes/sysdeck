@@ -40,6 +40,7 @@ use crate::lock::Lock;
 use crate::pointer::Extensions;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
+use crate::toplevels::Toplevels;
 use crate::touchpad::Touchpads;
 use crate::veil::Veil;
 use crate::wishes::Wishes;
@@ -58,6 +59,8 @@ pub struct State {
     pub imports: Vec<(Dmabuf, ImportNotifier)>,
     /// Who sees the screen, and what they wait for.
     pub capture: Capture,
+    /// The windows, as a list for the programs that may see the screen.
+    pub toplevels: Toplevels,
     pub sync: ExplicitSync,
     pub lock: Lock,
     pub idle: Idle,
@@ -135,6 +138,7 @@ impl State {
             dmabuf: DmabufState::new(),
             imports: Vec::new(),
             capture: Capture::new(display),
+            toplevels: Toplevels::new(display),
             sync,
             lock: Lock::new(display),
             idle: Idle::new(display, events),

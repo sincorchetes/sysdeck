@@ -28,6 +28,18 @@ fn sound_mode(wanted: Option<&OsStr>) -> &'static str {
     }
 }
 
+/// What the recorder is told of the sound, if it is wanted.
+fn sound_arguments(sound: bool) -> Vec<OsString> {
+    if !sound {
+        return Vec::new();
+    }
+    let wanted = env::var_os(SOUND);
+    vec![
+        OsString::from("--sound"),
+        OsString::from(sound_mode(wanted.as_deref())),
+    ]
+}
+
 /// Whether the program of a connection is still there.
 fn running(client: &Client) -> bool {
     client
@@ -54,6 +66,15 @@ impl State {
         }
     }
 
+    /// The key of recording a window: stops the recording that is going on, or records the
+    /// window that has the focus.
+    pub fn record_window(&mut self, sound: bool) {
+        match Folders::of_user(&self.socket) {
+            Some(folders) => self.record_window_in(&folders, sound),
+            None => eprintln!("sysdeck-wm: no folder to say that recording stops in"),
+        }
+    }
+
     /// The user chose a part: the recording of it starts. A part that nobody waits for is
     /// forgotten.
     pub fn follow_pick(&mut self) {
@@ -68,6 +89,25 @@ impl State {
         }
         let arguments = self.recorder_arguments(sound);
         self.start_recorder(folders, arguments);
+    }
+
+    fn record_window_in(&mut self, folders: &Folders, sound: bool) {
+        if self.stop_recording(folders) {
+            return;
+        }
+        let Some(identifier) = self.focused_identifier() else {
+            return eprintln!("sysdeck-wm: there is no window to record");
+        };
+        let mut arguments = sound_arguments(sound);
+        arguments.push(OsString::from("--window"));
+        arguments.push(OsString::from(identifier));
+        self.start_recorder(folders, arguments);
+    }
+
+    /// The identifier that the list of windows gives the one that has the focus.
+    fn focused_identifier(&self) -> Option<String> {
+        let window = self.desktop.focused()?;
+        Some(self.toplevels.handle_of(window)?.identifier())
     }
 
     fn record_area_in(&mut self, folders: &Folders, sound: bool) {
@@ -98,8 +138,9 @@ impl State {
         if !self.recording.as_ref().is_some_and(running) {
             return false;
         }
-        if let Err(error) = capture::ask_stop(folders) {
-            eprintln!("sysdeck-wm: could not ask the recording to stop: {error}");
+        match capture::ask_stop(folders) {
+            Ok(()) => eprintln!("sysdeck-wm: the recording was asked to stop"),
+            Err(error) => eprintln!("sysdeck-wm: could not ask the recording to stop: {error}"),
         }
         true
     }
@@ -119,12 +160,7 @@ impl State {
 
     /// What the recorder is told: the sound if wanted, and the screen with the keyboard.
     fn recorder_arguments(&self, sound: bool) -> Vec<OsString> {
-        let mut arguments = Vec::new();
-        if sound {
-            let wanted = env::var_os(SOUND);
-            arguments.push(OsString::from("--sound"));
-            arguments.push(OsString::from(sound_mode(wanted.as_deref())));
-        }
+        let mut arguments = sound_arguments(sound);
         if let Some(output) = self.current_output() {
             arguments.push(OsString::from("--output"));
             arguments.push(OsString::from(output.name()));

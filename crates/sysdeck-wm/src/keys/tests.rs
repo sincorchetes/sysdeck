@@ -185,3 +185,17 @@ fn the_key_of_the_touchpad_is_the_one_of_the_kernel_plus_eight() {
     );
     assert_eq!(hardware(Keysym::a), None);
 }
+
+#[test]
+fn the_key_of_recording_a_window_is_r_and_with_shift_the_sound_too() {
+    assert_eq!(
+        action(&held(false), Keysym::r),
+        Some(Action::RecordWindow { sound: false })
+    );
+    assert_eq!(
+        action(&held(true), Keysym::r),
+        Some(Action::RecordWindow { sound: true })
+    );
+    // Without Alt it is the key of a program.
+    assert_eq!(action(&ModifiersState::default(), Keysym::r), None);
+}

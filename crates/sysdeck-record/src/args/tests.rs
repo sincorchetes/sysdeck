@@ -16,6 +16,7 @@ fn the_sound_and_the_screen_are_asked_for_in_any_order() {
         sound: Sound::Desktop,
         output: Some("DP-1".to_owned()),
         area: None,
+        window: None,
     };
     assert_eq!(
         parsed(&["--sound", "desktop", "--output", "DP-1"]),
@@ -86,4 +87,39 @@ fn a_sound_with_no_word_or_a_word_that_is_not_one_is_refused() {
     assert!(parsed(&["--sound", "loud"]).is_err());
     // The word is not taken from what follows: that is another option.
     assert!(parsed(&["--sound", "--output", "DP-1"]).is_err());
+}
+
+#[test]
+fn a_window_is_asked_for_by_its_identifier_and_is_what_is_recorded() {
+    let args = parsed(&["--sound", "desktop", "--window", "Ab3x9"]).unwrap();
+    assert_eq!(args.window.as_deref(), Some("Ab3x9"));
+    assert_eq!(args.target(), Target::Window("Ab3x9".to_owned()));
+    // A screen is recorded when no window is asked for.
+    let screen = parsed(&["--output", "DP-1"]).unwrap();
+    assert_eq!(screen.target(), Target::Screen(Some("DP-1".to_owned())));
+    assert_eq!(parsed(&[]).unwrap().target(), Target::Screen(None));
+}
+
+#[test]
+fn a_window_that_has_no_identifier_or_one_that_cannot_be_is_refused() {
+    let long = "a".repeat(LONGEST + 1);
+    for wrong in [
+        &["--window"][..],
+        &["--window", ""],
+        &["--window", "has space"],
+        &["--window", "tab\tinside"],
+        &["--window", "ñ"],
+        &["--window", long.as_str()],
+    ] {
+        assert!(parsed(wrong).is_err(), "{wrong:?}");
+    }
+    let longest = "a".repeat(LONGEST);
+    assert!(parsed(&["--window", longest.as_str()]).is_ok());
+}
+
+#[test]
+fn a_window_is_recorded_alone() {
+    assert!(parsed(&["--window", "abc", "--output", "DP-1"]).is_err());
+    assert!(parsed(&["--window", "abc", "--area", "1", "2", "3", "4"]).is_err());
+    assert!(parsed(&["--area", "1", "2", "3", "4", "--window", "abc"]).is_err());
 }

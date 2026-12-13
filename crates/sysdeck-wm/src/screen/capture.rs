@@ -7,15 +7,23 @@ use std::time::Duration;
 
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::damage::OutputDamageTracker;
+use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
 use smithay::backend::renderer::{Bind, ExportMem, Offscreen};
-use smithay::utils::{Buffer, Clock, Monotonic, Rectangle, Size, Transform};
+use smithay::output::Output;
+use smithay::utils::{
+    Buffer, Clock, Logical, Monotonic, Physical, Point, Rectangle, Scale, Size, Transform,
+};
 use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::image_copy_capture::{CaptureFailureReason, Frame, SessionRef};
 
+use sysdeck_wm_tree::WindowId;
+
 use super::cursor::Cursor;
+use super::elements::Element;
 use super::{Painter, background};
-use crate::capture::output_of;
+use crate::capture::{Subject, subject_of};
 use crate::state::State;
 
 /// Takes the shot that was asked for, if one was.
@@ -64,12 +72,14 @@ fn draw_into(
     session: &SessionRef,
     frame: &Frame,
 ) -> Result<(), CaptureFailureReason> {
-    let output = output_of(&session.source()).ok_or(CaptureFailureReason::Stopped)?;
-    let mode = output.current_mode().ok_or(CaptureFailureReason::Stopped)?;
+    let subject = subject_of(state, &session.source()).ok_or(CaptureFailureReason::Stopped)?;
+    let (output, (width, height)) = state
+        .subject_pixels(&subject)
+        .ok_or(CaptureFailureReason::Stopped)?;
     let told = session.current_constraints().map(|c| c.size);
-    // The screen changed its size since the program was told: it asks again with the new one.
-    if size_changed(told, (mode.size.w, mode.size.h))
-        && let Some(constraints) = state.capture.constraints_for(&output)
+    // What is seen changed its size since the program was told: it asks again with the new one.
+    if size_changed(told, (width, height))
+        && let Some(constraints) = state.capture.constraints_of_size((width, height))
     {
         session.update_constraints(constraints);
         return Err(CaptureFailureReason::BufferConstraints);
@@ -78,20 +88,61 @@ fn draw_into(
         .map_err(|_| CaptureFailureReason::BufferConstraints)?
         .clone();
     let scale = output.current_scale().fractional_scale();
-    // The pointer first: what comes first is on top.
-    let mut elements = match pointer {
-        Some(cursor) => cursor.over(renderer, state, &output).map_err(failed)?,
-        None => Vec::new(),
+    let elements = match subject {
+        Subject::Screen(_) => screen_elements(renderer, painter, pointer, state, &output)?,
+        Subject::Window(id) => window_elements(renderer, state, id, scale)?,
     };
-    elements.extend(painter.elements(renderer, state, &output).map_err(failed)?);
     let mut target = renderer.bind(&mut buffer).map_err(failed)?;
-    let mut tracker =
-        OutputDamageTracker::new((mode.size.w, mode.size.h), scale, Transform::Normal);
+    let mut tracker = OutputDamageTracker::new((width, height), scale, Transform::Normal);
     let drawn = tracker
         .render_output(renderer, &mut target, 0, &elements, background(state))
         .map_err(failed)?;
     // The program reads it as soon as it is told: the card has to be done.
     drawn.sync.wait().map_err(failed)
+}
+
+/// What is drawn for a screen: the pointer first, which is on top, and then all of it.
+fn screen_elements(
+    renderer: &mut GlesRenderer,
+    painter: &mut Painter,
+    pointer: Option<&mut Cursor>,
+    state: &State,
+    output: &Output,
+) -> Result<Vec<Element>, CaptureFailureReason> {
+    let mut elements = match pointer {
+        Some(cursor) => cursor.over(renderer, state, output).map_err(failed)?,
+        None => Vec::new(),
+    };
+    elements.extend(painter.elements(renderer, state, output).map_err(failed)?);
+    Ok(elements)
+}
+
+/// What is drawn for a window: its own surfaces, with the corner of what the program says is
+/// its geometry at the corner of the picture. Nothing of what is around it.
+fn window_elements(
+    renderer: &mut GlesRenderer,
+    state: &State,
+    id: WindowId,
+    scale: f64,
+) -> Result<Vec<Element>, CaptureFailureReason> {
+    let window = state
+        .windows
+        .get(&id)
+        .ok_or(CaptureFailureReason::Stopped)?;
+    let top = window.toplevel().ok_or(CaptureFailureReason::Stopped)?;
+    let corner = window.geometry().loc;
+    // The surface starts before its geometry: it is moved back so that the geometry is at 0, 0.
+    let origin: Point<i32, Logical> = (corner.x.saturating_neg(), corner.y.saturating_neg()).into();
+    let place: Point<i32, Physical> = origin.to_physical_precise_round(Scale::from(scale));
+    let surfaces = render_elements_from_surface_tree(
+        renderer,
+        top.wl_surface(),
+        place,
+        Scale::from(scale),
+        1.0,
+        Kind::Unspecified,
+    );
+    Ok(surfaces.into_iter().map(Element::Surface).collect())
 }
 
 fn failed(error: impl Display) -> CaptureFailureReason {

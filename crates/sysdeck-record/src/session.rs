@@ -163,15 +163,28 @@ fn pick_screen(screens: &[sysdeck_capture::Screen], name: Option<&str>) -> usize
         .unwrap_or(0)
 }
 
-/// The screen of the compositor, followed on a thread of its own with the pointer in it:
-/// the one named, or the first.
-pub fn screen(connection: Connection, name: Option<String>) -> Source {
+/// What is recorded: a screen of the compositor, by name or the first, or a window by the
+/// identifier that the compositor gave it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Screen(Option<String>),
+    Window(String),
+}
+
+/// What the compositor asked for, followed on a thread of its own: a screen with the pointer in
+/// it, or a window alone.
+pub fn follow(connection: Connection, target: Target) -> Source {
     Box::new(move |feeding: Feeding| {
         let Feeding { stop, slot, spec } = feeding;
         let followed = (|| -> Result<(), Box<dyn Error>> {
             let mut capturer = Capturer::connect(&connection)?;
-            let index = pick_screen(&capturer.screens(), name.as_deref());
-            let mut feed = capturer.open(index, true, &stop)?;
+            let mut feed = match &target {
+                Target::Screen(name) => {
+                    let index = pick_screen(&capturer.screens(), name.as_deref());
+                    capturer.open(index, true, &stop)?
+                }
+                Target::Window(identifier) => capturer.open_window(identifier, false, &stop)?,
+            };
             // Only fails if the recording gave up waiting for it.
             let _ = spec.send(Ok(feed.spec()));
             // The size of a video cannot change: a screen that does, ends it.

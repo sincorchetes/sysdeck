@@ -4,7 +4,7 @@ exclude_re = [
     # The drawing of the pictures on the card, the screenshots and the pointer: it needs a
     # renderer and a card, and `nix/tests/wm-capture.nix` and `nix/tests/wm-session.nix` run it
     # in a virtual machine (a video that is not empty, a screenshot).
-    "src/screen/capture.rs:.*(compose|draw_into|if_asked|serve|failed)",
+    "src/screen/capture.rs:.*(compose|draw_into|if_asked|serve|failed|screen_elements|window_elements)",
     # What takes an object that only a client of Wayland makes (a session of capture, a frame, a
     # connection that goes): tried in the virtual machine, and what they hand to is tested.
     "src/capture.rs:.*(may_see|served|note_served|Capture::due|new_session|ImageCopyCaptureHandler for State>::frame|session_destroyed)",
@@ -15,7 +15,11 @@ exclude_re = [
     # One line each: they take the folders of the user from the environment and hand them to the
     # function that is tested (`toggle_recording_in`, `record_area_in`, `follow_pick_in`,
     # `tell_capture_in`).
-    "src/(capture|record).rs:.*replace State::(tell_capture|toggle_recording|record_area|follow_pick) with",
+    "src/(capture|record).rs:.*replace State::(tell_capture|toggle_recording|record_area|record_window|follow_pick) with",
+    # What takes a surface of a program (a toplevel of xdg), which only a client makes: the list
+    # of windows is tried in the virtual machine, and what it decides (`renamed`, the handles,
+    # the sizes) is tested.
+    "src/toplevels.rs:.*(names|State::(announce_window|rename_window))",
     # A connection that has gone is told by `ClientId`, which only the library makes.
     "src/client.rs:.*(is_gone|ClientData for ClientState>::disconnected)",
     # The same: with no client that goes, a recorder is always there.

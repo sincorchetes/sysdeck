@@ -34,6 +34,10 @@ pub enum Action {
     RecordArea {
         sound: bool,
     },
+    /// The same, of the window that has the focus.
+    RecordWindow {
+        sound: bool,
+    },
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -121,6 +125,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
     match (key, shift) {
         (Keysym::Return, false) => Some(Action::Terminal),
         (Keysym::d, false) => Some(Action::Launcher),
+        (Keysym::r, shift) => Some(Action::RecordWindow { sound: shift }),
         (Keysym::f, false) => Some(Action::Fullscreen),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),

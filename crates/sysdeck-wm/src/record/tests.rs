@@ -12,6 +12,7 @@ use smithay::reexports::wayland_server::Display;
 use super::*;
 use crate::app::App;
 use crate::sync::ExplicitSync;
+use sysdeck_wm_tree::WindowId;
 
 /// The compositor, with the display it listens on kept alive.
 fn compositor() -> (State, Display<State>) {
@@ -209,4 +210,46 @@ fn the_key_with_shift_records_what_is_played_unless_the_user_chose_another() {
     for other in ["", "loud", "MIC", "mic both", "--output"] {
         assert_eq!(sound_mode(Some(OsStr::new(other))), "desktop", "{other}");
     }
+}
+
+#[test]
+fn the_key_of_a_window_stops_the_recording_that_is_going_on_and_records_no_other() {
+    let (mut state, display) = compositor();
+    let home = Home::new();
+    a_recorder_is_there(&mut state, &display);
+    state.record_window_in(&home.folders(), false);
+    assert!(capture::stop_asked(&home.folders()));
+}
+
+#[test]
+fn the_key_of_a_window_with_no_window_in_focus_starts_nothing() {
+    let (mut state, _display) = compositor();
+    let home = Home::new();
+    capture::ask_stop(&home.folders()).unwrap();
+    state.record_window_in(&home.folders(), false);
+    assert!(state.recording.is_none());
+    // Nothing was started, so nothing was cleaned either.
+    assert!(capture::stop_asked(&home.folders()));
+}
+
+#[test]
+fn the_window_that_has_the_focus_is_recorded_by_the_identifier_it_is_listed_with() {
+    let (mut state, _display) = compositor();
+    let home = Home::new();
+    assert_eq!(state.focused_identifier(), None);
+    state.desktop.open(WindowId(1)).unwrap();
+    // It has the focus, but is not in the list: there is nothing to say of it.
+    assert_eq!(state.focused_identifier(), None);
+    let handle = state.toplevels.open(WindowId(1), "t".into(), "a".into());
+    assert_eq!(state.focused_identifier(), Some(handle.identifier()));
+    // The recorder is started clean, with the sound and the window.
+    capture::ask_stop(&home.folders()).unwrap();
+    state.record_window_in(&home.folders(), true);
+    assert!(!capture::stop_asked(&home.folders()));
+}
+
+#[test]
+fn the_sound_is_told_to_the_recorder_only_when_it_is_wanted() {
+    assert!(sound_arguments(false).is_empty());
+    assert_eq!(words(&sound_arguments(true)), ["--sound", "desktop"]);
 }

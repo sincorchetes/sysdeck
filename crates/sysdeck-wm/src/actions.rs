@@ -61,6 +61,10 @@ impl State {
                 self.toggle_recording(sound);
                 return;
             }
+            Action::RecordWindow { sound } => {
+                self.record_window(sound);
+                return;
+            }
             Action::RecordArea { sound } => {
                 self.record_area(sound);
                 return;

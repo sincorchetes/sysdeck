@@ -6,6 +6,7 @@ use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
+use wayland_protocols::ext::image_capture_source::v1::client::ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1;
 use wayland_protocols::ext::image_copy_capture::v1::client::ext_image_copy_capture_frame_v1::{
@@ -20,6 +21,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 
 use super::Screen;
 use super::choose::{Offer, keep, modifiers_of};
+use super::windows::Windows;
 
 const MOST_SCREENS: usize = 16;
 const MOST_NAME: usize = 64;
@@ -80,6 +82,8 @@ struct Constraints {
 #[derive(Default)]
 pub struct Seen {
     outputs: Vec<Known>,
+    /// The windows the compositor lists, if it does.
+    pub(super) windows: Windows,
     session: Constraints,
     ended: Option<Ended>,
 }
@@ -250,6 +254,7 @@ delegate_noop!(Seen: ignore ExtOutputImageCaptureSourceManagerV1);
 delegate_noop!(Seen: ignore ExtImageCaptureSourceV1);
 delegate_noop!(Seen: ignore ZwpLinuxDmabufV1);
 delegate_noop!(Seen: ignore ZwpLinuxBufferParamsV1);
+delegate_noop!(Seen: ignore ExtForeignToplevelImageCaptureSourceManagerV1);
 delegate_noop!(Seen: ignore WlBuffer);
 
 #[cfg(test)]
