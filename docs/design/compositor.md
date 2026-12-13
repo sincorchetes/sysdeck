@@ -107,7 +107,9 @@ Asked for by the user: the whole desktop wears the **color profile chosen in the
 
 For games and Steam, as decided above: **`xwayland-satellite`** (MPL-2.0), a program of its own, an ordinary client of ours with no privilege, which the compositor starts with the first display nobody has (`SYSDECK_WM_XWAYLAND`; empty is none; NixOS `programs.sysdeck.wm.xwayland`). Programs started afterwards, and the services of the user, get its `DISPLAY`. Its source was read first: it needs `xdg_wm_base`, `wl_compositor`, `wl_subcompositor`, `wl_shm` and `wp_viewporter`, the last added now. Added for games too: **`relative-pointer`** and **`pointer-constraints`** (lock and confine), only for the surface under the pointer, so a shortcut to another window or workspace gives the pointer back. X11 programs can read each other's windows and keys, as they always could.
 
-**Not verified:** Steam or any game; the locked and confined pointer (no program of the test asks for them); it is not started again if it stops.
+**Not verified:** Steam or any game; the locked and confined pointer (no program of the test asks for them).
+
+**Started again (2026-12-13):** if `xwayland-satellite` stops, a thread of the compositor starts it again on the same display, after removing the socket and lock it left, waiting 1, 2, 4 and 8 seconds after quick failures in a row; one that ran a minute forgets them, and after five quick failures it is left stopped. The X programs that were open are lost with it, as they always were. Not tried by killing it on a real session.
 
 ### Several screens (decided 2026-12-11)
 
