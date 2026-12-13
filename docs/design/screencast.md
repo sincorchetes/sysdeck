@@ -107,3 +107,12 @@ Built 2026-12-13. If `SelectSources` says `multiple`, the window to choose lets 
 - **Tried** in the virtual machine (`nix/tests/wm-capture.nix`): with `types` 3 and `multiple`, marking the screen and a window gives two streams (`source_type` 1 and 2) and two nodes, and closing the session takes both away.
 - **Not yet:** the real `xdg-desktop-portal` has not been tried with it.
 - **Found by the machine on the way (2026-12-13):** with several captures and the window to choose reading from the one connection the compositor gives, a thread that waited for an answer that another had already read **waited until the compositor said something else** (the request for the list of windows hung half of the times). Two things were done: what may be chosen is **kept up by a thread of its own, started with the portal** (`src/listing.rs`, `Capturer::keep_up`), so asking never makes a new capture first; and a **beat** (`src/beat.rs`), a question to the compositor every 50 ms, makes sure whoever is waiting wakes. Both need a compositor and are run by `nix/tests/wm-capture.nix`.
+
+## Where the video is saved and how good it is
+
+Built 2026-12-13. Two things the user chooses, as the sound is chosen: with the environment of the compositor (the module has no option for them yet).
+
+- `SYSDECK_WM_RECORD_QUALITY`: `low`, `medium` (the default) or `high`, which is the constant rate factor of the encoder, 28, 23 or 18. Anything else is not passed on.
+- `SYSDECK_WM_RECORD_FOLDER`: a complete path, instead of `~/Videos`. The compositor passes it on only if it is complete, and the recorder looks again (`--folder`): complete, no `..`, no NUL, at most 4096 bytes. It is made for the user alone (mode 0700) if it is not there; a folder that is there keeps its mode. The file is never written over another.
+- **Tried:** the arguments, the folder made with its mode, and the factor in the arguments of `ffmpeg` (unit tests); not in the machine, which records in the default folder.
+- **Not yet:** the same choices in `config.toml` and the module of NixOS; pausing.

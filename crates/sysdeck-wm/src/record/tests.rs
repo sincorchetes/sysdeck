@@ -253,3 +253,35 @@ fn the_sound_is_told_to_the_recorder_only_when_it_is_wanted() {
     assert!(sound_arguments(false).is_empty());
     assert_eq!(words(&sound_arguments(true)), ["--sound", "desktop"]);
 }
+
+#[test]
+fn the_quality_is_told_to_the_recorder_only_if_it_is_one_of_the_three() {
+    assert!(quality_arguments(None).is_empty());
+    for word in ["low", "medium", "high"] {
+        assert_eq!(
+            words(&quality_arguments(Some(OsStr::new(word)))),
+            ["--quality", word]
+        );
+    }
+    for other in ["", "ultra", "High", "low --folder /"] {
+        assert!(
+            quality_arguments(Some(OsStr::new(other))).is_empty(),
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn the_folder_is_told_to_the_recorder_only_if_it_is_a_complete_path() {
+    assert!(folder_arguments(None).is_empty());
+    assert_eq!(
+        words(&folder_arguments(Some(OsStr::new("/home/alice/Clips")))),
+        ["--folder", "/home/alice/Clips"]
+    );
+    for other in ["", "Clips", "~/Videos", "../x"] {
+        assert!(
+            folder_arguments(Some(OsStr::new(other))).is_empty(),
+            "{other}"
+        );
+    }
+}

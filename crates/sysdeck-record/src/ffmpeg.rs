@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
+use crate::quality::Quality;
 use crate::sound::Sound;
 
 /// What mixes the two inputs of sound, which are the second and the third of the program.
@@ -22,6 +23,7 @@ pub struct Recipe<'a> {
     /// The name `ffmpeg` gives to the bytes of a pixel.
     pub pixel: &'a str,
     pub sound: Sound,
+    pub quality: Quality,
     pub file: &'a Path,
 }
 
@@ -64,7 +66,14 @@ pub fn arguments(recipe: &Recipe<'_>) -> Vec<OsString> {
         ]);
     }
     words.extend([
-        "-vf", &video, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-vf",
+        &video,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        recipe.quality.crf(),
     ]);
     if sources.len() > 1 {
         // Both are mixed into one track; the pictures are the first input.

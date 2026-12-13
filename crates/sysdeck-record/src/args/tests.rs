@@ -1,5 +1,7 @@
 use super::*;
+use crate::quality::Quality;
 use crate::sound::Sound;
+use std::path::PathBuf;
 
 fn parsed(words: &[&str]) -> Result<Args, String> {
     parse(words.iter().map(OsString::from))
@@ -17,6 +19,7 @@ fn the_sound_and_the_screen_are_asked_for_in_any_order() {
         output: Some("DP-1".to_owned()),
         area: None,
         window: None,
+        ..Args::default()
     };
     assert_eq!(
         parsed(&["--sound", "desktop", "--output", "DP-1"]),
@@ -122,4 +125,31 @@ fn a_window_is_recorded_alone() {
     assert!(parsed(&["--window", "abc", "--output", "DP-1"]).is_err());
     assert!(parsed(&["--window", "abc", "--area", "1", "2", "3", "4"]).is_err());
     assert!(parsed(&["--area", "1", "2", "3", "4", "--window", "abc"]).is_err());
+}
+
+#[test]
+fn the_quality_is_one_of_three_and_medium_if_it_is_not_said() {
+    assert_eq!(parsed(&[]).unwrap().quality, Quality::Medium);
+    for (word, quality) in [
+        ("low", Quality::Low),
+        ("medium", Quality::Medium),
+        ("high", Quality::High),
+    ] {
+        assert_eq!(parsed(&["--quality", word]).unwrap().quality, quality);
+    }
+    assert!(parsed(&["--quality", "ultra"]).is_err());
+    assert!(parsed(&["--quality"]).is_err());
+}
+
+#[test]
+fn a_folder_is_a_complete_path_with_no_parent_in_it() {
+    let folder = parsed(&["--folder", "/home/alice/Clips"]).unwrap().folder;
+    assert_eq!(folder, Some(PathBuf::from("/home/alice/Clips")));
+    assert_eq!(parsed(&[]).unwrap().folder, None);
+    for bad in ["Videos", "", "/home/../etc", "/a/b/.."] {
+        assert!(parsed(&["--folder", bad]).is_err(), "{bad}");
+    }
+    assert!(parsed(&["--folder"]).is_err());
+    let long = format!("/{}", "a".repeat(5000));
+    assert!(parsed(&["--folder", &long]).is_err());
 }

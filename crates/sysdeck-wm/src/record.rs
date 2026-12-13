@@ -40,6 +40,42 @@ fn sound_arguments(sound: bool) -> Vec<OsString> {
     ]
 }
 
+/// How much of each picture the video keeps: `low`, `medium` or `high`.
+const QUALITY: &str = "SYSDECK_WM_RECORD_QUALITY";
+
+/// Where the videos are saved, a complete path, instead of `~/Videos`.
+const FOLDER: &str = "SYSDECK_WM_RECORD_FOLDER";
+
+/// What the recorder is told of the quality, if the user chose one of the three.
+fn quality_arguments(wanted: Option<&OsStr>) -> Vec<OsString> {
+    match wanted.and_then(OsStr::to_str) {
+        Some(word @ ("low" | "medium" | "high")) => {
+            vec![OsString::from("--quality"), OsString::from(word)]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// What the recorder is told of the folder, if the user chose a complete path. The recorder
+/// looks at it again: this only keeps what is plainly not one from being passed on.
+fn folder_arguments(wanted: Option<&OsStr>) -> Vec<OsString> {
+    match wanted {
+        Some(path) if std::path::Path::new(path).is_absolute() => {
+            vec![OsString::from("--folder"), path.to_owned()]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// All the user chose for a recording, besides what to record: the sound, the quality and the
+/// folder.
+fn recorder_settings(sound: bool) -> Vec<OsString> {
+    let mut arguments = sound_arguments(sound);
+    arguments.extend(quality_arguments(env::var_os(QUALITY).as_deref()));
+    arguments.extend(folder_arguments(env::var_os(FOLDER).as_deref()));
+    arguments
+}
+
 /// Whether the program of a connection is still there.
 fn running(client: &Client) -> bool {
     client
@@ -98,7 +134,7 @@ impl State {
         let Some(identifier) = self.focused_identifier() else {
             return eprintln!("sysdeck-wm: there is no window to record");
         };
-        let mut arguments = sound_arguments(sound);
+        let mut arguments = recorder_settings(sound);
         arguments.push(OsString::from("--window"));
         arguments.push(OsString::from(identifier));
         self.start_recorder(folders, arguments);
@@ -160,7 +196,7 @@ impl State {
 
     /// What the recorder is told: the sound if wanted, and the screen with the keyboard.
     fn recorder_arguments(&self, sound: bool) -> Vec<OsString> {
-        let mut arguments = sound_arguments(sound);
+        let mut arguments = recorder_settings(sound);
         if let Some(output) = self.current_output() {
             arguments.push(OsString::from("--output"));
             arguments.push(OsString::from(output.name()));

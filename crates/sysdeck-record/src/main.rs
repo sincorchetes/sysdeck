@@ -9,6 +9,7 @@ mod ffmpeg;
 mod frames;
 mod notify;
 mod output;
+mod quality;
 mod session;
 mod sound;
 
@@ -49,11 +50,12 @@ fn run() -> Result<(), Box<dyn Error>> {
         .as_ref()
         .and_then(Folders::of_user)
         .ok_or("there is no folder to be told to stop in")?;
-    let folder = output::folder()?;
+    let folder = output::folder(args.folder.clone())?;
     let settings = Settings {
         encoder: env::var_os(ENCODER).unwrap_or_else(|| OsString::from("ffmpeg")),
         folder: &folder,
         sound: args.sound,
+        quality: args.quality,
         crop: args.area,
         finish_wait: FINISH_WAIT,
         stop_asked: &|| capture::stop_asked(&folders),

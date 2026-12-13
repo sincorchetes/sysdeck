@@ -19,6 +19,7 @@ use wayland_client::Connection;
 use crate::ffmpeg::{self, RATE, Recipe};
 use crate::frames::{Crop, frame, pixel_format};
 use crate::output::file_name;
+use crate::quality::Quality;
 use crate::sound::Sound;
 
 /// How long the screen may take to be followed before there is nothing to record.
@@ -48,6 +49,7 @@ pub struct Settings<'a> {
     pub encoder: OsString,
     pub folder: &'a Path,
     pub sound: Sound,
+    pub quality: Quality,
     /// Only this part of the screen, if there is one.
     pub crop: Option<Crop>,
     /// How long the encoder may take to close the file once it has all the pictures.
@@ -104,6 +106,7 @@ fn encode(
         height,
         pixel,
         sound: settings.sound,
+        quality: settings.quality,
         file: &file,
     };
     let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;

@@ -10,6 +10,7 @@ use sysdeck_capture::XRGB8888;
 
 use super::*;
 use crate::frames::Crop;
+use crate::quality::Quality;
 use crate::sound::Sound;
 
 /// A folder of the test that goes away with it.
@@ -98,6 +99,7 @@ fn settings<'a>(folder: &'a Path, stop: &'a dyn Fn() -> bool) -> Settings<'a> {
         encoder: OsString::from("ffmpeg"),
         folder,
         sound: Sound::Nothing,
+        quality: Quality::default(),
         crop: None,
         finish_wait: Duration::from_secs(5),
         stop_asked: stop,

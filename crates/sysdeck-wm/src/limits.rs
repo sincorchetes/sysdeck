@@ -10,7 +10,9 @@ const WANTED: u64 = 16_384;
 
 /// The soft limit to set for `current`, or `None` when it already is as high as it can go.
 fn raised(current: Rlimit) -> Option<Rlimit> {
-    let ceiling = current.maximum.map_or(WANTED, |maximum| maximum.min(WANTED));
+    let ceiling = current
+        .maximum
+        .map_or(WANTED, |maximum| maximum.min(WANTED));
     match current.current {
         Some(soft) if soft >= ceiling => None,
         _ => Some(Rlimit {
@@ -67,9 +69,6 @@ mod tests {
 
     #[test]
     fn no_limit_at_all_is_set_to_what_is_wanted() {
-        assert_eq!(
-            raised(limit(None, None)),
-            Some(limit(Some(WANTED), None))
-        );
+        assert_eq!(raised(limit(None, None)), Some(limit(Some(WANTED), None)));
     }
 }

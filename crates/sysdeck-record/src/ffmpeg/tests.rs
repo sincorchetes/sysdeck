@@ -16,6 +16,7 @@ fn recipe<'a>(file: &'a Path, sound: Sound) -> Recipe<'a> {
         height: 1080,
         pixel: "bgr0",
         sound,
+        quality: Quality::default(),
         file,
     }
 }
@@ -148,4 +149,20 @@ fn a_recording_with_sound_ends_when_the_pictures_do_and_one_without_has_no_need_
         assert!(shortest < words.len() - 1);
     }
     assert!(!words(&recipe(&file, Sound::Nothing)).contains(&"-shortest".to_owned()));
+}
+
+#[test]
+fn the_quality_is_the_factor_of_the_encoder() {
+    for (quality, factor) in [
+        (Quality::Low, "28"),
+        (Quality::Medium, "23"),
+        (Quality::High, "18"),
+    ] {
+        let recipe = Recipe {
+            quality,
+            ..recipe(Path::new("/tmp/a.mp4"), Sound::Nothing)
+        };
+        let words = words(&recipe);
+        assert_eq!(after(&words, "-crf"), Some(factor));
+    }
 }
