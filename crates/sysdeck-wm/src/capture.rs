@@ -3,6 +3,7 @@
 //! of the graphics card that the program hands over, and only when the screen changed.
 
 use std::env;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -22,6 +23,8 @@ use smithay::wayland::image_copy_capture::{
 };
 
 use sysdeck_monitors::{Folders, capture};
+
+pub mod pixels;
 
 use crate::client::ClientState;
 use crate::screen::render_node;
@@ -53,6 +56,8 @@ pub struct Capture {
     drawn: u64,
     /// How many sessions the bar was last told of.
     told: u64,
+    /// The channel through which the portal gets the pixels of buffers it cannot read.
+    pub pixels: Option<pixels::PixelOut>,
 }
 
 impl Capture {
@@ -66,6 +71,7 @@ impl Capture {
             // One more than any session has had, so the first frame is given at once.
             drawn: 1,
             told: 0,
+            pixels: None,
         }
     }
 
@@ -171,11 +177,18 @@ impl State {
         let Some(program) = env::var_os(PORTAL).filter(|name| !name.is_empty()) else {
             return;
         };
-        if let Err(error) = self.start_session_program(&program, &[], ClientState::portal()) {
-            eprintln!(
+        // The output of the portal is the channel of pixels, which only it holds.
+        let started = UnixStream::pair().and_then(|(ours, theirs)| {
+            let client = ClientState::portal();
+            let client = self.start_session_program_with(&program, &[], client, Some(theirs))?;
+            pixels::PixelOut::start(ours, client.id())
+        });
+        match started {
+            Ok(out) => self.capture.pixels = Some(out),
+            Err(error) => eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
                 program.to_string_lossy()
-            );
+            ),
         }
     }
 }

@@ -227,6 +227,18 @@ impl State {
         arguments: &[OsString],
         client: ClientState,
     ) -> io::Result<Client> {
+        self.start_session_program_with(program, arguments, client, None)
+    }
+
+    /// The same, with `output` as the output of the program, and a word in its environment that
+    /// says so: a channel that only that program holds.
+    pub fn start_session_program_with(
+        &mut self,
+        program: &OsStr,
+        arguments: &[OsString],
+        client: ClientState,
+        output: Option<UnixStream>,
+    ) -> io::Result<Client> {
         let (ours, theirs) = UnixStream::pair()?;
         let client = self.display.insert_client(ours, Arc::new(client))?;
         let mut command = self.command(program);
@@ -237,6 +249,11 @@ impl State {
             .env("SYSDECK_WM_DISPLAY", &self.socket)
             .env("WAYLAND_SOCKET", "0")
             .stdin(Stdio::from(OwnedFd::from(theirs)));
+        if let Some(output) = output {
+            command
+                .env("SYSDECK_WM_PIXELS", "1")
+                .stdout(Stdio::from(OwnedFd::from(output)));
+        }
         self.run_command(command)?;
         Ok(client)
     }

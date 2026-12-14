@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::fs::Timespec;
+use wayland_client::Proxy;
 use wayland_client::backend::WaylandError;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_protocols::ext::image_capture_source::v1::client::ext_image_capture_source_v1::ExtImageCaptureSourceV1;
@@ -18,6 +19,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1
 
 use super::choose::{best, device_of};
 use super::gpu::{Buffer, Card};
+use super::pixels::PixelChannel;
 use super::seen::{Ended, Seen};
 use super::{Capturer, Picture, Probe};
 
@@ -43,6 +45,9 @@ pub struct Feed<'c> {
     session: ExtImageCopyCaptureSessionV1,
     buffer: Buffer,
     wl_buffer: WlBuffer,
+    /// The channel the pixels come through, and the number of the buffer in it, when the
+    /// compositor reads the buffer back because it cannot be read here.
+    remote: Option<(PixelChannel, u32)>,
     /// What reading each picture from the card costs (`SYSDECK_CAPTURE_TIMINGS`).
     reading: Probe,
 }
@@ -108,7 +113,7 @@ impl Capturer {
             .device()
             .and_then(|bytes| device_of(&bytes))
             .ok_or("the compositor did not say which card draws")?;
-        let buffer = Card::open(device)?.make(width, height, offer)?;
+        let buffer = Card::open(device)?.make_for(width, height, offer, self.pixels.is_some())?;
         let params = self.dmabuf.create_params(&qh, ());
         let (high, low) = split_modifier(buffer.modifier);
         params.add(
@@ -128,12 +133,22 @@ impl Capturer {
             (),
         );
         params.destroy();
+        let remote = self.pixels.clone().filter(|_| buffer.remote);
+        let remote = match remote {
+            Some(channel) => {
+                let id = wl_buffer.id().protocol_id();
+                channel.want(id)?;
+                Some((channel, id))
+            }
+            None => None,
+        };
         Ok(Feed {
             capturer: self,
             source,
             session,
             buffer,
             wl_buffer,
+            remote,
             reading: Probe::new("read from the card"),
         })
     }
@@ -195,7 +210,7 @@ impl Feed<'_> {
             width: self.buffer.width,
             height: self.buffer.height,
             format: self.buffer.format,
-            stride: self.buffer.stride,
+            stride: self.buffer.rows(),
         }
     }
 
@@ -219,18 +234,7 @@ impl Feed<'_> {
             return Ok(Next::Stopped);
         }
         match self.capturer.seen.ended() {
-            Some(Ended::Ready) => {
-                let size = self.buffer.stride as usize * self.buffer.height as usize;
-                let buffer = &self.buffer;
-                let pixels = self.reading.time(size, || buffer.read())?;
-                Ok(Next::Picture(Picture {
-                    width: buffer.width,
-                    height: buffer.height,
-                    format: buffer.format,
-                    stride: buffer.stride,
-                    pixels,
-                }))
-            }
+            Some(Ended::Ready) => self.ready(stop),
             Some(Ended::Resized) => Ok(Next::Resized),
             Some(Ended::Failed(reason)) => {
                 Err(format!("the compositor gave no picture: {reason}").into())
@@ -251,6 +255,9 @@ pub enum Next {
 
 impl Drop for Feed<'_> {
     fn drop(&mut self) {
+        if let Some((channel, id)) = &self.remote {
+            channel.forget(*id);
+        }
         self.wl_buffer.destroy();
         self.session.destroy();
         self.source.destroy();
@@ -273,26 +280,7 @@ fn patient(result: Result<(), WaylandError>) -> Result<(), WaylandError> {
     }
 }
 
+mod ready;
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_modifier_is_two_halves_high_first() {
-        assert_eq!(split_modifier(0), (0, 0));
-        assert_eq!(split_modifier(0x0000_0001_0000_0002), (1, 2));
-        assert_eq!(split_modifier(0x0300_0000_0000_0001), (0x0300_0000, 1));
-        // The invalid one, which means that the card chooses.
-        assert_eq!(split_modifier(u64::MAX), (u32::MAX, u32::MAX));
-        assert_eq!(split_modifier(0xffff_ffff), (0, u32::MAX));
-    }
-
-    #[test]
-    fn a_socket_that_would_block_is_waited_for_and_any_other_error_is_one() {
-        let blocked = |kind| Err(WaylandError::Io(io::Error::from(kind)));
-        assert!(patient(blocked(io::ErrorKind::WouldBlock)).is_ok());
-        assert!(patient(blocked(io::ErrorKind::BrokenPipe)).is_err());
-        assert!(patient(blocked(io::ErrorKind::PermissionDenied)).is_err());
-        assert!(patient(Ok(())).is_ok());
-    }
-}
+mod tests;

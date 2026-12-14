@@ -4527,6 +4527,7 @@ version = "0.1.0"
 dependencies = [
  "gbm",
  "rustix 1.1.6",
+ "sysdeck-pixels",
  "wayland-client",
  "wayland-protocols",
 ]
@@ -4948,6 +4949,10 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
 ]
+
+[[package]]
+name = "sysdeck-pixels"
+version = "0.1.0"
 
 [[package]]
 name = "sysdeck-polkit"

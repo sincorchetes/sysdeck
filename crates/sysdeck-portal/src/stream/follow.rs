@@ -31,7 +31,7 @@ pub fn follow(connection: &Connection, source: Source, feeding: Feeding) {
         spec,
     } = feeding;
     let followed = (|| -> Result<(), Box<dyn Error>> {
-        let mut capturer = Capturer::connect(connection)?;
+        let mut capturer = Capturer::connect(connection)?.with_pixels(crate::pixels::channel());
         let mut first = true;
         let mut resizes = 0;
         loop {

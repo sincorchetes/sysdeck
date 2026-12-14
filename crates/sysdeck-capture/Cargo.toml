@@ -8,6 +8,7 @@ description = "Takes pictures of a screen of sysdeck-wm: the client of ext-image
 [dependencies]
 # Buffers of the graphics card: MIT. Without its default features, which need libwayland.
 gbm = { version = "0.18", default-features = false }
+sysdeck-pixels = { path = "../sysdeck-pixels" }
 # Waits for the compositor with a limit: MIT or Apache-2.0, already in the build.
 rustix = { workspace = true, features = ["event", "fs"] }
 # The client side of `ext-image-copy-capture` and `linux-dmabuf`: MIT, already in the build.

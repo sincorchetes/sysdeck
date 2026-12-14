@@ -14,6 +14,9 @@ use super::choose::{Offer, sane};
 /// The most modifiers tried one by one when making a buffer that can be read.
 const MOST_TRIED: usize = 8;
 
+/// Makes every buffer one that the compositor reads back, if there is a channel for it.
+const FORCE_REMOTE: &str = "SYSDECK_CAPTURE_REMOTE";
+
 /// A card, by its render node.
 pub struct Card {
     device: Device<File>,
@@ -29,6 +32,9 @@ pub struct Buffer {
     pub stride: u32,
     pub offset: u32,
     pub modifier: u64,
+    /// Whether the pixels come through the side channel of the compositor (`sysdeck-pixels`)
+    /// because this buffer cannot be read here: the compositor draws into it and reads it back.
+    pub remote: bool,
 }
 
 /// Says which step failed: an error of the system alone (`Permission denied`) tells nothing.
@@ -97,6 +103,49 @@ impl Card {
 }
 
 impl Card {
+    /// A buffer that can be read here if there is one; if not and `remote` is true, one that
+    /// the compositor reads back and sends (`make_unread`).
+    pub fn make_for(
+        &self,
+        width: u32,
+        height: u32,
+        offer: &Offer,
+        remote: bool,
+    ) -> Result<Buffer, Box<dyn Error>> {
+        // To try the channel on a card that has no need of it.
+        if remote && std::env::var(FORCE_REMOTE).as_deref() == Ok("1") {
+            return self.make_unread(width, height, offer);
+        }
+        match self.make(width, height, offer) {
+            Err(first) if remote => self
+                .make_unread(width, height, offer)
+                .map_err(|second| format!("{first}; and then: {second}").into()),
+            other => other,
+        }
+    }
+
+    /// A buffer the compositor can draw into that is only handed over, never read here: for a
+    /// card whose tiled buffers cannot be mapped (NVIDIA). The first modifier the card makes.
+    pub fn make_unread(
+        &self,
+        width: u32,
+        height: u32,
+        offer: &Offer,
+    ) -> Result<Buffer, Box<dyn Error>> {
+        if !sane(width, height) {
+            return Err("the screen has a size that cannot be right".into());
+        }
+        let format = Format::try_from(offer.format).map_err(|_| "a format that is not known")?;
+        let mut failures: Vec<String> = Vec::new();
+        for modifier in readable_first(&offer.modifiers) {
+            match self.make_with(width, height, format, modifier) {
+                Ok(object) => return describe(object, offer.format, true),
+                Err(error) => failures.push(format!("modifier {modifier:#x}: {error}")),
+            }
+        }
+        Err(format!("no buffer can be made ({})", failures.join("; ")).into())
+    }
+
     /// A buffer with exactly `modifier`. The linear one is asked for with the flag for it:
     /// on NVIDIA the linear modifier is refused together with `RENDERING`, and the tiled
     /// buffer that `RENDERING` gives cannot be mapped.
@@ -135,8 +184,13 @@ fn readable_first(modifiers: &[u64]) -> Vec<u64> {
 
 /// The buffer, if a read of it works; otherwise the step that failed.
 fn readable(object: BufferObject<()>, format: u32) -> Result<Buffer, Box<dyn Error>> {
+    let buffer = describe(object, format, false)?;
+    buffer.read().map(|_| buffer)
+}
+
+fn describe(object: BufferObject<()>, format: u32, remote: bool) -> Result<Buffer, Box<dyn Error>> {
     let (width, height) = (object.width(), object.height());
-    let buffer = Buffer {
+    Ok(Buffer {
         fd: object.fd().map_err(at("exporting the buffer"))?,
         stride: object.stride(),
         offset: object.offset(0),
@@ -144,14 +198,27 @@ fn readable(object: BufferObject<()>, format: u32) -> Result<Buffer, Box<dyn Err
         format,
         width,
         height,
+        remote,
         object,
-    };
-    buffer.read().map(|_| buffer)
+    })
 }
 
 impl Buffer {
+    /// Bytes of each row of the pictures this buffer gives: those of the card, or tight ones
+    /// when the compositor sends them.
+    pub fn rows(&self) -> u32 {
+        if self.remote {
+            self.width.saturating_mul(4)
+        } else {
+            self.stride
+        }
+    }
+
     /// What the compositor drew, as the card keeps it: `stride` bytes for each row.
     pub fn read(&self) -> Result<Vec<u8>, Box<dyn Error>> {
+        if self.remote {
+            return Err("this buffer is read by the compositor, not here".into());
+        }
         let rows = self
             .object
             .map(0, 0, self.width, self.height, |mapped| {

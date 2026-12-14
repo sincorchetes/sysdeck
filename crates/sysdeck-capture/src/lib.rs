@@ -8,6 +8,7 @@
 mod choose;
 mod feed;
 mod gpu;
+mod pixels;
 mod probe;
 mod seen;
 mod windows;
@@ -27,6 +28,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
 pub use feed::{Feed, Next, Spec};
+pub use pixels::PixelChannel;
 pub use probe::Probe;
 pub use windows::Window;
 
@@ -58,9 +60,18 @@ pub struct Capturer {
     /// What makes a source of a window; none if the compositor does not offer windows.
     window_sources: Option<ExtForeignToplevelImageCaptureSourceManagerV1>,
     dmabuf: ZwpLinuxDmabufV1,
+    /// Where the pixels come from for the buffers that cannot be read here, if the compositor
+    /// gave a channel for them.
+    pixels: Option<PixelChannel>,
 }
 
 impl Capturer {
+    /// Lets this capturer ask the compositor to read back what it draws, through `channel`.
+    pub fn with_pixels(mut self, channel: Option<PixelChannel>) -> Self {
+        self.pixels = channel;
+        self
+    }
+
     /// Works over the connection the program was started with. There is one: the compositor
     /// gives it once, and the window to choose shares it.
     pub fn connect(connection: &Connection) -> Result<Self, Box<dyn Error>> {
@@ -93,6 +104,7 @@ impl Capturer {
             sources,
             window_sources,
             dmabuf,
+            pixels: None,
         })
     }
 

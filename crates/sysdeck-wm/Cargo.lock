@@ -1559,6 +1559,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-pixels"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-wm"
 version = "0.1.0"
 dependencies = [
@@ -1568,6 +1572,7 @@ dependencies = [
  "smithay",
  "sysdeck-look",
  "sysdeck-monitors",
+ "sysdeck-pixels",
  "sysdeck-wm-tree",
  "xcursor",
  "zbus",

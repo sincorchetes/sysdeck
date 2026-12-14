@@ -52,6 +52,9 @@ exclude_re = [
     "sysdeck-clipboard/src/lib.rs:.*replace keep ->",
     "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
+    # Takes the output of the process and one variable of the environment; `adopt`, which does
+    # the deciding, is tested.
+    "sysdeck-capture/src/pixels.rs:.*replace PixelChannel::from_output ->",
     # Only reads two variables of the environment for `folder_from`, which is tested.
     "sysdeck-look/src/chosen.rs:.*replace folder ->",
     # Flags of one bit each: `^` of two of them is the same as `|`.
@@ -94,9 +97,9 @@ exclude_re = [
     # empty, and the portal with its node of PipeWire). What it keeps from the compositor
     # (`seen.rs`) and the pure rules (`choose.rs`, `split_modifier`, `is_node`, `patient`) are
     # tested here.
-    "sysdeck-capture/src/feed.rs:.*(Capturer::open|Capturer::dispatch_until|Feed<'_>::next|impl Drop for Feed)",
-    "sysdeck-capture/src/gpu.rs:.*(Card::open|Card::make|Buffer::read)",
-    "sysdeck-capture/src/lib.rs:.*Capturer::(connect|screens|windows|grab)",
+    "sysdeck-capture/src/feed.rs:.*(Capturer::open|Capturer::dispatch_until|Feed<'_>::next|Feed<'_>::ready|impl Drop for Feed)",
+    "sysdeck-capture/src/gpu.rs:.*(Card::open|Card::make|Buffer::read|Buffer::rows|replace describe)",
+    "sysdeck-capture/src/lib.rs:.*Capturer::(connect|screens|windows|grab|with_pixels)",
     # The same for the list of windows: its `Dispatch` hands the event to `Windows`, which is
     # tested with numbers for handles.
     "sysdeck-capture/src/windows.rs:.*Dispatch<ExtForeignToplevel(List|Handle)V1",

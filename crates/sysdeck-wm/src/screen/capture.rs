@@ -5,7 +5,7 @@ use std::error::Error;
 use std::fmt::Display;
 use std::time::Duration;
 
-use smithay::backend::allocator::Fourcc;
+use smithay::backend::allocator::{Buffer as _, Fourcc};
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
@@ -24,6 +24,7 @@ use sysdeck_wm_tree::WindowId;
 use super::cursor::Cursor;
 use super::elements::Element;
 use super::{Painter, background};
+use crate::capture::pixels::give_if_wanted;
 use crate::capture::{Subject, pointer_in_window, subject_of};
 use crate::state::State;
 
@@ -88,6 +89,7 @@ fn draw_into(
     let mut buffer = get_dmabuf(&frame.buffer())
         .map_err(|_| CaptureFailureReason::BufferConstraints)?
         .clone();
+    let format = buffer.format().code;
     let scale = output.current_scale().fractional_scale();
     let elements = match subject {
         Subject::Screen(_) => screen_elements(renderer, painter, pointer, state, &output)?,
@@ -99,7 +101,9 @@ fn draw_into(
         .render_output(renderer, &mut target, 0, &elements, background(state))
         .map_err(failed)?;
     // The program reads it as soon as it is told: the card has to be done.
-    drawn.sync.wait().map_err(failed)
+    drawn.sync.wait().map_err(failed)?;
+    // On a card whose buffers the portal cannot read, it is read back here and sent.
+    give_if_wanted(renderer, &target, state, frame, (width, height), format)
 }
 
 /// What is drawn for a screen: the pointer first, which is on top, and then all of it.

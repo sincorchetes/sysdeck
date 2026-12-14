@@ -1,0 +1,9 @@
+[package]
+name = "sysdeck-pixels"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The side channel through which sysdeck-wm gives the pixels of a picture to a program that cannot read the buffer of the card"
+
+[lints.rust]
+unsafe_code = "forbid"

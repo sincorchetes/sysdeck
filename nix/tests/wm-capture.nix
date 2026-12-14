@@ -30,6 +30,9 @@ pkgs.testers.runNixOSTest {
       environment.XDG_CURRENT_DESKTOP = "sysdeck";
       # A plain terminal: this test is of the capture.
       environment.SYSDECK_WM_TERMINAL = "foot";
+      # The portal gets its pictures through the channel of pixels, as it must on NVIDIA, where
+      # the buffer of the card cannot be read; the recorder, which has no channel, does not.
+      environment.SYSDECK_CAPTURE_REMOTE = "1";
       path = [ config.system.path ];
       serviceConfig = {
         User = "alice";
@@ -268,6 +271,7 @@ pkgs.testers.runNixOSTest {
     assert started.startswith("ua{sv} 0 "), started
     # A node of PipeWire that programs can read, as the portal said.
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
+    machine.fail("journalctl --no-pager | grep -i 'pixels of a picture were not given'")
     machine.screenshot("shared")
     # Closing the session ends the stream.
     machine.succeed(alice(f"busctl --user call {name} {session} org.freedesktop.impl.portal.Session Close"))

@@ -9,7 +9,7 @@ Decided 2026-12-09, asked for by the user, who set the order of what matters: **
 A Wayland compositor and window manager in one program (`sysdeck-wm`), the way i3 is for X11 and sway for Wayland:
 
 - **The i3 model:** a tree of containers per workspace; a container is a window or a split, horizontal or vertical; the layouts `splith`, `splitv`, `stacking` and `tabbed`; floating windows; workspaces per monitor; marks, a scratchpad and binding modes; rules that match a window by its application id or title. Everything is done from the keyboard first, and with the mouse for what it is natural for (focus, moving a floating window, resizing a split).
-- **It is the third session of the desktop, not a replacement of the others.** The sysdeck desktop session keeps niri, and sway is the second one before this exists (see Gates); `sysdeck-wm` would be offered by the login screen beside them, and **never the only one**, so a bug in it never leaves a machine with no way in.
+- **It is the third session of the desktop, not a replacement of the others.** (Updated 2026-12-14: the niri session was removed on 2026-12-12, `desktop.md`, and `sysdeck-wm` is the session the user runs.) The sysdeck desktop session kept niri, and sway was the second one before this existed (see Gates); `sysdeck-wm` would be offered by the login screen beside them, and **never the only one**, so a bug in it never leaves a machine with no way in.
 - **Not goals:** effects and animations beyond what helps to see what moved, plugins or scripting of any kind (they are attack surface), and being a whole desktop: the bar, the launcher, notifications and the screen locker are other programs (sysdeck's own, or the ones the session already uses).
 
 ## 1. Security

@@ -8,6 +8,10 @@ exclude_re = [
     # What takes an object that only a client of Wayland makes (a session of capture, a frame, a
     # connection that goes): tried in the virtual machine, and what they hand to is tested.
     "src/capture.rs:.*(may_see|served|note_served|Capture::due|new_session|ImageCopyCaptureHandler for State>::frame|session_destroyed)",
+    # Reading a picture back from the card and giving it to the portal: it needs a renderer, a
+    # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
+    # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
+    "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
     # The card and the program of the portal: the environment and a renderer.
     "src/capture.rs:.*(Capture::offer|dma_of|start_portal)",
     # Counting the sessions needs sessions: with none, a count of zero is the right one.
