@@ -217,3 +217,11 @@ To read it on the laptop: start the compositor with `SYSDECK_WM_TIMINGS=1 SYSDEC
 ## Build profile (2026-12-14)
 
 `sysdeck-wm` is a workspace of its own and had no `[profile.release]`, so it was built with the defaults. Now `lto = "thin"` and `codegen-units = 1`: the binary goes from 22.7 MB to 17.5 MB (measured on the desktop, `cargo build --release`) and the build takes 101 s instead of 53 s. Whether it is faster is **not measured**: a compositor waits for the card and for input more than it computes, so no gain is claimed. Unwinding is kept on purpose (`crash.rs` reports a panic of the main thread, which then unwinds).
+
+## Checking a card (2026-12-14)
+
+`sysdeck-wm --gpu-report` writes, for each render node of the machine (`/dev/dri/renderD*`), what the card gives the compositor: the driver of the kernel (and, for NVIDIA, whether its open modules or the proprietary driver), the version of EGL and how many extensions, the formats it draws in with how many modifiers each (and whether linear is one), how many it takes as textures, whether it can do explicit sync, and a list of checks: `ok`, `warn` (it works but is slower, or something does not happen) or `MISSING` (the compositor cannot work on it as it is: no `Argb8888` or `Xrgb8888` to draw in). The exit code is `0` when no card lacks something, so it can be used by a script. It says whether the project has **measured** the card: only `xe` (Intel Arc) and NVIDIA's open modules, the two machines used; for any other it asks for the report to be sent.
+
+It opens render nodes only, with the renderer the compositor uses (`GbmGlesBackend`, no `unsafe`), so it needs no session, does not take the screen from anyone and can be run inside the session that is on. It does not look at planes or monitors: that needs the card of the screen.
+
+Run on the desktop of the user (RTX 4060 Ti, open modules, 2026-12-14): driver `nvidia (Open Kernel Module)`, EGL 1.5 with 67 extensions, `Argb8888` and `Xrgb8888` with 13 modifiers and none linear, 672 formats as textures, explicit sync yes; all `ok`. **Not yet run on** `amdgpu`, `i915`, NVIDIA's proprietary driver, `nouveau` or a virtual card: that is the point of it.

@@ -14,6 +14,7 @@ mod crash;
 mod floating;
 mod framing;
 mod gestures;
+mod gpu_report;
 mod handlers;
 mod held;
 mod hit;
@@ -62,6 +63,9 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     crash::install();
     let program: Vec<_> = std::env::args_os().skip(1).collect();
+    if program.first().is_some_and(|first| first == "--gpu-report") {
+        return gpu_report::run();
+    }
     match app::run(&program) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

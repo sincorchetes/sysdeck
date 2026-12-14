@@ -31,7 +31,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | X11 programs are blurry | "X11 programs are stretched" at a fractional scale, as in sway. | Measure with `xwayland-satellite`, see whether it can ask for a scale of its own |
 | A crash loses the session | As any Wayland compositor. The session returns to the login screen (on purpose: a restart would open a locked screen). **Since 2026-12-14** a panic leaves its place and path in the journal, and a compositor that hangs for 30 s is ended and leaves a core file (`compositor.md`, "Crashes and hangs") | Nothing to do beyond keeping the compositor boring |
 | NVIDIA on the bare screen | Measured nested only. | Run on the bare screen on the 4060 Ti and write what was seen |
-| Other cards | No `amdgpu`, `i915`, proprietary NVIDIA. | A person with that card, or leave unsupported and say so |
+| Other cards | No `amdgpu`, `i915`, proprietary NVIDIA. | A person with that card runs `sysdeck-wm --gpu-report` (`compositor.md`, "Checking a card") and sends it; then try the compositor on it |
 
 ## Not built
 
