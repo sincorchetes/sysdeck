@@ -62,6 +62,20 @@ impl Image {
         Self::from_svg_bytes(&data)
     }
 
+    /// From the bytes of a picture of which only the content says what it is: a PNG, or an SVG.
+    /// What is neither (a JPEG, a GIF) is left out: no program gives them for an icon, and
+    /// each decoder is code that reads what an app sends.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+        if bytes.starts_with(PNG) {
+            return Self::from_png_bytes(bytes);
+        }
+        let start = bytes.iter().position(|b| !b.is_ascii_whitespace())?;
+        // An SVG is XML: it starts with a tag or the declaration of the document.
+        let svg = bytes.get(start..)?.starts_with(b"<") && bytes.len() as u64 <= MOST_FILE;
+        svg.then(|| Self::from_svg_bytes(bytes))?
+    }
+
     fn from_svg_bytes(data: &[u8]) -> Option<Self> {
         // The pictures an SVG points at are not read: by default they would be, from any file
         // the user can read, and what is in the picture is shown in the bar.

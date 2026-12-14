@@ -18,8 +18,9 @@ use crate::{Event, theme};
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const ITEM: &str = "org.kde.StatusNotifierItem";
 /// What an item says that changes how it looks.
-const CHANGES: [&str; 5] = [
+const CHANGES: [&str; 6] = [
     "NewIcon",
+    "NewToolTip",
     "NewTitle",
     "NewStatus",
     "NewAttentionIcon",

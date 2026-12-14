@@ -17,6 +17,7 @@ use sysdeck_canvas::Canvas;
 use super::Bar;
 use crate::picture::{HEIGHT, SLOT, Tip as Said};
 use crate::tray;
+use sysdeck_tray::Address;
 
 /// How long the pointer rests before the tooltip shows, and how far it hangs from the bar.
 const DELAY: Duration = Duration::from_millis(600);
@@ -33,6 +34,8 @@ fn tip_of(words: &tray::Words) -> Said<'_> {
 /// Where the pointer rests on the bar.
 struct Resting {
     icon: usize,
+    /// Which item, so that it is found again if others come or go before it.
+    address: Address,
     output: wl_output::WlOutput,
     /// The left side of the icon and the width of the bar, in pixels of the screen.
     left: f32,
@@ -70,19 +73,23 @@ impl Bar {
         if icon == self.tip.resting.as_ref().map(|r| r.icon) {
             return;
         }
-        let resting = icon.map(|icon| Resting {
-            icon,
-            output: strip.output.clone(),
-            left: self.painter.icon_left(icon, width as f32),
-            width: width as f32,
-            scale: strip.scale,
+        let resting = icon.and_then(|icon| {
+            Some(Resting {
+                icon,
+                address: self.tray.at(icon)?.address.clone(),
+                output: strip.output.clone(),
+                left: self.painter.icon_left(icon, width as f32),
+                width: width as f32,
+                scale: strip.scale,
+            })
         });
         self.unhover();
         if resting.is_some() {
             let due = self
                 .events
                 .insert_source(Timer::from_duration(DELAY), |_, (), bar| {
-                    bar.tip_due();
+                    bar.tip.timer = None;
+                    bar.show_tip();
                     TimeoutAction::Drop
                 });
             self.tip.timer = due.ok();
@@ -99,15 +106,40 @@ impl Bar {
         self.tip.shown = None;
     }
 
-    fn tip_due(&mut self) {
-        self.tip.timer = None;
+    /// What an item of the tray did: if the tooltip is up for it, it says what the item says now,
+    /// or goes if the item did.
+    pub fn tip_refresh(&mut self, address: &Address) {
+        let (Some(resting), Some(shown)) = (&self.tip.resting, &self.tip.shown) else {
+            return;
+        };
+        if resting.address != *address {
+            return;
+        }
+        let now = self
+            .tray
+            .shown()
+            .find(|item| item.address == *address)
+            .and_then(tray::tip_words);
+        match tray::refresh(&shown.words, now.as_ref()) {
+            tray::Refresh::Drop => self.unhover(),
+            tray::Refresh::Redo => self.show_tip(),
+            tray::Refresh::Keep => {}
+        }
+    }
+
+    /// The tooltip of the item the pointer rests on, as it is now.
+    fn show_tip(&mut self) {
         let Some(resting) = &self.tip.resting else {
             return;
         };
         if self.menu.is_open() {
             return;
         }
-        let Some(item) = self.tray.at(resting.icon) else {
+        let Some(item) = self
+            .tray
+            .shown()
+            .find(|item| item.address == resting.address)
+        else {
             return;
         };
         let Some(words) = tray::tip_words(item) else {

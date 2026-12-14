@@ -96,3 +96,39 @@ fn without_icons_nothing_is_found() {
     painter.paint(&mut Canvas::new(&mut pixels, WIDTH), &[], Said::default());
     assert_eq!((0..WIDTH).find_map(|d| painter.icon_at(f64::from(d))), None);
 }
+
+/// The color of the pixel at `from_left_of_middle` pixels from the middle of the only icon and
+/// `down` from the top of it, with a badge as large as `percent`.
+fn with_badge_of(percent: u8, from_middle: i32, down: u32) -> [u8; 3] {
+    let (main, badge) = (colored(24, [255, 0, 0]), colored(24, [0, 255, 0]));
+    let icons = [Icon {
+        picture: Some(&main),
+        overlay: Some(&badge),
+    }];
+    let mut pixels = vec![0; (WIDTH * HEIGHT * 4) as usize];
+    let said = Said {
+        words: "12:00",
+        icons: &icons,
+        ..Said::default()
+    };
+    let mut painter = Painter::new(MOCHA);
+    painter.overlay_percent = percent;
+    painter.paint(&mut Canvas::new(&mut pixels, WIDTH), &[], said);
+    let over: Vec<u32> = (0..WIDTH)
+        .filter(|&d| painter.icon_at(f64::from(d)) == Some(0))
+        .collect();
+    let middle = (WIDTH - (over[0] + over[over.len() - 1]) / 2) as i32;
+    let top = (HEIGHT - 20) / 2;
+    let start = (((top + down) * WIDTH) as i32 + middle + from_middle) as usize * 4;
+    [pixels[start], pixels[start + 1], pixels[start + 2]]
+}
+
+#[test]
+fn the_size_of_the_badge_is_the_part_of_the_icon_the_user_chose() {
+    // Where the icon is covered only by a badge that is large.
+    let (left, high) = (-7, 4);
+    assert_eq!(with_badge_of(50, left, high), [255, 0, 0]);
+    assert_eq!(with_badge_of(100, left, high), [0, 255, 0]);
+    // The corner is always the badge's.
+    assert_eq!(with_badge_of(30, 8, 17), [0, 255, 0]);
+}

@@ -39,6 +39,33 @@ impl Tray {
     }
 }
 
+/// Which item an event is about.
+pub fn address_of(event: &Event) -> Address {
+    match event {
+        Event::Added(item) | Event::Changed(item) => item.address.clone(),
+        Event::Removed(address) => address.clone(),
+    }
+}
+
+/// What a tooltip that is up does when its item did something.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refresh {
+    Keep,
+    /// It says other things now: it is made again.
+    Redo,
+    /// The item has nothing to say, or is gone.
+    Drop,
+}
+
+/// `up` is what the tooltip says, and `now` what its item says.
+pub fn refresh(up: &Words, now: Option<&Words>) -> Refresh {
+    match now {
+        None => Refresh::Drop,
+        Some(now) if now != up => Refresh::Redo,
+        Some(_) => Refresh::Keep,
+    }
+}
+
 /// What an item shows: its icon, or the one that asks for attention while it does, and the
 /// badge over it.
 pub fn icon_of(item: &Item) -> Icon<'_> {

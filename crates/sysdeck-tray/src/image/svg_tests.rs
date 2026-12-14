@@ -61,3 +61,33 @@ fn a_picture_the_svg_points_at_is_not_read() {
     // The drawing is valid, and has nothing in it.
     assert!(image.is_some_and(|i| i.pixels.chunks(4).all(|p| p[3] == 0)));
 }
+
+#[test]
+fn bytes_are_a_png_or_an_svg_by_what_they_say_and_nothing_else_is_read() {
+    let svg = Image::from_bytes(RED_SQUARE.as_bytes()).unwrap();
+    assert_eq!(at(&svg, 32, 32), [0, 0, 255, 255]);
+    let padded = format!("\n  \t{RED_SQUARE}");
+    assert!(Image::from_bytes(padded.as_bytes()).is_some());
+
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, 1, 1);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder
+        .write_header()
+        .unwrap()
+        .write_image_data(&[0, 0, 255, 255])
+        .unwrap();
+    assert_eq!(Image::from_bytes(&png).unwrap().pixels, [255, 0, 0, 255]);
+
+    // A JPEG and a GIF, text, nothing, and what is only blank.
+    assert_eq!(Image::from_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF"), None);
+    assert_eq!(Image::from_bytes(b"GIF89a\x01\x00\x01\x00"), None);
+    assert_eq!(Image::from_bytes(b"not a picture"), None);
+    assert_eq!(Image::from_bytes(b""), None);
+    assert_eq!(Image::from_bytes(b"   \n"), None);
+    // Xml that is not a drawing, and a drawing that is too large.
+    assert_eq!(Image::from_bytes(b"<html></html>"), None);
+    let large = format!("<svg>{}</svg>", " ".repeat(MOST_FILE as usize));
+    assert_eq!(Image::from_bytes(large.as_bytes()), None);
+}

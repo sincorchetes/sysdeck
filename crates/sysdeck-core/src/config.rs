@@ -16,6 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    bar_tray::BarTray,
     favorite_app::{self, FavoriteApp},
     session_power::SessionPower,
     user_profile::{self, UserProfile},
@@ -58,6 +59,9 @@ pub struct Config {
     /// What to do with the lid, when idle and on a low battery (see `session_power`).
     #[serde(skip_serializing_if = "SessionPower::is_unset")]
     pub session_power: SessionPower,
+    /// How the tray of the bar looks (see `bar_tray`).
+    #[serde(skip_serializing_if = "BarTray::is_unset")]
+    pub bar_tray: BarTray,
 }
 
 impl Config {
@@ -77,6 +81,7 @@ impl Config {
         self.pinned_apps = favorite_app::sanitized_pinned(self.pinned_apps);
         self.favorite_apps = favorite_app::sanitized_favorites(self.favorite_apps);
         self.session_power = self.session_power.sanitized();
+        self.bar_tray = self.bar_tray.sanitized();
         self
     }
 

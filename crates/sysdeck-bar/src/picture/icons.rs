@@ -31,11 +31,11 @@ impl Painter {
                 Some(image) => draw(canvas, image, (x, top), WANTED),
                 None => self.placeholder(canvas, x, top),
             }
-            // A badge in the corner, half as large as the icon.
+            // A badge in the lower right corner, as large as the user chose.
             if let Some(badge) = icon.overlay {
-                let half = WANTED / 2;
-                let corner = i32::try_from(half).unwrap_or(0);
-                draw(canvas, badge, (x + corner, top + corner), half);
+                let side = (WANTED * u32::from(self.overlay_percent) / 100).max(1);
+                let corner = i32::try_from(WANTED - side).unwrap_or(0);
+                draw(canvas, badge, (x + corner, top + corner), side);
             }
         }
         start

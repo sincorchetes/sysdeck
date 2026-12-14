@@ -102,7 +102,7 @@ fn icon(properties: &Properties, themes: &[PathBuf]) -> Option<Image> {
     let data = properties
         .get("icon-data")
         .and_then(|v| Vec::<u8>::try_from(v.try_clone().ok()?).ok());
-    if let Some(image) = data.as_deref().and_then(Image::from_png_bytes) {
+    if let Some(image) = data.as_deref().and_then(Image::from_bytes) {
         return Some(image);
     }
     theme::load(&string(properties, "icon-name")?, themes, ICON)

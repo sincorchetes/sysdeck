@@ -248,3 +248,21 @@ fn the_lid_and_idle_choices_are_kept_and_checked() {
     assert_eq!(kept.mains.lock_minutes, Some(10));
     assert_eq!(kept.mains.idle, None);
 }
+
+#[test]
+fn the_size_of_the_overlay_of_the_tray_is_kept_checked_and_not_written_when_unset() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    store
+        .update(|config| config.bar_tray.overlay_percent = Some(35))
+        .unwrap();
+    assert_eq!(store.load().config.bar_tray.overlay(), 35);
+
+    store
+        .update(|config| config.bar_tray.overlay_percent = Some(250))
+        .unwrap();
+    assert_eq!(store.load().config.bar_tray.overlay_percent, None);
+    let text = std::fs::read_to_string(store.path()).unwrap();
+    assert!(!text.contains("bar_tray"), "{text}");
+}

@@ -103,3 +103,53 @@ fn an_item_that_needs_attention_shows_that_icon_and_falls_back_to_its_own() {
     item.attention = None;
     assert_eq!(shown(&item), Some(1));
 }
+
+#[test]
+fn a_tooltip_that_is_up_is_made_again_only_when_what_it_says_changed() {
+    let up = words(None, "Chat", "3 unread").unwrap();
+    assert_eq!(
+        refresh(&up, words(None, "Chat", "3 unread").as_ref()),
+        Refresh::Keep
+    );
+    assert_eq!(
+        refresh(&up, words(None, "Chat", "4 unread").as_ref()),
+        Refresh::Redo
+    );
+    assert_eq!(
+        refresh(&up, words(Some(picture(1)), "Chat", "3 unread").as_ref()),
+        Refresh::Redo
+    );
+    assert_eq!(refresh(&up, None), Refresh::Drop);
+}
+
+#[test]
+fn an_event_is_about_the_item_it_names() {
+    let at = |name: &str| item(name, Status::Active).address;
+    assert_eq!(
+        address_of(&Event::Added(item("org.a.A", Status::Active))),
+        at("org.a.A")
+    );
+    assert_eq!(
+        address_of(&Event::Changed(item("org.b.B", Status::Active))),
+        at("org.b.B")
+    );
+    assert_eq!(address_of(&Event::Removed(at("org.c.C"))), at("org.c.C"));
+}
+
+#[test]
+fn an_icon_that_the_app_animates_is_followed_frame_by_frame() {
+    // An app animates by saying that its icon changed, again and again: each says the new one.
+    let mut tray = Tray::default();
+    let mut frame = item("org.a.A", Status::Active);
+    tray.apply(Event::Added(frame.clone()));
+    for blue in 1..=5u8 {
+        frame.icon = Some(picture(blue));
+        tray.apply(Event::Changed(frame.clone()));
+        let shown = tray
+            .at(0)
+            .and_then(|i| i.icon.as_ref())
+            .map(|i| i.pixels[0]);
+        assert_eq!(shown, Some(blue));
+    }
+    assert_eq!(tray.shown().count(), 1);
+}

@@ -205,3 +205,14 @@ fn the_icon_of_an_entry_comes_from_its_bytes_and_a_bad_one_is_left_out() {
     ));
     assert_eq!(separator.icon, None);
 }
+
+#[test]
+fn the_icon_of_an_entry_can_be_a_drawing_too() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#00ff00"/></svg>"##;
+    let entry = parsed(node(
+        1,
+        &[("icon-data", owned(svg.as_bytes().to_vec()))],
+        vec![],
+    ));
+    assert!(entry.icon.is_some_and(|i| i.pixels[1] == 255));
+}

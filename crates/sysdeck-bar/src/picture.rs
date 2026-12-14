@@ -1,6 +1,7 @@
 //! The picture of the bar, and where a click lands on it.
 
 use sysdeck_canvas::{Canvas, Writer, color};
+use sysdeck_core::bar_tray::DEFAULT_OVERLAY_PERCENT;
 use sysdeck_look::Colors;
 use sysdeck_tray::Image;
 
@@ -65,6 +66,8 @@ pub struct Painter {
     /// Where each icon of the tray was drawn, as how far its two sides are from the right
     /// edge: the same on every screen, since the right side is laid out from that edge.
     spans: Vec<(f32, f32)>,
+    /// How large the badge over the corner of an icon is, in percent of the icon.
+    pub overlay_percent: u8,
 }
 
 impl Painter {
@@ -73,6 +76,7 @@ impl Painter {
             writer: Writer::new(),
             colors,
             spans: Vec::new(),
+            overlay_percent: DEFAULT_OVERLAY_PERCENT,
         }
     }
 

@@ -120,6 +120,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         dirty: false,
     };
 
+    bar.painter.overlay_percent = colors::overlay_percent();
     WaylandSource::new(connection, queue).insert(events.handle())?;
     let first = Timer::from_duration(status::to_next_minute(&ZonedDateTime::now()));
     events.handle().insert_source(first, |_, _, bar| {
@@ -145,7 +146,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let (tell, items) = channel::channel();
     events.handle().insert_source(items, |event, _, bar| {
         if let Event::Msg(event) = event {
+            let address = tray::address_of(&event);
             bar.tray.apply(event);
+            bar.tip_refresh(&address);
             bar.changed();
         }
     })?;
