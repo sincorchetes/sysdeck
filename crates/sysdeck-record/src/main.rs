@@ -5,10 +5,12 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod feed;
 mod ffmpeg;
 mod frames;
 mod notify;
 mod output;
+mod piece;
 mod quality;
 mod segments;
 mod session;
@@ -25,7 +27,7 @@ use sysdeck_core::locale::resolve_locale;
 use sysdeck_monitors::{Folders, capture};
 use wayland_client::Connection;
 
-use session::{FINISH_WAIT, Settings, follow, record};
+use session::{FINISH_WAIT, STALL_WAIT, Settings, follow, record};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -59,6 +61,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         quality: args.quality,
         crop: args.area,
         finish_wait: FINISH_WAIT,
+        stall_wait: STALL_WAIT,
         stop_asked: &|| capture::stop_asked(&folders),
         paused: &|| capture::paused(&folders),
     };

@@ -4,9 +4,11 @@
 
 use std::fs;
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sysdeck_capture::XRGB8888;
+
+mod stuck;
 
 use super::*;
 use crate::frames::Crop;
@@ -102,6 +104,7 @@ fn settings<'a>(folder: &'a Path, stop: &'a dyn Fn() -> bool) -> Settings<'a> {
         quality: Quality::default(),
         crop: None,
         finish_wait: Duration::from_secs(5),
+        stall_wait: Duration::from_secs(5),
         stop_asked: stop,
         paused: &|| false,
     }

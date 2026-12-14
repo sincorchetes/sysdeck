@@ -4,21 +4,21 @@
 
 use std::error::Error;
 use std::ffi::OsString;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use jiff::ZonedDateTime;
 use sysdeck_capture::{Capturer, Next, Picture, PixelChannel, Spec};
 use wayland_client::Connection;
 
-use crate::ffmpeg::{self, RATE, Recipe};
-use crate::frames::{Crop, frame, pixel_format};
+use crate::ffmpeg::Recipe;
+use crate::frames::{Crop, pixel_format};
 use crate::output::file_name;
+use crate::piece;
 use crate::quality::Quality;
 use crate::segments;
 use crate::sound::Sound;
@@ -27,13 +27,16 @@ use crate::sound::Sound;
 const START_WAIT: Duration = Duration::from_secs(5);
 /// How long the encoder may take to close the file once it has all the pictures.
 pub const FINISH_WAIT: Duration = Duration::from_secs(15);
+/// How long the encoder may take no picture before it is taken as stuck. It has taken gigabytes
+/// of them by then, as it does not stop at once.
+pub const STALL_WAIT: Duration = Duration::from_secs(4);
 
 /// The most times in a row the size may change before a picture comes: a compositor that keeps
 /// refusing the buffer is not followed.
 const MOST_RESIZES: u32 = 5;
 
 /// The newest picture not yet written.
-type Slot = Arc<Mutex<Option<Picture>>>;
+pub(crate) type Slot = Arc<Mutex<Option<Picture>>>;
 
 /// What the one that follows the screen is given to work with.
 pub struct Feeding {
@@ -55,6 +58,8 @@ pub struct Settings<'a> {
     pub crop: Option<Crop>,
     /// How long the encoder may take to close the file once it has all the pictures.
     pub finish_wait: Duration,
+    /// How long the encoder may take no picture before the recording is given up.
+    pub stall_wait: Duration,
     /// Whether the user asked to stop.
     pub stop_asked: &'a dyn Fn() -> bool,
     /// Whether the recording is paused: while it is, nothing is recorded.
@@ -63,7 +68,7 @@ pub struct Settings<'a> {
 
 /// How the pictures of one piece of the video ended.
 #[derive(Debug, PartialEq, Eq)]
-enum Ended {
+pub(crate) enum Ended {
     Stopped,
     Paused,
 }
@@ -142,16 +147,7 @@ fn record_parts(
             quality: settings.quality,
             file: &part,
         };
-        let mut child = ffmpeg::spawn(&settings.encoder, &recipe)?;
-        let mut input = child.stdin.take().ok_or("the encoder has no input")?;
-        let written = write_pictures(&mut input, settings, size, (stop, slot), &mut last);
-        // Closing its input is what tells it that there is no more, so it closes the file.
-        drop(input);
-        let status = finish(&mut child, settings.finish_wait)?;
-        let ended = written?;
-        if !status {
-            return Err("the encoder failed".into());
-        }
+        let ended = piece::encode(&recipe, settings, size, (stop, slot), &mut last)?;
         parts.push(part);
         if ended == Ended::Stopped || !wait_while_paused(settings, stop) {
             return Ok(());
@@ -168,53 +164,6 @@ fn wait_while_paused(settings: &Settings<'_>, stop: &AtomicBool) -> bool {
         thread::sleep(Duration::from_millis(100));
     }
     !stop.load(Ordering::Relaxed) && !(settings.stop_asked)()
-}
-
-/// One picture each tick, the newest, or the one before if the screen did not change, until it
-/// is stopped or paused. `last` is kept from one piece to the next, so that a screen that did
-/// not change while paused still has a picture.
-fn write_pictures(
-    input: &mut impl Write,
-    settings: &Settings<'_>,
-    size: (u32, u32),
-    (stop, slot): (&AtomicBool, &Slot),
-    last: &mut Option<Picture>,
-) -> Result<Ended, Box<dyn Error>> {
-    let tick = Duration::from_secs(1) / RATE;
-    let mut next = Instant::now();
-    let mut packed = Vec::new();
-    while !stop.load(Ordering::Relaxed) && !(settings.stop_asked)() {
-        if (settings.paused)() {
-            return Ok(Ended::Paused);
-        }
-        if let Some(picture) = slot.lock().unwrap_or_else(|gone| gone.into_inner()).take() {
-            *last = Some(picture);
-        }
-        if let Some(picture) = last.as_ref() {
-            frame(picture, settings.crop, size, &mut packed)?;
-            // Fails when the encoder is gone: nothing more can be recorded.
-            input.write_all(&packed)?;
-        }
-        next += tick;
-        thread::sleep(next.saturating_duration_since(Instant::now()));
-    }
-    Ok(Ended::Stopped)
-}
-
-/// Waits for the encoder to be done, and ends it if it takes too long. Whether it succeeded.
-fn finish(child: &mut std::process::Child, wait: Duration) -> Result<bool, Box<dyn Error>> {
-    let started = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(status.success());
-        }
-        if started.elapsed() > wait {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("the encoder did not finish".into());
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
 }
 
 /// Which of the screens to record: the one with the name that was said, or the first.
