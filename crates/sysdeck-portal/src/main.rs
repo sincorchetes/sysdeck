@@ -8,7 +8,6 @@ mod beat;
 mod chooser;
 mod listing;
 mod oneshot;
-mod pixels;
 mod service;
 mod sessions;
 mod sharer;
@@ -35,7 +34,7 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
     // The channel of pixels is the output of the program: taken before anything is printed.
-    let _ = pixels::channel();
+    let _ = sysdeck_capture::PixelChannel::from_output();
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match start() {
         Ok(()) => ExitCode::SUCCESS,

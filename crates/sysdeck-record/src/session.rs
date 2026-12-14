@@ -13,7 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use jiff::ZonedDateTime;
-use sysdeck_capture::{Capturer, Next, Picture, Spec};
+use sysdeck_capture::{Capturer, Next, Picture, PixelChannel, Spec};
 use wayland_client::Connection;
 
 use crate::ffmpeg::{self, RATE, Recipe};
@@ -237,7 +237,8 @@ pub fn follow(connection: Connection, target: Target) -> Source {
     Box::new(move |feeding: Feeding| {
         let Feeding { stop, slot, spec } = feeding;
         let followed = (|| -> Result<(), Box<dyn Error>> {
-            let mut capturer = Capturer::connect(&connection)?;
+            let mut capturer =
+                Capturer::connect(&connection)?.with_pixels(PixelChannel::from_output());
             let index = match &target {
                 Target::Screen(name) => pick_screen(&capturer.screens(), name.as_deref()),
                 Target::Window(_) => 0,

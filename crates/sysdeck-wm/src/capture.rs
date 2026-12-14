@@ -3,6 +3,8 @@
 //! of the graphics card that the program hands over, and only when the screen changed.
 
 use std::env;
+use std::ffi::{OsStr, OsString};
+use std::io;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -11,7 +13,7 @@ use smithay::backend::allocator::{Fourcc, Modifier};
 use smithay::backend::drm::DrmNode;
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::output::{Output, WeakOutput};
-use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::{Client, DisplayHandle};
 use smithay::utils::{Buffer, Size};
 use smithay::wayland::image_capture_source::{
     ImageCaptureSource, ImageCaptureSourceHandler, OutputCaptureSourceHandler,
@@ -57,7 +59,7 @@ pub struct Capture {
     /// How many sessions the bar was last told of.
     told: u64,
     /// The channel through which the portal gets the pixels of buffers it cannot read.
-    pub pixels: Option<pixels::PixelOut>,
+    pub pixels: Vec<pixels::PixelOut>,
 }
 
 impl Capture {
@@ -71,7 +73,7 @@ impl Capture {
             // One more than any session has had, so the first frame is given at once.
             drawn: 1,
             told: 0,
-            pixels: None,
+            pixels: Vec::new(),
         }
     }
 
@@ -177,19 +179,29 @@ impl State {
         let Some(program) = env::var_os(PORTAL).filter(|name| !name.is_empty()) else {
             return;
         };
-        // The output of the portal is the channel of pixels, which only it holds.
-        let started = UnixStream::pair().and_then(|(ours, theirs)| {
-            let client = ClientState::portal();
-            let client = self.start_session_program_with(&program, &[], client, Some(theirs))?;
-            pixels::PixelOut::start(ours, client.id())
-        });
-        match started {
-            Ok(out) => self.capture.pixels = Some(out),
-            Err(error) => eprintln!(
+        if let Err(error) = self.start_with_pixels(&program, &[], ClientState::portal()) {
+            eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
                 program.to_string_lossy()
-            ),
+            );
         }
+    }
+
+    /// Starts a program of the session that sees the screen, with a channel of pixels as its
+    /// output (`sysdeck-pixels`), which only it holds.
+    pub fn start_with_pixels(
+        &mut self,
+        program: &OsStr,
+        arguments: &[OsString],
+        client: ClientState,
+    ) -> io::Result<Client> {
+        let (ours, theirs) = UnixStream::pair()?;
+        let client = self.start_session_program_with(program, arguments, client, Some(theirs))?;
+        let out = pixels::PixelOut::start(ours, client.id())?;
+        // The channels of the programs that ended are not kept.
+        self.capture.pixels.retain(pixels::PixelOut::is_open);
+        self.capture.pixels.push(out);
+        Ok(client)
     }
 }
 

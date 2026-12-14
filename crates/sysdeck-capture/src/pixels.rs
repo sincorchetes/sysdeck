@@ -10,7 +10,7 @@ use std::io::{self, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -62,7 +62,15 @@ impl PixelChannel {
     /// The channel the compositor gave as the output of this program, if it did: the switch of
     /// the environment says so, since the output of a program can be anything else, a journal
     /// that is a socket too.
+    ///
+    /// Taken once, the first time it is asked, and shared after that: a second channel on the
+    /// same socket would take half of the pictures.
     pub fn from_output() -> Option<Self> {
+        static CHANNEL: OnceLock<Option<PixelChannel>> = OnceLock::new();
+        CHANNEL.get_or_init(Self::adopt_output).clone()
+    }
+
+    fn adopt_output() -> Option<Self> {
         let output = io::stdout().as_fd().try_clone_to_owned().ok()?;
         Self::adopt(env::var(SWITCH).ok().as_deref(), output)
     }

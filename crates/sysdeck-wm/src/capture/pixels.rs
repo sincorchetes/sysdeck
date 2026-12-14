@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::io;
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -33,6 +34,8 @@ pub struct PixelOut {
     client: ClientId,
     send: SyncSender<(Header, Vec<u8>)>,
     wanted: Arc<Mutex<HashSet<u32>>>,
+    /// False once the program closed the channel or it cannot be written.
+    open: Arc<AtomicBool>,
 }
 
 fn locked(wanted: &Mutex<HashSet<u32>>) -> MutexGuard<'_, HashSet<u32>> {
@@ -48,27 +51,37 @@ impl PixelOut {
         let mut reader = stream.try_clone()?;
         let wanted = Arc::new(Mutex::new(HashSet::new()));
         let (send, waiting) = sync_channel::<(Header, Vec<u8>)>(MOST_WAITING);
-        let asked = Arc::clone(&wanted);
+        let open = Arc::new(AtomicBool::new(true));
+        let (asked, still) = (Arc::clone(&wanted), Arc::clone(&open));
         thread::spawn(move || {
             // A command that is not one, or a channel that closes, ends what is wanted.
             while let Ok(Some(command)) = read_command(&mut reader) {
                 apply(&mut locked(&asked), command);
             }
             locked(&asked).clear();
+            still.store(false, Ordering::Relaxed);
         });
         let mut writer = stream;
+        let still = Arc::clone(&open);
         thread::spawn(move || {
             for (header, pixels) in waiting {
                 if write_picture(&mut writer, &header, &pixels).is_err() {
                     break;
                 }
             }
+            still.store(false, Ordering::Relaxed);
         });
         Ok(Self {
             client,
             send,
             wanted,
+            open,
         })
+    }
+
+    /// Whether the program still has the channel.
+    pub fn is_open(&self) -> bool {
+        self.open.load(Ordering::Relaxed)
     }
 
     /// Whether the pixels of this buffer of this program were asked for.
@@ -109,17 +122,19 @@ pub fn give_if_wanted(
     (width, height): (i32, i32),
     format: Fourcc,
 ) -> Result<(), CaptureFailureReason> {
-    let Some(out) = state.capture.pixels.as_ref() else {
-        return Ok(());
-    };
     let buffer = frame.buffer();
     let Some(client) = buffer.client().map(|client| client.id()) else {
         return Ok(());
     };
     let id = buffer.id().protocol_id();
-    if !out.wants(&client, id) {
+    let Some(out) = state
+        .capture
+        .pixels
+        .iter()
+        .find(|out| out.wants(&client, id))
+    else {
         return Ok(());
-    }
+    };
     let failed = |why: &str| {
         eprintln!("sysdeck-wm: the pixels of a picture were not given: {why}");
         CaptureFailureReason::Unknown

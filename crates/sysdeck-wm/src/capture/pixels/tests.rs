@@ -127,3 +127,12 @@ fn a_channel_that_closed_ends_what_is_wanted_and_refuses_pictures() {
     let _ = out.give(header, RGBA.to_vec());
     wait_until(|| out.give(header, RGBA.to_vec()).is_err());
 }
+
+#[test]
+fn a_channel_is_open_until_the_program_closes_it() {
+    let (ours, portal) = UnixStream::pair().unwrap();
+    let out = PixelOut::start(ours, a_client()).unwrap();
+    assert!(out.is_open());
+    drop(portal);
+    wait_until(|| !out.is_open());
+}

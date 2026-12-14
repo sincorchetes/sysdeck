@@ -206,7 +206,7 @@ impl State {
         let _ = capture::clear_stop(folders);
         let _ = capture::clear_pause(folders);
         let program = env::var_os("SYSDECK_WM_RECORD").unwrap_or_else(|| OsString::from(PROGRAM));
-        match self.start_session_program(&program, &arguments, ClientState::recorder()) {
+        match self.start_with_pixels(&program, &arguments, ClientState::recorder()) {
             Ok(client) => self.recording = Some(client),
             Err(error) => eprintln!(
                 "sysdeck-wm: could not start {}: {error}",
