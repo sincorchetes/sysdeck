@@ -19,6 +19,7 @@ mod replies;
 pub use replies::{Colors, Replies};
 mod report;
 mod screen;
+mod search;
 mod selection;
 mod session;
 mod system;
@@ -42,11 +43,18 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 /// Id that routes messages to this panel.
 pub const ID: &str = "terminal";
 
-/// The panel, running the user's login shell.
+/// The panel, running the user's login shell, with the history the user chose (bounded here
+/// too, whatever it is told).
+pub fn panel_with(scrollback: usize) -> Box<dyn PanelView> {
+    Box::new(panel::Terminal::new(
+        Box::new(system::SystemSpawner::login_shell()),
+        scrollback,
+    ))
+}
+
+/// The panel with the history it has when nothing is chosen.
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(panel::Terminal::new(Box::new(
-        system::SystemSpawner::login_shell(),
-    )))
+    panel_with(screen::SCROLLBACK_LINES)
 }
 
 #[cfg(test)]

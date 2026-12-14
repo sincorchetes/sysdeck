@@ -37,6 +37,8 @@ struct Tab {
 
 pub struct Workspace {
     spawner: Box<dyn Spawner>,
+    /// Lines of history each pane keeps.
+    scrollback: usize,
     tabs: Vec<Tab>,
     active: usize,
     panes: HashMap<PaneId, Pane>,
@@ -57,9 +59,10 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(spawner: Box<dyn Spawner>) -> Self {
+    pub fn new(spawner: Box<dyn Spawner>, scrollback: usize) -> Self {
         Self {
             spawner,
+            scrollback,
             tabs: Vec::new(),
             active: 0,
             panes: HashMap::new(),
@@ -278,7 +281,7 @@ impl Workspace {
     fn add_pane(&mut self) -> PaneId {
         let id = self.next_id;
         self.next_id += 1;
-        self.panes.insert(id, Pane::new());
+        self.panes.insert(id, Pane::new(self.scrollback));
         id
     }
 

@@ -76,7 +76,8 @@ impl Spawner for FakeSpawner {
 
 pub(super) fn terminal(works: bool) -> (Terminal, Shared) {
     let record = Shared::default();
-    let terminal = Terminal::new(Box::new(FakeSpawner(Arc::clone(&record), works)));
+    let spawner = FakeSpawner(Arc::clone(&record), works);
+    let terminal = Terminal::new(Box::new(spawner), crate::screen::SCROLLBACK_LINES);
     (terminal, record)
 }
 

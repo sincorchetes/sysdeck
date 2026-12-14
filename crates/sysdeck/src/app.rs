@@ -75,7 +75,7 @@ impl App {
     /// An app as the configuration file says: only the modules that are on, and the module
     /// list folded or not. The colors and icons are put by [`Startup::apply`].
     pub fn configured(startup: Startup) -> Self {
-        let every = registry::panels();
+        let every = registry::panels_with(&startup.config);
         let all = every
             .iter()
             .map(|panel| (panel.id().to_owned(), panel.title().into_owned()))

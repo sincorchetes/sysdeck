@@ -14,11 +14,13 @@ use crate::{
     paste,
     pump::{self, Kind},
     screen::Screen,
+    search::Search,
     selection::Selection,
     session::{Session, Size, Spawner},
 };
 
 mod mouse;
+mod search;
 
 /// Least lines `Shift+PageUp` moves.
 const MIN_SCROLL: usize = 1;
@@ -46,9 +48,12 @@ struct Live {
     session: Box<dyn Session>,
     screen: Screen,
     selection: Option<Selection>,
+    /// What is being looked for, while the user is looking.
+    search: Option<Search>,
 }
 
 pub struct Pane {
+    scrollback: usize,
     state: State,
     /// Which start of the program the messages in flight belong to.
     generation: u64,
@@ -60,8 +65,10 @@ pub struct Pane {
 }
 
 impl Pane {
-    pub fn new() -> Self {
+    /// A pane that keeps `scrollback` lines of history.
+    pub fn new(scrollback: usize) -> Self {
         Self {
+            scrollback,
             state: State::Idle,
             generation: 0,
             size: Size::DEFAULT,
@@ -104,8 +111,9 @@ impl Pane {
             Ok(spawned) => {
                 self.state = State::Live(Box::new(Live {
                     session: spawned.session,
-                    screen: Screen::new(self.size),
+                    screen: Screen::with_scrollback(self.size, self.scrollback),
                     selection: None,
+                    search: None,
                 }));
                 vec![pump::job(spawned.output, id, self.generation)]
             }
@@ -127,6 +135,9 @@ impl Pane {
                 // The selection stays on its lines: it only lives while the button is
                 // held, and a program that redraws all the time must not undo it.
                 live.screen.feed(&bytes);
+                if let Some(search) = &mut live.search {
+                    search.mark_stale();
+                }
                 let replies = live.screen.take_replies();
                 if !replies.is_empty() {
                     let _ = live.session.write_all(&replies);
@@ -243,12 +254,16 @@ impl Pane {
                     let _ = live.session.resize(self.size);
                     live.screen.resize(self.size);
                     live.selection = None;
+                    if let Some(search) = &mut live.search {
+                        search.mark_stale();
+                    }
                 }
                 draw::render(live.screen.view(), frame.buffer_mut(), area);
                 if let Some(selection) = &live.selection {
                     let top = live.screen.top_line();
                     selection.paint(frame.buffer_mut(), area, live.screen.size(), top);
                 }
+                search::draw(live, frame.buffer_mut(), area);
             }
             State::Idle => {}
             State::Ended => frame.render_widget(Paragraph::new(t!("ended")), area),

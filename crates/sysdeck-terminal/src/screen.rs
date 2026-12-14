@@ -2,11 +2,14 @@
 
 use std::num::NonZeroU16;
 
+use sysdeck_core::terminal::{DEFAULT_SCROLLBACK, LEAST_SCROLLBACK, MOST_SCROLLBACK};
+
 use crate::{replies::Replies, session::Size};
 
-/// Lines of history kept per terminal. Each line costs about `cols` cells, so this and
-/// [`crate::session::MAX_COLS`] together bound what one terminal can ever hold.
-pub const SCROLLBACK_LINES: usize = 1000;
+/// Lines of history kept per terminal when none is chosen. Each line costs about `cols` cells,
+/// so the most that can be chosen and [`crate::session::MAX_COLS`] together bound what one
+/// terminal can ever hold.
+pub const SCROLLBACK_LINES: usize = DEFAULT_SCROLLBACK;
 
 fn cells(n: u16) -> NonZeroU16 {
     NonZeroU16::new(n.max(1)).unwrap_or(NonZeroU16::MIN)
@@ -19,11 +22,16 @@ pub struct Screen {
 
 impl Screen {
     pub fn new(size: Size) -> Self {
+        Self::with_scrollback(size, SCROLLBACK_LINES)
+    }
+
+    /// With this many lines of history, never fewer or more than what can be chosen.
+    pub fn with_scrollback(size: Size, lines: usize) -> Self {
         Self {
             parser: vt100::Parser::new_with_callbacks(
                 cells(size.rows),
                 cells(size.cols),
-                SCROLLBACK_LINES,
+                lines.clamp(LEAST_SCROLLBACK, MOST_SCROLLBACK),
                 Replies::default(),
             ),
             size,
@@ -140,6 +148,19 @@ mod tests {
         let mut screen = Screen::new(Size::clamped(5, 10));
         screen.feed(&numbered(SCROLLBACK_LINES * 3));
         assert_eq!(screen.view().scrollback_len(), SCROLLBACK_LINES);
+    }
+
+    #[test]
+    fn the_history_is_as_long_as_chosen_within_the_bounds() {
+        for (asked, kept) in [
+            (300, 300),
+            (1, LEAST_SCROLLBACK),
+            (u32::MAX as usize, MOST_SCROLLBACK),
+        ] {
+            let mut screen = Screen::with_scrollback(Size::clamped(5, 10), asked);
+            screen.feed(&numbered(MOST_SCROLLBACK + 500));
+            assert_eq!(screen.view().scrollback_len(), kept, "{asked}");
+        }
     }
 
     #[test]

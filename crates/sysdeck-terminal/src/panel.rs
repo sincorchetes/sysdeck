@@ -30,9 +30,9 @@ pub struct Terminal {
 }
 
 impl Terminal {
-    pub fn new(spawner: Box<dyn Spawner>) -> Self {
+    pub fn new(spawner: Box<dyn Spawner>, scrollback: usize) -> Self {
         Self {
-            workspace: Workspace::new(spawner),
+            workspace: Workspace::new(spawner, scrollback),
             leader_pressed: false,
             release_focus: false,
             toggle_sidebar: false,
@@ -57,9 +57,16 @@ impl Terminal {
             KeyCode::Char('|' | '\\') => return self.workspace.split(Direction::Columns),
             KeyCode::Char('o') => self.workspace.next_pane(),
             KeyCode::Char('x') => self.workspace.close_focused(),
+            KeyCode::Char('/') => self.search(),
             _ => {}
         }
         vec![]
+    }
+
+    fn search(&mut self) {
+        if let Some(pane) = self.workspace.focused_pane() {
+            pane.start_search();
+        }
     }
 
     /// Moves to the pane next to this one. With none that way, going left leaves the
@@ -109,6 +116,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Ctrl+B m", t!("key_modules")),
                 Shortcut::new("Ctrl+B Ctrl+B", t!("key_literal")),
                 Shortcut::new("Shift+PgUp/PgDn", t!("key_scroll")),
+                Shortcut::new("Ctrl+B /", t!("key_search")),
                 Shortcut::new("Wheel", t!("key_wheel")),
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("Drag", t!("key_select")),
@@ -170,6 +178,14 @@ impl PanelView for Terminal {
         if self.leader_pressed {
             self.leader_pressed = false;
             return self.command(key);
+        }
+        if let Some(pane) = self
+            .workspace
+            .focused_pane()
+            .filter(|pane| pane.is_searching())
+        {
+            pane.search_key(key);
+            return vec![];
         }
         if is_leader(key) {
             self.leader_pressed = true;
@@ -268,6 +284,8 @@ mod mouse_tests;
 mod navigation_tests;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod search_tests;
 #[cfg(test)]
 mod selection_tests;
 #[cfg(test)]

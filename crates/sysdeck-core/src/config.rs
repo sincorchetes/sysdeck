@@ -19,6 +19,7 @@ use crate::{
     bar_tray::BarTray,
     favorite_app::{self, FavoriteApp},
     session_power::SessionPower,
+    terminal::TerminalSettings,
     user_profile::{self, UserProfile},
 };
 
@@ -62,6 +63,9 @@ pub struct Config {
     /// How the tray of the bar looks (see `bar_tray`).
     #[serde(skip_serializing_if = "BarTray::is_unset")]
     pub bar_tray: BarTray,
+    /// How the Terminal panel behaves (see `terminal`).
+    #[serde(skip_serializing_if = "TerminalSettings::is_unset")]
+    pub terminal: TerminalSettings,
 }
 
 impl Config {
@@ -82,6 +86,7 @@ impl Config {
         self.favorite_apps = favorite_app::sanitized_favorites(self.favorite_apps);
         self.session_power = self.session_power.sanitized();
         self.bar_tray = self.bar_tray.sanitized();
+        self.terminal = self.terminal.sanitized();
         self
     }
 

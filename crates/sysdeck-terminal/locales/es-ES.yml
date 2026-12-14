@@ -23,3 +23,5 @@ key_move: Pasar al panel de la izquierda, de abajo, de arriba o de la derecha (o
 key_next_pane: Pasar al panel siguiente, por orden
 key_close_pane: Cerrar el panel
 key_restart: Iniciar el programa de nuevo
+key_search: "Buscar en el historial del panel: escribe, luego Enter o Arriba para las anteriores, Abajo para las siguientes, Esc para terminar"
+search_none: "sin resultados"

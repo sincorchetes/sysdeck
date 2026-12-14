@@ -23,3 +23,5 @@ key_move: Move to the pane on the left, below, above or on the right (or the arr
 key_next_pane: Move to the next pane, in order
 key_close_pane: Close the pane
 key_restart: Start the program again
+key_search: "Search the history of the pane: type, then Enter or Up for older matches, Down for newer, Esc to stop"
+search_none: "no matches"

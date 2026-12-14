@@ -1,10 +1,18 @@
 //! The panels this build of sysdeck was compiled with, in sidebar order.
 
+use sysdeck_core::config::Config;
 use sysdeck_panel::PanelView;
 
 use crate::startup::Startup;
 
+/// The panels with what they do when the user chose nothing.
 pub fn panels() -> Vec<Box<dyn PanelView>> {
+    panels_with(&Config::default())
+}
+
+/// The panels, with what the user chose for those that have something to choose.
+#[cfg_attr(not(feature = "terminal"), allow(unused_variables))]
+pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
     Vec::from([
         #[cfg(feature = "bluetooth")]
         sysdeck_bluetooth::panel(),
@@ -69,7 +77,7 @@ pub fn panels() -> Vec<Box<dyn PanelView>> {
         #[cfg(feature = "files")]
         sysdeck_files::panel(),
         #[cfg(feature = "terminal")]
-        sysdeck_terminal::panel(),
+        sysdeck_terminal::panel_with(config.terminal.scrollback()),
     ])
 }
 
