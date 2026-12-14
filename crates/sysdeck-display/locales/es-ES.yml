@@ -29,6 +29,7 @@ side_left: "A la izquierda"
 side_right: "A la derecha"
 side_above: Arriba
 side_below: Abajo
+side_same: "Igual que la primera (duplicar)"
 built_in: "Pantalla integrada"
 external: "Pantalla externa"
 automatic: Automático

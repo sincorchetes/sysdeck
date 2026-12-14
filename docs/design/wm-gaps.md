@@ -37,7 +37,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 
 | Gap | What the docs say |
 | --- | --- |
-| Mirroring of screens | "Not yet" (`compositor.md`, "Several screens"); needed for meetings with a projector |
+| Mirroring of screens | Built 2026-12-15 for screens that have a mode of the same size (`desktop.md`); different sizes are not scaled |
 | Second graphics card | "Not yet" |
 | Moving the focus across screens with the arrows | "Not yet" |
 | A bar that shows the workspace of its own screen | Both bars mark the workspace with the keyboard; telling each its own "is still to be done" |

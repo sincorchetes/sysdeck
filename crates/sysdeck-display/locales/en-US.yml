@@ -29,6 +29,7 @@ side_left: "To the left"
 side_right: "To the right"
 side_above: Above
 side_below: Below
+side_same: "Same as the first (mirror)"
 built_in: "Built-in screen"
 external: "External screen"
 automatic: Automatic

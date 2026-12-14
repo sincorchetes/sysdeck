@@ -45,6 +45,7 @@ impl Default for Desktop {
             views: vec![View {
                 id: OutputId(0),
                 shown: WorkspaceNumber(1),
+                mirror_of: None,
             }],
             focused: 0,
             scratch: Vec::new(),
@@ -173,7 +174,8 @@ impl Desktop {
     /// Shows a workspace: on the screen that has it already, which gets the keyboard, or on
     /// the one that has the keyboard.
     pub fn show(&mut self, number: WorkspaceNumber) {
-        match self.views.iter().position(|view| view.shown == number) {
+        let seen = |view: &View| view.shown == number && view.mirror_of.is_none();
+        match self.views.iter().position(seen) {
             Some(at) => self.focused = at,
             None => {
                 if let Some(view) = self.views.get_mut(self.focused) {

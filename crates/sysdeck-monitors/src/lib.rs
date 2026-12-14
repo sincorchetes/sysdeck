@@ -17,7 +17,7 @@ mod testing;
 
 pub use files::{Folders, read, write};
 pub use modes::pick;
-pub use place::{Placed, is_built_in, place};
+pub use place::{Placed, is_built_in, mirrors, place};
 pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
 pub use watch::Watch;
@@ -42,10 +42,18 @@ pub enum Side {
     Right,
     Above,
     Below,
+    /// On top of the first one, showing what it shows: only if both have the same size.
+    Same,
 }
 
 impl Side {
-    pub const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Above, Self::Below];
+    pub const ALL: [Self; 5] = [
+        Self::Left,
+        Self::Right,
+        Self::Above,
+        Self::Below,
+        Self::Same,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -53,6 +61,7 @@ impl Side {
             Self::Right => "right",
             Self::Above => "above",
             Self::Below => "below",
+            Self::Same => "same",
         }
     }
 

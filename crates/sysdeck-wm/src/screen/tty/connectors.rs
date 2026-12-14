@@ -5,7 +5,7 @@ use std::io;
 use smithay::backend::drm::DrmDevice;
 use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::{Device, Mode, ModeFlags, ModeTypeFlags, connector};
-use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, automatic, is_built_in, pick};
+use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Side, Wish, automatic, is_built_in, pick};
 
 use sysdeck_color::Display;
 
@@ -58,7 +58,38 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .collect();
     found.sort_by_key(|plugged| !is_built_in(&plugged.name));
     never_all_off(found.iter_mut().map(|plugged| &mut plugged.on));
+    mirror_the_first(&mut found);
     Ok(found)
+}
+
+/// A monitor told to be the same as the first is driven at its size and scale, if it has that
+/// size; if not, it stays as it was and goes beside the others.
+fn mirror_the_first(found: &mut [Plugged]) {
+    let first = found
+        .iter()
+        .position(|plugged| plugged.on && plugged.wish.side.is_none())
+        .or_else(|| found.iter().position(|plugged| plugged.on));
+    let Some((size, scale)) = first
+        .and_then(|at| found.get(at))
+        .map(|first| (first.mode.size(), first.scale))
+    else {
+        return;
+    };
+    let mirrors = found
+        .iter_mut()
+        .enumerate()
+        .filter(|(at, plugged)| Some(*at) != first && plugged.on)
+        .filter(|(_, plugged)| plugged.wish.side == Some(Side::Same));
+    for (_, plugged) in mirrors {
+        let wish = Wish {
+            size: Some(size),
+            ..plugged.wish
+        };
+        if let Some(mode) = chosen(&plugged.info, wish).filter(|mode| mode.size() == size) {
+            plugged.mode = mode;
+            plugged.scale = scale;
+        }
+    }
 }
 
 /// The mode to drive a monitor at: its size at the best rate there is, unless told otherwise.

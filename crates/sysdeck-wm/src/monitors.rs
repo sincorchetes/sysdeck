@@ -5,7 +5,7 @@ use smithay::backend::input::InputTime;
 use smithay::desktop::layer_map_for_output;
 use smithay::output::Output;
 use smithay::utils::{Logical, Point};
-use sysdeck_monitors::{Placed, is_built_in, place};
+use sysdeck_monitors::{Placed, is_built_in, mirrors, place};
 use sysdeck_wm_tree::{OutputId, Rect, WindowId};
 
 use crate::state::State;
@@ -81,15 +81,29 @@ impl State {
                 (area.width, area.height, side)
             })
             .collect();
-        for (output, Placed { x, y }) in outputs.iter().zip(place(&sizes)) {
-            output.change_current_state(None, None, None, Some((x, y).into()));
-            self.space.map_output(output, (x, y));
+        let placed = place(&sizes);
+        for (output, Placed { x, y }) in outputs.iter().zip(&placed) {
+            output.change_current_state(None, None, None, Some((*x, *y).into()));
+            self.space.map_output(output, (*x, *y));
             layer_map_for_output(output).arrange();
         }
+        self.mirror_screens(&outputs, mirrors(&sizes, &placed));
         self.arrange();
         self.size_lock_surfaces();
         if self.lock.is_locked() {
             self.focus_lock_surface();
+        }
+    }
+
+    /// Tells the tree which screens show what another shows.
+    fn mirror_screens(&mut self, outputs: &[Output], sources: Vec<Option<usize>>) {
+        for (output, source) in outputs.iter().zip(sources) {
+            let source = source
+                .and_then(|at| outputs.get(at))
+                .and_then(id_of);
+            if let Some(id) = id_of(output) {
+                self.desktop.set_mirror(id, source);
+            }
         }
     }
 
@@ -160,6 +174,7 @@ impl State {
         let Some(there) = self.output_at(at).and_then(id_of) else {
             return;
         };
+        let there = self.desktop.source_of(there);
         let held = self.drag.is_some() || self.menu.as_ref().is_some_and(|m| !m.has_ended());
         if held || self.lock.is_locked() || there == self.desktop.focused_output() {
             return;

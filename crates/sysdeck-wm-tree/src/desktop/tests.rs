@@ -4,6 +4,7 @@
 mod arrange;
 mod floating;
 mod fullscreen;
+mod mirror;
 mod moving;
 mod outputs;
 mod placing;

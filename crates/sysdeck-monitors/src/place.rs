@@ -32,11 +32,17 @@ pub fn place(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Placed> {
     // What is taken so far.
     let (mut left, mut top) = (0_i32, 0_i32);
     let (mut right, mut bottom) = (length(width), length(height));
+    let sizes: Vec<(i32, i32)> = monitors
+        .iter()
+        .map(|&(width, height, _)| (length(width), length(height)))
+        .collect();
     let others = monitors.iter().zip(&mut placed).enumerate();
     for (_, (&(width, height, side), at)) in others.filter(|(index, _)| *index != anchor) {
         let (width, height) = (length(width), length(height));
+        let same_size = Some((width, height)) == sizes.get(anchor).copied();
         let (x, y) = match side.unwrap_or(Side::Right) {
-            Side::Right => (right, 0),
+            Side::Same if same_size => (0, 0),
+            Side::Right | Side::Same => (right, 0),
             Side::Left => (left.saturating_sub(width), 0),
             Side::Above => (0, top.saturating_sub(height)),
             Side::Below => (0, bottom),
@@ -48,6 +54,21 @@ pub fn place(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Placed> {
         bottom = bottom.max(y.saturating_add(height));
     }
     placed
+}
+
+/// For each monitor, the one it mirrors: one told to be the same that [`place`] put on top of
+/// another that is not a mirror itself.
+pub fn mirrors(monitors: &[(u32, u32, Option<Side>)], placed: &[Placed]) -> Vec<Option<usize>> {
+    let is_mirror = |at: usize| monitors.get(at).is_some_and(|m| m.2 == Some(Side::Same));
+    (0..monitors.len())
+        .map(|at| {
+            let here = placed.get(at)?;
+            let covered = |other: &usize| !is_mirror(*other) && placed.get(*other) == Some(here);
+            is_mirror(at)
+                .then(|| (0..monitors.len()).find(covered))
+                .flatten()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -68,6 +89,26 @@ mod tests {
         assert_eq!(at(&[LAPTOP, tv(Some(Side::Left))]), [(0, 0), (-200, 0)]);
         assert_eq!(at(&[LAPTOP, tv(Some(Side::Above))]), [(0, 0), (0, -120)]);
         assert_eq!(at(&[LAPTOP, tv(Some(Side::Below))]), [(0, 0), (0, 50)]);
+    }
+
+    #[test]
+    fn a_mirror_covers_the_first_if_it_is_as_large_and_goes_beside_it_if_not() {
+        let same = |width, height| (width, height, Some(Side::Same));
+        assert_eq!(at(&[LAPTOP, same(100, 50)]), [(0, 0), (0, 0)]);
+        assert_eq!(at(&[LAPTOP, same(200, 120)]), [(0, 0), (100, 0)]);
+        // The next one still goes beside what is there, not beside the mirror.
+        let tv = (200, 120, None);
+        assert_eq!(at(&[LAPTOP, same(100, 50), tv]), [(0, 0), (0, 0), (100, 0)]);
+    }
+
+    #[test]
+    fn only_a_monitor_on_top_of_another_is_a_mirror() {
+        let same = |width, height| (width, height, Some(Side::Same));
+        let tv = (200, 120, None);
+        let screens = [LAPTOP, same(100, 50), tv, same(30, 30)];
+        let at = place(&screens);
+        assert_eq!(mirrors(&screens, &at), [None, Some(0), None, None]);
+        assert_eq!(mirrors(&[], &[]), Vec::<Option<usize>>::new());
     }
 
     #[test]

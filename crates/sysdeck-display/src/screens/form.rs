@@ -75,6 +75,7 @@ pub fn side_label(side: &Side) -> String {
         Side::Right => t!("side_right"),
         Side::Above => t!("side_above"),
         Side::Below => t!("side_below"),
+        Side::Same => t!("side_same"),
     }
     .into_owned()
 }
@@ -198,6 +199,7 @@ mod tests {
             "side_right",
             "side_above",
             "side_below",
+            "side_same",
         ];
         assert_eq!(words, keys.map(|key| t!(key).into_owned()));
         assert!(words.iter().all(|word| !word.is_empty()));
