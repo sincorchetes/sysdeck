@@ -10,6 +10,9 @@ description = "The tray of the session: the StatusNotifier watcher and host, for
 futures-lite = "2.6"
 # Decodes the icons that apps keep as files: MIT or Apache-2.0, already in the build.
 png = "0.18"
+# Draws the icons that are SVG, with no text, fonts, nor raster images inside them (no
+# `default` features): Apache-2.0 or MIT, see `docs/design/bar.md`.
+resvg = { version = "0.51", default-features = false }
 zbus.workspace = true
 
 [dev-dependencies]

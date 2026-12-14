@@ -1,5 +1,5 @@
-//! Finds the file of an icon that an app names, in the icon themes of the system. Only PNG
-//! files are used. The name is untrusted: it is a name, or the absolute path of a file.
+//! Finds the file of an icon that an app names, in the icon themes of the system. PNG files
+//! and SVG drawings are used. The name is untrusted: it is a name, or the absolute path of a file.
 
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ pub fn roots(extra: Option<&str>, home: Option<&Path>, data_dirs: &str) -> Vec<P
 /// The picture of the icon named `name`, as near `want` pixels as the theme has.
 pub fn load(name: &str, roots: &[PathBuf], want: u32) -> Option<Image> {
     if name.starts_with('/') {
-        return Image::from_png(Path::new(name));
+        return open(Path::new(name));
     }
     if name.is_empty() || name.len() > MOST_NAME || name.contains(['/', '\\']) || name == ".." {
         return None;
@@ -42,7 +42,19 @@ pub fn load(name: &str, roots: &[PathBuf], want: u32) -> Option<Image> {
     roots
         .iter()
         .flat_map(|root| file_in(root, name, want))
-        .find_map(|file| Image::from_png(&file))
+        .find_map(|file| open(&file))
+}
+
+/// Reads a file of an icon: an SVG if it says so, else a PNG.
+fn open(file: &Path) -> Option<Image> {
+    if file
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+    {
+        Image::from_svg(file)
+    } else {
+        Image::from_png(file)
+    }
 }
 
 /// The files of the icon in a root: loose in it, or in the themes of it.
@@ -53,6 +65,12 @@ fn file_in(root: &Path, name: &str, want: u32) -> Vec<PathBuf> {
         for size in sizes(&root.join(theme), want) {
             found.extend(KINDS.map(|kind| root.join(theme).join(&size).join(kind).join(&file)));
         }
+    }
+    // The drawings that have no size come after the pictures that have one.
+    let vector = format!("{name}.svg");
+    found.push(root.join(&vector));
+    for theme in THEMES {
+        found.extend(KINDS.map(|kind| root.join(theme).join("scalable").join(kind).join(&vector)));
     }
     found.retain(|file| file.is_file());
     found
@@ -133,6 +151,25 @@ mod tests {
         icon(&root.join("one.png"));
         let name = root.join("one.png").display().to_string();
         assert!(load(&name, &[], 22).is_some());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_drawing_without_size_is_found_after_the_pictures_of_a_size() {
+        let root = folder("scalable");
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0000ff"/></svg>"##;
+        std::fs::create_dir_all(root.join("hicolor/scalable/apps")).unwrap();
+        std::fs::write(root.join("hicolor/scalable/apps/vector.svg"), svg).unwrap();
+        std::fs::write(root.join("loose.svg"), svg).unwrap();
+        let roots = std::slice::from_ref(&root);
+        assert_eq!(
+            load("vector", roots, 22).unwrap().pixels[..4],
+            [255, 0, 0, 255]
+        );
+        assert!(load("loose", roots, 22).is_some());
+        // A picture of a size wins over the drawing.
+        icon(&root.join("hicolor/48x48/apps/vector.png"));
+        assert_eq!(load("vector", roots, 22).unwrap().width, 1);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

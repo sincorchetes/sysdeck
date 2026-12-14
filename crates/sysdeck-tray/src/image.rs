@@ -2,11 +2,13 @@
 //! multiplied by the alpha, blue first. Everything an app gives is bounded before it is kept.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Read};
 use std::path::Path;
 
 /// The widest or tallest icon kept: larger ones are left out, not shrunk.
 pub const SIDE: u32 = 256;
+/// The side of the square an SVG is drawn at: enough for a screen with a scale of three.
+pub const SVG_SIDE: u32 = 64;
 /// The most bytes of a file read to find an icon.
 const MOST_FILE: u64 = 1 << 20;
 
@@ -45,6 +47,58 @@ impl Image {
             return None;
         }
         Self::from_reader(BufReader::new(file))
+    }
+
+    /// From an SVG file, drawn as a square of [`SVG_SIDE`] pixels, if it is not too large in
+    /// bytes. Nothing outside the file is read: no other file, no fonts, no pictures in it.
+    pub fn from_svg(path: &Path) -> Option<Self> {
+        let file = File::open(path).ok()?;
+        if !file.metadata().ok()?.is_file() {
+            return None;
+        }
+        let mut data = Vec::new();
+        file.take(MOST_FILE + 1).read_to_end(&mut data).ok()?;
+        (data.len() as u64 <= MOST_FILE).then_some(())?;
+        Self::from_svg_bytes(&data)
+    }
+
+    fn from_svg_bytes(data: &[u8]) -> Option<Self> {
+        // The pictures an SVG points at are not read: by default they would be, from any file
+        // the user can read, and what is in the picture is shown in the bar.
+        let resolvers = resvg::usvg::Resolvers {
+            image_href: resvg::usvg::ImageHrefResolver {
+                resolve_data: Box::new(|_, _, _, _| None),
+                resolve_string: Box::new(|_, _, _| None),
+            },
+        };
+        let options = resvg::usvg::Options::default();
+        let tree = resvg::usvg::Tree::from_data(data, &options, &resolvers).ok()?;
+        let size = tree.size();
+        let side = SVG_SIDE as f32;
+        let scale = (side / size.width()).min(side / size.height());
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
+        // Centered, so a picture that is not square keeps its shape.
+        let across = (side - size.width() * scale) / 2.0;
+        let down = (side - size.height() * scale) / 2.0;
+        let transform =
+            resvg::tiny_skia::Transform::from_scale(scale, scale).post_translate(across, down);
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(SVG_SIDE, SVG_SIDE)?;
+        resvg::render(&tree, transform, &mut pixmap.as_mut());
+        // The pixmap is red first, with the color already multiplied by the alpha.
+        let pixels = pixmap
+            .data()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|&[r, g, b, a]| [b, g, r, a])
+            .collect();
+        Some(Self {
+            width: SVG_SIDE,
+            height: SVG_SIDE,
+            pixels,
+        })
     }
 
     /// From the bytes of a PNG, if there are not too many of them.
@@ -186,3 +240,6 @@ mod tests {
         assert_eq!(Image::from_png(Path::new("/nonexistent/icon.png")), None);
     }
 }
+
+#[cfg(test)]
+mod svg_tests;
