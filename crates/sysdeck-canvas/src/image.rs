@@ -15,10 +15,24 @@ impl Canvas<'_> {
         }
         let scale = i64::from(self.scale());
         let (left, top) = (i64::from(left) * scale, i64::from(top) * scale);
+        let same_size = wide == side && high == side;
         for y in 0..side {
             for x in 0..side {
-                let pixel = average(pixels, (wide, high), side, (x, y));
-                self.over(left + x as i64, top + y as i64, pixel);
+                let pixel = if same_size {
+                    let start = (y * wide + x) * 4;
+                    [
+                        pixels[start],
+                        pixels[start + 1],
+                        pixels[start + 2],
+                        pixels[start + 3],
+                    ]
+                } else {
+                    average(pixels, (wide, high), side, (x, y))
+                };
+                // Nothing to put over what is there.
+                if pixel != [0; 4] {
+                    self.over(left + x as i64, top + y as i64, pixel);
+                }
             }
         }
     }
@@ -79,6 +93,23 @@ mod tests {
         let colors =
             |bytes: &[u8]| -> Vec<u8> { bytes.chunks(4).flat_map(|p| p[..3].to_vec()).collect() };
         assert_eq!(colors(&surface), colors(&picture));
+    }
+
+    #[test]
+    fn a_picture_at_its_own_size_is_what_its_average_would_give() {
+        let picture: Vec<u8> = (0..64u8).map(|n| n.wrapping_mul(37)).collect();
+        let (mut direct, mut shrunk) = ([5u8; 64], [5u8; 64]);
+        Canvas::new(&mut direct, 4).image(0, 0, 4, (4, 4), &picture);
+        // The same pixels through the average: each covers exactly one.
+        for (at, pixel) in shrunk.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let [b, g, r, a] = average(&picture, (4, 4), 4, (at % 4, at / 4));
+            for (under, over) in pixel.iter_mut().zip([b, g, r]) {
+                let kept = u16::from(*under) * (255 - u16::from(a)) / 255;
+                *under = u8::try_from(kept + u16::from(over)).unwrap_or(u8::MAX);
+            }
+        }
+        let colors = |s: &[u8]| -> Vec<u8> { s.chunks(4).flat_map(|p| p[..3].to_vec()).collect() };
+        assert_eq!(colors(&direct), colors(&shrunk));
     }
 
     #[test]

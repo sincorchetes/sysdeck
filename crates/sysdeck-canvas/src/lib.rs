@@ -195,6 +195,14 @@ fn inset(radius: u32, from_edge: u32) -> u32 {
 
 /// Puts a color over the blue, green and red of one pixel; what was its alpha is left.
 fn mix(pixel: &mut [u8], color: Color) {
+    match color.a() {
+        0 => return,
+        u8::MAX => {
+            pixel[..3].copy_from_slice(&[color.b(), color.g(), color.r()]);
+            return;
+        }
+        _ => {}
+    }
     let alpha = u16::from(color.a());
     for (under, over) in pixel.iter_mut().zip([color.b(), color.g(), color.r()]) {
         let mixed = u16::from(over) * alpha + u16::from(*under) * (255 - alpha);
