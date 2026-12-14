@@ -66,6 +66,9 @@ impl CompositorHandler for State {
                 root = parent;
             }
             if let Some(id) = self.window_of(&root) {
+                if self.desktop.focused() == Some(id) {
+                    self.buffers.count_focused(surface);
+                }
                 self.committed(id);
             }
         }

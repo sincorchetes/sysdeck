@@ -47,3 +47,10 @@ expect_used = "deny"
 indexing_slicing = "deny"
 panic = "deny"
 unwrap_used = "deny"
+
+# A compositor is limited by the card and by input and output, so this is for size and the
+# little the processor does (docs/design/compositor.md, "Build profile"). Unwinding is kept: the
+# main thread of a panic is unwound and reported (`crash.rs`).
+[profile.release]
+lto = "thin"
+codegen-units = 1

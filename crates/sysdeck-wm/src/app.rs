@@ -168,6 +168,9 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         let timings = app.screen.timings();
         eprintln!("sysdeck-wm: {} {}", timings.summary(), timings.planes());
         eprintln!("sysdeck-wm: {}", app.state.buffers.summary());
+        eprintln!("sysdeck-wm: {}", timings.handed_summary());
+        let focused = app.state.buffers.focused_summary(timings.running_ms());
+        eprintln!("sysdeck-wm: {focused}");
     }
     Ok(())
 }

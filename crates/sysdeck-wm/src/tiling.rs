@@ -28,6 +28,12 @@ impl State {
             .map(|(id, _)| *id)
     }
 
+    /// The surface of the window that has the keyboard, to follow what becomes of it.
+    pub fn focused_surface(&self) -> Option<WlSurface> {
+        let id = self.desktop.focused()?;
+        Some(self.windows.get(&id)?.toplevel()?.wl_surface().clone())
+    }
+
     pub fn add_window(&mut self, surface: ToplevelSurface) {
         let id = self.new_window_id();
         if let Err(refused) = self.desktop.open(id) {

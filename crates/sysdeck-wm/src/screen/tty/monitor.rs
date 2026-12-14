@@ -7,7 +7,7 @@ use smithay::backend::allocator::gbm::GbmAllocator;
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
-use smithay::backend::renderer::element::RenderElementStates;
+use smithay::backend::renderer::element::{Id, RenderElementStates};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
@@ -88,6 +88,9 @@ impl Monitor {
             .timings
             .plane(scanned_out, frame.overlay_elements.len());
         let states = frame.states.clone();
+        let focused = state
+            .focused_surface()
+            .and_then(|surface| states.element_render_state(Id::from_wayland_resource(&surface)));
         let feedback = state.feedback_for(&self.output);
         let tear = self.allow_tearing(state);
         if let Err(error) = self.compositor.queue_frame(feedback) {
@@ -100,6 +103,7 @@ impl Monitor {
             }
             return Err(error.into());
         }
+        painter.timings.handed(focused);
         Ok(Some(states))
     }
 
