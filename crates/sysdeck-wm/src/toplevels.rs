@@ -81,7 +81,7 @@ pub fn clean(text: &str) -> String {
 }
 
 /// The title and the name of the program of a window, as it said them.
-fn names(top: &ToplevelSurface) -> (String, String) {
+pub fn names(top: &ToplevelSurface) -> (String, String) {
     with_states(top.wl_surface(), |states| {
         let data = states.data_map.get::<XdgToplevelSurfaceData>();
         let data = data.and_then(|data| data.lock().ok());

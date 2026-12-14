@@ -15,7 +15,7 @@ const LAUNCHER: &str = "sysdeck-apps";
 /// The name the session menu gives its window.
 const SESSION: &str = "sysdeck-power";
 
-pub fn app_id(top: &ToplevelSurface) -> Option<String> {
+fn app_id(top: &ToplevelSurface) -> Option<String> {
     with_states(top.wl_surface(), |states| {
         let data = states.data_map.get::<XdgToplevelSurfaceData>();
         data.and_then(|data| data.lock().ok())

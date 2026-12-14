@@ -23,9 +23,9 @@ use smithay::reexports::wayland_server::{Client, DataInit, DisplayHandle, New, R
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::{Dispatch2, GlobalDispatch2};
 
-use crate::launcher::app_id;
 use crate::monitors::id_of;
 use crate::state::State;
+use crate::toplevels::names;
 
 /// The environment variable that names the programs allowed to tear.
 const RULES: &str = "SYSDECK_WM_TEARING";
@@ -113,8 +113,9 @@ impl State {
             .and_then(|id| self.windows.get(&id))
             .and_then(|window| window.toplevel());
         top.is_some_and(|top| {
-            let app = app_id(top);
-            allowed(&self.tearing.rules, said(top.wl_surface()), app.as_deref())
+            let (title, app) = names(top);
+            let by_rule = self.ruling.tears(&app, &title);
+            by_rule || allowed(&self.tearing.rules, said(top.wl_surface()), Some(&app))
         })
     }
 }

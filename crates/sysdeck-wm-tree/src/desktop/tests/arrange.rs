@@ -97,6 +97,40 @@ fn each_workspace_has_its_own_windows() {
 }
 
 #[test]
+fn a_window_that_is_not_the_focused_one_can_be_sent_too() {
+    let mut desktop = with_windows(3);
+    assert!(desktop.send_window_to(WindowId(1), number(4)));
+    // The focus and the workspace shown are as they were.
+    assert_eq!(desktop.current(), number(1));
+    assert_eq!(tree(&desktop), "H[2 3*]");
+    desktop.show(number(4));
+    assert_eq!(tree(&desktop), "H[1*]");
+}
+
+#[test]
+fn a_floating_window_sent_keeps_floating_with_its_area() {
+    let mut desktop = with_windows(2);
+    let area = Rect {
+        x: 5,
+        y: 6,
+        width: 70,
+        height: 80,
+    };
+    desktop.float(WindowId(1), area);
+    assert!(desktop.send_window_to(WindowId(1), number(2)));
+    desktop.show(number(2));
+    assert_eq!(desktop.floating_area(WindowId(1)), Some(area));
+}
+
+#[test]
+fn a_window_that_is_not_there_is_not_sent_and_one_already_there_is_left() {
+    let mut desktop = with_windows(1);
+    assert!(!desktop.send_window_to(WindowId(9), number(2)));
+    assert!(desktop.send_window_to(WindowId(1), number(1)));
+    assert_eq!(tree(&desktop), "H[1*]");
+}
+
+#[test]
 fn sending_a_window_to_the_workspace_shown_changes_nothing() {
     let mut desktop = with_windows(2);
     desktop.focus_window(WindowId(1));

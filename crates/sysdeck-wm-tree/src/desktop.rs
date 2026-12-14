@@ -143,14 +143,26 @@ impl Desktop {
 
     /// Sends the focused window to another workspace. The one shown does not change.
     pub fn send_to(&mut self, number: WorkspaceNumber) {
-        let Some(window) = self.focused() else {
-            return;
+        if let Some(window) = self.focused() {
+            self.send_window_to(window, number);
+        }
+    }
+
+    /// Sends a window, wherever it is, to another workspace: floating if it floated. The one
+    /// shown does not change. False if there is no such window.
+    pub fn send_window_to(&mut self, window: WindowId, number: WorkspaceNumber) -> bool {
+        let Some(from) = self.workspaces.iter().position(|w| w.contains(window)) else {
+            return false;
         };
-        if number == self.current() {
-            return;
+        if from == number.index() {
+            return true;
+        }
+        if self.workspaces.get(number.index()).is_none() {
+            return false;
         }
         let floated = self
-            .shown_mut()
+            .workspaces
+            .get_mut(from)
             .and_then(|workspace| workspace.remove(window));
         if let Some(workspace) = self.workspaces.get_mut(number.index()) {
             match floated.flatten() {
@@ -158,6 +170,7 @@ impl Desktop {
                 None => workspace.add_tiled(window),
             }
         }
+        true
     }
 
     /// Where the windows and titles seen on the screen with the keyboard go, on an area of

@@ -12,6 +12,9 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # Ruling a window needs the surface of a client that has names, and the folder of the user:
+    # what it decides with (`is_unnamed`, `float_verdict`, `apply_once`, `refresh`) is tested.
+    "src/ruling.rs:.*State::(apply_rules|rules_file)",
     # The protocol of tearing needs a client of Wayland (a game) and the choice of the screen
     # needs a window and a card: what they decide with (`rules_from`, `matches`, `allowed`) is
     # tested, and the games are tried by the user.

@@ -56,15 +56,15 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 
 Nobody has looked, or the docs say nothing. Each deserves a test and a line here.
 
-- Drag and drop between X11 and Wayland programs.
+- Drag and drop between X11 and Wayland programs: **a file dragged from Nautilus (Wayland) onto DataGrip (X11, through the satellite) opened (2026-12-14, the user, desktop with the RTX 4060 Ti)**. Other kinds of content, and the other way round, not tried.
 - Copy and paste between X11 and Wayland programs with complex content.
-- Java and JetBrains programs (menus, dialogs).
+- Java and JetBrains programs (menus, dialogs): **DataGrip runs and draws sharp on the RTX 4060 Ti (2026-12-14, the user)**. Its license window (a plain top-level with no parent and no fixed size) is tiled beside the main window, as it would be in sway or Hyprland without a rule; the window rule `title=DataGrip float` (its title is only that) floats it (built, not tried yet).
 - Steam and games; a locked or confined pointer (`compositor.md`: "Not verified").
 - Electron and Chromium alt-tab and focus behavior.
 - Position of windows when a monitor is unplugged and plugged again.
 - Suspend and wake with an external monitor; battery use while suspended (`sysdeck-sessiond` locks before sleep, but no one has measured a wake).
 - Fallback to the software renderer when the GPU is lost: a plan in `compositor.md` §2, not recorded as built.
-- Window rules (match by app id or title): in the design, not confirmed built.
+- Window rules: **built 2026-12-14** (`compositor.md`, "Rules of windows"), not tried in the session yet.
 
 ## By design, not a gap
 

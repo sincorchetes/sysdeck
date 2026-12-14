@@ -178,3 +178,21 @@ Asked for by the user, who plays: a game that wants the least latency lets the p
 - **When:** only on a screen that a window fills (`desktop.fullscreen_on`), nothing locked, and the window said it may tear or is named. Whatever else is on the screen is drawn as always: tearing is for one window at a time.
 - **If the kernel refuses** the asynchronous flip (the driver, or a plane that is not the primary one), the screen says so in the journal (`the screen refused a page flip that may tear`), goes back to waiting for the vblank and does not try again until the window that wanted to tear is gone.
 - **Tried:** the rules, the names and the choice of the window with unit tests (`src/tearing/tests.rs`), mutation tests on them, and that it compiles and passes with the fork. **Not tried:** in a game, on any card. Whether the driver of NVIDIA (open modules) takes an asynchronous flip is not known; the kernel is 6.18. The cursor is a `Kind::Cursor` element, which `smithay` may put on the plane of the cursor; a kernel that refuses an asynchronous flip when another plane changes with it is the first thing to look at if the journal says the screen refused one.
+
+## Rules of windows (2026-12-14)
+
+Asked for by the user after DataGrip: its license window is a plain top-level with no parent and no fixed size, so it was tiled beside the main window, as it would be in sway or Hyprland without a rule. A rule floats it.
+
+- **The file:** `wm-rules.conf` in the folder of the configuration of sysdeck (`~/.config/sysdeck/`), the user's own. It is looked at again whenever a window is to be ruled, and read only if its time or size changed; no socket and no watcher.
+- **A line** is `app=NAME` and/or `title=TEXT`, then the actions: `float`, `tile`, `fullscreen`, `tearing` and `workspace N` (1 to 10). A name or text may be in double quotes and may have `*` for any run of characters (`steam_app_*`). Case counts. `#` starts a comment. Every matcher of a line must fit; every line that fits gives its actions, in the order of the file, and for `float` and `tile` the last one wins. `app` is the name the program gives itself (for an X11 program, through the satellite, its class), the same the list of windows tells.
+- **Example:**
+
+  ```
+  # the license window of DataGrip is not a dialog for X11; its title is only "DataGrip"
+  title=DataGrip           float
+  app=steam_app_*          tearing fullscreen
+  app=firefox              workspace 2
+  ```
+- **When:** `float` and `tile` are said at the first commit and again when the window has drawn (they take the place of the guess that a window with a parent or a fixed size is a dialog); `fullscreen` and `workspace` only the once, after it has drawn, when its title and name are what they will be; the user moves it after that as they wish. `tearing` is asked each frame (see "Tearing"); `SYSDECK_WM_TEARING` still works.
+- **Bounded and safe:** at most 64 KiB, 256 rules, 512 bytes a line, 128 characters a pattern; the matching is a loop with no backtracking. **A file with any mistake is not used at all**: each mistake is said in the log with its line and the rules of before stay. A file that is gone leaves no rules.
+- **Tried:** the parser, the matching, the limits and the reading of the file (changes, mistakes, a file that is too big or not a file) with unit tests, and the sending of any window to a workspace in `sysdeck-wm-tree`. **Not tried:** in the session, with DataGrip. Not built: matching on the state of the window, a rule that sizes or places a window, reloading with a key.

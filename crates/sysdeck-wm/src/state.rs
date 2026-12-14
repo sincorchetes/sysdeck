@@ -39,6 +39,7 @@ use crate::idle::Idle;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::pointer::Extensions;
+use crate::ruling::Ruling;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
@@ -70,6 +71,7 @@ pub struct State {
     pub layer_shell: WlrLayerShellState,
     pub workspaces: Workspaces,
     pub tearing: Tearing,
+    pub ruling: Ruling,
     pub data_device: DataDeviceState,
     pub data_control: DataControl,
     pub seat_state: SeatState<State>,
@@ -153,6 +155,7 @@ impl State {
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),
             tearing: Tearing::new(display),
+            ruling: Ruling::default(),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),
             seat_state,

@@ -27,6 +27,8 @@ mod pointer;
 mod popups;
 mod probe;
 mod record;
+mod rules;
+mod ruling;
 mod scaling;
 mod screen;
 mod shot;

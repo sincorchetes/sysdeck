@@ -49,7 +49,7 @@ impl State {
         }
         match top {
             Some(top) if !top.is_initial_configure_sent() => {
-                self.float_if_dialog(id, &top);
+                self.float_if_dialog(id, &top, false);
                 top.send_configure();
             }
             top => {
@@ -59,7 +59,7 @@ impl State {
                     && drawn
                     && self.unseen.remove(&id)
                 {
-                    self.float_if_dialog(id, &top);
+                    self.float_if_dialog(id, &top, true);
                 }
                 self.fit_floating(id);
                 self.ask_wanted(id);
@@ -67,9 +67,10 @@ impl State {
         }
     }
 
-    /// A dialog is not tiled, nor is the launcher.
-    fn float_if_dialog(&mut self, window: WindowId, top: &ToplevelSurface) {
-        let floats = is_dialog(top) || is_launcher(top);
+    /// A dialog is not tiled, nor is the launcher, and a rule of the user says otherwise.
+    fn float_if_dialog(&mut self, window: WindowId, top: &ToplevelSurface, drawn: bool) {
+        let ruled = self.apply_rules(window, top, drawn);
+        let floats = ruled.unwrap_or_else(|| is_dialog(top) || is_launcher(top));
         if self.desktop.floating_area(window).is_some() || !floats {
             return;
         }
