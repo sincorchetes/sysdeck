@@ -9,6 +9,7 @@
 
 mod edid;
 mod files;
+mod gamut;
 mod icc;
 mod night;
 mod ramp;
@@ -19,6 +20,7 @@ pub use edid::{
     Display, EdidError, Eotfs, Hdr, MAX_BYTES as MAX_EDID_BYTES, Primaries, parse as parse_edid,
 };
 pub use files::{MAX_FILE_BYTES, config_file, read, read_bounded, write};
+pub use gamut::{Matrix, after_matrix, decoding, matrix as gamut_matrix, words as matrix_words};
 pub use icc::{Curve, IccError, MAX_PROFILE_BYTES, vcgt};
 pub use night::{MINUTES_PER_DAY, NightLight, minute_of_day};
 pub use ramp::{MAX_RAMP, Ramp};

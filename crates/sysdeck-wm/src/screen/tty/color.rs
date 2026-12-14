@@ -8,7 +8,7 @@ use smithay::backend::drm::DrmDevice;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{Device as ControlDevice, crtc};
-use sysdeck_color::{Ramp, minute_of_day};
+use sysdeck_color::{Ramp, after_matrix, minute_of_day};
 
 use super::Tty;
 use crate::app::App;
@@ -49,13 +49,18 @@ impl Tty {
         if !self.active {
             return;
         }
+        self.set_gamuts();
         let minute = minute_now();
         for monitor in &mut self.monitors {
             let size = entries(&self.drm, monitor.crtc);
             let name = monitor.output.name();
-            let Some(ramp) = state.wishes.tints.ramp(&name, size, minute) else {
+            let Some(mut ramp) = state.wishes.tints.ramp(&name, size, minute) else {
                 continue;
             };
+            // With the matrix in front, the table is seen from linear light.
+            if monitor.corrected {
+                ramp = after_matrix(&ramp);
+            }
             if monitor.tinted.as_ref() == Some(&ramp) {
                 continue;
             }
@@ -67,6 +72,11 @@ impl Tty {
                         .set_gamma(monitor.crtc, &ramp.red, &ramp.green, &ramp.blue)
             {
                 eprintln!("sysdeck-wm: the color of {name} was not set: {error}");
+                // A matrix without its table would show the wrong colors: it goes too.
+                if monitor.corrected {
+                    super::gamut::clear(&self.drm, monitor.crtc);
+                    (monitor.corrected, monitor.gamut) = (false, None);
+                }
             }
             monitor.tinted = Some(ramp);
         }
@@ -74,6 +84,7 @@ impl Tty {
 
     /// Puts the tables back as they were made: the card keeps the last one after we are gone.
     fn restore_tints(&mut self) {
+        self.clear_gamuts();
         for monitor in &mut self.monitors {
             let changed = monitor
                 .tinted

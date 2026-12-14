@@ -158,6 +158,8 @@ impl Tty {
             waiting: false,
             tearing_refused: false,
             tinted: None,
+            gamut: super::gamut::plan(new.display.as_ref()),
+            corrected: false,
         });
         Ok(())
     }

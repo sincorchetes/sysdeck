@@ -31,6 +31,7 @@ mod color;
 mod connectors;
 mod edid;
 mod events;
+mod gamut;
 mod hotplug;
 mod monitor;
 
@@ -254,6 +255,7 @@ impl Tty {
             monitor.queued = None;
             // The card may have forgotten the table with the screen.
             monitor.tinted = None;
+            monitor.corrected = false;
         }
         self.active = true;
         // Monitors may have come or gone while we were away.

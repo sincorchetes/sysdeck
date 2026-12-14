@@ -53,6 +53,10 @@ pub struct Monitor {
     pub tearing_refused: bool,
     /// The table of gamma it was given last; none if it was never given one.
     pub tinted: Option<Ramp>,
+    /// The matrix that corrects its colors, if it is to have one.
+    pub gamut: Option<sysdeck_color::Matrix>,
+    /// The card has that matrix and the table that goes with it.
+    pub corrected: bool,
 }
 
 impl Monitor {
