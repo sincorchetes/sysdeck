@@ -160,3 +160,27 @@ fn escape_with_the_main_modifier_is_the_programs_when_no_program_has_every_key()
     // Nothing was taken from the program: the key goes on to it and its release too.
     assert!(state.taken_keys.is_empty());
 }
+
+#[test]
+fn the_resize_mode_goes_on_unless_a_program_has_every_key() {
+    let mut state = compositor();
+    state.tile_resize.mode = true;
+    state.needs_redraw = false;
+    state.keep_resize_mode(false);
+    assert!(state.tile_resize.mode);
+    assert!(!state.needs_redraw);
+    // A program that has every key ends it, and the border that told of it is drawn again.
+    state.keep_resize_mode(true);
+    assert!(!state.tile_resize.mode);
+    assert!(state.needs_redraw);
+}
+
+#[test]
+fn a_mode_that_was_not_on_is_not_started_nor_drawn_again() {
+    let mut state = compositor();
+    state.needs_redraw = false;
+    state.keep_resize_mode(true);
+    state.keep_resize_mode(false);
+    assert!(!state.tile_resize.mode);
+    assert!(!state.needs_redraw);
+}

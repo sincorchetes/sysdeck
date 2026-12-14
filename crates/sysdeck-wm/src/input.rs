@@ -18,6 +18,13 @@ const LEFT: u32 = 0x110;
 const RIGHT: u32 = 0x111;
 
 impl State {
+    /// The resize mode is ours: a program that has every key ends it, and the keys are its own.
+    fn keep_resize_mode(&mut self, inhibited: bool) {
+        let was_on = self.tile_resize.mode;
+        self.tile_resize.mode = was_on && !inhibited;
+        self.needs_redraw |= was_on && !self.tile_resize.mode;
+    }
+
     pub fn input<B: InputBackend>(&mut self, event: InputEvent<B>) {
         // A device that comes or goes is nobody at the keyboard.
         if !matches!(
@@ -76,6 +83,7 @@ impl State {
                     state.taken_keys.insert(code);
                     return FilterResult::Intercept(None);
                 }
+                state.keep_resize_mode(inhibited);
                 if state.tile_resize.mode && !state.lock.is_locked() {
                     // Any key that is not for resizing, and no modifier, ends the mode.
                     if let Some(action) = symbol.and_then(keys::resizing) {
