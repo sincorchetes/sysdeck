@@ -162,7 +162,7 @@ impl Chooser {
             // The hint is drawn into the picture, so it is as large as the screen needs.
             let ratio = self.ratio as f32;
             let sized = |points: f32| (points * ratio).round() as i32;
-            let mut line = self.writer.line(&t!("shot.hint"), 16.0 * ratio);
+            let line = self.writer.line(&t!("shot.hint"), 16.0 * ratio);
             let left = ((self.image.width as f32 - line.width()) / 2.0).max(0.0) as i32;
             let mut over = Canvas::new(canvas, self.image.width);
             let width = line.width().ceil() as i32;
@@ -174,7 +174,7 @@ impl Chooser {
                 color(colors.surface),
             );
             self.writer
-                .draw(&mut over, &mut line, left, sized(42.0), color(colors.text));
+                .draw(&mut over, &line, left, sized(42.0), color(colors.text));
         }
         let surface = self.layer.wl_surface();
         surface.frame(&self.queue, surface.clone());

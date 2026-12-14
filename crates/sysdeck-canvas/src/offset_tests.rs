@@ -28,12 +28,12 @@ fn a_panel_can_start_away_from_the_edge_and_is_the_same_panel() {
 #[test]
 fn text_sits_as_far_down_at_a_scale_as_the_scale_says() {
     let mut writer = Writer::new();
-    let mut line = writer.line("MM", 20.0);
+    let line = writer.line("MM", 20.0);
     let mut first_row = |scale: u32| {
         let (wide, side) = (60, 60 * scale);
         let mut pixels = vec![0u8; (side * side * 4) as usize];
         let mut canvas = Canvas::scaled(&mut pixels, wide, scale);
-        writer.draw(&mut canvas, &mut line, 5, 5, Color::rgb(255, 255, 255));
+        writer.draw(&mut canvas, &line, 5, 5, Color::rgb(255, 255, 255));
         let lit = pixels.as_chunks::<4>().0.iter().zip(0..);
         lit.filter(|(pixel, _)| pixel[0] != 0)
             .map(|(_, at): (_, u32)| at / side)

@@ -126,18 +126,18 @@ impl Painter {
         let end = panel.width - SIDE - if opens { ARROW } else { 0.0 };
         let keys = self.measure(&entry.shortcut, WIDEST);
         let room = end - SIDE - MARK - if keys > 0.0 { keys + GAP } else { 0.0 };
-        let mut line = self.writer.paragraph(&entry.label, SIZE, room, 1, false);
+        let line = self.writer.paragraph(&entry.label, SIZE, room, 1, false);
         let at = left + (SIDE + MARK) as i32;
-        self.writer.draw(canvas, &mut line, at, top + TOP, ink);
+        self.writer.draw(canvas, &line, at, top + TOP, ink);
         if keys > 0.0 {
-            let mut line = self.writer.line(&entry.shortcut, SIZE);
+            let line = self.writer.line(&entry.shortcut, SIZE);
             let at = left + (end - keys) as i32;
-            self.writer.draw(canvas, &mut line, at, top + TOP, ink);
+            self.writer.draw(canvas, &line, at, top + TOP, ink);
         }
         if opens {
-            let mut arrow = self.writer.line("▸", SIZE);
+            let arrow = self.writer.line("▸", SIZE);
             let at = left + wide - ARROW as i32;
-            self.writer.draw(canvas, &mut arrow, at, top + TOP, ink);
+            self.writer.draw(canvas, &arrow, at, top + TOP, ink);
         }
     }
 
@@ -151,8 +151,8 @@ impl Painter {
         ink: sysdeck_canvas::Color,
     ) {
         if let Some(mark) = entry.toggle.and_then(mark) {
-            let mut line = self.writer.line(mark, SIZE);
-            self.writer.draw(canvas, &mut line, at.0, at.1 + TOP, ink);
+            let line = self.writer.line(mark, SIZE);
+            self.writer.draw(canvas, &line, at.0, at.1 + TOP, ink);
         } else if let Some(icon) = &entry.icon {
             let side = i32::try_from(MENU_ICON).unwrap_or(0);
             let source = (icon.width, icon.height);

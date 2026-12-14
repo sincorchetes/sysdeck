@@ -24,12 +24,12 @@ fn with_a_scale_everything_takes_that_many_pixels() {
 #[test]
 fn text_is_drawn_larger_at_a_scale() {
     let mut writer = Writer::new();
-    let mut line = writer.line("MM", 10.0);
+    let line = writer.line("MM", 10.0);
     let mut extent = |scale: u32| {
         let side = 40 * scale;
         let mut pixels = vec![0u8; (side * side * 4) as usize];
         let mut canvas = Canvas::scaled(&mut pixels, 40, scale);
-        writer.draw(&mut canvas, &mut line, 5, 5, Color::rgb(255, 255, 255));
+        writer.draw(&mut canvas, &line, 5, 5, Color::rgb(255, 255, 255));
         let lit = pixels.as_chunks::<4>().0.iter().zip(0..);
         lit.filter(|(p, _)| p[0] != 0)
             .map(|(_, at): (_, u32)| (at % side, at / side))
@@ -243,12 +243,12 @@ fn a_paragraph_wraps_and_stops_at_its_lines() {
 #[test]
 fn a_line_is_wider_with_more_letters_and_is_drawn_where_asked() {
     let mut writer = Writer::new();
-    let mut short = writer.line("MM", 20.0);
+    let short = writer.line("MM", 20.0);
     assert!(writer.line("MMMM", 20.0).width() > short.width());
 
     let mut pixels = vec![0u8; 100 * 100 * 4];
     let mut canvas = Canvas::new(&mut pixels, 100);
-    writer.draw(&mut canvas, &mut short, 40, 50, Color::rgb(255, 255, 255));
+    writer.draw(&mut canvas, &short, 40, 50, Color::rgb(255, 255, 255));
     let first = pixels.iter().position(|byte| *byte != 0).unwrap() / 4;
     assert!(first % 100 >= 40 && first / 100 >= 50, "{first}");
 }
@@ -256,11 +256,11 @@ fn a_line_is_wider_with_more_letters_and_is_drawn_where_asked() {
 #[test]
 fn a_letter_sits_in_the_middle_of_a_line_1_4_times_its_size() {
     let mut writer = Writer::new();
-    let mut line = writer.line("M", 40.0);
+    let line = writer.line("M", 40.0);
     let mut pixels = vec![0u8; 100 * 100 * 4];
     let mut canvas = Canvas::new(&mut pixels, 100);
     assert_eq!(canvas.width(), 100);
-    writer.draw(&mut canvas, &mut line, 0, 0, Color::rgb(255, 255, 255));
+    writer.draw(&mut canvas, &line, 0, 0, Color::rgb(255, 255, 255));
     let rows: Vec<usize> = pixels
         .chunks(400)
         .enumerate()

@@ -73,14 +73,14 @@ impl Painter {
         let mut at = top
             + i32::try_from(PICTURE.saturating_sub(high) / 2).unwrap_or(0)
                 * i32::from(tip.picture.is_some());
-        if let Some(mut line) = title {
+        if let Some(line) = title {
             self.writer
-                .draw(canvas, &mut line, words, at, color(self.colors.text));
+                .draw(canvas, &line, words, at, color(self.colors.text));
             at += i32::try_from(line.height()).unwrap_or(0);
         }
-        if let Some(mut lines) = text {
+        if let Some(lines) = text {
             self.writer
-                .draw(canvas, &mut lines, words, at, color(self.colors.muted));
+                .draw(canvas, &lines, words, at, color(self.colors.muted));
         }
     }
 

@@ -1,6 +1,8 @@
 //! The lines of text: shaped as on a screen with no scale, and drawn at the scale of the canvas
 //! so they are sharp.
 
+use std::{collections::HashMap, sync::Arc};
+
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap};
 
 use crate::{Canvas, Color, HEAD, INSET, LINE};
@@ -27,15 +29,33 @@ pub(crate) fn runs(text: &str) -> Vec<(&str, bool)> {
     parts
 }
 
+/// Most lines kept shaped; past it the ones kept are forgotten. A text longer than
+/// [`LONGEST_KEPT`] is shaped each time: what comes from outside does not fill the memory.
+const MAX_KEPT: usize = 256;
+const LONGEST_KEPT: usize = 512;
+
+/// What a line was shaped from: its text, size, width, how many lines it may take and weight.
+/// A line that is not wrapped has no width.
+#[derive(Hash, PartialEq, Eq)]
+struct Shape {
+    text: String,
+    size: u32,
+    width: Option<u32>,
+    lines: u8,
+    bold: bool,
+}
+
 /// The fonts of the system and the letters already drawn.
 pub struct Writer {
     fonts: FontSystem,
     glyphs: SwashCache,
     family: Family<'static>,
+    kept: HashMap<Shape, Line>,
 }
 
-/// A line of text ready to be drawn.
-pub struct Line(Buffer);
+/// A line of text ready to be drawn. Copying it is cheap: the shape is shared.
+#[derive(Clone)]
+pub struct Line(Arc<Buffer>);
 
 impl Line {
     /// How tall what was shaped is, all its lines.
@@ -58,6 +78,7 @@ impl Writer {
             fonts: FontSystem::new(),
             glyphs: SwashCache::new(),
             family: Family::SansSerif,
+            kept: HashMap::new(),
         }
     }
 
@@ -95,7 +116,7 @@ impl Writer {
         color: Color,
         fill: Color,
     ) {
-        let mut name = self.paragraph(text, 13.0, room as f32, 1, true);
+        let name = self.paragraph(text, 13.0, room as f32, 1, true);
         let left = panel_left.saturating_add(INSET + 12);
         let wide = name.width().ceil() as u32;
         canvas.rounded(left - 4, top.saturating_add(HEAD), wide + 8, LINE, 0, fill);
@@ -103,15 +124,42 @@ impl Writer {
         // A line of 13 points is 18 high: its middle on the line.
         self.draw(
             canvas,
-            &mut name,
+            &name,
             signed(left),
             signed(top.saturating_add(1)),
             color,
         );
     }
 
+    /// The line shaped the same way before, or the one `shape` makes, kept for the next time.
+    fn kept(&mut self, key: Shape, shape: impl FnOnce(&mut Self) -> Line) -> Line {
+        if key.text.len() > LONGEST_KEPT {
+            return shape(self);
+        }
+        if let Some(line) = self.kept.get(&key) {
+            return line.clone();
+        }
+        let line = shape(self);
+        if self.kept.len() >= MAX_KEPT {
+            self.kept.clear();
+        }
+        self.kept.insert(key, line.clone());
+        line
+    }
+
     /// Shapes `text` as one line, its height 1.4 times its `size`.
     pub fn line(&mut self, text: &str, size: f32) -> Line {
+        let key = Shape {
+            text: text.to_owned(),
+            size: size.to_bits(),
+            width: None,
+            lines: 1,
+            bold: false,
+        };
+        self.kept(key, |me| me.shape_line(text, size))
+    }
+
+    fn shape_line(&mut self, text: &str, size: f32) -> Line {
         let metrics = Metrics::new(size, size * 1.4);
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         buffer.set_wrap(Wrap::None);
@@ -119,11 +167,30 @@ impl Writer {
         let attributes = Attrs::new().family(self.family);
         buffer.set_text(text, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
-        Line(buffer)
+        Line(Arc::new(buffer))
     }
 
     /// Shapes `text` wrapped to `width`, keeping at most `lines` of them.
     pub fn paragraph(&mut self, text: &str, size: f32, width: f32, lines: u8, bold: bool) -> Line {
+        let key = Shape {
+            text: text.to_owned(),
+            size: size.to_bits(),
+            width: Some(width.to_bits()),
+            lines,
+            bold,
+        };
+        self.kept(key, |me| {
+            me.shape_paragraph(text, (size, width), lines, bold)
+        })
+    }
+
+    fn shape_paragraph(
+        &mut self,
+        text: &str,
+        (size, width): (f32, f32),
+        lines: u8,
+        bold: bool,
+    ) -> Line {
         let metrics = Metrics::new(size, size * 1.4);
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         buffer.set_wrap(Wrap::WordOrGlyph);
@@ -138,14 +205,14 @@ impl Writer {
         });
         buffer.set_rich_text(spans, &attributes, Shaping::Advanced, None);
         buffer.shape_until_scroll(&mut self.fonts, false);
-        Line(buffer)
+        Line(Arc::new(buffer))
     }
 
     /// Draws a line with its top left corner there.
     pub fn draw(
         &mut self,
         canvas: &mut Canvas<'_>,
-        line: &mut Line,
+        line: &Line,
         left: i32,
         top: i32,
         color: Color,
@@ -177,3 +244,6 @@ impl Default for Writer {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod kept_tests;

@@ -92,10 +92,10 @@ impl Painter {
         for (button, left) in buttons.iter().zip(lefts) {
             self.button(canvas, button, i32::try_from(left).unwrap_or(i32::MAX));
         }
-        let mut line = self.writer.line(said.words, SIZE);
+        let line = self.writer.line(said.words, SIZE);
         let left = (width as f32 - line.width() - MARGIN).max(0.0) as i32;
         let text = color(self.colors.text);
-        self.writer.draw(canvas, &mut line, left, TOP, text);
+        self.writer.draw(canvas, &line, left, TOP, text);
         // What is between the workspaces and the words is shared: the icons of the tray go
         // where the user chose, and the notice and the song take what is left on the right.
         let first = buttons.len() as f32 * BUTTON as f32 + MARGIN;
@@ -134,10 +134,10 @@ impl Painter {
     fn notice(&mut self, canvas: &mut Canvas<'_>, room: (f32, f32), text: &str) -> f32 {
         let (start, words) = room;
         let room = (words - GAP - start).max(LEAST);
-        let mut line = self.writer.paragraph(text, SIZE, room, 1, true);
+        let line = self.writer.paragraph(text, SIZE, room, 1, true);
         let left = (words - GAP - line.width()).max(start);
         self.writer
-            .draw(canvas, &mut line, left as i32, TOP, color(self.colors.bad));
+            .draw(canvas, &line, left as i32, TOP, color(self.colors.bad));
         left
     }
 
@@ -149,10 +149,10 @@ impl Painter {
         if room < LEAST {
             return;
         }
-        let mut line = self.writer.paragraph(song, SIZE, room, 1, false);
+        let line = self.writer.paragraph(song, SIZE, room, 1, false);
         let left = (end - line.width()).max(start) as i32;
         let ink = color(self.colors.muted);
-        self.writer.draw(canvas, &mut line, left, TOP, ink);
+        self.writer.draw(canvas, &line, left, TOP, ink);
     }
 
     fn button(&mut self, canvas: &mut Canvas<'_>, button: &Button<'_>, left: i32) {
@@ -163,10 +163,10 @@ impl Painter {
             canvas.rectangle(left, 0, side, height, color(self.colors.accent));
             ink = color(self.colors.base);
         }
-        let mut line = self.writer.line(button.name, SIZE);
+        let line = self.writer.line(button.name, SIZE);
         let inside = ((BUTTON as f32 - line.width()) / 2.0).max(0.0) as i32;
         self.writer
-            .draw(canvas, &mut line, left.saturating_add(inside), TOP, ink);
+            .draw(canvas, &line, left.saturating_add(inside), TOP, ink);
     }
 }
 
