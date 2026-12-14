@@ -2,8 +2,8 @@
 //! edge of a window or asks with the keyboard. The children keep their order; only the weights
 //! change, and no child gets less than a quarter of an even share.
 
-use crate::node::Container;
-use crate::{Axis, Direction, Layout, Rect};
+use crate::node::{Container, Node};
+use crate::{Axis, Direction, Layout, Rect, WindowId};
 
 impl Container {
     /// Moves the edge of the focused window on side `edge` by `pixels` (positive is right or
@@ -29,6 +29,42 @@ impl Container {
             }
         }
         false
+    }
+
+    /// Whether the edge of a window on side `edge` has another one on its other side.
+    pub fn has_edge(&self, window: WindowId, edge: Direction) -> bool {
+        let Some(path) = self.path_to(window) else {
+            return false;
+        };
+        (0..path.len()).any(|level| {
+            let (above, rest) = path.split_at(level);
+            let inside = above.iter().try_fold(self, |container, &index| {
+                match container.children.get(index)? {
+                    Node::Container(inner) => Some(inner),
+                    Node::Window(_) => None,
+                }
+            });
+            let at = rest.first().copied();
+            inside
+                .zip(at)
+                .is_some_and(|(container, at)| container.edge_between(at, edge).is_some())
+        })
+    }
+
+    /// The child taken at each level from here to a window.
+    fn path_to(&self, window: WindowId) -> Option<Vec<usize>> {
+        self.children
+            .iter()
+            .enumerate()
+            .find_map(|(index, child)| match child {
+                Node::Window(id) if *id == window => Some(vec![index]),
+                Node::Window(_) => None,
+                Node::Container(inner) => {
+                    let mut path = vec![index];
+                    path.extend(inner.path_to(window)?);
+                    Some(path)
+                }
+            })
     }
 
     /// The pair of children that the edge of child `at` on side `edge` lies between, named by
@@ -59,8 +95,8 @@ impl Container {
                 area = area.weighted_part(container.layout.axis(), index, &container.weights);
             }
             container = match container.children.get(index)? {
-                crate::node::Node::Container(inner) => inner,
-                crate::node::Node::Window(_) => return None,
+                Node::Container(inner) => inner,
+                Node::Window(_) => return None,
             };
         }
         let length = match axis {

@@ -101,3 +101,19 @@ fn an_edge_that_the_nearest_container_does_not_have_is_found_around_it() {
     assert!(desktop.resize_edge(Direction::Left, -100, SCREEN));
     assert_eq!(widths(&desktop), [(1, 400), (2, 600), (3, 600)]);
 }
+
+#[test]
+fn an_edge_exists_only_where_there_is_a_window_on_its_other_side() {
+    let mut desktop = with_windows(2);
+    desktop.split(Axis::Vertical).unwrap();
+    desktop.open(WindowId(3)).unwrap();
+    assert_eq!(tree(&desktop), "H[1 V[2 3*]]");
+    let has = |window, edge| desktop.has_edge(WindowId(window), edge);
+    assert!(has(1, Direction::Right));
+    assert!(!has(1, Direction::Left));
+    assert!(has(2, Direction::Left));
+    assert!(has(2, Direction::Down));
+    assert!(!has(2, Direction::Up));
+    assert!(has(3, Direction::Left));
+    assert!(!has(9, Direction::Left));
+}

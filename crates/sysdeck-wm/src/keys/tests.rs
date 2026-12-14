@@ -81,6 +81,22 @@ fn with_control_a_direction_resizes_the_window() {
 }
 
 #[test]
+fn the_mode_of_resizing_starts_with_a_key_and_then_the_directions_need_no_modifier() {
+    assert_eq!(
+        action(&held(false), Keysym::z),
+        Some(Action::ResizeMode(true))
+    );
+    assert_eq!(
+        resizing(Keysym::Left),
+        Some(Action::Resize(Direction::Left))
+    );
+    assert_eq!(resizing(Keysym::j), Some(Action::Resize(Direction::Left)));
+    assert_eq!(resizing(Keysym::Escape), Some(Action::ResizeMode(false)));
+    assert_eq!(resizing(Keysym::Return), Some(Action::ResizeMode(false)));
+    assert_eq!(resizing(Keysym::a), None);
+}
+
+#[test]
 fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
     for (key, number) in [(Keysym::_1, 1), (Keysym::_9, 9), (Keysym::_0, 10)] {
         let number = WorkspaceNumber::new(number).unwrap();

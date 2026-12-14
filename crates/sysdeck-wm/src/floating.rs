@@ -20,8 +20,8 @@ use crate::state::State;
 pub enum DragKind {
     Move,
     Resize,
-    /// A tiled window: the edges the pointer holds, horizontal and vertical (`tile_resize.rs`).
-    Tile(Direction, Direction),
+    /// A tiled window: the edges held, horizontal and vertical (`tile_resize.rs`).
+    Tile(Option<Direction>, Option<Direction>),
 }
 
 /// A floating window held with a button of the pointer.

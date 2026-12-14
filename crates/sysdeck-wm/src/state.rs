@@ -103,6 +103,7 @@ pub struct State {
     pub last_output: u32,
     /// Keys taken as shortcuts and not yet released: their release is not for the client.
     pub taken_keys: HashSet<Keycode>,
+    pub tile_resize: crate::tile_resize::TileResize,
     /// Windows that have not drawn anything yet.
     pub unseen: HashSet<WindowId>,
     /// The floating window held with the pointer.
@@ -184,6 +185,7 @@ impl State {
             wishes: Wishes::default(),
             veil: Veil::default(),
             taken_keys: HashSet::new(),
+            tile_resize: Default::default(),
             unseen: HashSet::new(),
             drag: None,
             needs_redraw: true,

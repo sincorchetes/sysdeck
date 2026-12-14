@@ -81,6 +81,10 @@ impl State {
                 self.resize_tiled_by_key(direction);
                 Ok(())
             }
+            Action::ResizeMode(on) => {
+                self.tile_resize.mode = on;
+                return;
+            }
             Action::Size(sizing) => {
                 // The screen is set up again when the file that says so is read.
                 self.resize_screen(sizing);

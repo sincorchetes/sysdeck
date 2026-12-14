@@ -76,6 +76,14 @@ impl State {
                     state.taken_keys.insert(code);
                     return FilterResult::Intercept(None);
                 }
+                if state.tile_resize.mode && !state.lock.is_locked() {
+                    // Any key that is not for resizing, and no modifier, ends the mode.
+                    if let Some(action) = symbol.and_then(keys::resizing) {
+                        state.taken_keys.insert(code);
+                        return FilterResult::Intercept(Some(action));
+                    }
+                    state.tile_resize.mode = symbol.is_some_and(|key| key.is_modifier_key());
+                }
                 let touchpad = (code.raw() == keys::TOUCHPAD_CODE).then_some(Action::Touchpad);
                 let named = symbol.and_then(|key| {
                     keys::hardware(key).or_else(|| match inhibited {
@@ -159,6 +167,7 @@ impl State {
         pointer.frame(self);
         self.activate_constraint();
         self.drag_to(location);
+        self.show_edge_cursor(location);
         self.carry_dragged(location);
     }
 
@@ -192,6 +201,9 @@ impl State {
     /// Gives the focus to what is clicked. True if the press took hold of a floating window
     /// and is not for the client.
     fn press(&mut self, button: u32, at: Point<f64, Logical>) -> bool {
+        if button == LEFT && self.start_edge_drag(button, at) {
+            return true;
+        }
         let hit = self.hit(at);
         let Some(id) = hit.window else {
             // On the bar or the background of another screen: the keyboard goes there.

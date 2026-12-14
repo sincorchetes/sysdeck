@@ -12,6 +12,15 @@ use crate::state::State;
 /// How far a key moves an edge, in pixels.
 const KEY_STEP: u32 = 50;
 
+/// What the compositor keeps to resize tiled windows.
+#[derive(Default)]
+pub struct TileResize {
+    /// Whether the direction keys resize, with nothing held (`Action::ResizeMode`).
+    pub mode: bool,
+    /// Whether the pointer shows that an edge can be taken, so it is put back when it leaves.
+    pub edge_cursor: bool,
+}
+
 impl State {
     /// The key of resizing: the focused window grows towards a side.
     pub fn resize_tiled_by_key(&mut self, direction: Direction) {
@@ -48,7 +57,7 @@ impl State {
         };
         self.drag = Some(Drag {
             window,
-            kind: DragKind::Tile(horizontal, vertical),
+            kind: DragKind::Tile(Some(horizontal), Some(vertical)),
             button,
             from: at,
             area,
@@ -71,8 +80,8 @@ impl State {
 
     fn follow_edges(
         &mut self,
-        horizontal: Direction,
-        vertical: Direction,
+        horizontal: Option<Direction>,
+        vertical: Option<Direction>,
         to: Point<f64, Logical>,
     ) {
         let (Some(area), Some(drag)) = (self.work_area(), self.drag.as_mut()) else {
@@ -87,6 +96,9 @@ impl State {
             .into();
         let mut moved = false;
         for (edge, pixels) in [(horizontal, right), (vertical, down)] {
+            let Some(edge) = edge else {
+                continue;
+            };
             // With no neighbor on that side, the opposite edge goes along with the pointer.
             moved |= pixels != 0
                 && (self.desktop.resize_edge(edge, pixels, area)

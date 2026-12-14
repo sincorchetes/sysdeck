@@ -44,6 +44,9 @@ pub enum Action {
     PauseRecording,
     /// The focused tiled window grows towards a side, or shrinks from it at the screen border.
     Resize(Direction),
+    /// Starts or ends the mode in which the direction keys alone resize, as in i3. It is for
+    /// when the keys with Ctrl are the host's.
+    ResizeMode(bool),
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -145,6 +148,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::d, false) => Some(Action::Launcher),
         (Keysym::r, shift) => Some(Action::RecordWindow { sound: shift }),
         (Keysym::f, false) => Some(Action::Fullscreen),
+        (Keysym::z, false) => Some(Action::ResizeMode(true)),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),
         (Keysym::x, true) => Some(Action::Lock),
@@ -157,6 +161,15 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::w, false) => Some(Action::Layout(Layout::Tabbed)),
         (Keysym::e, false) => Some(Action::Layout(Layout::SplitHorizontal)),
         _ => None,
+    }
+}
+
+/// What a key does in the mode of resizing, with nothing held: the directions resize and
+/// Escape or Enter end the mode.
+pub fn resizing(key: Keysym) -> Option<Action> {
+    match key {
+        Keysym::Escape | Keysym::Return => Some(Action::ResizeMode(false)),
+        _ => direction(key).map(Action::Resize),
     }
 }
 

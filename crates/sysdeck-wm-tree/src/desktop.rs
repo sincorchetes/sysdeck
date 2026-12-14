@@ -128,6 +128,13 @@ impl Desktop {
             .is_some_and(|workspace| workspace.tiled.move_edge(edge, pixels, area))
     }
 
+    /// Whether a tiled window of the workspace shown has a neighbor on the other side of its
+    /// edge on side `edge`.
+    pub fn has_edge(&self, window: WindowId, edge: Direction) -> bool {
+        self.shown()
+            .is_some_and(|workspace| workspace.tiled.has_edge(window, edge))
+    }
+
     /// The focused window grows towards a direction by `pixels`; at the border of the screen,
     /// where it cannot, the edge opposite shrinks it that way instead.
     pub fn resize_towards(&mut self, direction: Direction, pixels: u32, area: Rect) -> bool {
