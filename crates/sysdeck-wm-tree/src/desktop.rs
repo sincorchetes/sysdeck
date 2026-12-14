@@ -2,6 +2,7 @@
 
 use std::iter;
 
+use crate::marks::Marks;
 use crate::workspace::Workspace;
 use crate::{Axis, Direction, Layout, MAX_WINDOWS, Rect, Refused, Scene, WORKSPACES, WindowId};
 
@@ -30,6 +31,9 @@ pub struct Desktop {
     views: Vec<View>,
     /// The screen the keyboard is on.
     focused: usize,
+    /// The windows put away, and those that came back from there.
+    scratch: Vec<Scratch>,
+    marks: Marks,
 }
 
 impl Default for Desktop {
@@ -43,6 +47,8 @@ impl Default for Desktop {
                 shown: WorkspaceNumber(1),
             }],
             focused: 0,
+            scratch: Vec::new(),
+            marks: Marks::default(),
         }
     }
 }
@@ -68,10 +74,15 @@ impl Desktop {
 
     /// A new window of the workspace shown: it goes after the focused one and takes the focus.
     pub fn open(&mut self, window: WindowId) -> Result<(), Refused> {
-        if self.workspaces.iter().any(|w| w.contains(window)) {
+        if self.workspaces.iter().any(|w| w.contains(window)) || self.is_put_away(window) {
             return Err(Refused::AlreadyOpen);
         }
-        let open: usize = self.workspaces.iter().map(Workspace::window_count).sum();
+        let open: usize = self
+            .workspaces
+            .iter()
+            .map(Workspace::window_count)
+            .sum::<usize>()
+            .saturating_add(self.put_away_count());
         if open >= MAX_WINDOWS {
             return Err(Refused::TooManyWindows);
         }
@@ -81,11 +92,15 @@ impl Desktop {
         Ok(())
     }
 
-    /// Takes a window out of whatever workspace it is in. False if it is in none.
+    /// Takes a window out of whatever workspace it is in, or out of the scratchpad, with its
+    /// marks. False if it is nowhere.
     pub fn close(&mut self, window: WindowId) -> bool {
+        self.marks.forget(window);
+        let was_put_away = self.forget_scratch(window);
         self.workspaces
             .iter_mut()
             .any(|workspace| workspace.remove(window).is_some())
+            || was_put_away
     }
 
     /// Gives the focus to a window, showing its workspace.
@@ -224,9 +239,13 @@ impl Desktop {
 
 mod floating;
 mod fullscreen;
+mod marking;
 mod outputs;
+mod scratchpad;
 use outputs::View;
 pub use outputs::{MAX_OUTPUTS, OutputId};
+use scratchpad::Scratch;
+pub use scratchpad::Scratched;
 
 #[cfg(test)]
 mod tests;

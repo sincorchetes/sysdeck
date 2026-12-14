@@ -18,6 +18,14 @@ const LEFT: u32 = 0x110;
 const RIGHT: u32 = 0x111;
 
 impl State {
+    /// A mark that waits for its key is forgotten if a program has every key or the screen is
+    /// locked: the key would not be ours.
+    fn keep_marking(&mut self, inhibited: bool) {
+        if inhibited || self.lock.is_locked() {
+            self.marking = None;
+        }
+    }
+
     /// The resize mode is ours: a program that has every key ends it, and the keys are its own.
     fn keep_resize_mode(&mut self, inhibited: bool) {
         let was_on = self.tile_resize.mode;
@@ -82,6 +90,14 @@ impl State {
                     state.take_keys_back();
                     state.taken_keys.insert(code);
                     return FilterResult::Intercept(None);
+                }
+                state.keep_marking(inhibited);
+                if let Some(how) = state.marking
+                    && let Some(key) = symbol.filter(|key| !key.is_modifier_key())
+                {
+                    state.marking = None;
+                    state.taken_keys.insert(code);
+                    return FilterResult::Intercept(Some(Action::Marked(how, keys::mark_name(key))));
                 }
                 state.keep_resize_mode(inhibited);
                 if state.tile_resize.mode && !state.lock.is_locked() {
@@ -267,4 +283,4 @@ impl State {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod tests;
+pub(crate) mod tests;

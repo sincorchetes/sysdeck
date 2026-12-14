@@ -10,14 +10,16 @@
 mod arrange;
 mod desktop;
 mod geometry;
+mod marks;
 mod model;
 mod motion;
 mod node;
 mod resize;
 mod workspace;
 
-pub use desktop::{Desktop, MAX_OUTPUTS, OutputId, WorkspaceNumber};
+pub use desktop::{Desktop, MAX_OUTPUTS, OutputId, Scratched, WorkspaceNumber};
 pub use geometry::{Placement, Rect, Scene, Title};
+pub use marks::MAX_MARKS;
 pub use model::{Axis, Direction, Layout, Refused, WindowId};
 
 /// The most windows there can be, in all the workspaces together.

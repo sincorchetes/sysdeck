@@ -8,6 +8,7 @@ use sysdeck_wm_tree::{Direction, Rect};
 use super::*;
 use crate::app::App;
 use crate::floating::DragKind;
+use crate::marking::Marking;
 use crate::sync::ExplicitSync;
 
 // Codes of the evdev keymap.
@@ -19,7 +20,7 @@ const LEFT: u32 = 113;
 const SPACE: u32 = 65;
 const X: u32 = 53;
 
-fn compositor() -> State {
+pub(crate) fn compositor() -> State {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
     let display: Display<State> = Display::new().unwrap();
     let sync = ExplicitSync::new(events.handle());
@@ -183,4 +184,52 @@ fn a_mode_that_was_not_on_is_not_started_nor_drawn_again() {
     state.keep_resize_mode(false);
     assert!(!state.tile_resize.mode);
     assert!(!state.needs_redraw);
+}
+
+const M: u32 = 58;
+const A: u32 = 38;
+
+#[test]
+fn the_mark_shortcut_is_taken_from_the_keyboard() {
+    assert_eq!(chord(&[ALT, M]), Some(Action::Mark(Marking::Set)));
+}
+
+#[test]
+fn the_key_after_the_shortcut_names_the_mark_with_nothing_held() {
+    let mut state = compositor();
+    state.marking = Some(Marking::Set);
+    assert_eq!(
+        chord_on(&mut state, &[A]),
+        Some(Action::Marked(Marking::Set, Some('a')))
+    );
+    assert_eq!(state.marking, None);
+    // The key was ours: its release is not for a program.
+    assert!(state.taken_keys.contains(&A.into()));
+}
+
+#[test]
+fn a_key_that_cannot_name_a_mark_ends_the_wait() {
+    let mut state = compositor();
+    state.marking = Some(Marking::Jump);
+    assert_eq!(
+        chord_on(&mut state, &[ESCAPE]),
+        Some(Action::Marked(Marking::Jump, None))
+    );
+    assert_eq!(state.marking, None);
+}
+
+#[test]
+fn a_modifier_does_not_end_the_wait() {
+    let mut state = compositor();
+    state.marking = Some(Marking::Set);
+    assert_eq!(chord_on(&mut state, &[SHIFT]), None);
+    assert_eq!(state.marking, Some(Marking::Set));
+}
+
+#[test]
+fn a_program_that_has_every_key_ends_the_wait() {
+    let mut state = compositor();
+    state.marking = Some(Marking::Set);
+    state.keep_marking(true);
+    assert_eq!(state.marking, None);
 }

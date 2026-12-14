@@ -3,6 +3,7 @@
 use smithay::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
+use crate::marking::Marking;
 use crate::shot::Shot;
 use crate::wishes::Sizing;
 
@@ -47,6 +48,15 @@ pub enum Action {
     /// Starts or ends the mode in which the direction keys alone resize, as in i3. It is for
     /// when the keys with Ctrl are the host's.
     ResizeMode(bool),
+    /// The next key names a mark: the focused window is given it, or the window that has it
+    /// gets the focus.
+    Mark(Marking),
+    /// The key that named the mark, or none if what was pressed cannot name one.
+    Marked(Marking, Option<char>),
+    /// Puts the focused window away, out of every workspace.
+    ToScratchpad,
+    /// Brings back a window that was put away, or puts away the one that came.
+    Scratchpad,
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -149,6 +159,10 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::r, shift) => Some(Action::RecordWindow { sound: shift }),
         (Keysym::f, false) => Some(Action::Fullscreen),
         (Keysym::z, false) => Some(Action::ResizeMode(true)),
+        (Keysym::m, false) => Some(Action::Mark(Marking::Set)),
+        (Keysym::apostrophe, false) => Some(Action::Mark(Marking::Jump)),
+        (Keysym::minus, false) => Some(Action::Scratchpad),
+        (Keysym::minus, true) => Some(Action::ToScratchpad),
         (Keysym::space, true) => Some(Action::Float),
         (Keysym::space, false) => Some(Action::FocusMode),
         (Keysym::x, true) => Some(Action::Lock),
@@ -162,6 +176,11 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::e, false) => Some(Action::Layout(Layout::SplitHorizontal)),
         _ => None,
     }
+}
+
+/// The name a key gives a mark: a letter or a digit.
+pub fn mark_name(key: Keysym) -> Option<char> {
+    key.key_char().filter(char::is_ascii_alphanumeric)
 }
 
 /// What a key does in the mode of resizing, with nothing held: the directions resize and

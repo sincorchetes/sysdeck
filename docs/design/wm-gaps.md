@@ -43,7 +43,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | A bar that shows the workspace of its own screen | Both bars mark the workspace with the keyboard; telling each its own "is still to be done" |
 | Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |
 | `Screenshot` portal | "Later" (`screencast.md`) |
-| Marks, scratchpad | "Not yet" in the tree (`compositor.md`, step 0). **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |
+| Marks, scratchpad | **Built 2026-12-14** (`compositor.md`, "Marks and scratchpad"), not tried by the user yet. **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |
 | The bar does not say that a recording is paused | "Not yet" (`screencast.md`, "Pausing"). Pausing, the folder and quality, and a window as the source of a recording are built (2026-12-13) |
 | Screens that appear after the portal started | "Not yet" in the chooser; not listed |
 | Rotation of a monitor | "Not yet" (`desktop.md`) |

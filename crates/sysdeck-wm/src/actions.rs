@@ -92,6 +92,22 @@ impl State {
                 self.resize_screen(sizing);
                 return;
             }
+            Action::Mark(how) => {
+                self.wait_for_mark(how);
+                return;
+            }
+            Action::Marked(how, key) => {
+                self.marked(how, key);
+                Ok(())
+            }
+            Action::ToScratchpad => {
+                self.put_in_scratchpad();
+                Ok(())
+            }
+            Action::Scratchpad => {
+                self.show_scratchpad();
+                Ok(())
+            }
             Action::Fullscreen => {
                 self.desktop.toggle_fullscreen();
                 Ok(())

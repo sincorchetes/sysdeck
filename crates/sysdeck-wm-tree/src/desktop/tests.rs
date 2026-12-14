@@ -8,6 +8,7 @@ mod moving;
 mod outputs;
 mod placing;
 mod resizing;
+mod scratchpad;
 
 use super::*;
 use crate::node::{Container, Node};
