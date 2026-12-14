@@ -96,14 +96,15 @@ fn a_screen_is_drawn_to_a_picture() {
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-    let cells = grid::cells(parser.screen());
+    let mut kept = grid::Grid::default();
+    let rows = kept.update(parser.screen());
     renderer
         .draw(
             &device,
             &queue,
             &view,
             (WIDTH, HEIGHT),
-            &cells,
+            rows,
             grid::cursor(parser.screen()),
         )
         .unwrap();

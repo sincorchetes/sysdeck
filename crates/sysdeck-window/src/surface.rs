@@ -5,7 +5,7 @@ use std::sync::Arc;
 use winit::{event_loop::ActiveEventLoop, window::Window};
 
 use crate::{
-    grid::Cell,
+    grid::Row,
     render::{CellSize, Renderer},
     zoom,
 };
@@ -139,7 +139,7 @@ impl Surface {
         true
     }
 
-    pub fn draw(&mut self, cells: &[Cell], cursor: Option<(u16, u16)>) -> Result<(), String> {
+    pub fn draw(&mut self, rows: &[Row], cursor: Option<(u16, u16)>) -> Result<(), String> {
         use wgpu::CurrentSurfaceTexture as Current;
         let started = std::time::Instant::now();
         // A suboptimal frame is still drawn, and the surface is configured again only once
@@ -169,7 +169,7 @@ impl Surface {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let size = self.pixels();
         self.renderer
-            .draw(&self.device, &self.queue, &view, size, cells, cursor)?;
+            .draw(&self.device, &self.queue, &view, size, rows, cursor)?;
         self.queue.present(frame);
         if self.trace {
             eprintln!("sysdeck-window: frame took {:?}", started.elapsed());

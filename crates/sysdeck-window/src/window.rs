@@ -3,7 +3,6 @@
 use std::{
     num::NonZeroU16,
     sync::{Arc, mpsc::TryRecvError},
-    time::Instant,
 };
 
 use sysdeck_terminal::{
@@ -44,7 +43,7 @@ struct Running {
     held: Option<u8>,
     font_points: f32,
     wheel: zoom::Wheel,
-    last_draw: Instant,
+    grid: grid::Grid,
     resized_to: Option<(u32, u32)>,
 }
 
@@ -143,18 +142,21 @@ impl Running {
     fn redraw(&mut self) {
         self.apply_resize();
         let view = self.screen.screen();
-        let cells = grid::cells(view);
-        if let Err(reason) = self.surface.draw(&cells, grid::cursor(view)) {
+        let rows = self.grid.update(view);
+        if let Err(reason) = self.surface.draw(rows, grid::cursor(view)) {
             eprintln!("sysdeck-window: {reason}");
         }
-        self.last_draw = Instant::now();
     }
 
     /// Takes the program's output. `false` once it has ended.
     fn read(&mut self) -> bool {
+        let mut taken = false;
         for _ in 0..CHUNKS_PER_TURN {
             match self.program.output.try_recv() {
-                Ok(bytes) => self.screen.process(&bytes),
+                Ok(bytes) => {
+                    self.screen.process(&bytes);
+                    taken = true;
+                }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return false,
             }
@@ -166,7 +168,10 @@ impl Running {
         if !replies.is_empty() {
             self.send(&replies);
         }
-        self.surface.window.request_redraw();
+        // A wake whose output an earlier turn already took has nothing new to show.
+        if taken {
+            self.surface.window.request_redraw();
+        }
         true
     }
 }
@@ -217,7 +222,7 @@ impl App {
             held: None,
             font_points: zoom::DEFAULT_POINTS,
             wheel: zoom::Wheel::default(),
-            last_draw: Instant::now(),
+            grid: grid::Grid::default(),
             resized_to: None,
         })
     }

@@ -59,6 +59,15 @@ fn block(c: char) -> Option<Part> {
     }
 }
 
+/// Whether `parts` has rectangles for this text, found without building them.
+pub fn is_drawn(text: &str) -> bool {
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => block(c).is_some() || arms(c).is_some(),
+        _ => false,
+    }
+}
+
 /// The rectangles that draw this text in a cell of this size, if it is drawn that way.
 pub fn parts(text: &str, width: f32, height: f32) -> Option<Vec<Part>> {
     let mut chars = text.chars();
@@ -99,6 +108,13 @@ mod tests {
     fn other_text_is_left_to_the_font() {
         for text in ["a", "世", "", "──"] {
             assert_eq!(parts(text, 9.0, 18.0), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn is_drawn_agrees_with_parts() {
+        for text in ["a", "世", "", "──", "─", "┼", "█", "▁", "▀", "╭"] {
+            assert_eq!(is_drawn(text), parts(text, 9.0, 18.0).is_some(), "{text:?}");
         }
     }
 }
