@@ -124,3 +124,27 @@ fn no_more_than_so_many_are_marked() {
     };
     assert_eq!(chosen, (0..MOST_MARKED).collect::<Vec<_>>());
 }
+
+#[test]
+fn a_click_makes_a_line_wait_and_a_second_one_on_it_shares_it() {
+    let mut choice = three();
+    assert_eq!(choice.click(2), Verdict::Open);
+    assert_eq!(choice.selected(), 2);
+    assert_eq!(choice.click(2), Verdict::Chosen(vec![2]));
+}
+
+#[test]
+fn a_click_beyond_the_list_does_nothing() {
+    let mut choice = three();
+    assert_eq!(choice.click(3), Verdict::Open);
+    assert_eq!(choice.selected(), 0);
+}
+
+#[test]
+fn with_several_a_click_marks_and_unmarks_and_never_shares() {
+    let mut choice = three().several(true);
+    assert_eq!(choice.click(1), Verdict::Open);
+    assert!(choice.is_marked(1));
+    assert_eq!(choice.click(1), Verdict::Open);
+    assert!(!choice.is_marked(1));
+}

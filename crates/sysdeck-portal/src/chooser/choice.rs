@@ -99,6 +99,22 @@ impl Choice {
         }
     }
 
+    /// A click on a line of the list: it waits there, and a second click on the one already
+    /// waiting shares it. With several to share, a click marks or unmarks it instead.
+    pub fn click(&mut self, index: usize) -> Verdict {
+        if index >= self.items.len() {
+            return Verdict::Open;
+        }
+        let already = self.selected == index;
+        self.selected = index;
+        if self.several {
+            self.toggle();
+        } else if already {
+            return Verdict::Chosen(vec![index]);
+        }
+        Verdict::Open
+    }
+
     pub fn handle(&mut self, key: Key) -> Verdict {
         let last = self.items.len().saturating_sub(1);
         match key {

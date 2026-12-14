@@ -32,6 +32,7 @@ use crate::oneshot;
 use crate::sharer::{Wanted, Withdrawn};
 
 mod events;
+mod pointer;
 
 /// How often the window looks at whether the program took its request back.
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
@@ -138,6 +139,28 @@ impl Window {
             return;
         };
         match current.choice.handle(key) {
+            Verdict::Open => {}
+            Verdict::Chosen(indexes) => self.finish(Some(indexes)),
+            Verdict::Cancelled => self.finish(None),
+        }
+        self.dirty = true;
+    }
+
+    /// A click at `y` logical pixels from the top of the window.
+    pub fn click(&mut self, y: f64) {
+        let Some(current) = &mut self.current else {
+            return;
+        };
+        let sheet = Sheet::new(
+            &mut self.writer,
+            &current.app,
+            &current.choice,
+            current.wanted,
+        );
+        let Some(index) = sheet.row_at(y) else {
+            return;
+        };
+        match current.choice.click(index) {
             Verdict::Open => {}
             Verdict::Chosen(indexes) => self.finish(Some(indexes)),
             Verdict::Cancelled => self.finish(None),

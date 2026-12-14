@@ -67,10 +67,18 @@ impl SeatHandler for Window {
         seat: wl_seat::WlSeat,
         capability: Capability,
     ) {
-        if capability == Capability::Keyboard
-            && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
-        {
-            eprintln!("xdg-desktop-portal-sysdeck: no keyboard: {error}");
+        match capability {
+            Capability::Keyboard => {
+                if let Err(error) = self.seats.get_keyboard(queue, &seat, None) {
+                    eprintln!("xdg-desktop-portal-sysdeck: no keyboard: {error}");
+                }
+            }
+            Capability::Pointer => {
+                if let Err(error) = self.seats.get_pointer(queue, &seat) {
+                    eprintln!("xdg-desktop-portal-sysdeck: no pointer: {error}");
+                }
+            }
+            _ => {}
         }
     }
 

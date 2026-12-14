@@ -63,12 +63,24 @@ pub fn format_param(spec: &Spec) -> Option<Vec<u8>> {
                 sys::SPA_FORMAT_VIDEO_framerate,
                 Value::Fraction(Fraction { num: 0, denom: 1 }),
             ),
+            // A range, not one value: a program that asks for fewer pictures a second than
+            // the most still finds a rate both agree on, and the format is not refused.
             property(
                 sys::SPA_FORMAT_VIDEO_maxFramerate,
-                Value::Fraction(Fraction {
-                    num: MOST_RATE,
-                    denom: 1,
-                }),
+                Value::Choice(pipewire::spa::pod::ChoiceValue::Fraction(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Range {
+                        default: Fraction {
+                            num: MOST_RATE,
+                            denom: 1,
+                        },
+                        min: Fraction { num: 1, denom: 1 },
+                        max: Fraction {
+                            num: MOST_RATE,
+                            denom: 1,
+                        },
+                    },
+                ))),
             ),
         ],
     })

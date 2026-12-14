@@ -31,7 +31,13 @@ fn the_format_says_what_the_pictures_are_and_a_rate_that_is_not_fixed() {
     assert_eq!(info.size().width, 1920);
     assert_eq!(info.size().height, 1080);
     assert_eq!(info.framerate().num, 0);
-    assert_eq!(info.max_framerate().num, MOST_RATE);
+    // The most is a range, so a program that wants fewer a second still agrees with it.
+    let most = pod
+        .as_object()
+        .unwrap()
+        .find_prop(pipewire::spa::utils::Id(sys::SPA_FORMAT_VIDEO_maxFramerate))
+        .unwrap();
+    assert!(most.value().is_choice());
 }
 
 #[test]

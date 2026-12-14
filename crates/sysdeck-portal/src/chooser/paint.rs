@@ -127,6 +127,21 @@ impl Sheet {
         lines + TOP + SIDE + 2 * PADDING
     }
 
+    /// The thing of the list under a height of the window (in logical pixels, from its top).
+    /// The first two lines are the question and a gap; what follows the list is not on it, so
+    /// the caller keeps the index to the number of things.
+    pub fn row_at(&self, y: f64) -> Option<usize> {
+        let mut top = f64::from(TOP + PADDING);
+        for (position, (line, _)) in self.0.iter().enumerate() {
+            let next = top + f64::from(tall(line.as_ref()));
+            if (top..next).contains(&y) {
+                return position.checked_sub(2);
+            }
+            top = next;
+        }
+        None
+    }
+
     /// Fills `pixels`, [`WIDTH`] by [`Self::height`], with `scale` of them to each.
     pub fn draw(&mut self, writer: &mut Writer, (pixels, scale): (&mut [u8], u32), colors: Colors) {
         pixels.fill(0);
