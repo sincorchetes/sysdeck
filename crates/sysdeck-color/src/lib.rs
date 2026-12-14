@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+mod edid;
 mod files;
 mod icc;
 mod night;
@@ -14,6 +15,9 @@ mod ramp;
 mod temperature;
 mod wish;
 
+pub use edid::{
+    Display, EdidError, Eotfs, Hdr, MAX_BYTES as MAX_EDID_BYTES, Primaries, parse as parse_edid,
+};
 pub use files::{MAX_FILE_BYTES, config_file, read, read_bounded, write};
 pub use icc::{Curve, IccError, MAX_PROFILE_BYTES, vcgt};
 pub use night::{MINUTES_PER_DAY, NightLight, minute_of_day};

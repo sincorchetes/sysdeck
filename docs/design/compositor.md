@@ -229,3 +229,5 @@ Run on the desktop of the user (RTX 4060 Ti, open modules, 2026-12-14): driver `
 ## At rest (2026-12-14)
 
 `nix/tests/wm-idle.nix` starts `sysdeck-wm` on the bare screen of a virtual machine (no card of any vendor), lets it settle for 25 s, and watches it for 30 s with nothing happening: it must wake **less than 5 times a second** (the beat of the watchdog is one in 5 s). Measured: **0.3 a second and 0.00 % of the processor** (it was 40.2 and 0.23 % while the portal asked it something 20 times a second, see `screencast.md`). The same run says how long it takes to listen (about 0.8 s from the start of its service) and, when it leaves, how long its frames took with the software renderer of Mesa (median 9 ms, `p99` 43 ms, nothing to compare with a real card). It also records, with `strace`, what the main thread does when it wakes, which is how the portal was found.
+
+The report also lists the monitors (see `color.md`, "What the screens say"): what each says of its panel and of HDR in its EDID, and what the driver offers for color. It is meant to be sent by whoever has a card or a monitor that nobody here has.

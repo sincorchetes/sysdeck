@@ -20,13 +20,15 @@ use smithay::wayland::drm_syncobj::supports_syncobj_eventfd;
 
 use facts::{Facts, Finding, Level};
 
+mod connectors;
 mod facts;
+mod screens;
 
 /// Where the render nodes are.
 const NODES: &str = "/dev/dri";
 
-/// The render nodes of the machine, in order.
-fn render_nodes(folder: &Path) -> Vec<PathBuf> {
+/// The nodes of a folder whose name is `prefix` and then a number, in order.
+fn nodes_named(folder: &Path, prefix: &str) -> Vec<PathBuf> {
     let mut nodes: Vec<PathBuf> = fs::read_dir(folder)
         .into_iter()
         .flatten()
@@ -35,11 +37,22 @@ fn render_nodes(folder: &Path) -> Vec<PathBuf> {
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("renderD"))
+                .and_then(|name| name.strip_prefix(prefix))
+                .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()))
         })
         .collect();
     nodes.sort();
     nodes
+}
+
+/// The render nodes of the machine, in order.
+fn render_nodes(folder: &Path) -> Vec<PathBuf> {
+    nodes_named(folder, "renderD")
+}
+
+/// The nodes of the cards, which the monitors are plugged into.
+fn card_nodes(folder: &Path) -> Vec<PathBuf> {
+    nodes_named(folder, "card")
 }
 
 /// The driver of the kernel behind a node, and, for NVIDIA, which of its two kinds.
@@ -139,6 +152,23 @@ fn render(facts: &Facts, found: &[Finding]) -> String {
     text
 }
 
+/// What each monitor that is plugged in says of color, and whether HDR could be shown on it. It
+/// does not decide whether a card can run the compositor, so it never changes the exit code.
+fn print_screens(cards: &[PathBuf]) {
+    println!("== screens ==");
+    for card in cards {
+        match connectors::read(card) {
+            Ok(found) if found.is_empty() => {
+                println!("{}: no monitor is plugged in\n", card.display())
+            }
+            Ok(found) => found
+                .iter()
+                .for_each(|screen| println!("{}", screens::render(screen))),
+            Err(error) => println!("{}: could not be asked: {error}\n", card.display()),
+        }
+    }
+}
+
 /// Writes the report of every card, and says whether all of them can run the compositor.
 pub fn run() -> ExitCode {
     let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
@@ -166,6 +196,7 @@ pub fn run() -> ExitCode {
             }
         }
     }
+    print_screens(&card_nodes(Path::new(NODES)));
     if all_fit {
         ExitCode::SUCCESS
     } else {
