@@ -1,6 +1,8 @@
 //! Floating windows: which float on their own, the size they take and how the pointer moves
 //! and resizes them. A program decides its size; we decide where it goes.
 
+use std::time::Instant;
+
 use smithay::desktop::Window;
 use smithay::utils::{Logical, Point, Size};
 use smithay::wayland::compositor::with_states;
@@ -10,6 +12,7 @@ use sysdeck_wm_tree::{Rect, WindowId};
 use crate::framing::{around, inside, resized};
 use crate::launcher::{self, is_launcher};
 use crate::monitors::id_of;
+use crate::probe::ResizeProbe;
 use crate::state::State;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +30,7 @@ pub struct Drag {
     area: Rect,
     /// The last size asked while the program had not answered the one before.
     pub(crate) wanted: Option<Size<i32, Logical>>,
+    pub(crate) probe: ResizeProbe,
 }
 
 impl State {
@@ -36,6 +40,9 @@ impl State {
             return;
         };
         window.on_commit();
+        if let Some(drag) = self.drag.as_mut().filter(|drag| drag.window == id) {
+            drag.probe.answered();
+        }
         match window.toplevel().cloned() {
             Some(top) if !top.is_initial_configure_sent() => {
                 self.float_if_dialog(id, &top);
@@ -145,11 +152,20 @@ impl State {
             from,
             area,
             wanted: None,
+            probe: ResizeProbe::default(),
         });
         self.drag.is_some()
     }
 
     pub fn drag_to(&mut self, to: Point<f64, Logical>) {
+        let started = Instant::now();
+        self.move_dragged(to);
+        if let Some(drag) = &mut self.drag {
+            drag.probe.handled(started);
+        }
+    }
+
+    fn move_dragged(&mut self, to: Point<f64, Logical>) {
         let Some(drag) = &self.drag else {
             return;
         };

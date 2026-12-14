@@ -12,7 +12,6 @@ use smithay::backend::renderer::multigpu::GpuManager;
 use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
 use smithay::backend::session::Session;
 use smithay::backend::session::libseat::LibSeatSession;
-use smithay::backend::udev::{all_gpus, primary_gpu};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{connector, crtc};
@@ -27,6 +26,7 @@ use crate::state::State;
 use crate::timing::seen;
 use monitor::{Monitor, Queued};
 
+mod card;
 mod connectors;
 mod events;
 mod hotplug;
@@ -59,13 +59,7 @@ impl Tty {
     ) -> Result<Self, Box<dyn Error>> {
         let (mut session, seat_events) = LibSeatSession::new()?;
         let seat = session.seat();
-        let path = match primary_gpu(&seat)? {
-            Some(path) => path,
-            None => all_gpus(&seat)?
-                .into_iter()
-                .next()
-                .ok_or("there is no graphics card")?,
-        };
+        let path = card::chosen(&seat)?;
         let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
         let card = DrmDeviceFd::new(DeviceFd::from(session.open(&path, flags)?));
         let (drm, drm_events) = DrmDevice::new(card.clone(), true)?;

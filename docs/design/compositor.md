@@ -162,3 +162,8 @@ Gates 3 and 4 are still open. Step 0 brings no protocol and no dependency; they 
 5. **Daily use** on one real machine, with niri or sway still installed beside it.
 
 Mistakes found at one step are fixed at that step, never carried to the next.
+
+## Measuring and choosing the card (2026-12-14)
+
+- `SYSDECK_WM_CARD=/dev/dri/card0` makes `sysdeck-wm` drive that card instead of the primary one of the seat. A path that is not one of the seat's cards is an error, never another card. Used to try the same build on the AMD and on the NVIDIA card of the test machine.
+- `SYSDECK_WM_TIMINGS=1` prints, besides the frame times on leaving, one line at the end of each resize with the pointer: the movements handled, the sizes asked and answered, how long the program took to answer each one (`answer_us`) and how long we took to handle each movement (`handling_us`). If `answer_us` is large the program (or its buffers) is slow; if `handling_us` is large we are.

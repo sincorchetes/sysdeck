@@ -25,6 +25,7 @@ mod logind;
 mod monitors;
 mod pointer;
 mod popups;
+mod probe;
 mod record;
 mod scaling;
 mod screen;

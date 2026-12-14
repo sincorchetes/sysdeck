@@ -31,6 +31,9 @@ impl State {
             .and_then(|drag| drag.wanted.take());
         if let Some(size) = wanted {
             self.ask_size(window, size);
+            if let Some(drag) = &mut self.drag {
+                drag.probe.asked();
+            }
         }
     }
 
@@ -39,8 +42,11 @@ impl State {
         if let Some(window) = self.drag.as_ref().map(|drag| drag.window) {
             self.ask_wanted(window);
         }
-        let window = self.drag.take().map(|drag| drag.window);
-        if let Some(window) = window {
+        let drag = self.drag.take();
+        if let Some(drag) = &drag {
+            drag.probe.report();
+        }
+        if let Some(window) = drag.map(|drag| drag.window) {
             self.fit_floating(window);
             self.arrange();
         }
