@@ -13,6 +13,7 @@ use std::thread;
 use smithay_client_toolkit::reexports::calloop::channel;
 use wayland_client::Connection;
 
+use crate::beat::Beat;
 use crate::oneshot;
 use crate::sharer::Wanted;
 use crate::sharer::Withdrawn;
@@ -42,11 +43,13 @@ pub enum Answer {
 
 pub struct Chooser {
     asks: channel::Sender<Ask>,
+    /// The window waits for the compositor while it is open: the beat goes on until it is not.
+    beat: Beat,
 }
 
 impl Chooser {
     /// Starts the thread of the window. Fails if the compositor does not give it a layer.
-    pub fn start(connection: Connection) -> Result<Self, Box<dyn Error>> {
+    pub fn start(connection: Connection, beat: Beat) -> Result<Self, Box<dyn Error>> {
         let (tell, asks) = channel::channel();
         let (ready, started) = mpsc::channel();
         thread::spawn(move || {
@@ -57,7 +60,7 @@ impl Chooser {
             }
         });
         match started.recv() {
-            Ok(Ok(())) => Ok(Self { asks: tell }),
+            Ok(Ok(())) => Ok(Self { asks: tell, beat }),
             Ok(Err(error)) => Err(error.into()),
             Err(_) => Err("the window did not start".into()),
         }
@@ -72,6 +75,8 @@ impl Chooser {
         wanted: Wanted,
         withdrawn: Withdrawn,
     ) -> Answer {
+        // Held until the answer: the window is open and waits for the compositor meanwhile.
+        let _needed = self.beat.needed();
         let (answer, waiting) = oneshot::channel();
         let ask = Ask {
             app: app.to_owned(),

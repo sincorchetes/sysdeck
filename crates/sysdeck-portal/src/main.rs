@@ -26,6 +26,7 @@ use wayland_client::Connection as Wayland;
 use zbus::Connection;
 
 use asking::Asking;
+use beat::Beat;
 use chooser::Chooser;
 use listing::Listing;
 use sharer::{Sharer, Unavailable};
@@ -75,10 +76,14 @@ fn asking() -> Result<Asking, Box<dyn Error>> {
     // The compositor gives one connection, once: the capture and the window both use it.
     let connection = Wayland::connect_to_env()?;
     // The compositor must let this program see the screen: said now, not at the first share.
-    beat::start(&connection);
+    let beat = Beat::start(&connection);
+    // The threads that start now wait for answers of the compositor: until they are ready the
+    // beat goes on, and then it rests until a window or a stream asks for it.
+    let starting = beat.needed();
     let listing = Listing::start(&connection)?;
-    let chooser = Chooser::start(connection.clone())?;
-    Ok(Asking::new(chooser, listing, connection))
+    let chooser = Chooser::start(connection.clone(), beat.clone())?;
+    drop(starting);
+    Ok(Asking::new(chooser, listing, connection, beat))
 }
 
 async fn run() -> zbus::Result<()> {

@@ -225,3 +225,7 @@ To read it on the laptop: start the compositor with `SYSDECK_WM_TIMINGS=1 SYSDEC
 It opens render nodes only, with the renderer the compositor uses (`GbmGlesBackend`, no `unsafe`), so it needs no session, does not take the screen from anyone and can be run inside the session that is on. It does not look at planes or monitors: that needs the card of the screen.
 
 Run on the desktop of the user (RTX 4060 Ti, open modules, 2026-12-14): driver `nvidia (Open Kernel Module)`, EGL 1.5 with 67 extensions, `Argb8888` and `Xrgb8888` with 13 modifiers and none linear, 672 formats as textures, explicit sync yes; all `ok`. **Not yet run on** `amdgpu`, `i915`, NVIDIA's proprietary driver, `nouveau` or a virtual card: that is the point of it.
+
+## At rest (2026-12-14)
+
+`nix/tests/wm-idle.nix` starts `sysdeck-wm` on the bare screen of a virtual machine (no card of any vendor), lets it settle for 25 s, and watches it for 30 s with nothing happening: it must wake **less than 5 times a second** (the beat of the watchdog is one in 5 s). Measured: **0.3 a second and 0.00 % of the processor** (it was 40.2 and 0.23 % while the portal asked it something 20 times a second, see `screencast.md`). The same run says how long it takes to listen (about 0.8 s from the start of its service) and, when it leaves, how long its frames took with the software renderer of Mesa (median 9 ms, `p99` 43 ms, nothing to compare with a real card). It also records, with `strace`, what the main thread does when it wakes, which is how the portal was found.

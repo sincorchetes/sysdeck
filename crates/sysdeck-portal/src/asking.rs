@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use wayland_client::Connection;
 
+use crate::beat::Beat;
 use crate::chooser::choice::Item;
 use crate::chooser::{Answer, Chooser};
 use crate::listing::{Listing, Snapshot};
@@ -16,6 +17,8 @@ pub struct Asking {
     chooser: Chooser,
     listing: Listing,
     connection: Connection,
+    /// Asked for by each stream, for as long as it lasts.
+    beat: Beat,
     /// What each session is sharing.
     shares: Mutex<HashMap<String, Vec<Share>>>,
 }
@@ -64,11 +67,12 @@ fn items_of(now: Snapshot, wanted: Wanted) -> Vec<Item> {
 }
 
 impl Asking {
-    pub fn new(chooser: Chooser, listing: Listing, connection: Connection) -> Self {
+    pub fn new(chooser: Chooser, listing: Listing, connection: Connection, beat: Beat) -> Self {
         Self {
             chooser,
             listing,
             connection,
+            beat,
             shares: Mutex::new(HashMap::new()),
         }
     }
@@ -80,7 +84,7 @@ impl Asking {
     /// Starts the stream of one thing. `None` if it could not be followed.
     async fn stream_of(&self, item: &Item, index: usize, pointer: bool) -> Option<(Share, Stream)> {
         let (source, kind, position) = source_of(item, index, pointer);
-        let (share, started) = stream::start(self.connection.clone(), source);
+        let (share, started) = stream::start(self.connection.clone(), source, &self.beat);
         match started.await {
             Some(Ok(Started { node, size })) => {
                 let size = match item {

@@ -37,6 +37,7 @@ use pw::spa::utils::Direction;
 use pw::stream::{StreamFlags, StreamRc, StreamState};
 use wayland_client::Connection;
 
+use crate::beat::{Beat, Needed};
 use crate::oneshot;
 use follow::follow;
 use sysdeck_capture::{Picture, Probe, Spec};
@@ -60,6 +61,8 @@ type Slot = Arc<Mutex<Option<Picture>>>;
 /// A share going on. Dropping it, or [`Share::stop`], ends it.
 pub struct Share {
     stop: Arc<AtomicBool>,
+    /// While the screen is followed it waits for the compositor: the beat goes on until it ends.
+    beat: Option<Needed>,
 }
 
 impl Share {
@@ -79,9 +82,15 @@ impl Drop for Share {
 pub fn start(
     connection: Connection,
     source: Source,
+    beat: &Beat,
 ) -> (Share, oneshot::Receiver<Result<Started, String>>) {
+    // Asked for before the thread that follows the screen starts, which asks the compositor
+    // things as soon as it does.
+    let needed = beat.needed();
     let follower = move |feeding| follow(&connection, source, feeding);
-    start_with(Box::new(follower), None)
+    let (mut share, node) = start_with(Box::new(follower), None);
+    share.beat = Some(needed);
+    (share, node)
 }
 
 /// What is followed: a screen of the list, or a window by the identifier the compositor lists it
@@ -134,7 +143,7 @@ fn start_with(
             eprintln!("xdg-desktop-portal-sysdeck: the stream ended: {error}");
         }
     });
-    (Share { stop }, node)
+    (Share { stop, beat: None }, node)
 }
 
 fn run(
