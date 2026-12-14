@@ -72,7 +72,7 @@ pub fn compose(
     for placed in scene.windows.iter().filter(|p| !p.floating) {
         frame.window(placed);
         if !placed.fullscreen {
-            frame.frame_around(tile(placed.area), placed.focused);
+            frame.frame_around(tile(placed.area), border(frame.state, placed));
         }
     }
     let here = |title: &Title| scene.titles.iter().any(|t| t.window == title.window);
@@ -81,6 +81,24 @@ pub fn compose(
     }
     frame.veil(output);
     Ok(frame.elements)
+}
+
+/// What tells the border of a window: its program rang the bell, it has the keyboard, or neither.
+#[derive(Clone, Copy)]
+enum Border {
+    Ringing,
+    Focused,
+    Quiet,
+}
+
+fn border(state: &State, placed: &Placement) -> Border {
+    if state.bell.is_ringing(placed.window) {
+        Border::Ringing
+    } else if placed.focused {
+        Border::Focused
+    } else {
+        Border::Quiet
+    }
 }
 
 struct Frame<'a> {
@@ -130,10 +148,10 @@ impl Frame<'_> {
         }
         // The frame, so that what is under it does not show through.
         let colors = self.state.colors;
-        let around = if placed.focused {
-            colors.accent
-        } else {
-            colors.muted
+        let around = match border(self.state, placed) {
+            Border::Ringing => colors.warn,
+            Border::Focused => colors.accent,
+            Border::Quiet => colors.muted,
         };
         self.solid(tile(area), solid(around));
         Ok(())
@@ -185,7 +203,7 @@ impl Frame<'_> {
     }
 
     /// The four sides of the frame of a tiled window: the accent where the keyboard is.
-    fn frame_around(&mut self, area: Rectangle<i32, Logical>, focused: bool) {
+    fn frame_around(&mut self, area: Rectangle<i32, Logical>, border: Border) {
         let (x, y) = (area.loc.x, area.loc.y);
         let (width, height) = (area.size.w, area.size.h);
         let right = x.saturating_add(width).saturating_sub(BORDER);
@@ -197,7 +215,11 @@ impl Frame<'_> {
             ((right, y), (BORDER, height)),
         ] {
             let colors = self.state.colors;
-            let color = solid(if focused { colors.accent } else { colors.muted });
+            let color = solid(match border {
+                Border::Ringing => colors.warn,
+                Border::Focused => colors.accent,
+                Border::Quiet => colors.muted,
+            });
             self.solid(Rectangle::new(at.into(), size.into()), color);
         }
     }

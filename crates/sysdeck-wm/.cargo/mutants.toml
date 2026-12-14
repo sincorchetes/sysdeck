@@ -12,6 +12,11 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # The bell and the sandbox need a program that rings or a sandbox that makes a socket; when
+    # the border flashes (`ringing`) and who is a program of a sandbox are tested.
+    "src/bell.rs:.*(Bell::new|Bell::is_ringing|XdgSystemBellHandler)",
+    "src/sandbox.rs:.*(Sandbox::new|trusted|SecurityContextHandler)",
+    "src/screen/elements.rs:.*replace border",
     # A dialog hint comes from a client that makes a toplevel and says it: what decides with it
     # (`looks_like_a_dialog`) is tested.
     "src/compat.rs:.*XdgDialogHandler",

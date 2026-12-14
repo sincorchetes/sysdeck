@@ -26,6 +26,8 @@ enum Role {
     Portal,
     Recorder,
     InputMethod,
+    /// A program that connected through the socket a sandbox made (`wp-security-context`).
+    Sandboxed,
 }
 
 impl ClientState {
@@ -59,6 +61,19 @@ impl ClientState {
             self.role,
             Role::Bar | Role::Notifier | Role::Agent | Role::Shot | Role::Portal
         )
+    }
+
+    /// A program of a sandbox: it has the rights of any program, less the ones that act on the
+    /// others (the clipboard of every program, making a context of its own).
+    pub fn sandboxed() -> Self {
+        Self {
+            role: Role::Sandboxed,
+            ..Self::default()
+        }
+    }
+
+    pub fn is_sandboxed(&self) -> bool {
+        self.role == Role::Sandboxed
     }
 
     /// The program that is handed a screenshot.
@@ -236,5 +251,19 @@ mod tests {
         assert!(!recorder.may_draw_over());
         assert!(!recorder.may_take_the_keyboard());
         assert!(!recorder.may_lock());
+    }
+
+    #[test]
+    fn a_program_of_a_sandbox_is_known_and_may_do_none_of_what_the_session_does() {
+        let sandboxed = ClientState::sandboxed();
+        assert!(sandboxed.is_sandboxed());
+        assert!(!ClientState::default().is_sandboxed());
+        assert!(!ClientState::portal().is_sandboxed());
+        assert!(!sandboxed.may_draw_over());
+        assert!(!sandboxed.may_take_the_keyboard());
+        assert!(!sandboxed.may_see_the_screen());
+        assert!(!sandboxed.may_lock());
+        assert!(!sandboxed.may_type_for_the_user());
+        assert!(!sandboxed.is_bar() && !sandboxed.is_notifier());
     }
 }

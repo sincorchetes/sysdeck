@@ -29,6 +29,7 @@ use sysdeck_look::Colors;
 use sysdeck_wm_tree::{Desktop, WindowId};
 
 use crate::app::App;
+use crate::bell::Bell;
 use crate::buffers::BufferKinds;
 use crate::capture::Capture;
 use crate::client::ClientState;
@@ -41,6 +42,7 @@ use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::pointer::Extensions;
 use crate::ruling::Ruling;
+use crate::sandbox::Sandbox;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
@@ -75,6 +77,8 @@ pub struct State {
     pub tearing: Tearing,
     pub ruling: Ruling,
     pub inhibit: Inhibit,
+    pub bell: Bell,
+    pub sandbox: Sandbox,
     // Held so the globals of writing in other languages stay announced.
     _typing: Typing,
     pub data_device: DataDeviceState,
@@ -156,6 +160,8 @@ impl State {
             toplevels: Toplevels::new(display),
             sync,
             lock: Lock::new(display),
+            bell: Bell::new(display, events.clone()),
+            sandbox: Sandbox::new(display, events.clone()),
             idle: Idle::new(display, events),
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),

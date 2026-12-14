@@ -3,6 +3,7 @@
 
 mod actions;
 mod app;
+mod bell;
 mod buffers;
 mod capture;
 mod client;
@@ -30,6 +31,7 @@ mod probe;
 mod record;
 mod rules;
 mod ruling;
+mod sandbox;
 mod scaling;
 mod screen;
 mod shot;
