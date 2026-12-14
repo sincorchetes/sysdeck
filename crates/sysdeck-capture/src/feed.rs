@@ -19,7 +19,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1
 use super::choose::{best, device_of};
 use super::gpu::{Buffer, Card};
 use super::seen::{Ended, Seen};
-use super::{Capturer, Picture};
+use super::{Capturer, Picture, Probe};
 
 /// How long to wait for the compositor before looking at whether to give up.
 const LOOK_AGAIN: Timespec = Timespec {
@@ -43,6 +43,8 @@ pub struct Feed<'c> {
     session: ExtImageCopyCaptureSessionV1,
     buffer: Buffer,
     wl_buffer: WlBuffer,
+    /// What reading each picture from the card costs (`SYSDECK_CAPTURE_TIMINGS`).
+    reading: Probe,
 }
 
 impl Capturer {
@@ -132,6 +134,7 @@ impl Capturer {
             session,
             buffer,
             wl_buffer,
+            reading: Probe::new("read from the card"),
         })
     }
 
@@ -216,13 +219,18 @@ impl Feed<'_> {
             return Ok(Next::Stopped);
         }
         match self.capturer.seen.ended() {
-            Some(Ended::Ready) => Ok(Next::Picture(Picture {
-                width: self.buffer.width,
-                height: self.buffer.height,
-                format: self.buffer.format,
-                stride: self.buffer.stride,
-                pixels: self.buffer.read()?,
-            })),
+            Some(Ended::Ready) => {
+                let size = self.buffer.stride as usize * self.buffer.height as usize;
+                let buffer = &self.buffer;
+                let pixels = self.reading.time(size, || buffer.read())?;
+                Ok(Next::Picture(Picture {
+                    width: buffer.width,
+                    height: buffer.height,
+                    format: buffer.format,
+                    stride: buffer.stride,
+                    pixels,
+                }))
+            }
             Some(Ended::Resized) => Ok(Next::Resized),
             Some(Ended::Failed(reason)) => {
                 Err(format!("the compositor gave no picture: {reason}").into())

@@ -8,6 +8,7 @@
 mod choose;
 mod feed;
 mod gpu;
+mod probe;
 mod seen;
 mod windows;
 
@@ -26,6 +27,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 pub use choose::{ABGR8888, ARGB8888, XBGR8888, XRGB8888};
 
 pub use feed::{Feed, Next, Spec};
+pub use probe::Probe;
 pub use windows::Window;
 
 use seen::Seen;

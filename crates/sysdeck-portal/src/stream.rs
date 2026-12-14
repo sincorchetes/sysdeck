@@ -39,7 +39,7 @@ use wayland_client::Connection;
 
 use crate::oneshot;
 use follow::follow;
-use sysdeck_capture::{Picture, Spec};
+use sysdeck_capture::{Picture, Probe, Spec};
 
 /// How long the screen may take to be followed before there is nothing to share.
 const START_WAIT: Duration = Duration::from_secs(5);
@@ -182,6 +182,7 @@ fn run(
         reply: Some(reply),
         size: (i32::try_from(spec.width)?, i32::try_from(spec.height)?),
         quit: mainloop.clone(),
+        copying: Probe::new("copy to PipeWire"),
     };
     let _listener = stream
         .add_local_listener_with_user_data(data)
@@ -243,6 +244,8 @@ struct Data {
     /// The size of the pictures when it started.
     size: (i32, i32),
     quit: MainLoopRc,
+    /// What copying each picture to PipeWire costs (`SYSDECK_CAPTURE_TIMINGS`).
+    copying: Probe,
 }
 
 impl Data {
@@ -279,9 +282,11 @@ impl Data {
         let Some(data) = buffer.datas_mut().first_mut() else {
             return;
         };
-        let copied = data
-            .data()
-            .map_or(0, |memory| video::copy_into(memory, &picture.pixels));
+        let size = picture.pixels.len();
+        let copying = &mut self.copying;
+        let copied = data.data().map_or(0, |memory| {
+            copying.time(size, || video::copy_into(memory, &picture.pixels))
+        });
         let chunk = data.chunk_mut();
         *chunk.offset_mut() = 0;
         *chunk.stride_mut() = i32::try_from(picture.stride).unwrap_or(0);
