@@ -7,6 +7,7 @@ use ratatui::layout::{Position, Rect};
 use super::{Pane, State};
 use crate::{
     report::{self, Mouse},
+    screen::Screen,
     selection::{Cell, Selection},
     session::Size,
 };
@@ -14,11 +15,26 @@ use crate::{
 /// The cell of a screen of `size` drawn at `area` that is under the mouse. What is
 /// outside the area counts as the nearest edge, so a drag that leaves the pane keeps
 /// going up to its border.
-fn cell_at(area: Rect, size: Size, column: u16, row: u16) -> Cell {
+fn visible_cell(area: Rect, size: Size, column: u16, row: u16) -> (u16, u16) {
+    (
+        row.saturating_sub(area.y).min(size.rows - 1),
+        column.saturating_sub(area.x).min(size.cols - 1),
+    )
+}
+
+/// The same cell, counted from the oldest line of the history.
+fn cell_at(area: Rect, screen: &Screen, column: u16, row: u16) -> Cell {
+    let (row, col) = visible_cell(area, screen.size(), column, row);
     Cell {
-        row: row.saturating_sub(area.y).min(size.rows - 1),
-        col: column.saturating_sub(area.x).min(size.cols - 1),
+        line: screen.top_line() + usize::from(row),
+        col,
     }
+}
+
+/// How many lines the history moves for a pointer that is `past` rows beyond the pane's
+/// edge: the farther, the faster, up to a screenful.
+fn autoscroll_lines(past: u16, rows: u16) -> usize {
+    usize::from(past.max(1).min(rows.max(1)))
 }
 
 impl Pane {
@@ -37,12 +53,12 @@ impl Pane {
         let Some(event) = Mouse::of(mouse.kind) else {
             return false;
         };
-        let cell = cell_at(self.area, live.screen.size(), mouse.column, mouse.row);
+        let cell = visible_cell(self.area, live.screen.size(), mouse.column, mouse.row);
         let view = live.screen.view();
         let bytes = report::report(
             event,
             mouse.modifiers,
-            (cell.row, cell.col),
+            cell,
             view.mouse_protocol_mode(),
             view.mouse_protocol_encoding(),
         );
@@ -59,18 +75,27 @@ impl Pane {
     pub fn begin_selection(&mut self, column: u16, row: u16) {
         let area = self.area;
         if let State::Live(live) = &mut self.state {
-            let at = cell_at(area, live.screen.size(), column, row);
+            let at = cell_at(area, &live.screen, column, row);
             live.selection = Some(Selection::start(at));
         }
     }
 
-    /// The mouse moved with the button down.
+    /// The mouse moved with the button down. Past the top or the bottom of the pane the
+    /// history scrolls with it, as the selection of an editor does.
     pub fn extend_selection(&mut self, column: u16, row: u16) {
         let area = self.area;
         if let State::Live(live) = &mut self.state
             && let Some(selection) = &mut live.selection
         {
-            selection.extend(cell_at(area, live.screen.size(), column, row));
+            let rows = live.screen.size().rows;
+            if row < area.top() {
+                live.screen
+                    .scroll_back(autoscroll_lines(area.top() - row, rows));
+            } else if row >= area.bottom() {
+                live.screen
+                    .scroll_forward(autoscroll_lines(row - area.bottom() + 1, rows));
+            }
+            selection.extend(cell_at(area, &live.screen, column, row));
         }
     }
 
@@ -81,10 +106,10 @@ impl Pane {
     }
 
     /// What is selected, as text.
-    pub fn selected_text(&self) -> Option<String> {
-        let State::Live(live) = &self.state else {
+    pub fn selected_text(&mut self) -> Option<String> {
+        let State::Live(live) = &mut self.state else {
             return None;
         };
-        live.selection.as_ref()?.text(live.screen.view())
+        live.selection?.text(&mut live.screen)
     }
 }

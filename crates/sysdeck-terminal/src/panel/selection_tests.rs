@@ -231,14 +231,36 @@ fn the_selection_goes_when_the_user_types() {
 }
 
 #[test]
-fn the_selection_goes_when_the_history_moves() {
+fn the_selection_stays_on_its_text_when_the_history_moves() {
     let mut terminal = hello_held();
+    output_of(
+        &mut terminal,
+        1,
+        1,
+        Kind::Output(b"\r\n\r\n\r\n\r\n\r\n\r\nx".to_vec()),
+    );
     terminal.handle_mouse(mouse(MouseEventKind::ScrollUp, 2, 0));
-    assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
+    up(&mut terminal, 4, 0);
+    assert_eq!(copied(&mut terminal).as_deref(), Some("hello"));
+}
 
-    let mut terminal = hello_held();
-    press(&mut terminal, KeyCode::PageUp, KeyModifiers::SHIFT);
-    assert!(!marked(&buffer(&mut terminal, 40, 5), 0, 0));
+#[test]
+fn dragging_past_the_bottom_scrolls_the_history_and_copies_it_all() {
+    let (mut terminal, _) = opened();
+    let numbered: String = (0..20).map(|n| format!("l{n:02}\r\n")).collect();
+    output_of(&mut terminal, 1, 1, Kind::Output(numbered.into_bytes()));
+    text(&mut terminal, 40, 5);
+    for _ in 0..3 {
+        terminal.handle_mouse(mouse(MouseEventKind::ScrollUp, 2, 0));
+    }
+    down(&mut terminal, 0, 0);
+    for _ in 0..8 {
+        drag(&mut terminal, 2, 9);
+    }
+    up(&mut terminal, 2, 9);
+    let copied = copied(&mut terminal).unwrap();
+    assert!(copied.contains("l19"), "{copied}");
+    assert!(copied.lines().count() > 5, "{copied}");
 }
 
 #[test]

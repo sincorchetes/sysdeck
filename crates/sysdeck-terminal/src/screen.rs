@@ -72,6 +72,21 @@ impl Screen {
         self.parser.screen_mut().set_scrollback(to);
     }
 
+    /// The line of the history (0 is the oldest kept) on the first row of the view.
+    pub fn top_line(&self) -> usize {
+        self.view().scrollback_len().saturating_sub(self.offset())
+    }
+
+    /// Scrolls so that `line` is on the first row, or as near as the history allows.
+    pub fn show_from(&mut self, line: usize) {
+        let offset = self.view().scrollback_len().saturating_sub(line);
+        self.set_offset(offset);
+    }
+
+    pub fn set_offset(&mut self, offset: usize) {
+        self.parser.screen_mut().set_scrollback(offset);
+    }
+
     /// Back to the live screen.
     pub fn follow(&mut self) {
         self.parser.screen_mut().set_scrollback(0);

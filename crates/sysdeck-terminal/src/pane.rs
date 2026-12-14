@@ -101,7 +101,7 @@ impl Pane {
         }
         match (kind, &mut self.state) {
             (Kind::Output(bytes), State::Live(live)) => {
-                // The selection stays on its cells: it only lives while the button is
+                // The selection stays on its lines: it only lives while the button is
                 // held, and a program that redraws all the time must not undo it.
                 live.screen.feed(&bytes);
                 let replies = live.screen.take_replies();
@@ -196,14 +196,12 @@ impl Pane {
             KeyCode::PageDown => live.screen.scroll_forward(page),
             _ => return false,
         }
-        live.selection = None;
         true
     }
 
     /// Moves through the history by `lines`, towards older output when `up`.
     pub fn scroll_by(&mut self, up: bool, lines: usize) {
         if let State::Live(live) = &mut self.state {
-            live.selection = None;
             if up {
                 live.screen.scroll_back(lines);
             } else {
@@ -225,7 +223,8 @@ impl Pane {
                 }
                 draw::render(live.screen.view(), frame.buffer_mut(), area);
                 if let Some(selection) = &live.selection {
-                    selection.paint(frame.buffer_mut(), area, live.screen.size());
+                    let top = live.screen.top_line();
+                    selection.paint(frame.buffer_mut(), area, live.screen.size(), top);
                 }
             }
             State::Idle => {}
