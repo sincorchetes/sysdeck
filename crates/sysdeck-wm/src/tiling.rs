@@ -49,6 +49,7 @@ impl State {
         self.desktop.close(id);
         self.forget_window(id);
         self.ruling.forget(id);
+        self.forget_dragged(id);
         self.unseen.remove(&id);
         if let Some(window) = self.windows.remove(&id) {
             self.space.unmap_elem(&window);

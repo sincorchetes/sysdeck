@@ -24,6 +24,7 @@ use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 
 use crate::client::ClientState;
 use crate::state::State;
+use crate::typing::Typing;
 
 /// How long a program has to use what lets it come forward.
 const TOKEN_LIFE: Duration = Duration::from_secs(10);
@@ -36,6 +37,7 @@ pub struct Compat {
     foreign: XdgForeignState,
     // Held so their globals stay announced.
     _dialog: XdgDialogState,
+    _typing: Typing,
     _single_pixel: SinglePixelBufferState,
     _alpha: AlphaModifierState,
     _content: ContentTypeState,
@@ -49,6 +51,7 @@ impl Compat {
             activation: XdgActivationState::new::<State>(display),
             foreign: XdgForeignState::new::<State>(display),
             _dialog: XdgDialogState::new::<State>(display),
+            _typing: Typing::new(display),
             _single_pixel: SinglePixelBufferState::new::<State>(display),
             _alpha: AlphaModifierState::new::<State>(display),
             _content: ContentTypeState::new::<State>(display),

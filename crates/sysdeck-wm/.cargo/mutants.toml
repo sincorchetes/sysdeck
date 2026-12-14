@@ -12,6 +12,11 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # A drag of a window needs a program that drags and the pointer held by a drag: where the
+    # window goes (`placed`), following the pointer and what happens at the end are tested.
+    "src/toplevel_drag.rs:.*(ToplevelDrag::new|GlobalDispatch2|Dispatch2|Drag::destroyed)",
+    "src/hit.rs:.*element_under_but_dragged",
+    "src/toplevel_drag.rs:.*State::attach_to_drag",
     # The bell and the sandbox need a program that rings or a sandbox that makes a socket; when
     # the border flashes (`ringing`) and who is a program of a sandbox are tested.
     "src/bell.rs:.*(Bell::new|Bell::is_ringing|XdgSystemBellHandler)",

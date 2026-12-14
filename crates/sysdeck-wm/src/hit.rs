@@ -1,6 +1,7 @@
 //! What is under a point of the screen, in the order it is drawn: menus, floating windows,
 //! tiled windows and their titles.
 
+use smithay::desktop::space::SpaceElement;
 use smithay::desktop::utils::under_from_surface_tree;
 use smithay::desktop::{Window, WindowSurfaceType};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -79,7 +80,7 @@ impl State {
             .windows
             .iter()
             .rev()
-            .filter(|placed| placed.floating)
+            .filter(|placed| placed.floating && Some(placed.window) != self.toplevel_drag.window())
             .map(|placed| placed.window)
             .find(|id| {
                 let area = self.desktop.floating_area(*id);
@@ -101,7 +102,7 @@ impl State {
     }
 
     fn tiled_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
-        if let Some((window, origin)) = self.space.element_under(at) {
+        if let Some((window, origin)) = self.element_under_but_dragged(at) {
             let kinds = WindowSurfaceType::ALL;
             let surface = window.surface_under(at - origin.to_f64(), kinds);
             return Some(Hit {
@@ -114,6 +115,27 @@ impl State {
             window: Some(window),
             surface: None,
             on_title: true,
+        })
+    }
+
+    /// The window under a point, but for the one that follows the pointer in a drag, which
+    /// does not take part in the choice of what is under it (`xdg-toplevel-drag`).
+    fn element_under_but_dragged(
+        &self,
+        at: Point<f64, Logical>,
+    ) -> Option<(&Window, Point<i32, Logical>)> {
+        let dragged = self.toplevel_drag.window();
+        self.space.elements().rev().find_map(|window| {
+            if dragged.is_some() && self.id_of(window) == dragged {
+                return None;
+            }
+            if !self.space.element_bbox(window)?.to_f64().contains(at) {
+                return None;
+            }
+            let origin = self.origin_of(window)?;
+            window
+                .is_in_input_region(&(at - origin.to_f64()))
+                .then_some((window, origin))
         })
     }
 

@@ -46,9 +46,9 @@ use crate::sandbox::Sandbox;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
+use crate::toplevel_drag::ToplevelDrag;
 use crate::toplevels::Toplevels;
 use crate::touchpad::Touchpads;
-use crate::typing::Typing;
 use crate::veil::Veil;
 use crate::wishes::Wishes;
 use crate::workspaces::Workspaces;
@@ -78,9 +78,8 @@ pub struct State {
     pub ruling: Ruling,
     pub inhibit: Inhibit,
     pub bell: Bell,
+    pub toplevel_drag: ToplevelDrag,
     pub sandbox: Sandbox,
-    // Held so the globals of writing in other languages stay announced.
-    _typing: Typing,
     pub data_device: DataDeviceState,
     pub data_control: DataControl,
     pub seat_state: SeatState<State>,
@@ -161,6 +160,7 @@ impl State {
             sync,
             lock: Lock::new(display),
             bell: Bell::new(display, events.clone()),
+            toplevel_drag: ToplevelDrag::new(display),
             sandbox: Sandbox::new(display, events.clone()),
             idle: Idle::new(display, events),
             layer_shell: layer_shell(display),
@@ -168,7 +168,6 @@ impl State {
             tearing: Tearing::new(display),
             ruling: Ruling::default(),
             inhibit: Inhibit::new(display),
-            _typing: Typing::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),
             seat_state,

@@ -41,6 +41,7 @@ mod tearing;
 mod tiling;
 mod timing;
 mod titles;
+mod toplevel_drag;
 mod toplevels;
 mod touchpad;
 mod typing;

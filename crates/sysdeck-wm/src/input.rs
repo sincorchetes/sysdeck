@@ -159,6 +159,7 @@ impl State {
         pointer.frame(self);
         self.activate_constraint();
         self.drag_to(location);
+        self.carry_dragged(location);
     }
 
     fn button<B: InputBackend>(&mut self, event: &B::PointerButtonEvent) {
