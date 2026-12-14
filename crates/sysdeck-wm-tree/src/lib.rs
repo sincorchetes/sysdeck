@@ -13,6 +13,7 @@ mod geometry;
 mod model;
 mod motion;
 mod node;
+mod resize;
 mod workspace;
 
 pub use desktop::{Desktop, MAX_OUTPUTS, OutputId, WorkspaceNumber};

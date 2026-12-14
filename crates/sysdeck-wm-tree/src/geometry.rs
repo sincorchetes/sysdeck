@@ -53,11 +53,10 @@ impl Container {
     }
 
     fn place_side_by_side(&self, area: Rect, bar: u32, focused: bool, scene: &mut Scene) {
-        let count = self.child_count();
-        for (index, child) in (0..count).zip(&self.children) {
-            let chosen = usize::try_from(index) == Ok(self.focused);
+        for (position, child) in self.children.iter().enumerate() {
+            let chosen = position == self.focused;
             let focused = focused && chosen;
-            let area = area.part(self.layout.axis(), index, count);
+            let area = area.weighted_part(self.layout.axis(), position, &self.weights);
             match child {
                 Node::Window(window) => {
                     let (title, body) = area.cut_top(bar);

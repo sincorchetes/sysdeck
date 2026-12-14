@@ -214,7 +214,9 @@ impl State {
             RIGHT if main => DragKind::Resize,
             _ => return false,
         };
+        // A tiled window has no area of its own to resize: its edges are moved instead.
         self.start_drag(id, kind, button, at)
+            || (kind == DragKind::Resize && self.start_tile_drag(id, button, at))
     }
 
     fn scroll<B: InputBackend>(&mut self, event: &B::PointerAxisEvent) {

@@ -65,6 +65,22 @@ fn with_control_plus_and_minus_change_the_size_of_things() {
 }
 
 #[test]
+fn with_control_a_direction_resizes_the_window() {
+    let ctrl = ModifiersState {
+        ctrl: true,
+        ..held(false)
+    };
+    for (key, direction) in [
+        (Keysym::Left, Direction::Left),
+        (Keysym::Right, Direction::Right),
+        (Keysym::Up, Direction::Up),
+        (Keysym::Down, Direction::Down),
+    ] {
+        assert_eq!(action(&ctrl, key), Some(Action::Resize(direction)));
+    }
+}
+
+#[test]
 fn a_digit_shows_a_workspace_and_with_shift_sends_the_window() {
     for (key, number) in [(Keysym::_1, 1), (Keysym::_9, 9), (Keysym::_0, 10)] {
         let number = WorkspaceNumber::new(number).unwrap();

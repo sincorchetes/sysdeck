@@ -121,6 +121,26 @@ impl Desktop {
         }
     }
 
+    /// Moves the edge of the focused window on side `edge` by `pixels` (positive is right or
+    /// down) in a tree drawn in `area`. False if that side has no neighbor to give or take space.
+    pub fn resize_edge(&mut self, edge: Direction, pixels: i32, area: Rect) -> bool {
+        self.shown_tiled()
+            .is_some_and(|workspace| workspace.tiled.move_edge(edge, pixels, area))
+    }
+
+    /// The focused window grows towards a direction by `pixels`; at the border of the screen,
+    /// where it cannot, the edge opposite shrinks it that way instead.
+    pub fn resize_towards(&mut self, direction: Direction, pixels: u32, area: Rect) -> bool {
+        let signed = i32::try_from(pixels).unwrap_or(i32::MAX);
+        let moved = if direction.is_backwards() {
+            signed.saturating_neg()
+        } else {
+            signed
+        };
+        self.resize_edge(direction, moved, area)
+            || self.resize_edge(direction.opposite(), moved, area)
+    }
+
     /// How the container of the focused window shows its children.
     pub fn set_layout(&mut self, layout: Layout) {
         if let Some(workspace) = self.shown_tiled() {

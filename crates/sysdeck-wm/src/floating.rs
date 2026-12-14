@@ -8,7 +8,7 @@ use smithay::utils::{Logical, Point, Size};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceData};
-use sysdeck_wm_tree::{Rect, WindowId};
+use sysdeck_wm_tree::{Direction, Rect, WindowId};
 
 use crate::framing::{around, inside, resized};
 use crate::launcher::{self, is_launcher};
@@ -20,15 +20,17 @@ use crate::state::State;
 pub enum DragKind {
     Move,
     Resize,
+    /// A tiled window: the edges the pointer holds, horizontal and vertical (`tile_resize.rs`).
+    Tile(Direction, Direction),
 }
 
 /// A floating window held with a button of the pointer.
 pub struct Drag {
     pub(crate) window: WindowId,
-    kind: DragKind,
+    pub(crate) kind: DragKind,
     pub button: u32,
-    from: Point<f64, Logical>,
-    area: Rect,
+    pub(crate) from: Point<f64, Logical>,
+    pub(crate) area: Rect,
     /// The last size asked while the program had not answered the one before.
     pub(crate) wanted: Option<Size<i32, Logical>>,
     pub(crate) probe: ResizeProbe,
@@ -165,7 +167,9 @@ impl State {
 
     pub fn drag_to(&mut self, to: Point<f64, Logical>) {
         let started = Instant::now();
-        self.move_dragged(to);
+        if !self.resize_tiles(to) {
+            self.move_dragged(to);
+        }
         if let Some(drag) = &mut self.drag {
             drag.probe.handled(started);
         }
@@ -191,6 +195,7 @@ impl State {
                 self.desktop.set_floating_area(window, moved);
                 self.take_along(window, to);
             }
+            DragKind::Tile(..) => return,
             DragKind::Resize => {
                 let Some(screen) = self.work_area_for(window) else {
                     return;

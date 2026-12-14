@@ -2,7 +2,7 @@
 
 use std::mem;
 
-use crate::node::{Container, Node};
+use crate::node::{Container, EVEN, Node};
 use crate::{Direction, Layout, MAX_DEPTH, Refused, WindowId};
 
 /// Where a window can go from one of the containers around it.
@@ -91,10 +91,11 @@ impl Container {
         match step {
             // The two are neighbors, so taking one out and putting it where the other was
             // changes their places.
+            // Each keeps its share of the space.
             Step::Swap { from, to } => {
-                if let Some(node) = container.take(from) {
-                    container.insert(to, node);
-                }
+                container.children.swap(from, to);
+                container.weights.swap(from, to);
+                container.focused = to;
             }
             Step::Enter { from, into } => container.enter(from, into, direction),
             Step::Leave { branch } => {
@@ -137,10 +138,12 @@ impl Container {
         let rest = Container {
             layout: self.layout,
             children: mem::take(&mut self.children),
+            weights: mem::take(&mut self.weights),
             focused: self.focused,
         };
         self.layout = Layout::split(direction.axis());
         self.children = vec![Node::Container(rest)];
+        self.weights = vec![EVEN];
         let index = usize::from(!direction.is_backwards());
         self.insert(index, Node::Window(window));
         Ok(())

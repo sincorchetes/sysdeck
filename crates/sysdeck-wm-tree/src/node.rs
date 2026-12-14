@@ -14,8 +14,13 @@ pub(crate) enum Node {
 pub(crate) struct Container {
     pub layout: Layout,
     pub children: Vec<Node>,
+    /// How much of the space each child has compared to the others, one per child.
+    pub weights: Vec<u32>,
     pub focused: usize,
 }
+
+/// The share of a child that nothing has changed the size of.
+pub(crate) const EVEN: u32 = 1000;
 
 impl Container {
     pub fn focused_window(&self) -> Option<WindowId> {
@@ -96,6 +101,8 @@ impl Container {
     /// Adds a child at this place and gives it the focus.
     pub fn insert(&mut self, index: usize, node: Node) {
         let index = index.min(self.children.len());
+        // A new child takes the share of an average one, so the others keep their proportions.
+        self.weights.insert(index, self.average_weight());
         self.children.insert(index, node);
         self.focused = index;
     }
@@ -108,7 +115,17 @@ impl Container {
         if index <= self.focused {
             self.focused = self.focused.saturating_sub(1);
         }
+        self.weights.remove(index);
         Some(self.children.remove(index))
+    }
+
+    fn average_weight(&self) -> u32 {
+        let total: u64 = self.weights.iter().copied().map(u64::from).sum();
+        let count = u64::try_from(self.weights.len()).unwrap_or(u64::MAX);
+        total
+            .checked_div(count)
+            .and_then(|average| u32::try_from(average).ok())
+            .map_or(EVEN, |average| average.max(1))
     }
 
     /// Takes a window out, wherever it is. It may leave empty containers: see [`Self::prune`].

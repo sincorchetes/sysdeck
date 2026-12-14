@@ -7,6 +7,7 @@ mod fullscreen;
 mod moving;
 mod outputs;
 mod placing;
+mod resizing;
 
 use super::*;
 use crate::node::{Container, Node};

@@ -57,6 +57,16 @@ impl Direction {
         }
     }
 
+    /// The side across from this one.
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+            Self::Up => Self::Down,
+            Self::Down => Self::Up,
+        }
+    }
+
     /// Whether it goes towards the first child.
     pub(crate) fn is_backwards(self) -> bool {
         matches!(self, Self::Left | Self::Up)

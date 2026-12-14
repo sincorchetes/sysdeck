@@ -38,6 +38,7 @@ mod shot;
 mod state;
 mod sync;
 mod tearing;
+mod tile_resize;
 mod tiling;
 mod timing;
 mod titles;

@@ -27,6 +27,43 @@ impl Rect {
             .saturating_mul(index)
             .saturating_add(index.min(left_over));
         let size = size.saturating_add(u32::from(index < left_over));
+        self.slice(axis, start, size)
+    }
+
+    /// Part `index` of the length along an axis, as large as its weight is of all of them. The
+    /// parts cover the whole of it, and equal weights give what [`Self::part`] gives.
+    pub(crate) fn weighted_part(self, axis: Axis, index: usize, weights: &[u32]) -> Self {
+        let count = u32::try_from(weights.len()).unwrap_or(u32::MAX);
+        let first = weights.first().copied();
+        if weights.iter().all(|&weight| Some(weight) == first) {
+            return self.part(axis, u32::try_from(index).unwrap_or(u32::MAX), count);
+        }
+        let length = u64::from(match axis {
+            Axis::Horizontal => self.width,
+            Axis::Vertical => self.height,
+        });
+        let sum = |parts: &[u32]| {
+            parts
+                .iter()
+                .map(|&w| u64::from(w))
+                .fold(0, u64::saturating_add)
+        };
+        let total = sum(weights).max(1);
+        let before = sum(weights.get(..index).unwrap_or_default());
+        let through = sum(weights.get(..index.saturating_add(1)).unwrap_or(weights));
+        let edge = |weight: u64| {
+            let edge = length
+                .saturating_mul(weight)
+                .checked_div(total)
+                .unwrap_or(0);
+            u32::try_from(edge).unwrap_or(u32::MAX)
+        };
+        let start = edge(before);
+        self.slice(axis, start, edge(through).saturating_sub(start))
+    }
+
+    /// The strip that starts `start` into this one along an axis and is `size` long.
+    fn slice(self, axis: Axis, start: u32, size: u32) -> Self {
         match axis {
             Axis::Horizontal => Self {
                 x: self.x.saturating_add_unsigned(start),

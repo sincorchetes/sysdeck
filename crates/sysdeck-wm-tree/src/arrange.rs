@@ -1,7 +1,7 @@
 //! Changes made where the focus is: a new window, a new container, another layout. They are
 //! called on the top of a tree.
 
-use crate::node::{Container, Node};
+use crate::node::{Container, EVEN, Node};
 use crate::{Axis, Layout, MAX_DEPTH, Refused, WindowId};
 
 impl Container {
@@ -35,6 +35,7 @@ impl Container {
             *child = Node::Container(Container {
                 layout: Layout::split(axis),
                 children: vec![Node::Window(window)],
+                weights: vec![EVEN],
                 focused: 0,
             });
         }

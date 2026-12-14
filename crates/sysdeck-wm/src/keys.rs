@@ -42,6 +42,8 @@ pub enum Action {
     },
     /// Pauses the recording that is going on, or goes on with it.
     PauseRecording,
+    /// The focused tiled window grows towards a side, or shrinks from it at the screen border.
+    Resize(Direction),
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
     Lock,
@@ -119,7 +121,9 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         return None;
     }
     if modifiers.ctrl {
-        return sizing(key).map(Action::Size);
+        return sizing(key)
+            .map(Action::Size)
+            .or_else(|| direction(key).map(Action::Resize));
     }
     let shift = modifiers.shift;
     if let Some(direction) = direction(key) {

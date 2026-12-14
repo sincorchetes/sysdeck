@@ -77,6 +77,10 @@ impl State {
                 self.toggle_touchpad();
                 return;
             }
+            Action::Resize(direction) => {
+                self.resize_tiled_by_key(direction);
+                Ok(())
+            }
             Action::Size(sizing) => {
                 // The screen is set up again when the file that says so is read.
                 self.resize_screen(sizing);
