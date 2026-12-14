@@ -5,7 +5,9 @@ use sysdeck_look::Colors;
 use sysdeck_tray::Image;
 
 mod icons;
+pub use icons::SLOT;
 mod menu;
+mod tip;
 
 pub const HEIGHT: u32 = 24;
 /// The width of the button of a workspace.

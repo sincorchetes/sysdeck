@@ -6,7 +6,7 @@ use sysdeck_tray::{Image, WANTED};
 use super::{GAP, HEIGHT, Painter};
 
 /// What each icon takes of the row: its picture and the room around it.
-const SLOT: f32 = 26.0;
+pub const SLOT: f32 = 26.0;
 
 impl Painter {
     /// Draws the icons so that the last ends `GAP` before `words`, remembers where each is, and

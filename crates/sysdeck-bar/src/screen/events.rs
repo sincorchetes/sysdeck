@@ -34,7 +34,7 @@ use super::{Bar, keys};
 
 impl LayerShellHandler for Bar {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
-        if !self.menu_closed(layer) {
+        if !self.menu_closed(layer) && !self.tip_closed(layer) {
             self.taken_away(layer);
         }
     }
@@ -47,7 +47,7 @@ impl LayerShellHandler for Bar {
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
-        if !self.menu_configured(layer, configure.new_size) {
+        if !self.menu_configured(layer, configure.new_size) && !self.tip_configured(layer) {
             self.resize(layer, configure.new_size.0);
         }
     }
@@ -181,8 +181,16 @@ impl PointerHandler for Bar {
             if self.menu_pointer(&event.surface, &event.kind, event.position) {
                 continue;
             }
-            if let PointerEventKind::Press { button, .. } = event.kind {
-                self.pressed(&event.surface, button, event.position);
+            match event.kind {
+                PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
+                    self.hover(&event.surface, event.position);
+                }
+                PointerEventKind::Leave { .. } => self.unhover(),
+                PointerEventKind::Press { button, .. } => {
+                    self.unhover();
+                    self.pressed(&event.surface, button, event.position);
+                }
+                _ => {}
             }
         }
     }

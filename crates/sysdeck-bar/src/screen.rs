@@ -38,6 +38,7 @@ mod colors;
 mod events;
 mod keys;
 mod popup;
+mod tip;
 
 /// The widest screen that is drawn: sizes come from the compositor.
 const WIDEST: u32 = 16_384;
@@ -69,6 +70,8 @@ pub struct Bar {
     bus: Option<zbus::Connection>,
     /// The menu of an app of the tray, being asked for or shown.
     menu: popup::Menus,
+    /// The tooltip of the icon the pointer rests on.
+    tip: tip::Tip,
     /// To go on with a key that is held down.
     events: LoopHandle<'static, Bar>,
     words: String,
@@ -111,6 +114,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         tray: Tray::default(),
         bus: None,
         menu: popup::Menus::new(tell_menus),
+        tip: tip::Tip::default(),
         events: events.handle(),
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
@@ -234,6 +238,9 @@ impl Bar {
         }
         if let Err(error) = self.draw_menu() {
             eprintln!("sysdeck-bar: could not draw the menu: {error}");
+        }
+        if let Err(error) = self.draw_tip() {
+            eprintln!("sysdeck-bar: could not draw the tooltip: {error}");
         }
     }
 

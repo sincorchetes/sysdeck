@@ -11,6 +11,7 @@ mod item;
 mod menu;
 mod text;
 mod theme;
+mod tooltip;
 mod watcher;
 
 use std::thread;
@@ -25,6 +26,7 @@ pub use menu::{
     Entry, ICON as MENU_ICON, Kind, Toggle, click as click_menu, fetch as fetch_menu,
     fetch_children as fetch_menu_children,
 };
+pub use tooltip::Tooltip;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {

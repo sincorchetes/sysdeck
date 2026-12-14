@@ -37,6 +37,21 @@ impl Tray {
     }
 }
 
+/// What the tooltip of an item says: what it says itself, else its title, else its name.
+/// `None` if there is nothing to say.
+pub fn tip_words(item: &Item) -> Option<(String, String)> {
+    let (title, text) = match &item.tooltip {
+        Some(tip) => (tip.title.clone(), tip.text.clone()),
+        None => (item.title.clone(), String::new()),
+    };
+    let title = if title.is_empty() && text.is_empty() {
+        item.id.clone()
+    } else {
+        title
+    };
+    (!title.is_empty() || !text.is_empty()).then_some((title, text))
+}
+
 /// What a button of the pointer asks of an item.
 pub fn action_of(button: u32) -> Option<Action> {
     use smithay_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};

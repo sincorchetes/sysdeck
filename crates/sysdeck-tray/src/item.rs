@@ -10,6 +10,7 @@ use crate::address::Address;
 use crate::image::Image;
 use crate::text::clean;
 use crate::theme;
+use crate::tooltip::{self, Tooltip};
 
 /// The side of an icon in the bar, in pixels.
 pub const WANTED: u32 = 20;
@@ -33,6 +34,8 @@ pub struct Item {
     pub icon: Option<Image>,
     /// The object of its menu (`com.canonical.dbusmenu`), if it has one.
     pub menu: Option<String>,
+    /// What it says when the pointer rests on it, if it says anything.
+    pub tooltip: Option<Tooltip>,
 }
 
 pub type Properties = HashMap<String, OwnedValue>;
@@ -60,6 +63,7 @@ impl Item {
             status: status(&say("Status")),
             icon,
             menu: menu(properties),
+            tooltip: tooltip::read(properties),
         }
     }
 }

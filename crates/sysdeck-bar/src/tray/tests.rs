@@ -10,6 +10,7 @@ fn item(name: &str, status: Status) -> Item {
         status,
         icon: None::<Image>,
         menu: None,
+        tooltip: None,
     }
 }
 
@@ -44,4 +45,24 @@ fn each_button_asks_for_its_own_thing() {
     assert_eq!(action_of(BTN_MIDDLE), Some(Action::SecondaryActivate));
     assert_eq!(action_of(BTN_RIGHT), Some(Action::ContextMenu));
     assert_eq!(action_of(0x113), None);
+}
+
+#[test]
+fn a_tooltip_says_what_the_app_says_else_its_title_else_its_name() {
+    let mut item = item("org.a.A", Status::Active);
+    assert_eq!(tip_words(&item), None);
+    item.id = "app".into();
+    assert_eq!(tip_words(&item), Some(("app".into(), String::new())));
+    item.title = "Chat".into();
+    assert_eq!(tip_words(&item), Some(("Chat".into(), String::new())));
+    item.tooltip = Some(sysdeck_tray::Tooltip {
+        title: "Chat".into(),
+        text: "3 unread".into(),
+    });
+    assert_eq!(tip_words(&item), Some(("Chat".into(), "3 unread".into())));
+    item.tooltip = Some(sysdeck_tray::Tooltip {
+        title: String::new(),
+        text: "only text".into(),
+    });
+    assert_eq!(tip_words(&item), Some((String::new(), "only text".into())));
 }

@@ -58,6 +58,11 @@ impl Menus {
         }
     }
 
+    /// A menu is shown or about to be.
+    pub fn is_open(&self) -> bool {
+        self.shown.is_some() || self.pending.is_some()
+    }
+
     fn surface(&self) -> Option<&wl_surface::WlSurface> {
         self.shown.as_ref().map(|s| s.layer.wl_surface())
     }
