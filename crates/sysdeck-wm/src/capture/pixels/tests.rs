@@ -36,36 +36,31 @@ const RGBA: [u8; 16] = [
 
 #[test]
 fn the_pixels_of_a_format_with_red_last_keep_their_order() {
-    let out = arrange(&RGBA, (2, 2), false, Fourcc::Abgr8888).unwrap();
+    let out = arrange(&RGBA, (2, 2), Fourcc::Abgr8888).unwrap();
     assert_eq!(out, RGBA);
-    assert_eq!(
-        arrange(&RGBA, (2, 2), false, Fourcc::Xbgr8888).unwrap(),
-        RGBA
-    );
+    assert_eq!(arrange(&RGBA, (2, 2), Fourcc::Xbgr8888).unwrap(), RGBA);
 }
 
 #[test]
 fn the_pixels_of_a_format_with_blue_first_swap_red_and_blue() {
-    let out = arrange(&RGBA, (2, 2), false, Fourcc::Xrgb8888).unwrap();
+    let out = arrange(&RGBA, (2, 2), Fourcc::Xrgb8888).unwrap();
     assert_eq!(&out[..4], &[0, 0, 255, 255]);
     assert_eq!(&out[4..8], &[0, 255, 0, 255]);
-    assert_eq!(
-        arrange(&RGBA, (2, 2), false, Fourcc::Argb8888).unwrap(),
-        out
-    );
+    assert_eq!(arrange(&RGBA, (2, 2), Fourcc::Argb8888).unwrap(), out);
 }
 
 #[test]
-fn a_picture_that_came_upside_down_is_put_the_right_way_up() {
-    let out = arrange(&RGBA, (2, 2), true, Fourcc::Abgr8888).unwrap();
-    assert_eq!(&out[..8], &RGBA[8..]);
-    assert_eq!(&out[8..], &RGBA[..8]);
+fn the_rows_keep_their_order_so_the_picture_is_not_turned_over() {
+    let out = arrange(&RGBA, (2, 2), Fourcc::Xrgb8888).unwrap();
+    // The first row is still the first: red, green, then blue, white; red and blue swapped.
+    assert_eq!(&out[..4], &[0, 0, 255, 255]);
+    assert_eq!(&out[8..12], &[255, 0, 0, 255]);
 }
 
 #[test]
 fn a_picture_that_is_not_the_size_said_is_refused() {
-    assert!(arrange(&RGBA, (3, 2), false, Fourcc::Abgr8888).is_err());
-    assert!(arrange(&[], (0, 0), false, Fourcc::Abgr8888).is_err());
+    assert!(arrange(&RGBA, (3, 2), Fourcc::Abgr8888).is_err());
+    assert!(arrange(&[], (0, 0), Fourcc::Abgr8888).is_err());
 }
 
 #[test]

@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use smithay::backend::allocator::Fourcc;
+use smithay::backend::renderer::ExportMem;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTarget};
-use smithay::backend::renderer::{ExportMem, TextureMapping};
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::utils::{Buffer, Rectangle, Size};
@@ -133,8 +133,10 @@ pub fn give_if_wanted(
     out.give(header, pixels).map_err(failed)
 }
 
-/// What the card holds in the target, as the portal reads it: rows tight and the right way up,
-/// each pixel in the format of the buffer.
+/// What the card holds in the target, as the portal reads it: rows tight, each pixel in the
+/// format of the buffer. The rows are kept as they come: the target is a `dmabuf`, which the
+/// renderer fills the way up that memory is read, and the mapping says `flipped` always (it is
+/// true of a window, not of this), so turning them over would show the picture upside down.
 pub fn read_back(
     renderer: &mut GlesRenderer,
     target: &GlesTarget<'_>,
@@ -148,32 +150,19 @@ pub fn read_back(
     let mapping = renderer
         .copy_framebuffer(target, Rectangle::from_size(size), Fourcc::Abgr8888)
         .map_err(|error| error.to_string())?;
-    let flipped = mapping.flipped();
     let bytes = renderer
         .map_texture(&mapping)
         .map_err(|error| error.to_string())?;
-    arrange(bytes, (width, height), flipped, format)
+    arrange(bytes, (width, height), format)
 }
 
 /// The pixels read as `RGBA` bytes, put as the buffer keeps them. Pure, for the tests.
-fn arrange(
-    rgba: &[u8],
-    (width, height): (u32, u32),
-    flipped: bool,
-    format: Fourcc,
-) -> Result<Vec<u8>, String> {
+fn arrange(rgba: &[u8], (width, height): (u32, u32), format: Fourcc) -> Result<Vec<u8>, String> {
     let row = (width as usize).saturating_mul(4);
     if row == 0 || rgba.len() != row.saturating_mul(height as usize) {
         return Err("the card gave a picture that is not the size of the buffer".into());
     }
-    let mut out = Vec::with_capacity(rgba.len());
-    let mut rows: Vec<&[u8]> = rgba.chunks_exact(row).collect();
-    if flipped {
-        rows.reverse();
-    }
-    for line in rows {
-        out.extend_from_slice(line);
-    }
+    let mut out = rgba.to_vec();
     // `Argb8888` and `Xrgb8888` are blue first in memory: red and blue change places.
     if matches!(format, Fourcc::Argb8888 | Fourcc::Xrgb8888) {
         for pixel in out.as_chunks_mut::<4>().0 {

@@ -116,7 +116,18 @@ pub fn buffers_param(spec: &Spec) -> Option<Vec<u8>> {
             property(sys::SPA_PARAM_BUFFERS_blocks, Value::Int(1)),
             property(sys::SPA_PARAM_BUFFERS_size, Value::Int(size)),
             property(sys::SPA_PARAM_BUFFERS_stride, Value::Int(stride)),
-            property(sys::SPA_PARAM_BUFFERS_dataType, Value::Int(kinds)),
+            // A choice of flags, not a fixed number: a program that asks for a fixed one (OBS
+            // says `MemPtr`, `MemFd` and `DmaBuf` as one number) is only matched with flags.
+            property(
+                sys::SPA_PARAM_BUFFERS_dataType,
+                Value::Choice(pipewire::spa::pod::ChoiceValue::Int(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Flags {
+                        default: kinds,
+                        flags: Vec::new(),
+                    },
+                ))),
+            ),
         ],
     })
 }

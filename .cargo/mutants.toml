@@ -58,6 +58,7 @@ exclude_re = [
     # Only reads two variables of the environment for `folder_from`, which is tested.
     "sysdeck-look/src/chosen.rs:.*replace folder ->",
     # Flags of one bit each: `^` of two of them is the same as `|`.
+    "sysdeck-portal/src/stream/video.rs:.*replace \\| with \\^ in buffers_param",
     "sysdeck-look/src/watch.rs:.*replace \\| with \\^ in Watch::of",
     "battery.rs:.*replace follow with",
     "battery.rs:.* in follow$",

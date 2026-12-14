@@ -45,6 +45,22 @@ fn a_format_with_no_name_in_spa_is_not_offered() {
     assert!(format_param(&spec(0x1234)).is_none());
 }
 
+/// The flags a property of a pod is a choice of: the number that is its default.
+fn flags_of(bytes: &[u8], key: u32) -> i32 {
+    use pipewire::spa::pod::deserialize::PodDeserializer;
+    use pipewire::spa::pod::{ChoiceValue, Value};
+    use pipewire::spa::utils::{Choice, ChoiceEnum};
+    let (_, value) = PodDeserializer::deserialize_from::<Value>(bytes).unwrap();
+    let Value::Object(object) = value else {
+        panic!("not an object");
+    };
+    let property = object.properties.iter().find(|p| p.key == key).unwrap();
+    match &property.value {
+        Value::Choice(ChoiceValue::Int(Choice(_, ChoiceEnum::Flags { default, .. }))) => *default,
+        other => panic!("not a choice of flags: {other:?}"),
+    }
+}
+
 #[test]
 fn the_buffers_are_one_block_of_the_size_of_the_rows() {
     let bytes = buffers_param(&spec(XRGB8888)).unwrap();
@@ -58,7 +74,7 @@ fn the_buffers_are_one_block_of_the_size_of_the_rows() {
     assert_eq!(int(sys::SPA_PARAM_BUFFERS_blocks), Some(1));
     assert_eq!(int(sys::SPA_PARAM_BUFFERS_size), Some(7680 * 1080));
     assert_eq!(int(sys::SPA_PARAM_BUFFERS_stride), Some(7680));
-    let kinds = int(sys::SPA_PARAM_BUFFERS_dataType).unwrap();
+    let kinds = flags_of(&bytes, sys::SPA_PARAM_BUFFERS_dataType);
     assert_ne!(kinds & (1 << sys::SPA_DATA_MemFd), 0);
     assert_ne!(kinds & (1 << sys::SPA_DATA_MemPtr), 0);
     // Not the buffers of the card.

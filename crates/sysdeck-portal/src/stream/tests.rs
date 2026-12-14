@@ -171,6 +171,7 @@ fn link(daemon: &Daemon) {
 /// A share of `follower` with a reader linked to it.
 fn read(
     daemon: &Daemon,
+    style: reader::Style,
     follower: Follower,
 ) -> (
     Share,
@@ -181,7 +182,7 @@ fn read(
     node_of(node).expect("an answer").expect("a node");
     let (ready_tx, ready) = mpsc::channel();
     let (got_tx, got) = mpsc::channel();
-    let reader = reader::read(daemon.socket(), ready_tx, got_tx);
+    let reader = reader::read(style, daemon.socket(), ready_tx, got_tx);
     ready
         .recv_timeout(Duration::from_secs(10))
         .expect("a reader");
@@ -195,7 +196,7 @@ fn a_program_that_reads_the_stream_gets_the_picture_that_was_drawn() {
         eprintln!("no pipewire here: not tried");
         return;
     };
-    let (_share, got, _reader) = read(&daemon, gradient());
+    let (_share, got, _reader) = read(&daemon, reader::Style::Plain, gradient());
     let picture = got
         .recv_timeout(Duration::from_secs(10))
         .expect("a picture");
@@ -207,12 +208,26 @@ fn a_program_that_reads_the_stream_gets_the_picture_that_was_drawn() {
 }
 
 #[test]
+fn a_program_that_takes_only_memptr_or_dmabuf_as_obs_does_gets_pictures_too() {
+    let Some(daemon) = Daemon::start("obs") else {
+        eprintln!("no pipewire here: not tried");
+        return;
+    };
+    let (_share, got, _reader) = read(&daemon, reader::Style::Obs, gradient());
+    let picture = got
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a picture");
+    assert_eq!(picture.size, SPEC.stride * SPEC.height);
+    assert_ne!(picture.first_byte, 0);
+}
+
+#[test]
 fn a_change_of_size_is_told_to_the_reader_and_the_pictures_go_on() {
     let Some(daemon) = Daemon::start("resize") else {
         eprintln!("no pipewire here: not tried");
         return;
     };
-    let (_share, got, _reader) = read(&daemon, screen(Some(20)));
+    let (_share, got, _reader) = read(&daemon, reader::Style::Plain, screen(Some(20)));
     let started = Instant::now();
     let (mut before, mut after) = (None, None);
     while started.elapsed() < Duration::from_secs(15) && after.is_none() {
