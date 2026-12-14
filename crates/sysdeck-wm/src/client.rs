@@ -5,10 +5,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::wayland::compositor::CompositorClientState;
 
+use crate::budget::Budget;
+
 /// What is kept for each client.
 #[derive(Default)]
 pub struct ClientState {
     pub compositor: CompositorClientState,
+    /// What it holds at once, and may not hold more of (`budget.rs`).
+    pub budget: Budget,
     gone: AtomicBool,
     role: Role,
 }

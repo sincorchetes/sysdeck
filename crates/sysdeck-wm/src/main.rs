@@ -4,6 +4,7 @@
 mod actions;
 mod app;
 mod bell;
+mod budget;
 mod buffers;
 mod capture;
 mod client;

@@ -28,6 +28,7 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 
+use crate::budget::Thing;
 use crate::client::ClientState;
 use crate::state::State;
 use crate::sync::wait_for_picture;
@@ -47,7 +48,12 @@ impl CompositorHandler for State {
     }
 
     fn new_surface(&mut self, surface: &WlSurface) {
+        self.count_for(surface, Thing::Surface);
         add_pre_commit_hook::<Self, _>(surface, wait_for_picture);
+    }
+
+    fn destroyed(&mut self, surface: &WlSurface) {
+        self.discount_for(surface, Thing::Surface);
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -106,6 +112,7 @@ impl XdgShellHandler for State {
     }
 
     fn new_popup(&mut self, popup: PopupSurface, positioner: PositionerState) {
+        self.count_for(popup.wl_surface(), Thing::Popup);
         popup.with_pending_state(|state| {
             state.geometry = positioner.get_geometry();
             state.positioner = positioner;
@@ -117,6 +124,10 @@ impl XdgShellHandler for State {
         {
             eprintln!("sysdeck-wm: a popup was refused: {error}");
         }
+    }
+
+    fn popup_destroyed(&mut self, popup: PopupSurface) {
+        self.discount_for(popup.wl_surface(), Thing::Popup);
     }
 
     fn reposition_request(&mut self, popup: PopupSurface, positioner: PositionerState, token: u32) {
