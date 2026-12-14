@@ -29,6 +29,10 @@ pub struct Watcher {
 }
 
 impl Watcher {
+    pub fn listings(&self) -> Vec<String> {
+        self.items.iter().map(|e| e.address.listing()).collect()
+    }
+
     /// An owner left the bus: what it registered goes. Says the listings that went.
     pub fn forget(&mut self, owner: &str) -> Vec<String> {
         let gone: Vec<String> = self
@@ -57,13 +61,7 @@ impl Watcher {
             .ok_or_else(|| fdo::Error::InvalidArgs("not an item".into()))?;
         let owner = fdo::DBusProxy::new(connection)
             .await?
-            .get_name_owner(
-                address
-                    .name
-                    .as_str()
-                    .try_into()
-                    .map_err(zbus::Error::from)?,
-            )
+            .get_name_owner(address.name.as_str().try_into()?)
             .await?
             .to_string();
         if self.items.iter().any(|e| e.address == address) {
@@ -97,7 +95,7 @@ impl Watcher {
 
     #[zbus(property)]
     fn registered_status_notifier_items(&self) -> Vec<String> {
-        self.items.iter().map(|e| e.address.listing()).collect()
+        self.listings()
     }
 
     #[zbus(property)]

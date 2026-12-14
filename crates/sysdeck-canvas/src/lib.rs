@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod image;
 mod text;
 
 pub use cosmic_text::Color;

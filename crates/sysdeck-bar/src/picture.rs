@@ -2,6 +2,9 @@
 
 use sysdeck_canvas::{Canvas, Writer, color};
 use sysdeck_look::Colors;
+use sysdeck_tray::Image;
+
+mod icons;
 
 pub const HEIGHT: u32 = 24;
 /// The width of the button of a workspace.
@@ -24,6 +27,8 @@ pub struct Said<'a> {
     pub song: Option<&'a str>,
     /// That the screen is being seen.
     pub notice: Option<&'a str>,
+    /// The icons of the tray, those that have no picture as `None`.
+    pub icons: &'a [Option<&'a Image>],
 }
 
 pub struct Button<'a> {
@@ -45,6 +50,9 @@ pub struct Painter {
     writer: Writer,
     /// Those of the profile of the user.
     pub colors: Colors,
+    /// Where each icon of the tray was drawn, as how far its two sides are from the right
+    /// edge: the same on every screen, since the right side is laid out from that edge.
+    spans: Vec<(f32, f32)>,
 }
 
 impl Painter {
@@ -52,6 +60,7 @@ impl Painter {
         Self {
             writer: Writer::new(),
             colors,
+            spans: Vec::new(),
         }
     }
 
@@ -68,13 +77,20 @@ impl Painter {
         let left = (width as f32 - line.width() - MARGIN).max(0.0) as i32;
         let text = color(self.colors.text);
         self.writer.draw(canvas, &mut line, left, TOP, text);
-        let mut before = left as f32;
+        let mut before = self.tray(canvas, left as f32, said.icons);
         if let Some(notice) = said.notice {
             before = self.notice(canvas, buttons.len(), before, notice);
         }
         if let Some(song) = said.song {
             self.song(canvas, buttons.len(), before, song);
         }
+    }
+
+    /// Which icon of the tray is `from_right` pixels from the right edge of the bar.
+    pub fn icon_at(&self, from_right: f64) -> Option<usize> {
+        self.spans
+            .iter()
+            .position(|&(near, far)| from_right >= f64::from(near) && from_right < f64::from(far))
     }
 
     /// Right before the words, in the color of what is wrong so that it is not missed. It is

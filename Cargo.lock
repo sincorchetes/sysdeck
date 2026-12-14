@@ -4479,6 +4479,7 @@ dependencies = [
  "sysdeck-monitors",
  "sysdeck-mpris",
  "sysdeck-testutil",
+ "sysdeck-tray",
  "tokio",
  "wayland-protocols",
  "zbus",

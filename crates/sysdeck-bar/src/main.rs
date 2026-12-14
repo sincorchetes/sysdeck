@@ -9,6 +9,7 @@ mod picture;
 mod playing;
 mod screen;
 mod status;
+mod tray;
 mod workspaces;
 
 use std::process::ExitCode;

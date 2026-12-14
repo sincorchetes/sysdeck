@@ -9,9 +9,7 @@ use smithay_client_toolkit::reexports::client::{
     Connection, Dispatch, QueueHandle, WEnum, event_created_child,
 };
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
-use smithay_client_toolkit::seat::pointer::{
-    BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
-};
+use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{
     LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
@@ -159,11 +157,8 @@ impl PointerHandler for Bar {
         events: &[PointerEvent],
     ) {
         for event in events {
-            if let PointerEventKind::Press {
-                button: BTN_LEFT, ..
-            } = event.kind
-            {
-                self.click(event.position.0);
+            if let PointerEventKind::Press { button, .. } = event.kind {
+                self.pressed(&event.surface, button, event.position);
             }
         }
     }

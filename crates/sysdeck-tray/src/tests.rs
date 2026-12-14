@@ -89,8 +89,10 @@ async fn an_item_is_told_when_it_registers_changes_is_clicked_and_leaves() {
         Some(vec![0, 0, 255, 255])
     );
 
+    // Dropped before the app leaves: it holds a clone of the connection.
     let emitter = SignalEmitter::new(&app, PATH).unwrap();
     App::new_title(&emitter).await.unwrap();
+    drop(emitter);
     assert!(matches!(next(), Event::Changed(_)));
 
     ask(&tray, &item.address, Action::Activate, 7, 9);

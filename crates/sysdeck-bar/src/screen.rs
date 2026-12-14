@@ -31,11 +31,13 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::Ext
 
 use crate::battery::{self, Charge};
 use crate::capturing;
-use crate::picture::{Button, HEIGHT, Painter, Said, button_at};
+use crate::picture::{Button, HEIGHT, Painter, Said};
 use crate::playing;
 use crate::status;
+use crate::tray::{self, Tray};
 use crate::workspaces::Workspaces;
 
+mod clicks;
 mod events;
 
 /// The widest screen that is drawn: sizes come from the compositor.
@@ -63,6 +65,9 @@ pub struct Bar {
     song: Option<String>,
     /// A program is seeing the screen.
     capturing: bool,
+    /// The apps that keep an icon in the bar, and the bus to ask them to act; no bus, no tray.
+    tray: Tray,
+    bus: Option<zbus::Connection>,
     words: String,
     dirty: bool,
 }
@@ -99,6 +104,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         charge: None,
         song: None,
         capturing: false,
+        tray: Tray::default(),
+        bus: None,
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };
@@ -125,6 +132,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     })?;
     playing::follow(tell);
+    let (tell, items) = channel::channel();
+    events.handle().insert_source(items, |event, _, bar| {
+        if let Event::Msg(event) = event {
+            bar.tray.apply(event);
+            bar.changed();
+        }
+    })?;
+    bar.bus = tray::follow(tell);
     follow_colors(&events.handle())?;
     capturing::follow(&events.handle(), &mut bar)?;
 
@@ -222,18 +237,6 @@ impl Bar {
         }
     }
 
-    /// A click at `x` shows the workspace of the button there.
-    pub fn click(&self, x: f64) {
-        let Some(manager) = &self.manager else {
-            return;
-        };
-        let at = button_at(x, self.workspaces.shown().count());
-        if let Some(workspace) = at.and_then(|at| self.workspaces.shown().nth(at)) {
-            workspace.key.activate();
-            manager.commit();
-        }
-    }
-
     fn draw_if_dirty(&mut self) {
         if !std::mem::take(&mut self.dirty) {
             return;
@@ -272,10 +275,12 @@ impl Bar {
         let mut canvas = Canvas::scaled(canvas, width, scale);
         let song = self.song.as_deref();
         let notice = self.capturing.then(|| t!("bar.capturing").into_owned());
+        let icons: Vec<_> = self.tray.shown().map(|item| item.icon.as_ref()).collect();
         let said = Said {
             words: &self.words,
             song,
             notice: notice.as_deref(),
+            icons: &icons,
         };
         self.painter.paint(&mut canvas, &buttons, said);
         let surface = strip.layer.wl_surface();

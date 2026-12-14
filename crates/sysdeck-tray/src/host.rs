@@ -48,7 +48,6 @@ pub async fn listen(
     connection: &Connection,
     mut on: impl FnMut(Event) -> bool,
 ) -> zbus::Result<()> {
-    eprintln!("DBG start");
     let serving = serve(connection).await;
     let signals = rule(Some(WATCHER), "org.kde.StatusNotifierWatcher")?;
     let items = rule(None, ITEM)?;
@@ -59,33 +58,38 @@ pub async fn listen(
         .member("NameOwnerChanged")
         .build()?;
     // All are listened to before the items already there are asked, to miss nothing.
-    eprintln!("DBG served");
     let signals = MessageStream::for_match_rule(signals, connection, None).await?;
     let items = MessageStream::for_match_rule(items, connection, None).await?;
     let owners = MessageStream::for_match_rule(owners, connection, None).await?;
     let host = format!("org.kde.StatusNotifierHost-{}", std::process::id());
-    eprintln!("DBG streams");
     connection.request_name(host.as_str()).await?;
-    eprintln!("DBG hostname");
     let watcher = Proxy::new(connection, WATCHER, watcher::PATH, WATCHER).await?;
     watcher
         .call_method("RegisterStatusNotifierHost", &(host.as_str(),))
         .await?;
 
-    eprintln!("DBG registered");
     let themes = theme_roots();
     let mut known: Vec<Known> = Vec::new();
-    let listed = watcher
-        .get_property::<Vec<String>>("RegisteredStatusNotifierItems")
-        .await;
-    for listing in listed.unwrap_or_default() {
+    let listed = if serving {
+        // Asking ourselves over the bus would wait on this very loop.
+        let served = connection
+            .object_server()
+            .interface::<_, Watcher>(watcher::PATH)
+            .await?;
+        served.get().await.listings()
+    } else {
+        watcher
+            .get_property::<Vec<String>>("RegisteredStatusNotifierItems")
+            .await
+            .unwrap_or_default()
+    };
+    for listing in listed {
         if let Some(event) = add(connection, &mut known, &listing, &themes).await
             && !on(event)
         {
             return Ok(());
         }
     }
-    eprintln!("DBG loop");
     let mut messages = stream::or(stream::or(signals, items), owners);
     while let Some(Ok(message)) = messages.next().await {
         let events = react(connection, &mut known, &message, serving, &themes).await;
@@ -125,7 +129,7 @@ fn rule(sender: Option<&str>, interface: &str) -> zbus::Result<MatchRule<'static
         Some(sender) => builder.sender(sender.to_owned()),
         None => builder,
     };
-    Ok(builder.build()?)
+    builder.build()
 }
 
 async fn react(
