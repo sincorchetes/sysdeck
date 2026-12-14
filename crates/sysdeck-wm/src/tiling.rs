@@ -174,6 +174,8 @@ impl State {
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
         }
+        // Who has the keys depends on who has the keyboard and what fills the screen.
+        self.refresh_inhibitors();
     }
 }
 

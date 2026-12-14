@@ -39,7 +39,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | --- | --- | --- |
 | `ext-idle-notify` | Knowing that the user is away (`sysdeck-sessiond` uses it) | |
 | `xdg-foreign` | A dialog of one program over a window of another | |
-| `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **The user is asked**, per program; a fixed key always gives them back |
+| `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **Built 2026-12-14, in a first form** (`src/inhibit.rs`): the keys are given only while the window has the keyboard **and fills its screen**, and the main modifier with Escape always takes them back from it (until it asks again). The keys of the laptop and the change of console still work. **Asking the user, program by program, as planned, is not built**: it needs a window of its own. Not tried with a real client |
 | `wp-security-context` | A sandbox making its restricted socket | |
 | `ext-data-control`, `wlr-data-control` | **Reading and setting the clipboard at any time**, with no window | Built 2026-12-11. **The selection of the middle button too** (the user's choice, 2026-12-11, for clipboard managers as CopyQ: any program can read what is merely selected) |
 

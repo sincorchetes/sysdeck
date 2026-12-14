@@ -222,3 +222,23 @@ fn ctrl_and_pause_pauses_the_recording_and_pause_alone_is_for_the_program() {
     );
     assert_eq!(action(&ModifiersState::default(), Keysym::Pause), None);
 }
+
+#[test]
+fn escape_with_the_main_modifier_takes_the_keys_back_and_nothing_else_does() {
+    assert!(takes_keys_back(&held(false), Keysym::Escape));
+    assert!(takes_keys_back(&held(true), Keysym::Escape));
+    // Without the modifier, or with the logo key too, Escape is the program's.
+    assert!(!takes_keys_back(&ModifiersState::default(), Keysym::Escape));
+    let logo = ModifiersState {
+        logo: true,
+        ..held(false)
+    };
+    assert!(!takes_keys_back(&logo, Keysym::Escape));
+    assert!(!takes_keys_back(&held(false), Keysym::Return));
+}
+
+#[test]
+fn the_key_that_takes_the_keys_back_is_no_shortcut_of_another_kind() {
+    assert_eq!(action(&held(false), Keysym::Escape), None);
+    assert_eq!(action(&held(true), Keysym::Escape), None);
+}

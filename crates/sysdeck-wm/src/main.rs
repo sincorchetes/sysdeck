@@ -15,6 +15,7 @@ mod handlers;
 mod held;
 mod hit;
 mod idle;
+mod inhibit;
 mod input;
 mod keys;
 mod launcher;

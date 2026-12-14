@@ -67,10 +67,22 @@ impl State {
                     return FilterResult::Intercept(None);
                 }
                 let held = state.as_shortcut(modifiers);
+                let symbol = key.raw_latin_sym_or_raw_current_sym();
+                // A program that has every key keeps them, but for the keys of the laptop and
+                // the one that takes them back.
+                let inhibited = state.shortcuts_inhibited();
+                if inhibited && symbol.is_some_and(|key| keys::takes_keys_back(&held, key)) {
+                    state.take_keys_back();
+                    state.taken_keys.insert(code);
+                    return FilterResult::Intercept(None);
+                }
                 let touchpad = (code.raw() == keys::TOUCHPAD_CODE).then_some(Action::Touchpad);
-                let named = key
-                    .raw_latin_sym_or_raw_current_sym()
-                    .and_then(|key| keys::hardware(key).or_else(|| keys::action(&held, key)));
+                let named = symbol.and_then(|key| {
+                    keys::hardware(key).or_else(|| match inhibited {
+                        true => None,
+                        false => keys::action(&held, key),
+                    })
+                });
                 let action = touchpad
                     .or(named)
                     // Behind the lock every key is for the locker, except to start it again

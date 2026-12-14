@@ -149,3 +149,14 @@ fn the_size_waiting_in_a_drag_is_not_given_to_another_window() {
     state.ask_wanted(held);
     assert!(state.drag.as_ref().unwrap().wanted.is_none());
 }
+
+/// `KEY_ESC` of the kernel plus eight.
+const ESCAPE: u32 = 1 + 8;
+
+#[test]
+fn escape_with_the_main_modifier_is_the_programs_when_no_program_has_every_key() {
+    let mut state = compositor();
+    assert_eq!(chord_on(&mut state, &[ALT, ESCAPE]), None);
+    // Nothing was taken from the program: the key goes on to it and its release too.
+    assert!(state.taken_keys.is_empty());
+}

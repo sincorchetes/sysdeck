@@ -36,6 +36,7 @@ use crate::clipboard::DataControl;
 use crate::compat::Compat;
 use crate::floating::Drag;
 use crate::idle::Idle;
+use crate::inhibit::Inhibit;
 use crate::layers::layer_shell;
 use crate::lock::Lock;
 use crate::pointer::Extensions;
@@ -72,6 +73,7 @@ pub struct State {
     pub workspaces: Workspaces,
     pub tearing: Tearing,
     pub ruling: Ruling,
+    pub inhibit: Inhibit,
     pub data_device: DataDeviceState,
     pub data_control: DataControl,
     pub seat_state: SeatState<State>,
@@ -156,6 +158,7 @@ impl State {
             workspaces: Workspaces::new(display),
             tearing: Tearing::new(display),
             ruling: Ruling::default(),
+            inhibit: Inhibit::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),
             seat_state,

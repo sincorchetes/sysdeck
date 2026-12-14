@@ -86,6 +86,12 @@ pub fn hardware(key: Keysym) -> Option<Action> {
     Some(Action::Sysdeck(flag, word))
 }
 
+/// The key that no program can keep: the main modifier with Escape takes the keys back from
+/// the window that asked for all of them (`inhibit.rs`).
+pub fn takes_keys_back(modifiers: &ModifiersState, key: Keysym) -> bool {
+    modifiers.alt && !modifiers.logo && key == Keysym::Escape
+}
+
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
