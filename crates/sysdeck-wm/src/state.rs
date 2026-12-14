@@ -46,6 +46,7 @@ use crate::sync::ExplicitSync;
 use crate::tearing::Tearing;
 use crate::toplevels::Toplevels;
 use crate::touchpad::Touchpads;
+use crate::typing::Typing;
 use crate::veil::Veil;
 use crate::wishes::Wishes;
 use crate::workspaces::Workspaces;
@@ -74,6 +75,8 @@ pub struct State {
     pub tearing: Tearing,
     pub ruling: Ruling,
     pub inhibit: Inhibit,
+    // Held so the globals of writing in other languages stay announced.
+    _typing: Typing,
     pub data_device: DataDeviceState,
     pub data_control: DataControl,
     pub seat_state: SeatState<State>,
@@ -159,6 +162,7 @@ impl State {
             tearing: Tearing::new(display),
             ruling: Ruling::default(),
             inhibit: Inhibit::new(display),
+            _typing: Typing::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),
             seat_state,

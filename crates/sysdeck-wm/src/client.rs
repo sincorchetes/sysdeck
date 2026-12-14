@@ -25,6 +25,7 @@ enum Role {
     Shot,
     Portal,
     Recorder,
+    InputMethod,
 }
 
 impl ClientState {
@@ -82,6 +83,21 @@ impl ClientState {
             role: Role::Recorder,
             ..Self::default()
         }
+    }
+
+    /// The program that turns keys into text for the user (fcitx5, ibus), named by
+    /// `SYSDECK_WM_INPUT_METHOD`.
+    pub fn input_method() -> Self {
+        Self {
+            role: Role::InputMethod,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it may type for the user (`input-method`, `virtual-keyboard`): only the input
+    /// method of the session.
+    pub fn may_type_for_the_user(&self) -> bool {
+        self.role == Role::InputMethod
     }
 
     /// Whether it may see the screen (`ext-image-copy-capture`): the portal, which asks, and the

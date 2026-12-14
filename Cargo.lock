@@ -5304,6 +5304,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-tray"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "png",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-ufwd"
 version = "0.1.0"
 dependencies = [

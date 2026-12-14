@@ -41,7 +41,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Second graphics card | "Not yet" |
 | Moving the focus across screens with the arrows | "Not yet" |
 | A bar that shows the workspace of its own screen | Both bars mark the workspace with the keyboard; telling each its own "is still to be done" |
-| Input methods (Chinese, Japanese, Korean) | `text-input` and `input-method` are in the list "when asked for"; `desktop.md` says "input methods" are not yet |
+| Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |
 | `Screenshot` portal | "Later" (`screencast.md`) |
 | Marks, scratchpad, resizing tiled windows | "Not yet" in the tree (`compositor.md`, step 0) |
 | Pausing a recording, the folder and quality of recordings, a window as the source of a recording | "Not yet" (`screencast.md`, phase 3) |

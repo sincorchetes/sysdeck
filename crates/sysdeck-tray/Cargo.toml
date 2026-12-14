@@ -1,0 +1,17 @@
+[package]
+name = "sysdeck-tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The tray of the session: the StatusNotifier watcher and host, for the bar"
+
+[dependencies]
+# Waits for D-Bus on a thread of its own: MIT or Apache-2.0.
+futures-lite = "2.6"
+# Decodes the icons that apps keep as files: MIT or Apache-2.0, already in the build.
+png = "0.18"
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

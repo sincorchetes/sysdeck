@@ -41,6 +41,7 @@ mod timing;
 mod titles;
 mod toplevels;
 mod touchpad;
+mod typing;
 mod veil;
 mod wishes;
 mod workspaces;

@@ -28,7 +28,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `presentation-time`, `fifo`, `commit-timing`, `content-type` | When it is shown | |
 | `xdg-activation` | Asking for the focus | Only with a token from a real key or click, short lived |
 | `idle-inhibit` | A video keeps the screen on | **Only while its window is seen** |
-| `text-input` | Writing in other languages | Only with the focus |
+| `text-input` | Writing in other languages | Only with the focus. **Built 2026-12-14** (`src/typing.rs`); `smithay` ties it to the focus of the keyboard |
 | `pointer-constraints`, `relative-pointer`, `pointer-gestures`, `tablet` | Games, drawing | Only with the focus; a key of the compositor always frees the pointer |
 
 `idle-inhibit` is a change too: `compositor.md` has it for the session only, which would stop browsers and video players from keeping the screen on.
@@ -53,7 +53,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `ext-session-lock` | Taking the whole screen and input | The locker |
 | `layer-shell` | Drawing over every window | Bar, launcher, notifications (built for the bar and the notifications) |
 | `ext-foreign-toplevel-list` and a control of windows | Titles of everything open | Bar, portal |
-| `virtual-keyboard`, `input-method` | **Typing for the user** | The on-screen keyboard or input method of the session |
+| `virtual-keyboard`, `input-method` | **Typing for the user** | The on-screen keyboard or input method of the session. **Built 2026-12-14** (`src/typing.rs`): only the program `SYSDECK_WM_INPUT_METHOD` names (NixOS: `programs.sysdeck.wm.inputMethod`) is given them, with a connection of its own, started with the session; unset, nothing is started and no program may type for another. Not tried with a real input method |
 | output management | Changing the monitors | sysdeck's Display panel, through the compositor's own socket |
 
 ## Not offered

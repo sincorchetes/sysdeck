@@ -12,6 +12,9 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # An input method needs a program that turns keys into text, its popup and a window with a
+    # text field: who may be one (`may_type_for_the_user`) is tested.
+    "src/typing.rs:.*(Typing::new|may_type|State::start_input_method|InputMethodHandler|VirtualKeyboardHandler)",
     # Who has every key needs a client of Wayland that asks for them (a virtual machine, a
     # game): when it is given (`granted`) and the fixed key (`takes_keys_back`) are tested.
     "src/inhibit.rs:.*(Inhibit::new|State::(filling_surface|shortcuts_inhibited|refresh_inhibitors|take_keys_back)|KeyboardShortcutsInhibitHandler)",

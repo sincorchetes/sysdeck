@@ -25,7 +25,7 @@ let
         --set-default SYSDECK_WM_XWAYLAND "${
           lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
         }" \
-        --set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
+        ${lib.optionalString (cfg.inputMethod != null) "--set-default SYSDECK_WM_INPUT_METHOD ${lib.getExe cfg.inputMethod} "}--set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
         --set-default XCURSOR_SIZE ${toString cfg.cursor.size} \
         --suffix XCURSOR_PATH : ${cfg.cursor.package}/share/icons \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
@@ -153,6 +153,18 @@ in
         description = "X11 programs, games and Steam among them, through xwayland-satellite.";
       };
       package = lib.mkPackageOption pkgs "xwayland-satellite" { };
+    };
+
+    inputMethod = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      example = lib.literalExpression "pkgs.fcitx5";
+      description = ''
+        The input method of the session (to write in Chinese, Japanese, Korean, or with dead
+        keys it takes over), which the window manager starts with a connection of its own. It is
+        the only program that is given `input-method` and `virtual-keyboard`, which type for the
+        user. None by default: nothing may type for another program.
+      '';
     };
 
     clipboardPackage = lib.mkOption {
