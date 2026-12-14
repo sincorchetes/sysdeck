@@ -29,7 +29,7 @@
   networking.hostName = "amdguest";
 
   environment.systemPackages = with pkgs; [
-    foot ffmpeg pipewire ydotool libdrm mesa-demos pciutils kbd
+    foot rio ffmpeg pipewire ydotool libdrm mesa-demos pciutils kbd
   ];
   programs.ydotool.enable = true;
   services.pipewire = { enable = true; pulse.enable = true; };

@@ -27,6 +27,23 @@ fn reason(error: impl std::fmt::Display) -> String {
     format!("the GPU could not be used: {error}")
 }
 
+/// `Mailbox` when the surface offers it, else `Fifo`. With `Fifo` each picture waits for a
+/// refresh of the screen (the compositor releases its `wp_fifo` barriers at the vblank), and
+/// resizing the window with the pointer felt slow (measured 2026-12-14). `SYSDECK_WINDOW_PRESENT`
+/// (`fifo`, `mailbox` or `immediate`) chooses another one the surface offers.
+fn present_mode(offered: &[wgpu::PresentMode]) -> wgpu::PresentMode {
+    let asked = match std::env::var("SYSDECK_WINDOW_PRESENT").as_deref() {
+        Ok("fifo") => wgpu::PresentMode::Fifo,
+        Ok("immediate") => wgpu::PresentMode::Immediate,
+        _ => wgpu::PresentMode::Mailbox,
+    };
+    if offered.contains(&asked) {
+        asked
+    } else {
+        wgpu::PresentMode::Fifo
+    }
+}
+
 fn pixels_for(points: f32, window: &Window) -> f32 {
     (points * window.scale_factor() as f32).round()
 }
@@ -69,7 +86,7 @@ impl Surface {
             format,
             width: size.width.max(1),
             height: size.height.max(1),
-            present_mode: wgpu::PresentMode::Fifo,
+            present_mode: present_mode(&surface.get_capabilities(&adapter).present_modes),
             alpha_mode: wgpu::CompositeAlphaMode::Auto,
             view_formats: vec![],
             desired_maximum_frame_latency: 2,

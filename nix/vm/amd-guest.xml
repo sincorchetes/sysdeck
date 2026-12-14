@@ -20,7 +20,7 @@
     <channel type='unix'>
       <target type='virtio' name='org.qemu.guest_agent.0'/>
     </channel>
-    <hostdev mode='subsystem' type='pci' managed='no'>
+    <hostdev mode='subsystem' type='pci' managed='yes'>
       <source><address domain='0x0000' bus='0x73' slot='0x00' function='0x0'/></source>
       <!-- An integrated card has no ROM of its own: take it from the ACPI table VFCT of the host
            (read as root, bytes 104+ of its image header), otherwise amdgpu says "Unable to locate a BIOS ROM". -->
