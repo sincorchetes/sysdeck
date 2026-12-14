@@ -40,10 +40,14 @@ impl State {
             return;
         };
         window.on_commit();
+        let top = window.toplevel().cloned();
         if let Some(drag) = self.drag.as_mut().filter(|drag| drag.window == id) {
             drag.probe.answered();
+            if drag.kind == DragKind::Resize {
+                self.release_fifo_of(id);
+            }
         }
-        match window.toplevel().cloned() {
+        match top {
             Some(top) if !top.is_initial_configure_sent() => {
                 self.float_if_dialog(id, &top);
                 top.send_configure();

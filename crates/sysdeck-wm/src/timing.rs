@@ -20,6 +20,8 @@ use smithay::wayland::compositor::{CompositorHandler, SurfaceData};
 use smithay::wayland::fifo::FifoBarrierCachedState;
 use smithay::wayland::presentation::{PresentationState, Refresh};
 
+use sysdeck_wm_tree::WindowId;
+
 use crate::monitors::id_of;
 use crate::state::State;
 
@@ -90,13 +92,7 @@ impl State {
     pub fn release_fifo(&mut self, output: &Output) {
         let mut waiting: HashMap<ClientId, Client> = HashMap::new();
         let mut release = |surface: &WlSurface, states: &SurfaceData| {
-            let mut cached = states.cached_state.get::<FifoBarrierCachedState>();
-            if let Some(barrier) = cached.current().barrier.take() {
-                barrier.signal();
-                if let Some(client) = surface.client() {
-                    waiting.insert(client.id(), client);
-                }
-            }
+            release_barrier(surface, states, &mut waiting);
         };
         for (id, window) in &self.windows {
             let seen_on = self.desktop.output_of(*id);
@@ -111,10 +107,42 @@ impl State {
         if let Some(surface) = id_of(output).and_then(|id| self.lock.surface_on(id)) {
             with_surfaces_surface_tree(surface, &mut release);
         }
+        self.clear_blockers(waiting);
+    }
+
+    /// A window that is being resized with the pointer is not held to the pace of the screen:
+    /// its program may answer each size as soon as it has it. A program that presents with
+    /// `fifo` (wgpu does, and `rio`) would otherwise answer once for each refresh, and the
+    /// window would follow the pointer late.
+    pub fn release_fifo_of(&mut self, id: WindowId) {
+        let Some(window) = self.windows.get(&id) else {
+            return;
+        };
+        let mut waiting: HashMap<ClientId, Client> = HashMap::new();
+        window.with_surfaces(|surface, states| release_barrier(surface, states, &mut waiting));
+        self.clear_blockers(waiting);
+    }
+
+    fn clear_blockers(&mut self, waiting: HashMap<ClientId, Client>) {
         let display = self.display.clone();
         for client in waiting.into_values() {
             self.client_compositor_state(&client)
                 .blocker_cleared(self, &display);
+        }
+    }
+}
+
+/// Lets the next commit of a surface through, and notes whose it is.
+fn release_barrier(
+    surface: &WlSurface,
+    states: &SurfaceData,
+    waiting: &mut HashMap<ClientId, Client>,
+) {
+    let mut cached = states.cached_state.get::<FifoBarrierCachedState>();
+    if let Some(barrier) = cached.current().barrier.take() {
+        barrier.signal();
+        if let Some(client) = surface.client() {
+            waiting.insert(client.id(), client);
         }
     }
 }
