@@ -5,6 +5,7 @@ use sysdeck_look::Colors;
 use sysdeck_tray::Image;
 
 mod icons;
+mod menu;
 
 pub const HEIGHT: u32 = 24;
 /// The width of the button of a workspace.
@@ -91,6 +92,11 @@ impl Painter {
         self.spans
             .iter()
             .position(|&(near, far)| from_right >= f64::from(near) && from_right < f64::from(far))
+    }
+
+    /// How far the left side of an icon is from the left edge of a bar `width` wide.
+    pub fn icon_left(&self, icon: usize, width: f32) -> f32 {
+        self.spans.get(icon).map_or(0.0, |&(_, far)| width - far)
     }
 
     /// Right before the words, in the color of what is wrong so that it is not missed. It is

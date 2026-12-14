@@ -5,6 +5,7 @@
 
 mod battery;
 mod capturing;
+mod menu;
 mod picture;
 mod playing;
 mod screen;

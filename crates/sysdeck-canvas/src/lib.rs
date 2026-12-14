@@ -84,6 +84,11 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Makes every pixel clear: for a surface of which only some parts are drawn.
+    pub fn clear(&mut self) {
+        self.pixels.fill(0);
+    }
+
     /// A rectangle with round corners, opaque where it is: for a surface that is transparent
     /// around it.
     pub fn rounded(

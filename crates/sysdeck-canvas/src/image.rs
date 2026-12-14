@@ -82,6 +82,13 @@ mod tests {
     }
 
     #[test]
+    fn clearing_makes_every_pixel_transparent() {
+        let mut surface = [9u8; 8];
+        Canvas::new(&mut surface, 2).clear();
+        assert_eq!(surface, [0; 8]);
+    }
+
+    #[test]
     fn a_clear_pixel_leaves_what_is_under_it() {
         let mut surface = [9u8; 4];
         Canvas::new(&mut surface, 1).image(0, 0, 1, (1, 1), &[0, 0, 0, 0]);

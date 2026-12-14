@@ -1,8 +1,9 @@
 //! What a press of the pointer on the bar does: shows a workspace, or asks an app of the tray.
 
-use smithay_client_toolkit::reexports::client::protocol::wl_surface;
+use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
 use smithay_client_toolkit::seat::pointer::BTN_LEFT;
 use smithay_client_toolkit::shell::WaylandSurface;
+use sysdeck_tray::Action;
 
 use super::Bar;
 use crate::picture::button_at;
@@ -12,28 +13,48 @@ impl Bar {
     /// A button went down at `at` of `surface`. The icons of the tray are laid out from the right
     /// edge, so they are found by how far from it the pointer is.
     pub fn pressed(&mut self, surface: &wl_surface::WlSurface, button: u32, at: (f64, f64)) {
-        let Some(width) = self
+        let Some((width, output)) = self
             .strips
             .iter()
             .find(|s| s.layer.wl_surface() == surface)
-            .and_then(|s| s.width)
+            .and_then(|s| Some((s.width?, s.output.clone())))
         else {
             return;
         };
-        if let Some(icon) = self.painter.icon_at(f64::from(width) - at.0) {
-            self.ask_item(icon, button, at);
+        let from_right = f64::from(width) - at.0;
+        if let Some(icon) = self.painter.icon_at(from_right) {
+            let left = self.painter.icon_left(icon, width as f32);
+            self.ask_item(icon, button, at, (&output, left));
         } else if button == BTN_LEFT {
             self.show_workspace(at.0);
         }
     }
 
-    /// The pointer is a click on an item: its app does what the button means.
-    fn ask_item(&self, icon: usize, button: u32, at: (f64, f64)) {
-        if let (Some(bus), Some(item), Some(action)) =
-            (&self.bus, self.tray.at(icon), tray::action_of(button))
-        {
-            // Of the strip, which is as far as the bar knows.
-            tray::ask(bus, &item.address, action, (at.0 as i32, at.1 as i32));
+    /// The pointer is a click on an item: its app does what the button means. The menu of one
+    /// that has it is drawn by the bar, under its icon, which is `anchor` of `output`; the
+    /// others are asked to show their own.
+    fn ask_item(
+        &mut self,
+        icon: usize,
+        button: u32,
+        at: (f64, f64),
+        anchor: (&wl_output::WlOutput, f32),
+    ) {
+        let Some(item) = self.tray.at(icon) else {
+            return;
+        };
+        let (address, menu) = (item.address.clone(), item.menu.clone());
+        match (menu, tray::action_of(button)) {
+            (Some(path), Some(Action::ContextMenu)) => {
+                self.ask_menu(&address, &path, anchor.0, anchor.1);
+            }
+            (_, Some(action)) => {
+                if let Some(bus) = &self.bus {
+                    // Of the strip, which is as far as the bar knows.
+                    tray::ask(bus, &address, action, (at.0 as i32, at.1 as i32));
+                }
+            }
+            _ => {}
         }
     }
 

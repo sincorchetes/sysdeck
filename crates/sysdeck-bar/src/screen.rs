@@ -6,12 +6,9 @@ use jiff::ZonedDateTime;
 use rust_i18n::t;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
+use smithay_client_toolkit::reexports::calloop::EventLoop;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
-use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay_client_toolkit::reexports::calloop::{
-    EventLoop, Interest, LoopHandle, Mode, PostAction,
-};
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
@@ -25,7 +22,6 @@ use smithay_client_toolkit::shell::wlr_layer::{
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use sysdeck_canvas::{Canvas, scale_of};
-use sysdeck_look::Watch;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
@@ -38,7 +34,10 @@ use crate::tray::{self, Tray};
 use crate::workspaces::Workspaces;
 
 mod clicks;
+mod colors;
 mod events;
+mod keys;
+mod popup;
 
 /// The widest screen that is drawn: sizes come from the compositor.
 const WIDEST: u32 = 16_384;
@@ -68,6 +67,8 @@ pub struct Bar {
     /// The apps that keep an icon in the bar, and the bus to ask them to act; no bus, no tray.
     tray: Tray,
     bus: Option<zbus::Connection>,
+    /// The menu of an app of the tray, being asked for or shown.
+    menu: popup::Menus,
     words: String,
     dirty: bool,
 }
@@ -87,6 +88,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let handle = queue.handle();
     let mut events: EventLoop<'static, Bar> = EventLoop::try_new()?;
 
+    let (tell_menus, fetched) = channel::channel();
     let shm = Shm::bind(&globals, &handle)?;
     let mut bar = Bar {
         registry: RegistryState::new(&globals),
@@ -106,6 +108,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         capturing: false,
         tray: Tray::default(),
         bus: None,
+        menu: popup::Menus::new(tell_menus),
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };
@@ -140,31 +143,11 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         }
     })?;
     bar.bus = tray::follow(tell);
-    follow_colors(&events.handle())?;
+    colors::follow(&events.handle())?;
+    popup::follow(&events.handle(), fetched)?;
     capturing::follow(&events.handle(), &mut bar)?;
 
     events.run(None, &mut bar, Bar::draw_if_dirty)?;
-    Ok(())
-}
-
-/// Redraws when the user chooses other colors. With nothing to watch they stay as they were
-/// at the start.
-fn follow_colors(events: &LoopHandle<'static, Bar>) -> Result<(), Box<dyn Error>> {
-    let watch = match Watch::of_user() {
-        Ok(watch) => watch,
-        Err(error) => {
-            eprintln!("sysdeck-bar: the colors will not follow a change: {error}");
-            return Ok(());
-        }
-    };
-    let source = Generic::new(watch, Interest::READ, Mode::Level);
-    events.insert_source(source, |_, watch, bar| {
-        if let Some(colors) = watch.changed() {
-            bar.painter.colors = colors;
-            bar.changed();
-        }
-        Ok(PostAction::Continue)
-    })?;
     Ok(())
 }
 
@@ -245,6 +228,9 @@ impl Bar {
             if let Err(error) = self.draw(at) {
                 eprintln!("sysdeck-bar: could not draw: {error}");
             }
+        }
+        if let Err(error) = self.draw_menu() {
+            eprintln!("sysdeck-bar: could not draw the menu: {error}");
         }
     }
 

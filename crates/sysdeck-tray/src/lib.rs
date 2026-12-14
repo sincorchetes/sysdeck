@@ -8,6 +8,7 @@ mod address;
 mod host;
 mod image;
 mod item;
+mod menu;
 mod text;
 mod theme;
 mod watcher;
@@ -20,6 +21,7 @@ use zbus::Connection;
 pub use address::Address;
 pub use image::Image;
 pub use item::{Item, Status, WANTED};
+pub use menu::{Entry, Kind, Toggle, click as click_menu, fetch as fetch_menu};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {

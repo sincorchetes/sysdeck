@@ -16,9 +16,10 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
-    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
-    delegate_seat, delegate_shm, registry_handlers,
+    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
+    delegate_registry, delegate_seat, delegate_shm, registry_handlers,
 };
+use sysdeck_canvas::scale_of;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::{
     self, ExtWorkspaceGroupHandleV1,
 };
@@ -33,7 +34,9 @@ use super::Bar;
 
 impl LayerShellHandler for Bar {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
-        self.taken_away(layer);
+        if !self.menu_closed(layer) {
+            self.taken_away(layer);
+        }
     }
 
     fn configure(
@@ -44,7 +47,9 @@ impl LayerShellHandler for Bar {
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
-        self.resize(layer, configure.new_size.0);
+        if !self.menu_configured(layer, configure.new_size) {
+            self.resize(layer, configure.new_size.0);
+        }
     }
 }
 
@@ -134,6 +139,12 @@ impl SeatHandler for Bar {
         {
             eprintln!("sysdeck-bar: no pointer: {error}");
         }
+        // Only the menu takes keys, while it is open.
+        if capability == Capability::Keyboard
+            && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
+        {
+            eprintln!("sysdeck-bar: no keyboard: {error}");
+        }
     }
 
     fn remove_capability(
@@ -157,6 +168,9 @@ impl PointerHandler for Bar {
         events: &[PointerEvent],
     ) {
         for event in events {
+            if self.menu_pointer(&event.surface, &event.kind, event.position) {
+                continue;
+            }
             if let PointerEventKind::Press { button, .. } = event.kind {
                 self.pressed(&event.surface, button, event.position);
             }
@@ -173,7 +187,9 @@ impl CompositorHandler for Bar {
         surface: &wl_surface::WlSurface,
         said: i32,
     ) {
-        self.rescale(surface, said);
+        if !self.menu_rescale(surface, scale_of(said)) {
+            self.rescale(surface, said);
+        }
     }
 
     fn transform_changed(
@@ -245,5 +261,6 @@ delegate_output!(Bar);
 delegate_layer!(Bar);
 delegate_seat!(Bar);
 delegate_pointer!(Bar);
+delegate_keyboard!(Bar);
 delegate_shm!(Bar);
 delegate_registry!(Bar);
