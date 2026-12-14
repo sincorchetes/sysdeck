@@ -18,6 +18,7 @@ use crate::{
     tab_bar,
 };
 
+mod context;
 mod placement;
 mod report;
 mod resize;
@@ -116,13 +117,14 @@ impl Workspace {
         if self.tabs.len() >= MAX_TABS || self.panes.len() >= MAX_PANES {
             return vec![];
         }
+        let directory = self.focused_directory();
         let id = self.add_pane();
         self.tabs.push(Tab {
             root: Node::Leaf(id),
             focused: id,
         });
         self.active = self.tabs.len() - 1;
-        self.start(id)
+        self.start(id, directory.as_deref())
     }
 
     /// Splits the focused pane; the new one gets the focus.
@@ -130,6 +132,7 @@ impl Workspace {
         if self.panes.len() >= MAX_PANES || !self.is_open() {
             return vec![];
         }
+        let directory = self.focused_directory();
         let id = self.add_pane();
         let tab = &mut self.tabs[self.active];
         if !tab.root.split(tab.focused, id, direction) {
@@ -137,7 +140,7 @@ impl Workspace {
             return vec![];
         }
         tab.focused = id;
-        self.start(id)
+        self.start(id, directory.as_deref())
     }
 
     /// Closes the focused pane (its program ends). The last pane of the last tab stays:
@@ -209,7 +212,7 @@ impl Workspace {
         if self.focused_is_live() {
             vec![]
         } else {
-            self.start(id)
+            self.start(id, None)
         }
     }
 
@@ -242,7 +245,7 @@ impl Workspace {
         if !self.is_open() {
             return;
         }
-        let area = tab_bar::draw(frame, area, self.tabs.len(), self.active);
+        let area = tab_bar::draw(frame, area, &self.tab_titles(), self.active);
         self.area = area;
         let tab = &self.tabs[self.active];
         let (focused, rects) = (tab.focused, tab.root.rects(area));
@@ -279,9 +282,9 @@ impl Workspace {
         id
     }
 
-    fn start(&mut self, id: PaneId) -> Vec<Job> {
+    fn start(&mut self, id: PaneId, directory: Option<&std::path::Path>) -> Vec<Job> {
         match self.panes.get_mut(&id) {
-            Some(pane) => pane.start(self.spawner.as_ref(), id),
+            Some(pane) => pane.start(self.spawner.as_ref(), id, directory),
             None => vec![],
         }
     }

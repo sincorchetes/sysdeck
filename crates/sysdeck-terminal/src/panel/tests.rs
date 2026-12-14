@@ -17,6 +17,11 @@ pub(super) struct Record {
     pub(super) written: Vec<u8>,
     pub(super) resizes: Vec<Size>,
     pub(super) spawns: Vec<Size>,
+    /// The folder each program was started in.
+    pub(super) started_in: Vec<Option<std::path::PathBuf>>,
+    /// What the programs say of themselves, for the tests that ask.
+    pub(super) folder: Option<std::path::PathBuf>,
+    pub(super) title: Option<String>,
     pub(super) dropped: usize,
 }
 
@@ -34,6 +39,14 @@ impl Session for FakeSession {
         self.0.lock().unwrap().resizes.push(size);
         Ok(())
     }
+
+    fn directory(&self) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap().folder.clone()
+    }
+
+    fn title(&self) -> Option<String> {
+        self.0.lock().unwrap().title.clone()
+    }
 }
 
 impl Drop for FakeSession {
@@ -45,8 +58,11 @@ impl Drop for FakeSession {
 struct FakeSpawner(Shared, bool);
 
 impl Spawner for FakeSpawner {
-    fn spawn(&self, size: Size) -> io::Result<Spawned> {
-        self.0.lock().unwrap().spawns.push(size);
+    fn spawn(&self, size: Size, directory: Option<&std::path::Path>) -> io::Result<Spawned> {
+        let mut record = self.0.lock().unwrap();
+        record.spawns.push(size);
+        record.started_in.push(directory.map(Into::into));
+        drop(record);
         if !self.1 {
             return Err(io::Error::other("no shell"));
         }

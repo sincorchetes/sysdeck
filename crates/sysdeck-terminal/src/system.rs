@@ -12,6 +12,7 @@ use std::{
 
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
+use crate::procfs;
 use crate::session::{Session, Size, Spawned, Spawner};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
@@ -82,7 +83,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 }
 
 impl Spawner for SystemSpawner {
-    fn spawn(&self, size: Size) -> io::Result<Spawned> {
+    fn spawn(&self, size: Size, directory: Option<&Path>) -> io::Result<Spawned> {
         let pair = native_pty_system()
             .openpty(pty_size(size))
             .map_err(io_error)?;
@@ -90,6 +91,9 @@ impl Spawner for SystemSpawner {
         command.args(&self.args);
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
+        if let Some(directory) = directory {
+            command.cwd(directory);
+        }
         let child = pair.slave.spawn_command(command).map_err(io_error)?;
         // The child holds the slave end now; ours must close so the reader sees EOF.
         drop(pair.slave);
@@ -120,6 +124,23 @@ impl Session for SystemSession {
     fn resize(&mut self, size: Size) -> io::Result<()> {
         self.master.resize(pty_size(size)).map_err(io_error)
     }
+
+    fn directory(&self) -> Option<PathBuf> {
+        procfs::directory_of(self.child.process_id()?)
+    }
+
+    fn title(&self) -> Option<String> {
+        let shell = self.child.process_id()?;
+        let front = self
+            .master
+            .process_group_leader()
+            .and_then(|group| u32::try_from(group).ok());
+        // The shell itself in front: the folder says more than its name.
+        match front.filter(|front| *front != shell) {
+            Some(front) => procfs::command_of(front),
+            None => procfs::folder_name(&self.directory()?),
+        }
+    }
 }
 
 impl Drop for SystemSession {
@@ -138,7 +159,7 @@ mod tests {
 
     fn run_sized(script: &str, size: Size, act: impl FnOnce(&mut dyn Session)) -> String {
         let spawner = SystemSpawner::command("/bin/sh", ["-c".to_string(), script.to_string()]);
-        let mut spawned = spawner.spawn(size).unwrap();
+        let mut spawned = spawner.spawn(size, None).unwrap();
         act(spawned.session.as_mut());
         let mut out = String::new();
         let _ = spawned.output.read_to_string(&mut out);
@@ -147,7 +168,7 @@ mod tests {
 
     fn run(program: &str, args: &[&str]) -> String {
         let spawner = SystemSpawner::command(program, args.iter().map(|a| a.to_string()));
-        let mut spawned = spawner.spawn(Size::DEFAULT).unwrap();
+        let mut spawned = spawner.spawn(Size::DEFAULT, None).unwrap();
         let mut out = String::new();
         let _ = spawned.output.read_to_string(&mut out);
         out
@@ -186,7 +207,7 @@ mod tests {
             "/bin/sh",
             ["-c".to_string(), "echo $$; exec sleep 60".to_string()],
         );
-        let mut spawned = spawner.spawn(Size::DEFAULT).unwrap();
+        let mut spawned = spawner.spawn(Size::DEFAULT, None).unwrap();
         let mut first_line = Vec::new();
         let mut byte = [0_u8];
         while spawned.output.read(&mut byte).unwrap() == 1 && byte[0] != b'\n' {
@@ -213,7 +234,31 @@ mod tests {
     #[test]
     fn a_program_that_cannot_start_is_an_error() {
         let spawner = SystemSpawner::command("/nonexistent/shell", []);
-        assert!(spawner.spawn(Size::DEFAULT).is_err());
+        assert!(spawner.spawn(Size::DEFAULT, None).is_err());
+    }
+
+    #[test]
+    fn the_program_starts_in_the_folder_it_is_given() {
+        let spawner = SystemSpawner::command("/bin/sh", ["-c".to_string(), "pwd".to_string()]);
+        let mut spawned = spawner
+            .spawn(Size::DEFAULT, Some(Path::new("/etc")))
+            .unwrap();
+        let mut out = String::new();
+        let _ = spawned.output.read_to_string(&mut out);
+        assert_eq!(out.trim(), "/etc");
+    }
+
+    #[test]
+    fn the_session_says_its_folder_and_the_shell_in_front_is_named_by_it() {
+        let spawner = SystemSpawner::command("/bin/sh", ["-c".to_string(), "sleep 30".to_string()]);
+        let spawned = spawner
+            .spawn(Size::DEFAULT, Some(Path::new("/etc")))
+            .unwrap();
+        assert_eq!(
+            spawned.session.directory().as_deref(),
+            Some(Path::new("/etc"))
+        );
+        assert_eq!(spawned.session.title().as_deref(), Some("etc"));
     }
 
     #[test]

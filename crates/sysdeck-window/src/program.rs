@@ -53,7 +53,7 @@ pub fn start(
     arguments: Vec<String>,
     wake: impl Fn() + Send + 'static,
 ) -> io::Result<Program> {
-    let spawned = SystemSpawner::command(beside(program), arguments).spawn(size)?;
+    let spawned = SystemSpawner::command(beside(program), arguments).spawn(size, None)?;
     let (sender, output) = sync_channel(QUEUE);
     let from = spawned.output;
     thread::spawn(move || pump(from, sender, wake));

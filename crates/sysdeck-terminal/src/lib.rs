@@ -13,6 +13,7 @@ mod layout;
 mod pane;
 mod panel;
 mod paste;
+mod procfs;
 mod pump;
 mod replies;
 pub use replies::{Colors, Replies};

@@ -34,6 +34,40 @@ fn with_more_than_one_tab_the_first_row_names_them() {
 }
 
 #[test]
+fn a_new_tab_and_a_split_open_in_the_folder_of_the_focused_pane() {
+    let (mut terminal, record) = opened();
+    record.lock().unwrap().folder = Some("/work/src".into());
+    command(&mut terminal, KeyCode::Char('c'));
+    command(&mut terminal, KeyCode::Char('-'));
+    let started = record.lock().unwrap().started_in.clone();
+    // The first one has no pane beside it to take the folder from.
+    assert_eq!(started[0], None);
+    assert_eq!(
+        started[1].as_deref(),
+        Some(std::path::Path::new("/work/src"))
+    );
+    assert_eq!(
+        started[2].as_deref(),
+        Some(std::path::Path::new("/work/src"))
+    );
+}
+
+#[test]
+fn a_program_that_does_not_say_its_folder_starts_the_next_one_in_the_default() {
+    let (mut terminal, record) = opened();
+    command(&mut terminal, KeyCode::Char('c'));
+    assert_eq!(record.lock().unwrap().started_in, [None, None]);
+}
+
+#[test]
+fn the_tabs_are_named_by_what_runs_in_them() {
+    let (mut terminal, record) = opened();
+    record.lock().unwrap().title = Some("vim".into());
+    command(&mut terminal, KeyCode::Char('c'));
+    assert!(text(&mut terminal, 30, 3).starts_with(" 1 vim  2 vim "));
+}
+
+#[test]
 fn tabs_cycle_forward_and_back() {
     let (mut terminal, _) = opened();
     command(&mut terminal, KeyCode::Char('c'));

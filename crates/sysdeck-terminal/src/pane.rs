@@ -1,5 +1,6 @@
 //! One pane: a program in a terminal, or what is left of it.
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -73,11 +74,33 @@ impl Pane {
         matches!(self.state, State::Live(_))
     }
 
+    fn session(&self) -> Option<&dyn Session> {
+        match &self.state {
+            State::Live(live) => Some(live.session.as_ref()),
+            _ => None,
+        }
+    }
+
+    /// The folder the program is in, for what is opened beside it.
+    pub fn directory(&self) -> Option<PathBuf> {
+        self.session()?.directory()
+    }
+
+    /// What the tab says of this pane.
+    pub fn title(&self) -> Option<String> {
+        self.session()?.title()
+    }
+
     /// Starts (or restarts) the program. Dropping a previous session ends its program.
-    pub fn start(&mut self, spawner: &dyn Spawner, id: PaneId) -> Vec<Job> {
+    pub fn start(
+        &mut self,
+        spawner: &dyn Spawner,
+        id: PaneId,
+        directory: Option<&Path>,
+    ) -> Vec<Job> {
         self.generation += 1;
         self.waiting = None;
-        match spawner.spawn(self.size) {
+        match spawner.spawn(self.size, directory) {
             Ok(spawned) => {
                 self.state = State::Live(Box::new(Live {
                     session: spawned.session,

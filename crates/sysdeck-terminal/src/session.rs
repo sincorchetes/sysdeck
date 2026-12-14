@@ -2,6 +2,7 @@
 //! real one in its tests and the one place that spawns a process can be replaced.
 
 use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 
 /// The largest terminal the panel will ask for. A terminal's memory grows with
 /// `rows * cols` (and with the scrollback on top of it), so a huge window cannot be
@@ -34,6 +35,17 @@ pub trait Session {
 
     /// Tells the program the window changed size.
     fn resize(&mut self, size: Size) -> io::Result<()>;
+
+    /// The folder the program is in, if it can be known: a new tab or split starts there.
+    fn directory(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// A short name for what is running, for the tab: the program in the foreground, or the
+    /// folder when it is the shell itself. Free of control characters and bounded.
+    fn title(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A started program: where to write to it and where its output comes from.
@@ -42,9 +54,9 @@ pub struct Spawned {
     pub output: Box<dyn Read + Send>,
 }
 
-/// Starts the program the panel shows.
+/// Starts the program the panel shows, in a folder if one is given.
 pub trait Spawner {
-    fn spawn(&self, size: Size) -> io::Result<Spawned>;
+    fn spawn(&self, size: Size, directory: Option<&Path>) -> io::Result<Spawned>;
 }
 
 #[cfg(test)]
