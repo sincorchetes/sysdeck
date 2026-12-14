@@ -1,31 +1,55 @@
-//! The icons of the tray, in a row right before the words on the right.
+//! The icons of the tray, in a row where the user chose: after the workspaces, in the middle of
+//! the bar, or right before the words on the right.
 
 use sysdeck_canvas::{Canvas, color};
+use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_tray::{Image, WANTED};
 
 use super::{GAP, HEIGHT, Icon, Painter};
 
 /// What each icon takes of the row: its picture and the room around it.
 pub const SLOT: f32 = 26.0;
+/// The most widths of bar whose icons are remembered: as many as screens.
+const MOST_WIDTHS: usize = 8;
 
 fn draw(canvas: &mut Canvas<'_>, image: &Image, at: (i32, i32), side: u32) {
     canvas.image(at.0, at.1, side, (image.width, image.height), &image.pixels);
 }
 
+/// Where the row starts. `room` is where it may start and where the words on the right do:
+/// the row of the middle is moved in as far as it needs to, and the others go where they go.
+fn row_start(position: TrayPosition, room: (f32, f32), width: f32, total: f32) -> f32 {
+    let (first, words) = room;
+    let last = (words - GAP / 2.0 - total).max(first);
+    match position {
+        TrayPosition::Left => first,
+        TrayPosition::Center => ((width - total) / 2.0).clamp(first, last),
+        TrayPosition::Right => words - GAP / 2.0 - total,
+    }
+}
+
 impl Painter {
-    /// Draws the icons so that the last ends `GAP` before `words`, remembers where each is, and
-    /// returns where the row starts (`words` itself when there is none).
-    pub(super) fn tray(&mut self, canvas: &mut Canvas<'_>, words: f32, icons: &[Icon<'_>]) -> f32 {
-        self.spans.clear();
+    /// Draws the icons where `self.position` says, between `room.0` and the words that start at
+    /// `room.1`, remembers where each is, and returns where the row starts and ends (`None`
+    /// when there is none).
+    pub(super) fn tray(
+        &mut self,
+        canvas: &mut Canvas<'_>,
+        room: (f32, f32),
+        icons: &[Icon<'_>],
+    ) -> Option<(f32, f32)> {
+        let width = canvas.width();
+        let mut spans = Vec::new();
         if icons.is_empty() {
-            return words;
+            self.remember(width, spans);
+            return None;
         }
-        let width = canvas.width() as f32;
-        let start = words - GAP / 2.0 - SLOT * icons.len() as f32;
+        let total = SLOT * icons.len() as f32;
+        let start = row_start(self.position, room, width as f32, total);
         let top = i32::try_from(HEIGHT.saturating_sub(WANTED) / 2).unwrap_or(0);
         for (at, icon) in icons.iter().enumerate() {
             let left = start + SLOT * at as f32;
-            self.spans.push((width - left - SLOT, width - left));
+            spans.push((left, left + SLOT));
             let x = (left + (SLOT - WANTED as f32) / 2.0) as i32;
             match icon.picture {
                 Some(image) => draw(canvas, image, (x, top), WANTED),
@@ -38,7 +62,16 @@ impl Painter {
                 draw(canvas, badge, (x + corner, top + corner), side);
             }
         }
-        start
+        self.remember(width, spans);
+        Some((start, start + total))
+    }
+
+    fn remember(&mut self, width: u32, spans: Vec<(f32, f32)>) {
+        self.spans.retain(|(w, _)| *w != width);
+        if self.spans.len() >= MOST_WIDTHS {
+            self.spans.remove(0);
+        }
+        self.spans.push((width, spans));
     }
 
     /// What an item with no picture shows: a small square in the muted color.

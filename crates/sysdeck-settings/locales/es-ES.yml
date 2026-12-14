@@ -5,13 +5,19 @@ keys_settings: Ajustes
 key_select: Elegir un ajuste o un módulo
 key_page: Mover una página
 key_ends: Ir al primero o al último
-key_change: "Cambiarlo: el siguiente perfil de color, letras o iconos, un módulo activado o no"
+key_change: "Cambiarlo: el siguiente perfil de color, letras o iconos, dónde está la bandeja en la barra, el tamaño de sus insignias, un módulo activado o no"
 key_click: Elegir y cambiar
 file: "Archivo: %{path}"
 file_problem: "No se pudo usar el archivo de ajustes (se usan los de fábrica): %{error}"
 no_file: No hay dónde guardar los ajustes (no hay carpeta personal), así que no se recuerdan
 row_profile: Perfil de color
 row_icons: Iconos
+row_tray_position: Bandeja en la barra
+row_tray_overlay: Insignia de los iconos
+position_left: Izquierda (tras los espacios de trabajo)
+position_center: Centro
+position_right: Derecha (antes del reloj)
+overlay_percent: "%{percent} % del icono"
 modules_title: "Módulos (un cambio se aplica la próxima vez que arranque sysdeck)"
 profile_mocha: Catppuccin Mocha (oscuro)
 profile_latte: Catppuccin Latte (claro)

@@ -120,7 +120,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         dirty: false,
     };
 
-    bar.painter.overlay_percent = colors::overlay_percent();
+    (bar.painter.overlay_percent, bar.painter.position) = colors::tray_look();
     WaylandSource::new(connection, queue).insert(events.handle())?;
     let first = Timer::from_duration(status::to_next_minute(&ZonedDateTime::now()));
     events.handle().insert_source(first, |_, _, bar| {
@@ -146,9 +146,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let (tell, items) = channel::channel();
     events.handle().insert_source(items, |event, _, bar| {
         if let Event::Msg(event) = event {
-            let address = tray::address_of(&event);
             bar.tray.apply(event);
-            bar.tip_refresh(&address);
             bar.changed();
         }
     })?;
@@ -239,6 +237,8 @@ impl Bar {
                 eprintln!("sysdeck-bar: could not draw: {error}");
             }
         }
+        // After the strips: it is where they put the icons that it goes by.
+        self.tip_follow();
         if let Err(error) = self.draw_menu() {
             eprintln!("sysdeck-bar: could not draw the menu: {error}");
         }

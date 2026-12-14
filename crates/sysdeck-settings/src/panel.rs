@@ -84,6 +84,8 @@ impl SettingsPanel {
                 look::use_ascii_icons(self.ascii_icons);
                 Change::AsciiIcons(self.ascii_icons)
             }
+            Row::TrayPosition => Change::TrayPosition(self.config.bar_tray.position().next()),
+            Row::TrayOverlay => Change::TrayOverlay(self.config.bar_tray.next_overlay()),
             Row::Module(at) => {
                 let id = self.modules[at].id.clone();
                 let on = !self.config.is_enabled(&id);

@@ -105,35 +105,22 @@ fn an_item_that_needs_attention_shows_that_icon_and_falls_back_to_its_own() {
 }
 
 #[test]
-fn a_tooltip_that_is_up_is_made_again_only_when_what_it_says_changed() {
+fn a_tooltip_that_is_up_is_made_again_when_what_it_says_changed_or_its_icon_moved() {
     let up = words(None, "Chat", "3 unread").unwrap();
-    assert_eq!(
-        refresh(&up, words(None, "Chat", "3 unread").as_ref()),
-        Refresh::Keep
-    );
-    assert_eq!(
-        refresh(&up, words(None, "Chat", "4 unread").as_ref()),
-        Refresh::Redo
-    );
-    assert_eq!(
-        refresh(&up, words(Some(picture(1)), "Chat", "3 unread").as_ref()),
-        Refresh::Redo
-    );
-    assert_eq!(refresh(&up, None), Refresh::Drop);
+    let same = words(None, "Chat", "3 unread").unwrap();
+    let other = words(None, "Chat", "4 unread").unwrap();
+    assert_eq!(refresh(&up, 100.0, Some((&same, 100.0))), Refresh::Keep);
+    assert_eq!(refresh(&up, 100.0, Some((&same, 100.5))), Refresh::Keep);
+    assert_eq!(refresh(&up, 100.0, Some((&same, 126.0))), Refresh::Redo);
+    assert_eq!(refresh(&up, 100.0, Some((&other, 100.0))), Refresh::Redo);
+    assert_eq!(refresh(&up, 100.0, None), Refresh::Drop);
 }
 
 #[test]
-fn an_event_is_about_the_item_it_names() {
-    let at = |name: &str| item(name, Status::Active).address;
-    assert_eq!(
-        address_of(&Event::Added(item("org.a.A", Status::Active))),
-        at("org.a.A")
-    );
-    assert_eq!(
-        address_of(&Event::Changed(item("org.b.B", Status::Active))),
-        at("org.b.B")
-    );
-    assert_eq!(address_of(&Event::Removed(at("org.c.C"))), at("org.c.C"));
+fn a_tooltip_with_a_picture_is_not_the_same_as_without() {
+    let up = words(None, "Chat", "3 unread").unwrap();
+    let with = words(Some(picture(1)), "Chat", "3 unread").unwrap();
+    assert_eq!(refresh(&up, 0.0, Some((&with, 0.0))), Refresh::Redo);
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! What can be changed here, and how a change reaches the configuration.
 
+use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_core::config::Config;
 use sysdeck_panel::palette::Profile;
 
@@ -15,20 +16,29 @@ pub struct Module {
 pub enum Row {
     Profile,
     Icons,
+    /// Where the icons of the tray are in the bar.
+    TrayPosition,
+    /// How large the small picture over the corner of an icon of the tray is.
+    TrayOverlay,
     /// The module at this place of the list.
     Module(usize),
 }
 
-/// Lines before the first module: the two choices and the title of the modules.
-pub const LINES_BEFORE_MODULES: usize = 3;
+/// Lines before the first module: the four choices and the title of the modules.
+pub const LINES_BEFORE_MODULES: usize = 5;
 
 impl Row {
     /// The rows there are for `modules` modules, in the order they are drawn.
     pub fn all(modules: usize) -> Vec<Row> {
-        [Row::Profile, Row::Icons]
-            .into_iter()
-            .chain((0..modules).map(Row::Module))
-            .collect()
+        [
+            Row::Profile,
+            Row::Icons,
+            Row::TrayPosition,
+            Row::TrayOverlay,
+        ]
+        .into_iter()
+        .chain((0..modules).map(Row::Module))
+        .collect()
     }
 
     /// The line the row is drawn on.
@@ -36,6 +46,8 @@ impl Row {
         match self {
             Row::Profile => 0,
             Row::Icons => 1,
+            Row::TrayPosition => 2,
+            Row::TrayOverlay => 3,
             Row::Module(at) => LINES_BEFORE_MODULES + at,
         }
     }
@@ -45,6 +57,8 @@ impl Row {
         match line {
             0 => Some(Row::Profile),
             1 => Some(Row::Icons),
+            2 => Some(Row::TrayPosition),
+            3 => Some(Row::TrayOverlay),
             at if at >= LINES_BEFORE_MODULES && at - LINES_BEFORE_MODULES < modules => {
                 Some(Row::Module(at - LINES_BEFORE_MODULES))
             }
@@ -58,6 +72,8 @@ impl Row {
 pub enum Change {
     Profile(Profile),
     AsciiIcons(bool),
+    TrayPosition(TrayPosition),
+    TrayOverlay(u8),
     Module { id: String, on: bool },
 }
 
@@ -66,6 +82,10 @@ impl Change {
         match self {
             Change::Profile(profile) => config.profile = Some(profile.key().to_owned()),
             Change::AsciiIcons(on) => config.ascii_icons = Some(*on),
+            Change::TrayPosition(position) => {
+                config.bar_tray.position = Some(position.key().to_owned());
+            }
+            Change::TrayOverlay(percent) => config.bar_tray.overlay_percent = Some(*percent),
             Change::Module { id, on } => config.set_enabled(id, *on),
         }
     }

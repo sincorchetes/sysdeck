@@ -37,9 +37,8 @@ struct Resting {
     /// Which item, so that it is found again if others come or go before it.
     address: Address,
     output: wl_output::WlOutput,
-    /// The left side of the icon and the width of the bar, in pixels of the screen.
-    left: f32,
-    width: f32,
+    /// The width of the bar the pointer is on, in pixels of the screen.
+    width: u32,
     scale: u32,
 }
 
@@ -48,6 +47,8 @@ struct Shown {
     size: (u32, u32),
     scale: u32,
     words: tray::Words,
+    /// Where the left side of the icon was when it was made.
+    at: f32,
     /// The compositor has said the layer is there.
     ready: bool,
 }
@@ -69,7 +70,7 @@ impl Bar {
         let Some(width) = strip.width else {
             return;
         };
-        let icon = self.painter.icon_at(f64::from(width) - at.0);
+        let icon = self.painter.icon_at(width, at.0);
         if icon == self.tip.resting.as_ref().map(|r| r.icon) {
             return;
         }
@@ -78,8 +79,7 @@ impl Bar {
                 icon,
                 address: self.tray.at(icon)?.address.clone(),
                 output: strip.output.clone(),
-                left: self.painter.icon_left(icon, width as f32),
-                width: width as f32,
+                width,
                 scale: strip.scale,
             })
         });
@@ -106,21 +106,28 @@ impl Bar {
         self.tip.shown = None;
     }
 
-    /// What an item of the tray did: if the tooltip is up for it, it says what the item says now,
-    /// or goes if the item did.
-    pub fn tip_refresh(&mut self, address: &Address) {
-        let (Some(resting), Some(shown)) = (&self.tip.resting, &self.tip.shown) else {
-            return;
-        };
-        if resting.address != *address {
-            return;
-        }
-        let now = self
+    /// What the item the pointer rests on says and where its icon is, as the bar was last drawn.
+    fn resting_item(&self) -> Option<(tray::Words, f32)> {
+        let resting = self.tip.resting.as_ref()?;
+        let (at, item) = self
             .tray
             .shown()
-            .find(|item| item.address == *address)
-            .and_then(tray::tip_words);
-        match tray::refresh(&shown.words, now.as_ref()) {
+            .enumerate()
+            .find(|(_, item)| item.address == resting.address)?;
+        let left = self.painter.icon_left(resting.width, at)?;
+        Some((tray::tip_words(item)?, left))
+    }
+
+    /// To be called after the bar was drawn: the items may have said something else, or others
+    /// may have come or gone and moved the icon, and the tooltip that is up says what its item
+    /// says now, under where its icon is now, or goes if the item has nothing to say.
+    pub fn tip_follow(&mut self) {
+        let Some(shown) = &self.tip.shown else {
+            return;
+        };
+        let now = self.resting_item();
+        let now = now.as_ref().map(|(words, left)| (words, *left));
+        match tray::refresh(&shown.words, shown.at, now) {
             tray::Refresh::Drop => self.unhover(),
             tray::Refresh::Redo => self.show_tip(),
             tray::Refresh::Keep => {}
@@ -129,33 +136,27 @@ impl Bar {
 
     /// The tooltip of the item the pointer rests on, as it is now.
     fn show_tip(&mut self) {
-        let Some(resting) = &self.tip.resting else {
-            return;
-        };
         if self.menu.is_open() {
             return;
         }
-        let Some(item) = self
-            .tray
-            .shown()
-            .find(|item| item.address == resting.address)
-        else {
+        let Some((words, at)) = self.resting_item() else {
             return;
         };
-        let Some(words) = tray::tip_words(item) else {
+        let Some(resting) = &self.tip.resting else {
             return;
         };
         let size = self.painter.tip_size(tip_of(&words));
-        let (output, scale) = (resting.output.clone(), resting.scale);
+        let (output, scale, width) = (resting.output.clone(), resting.scale, resting.width);
         // Under the middle of the icon, as far in as the bar lets it.
-        let middle = resting.left + (SLOT - size.0 as f32) / 2.0;
-        let left = middle.clamp(0.0, (resting.width - size.0 as f32).max(0.0)) as i32;
+        let middle = at + (SLOT - size.0 as f32) / 2.0;
+        let left = middle.clamp(0.0, (width as f32 - size.0 as f32).max(0.0)) as i32;
         let layer = self.tip_layer(&output, size, left);
         self.tip.shown = Some(Shown {
             layer,
             size,
             scale,
             words,
+            at,
             ready: false,
         });
     }

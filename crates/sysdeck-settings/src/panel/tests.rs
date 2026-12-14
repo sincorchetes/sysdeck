@@ -1,5 +1,6 @@
 use std::fs;
 
+use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_core::config::Store;
 
 use super::*;
@@ -47,11 +48,11 @@ fn the_cursor_goes_through_the_choices_and_the_modules_and_stops_at_both_ends() 
     for _ in 0..10 {
         press(&mut panel, KeyCode::Down);
     }
-    assert_eq!(panel.cursor, 3);
+    assert_eq!(panel.cursor, 5);
     press(&mut panel, KeyCode::Home);
     assert_eq!(panel.cursor, 0);
     press(&mut panel, KeyCode::End);
-    assert_eq!(panel.cursor, 3);
+    assert_eq!(panel.cursor, 5);
 }
 
 #[test]
@@ -107,6 +108,52 @@ async fn the_color_profile_changes_at_once_goes_round_and_is_written() {
 }
 
 #[tokio::test]
+async fn the_place_of_the_tray_goes_round_and_is_written_for_the_bar_to_follow() {
+    let store = scratch("tray-place");
+    let mut panel = SettingsPanel::new(setup(Some(store.clone())));
+    for _ in 0..2 {
+        press(&mut panel, KeyCode::Down);
+    }
+    assert_eq!(panel.config.bar_tray.position(), TrayPosition::Right);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        let job = press(&mut panel, KeyCode::Enter).remove(0);
+        seen.push(panel.config.bar_tray.position());
+        finish(&mut panel, job).await;
+    }
+    assert_eq!(
+        seen,
+        [
+            TrayPosition::Left,
+            TrayPosition::Center,
+            TrayPosition::Right
+        ]
+    );
+    assert_eq!(store.load().config.bar_tray.position(), TrayPosition::Right);
+    assert_eq!(panel.notice.clone().unwrap().0, "Saved");
+    let _ = fs::remove_dir_all(store.path().parent().unwrap());
+}
+
+#[tokio::test]
+async fn the_size_of_the_badges_goes_up_by_steps_and_is_written() {
+    let store = scratch("tray-badge");
+    let mut panel = SettingsPanel::new(setup(Some(store.clone())));
+    for _ in 0..3 {
+        press(&mut panel, KeyCode::Down);
+    }
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        let job = press(&mut panel, KeyCode::Char(' ')).remove(0);
+        seen.push(panel.config.bar_tray.overlay());
+        finish(&mut panel, job).await;
+    }
+    // From the half it starts at, to the end of the steps and round again.
+    assert_eq!(seen, [65, 80, 100, 20]);
+    assert_eq!(store.load().config.bar_tray.overlay(), 20);
+    let _ = fs::remove_dir_all(store.path().parent().unwrap());
+}
+
+#[tokio::test]
 async fn a_file_that_cannot_be_written_is_told() {
     let store = Store::at("/proc/sysdeck-cannot/config.toml".into());
     let mut panel = SettingsPanel::new(setup(Some(store)));
@@ -127,13 +174,13 @@ fn a_click_on_a_module_line_changes_it_and_one_on_the_title_does_nothing() {
         row,
         modifiers: crossterm::event::KeyModifiers::NONE,
     };
-    panel.handle_mouse(click(5 + 2));
+    panel.handle_mouse(click(5 + 4));
     assert!(panel.config.is_enabled("wifi"), "the title of the modules");
-    panel.handle_mouse(click(5 + 3));
+    panel.handle_mouse(click(5 + 5));
     assert!(!panel.config.is_enabled("wifi"));
-    assert_eq!(panel.cursor, 2);
+    assert_eq!(panel.cursor, 4);
     panel.handle_mouse(click(40));
-    assert_eq!(panel.cursor, 2, "outside the lines");
+    assert_eq!(panel.cursor, 4, "outside the lines");
 }
 
 #[test]

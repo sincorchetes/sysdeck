@@ -21,9 +21,8 @@ impl Bar {
         else {
             return;
         };
-        let from_right = f64::from(width) - at.0;
-        if let Some(icon) = self.painter.icon_at(from_right) {
-            let left = self.painter.icon_left(icon, width as f32);
+        if let Some(icon) = self.painter.icon_at(width, at.0) {
+            let left = self.painter.icon_left(width, icon).unwrap_or(0.0);
             self.ask_item(icon, button, at, (&output, left));
         } else if button == BTN_LEFT {
             self.show_workspace(at.0);

@@ -9,6 +9,7 @@ use ratatui::{
     widgets::Paragraph,
 };
 use rust_i18n::t;
+use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_panel::{palette, palette::Profile};
 
 use crate::panel::SettingsPanel;
@@ -51,6 +52,14 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
     let mut lines = vec![
         choice(&t!("row_profile"), &profile_name(panel.profile)),
         choice(&t!("row_icons"), &icons_name(panel.ascii_icons)),
+        choice(
+            &t!("row_tray_position"),
+            &position_name(panel.config.bar_tray.position()),
+        ),
+        choice(
+            &t!("row_tray_overlay"),
+            &t!("overlay_percent", percent = panel.config.bar_tray.overlay()),
+        ),
         Line::styled(
             format!(" {}", t!("modules_title")),
             Style::new()
@@ -81,7 +90,7 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
 /// A choice: what it is, and what it is now.
 fn choice(label: &str, value: &str) -> Line<'static> {
     Line::from(vec![
-        Span::styled(format!(" {label:<18}"), Style::new().fg(palette::text())),
+        Span::styled(format!(" {label:<24}"), Style::new().fg(palette::text())),
         Span::styled(
             value.to_owned(),
             Style::new()
@@ -105,6 +114,15 @@ pub(crate) fn profile_name(profile: Profile) -> String {
         Profile::Latte => t!("profile_latte"),
         Profile::Gruvbox => t!("profile_gruvbox"),
         Profile::Basic16 => t!("profile_basic16"),
+    }
+    .into_owned()
+}
+
+pub(crate) fn position_name(position: TrayPosition) -> String {
+    match position {
+        TrayPosition::Left => t!("position_left"),
+        TrayPosition::Center => t!("position_center"),
+        TrayPosition::Right => t!("position_right"),
     }
     .into_owned()
 }

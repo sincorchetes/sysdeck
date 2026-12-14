@@ -5,17 +5,19 @@ use std::error::Error;
 
 use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
-use sysdeck_core::bar_tray::DEFAULT_OVERLAY_PERCENT;
+use sysdeck_core::bar_tray::{DEFAULT_OVERLAY_PERCENT, TrayPosition};
 use sysdeck_core::config::Store;
 use sysdeck_look::Watch;
 
 use super::Bar;
 
-/// How large the badge of an icon of the tray is, from the configuration of the user: half the
-/// icon if nothing is chosen, or if the file cannot be read.
-pub fn overlay_percent() -> u8 {
-    Store::of_user().map_or(DEFAULT_OVERLAY_PERCENT, |store| {
-        store.load().config.bar_tray.overlay()
+/// How the tray looks, from the configuration of the user: the badges half the icon and the
+/// icons on the right if nothing is chosen, or if the file cannot be read.
+pub fn tray_look() -> (u8, TrayPosition) {
+    let default = (DEFAULT_OVERLAY_PERCENT, TrayPosition::default());
+    Store::of_user().map_or(default, |store| {
+        let tray = store.load().config.bar_tray;
+        (tray.overlay(), tray.position())
     })
 }
 
@@ -35,10 +37,11 @@ pub fn follow(events: &LoopHandle<'static, Bar>) -> Result<(), Box<dyn Error>> {
             bar.painter.colors = colors;
             bar.changed();
         }
-        // The same file says how large the badges are.
-        let size = overlay_percent();
-        if size != bar.painter.overlay_percent {
+        // The same file says how large the badges are and where the icons go.
+        let (size, position) = tray_look();
+        if (size, position) != (bar.painter.overlay_percent, bar.painter.position) {
             bar.painter.overlay_percent = size;
+            bar.painter.position = position;
             bar.changed();
         }
         Ok(PostAction::Continue)

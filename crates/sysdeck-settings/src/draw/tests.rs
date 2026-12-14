@@ -34,9 +34,17 @@ fn screen(panel: &mut SettingsPanel, height: u16) -> String {
 #[test]
 fn the_choices_and_the_modules_are_listed_with_their_state() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    let text = screen(&mut panel, 10);
+    let text = screen(&mut panel, 12);
     assert!(
         text.contains("Color profile") && text.contains("Icons"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Tray in the bar") && text.contains("Right (before the clock)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Badge on tray icons") && text.contains("50 % of the icon"),
         "{text}"
     );
     assert!(text.contains("Modules (a change applies"), "{text}");
@@ -73,7 +81,7 @@ fn the_last_change_is_told_at_the_bottom() {
 #[test]
 fn the_cursor_stays_in_view_when_there_are_more_lines_than_room() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    panel.cursor = 3;
+    panel.cursor = 5;
     let text = screen(&mut panel, 5);
     assert!(text.contains("VPN"), "{text}");
 }

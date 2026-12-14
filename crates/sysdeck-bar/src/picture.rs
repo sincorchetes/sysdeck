@@ -1,7 +1,7 @@
 //! The picture of the bar, and where a click lands on it.
 
 use sysdeck_canvas::{Canvas, Writer, color};
-use sysdeck_core::bar_tray::DEFAULT_OVERLAY_PERCENT;
+use sysdeck_core::bar_tray::{DEFAULT_OVERLAY_PERCENT, TrayPosition};
 use sysdeck_look::Colors;
 use sysdeck_tray::Image;
 
@@ -63,11 +63,13 @@ pub struct Painter {
     writer: Writer,
     /// Those of the profile of the user.
     pub colors: Colors,
-    /// Where each icon of the tray was drawn, as how far its two sides are from the right
-    /// edge: the same on every screen, since the right side is laid out from that edge.
-    spans: Vec<(f32, f32)>,
+    /// Where each icon of the tray was drawn, as the two sides of it, for each width of bar
+    /// that was drawn: a screen of another width has them somewhere else.
+    spans: Vec<(u32, Vec<(f32, f32)>)>,
     /// How large the badge over the corner of an icon is, in percent of the icon.
     pub overlay_percent: u8,
+    /// Where the icons of the tray are.
+    pub position: TrayPosition,
 }
 
 impl Painter {
@@ -77,6 +79,7 @@ impl Painter {
             colors,
             spans: Vec::new(),
             overlay_percent: DEFAULT_OVERLAY_PERCENT,
+            position: TrayPosition::default(),
         }
     }
 
@@ -93,31 +96,43 @@ impl Painter {
         let left = (width as f32 - line.width() - MARGIN).max(0.0) as i32;
         let text = color(self.colors.text);
         self.writer.draw(canvas, &mut line, left, TOP, text);
-        let mut before = self.tray(canvas, left as f32, said.icons);
+        // What is between the workspaces and the words is shared: the icons of the tray go
+        // where the user chose, and the notice and the song take what is left on the right.
+        let first = buttons.len() as f32 * BUTTON as f32 + MARGIN;
+        let tray = self.tray(canvas, (first, left as f32), said.icons);
+        let (mut before, mut floor) = (left as f32, first);
+        match (self.position, tray) {
+            (TrayPosition::Right, Some((start, _))) => before = start,
+            (_, Some((_, end))) => floor = end + GAP / 2.0,
+            (_, None) => {}
+        }
         if let Some(notice) = said.notice {
-            before = self.notice(canvas, buttons.len(), before, notice);
+            before = self.notice(canvas, (floor, before), notice);
         }
         if let Some(song) = said.song {
-            self.song(canvas, buttons.len(), before, song);
+            self.song(canvas, (floor, before), song);
         }
     }
 
-    /// Which icon of the tray is `from_right` pixels from the right edge of the bar.
-    pub fn icon_at(&self, from_right: f64) -> Option<usize> {
-        self.spans
+    /// Which icon of the tray is at `x` of a bar `width` wide.
+    pub fn icon_at(&self, width: u32, x: f64) -> Option<usize> {
+        let (_, spans) = self.spans.iter().find(|(w, _)| *w == width)?;
+        spans
             .iter()
-            .position(|&(near, far)| from_right >= f64::from(near) && from_right < f64::from(far))
+            .position(|&(left, right)| x >= f64::from(left) && x < f64::from(right))
     }
 
     /// How far the left side of an icon is from the left edge of a bar `width` wide.
-    pub fn icon_left(&self, icon: usize, width: f32) -> f32 {
-        self.spans.get(icon).map_or(0.0, |&(_, far)| width - far)
+    pub fn icon_left(&self, width: u32, icon: usize) -> Option<f32> {
+        let (_, spans) = self.spans.iter().find(|(w, _)| *w == width)?;
+        spans.get(icon).map(|&(left, _)| left)
     }
 
     /// Right before the words, in the color of what is wrong so that it is not missed. It is
-    /// not left out for lack of room: it is cut, but it stays. Returns where it starts.
-    fn notice(&mut self, canvas: &mut Canvas<'_>, buttons: usize, words: f32, text: &str) -> f32 {
-        let start = buttons as f32 * BUTTON as f32 + MARGIN;
+    /// not left out for lack of room: it is cut, but it stays. `room` is from where it may start
+    /// to where the words (or what is before them) start. Returns where it starts.
+    fn notice(&mut self, canvas: &mut Canvas<'_>, room: (f32, f32), text: &str) -> f32 {
+        let (start, words) = room;
         let room = (words - GAP - start).max(LEAST);
         let mut line = self.writer.paragraph(text, SIZE, room, 1, true);
         let left = (words - GAP - line.width()).max(start);
@@ -126,9 +141,9 @@ impl Painter {
         left
     }
 
-    /// Right before the words, cut where it would reach the buttons.
-    fn song(&mut self, canvas: &mut Canvas<'_>, buttons: usize, words: f32, song: &str) {
-        let start = buttons as f32 * BUTTON as f32 + MARGIN;
+    /// Right before the words, cut where it would reach what is on its left.
+    fn song(&mut self, canvas: &mut Canvas<'_>, room: (f32, f32), song: &str) {
+        let (start, words) = room;
         let end = words - GAP;
         let room = end - start;
         if room < LEAST {

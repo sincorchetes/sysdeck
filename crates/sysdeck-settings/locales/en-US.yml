@@ -5,13 +5,19 @@ keys_settings: Settings
 key_select: Select a setting or a module
 key_page: Move a page
 key_ends: Go to the first or the last one
-key_change: "Change it: the next color profile, plain letters or icons, a module on or off"
+key_change: "Change it: the next color profile, plain letters or icons, where the tray is in the bar, how large its badges are, a module on or off"
 key_click: Select and change
 file: "File: %{path}"
 file_problem: "The settings file could not be used (the defaults are in use): %{error}"
 no_file: There is no place to keep the settings (no home folder), so they are not remembered
 row_profile: Color profile
 row_icons: Icons
+row_tray_position: Tray in the bar
+row_tray_overlay: Badge on tray icons
+position_left: Left (after the workspaces)
+position_center: Center
+position_right: Right (before the clock)
+overlay_percent: "%{percent} % of the icon"
 modules_title: "Modules (a change applies the next time sysdeck starts)"
 profile_mocha: Catppuccin Mocha (dark)
 profile_latte: Catppuccin Latte (light)

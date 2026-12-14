@@ -1,12 +1,19 @@
 use super::*;
 
 #[test]
-fn the_rows_are_the_two_choices_and_then_each_module() {
+fn the_rows_are_the_four_choices_and_then_each_module() {
     assert_eq!(
         Row::all(2),
-        [Row::Profile, Row::Icons, Row::Module(0), Row::Module(1)]
+        [
+            Row::Profile,
+            Row::Icons,
+            Row::TrayPosition,
+            Row::TrayOverlay,
+            Row::Module(0),
+            Row::Module(1)
+        ]
     );
-    assert_eq!(Row::all(0).len(), 2);
+    assert_eq!(Row::all(0).len(), 4);
 }
 
 #[test]
@@ -14,7 +21,11 @@ fn a_row_and_its_line_are_each_others_inverse_and_the_title_is_no_row() {
     for row in Row::all(3) {
         assert_eq!(Row::at_line(row.line(), 3), Some(row));
     }
-    assert_eq!(Row::at_line(2, 3), None, "the title of the modules");
+    assert_eq!(
+        Row::at_line(LINES_BEFORE_MODULES - 1, 3),
+        None,
+        "the title of the modules"
+    );
     assert_eq!(
         Row::at_line(LINES_BEFORE_MODULES + 3, 3),
         None,
@@ -44,6 +55,10 @@ fn a_change_says_what_it_is_in_the_configuration() {
         on: false,
     }
     .apply(&mut config);
+    Change::TrayPosition(TrayPosition::Center).apply(&mut config);
+    Change::TrayOverlay(35).apply(&mut config);
+    assert_eq!(config.bar_tray.position(), TrayPosition::Center);
+    assert_eq!(config.bar_tray.overlay(), 35);
     assert_eq!(config.profile.as_deref(), Some("gruvbox"));
     assert_eq!(config.ascii_icons, Some(true));
     assert!(!config.is_enabled("vpn"));
