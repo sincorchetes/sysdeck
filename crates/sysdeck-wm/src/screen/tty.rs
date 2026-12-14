@@ -27,6 +27,7 @@ use crate::timing::seen;
 use monitor::{Monitor, Queued};
 
 mod card;
+mod color;
 mod connectors;
 mod events;
 mod hotplug;
@@ -93,6 +94,7 @@ impl Tty {
             active: true,
         };
         state.follow_wishes(events);
+        color::follow_the_clock(events);
         tty.scan(state);
         if tty.monitors.is_empty() {
             return Err("no monitor is connected".into());
@@ -249,6 +251,8 @@ impl Tty {
                 eprintln!("sysdeck-wm: a monitor did not come back: {error}");
             }
             monitor.queued = None;
+            // The card may have forgotten the table with the screen.
+            monitor.tinted = None;
         }
         self.active = true;
         // Monitors may have come or gone while we were away.

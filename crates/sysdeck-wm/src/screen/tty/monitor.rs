@@ -13,6 +13,7 @@ use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
 use smithay::reexports::drm::control::{Mode, connector, crtc};
 use smithay::reexports::wayland_server::backend::GlobalId;
+use sysdeck_color::Ramp;
 
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
@@ -50,6 +51,8 @@ pub struct Monitor {
     /// The kernel refused an asynchronous page flip: the screen waits for the vblank until the
     /// window that wanted to tear is not there.
     pub tearing_refused: bool,
+    /// The table of gamma it was given last; none if it was never given one.
+    pub tinted: Option<Ramp>,
 }
 
 impl Monitor {

@@ -8,7 +8,9 @@ Decided 2026-12-14. What KDE (Night Color, color profiles per screen) and GNOME 
 - **First version: night light and the curve (`vcgt`) of an ICC profile.** Each channel of the table is the curve of the profile (if the monitor has one) multiplied by what the night light takes from it at that minute.
 - **The logic is in `sysdeck-color`**: no screen, no socket, no dependency, `forbid(unsafe_code)`. Temperature to multipliers (`Kelvin`), the schedule with a gradual change at both ends (`NightLight`), the table (`Ramp`, 2 to 4096 entries) and the reader of `vcgt` (`icc::vcgt`). The compositor and the Display panel use it, so neither knows how the other works.
 - **A profile is untrusted input.** The file is checked to be a regular file and at most 16 MiB (`MAX_PROFILE_BYTES`) before it is read; the tag count, offsets, sizes and entries are checked against the bytes there are before anything is allocated; what is malformed is an `IccError`, never a panic (a test cuts and breaks a profile at every byte).
-- **Not decided yet, each with its own decision:** the files through which the Display panel and the compositor speak of it (as `sysdeck-monitors` does for the monitors), where profiles are looked for (`~/.local/share/icc`, `/usr/share/color/icc`), and sunrise and sunset (they need the place of the user: fixed hours only until then).
+- **The file is `~/.config/sysdeck/color`**, one `key = value` per line (`night`, `day`, `warm`, `from`, `to`, `transition`, and `profile <connector> = <absolute path>`), written by the Display panel and read by `sysdeck-wm` when the folder changes (the same inotify as the monitors). It is bounded: 64 KiB, 256 lines, 16 profiles; what makes no sense is left out and the rest is kept. A profile is a path the user chose, read as the user: it must be a regular file of at most 16 MiB.
+- **How it is applied (`sysdeck-wm`, tty only):** at the start, when the monitors change, when the file changes, when the screen comes back from another console and every 30 seconds for the night light, each monitor gets its table through `set_gamma` of its CRTC, if it is not the one it has. A monitor that wants no change is never written. When the compositor ends, the tables it changed are put back as the identity (the card keeps the last one). While nested the screens are the host's and nothing is done.
+- **Not decided yet, each with its own decision:** where profiles are looked for by the panel (`~/.local/share/icc`, `/usr/share/color/icc`), and sunrise and sunset (they need the place of the user: fixed hours only until then).
 
 ## What it does not do
 
@@ -19,6 +21,6 @@ Decided 2026-12-14. What KDE (Night Color, color profiles per screen) and GNOME 
 ## Order of work
 
 1. `sysdeck-color` (done 2026-12-14).
-2. `sysdeck-wm` applies a table to a monitor on the tty backend and puts the identity back when it stops; a card with no `GAMMA_LUT` is left as it is.
-3. The files and the Display panel: schedule, temperature, profile per monitor.
+2. `sysdeck-wm` applies a table to a monitor on the tty backend and puts the identity back when it stops; a card with no table is left as it is (done 2026-12-14; **not tried on a real card yet**: the tests cover what is chosen, not what the kernel does).
+3. The Display panel: schedule, temperature, profile per monitor, written to the `color` file.
 4. Sunrise and sunset.

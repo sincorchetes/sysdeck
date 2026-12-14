@@ -44,6 +44,7 @@ mod tile_edges;
 mod tile_resize;
 mod tiling;
 mod timing;
+mod tint;
 mod titles;
 mod toplevel_drag;
 mod toplevels;

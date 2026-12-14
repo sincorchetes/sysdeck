@@ -28,6 +28,9 @@ smithay = { git = "https://github.com/sincorchetes/smithay", rev = "e94bb859b692
 sysdeck-wm-tree = { path = "../sysdeck-wm-tree" }
 sysdeck-look = { path = "../sysdeck-look" }
 sysdeck-monitors = { path = "../sysdeck-monitors" }
+sysdeck-color = { path = "../sysdeck-color" }
+# Local time, for the night light: Unlicense or MIT, the same version the bar uses.
+jiff = "1.1.0"
 sysdeck-pixels = { path = "../sysdeck-pixels" }
 # To lock when logind asks: MIT, the same version the rest of sysdeck uses.
 zbus = { version = "6.5", default-features = false, features = ["default-rt", "proxy"] }

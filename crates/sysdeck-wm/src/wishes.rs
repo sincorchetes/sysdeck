@@ -14,6 +14,7 @@ use sysdeck_monitors::{Entry, Folders, Watch, Wish, read, step, wish_of, with, w
 use crate::app::App;
 use crate::monitors::percent_of;
 use crate::state::State;
+use crate::tint::Tints;
 
 /// Longer than sysdeck waits to be told to keep a change.
 const TRIAL: Duration = Duration::from_secs(20);
@@ -45,6 +46,8 @@ pub struct Wishes {
     trial: Vec<Entry>,
     /// Which trial a timer was set for.
     trials: u64,
+    /// The color of each monitor: the night light and the curves of profiles.
+    pub tints: Tints,
 }
 
 impl Wishes {
@@ -64,6 +67,15 @@ impl Wishes {
             folders: Some(folders),
             ..Self::default()
         }
+    }
+
+    /// Reads the file of the color again. True if what is wanted of it changed.
+    pub fn read_color(&mut self) -> bool {
+        let file = self
+            .folders
+            .as_ref()
+            .map(|folders| folders.config.join("color"));
+        file.is_some_and(|file| self.tints.read_again(&file))
     }
 
     /// Reads both files again. True if what is wanted changed.
@@ -97,6 +109,7 @@ impl State {
         let watch = Watch::of(&folders);
         self.wishes.folders = Some(folders);
         self.wishes.read_again();
+        self.wishes.read_color();
         let inserted = watch.map_err(|error| error.to_string()).and_then(|watch| {
             let source = Generic::new(watch, Interest::READ, Mode::Level);
             events
@@ -161,6 +174,9 @@ impl App {
         }
         if changed {
             self.screen.set_up_again(&mut self.state);
+        }
+        if self.state.wishes.read_color() {
+            self.screen.tint(&self.state);
         }
     }
 

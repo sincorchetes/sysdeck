@@ -11,8 +11,10 @@ mod icc;
 mod night;
 mod ramp;
 mod temperature;
+mod wish;
 
 pub use icc::{Curve, IccError, MAX_PROFILE_BYTES, vcgt};
-pub use night::{MINUTES_PER_DAY, NightLight};
+pub use night::{MINUTES_PER_DAY, NightLight, minute_of_day};
 pub use ramp::{MAX_RAMP, Ramp};
 pub use temperature::{Kelvin, NEUTRAL};
+pub use wish::{MAX_PROFILES, Profile, Wish, parse, render};

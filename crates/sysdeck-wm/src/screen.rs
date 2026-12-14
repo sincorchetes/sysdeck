@@ -95,6 +95,13 @@ impl Screen {
         }
     }
 
+    /// What is wanted of the color changed. While nested the screens are the host's.
+    pub fn tint(&mut self, state: &State) {
+        if let Self::Tty(screen) = self {
+            screen.tint(state);
+        }
+    }
+
     pub fn timings(&self) -> &Timings {
         match self {
             Self::Nested(screen) => &screen.painter.timings,

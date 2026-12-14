@@ -4,6 +4,13 @@ use crate::temperature::{Kelvin, NEUTRAL};
 
 pub const MINUTES_PER_DAY: u16 = 24 * 60;
 
+/// The minute of the day at `hour` and `minute` of the clock; what is past the clock is its
+/// last minute.
+pub fn minute_of_day(hour: u8, minute: u8) -> u16 {
+    let (hour, minute) = (u16::from(hour.min(23)), u16::from(minute.min(59)));
+    hour * 60 + minute
+}
+
 /// Warm in the evening and the night, neutral in the day, with a slow change between them
 /// rather than a jump. Times are minutes since midnight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +87,14 @@ mod tests {
         for minute in [0, hour(3), hour(12), hour(23)] {
             assert_eq!(NightLight::default().at(minute), NEUTRAL);
         }
+    }
+
+    #[test]
+    fn the_clock_is_counted_in_minutes_and_cannot_pass_the_day() {
+        assert_eq!(minute_of_day(0, 0), 0);
+        assert_eq!(minute_of_day(6, 30), 390);
+        assert_eq!(minute_of_day(23, 59), MINUTES_PER_DAY - 1);
+        assert_eq!(minute_of_day(u8::MAX, u8::MAX), MINUTES_PER_DAY - 1);
     }
 
     #[test]

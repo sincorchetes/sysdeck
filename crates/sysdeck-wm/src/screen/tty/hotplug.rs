@@ -48,6 +48,7 @@ impl Tty {
             })
             .collect();
         state.tell_monitors(&seen);
+        self.tint(state);
         state.needs_redraw = true;
     }
 
@@ -155,6 +156,7 @@ impl Tty {
             dirty: true,
             waiting: false,
             tearing_refused: false,
+            tinted: None,
         });
         Ok(())
     }
