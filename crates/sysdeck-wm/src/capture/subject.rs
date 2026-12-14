@@ -46,9 +46,7 @@ impl State {
     /// The screen a subject is seen on and the size of its pictures, in pixels.
     pub fn subject_pixels(&self, subject: &Subject) -> Option<(Output, (i32, i32))> {
         match subject {
-            Subject::Screen(output) => {
-                Some((output.clone(), crate::monitors::pixels_of(output)?))
-            }
+            Subject::Screen(output) => Some((output.clone(), crate::monitors::pixels_of(output)?)),
             Subject::Window(id) => {
                 let window = self.windows.get(id)?;
                 let output = self.output_of_window(*id)?.clone();

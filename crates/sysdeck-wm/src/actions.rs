@@ -10,7 +10,9 @@ impl State {
     pub fn run(&mut self, action: Action) {
         let done = match action {
             Action::Focus(direction) => {
-                self.desktop.focus(direction);
+                if !self.desktop.focus(direction) {
+                    self.focus_screen_towards(direction);
+                }
                 Ok(())
             }
             Action::Move(direction) => self.desktop.move_window(direction),

@@ -72,7 +72,10 @@ fn table_blob(drm: &DrmDevice, table: &[u16]) -> io::Result<property::Value<'sta
         1024 => blob_of::<1024>(drm, table),
         2048 => blob_of::<2048>(drm, table),
         4096 => blob_of::<4096>(drm, table),
-        _ => Err(io::Error::new(io::ErrorKind::InvalidInput, "a size of table no card has")),
+        _ => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a size of table no card has",
+        )),
     }
 }
 
@@ -101,7 +104,10 @@ fn put(drm: &DrmDevice, crtc: crtc::Handle, matrix: &Matrix) -> io::Result<()> {
     let (degamma, _) = crtc_property(drm, crtc, "DEGAMMA_LUT").ok_or_else(missing)?;
     let (ctm, _) = crtc_property(drm, crtc, "CTM").ok_or_else(missing)?;
     let (_, size) = crtc_property(drm, crtc, "DEGAMMA_LUT_SIZE").ok_or_else(missing)?;
-    let table = usize::try_from(size).ok().and_then(decoding).ok_or_else(missing)?;
+    let table = usize::try_from(size)
+        .ok()
+        .and_then(decoding)
+        .ok_or_else(missing)?;
     let table = table_blob(drm, &table)?;
     let words = drm.create_property_blob(&matrix_words(matrix));
     let result = match &words {
@@ -123,7 +129,13 @@ pub(super) fn clear(drm: &DrmDevice, crtc: crtc::Handle) {
     ) else {
         return;
     };
-    let _ = commit(drm, crtc, degamma, ctm, (property::Value::Blob(0), property::Value::Blob(0)));
+    let _ = commit(
+        drm,
+        crtc,
+        degamma,
+        ctm,
+        (property::Value::Blob(0), property::Value::Blob(0)),
+    );
 }
 
 impl Tty {
@@ -132,14 +144,20 @@ impl Tty {
     pub(super) fn set_gamuts(&mut self) {
         for monitor in &mut self.monitors {
             // The matrix is of no use without a table of gamma to encode again after it.
-            let has_table = self.drm.get_crtc(monitor.crtc).is_ok_and(|info| info.gamma_length() >= 2);
+            let has_table = self
+                .drm
+                .get_crtc(monitor.crtc)
+                .is_ok_and(|info| info.gamma_length() >= 2);
             let (Some(matrix), false, true) = (monitor.gamut, monitor.corrected, has_table) else {
                 continue;
             };
             match put(&self.drm, monitor.crtc, &matrix) {
                 Ok(()) => monitor.corrected = true,
                 Err(error) => {
-                    eprintln!("sysdeck-wm: the colors of {} were not corrected: {error}", monitor.output.name());
+                    eprintln!(
+                        "sysdeck-wm: the colors of {} were not corrected: {error}",
+                        monitor.output.name()
+                    );
                     monitor.gamut = None;
                 }
             }

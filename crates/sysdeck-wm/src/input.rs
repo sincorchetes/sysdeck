@@ -97,7 +97,10 @@ impl State {
                 {
                     state.marking = None;
                     state.taken_keys.insert(code);
-                    return FilterResult::Intercept(Some(Action::Marked(how, keys::mark_name(key))));
+                    return FilterResult::Intercept(Some(Action::Marked(
+                        how,
+                        keys::mark_name(key),
+                    )));
                 }
                 state.keep_resize_mode(inhibited);
                 if state.tile_resize.mode && !state.lock.is_locked() {

@@ -54,7 +54,11 @@ impl State {
         let area = screen.centred(three_fifths(screen.width), three_fifths(screen.height));
         if let Some(Scratched::Shown(window)) = self.desktop.scratchpad(area) {
             // A window that never floated has no size of its own yet.
-            if self.desktop.floating_area(window).is_some_and(|floated| floated == area) {
+            if self
+                .desktop
+                .floating_area(window)
+                .is_some_and(|floated| floated == area)
+            {
                 self.ask_size(window, inside(area));
             }
         }

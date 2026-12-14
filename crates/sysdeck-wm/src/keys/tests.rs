@@ -278,13 +278,22 @@ fn the_key_that_takes_the_keys_back_is_no_shortcut_of_another_kind() {
 #[test]
 fn the_shortcuts_of_the_marks_and_the_scratchpad() {
     use crate::marking::Marking;
-    assert_eq!(action(&held(false), Keysym::m), Some(Action::Mark(Marking::Set)));
+    assert_eq!(
+        action(&held(false), Keysym::m),
+        Some(Action::Mark(Marking::Set))
+    );
     assert_eq!(
         action(&held(false), Keysym::apostrophe),
         Some(Action::Mark(Marking::Jump))
     );
-    assert_eq!(action(&held(false), Keysym::minus), Some(Action::Scratchpad));
-    assert_eq!(action(&held(true), Keysym::minus), Some(Action::ToScratchpad));
+    assert_eq!(
+        action(&held(false), Keysym::minus),
+        Some(Action::Scratchpad)
+    );
+    assert_eq!(
+        action(&held(true), Keysym::minus),
+        Some(Action::ToScratchpad)
+    );
 }
 
 #[test]

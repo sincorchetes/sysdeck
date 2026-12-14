@@ -6,8 +6,9 @@ use smithay::desktop::layer_map_for_output;
 use smithay::output::Output;
 use smithay::utils::{Logical, Point};
 use sysdeck_monitors::{Placed, is_built_in, mirrors, place};
-use sysdeck_wm_tree::{OutputId, Rect, WindowId};
+use sysdeck_wm_tree::{Direction, OutputId, Rect, WindowId};
 
+use crate::neighbor::neighbor;
 use crate::state::State;
 
 /// How large things are on a screen, as a percentage.
@@ -105,13 +106,33 @@ impl State {
     /// Tells the tree which screens show what another shows.
     fn mirror_screens(&mut self, outputs: &[Output], sources: Vec<Option<usize>>) {
         for (output, source) in outputs.iter().zip(sources) {
-            let source = source
-                .and_then(|at| outputs.get(at))
-                .and_then(id_of);
+            let source = source.and_then(|at| outputs.get(at)).and_then(id_of);
             if let Some(id) = id_of(output) {
                 self.desktop.set_mirror(id, source);
             }
         }
+    }
+
+    /// An arrow went past the edge of what a screen shows: the keyboard goes to the screen that
+    /// lies that way, and the pointer with it. False if there is none.
+    pub fn focus_screen_towards(&mut self, direction: Direction) -> bool {
+        // A mirror is no place of its own.
+        let seen = |id: &OutputId| self.desktop.source_of(*id) == *id;
+        let screens: Vec<_> = self
+            .screen_ids()
+            .into_iter()
+            .filter(seen)
+            .filter_map(|id| Some((id, self.area_of(self.output(id)?)?)))
+            .collect();
+        let from = self.desktop.focused_output();
+        let Some(next) = neighbor(&screens, from, direction) else {
+            return false;
+        };
+        let moved = self.desktop.focus_output(next);
+        if moved {
+            self.point_at_the_middle();
+        }
+        moved
     }
 
     pub fn screen_ids(&self) -> Vec<OutputId> {

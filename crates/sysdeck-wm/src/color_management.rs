@@ -84,15 +84,22 @@ fn millionths(coordinate: f32) -> i32 {
 
 /// The standard set the corners are those of, if any.
 fn name_of(chromaticities: &Chromaticities) -> Option<Primaries> {
-    [Primaries::Srgb, Primaries::DisplayP3, Primaries::AdobeRgb, Primaries::Bt2020]
-        .into_iter()
-        .find(|name| {
-            named_chromaticities(*name).is_some_and(|known| {
-                known.iter().flatten().zip(chromaticities.iter().flatten()).all(|(a, b)| {
-                    a.abs_diff(*b) <= NAMED_WITHIN
-                })
-            })
+    [
+        Primaries::Srgb,
+        Primaries::DisplayP3,
+        Primaries::AdobeRgb,
+        Primaries::Bt2020,
+    ]
+    .into_iter()
+    .find(|name| {
+        named_chromaticities(*name).is_some_and(|known| {
+            known
+                .iter()
+                .flatten()
+                .zip(chromaticities.iter().flatten())
+                .all(|(a, b)| a.abs_diff(*b) <= NAMED_WITHIN)
         })
+    })
 }
 
 impl ColorManagementHandler for State {
@@ -141,7 +148,10 @@ mod tests {
     #[test]
     fn a_monitor_that_says_nothing_is_srgb() {
         assert_eq!(description_of(None), ImageDescription::srgb());
-        assert_eq!(description_of(Some(&Display::default())), ImageDescription::srgb());
+        assert_eq!(
+            description_of(Some(&Display::default())),
+            ImageDescription::srgb()
+        );
     }
 
     #[test]
