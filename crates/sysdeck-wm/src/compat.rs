@@ -14,6 +14,8 @@ use smithay::wayland::pointer_gestures::PointerGesturesState;
 use smithay::wayland::selection::primary_selection::{
     PrimarySelectionHandler, PrimarySelectionState,
 };
+use smithay::wayland::shell::xdg::ToplevelSurface;
+use smithay::wayland::shell::xdg::dialog::{ToplevelDialogHint, XdgDialogHandler, XdgDialogState};
 use smithay::wayland::single_pixel_buffer::SinglePixelBufferState;
 use smithay::wayland::xdg_activation::{
     XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData,
@@ -33,6 +35,7 @@ pub struct Compat {
     activation: XdgActivationState,
     foreign: XdgForeignState,
     // Held so their globals stay announced.
+    _dialog: XdgDialogState,
     _single_pixel: SinglePixelBufferState,
     _alpha: AlphaModifierState,
     _content: ContentTypeState,
@@ -45,6 +48,7 @@ impl Compat {
             primary: PrimarySelectionState::new::<State>(display),
             activation: XdgActivationState::new::<State>(display),
             foreign: XdgForeignState::new::<State>(display),
+            _dialog: XdgDialogState::new::<State>(display),
             _single_pixel: SinglePixelBufferState::new::<State>(display),
             _alpha: AlphaModifierState::new::<State>(display),
             _content: ContentTypeState::new::<State>(display),
@@ -55,6 +59,19 @@ impl Compat {
     /// The selection of the middle button, which clipboard managers read too.
     pub fn selected(&self) -> &PrimarySelectionState {
         &self.primary
+    }
+}
+
+/// A program says that a window is a dialog (and if it is modal): it floats, as one with a
+/// parent does. Before the window has drawn this is seen at its first draw; after, now.
+impl XdgDialogHandler for State {
+    fn dialog_hint_changed(&mut self, toplevel: ToplevelSurface, _hint: ToplevelDialogHint) {
+        let Some(id) = self.window_of(toplevel.wl_surface()) else {
+            return;
+        };
+        if !self.unseen.contains(&id) {
+            self.float_if_dialog(id, &toplevel, true);
+        }
     }
 }
 

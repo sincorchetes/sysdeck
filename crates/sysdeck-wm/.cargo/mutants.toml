@@ -12,6 +12,10 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # A dialog hint comes from a client that makes a toplevel and says it: what decides with it
+    # (`looks_like_a_dialog`) is tested.
+    "src/compat.rs:.*XdgDialogHandler",
+    "src/floating.rs:.*replace is_dialog",
     # An input method needs a program that turns keys into text, its popup and a window with a
     # text field: who may be one (`may_type_for_the_user`) is tested.
     "src/typing.rs:.*(Typing::new|may_type|State::start_input_method|InputMethodHandler|VirtualKeyboardHandler)",

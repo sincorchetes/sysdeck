@@ -39,6 +39,9 @@ A client that asks for a protocol above its level **does not see it announced**;
 | --- | --- | --- |
 | `ext-idle-notify` | Knowing that the user is away (`sysdeck-sessiond` uses it) | |
 | `xdg-foreign` | A dialog of one program over a window of another | |
+| `xdg-dialog` | A program says that a window is a dialog, and if it is modal | **Built 2026-12-14** (`compat.rs`, `floating.rs`): a window that says so floats, as one with a parent or a size that cannot change. The modal ones look the same: no distinct presentation. Not tried with a real program |
+
+**Not offered, and why** (decided 2026-12-14, when asked what was missing): `xdg-toplevel-icon` (our titles are text, so nothing would use the icon) and `xdg-toplevel-drag` (a window follows the pointer during a drag, as a tab does when it is taken out of a browser: it needs the window to be placed by the drag, which is its own piece of work). `xdg-system-bell` and `security-context` are not offered either; they are to be built when a program or a sandbox asks for them.
 | `keyboard-shortcuts-inhibit` | A virtual machine or remote desktop takes every key | **Built 2026-12-14, in a first form** (`src/inhibit.rs`): the keys are given only while the window has the keyboard **and fills its screen**, and the main modifier with Escape always takes them back from it (until it asks again). The keys of the laptop and the change of console still work. **Asking the user, program by program, as planned, is not built**: it needs a window of its own. Not tried with a real client |
 | `wp-security-context` | A sandbox making its restricted socket | |
 | `ext-data-control`, `wlr-data-control` | **Reading and setting the clipboard at any time**, with no window | Built 2026-12-11. **The selection of the middle button too** (the user's choice, 2026-12-11, for clipboard managers as CopyQ: any program can read what is merely selected) |

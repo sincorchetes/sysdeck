@@ -6,7 +6,8 @@ use std::time::Instant;
 use smithay::desktop::Window;
 use smithay::utils::{Logical, Point, Size};
 use smithay::wayland::compositor::with_states;
-use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
+use smithay::wayland::shell::xdg::dialog::ToplevelDialogHint;
+use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface, XdgToplevelSurfaceData};
 use sysdeck_wm_tree::{Rect, WindowId};
 
 use crate::framing::{around, inside, resized};
@@ -68,7 +69,7 @@ impl State {
     }
 
     /// A dialog is not tiled, nor is the launcher, and a rule of the user says otherwise.
-    fn float_if_dialog(&mut self, window: WindowId, top: &ToplevelSurface, drawn: bool) {
+    pub fn float_if_dialog(&mut self, window: WindowId, top: &ToplevelSurface, drawn: bool) {
         let ruled = self.apply_rules(window, top, drawn);
         let floats = ruled.unwrap_or_else(|| is_dialog(top) || is_launcher(top));
         if self.desktop.floating_area(window).is_some() || !floats {
@@ -240,16 +241,24 @@ fn window_is_empty(window: Option<&Window>) -> bool {
     window.is_none_or(|window| window.geometry().size.is_empty())
 }
 
-/// A window with a parent, or one that cannot change its size, as in i3.
+/// A window with a parent, that said it is a dialog (`xdg-dialog`), or that cannot change its
+/// size, as in i3.
 fn is_dialog(top: &ToplevelSurface) -> bool {
-    if top.parent().is_some() {
-        return true;
-    }
-    with_states(top.wl_surface(), |states| {
+    let (hint, fixed) = with_states(top.wl_surface(), |states| {
+        let hint = states
+            .data_map
+            .get::<XdgToplevelSurfaceData>()
+            .and_then(|data| data.lock().ok().map(|data| data.dialog_hint))
+            .unwrap_or_default();
         let mut cached = states.cached_state.get::<SurfaceCachedState>();
         let limits = cached.current();
-        is_fixed(limits.min_size, limits.max_size)
-    })
+        (hint, is_fixed(limits.min_size, limits.max_size))
+    });
+    looks_like_a_dialog(top.parent().is_some(), hint, fixed)
+}
+
+fn looks_like_a_dialog(has_parent: bool, hint: ToplevelDialogHint, fixed: bool) -> bool {
+    has_parent || hint != ToplevelDialogHint::Unknown || fixed
 }
 
 fn is_fixed(min: Size<i32, Logical>, max: Size<i32, Logical>) -> bool {
@@ -261,10 +270,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_is_a_dialog_with_a_parent_a_hint_or_a_size_that_cannot_change() {
+        let none = ToplevelDialogHint::Unknown;
+        assert!(!looks_like_a_dialog(false, none, false));
+        assert!(looks_like_a_dialog(true, none, false));
+        assert!(looks_like_a_dialog(false, none, true));
+        assert!(looks_like_a_dialog(
+            false,
+            ToplevelDialogHint::Dialog,
+            false
+        ));
+        assert!(looks_like_a_dialog(false, ToplevelDialogHint::Modal, false));
+    }
+
+    #[test]
     fn only_a_window_with_one_possible_size_is_fixed() {
         assert!(is_fixed((300, 200).into(), (300, 200).into()));
         assert!(!is_fixed((0, 0).into(), (0, 0).into()));
         assert!(!is_fixed((300, 200).into(), (600, 200).into()));
         assert!(!is_fixed((300, 0).into(), (300, 0).into()));
+        assert!(!is_fixed((0, 200).into(), (0, 200).into()));
     }
 }
