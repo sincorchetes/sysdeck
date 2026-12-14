@@ -17,6 +17,7 @@ use super::super::dmabuf;
 use super::Tty;
 use super::connectors::{Plugged, plugged};
 use super::monitor::Monitor;
+use crate::color_management::describe_screen;
 use crate::state::State;
 
 /// How long a monitor that left is still known to clients that are about to ask for it.
@@ -205,6 +206,7 @@ fn described(new: &Plugged) -> Output {
     output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
     output.set_preferred(mode);
     set_scale(&output, new.scale);
+    describe_screen(&output, new.display.as_ref());
     output
 }
 

@@ -9,6 +9,7 @@ mod buffers;
 mod capture;
 mod client;
 mod clipboard;
+mod color_management;
 mod compat;
 mod crash;
 mod floating;

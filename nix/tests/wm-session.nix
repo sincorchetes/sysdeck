@@ -37,7 +37,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     greeter = "pgrep -u sysdeck-greeter -x sysdeck-greeter"
     # The icons of sysdeck come with the module, not with what the user happens to have.
-    machine.succeed("fc-list | grep -qi 'Symbols Nerd Font'")
+    machine.succeed("fc-list | grep -qi 'Sysdeck Icons'")
     locker = "pgrep -u alice -f bin/sysdeck-lock"
     user = "systemctl --user -M alice@ "
 
@@ -98,6 +98,7 @@ pkgs.testers.runNixOSTest {
         "wp_single_pixel_buffer_manager_v1",
         "wp_alpha_modifier_v1",
         "wp_content_type_manager_v1",
+        "wp_color_manager_v1",
     ]:
         assert wanted in announced, wanted
     # A clipboard manager reads and sets the selection of the middle button too.

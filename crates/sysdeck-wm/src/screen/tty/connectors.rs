@@ -7,6 +7,9 @@ use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::{Device, Mode, ModeFlags, ModeTypeFlags, connector};
 use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Wish, automatic, is_built_in, pick};
 
+use sysdeck_color::Display;
+
+use super::edid::display_of;
 use crate::wishes::Wishes;
 
 /// A monitor that is plugged in.
@@ -20,6 +23,8 @@ pub struct Plugged {
     pub scale: u16,
     /// Whether it is to be driven.
     pub on: bool,
+    /// What the monitor says of itself, if it says it.
+    pub display: Option<Display>,
 }
 
 /// The monitors connected, the one built into the computer first.
@@ -33,6 +38,7 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .filter_map(|info| {
             let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
             let wish = wishes.of(&name);
+            let display = display_of(drm, &info);
             let mode = chosen(&info, wish)?;
             let millimeters = info.size().unwrap_or((0, 0));
             let scale = wish
@@ -45,6 +51,7 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
                 mode,
                 scale,
                 on: wish.on,
+                display,
             })
         })
         .take(MAX_MONITORS)

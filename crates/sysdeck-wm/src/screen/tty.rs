@@ -29,6 +29,7 @@ use monitor::{Monitor, Queued};
 mod card;
 mod color;
 mod connectors;
+mod edid;
 mod events;
 mod hotplug;
 mod monitor;

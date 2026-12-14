@@ -118,6 +118,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         Generic::new(requests, Interest::READ, Mode::Level),
         |_, _, app| {
             app.display.dispatch_clients(&mut app.state)?;
+            app.state.compat.color.flush_information();
             Ok(PostAction::Continue)
         },
     )?;

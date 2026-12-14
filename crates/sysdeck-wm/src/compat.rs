@@ -23,6 +23,7 @@ use smithay::wayland::xdg_activation::{
 use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 
 use crate::client::ClientState;
+use crate::color_management::ColorManagement;
 use crate::state::State;
 use crate::typing::Typing;
 
@@ -42,6 +43,7 @@ pub struct Compat {
     _alpha: AlphaModifierState,
     _content: ContentTypeState,
     _gestures: PointerGesturesState,
+    pub color: ColorManagement,
 }
 
 impl Compat {
@@ -56,6 +58,7 @@ impl Compat {
             _alpha: AlphaModifierState::new::<State>(display),
             _content: ContentTypeState::new::<State>(display),
             _gestures: PointerGesturesState::new::<State>(display),
+            color: ColorManagement::new(display),
         }
     }
 

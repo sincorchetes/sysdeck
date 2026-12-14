@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 # Text of the title bars: MIT or Apache-2.0, the same version sysdeck-window uses.
 cosmic-text = "0.19"
-smithay = { git = "https://github.com/sincorchetes/smithay", rev = "e94bb859b692fb0e3bcdd6a63f05e906d90bcca3", default-features = false, features = [
+smithay = { git = "https://github.com/sincorchetes/smithay", rev = "674831341059ef0020ddc023cb1a027eb79ab583", default-features = false, features = [
     "backend_drm",
     "backend_egl",
     "backend_gbm",
