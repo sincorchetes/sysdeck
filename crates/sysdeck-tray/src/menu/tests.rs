@@ -3,6 +3,9 @@ use std::time::Duration;
 
 use sysdeck_testutil::PrivateBus;
 
+use zbus::OwnedVariant;
+
+use super::read::{entry, label};
 use super::*;
 
 fn owned(value: impl Into<Variant<'static>>) -> OwnedVariant {
@@ -18,7 +21,7 @@ fn node(id: i32, properties: &[(&str, OwnedVariant)], kids: Vec<Layout>) -> Layo
 }
 
 fn parsed(layout: Layout) -> Entry {
-    entry(layout, 0, &mut 0).unwrap()
+    entry(layout, 0, &mut 0, &[]).unwrap()
 }
 
 #[test]
@@ -106,8 +109,19 @@ struct App {
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
 impl App {
-    fn get_layout(&self, _parent: i32, _depth: i32, _names: Vec<String>) -> (u32, Layout) {
-        let kids = vec![node(1, &[("label", owned("_Quit"))], vec![])];
+    fn get_layout(&self, parent: i32, _depth: i32, _names: Vec<String>) -> (u32, Layout) {
+        if parent == 7 {
+            let kids = vec![node(8, &[("label", owned("Late"))], vec![])];
+            return (1, node(7, &[], kids));
+        }
+        let later = [
+            ("label", owned("More")),
+            ("children-display", owned("submenu")),
+        ];
+        let kids = vec![
+            node(1, &[("label", owned("_Quit"))], vec![]),
+            node(7, &later, vec![]),
+        ];
         (1, node(0, &[], kids))
     }
 
@@ -136,10 +150,55 @@ async fn a_menu_is_read_from_an_app_and_a_choice_reaches_it() {
 
     let reader = bus.connect().await;
     let menu = fetch(&reader, &address, "/Menu").await.unwrap();
-    assert_eq!(menu.children.len(), 1);
+    assert_eq!(menu.children.len(), 2);
     assert_eq!(menu.children[0].label, "Quit");
+    // A submenu that is empty until asked says so, and is filled when it is.
+    assert!(menu.children[1].lazy);
+    let late = fetch_children(&reader, &address, "/Menu", 7).await.unwrap();
+    assert_eq!(late[0].label, "Late");
 
     click(&reader, &address, "/Menu", 1);
     assert_eq!(clicks.recv_timeout(Duration::from_secs(3)).unwrap(), 1);
     assert!(fetch(&reader, &address, "/Nothing").await.is_none());
+}
+
+#[test]
+fn a_shortcut_is_written_with_plus_signs_and_the_first_one_is_the_one_shown() {
+    let combos = vec![
+        vec!["Control".to_owned(), "Shift".to_owned(), "T".to_owned()],
+        vec!["F5".to_owned()],
+    ];
+    let with = |value: OwnedVariant| {
+        node(
+            1,
+            &[("label", owned("Reopen")), ("shortcut", value)],
+            vec![],
+        )
+    };
+    assert_eq!(parsed(with(owned(combos))).shortcut, "Ctrl+Shift+T");
+    assert_eq!(parsed(with(owned("not a list"))).shortcut, "");
+    assert_eq!(parsed(node(1, &[], vec![])).shortcut, "");
+}
+
+#[test]
+fn the_icon_of_an_entry_comes_from_its_bytes_and_a_bad_one_is_left_out() {
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, 1, 1);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder
+        .write_header()
+        .unwrap()
+        .write_image_data(&[1, 2, 3, 255])
+        .unwrap();
+    let good = parsed(node(1, &[("icon-data", owned(png))], vec![]));
+    assert_eq!(good.icon.unwrap().pixels, [3, 2, 1, 255]);
+    let bad = parsed(node(1, &[("icon-data", owned(vec![1_u8, 2, 3]))], vec![]));
+    assert_eq!(bad.icon, None);
+    let separator = parsed(node(
+        1,
+        &[("type", owned("separator")), ("icon-name", owned("x"))],
+        vec![],
+    ));
+    assert_eq!(separator.icon, None);
 }

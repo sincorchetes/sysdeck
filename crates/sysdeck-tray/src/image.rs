@@ -44,7 +44,19 @@ impl Image {
         if !file.metadata().ok()?.is_file() || file.metadata().ok()?.len() > MOST_FILE {
             return None;
         }
-        let mut decoder = png::Decoder::new(BufReader::new(file));
+        Self::from_reader(BufReader::new(file))
+    }
+
+    /// From the bytes of a PNG, if there are not too many of them.
+    pub fn from_png_bytes(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() as u64 > MOST_FILE {
+            return None;
+        }
+        Self::from_reader(std::io::Cursor::new(bytes))
+    }
+
+    fn from_reader(source: impl std::io::BufRead + std::io::Seek) -> Option<Self> {
+        let mut decoder = png::Decoder::new(source);
         decoder.set_transformations(png::Transformations::normalize_to_color8());
         let mut reader = decoder.read_info().ok()?;
         let (width, height) = (reader.info().width, reader.info().height);
@@ -145,6 +157,22 @@ mod tests {
         let image = Image::from_png(&path);
         std::fs::remove_file(&path).unwrap();
         assert_eq!(image.unwrap().pixels, [0, 255, 0, 255]);
+    }
+
+    #[test]
+    fn a_png_is_read_from_bytes_too_if_they_are_not_too_many() {
+        let path = written("bytes", 1, 1, png::ColorType::Rgba, &[0, 0, 255, 255]);
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            Image::from_png_bytes(&bytes).unwrap().pixels,
+            [255, 0, 0, 255]
+        );
+        assert_eq!(
+            Image::from_png_bytes(&vec![0; (MOST_FILE + 1) as usize]),
+            None
+        );
+        assert_eq!(Image::from_png_bytes(b"nope"), None);
     }
 
     #[test]

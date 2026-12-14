@@ -9,6 +9,9 @@ fn entry(id: i32, kind: Kind, children: Vec<Entry>) -> Entry {
         kind,
         enabled: true,
         toggle: None::<Toggle>,
+        shortcut: String::new(),
+        icon: None,
+        lazy: false,
         children,
     }
 }

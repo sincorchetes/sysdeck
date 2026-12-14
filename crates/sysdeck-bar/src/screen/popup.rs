@@ -4,11 +4,8 @@
 //! the windows of a client of `layer-shell`.
 
 use std::error::Error;
-use std::thread;
 
-use futures_lite::future::block_on;
-use smithay_client_toolkit::reexports::calloop::LoopHandle;
-use smithay_client_toolkit::reexports::calloop::channel::{self, Event, Sender};
+use smithay_client_toolkit::reexports::calloop::channel::Sender;
 use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
 use smithay_client_toolkit::seat::pointer::PointerEventKind;
 use smithay_client_toolkit::shell::WaylandSurface;
@@ -16,22 +13,18 @@ use smithay_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerSurface,
 };
 use sysdeck_canvas::Canvas;
-use sysdeck_tray::{Action, Address, Entry};
+use sysdeck_tray::Address;
 
 use super::Bar;
 use crate::menu::{Hit, Key, Open, Outcome, Shape};
-use crate::tray;
+
+mod fetch;
+
+pub use fetch::{Fetched, follow};
 
 /// The largest screen, in pixels of its surface, a menu is drawn over: its buffer is as large.
 const MOST_PIXELS: u64 = 64 << 20;
 const WIDEST: u32 = 16_384;
-
-/// What the thread that asks an app for its menu says.
-pub struct Fetched {
-    address: Address,
-    path: String,
-    root: Option<Entry>,
-}
 
 /// A right click waits for the app to say its menu.
 struct Pending {
@@ -70,73 +63,7 @@ impl Menus {
     }
 }
 
-/// Takes what the threads that ask for menus say.
-pub fn follow(
-    events: &LoopHandle<'static, Bar>,
-    fetched: channel::Channel<Fetched>,
-) -> Result<(), Box<dyn Error>> {
-    events.insert_source(fetched, |event, (), bar| {
-        if let Event::Msg(fetched) = event {
-            bar.menu_arrived(fetched);
-        }
-    })?;
-    Ok(())
-}
-
 impl Bar {
-    /// A right click on an item that has a menu: the app is asked for it, and it is shown when
-    /// it answers. `anchor` is where the icon is.
-    pub fn ask_menu(
-        &mut self,
-        address: &Address,
-        path: &str,
-        output: &wl_output::WlOutput,
-        anchor: f32,
-    ) {
-        let Some(bus) = self.bus.clone() else {
-            return;
-        };
-        self.menu.shown = None;
-        self.menu.pending = Some(Pending {
-            address: address.clone(),
-            output: output.clone(),
-            anchor,
-        });
-        let (tell, address, path) = (self.menu.tell.clone(), address.clone(), path.to_owned());
-        thread::spawn(move || {
-            let root = block_on(sysdeck_tray::fetch_menu(&bus, &address, &path));
-            let _ = tell.send(Fetched {
-                address,
-                path,
-                root,
-            });
-        });
-    }
-
-    /// The app said its menu, or that it has none: then it is asked to show its own.
-    fn menu_arrived(&mut self, fetched: Fetched) {
-        let Some(pending) = self.menu.pending.take() else {
-            return;
-        };
-        if pending.address != fetched.address {
-            self.menu.pending = Some(pending);
-            return;
-        }
-        match fetched.root.filter(|root| !root.children.is_empty()) {
-            Some(root) => {
-                let open = Open::new(fetched.address, fetched.path, root);
-                self.show_menu(&pending.output, pending.anchor, open);
-            }
-            None => self.ask_context_menu(&pending.address),
-        }
-    }
-
-    fn ask_context_menu(&self, address: &Address) {
-        if let Some(bus) = &self.bus {
-            tray::ask(bus, address, Action::ContextMenu, (0, 0));
-        }
-    }
-
     fn show_menu(&mut self, output: &wl_output::WlOutput, anchor: f32, open: Open) {
         let layer = self.layer_shell.create_layer_surface(
             &self.queue,
@@ -265,19 +192,5 @@ impl Bar {
         };
         let outcome = shown.open.key(key);
         self.menu_outcome(outcome);
-    }
-
-    fn menu_outcome(&mut self, outcome: Outcome) {
-        match outcome {
-            Outcome::Same => {}
-            Outcome::Changed => self.dirty = true,
-            Outcome::Close => self.close_menu(),
-            Outcome::Click(id) => {
-                if let (Some(bus), Some(shown)) = (&self.bus, &self.menu.shown) {
-                    sysdeck_tray::click_menu(bus, &shown.open.address, &shown.open.path, id);
-                }
-                self.close_menu();
-            }
-        }
     }
 }

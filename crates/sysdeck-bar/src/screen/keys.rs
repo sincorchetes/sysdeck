@@ -21,6 +21,12 @@ fn key_of(keysym: Keysym) -> Option<Key> {
     }
 }
 
+/// The keys that go on when held down: those that move over the entries. Choosing or closing
+/// is done once.
+pub fn repeating(keysym: Keysym) -> Option<Key> {
+    key_of(keysym).filter(|k| matches!(k, Key::Up | Key::Down | Key::Left | Key::Right))
+}
+
 impl KeyboardHandler for Bar {
     fn press_key(
         &mut self,
@@ -91,5 +97,12 @@ mod tests {
         assert_eq!(key_of(Keysym::space), Some(Key::Enter));
         assert_eq!(key_of(Keysym::Escape), Some(Key::Escape));
         assert_eq!(key_of(Keysym::a), None);
+    }
+
+    #[test]
+    fn only_the_arrows_go_on_when_held() {
+        assert_eq!(repeating(Keysym::Down), Some(Key::Down));
+        assert_eq!(repeating(Keysym::Return), None);
+        assert_eq!(repeating(Keysym::Escape), None);
     }
 }

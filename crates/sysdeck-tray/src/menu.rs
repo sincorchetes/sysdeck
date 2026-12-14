@@ -1,15 +1,20 @@
 //! The menu of an item, as its app serves it with `com.canonical.dbusmenu`. The bar draws it:
 //! here it is only read and answered. Everything the app says is untrusted, so the depth, the
-//! entries and the labels are bounded and the labels have no control characters.
+//! entries, the labels and the pictures are bounded, see [`read`].
 
-use std::collections::HashMap;
 use std::thread;
 
 use futures_lite::future::block_on;
-use zbus::{Connection, OwnedVariant, Variant};
+use zbus::{Connection, Variant};
 
 use crate::address::Address;
-use crate::text::clean;
+use crate::host::theme_roots;
+use crate::image::Image;
+
+mod read;
+
+pub use read::ICON;
+use read::{Layout, entry};
 
 const INTERFACE: &str = "com.canonical.dbusmenu";
 /// How deep submenus go.
@@ -17,9 +22,6 @@ const MOST_DEPTH: usize = 4;
 /// The most entries in one menu, and in all of them.
 const MOST_IN_MENU: usize = 64;
 const MOST_IN_ALL: usize = 256;
-
-type Properties = HashMap<String, OwnedVariant>;
-type Layout = (i32, Properties, Vec<OwnedVariant>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -41,24 +43,52 @@ pub struct Entry {
     pub kind: Kind,
     pub enabled: bool,
     pub toggle: Option<Toggle>,
+    /// The keys that do the same from outside the menu, as `Ctrl+Q`; empty if none.
+    pub shortcut: String,
+    pub icon: Option<Image>,
     /// What opens when it is chosen: empty for an entry that does something.
     pub children: Vec<Entry>,
+    /// It opens a submenu that the app fills only when asked, see [`fetch_children`].
+    pub lazy: bool,
 }
 
 /// Reads the menu at `path` of `address`. `None` if the app does not answer as a menu does.
 pub async fn fetch(connection: &Connection, address: &Address, path: &str) -> Option<Entry> {
+    layout(connection, address, path, 0, -1).await
+}
+
+/// Reads what is under the entry `id`, for a submenu that the app fills when it is about to be
+/// shown. `None` if the app does not answer.
+pub async fn fetch_children(
+    connection: &Connection,
+    address: &Address,
+    path: &str,
+    id: i32,
+) -> Option<Vec<Entry>> {
+    layout(connection, address, path, id, 1)
+        .await
+        .map(|e| e.children)
+}
+
+async fn layout(
+    connection: &Connection,
+    address: &Address,
+    path: &str,
+    id: i32,
+    depth: i32,
+) -> Option<Entry> {
     let name = Some(address.name.as_str());
-    // Many apps fill the menu only when told it is about to be shown; not all know the call.
+    // Many apps fill a menu only when told it is about to be shown; not all know the call.
     let _ = connection
-        .call_method(name, path, Some(INTERFACE), "AboutToShow", &(0_i32,))
+        .call_method(name, path, Some(INTERFACE), "AboutToShow", &(id,))
         .await;
-    let body = (0_i32, -1_i32, Vec::<String>::new());
+    let body = (id, depth, Vec::<String>::new());
     let reply = connection
         .call_method(name, path, Some(INTERFACE), "GetLayout", &body)
         .await
         .ok()?;
     let (_, layout) = reply.body().deserialize::<(u32, Layout)>().ok()?;
-    entry(layout, 0, &mut 0)
+    entry(layout, 0, &mut 0, &theme_roots())
 }
 
 /// Tells the app that the entry `id` was chosen. It does not wait for the answer.
@@ -77,70 +107,6 @@ pub fn click(connection: &Connection, address: &Address, path: &str, id: i32) {
             eprintln!("sysdeck-tray: the menu did not take the click: {error}");
         }
     });
-}
-
-fn entry(layout: Layout, depth: usize, total: &mut usize) -> Option<Entry> {
-    let (id, properties, children) = layout;
-    *total += 1;
-    if *total > MOST_IN_ALL || !boolean(&properties, "visible").unwrap_or(true) {
-        return None;
-    }
-    let mut kept = Vec::new();
-    if depth < MOST_DEPTH {
-        for child in children.into_iter().take(MOST_IN_MENU) {
-            let Ok(child) = Layout::try_from(child) else {
-                continue;
-            };
-            kept.extend(entry(child, depth + 1, total));
-        }
-    }
-    let separator = string(&properties, "type").as_deref() == Some("separator");
-    Some(Entry {
-        id,
-        label: label(&string(&properties, "label").unwrap_or_default()),
-        kind: if separator {
-            Kind::Separator
-        } else {
-            Kind::Normal
-        },
-        enabled: boolean(&properties, "enabled").unwrap_or(true),
-        toggle: toggle(&properties),
-        children: kept,
-    })
-}
-
-fn string(properties: &Properties, key: &str) -> Option<String> {
-    String::try_from(properties.get(key)?.try_clone().ok()?).ok()
-}
-
-fn boolean(properties: &Properties, key: &str) -> Option<bool> {
-    bool::try_from(properties.get(key)?.try_clone().ok()?).ok()
-}
-
-fn toggle(properties: &Properties) -> Option<Toggle> {
-    let on = properties
-        .get("toggle-state")
-        .and_then(|v| i32::try_from(v.try_clone().ok()?).ok())
-        == Some(1);
-    match string(properties, "toggle-type")?.as_str() {
-        "checkmark" => Some(Toggle::Check(on)),
-        "radio" => Some(Toggle::Radio(on)),
-        _ => None,
-    }
-}
-
-/// A label has an underscore before the letter that is its key, and two for one that stays.
-fn label(raw: &str) -> String {
-    let mut shown = String::new();
-    let mut letters = raw.chars();
-    while let Some(letter) = letters.next() {
-        if letter != '_' {
-            shown.push(letter);
-        } else if let Some(next) = letters.next() {
-            shown.push(next);
-        }
-    }
-    clean(&shown)
 }
 
 #[cfg(test)]

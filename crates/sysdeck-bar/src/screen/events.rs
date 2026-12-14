@@ -30,7 +30,7 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::{
     self, ExtWorkspaceManagerV1,
 };
 
-use super::Bar;
+use super::{Bar, keys};
 
 impl LayerShellHandler for Bar {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
@@ -141,7 +141,17 @@ impl SeatHandler for Bar {
         }
         // Only the menu takes keys, while it is open.
         if capability == Capability::Keyboard
-            && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
+            && let Err(error) = self.seats.get_keyboard_with_repeat(
+                queue,
+                &seat,
+                None,
+                self.events.clone(),
+                Box::new(|bar, _, event| {
+                    if let Some(key) = keys::repeating(event.keysym) {
+                        bar.menu_key(key);
+                    }
+                }),
+            )
         {
             eprintln!("sysdeck-bar: no keyboard: {error}");
         }

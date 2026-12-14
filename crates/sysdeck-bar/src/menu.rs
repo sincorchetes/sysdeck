@@ -27,6 +27,9 @@ pub enum Outcome {
     Changed,
     /// The entry with this id was chosen: the app is told and the menu closes.
     Click(i32),
+    /// The submenu of the entry with this id is not known: the app is asked for it, and the
+    /// answer goes to [`Open::fill`].
+    Fill(i32),
     Close,
 }
 
@@ -76,10 +79,11 @@ impl Open {
         if !self.can_choose(level, index) {
             return Outcome::Same;
         }
-        let opens = !self.entries(level)[index].children.is_empty();
+        let entry = &self.entries(level)[index];
+        let (opens, lazy) = (!entry.children.is_empty(), entry.lazy);
         let same =
             self.chosen(level) == Some(index) && (self.levels() == level + 1 + usize::from(opens));
-        if same {
+        if same && !lazy {
             return Outcome::Same;
         }
         self.chain.truncate(level);
@@ -87,6 +91,47 @@ impl Open {
         self.chosen[level] = Some(index);
         if opens {
             self.chain.push(index);
+            self.chosen.push(None);
+        }
+        match self.entry_mut(level, index) {
+            // Asked once: until the app answers the entry has no submenu to open.
+            Some(entry) if entry.lazy => {
+                entry.lazy = false;
+                Outcome::Fill(entry.id)
+            }
+            _ => Outcome::Changed,
+        }
+    }
+
+    fn entry_mut(&mut self, level: usize, index: usize) -> Option<&mut Entry> {
+        if level >= self.levels() {
+            return None;
+        }
+        let mut entries = &mut self.root.children;
+        for &at in self.chain.iter().take(level) {
+            entries = &mut entries.get_mut(at)?.children;
+        }
+        entries.get_mut(index)
+    }
+
+    /// The app said what is under the entry `id`, which shows in a panel of the menu. If it is
+    /// still the chosen one, its submenu opens.
+    pub fn fill(&mut self, id: i32, children: Vec<Entry>) -> Outcome {
+        let found = (0..self.levels()).find_map(|level| {
+            let at = self.entries(level).iter().position(|e| e.id == id)?;
+            Some((level, at))
+        });
+        let Some((level, at)) = found else {
+            return Outcome::Same;
+        };
+        let opens =
+            !children.is_empty() && self.chosen(level) == Some(at) && self.levels() == level + 1;
+        if let Some(entry) = self.entry_mut(level, at) {
+            entry.children = children;
+            entry.lazy = false;
+        }
+        if opens {
+            self.chain.push(at);
             self.chosen.push(None);
         }
         Outcome::Changed
@@ -99,7 +144,7 @@ impl Open {
             return Outcome::Same;
         }
         let entry = &self.entries(level)[index];
-        if entry.children.is_empty() {
+        if entry.children.is_empty() && !entry.lazy {
             return Outcome::Click(entry.id);
         }
         self.hover(level, index)
@@ -159,8 +204,12 @@ impl Open {
         let Some(at) = self.chosen(level) else {
             return Outcome::Same;
         };
-        if self.entries(level)[at].children.is_empty() || self.levels() > level + 1 {
+        let entry = &self.entries(level)[at];
+        if self.levels() > level + 1 || (entry.children.is_empty() && !entry.lazy) {
             return Outcome::Same;
+        }
+        if entry.lazy {
+            return self.hover(level, at);
         }
         self.chain.push(at);
         self.chosen.push(None);

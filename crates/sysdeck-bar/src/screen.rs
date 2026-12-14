@@ -6,9 +6,9 @@ use jiff::ZonedDateTime;
 use rust_i18n::t;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
-use smithay_client_toolkit::reexports::calloop::EventLoop;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
 use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay_client_toolkit::reexports::calloop::{EventLoop, LoopHandle};
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
@@ -69,6 +69,8 @@ pub struct Bar {
     bus: Option<zbus::Connection>,
     /// The menu of an app of the tray, being asked for or shown.
     menu: popup::Menus,
+    /// To go on with a key that is held down.
+    events: LoopHandle<'static, Bar>,
     words: String,
     dirty: bool,
 }
@@ -109,6 +111,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         tray: Tray::default(),
         bus: None,
         menu: popup::Menus::new(tell_menus),
+        events: events.handle(),
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };

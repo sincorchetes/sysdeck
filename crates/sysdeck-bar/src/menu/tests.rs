@@ -9,6 +9,9 @@ fn entry(id: i32, label: &str) -> Entry {
         kind: Kind::Normal,
         enabled: true,
         toggle: None::<Toggle>,
+        shortcut: String::new(),
+        icon: None,
+        lazy: false,
         children: Vec::new(),
     }
 }
@@ -126,4 +129,65 @@ fn pressing_an_entry_sends_it_and_pressing_a_submenu_opens_it() {
     assert_eq!(open.press(0, 3), Outcome::Changed);
     assert_eq!(open.entries(1).len(), 2);
     assert_eq!(open.press(1, 1), Outcome::Click(6));
+}
+
+/// One entry that opens a submenu the app has not said yet.
+fn lazy_menu() -> Open {
+    let later = Entry {
+        lazy: true,
+        ..entry(9, "Later")
+    };
+    let root = Entry {
+        children: vec![entry(1, "Open"), later],
+        ..entry(0, "")
+    };
+    Open::new(
+        Address::registered("org.a.A", ":1.1").unwrap(),
+        "/Menu".into(),
+        root,
+    )
+}
+
+#[test]
+fn a_submenu_that_is_not_known_is_asked_for_once_and_opens_when_it_arrives() {
+    let mut open = lazy_menu();
+    assert_eq!(open.hover(0, 1), Outcome::Fill(9));
+    assert_eq!(open.levels(), 1, "nothing opens until the app answers");
+    assert_eq!(open.hover(0, 1), Outcome::Same, "and it is not asked again");
+    assert_eq!(open.fill(9, vec![entry(10, "Late")]), Outcome::Changed);
+    assert_eq!(open.levels(), 2);
+    assert_eq!(open.entries(1)[0].label, "Late");
+    assert_eq!(open.press(1, 0), Outcome::Click(10));
+}
+
+#[test]
+fn what_arrives_after_the_pointer_left_does_not_open() {
+    let mut open = lazy_menu();
+    open.hover(0, 1);
+    open.hover(0, 0);
+    assert_eq!(open.fill(9, vec![entry(10, "Late")]), Outcome::Changed);
+    assert_eq!(open.levels(), 1);
+    // It is there when the pointer comes back.
+    open.hover(0, 1);
+    assert_eq!(open.levels(), 2);
+}
+
+#[test]
+fn a_submenu_that_comes_empty_is_an_entry_that_does_something() {
+    let mut open = lazy_menu();
+    open.hover(0, 1);
+    open.fill(9, vec![]);
+    assert_eq!(open.levels(), 1);
+    assert_eq!(open.press(0, 1), Outcome::Click(9));
+}
+
+#[test]
+fn the_keys_ask_for_a_submenu_that_is_not_known_too() {
+    let mut open = lazy_menu();
+    open.key(Key::Up);
+    assert_eq!(open.chosen(0), Some(1));
+    assert_eq!(open.key(Key::Right), Outcome::Fill(9));
+    open.fill(9, vec![entry(10, "Late")]);
+    assert_eq!(open.levels(), 2);
+    assert_eq!(open.fill(77, vec![entry(1, "x")]), Outcome::Same);
 }

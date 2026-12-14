@@ -21,7 +21,10 @@ use zbus::Connection;
 pub use address::Address;
 pub use image::Image;
 pub use item::{Item, Status, WANTED};
-pub use menu::{Entry, Kind, Toggle, click as click_menu, fetch as fetch_menu};
+pub use menu::{
+    Entry, ICON as MENU_ICON, Kind, Toggle, click as click_menu, fetch as fetch_menu,
+    fetch_children as fetch_menu_children,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {

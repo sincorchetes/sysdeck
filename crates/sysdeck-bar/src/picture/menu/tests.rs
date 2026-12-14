@@ -11,6 +11,9 @@ fn entry(id: i32, label: &str) -> Entry {
         kind: Kind::Normal,
         enabled: true,
         toggle: None,
+        shortcut: String::new(),
+        icon: None,
+        lazy: false,
         children: Vec::new(),
     }
 }
@@ -99,4 +102,80 @@ fn a_long_label_does_not_make_the_panel_wider_than_the_limit() {
     );
     let (_, shape) = drawn(MOCHA, &open);
     assert!(shape.panels[0].width <= WIDEST + 2.0 * SIDE + MARK + ARROW);
+}
+
+fn pixel_of(side: u32, rgb: sysdeck_look::Rgb) -> sysdeck_tray::Image {
+    let sysdeck_look::Rgb(r, g, b) = rgb;
+    sysdeck_tray::Image {
+        width: side,
+        height: side,
+        pixels: [b, g, r, 255].repeat((side * side) as usize),
+    }
+}
+
+#[test]
+fn an_icon_is_drawn_before_the_label_and_a_shortcut_makes_the_panel_wider() {
+    let plain = open();
+    let (_, narrow) = drawn(MOCHA, &plain);
+    let with = Entry {
+        icon: Some(pixel_of(16, MOCHA.good)),
+        shortcut: "Ctrl+Shift+Q".to_owned(),
+        ..entry(1, "Open")
+    };
+    let root = Entry {
+        children: vec![with, entry(2, "Quit")],
+        ..entry(0, "")
+    };
+    let open = Open::new(
+        Address::registered("org.a.A", ":1.1").unwrap(),
+        "/M".into(),
+        root,
+    );
+    let (pixels, wide) = drawn(MOCHA, &open);
+    assert!(wide.panels[0].width > narrow.panels[0].width + 40.0);
+    let (panel, row) = (&wide.panels[0], &wide.panels[0].rows[0]);
+    let (x, y) = (panel.left + SIDE + 8.0, row.top + row.height / 2.0);
+    assert_eq!(at(&pixels, x, y)[..3], bgr(MOCHA.good));
+}
+
+#[test]
+fn a_ticked_entry_shows_its_tick_instead_of_its_icon() {
+    let ticked = Entry {
+        icon: Some(pixel_of(16, MOCHA.good)),
+        toggle: Some(Toggle::Check(true)),
+        ..entry(1, "Mute")
+    };
+    let root = Entry {
+        children: vec![ticked],
+        ..entry(0, "")
+    };
+    let open = Open::new(
+        Address::registered("org.a.A", ":1.1").unwrap(),
+        "/M".into(),
+        root,
+    );
+    let (pixels, shape) = drawn(MOCHA, &open);
+    let (panel, row) = (&shape.panels[0], &shape.panels[0].rows[0]);
+    let (x, y) = (panel.left + SIDE + 8.0, row.top + row.height / 2.0);
+    assert_ne!(at(&pixels, x, y)[..3], bgr(MOCHA.good));
+}
+
+#[test]
+fn an_entry_that_opens_a_submenu_later_still_has_its_arrow_room() {
+    let label = "A label long enough to be wider than the least";
+    let menu = |lazy: bool| {
+        let root = Entry {
+            children: vec![Entry {
+                lazy,
+                ..entry(1, label)
+            }],
+            ..entry(0, "")
+        };
+        let address = Address::registered("org.a.A", ":1.1").unwrap();
+        Open::new(address, "/M".into(), root)
+    };
+    let (_, lazy) = drawn(MOCHA, &menu(true));
+    let (_, plain) = drawn(MOCHA, &menu(false));
+    assert!(plain.panels[0].width > LEAST);
+    assert_eq!(lazy.panels[0].width, plain.panels[0].width + ARROW);
 }

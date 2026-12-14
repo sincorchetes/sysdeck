@@ -3,7 +3,7 @@
 //! chosen entry marked as the active workspace is.
 
 use sysdeck_canvas::{Canvas, color};
-use sysdeck_tray::{Entry, Kind, Toggle};
+use sysdeck_tray::{Entry, Kind, MENU_ICON, Toggle};
 
 use super::{Painter, SIZE};
 use crate::menu::shape::{Panel, Row};
@@ -12,10 +12,12 @@ use crate::menu::{Open, Shape};
 /// What the line of a panel takes, and what is left of the side of an entry before its text.
 const EDGE: i32 = 2;
 const SIDE: f32 = 10.0;
-/// Where the mark of an entry that can be ticked is, and the room it has.
-const MARK: f32 = 18.0;
+/// Where the mark or the icon of an entry is, and the room it has.
+const MARK: f32 = 20.0;
 /// The room of the arrow of an entry that opens a submenu.
 const ARROW: f32 = 20.0;
+/// Between the label of an entry and its shortcut.
+const GAP: f32 = 24.0;
 /// The widest an entry is: what is longer is cut.
 const WIDEST: f32 = 320.0;
 const LEAST: f32 = 120.0;
@@ -45,20 +47,25 @@ impl Painter {
 
     fn panel_width(&mut self, open: &Open, level: usize) -> f32 {
         let entries = open.entries(level);
-        let arrow = if entries.iter().any(|e| !e.children.is_empty()) {
+        let arrow = if entries.iter().any(|e| !e.children.is_empty() || e.lazy) {
             ARROW
         } else {
             0.0
         };
-        let mut widest = 0.0_f32;
+        let (mut widest, mut keys) = (0.0_f32, 0.0_f32);
         for entry in entries.iter().filter(|e| e.kind == Kind::Normal) {
-            widest = widest.max(
-                self.writer
-                    .paragraph(&entry.label, SIZE, WIDEST, 1, false)
-                    .width(),
-            );
+            widest = widest.max(self.measure(&entry.label, WIDEST));
+            keys = keys.max(self.measure(&entry.shortcut, WIDEST));
         }
-        (SIDE * 2.0 + MARK + widest + arrow).max(LEAST)
+        let keys = if keys > 0.0 { keys + GAP } else { 0.0 };
+        (SIDE * 2.0 + MARK + widest + keys + arrow).max(LEAST)
+    }
+
+    fn measure(&mut self, text: &str, room: f32) -> f32 {
+        if text.is_empty() {
+            return 0.0;
+        }
+        self.writer.paragraph(text, SIZE, room, 1, false).width()
     }
 
     fn panel(&mut self, canvas: &mut Canvas<'_>, open: &Open, level: usize, panel: &Panel) {
@@ -93,13 +100,8 @@ impl Painter {
         let (wide, high) = (panel.width as i32, row.height as i32);
         if entry.kind == Kind::Separator {
             let (inset, middle) = (SIDE as i32, high / 2);
-            canvas.rectangle(
-                left + inset,
-                top + middle,
-                wide - 2 * inset,
-                1,
-                color(self.colors.muted),
-            );
+            let line = color(self.colors.muted);
+            canvas.rectangle(left + inset, top + middle, wide - 2 * inset, 1, line);
             return;
         }
         let ink = if !entry.enabled {
@@ -119,31 +121,48 @@ impl Painter {
             ];
             canvas.rounded(x, y, w, h, 3, color(self.colors.accent));
         }
-        if let Some(mark) = entry.toggle.and_then(mark) {
-            let mut line = self.writer.line(mark, SIZE);
-            self.writer
-                .draw(canvas, &mut line, left + SIDE as i32, top + TOP, ink);
-        }
-        let room = panel.width
-            - SIDE * 2.0
-            - MARK
-            - if entry.children.is_empty() {
-                0.0
-            } else {
-                ARROW
-            };
+        self.mark_or_icon(canvas, entry, (left + SIDE as i32, top), high, ink);
+        let opens = !entry.children.is_empty() || entry.lazy;
+        let end = panel.width - SIDE - if opens { ARROW } else { 0.0 };
+        let keys = self.measure(&entry.shortcut, WIDEST);
+        let room = end - SIDE - MARK - if keys > 0.0 { keys + GAP } else { 0.0 };
         let mut line = self.writer.paragraph(&entry.label, SIZE, room, 1, false);
-        self.writer.draw(
-            canvas,
-            &mut line,
-            left + (SIDE + MARK) as i32,
-            top + TOP,
-            ink,
-        );
-        if !entry.children.is_empty() {
+        let at = left + (SIDE + MARK) as i32;
+        self.writer.draw(canvas, &mut line, at, top + TOP, ink);
+        if keys > 0.0 {
+            let mut line = self.writer.line(&entry.shortcut, SIZE);
+            let at = left + (end - keys) as i32;
+            self.writer.draw(canvas, &mut line, at, top + TOP, ink);
+        }
+        if opens {
             let mut arrow = self.writer.line("▸", SIZE);
             let at = left + wide - ARROW as i32;
             self.writer.draw(canvas, &mut arrow, at, top + TOP, ink);
+        }
+    }
+
+    /// What goes before the label: the tick of an entry that is on, or else its icon.
+    fn mark_or_icon(
+        &mut self,
+        canvas: &mut Canvas<'_>,
+        entry: &Entry,
+        at: (i32, i32),
+        high: i32,
+        ink: sysdeck_canvas::Color,
+    ) {
+        if let Some(mark) = entry.toggle.and_then(mark) {
+            let mut line = self.writer.line(mark, SIZE);
+            self.writer.draw(canvas, &mut line, at.0, at.1 + TOP, ink);
+        } else if let Some(icon) = &entry.icon {
+            let side = i32::try_from(MENU_ICON).unwrap_or(0);
+            let source = (icon.width, icon.height);
+            canvas.image(
+                at.0,
+                at.1 + (high - side) / 2,
+                MENU_ICON,
+                source,
+                &icon.pixels,
+            );
         }
     }
 }
