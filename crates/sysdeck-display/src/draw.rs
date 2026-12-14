@@ -38,9 +38,16 @@ pub fn draw(panel: &DisplayPanel, frame: &mut Frame, area: Rect) {
         lines.push(Line::raw(""));
     }
     lines.extend(monitors);
+    if !lines.is_empty() {
+        lines.push(Line::raw(""));
+    }
+    lines.extend(panel.color.lines());
     frame.render_widget(Paragraph::new(lines), area);
     sysdeck_panel::click::lines_of_rows(area, 0, &row_lines, panel.selected);
     if let Some((_, form)) = &panel.screens.form {
+        form.draw(frame, area);
+    }
+    if let Some(form) = &panel.color.form {
         form.draw(frame, area);
     }
 }

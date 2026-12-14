@@ -6,7 +6,9 @@
 
 use std::fs;
 use std::path::PathBuf;
+
 use std::sync::atomic::{AtomicU32, Ordering};
+use sysdeck_color::MAX_FILE_BYTES;
 
 use super::*;
 

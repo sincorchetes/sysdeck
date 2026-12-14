@@ -39,3 +39,26 @@ trial: "Keep these settings? y: keep · n: undo · undone in %{seconds} s"
 kept: Kept, and saved for the sysdeck desktop
 put_back: The monitor is as it was
 monitor_failed: "The monitor could not be set: %{error}"
+key_color: "Color of the screens: night light and profiles"
+color_title: Color
+row_night: Night light
+row_day: Day temperature
+row_warm: Night temperature
+row_from: Starts warming at (HH:MM)
+row_to: Is cool again at (HH:MM)
+row_change: Change takes
+row_profile: "Profile of %{name} (.icc)"
+no_profile: none
+night_on: "Night light on: from %{from} to %{to}, %{day} K by day and %{warm} K at night"
+night_off: Night light off
+ask_color: "Save it? The screens follow it at once. (y/n)"
+bad_time: "Not a time: write it as 22:30"
+profile_absolute: The profile must be a full path, starting with /
+profile_unreadable: "The profile cannot be read: %{error}"
+profile_invalid: "That is not a usable ICC profile: %{error}"
+profile_no_curve: That profile has no curve for the screen (vcgt)
+too_many_profiles: There are too many profiles
+color_saved: Saved. sysdeck-wm applies it in its session on a console
+color_failed: "The color could not be saved: %{error}"
+color_read_failed: "The color file could not be read: %{error}"
+color_no_folder: There is no folder of your own to keep the color in

@@ -4732,6 +4732,7 @@ dependencies = [
  "crossterm",
  "ratatui",
  "rust-i18n",
+ "sysdeck-color",
  "sysdeck-core",
  "sysdeck-monitors",
  "sysdeck-panel",

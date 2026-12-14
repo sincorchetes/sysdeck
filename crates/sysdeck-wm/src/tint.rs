@@ -3,35 +3,15 @@
 //! a screen: it says which table a monitor has at a minute of the day.
 
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{self, Read};
 use std::path::Path;
 
-use sysdeck_color::{Curve, MAX_PROFILE_BYTES, Ramp, Wish, parse, vcgt};
-
-/// The longest `color` file that is read; sysdeck writes less than a kilobyte.
-const MAX_FILE_BYTES: usize = 64 * 1024;
+use sysdeck_color::{Curve, MAX_PROFILE_BYTES, Ramp, Wish, read, read_bounded, vcgt};
 
 #[derive(Default)]
 pub struct Tints {
     wish: Wish,
     /// The curve of each profile that was read, by the monitor it is for.
     curves: HashMap<String, Curve>,
-}
-
-/// What is in a regular file of at most `most` bytes; a longer one is an error, not cut.
-fn read_bounded(path: &Path, most: usize) -> io::Result<Vec<u8>> {
-    let file = File::open(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(io::Error::other("it is not a file"));
-    }
-    let mut bytes = Vec::new();
-    let limit = u64::try_from(most).unwrap_or(u64::MAX).saturating_add(1);
-    file.take(limit).read_to_end(&mut bytes)?;
-    if bytes.len() > most {
-        return Err(io::Error::other("it is too big"));
-    }
-    Ok(bytes)
 }
 
 fn curve_of(path: &str) -> Result<Option<Curve>, String> {
@@ -43,14 +23,10 @@ impl Tints {
     /// Reads the file again, and the profiles it names. A file that is not there wants nothing.
     /// True if what is wanted is not what it was.
     pub fn read_again(&mut self, file: &Path) -> bool {
-        let wish = match read_bounded(file, MAX_FILE_BYTES) {
-            Ok(bytes) => parse(&String::from_utf8_lossy(&bytes)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Wish::default(),
-            Err(error) => {
-                eprintln!("sysdeck-wm: {}: {error}", file.display());
-                Wish::default()
-            }
-        };
+        let wish = read(file).unwrap_or_else(|error| {
+            eprintln!("sysdeck-wm: {}: {error}", file.display());
+            Wish::default()
+        });
         let mut curves = HashMap::new();
         for profile in &wish.profiles {
             match curve_of(&profile.path) {

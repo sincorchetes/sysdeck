@@ -7,6 +7,7 @@
 use sysdeck_panel::PanelView;
 
 mod bus;
+mod color;
 mod draw;
 #[cfg(test)]
 mod fake;

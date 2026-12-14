@@ -178,3 +178,47 @@ fn enter_on_a_monitor_opens_its_form_below_the_lights() {
     panel.handle_key(KeyCode::Esc, Focus::Work);
     assert!(!panel.captures_text());
 }
+
+fn with_color_in(folder: &crate::color::form::tests::Folder) -> DisplayPanel {
+    let mut panel = loaded();
+    panel.color = crate::color::Color::at(Some(folder.0.join("color")));
+    panel
+}
+
+#[test]
+fn c_opens_the_color_and_it_takes_every_key_until_it_is_closed() {
+    let folder = crate::color::form::tests::Folder::new();
+    let mut panel = with_color_in(&folder);
+    assert!(!panel.captures_text());
+    press(&mut panel, KeyCode::Char('c'));
+    assert!(panel.captures_text());
+    // The keys of the lights do not reach them while the form is open.
+    press(&mut panel, KeyCode::Char('+'));
+    press(&mut panel, KeyCode::Char('j'));
+    assert!(sent(&mut panel).is_empty());
+    assert_eq!(panel.selected, 0);
+    press(&mut panel, KeyCode::Esc);
+    assert!(!panel.captures_text());
+    press(&mut panel, KeyCode::Char('+'));
+    assert_eq!(sent(&mut panel).len(), 1);
+}
+
+#[test]
+fn the_color_is_asked_for_once_per_monitor_there_is() {
+    let folder = crate::color::form::tests::Folder::new();
+    let mut panel = with_color_in(&folder);
+    assert_eq!(panel.monitor_names(), Vec::<String>::new());
+    press(&mut panel, KeyCode::Char('c'));
+    assert!(panel.color.is_open());
+}
+
+#[test]
+fn the_help_lists_the_key_of_the_color() {
+    let panel = DisplayPanel::new();
+    let keys: Vec<String> = panel
+        .shortcuts()
+        .iter()
+        .flat_map(|group| group.shortcuts.iter().map(|s| s.keys.clone()))
+        .collect();
+    assert!(keys.iter().any(|key| key == "c"), "{keys:?}");
+}

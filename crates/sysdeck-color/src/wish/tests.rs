@@ -128,6 +128,19 @@ fn the_profiles_and_the_lines_that_are_kept_are_bounded() {
 }
 
 #[test]
+fn a_clock_is_read_and_written_as_hours_and_minutes() {
+    assert_eq!(parse_clock("6:05"), Some(6 * 60 + 5));
+    assert_eq!(parse_clock(" 23 : 59 "), Some(23 * 60 + 59));
+    for bad in ["", "6", "24:00", "10:60", "a:b", "-1:00", "6:5:1"] {
+        assert_eq!(parse_clock(bad), None, "{bad:?}");
+    }
+    assert_eq!(format_clock(0), "00:00");
+    assert_eq!(format_clock(6 * 60 + 5), "06:05");
+    assert_eq!(format_clock(23 * 60 + 59), "23:59");
+    assert_eq!(format_clock(24 * 60 + 61), "01:01");
+}
+
+#[test]
 fn the_times_are_written_as_a_clock() {
     let text = render(&wished());
     assert!(

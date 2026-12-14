@@ -46,10 +46,16 @@ impl Wish {
     }
 }
 
-fn minutes(text: &str) -> Option<u16> {
+/// The minute of the day of a clock as `H:MM` or `HH:MM`; none if it is not a time of a day.
+pub fn parse_clock(text: &str) -> Option<u16> {
     let (hours, minutes) = text.split_once(':')?;
     let (hours, minutes): (u16, u16) = (hours.trim().parse().ok()?, minutes.trim().parse().ok()?);
     (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+}
+
+/// A minute of the day as `HH:MM`; one past the day is that of the next.
+pub fn format_clock(minute: u16) -> String {
+    format!("{:02}:{:02}", minute / 60 % 24, minute % 60)
 }
 
 /// A name of a connector: one word with nothing in it that is not printable.
@@ -78,8 +84,8 @@ pub fn parse(text: &str) -> Wish {
             },
             "day" => wish.night.day = number().map_or(wish.night.day, Kelvin::new),
             "warm" => wish.night.night = number().map_or(wish.night.night, Kelvin::new),
-            "from" => wish.night.from = minutes(value).unwrap_or(wish.night.from),
-            "to" => wish.night.to = minutes(value).unwrap_or(wish.night.to),
+            "from" => wish.night.from = parse_clock(value).unwrap_or(wish.night.from),
+            "to" => wish.night.to = parse_clock(value).unwrap_or(wish.night.to),
             "transition" => {
                 let kept = number().map_or(wish.night.transition, |n| n.min(MAX_TRANSITION));
                 wish.night.transition = kept;
@@ -112,14 +118,13 @@ fn profile(wish: &mut Wish, key: &str, path: &str) {
 
 pub fn render(wish: &Wish) -> String {
     let night = &wish.night;
-    let clock = |at: u16| format!("{:02}:{:02}", at / 60 % 24, at % 60);
     let mut text = String::new();
     // Writing to a string cannot fail.
     let _ = writeln!(text, "night = {}", if night.enabled { "on" } else { "off" });
     let _ = writeln!(text, "day = {}", night.day.get());
     let _ = writeln!(text, "warm = {}", night.night.get());
-    let _ = writeln!(text, "from = {}", clock(night.from));
-    let _ = writeln!(text, "to = {}", clock(night.to));
+    let _ = writeln!(text, "from = {}", format_clock(night.from));
+    let _ = writeln!(text, "to = {}", format_clock(night.to));
     let _ = writeln!(text, "transition = {}", night.transition);
     for profile in &wish.profiles {
         let _ = writeln!(text, "profile {} = {}", profile.monitor, profile.path);

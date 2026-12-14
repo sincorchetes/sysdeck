@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID,
     bus::Command,
+    color::Color,
     draw,
     job::{self, Message},
     model::Device,
@@ -31,6 +32,7 @@ pub struct DisplayPanel {
     pub(crate) declarative: bool,
     pub(crate) notice: Option<String>,
     pub(crate) screens: Screens,
+    pub(crate) color: Color,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -52,6 +54,12 @@ impl DisplayPanel {
             declarative: std::path::Path::new("/etc/NIXOS").exists(),
             notice: None,
             screens: Screens::new(screens::of_session()),
+            // Tests must not write the file of the one who runs them.
+            color: if cfg!(test) {
+                Color::at(None)
+            } else {
+                Color::new()
+            },
             commands,
             waiting: Some(waiting),
         }
@@ -68,6 +76,11 @@ impl DisplayPanel {
         let rows = self.devices().len() + self.screens.list.len();
         let last = rows.saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(delta).min(last);
+    }
+
+    /// The names of the monitors there are, which the color has a profile for each of.
+    fn monitor_names(&self) -> Vec<String> {
+        self.screens.list.iter().map(|s| s.name.clone()).collect()
     }
 
     /// The monitor under the cursor, if it is on one.
@@ -138,6 +151,7 @@ impl PanelView for DisplayPanel {
                 Shortcut::new("1..9", t!("key_percent")),
                 Shortcut::new("0 / m", t!("key_ends")),
                 Shortcut::new("Wheel", t!("key_wheel")),
+                Shortcut::new("c", t!("key_color")),
                 Shortcut::new("r", t!("key_refresh")),
             ],
         )]
@@ -145,6 +159,7 @@ impl PanelView for DisplayPanel {
 
     /// The bus and the compositor are only talked to once someone looks at the panel.
     fn on_open(&mut self) -> Vec<Job> {
+        self.color.load();
         let mut jobs: Vec<Job> = self.screens.job().into_iter().collect();
         if let Some(commands) = self.waiting.take() {
             self.status = Load::Loading;
@@ -154,11 +169,16 @@ impl PanelView for DisplayPanel {
     }
 
     fn captures_text(&self) -> bool {
-        self.screens.is_busy()
+        self.screens.is_busy() || self.color.is_open()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
+            return vec![];
+        }
+        if self.color.is_open() {
+            let names = self.monitor_names();
+            self.color.key(code, &names);
             return vec![];
         }
         if self.screens.is_busy() {
@@ -171,6 +191,10 @@ impl PanelView for DisplayPanel {
                 if let Some(at) = self.monitor() {
                     self.screens.open(at);
                 }
+            }
+            KeyCode::Char('c') => {
+                let names = self.monitor_names();
+                self.color.open(&names);
             }
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),

@@ -72,3 +72,17 @@ fn a_terminal_too_small_does_not_panic() {
         let _ = screen(&mut panel, w, h);
     }
 }
+
+#[test]
+fn the_color_is_drawn_below_the_screens_and_its_form_over_them() {
+    let folder = crate::color::form::tests::Folder::new();
+    let mut panel = loaded();
+    panel.color = crate::color::Color::at(Some(folder.0.join("color")));
+    let text = screen(&mut panel, 120, 30);
+    assert!(text.contains("Night light off"), "{text}");
+    press(&mut panel, KeyCode::Char('c'));
+    let text = screen(&mut panel, 120, 30);
+    for wanted in ["Day temperature", "Night temperature", "Change takes"] {
+        assert!(text.contains(wanted), "{wanted}\n{text}");
+    }
+}

@@ -39,3 +39,26 @@ trial: "¿Conservar estos ajustes? y: conservar · n: deshacer · se deshace en 
 kept: Conservado y guardado para el escritorio de sysdeck
 put_back: El monitor está como estaba
 monitor_failed: "No se pudo configurar el monitor: %{error}"
+key_color: "Color de las pantallas: luz nocturna y perfiles"
+color_title: Color
+row_night: Luz nocturna
+row_day: Temperatura de día
+row_warm: Temperatura de noche
+row_from: Empieza a calentar a las (HH:MM)
+row_to: Vuelve a ser fría a las (HH:MM)
+row_change: El cambio dura
+row_profile: "Perfil de %{name} (.icc)"
+no_profile: ninguno
+night_on: "Luz nocturna activa: de %{from} a %{to}, %{day} K de día y %{warm} K de noche"
+night_off: Luz nocturna apagada
+ask_color: "¿Guardarlo? Las pantallas lo siguen al momento. (y/n)"
+bad_time: "No es una hora: escríbela como 22:30"
+profile_absolute: El perfil debe ser una ruta completa, que empiece por /
+profile_unreadable: "No se puede leer el perfil: %{error}"
+profile_invalid: "No es un perfil ICC utilizable: %{error}"
+profile_no_curve: Ese perfil no tiene curva para la pantalla (vcgt)
+too_many_profiles: Hay demasiados perfiles
+color_saved: Guardado. sysdeck-wm lo aplica en su sesión sobre una consola
+color_failed: "No se pudo guardar el color: %{error}"
+color_read_failed: "No se pudo leer el archivo del color: %{error}"
+color_no_folder: No hay una carpeta propia donde guardar el color
