@@ -12,7 +12,7 @@ use sysdeck_core::{
     host::process::{ProcessSampler, ProcessSnapshot, ProcessSource},
 };
 use sysdeck_panel::Outbox;
-use tokio::{sync::mpsc, time::sleep};
+use tokio::sync::mpsc;
 use zbus::Connection;
 
 use crate::{
@@ -79,7 +79,7 @@ pub async fn watch_processes(
             return;
         }
         tokio::select! {
-            () = sleep(every) => {}
+            () = out.rest(every) => {}
             // A closed channel just ends this branch; the job goes on polling.
             Some(command) = commands.recv() => watch.apply(command),
         }

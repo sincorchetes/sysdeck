@@ -68,7 +68,7 @@ pub async fn watch_cgroups(
         if !out.send(Message::Cgroups(result)).await {
             return;
         }
-        tokio::time::sleep(every).await;
+        out.rest(every).await;
     }
 }
 

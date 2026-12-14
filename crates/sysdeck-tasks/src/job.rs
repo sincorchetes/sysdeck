@@ -55,7 +55,7 @@ pub async fn watch_host(source: impl HostSource, out: Outbox, every: Duration) {
         if !out.send(Message::Host(result)).await {
             return;
         }
-        tokio::time::sleep(every).await;
+        out.rest(every).await;
     }
 }
 
@@ -90,6 +90,6 @@ pub async fn watch(conn: Connection, out: Outbox, every: Duration) {
         if !out.send(Message::Usage(result)).await {
             return;
         }
-        tokio::time::sleep(every).await;
+        out.rest(every).await;
     }
 }

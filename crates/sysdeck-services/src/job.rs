@@ -57,7 +57,7 @@ pub async fn run(
     let mut tick = tokio::time::interval(every);
     loop {
         tokio::select! {
-            _ = tick.tick() => {
+            _ = out.tick(&mut tick) => {
                 if !out.send(Message::Snapshot(systemd.read().await)).await { return }
             }
             command = commands.recv() => {

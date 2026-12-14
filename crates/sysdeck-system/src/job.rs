@@ -63,7 +63,7 @@ pub async fn watch(
                 }
             }
             Some(()) = finished.recv() => tokio::time::sleep(AFTER_COMMAND).await,
-            () = tokio::time::sleep(refresh) => {}
+            () = out.rest(refresh) => {}
         }
     }
 }

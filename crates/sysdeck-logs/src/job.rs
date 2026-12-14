@@ -117,7 +117,7 @@ pub async fn watch(
                     return;
                 }
             }
-            _ = tick.tick(), if following.as_ref().is_some_and(|f| f.on) => {
+            _ = out.tick(&mut tick), if following.as_ref().is_some_and(|f| f.on) => {
                 if !poll(&source, &mut following, &out).await {
                     return;
                 }

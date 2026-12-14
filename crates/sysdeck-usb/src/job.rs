@@ -53,7 +53,7 @@ pub async fn run(
     let mut tick = tokio::time::interval(timing.fallback);
     loop {
         tokio::select! {
-            _ = tick.tick() => {}
+            _ = out.tick(&mut tick) => {}
             event = events.recv() => {
                 if event.is_none() { return }
                 tokio::time::sleep(timing.settle).await;

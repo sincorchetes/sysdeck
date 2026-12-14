@@ -95,7 +95,7 @@ pub async fn watch(
                 tokio::spawn(act(nm.clone(), command, out.clone()));
                 reload = false;
             }
-            () = tokio::time::sleep(refresh) => {}
+            () = out.rest(refresh) => {}
         }
     }
 }

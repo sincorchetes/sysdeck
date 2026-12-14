@@ -17,7 +17,7 @@ use sysdeck::{
     ui,
 };
 use sysdeck_auth::{Ask, SystemHelper};
-use sysdeck_panel::{Job, Update};
+use sysdeck_panel::{Job, Update, Visibility};
 use tokio::sync::mpsc;
 use zbus::Connection;
 
@@ -138,6 +138,8 @@ enum Start {
 
 async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Result<()> {
     let (tx, mut rx) = mpsc::channel(16);
+    // Which panel is on screen, for the jobs that sample: those of the others rest.
+    let visibility = Visibility::default();
     let mut startup = Startup::load();
     startup.apply(on_console());
     // Asked for by name, so a module list that leaves it out does not apply.
@@ -156,7 +158,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
         Start::Dashboard => {}
     }
     jobs.extend(app.start());
-    spawn_all(jobs, &tx);
+    spawn_all(jobs, &tx, &visibility);
     let mut agent = start_agent().await;
 
     let mut events = EventStream::new();
@@ -164,13 +166,14 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     while !app.should_quit {
         modes.set(app.captures_mouse(), app.wants_paste())?;
         copy_requested(&mut app)?;
+        visibility.show_only(app.shown_panel());
         terminal.draw(|f| ui::draw(f, &mut app, &clock::now()))?;
         tokio::select! {
             Some(event) = events.next() => match event? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    spawn_all(app.handle_key_event(key), &tx);
+                    spawn_all(app.handle_key_event(key), &tx, &visibility);
                 }
-                Event::Mouse(event) => spawn_all(app.handle_mouse(event), &tx),
+                Event::Mouse(event) => spawn_all(app.handle_mouse(event), &tx, &visibility),
                 Event::Paste(text) => app.paste(&text),
                 _ => {}
             },
@@ -264,8 +267,8 @@ async fn next_ask(agent: &mut Option<Agent>) -> Option<Ask> {
 }
 
 /// Starts the background work the panels asked for.
-fn spawn_all(jobs: Vec<Job>, tx: &mpsc::Sender<Update>) {
+fn spawn_all(jobs: Vec<Job>, tx: &mpsc::Sender<Update>, visibility: &Visibility) {
     for job in jobs {
-        tokio::spawn(job.into_future(tx.clone()));
+        tokio::spawn(job.into_future_in(tx.clone(), visibility));
     }
 }

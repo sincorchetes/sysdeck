@@ -108,6 +108,11 @@ impl App {
         self.selected
     }
 
+    /// The panel on screen: the jobs of the others rest (`Visibility`).
+    pub fn shown_panel(&self) -> Option<&'static str> {
+        self.panels.get(self.selected).map(|panel| panel.id())
+    }
+
     pub fn selected_panel_mut(&mut self) -> Option<&mut Box<dyn PanelView>> {
         self.panels.get_mut(self.selected)
     }
