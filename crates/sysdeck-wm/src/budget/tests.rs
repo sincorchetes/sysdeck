@@ -62,3 +62,31 @@ fn a_new_client_holds_nothing() {
     assert_eq!(client.budget.held(Thing::Surface), 0);
     assert_eq!(client.budget.held(Thing::Popup), 0);
 }
+
+#[test]
+fn every_kind_has_a_limit_of_its_own_and_none_uses_up_another() {
+    let kinds = [
+        (Thing::Surface, MOST_SURFACES),
+        (Thing::Popup, MOST_POPUPS),
+        (Thing::Pool, MOST_POOLS),
+        (Thing::Buffer, MOST_BUFFERS),
+        (Thing::Timeline, MOST_TIMELINES),
+    ];
+    for (thing, most) in kinds {
+        let budget = Budget::default();
+        for _ in 0..most {
+            assert!(!budget.take(thing), "{thing:?} within its limit");
+        }
+        assert!(budget.take(thing), "{thing:?} past its limit");
+        for (other, _) in kinds.into_iter().filter(|(other, _)| *other != thing) {
+            assert_eq!(budget.held(other), 0, "{thing:?} counted as {other:?}");
+        }
+    }
+}
+
+#[test]
+fn what_a_program_is_told_names_what_it_held_too_many_of() {
+    assert_eq!(Thing::Pool.name(), "memory pools");
+    assert_eq!(Thing::Timeline.name(), "timelines");
+    assert_eq!(Thing::Buffer.name(), "buffers");
+}

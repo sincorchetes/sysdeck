@@ -7,7 +7,7 @@ use smithay::input::pointer::{CursorImageStatus, Focus};
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode;
 use smithay::reexports::wayland_server::protocol::{
-    wl_buffer, wl_output::WlOutput, wl_seat, wl_surface::WlSurface,
+    wl_buffer, wl_output::WlOutput, wl_seat, wl_shm_pool::WlShmPool, wl_surface::WlSurface,
 };
 use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::utils::{Logical, Point, Serial};
@@ -26,7 +26,8 @@ use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
-use smithay::wayland::shm::{ShmHandler, ShmState};
+use smithay::wayland::dmabuf::get_dmabuf;
+use smithay::wayland::shm::{ShmBufferUserData, ShmHandler, ShmState};
 
 use crate::budget::Thing;
 use crate::client::ClientState;
@@ -171,12 +172,29 @@ fn server_side(toplevel: &ToplevelSurface) {
 }
 
 impl BufferHandler for State {
-    fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
+    fn buffer_destroyed(&mut self, buffer: &wl_buffer::WlBuffer) {
+        // Only those that were counted when they were made: shared memory and dmabuf.
+        if buffer.data::<ShmBufferUserData>().is_some() || get_dmabuf(buffer).is_ok() {
+            self.discount_for(buffer, Thing::Buffer);
+        }
+    }
 }
 
 impl ShmHandler for State {
     fn shm_state(&self) -> &ShmState {
         &self.shm
+    }
+
+    fn pool_created(&mut self, pool: &WlShmPool) {
+        self.count_for(pool, Thing::Pool);
+    }
+
+    fn pool_destroyed(&mut self, pool: &WlShmPool) {
+        self.discount_for(pool, Thing::Pool);
+    }
+
+    fn shm_buffer_created(&mut self, buffer: &wl_buffer::WlBuffer) {
+        self.count_for(buffer, Thing::Buffer);
     }
 }
 

@@ -1,0 +1,8 @@
+[package]
+name = "sysdeck-color"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The color of a monitor: night light, the curve of an ICC profile and the table of gamma that carries both"
+
+[dependencies]

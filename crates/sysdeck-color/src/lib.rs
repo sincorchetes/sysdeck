@@ -1,0 +1,18 @@
+//! The color of a monitor, with no screen, no socket and no dependency: the temperature of the
+//! night light and its schedule, the curve (`vcgt`) of an ICC profile, and the table of gamma
+//! that is built from both for the compositor to give the graphics card.
+//!
+//! What is read from a file is untrusted: sizes and counts are checked before anything is
+//! allocated, and what is malformed is an error, never a panic.
+
+#![forbid(unsafe_code)]
+
+mod icc;
+mod night;
+mod ramp;
+mod temperature;
+
+pub use icc::{Curve, IccError, MAX_PROFILE_BYTES, vcgt};
+pub use night::{MINUTES_PER_DAY, NightLight};
+pub use ramp::{MAX_RAMP, Ramp};
+pub use temperature::{Kelvin, NEUTRAL};

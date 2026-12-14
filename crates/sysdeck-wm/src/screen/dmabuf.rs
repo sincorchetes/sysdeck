@@ -20,6 +20,7 @@ use smithay::wayland::dmabuf::{
     ImportNotifier,
 };
 
+use crate::budget::Thing;
 use crate::state::State;
 
 /// The most buffers that can wait to be taken. A turn of the event loop empties the list.
@@ -127,7 +128,9 @@ pub fn take_buffers(renderer: &mut GlesRenderer, state: &mut State) {
         match renderer.import_dmabuf(&buffer, None) {
             Ok(_) => {
                 // The error means the program is gone: there is nobody to tell.
-                let _ = notifier.successful::<State>();
+                if let Ok(buffer) = notifier.successful::<State>() {
+                    state.count_for(&buffer, Thing::Buffer);
+                }
             }
             Err(error) => {
                 eprintln!("sysdeck-wm: a buffer of a program was refused: {error}");

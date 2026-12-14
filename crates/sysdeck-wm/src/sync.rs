@@ -12,7 +12,10 @@ use smithay::wayland::drm_syncobj::{
     DrmSyncPoint, DrmSyncobjCachedState, DrmSyncobjHandler, DrmSyncobjState,
 };
 
+use smithay::reexports::wayland_protocols::wp::linux_drm_syncobj::v1::server::wp_linux_drm_syncobj_timeline_v1::WpLinuxDrmSyncobjTimelineV1;
+
 use crate::app::App;
+use crate::budget::Thing;
 use crate::client::ClientState;
 use crate::state::State;
 use waiting::Waiting;
@@ -54,6 +57,14 @@ impl ExplicitSync {
 impl DrmSyncobjHandler for State {
     fn drm_syncobj_state(&mut self) -> Option<&mut DrmSyncobjState> {
         self.sync.protocol.as_mut()
+    }
+
+    fn timeline_imported(&mut self, timeline: &WpLinuxDrmSyncobjTimelineV1) {
+        self.count_for(timeline, Thing::Timeline);
+    }
+
+    fn timeline_destroyed(&mut self, timeline: &WpLinuxDrmSyncobjTimelineV1) {
+        self.discount_for(timeline, Thing::Timeline);
     }
 }
 
