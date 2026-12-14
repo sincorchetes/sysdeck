@@ -33,10 +33,10 @@ impl Container {
         false
     }
 
-    /// Moves the focused window to that side. At the edge of the workspace it stays.
-    pub fn move_towards(&mut self, direction: Direction) -> Result<(), Refused> {
+    /// Moves the focused window to that side. False if it is at the edge of the workspace and stays.
+    pub fn move_towards(&mut self, direction: Direction) -> Result<bool, Refused> {
         let Some(window) = self.focused_window() else {
-            return Ok(());
+            return Ok(false);
         };
         let path = self.focus_path();
         for level in (0..path.len()).rev() {
@@ -49,7 +49,7 @@ impl Container {
             if let Some(step) = step {
                 self.apply(above, step, window, direction);
                 self.prune();
-                return Ok(());
+                return Ok(true);
             }
         }
         self.wrap_towards(window, direction)
@@ -126,9 +126,9 @@ impl Container {
 
     /// No container is ordered that way: what is in the workspace goes together into one, and
     /// the window stands beside it. Called on the top of a tree only.
-    fn wrap_towards(&mut self, window: WindowId, direction: Direction) -> Result<(), Refused> {
+    fn wrap_towards(&mut self, window: WindowId, direction: Direction) -> Result<bool, Refused> {
         if self.layout.axis() == direction.axis() || self.window_count() < 2 {
-            return Ok(());
+            return Ok(false);
         }
         if self.depth() >= MAX_DEPTH {
             return Err(Refused::TooDeep);
@@ -146,6 +146,6 @@ impl Container {
         self.weights = vec![EVEN];
         let index = usize::from(!direction.is_backwards());
         self.insert(index, Node::Window(window));
-        Ok(())
+        Ok(true)
     }
 }

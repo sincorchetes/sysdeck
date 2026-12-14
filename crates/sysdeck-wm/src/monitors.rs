@@ -6,7 +6,7 @@ use smithay::desktop::layer_map_for_output;
 use smithay::output::Output;
 use smithay::utils::{Logical, Point};
 use sysdeck_monitors::{Placed, is_built_in, mirrors, place};
-use sysdeck_wm_tree::{Direction, OutputId, Rect, WindowId};
+use sysdeck_wm_tree::{Direction, OutputId, Rect, Refused, WindowId};
 
 use crate::neighbor::neighbor;
 use crate::state::State;
@@ -113,10 +113,9 @@ impl State {
         }
     }
 
-    /// An arrow went past the edge of what a screen shows: the keyboard goes to the screen that
-    /// lies that way, and the pointer with it. False if there is none.
-    pub fn focus_screen_towards(&mut self, direction: Direction) -> bool {
-        // A mirror is no place of its own.
+    /// The screen that lies that way from the one with the keyboard. A mirror is no place of its
+    /// own, so it is not one.
+    fn screen_towards(&self, direction: Direction) -> Option<OutputId> {
         let seen = |id: &OutputId| self.desktop.source_of(*id) == *id;
         let screens: Vec<_> = self
             .screen_ids()
@@ -124,15 +123,33 @@ impl State {
             .filter(seen)
             .filter_map(|id| Some((id, self.area_of(self.output(id)?)?)))
             .collect();
-        let from = self.desktop.focused_output();
-        let Some(next) = neighbor(&screens, from, direction) else {
-            return false;
-        };
-        let moved = self.desktop.focus_output(next);
+        neighbor(&screens, self.desktop.focused_output(), direction)
+    }
+
+    /// An arrow went past the edge of what a screen shows: the keyboard goes to the screen that
+    /// lies that way, and the pointer with it. False if there is none.
+    pub fn focus_screen_towards(&mut self, direction: Direction) -> bool {
+        let moved = self
+            .screen_towards(direction)
+            .is_some_and(|next| self.desktop.focus_output(next));
         if moved {
             self.point_at_the_middle();
         }
         moved
+    }
+
+    /// Moves the focused window that way; at the edge of what its screen shows, to the screen
+    /// that lies there, and the keyboard follows it.
+    pub fn move_towards(&mut self, direction: Direction) -> Result<(), Refused> {
+        if self.desktop.move_window(direction)? {
+            return Ok(());
+        }
+        if let Some(next) = self.screen_towards(direction) {
+            self.desktop.send_to_output(next);
+            self.desktop.focus_output(next);
+            self.point_at_the_middle();
+        }
+        Ok(())
     }
 
     pub fn screen_ids(&self) -> Vec<OutputId> {

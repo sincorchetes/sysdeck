@@ -139,3 +139,18 @@ fn a_window_goes_up_to_the_container_ordered_that_way() {
     assert_eq!(tree(&desktop), "H[1 V[2 H[3 4*]]]");
     assert_eq!(moved(&mut desktop, Up), "H[1 V[2 4* H[3]]]");
 }
+
+#[test]
+fn a_move_says_whether_the_window_moved_or_was_at_the_edge() {
+    // `H[1 V[2 3*]]`: 3 can go left (into the row), then it is at the left edge.
+    let mut desktop = row_with_a_column();
+    assert_eq!(desktop.move_window(Left), Ok(true));
+    assert_eq!(desktop.move_window(Left), Ok(true));
+    assert_eq!(desktop.move_window(Left), Ok(false));
+    // The last window cannot move at all, but it is not wrapped either.
+    let mut alone = with_windows(1);
+    assert_eq!(alone.move_window(Up), Ok(false));
+    assert_eq!(alone.move_window(Right), Ok(false));
+    // An empty workspace has nothing to move.
+    assert_eq!(Desktop::default().move_window(Left), Ok(false));
+}

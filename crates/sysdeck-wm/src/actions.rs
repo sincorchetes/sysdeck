@@ -15,7 +15,7 @@ impl State {
                 }
                 Ok(())
             }
-            Action::Move(direction) => self.desktop.move_window(direction),
+            Action::Move(direction) => self.move_towards(direction),
             Action::Split(axis) => self.desktop.split(axis),
             Action::Layout(layout) => {
                 self.desktop.set_layout(layout);

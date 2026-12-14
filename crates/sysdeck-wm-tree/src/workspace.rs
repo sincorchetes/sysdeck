@@ -116,14 +116,14 @@ impl Workspace {
         true
     }
 
-    pub fn move_towards(&mut self, direction: Direction) -> Result<(), Refused> {
+    pub fn move_towards(&mut self, direction: Direction) -> Result<bool, Refused> {
         if !self.floating_has_focus() {
             return self.tiled.move_towards(direction);
         }
         if let Some(top) = self.floating.last_mut() {
             top.area = top.area.stepped(direction, STEP);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// The focused window leaves the tree to float at `area`, or goes back into it.

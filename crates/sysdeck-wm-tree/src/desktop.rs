@@ -121,10 +121,11 @@ impl Desktop {
             .is_some_and(|workspace| workspace.focus_towards(direction))
     }
 
-    pub fn move_window(&mut self, direction: Direction) -> Result<(), Refused> {
+    /// Moves the focused window that way; false if it is at the edge of its workspace.
+    pub fn move_window(&mut self, direction: Direction) -> Result<bool, Refused> {
         match self.shown_mut() {
             Some(workspace) => workspace.move_towards(direction),
-            None => Ok(()),
+            None => Ok(false),
         }
     }
 
