@@ -12,6 +12,11 @@ exclude_re = [
     # frame and a client of Wayland. What it does with the bytes (`arrange`, the channel) is
     # tested, and `nix/tests/wm-capture.nix` runs the rest with `SYSDECK_CAPTURE_REMOTE`.
     "src/capture/pixels.rs:.*(give_if_wanted|read_back)",
+    # The protocol of tearing needs a client of Wayland (a game) and the choice of the screen
+    # needs a window and a card: what they decide with (`rules_from`, `matches`, `allowed`) is
+    # tested, and the games are tried by the user.
+    "src/tearing.rs:.*(Tearing::new|mark|said|State::wants_tearing|GlobalDispatch2|Dispatch2)",
+    "src/screen/tty/monitor.rs:.*(Monitor::allow_tearing|Monitor::render)",
     # The card and the program of the portal: the environment and a renderer.
     "src/capture.rs:.*(Capture::offer|dma_of|start_portal)",
     # Counting the sessions needs sessions: with none, a count of zero is the right one.

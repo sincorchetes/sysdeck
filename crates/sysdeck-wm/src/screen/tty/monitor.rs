@@ -47,6 +47,9 @@ pub struct Monitor {
     pub dirty: bool,
     /// A timer will ask for frames: there is no vblank to do it.
     pub waiting: bool,
+    /// The kernel refused an asynchronous page flip: the screen waits for the vblank until the
+    /// window that wanted to tear is not there.
+    pub tearing_refused: bool,
 }
 
 impl Monitor {
@@ -86,7 +89,29 @@ impl Monitor {
             .plane(scanned_out, frame.overlay_elements.len());
         let states = frame.states.clone();
         let feedback = state.feedback_for(&self.output);
-        self.compositor.queue_frame(feedback)?;
+        let tear = self.allow_tearing(state);
+        if let Err(error) = self.compositor.queue_frame(feedback) {
+            if tear {
+                // The driver or the plane does not take it: the screen waits again.
+                eprintln!("sysdeck-wm: the screen refused a page flip that may tear: {error}");
+                self.tearing_refused = true;
+                self.compositor.surface().set_async_page_flips(false);
+                self.dirty = true;
+            }
+            return Err(error.into());
+        }
         Ok(Some(states))
+    }
+
+    /// Whether the frame that follows is flipped at once, as the window that fills the screen
+    /// asked for and the kernel has not refused.
+    fn allow_tearing(&mut self, state: &State) -> bool {
+        let wanted = state.wants_tearing(&self.output);
+        if !wanted {
+            self.tearing_refused = false;
+        }
+        let tear = wanted && !self.tearing_refused;
+        self.compositor.surface().set_async_page_flips(tear);
+        tear
     }
 }

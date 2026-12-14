@@ -32,6 +32,7 @@ mod screen;
 mod shot;
 mod state;
 mod sync;
+mod tearing;
 mod tiling;
 mod timing;
 mod titles;

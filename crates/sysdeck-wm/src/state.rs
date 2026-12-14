@@ -41,6 +41,7 @@ use crate::lock::Lock;
 use crate::pointer::Extensions;
 use crate::shot::Shot;
 use crate::sync::ExplicitSync;
+use crate::tearing::Tearing;
 use crate::toplevels::Toplevels;
 use crate::touchpad::Touchpads;
 use crate::veil::Veil;
@@ -68,6 +69,7 @@ pub struct State {
     pub idle: Idle,
     pub layer_shell: WlrLayerShellState,
     pub workspaces: Workspaces,
+    pub tearing: Tearing,
     pub data_device: DataDeviceState,
     pub data_control: DataControl,
     pub seat_state: SeatState<State>,
@@ -150,6 +152,7 @@ impl State {
             idle: Idle::new(display, events),
             layer_shell: layer_shell(display),
             workspaces: Workspaces::new(display),
+            tearing: Tearing::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),
             seat_state,

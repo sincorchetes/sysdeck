@@ -67,7 +67,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 
 ## Later, each with its own decision
 
-Tearing control (games) and color management (HDR): `smithay` has neither. A list of workspaces for bars (`ext-workspace`): not in `smithay`, so **written by us and built 2026-12-11**, for the session only (the bar). It is the standard protocol, used instead of the one of our own that `compositor.md` first planned for workspaces; titles of windows are not told yet.
+Tearing control (games): `smithay` has no asynchronous page flips and no protocol; both were added on 2026-12-14 (`compositor.md`, "Tearing"). Color management (HDR): `smithay` has none. A list of workspaces for bars (`ext-workspace`): not in `smithay`, so **written by us and built 2026-12-11**, for the session only (the bar). It is the standard protocol, used instead of the one of our own that `compositor.md` first planned for workspaces; titles of windows are not told yet.
 
 ## What exists to build on
 

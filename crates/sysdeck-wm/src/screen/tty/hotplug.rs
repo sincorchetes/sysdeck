@@ -154,6 +154,7 @@ impl Tty {
             queued: None,
             dirty: true,
             waiting: false,
+            tearing_refused: false,
         });
         Ok(())
     }

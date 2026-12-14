@@ -46,7 +46,8 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Pausing a recording, the folder and quality of recordings, a window as the source of a recording | "Not yet" (`screencast.md`, phase 3) |
 | Screens that appear after the portal started | "Not yet" in the chooser; not listed |
 | Rotation of a monitor | "Not yet" (`desktop.md`) |
-| Tearing, HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
+| Tearing | **Built 2026-12-14, not tried in a game yet** (`compositor.md`, "Tearing"): `wp-tearing-control` and `SYSDECK_WM_TEARING`, with a change of our own in a fork of `smithay` |
+| HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
 | `commit-timing` | Not offered; needs a clock of its own to wake the compositor |
 | Keys of the projector, the camera and a maker's own | "Not handled" |
 | Drawing tablets | "Not covered" |
