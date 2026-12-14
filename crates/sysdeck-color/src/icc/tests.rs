@@ -16,6 +16,23 @@ fn profile(signature: &[u8; 4], data: &[u8]) -> Vec<u8> {
     bytes
 }
 
+/// A profile with these tags, in this order.
+fn profile_of(tags: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+    let mut bytes = vec![0; HEADER];
+    bytes[36..40].copy_from_slice(b"acsp");
+    bytes.extend(long(&[tags.len() as u32]));
+    let mut offset = HEADER + 4 + TAG_SIZE * tags.len();
+    for (signature, data) in tags {
+        bytes.extend(*signature);
+        bytes.extend(long(&[offset as u32, data.len() as u32]));
+        offset += data.len();
+    }
+    for (_, data) in tags {
+        bytes.extend(*data);
+    }
+    bytes
+}
+
 fn table_tag(channels: u16, entries: u16, width: u16, body: &[u8]) -> Vec<u8> {
     let mut data = b"vcgt".to_vec();
     data.extend(long(&[0, 0]));
@@ -69,6 +86,70 @@ fn a_formula_is_sampled() {
     let found = vcgt(&profile(b"vcgt", &data)).unwrap().unwrap();
     assert!((found.sample(0, 0.5) - 0.25).abs() < 0.01);
     assert_eq!(found.sample(1, 1.0), 1.0);
+}
+
+#[test]
+fn the_curve_is_found_among_other_tags() {
+    let curve = table_tag(1, 2, 1, &[0, 255]);
+    let found = vcgt(&profile_of(&[
+        (b"desc", b"name"),
+        (b"wtpt", &[7; 20]),
+        (b"vcgt", &curve),
+    ]));
+    assert_eq!(found.unwrap().unwrap().sample(2, 1.0), 1.0);
+}
+
+#[test]
+fn each_channel_of_a_formula_has_its_own_numbers() {
+    let mut data = b"vcgt".to_vec();
+    data.extend(long(&[0, 1]));
+    // Gamma 1 from 0 to 1; gamma 1 from a quarter to three quarters; gamma 2 from 0 to 1.
+    for (gamma, min, max) in [
+        (1 << 16, 0, 1 << 16),
+        (1 << 16, 1 << 14, 3 << 14),
+        (2 << 16, 0, 1 << 16),
+    ] {
+        data.extend(long(&[gamma, min, max]));
+    }
+    let found = vcgt(&profile(b"vcgt", &data)).unwrap().unwrap();
+    let near =
+        |found: f32, expected: f32| assert!((found - expected).abs() < 0.01, "{found} {expected}");
+    near(found.sample(0, 0.5), 0.5);
+    near(found.sample(1, 0.0), 0.25);
+    near(found.sample(1, 1.0), 0.75);
+    near(found.sample(1, 0.5), 0.5);
+    near(found.sample(2, 0.5), 0.25);
+    near(found.sample(2, 1.0), 1.0);
+}
+
+#[test]
+fn a_table_is_read_exactly_to_its_end() {
+    let body = words(&[0, 65535, 0, 65535, 0, 65535]);
+    assert!(vcgt(&profile(b"vcgt", &table_tag(3, 2, 2, &body))).is_ok());
+    let short = &body[..body.len() - 1];
+    assert_eq!(
+        vcgt(&profile(b"vcgt", &table_tag(3, 2, 2, short))),
+        Err(IccError::Truncated)
+    );
+}
+
+#[test]
+fn the_limits_are_those_said_and_not_one_less() {
+    assert_eq!(
+        vcgt(&vec![0; MAX_PROFILE_BYTES]),
+        Err(IccError::NotAProfile)
+    );
+    let big = |entries: usize| {
+        let body = vec![1u8; entries];
+        vcgt(&profile(b"vcgt", &table_tag(1, entries as u16, 1, &body)))
+    };
+    assert!(big(MAX_ENTRIES).is_ok());
+    assert_eq!(big(MAX_ENTRIES + 1), Err(IccError::Unsupported));
+    let mut tags = profile(b"desc", b"x");
+    tags[HEADER..HEADER + 4].copy_from_slice(&MAX_TAGS.to_be_bytes());
+    assert_eq!(vcgt(&tags), Err(IccError::Truncated));
+    tags[HEADER..HEADER + 4].copy_from_slice(&(MAX_TAGS + 1).to_be_bytes());
+    assert_eq!(vcgt(&tags), Err(IccError::NotAProfile));
 }
 
 #[test]

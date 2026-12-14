@@ -19,6 +19,7 @@ use crate::logind;
 use crate::screen::Screen;
 use crate::state::State;
 use crate::sync::ExplicitSync;
+use crate::watchdog::{self, BEAT_EVERY, Heartbeat};
 
 /// What the sources of the event loop work on.
 pub struct App {
@@ -44,6 +45,21 @@ fn after(
             TimeoutAction::Drop
         })?;
     }
+    Ok(())
+}
+
+/// Wakes the loop every few seconds, so that a compositor with nothing to do is not taken for
+/// one that hangs: the loop beats at each turn, and this makes it turn.
+fn keep_beating(
+    events: &LoopHandle<'static, App>,
+    heartbeat: &Heartbeat,
+) -> Result<(), Box<dyn Error>> {
+    let heartbeat = heartbeat.clone();
+    let timer = Timer::from_duration(BEAT_EVERY);
+    events.insert_source(timer, move |_, _, _| {
+        heartbeat.beat();
+        TimeoutAction::ToDuration(BEAT_EVERY)
+    })?;
     Ok(())
 }
 
@@ -130,7 +146,10 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
     // For measuring and trying: leave after a while, or lock where no key can be pressed.
     after(&event_loop, "SYSDECK_WM_SECONDS", |state| state.stop.stop())?;
     after(&event_loop, "SYSDECK_WM_LOCK_AFTER", State::lock_screen)?;
+    let heartbeat = watchdog::start();
+    keep_beating(&event_loop.handle(), &heartbeat)?;
     event_loop.run(None, &mut app, |app| {
+        heartbeat.beat();
         app.state.sync.forget_the_gone();
         if app.state.lock.lost_surface() {
             app.state.needs_redraw = true;

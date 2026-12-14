@@ -10,6 +10,7 @@ mod capture;
 mod client;
 mod clipboard;
 mod compat;
+mod crash;
 mod floating;
 mod framing;
 mod gestures;
@@ -49,6 +50,7 @@ mod toplevels;
 mod touchpad;
 mod typing;
 mod veil;
+mod watchdog;
 mod wishes;
 mod workspaces;
 mod xsockets;
@@ -57,6 +59,7 @@ mod xwayland;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    crash::install();
     let program: Vec<_> = std::env::args_os().skip(1).collect();
     match app::run(&program) {
         Ok(()) => ExitCode::SUCCESS,

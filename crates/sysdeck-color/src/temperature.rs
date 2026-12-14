@@ -89,6 +89,30 @@ mod tests {
         }
     }
 
+    /// The fit of Tanner Helland, worked out by hand for 4000 K (255, 206, 166 over the white of
+    /// 6500 K) and for the other temperatures of each of its branches.
+    #[test]
+    fn the_multipliers_are_those_of_the_fit() {
+        let known: [(u16, [f32; 3]); 7] = [
+            (1000, [1.0, 0.2673, 0.0040]),
+            (2700, [1.0, 0.6561, 0.3496]),
+            (3400, [1.0, 0.7463, 0.5406]),
+            (4000, [1.0, 0.8099, 0.6642]),
+            (5000, [1.0, 0.8973, 0.8236]),
+            (9000, [0.8219, 0.8770, 1.0]),
+            (10_000, [0.7910, 0.8582, 1.0]),
+        ];
+        for (kelvin, expected) in known {
+            let found = Kelvin::new(kelvin).multipliers();
+            for (found, expected) in found.into_iter().zip(expected) {
+                assert!(
+                    (found - expected).abs() < 0.001,
+                    "{kelvin}: {found} {expected}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn it_gets_warmer_as_the_temperature_goes_down() {
         let blues: Vec<f32> = [6000, 5000, 4000, 3000, 2000]

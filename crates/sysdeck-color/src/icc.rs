@@ -43,7 +43,8 @@ impl Curve {
     pub fn sample(&self, channel: usize, x: f32) -> f32 {
         let entries = &self.channels[channel.min(2)];
         let at = x.clamp(0.0, 1.0) * (entries.len() - 1) as f32;
-        let below = (at.floor() as usize).min(entries.len() - 1);
+        // `at` is at most the last entry, so is its floor.
+        let below = at.floor() as usize;
         let above = (below + 1).min(entries.len() - 1);
         let (low, high) = (f32::from(entries[below]), f32::from(entries[above]));
         (low + (high - low) * (at - below as f32)) / 65535.0
@@ -76,16 +77,21 @@ pub fn vcgt(profile: &[u8]) -> Result<Option<Curve>, IccError> {
     }
     for tag in 0..tags as usize {
         let entry = HEADER + 4 + tag * TAG_SIZE;
-        if profile.get(entry..entry + 4) != Some(b"vcgt") {
-            continue;
+        // A table that lists more tags than the profile has is broken, not without the curve.
+        let signature = profile.get(entry..entry + 4).ok_or(IccError::Truncated)?;
+        if signature == b"vcgt" {
+            return curve(tag_data(profile, entry)?).map(Some);
         }
-        let offset = be32(profile, entry + 4)? as usize;
-        let size = be32(profile, entry + 8)? as usize;
-        let end = offset.checked_add(size).ok_or(IccError::Truncated)?;
-        let data = profile.get(offset..end).ok_or(IccError::Truncated)?;
-        return curve(data).map(Some);
     }
     Ok(None)
+}
+
+/// What the tag listed at `entry` holds.
+fn tag_data(profile: &[u8], entry: usize) -> Result<&[u8], IccError> {
+    let offset = be32(profile, entry + 4)? as usize;
+    let size = be32(profile, entry + 8)? as usize;
+    let end = offset.checked_add(size).ok_or(IccError::Truncated)?;
+    profile.get(offset..end).ok_or(IccError::Truncated)
 }
 
 fn curve(data: &[u8]) -> Result<Curve, IccError> {

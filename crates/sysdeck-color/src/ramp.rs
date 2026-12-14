@@ -74,6 +74,18 @@ mod tests {
     }
 
     #[test]
+    fn it_says_whether_it_has_entries() {
+        let ramp = Ramp::new(2, None, [1.0; 3]).unwrap();
+        assert!(!ramp.is_empty());
+        let nothing = Ramp {
+            red: Vec::new(),
+            green: Vec::new(),
+            blue: Vec::new(),
+        };
+        assert!(nothing.is_empty());
+    }
+
+    #[test]
     fn the_sizes_the_cards_do_not_have_are_refused() {
         for size in [0, 1, MAX_RAMP + 1, usize::MAX] {
             assert_eq!(Ramp::new(size, None, [1.0; 3]), None, "{size}");

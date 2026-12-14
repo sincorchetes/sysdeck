@@ -54,12 +54,9 @@ impl NightLight {
         let change = f32::from(self.transition.min(night / 2).max(1));
         let since = |at: u16| f32::from((minute + MINUTES_PER_DAY - at) % MINUTES_PER_DAY);
         let into_night = since(from);
-        if into_night < f32::from(night) {
-            return (into_night / change)
-                .min(1.0)
-                .min((f32::from(night) - into_night) / change);
-        }
-        0.0
+        let left = f32::from(night) - into_night;
+        // Past the end of the night, `left` is below zero and so is the day.
+        (into_night / change).min(left / change).clamp(0.0, 1.0)
     }
 }
 
@@ -113,6 +110,36 @@ mod tests {
     }
 
     #[test]
+    fn half_way_through_the_change_it_is_half_way_between() {
+        let light = on();
+        // 6500 K by day, 4000 K at night: 5250 K is the middle.
+        assert_eq!(light.at(hour(22) + 30).get(), 5250);
+        assert_eq!(light.at(hour(5) + 30).get(), 5250);
+        assert_eq!(light.at(hour(22) + 15).get(), 5875);
+    }
+
+    #[test]
+    fn the_times_of_any_day_and_any_value_are_taken() {
+        let next_day = NightLight {
+            from: MINUTES_PER_DAY + 22 * 60,
+            to: MINUTES_PER_DAY + 6 * 60,
+            ..on()
+        };
+        for minute in [0, hour(5) + 30, hour(12), hour(22) + 30, hour(23)] {
+            assert_eq!(next_day.at(minute), on().at(minute), "{minute}");
+        }
+        let wild = NightLight {
+            from: u16::MAX,
+            to: u16::MAX - 1,
+            transition: u16::MAX,
+            ..on()
+        };
+        for minute in (0..=u16::MAX).step_by(13) {
+            wild.at(minute);
+        }
+    }
+
+    #[test]
     fn a_night_that_does_not_cross_midnight_works_too() {
         let light = NightLight {
             from: hour(13),
@@ -135,6 +162,8 @@ mod tests {
         };
         assert_eq!(light.at(hour(1) + 30), light.night);
         assert_eq!(light.at(hour(3)), light.day);
+        // Half the night to get warm and half to get cool: a quarter in, half way.
+        assert_eq!(light.at(hour(1) + 15).get(), 5250);
     }
 
     #[test]
