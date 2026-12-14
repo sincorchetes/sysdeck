@@ -55,3 +55,4 @@ nix_modal:
   footer: " y: copiar · j/k PgUp/PgDn: desplazar · Esc/#: cerrar"
   copied: " Copiado al portapapeles · Esc/#: cerrar"
   none: "Este módulo no tiene configuración de NixOS que mostrar aquí: hace falta una máquina NixOS y algo que fijar."
+nested_refusal: "sysdeck --terminal no arranca dentro del terminal de otro sysdeck: se abrirían uno dentro de otro sin fin."

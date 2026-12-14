@@ -12,6 +12,7 @@ mod help_draw;
 mod hits;
 pub mod i18n;
 mod icons;
+pub mod nested;
 mod nix_draw;
 mod nix_modal;
 pub mod osd;

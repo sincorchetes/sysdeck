@@ -12,6 +12,8 @@ use std::{
 
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
+use sysdeck_core::nesting;
+
 use crate::procfs;
 use crate::session::{Session, Size, Spawned, Spawner};
 
@@ -41,18 +43,25 @@ fn writer_thread(mut writer: Box<dyn Write + Send>) -> SyncSender<Vec<u8>> {
 pub struct SystemSpawner {
     program: PathBuf,
     args: Vec<String>,
+    /// Whether what it starts is told that it is inside a Terminal panel (`nesting`): the shell
+    /// of the panel is, a program that the window of sysdeck starts is not.
+    marks_nesting: bool,
 }
 
 impl SystemSpawner {
-    /// The user's shell, from `$SHELL` if it names an executable file, else `/bin/sh`.
+    /// The user's shell, from `$SHELL` if it names an executable file, else `/bin/sh`. It is
+    /// told that it is inside a sysdeck, so that a sysdeck started in it has no Terminal panel.
     pub fn login_shell() -> Self {
         let shell = std::env::var_os("SHELL").map(PathBuf::from);
-        Self::command(
-            shell
-                .filter(|p| is_executable(p))
-                .unwrap_or_else(|| FALLBACK_SHELL.into()),
-            [],
-        )
+        Self {
+            marks_nesting: true,
+            ..Self::command(
+                shell
+                    .filter(|p| is_executable(p))
+                    .unwrap_or_else(|| FALLBACK_SHELL.into()),
+                [],
+            )
+        }
     }
 
     /// A given program with its arguments, started directly.
@@ -60,6 +69,7 @@ impl SystemSpawner {
         Self {
             program: program.into(),
             args: args.into_iter().collect(),
+            marks_nesting: false,
         }
     }
 }
@@ -91,6 +101,13 @@ impl Spawner for SystemSpawner {
         command.args(&self.args);
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
+        if self.marks_nesting {
+            let own = std::env::var(nesting::VARIABLE).ok();
+            command.env(
+                nesting::VARIABLE,
+                nesting::shell_depth(own.as_deref()).to_string(),
+            );
+        }
         if let Some(directory) = directory {
             command.cwd(directory);
         }
@@ -259,6 +276,43 @@ mod tests {
             Some(Path::new("/etc"))
         );
         assert_eq!(spawned.session.title().as_deref(), Some("etc"));
+    }
+
+    /// What a shell started with `spawner` says `SYSDECK_DEPTH` is.
+    fn depth_seen_by(spawner: &SystemSpawner) -> String {
+        let mut spawned = spawner.spawn(Size::DEFAULT, None).unwrap();
+        let mut out = String::new();
+        let _ = spawned.output.read_to_string(&mut out);
+        out.trim().to_owned()
+    }
+
+    fn print_the_depth() -> Vec<String> {
+        vec![
+            "-c".to_string(),
+            "printf %s \"${SYSDECK_DEPTH-unset}\"".to_string(),
+        ]
+    }
+
+    #[test]
+    fn the_shell_of_the_panel_is_told_it_is_one_level_deeper_than_the_program_that_started_it() {
+        let mut spawner = SystemSpawner::command("/bin/sh", print_the_depth());
+        spawner.marks_nesting = true;
+        let own = std::env::var(nesting::VARIABLE).ok();
+        let expected = nesting::shell_depth(own.as_deref()).to_string();
+        assert_eq!(depth_seen_by(&spawner), expected);
+    }
+
+    #[test]
+    fn a_program_that_the_window_starts_is_not_marked_and_keeps_what_it_inherits() {
+        let spawner = SystemSpawner::command("/bin/sh", print_the_depth());
+        let inherited = std::env::var(nesting::VARIABLE).unwrap_or_else(|_| "unset".to_owned());
+        assert_eq!(depth_seen_by(&spawner), inherited);
+    }
+
+    #[test]
+    fn only_the_login_shell_marks_what_it_starts() {
+        assert!(SystemSpawner::login_shell().marks_nesting);
+        assert!(!SystemSpawner::command("/bin/sh", []).marks_nesting);
     }
 
     #[test]

@@ -11,12 +11,13 @@ use futures_util::StreamExt;
 use sysdeck::{
     app::App,
     clipboard::osc52,
-    clock,
+    clock, nested,
     osd::{self, Changed},
     startup::{Startup, on_console},
     ui,
 };
 use sysdeck_auth::{Ask, SystemHelper};
+use sysdeck_core::nesting;
 use sysdeck_panel::{Job, Update, Visibility};
 use tokio::sync::mpsc;
 use zbus::Connection;
@@ -47,6 +48,11 @@ async fn main() -> io::Result<()> {
         }
     };
     sysdeck::i18n::init();
+    // Said before the screen is touched: inside the Terminal panel of another sysdeck this would
+    // open the Terminal panel in it, which opens another, without end.
+    if matches!(start, Start::Terminal) && nesting::is_nested() {
+        return Err(io::Error::other(nested::refusal()));
+    }
     let mut terminal = ratatui::init();
     let result = run(&mut terminal, start).await;
     ratatui::restore();
@@ -148,6 +154,11 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
         Start::Apps => startup.config.disabled.retain(|id| id != "apps"),
         Start::Power => startup.config.disabled.retain(|id| id != "session"),
         Start::Dashboard => {}
+    }
+    // Inside the Terminal panel of another sysdeck there is no Terminal panel: the two would
+    // open each other without end.
+    if nesting::is_nested() {
+        nested::leave_out_the_terminal(&mut startup);
     }
     let mut app = App::configured(startup);
     let mut jobs = Vec::new();
