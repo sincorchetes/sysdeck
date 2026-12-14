@@ -12,6 +12,8 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml
       ../crates/sysdeck-wm-tree
       ../crates/sysdeck-look
+      # The night light and the profile of each monitor.
+      ../crates/sysdeck-color
       ../crates/sysdeck-monitors
       ../crates/sysdeck-pixels
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
