@@ -9,7 +9,6 @@ crossterm.workspace = true
 futures-util.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
-serde = { version = "1.0.229", features = ["derive"] }
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }

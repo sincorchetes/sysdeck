@@ -14,4 +14,4 @@ sysdeck-pam.workspace = true
 
 # The tests read the environment with the parser of the program that receives it.
 [dev-dependencies]
-sysdeck-session-exec = { path = "../sysdeck-session-exec" }
+sysdeck-session-exec.workspace = true

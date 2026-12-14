@@ -42,13 +42,9 @@ sysdeck-pam = { path = "crates/sysdeck-pam" }
 sysdeck-session-exec = { path = "crates/sysdeck-session-exec" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
-sysdeck-ufwd = { path = "crates/sysdeck-ufwd" }
-sysdeck-netd = { path = "crates/sysdeck-netd" }
 sysdeck-networkd = { path = "crates/sysdeck-networkd" }
 sysdeck-boot = { path = "crates/sysdeck-boot" }
 sysdeck-sysctl = { path = "crates/sysdeck-sysctl" }
-sysdeck-sysctld = { path = "crates/sysdeck-sysctld" }
-sysdeck-selinuxd = { path = "crates/sysdeck-selinuxd" }
 sysdeck-updates = { path = "crates/sysdeck-updates" }
 sysdeck-packages = { path = "crates/sysdeck-packages" }
 
@@ -59,11 +55,6 @@ sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
 sysdeck-files = { path = "crates/sysdeck-files" }
 sysdeck-settings = { path = "crates/sysdeck-settings" }
 sysdeck-power = { path = "crates/sysdeck-power" }
-sysdeck-powerd = { path = "crates/sysdeck-powerd" }
-sysdeck-fand = { path = "crates/sysdeck-fand" }
-sysdeck-gpud = { path = "crates/sysdeck-gpud" }
-sysdeck-repod = { path = "crates/sysdeck-repod" }
-sysdeck-groupd = { path = "crates/sysdeck-groupd" }
 sysdeck-sensors = { path = "crates/sysdeck-sensors" }
 sysdeck-services = { path = "crates/sysdeck-services" }
 sysdeck-auditlog = { path = "crates/sysdeck-auditlog" }
