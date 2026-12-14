@@ -203,8 +203,7 @@ fn compose(
 ) -> Result<(u32, u32, Vec<u8>), Box<dyn Error>> {
     let output = state.current_output().ok_or("there is no screen")?;
     // The picture has the pixels of the screen, whatever its scale.
-    let mode = output.current_mode().ok_or("there is no screen")?;
-    let (width, height) = (mode.size.w, mode.size.h);
+    let (width, height) = crate::monitors::pixels_of(output).ok_or("there is no screen")?;
     let size: Size<i32, Buffer> = (width, height).into();
     let scale = output.current_scale().fractional_scale();
     let elements = painter.elements(renderer, state, output)?;

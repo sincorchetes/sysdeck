@@ -46,7 +46,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Marks, scratchpad | **Built 2026-12-14** (`compositor.md`, "Marks and scratchpad"), not tried by the user yet. **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |
 | The bar does not say that a recording is paused | "Not yet" (`screencast.md`, "Pausing"). Pausing, the folder and quality, and a window as the source of a recording are built (2026-12-13) |
 | Screens that appear after the portal started | "Not yet" in the chooser; not listed |
-| Rotation of a monitor | "Not yet" (`desktop.md`) |
+| Rotation of a monitor | Built 2026-12-15 (`desktop.md`); touch screens and tablets are not turned with it |
 | Tearing | **Built 2026-12-14, not tried in a game yet** (`compositor.md`, "Tearing"): `wp-tearing-control` and `SYSDECK_WM_TEARING`, with a change of our own in a fork of `smithay` |
 | HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
 | `commit-timing` | Not offered; needs a clock of its own to wake the compositor |

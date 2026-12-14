@@ -32,6 +32,7 @@ impl SysdeckWm {
             size: settings.size,
             rate: settings.rate,
             side: settings.side,
+            rotation: settings.rotation,
             // A conversion from a float saturates; the file takes only what is offered.
             scale: settings.scale.map(|scale| (scale * 100.0).round() as u16),
         };
@@ -71,6 +72,7 @@ fn screen(entry: Entry) -> Screen {
             rate: entry.wish.rate,
             scale: entry.wish.scale.map(factor),
             side: entry.wish.side,
+            rotation: entry.wish.rotation,
         },
         name: entry.name,
     }

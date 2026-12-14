@@ -1,7 +1,7 @@
 //! The form of one monitor.
 
 use rust_i18n::t;
-use sysdeck_monitors::Side;
+use sysdeck_monitors::{ROTATIONS, Side};
 use sysdeck_panel::{OptionForm, OptionRow};
 
 use super::{
@@ -15,11 +15,19 @@ enum Row {
     Size,
     Rate,
     Scale,
+    Rotation,
     Side,
 }
 
 /// What can be asked of a monitor, in the order it is shown.
-const ROWS: [Row; 5] = [Row::On, Row::Size, Row::Rate, Row::Scale, Row::Side];
+const ROWS: [Row; 6] = [
+    Row::On,
+    Row::Size,
+    Row::Rate,
+    Row::Scale,
+    Row::Rotation,
+    Row::Side,
+];
 
 fn scales(screen: &Screen) -> Vec<f64> {
     let mut scales: Vec<f64> = sysdeck_monitors::SCALES.into_iter().map(factor).collect();
@@ -108,6 +116,11 @@ fn field(row: Row, screen: &Screen) -> OptionRow {
                 at(&scales, now.scale),
             )
         }
+        Row::Rotation => OptionRow::choice(
+            t!("row_rotation"),
+            with_automatic(&ROTATIONS, |degrees| format!("{degrees}°")),
+            at(&ROTATIONS, now.rotation),
+        ),
         Row::Side => OptionRow::choice(
             t!("row_side"),
             with_automatic(&Side::ALL, side_label),
@@ -134,6 +147,7 @@ pub fn read(form: &OptionForm, screen: &Screen) -> Result<Settings, (usize, Stri
         rate: chosen(Row::Rate).and_then(|at| rates(screen).get(at).copied()),
         scale: chosen(Row::Scale).and_then(|at| scales.get(at).copied()),
         side: chosen(Row::Side).and_then(|at| Side::ALL.get(at).copied()),
+        rotation: chosen(Row::Rotation).and_then(|at| ROTATIONS.get(at).copied()),
     })
 }
 
@@ -163,10 +177,11 @@ mod tests {
             rate: Some(143_912),
             scale: Some(1.25),
             side: Some(Side::Above),
+            rotation: Some(270),
             ..screen.now
         };
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));
-        assert_eq!(ROWS.len(), 5);
+        assert_eq!(ROWS.len(), 6);
         assert_eq!(scales(&screen), [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]);
         screen.now.side = None;
         assert_eq!(read(&open(&screen), &screen), Ok(screen.now));

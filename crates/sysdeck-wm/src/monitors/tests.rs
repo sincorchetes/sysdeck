@@ -25,3 +25,35 @@ fn the_pointer_stays_on_a_screen() {
     assert_eq!(at(99.0, 110.0), Some((100.0, 110.0)));
     assert_eq!(nearest(&[], (1.0, 1.0).into()), None);
 }
+
+#[test]
+fn a_screen_turned_a_quarter_shows_its_mode_on_its_side() {
+    use smithay::output::{Mode, PhysicalProperties, Subpixel};
+    use smithay::utils::Transform;
+
+    let output = Output::new(
+        "DP-1".into(),
+        PhysicalProperties {
+            size: (0, 0).into(),
+            subpixel: Subpixel::Unknown,
+            make: String::new(),
+            model: String::new(),
+            serial_number: String::new(),
+        },
+    );
+    assert_eq!(pixels_of(&output), None);
+    let mode = Mode {
+        size: (1920, 1080).into(),
+        refresh: 60_000,
+    };
+    output.change_current_state(Some(mode), Some(Transform::Normal), None, None);
+    assert_eq!(pixels_of(&output), Some((1920, 1080)));
+    for (turn, size) in [
+        (Transform::_90, (1080, 1920)),
+        (Transform::_180, (1920, 1080)),
+        (Transform::_270, (1080, 1920)),
+    ] {
+        output.change_current_state(None, Some(turn), None, None);
+        assert_eq!(pixels_of(&output), Some(size), "{turn:?}");
+    }
+}

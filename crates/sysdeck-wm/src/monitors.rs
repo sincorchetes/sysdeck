@@ -16,6 +16,13 @@ pub fn percent_of(output: &Output) -> u16 {
     (output.current_scale().fractional_scale() * 100.0).round() as u16
 }
 
+/// The size in pixels of what a screen shows: its mode, turned as the screen is.
+pub fn pixels_of(output: &Output) -> Option<(i32, i32)> {
+    let mode = output.current_mode()?;
+    let size = output.current_transform().transform_size(mode.size);
+    Some((size.w, size.h))
+}
+
 /// The number of a screen, if it was added.
 pub fn id_of(output: &Output) -> Option<OutputId> {
     output.user_data().get::<OutputId>().copied()

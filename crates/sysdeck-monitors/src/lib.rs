@@ -22,6 +22,8 @@ pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
 pub use watch::Watch;
 
+/// The turns a monitor can be given, in degrees counter-clockwise as `wl_output` counts them.
+pub const ROTATIONS: [u16; 4] = [0, 90, 180, 270];
 /// The most monitors kept.
 pub const MAX_MONITORS: usize = 16;
 /// The most modes kept of one monitor.
@@ -81,6 +83,8 @@ pub struct Wish {
     pub side: Option<Side>,
     /// A percentage, one of [`SCALES`].
     pub scale: Option<u16>,
+    /// A turn in degrees, one of [`ROTATIONS`]: none if not said.
+    pub rotation: Option<u16>,
 }
 
 impl Default for Wish {
@@ -91,6 +95,7 @@ impl Default for Wish {
             rate: None,
             side: None,
             scale: None,
+            rotation: None,
         }
     }
 }

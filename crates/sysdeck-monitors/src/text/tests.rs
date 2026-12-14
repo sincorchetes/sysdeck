@@ -22,6 +22,7 @@ fn what_is_written_is_read_back() {
                 rate: Some(SMALL.refresh),
                 side: Some(Side::Left),
                 scale: Some(150),
+                rotation: Some(270),
             },
             now: Some(HD),
             now_scale: Some(125),
@@ -48,6 +49,7 @@ monitor A maybe
 monitor B on mode=0x1@1
 monitor C on side=behind
 monitor D on colour=red
+monitor R on rotation=45
 monitor E on loose
 monitor
 other F on

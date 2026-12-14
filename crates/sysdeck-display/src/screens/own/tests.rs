@@ -24,6 +24,7 @@ fn on_the_left() -> Settings {
         rate: Some(60_000),
         scale: Some(1.25),
         side: Some(Side::Left),
+        rotation: None,
     }
 }
 
@@ -39,6 +40,7 @@ fn the_monitors_are_those_the_compositor_says() {
             size: None,
             rate: None,
             side: Some(Side::Above),
+            rotation: None,
             scale: None,
         },
         now: Some(HD),
@@ -69,6 +71,7 @@ fn a_change_is_on_trial_until_it_is_kept() {
             size: Some((1920, 1080)),
             rate: Some(60_000),
             side: Some(Side::Left),
+            rotation: None,
             scale: Some(125),
         },
     );

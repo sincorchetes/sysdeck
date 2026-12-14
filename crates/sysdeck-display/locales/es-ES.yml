@@ -24,6 +24,7 @@ row_on: Encendido
 row_mode: Resolución
 row_scale: Escala
 row_rate: "Frecuencia"
+row_rotation: Rotación
 row_side: Colocación
 side_left: "A la izquierda"
 side_right: "A la derecha"

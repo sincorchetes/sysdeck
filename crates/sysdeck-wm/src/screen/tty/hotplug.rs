@@ -12,6 +12,7 @@ use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
+use smithay::utils::Transform;
 
 use super::super::dmabuf;
 use super::Tty;
@@ -105,6 +106,7 @@ impl Tty {
                 .find(|p| p.info.handle() == monitor.connector);
             if let Some(wanted) = found {
                 set_scale(&monitor.output, wanted.scale);
+                set_rotation(&monitor.output, wanted.wish.rotation);
             }
         }
     }
@@ -208,8 +210,22 @@ fn described(new: &Plugged) -> Output {
     output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
     output.set_preferred(mode);
     set_scale(&output, new.scale);
+    set_rotation(&output, new.wish.rotation);
     describe_screen(&output, new.display.as_ref());
     output
+}
+
+/// Turns what a screen shows, in degrees counter-clockwise as `wl_output` counts them.
+fn set_rotation(output: &Output, degrees: Option<u16>) {
+    let transform = match degrees {
+        Some(90) => Transform::_90,
+        Some(180) => Transform::_180,
+        Some(270) => Transform::_270,
+        _ => Transform::Normal,
+    };
+    if output.current_transform() != transform {
+        output.change_current_state(None, Some(transform), None, None);
+    }
 }
 
 fn set_scale(output: &Output, percent: u16) {

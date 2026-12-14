@@ -69,9 +69,9 @@ fn mirror_the_first(found: &mut [Plugged]) {
         .iter()
         .position(|plugged| plugged.on && plugged.wish.side.is_none())
         .or_else(|| found.iter().position(|plugged| plugged.on));
-    let Some((size, scale)) = first
+    let Some((size, scale, rotation)) = first
         .and_then(|at| found.get(at))
-        .map(|first| (first.mode.size(), first.scale))
+        .map(|first| (first.mode.size(), first.scale, first.wish.rotation))
     else {
         return;
     };
@@ -88,6 +88,7 @@ fn mirror_the_first(found: &mut [Plugged]) {
         if let Some(mode) = chosen(&plugged.info, wish).filter(|mode| mode.size() == size) {
             plugged.mode = mode;
             plugged.scale = scale;
+            plugged.wish.rotation = rotation;
         }
     }
 }

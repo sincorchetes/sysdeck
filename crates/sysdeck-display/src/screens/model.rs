@@ -29,6 +29,8 @@ pub struct Settings {
     pub rate: Option<u32>,
     pub scale: Option<f64>,
     pub side: Option<Side>,
+    /// A turn in degrees, one of `sysdeck_monitors::ROTATIONS`.
+    pub rotation: Option<u16>,
 }
 
 /// What can be done with the monitors, so tests need no compositor.

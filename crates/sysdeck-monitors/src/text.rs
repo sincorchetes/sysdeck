@@ -7,7 +7,7 @@
 //!
 //! A `mode` line is one more mode of the monitor above it.
 
-use crate::{Entry, MAX_MODES, MAX_MONITORS, Mode, SCALES, Side, Wish};
+use crate::{Entry, MAX_MODES, MAX_MONITORS, Mode, ROTATIONS, SCALES, Side, Wish};
 
 const MAX_NAME: usize = 32;
 const HEADER: &str = "# Written by sysdeck. Changes made by hand may be lost.\n";
@@ -28,6 +28,9 @@ pub fn render(entries: &[Entry]) -> String {
         }
         if let Some(scale) = entry.wish.scale {
             text.push_str(&format!(" scale={scale}"));
+        }
+        if let Some(rotation) = entry.wish.rotation {
+            text.push_str(&format!(" rotation={rotation}"));
         }
         if let Some(mode) = entry.now {
             text.push_str(&format!(" now={}", written(mode)));
@@ -100,6 +103,7 @@ fn set(found: &mut Entry, key: &str, value: &str) -> Option<()> {
         "size" => found.wish.size = Some(read_size(value)?),
         "rate" => found.wish.rate = Some(read_rate(value)?),
         "side" => found.wish.side = Some(Side::named(value)?),
+        "rotation" => found.wish.rotation = Some(read_rotation(value)?),
         "now" => found.now = Some(read_mode(value)?),
         "scale" => found.wish.scale = Some(read_scale(value)?),
         "now-scale" => found.now_scale = Some(read_scale(value)?),
@@ -121,6 +125,12 @@ fn read_scale(text: &str) -> Option<u16> {
     let (smallest, largest) = (SCALES.first()?, SCALES.last()?);
     let scale = text.parse().ok()?;
     (*smallest..=*largest).contains(&scale).then_some(scale)
+}
+
+/// One of the turns that are offered.
+fn read_rotation(text: &str) -> Option<u16> {
+    let turn = text.parse().ok()?;
+    ROTATIONS.contains(&turn).then_some(turn)
 }
 
 /// `1920x1080`.
