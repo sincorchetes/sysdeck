@@ -83,6 +83,7 @@ impl State {
                         return FilterResult::Intercept(Some(action));
                     }
                     state.tile_resize.mode = symbol.is_some_and(|key| key.is_modifier_key());
+                    state.needs_redraw |= !state.tile_resize.mode;
                 }
                 let touchpad = (code.raw() == keys::TOUCHPAD_CODE).then_some(Action::Touchpad);
                 let named = symbol.and_then(|key| {

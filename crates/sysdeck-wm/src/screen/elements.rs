@@ -13,6 +13,7 @@ use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
 use smithay::desktop::{PopupManager, Window};
 use smithay::output::Output;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
+use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
 use super::solid;
@@ -83,17 +84,32 @@ pub fn compose(
     Ok(frame.elements)
 }
 
-/// What tells the border of a window: its program rang the bell, it has the keyboard, or neither.
+/// What tells the border of a window: its program rang the bell, the keys resize it, it has
+/// the keyboard, or neither.
 #[derive(Clone, Copy)]
 enum Border {
     Ringing,
+    Resizing,
     Focused,
     Quiet,
+}
+
+impl Border {
+    fn color(self, colors: Colors) -> Rgb {
+        match self {
+            Self::Ringing => colors.warn,
+            Self::Resizing => colors.good,
+            Self::Focused => colors.accent,
+            Self::Quiet => colors.muted,
+        }
+    }
 }
 
 fn border(state: &State, placed: &Placement) -> Border {
     if state.bell.is_ringing(placed.window) {
         Border::Ringing
+    } else if placed.focused && !placed.floating && state.tile_resize.mode {
+        Border::Resizing
     } else if placed.focused {
         Border::Focused
     } else {
@@ -148,11 +164,7 @@ impl Frame<'_> {
         }
         // The frame, so that what is under it does not show through.
         let colors = self.state.colors;
-        let around = match border(self.state, placed) {
-            Border::Ringing => colors.warn,
-            Border::Focused => colors.accent,
-            Border::Quiet => colors.muted,
-        };
+        let around = border(self.state, placed).color(colors);
         self.solid(tile(area), solid(around));
         Ok(())
     }
@@ -214,12 +226,7 @@ impl Frame<'_> {
             ((x, y), (BORDER, height)),
             ((right, y), (BORDER, height)),
         ] {
-            let colors = self.state.colors;
-            let color = solid(match border {
-                Border::Ringing => colors.warn,
-                Border::Focused => colors.accent,
-                Border::Quiet => colors.muted,
-            });
+            let color = solid(border.color(self.state.colors));
             self.solid(Rectangle::new(at.into(), size.into()), color);
         }
     }
@@ -243,5 +250,23 @@ impl Frame<'_> {
         area.loc -= self.corner;
         let element = self.solids.next(area, self.scale, color);
         self.elements.extend(element.map(Element::from));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_look::MOCHA;
+
+    use super::*;
+
+    #[test]
+    fn each_state_of_a_border_has_a_color_of_its_own() {
+        let colors = [
+            Border::Ringing.color(MOCHA),
+            Border::Resizing.color(MOCHA),
+            Border::Focused.color(MOCHA),
+            Border::Quiet.color(MOCHA),
+        ];
+        assert_eq!(colors, [MOCHA.warn, MOCHA.good, MOCHA.accent, MOCHA.muted]);
     }
 }

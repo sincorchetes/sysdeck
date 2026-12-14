@@ -83,6 +83,8 @@ impl State {
             }
             Action::ResizeMode(on) => {
                 self.tile_resize.mode = on;
+                // The border of the focused window says that the mode is on.
+                self.needs_redraw = true;
                 return;
             }
             Action::Size(sizing) => {
