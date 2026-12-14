@@ -135,16 +135,13 @@ fn a_table_is_read_exactly_to_its_end() {
 
 #[test]
 fn the_limits_are_those_said_and_not_one_less() {
-    assert_eq!(
-        vcgt(&vec![0; MAX_PROFILE_BYTES]),
-        Err(IccError::NotAProfile)
-    );
+    assert_eq!(vcgt(&vec![0; 16 * 1024 * 1024]), Err(IccError::NotAProfile));
     let big = |entries: usize| {
         let body = vec![1u8; entries];
         vcgt(&profile(b"vcgt", &table_tag(1, entries as u16, 1, &body)))
     };
-    assert!(big(MAX_ENTRIES).is_ok());
-    assert_eq!(big(MAX_ENTRIES + 1), Err(IccError::Unsupported));
+    assert!(big(16 * 1024).is_ok());
+    assert_eq!(big(16 * 1024 + 1), Err(IccError::Unsupported));
     let mut tags = profile(b"desc", b"x");
     tags[HEADER..HEADER + 4].copy_from_slice(&MAX_TAGS.to_be_bytes());
     assert_eq!(vcgt(&tags), Err(IccError::Truncated));
@@ -161,7 +158,7 @@ fn a_profile_without_the_curve_has_none() {
 fn what_is_not_a_profile_or_is_too_big_is_refused() {
     assert_eq!(vcgt(&[]), Err(IccError::NotAProfile));
     assert_eq!(vcgt(&[0; 200]), Err(IccError::NotAProfile));
-    assert_eq!(vcgt(&vec![0; MAX_PROFILE_BYTES + 1]), Err(IccError::TooBig));
+    assert_eq!(vcgt(&vec![0; 16 * 1024 * 1024 + 1]), Err(IccError::TooBig));
     let mut crowded = profile(b"desc", b"x");
     crowded[HEADER..HEADER + 4].copy_from_slice(&u32::MAX.to_be_bytes());
     assert_eq!(vcgt(&crowded), Err(IccError::NotAProfile));
