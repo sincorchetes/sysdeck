@@ -27,6 +27,9 @@ pub fn entry(layout: Layout, depth: usize, total: &mut usize, themes: &[PathBuf]
         return None;
     }
     let mut kept = Vec::new();
+    // What is below the depth read is not lost: the entry says it opens a submenu, which is
+    // asked for when it is reached, see `fetch_children`.
+    let cut = depth >= MOST_DEPTH && !children.is_empty();
     if depth < MOST_DEPTH {
         for child in children.into_iter().take(MOST_IN_MENU) {
             let Ok(child) = Layout::try_from(child) else {
@@ -53,7 +56,7 @@ pub fn entry(layout: Layout, depth: usize, total: &mut usize, themes: &[PathBuf]
         } else {
             icon(&properties, themes)
         },
-        lazy: submenu && kept.is_empty(),
+        lazy: (submenu || cut) && kept.is_empty(),
         children: kept,
     })
 }

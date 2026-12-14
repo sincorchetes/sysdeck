@@ -15,12 +15,20 @@ use smithay_client_toolkit::shell::wlr_layer::{
 use sysdeck_canvas::Canvas;
 
 use super::Bar;
-use crate::picture::{HEIGHT, SLOT};
+use crate::picture::{HEIGHT, SLOT, Tip as Said};
 use crate::tray;
 
 /// How long the pointer rests before the tooltip shows, and how far it hangs from the bar.
 const DELAY: Duration = Duration::from_millis(600);
 const GAP: i32 = 4;
+
+fn tip_of(words: &tray::Words) -> Said<'_> {
+    Said {
+        picture: words.picture.as_ref(),
+        title: &words.title,
+        text: &words.text,
+    }
+}
 
 /// Where the pointer rests on the bar.
 struct Resting {
@@ -36,8 +44,7 @@ struct Shown {
     layer: LayerSurface,
     size: (u32, u32),
     scale: u32,
-    title: String,
-    text: String,
+    words: tray::Words,
     /// The compositor has said the layer is there.
     ready: bool,
 }
@@ -103,10 +110,10 @@ impl Bar {
         let Some(item) = self.tray.at(resting.icon) else {
             return;
         };
-        let Some((title, text)) = tray::tip_words(item) else {
+        let Some(words) = tray::tip_words(item) else {
             return;
         };
-        let size = self.painter.tip_size(&title, &text);
+        let size = self.painter.tip_size(tip_of(&words));
         let (output, scale) = (resting.output.clone(), resting.scale);
         // Under the middle of the icon, as far in as the bar lets it.
         let middle = resting.left + (SLOT - size.0 as f32) / 2.0;
@@ -116,8 +123,7 @@ impl Bar {
             layer,
             size,
             scale,
-            title,
-            text,
+            words,
             ready: false,
         });
     }
@@ -177,7 +183,7 @@ impl Bar {
                 .create_buffer(wide, high, wide * 4, wl_shm::Format::Argb8888)?;
         let mut canvas = Canvas::scaled(pixels, width, scale);
         self.painter
-            .tip(&mut canvas, shown.size, &shown.title, &shown.text);
+            .tip(&mut canvas, shown.size, tip_of(&shown.words));
         let surface = shown.layer.wl_surface();
         surface.set_buffer_scale(i32::try_from(scale)?);
         buffer.attach_to(surface)?;

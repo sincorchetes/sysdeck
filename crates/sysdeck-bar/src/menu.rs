@@ -33,6 +33,9 @@ pub enum Outcome {
     Close,
 }
 
+/// How many panels are open at most: a menu that goes on without end cannot fill the screen.
+const MOST_LEVELS: usize = 12;
+
 pub struct Open {
     pub address: Address,
     pub path: String,
@@ -80,7 +83,8 @@ impl Open {
             return Outcome::Same;
         }
         let entry = &self.entries(level)[index];
-        let (opens, lazy) = (!entry.children.is_empty(), entry.lazy);
+        let deeper = level + 1 < MOST_LEVELS;
+        let (opens, lazy) = (deeper && !entry.children.is_empty(), deeper && entry.lazy);
         let same =
             self.chosen(level) == Some(index) && (self.levels() == level + 1 + usize::from(opens));
         if same && !lazy {
@@ -95,7 +99,7 @@ impl Open {
         }
         match self.entry_mut(level, index) {
             // Asked once: until the app answers the entry has no submenu to open.
-            Some(entry) if entry.lazy => {
+            Some(entry) if entry.lazy && deeper => {
                 entry.lazy = false;
                 Outcome::Fill(entry.id)
             }
@@ -124,8 +128,10 @@ impl Open {
         let Some((level, at)) = found else {
             return Outcome::Same;
         };
-        let opens =
-            !children.is_empty() && self.chosen(level) == Some(at) && self.levels() == level + 1;
+        let opens = !children.is_empty()
+            && self.chosen(level) == Some(at)
+            && self.levels() == level + 1
+            && level + 1 < MOST_LEVELS;
         if let Some(entry) = self.entry_mut(level, at) {
             entry.children = children;
             entry.lazy = false;

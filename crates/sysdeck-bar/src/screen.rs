@@ -271,7 +271,7 @@ impl Bar {
         let mut canvas = Canvas::scaled(canvas, width, scale);
         let song = self.song.as_deref();
         let notice = self.capturing.then(|| t!("bar.capturing").into_owned());
-        let icons: Vec<_> = self.tray.shown().map(|item| item.icon.as_ref()).collect();
+        let icons: Vec<_> = self.tray.shown().map(tray::icon_of).collect();
         let said = Said {
             words: &self.words,
             song,

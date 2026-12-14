@@ -6,6 +6,7 @@ use sysdeck_tray::Image;
 
 mod icons;
 pub use icons::SLOT;
+pub use tip::Tip;
 mod menu;
 mod tip;
 
@@ -30,8 +31,16 @@ pub struct Said<'a> {
     pub song: Option<&'a str>,
     /// That the screen is being seen.
     pub notice: Option<&'a str>,
-    /// The icons of the tray, those that have no picture as `None`.
-    pub icons: &'a [Option<&'a Image>],
+    /// The icons of the tray.
+    pub icons: &'a [Icon<'a>],
+}
+
+/// An icon of the tray: its picture (none for an app that gave no usable one) and the small
+/// picture over its corner.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Icon<'a> {
+    pub picture: Option<&'a Image>,
+    pub overlay: Option<&'a Image>,
 }
 
 pub struct Button<'a> {

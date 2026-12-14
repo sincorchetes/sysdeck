@@ -86,6 +86,9 @@ fn a_menu_cannot_be_deeper_or_larger_than_the_limits() {
         level = child;
     }
     assert_eq!(depth, MOST_DEPTH);
+    // What is below is not lost: the entry says it opens a submenu to be asked for later.
+    assert!(level.lazy);
+    assert!(level.children.is_empty());
 
     let wide = node(0, &[], (1..200).map(|id| node(id, &[], vec![])).collect());
     assert_eq!(parsed(wide).children.len(), MOST_IN_MENU);

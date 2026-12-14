@@ -191,3 +191,51 @@ fn the_keys_ask_for_a_submenu_that_is_not_known_too() {
     assert_eq!(open.levels(), 2);
     assert_eq!(open.fill(77, vec![entry(1, "x")]), Outcome::Same);
 }
+
+/// Entries that each open one more, `depth` of them.
+fn nested(depth: i32) -> Entry {
+    let mut entry = entry(depth, "end");
+    for id in (0..depth).rev() {
+        entry = Entry {
+            children: vec![entry],
+            ..self::entry(id, "more")
+        };
+    }
+    entry
+}
+
+#[test]
+fn a_menu_that_goes_on_without_end_stops_opening_panels() {
+    let root = Entry {
+        children: vec![nested(30)],
+        ..entry(0, "")
+    };
+    let mut open = Open::new(
+        Address::registered("org.a.A", ":1.1").unwrap(),
+        "/Menu".into(),
+        root,
+    );
+    for level in 0..30 {
+        open.hover(level, 0);
+    }
+    assert_eq!(open.levels(), MOST_LEVELS);
+    // The last panel can still be moved over and its entries chosen.
+    assert!(open.hover(MOST_LEVELS - 1, 0) == Outcome::Same || open.levels() == MOST_LEVELS);
+}
+
+#[test]
+fn what_arrives_for_a_deep_submenu_is_asked_for_when_it_is_reached() {
+    let mut open = lazy_menu();
+    open.hover(0, 1);
+    open.fill(
+        9,
+        vec![Entry {
+            lazy: true,
+            ..entry(10, "Deeper")
+        }],
+    );
+    assert_eq!(open.levels(), 2);
+    assert_eq!(open.hover(1, 0), Outcome::Fill(10));
+    open.fill(10, vec![entry(11, "Deepest")]);
+    assert_eq!(open.levels(), 3);
+}

@@ -9,6 +9,7 @@ mod host;
 mod image;
 mod item;
 mod menu;
+mod picture;
 mod text;
 mod theme;
 mod tooltip;
@@ -26,7 +27,7 @@ pub use menu::{
     Entry, ICON as MENU_ICON, Kind, Toggle, click as click_menu, fetch as fetch_menu,
     fetch_children as fetch_menu_children,
 };
-pub use tooltip::Tooltip;
+pub use tooltip::{ICON as TOOLTIP_ICON, Tooltip};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {

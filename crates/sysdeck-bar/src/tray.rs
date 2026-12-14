@@ -6,6 +6,8 @@ use smithay_client_toolkit::reexports::calloop::channel::Sender;
 use sysdeck_tray::{Action, Address, Event, Item, Status};
 use zbus::Connection;
 
+use crate::picture::Icon;
+
 /// The items, in the order they came.
 #[derive(Default)]
 pub struct Tray {
@@ -37,19 +39,44 @@ impl Tray {
     }
 }
 
+/// What an item shows: its icon, or the one that asks for attention while it does, and the
+/// badge over it.
+pub fn icon_of(item: &Item) -> Icon<'_> {
+    let attention = (item.status == Status::NeedsAttention)
+        .then_some(item.attention.as_ref())
+        .flatten();
+    Icon {
+        picture: attention.or(item.icon.as_ref()),
+        overlay: item.overlay.as_ref(),
+    }
+}
+
 /// What the tooltip of an item says: what it says itself, else its title, else its name.
 /// `None` if there is nothing to say.
-pub fn tip_words(item: &Item) -> Option<(String, String)> {
-    let (title, text) = match &item.tooltip {
-        Some(tip) => (tip.title.clone(), tip.text.clone()),
-        None => (item.title.clone(), String::new()),
+pub fn tip_words(item: &Item) -> Option<Words> {
+    let (picture, title, text) = match &item.tooltip {
+        Some(tip) => (tip.icon.clone(), tip.title.clone(), tip.text.clone()),
+        None => (None, item.title.clone(), String::new()),
     };
-    let title = if title.is_empty() && text.is_empty() {
+    let title = if title.is_empty() && text.is_empty() && picture.is_none() {
         item.id.clone()
     } else {
         title
     };
-    (!title.is_empty() || !text.is_empty()).then_some((title, text))
+    let nothing = picture.is_none() && title.is_empty() && text.is_empty();
+    (!nothing).then_some(Words {
+        picture,
+        title,
+        text,
+    })
+}
+
+/// What a tooltip says.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Words {
+    pub picture: Option<sysdeck_tray::Image>,
+    pub title: String,
+    pub text: String,
 }
 
 /// What a button of the pointer asks of an item.
