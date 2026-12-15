@@ -6,7 +6,6 @@
 
 mod image;
 mod keep;
-mod save;
 mod screen;
 mod select;
 

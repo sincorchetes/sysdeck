@@ -25,6 +25,7 @@ pub mod netfilter;
 pub mod netplan;
 pub mod nix;
 pub mod own_file;
+pub mod pictures;
 pub mod power_profile;
 pub mod power_saving;
 pub mod process_wire;

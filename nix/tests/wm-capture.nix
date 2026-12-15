@@ -273,6 +273,31 @@ pkgs.testers.runNixOSTest {
     machine.succeed(alice("pw-dump | grep -q sysdeck-screen"))
     machine.fail("journalctl --no-pager | grep -i 'pixels of a picture were not given'")
     machine.screenshot("shared")
+
+    # A screenshot, as the frontend asks for it: the same window asks which screen, and what
+    # comes back is the address of a PNG among the pictures of the user.
+    shot = "org.freedesktop.impl.portal.Screenshot"
+    machine.execute(
+        alice(
+            f"busctl --user call {name} /org/freedesktop/portal/desktop {shot} Screenshot "
+            f"'ossa{{sv}}' {request}4 test.app \"\" 0 > /tmp/shot 2>&1 &"
+        )
+    )
+    machine.sleep(5)
+    machine.screenshot("choosing-picture")
+    machine.send_key("ret")
+    try:
+        machine.wait_until_succeeds("grep -q uri /tmp/shot", timeout=60)
+    finally:
+        print(machine.execute("cat /tmp/shot")[1])
+        journal()
+    taken = machine.succeed("cat /tmp/shot")
+    assert taken.startswith("ua{sv} 0 "), taken
+    path = machine.succeed("grep -o 'file://[^\"]*' /tmp/shot").strip()[len("file://"):]
+    assert path.startswith("/home/alice/Pictures/Screenshots/screenshot-"), path
+    machine.succeed(f"od -An -c -N 8 {path} | grep -q 'P   N   G'")
+    machine.succeed(f"test $(stat -c %s {path}) -gt 1000")
+
     # Closing the session ends the stream.
     machine.succeed(alice(f"busctl --user call {name} {session} org.freedesktop.impl.portal.Session Close"))
     machine.wait_until_fails(alice("pw-dump | grep -q sysdeck-screen"), timeout=30)

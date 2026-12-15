@@ -1,5 +1,9 @@
 _version: 1
 portal.title: "Compartir la pantalla"
+portal.title_picture: "Capturar la pantalla"
+portal.asks_picture: "%{app} quiere una captura de tu pantalla. Elige la que capturar."
+portal.help_picture: "↑↓ o 1-9: elegir · Enter: capturar · Esc: cancelar"
+shot_folder: "Capturas"
 portal.asks: "%{app} quiere ver tu pantalla. Elige la que compartir."
 portal.unknown_app: "Un programa"
 portal.help: "↑↓ o 1-9: elegir · Enter: compartir · Esc: cancelar"

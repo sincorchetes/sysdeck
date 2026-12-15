@@ -33,8 +33,20 @@ pub fn clean(text: &str) -> String {
         .collect()
 }
 
+/// The title of the window: to share the screen, or to take a picture of it.
+fn title(wanted: Wanted) -> String {
+    if wanted.picture {
+        t!("portal.title_picture").into_owned()
+    } else {
+        t!("portal.title").into_owned()
+    }
+}
+
 /// What the program says it asks for, as the first line: the screen, a window, or either.
 fn asks(app: &str, wanted: Wanted) -> String {
+    if wanted.picture {
+        return t!("portal.asks_picture", app = app).into_owned();
+    }
     match (wanted.screens, wanted.windows) {
         (true, true) => t!("portal.asks_either", app = app),
         (false, true) => t!("portal.asks_window", app = app),
@@ -76,7 +88,7 @@ pub fn words(app: &str, choice: &Choice, wanted: Wanted) -> Vec<(String, Role)> 
         name => name.to_owned(),
     };
     let mut lines = vec![
-        (t!("portal.title").into_owned(), Role::Title),
+        (title(wanted), Role::Title),
         (asks(&app, wanted), Role::What),
         (String::new(), Role::Gap),
     ];
@@ -89,10 +101,10 @@ pub fn words(app: &str, choice: &Choice, wanted: Wanted) -> Vec<(String, Role)> 
         ));
     }
     lines.push((String::new(), Role::Gap));
-    let help = if choice.is_several() {
-        t!("portal.help_several")
-    } else {
-        t!("portal.help")
+    let help = match (choice.is_several(), wanted.picture) {
+        (true, _) => t!("portal.help_several"),
+        (false, true) => t!("portal.help_picture"),
+        (false, false) => t!("portal.help"),
     };
     lines.push((help.into_owned(), Role::Quiet));
     lines

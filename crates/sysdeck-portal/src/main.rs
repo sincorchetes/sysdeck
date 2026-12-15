@@ -8,9 +8,11 @@ mod beat;
 mod chooser;
 mod listing;
 mod oneshot;
+mod screenshot;
 mod service;
 mod sessions;
 mod sharer;
+mod shot;
 mod stream;
 mod try_capture;
 

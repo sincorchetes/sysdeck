@@ -70,6 +70,7 @@ fn wanting(screens: bool, windows: bool) -> Wanted {
         screens,
         windows,
         multiple: false,
+        picture: false,
     }
 }
 

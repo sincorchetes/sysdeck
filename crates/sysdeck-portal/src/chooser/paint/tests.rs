@@ -8,6 +8,7 @@ const SCREENS: Wanted = Wanted {
     screens: true,
     windows: false,
     multiple: false,
+    picture: false,
 };
 
 fn choice() -> Choice {
@@ -48,6 +49,7 @@ fn the_first_line_says_whether_a_screen_a_window_or_either_is_asked() {
             screens,
             windows,
             multiple: false,
+            picture: false,
         };
         asks("x", wanted)
     };

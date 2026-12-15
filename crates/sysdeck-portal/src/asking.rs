@@ -2,16 +2,22 @@
 //! and then shares what was chosen, a screen or a window, as a stream of PipeWire.
 
 use std::collections::HashMap;
+use std::error::Error;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use rust_i18n::t;
+use sysdeck_capture::{Capturer, PixelChannel};
+use sysdeck_core::pictures::{folder, save, stamp};
 use wayland_client::Connection;
 
 use crate::beat::Beat;
 use crate::chooser::choice::Item;
 use crate::chooser::{Answer, Chooser};
 use crate::listing::{Listing, Snapshot};
-use crate::sharer::{Kind, Outcome, Pending, Sharer, Stream, Wanted, Withdrawn};
+use crate::sharer::{Kind, Outcome, Pending, Sharer, Shot, ShotPending, Stream, Wanted, Withdrawn};
 use crate::stream::{self, Share, Source, Started, Target};
+use crate::{oneshot, shot};
 
 pub struct Asking {
     chooser: Chooser,
@@ -168,6 +174,71 @@ impl Sharer for Asking {
     fn stop(&self, session: &str) {
         self.shares().remove(session);
     }
+
+    fn shoot<'a>(&'a self, app_id: &'a str, withdrawn: Withdrawn) -> ShotPending<'a> {
+        Box::pin(async move {
+            // One screen, with no pointer: what the program asked for is only that it is taken.
+            let wanted = Wanted {
+                pointer: false,
+                screens: true,
+                windows: false,
+                multiple: false,
+                picture: true,
+            };
+            let items = items_of(self.listing.now(), wanted);
+            match self
+                .chooser
+                .ask(app_id, items.clone(), wanted, withdrawn)
+                .await
+            {
+                Answer::Declined => Shot::Cancelled,
+                Answer::Unavailable => Shot::Failed,
+                Answer::Chose(chosen) => match chosen.as_slice() {
+                    // The screens come first in the list: the place in it is the screen.
+                    [index] if matches!(items.get(*index), Some(Item::Screen(_))) => {
+                        self.take(*index).await
+                    }
+                    _ => Shot::Failed,
+                },
+            }
+        })
+    }
+}
+
+impl Asking {
+    /// One picture of a screen, in a file of the pictures of the user. It is taken by a thread
+    /// of its own: the compositor answers on the connection while this waits.
+    async fn take(&self, screen: usize) -> Shot {
+        let _needed = self.beat.needed();
+        let (sender, receiver) = oneshot::channel();
+        let connection = self.connection.clone();
+        let spawned = std::thread::Builder::new()
+            .name("screenshot".into())
+            .spawn(move || sender.send(save_picture(&connection, screen)));
+        if spawned.is_err() {
+            return Shot::Failed;
+        }
+        match receiver.await {
+            Some(Ok(path)) => Shot::File(path),
+            Some(Err(error)) => {
+                eprintln!("xdg-desktop-portal-sysdeck: no screenshot: {error}");
+                Shot::Failed
+            }
+            None => Shot::Failed,
+        }
+    }
+}
+
+/// Takes the picture and writes it as PNG; the error is said as text, to cross the thread.
+fn save_picture(connection: &Connection, screen: usize) -> Result<PathBuf, String> {
+    let text = |error: Box<dyn Error>| error.to_string();
+    let mut capturer = Capturer::connect(connection)
+        .map_err(text)?
+        .with_pixels(PixelChannel::from_output());
+    let picture = capturer.grab(screen).map_err(text)?;
+    let file = shot::to_png(&picture).map_err(text)?;
+    let folder = folder(&t!("shot_folder")).map_err(text)?;
+    save(&folder, &stamp(), &file).map_err(text)
 }
 
 #[cfg(test)]

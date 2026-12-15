@@ -91,6 +91,7 @@ fn wanting(pointer: bool, screens: bool, windows: bool) -> Wanted {
         screens,
         windows,
         multiple: false,
+        picture: false,
     }
 }
 

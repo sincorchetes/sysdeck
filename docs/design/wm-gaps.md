@@ -42,7 +42,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Moving the focus across screens with the arrows | "Not yet" |
 | A bar that shows the workspace of its own screen | Built 2026-12-15 (`compositor.md`, "Several screens"); tried in the VM only |
 | Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |
-| `Screenshot` portal | "Later" (`screencast.md`) |
+| `Screenshot` portal | Built 2026-12-15 (`screencast.md`, "The Screenshot portal"); `PickColor` is not offered |
 | Marks, scratchpad | **Built 2026-12-14** (`compositor.md`, "Marks and scratchpad"), not tried by the user yet. **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |
 | The bar says that a recording is paused | Built 2026-12-15 ("⏸ Recording paused", from the `record-pause` file; `screencast.md`, "Pausing"). Pausing, the folder and quality, and a window as the source of a recording are built (2026-12-13) |
 | Screens that appear after the portal started | "Not yet" in the chooser; not listed |

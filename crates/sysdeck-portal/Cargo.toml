@@ -14,6 +14,8 @@ path = "src/main.rs"
 futures-lite = "2.6"
 # The streams of pictures that programs read: MIT. Needs libpipewire and, to build, libclang.
 pipewire = { version = "0.9", features = ["v0_3_34"] }
+# PNG of the screenshot: MIT or Apache-2.0, already in the build through the screenshots.
+png = "0.18"
 rust-i18n.workspace = true
 # The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
 smithay-client-toolkit = "0.19.2"

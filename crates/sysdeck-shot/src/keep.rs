@@ -3,24 +3,21 @@
 use std::collections::HashMap;
 use std::env;
 use std::error::Error;
-use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use futures_lite::future::block_on;
-use jiff::ZonedDateTime;
 use rust_i18n::t;
 use zbus::{Connection, Variant};
 
 use crate::image::Image;
-use crate::save::{pictures, save};
+use sysdeck_core::pictures::{folder, save, stamp};
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 
 pub fn keep(image: &Image) -> Result<(), Box<dyn Error>> {
     let file = image.png()?;
-    let path = save(&folder()?, &stamp(), &file)?;
+    let path = save(&folder(&t!("shot.folder"))?, &stamp(), &file)?;
     // The file is there: the rest not working does not lose the screenshot.
     if let Err(error) = copy(&file) {
         eprintln!("sysdeck-shot: not copied: {error}");
@@ -31,29 +28,6 @@ pub fn keep(image: &Image) -> Result<(), Box<dyn Error>> {
 
 pub fn tell_failure(why: &str) {
     tell(&t!("shot.failed"), why);
-}
-
-fn folder() -> Result<PathBuf, Box<dyn Error>> {
-    let home = PathBuf::from(env::var_os("HOME").ok_or("no home")?);
-    let config = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".config"));
-    let dirs = fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
-    let name = t!("shot.folder");
-    Ok(pictures(&dirs, &home).join(Path::new(name.as_ref())))
-}
-
-fn stamp() -> String {
-    let now = ZonedDateTime::now();
-    format!(
-        "{}-{:02}-{:02}_{:02}-{:02}-{:02}",
-        now.year(),
-        now.month(),
-        now.day(),
-        now.hour(),
-        now.minute(),
-        now.second()
-    )
 }
 
 /// Hands the file to `sysdeck-clipboard`, which stays when this program leaves.

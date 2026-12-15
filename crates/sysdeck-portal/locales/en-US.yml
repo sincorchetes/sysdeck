@@ -1,5 +1,9 @@
 _version: 1
 portal.title: "Share your screen"
+portal.title_picture: "Take a picture of your screen"
+portal.asks_picture: "%{app} wants a picture of your screen. Choose the one to take."
+portal.help_picture: "↑↓ or 1-9: choose · Enter: take · Esc: cancel"
+shot_folder: "Screenshots"
 portal.asks: "%{app} wants to see your screen. Choose the one to share."
 portal.unknown_app: "A program"
 portal.help: "↑↓ or 1-9: choose · Enter: share · Esc: cancel"

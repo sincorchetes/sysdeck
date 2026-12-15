@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use zbus::fdo::RequestNameFlags;
 use zbus::{Connection, ObjectPath, ObjectServer, OwnedVariant, Variant, interface};
 
+use crate::screenshot::Screenshot;
 use crate::sessions::{Refused, Sessions, Step, check_request};
 use crate::sharer::{Kind, Outcome, Sharer, Stream, Wanted, Withdrawn};
 
@@ -15,9 +16,9 @@ pub const NAME: &str = "org.freedesktop.impl.portal.desktop.sysdeck";
 pub const PATH: &str = "/org/freedesktop/portal/desktop";
 
 /// The codes the frontend understands as the answer to a request.
-const DONE: u32 = 0;
-const CANCELLED: u32 = 1;
-const OTHER: u32 = 2;
+pub(crate) const DONE: u32 = 0;
+pub(crate) const CANCELLED: u32 = 1;
+pub(crate) const OTHER: u32 = 2;
 
 /// Source types, as a mask: whole screens and windows; not monitors that are made up.
 const MONITOR: u32 = 1;
@@ -29,7 +30,7 @@ const EMBEDDED: u32 = 2;
 /// The most screens one session may share.
 const MOST_STREAMS: usize = 8;
 
-type Results = HashMap<String, OwnedVariant>;
+pub(crate) type Results = HashMap<String, OwnedVariant>;
 
 struct ScreenCast {
     sessions: Arc<Mutex<Sessions>>,
@@ -46,8 +47,8 @@ impl ScreenCast {
 }
 
 /// What lets the program that asked take it back.
-struct Request {
-    withdrawn: Withdrawn,
+pub(crate) struct Request {
+    pub(crate) withdrawn: Withdrawn,
 }
 
 #[interface(name = "org.freedesktop.impl.portal.Request")]
@@ -167,6 +168,7 @@ impl ScreenCast {
                 .get("multiple")
                 .and_then(|value| bool::try_from(value.clone()).ok())
                 .unwrap_or(false),
+            picture: false,
         };
         match self.sessions().select(session_handle.as_str(), wanted) {
             Ok(()) => (DONE, Results::new()),
@@ -232,7 +234,7 @@ fn refused_answer(refused: &Refused) -> (u32, Results) {
     (OTHER, Results::new())
 }
 
-fn owned<'a>(value: impl Into<Variant<'a>>) -> Option<OwnedVariant> {
+pub(crate) fn owned<'a>(value: impl Into<Variant<'a>>) -> Option<OwnedVariant> {
     OwnedVariant::try_from(value.into()).ok()
 }
 
@@ -257,11 +259,15 @@ fn streams_variant(streams: &[Stream]) -> Option<OwnedVariant> {
 
 /// Takes the name on the bus. Fails if another portal already backs the screen sharing.
 pub async fn serve(connection: &Connection, sharer: Arc<dyn Sharer>) -> zbus::Result<()> {
+    let screenshot = Screenshot {
+        sharer: sharer.clone(),
+    };
     let service = ScreenCast {
         sessions: Arc::new(Mutex::new(Sessions::default())),
         sharer,
     };
     connection.object_server().at(PATH, service).await?;
+    connection.object_server().at(PATH, screenshot).await?;
     connection
         .request_name_with_flags(NAME, RequestNameFlags::DO_NOT_QUEUE)
         .await?;

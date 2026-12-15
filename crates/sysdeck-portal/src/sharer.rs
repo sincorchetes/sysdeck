@@ -2,6 +2,7 @@
 //! a trait so that the D-Bus side does not depend on the screen or on PipeWire.
 
 use std::future::Future;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,6 +35,8 @@ pub struct Wanted {
     pub windows: bool,
     /// Several things may be shared at once.
     pub multiple: bool,
+    /// A picture of a screen is taken, not a stream shared: it is only worded so.
+    pub picture: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -73,7 +76,25 @@ pub trait Sharer: Send + Sync + 'static {
 
     /// The session ended: whatever it shared stops.
     fn stop(&self, session: &str);
+
+    /// Asks the user, every time, which screen to take a picture of, and takes it. Without a
+    /// window to ask in, nothing is taken.
+    fn shoot<'a>(&'a self, _app_id: &'a str, _withdrawn: Withdrawn) -> ShotPending<'a> {
+        Box::pin(async { Shot::Failed })
+    }
 }
+
+/// What became of a request for a screenshot.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Shot {
+    /// The picture is in this file.
+    File(PathBuf),
+    /// The user said no, or closed the window.
+    Cancelled,
+    Failed,
+}
+
+pub type ShotPending<'a> = Pin<Box<dyn Future<Output = Shot> + Send + 'a>>;
 
 /// Until there is a window to choose and a capture to share, nothing is shared.
 pub struct Unavailable;

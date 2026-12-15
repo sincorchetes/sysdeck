@@ -1,5 +1,6 @@
-//! Where a screenshot goes: a file among the pictures of the user, only theirs to read.
+//! Where a picture of the screen goes: a file among the pictures of the user, only theirs to read.
 
+use std::env;
 use std::error::Error;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
@@ -52,6 +53,30 @@ pub fn save(folder: &Path, stamp: &str, content: &[u8]) -> Result<PathBuf, Box<d
         }
     }
     Err("too many screenshots at once".into())
+}
+
+/// The folder named `name` among the pictures of the user, as their configuration says.
+pub fn folder(name: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let home = PathBuf::from(env::var_os("HOME").ok_or("no home")?);
+    let config = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"));
+    let dirs = fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
+    Ok(pictures(&dirs, &home).join(Path::new(name)))
+}
+
+/// The date and time now, as part of the name of a file.
+pub fn stamp() -> String {
+    let now = jiff::ZonedDateTime::now();
+    format!(
+        "{}-{:02}-{:02}_{:02}-{:02}-{:02}",
+        now.year(),
+        now.month(),
+        now.day(),
+        now.hour(),
+        now.minute(),
+        now.second()
+    )
 }
 
 #[cfg(test)]

@@ -4699,6 +4699,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
+ "jiff",
  "rustix 1.1.6",
  "serde",
  "sha1",
@@ -5114,6 +5115,7 @@ version = "0.1.0"
 dependencies = [
  "futures-lite",
  "pipewire",
+ "png",
  "rust-i18n",
  "smithay-client-toolkit",
  "sys-locale",
