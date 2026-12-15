@@ -77,6 +77,11 @@ impl Folders {
         self.session.join("record-request")
     }
 
+    /// The windows there are, for the bar to offer them to record, see [`crate::record`].
+    pub fn windows(&self) -> PathBuf {
+        self.session.join("windows")
+    }
+
     /// Since when (seconds of the clock) a recording is going on, see [`crate::record`].
     pub fn recording(&self) -> PathBuf {
         self.session.join("recording")

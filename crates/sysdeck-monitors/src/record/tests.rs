@@ -11,24 +11,40 @@ fn folders(home: &TempDir) -> Folders {
     }
 }
 
-const ALL: [Request; 8] = [
-    Request::Screen { sound: false },
-    Request::Screen { sound: true },
-    Request::Area { sound: false },
-    Request::Area { sound: true },
-    Request::Window { sound: false },
-    Request::Window { sound: true },
-    Request::Stop,
-    Request::Pause,
-];
+fn name(output: &str) -> Option<String> {
+    Some(output.to_owned())
+}
+
+/// One of each thing that can be asked.
+fn all() -> Vec<Request> {
+    let mut all = Vec::new();
+    for sound in [false, true] {
+        all.push(Request::Screen {
+            sound,
+            output: None,
+        });
+        all.push(Request::Screen {
+            sound,
+            output: name("HDMI-A-1"),
+        });
+        all.push(Request::Area { sound });
+        all.push(Request::Window { sound, id: None });
+        all.push(Request::Window {
+            sound,
+            id: name("a1b2:c3-d4"),
+        });
+    }
+    all.extend([Request::Stop, Request::Pause]);
+    all
+}
 
 #[test]
 fn each_request_is_read_back_as_it_was_asked_and_is_for_the_user_alone() {
     let home = TempDir::new();
     let folders = folders(&home);
     assert_eq!(asked(&folders), None);
-    for request in ALL {
-        ask(&folders, request).unwrap();
+    for request in all() {
+        ask(&folders, &request).unwrap();
         assert_eq!(asked(&folders), Some(request));
     }
     let mode = fs::metadata(folders.record_request())
@@ -42,8 +58,8 @@ fn each_request_is_read_back_as_it_was_asked_and_is_for_the_user_alone() {
 fn a_request_is_done_once_and_the_last_one_written_stands() {
     let home = TempDir::new();
     let folders = folders(&home);
-    ask(&folders, Request::Pause).unwrap();
-    ask(&folders, Request::Stop).unwrap();
+    ask(&folders, &Request::Pause).unwrap();
+    ask(&folders, &Request::Stop).unwrap();
     assert_eq!(asked(&folders), Some(Request::Stop));
     clear_request(&folders).unwrap();
     assert_eq!(asked(&folders), None);
@@ -66,7 +82,22 @@ fn only_the_words_of_the_list_are_requests() {
         "window 12",
         "record",
         "\u{0}",
-        &"stop".repeat(20),
+        "stop sound",
+        "stop @x",
+        "pause sound",
+        "area @DP-1",
+        "sound",
+        "screen sound @DP-1",
+        "screen @",
+        "screen @DP-1 @DP-2",
+        "screen @a b",
+        "screen @../../x",
+        "screen @DP-1\u{0}",
+        "window @",
+        "window @has space",
+        "window @tab\there",
+        "window @é",
+        &"stop".repeat(40),
     ] {
         fs::write(folders.record_request(), text).unwrap();
         assert_eq!(asked(&folders), None, "{text:?}");
@@ -74,7 +105,33 @@ fn only_the_words_of_the_list_are_requests() {
 }
 
 #[test]
-fn a_line_break_after_the_word_is_allowed() {
+fn a_target_is_a_name_or_an_identifier_that_fits_and_not_one_that_is_too_long() {
+    let home = TempDir::new();
+    let folders = folders(&home);
+    fs::create_dir_all(&folders.session).unwrap();
+    let fits = "x".repeat(LONGEST_TARGET);
+    let too_long = "x".repeat(LONGEST_TARGET + 1);
+    fs::write(folders.record_request(), format!("screen @{fits}")).unwrap();
+    assert!(asked(&folders).is_some());
+    fs::write(folders.record_request(), format!("screen @{too_long}")).unwrap();
+    assert_eq!(asked(&folders), None);
+    fs::write(folders.record_request(), format!("window @{too_long}")).unwrap();
+    assert_eq!(asked(&folders), None);
+}
+
+#[test]
+fn a_window_identifier_may_have_more_characters_than_a_screen_name() {
+    let home = TempDir::new();
+    let folders = folders(&home);
+    fs::create_dir_all(&folders.session).unwrap();
+    fs::write(folders.record_request(), "window @9f/a=b+c~d").unwrap();
+    assert!(asked(&folders).is_some());
+    fs::write(folders.record_request(), "screen @9f/a=b").unwrap();
+    assert_eq!(asked(&folders), None);
+}
+
+#[test]
+fn a_line_break_after_the_words_is_allowed() {
     let home = TempDir::new();
     let folders = folders(&home);
     fs::create_dir_all(&folders.session).unwrap();

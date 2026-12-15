@@ -43,7 +43,7 @@ pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
         (Indicator::Ethernet, pins) => ethernet_menu::click(id, pins),
         (Indicator::Vpn, pins) => vpn_menu::click(id, pins),
         (Indicator::Bluetooth, pins) => bluetooth_menu::click(id, pins),
-        (Indicator::Record, _) => record_menu::click(id),
+        (Indicator::Record, pins) => record_menu::click(id, pins),
         _ => false,
     }
 }

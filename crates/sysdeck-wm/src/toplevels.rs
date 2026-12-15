@@ -14,6 +14,8 @@ use smithay::wayland::image_capture_source::{
     ImageCaptureSource, ToplevelCaptureSourceHandler, ToplevelCaptureSourceState,
 };
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
+use sysdeck_monitors::Folders;
+use sysdeck_monitors::record::{self, Window};
 use sysdeck_wm_tree::WindowId;
 
 use crate::capture::may_see;
@@ -60,6 +62,13 @@ impl Toplevels {
             .map(|(id, _)| *id)
     }
 
+    /// Whether a window has this identifier: a request may name any, and only what is there is done.
+    pub fn has_identifier(&self, identifier: &str) -> bool {
+        self.handles
+            .values()
+            .any(|handle| handle.identifier() == identifier)
+    }
+
     /// The handle of a window, which gives its identifier.
     pub fn handle_of(&self, window: WindowId) -> Option<&ForeignToplevelHandle> {
         self.handles.get(&window)
@@ -99,6 +108,7 @@ impl State {
     pub fn announce_window(&mut self, window: WindowId, top: &ToplevelSurface) {
         let (title, app_id) = names(top);
         self.toplevels.open(window, title, app_id);
+        self.tell_windows();
     }
 
     /// What a window is called changed: it is told again.
@@ -116,12 +126,38 @@ impl State {
         handle.send_title(&title);
         handle.send_app_id(&app_id);
         handle.send_done();
+        self.tell_windows();
     }
 
     /// A window was closed: those that may see the list are told, and a capture of it ends.
     pub fn forget_window(&mut self, window: WindowId) {
         if let Some(handle) = self.toplevels.handles.remove(&window) {
             self.toplevels.list.remove_toplevel(&handle);
+            self.tell_windows();
+        }
+    }
+
+    /// Writes the windows there are, for the bar to offer them to record: the identifier a
+    /// request names each by and its title, in the order they were opened. Only the user can
+    /// read the file, and it is only written when it says something else.
+    fn tell_windows(&self) {
+        if let Some(folders) = self.wishes.folders() {
+            self.tell_windows_in(folders);
+        }
+    }
+
+    pub(crate) fn tell_windows_in(&self, folders: &Folders) {
+        let mut open: Vec<_> = self.toplevels.handles.iter().collect();
+        open.sort_by_key(|(window, _)| window.0);
+        let windows: Vec<Window> = open
+            .into_iter()
+            .map(|(_, handle)| Window {
+                id: handle.identifier(),
+                title: handle.title(),
+            })
+            .collect();
+        if let Err(error) = record::tell_windows(folders, &windows) {
+            eprintln!("sysdeck-wm: could not tell the windows: {error}");
         }
     }
 }

@@ -1,12 +1,16 @@
 //! Recording asked for by the bar, from what the user chose in its menu. The bar writes a few
 //! words in a file of the folder of the session (`sysdeck_monitors::record`), and this does
 //! what the key of that would do. Only the closed list of words is read, never the lock is
-//! passed, and a request to begin while one recording is going on is not another recording.
+//! passed, a request to begin while one recording is going on is not another recording, and a
+//! screen or a window that a request names is only recorded if it is there: the name is the
+//! bar's, and what it names is the compositor's to check.
+
+use std::ffi::OsString;
 
 use sysdeck_monitors::Folders;
 use sysdeck_monitors::record::{self, Request};
 
-use super::running;
+use super::{recorder_settings, running};
 use crate::state::State;
 
 impl State {
@@ -34,10 +38,43 @@ impl State {
             Request::Pause => self.pause_recording_in(folders),
             // Unlike the keys, which stop it: the menu offers to stop in its own words.
             Request::Screen { .. } | Request::Area { .. } | Request::Window { .. } if going => {}
-            Request::Screen { sound } => self.toggle_recording_in(folders, sound),
+            Request::Screen {
+                sound,
+                output: None,
+            } => self.toggle_recording_in(folders, sound),
+            Request::Screen {
+                sound,
+                output: Some(name),
+            } => self.record_screen_named(folders, sound, &name),
             Request::Area { sound } => self.record_area_in(folders, sound),
-            Request::Window { sound } => self.record_window_in(folders, sound),
+            Request::Window { sound, id: None } => self.record_window_in(folders, sound),
+            Request::Window {
+                sound,
+                id: Some(id),
+            } => self.record_window_named(folders, sound, &id),
         }
+    }
+
+    /// The screen with this name, if it is there.
+    fn record_screen_named(&mut self, folders: &Folders, sound: bool, name: &str) {
+        if !self.space.outputs().any(|output| output.name() == name) {
+            return eprintln!("sysdeck-wm: there is no screen to record by that name");
+        }
+        let mut arguments = recorder_settings(sound);
+        arguments.push(OsString::from("--output"));
+        arguments.push(OsString::from(name));
+        self.start_recorder(folders, arguments);
+    }
+
+    /// The window with this identifier, if it is there.
+    fn record_window_named(&mut self, folders: &Folders, sound: bool, id: &str) {
+        if !self.toplevels.has_identifier(id) {
+            return eprintln!("sysdeck-wm: there is no window to record by that name");
+        }
+        let mut arguments = recorder_settings(sound);
+        arguments.push(OsString::from("--window"));
+        arguments.push(OsString::from(id));
+        self.start_recorder(folders, arguments);
     }
 }
 
