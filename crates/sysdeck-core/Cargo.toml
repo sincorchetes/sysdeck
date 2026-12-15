@@ -10,7 +10,7 @@ sha1.workspace = true
 futures-util.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 serde = { version = "1.0.229", features = ["derive"] }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["sync", "rt"] }
 toml = "0.8.23"
 jiff = "1.1.0"
 zbus.workspace = true

@@ -6,11 +6,9 @@
 //! own, so it is only called from a thread that can wait. Nothing here is privileged: polkit
 //! is asked by the daemon or by `sysdeck-powerd`, and the password by the agent of the session.
 
-use std::future::Future;
-
 use futures_util::StreamExt;
+use sysdeck_core::dbus::blocking::{block, forget, system};
 use tokio::sync::mpsc;
-use zbus::Connection;
 
 use crate::model::{self, ChargeMode, Saving, SavingState, Snapshot, SystemProfile};
 use crate::power::{Command, Power};
@@ -211,23 +209,18 @@ fn plan(now: &Snapshot, pin: &Pin) -> Result<Command, Chosen> {
     }
 }
 
-fn block<T>(work: impl Future<Output = T>) -> Option<T> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
-    Some(runtime.block_on(work))
-}
-
 async fn power() -> Option<Power> {
-    Connection::system().await.ok().map(Power::new)
+    system().await.map(Power::new)
 }
 
 /// The profiles and what can be changed now; `None` when the daemon is not there.
 pub fn read() -> Option<View> {
     block(async {
-        let snapshot = power().await?.snapshot().await.ok()?;
-        Some(view_of(&snapshot))
+        let snapshot = power().await?.snapshot().await.ok();
+        if snapshot.is_none() {
+            forget();
+        }
+        Some(view_of(&snapshot?))
     })
     .flatten()
 }

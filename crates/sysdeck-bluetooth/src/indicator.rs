@@ -4,7 +4,6 @@
 //! blocks, each on a connection of its own, so it is only called from a thread that can wait.
 
 use std::{
-    future::Future,
     sync::{
         Mutex, PoisonError,
         atomic::{AtomicU64, Ordering},
@@ -15,8 +14,8 @@ use std::{
 };
 
 use futures_util::StreamExt;
+use sysdeck_core::dbus::blocking::{block, forget, system};
 use tokio::sync::mpsc;
-use zbus::Connection;
 
 use crate::{
     bluez::{Bluez, Command},
@@ -138,20 +137,16 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Chosen> {
     }
 }
 
-fn block<T>(work: impl Future<Output = T>) -> Option<T> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
-    Some(runtime.block_on(work))
-}
-
 async fn bluez() -> Option<Bluez> {
-    Connection::system().await.ok().map(Bluez::new)
+    system().await.map(Bluez::new)
 }
 
 async fn snapshot() -> Option<Snapshot> {
-    bluez().await?.snapshot().await.ok()
+    let snapshot = bluez().await?.snapshot().await.ok();
+    if snapshot.is_none() {
+        forget();
+    }
+    snapshot
 }
 
 /// The adapter and the devices now.

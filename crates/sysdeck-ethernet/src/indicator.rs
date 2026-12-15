@@ -2,11 +2,9 @@
 //! NetworkManager as the panel (`nm`). Everything blocks, each on a connection of its own, so
 //! it is only called from a thread that can wait.
 
-use std::future::Future;
-
 use futures_util::StreamExt;
+use sysdeck_core::dbus::blocking::{block, forget, system};
 use tokio::sync::mpsc;
-use zbus::Connection;
 
 use crate::{
     model::{Link, LinkKind, LinkState, Snapshot},
@@ -129,20 +127,16 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Toggled> {
     })
 }
 
-fn block<T>(work: impl Future<Output = T>) -> Option<T> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
-    Some(runtime.block_on(work))
-}
-
 async fn manager() -> Option<NetworkManager> {
-    Connection::system().await.ok().map(NetworkManager::new)
+    system().await.map(NetworkManager::new)
 }
 
 async fn snapshot() -> Option<Snapshot> {
-    manager().await?.snapshot().await.ok()
+    let snapshot = manager().await?.snapshot().await.ok();
+    if snapshot.is_none() {
+        forget();
+    }
+    snapshot
 }
 
 /// The wired interfaces now.

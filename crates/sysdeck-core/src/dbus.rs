@@ -4,6 +4,7 @@
 pub use control::{UnitAction, UnitError, UnitKind};
 use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
+pub mod blocking;
 mod boot;
 mod control;
 mod security;
