@@ -15,6 +15,7 @@ use smithay::wayland::pointer_constraints::{
     PointerConstraint, PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
 };
 use smithay::wayland::relative_pointer::RelativePointerManagerState;
+use smithay::wayland::tablet_manager::TabletManagerState;
 use smithay::wayland::viewporter::ViewporterState;
 
 use crate::state::State;
@@ -26,6 +27,7 @@ pub struct Extensions {
     _fifo: FifoManagerState,
     _relative: RelativePointerManagerState,
     _constraints: PointerConstraintsState,
+    _tablets: TabletManagerState,
 }
 
 impl Extensions {
@@ -36,6 +38,7 @@ impl Extensions {
             _fifo: FifoManagerState::new::<State>(display),
             _relative: RelativePointerManagerState::new::<State>(display),
             _constraints: PointerConstraintsState::new::<State>(display),
+            _tablets: TabletManagerState::new::<State>(display),
         }
     }
 }
@@ -112,7 +115,7 @@ fn activate(surface: &WlSurface, pointer: &PointerHandle<State>) {
     });
 }
 
-/// `cursor-shape` also covers the tools of drawing tablets, which are not offered yet.
+/// `cursor-shape` also covers the tools of drawing tablets (`tablet.rs`).
 impl TabletSeatHandler for State {
     type ToolFocus = WlSurface;
 }

@@ -47,6 +47,7 @@ mod spawn;
 mod state;
 mod swipe;
 mod sync;
+mod tablet;
 mod tearing;
 mod tile_edges;
 mod tile_resize;

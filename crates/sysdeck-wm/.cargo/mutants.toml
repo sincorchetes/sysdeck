@@ -1,6 +1,10 @@
 # Mutation testing of the compositor, a workspace of its own (see `Cargo.toml`). Run it
 # on the files of one change, with `-f`, and the copy of `TMPDIR` on a disk: it builds `smithay`.
 exclude_re = [
+    # The events of a tablet and its tools come from libinput and go to the seat and the programs
+    # that asked for tablets: only a tablet and a client make them. What is told of the axes
+    # (`Changed::frame`) is tested; reading them from an event (`Changed::of`) needs one.
+    "src/tablet.rs:.*(State::(tablet_|tool_at)|replace Changed::of|replace axes)",
     # The workspace a swipe goes to is shown on a screen of the tree, and the gestures come from
     # libinput: what the swipe says (`Swipe::step`) is tested.
     "src/gestures.rs:.*(State::(gesture|step_workspace))",

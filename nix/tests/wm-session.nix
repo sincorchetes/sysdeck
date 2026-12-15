@@ -100,6 +100,7 @@ pkgs.testers.runNixOSTest {
         "wp_content_type_manager_v1",
         "wp_color_manager_v1",
         "wp_commit_timing_manager_v1",
+        "zwp_tablet_manager_v2",
         "wp_drm_lease_device_v1",
     ]:
         assert wanted in announced, wanted

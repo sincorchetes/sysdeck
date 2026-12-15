@@ -44,8 +44,14 @@ impl State {
             self.lift_veil();
         }
         match event {
-            InputEvent::DeviceAdded { device } => self.touch_device_added(&device),
-            InputEvent::DeviceRemoved { device } => self.touch_device_removed(&device),
+            InputEvent::DeviceAdded { device } => {
+                self.touch_device_added(&device);
+                self.tablet_added(&device);
+            }
+            InputEvent::DeviceRemoved { device } => {
+                self.touch_device_removed(&device);
+                self.tablet_removed(&device);
+            }
             InputEvent::Keyboard { event, .. } => self.key::<B>(&event),
             InputEvent::PointerMotionAbsolute { event, .. } => self.motion::<B>(&event),
             InputEvent::PointerMotion { event, .. } => self.moved::<B>(&event),
@@ -56,6 +62,10 @@ impl State {
             InputEvent::TouchUp { event } => self.touch_up::<B>(&event),
             InputEvent::TouchFrame { .. } => self.touch_frame(),
             InputEvent::TouchCancel { .. } => self.touch_cancel(),
+            InputEvent::TabletToolProximity { event } => self.tablet_proximity::<B>(&event),
+            InputEvent::TabletToolAxis { event } => self.tablet_axis::<B>(&event),
+            InputEvent::TabletToolTip { event } => self.tablet_tip::<B>(&event),
+            InputEvent::TabletToolButton { event } => self.tablet_button::<B>(&event),
             event => self.gesture::<B>(event),
         }
     }

@@ -49,7 +49,14 @@ pub struct Panels(HashMap<String, String>);
 impl Panels {
     /// Keeps what a device says, if it is a touch panel and says one.
     pub fn add(&mut self, device: &input::Device) {
-        if !device.has_capability(input::DeviceCapability::Touch) {
+        let panel = [
+            input::DeviceCapability::Touch,
+            input::DeviceCapability::TabletTool,
+        ];
+        if !panel
+            .iter()
+            .any(|capability| device.has_capability(*capability))
+        {
             return;
         }
         let name = device.output_name().map(|name| name.to_string());
@@ -141,22 +148,26 @@ impl State {
         said.or(built_in).or_else(|| self.current_output())
     }
 
-    /// Where a touch is on the desktop, if there is a screen for it.
-    fn touched<B: InputBackend>(
+    /// Where a touch is on the desktop, if there is a screen for it. `turned`: the panel is
+    /// part of the screen and turns with it; a tablet that is not a screen does not.
+    pub fn touched<B: InputBackend>(
         &self,
         event: &impl AbsolutePositionEvent<B>,
+        turned: bool,
     ) -> Option<Point<f64, Logical>> {
         let output = self.touch_screen(&event.device().id())?;
         let area = self.space.output_geometry(output)?;
-        Some(on_screen(
-            (event.x(), event.y()),
-            output.current_transform(),
-            area,
-        ))
+        let transform = if turned {
+            output.current_transform()
+        } else {
+            Transform::Normal
+        };
+        Some(on_screen((event.x(), event.y()), transform, area))
     }
 
     pub fn touch_down<B: InputBackend>(&mut self, event: &B::TouchDownEvent) {
-        let (Some(touch), Some(at)) = (self.seat.get_touch(), self.touched::<B>(event)) else {
+        let (Some(touch), Some(at)) = (self.seat.get_touch(), self.touched::<B>(event, true))
+        else {
             return;
         };
         let hit = self.hit(at);
@@ -171,7 +182,8 @@ impl State {
     }
 
     pub fn touch_motion<B: InputBackend>(&mut self, event: &B::TouchMotionEvent) {
-        let (Some(touch), Some(at)) = (self.seat.get_touch(), self.touched::<B>(event)) else {
+        let (Some(touch), Some(at)) = (self.seat.get_touch(), self.touched::<B>(event, true))
+        else {
             return;
         };
         let motion = MotionEvent {
