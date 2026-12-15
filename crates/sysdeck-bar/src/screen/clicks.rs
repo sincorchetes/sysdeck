@@ -25,7 +25,7 @@ impl Bar {
             let left = self.painter.icon_left(width, icon).unwrap_or(0.0);
             self.ask_item(icon, button, at, (&output, left));
         } else if button == BTN_LEFT {
-            self.show_workspace(at.0);
+            self.show_workspace(at.0, &output);
         }
     }
 
@@ -57,13 +57,13 @@ impl Bar {
         }
     }
 
-    /// A click at `x` shows the workspace of the button there.
-    fn show_workspace(&self, x: f64) {
-        let Some(manager) = &self.manager else {
+    /// A click at `x` on the strip of a screen shows the workspace of the button there.
+    fn show_workspace(&self, x: f64, output: &wl_output::WlOutput) {
+        let (Some(manager), Some(listed)) = (&self.manager, self.workspaces.of(output)) else {
             return;
         };
-        let at = button_at(x, self.workspaces.shown().count());
-        if let Some(workspace) = at.and_then(|at| self.workspaces.shown().nth(at)) {
+        let at = button_at(x, listed.shown().count());
+        if let Some(workspace) = at.and_then(|at| listed.shown().nth(at)) {
             workspace.key.activate();
             manager.commit();
         }

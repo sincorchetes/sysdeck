@@ -10,7 +10,7 @@ use crate::{Rect, Scene, WORKSPACES, WindowId};
 pub const MAX_OUTPUTS: usize = 8;
 
 /// A screen, as the compositor numbers them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OutputId(pub u32);
 
 #[derive(Debug)]

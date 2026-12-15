@@ -1,5 +1,9 @@
 //! The workspaces as the compositor tells them. `K` is what a workspace is asked by.
 
+mod groups;
+
+pub use groups::Groups;
+
 /// More than the compositor has; further ones are not kept.
 const MOST: usize = 32;
 /// The longest name drawn.
@@ -57,6 +61,22 @@ impl<K: PartialEq> Workspaces<K> {
     /// The ones with a place on the bar, in the order they were told.
     pub fn shown(&self) -> impl Iterator<Item = &Workspace<K>> {
         self.list.iter().filter(|workspace| !workspace.hidden)
+    }
+
+    /// Takes one out, with what is known of it.
+    fn take(&mut self, key: &K) -> Option<Workspace<K>> {
+        let at = self
+            .list
+            .iter()
+            .position(|workspace| workspace.key == *key)?;
+        Some(self.list.remove(at))
+    }
+
+    /// Puts one in, if there is room.
+    fn put(&mut self, workspace: Workspace<K>) {
+        if self.list.len() < MOST {
+            self.list.push(workspace);
+        }
     }
 
     fn find(&mut self, key: &K) -> Option<&mut Workspace<K>> {

@@ -40,7 +40,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Mirroring of screens | Built 2026-12-15 for screens that have a mode of the same size (`desktop.md`); different sizes are not scaled |
 | Second graphics card | "Not yet" |
 | Moving the focus across screens with the arrows | "Not yet" |
-| A bar that shows the workspace of its own screen | Both bars mark the workspace with the keyboard; telling each its own "is still to be done" |
+| A bar that shows the workspace of its own screen | Built 2026-12-15 (`compositor.md`, "Several screens"); tried in the VM only |
 | Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |
 | `Screenshot` portal | "Later" (`screencast.md`) |
 | Marks, scratchpad | **Built 2026-12-14** (`compositor.md`, "Marks and scratchpad"), not tried by the user yet. **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |

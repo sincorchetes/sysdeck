@@ -22,6 +22,7 @@ use smithay_client_toolkit::shell::wlr_layer::{
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use sysdeck_canvas::{Canvas, scale_of};
+use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::ExtWorkspaceGroupHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
@@ -31,7 +32,7 @@ use crate::picture::{Button, HEIGHT, Painter, Said};
 use crate::playing;
 use crate::status;
 use crate::tray::{self, Tray};
-use crate::workspaces::Workspaces;
+use crate::workspaces::Groups;
 
 mod clicks;
 mod colors;
@@ -39,6 +40,7 @@ mod events;
 mod keys;
 mod popup;
 mod tip;
+mod workspace_events;
 
 /// The widest screen that is drawn: sizes come from the compositor.
 const WIDEST: u32 = 16_384;
@@ -59,7 +61,7 @@ pub struct Bar {
     strips: Vec<Strip>,
     /// To ask for a workspace; `None` where the compositor lists none.
     manager: Option<ExtWorkspaceManagerV1>,
-    pub workspaces: Workspaces<ExtWorkspaceHandleV1>,
+    pub workspaces: Groups<ExtWorkspaceHandleV1, ExtWorkspaceGroupHandleV1, wl_output::WlOutput>,
     charge: Option<Charge>,
     /// What is playing, if anything.
     song: Option<String>,
@@ -107,7 +109,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         queue: handle.clone(),
         strips: Vec::new(),
         manager: globals.bind(&handle, 1..=1, ()).ok(),
-        workspaces: Workspaces::default(),
+        workspaces: Groups::default(),
         charge: None,
         song: None,
         capturing: false,
@@ -265,7 +267,9 @@ impl Bar {
                 .create_buffer(wide, high, stride, wl_shm::Format::Argb8888)?;
         let buttons: Vec<_> = self
             .workspaces
-            .shown()
+            .of(&strip.output)
+            .into_iter()
+            .flat_map(|workspaces| workspaces.shown())
             .map(|workspace| Button {
                 name: &workspace.name,
                 active: workspace.active,

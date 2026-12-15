@@ -5,9 +5,7 @@ use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::client::protocol::{
     wl_output, wl_pointer, wl_seat, wl_surface,
 };
-use smithay_client_toolkit::reexports::client::{
-    Connection, Dispatch, QueueHandle, WEnum, event_created_child,
-};
+use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
@@ -20,15 +18,6 @@ use smithay_client_toolkit::{
     delegate_registry, delegate_seat, delegate_shm, registry_handlers,
 };
 use sysdeck_canvas::scale_of;
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::{
-    self, ExtWorkspaceGroupHandleV1,
-};
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::{
-    self, ExtWorkspaceHandleV1, State,
-};
-use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::{
-    self, ExtWorkspaceManagerV1,
-};
 
 use super::{Bar, keys};
 
@@ -50,73 +39,6 @@ impl LayerShellHandler for Bar {
         if !self.menu_configured(layer, configure.new_size) && !self.tip_configured(layer) {
             self.resize(layer, configure.new_size.0);
         }
-    }
-}
-
-impl Dispatch<ExtWorkspaceManagerV1, ()> for Bar {
-    fn event(
-        bar: &mut Self,
-        _: &ExtWorkspaceManagerV1,
-        event: ext_workspace_manager_v1::Event,
-        (): &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        match event {
-            ext_workspace_manager_v1::Event::Workspace { workspace } => {
-                bar.workspaces.add(workspace);
-            }
-            // Everything that changed has been said.
-            ext_workspace_manager_v1::Event::Done => bar.changed(),
-            _ => {}
-        }
-    }
-
-    event_created_child!(Bar, ExtWorkspaceManagerV1, [
-        ext_workspace_manager_v1::EVT_WORKSPACE_GROUP_OPCODE => (ExtWorkspaceGroupHandleV1, ()),
-        ext_workspace_manager_v1::EVT_WORKSPACE_OPCODE => (ExtWorkspaceHandleV1, ()),
-    ]);
-}
-
-impl Dispatch<ExtWorkspaceHandleV1, ()> for Bar {
-    fn event(
-        bar: &mut Self,
-        workspace: &ExtWorkspaceHandleV1,
-        event: ext_workspace_handle_v1::Event,
-        (): &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        match event {
-            ext_workspace_handle_v1::Event::Name { name } => {
-                bar.workspaces.name(workspace, &name);
-            }
-            ext_workspace_handle_v1::Event::State {
-                state: WEnum::Value(state),
-            } => bar.workspaces.state(
-                workspace,
-                state.contains(State::Active),
-                state.contains(State::Hidden),
-            ),
-            ext_workspace_handle_v1::Event::Removed => {
-                bar.workspaces.remove(workspace);
-                workspace.destroy();
-            }
-            _ => {}
-        }
-    }
-}
-
-// There is one group, with all of them: nothing it says changes the bar.
-impl Dispatch<ExtWorkspaceGroupHandleV1, ()> for Bar {
-    fn event(
-        _: &mut Self,
-        _: &ExtWorkspaceGroupHandleV1,
-        _: ext_workspace_group_handle_v1::Event,
-        (): &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
     }
 }
 

@@ -232,7 +232,8 @@ pkgs.testers.runNixOSTest {
         machine.send_key("ret")
         machine.sleep(2)
         look("panel")
-        for key in ["down", "ret", "down", "down", "down", "down", "right", "ret", "y"]:
+        # The rows are on, size, rate, scale, rotation and place: five down to reach the place.
+        for key in ["down", "ret", "down", "down", "down", "down", "down", "right", "ret", "y"]:
             machine.send_key(key)
             machine.sleep(1)
         machine.sleep(3)
