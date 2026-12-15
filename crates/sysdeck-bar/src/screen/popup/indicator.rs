@@ -10,7 +10,7 @@ use sysdeck_tray::Entry;
 
 use super::{Bar, Fetched, Local};
 use crate::indicators;
-use crate::menu::{Open, Owner};
+use crate::menu::{Open, Owner, Pins};
 
 impl Bar {
     /// A click on an indicator: its menu is asked for, and shown under the icon, at `anchor` of
@@ -41,11 +41,7 @@ impl Bar {
 
     /// The menu of an indicator came: it is shown if it was asked for, or, if it is already
     /// open, its entries are read again.
-    pub(super) fn indicator_arrived(
-        &mut self,
-        which: Indicator,
-        menu: Option<(Entry, Vec<String>)>,
-    ) {
+    pub(super) fn indicator_arrived(&mut self, which: Indicator, menu: Option<(Entry, Pins)>) {
         let open = self
             .menu
             .shown

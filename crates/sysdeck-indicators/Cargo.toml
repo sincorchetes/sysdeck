@@ -9,3 +9,4 @@ description = "What the indicators of the bar show (Wi-Fi, VPN, Ethernet, sound,
 sysdeck-core.workspace = true
 sysdeck-audio.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+sysdeck-wifi.workspace = true

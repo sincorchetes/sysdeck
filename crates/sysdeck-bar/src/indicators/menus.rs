@@ -5,13 +5,15 @@ use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::{Sound, State};
 use sysdeck_tray::Entry;
 
-use super::sound_menu;
+use super::{sound_menu, wifi_menu};
+use crate::menu::Pins;
 
 /// The menu as it is now and what the ids of its entries stand for, or `None` when the
 /// indicator has no menu (yet) or its server does not answer.
-pub fn read(which: Indicator) -> Option<(Entry, Vec<String>)> {
+pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
     match which {
-        Indicator::Sound => sound_menu::read(),
+        Indicator::Sound => sound_menu::read().map(|(root, names)| (root, Pins::Names(names))),
+        Indicator::Wifi => wifi_menu::read(),
         _ => None,
     }
 }
@@ -31,9 +33,10 @@ pub fn quick(state: State) -> bool {
 }
 
 /// The entry `id` was chosen. Says whether something was done.
-pub fn click(which: Indicator, id: i32, pins: &[String]) -> bool {
-    match which {
-        Indicator::Sound => sound_menu::click(id, pins),
+pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
+    match (which, pins) {
+        (Indicator::Sound, Pins::Names(names)) => sound_menu::click(id, names),
+        (Indicator::Wifi, pins) => wifi_menu::click(id, pins),
         _ => false,
     }
 }

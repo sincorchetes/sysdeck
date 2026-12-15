@@ -13,6 +13,7 @@ mod hidden;
 mod hidden_draw;
 mod hotspot;
 mod hotspot_draw;
+pub mod indicator;
 mod job;
 mod model;
 mod nm;

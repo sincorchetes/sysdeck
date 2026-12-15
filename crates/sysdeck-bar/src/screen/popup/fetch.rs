@@ -12,7 +12,7 @@ use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Action, Address, Entry};
 
 use super::{Bar, Pending};
-use crate::menu::{Open, Outcome};
+use crate::menu::{Open, Outcome, Pins};
 use crate::tray;
 
 /// What the threads that ask an app say.
@@ -31,7 +31,7 @@ pub enum Fetched {
     /// What the menu of an indicator says now, and what its entries stand for.
     Indicator {
         which: Indicator,
-        menu: Option<(Entry, Vec<String>)>,
+        menu: Option<(Entry, Pins)>,
     },
 }
 

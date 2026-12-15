@@ -11,7 +11,12 @@ fn with_slider() -> Open {
         children: vec![entry(1, "Level"), entry(2, "Mute")],
         ..entry(0, "")
     };
-    Open::indicator(Indicator::Sound, root, Some(1), vec!["speakers".to_owned()])
+    Open::indicator(
+        Indicator::Sound,
+        root,
+        Some(1),
+        Pins::Names(vec!["speakers".to_owned()]),
+    )
 }
 
 #[test]
@@ -57,14 +62,15 @@ fn an_indicator_menu_is_not_a_menu_of_the_tray_and_is_read_again_keeping_its_pin
     let mut open = with_slider();
     assert_eq!(open.tray(), None);
     assert_eq!(open.owner, Owner::Indicator(Indicator::Sound));
-    assert_eq!(open.pins, ["speakers"]);
+    assert_eq!(open.pins, Pins::Names(vec!["speakers".to_owned()]));
     open.key(Key::Down);
     let root = Entry {
         children: vec![entry(1, "Level"), entry(2, "Mute"), entry(100, "HDMI")],
         ..entry(0, "")
     };
-    open.refreshed(root, vec!["speakers".to_owned(), "hdmi".to_owned()]);
+    let both = Pins::Names(vec!["speakers".to_owned(), "hdmi".to_owned()]);
+    open.refreshed(root, both.clone());
     assert_eq!(open.entries(0).len(), 3);
-    assert_eq!(open.pins.len(), 2);
+    assert_eq!(open.pins, both);
     assert_eq!(open.chosen(0), Some(0), "what was chosen stays chosen");
 }

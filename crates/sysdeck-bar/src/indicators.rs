@@ -7,12 +7,16 @@ use smithay_client_toolkit::reexports::calloop::LoopHandle;
 use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender};
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
-use sysdeck_indicators::{Bank, Icon, Make, PIPEWIRE, SoundSource, Source, State};
+use sysdeck_indicators::{
+    Bank, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Server, Source, State, Watcher,
+};
 
 use crate::screen::Bar;
 
+mod entries;
 mod menus;
 mod sound_menu;
+mod wifi_menu;
 
 pub use menus::{adjust, click, quick, read as read_menu, slider};
 
@@ -34,15 +38,15 @@ impl Indicators {
     /// `changed` is told, from a thread of a source, that what is shown may have changed.
     pub fn new(changed: Sender<()>) -> Self {
         let make = move |indicator| -> Option<Box<dyn Source>> {
-            match indicator {
-                Indicator::Sound => {
-                    let changed = changed.clone();
-                    Some(Box::new(SoundSource::start(PIPEWIRE, move || {
-                        let _ = changed.send(());
-                    })))
-                }
-                _ => None,
-            }
+            let server: Server = match indicator {
+                Indicator::Sound => PIPEWIRE,
+                Indicator::Wifi => NETWORK_MANAGER,
+                _ => return None,
+            };
+            let changed = changed.clone();
+            Some(Box::new(Watcher::start(indicator, server, move || {
+                let _ = changed.send(());
+            })))
         };
         Self::with(Box::new(make))
     }

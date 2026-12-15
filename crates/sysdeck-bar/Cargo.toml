@@ -23,9 +23,11 @@ sysdeck-mpris.workspace = true
 sysdeck-audio.workspace = true
 sysdeck-indicators.workspace = true
 sysdeck-tray.workspace = true
+sysdeck-wifi.workspace = true
 sysdeck-core.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-wifi = { workspace = true, features = ["testing"] }
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

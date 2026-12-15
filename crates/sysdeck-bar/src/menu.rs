@@ -7,7 +7,7 @@ use sysdeck_tray::{Address, Entry, Kind};
 mod owner;
 pub mod shape;
 
-pub use owner::Owner;
+pub use owner::{Owner, Pins};
 pub use shape::{Hit, Shape};
 
 /// What a key does to the menu.
@@ -46,7 +46,7 @@ pub struct Open {
     root: Entry,
     /// What each entry id of an indicator's menu stands for, as it was read (never the order
     /// the server lists things in now).
-    pub pins: Vec<String>,
+    pub pins: Pins,
     /// The entry that `Left` and `Right` change instead of opening or closing a panel.
     slider: Option<i32>,
     /// Which entry of each panel opened the next one.
@@ -61,12 +61,7 @@ impl Open {
     }
 
     /// The menu of an indicator, with the entry `slider` (if any) moved by `Left` and `Right`.
-    pub fn indicator(
-        which: Indicator,
-        root: Entry,
-        slider: Option<i32>,
-        pins: Vec<String>,
-    ) -> Self {
+    pub fn indicator(which: Indicator, root: Entry, slider: Option<i32>, pins: Pins) -> Self {
         Self {
             pins,
             ..Self::of(Owner::Indicator(which), root, slider)
@@ -78,7 +73,7 @@ impl Open {
             owner,
             root,
             slider,
-            pins: Vec::new(),
+            pins: Pins::None,
             chain: Vec::new(),
             chosen: vec![None],
         }
@@ -93,7 +88,7 @@ impl Open {
     }
 
     /// The same menu with its entries read again: what was chosen stays chosen.
-    pub fn refreshed(&mut self, root: Entry, pins: Vec<String>) {
+    pub fn refreshed(&mut self, root: Entry, pins: Pins) {
         self.pins = pins;
         self.root = root;
         self.chain.clear();

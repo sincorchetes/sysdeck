@@ -10,3 +10,15 @@ pub enum Owner {
     /// An indicator of the bar, which makes its own.
     Indicator(Indicator),
 }
+
+/// What the entry ids of an indicator's menu stand for, as it was read when the menu was
+/// built: an entry is never found by its place in what the server lists now.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Pins {
+    #[default]
+    None,
+    /// Names the server gave (the outputs of the sound).
+    Names(Vec<String>),
+    /// Networks as they were seen.
+    Networks(Vec<sysdeck_wifi::indicator::Pin>),
+}

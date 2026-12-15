@@ -4615,6 +4615,7 @@ dependencies = [
  "sysdeck-mpris",
  "sysdeck-testutil",
  "sysdeck-tray",
+ "sysdeck-wifi",
  "tokio",
  "wayland-protocols",
  "zbus",
@@ -4904,6 +4905,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audio",
  "sysdeck-core",
+ "sysdeck-wifi",
  "tokio",
 ]
 

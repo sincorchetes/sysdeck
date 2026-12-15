@@ -3,6 +3,8 @@ use sysdeck_audio::default_output::{
     menu::{Choice, View},
 };
 
+use sysdeck_tray::Kind;
+
 use super::*;
 
 fn view(input: Option<Output>, muted: bool) -> View {

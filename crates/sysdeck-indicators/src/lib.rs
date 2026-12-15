@@ -9,9 +9,13 @@ mod icon;
 mod sound;
 mod source;
 mod state;
+mod watcher;
+mod wifi;
 
 pub use bank::{Bank, Make};
 pub use icon::{Icon, Tone, glyph};
-pub use sound::{PIPEWIRE, Server, SoundSource};
+pub use sound::PIPEWIRE;
 pub use source::{Fake, Source};
 pub use state::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};
+pub use watcher::{Server, Watcher};
+pub use wifi::NETWORK_MANAGER;
