@@ -8,12 +8,13 @@ fn conf(text: &str) -> WmConf {
 
 #[test]
 fn the_programs_of_the_start_are_kept_in_the_order_of_the_file_with_their_arguments() {
-    let file =
-        conf("exec waybar\n# a comment\nexec foot --title \"my term\"\nexec sh -c 'echo hi'\n");
+    let file = conf(
+        "exec notify-tool\n# a comment\nexec foot --title \"my term\"\nexec sh -c 'echo hi'\n",
+    );
     assert_eq!(
         file.startup(),
         [
-            vec!["waybar".to_owned()],
+            vec!["notify-tool".to_owned()],
             ["foot", "--title", "my term"].map(str::to_owned).to_vec(),
             ["sh", "-c", "'echo", "hi'"].map(str::to_owned).to_vec(),
         ],
@@ -44,12 +45,12 @@ fn exec_without_a_program_or_past_the_limit_is_a_mistake() {
 
 #[test]
 fn a_binding_that_starts_a_program_is_not_a_program_of_the_start() {
-    let file = conf("bind mod+Return exec foot\nexec waybar\n");
-    assert_eq!(file.startup(), [vec!["waybar".to_owned()]]);
+    let file = conf("bind mod+Return exec foot\nexec notify-tool\n");
+    assert_eq!(file.startup(), [vec!["notify-tool".to_owned()]]);
     assert_eq!(file.command(0).unwrap(), ["foot".to_owned()]);
 }
 
 #[test]
 fn a_file_with_a_mistake_starts_nothing() {
-    assert!(WmConf::parse("exec waybar\nexec \"unclosed\n").is_err());
+    assert!(WmConf::parse("exec notify-tool\nexec \"unclosed\n").is_err());
 }

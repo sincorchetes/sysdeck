@@ -12,6 +12,18 @@ use crate::{Entry, parse, render};
 
 const MAX_BYTES: u64 = 64 * 1024;
 
+/// A path that an environment variable holds, if it is absolute.
+fn absolute(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
+/// `$XDG_CONFIG_HOME`, or `~/.config`.
+fn config_home() -> Option<PathBuf> {
+    absolute("XDG_CONFIG_HOME").or_else(|| absolute("HOME").map(|home| home.join(".config")))
+}
+
 #[derive(Debug, Clone)]
 pub struct Folders {
     /// `~/.config/sysdeck`
@@ -23,14 +35,12 @@ pub struct Folders {
 impl Folders {
     /// Those of the user, for the compositor that listens on `display`.
     pub fn of_user(display: &OsString) -> Option<Self> {
-        let absolute = |name| {
-            std::env::var_os(name)
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-        };
-        let config = absolute("XDG_CONFIG_HOME")
-            .or_else(|| absolute("HOME").map(|home| home.join(".config")))?;
-        Self::in_folders(config, &absolute("XDG_RUNTIME_DIR")?, display)
+        Self::in_folders(config_home()?, &absolute("XDG_RUNTIME_DIR")?, display)
+    }
+
+    /// The folder of the configuration of sysdeck, which needs no session: `~/.config/sysdeck`.
+    pub fn user_config() -> Option<PathBuf> {
+        config_home().map(|home| home.join("sysdeck"))
     }
 
     /// Those of the session this program is in. A program that the compositor starts has no

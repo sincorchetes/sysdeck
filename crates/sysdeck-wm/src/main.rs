@@ -7,6 +7,7 @@ mod bell;
 mod budget;
 mod buffers;
 mod capture;
+mod check;
 mod client;
 mod clipboard;
 mod color_management;
@@ -80,6 +81,9 @@ fn main() -> ExitCode {
     let program: Vec<_> = std::env::args_os().skip(1).collect();
     if program.first().is_some_and(|first| first == "--gpu-report") {
         return gpu_report::run();
+    }
+    if program.first().is_some_and(|first| first == "--check") {
+        return check::run(program.get(1..).unwrap_or_default());
     }
     match app::run(&program) {
         Ok(()) => ExitCode::SUCCESS,
