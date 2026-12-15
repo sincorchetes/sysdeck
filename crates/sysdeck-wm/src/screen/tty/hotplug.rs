@@ -13,7 +13,7 @@ use smithay::utils::Transform;
 
 use super::super::dmabuf;
 use super::Tty;
-use super::connectors::{Plugged, plugged};
+use super::connectors::{Anchor, Plugged, plugged};
 use super::monitor::{Monitor, all_shown};
 use crate::color_management::describe_screen;
 use crate::state::State;
@@ -24,12 +24,22 @@ const FORGOTTEN_AFTER: Duration = Duration::from_secs(5);
 impl Tty {
     /// Looks again at what is plugged in. `seen_elsewhere`: another card has a monitor that is
     /// driven, so this one is not made to drive one that was not wanted just to have something
-    /// to show.
-    pub fn scan(&mut self, state: &mut State, seen_elsewhere: bool) {
-        let plugged = match plugged(self.outputs.device(), &state.wishes, &self.prefix) {
-            Ok(plugged) => plugged,
-            Err(error) => return eprintln!("sysdeck-wm: could not look for monitors: {error}"),
-        };
+    /// to show. `anchor` is what the first card's first monitor gives the mirrors; what this
+    /// card's own first gives is returned if this is the first card, for the others.
+    pub fn scan(
+        &mut self,
+        state: &mut State,
+        seen_elsewhere: bool,
+        anchor: Option<Anchor>,
+    ) -> Option<Anchor> {
+        let (plugged, own) =
+            match plugged(self.outputs.device(), &state.wishes, &self.prefix, anchor) {
+                Ok(found) => found,
+                Err(error) => {
+                    eprintln!("sysdeck-wm: could not look for monitors: {error}");
+                    return None;
+                }
+            };
         self.let_go_of_the_others(state, &plugged);
         self.change_modes(state, &plugged);
         for new in plugged.iter().filter(|new| new.on) {
@@ -50,6 +60,7 @@ impl Tty {
             })
             .collect();
         self.tint(state);
+        own.filter(|_| self.index == 0)
     }
 
     fn monitor_at(&self, connector: connector::Handle) -> Option<&Monitor> {

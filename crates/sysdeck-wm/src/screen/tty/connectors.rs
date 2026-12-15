@@ -28,10 +28,26 @@ pub struct Plugged {
     pub display: Option<Display>,
 }
 
-/// The monitors connected, the one built into the computer first. `prefix` goes before the
-/// name of each connector, which is only told apart from that of another card by it. The rule
-/// that something is always on is of the first card, whose prefix is empty.
-pub fn plugged(drm: &DrmDevice, wishes: &Wishes, prefix: &str) -> io::Result<Vec<Plugged>> {
+/// What the monitors that are told to be the same as the first take from it: its size, to look
+/// for a mode of that size, and its scale and its turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Anchor {
+    pub size: (u16, u16),
+    pub scale: u16,
+    pub rotation: Option<u16>,
+}
+
+/// The monitors connected, the one built into the computer first, and what the monitors that
+/// are told to be the same take from the first (that of the card when there is no other, so
+/// `anchor` is the one of another card if it has it). `prefix` goes before the name of each
+/// connector, which is only told apart from that of another card by it. The rule that
+/// something is always on is of the first card, whose prefix is empty.
+pub fn plugged(
+    drm: &DrmDevice,
+    wishes: &Wishes,
+    prefix: &str,
+    anchor: Option<Anchor>,
+) -> io::Result<(Vec<Plugged>, Option<Anchor>)> {
     let mut found: Vec<Plugged> = drm
         .resource_handles()?
         .connectors()
@@ -68,33 +84,48 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes, prefix: &str) -> io::Result<Vec
     if prefix.is_empty() {
         never_all_off(found.iter_mut().map(|plugged| &mut plugged.on));
     }
-    mirror_the_first(&mut found);
-    Ok(found)
+    let own = mirror_the_first(&mut found, anchor);
+    Ok((found, own))
+}
+
+/// A monitor as the first is chosen among them: whether it is on, and the side it was told.
+type Candidate = (bool, Option<Side>);
+
+/// Which of the monitors is the first: the first that is on and was not told
+/// where to go, else the first that is on and is not a mirror, else the first that is on.
+fn first_of(monitors: &[Candidate]) -> Option<usize> {
+    let at = |wanted: &dyn Fn(&Candidate) -> bool| monitors.iter().position(wanted);
+    at(&|(on, side)| *on && side.is_none())
+        .or_else(|| at(&|(on, side)| *on && *side != Some(Side::Same)))
+        .or_else(|| at(&|(on, _)| *on))
 }
 
 /// A monitor told to be the same as the first takes its scale and its turn, and the mode of its
 /// size if it has one, so that nothing has to be scaled; if not, its own, and what the first
-/// shows is drawn scaled to fit.
-fn mirror_the_first(found: &mut [Plugged]) {
-    let first = found
-        .iter()
-        .position(|plugged| plugged.on && plugged.wish.side.is_none())
-        .or_else(|| {
-            found
-                .iter()
-                .position(|plugged| plugged.on && plugged.wish.side != Some(Side::Same))
-        })
-        .or_else(|| found.iter().position(|plugged| plugged.on));
-    let Some((size, scale, rotation)) = first
-        .and_then(|at| found.get(at))
-        .map(|first| (first.mode.size(), first.scale, first.wish.rotation))
+/// shows is drawn scaled to fit. The first is the one of another card if `given` says it, else
+/// the first of these. Returns what the first of these gives, for the cards after it.
+fn mirror_the_first(found: &mut [Plugged], given: Option<Anchor>) -> Option<Anchor> {
+    let sides: Vec<_> = found.iter().map(|p| (p.on, p.wish.side)).collect();
+    let first = first_of(&sides);
+    let own = first.and_then(|at| found.get(at)).map(|first| Anchor {
+        size: first.mode.size(),
+        scale: first.scale,
+        rotation: first.wish.rotation,
+    });
+    let Some(Anchor {
+        size,
+        scale,
+        rotation,
+    }) = given.or(own)
     else {
-        return;
+        return own;
     };
+    // With the first of another card, every mirror here takes from it, the first of these too.
+    let skipped = first.filter(|_| given.is_none());
     let mirrors = found
         .iter_mut()
         .enumerate()
-        .filter(|(at, plugged)| Some(*at) != first && plugged.on)
+        .filter(|(at, plugged)| Some(*at) != skipped && plugged.on)
         .filter(|(_, plugged)| plugged.wish.side == Some(Side::Same));
     for (_, plugged) in mirrors {
         let wish = Wish {
@@ -107,6 +138,7 @@ fn mirror_the_first(found: &mut [Plugged]) {
         plugged.scale = scale;
         plugged.wish.rotation = rotation;
     }
+    own
 }
 
 /// The mode to drive a monitor at: its size at the best rate there is, unless told otherwise.
@@ -181,5 +213,20 @@ mod tests {
         assert_eq!(after(vec![false, false]), [true, true]);
         assert_eq!(after(vec![false, true]), [false, true]);
         assert_eq!(after(vec![]), Vec::<bool>::new());
+    }
+
+    #[test]
+    fn the_first_is_the_first_on_that_was_not_told_where_to_go() {
+        let same = Some(Side::Same);
+        let left = Some(Side::Left);
+        // The first with no side wins over one before it that has one.
+        assert_eq!(first_of(&[(true, left), (true, None)]), Some(1));
+        // A monitor that is off is never the first.
+        assert_eq!(first_of(&[(false, None), (true, None)]), Some(1));
+        // With every one told, the first that is not a mirror; then any that is on.
+        assert_eq!(first_of(&[(true, same), (true, left)]), Some(1));
+        assert_eq!(first_of(&[(false, left), (true, same)]), Some(1));
+        assert_eq!(first_of(&[(false, None)]), None);
+        assert_eq!(first_of(&[]), None);
     }
 }

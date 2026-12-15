@@ -72,6 +72,26 @@ pkgs.testers.runNixOSTest {
         machine.succeed(wm)
         machine.screenshot("two-cards")
 
+        # The monitor of the second card mirrors the first of the first card: it takes a mode of
+        # its size (the first is asked for 1024x768, which the second has), and is kept far to the
+        # left. With the wish gone, it goes back to its own.
+        mine = "~/.config/sysdeck/monitors"
+        machine.succeed(
+            "su alice -c 'mkdir -p ~/.config/sysdeck && "
+            f"printf \"monitor Virtual-1 on size=1024x768\\nmonitor card1-Virtual-2 on side=same\\n\" > {mine}'"
+        )
+        machine.wait_until_succeeds(
+            f"grep -q '^monitor card1-Virtual-2 on .*now=1024x768@' {seen}", timeout=30
+        )
+        machine.wait_until_succeeds(outputs + " | grep -q 'x: -100000'", timeout=20)
+        machine.succeed(wm)
+        machine.screenshot("mirror-across-cards")
+        machine.succeed(f"su alice -c 'rm {mine}'")
+        machine.wait_until_succeeds(
+            f"grep -q '^monitor card1-Virtual-2 on .*now=1280x800@' {seen}", timeout=30
+        )
+        machine.sleep(3)
+
         # A cable pulled out of one of the cards leaves the other card's monitor.
         machine.succeed("echo off > /sys/class/drm/card1-Virtual-2/status")
         machine.succeed("udevadm trigger --action=change --name-match=/dev/dri/card1")

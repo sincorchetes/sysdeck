@@ -12,6 +12,7 @@ use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::Libinput;
 use sysdeck_monitors::Entry;
 
+use super::connectors::Anchor;
 use super::{Tty, card, color, events};
 use crate::app::App;
 use crate::screen::Timings;
@@ -26,6 +27,8 @@ pub struct Cards {
     others: Vec<Tty>,
     /// False while another console is on the screen.
     active: bool,
+    /// What the first monitor of the first card gives the mirrors, which may be on any card.
+    anchor: Option<Anchor>,
 }
 
 impl Cards {
@@ -58,6 +61,7 @@ impl Cards {
             first,
             others,
             active: true,
+            anchor: None,
         };
         cards.set_up_again(state);
         if cards.each().all(|card| card.monitors.is_empty()) {
@@ -118,8 +122,13 @@ impl Cards {
         let elsewhere = self
             .each()
             .any(|card| card.index != index && !card.monitors.is_empty());
-        if let Some(card) = self.card_mut(index) {
-            card.scan(state, elsewhere);
+        let anchor = self.anchor;
+        let found = self
+            .card_mut(index)
+            .and_then(|card| card.scan(state, elsewhere, anchor));
+        // The first card is scanned first, so the others find what the mirrors take from it.
+        if index == 0 {
+            self.anchor = found;
         }
     }
 
