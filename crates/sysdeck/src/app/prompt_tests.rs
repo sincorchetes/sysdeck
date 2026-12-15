@@ -3,6 +3,7 @@
 use crossterm::event::KeyCode;
 use sysdeck_auth::{Ask, Challenge};
 
+use super::keys::prompt_key;
 use super::*;
 use crate::fake::fake;
 
