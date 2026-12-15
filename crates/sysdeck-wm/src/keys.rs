@@ -59,6 +59,9 @@ pub enum Action {
     Scratchpad,
     /// How large things are on the screen with the keyboard.
     Size(Sizing),
+    /// The key of the projector: the next way of using the screens (beside each other, the
+    /// same, only the others, only the first).
+    Project,
     Lock,
     Close,
     Quit,
@@ -107,9 +110,24 @@ pub fn takes_keys_back(modifiers: &ModifiersState, key: Keysym) -> bool {
     modifiers.alt && !modifiers.logo && key == Keysym::Escape
 }
 
+/// The keys of a laptop that need no modifier but are not for behind the lock: the projector
+/// goes through the ways of using the screens, the one of the screen saver locks, and sleep or
+/// suspend open the menu of the session, which asks before doing anything.
+fn maker_key(key: Keysym) -> Option<Action> {
+    match key {
+        Keysym::XF86_Display => Some(Action::Project),
+        Keysym::XF86_ScreenSaver => Some(Action::Lock),
+        Keysym::XF86_Sleep | Keysym::XF86_Suspend => Some(Action::Session),
+        _ => None,
+    }
+}
+
 /// What a key does with these modifiers held. `key` is the symbol of the key with no modifier,
 /// so Shift does not change what it is called. `None`: the key is for the client.
 pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
+    if let Some(action) = maker_key(key) {
+        return Some(action);
+    }
     if key == Keysym::Pause && modifiers.ctrl {
         return Some(Action::PauseRecording);
     }
@@ -169,6 +187,8 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
         (Keysym::q, true) => Some(Action::Close),
         (Keysym::e, true) => Some(Action::Quit),
         (Keysym::p, true) => Some(Action::Session),
+        // The key of the projector, for a keyboard that has none: `o` for the outputs.
+        (Keysym::o, false) => Some(Action::Project),
         (Keysym::h, false) => Some(Action::Split(Axis::Horizontal)),
         (Keysym::v, false) => Some(Action::Split(Axis::Vertical)),
         (Keysym::s, false) => Some(Action::Layout(Layout::Stacking)),

@@ -53,6 +53,10 @@ impl State {
                 self.lock_screen();
                 Ok(())
             }
+            Action::Project => {
+                self.project_screens();
+                Ok(())
+            }
             Action::Screenshot(shot) => {
                 // Taken by the screen, which composes it, before anything moves.
                 self.shot = Some(shot);

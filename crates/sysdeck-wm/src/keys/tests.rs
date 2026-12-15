@@ -305,3 +305,28 @@ fn only_letters_and_digits_name_a_mark() {
     assert_eq!(mark_name(Keysym::space), None);
     assert_eq!(mark_name(Keysym::ntilde), None);
 }
+
+#[test]
+fn the_keys_of_the_projector_the_screen_saver_and_sleep_need_no_modifier() {
+    let none = ModifiersState::default();
+    assert_eq!(action(&none, Keysym::XF86_Display), Some(Action::Project));
+    assert_eq!(action(&none, Keysym::XF86_ScreenSaver), Some(Action::Lock));
+    assert_eq!(action(&none, Keysym::XF86_Sleep), Some(Action::Session));
+    assert_eq!(action(&none, Keysym::XF86_Suspend), Some(Action::Session));
+    // They are not for behind the lock, as the keys of the volume are.
+    for key in [
+        Keysym::XF86_Display,
+        Keysym::XF86_ScreenSaver,
+        Keysym::XF86_Sleep,
+        Keysym::XF86_Suspend,
+    ] {
+        assert_eq!(hardware(key), None, "{key:?}");
+    }
+    // Nor does a plain `o` do anything: it is for the program.
+    assert_eq!(action(&none, Keysym::o), None);
+    let alt = ModifiersState {
+        alt: true,
+        ..ModifiersState::default()
+    };
+    assert_eq!(action(&alt, Keysym::o), Some(Action::Project));
+}

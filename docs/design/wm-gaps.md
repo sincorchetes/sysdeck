@@ -50,7 +50,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Tearing | **Built 2026-12-14, not tried in a game yet** (`compositor.md`, "Tearing"): `wp-tearing-control` and `SYSDECK_WM_TEARING`, with a change of our own in a fork of `smithay` |
 | HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
 | `commit-timing` | Built 2026-12-15 (`compositor.md`, "Timing"); not tried with a program that uses it |
-| Keys of the projector, the camera and a maker's own | "Not handled" |
+| Keys of the projector, the camera and a maker's own | The projector (`XF86Display`, or `Alt+O`) goes round the ways of using the screens, the screen saver locks and sleep or suspend open the session menu (built 2026-12-15, `compositor.md`). The camera key is hardware's, and the keys that start a program (mail, calculator, home page) and the radios (WLAN, Bluetooth) are not handled |
 | Drawing tablets | "Not covered" |
 
 ## Not known

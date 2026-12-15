@@ -9,7 +9,7 @@ use std::time::Duration;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
-use sysdeck_monitors::{Entry, Folders, Watch, Wish, read, step, wish_of, with, write};
+use sysdeck_monitors::{Entry, Folders, Projection, Watch, Wish, read, step, wish_of, with, write};
 
 use crate::app::App;
 use crate::monitors::percent_of;
@@ -141,6 +141,25 @@ impl State {
         });
         if let Err(error) = saved {
             eprintln!("sysdeck-wm: could not keep the size of {name}: {error}");
+        }
+    }
+
+    /// The key of the projector: the screens go to the next way of being used. It is saved like
+    /// any other choice, and read back; with one screen there is nothing to do.
+    pub fn project_screens(&mut self) {
+        let Some(folders) = &self.wishes.folders else {
+            return;
+        };
+        let changed = read(&folders.seen()).and_then(|seen| {
+            if seen.len() < 2 {
+                return Ok(());
+            }
+            let next = Projection::of(&seen).next();
+            let saved = read(&folders.saved())?;
+            write(&folders.saved(), &next.apply(&seen, saved))
+        });
+        if let Err(error) = changed {
+            eprintln!("sysdeck-wm: could not change the way the screens are used: {error}");
         }
     }
 

@@ -258,6 +258,22 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(outputs + " | grep -q 'x: -1024'", timeout=20)
         machine.sleep(3)
 
+        # The key of the projector goes round the ways of using two screens: the same on both,
+        # only the second, only the first, and each beside the other again.
+        ways = [
+            ("duplicate", "Virtual-2 on .*side=same", 2),
+            ("second-only", "Virtual-1 off", 1),
+            ("first-only", "Virtual-2 off", 1),
+            ("extend", "Virtual-2 on", 2),
+        ]
+        for way, written, wanted in ways:
+            machine.send_key("meta_l-o")
+            machine.wait_until_succeeds(f"grep -q '{written}' {saved}", timeout=20)
+            machine.sleep(5)
+            assert machine.succeed(outputs).count("interface: 'wl_output'") == wanted, way
+            machine.succeed("pgrep -u alice -f bin/sysdeck-wm")
+            look(f"project-{way}")
+
         # A change on trial that nobody keeps is forgotten by the compositor itself.
         count = outputs + " | grep -c \"interface: 'wl_output'\""
         session = "/run/user/$(id -u alice)/sysdeck-wm/wayland-1"
