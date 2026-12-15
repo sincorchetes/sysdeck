@@ -5,6 +5,7 @@
 use tokio::sync::mpsc;
 
 pub mod menu;
+pub mod noise;
 
 use crate::{
     model::{Snapshot, percent},

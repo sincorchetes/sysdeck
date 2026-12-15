@@ -128,3 +128,42 @@ fn with_nothing_in_use_nothing_is_done() {
         None
     );
 }
+
+fn filtered() -> Snapshot {
+    snapshot(vec![
+        device(2, true, true, 0x8000, false),
+        Device {
+            id: "alsa_input.pci.analog".into(),
+            ..device(7, false, true, 0x10000, false)
+        },
+        Device {
+            id: "rnnoise_source".into(),
+            label: "Noise Canceling source".into(),
+            ..device(8, false, false, 0x10000, false)
+        },
+    ])
+}
+
+#[test]
+fn the_view_offers_noise_reduction_only_when_the_system_has_a_filter() {
+    assert_eq!(view_of(&desk()).unwrap().noise, None);
+    let noise = view_of(&filtered()).unwrap().noise.unwrap();
+    assert!(!noise.reduced);
+    assert_eq!(noise.switch_to, "rnnoise_source");
+}
+
+#[test]
+fn a_microphone_or_filter_that_is_there_can_be_made_the_one_in_use() {
+    let make = |id: &str| action_of(&filtered(), &Change::Input { id: id.to_owned() });
+    assert_eq!(
+        make("rnnoise_source"),
+        Some(Action::Default {
+            output: false,
+            id: "rnnoise_source".to_owned()
+        })
+    );
+    assert!(make("alsa_input.pci.analog").is_some());
+    assert_eq!(make("gone"), None, "no longer there");
+    assert_eq!(make("device-2"), None, "an output is not a microphone");
+    assert_eq!(make(""), None);
+}

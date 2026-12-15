@@ -3,7 +3,10 @@
 //! a reading of its own, that what the user saw is still there, and then acts on the server
 //! the way the panel does (`pulse::act`).
 
-use super::Output;
+use super::{
+    Output,
+    noise::{self, Noise},
+};
 use crate::{
     model::{Device, Snapshot, Target, at_percent, nudged, percent, plain},
     pulse::{act, read},
@@ -25,6 +28,9 @@ pub struct View {
     /// The microphone in use, if there is one.
     pub input: Option<Output>,
     pub outputs: Vec<Choice>,
+    /// Whether the system has a filter that takes the noise out of the microphone, and in which
+    /// way it is used now.
+    pub noise: Option<Noise>,
 }
 
 fn level_of(device: &Device) -> Output {
@@ -46,6 +52,7 @@ fn view_of(snapshot: &Snapshot) -> Option<View> {
     Some(View {
         output,
         input: in_use(snapshot, false).map(level_of),
+        noise: noise::of(&snapshot.devices),
         outputs: snapshot
             .devices
             .iter()
@@ -93,6 +100,17 @@ fn action_of(snapshot: &Snapshot, change: &Change) -> Option<Action> {
                 id: id.clone(),
             })
         }
+        Change::Input { id } => {
+            // Only a microphone or filter that is there now, and never an output.
+            let known = snapshot
+                .devices
+                .iter()
+                .any(|device| !device.output && device.id == *id && plain(id));
+            known.then(|| Action::Default {
+                output: false,
+                id: id.clone(),
+            })
+        }
     }
 }
 
@@ -107,6 +125,10 @@ pub enum Change {
     /// The output in use goes one step louder or quieter.
     Step {
         up: bool,
+    },
+    /// Makes this microphone (or filter) the one in use, as the choice of noise reduction does.
+    Input {
+        id: String,
     },
     Default {
         id: String,

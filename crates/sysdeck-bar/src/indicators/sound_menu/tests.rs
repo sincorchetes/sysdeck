@@ -1,6 +1,7 @@
 use sysdeck_audio::default_output::{
     Output,
     menu::{Choice, View},
+    noise::Noise,
 };
 
 use sysdeck_tray::Kind;
@@ -23,6 +24,7 @@ fn view(input: Option<Output>, muted: bool) -> View {
                 default: false,
             },
         ],
+        noise: None,
     }
 }
 
@@ -142,4 +144,57 @@ fn at_most_a_dozen_outputs_are_listed_and_a_long_name_is_cut() {
     assert_eq!(outputs.len(), 12);
     assert!(outputs.iter().all(|e| e.label.chars().count() <= 48));
     assert!(outputs.iter().all(|e| !e.label.contains('\u{1b}')));
+}
+
+fn with_noise(reduced: bool) -> View {
+    View {
+        noise: Some(Noise {
+            reduced,
+            switch_to: "rnnoise_source".into(),
+        }),
+        ..view(
+            Some(Output {
+                percent: 100,
+                muted: false,
+            }),
+            false,
+        )
+    }
+}
+
+#[test]
+fn noise_reduction_is_offered_only_when_the_system_has_a_filter_and_says_what_it_would_do() {
+    let (root, _) = build(&view(None, false));
+    assert!(!root.children.iter().any(|e| (150..200).contains(&e.id)));
+    let (on, _) = build(&with_noise(false));
+    let (off, _) = build(&with_noise(true));
+    let entry_of = |root: &Entry| {
+        root.children
+            .iter()
+            .find(|e| (150..200).contains(&e.id))
+            .cloned()
+    };
+    let (on, off) = (entry_of(&on).unwrap(), entry_of(&off).unwrap());
+    assert_ne!(on.label, off.label);
+    assert!(on.label.starts_with("Reduce") && off.label.starts_with("Stop"));
+}
+
+#[test]
+fn the_filter_is_pinned_after_the_outputs_and_found_by_that() {
+    let (root, pins) = build(&with_noise(false));
+    assert_eq!(pins, ["speakers", "hdmi", "rnnoise_source"]);
+    let id = root
+        .children
+        .iter()
+        .map(|e| e.id)
+        .find(|id| (150..200).contains(id))
+        .unwrap();
+    assert_eq!(id, 152);
+    assert_eq!(
+        change_of(id, &pins),
+        Some(Change::Input {
+            id: "rnnoise_source".to_owned()
+        })
+    );
+    assert_eq!(change_of(153, &pins), None, "past the pins");
 }

@@ -17,6 +17,8 @@ const MUTE_MICROPHONE: i32 = 4;
 const UNMUTE_MICROPHONE: i32 = 5;
 /// The first of the outputs, numbered in the order they were read.
 const FIRST_OUTPUT: i32 = 100;
+/// The ids of the pins that come after the outputs (the most there are is `MOST_OUTPUTS`).
+const FIRST_PIN_AFTER_OUTPUTS: i32 = 150;
 /// Opens the window of the Audio panel.
 const OPEN_SETTINGS: i32 = 200;
 /// The most outputs listed.
@@ -53,14 +55,24 @@ pub fn build(view: &View) -> (Entry, Vec<String>) {
             entry(MUTE_MICROPHONE, t!("bar.microphone_mute").into_owned())
         });
     }
+    let outputs: Vec<_> = view.outputs.iter().take(MOST_OUTPUTS).collect();
+    let mut pins: Vec<String> = outputs.iter().map(|choice| choice.id.clone()).collect();
+    if let Some(noise) = &view.noise {
+        // After the outputs among the pins: what the entry makes the one in use.
+        let words = if noise.reduced {
+            t!("bar.noise_off")
+        } else {
+            t!("bar.noise_on")
+        };
+        let at = i32::try_from(pins.len()).unwrap_or(0);
+        children.push(entry(FIRST_PIN_AFTER_OUTPUTS + at, words.into_owned()));
+        pins.push(noise.switch_to.clone());
+    }
     children.push(separator());
-    let outputs = view.outputs.iter().take(MOST_OUTPUTS);
-    let mut pins = Vec::new();
     for (at, choice) in (FIRST_OUTPUT..).zip(outputs) {
         let mut line = entry(at, short(&choice.label));
         line.toggle = Some(Toggle::Radio(choice.default));
         children.push(line);
-        pins.push(choice.id.clone());
     }
     children.push(separator());
     children.push(entry(OPEN_SETTINGS, t!("bar.open_settings").into_owned()));
@@ -78,6 +90,11 @@ pub fn change_of(id: i32, pins: &[String]) -> Option<Change> {
             output: false,
             muted: id == MUTE_MICROPHONE,
         }),
+        // Noise reduction: the source it makes the one in use is pinned after the outputs.
+        FIRST_PIN_AFTER_OUTPUTS.. => {
+            let at = usize::try_from(id - FIRST_PIN_AFTER_OUTPUTS).ok()?;
+            pins.get(at).map(|id| Change::Input { id: id.clone() })
+        }
         FIRST_OUTPUT.. => {
             let at = usize::try_from(id - FIRST_OUTPUT).ok()?;
             pins.get(at).map(|id| Change::Default { id: id.clone() })
