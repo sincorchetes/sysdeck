@@ -13,12 +13,14 @@ use smithay_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerSurface,
 };
 use sysdeck_canvas::Canvas;
+use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::Address;
 
 use super::Bar;
 use crate::menu::{Hit, Key, Open, Outcome, Shape};
 
 mod fetch;
+mod indicator;
 
 pub use fetch::{Fetched, follow};
 
@@ -29,6 +31,13 @@ const WIDEST: u32 = 16_384;
 /// A right click waits for the app to say its menu.
 struct Pending {
     address: Address,
+    output: wl_output::WlOutput,
+    anchor: f32,
+}
+
+/// A click on an indicator waits for its menu.
+struct Local {
+    which: Indicator,
     output: wl_output::WlOutput,
     anchor: f32,
 }
@@ -46,6 +55,7 @@ struct Shown {
 pub struct Menus {
     tell: Sender<Fetched>,
     pending: Option<Pending>,
+    local: Option<Local>,
     shown: Option<Shown>,
 }
 
@@ -54,13 +64,14 @@ impl Menus {
         Self {
             tell,
             pending: None,
+            local: None,
             shown: None,
         }
     }
 
     /// A menu is shown or about to be.
     pub fn is_open(&self) -> bool {
-        self.shown.is_some() || self.pending.is_some()
+        self.shown.is_some() || self.pending.is_some() || self.local.is_some()
     }
 
     fn surface(&self) -> Option<&wl_surface::WlSurface> {
@@ -95,6 +106,7 @@ impl Bar {
     pub fn close_menu(&mut self) {
         self.menu.shown = None;
         self.menu.pending = None;
+        self.menu.local = None;
     }
 
     /// The compositor says how large the menu's layer is. Says whether it is that layer.

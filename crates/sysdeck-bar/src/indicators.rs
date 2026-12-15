@@ -11,6 +11,11 @@ use sysdeck_indicators::{Bank, Icon, Make, PIPEWIRE, SoundSource, Source, State}
 
 use crate::screen::Bar;
 
+mod menus;
+mod sound_menu;
+
+pub use menus::{adjust, click, quick, read as read_menu, slider};
+
 pub struct Indicators {
     bank: Bank,
     chosen: Option<BarIndicators>,
@@ -64,6 +69,11 @@ impl Indicators {
 
     pub fn refresh(&mut self) {
         self.shown = self.bank.read();
+    }
+
+    /// What the indicator drawn `nth` among the indicators shows.
+    pub fn nth(&self, nth: usize) -> Option<State> {
+        self.shown.get(nth).copied()
     }
 
     pub fn icons(&self) -> Vec<Icon> {

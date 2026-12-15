@@ -1,7 +1,7 @@
 //! What a press of the pointer on the bar does: shows a workspace, or asks an app of the tray.
 
 use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
-use smithay_client_toolkit::seat::pointer::BTN_LEFT;
+use smithay_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE};
 use smithay_client_toolkit::shell::WaylandSurface;
 use sysdeck_tray::Action;
 
@@ -23,9 +23,26 @@ impl Bar {
         };
         if let Some(icon) = self.painter.icon_at(width, at.0) {
             let left = self.painter.icon_left(width, icon).unwrap_or(0.0);
-            self.ask_item(icon, button, at, (&output, left));
+            let tray = self.tray.shown().count();
+            match icon.checked_sub(tray) {
+                Some(nth) => self.press_indicator(nth, button, (&output, left)),
+                None => self.ask_item(icon, button, at, (&output, left)),
+            }
         } else if button == BTN_LEFT {
             self.show_workspace(at.0, &output);
+        }
+    }
+
+    /// A click on the `nth` indicator: the left button opens its menu, the middle one does its
+    /// quick action.
+    fn press_indicator(&mut self, nth: usize, button: u32, anchor: (&wl_output::WlOutput, f32)) {
+        let Some(state) = self.indicators.nth(nth) else {
+            return;
+        };
+        if button == BTN_LEFT {
+            self.ask_indicator_menu(state.indicator(), anchor.0, anchor.1);
+        } else if button == BTN_MIDDLE {
+            self.quick_action(state);
         }
     }
 

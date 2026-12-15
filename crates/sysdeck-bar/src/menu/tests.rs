@@ -2,7 +2,7 @@ use sysdeck_tray::Toggle;
 
 use super::*;
 
-fn entry(id: i32, label: &str) -> Entry {
+pub(super) fn entry(id: i32, label: &str) -> Entry {
     Entry {
         id,
         label: label.to_owned(),
@@ -33,7 +33,7 @@ fn disabled(id: i32) -> Entry {
 /// ```text
 /// 1 Open / separator / 3 off / 4 More > (5 Deep, 6 Deeper)
 /// ```
-fn menu() -> Open {
+pub(super) fn menu() -> Open {
     let more = Entry {
         children: vec![entry(5, "Deep"), entry(6, "Deeper")],
         ..entry(4, "More")

@@ -1,0 +1,47 @@
+//! The menu of each indicator, and what its entries do. Each of these blocks on the server it
+//! asks, so they are only called from a thread of their own.
+
+use sysdeck_core::bar_indicators::Indicator;
+use sysdeck_indicators::{Sound, State};
+use sysdeck_tray::Entry;
+
+use super::sound_menu;
+
+/// The menu as it is now and what the ids of its entries stand for, or `None` when the
+/// indicator has no menu (yet) or its server does not answer.
+pub fn read(which: Indicator) -> Option<(Entry, Vec<String>)> {
+    match which {
+        Indicator::Sound => sound_menu::read(),
+        _ => None,
+    }
+}
+
+/// The entry of the menu that `Left` and `Right` move, if it has one.
+pub fn slider(which: Indicator) -> Option<i32> {
+    (which == Indicator::Sound).then_some(sound_menu::LEVEL)
+}
+
+/// What a middle click does with the indicator in `state`: the sound is muted or not. Says
+/// whether something was done.
+pub fn quick(state: State) -> bool {
+    match state {
+        State::Sound(sound) => sound_menu::toggle_mute(sound == Sound::Muted),
+        _ => false,
+    }
+}
+
+/// The entry `id` was chosen. Says whether something was done.
+pub fn click(which: Indicator, id: i32, pins: &[String]) -> bool {
+    match which {
+        Indicator::Sound => sound_menu::click(id, pins),
+        _ => false,
+    }
+}
+
+/// The slider `id` was moved a step. Says whether something was done.
+pub fn adjust(which: Indicator, id: i32, up: bool) -> bool {
+    match which {
+        Indicator::Sound => id == sound_menu::LEVEL && sound_menu::adjust(up),
+        _ => false,
+    }
+}

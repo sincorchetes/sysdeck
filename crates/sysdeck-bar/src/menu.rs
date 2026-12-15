@@ -1,10 +1,13 @@
 //! The menu of an app of the tray that is open: which entries show, which one is chosen, and
 //! what a key or the pointer does to it. It draws nothing, see `picture::menu` for that.
 
+use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Address, Entry, Kind};
 
+mod owner;
 pub mod shape;
 
+pub use owner::Owner;
 pub use shape::{Hit, Shape};
 
 /// What a key does to the menu.
@@ -27,6 +30,8 @@ pub enum Outcome {
     Changed,
     /// The entry with this id was chosen: the app is told and the menu closes.
     Click(i32),
+    /// The slider with this id was moved a step down (`-1`) or up (`1`); the menu stays.
+    Adjust(i32, i8),
     /// The submenu of the entry with this id is not known: the app is asked for it, and the
     /// answer goes to [`Open::fill`].
     Fill(i32),
@@ -37,9 +42,13 @@ pub enum Outcome {
 const MOST_LEVELS: usize = 12;
 
 pub struct Open {
-    pub address: Address,
-    pub path: String,
+    pub owner: Owner,
     root: Entry,
+    /// What each entry id of an indicator's menu stands for, as it was read (never the order
+    /// the server lists things in now).
+    pub pins: Vec<String>,
+    /// The entry that `Left` and `Right` change instead of opening or closing a panel.
+    slider: Option<i32>,
     /// Which entry of each panel opened the next one.
     chain: Vec<usize>,
     /// The chosen entry of each panel: one more than `chain` has.
@@ -48,13 +57,47 @@ pub struct Open {
 
 impl Open {
     pub fn new(address: Address, path: String, root: Entry) -> Self {
+        Self::of(Owner::Tray { address, path }, root, None)
+    }
+
+    /// The menu of an indicator, with the entry `slider` (if any) moved by `Left` and `Right`.
+    pub fn indicator(
+        which: Indicator,
+        root: Entry,
+        slider: Option<i32>,
+        pins: Vec<String>,
+    ) -> Self {
         Self {
-            address,
-            path,
+            pins,
+            ..Self::of(Owner::Indicator(which), root, slider)
+        }
+    }
+
+    fn of(owner: Owner, root: Entry, slider: Option<i32>) -> Self {
+        Self {
+            owner,
             root,
+            slider,
+            pins: Vec::new(),
             chain: Vec::new(),
             chosen: vec![None],
         }
+    }
+
+    /// The app of the tray this menu is of, and where its menu is.
+    pub fn tray(&self) -> Option<(&Address, &str)> {
+        match &self.owner {
+            Owner::Tray { address, path } => Some((address, path)),
+            Owner::Indicator(_) => None,
+        }
+    }
+
+    /// The same menu with its entries read again: what was chosen stays chosen.
+    pub fn refreshed(&mut self, root: Entry, pins: Vec<String>) {
+        self.pins = pins;
+        self.root = root;
+        self.chain.clear();
+        self.chosen.truncate(1);
     }
 
     pub fn levels(&self) -> usize {
@@ -150,6 +193,10 @@ impl Open {
             return Outcome::Same;
         }
         let entry = &self.entries(level)[index];
+        if self.slider == Some(entry.id) {
+            // A slider is moved, not pressed.
+            return Outcome::Same;
+        }
         if entry.children.is_empty() && !entry.lazy {
             return Outcome::Click(entry.id);
         }
@@ -162,12 +209,21 @@ impl Open {
             Key::Escape => Outcome::Close,
             Key::Down => self.step(level, true),
             Key::Up => self.step(level, false),
-            Key::Right => self.open_chosen(level),
-            Key::Left => self.close_last(level),
+            Key::Right | Key::Left => match self.slider_chosen(level) {
+                Some(id) => Outcome::Adjust(id, if key == Key::Right { 1 } else { -1 }),
+                None if key == Key::Right => self.open_chosen(level),
+                None => self.close_last(level),
+            },
             Key::Enter => self
                 .chosen(level)
                 .map_or(Outcome::Same, |at| self.press_and_enter(level, at)),
         }
+    }
+
+    /// The id of the slider, if it is the entry chosen in the panel `level`.
+    fn slider_chosen(&self, level: usize) -> Option<i32> {
+        let entry = self.entries(level).get(self.chosen(level)?)?;
+        self.slider.filter(|id| *id == entry.id)
     }
 
     fn press_and_enter(&mut self, level: usize, index: usize) -> Outcome {
@@ -244,3 +300,6 @@ impl Open {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod slider_tests;

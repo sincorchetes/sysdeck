@@ -4,6 +4,8 @@
 
 use tokio::sync::mpsc;
 
+pub mod menu;
+
 use crate::{
     model::{Snapshot, percent},
     pulse::{read, watch},

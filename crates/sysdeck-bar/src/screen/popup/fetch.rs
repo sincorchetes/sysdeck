@@ -8,6 +8,7 @@ use futures_lite::future::block_on;
 use smithay_client_toolkit::reexports::calloop::LoopHandle;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
 use smithay_client_toolkit::reexports::client::protocol::wl_output;
+use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Action, Address, Entry};
 
 use super::{Bar, Pending};
@@ -26,6 +27,11 @@ pub enum Fetched {
         path: String,
         id: i32,
         children: Option<Vec<Entry>>,
+    },
+    /// What the menu of an indicator says now, and what its entries stand for.
+    Indicator {
+        which: Indicator,
+        menu: Option<(Entry, Vec<String>)>,
     },
 }
 
@@ -78,7 +84,13 @@ impl Bar {
             return;
         };
         let tell = self.menu.tell.clone();
-        let (address, path) = (shown.open.address.clone(), shown.open.path.clone());
+        let Some((address, path)) = shown
+            .open
+            .tray()
+            .map(|(address, path)| (address.clone(), path.to_owned()))
+        else {
+            return;
+        };
         thread::spawn(move || {
             let children = block_on(sysdeck_tray::fetch_menu_children(&bus, &address, &path, id));
             let _ = tell.send(Fetched::Children {
@@ -103,6 +115,7 @@ impl Bar {
                 id,
                 children,
             } => self.children_read(&address, &path, id, children),
+            Fetched::Indicator { which, menu } => self.indicator_arrived(which, menu),
         }
     }
 
@@ -138,7 +151,7 @@ impl Bar {
         let Some(shown) = self.menu.shown.as_mut() else {
             return;
         };
-        if shown.open.address != *address || shown.open.path != path {
+        if shown.open.tray() != Some((address, path)) {
             return;
         }
         let outcome = shown.open.fill(id, children.unwrap_or_default());
@@ -161,11 +174,10 @@ impl Bar {
                 self.ask_children(id);
             }
             Outcome::Click(id) => {
-                if let (Some(bus), Some(shown)) = (&self.bus, &self.menu.shown) {
-                    sysdeck_tray::click_menu(bus, &shown.open.address, &shown.open.path, id);
-                }
+                self.menu_click(id);
                 self.close_menu();
             }
+            Outcome::Adjust(id, step) => self.menu_adjust(id, step > 0),
         }
     }
 }

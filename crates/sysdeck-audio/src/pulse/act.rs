@@ -13,7 +13,7 @@ use crate::{
     sound::{Action, Trouble},
 };
 
-pub(super) fn perform(action: &Action) -> Result<(), Trouble> {
+pub(crate) fn perform(action: &Action) -> Result<(), Trouble> {
     let command = command(action)?;
     Conn::open()?.tell(&command)
 }

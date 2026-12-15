@@ -16,7 +16,7 @@ use crate::{
     sound::{Action, Sound, Trouble},
 };
 
-mod act;
+pub(crate) mod act;
 mod map;
 pub(crate) mod read;
 pub(crate) mod watch;

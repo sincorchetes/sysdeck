@@ -4606,6 +4606,7 @@ dependencies = [
  "rust-i18n",
  "smithay-client-toolkit",
  "sys-locale",
+ "sysdeck-audio",
  "sysdeck-canvas",
  "sysdeck-core",
  "sysdeck-indicators",
