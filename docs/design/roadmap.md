@@ -40,7 +40,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 
 ## Backlog of the window manager, 2026-12-15
 
-What was left when the list of features of 2026-12-14 was done. Each item says what it waits for. `wm-gaps.md` keeps the comparison with other compositors; this is the order of work.
+What was left when the list of features of 2026-12-14 was done. Each item says what it waits for. `wm-gaps.md` keeps the comparison with other compositors; this is the order of work; **`wm-checks.md` is the list of what to try on real hardware, in order.**
 
 **Drawing tablets** (the first version is built, `compositor.md`, "Drawing tablets"). Kept apart because part of it is in `sysdeck-compositor`, which was being refactored when this was written, and the two would overlap:
 - The pen as a **mouse for programs that do not ask for tablets**, so that it does something everywhere. It must not double the events of programs that do ask (Krita would draw each stroke twice): it needs to know, for each client, whether it bound the tablet protocol. Check whether the library says it; if not, add it to the fork.

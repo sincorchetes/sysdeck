@@ -1,0 +1,58 @@
+# Checks of `sysdeck-wm` on real hardware
+
+Written 2026-12-15, for the day the user tries what was built on 2026-12-14 and 2026-12-15, which has been tried in virtual machines and unit tests only (`roadmap.md`, "Backlog of the window manager"). Each check says what to do, what should happen and what to bring back. **On the bare screen the main modifier is Super** (the shortcuts are written for Alt; `state.rs`, `as_shortcut`).
+
+Before anything: `nix flake update sysdeck`, rebuild, log out and in. To read what the compositor says: `journalctl -t sysdeck-wm -b`. If something fails, bring that and what was on the screen.
+
+## 1. Once, on each machine
+
+- `sysdeck-wm --gpu-report`: all lines should be `ok`. On the Intel laptop it has never been run (`compositor.md`, "Checking a card"). Bring the output of a `warn` or `MISSING`.
+- Log in: the bar, a terminal with `Super+Return`, and `wayland-info | grep -E 'color|commit|tablet|lease|fifo'` lists `wp_color_manager_v1`, `wp_commit_timing_manager_v1`, `zwp_tablet_manager_v2`, `wp_drm_lease_device_v1` and `wp_fifo_manager_v1`.
+
+## 2. With one monitor
+
+- **Marks:** `Super+M` then `a` marks the window; open another; `Super+'` then `a` goes back to the first.
+- **Scratchpad:** `Super+Shift+-` puts a window away; `Super+-` brings it back, floating; again puts it away.
+- **Projector key / `Super+O`:** with one monitor nothing happens (and nothing breaks).
+- **Recording paused:** `Ctrl+Print` starts a recording, `Ctrl+Pause` pauses: the bar says "Recording paused" instead of "Screen seen"; the same key goes on; `Ctrl+Print` stops. If it fails, the notification now says what `ffmpeg` said: bring it.
+- **Screenshot portal:** from a program that asks for a screenshot through the portal (Firefox or Chromium "take a screenshot" of a site that asks, a GNOME program, `gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Screenshot.Screenshot "" "{}"`): the window asks which screen, Enter takes it, and the answer is a file in `~/Pictures/Screenshots` (`Capturas` in Spanish).
+
+## 3. With two monitors (the Dell and the laptop or a television)
+
+Each of these is also done from the Display panel of sysdeck.
+
+- **Beside each other:** each screen has its own bar, and the bar of each marks the workspace **its own screen** shows (`Super+2` on one: only that bar changes). A click on a bar changes that screen.
+- **Focus across screens:** `Super+Left` and `Super+Right` past the last window go to the other screen and the pointer goes to its middle. `Super+Shift+Right` at the edge sends the window over, and the keyboard goes with it.
+- **Rotation:** Display panel, "Rotation": 90, 180, 270 on the second screen. The windows, the bar and the pointer must agree with what is seen. Bring a photo if the pointer goes where it should not.
+- **Mirror:** Display panel, "Place: Same as the first" on the second. Same size or not: the second shows what the first shows, scaled and centered, with bars if the shape differs, and no bar of its own. The pointer never goes to it.
+- **The projector key:** `XF86Display` (or `Super+O`) goes beside, same, only the others, only the first, and beside again. With only the first, the second goes dark and comes back. If it is the first that goes dark, the second must be on.
+- **Hot plug:** pull a cable and put it back: the windows of that screen stay in their workspace.
+
+## 4. Color
+
+- **Gamut matrix on the Dell** (Standard mode): start the session with `SYSDECK_WM_GAMUT=1` (`environment.sessionVariables.SYSDECK_WM_GAMUT = "1";`). With the monitor in Standard, a photo with strong reds and greens should look neither washed nor over-saturated. Bring a photo of both ways (with and without) or say which is right. If it is right, it becomes the default.
+- **Night light and profiles:** they still work with the matrix on (the table of gamma is still given).
+
+## 5. A game and X11 text
+
+- **A game in a window:** start with `SYSDECK_WM_TIMINGS=1 SYSDECK_WM_SECONDS=60`, play 60 seconds with the keyboard on the window, and read the end of the journal (`compositor.md`, "Measuring a game in a window": `commits`, `handed` and the word per frame). Bring those lines. On the Intel laptop the game ran at 20 to 30 FPS in a window and 60 or more in full screen.
+- **Tearing:** `SYSDECK_WM_TEARING="steam_app_*"` (or the name of the game), full screen: look in the journal for `the screen refused a page flip that may tear`. If it is not there, ask whether it tears in a test pattern.
+- **X11 text:** at 125% or 150% scale, open an X11 program (it starts `xwayland-satellite`): is the text blurry? Bring a photo and the scale. Then the same at 100%: if it is sharp there, it is the scale.
+
+## 6. Touch, touchpad and tablet
+
+- **Touch screen:** `libinput list-devices` shows it with the touch capability; `udevadm info -q property -n /dev/input/eventN | grep WL_OUTPUT` says the screen it belongs to (nothing if the rules of udev do not set it: then it is the built-in one). Touches go to the window under the finger; the keyboard goes to the window touched. With the screen rotated, the touch must follow: this has never been seen. Bring which way it was off.
+- **Three fingers on the touchpad:** a swipe to the left shows the next workspace and to the right the previous one, if it goes far enough and straight; a program must not see it. If it never fires or fires with two fingers, bring `libinput debug-events` of the swipe.
+- **Drawing tablet:** a program that asks for tablets (Krita, GIMP, Xournal++) gets pressure and tilt; in programs that do not ask, **the pen does nothing** (known: it is not turned into a mouse). Bring what the tablet is and what the program did.
+
+## 7. Things that need something we may not have
+
+- **`commit-timing`:** needs a program that uses it (a recent video player or a compositor client that sets a time); if none, skip.
+- **Headset (`drm-lease`):** needs a headset (Monado, SteamVR); if none, skip. With one, bring whether the connector was offered (`journalctl -t sysdeck-wm`) and whether the program took it.
+- **Two graphics cards:** on a machine that has two (`ls /dev/dri`): start with `SYSDECK_WM_CARDS=all`; both cards' monitors should be screens, the second's called `card1-` and its kernel name (`DP-2`...). Programs may show nothing on the second card if its buffers do not cross: say which. Without the variable nothing changes.
+- **HDR:** nothing to try: the monitor is SDR and the output is not built.
+- **Input methods** (`SYSDECK_WM_INPUT_METHOD`): only if a real one (fcitx5, ibus) is used.
+
+## What to bring back
+
+For each check that fails: what was done, what was seen, the lines of `journalctl -t sysdeck-wm -b` around it, and, for the screens, a photo. The results go in `wm-gaps.md` and the table of what was tried in `compositor.md`.
