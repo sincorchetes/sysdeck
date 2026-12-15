@@ -23,8 +23,10 @@ mod sound_menu;
 mod vpn_menu;
 mod wifi_menu;
 mod window;
+mod words;
 
 pub use menus::{adjust, click, quick, read as read_menu, slider};
+pub use words::words;
 
 pub struct Indicators {
     bank: Bank,
@@ -87,6 +89,15 @@ impl Indicators {
     /// What the indicator drawn `nth` among the indicators shows.
     pub fn nth(&self, nth: usize) -> Option<State> {
         self.shown.get(nth).copied()
+    }
+
+    /// Where the indicator is among the ones drawn, and what it shows.
+    pub fn find(&self, indicator: Indicator) -> Option<(usize, State)> {
+        let at = self
+            .shown
+            .iter()
+            .position(|state| state.indicator() == indicator)?;
+        Some((at, self.shown[at]))
     }
 
     pub fn icons(&self) -> Vec<Icon> {

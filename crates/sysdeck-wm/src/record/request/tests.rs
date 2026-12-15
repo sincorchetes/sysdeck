@@ -74,7 +74,10 @@ fn asking_to_begin_while_a_recording_goes_on_is_not_another_one_and_not_a_stop()
     }
     assert_eq!(state.shot, None);
     assert!(state.pending_area.is_none());
-    assert!(!capture::stop_asked(&home.folders()), "the keys would have stopped it");
+    assert!(
+        !capture::stop_asked(&home.folders()),
+        "the keys would have stopped it"
+    );
 }
 
 #[test]

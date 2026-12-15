@@ -1,5 +1,6 @@
 //! The small windows of sysdeck that float in the middle: the launcher (`sysdeck-window
-//! --apps`) and the session menu (`sysdeck-window --power`). Its key opens each, and closes it
+//! --apps`), the session menu (`sysdeck-window --power`) and the panels that the bar opens for its
+//! indicators (`sysdeck-window --panel wifi`). The key of the first two opens each, and closes it
 //! again instead of opening a second one.
 
 use std::ffi::{OsStr, OsString};
@@ -23,19 +24,37 @@ fn app_id(top: &ToplevelSurface) -> Option<String> {
     })
 }
 
+/// The names that the panels opened by the bar give their windows (`sysdeck-window --panel`).
+const PANELS: [&str; 5] = [
+    "sysdeck-wifi",
+    "sysdeck-vpn",
+    "sysdeck-ethernet",
+    "sysdeck-audio",
+    "sysdeck-bluetooth",
+];
+
+fn is_small(id: &str) -> bool {
+    id == LAUNCHER || id == SESSION || PANELS.contains(&id)
+}
+
 /// Any program can take the name: all it gets by it is to float.
 pub fn is_launcher(top: &ToplevelSurface) -> bool {
-    app_id(top).is_some_and(|id| id == LAUNCHER || id == SESSION)
+    app_id(top).is_some_and(|id| is_small(&id))
 }
 
 /// The size asked of a small window on a screen of this width and height. The launcher takes two
 /// fifths and half of it, neither too small to read nor stretched across a large one; the menu,
-/// six lines, takes less.
+/// six lines, takes less; a panel, with its lists and forms, takes more.
 pub fn size(top: &ToplevelSurface, width: u32, height: u32) -> (i32, i32) {
-    if app_id(top).is_some_and(|id| id == SESSION) {
-        return fit(width, height, (360, 260), (360, 260));
+    size_for(app_id(top).as_deref(), width, height)
+}
+
+fn size_for(id: Option<&str>, width: u32, height: u32) -> (i32, i32) {
+    match id {
+        Some(SESSION) => fit(width, height, (360, 260), (360, 260)),
+        Some(id) if PANELS.contains(&id) => fit(width, height, (640, 420), (1100, 720)),
+        _ => fit(width, height, (480, 360), (960, 720)),
     }
-    fit(width, height, (480, 360), (960, 720))
 }
 
 fn fit(width: u32, height: u32, least: (u32, u32), most: (u32, u32)) -> (i32, i32) {
@@ -98,5 +117,27 @@ mod tests {
         for (width, height) in [(1280, 720), (1920, 1080), (3840, 2160)] {
             assert_eq!(fit(width, height, (360, 260), (360, 260)), (360, 260));
         }
+    }
+
+    #[test]
+    fn the_panels_of_the_bar_float_like_the_launcher_and_any_other_name_does_not() {
+        for id in PANELS {
+            assert!(is_small(id), "{id}");
+        }
+        assert!(is_small(LAUNCHER) && is_small(SESSION));
+        for id in ["sysdeck", "sysdeck-terminal", "sysdeck-wifi2", "wifi", ""] {
+            assert!(!is_small(id), "{id:?}");
+        }
+    }
+
+    #[test]
+    fn a_panel_is_larger_than_the_launcher_and_the_menu_stays_small() {
+        assert_eq!(size_for(Some("sysdeck-wifi"), 1920, 1080), (768, 540));
+        assert_eq!(size_for(Some("sysdeck-audio"), 3840, 2160), (1100, 720));
+        assert_eq!(size_for(Some("sysdeck-apps"), 3840, 2160), (960, 720));
+        assert_eq!(size_for(Some("sysdeck-power"), 3840, 2160), (360, 260));
+        assert_eq!(size_for(None, 1920, 1080), (768, 540));
+        // Never larger than the screen.
+        assert_eq!(size_for(Some("sysdeck-vpn"), 500, 300), (500, 300));
     }
 }

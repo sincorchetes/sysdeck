@@ -63,3 +63,18 @@ fn the_place_is_the_one_chosen_and_the_right_before_any() {
     indicators.choose(choice);
     assert_eq!(indicators.place(), TrayPosition::Left);
 }
+
+#[test]
+fn an_indicator_is_found_by_its_place_among_the_ones_drawn_and_a_missing_one_is_not() {
+    let mut indicators = indicators();
+    assert_eq!(
+        indicators.find(Indicator::Wifi),
+        None,
+        "nothing is loaded yet"
+    );
+    indicators.choose(without(Indicator::Vpn));
+    let (at, state) = indicators.find(Indicator::Wifi).unwrap();
+    assert_eq!(state, State::Wifi(Wifi::Connected));
+    assert_eq!(indicators.nth(at), Some(state));
+    assert_eq!(indicators.find(Indicator::Vpn), None, "turned off");
+}

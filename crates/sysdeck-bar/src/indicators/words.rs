@@ -1,0 +1,51 @@
+//! What the tooltip of an indicator says: its name, and what state it is in.
+
+use rust_i18n::t;
+use sysdeck_indicators::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};
+
+use crate::tray::Words;
+
+fn name(state: State) -> String {
+    match state {
+        State::Wifi(_) => t!("bar.tip_wifi"),
+        State::Ethernet(_) => t!("bar.tip_ethernet"),
+        State::Vpn(_) => t!("bar.tip_vpn"),
+        State::Bluetooth(_) => t!("bar.tip_bluetooth"),
+        State::Sound(_) => t!("bar.tip_sound"),
+        State::Record(_) => t!("bar.tip_record"),
+    }
+    .into_owned()
+}
+
+fn said(state: State) -> String {
+    match state {
+        State::Wifi(Wifi::Off) | State::Vpn(Vpn::Down) | State::Bluetooth(Bluetooth::Off) => {
+            t!("bar.state_off")
+        }
+        State::Wifi(Wifi::Disconnected) | State::Ethernet(Ethernet::Unplugged) => {
+            t!("bar.state_not_connected")
+        }
+        State::Wifi(Wifi::Connected) | State::Ethernet(Ethernet::Connected) => {
+            t!("bar.state_connected")
+        }
+        State::Vpn(Vpn::Up) | State::Bluetooth(Bluetooth::On) => t!("bar.state_on"),
+        State::Bluetooth(Bluetooth::Connected) => t!("bar.state_device_connected"),
+        State::Sound(Sound::Muted) => t!("bar.sound_muted"),
+        State::Sound(Sound::Level(percent)) => t!("bar.state_volume", percent = percent),
+        State::Record(Record::Idle) => t!("bar.state_not_recording"),
+        State::Record(Record::Recording) => t!("bar.state_recording"),
+    }
+    .into_owned()
+}
+
+/// The tooltip of the indicator that is in `state`: no picture, its name and its state.
+pub fn words(state: State) -> Words {
+    Words {
+        picture: None,
+        title: name(state),
+        text: said(state),
+    }
+}
+
+#[cfg(test)]
+mod tests;

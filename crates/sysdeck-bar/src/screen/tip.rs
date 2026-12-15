@@ -1,5 +1,6 @@
-//! The tooltip of an icon of the tray: when the pointer rests on one for a moment, a small
-//! layer under it says what the app says. It takes no input, so the pointer goes through it.
+//! The tooltip of an icon of the tray or of an indicator: when the pointer rests on one for a
+//! moment, a small layer under it says what the app (or the indicator) says. It takes no input,
+//! so the pointer goes through it.
 
 use std::error::Error;
 use std::time::Duration;
@@ -16,7 +17,8 @@ use sysdeck_canvas::Canvas;
 
 use super::Bar;
 use crate::picture::{HEIGHT, SLOT, Tip as Said};
-use crate::tray;
+use crate::{indicators, tray};
+use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::Address;
 
 /// How long the pointer rests before the tooltip shows, and how far it hangs from the bar.
@@ -31,11 +33,18 @@ fn tip_of(words: &tray::Words) -> Said<'_> {
     }
 }
 
+/// What the pointer rests on: an item of the tray, which is found again by its address if others
+/// come or go before it, or an indicator.
+#[derive(Clone, PartialEq, Eq)]
+enum Target {
+    Tray(Address),
+    Indicator(Indicator),
+}
+
 /// Where the pointer rests on the bar.
 struct Resting {
     icon: usize,
-    /// Which item, so that it is found again if others come or go before it.
-    address: Address,
+    target: Target,
     output: wl_output::WlOutput,
     /// The width of the bar the pointer is on, in pixels of the screen.
     width: u32,
@@ -77,7 +86,7 @@ impl Bar {
         let resting = icon.and_then(|icon| {
             Some(Resting {
                 icon,
-                address: self.tray.at(icon)?.address.clone(),
+                target: self.target_of(icon)?,
                 output: strip.output.clone(),
                 width,
                 scale: strip.scale,
@@ -106,16 +115,32 @@ impl Bar {
         self.tip.shown = None;
     }
 
+    /// What the icon drawn `icon` is: the items of the tray come first, then the indicators.
+    fn target_of(&self, icon: usize) -> Option<Target> {
+        match icon.checked_sub(self.tray.shown().count()) {
+            Some(nth) => Some(Target::Indicator(self.indicators.nth(nth)?.indicator())),
+            None => Some(Target::Tray(self.tray.at(icon)?.address.clone())),
+        }
+    }
+
     /// What the item the pointer rests on says and where its icon is, as the bar was last drawn.
     fn resting_item(&self) -> Option<(tray::Words, f32)> {
         let resting = self.tip.resting.as_ref()?;
-        let (at, item) = self
-            .tray
-            .shown()
-            .enumerate()
-            .find(|(_, item)| item.address == resting.address)?;
-        let left = self.painter.icon_left(resting.width, at)?;
-        Some((tray::tip_words(item)?, left))
+        let (icon, words) = match &resting.target {
+            Target::Tray(address) => {
+                let (at, item) = self
+                    .tray
+                    .shown()
+                    .enumerate()
+                    .find(|(_, item)| item.address == *address)?;
+                (at, tray::tip_words(item)?)
+            }
+            Target::Indicator(which) => {
+                let (nth, state) = self.indicators.find(*which)?;
+                (self.tray.shown().count() + nth, indicators::words(state))
+            }
+        };
+        Some((words, self.painter.icon_left(resting.width, icon)?))
     }
 
     /// To be called after the bar was drawn: the items may have said something else, or others
