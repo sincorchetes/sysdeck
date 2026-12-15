@@ -51,7 +51,7 @@ fn a_level_over_a_hundred_fills_the_bar_and_says_the_percent() {
 fn the_menu_has_the_level_the_mute_and_the_outputs_with_the_one_in_use_marked() {
     let (root, pins) = build(&view(None, false));
     let ids: Vec<i32> = root.children.iter().map(|e| e.id).collect();
-    assert_eq!(ids, [LEVEL, MUTE_OUTPUT, 0, 100, 101]);
+    assert_eq!(ids, [LEVEL, MUTE_OUTPUT, 0, 100, 101, 0, OPEN_SETTINGS]);
     assert_eq!(root.children[2].kind, Kind::Separator);
     assert_eq!(root.children[3].toggle, Some(Toggle::Radio(true)));
     assert_eq!(root.children[4].toggle, Some(Toggle::Radio(false)));
@@ -74,7 +74,7 @@ fn a_muted_output_offers_to_unmute_and_a_microphone_is_listed_only_when_there_is
     });
     let (root, _) = build(&view(muted, false));
     assert_eq!(root.children[2].id, UNMUTE_MICROPHONE);
-    assert_eq!(labels(&root).len(), 6);
+    assert_eq!(labels(&root).len(), 8);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn at_most_a_dozen_outputs_are_listed_and_a_long_name_is_cut() {
         .collect();
     let (root, pins) = build(&many);
     assert_eq!(pins.len(), 12);
-    let outputs = &root.children[3..];
+    let outputs = &root.children[3..15];
     assert_eq!(outputs.len(), 12);
     assert!(outputs.iter().all(|e| e.label.chars().count() <= 48));
     assert!(outputs.iter().all(|e| !e.label.contains('\u{1b}')));

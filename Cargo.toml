@@ -82,6 +82,7 @@ sysdeck-tasks = { path = "crates/sysdeck-tasks" }
 sysdeck-terminal = { path = "crates/sysdeck-terminal" }
 sysdeck-vpn = { path = "crates/sysdeck-vpn" }
 sysdeck-wifi = { path = "crates/sysdeck-wifi" }
+sysdeck-window = { path = "crates/sysdeck-window" }
 
 # rustables with one patch: dumps can ask for a single protocol family
 # (see vendor/README.md).

@@ -7,12 +7,15 @@ use sysdeck_tray::{Entry, Toggle};
 use sysdeck_wifi::indicator::{self, Joined, Link, Net, Radio, View};
 
 use super::entries::{entry, root_of, separator, short};
+use super::window;
 use crate::menu::Pins;
 
 const RADIO_OFF: i32 = 1;
 const RADIO_ON: i32 = 2;
 const SCAN: i32 = 3;
 const DISCONNECT: i32 = 4;
+/// Opens the window of the Wi-Fi panel.
+const OPEN_SETTINGS: i32 = 200;
 /// The first of the networks, numbered in the order they were seen.
 const FIRST_NETWORK: i32 = 100;
 
@@ -27,18 +30,17 @@ pub fn bars(strength: u8) -> &'static str {
 }
 
 /// A network is joined from the menu if no password is needed: it has a profile or it is
-/// open. The others need the window of the panel, which asks for one.
-fn joinable(net: &Net) -> bool {
-    net.saved || !net.secured
+/// open. For the others, choosing them opens the window of the panel, which asks for one.
+fn needs_the_window(net: &Net) -> bool {
+    !net.saved && net.secured
 }
 
 fn network_entry(id: i32, net: &Net) -> Entry {
     let mut label = format!("{}  {}", short(&net.ssid), bars(net.strength));
-    if !joinable(net) {
+    if needs_the_window(net) {
         label.push_str(&format!("  ({})", t!("bar.wifi_password")));
     }
     Entry {
-        enabled: joinable(net),
         toggle: Some(Toggle::Radio(net.active)),
         ..entry(id, label)
     }
@@ -74,6 +76,8 @@ pub fn build(view: &View) -> (Entry, Pins) {
             children.push(entry(DISCONNECT, t!("bar.wifi_disconnect").into_owned()));
         }
     }
+    children.push(separator());
+    children.push(entry(OPEN_SETTINGS, t!("bar.open_settings").into_owned()));
     (root_of(children), Pins::Networks(pins))
 }
 
@@ -88,6 +92,7 @@ pub fn click(id: i32, pins: &Pins) -> bool {
         RADIO_OFF => indicator::set_radio(false),
         RADIO_ON => indicator::set_radio(true),
         SCAN => indicator::scan(),
+        OPEN_SETTINGS => window::open(window::WIFI),
         DISCONNECT => indicator::disconnect(),
         FIRST_NETWORK.. => {
             let Pins::Networks(seen) = pins else {
@@ -96,7 +101,14 @@ pub fn click(id: i32, pins: &Pins) -> bool {
             let pin = usize::try_from(id - FIRST_NETWORK)
                 .ok()
                 .and_then(|at| seen.get(at));
-            pin.is_some_and(|pin| indicator::connect(pin) == Joined::Done)
+            let Some(pin) = pin else {
+                return false;
+            };
+            match indicator::connect(pin) {
+                Joined::Done => true,
+                Joined::NeedsSecret => window::open(window::WIFI),
+                Joined::Changed | Joined::Failed => false,
+            }
         }
         _ => false,
     }

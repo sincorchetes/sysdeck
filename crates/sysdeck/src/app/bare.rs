@@ -42,15 +42,23 @@ impl App {
     /// is typed as the search. Without that
     /// panel in this build, sysdeck starts as usual.
     pub fn start_as_launcher(&mut self) -> Vec<Job> {
-        self.start_alone(APPS)
+        self.start_alone(APPS, true)
     }
 
     /// Starts with the Session panel alone, in a small window that closes once something is done.
     pub fn start_as_session_menu(&mut self) -> Vec<Job> {
-        self.start_alone(SESSION)
+        self.start_alone(SESSION, true)
     }
 
-    fn start_alone(&mut self, id: &'static str) -> Vec<Job> {
+    /// Starts with the panel `id` alone on the whole screen, as the bar asks (`--panel wifi`):
+    /// it closes with `Esc` or once the panel has nothing left to do. Without that panel in
+    /// this build, sysdeck starts as usual.
+    pub fn start_as_panel(&mut self, id: &str) -> Vec<Job> {
+        let named = self.panels.iter().find(|p| p.id() == id).map(|p| p.id());
+        named.map_or_else(Vec::new, |id| self.start_alone(id, false))
+    }
+
+    fn start_alone(&mut self, id: &'static str, compact: bool) -> Vec<Job> {
         let Some(at) = self.panels.iter().position(|p| p.id() == id) else {
             return vec![];
         };
@@ -62,7 +70,9 @@ impl App {
             launcher: Some(id),
             leader: false,
         };
-        self.panels[at].show_compact();
+        if compact {
+            self.panels[at].show_compact();
+        }
         self.open_selected()
     }
 

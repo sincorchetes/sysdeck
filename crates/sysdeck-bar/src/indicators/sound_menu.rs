@@ -7,6 +7,7 @@ use sysdeck_audio::default_output::menu::{self, Change, View};
 use sysdeck_tray::{Entry, Toggle};
 
 use super::entries::{entry, root_of, separator, short};
+use super::window;
 
 /// The level, which `Left` and `Right` move.
 pub const LEVEL: i32 = 1;
@@ -16,6 +17,8 @@ const MUTE_MICROPHONE: i32 = 4;
 const UNMUTE_MICROPHONE: i32 = 5;
 /// The first of the outputs, numbered in the order they were read.
 const FIRST_OUTPUT: i32 = 100;
+/// Opens the window of the Audio panel.
+const OPEN_SETTINGS: i32 = 200;
 /// The most outputs listed.
 const MOST_OUTPUTS: usize = 12;
 /// How many cells the bar of the level has.
@@ -59,6 +62,8 @@ pub fn build(view: &View) -> (Entry, Vec<String>) {
         children.push(line);
         pins.push(choice.id.clone());
     }
+    children.push(separator());
+    children.push(entry(OPEN_SETTINGS, t!("bar.open_settings").into_owned()));
     (root_of(children), pins)
 }
 
@@ -88,6 +93,9 @@ pub fn read() -> Option<(Entry, Vec<String>)> {
 
 /// Does what the entry `id` asks. Blocks. Says whether it was done.
 pub fn click(id: i32, pins: &[String]) -> bool {
+    if id == OPEN_SETTINGS {
+        return window::open(window::AUDIO);
+    }
     change_of(id, pins).is_some_and(|change| menu::apply(&change))
 }
 

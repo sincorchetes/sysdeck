@@ -17,6 +17,7 @@ mod entries;
 mod menus;
 mod sound_menu;
 mod wifi_menu;
+mod window;
 
 pub use menus::{adjust, click, quick, read as read_menu, slider};
 

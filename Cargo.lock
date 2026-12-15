@@ -4616,6 +4616,7 @@ dependencies = [
  "sysdeck-testutil",
  "sysdeck-tray",
  "sysdeck-wifi",
+ "sysdeck-window",
  "tokio",
  "wayland-protocols",
  "zbus",

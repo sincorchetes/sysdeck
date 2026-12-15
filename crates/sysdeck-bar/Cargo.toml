@@ -29,5 +29,6 @@ zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-wifi = { workspace = true, features = ["testing"] }
+sysdeck-window.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

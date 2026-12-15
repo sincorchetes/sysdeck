@@ -249,3 +249,33 @@ fn an_application_started_from_the_ordinary_dashboard_does_not_close_it() {
 
     assert!(!app.should_quit);
 }
+
+#[test]
+fn a_panel_asked_for_by_name_starts_alone_on_the_whole_screen_and_not_compact() {
+    let (apps, apps_log) = fake("apps");
+    let (wifi, log) = fake("wifi");
+    let mut app = App::with_panels(vec![apps, wifi]);
+    app.start_as_panel("wifi");
+    assert_eq!((app.selected(), app.focus()), (1, Focus::Work));
+    assert!(app.is_bare());
+    assert!(!log.borrow().compact, "it is not the launcher");
+    assert!(!apps_log.borrow().compact);
+}
+
+#[test]
+fn a_panel_asked_for_by_name_closes_with_esc() {
+    let (wifi, _) = fake("wifi");
+    let mut app = App::with_panels(vec![wifi]);
+    app.start_as_panel("wifi");
+    app.handle_key(KeyCode::Esc);
+    assert!(app.should_quit);
+}
+
+#[test]
+fn a_panel_this_build_does_not_have_starts_as_usual() {
+    let (apps, _) = fake("apps");
+    let mut app = App::with_panels(vec![apps]);
+    assert!(app.start_as_panel("wifi").is_empty());
+    assert!(!app.is_bare());
+    assert!(app.start_as_panel("").is_empty());
+}

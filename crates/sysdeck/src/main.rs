@@ -40,10 +40,13 @@ async fn main() -> io::Result<()> {
         [only] if only == "--terminal" => Start::Terminal,
         [only] if only == "--apps" => Start::Apps,
         [only] if only == "--power" => Start::Power,
+        [flag, id] if flag == "--panel" && ASKED_BY_NAME.contains(&id.as_str()) => {
+            Start::Panel(id.clone())
+        }
         _ => {
             return Err(io::Error::other(
-                "usage: sysdeck [--terminal | --apps | --power | --brightness LIGHT-DIRECTION \
-                 | --volume WHAT | --media WHAT]",
+                "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
+                 bluetooth | --brightness LIGHT-DIRECTION | --volume WHAT | --media WHAT]",
             ));
         }
     };
@@ -133,13 +136,17 @@ async fn media(_: &str) -> io::Result<()> {
     Err(io::Error::other("this build has no Audio module"))
 }
 
-/// How sysdeck was started: the dashboard, as a terminal or as a launcher.
-#[derive(Clone, Copy)]
+/// The panels the bar opens with `--panel`: the ones its indicators have a menu for. Nothing
+/// else is taken from the command line.
+const ASKED_BY_NAME: [&str; 5] = ["wifi", "vpn", "ethernet", "audio", "bluetooth"];
+
+/// How sysdeck was started: the dashboard, as a terminal, as a launcher or on one panel.
 enum Start {
     Dashboard,
     Terminal,
     Apps,
     Power,
+    Panel(String),
 }
 
 async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Result<()> {
@@ -149,10 +156,11 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     let mut startup = Startup::load();
     startup.apply(on_console());
     // Asked for by name, so a module list that leaves it out does not apply.
-    match start {
+    match &start {
         Start::Terminal => startup.config.disabled.retain(|id| id != "terminal"),
         Start::Apps => startup.config.disabled.retain(|id| id != "apps"),
         Start::Power => startup.config.disabled.retain(|id| id != "session"),
+        Start::Panel(name) => startup.config.disabled.retain(|id| id != name),
         Start::Dashboard => {}
     }
     // Inside the Terminal panel of another sysdeck there is no Terminal panel: the two would
@@ -162,10 +170,11 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
     }
     let mut app = App::configured(startup);
     let mut jobs = Vec::new();
-    match start {
+    match &start {
         Start::Terminal => app.start_as_terminal(),
         Start::Apps => jobs = app.start_as_launcher(),
         Start::Power => jobs = app.start_as_session_menu(),
+        Start::Panel(id) => jobs = app.start_as_panel(id),
         Start::Dashboard => {}
     }
     jobs.extend(app.start());

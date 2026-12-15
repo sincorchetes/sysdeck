@@ -1,4 +1,8 @@
-//! What the window was opened as: the dashboard, a terminal or the launcher.
+//! What the window was opened as: the dashboard, a terminal, the launcher or one panel.
+
+mod panel;
+
+pub use panel::Panel;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -8,6 +12,8 @@ pub enum Mode {
     Apps,
     /// The session menu: lock, log out, suspend, reboot and power off, in a small window.
     Power,
+    /// One panel alone, as the bar of the desktop asks for its settings (`--panel wifi`).
+    Panel(Panel),
     /// The login screen, shown by a kiosk compositor that greetd starts.
     Greeter,
 }
@@ -20,6 +26,7 @@ impl Mode {
             [only] if only == "--apps" => Some(Self::Apps),
             [only] if only == "--power" => Some(Self::Power),
             [only] if only == "--greeter" => Some(Self::Greeter),
+            [flag, key] if flag == "--panel" => Panel::from_key(key).map(Self::Panel),
             _ => None,
         }
     }
@@ -39,6 +46,7 @@ impl Mode {
             Self::Terminal => vec!["--terminal".to_owned()],
             Self::Apps => vec!["--apps".to_owned()],
             Self::Power => vec!["--power".to_owned()],
+            Self::Panel(panel) => vec!["--panel".to_owned(), panel.key().to_owned()],
         }
     }
 
@@ -49,6 +57,7 @@ impl Mode {
             Self::Apps => "sysdeck Apps",
             Self::Power => "sysdeck Session",
             Self::Greeter => "sysdeck Login",
+            Self::Panel(panel) => panel.title(),
         }
     }
 
@@ -68,6 +77,7 @@ impl Mode {
             Self::Apps => "sysdeck-apps",
             Self::Power => "sysdeck-power",
             Self::Greeter => "sysdeck-greeter",
+            Self::Panel(panel) => panel.app_id(),
         }
     }
 }
@@ -88,6 +98,23 @@ mod tests {
         assert_eq!(given(&["--greeter"]), Some(Mode::Greeter));
         assert_eq!(given(&["--other"]), None);
         assert_eq!(given(&["--terminal", "x"]), None);
+    }
+
+    #[test]
+    fn a_panel_is_taken_by_its_key_and_started_with_the_same_flag() {
+        let given = |a: &[&str]| {
+            Mode::from_arguments(&a.iter().map(ToString::to_string).collect::<Vec<_>>())
+        };
+        assert_eq!(given(&["--panel", "wifi"]), Some(Mode::Panel(Panel::Wifi)));
+        assert_eq!(given(&["--panel", "terminal"]), None);
+        assert_eq!(given(&["--panel"]), None);
+        assert_eq!(given(&["--panel", "wifi", "x"]), None);
+        for panel in Panel::ALL {
+            let mode = Mode::Panel(panel);
+            assert_eq!(Mode::from_arguments(&mode.arguments()), Some(mode));
+            assert_eq!(mode.program(), "sysdeck");
+            assert_eq!(mode.size(), (1100, 720));
+        }
     }
 
     #[test]
