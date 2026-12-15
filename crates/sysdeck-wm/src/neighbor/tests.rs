@@ -58,3 +58,32 @@ fn a_screen_that_is_not_there_has_no_neighbor() {
         None
     );
 }
+
+#[test]
+fn of_two_that_face_it_equally_the_one_whose_middle_is_nearer_goes_first() {
+    // A tall screen with two beside it, at the same distance: the middle of the second is
+    // nearer the middle of A, whichever is listed first.
+    let tall = (A, area(0, 0, 100, 300));
+    let high = (B, area(100, 0, 100, 100));
+    let low = (C, area(100, 150, 100, 100));
+    assert_eq!(neighbor(&[tall, high, low], A, Direction::Right), Some(C));
+    assert_eq!(neighbor(&[tall, low, high], A, Direction::Right), Some(C));
+    // The same across the other axis.
+    let wide = (A, area(0, 0, 300, 100));
+    let left = (B, area(0, 100, 100, 100));
+    let right = (C, area(150, 100, 100, 100));
+    assert_eq!(neighbor(&[wide, left, right], A, Direction::Down), Some(C));
+}
+
+#[test]
+fn a_screen_that_only_touches_at_a_corner_does_not_face_it() {
+    let screens = [
+        (A, area(0, 0, 100, 50)),
+        // Starts where A ends: nearer, but beside nothing of it.
+        (B, area(100, 50, 100, 50)),
+        (C, area(300, 0, 100, 50)),
+        // Ends where A starts, on the other side.
+        (OutputId(4), area(100, -50, 100, 50)),
+    ];
+    assert_eq!(neighbor(&screens, A, Direction::Right), Some(C));
+}

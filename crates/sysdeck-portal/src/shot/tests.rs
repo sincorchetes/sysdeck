@@ -61,3 +61,21 @@ fn the_address_names_the_file_with_nothing_that_could_be_read_as_more() {
     );
     assert_eq!(uri_of(Path::new("/a-b_c.d~e")), "file:///a-b_c.d~e");
 }
+
+#[test]
+fn a_picture_with_no_padding_and_one_with_exactly_the_bytes_it_needs_are_written() {
+    // Rows with no padding: the stride is the row.
+    let tight = picture(XRGB8888, vec![1, 2, 3, 0, 4, 5, 6, 0], 2, 1, 8);
+    assert_eq!(decoded(&to_png(&tight).unwrap()).0, 2);
+    // Two rows of two pixels with four bytes of padding after the first: the last row has no
+    // padding to be read, so 20 bytes are all it needs.
+    let exact = picture(XRGB8888, vec![0; 20], 2, 2, 12);
+    assert_eq!(decoded(&to_png(&exact).unwrap()).1, 2);
+    assert!(to_png(&picture(XRGB8888, vec![0; 19], 2, 2, 12)).is_err());
+}
+
+#[test]
+fn a_picture_with_no_width_or_no_height_is_an_error_whichever_it_lacks() {
+    assert!(to_png(&picture(XRGB8888, vec![0; 16], 0, 4, 4)).is_err());
+    assert!(to_png(&picture(XRGB8888, vec![0; 16], 4, 0, 16)).is_err());
+}

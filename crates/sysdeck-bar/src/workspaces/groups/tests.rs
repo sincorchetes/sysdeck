@@ -96,3 +96,16 @@ fn what_comes_from_outside_is_bounded() {
     (0..100_u8).for_each(|n| groups.add_group(char::from(n)));
     assert_eq!(groups.groups.len(), MOST_GROUPS);
 }
+
+#[test]
+fn a_group_keeps_no_more_than_the_most_there_are() {
+    let mut groups = Screens::default();
+    groups.add_group('a');
+    for key in 0..32 {
+        groups.add_workspace(key);
+        groups.enter(&'a', &key);
+    }
+    groups.add_workspace(100);
+    groups.enter(&'a', &100);
+    assert_eq!(groups.of(&"nowhere").map(|w| w.shown().count()), Some(32));
+}

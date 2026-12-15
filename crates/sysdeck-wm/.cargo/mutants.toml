@@ -1,6 +1,15 @@
 # Mutation testing of the compositor, a workspace of its own (see `Cargo.toml`). Run it
 # on the files of one change, with `-f`, and the copy of `TMPDIR` on a disk: it builds `smithay`.
 exclude_re = [
+    # What needs a compositor: the global of `commit-timing` (announced, as the session test
+    # looks at), the commits held for a time (no program that sets one has been tried) and the
+    # elements scaled for a mirror (drawn by the card, seen in the pictures of the machine).
+    "src/commit_timing.rs:.*(replace State::offer_commit_timing|replace release_due)",
+    "src/screen/tty/mirror.rs:.*replace fitted",
+    # The groups of the workspaces of each screen are made of objects of a client, the bar: the
+    # machines (`nix/tests/wm-session.nix`, `wm-monitors.nix`) run them, and nothing there looks
+    # at what the bar shows. What is told of each workspace (`states`, `said`) is tested.
+    "src/workspaces/panes.rs:.*(State::(workspace_states_on|tell_workspaces)|replace (retire|admit|point_at_outputs|update)|in (retire|admit|point_at_outputs|update|State::tell_workspaces))",
     # The drawing of the pictures on the card, the screenshots and the pointer: it needs a
     # renderer and a card, and `nix/tests/wm-capture.nix` and `nix/tests/wm-session.nix` run it
     # in a virtual machine (a video that is not empty, a screenshot).

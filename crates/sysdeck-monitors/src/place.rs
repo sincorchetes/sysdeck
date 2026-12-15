@@ -120,6 +120,15 @@ mod tests {
         assert_eq!(mirrors(&both), [Some(1), None, Some(1)]);
         assert_eq!(mirrors(&[]), Vec::<Option<usize>>::new());
     }
+
+    #[test]
+    fn a_mirror_is_kept_to_the_left_of_every_screen_even_one_put_to_the_left() {
+        let far_left = (1920, 1080, Some(Side::Left));
+        let found = at(&[LAPTOP, far_left, (50, 50, Some(Side::Same))]);
+        assert!(found[2].0 < found[1].0, "{found:?}");
+        assert!(found[2].0 < found[0].0, "{found:?}");
+    }
+
     #[test]
     fn the_laptop_can_be_told_a_side_too() {
         let laptop = (100, 50, Some(Side::Right));

@@ -72,7 +72,17 @@ mod tests {
 
     #[test]
     fn a_size_that_is_not_one_gives_nothing() {
-        assert_eq!(fit((0, 10), (10, 10)), None);
-        assert_eq!(fit((10, 10), (10, -1)), None);
+        // Any of the four lacking is enough.
+        for (source, target) in [
+            ((0, 10), (10, 10)),
+            ((10, 0), (10, 10)),
+            ((10, 10), (0, 10)),
+            ((10, 10), (10, 0)),
+            ((10, 10), (10, -1)),
+            ((-1, 10), (10, 10)),
+        ] {
+            assert_eq!(fit(source, target), None, "{source:?} {target:?}");
+        }
+        assert!(fit((1, 1), (1, 1)).is_some());
     }
 }

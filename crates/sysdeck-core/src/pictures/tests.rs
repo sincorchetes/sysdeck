@@ -64,3 +64,44 @@ fn it_is_saved_only_for_its_owner_and_never_over_another() {
     fs::set_permissions(&inside, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(MOST, 16_384);
 }
+
+#[test]
+fn the_folder_is_found_from_the_configuration_of_the_user_or_the_usual_one() {
+    let base = std::env::temp_dir().join(format!("sysdeck-pictures-test-{}", std::process::id()));
+    let _clean = Folder(base.clone());
+    let config = base.join("config");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(
+        config.join("user-dirs.dirs"),
+        "XDG_PICTURES_DIR=\"$HOME/Fotos\"\n",
+    )
+    .unwrap();
+
+    let named = folder_in("Capturas", &base, Some(&config));
+    assert_eq!(named, base.join("Fotos").join("Capturas"));
+    // With no configuration there, the usual folder.
+    let usual = folder_in("Capturas", &base, Some(&base.join("nowhere")));
+    assert_eq!(usual, base.join("Pictures").join("Capturas"));
+    // With none said, it is looked for under `.config` of the home.
+    fs::create_dir_all(base.join(".config")).unwrap();
+    fs::write(
+        base.join(".config/user-dirs.dirs"),
+        "XDG_PICTURES_DIR=\"/data/pics\"\n",
+    )
+    .unwrap();
+    assert_eq!(folder_in("x", &base, None), PathBuf::from("/data/pics/x"));
+}
+
+#[test]
+fn the_stamp_is_a_date_and_a_time_that_make_a_name() {
+    let stamp = stamp();
+    let shape: Vec<char> = stamp
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '9' } else { c })
+        .collect();
+    assert_eq!(
+        shape.iter().collect::<String>(),
+        "9999-99-99_99-99-99",
+        "{stamp}"
+    );
+}

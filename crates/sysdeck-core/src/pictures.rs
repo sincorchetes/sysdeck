@@ -58,11 +58,15 @@ pub fn save(folder: &Path, stamp: &str, content: &[u8]) -> Result<PathBuf, Box<d
 /// The folder named `name` among the pictures of the user, as their configuration says.
 pub fn folder(name: &str) -> Result<PathBuf, Box<dyn Error>> {
     let home = PathBuf::from(env::var_os("HOME").ok_or("no home")?);
-    let config = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".config"));
+    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    Ok(folder_in(name, &home, config.as_deref()))
+}
+
+/// The same, given the home and the folder of the configuration, if the user set one.
+fn folder_in(name: &str, home: &Path, config: Option<&Path>) -> PathBuf {
+    let config = config.map_or_else(|| home.join(".config"), Path::to_path_buf);
     let dirs = fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
-    Ok(pictures(&dirs, &home).join(Path::new(name)))
+    pictures(&dirs, home).join(Path::new(name))
 }
 
 /// The date and time now, as part of the name of a file.

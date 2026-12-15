@@ -103,3 +103,16 @@ fn unplugging_the_screen_that_is_mirrored_leaves_the_mirror_on_its_own() {
     assert!(desktop.remove_output(TV));
     assert_eq!(desktop.source_of(PROJECTOR), PROJECTOR);
 }
+
+#[test]
+fn several_screens_can_mirror_the_same_one_and_one_that_stops_leaves_the_others() {
+    let mut desktop = mirrored();
+    desktop.add_output(PROJECTOR);
+    assert!(desktop.set_mirror(PROJECTOR, Some(LAPTOP)));
+    assert_eq!(desktop.source_of(TV), LAPTOP);
+    assert_eq!(desktop.source_of(PROJECTOR), LAPTOP);
+
+    assert!(desktop.set_mirror(TV, None));
+    assert_eq!(desktop.source_of(TV), TV);
+    assert_eq!(desktop.source_of(PROJECTOR), LAPTOP);
+}
