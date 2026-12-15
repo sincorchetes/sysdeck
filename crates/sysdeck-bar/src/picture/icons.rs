@@ -3,9 +3,14 @@
 
 use sysdeck_canvas::{Canvas, color};
 use sysdeck_core::bar_tray::TrayPosition;
+use sysdeck_indicators::{Icon as Mark, Tone};
 use sysdeck_tray::{Image, WANTED};
 
 use super::{GAP, HEIGHT, Icon, Painter};
+
+/// The size of the glyph of an indicator, and from the top of the bar to the top of it.
+const GLYPH_SIZE: f32 = 15.0;
+const GLYPH_TOP: i32 = 2;
 
 /// What each icon takes of the row: its picture and the room around it.
 pub const SLOT: f32 = 26.0;
@@ -28,42 +33,82 @@ fn row_start(position: TrayPosition, room: (f32, f32), width: f32, total: f32) -
     }
 }
 
+/// A row of the bar: where the user put it, and the items of it, which are numbered from the
+/// first icon of the tray, then the indicators.
+type Group = (TrayPosition, std::ops::Range<usize>);
+
 impl Painter {
-    /// Draws the icons where `self.position` says, between `room.0` and the words that start at
-    /// `room.1`, remembers where each is, and returns where the row starts and ends (`None`
-    /// when there is none).
+    /// The rows there are: the tray and the indicators, which share one when the user put
+    /// them in the same place.
+    fn groups(&self, tray: usize, marks: usize) -> Vec<Group> {
+        if tray > 0 && marks > 0 && self.position == self.indicators_position {
+            return vec![(self.position, 0..tray + marks)];
+        }
+        [
+            (self.position, 0..tray),
+            (self.indicators_position, tray..tray + marks),
+        ]
+        .into_iter()
+        .filter(|(_, items)| !items.is_empty())
+        .collect()
+    }
+
+    /// Draws the icons of the tray and the indicators where the user put them, between
+    /// `room.0` and the words that start at `room.1`, remembers where each is, and returns
+    /// where each row is: its place, where it starts and where it ends.
     pub(super) fn tray(
         &mut self,
         canvas: &mut Canvas<'_>,
         room: (f32, f32),
         icons: &[Icon<'_>],
-    ) -> Option<(f32, f32)> {
+        marks: &[Mark],
+    ) -> Vec<(TrayPosition, f32, f32)> {
         let width = canvas.width();
-        let mut spans = Vec::new();
-        if icons.is_empty() {
-            self.remember(width, spans);
-            return None;
-        }
-        let total = SLOT * icons.len() as f32;
-        let start = row_start(self.position, room, width as f32, total);
-        let top = i32::try_from(HEIGHT.saturating_sub(WANTED) / 2).unwrap_or(0);
-        for (at, icon) in icons.iter().enumerate() {
-            let left = start + SLOT * at as f32;
-            spans.push((left, left + SLOT));
-            let x = (left + (SLOT - WANTED as f32) / 2.0) as i32;
-            match icon.picture {
-                Some(image) => draw(canvas, image, (x, top), WANTED),
-                None => self.placeholder(canvas, x, top),
+        let mut spans = vec![(0.0, 0.0); icons.len() + marks.len()];
+        let mut rows = Vec::new();
+        for (position, items) in self.groups(icons.len(), marks.len()) {
+            let total = SLOT * items.len() as f32;
+            let start = row_start(position, room, width as f32, total);
+            for (nth, at) in items.enumerate() {
+                let left = start + SLOT * nth as f32;
+                spans[at] = (left, left + SLOT);
+                match icons.get(at) {
+                    Some(icon) => self.item(canvas, icon, left),
+                    None => self.mark(canvas, marks[at - icons.len()], left),
+                }
             }
-            // A badge in the lower right corner, as large as the user chose.
-            if let Some(badge) = icon.overlay {
-                let side = (WANTED * u32::from(self.overlay_percent) / 100).max(1);
-                let corner = i32::try_from(WANTED - side).unwrap_or(0);
-                draw(canvas, badge, (x + corner, top + corner), side);
-            }
+            rows.push((position, start, start + total));
         }
         self.remember(width, spans);
-        Some((start, start + total))
+        rows
+    }
+
+    fn item(&mut self, canvas: &mut Canvas<'_>, icon: &Icon<'_>, left: f32) {
+        let top = i32::try_from(HEIGHT.saturating_sub(WANTED) / 2).unwrap_or(0);
+        let x = (left + (SLOT - WANTED as f32) / 2.0) as i32;
+        match icon.picture {
+            Some(image) => draw(canvas, image, (x, top), WANTED),
+            None => self.placeholder(canvas, x, top),
+        }
+        // A badge in the lower right corner, as large as the user chose.
+        if let Some(badge) = icon.overlay {
+            let side = (WANTED * u32::from(self.overlay_percent) / 100).max(1);
+            let corner = i32::try_from(WANTED - side).unwrap_or(0);
+            draw(canvas, badge, (x + corner, top + corner), side);
+        }
+    }
+
+    /// An indicator: its glyph in the color its role has in the profile of the user.
+    fn mark(&mut self, canvas: &mut Canvas<'_>, mark: Mark, left: f32) {
+        let ink = match mark.tone {
+            Tone::Muted => self.colors.muted,
+            Tone::Text => self.colors.text,
+            Tone::Accent => self.colors.accent,
+            Tone::Bad => self.colors.bad,
+        };
+        let line = self.writer.line(&mark.glyph.to_string(), GLYPH_SIZE);
+        let x = (left + (SLOT - line.width()) / 2.0).max(0.0) as i32;
+        self.writer.draw(canvas, &line, x, GLYPH_TOP, color(ink));
     }
 
     fn remember(&mut self, width: u32, spans: Vec<(f32, f32)>) {
@@ -84,3 +129,6 @@ impl Painter {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod marks_tests;

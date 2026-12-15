@@ -2,6 +2,7 @@
 
 use sysdeck_canvas::{Canvas, Writer, color};
 use sysdeck_core::bar_tray::{DEFAULT_OVERLAY_PERCENT, TrayPosition};
+use sysdeck_indicators::Icon as Mark;
 use sysdeck_look::Colors;
 use sysdeck_tray::Image;
 
@@ -34,6 +35,8 @@ pub struct Said<'a> {
     pub notice: Option<&'a str>,
     /// The icons of the tray.
     pub icons: &'a [Icon<'a>],
+    /// The indicators: Wi-Fi, sound...
+    pub marks: &'a [Mark],
 }
 
 /// An icon of the tray: its picture (none for an app that gave no usable one) and the small
@@ -70,6 +73,8 @@ pub struct Painter {
     pub overlay_percent: u8,
     /// Where the icons of the tray are.
     pub position: TrayPosition,
+    /// Where the indicators are.
+    pub indicators_position: TrayPosition,
 }
 
 impl Painter {
@@ -80,6 +85,7 @@ impl Painter {
             spans: Vec::new(),
             overlay_percent: DEFAULT_OVERLAY_PERCENT,
             position: TrayPosition::default(),
+            indicators_position: TrayPosition::default(),
         }
     }
 
@@ -99,12 +105,14 @@ impl Painter {
         // What is between the workspaces and the words is shared: the icons of the tray go
         // where the user chose, and the notice and the song take what is left on the right.
         let first = buttons.len() as f32 * BUTTON as f32 + MARGIN;
-        let tray = self.tray(canvas, (first, left as f32), said.icons);
+        let rows = self.tray(canvas, (first, left as f32), said.icons, said.marks);
         let (mut before, mut floor) = (left as f32, first);
-        match (self.position, tray) {
-            (TrayPosition::Right, Some((start, _))) => before = start,
-            (_, Some((_, end))) => floor = end + GAP / 2.0,
-            (_, None) => {}
+        for (position, start, end) in rows {
+            if position == TrayPosition::Right {
+                before = before.min(start);
+            } else {
+                floor = floor.max(end + GAP / 2.0);
+            }
         }
         if let Some(notice) = said.notice {
             before = self.notice(canvas, (floor, before), notice);

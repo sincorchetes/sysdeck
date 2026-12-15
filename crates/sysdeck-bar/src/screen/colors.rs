@@ -10,6 +10,7 @@ use sysdeck_core::config::Store;
 use sysdeck_look::Watch;
 
 use super::Bar;
+use crate::indicators;
 
 /// How the tray looks, from the configuration of the user: the badges half the icon and the
 /// icons on the right if nothing is chosen, or if the file cannot be read.
@@ -38,6 +39,7 @@ pub fn follow(events: &LoopHandle<'static, Bar>) -> Result<(), Box<dyn Error>> {
             bar.changed();
         }
         // The same file says how large the badges are and where the icons go.
+        indicators::apply(bar, indicators::chosen());
         let (size, position) = tray_look();
         if (size, position) != (bar.painter.overlay_percent, bar.painter.position) {
             bar.painter.overlay_percent = size;

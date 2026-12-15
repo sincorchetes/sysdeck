@@ -7,3 +7,5 @@ description = "What the indicators of the bar show (Wi-Fi, VPN, Ethernet, sound,
 
 [dependencies]
 sysdeck-core.workspace = true
+sysdeck-audio.workspace = true
+tokio = { workspace = true, features = ["sync"] }

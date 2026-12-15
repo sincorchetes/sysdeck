@@ -4608,6 +4608,7 @@ dependencies = [
  "sys-locale",
  "sysdeck-canvas",
  "sysdeck-core",
+ "sysdeck-indicators",
  "sysdeck-look",
  "sysdeck-monitors",
  "sysdeck-mpris",
@@ -4900,7 +4901,9 @@ dependencies = [
 name = "sysdeck-indicators"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-audio",
  "sysdeck-core",
+ "tokio",
 ]
 
 [[package]]

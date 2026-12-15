@@ -5,6 +5,7 @@ use sysdeck_panel::PanelView;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
+pub mod default_output;
 mod draw;
 mod job;
 pub mod keys;
@@ -12,7 +13,7 @@ pub mod media;
 mod model;
 mod nixos;
 mod panel;
-mod pulse;
+pub(crate) mod pulse;
 mod sound;
 
 /// Id that routes messages to this panel.

@@ -9,7 +9,7 @@ use super::wire::Conn;
 use crate::sound::Trouble;
 
 /// Sends `()` for each event until the receiver is gone (`Ok`) or the connection is lost.
-pub(super) fn follow(events: &mpsc::Sender<()>) -> Result<(), Trouble> {
+pub(crate) fn follow(events: &mpsc::Sender<()>) -> Result<(), Trouble> {
     let mut conn = Conn::open()?;
     let mask = SubscriptionMask::SINK
         | SubscriptionMask::SOURCE

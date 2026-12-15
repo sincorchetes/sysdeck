@@ -6,10 +6,12 @@
 
 mod bank;
 mod icon;
+mod sound;
 mod source;
 mod state;
 
 pub use bank::{Bank, Make};
 pub use icon::{Icon, Tone, glyph};
+pub use sound::{PIPEWIRE, Server, SoundSource};
 pub use source::{Fake, Source};
 pub use state::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};

@@ -10,7 +10,7 @@ use crate::{
     sound::Trouble,
 };
 
-pub(super) fn snapshot() -> Result<Snapshot, Trouble> {
+pub(crate) fn snapshot() -> Result<Snapshot, Trouble> {
     let mut conn = Conn::open()?;
     let server: ServerInfo = conn.ask(&Command::GetServerInfo)?;
     let sinks: SinkInfoList = conn.ask(&Command::GetSinkInfoList)?;

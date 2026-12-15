@@ -16,6 +16,7 @@ fn with_song(buttons: &[Button<'_>], words: &str, song: Option<&str>) -> Vec<u8>
         song,
         notice: None,
         icons: &[],
+        marks: &[],
     };
     Painter::new(MOCHA).paint(&mut canvas, buttons, said);
     pixels
@@ -155,6 +156,7 @@ fn noticed<'a>(words: &'a str, song: Option<&'a str>) -> Said<'a> {
         song,
         notice: Some("● Screen seen"),
         icons: &[],
+        marks: &[],
     }
 }
 

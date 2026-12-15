@@ -18,8 +18,8 @@ use crate::{
 
 mod act;
 mod map;
-mod read;
-mod watch;
+pub(crate) mod read;
+pub(crate) mod watch;
 mod wire;
 
 pub struct Pulse;

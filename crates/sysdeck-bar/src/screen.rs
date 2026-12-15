@@ -10,7 +10,7 @@ use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay_client_toolkit::reexports::calloop::{EventLoop, LoopHandle};
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_shm, wl_surface};
+use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
 use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::registry::RegistryState;
 use smithay_client_toolkit::seat::SeatState;
@@ -20,14 +20,15 @@ use smithay_client_toolkit::shell::wlr_layer::{
 };
 use smithay_client_toolkit::shm::Shm;
 use smithay_client_toolkit::shm::slot::SlotPool;
-use sysdeck_canvas::{Canvas, scale_of};
+use sysdeck_canvas::scale_of;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_group_handle_v1::ExtWorkspaceGroupHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtWorkspaceHandleV1;
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
 use crate::battery::{self, Charge};
 use crate::capturing::{self, Capture};
-use crate::picture::{Button, HEIGHT, Painter, Said};
+use crate::indicators::{self, Indicators};
+use crate::picture::{HEIGHT, Painter};
 use crate::playing;
 use crate::status;
 use crate::tray::{self, Tray};
@@ -35,6 +36,7 @@ use crate::workspaces::Groups;
 
 mod clicks;
 mod colors;
+mod draw;
 mod events;
 mod keys;
 mod popup;
@@ -52,7 +54,7 @@ pub struct Bar {
     pub seats: SeatState,
     pub shm: Shm,
     pool: SlotPool,
-    painter: Painter,
+    pub(crate) painter: Painter,
     compositor: CompositorState,
     layer_shell: LayerShell,
     queue: QueueHandle<Bar>,
@@ -75,6 +77,7 @@ pub struct Bar {
     tip: tip::Tip,
     /// To go on with a key that is held down.
     events: LoopHandle<'static, Bar>,
+    pub(crate) indicators: Indicators,
     words: String,
     dirty: bool,
 }
@@ -95,6 +98,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let mut events: EventLoop<'static, Bar> = EventLoop::try_new()?;
 
     let (tell_menus, fetched) = channel::channel();
+    let (tell_marks, marks_changed) = channel::channel();
     let shm = Shm::bind(&globals, &handle)?;
     let mut bar = Bar {
         registry: RegistryState::new(&globals),
@@ -117,6 +121,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         menu: popup::Menus::new(tell_menus),
         tip: tip::Tip::default(),
         events: events.handle(),
+        indicators: Indicators::new(tell_marks),
         words: status::words(&ZonedDateTime::now(), None),
         dirty: false,
     };
@@ -155,6 +160,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     colors::follow(&events.handle())?;
     popup::follow(&events.handle(), fetched)?;
     capturing::follow(&events.handle(), &mut bar)?;
+    indicators::follow(&events.handle(), marks_changed)?;
+    indicators::apply(&mut bar, indicators::chosen());
 
     events.run(None, &mut bar, Bar::draw_if_dirty)?;
     Ok(())
@@ -247,50 +254,5 @@ impl Bar {
         if let Err(error) = self.draw_tip() {
             eprintln!("sysdeck-bar: could not draw the tooltip: {error}");
         }
-    }
-
-    fn draw(&mut self, at: usize) -> Result<(), Box<dyn Error>> {
-        let Some(strip) = self.strips.get(at) else {
-            return Ok(());
-        };
-        let Some(width) = strip.width else {
-            return Ok(());
-        };
-        let scale = strip.scale;
-        let (wide, high) = (
-            i32::try_from(width.saturating_mul(scale))?,
-            i32::try_from(HEIGHT.saturating_mul(scale))?,
-        );
-        let stride = wide.checked_mul(4).ok_or("too wide")?;
-        let (buffer, canvas) =
-            self.pool
-                .create_buffer(wide, high, stride, wl_shm::Format::Argb8888)?;
-        let buttons: Vec<_> = self
-            .workspaces
-            .of(&strip.output)
-            .into_iter()
-            .flat_map(|workspaces| workspaces.shown())
-            .map(|workspace| Button {
-                name: &workspace.name,
-                active: workspace.active,
-            })
-            .collect();
-        let mut canvas = Canvas::scaled(canvas, width, scale);
-        let song = self.song.as_deref();
-        let notice = self.capturing.words();
-        let icons: Vec<_> = self.tray.shown().map(tray::icon_of).collect();
-        let said = Said {
-            words: &self.words,
-            song,
-            notice: notice.as_deref(),
-            icons: &icons,
-        };
-        self.painter.paint(&mut canvas, &buttons, said);
-        let surface = strip.layer.wl_surface();
-        surface.set_buffer_scale(i32::try_from(scale)?);
-        buffer.attach_to(surface)?;
-        surface.damage_buffer(0, 0, wide, high);
-        surface.commit();
-        Ok(())
     }
 }
