@@ -68,3 +68,31 @@ fn the_seat_offers_touch_from_the_first_touch_screen_to_the_last() {
     assert_eq!(counted(0, false), (0, Offer::Keep));
     assert_eq!(counted(usize::MAX, true), (usize::MAX, Offer::Keep));
 }
+
+#[test]
+fn a_panel_that_names_a_screen_is_remembered_by_its_device_and_what_makes_no_sense_is_not() {
+    let mut panels = Panels::default();
+    panels.keep("event7".into(), Some("HDMI-A-1".into()));
+    panels.keep("event8".into(), None);
+    panels.keep("event9".into(), Some(String::new()));
+    panels.keep("event10".into(), Some("x".repeat(65)));
+    assert_eq!(panels.screen_of("event7"), Some("HDMI-A-1"));
+    for device in ["event8", "event9", "event10", "event99"] {
+        assert_eq!(panels.screen_of(device), None, "{device}");
+    }
+    // The same device saying another screen is the one that counts.
+    panels.keep("event7".into(), Some("DP-1".into()));
+    assert_eq!(panels.screen_of("event7"), Some("DP-1"));
+}
+
+#[test]
+fn only_so_many_panels_are_kept_but_one_that_is_kept_can_still_change() {
+    let mut panels = Panels::default();
+    for number in 0..MOST_PANELS {
+        panels.keep(format!("event{number}"), Some("DP-1".into()));
+    }
+    panels.keep("one-more".into(), Some("DP-1".into()));
+    assert_eq!(panels.screen_of("one-more"), None);
+    panels.keep("event0".into(), Some("DP-2".into()));
+    assert_eq!(panels.screen_of("event0"), Some("DP-2"));
+}

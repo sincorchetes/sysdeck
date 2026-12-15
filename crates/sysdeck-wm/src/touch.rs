@@ -7,7 +7,10 @@ use smithay::backend::input::{
     AbsolutePositionEvent, Device, DeviceCapability, Event, InputBackend, TouchEvent,
 };
 use smithay::input::touch::{DownEvent, MotionEvent, UpEvent};
+use std::collections::HashMap;
+
 use smithay::output::Output;
+use smithay::reexports::input;
 use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform};
 use sysdeck_monitors::is_built_in;
 
@@ -30,6 +33,45 @@ pub fn on_screen(
             f64::from(area.loc.x) + turned.x * f64::from(area.size.w),
             f64::from(area.loc.y) + turned.y * f64::from(area.size.h),
         ))
+    }
+}
+
+/// The most touch panels that are kept, and the longest name of a screen: what libinput says is
+/// not trusted either.
+const MOST_PANELS: usize = 64;
+const LONGEST_NAME: usize = 64;
+
+/// The screen each touch panel says it is part of (`WL_OUTPUT`, which the rules of `udev` give
+/// to the panel of a screen that is not the built-in one), by the id of the device.
+#[derive(Default)]
+pub struct Panels(HashMap<String, String>);
+
+impl Panels {
+    /// Keeps what a device says, if it is a touch panel and says one.
+    pub fn add(&mut self, device: &input::Device) {
+        if !device.has_capability(input::DeviceCapability::Touch) {
+            return;
+        }
+        let name = device.output_name().map(|name| name.to_string());
+        self.keep(device.id(), name);
+    }
+
+    pub fn remove(&mut self, device: &input::Device) {
+        self.0.remove(&device.id());
+    }
+
+    fn keep(&mut self, device: String, screen: Option<String>) {
+        let Some(screen) = screen.filter(|screen| (1..=LONGEST_NAME).contains(&screen.len()))
+        else {
+            return;
+        };
+        if self.0.len() < MOST_PANELS || self.0.contains_key(&device) {
+            self.0.insert(device, screen);
+        }
+    }
+
+    pub fn screen_of(&self, device: &str) -> Option<&str> {
+        self.0.get(device).map(String::as_str)
     }
 }
 
@@ -80,15 +122,23 @@ impl State {
         self.touch_device_changed(device, false);
     }
 
-    /// The screen a touch panel belongs to: the one built into the computer, which is where a
-    /// panel is; if there is none, the one with the keyboard.
-    fn touch_screen(&self) -> Option<&Output> {
+    /// The screen a touch panel belongs to: the one it says it is part of, if there is such a
+    /// screen; else the one built into the computer, which is where a panel usually is; if there
+    /// is none, the one with the keyboard.
+    fn touch_screen(&self, device: &str) -> Option<&Output> {
+        let said = self.panels.screen_of(device).and_then(|name| {
+            let named = |output: &&Output| output.name() == name;
+            self.screen_ids()
+                .into_iter()
+                .filter_map(|id| self.output(id))
+                .find(named)
+        });
         let built_in = self
             .screen_ids()
             .into_iter()
             .filter_map(|id| self.output(id))
             .find(|output| is_built_in(&output.name()));
-        built_in.or_else(|| self.current_output())
+        said.or(built_in).or_else(|| self.current_output())
     }
 
     /// Where a touch is on the desktop, if there is a screen for it.
@@ -96,7 +146,7 @@ impl State {
         &self,
         event: &impl AbsolutePositionEvent<B>,
     ) -> Option<Point<f64, Logical>> {
-        let output = self.touch_screen()?;
+        let output = self.touch_screen(&event.device().id())?;
         let area = self.space.output_geometry(output)?;
         Some(on_screen(
             (event.x(), event.y()),

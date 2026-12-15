@@ -114,6 +114,8 @@ pub struct State {
     /// The console asked for with Ctrl+Alt+F1 to F12.
     pub switch_to: Option<i32>,
     pub touchpads: Touchpads,
+    /// The screen each touch panel says it is part of.
+    pub panels: crate::touch::Panels,
     /// A screenshot asked for and not yet taken.
     pub shot: Option<Shot>,
     /// The recorder, while there is one.
@@ -193,6 +195,7 @@ impl State {
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
             touchpads: Touchpads::default(),
+            panels: crate::touch::Panels::default(),
             shot: None,
             recording: None,
             pending_area: None,

@@ -47,8 +47,14 @@ pub fn listen(
     let input = LibinputInputBackend::new(libinput.clone());
     events.insert_source(input, |event, _, app| {
         match &event {
-            InputEvent::DeviceAdded { device } => app.state.touchpads.add(device.clone()),
-            InputEvent::DeviceRemoved { device } => app.state.touchpads.remove(device),
+            InputEvent::DeviceAdded { device } => {
+                app.state.touchpads.add(device.clone());
+                app.state.panels.add(device);
+            }
+            InputEvent::DeviceRemoved { device } => {
+                app.state.touchpads.remove(device);
+                app.state.panels.remove(device);
+            }
             _ => {}
         }
         app.state.input(event);
