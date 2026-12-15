@@ -11,6 +11,8 @@ use crate::state::State;
 pub struct Touchpads {
     devices: Vec<Device>,
     off: bool,
+    /// The swipe of three fingers that is going on, which is the compositor's.
+    pub swipe: Option<crate::swipe::Swipe>,
 }
 
 impl Touchpads {

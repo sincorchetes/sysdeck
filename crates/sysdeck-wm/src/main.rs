@@ -45,6 +45,7 @@ mod screen;
 mod shot;
 mod spawn;
 mod state;
+mod swipe;
 mod sync;
 mod tearing;
 mod tile_edges;

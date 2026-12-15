@@ -1,5 +1,6 @@
 //! Swipes, pinches and holds of a touchpad, handed to what is under the pointer
-//! (`pointer-gestures`). The compositor keeps none for itself.
+//! (`pointer-gestures`), except the swipe of three fingers, which changes the workspace
+//! (`swipe.rs`) and which no program sees.
 
 use smithay::backend::input::{
     Event, GestureBeginEvent, GestureEndEvent, GesturePinchUpdateEvent, GestureSwipeUpdateEvent,
@@ -12,15 +13,57 @@ use smithay::input::pointer::{
 };
 use smithay::utils::SERIAL_COUNTER;
 
+use sysdeck_wm_tree::WorkspaceNumber;
+
 use crate::state::State;
+use crate::swipe::{self, Step, Swipe};
 
 impl State {
+    /// The workspace before or after the one shown on the screen with the keyboard, if there
+    /// is one: the first and the last have no other side.
+    fn step_workspace(&mut self, step: Step) {
+        let now = self.desktop.current().get();
+        let next = match step {
+            Step::Previous => now.checked_sub(1),
+            Step::Next => now.checked_add(1),
+        };
+        if let Some(number) = next.and_then(WorkspaceNumber::new) {
+            self.desktop.show(number);
+            self.arrange();
+        }
+    }
+
     pub fn gesture<B: InputBackend>(&mut self, event: InputEvent<B>) {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
         let serial = SERIAL_COUNTER.next_serial();
         match event {
+            // Not while the screen is locked: then every swipe goes where it always went.
+            InputEvent::GestureSwipeBegin { event }
+                if swipe::is_ours(event.fingers()) && !self.lock.is_locked() =>
+            {
+                self.touchpads.swipe = Some(Swipe::default());
+                return;
+            }
+            InputEvent::GestureSwipeUpdate { event } if self.touchpads.swipe.is_some() => {
+                if let Some(swipe) = &mut self.touchpads.swipe {
+                    let by = event.delta();
+                    swipe.add((by.x, by.y));
+                }
+                return;
+            }
+            InputEvent::GestureSwipeEnd { event } if self.touchpads.swipe.is_some() => {
+                let step = self
+                    .touchpads
+                    .swipe
+                    .take()
+                    .and_then(|swipe| swipe.step(event.cancelled()));
+                if let Some(step) = step {
+                    self.step_workspace(step);
+                }
+                return;
+            }
             InputEvent::GestureSwipeBegin { event } => {
                 let begin = GestureSwipeBeginEvent {
                     serial,

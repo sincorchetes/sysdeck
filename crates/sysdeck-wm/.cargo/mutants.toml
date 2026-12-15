@@ -1,6 +1,9 @@
 # Mutation testing of the compositor, a workspace of its own (see `Cargo.toml`). Run it
 # on the files of one change, with `-f`, and the copy of `TMPDIR` on a disk: it builds `smithay`.
 exclude_re = [
+    # The workspace a swipe goes to is shown on a screen of the tree, and the gestures come from
+    # libinput: what the swipe says (`Swipe::step`) is tested.
+    "src/gestures.rs:.*(State::(gesture|step_workspace))",
     # The touches go to the seat and the windows, and the devices come from libinput: only a
     # touch screen and a compositor make them. Where a touch falls (`on_screen`) and when the
     # seat offers touch (`counted`) are tested.
