@@ -12,6 +12,7 @@ mod notify;
 mod output;
 mod piece;
 mod quality;
+mod said;
 mod segments;
 mod session;
 mod sound;

@@ -13,6 +13,7 @@ use sysdeck_capture::Picture;
 use crate::feed::{Feed, Stalled};
 use crate::ffmpeg::{self, RATE, Recipe};
 use crate::frames::frame;
+use crate::said;
 use crate::session::{Ended, Settings, Slot};
 
 /// The encoder is started, given pictures until the piece ends, and waited for.
@@ -25,6 +26,11 @@ pub fn encode(
 ) -> Result<Ended, Box<dyn Error>> {
     let mut child = ffmpeg::spawn(&settings.encoder, recipe)?;
     let input = child.stdin.take().ok_or("the encoder has no input")?;
+    // What it says is read while it works, or it could block on a pipe that is full.
+    let words = child
+        .stderr
+        .take()
+        .map(|stderr| thread::spawn(move || said::tail(stderr)));
     let mut feed = Feed::start(input);
     let written = write_pictures(&mut feed, settings, size, (stop, slot), last);
     // Closing its input is what tells it that there is no more, so it closes the file.
@@ -39,9 +45,13 @@ pub fn encode(
         let _ = child.kill();
     }
     let _ = writer.join();
-    let ended = written?;
+    // Its pipe is closed now that it is gone, so what it said is all there.
+    let said = words
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default();
+    let ended = written.map_err(|error| said::explained(&error.to_string(), &said))?;
     if !status? {
-        return Err("the encoder failed".into());
+        return Err(said::explained("the encoder failed", &said).into());
     }
     Ok(ended)
 }

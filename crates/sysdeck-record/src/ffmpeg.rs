@@ -89,12 +89,14 @@ pub fn arguments(recipe: &Recipe<'_>) -> Vec<OsString> {
     out
 }
 
-/// Starts it with a pipe for the pictures. Its own words go to ours.
+/// Starts it with a pipe for the pictures and another for what it says, which is only read
+/// (`said.rs`) to tell the user why it failed.
 pub fn spawn(program: &OsStr, recipe: &Recipe<'_>) -> io::Result<Child> {
     Command::new(program)
         .args(arguments(recipe))
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
 }
 
