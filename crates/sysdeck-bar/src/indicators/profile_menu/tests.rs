@@ -78,7 +78,7 @@ fn the_groups_have_a_title_that_cannot_be_chosen_and_nothing_is_empty() {
     let titles: Vec<_> = root
         .children
         .iter()
-        .filter(|entry| entry.id == 0 && entry.enabled == false && !entry.label.is_empty())
+        .filter(|entry| entry.id == 0 && !entry.enabled && !entry.label.is_empty())
         .map(|entry| entry.label.as_str())
         .collect();
     assert_eq!(titles, ["Power profile", "System profile"]);

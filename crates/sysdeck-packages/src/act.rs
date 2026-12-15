@@ -1,5 +1,7 @@
 //! What can be asked to change: packages, or a repository.
 
+use std::borrow::Cow;
+
 use rust_i18n::t;
 use sysdeck_core::{
     daemon::NewRepository,
@@ -115,8 +117,14 @@ impl Act {
             };
             return (title.into_owned(), question.into_owned());
         }
+        let (title, question) = self.question_of_one();
+        (title.into_owned(), question.into_owned())
+    }
+
+    /// The title and the question for one thing: what it is called and which version.
+    fn question_of_one(&self) -> (Cow<'static, str>, Cow<'static, str>) {
         let (name, version) = self.named();
-        let (title, question) = match self {
+        match self {
             Self::Packages(Change::Remove(_)) => (
                 t!("remove_title"),
                 t!("remove_question", name = name, version = version),
@@ -149,8 +157,7 @@ impl Act {
                 t!("edit_title", name = name),
                 t!("edit_question", name = name),
             ),
-        };
-        (title.into_owned(), question.into_owned())
+        }
     }
 
     /// What is said while it is made.

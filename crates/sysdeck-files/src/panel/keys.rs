@@ -13,48 +13,53 @@ use crate::model::start_folder;
 const PAGE: isize = 10;
 
 pub(super) fn shortcut_groups() -> Vec<ShortcutGroup> {
-    vec![
-        ShortcutGroup::new(
-            t!("keys_files"),
-            vec![
-                Shortcut::new("j/k", t!("key_select")),
-                Shortcut::new("PgUp/PgDn", t!("key_page")),
-                Shortcut::new("Home/End", t!("key_ends")),
-                Shortcut::new("Enter/l/\u{2192}", t!("key_enter")),
-                Shortcut::new("Backspace/-", t!("key_up")),
-                Shortcut::new("g", t!("key_goto")),
-                Shortcut::new("~", t!("key_home")),
-                Shortcut::new("/", t!("key_filter")),
-                Shortcut::new("f", t!("key_clear")),
-                Shortcut::new(".", t!("key_hidden")),
-                Shortcut::new("s", t!("key_sort")),
-                Shortcut::new("r", t!("key_reload")),
-                Shortcut::new("Click", t!("key_click")),
-                Shortcut::new("2\u{d7}Click", t!("key_double_click")),
-                Shortcut::new("Wheel", t!("key_wheel")),
-            ],
-        ),
-        ShortcutGroup::new(
-            t!("keys_operations"),
-            vec![
-                Shortcut::new("Space", t!("key_mark")),
-                Shortcut::new("*", t!("key_mark_all")),
-                Shortcut::new("u", t!("key_unmark")),
-                Shortcut::new("y", t!("key_copy")),
-                Shortcut::new("x", t!("key_cut")),
-                Shortcut::new("p", t!("key_paste")),
-                Shortcut::new("a", t!("key_new")),
-                Shortcut::new("R", t!("key_rename")),
-                Shortcut::new("d", t!("key_trash")),
-                Shortcut::new("D", t!("key_delete")),
-                Shortcut::new("T", t!("key_trash_open")),
-                Shortcut::new("U", t!("key_restore")),
-                Shortcut::new("E", t!("key_empty")),
-                Shortcut::new("i", t!("key_install")),
-                Shortcut::new("o/O", t!("key_open")),
-            ],
-        ),
-    ]
+    vec![browsing(), operations()]
+}
+
+fn browsing() -> ShortcutGroup {
+    ShortcutGroup::new(
+        t!("keys_files"),
+        vec![
+            Shortcut::new("j/k", t!("key_select")),
+            Shortcut::new("PgUp/PgDn", t!("key_page")),
+            Shortcut::new("Home/End", t!("key_ends")),
+            Shortcut::new("Enter/l/\u{2192}", t!("key_enter")),
+            Shortcut::new("Backspace/-", t!("key_up")),
+            Shortcut::new("g", t!("key_goto")),
+            Shortcut::new("~", t!("key_home")),
+            Shortcut::new("/", t!("key_filter")),
+            Shortcut::new("f", t!("key_clear")),
+            Shortcut::new(".", t!("key_hidden")),
+            Shortcut::new("s", t!("key_sort")),
+            Shortcut::new("r", t!("key_reload")),
+            Shortcut::new("Click", t!("key_click")),
+            Shortcut::new("2\u{d7}Click", t!("key_double_click")),
+            Shortcut::new("Wheel", t!("key_wheel")),
+        ],
+    )
+}
+
+fn operations() -> ShortcutGroup {
+    ShortcutGroup::new(
+        t!("keys_operations"),
+        vec![
+            Shortcut::new("Space", t!("key_mark")),
+            Shortcut::new("*", t!("key_mark_all")),
+            Shortcut::new("u", t!("key_unmark")),
+            Shortcut::new("y", t!("key_copy")),
+            Shortcut::new("x", t!("key_cut")),
+            Shortcut::new("p", t!("key_paste")),
+            Shortcut::new("a", t!("key_new")),
+            Shortcut::new("R", t!("key_rename")),
+            Shortcut::new("d", t!("key_trash")),
+            Shortcut::new("D", t!("key_delete")),
+            Shortcut::new("T", t!("key_trash_open")),
+            Shortcut::new("U", t!("key_restore")),
+            Shortcut::new("E", t!("key_empty")),
+            Shortcut::new("i", t!("key_install")),
+            Shortcut::new("o/O", t!("key_open")),
+        ],
+    )
 }
 
 impl FilesPanel {

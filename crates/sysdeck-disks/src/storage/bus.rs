@@ -104,6 +104,8 @@ macro_rules! udisks_call {
     };
 }
 
+mod partitions;
+
 impl Storage for Bus {
     fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>> {
         Box::pin(async move {
@@ -200,15 +202,8 @@ impl Storage for Bus {
                     ..
                 } => {
                     require_block(&block)?;
-                    let opts = format_options(fs, &label, passphrase.as_deref());
-                    udisks_call!(
-                        self,
-                        &block,
-                        IF_BLOCK,
-                        "Format",
-                        (),
-                        &(fs.udisks_name(), &opts)
-                    )
+                    self.format_block(&block, fs, &label, passphrase.as_deref())
+                        .await
                 }
                 Action::CreatePartition {
                     disk,
@@ -219,23 +214,9 @@ impl Storage for Bus {
                     passphrase,
                 } => {
                     require_block(&disk)?;
-                    let fmt_opts = format_options(fs, &label, passphrase.as_deref());
-                    udisks_call!(
-                        self,
-                        &disk,
-                        IF_TABLE,
-                        "CreatePartitionAndFormat",
-                        OwnedObjectPath,
-                        &(
-                            offset,
-                            size,
-                            "",
-                            label.as_str(),
-                            &empty,
-                            fs.udisks_name(),
-                            &fmt_opts,
-                        )
-                    )
+                    let place = (offset, size);
+                    self.create_partition(&disk, place, fs, &label, passphrase.as_deref())
+                        .await
                 }
                 Action::DeletePartition { partition, .. } => {
                     require_block(&partition)?;
@@ -249,25 +230,9 @@ impl Storage for Bus {
                     ..
                 } => {
                     require_block(&partition)?;
-                    if new_size < current_size {
-                        if has_filesystem {
-                            udisks_call!(
-                                self,
-                                &partition,
-                                IF_FS,
-                                "Resize",
-                                (),
-                                &(new_size, &empty)
-                            )?;
-                        }
-                        udisks_call!(self, &partition, IF_PART, "Resize", (), &(new_size, &empty))
-                    } else {
-                        udisks_call!(self, &partition, IF_PART, "Resize", (), &(new_size, &empty))?;
-                        if has_filesystem {
-                            udisks_call!(self, &partition, IF_FS, "Resize", (), &(0_u64, &empty))?;
-                        }
-                        Ok(())
-                    }
+                    let sizes = (current_size, new_size);
+                    self.resize_partition(&partition, sizes, has_filesystem)
+                        .await
                 }
             }
         })

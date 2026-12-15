@@ -8,7 +8,7 @@ use super::{DisksPanel, FormKind, Modal, SecretPurpose};
 use crate::{
     model::{FsKind, TableKind},
     safety::{self, parse_size_bytes, valid_label},
-    storage::Action,
+    storage::{Action, TargetGuard},
 };
 
 impl DisksPanel {
@@ -115,107 +115,18 @@ impl DisksPanel {
                 block_path,
                 short_name,
                 guard,
-            } => {
-                let fs = FsKind::ALL[form.chosen(0)];
-                let label = form.typed(1).trim().to_owned();
-                if !valid_label(fs, &label) {
-                    return;
-                }
-                if form.toggled(2) {
-                    self.modal = Some(Modal::Secret {
-                        purpose: SecretPurpose::FormatEncrypted {
-                            block_path,
-                            short_name: short_name.clone(),
-                            fs,
-                            label,
-                            guard,
-                        },
-                        form: double_secret_form(&short_name),
-                    });
-                } else {
-                    let confirm = LineForm::new(
-                        t!("confirm_format_title", name = short_name),
-                        t!(
-                            "confirm_format_prompt",
-                            name = short_name,
-                            dev = guard.device,
-                            fs = fs.udisks_name()
-                        ),
-                    );
-                    self.modal = Some(Modal::ConfirmName {
-                        expected: short_name,
-                        action: Action::Format {
-                            block: block_path,
-                            fs,
-                            label,
-                            passphrase: None,
-                            guard,
-                        },
-                        form: confirm,
-                    });
-                }
-            }
+            } => self.apply_format(block_path, short_name, guard, form),
             FormKind::Table {
                 disk_path,
                 short_name,
                 guard,
-            } => {
-                let table = TableKind::ALL[form.chosen(0)];
-                let confirm = LineForm::new(
-                    t!("confirm_table_title", name = short_name),
-                    t!(
-                        "confirm_table_prompt",
-                        name = short_name,
-                        dev = guard.device,
-                        kind = table.label()
-                    ),
-                );
-                self.modal = Some(Modal::ConfirmName {
-                    expected: short_name,
-                    action: Action::CreateTable {
-                        disk: disk_path,
-                        kind: table,
-                        guard,
-                    },
-                    form: confirm,
-                });
-            }
+            } => self.apply_table(disk_path, short_name, guard, form),
             FormKind::Partition {
                 disk_path,
                 disk_short,
                 offset,
                 max_size,
-            } => {
-                let Some(size) = parse_size_bytes(form.typed(0), max_size) else {
-                    return;
-                };
-                let fs = FsKind::ALL[form.chosen(1)];
-                let label = form.typed(2).trim().to_owned();
-                if !valid_label(fs, &label) {
-                    return;
-                }
-                if form.toggled(3) {
-                    self.modal = Some(Modal::Secret {
-                        purpose: SecretPurpose::NewPartition {
-                            disk_path,
-                            offset,
-                            size,
-                            fs,
-                            label,
-                        },
-                        form: double_secret_form(&disk_short),
-                    });
-                } else {
-                    self.send(Action::CreatePartition {
-                        disk: disk_path,
-                        offset,
-                        size,
-                        fs,
-                        label,
-                        passphrase: None,
-                    });
-                }
-            }
+            } => self.apply_partition(disk_path, disk_short, (offset, max_size), form),
             FormKind::Resize {
                 part_path,
                 current_size,
@@ -223,20 +134,148 @@ impl DisksPanel {
                 has_filesystem,
                 guard,
                 ..
-            } => {
-                let Some(new_size) = parse_size_bytes(form.typed(0), max_size) else {
-                    return;
-                };
-                if new_size != current_size {
-                    self.send(Action::ResizePartition {
-                        partition: part_path,
-                        current_size,
-                        new_size,
-                        has_filesystem,
-                        guard,
-                    });
-                }
-            }
+            } => self.apply_resize(
+                part_path,
+                (current_size, max_size),
+                has_filesystem,
+                guard,
+                form,
+            ),
+        }
+    }
+
+    fn apply_format(
+        &mut self,
+        block_path: String,
+        short_name: String,
+        guard: TargetGuard,
+        form: &OptionForm,
+    ) {
+        let fs = FsKind::ALL[form.chosen(0)];
+        let label = form.typed(1).trim().to_owned();
+        if !valid_label(fs, &label) {
+            return;
+        }
+        if form.toggled(2) {
+            self.modal = Some(Modal::Secret {
+                purpose: SecretPurpose::FormatEncrypted {
+                    block_path,
+                    short_name: short_name.clone(),
+                    fs,
+                    label,
+                    guard,
+                },
+                form: double_secret_form(&short_name),
+            });
+        } else {
+            let confirm = LineForm::new(
+                t!("confirm_format_title", name = short_name),
+                t!(
+                    "confirm_format_prompt",
+                    name = short_name,
+                    dev = guard.device,
+                    fs = fs.udisks_name()
+                ),
+            );
+            self.modal = Some(Modal::ConfirmName {
+                expected: short_name,
+                action: Action::Format {
+                    block: block_path,
+                    fs,
+                    label,
+                    passphrase: None,
+                    guard,
+                },
+                form: confirm,
+            });
+        }
+    }
+
+    fn apply_table(
+        &mut self,
+        disk_path: String,
+        short_name: String,
+        guard: TargetGuard,
+        form: &OptionForm,
+    ) {
+        let table = TableKind::ALL[form.chosen(0)];
+        let confirm = LineForm::new(
+            t!("confirm_table_title", name = short_name),
+            t!(
+                "confirm_table_prompt",
+                name = short_name,
+                dev = guard.device,
+                kind = table.label()
+            ),
+        );
+        self.modal = Some(Modal::ConfirmName {
+            expected: short_name,
+            action: Action::CreateTable {
+                disk: disk_path,
+                kind: table,
+                guard,
+            },
+            form: confirm,
+        });
+    }
+
+    fn apply_partition(
+        &mut self,
+        disk_path: String,
+        disk_short: String,
+        (offset, max_size): (u64, u64),
+        form: &OptionForm,
+    ) {
+        let Some(size) = parse_size_bytes(form.typed(0), max_size) else {
+            return;
+        };
+        let fs = FsKind::ALL[form.chosen(1)];
+        let label = form.typed(2).trim().to_owned();
+        if !valid_label(fs, &label) {
+            return;
+        }
+        if form.toggled(3) {
+            self.modal = Some(Modal::Secret {
+                purpose: SecretPurpose::NewPartition {
+                    disk_path,
+                    offset,
+                    size,
+                    fs,
+                    label,
+                },
+                form: double_secret_form(&disk_short),
+            });
+        } else {
+            self.send(Action::CreatePartition {
+                disk: disk_path,
+                offset,
+                size,
+                fs,
+                label,
+                passphrase: None,
+            });
+        }
+    }
+
+    fn apply_resize(
+        &mut self,
+        part_path: String,
+        (current_size, max_size): (u64, u64),
+        has_filesystem: bool,
+        guard: TargetGuard,
+        form: &OptionForm,
+    ) {
+        let Some(new_size) = parse_size_bytes(form.typed(0), max_size) else {
+            return;
+        };
+        if new_size != current_size {
+            self.send(Action::ResizePartition {
+                partition: part_path,
+                current_size,
+                new_size,
+                has_filesystem,
+                guard,
+            });
         }
     }
 }

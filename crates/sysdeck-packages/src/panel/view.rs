@@ -38,47 +38,7 @@ impl PanelView for PackagesPanel {
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
-        vec![
-            ShortcutGroup::new(
-                t!("keys_list"),
-                vec![
-                    Shortcut::new("j/k PgUp/PgDn", t!("key_move")),
-                    Shortcut::new("/", t!("key_search")),
-                    Shortcut::new("a", t!("key_installed")),
-                    Shortcut::new("Enter", t!("key_open")),
-                    Shortcut::new("Space", t!("key_mark")),
-                    Shortcut::new("i / x", t!("key_change_marked")),
-                    Shortcut::new("m", t!("key_only_marked")),
-                    Shortcut::new("u", t!("key_clear_marks")),
-                    Shortcut::new("o", t!("key_origin")),
-                    Shortcut::new("f", t!("key_file")),
-                    Shortcut::new("r", t!("key_reload")),
-                    Shortcut::new("R", t!("key_repos")),
-                ],
-            ),
-            ShortcutGroup::new(
-                t!("keys_package"),
-                vec![
-                    Shortcut::new("j/k", t!("key_version")),
-                    Shortcut::new("PgUp/PgDn", t!("key_text")),
-                    Shortcut::new("i", t!("key_install")),
-                    Shortcut::new("x", t!("key_remove")),
-                    Shortcut::new("c", t!("key_cancel")),
-                    Shortcut::new("Esc", t!("key_close")),
-                ],
-            ),
-            ShortcutGroup::new(
-                t!("keys_repos"),
-                vec![
-                    Shortcut::new("Space", t!("key_toggle")),
-                    Shortcut::new("n", t!("key_add_repo")),
-                    Shortcut::new("e", t!("key_edit_repo")),
-                    Shortcut::new("x", t!("key_remove_repo")),
-                    Shortcut::new("r", t!("key_reload")),
-                    Shortcut::new("Esc", t!("key_close")),
-                ],
-            ),
-        ]
+        vec![list_group(), package_group(), repos_group()]
     }
 
     /// PackageKit is only asked once someone looks at the panel.
@@ -200,4 +160,52 @@ impl PanelView for PackagesPanel {
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
     }
+}
+
+fn list_group() -> ShortcutGroup {
+    ShortcutGroup::new(
+        t!("keys_list"),
+        vec![
+            Shortcut::new("j/k PgUp/PgDn", t!("key_move")),
+            Shortcut::new("/", t!("key_search")),
+            Shortcut::new("a", t!("key_installed")),
+            Shortcut::new("Enter", t!("key_open")),
+            Shortcut::new("Space", t!("key_mark")),
+            Shortcut::new("i / x", t!("key_change_marked")),
+            Shortcut::new("m", t!("key_only_marked")),
+            Shortcut::new("u", t!("key_clear_marks")),
+            Shortcut::new("o", t!("key_origin")),
+            Shortcut::new("f", t!("key_file")),
+            Shortcut::new("r", t!("key_reload")),
+            Shortcut::new("R", t!("key_repos")),
+        ],
+    )
+}
+
+fn package_group() -> ShortcutGroup {
+    ShortcutGroup::new(
+        t!("keys_package"),
+        vec![
+            Shortcut::new("j/k", t!("key_version")),
+            Shortcut::new("PgUp/PgDn", t!("key_text")),
+            Shortcut::new("i", t!("key_install")),
+            Shortcut::new("x", t!("key_remove")),
+            Shortcut::new("c", t!("key_cancel")),
+            Shortcut::new("Esc", t!("key_close")),
+        ],
+    )
+}
+
+fn repos_group() -> ShortcutGroup {
+    ShortcutGroup::new(
+        t!("keys_repos"),
+        vec![
+            Shortcut::new("Space", t!("key_toggle")),
+            Shortcut::new("n", t!("key_add_repo")),
+            Shortcut::new("e", t!("key_edit_repo")),
+            Shortcut::new("x", t!("key_remove_repo")),
+            Shortcut::new("r", t!("key_reload")),
+            Shortcut::new("Esc", t!("key_close")),
+        ],
+    )
 }

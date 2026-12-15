@@ -45,6 +45,28 @@ pub fn arrange<'a>(
     arrange_with(units, processes, key, folded, false, "")
 }
 
+/// The processes under the cgroup they are in, or under the nearest one above it that is
+/// listed; those that are in none are loose, at the top.
+fn place_processes<'a>(
+    processes: &'a [ProcessUsage],
+    by_path: &HashMap<&str, usize>,
+) -> (HashMap<usize, Vec<&'a ProcessUsage>>, Vec<&'a ProcessUsage>) {
+    let mut inside: HashMap<usize, Vec<&ProcessUsage>> = HashMap::new();
+    let mut loose = Vec::new();
+    for usage in processes.iter().filter(|p| is_placeable(p)) {
+        let path = usage.process.cgroup.trim_end_matches('/');
+        match by_path
+            .get(path)
+            .copied()
+            .or_else(|| nearest_parent(path, by_path))
+        {
+            Some(unit) => inside.entry(unit).or_default().push(usage),
+            None => loose.push(usage),
+        }
+    }
+    (inside, loose)
+}
+
 /// Like [`arrange`], with only what matches `filter` (when not empty), and with `only_active` leaves out whatever is doing nothing: a
 /// process under 0.1 % of a core, and a cgroup that neither uses CPU nor moves data over
 /// the disk or the network and has nothing active inside. The cgroups above an active
@@ -76,19 +98,7 @@ pub fn arrange_with<'a>(
             None => roots.push(at),
         }
     }
-    let mut inside: HashMap<usize, Vec<&ProcessUsage>> = HashMap::new();
-    let mut loose = Vec::new();
-    for usage in processes.iter().filter(|p| is_placeable(p)) {
-        let path = usage.process.cgroup.trim_end_matches('/');
-        match by_path
-            .get(path)
-            .copied()
-            .or_else(|| nearest_parent(path, &by_path))
-        {
-            Some(unit) => inside.entry(unit).or_default().push(usage),
-            None => loose.push(usage),
-        }
-    }
+    let (mut inside, mut loose) = place_processes(processes, &by_path);
     if !filter.is_empty() {
         let needle = filter.to_lowercase();
         let kept = cgroup_filter::kept(units, &inside, &parent_of, &needle);
