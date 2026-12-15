@@ -66,14 +66,14 @@ fn every_indicator_that_is_on_is_loaded_in_the_order_they_are_drawn() {
     let (mut bank, made, _) = bank();
     bank.follow(&BarIndicators::default());
     assert_eq!(bank.loaded(), Indicator::ALL);
-    assert_eq!(made.load(Ordering::SeqCst), 6);
+    assert_eq!(made.load(Ordering::SeqCst), Indicator::ALL.len());
 }
 
 #[test]
 fn one_that_is_off_is_never_made() {
     let (mut bank, made, _) = bank();
     bank.follow(&without(Indicator::Wifi));
-    assert_eq!(made.load(Ordering::SeqCst), 5);
+    assert_eq!(made.load(Ordering::SeqCst), Indicator::ALL.len() - 1);
     assert!(!bank.loaded().contains(&Indicator::Wifi));
 }
 
@@ -83,9 +83,9 @@ fn turning_one_off_drops_it_and_on_again_makes_it_once_more_in_its_place() {
     bank.follow(&BarIndicators::default());
     bank.follow(&without(Indicator::Vpn));
     assert_eq!(dropped.load(Ordering::SeqCst), 1);
-    assert_eq!(bank.loaded().len(), 5);
+    assert_eq!(bank.loaded().len(), Indicator::ALL.len() - 1);
     bank.follow(&BarIndicators::default());
-    assert_eq!(made.load(Ordering::SeqCst), 7);
+    assert_eq!(made.load(Ordering::SeqCst), Indicator::ALL.len() + 1);
     assert_eq!(bank.loaded(), Indicator::ALL);
 }
 
@@ -94,7 +94,7 @@ fn following_the_same_choice_again_makes_and_drops_nothing() {
     let (mut bank, made, dropped) = bank();
     bank.follow(&BarIndicators::default());
     bank.follow(&BarIndicators::default());
-    assert_eq!(made.load(Ordering::SeqCst), 6);
+    assert_eq!(made.load(Ordering::SeqCst), Indicator::ALL.len());
     assert_eq!(dropped.load(Ordering::SeqCst), 0);
 }
 

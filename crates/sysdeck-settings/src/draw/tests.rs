@@ -81,7 +81,7 @@ fn the_last_change_is_told_at_the_bottom() {
 #[test]
 fn the_cursor_stays_in_view_when_there_are_more_lines_than_room() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    panel.cursor = 12;
+    panel.cursor = 13;
     let text = screen(&mut panel, 5);
     assert!(text.contains("[ ] VPN"), "{text}");
 }

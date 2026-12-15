@@ -18,6 +18,8 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
         Indicator::Vpn => vpn_menu::read(),
         Indicator::Bluetooth => bluetooth_menu::read(),
         Indicator::Record => record_menu::read(),
+        // It has no menu of the bar: a click opens the window of the session.
+        Indicator::Power => None,
     }
 }
 

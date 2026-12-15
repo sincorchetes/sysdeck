@@ -13,6 +13,7 @@ fn name(state: State) -> String {
         State::Bluetooth(_) => t!("bar.tip_bluetooth"),
         State::Sound(_) => t!("bar.tip_sound"),
         State::Record(_) => t!("bar.tip_record"),
+        State::Power => t!("bar.tip_power"),
     }
     .into_owned()
 }
@@ -34,6 +35,7 @@ fn said(state: State) -> String {
         State::Sound(Sound::Level(percent)) => t!("bar.state_volume", percent = percent),
         State::Record(Record::Idle) => t!("bar.state_not_recording"),
         State::Record(Record::Recording) => t!("bar.state_recording"),
+        State::Power => t!("bar.state_power"),
     }
     .into_owned()
 }

@@ -50,6 +50,8 @@ pub enum State {
     Bluetooth(Bluetooth),
     Sound(Sound),
     Record(Record),
+    /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
+    Power,
 }
 
 impl State {
@@ -61,6 +63,7 @@ impl State {
             State::Bluetooth(_) => Indicator::Bluetooth,
             State::Sound(_) => Indicator::Sound,
             State::Record(_) => Indicator::Record,
+            State::Power => Indicator::Power,
         }
     }
 }

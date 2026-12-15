@@ -8,8 +8,8 @@ use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
-    BLUEZ, Bank, COMPOSITOR, ETHERNET, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Server, Source,
-    State, VPN, Watcher,
+    BLUEZ, Bank, COMPOSITOR, ETHERNET, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Power, Server,
+    Source, State, VPN, Watcher,
 };
 
 use crate::screen::Bar;
@@ -26,6 +26,7 @@ mod window;
 mod words;
 
 pub use menus::{adjust, click, quick, read as read_menu, slider};
+pub use window::open_power;
 pub use words::words;
 
 pub struct Indicators {
@@ -47,6 +48,7 @@ impl Indicators {
     pub fn new(changed: Sender<()>) -> Self {
         let make = move |indicator| -> Option<Box<dyn Source>> {
             let server: Server = match indicator {
+                Indicator::Power => return Some(Box::new(Power)),
                 Indicator::Sound => PIPEWIRE,
                 Indicator::Wifi => NETWORK_MANAGER,
                 Indicator::Ethernet => ETHERNET,

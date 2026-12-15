@@ -65,7 +65,7 @@ fn a_headset_that_says_it_cancels_noise_is_a_microphone_and_not_a_filter() {
         "Noise cancelling headset",
         true,
     );
-    assert_eq!(of(&[headset.clone()]), None);
+    assert_eq!(of(std::slice::from_ref(&headset)), None);
     let noise = of(&[headset, filter(false)]).unwrap();
     assert!(!noise.reduced);
 }

@@ -1,4 +1,4 @@
-//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording) and
+//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording, power) and
 //! where, as far as the user chooses. Kept in `config.toml`, so it is untrusted: a place that
 //! is not one is dropped. See `docs/design/bar-indicators.md`.
 
@@ -15,16 +15,18 @@ pub enum Indicator {
     Wifi,
     Bluetooth,
     Sound,
+    Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
         Self::Wifi,
         Self::Bluetooth,
         Self::Sound,
+        Self::Power,
     ];
 
     /// The name it has in `config.toml`.
@@ -36,6 +38,7 @@ impl Indicator {
             Self::Wifi => "wifi",
             Self::Bluetooth => "bluetooth",
             Self::Sound => "sound",
+            Self::Power => "power",
         }
     }
 }
@@ -60,6 +63,8 @@ pub struct BarIndicators {
     pub bluetooth: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power: Option<bool>,
 }
 
 impl BarIndicators {
@@ -92,6 +97,7 @@ impl BarIndicators {
             Indicator::Wifi => self.wifi,
             Indicator::Bluetooth => self.bluetooth,
             Indicator::Sound => self.sound,
+            Indicator::Power => self.power,
         };
         chosen.unwrap_or(true)
     }
@@ -104,6 +110,7 @@ impl BarIndicators {
             Indicator::Wifi => &mut self.wifi,
             Indicator::Bluetooth => &mut self.bluetooth,
             Indicator::Sound => &mut self.sound,
+            Indicator::Power => &mut self.power,
         };
         *slot = Some(on);
     }
@@ -145,6 +152,29 @@ mod tests {
         let mut mixed = chose("middle");
         mixed.set(Indicator::Wifi, false);
         assert!(!mixed.sanitized().is_on(Indicator::Wifi));
+    }
+
+    #[test]
+    fn power_is_on_by_default_and_survives_a_round_trip_through_the_file() {
+        assert!(BarIndicators::default().is_on(Indicator::Power));
+        let mut chosen = BarIndicators::default();
+        chosen.set(Indicator::Power, false);
+        let text = toml::to_string(&chosen).unwrap();
+        assert_eq!(text.trim(), "power = false");
+        let loaded: BarIndicators = toml::from_str(&text).unwrap();
+        assert_eq!(loaded, chosen);
+        assert!(!loaded.is_on(Indicator::Power));
+        assert!(loaded.is_on(Indicator::Record));
+    }
+
+    #[test]
+    fn a_power_that_is_not_a_boolean_is_refused_and_a_bad_place_leaves_it_alone() {
+        assert!(toml::from_str::<BarIndicators>("power = \"yes\"").is_err());
+        assert!(toml::from_str::<BarIndicators>("power = 3").is_err());
+        let loaded: BarIndicators = toml::from_str("place = \"middle\"\npower = false").unwrap();
+        let clean = loaded.sanitized();
+        assert_eq!(clean.place, None);
+        assert!(!clean.is_on(Indicator::Power));
     }
 
     #[test]

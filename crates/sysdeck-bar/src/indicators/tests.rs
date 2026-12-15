@@ -25,7 +25,7 @@ fn nothing_is_loaded_until_the_first_choice_even_if_it_is_the_default() {
     let mut indicators = indicators();
     assert!(indicators.icons().is_empty());
     assert!(indicators.choose(BarIndicators::default()));
-    assert_eq!(indicators.icons().len(), 6);
+    assert_eq!(indicators.icons().len(), Indicator::ALL.len());
 }
 
 #[test]
@@ -40,9 +40,9 @@ fn one_that_is_turned_off_is_not_shown_and_comes_back_when_turned_on() {
     let mut indicators = indicators();
     indicators.choose(BarIndicators::default());
     assert!(indicators.choose(without(Indicator::Wifi)));
-    assert_eq!(indicators.icons().len(), 5);
+    assert_eq!(indicators.icons().len(), Indicator::ALL.len() - 1);
     assert!(indicators.choose(BarIndicators::default()));
-    assert_eq!(indicators.icons().len(), 6);
+    assert_eq!(indicators.icons().len(), Indicator::ALL.len());
 }
 
 #[test]
@@ -58,9 +58,10 @@ fn the_icons_have_the_role_of_their_state() {
 fn the_place_is_the_one_chosen_and_the_right_before_any() {
     let mut indicators = indicators();
     assert_eq!(indicators.place(), TrayPosition::Right);
-    let mut choice = BarIndicators::default();
-    choice.place = Some("left".to_owned());
-    indicators.choose(choice);
+    indicators.choose(BarIndicators {
+        place: Some("left".to_owned()),
+        ..BarIndicators::default()
+    });
     assert_eq!(indicators.place(), TrayPosition::Left);
 }
 

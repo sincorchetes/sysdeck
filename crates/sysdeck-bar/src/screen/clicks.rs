@@ -3,9 +3,11 @@
 use smithay_client_toolkit::reexports::client::protocol::{wl_output, wl_surface};
 use smithay_client_toolkit::seat::pointer::{BTN_LEFT, BTN_MIDDLE};
 use smithay_client_toolkit::shell::WaylandSurface;
+use sysdeck_indicators::State;
 use sysdeck_tray::Action;
 
 use super::Bar;
+use crate::indicators;
 use crate::picture::button_at;
 use crate::tray;
 
@@ -39,7 +41,9 @@ impl Bar {
         let Some(state) = self.indicators.nth(nth) else {
             return;
         };
-        if button == BTN_LEFT {
+        if button == BTN_LEFT && state == State::Power {
+            indicators::open_power();
+        } else if button == BTN_LEFT {
             self.ask_indicator_menu(state.indicator(), anchor.0, anchor.1);
         } else if button == BTN_MIDDLE {
             self.quick_action(state);

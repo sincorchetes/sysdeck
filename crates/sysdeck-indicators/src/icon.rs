@@ -33,6 +33,8 @@ pub mod glyph {
     pub const MICROPHONE: char = '\u{f130}';
     pub const MICROPHONE_OFF: char = '\u{f131}';
     pub const RECORD: char = '\u{f111}';
+    /// The same glyph the Session menu draws for power off.
+    pub const POWER: char = '\u{f011}';
 }
 
 impl State {
@@ -51,6 +53,7 @@ impl State {
             State::Sound(Sound::Level(_)) => (glyph::VOLUME, Tone::Text),
             State::Record(Record::Recording) => (glyph::RECORD, Tone::Bad),
             State::Record(Record::Idle) => (glyph::RECORD, Tone::Muted),
+            State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }
     }

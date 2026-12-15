@@ -13,6 +13,7 @@ pub const VPN: &str = "vpn";
 pub const BLUETOOTH: &str = "bluetooth";
 
 const PROGRAM: &str = "sysdeck-window";
+const POWER_FLAG: &str = "--power";
 
 /// The program beside the bar if there is one, else the one on the path.
 fn program() -> PathBuf {
@@ -25,8 +26,18 @@ fn program() -> PathBuf {
 
 /// Opens the window on the panel `key`. Says whether it started.
 pub fn open(key: &'static str) -> bool {
+    start(&["--panel", key])
+}
+
+/// Opens the menu of the session (lock, log out, suspend, reboot, power off), which is
+/// `sysdeck-window --power`. Says whether it started.
+pub fn open_power() -> bool {
+    start(&[POWER_FLAG])
+}
+
+fn start(arguments: &[&str]) -> bool {
     let started = Command::new(program())
-        .args(["--panel", key])
+        .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -48,6 +59,14 @@ mod tests {
     use sysdeck_window::mode::Panel;
 
     use super::*;
+
+    #[test]
+    fn the_flag_is_the_one_that_opens_the_menu_of_the_session() {
+        assert_eq!(
+            sysdeck_window::mode::Mode::Power.arguments(),
+            vec![POWER_FLAG.to_owned()]
+        );
+    }
 
     #[test]
     fn the_keys_are_panels_the_window_takes() {
