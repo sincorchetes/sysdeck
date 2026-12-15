@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-sound"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The sound server of the session (PipeWire, through its PulseAudio protocol): what it has, what it is told, and the level of the output in use"
+
+[dependencies]
+futures-util.workspace = true
+pulseaudio.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }

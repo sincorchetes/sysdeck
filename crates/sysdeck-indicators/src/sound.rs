@@ -1,7 +1,7 @@
 //! The sound indicator: the level and the mute of the output in use, read from the sound
 //! server like the Audio panel reads it.
 
-use sysdeck_audio::default_output::{self, Output};
+use sysdeck_sound::default_output::{self, Output};
 
 use crate::{
     state::{Sound, State},

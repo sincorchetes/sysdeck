@@ -1,4 +1,4 @@
-use sysdeck_audio::default_output::{
+use sysdeck_sound::default_output::{
     Output,
     menu::{Choice, View},
     noise::Noise,

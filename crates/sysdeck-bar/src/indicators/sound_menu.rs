@@ -3,7 +3,7 @@
 //! found by what was read when the menu was built (its pins), never by their place now.
 
 use rust_i18n::t;
-use sysdeck_audio::default_output::menu::{self, Change, View};
+use sysdeck_sound::default_output::menu::{self, Change, View};
 use sysdeck_tray::{Entry, Toggle};
 
 use super::entries::{entry, root_of, separator, short};

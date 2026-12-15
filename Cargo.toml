@@ -51,6 +51,7 @@ sysdeck-packages = { path = "crates/sysdeck-packages" }
 
 # One crate per panel of the TUI; the `sysdeck` binary enables each with a feature.
 sysdeck-audio = { path = "crates/sysdeck-audio" }
+sysdeck-sound = { path = "crates/sysdeck-sound" }
 sysdeck-bluetooth = { path = "crates/sysdeck-bluetooth" }
 sysdeck-ethernet = { path = "crates/sysdeck-ethernet" }
 sysdeck-files = { path = "crates/sysdeck-files" }

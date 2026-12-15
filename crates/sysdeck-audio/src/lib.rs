@@ -1,20 +1,18 @@
 //! The Audio panel: the outputs, inputs, applications and cards of PipeWire, with their
-//! volume, and what to use by default. It talks to `pipewire-pulse` (see [`pulse`]).
+//! volume, and what to use by default. It talks to `pipewire-pulse` (see `sysdeck-sound`).
 
 use sysdeck_panel::PanelView;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
-pub mod default_output;
 mod draw;
 mod job;
 pub mod keys;
 pub mod media;
-mod model;
+// What the panel is written against lives in `sysdeck-sound`, shared with the bar.
+pub(crate) use sysdeck_sound::{model, pulse, sound};
 mod nixos;
 mod panel;
-pub(crate) mod pulse;
-mod sound;
 
 /// Id that routes messages to this panel.
 pub const ID: &str = "audio";

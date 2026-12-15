@@ -4532,11 +4532,11 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "futures-util",
- "pulseaudio",
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
  "sysdeck-panel",
+ "sysdeck-sound",
  "sysdeck-testutil",
  "tokio",
  "zbus",
@@ -4606,7 +4606,6 @@ dependencies = [
  "rust-i18n",
  "smithay-client-toolkit",
  "sys-locale",
- "sysdeck-audio",
  "sysdeck-bluetooth",
  "sysdeck-canvas",
  "sysdeck-core",
@@ -4615,6 +4614,7 @@ dependencies = [
  "sysdeck-look",
  "sysdeck-monitors",
  "sysdeck-mpris",
+ "sysdeck-sound",
  "sysdeck-testutil",
  "sysdeck-tray",
  "sysdeck-vpn",
@@ -4907,11 +4907,11 @@ dependencies = [
 name = "sysdeck-indicators"
 version = "0.1.0"
 dependencies = [
- "sysdeck-audio",
  "sysdeck-bluetooth",
  "sysdeck-core",
  "sysdeck-ethernet",
  "sysdeck-monitors",
+ "sysdeck-sound",
  "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",
@@ -5367,6 +5367,15 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-sound"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "pulseaudio",
+ "tokio",
 ]
 
 [[package]]

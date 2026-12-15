@@ -7,11 +7,11 @@ license.workspace = true
 [dependencies]
 crossterm.workspace = true
 futures-util.workspace = true
-pulseaudio.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
+sysdeck-sound.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 zbus.workspace = true
 
