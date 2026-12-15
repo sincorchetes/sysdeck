@@ -2,10 +2,7 @@ use super::*;
 use crate::model::tests::link;
 
 fn snapshot(links: Vec<Link>) -> Snapshot {
-    Snapshot {
-        links,
-        ..Snapshot::default()
-    }
+    Snapshot { links }
 }
 
 fn pin_of(snapshot: &Snapshot, name: &str) -> Pin {
