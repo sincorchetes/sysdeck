@@ -133,7 +133,7 @@ Built 2026-12-13. `Ctrl+Pause` pauses the recording that is going on, and the sa
 
 - **How:** the video of a pause has no hole and no frozen part: when it is paused the piece being written is closed, and when it goes on a new one is begun (the sound too, which is new input of the sound server). At the end the pieces are joined into the file, without encoding again (`ffmpeg -f concat -c copy`, `src/segments.rs`), and taken away. The pieces are hidden files next to the video (`.NAME.partN.mp4`); the list is a file for the user alone, with the quotes of a name escaped and a name with a line break refused. If the joining fails the pieces are **kept**, and the error says so, so nothing recorded is lost. Stopping while paused keeps what was recorded before. The last picture is kept from one piece to the next, so a screen that does not change while paused still has one.
 - **Tried:** with the real `ffmpeg` (a pause of two seconds in four leaves a video of about two; joining three pieces gives one as long as all of them and leaves no other file; a failing or slow joiner keeps the pieces) and in the machine (`Ctrl+Pause` makes and takes away the file, one video is left with no piece beside it, and it is shorter than the time it took).
-- **Not yet:** the bar does not say that it is paused.
+- **Built 2026-12-15:** the bar says "Recording paused" instead of "Screen seen" while the `record-pause` file is there and the screen is seen. A pause left behind by a recorder that died is not told when nothing sees the screen.
 
 ## Menus and the pointer in a window
 

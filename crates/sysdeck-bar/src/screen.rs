@@ -3,7 +3,6 @@
 use std::error::Error;
 
 use jiff::ZonedDateTime;
-use rust_i18n::t;
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
@@ -27,7 +26,7 @@ use wayland_protocols::ext::workspace::v1::client::ext_workspace_handle_v1::ExtW
 use wayland_protocols::ext::workspace::v1::client::ext_workspace_manager_v1::ExtWorkspaceManagerV1;
 
 use crate::battery::{self, Charge};
-use crate::capturing;
+use crate::capturing::{self, Capture};
 use crate::picture::{Button, HEIGHT, Painter, Said};
 use crate::playing;
 use crate::status;
@@ -66,7 +65,7 @@ pub struct Bar {
     /// What is playing, if anything.
     song: Option<String>,
     /// A program is seeing the screen.
-    capturing: bool,
+    capturing: Capture,
     /// The apps that keep an icon in the bar, and the bus to ask them to act; no bus, no tray.
     tray: Tray,
     bus: Option<zbus::Connection>,
@@ -112,7 +111,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         workspaces: Groups::default(),
         charge: None,
         song: None,
-        capturing: false,
+        capturing: Capture::default(),
         tray: Tray::default(),
         bus: None,
         menu: popup::Menus::new(tell_menus),
@@ -174,7 +173,8 @@ impl Bar {
     }
 
     /// A program starts or stops seeing the screen.
-    pub fn seen(&mut self, seen: bool) {
+    pub fn seen(&mut self, seen: bool, paused: bool) {
+        let seen = Capture::of(seen, paused);
         self.dirty |= seen != self.capturing;
         self.capturing = seen;
     }
@@ -277,7 +277,7 @@ impl Bar {
             .collect();
         let mut canvas = Canvas::scaled(canvas, width, scale);
         let song = self.song.as_deref();
-        let notice = self.capturing.then(|| t!("bar.capturing").into_owned());
+        let notice = self.capturing.words();
         let icons: Vec<_> = self.tray.shown().map(tray::icon_of).collect();
         let said = Said {
             words: &self.words,
