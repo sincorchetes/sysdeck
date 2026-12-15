@@ -21,7 +21,7 @@ use crate::toplevels::names;
 const FILE: &str = "wm-rules.conf";
 
 /// What says that the file is the same as when it was read.
-type Stamp = (SystemTime, u64);
+pub(crate) type Stamp = (SystemTime, u64);
 
 #[derive(Default)]
 pub struct Ruling {
@@ -69,13 +69,13 @@ impl Ruling {
     }
 }
 
-fn stamp_of(file: &Path) -> Option<Stamp> {
+pub(crate) fn stamp_of(file: &Path) -> Option<Stamp> {
     let meta = fs::metadata(file).ok()?;
     Some((meta.modified().ok()?, meta.len()))
 }
 
 /// The text of the file, if it is a plain file of a reasonable size.
-fn read(file: &Path) -> io::Result<String> {
+pub(crate) fn read(file: &Path) -> io::Result<String> {
     let opened = File::open(file)?;
     let meta = opened.metadata()?;
     if !meta.is_file() || meta.len() > MOST_BYTES {

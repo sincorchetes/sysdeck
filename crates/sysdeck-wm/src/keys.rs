@@ -65,6 +65,8 @@ pub enum Action {
     Lock,
     Close,
     Quit,
+    /// A program that `wm.conf` says: its place among the commands of the file.
+    Exec(usize),
 }
 
 /// The console that Ctrl+Alt+F1 to F12 ask for: the keyboard gives them a symbol of their own.

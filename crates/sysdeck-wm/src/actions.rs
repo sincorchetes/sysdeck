@@ -137,11 +137,27 @@ impl State {
                 self.stop.stop();
                 Ok(())
             }
+            Action::Exec(at) => {
+                self.run_exec(at);
+                // Nothing of the windows changed.
+                return;
+            }
         };
         if let Err(refused) = done {
             eprintln!("sysdeck-wm: not done: {refused:?}");
         }
         self.arrange();
+    }
+
+    /// Starts the program a binding of `wm.conf` says, as any program is started here.
+    fn run_exec(&self, at: usize) {
+        let Some((program, arguments)) =
+            self.wmconf.conf().command(at).and_then(<[_]>::split_first)
+        else {
+            return;
+        };
+        let arguments: Vec<OsString> = arguments.iter().map(OsString::from).collect();
+        self.start(OsStr::new(program), &arguments);
     }
 
     /// Asks the focused window to close: the client decides, and may ask the user first.

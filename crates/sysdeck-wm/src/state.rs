@@ -44,6 +44,7 @@ use crate::toplevels::Toplevels;
 use crate::touchpad::Touchpads;
 use crate::veil::Veil;
 use crate::wishes::Wishes;
+use crate::wmconf::Loaded as WmConfFile;
 use crate::workspaces::Workspaces;
 use crate::xwayland::XServer;
 
@@ -69,6 +70,8 @@ pub struct State {
     pub workspaces: Workspaces,
     pub tearing: Tearing,
     pub ruling: Ruling,
+    /// The shortcuts of the user's own, from `wm.conf`.
+    pub wmconf: WmConfFile,
     pub inhibit: Inhibit,
     pub bell: Bell,
     pub toplevel_drag: ToplevelDrag,
@@ -167,6 +170,7 @@ impl State {
             workspaces: Workspaces::new(display),
             tearing: Tearing::new(display),
             ruling: Ruling::default(),
+            wmconf: WmConfFile::default(),
             inhibit: Inhibit::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),

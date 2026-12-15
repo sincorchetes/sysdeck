@@ -136,7 +136,7 @@ impl State {
                 let named = symbol.and_then(|key| {
                     keys::hardware(key).or_else(|| match inhibited {
                         true => None,
-                        false => keys::action(&held, key),
+                        false => state.shortcut_for(modifiers, &held, key),
                     })
                 });
                 let action = touchpad

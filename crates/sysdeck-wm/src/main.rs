@@ -67,6 +67,7 @@ mod typing;
 mod veil;
 mod watchdog;
 mod wishes;
+mod wmconf;
 mod workspaces;
 mod xsockets;
 mod xwayland;
