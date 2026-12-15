@@ -33,6 +33,7 @@ mod edid;
 mod events;
 mod gamut;
 mod hotplug;
+mod lease;
 mod monitor;
 
 /// How long a program waits for its next frame when nothing on the screen changed.
@@ -97,6 +98,7 @@ impl Tty {
         };
         state.follow_wishes(events);
         color::follow_the_clock(events);
+        state.offer_leases(node, card.clone());
         tty.scan(state);
         if tty.monitors.is_empty() {
             return Err("no monitor is connected".into());

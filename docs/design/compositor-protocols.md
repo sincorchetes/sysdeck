@@ -68,7 +68,7 @@ A client that asks for a protocol above its level **does not see it announced**;
 | --- | --- |
 | `wlr-screencopy` | Older form of one above. **Cost:** `grim` of today may not work; checked before step 3 |
 | `virtual-pointer`, `libei` | Clicking for the user: no use of ours yet |
-| `drm-lease` | Virtual reality headsets |
+| `drm-lease` | Virtual reality headsets (built 2026-12-15; see `compositor.md`, "Headsets") |
 | Gamma control | Night light would be a feature of the compositor, not a client's |
 
 ## Later, each with its own decision

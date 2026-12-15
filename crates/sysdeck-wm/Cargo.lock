@@ -1472,7 +1472,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 [[package]]
 name = "smithay"
 version = "0.7.0"
-source = "git+https://github.com/sincorchetes/smithay?rev=674831341059ef0020ddc023cb1a027eb79ab583#674831341059ef0020ddc023cb1a027eb79ab583"
+source = "git+https://github.com/sincorchetes/smithay?rev=31cf2e110ef3d9901cc6b2c446593a4b1c49b258#31cf2e110ef3d9901cc6b2c446593a4b1c49b258"
 dependencies = [
  "aliasable",
  "appendlist",

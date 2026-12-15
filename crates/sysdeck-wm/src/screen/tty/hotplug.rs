@@ -41,6 +41,7 @@ impl Tty {
             self.drive_if_not(state, first);
         }
         self.rescale(&plugged);
+        self.offer_leases(state);
         state.screens_changed();
         let seen: Vec<_> = plugged
             .iter()
@@ -121,9 +122,18 @@ impl Tty {
 
     fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
         let resources = self.drm.resource_handles()?;
+        let (held, leased) = state
+            .compat
+            .leases
+            .as_ref()
+            .map_or((Vec::new(), Vec::new()), |l| (l.held(), l.leased()));
         let crtc = self
-            .free_controller(&resources, &new.info)
+            .free_controller(&resources, &new.info, &held, &leased)
             .ok_or("nothing can drive it")?;
+        // A headset waiting for a controller gives it up; one in use is left alone.
+        if let Some(leases) = state.compat.leases.as_mut() {
+            leases.free(crtc);
+        }
         let surface = self
             .drm
             .create_surface(crtc, new.mode, &[new.info.handle()])?;
@@ -166,16 +176,27 @@ impl Tty {
         Ok(())
     }
 
+    /// A controller no monitor uses and no headset is using; one that only waits to be leased
+    /// is the last choice.
     fn free_controller(
         &self,
         resources: &ResourceHandles,
         info: &connector::Info,
+        held: &[crtc::Handle],
+        leased: &[crtc::Handle],
     ) -> Option<crtc::Handle> {
-        info.encoders()
+        let free: Vec<_> = info
+            .encoders()
             .iter()
             .filter_map(|handle| self.drm.get_encoder(*handle).ok())
             .flat_map(|encoder| resources.filter_crtcs(encoder.possible_crtcs()))
-            .find(|crtc| self.monitors.iter().all(|m| m.crtc != *crtc))
+            .filter(|crtc| self.monitors.iter().all(|m| m.crtc != *crtc))
+            .filter(|crtc| !leased.contains(crtc))
+            .collect();
+        free.iter()
+            .find(|crtc| !held.contains(crtc))
+            .or_else(|| free.first())
+            .copied()
     }
 
     /// Stops announcing a monitor that is gone.

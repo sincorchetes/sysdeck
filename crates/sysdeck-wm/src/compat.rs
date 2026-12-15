@@ -44,6 +44,8 @@ pub struct Compat {
     _content: ContentTypeState,
     _gestures: PointerGesturesState,
     pub color: ColorManagement,
+    /// Headsets that programs may be given, once there is a card to say which.
+    pub leases: Option<crate::lease::Leases>,
 }
 
 impl Compat {
@@ -59,6 +61,7 @@ impl Compat {
             _content: ContentTypeState::new::<State>(display),
             _gestures: PointerGesturesState::new::<State>(display),
             color: ColorManagement::new(display),
+            leases: None,
         }
     }
 

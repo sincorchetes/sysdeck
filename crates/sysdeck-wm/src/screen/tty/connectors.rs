@@ -10,6 +10,7 @@ use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Side, Wish, automatic, is
 use sysdeck_color::Display;
 
 use super::edid::display_of;
+use super::lease::is_non_desktop;
 use crate::wishes::Wishes;
 
 /// A monitor that is plugged in.
@@ -35,6 +36,7 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .iter()
         .filter_map(|handle| drm.get_connector(*handle, true).ok())
         .filter(|info| info.state() == connector::State::Connected)
+        .filter(|info| !is_non_desktop(drm, info))
         .filter_map(|info| {
             let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
             let wish = wishes.of(&name);
