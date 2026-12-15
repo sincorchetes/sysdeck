@@ -8,7 +8,7 @@ use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
-    BLUEZ, Bank, COMPOSITOR, ETHERNET, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Power, Server,
+    BLUEZ, Bank, COMPOSITOR, ETHERNET, Icon, MPRIS, Make, NETWORK_MANAGER, PIPEWIRE, Power, Server,
     Source, State, VPN, Watcher,
 };
 
@@ -18,6 +18,7 @@ mod bluetooth_menu;
 mod entries;
 mod ethernet_menu;
 mod menus;
+mod player_menu;
 mod record_menu;
 mod sound_menu;
 mod vpn_menu;
@@ -26,6 +27,7 @@ mod window;
 mod words;
 
 pub use menus::{adjust, click, quick, read as read_menu, slider};
+pub use player_menu::open_best as open_player;
 pub use window::open_power;
 pub use words::words;
 
@@ -55,6 +57,7 @@ impl Indicators {
                 Indicator::Vpn => VPN,
                 Indicator::Bluetooth => BLUEZ,
                 Indicator::Record => COMPOSITOR,
+                Indicator::Player => MPRIS,
             };
             let changed = changed.clone();
             Some(Box::new(Watcher::start(indicator, server, move || {

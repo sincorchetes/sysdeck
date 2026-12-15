@@ -88,6 +88,11 @@ impl Folders {
         self.session.join("record-request")
     }
 
+    /// A request to give a window the focus, from the bar, see [`crate::focus`].
+    pub fn focus_request(&self) -> PathBuf {
+        self.session.join("focus-request")
+    }
+
     /// The windows there are, for the bar to offer them to record, see [`crate::record`].
     pub fn windows(&self) -> PathBuf {
         self.session.join("windows")

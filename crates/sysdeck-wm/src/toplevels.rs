@@ -69,6 +69,14 @@ impl Toplevels {
             .any(|handle| handle.identifier() == identifier)
     }
 
+    /// The window that has this identifier, if it is still there.
+    pub fn window_with_identifier(&self, identifier: &str) -> Option<WindowId> {
+        self.handles
+            .iter()
+            .find(|(_, handle)| handle.identifier() == identifier)
+            .map(|(window, _)| *window)
+    }
+
     /// The handle of a window, which gives its identifier.
     pub fn handle_of(&self, window: WindowId) -> Option<&ForeignToplevelHandle> {
         self.handles.get(&window)
@@ -153,6 +161,7 @@ impl State {
             .into_iter()
             .map(|(_, handle)| Window {
                 id: handle.identifier(),
+                app_id: handle.app_id(),
                 title: handle.title(),
             })
             .collect();

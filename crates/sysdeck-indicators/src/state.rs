@@ -41,6 +41,13 @@ pub enum Record {
     Recording,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Playback {
+    Stopped,
+    Paused,
+    Playing,
+}
+
 /// What one indicator shows now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -50,6 +57,8 @@ pub enum State {
     Bluetooth(Bluetooth),
     Sound(Sound),
     Record(Record),
+    /// The media player that is the one to act on: there is none when the icon is left out.
+    Player(Playback),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -63,6 +72,7 @@ impl State {
             State::Bluetooth(_) => Indicator::Bluetooth,
             State::Sound(_) => Indicator::Sound,
             State::Record(_) => Indicator::Record,
+            State::Player(_) => Indicator::Player,
             State::Power => Indicator::Power,
         }
     }

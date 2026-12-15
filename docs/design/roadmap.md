@@ -16,7 +16,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **Remove niri**: built 2026-12-12 (session, configuration and the Display panel backend).
 - **Keyring.**
 - **Clipboard manager** with history. `sysdeck-clipboard` keeps what was copied (2026-12-12, `screenshots.md`); the history is to do.
-- **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). To do: a click to pause and resume.
+- **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). The player has its own icon in the bar (built 2026-12-15, see `bar-indicators.md`).
 - **Performance review.**
 - **Backup of sysdeck's own configuration** (to be decided: there is little to configure).
 - **Icon font** (built 2026-12-12): a font of our own, OFL, so no package depends on a Nerd Font or its mixed licenses. See `icon-font.md`.

@@ -1,10 +1,7 @@
 use super::*;
 
 fn window(id: &str, title: &str) -> Window {
-    Window {
-        id: id.to_owned(),
-        title: title.to_owned(),
-    }
+    Window::new(id, title)
 }
 
 fn targets(screens: &[&str], windows: &[Window]) -> Targets {

@@ -16,6 +16,7 @@ mod crash;
 mod fits;
 mod fitting;
 mod floating;
+mod focus_request;
 mod framing;
 mod gestures;
 mod gpu_report;

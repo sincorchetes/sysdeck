@@ -2,7 +2,7 @@
 //! (`docs/design/icon-font.md`); the roles are named, never values, so the bar paints them with
 //! the profile the user chose.
 
-use crate::state::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};
+use crate::state::{Bluetooth, Ethernet, Playback, Record, Sound, State, Vpn, Wifi};
 
 /// Which color of the profile an icon is drawn in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +33,8 @@ pub mod glyph {
     pub const MICROPHONE: char = '\u{f130}';
     pub const MICROPHONE_OFF: char = '\u{f131}';
     pub const RECORD: char = '\u{f111}';
+    pub const PLAY: char = '\u{f04b}';
+    pub const PAUSE: char = '\u{f04c}';
     /// The same glyph the Session menu draws for power off.
     pub const POWER: char = '\u{f011}';
 }
@@ -53,6 +55,9 @@ impl State {
             State::Sound(Sound::Level(_)) => (glyph::VOLUME, Tone::Text),
             State::Record(Record::Recording) => (glyph::RECORD, Tone::Bad),
             State::Record(Record::Idle) => (glyph::RECORD, Tone::Muted),
+            State::Player(Playback::Playing) => (glyph::PLAY, Tone::Accent),
+            State::Player(Playback::Paused) => (glyph::PAUSE, Tone::Text),
+            State::Player(Playback::Stopped) => (glyph::PLAY, Tone::Muted),
             State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }

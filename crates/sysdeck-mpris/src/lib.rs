@@ -1,6 +1,14 @@
 //! What the media players of the session are playing, as they say it on the session bus
 //! (MPRIS): their songs and whether they play. Everything a player says is untrusted, so what
 //! is kept is bounded and has no control characters.
+//!
+//! - [`follow`] tells what the players say as it changes ([`Event`], [`Song`], [`Status`]).
+//! - [`players`] reads every player once (at most 16) as a [`Player`]; [`best_player`] and
+//!   [`best`] pick the one to act on: playing, else paused, else the first listed.
+//! - [`play_pause`], [`stop`], [`seek`] and [`raise`] each act on ONE player, named by its
+//!   unique bus name. Each reads the player again right before sending, refuses with an
+//!   [`Error`] when it says it cannot, and gives up after two seconds. A seek is clamped to a
+//!   minute either way.
 
 #![forbid(unsafe_code)]
 
@@ -193,6 +201,15 @@ fn clean(text: &str) -> String {
         .take(MOST)
         .collect()
 }
+
+pub mod blocking;
+mod control;
+mod player;
+mod session;
+
+pub use control::Error;
+pub use player::{Player, best};
+pub use session::{best_player, play_pause, players, raise, seek, stop};
 
 #[cfg(test)]
 mod tests;

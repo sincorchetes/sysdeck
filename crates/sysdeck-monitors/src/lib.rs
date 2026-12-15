@@ -5,6 +5,7 @@
 pub mod capture;
 pub mod dim;
 mod files;
+pub mod focus;
 mod modes;
 mod number;
 mod place;

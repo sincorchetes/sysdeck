@@ -1,4 +1,5 @@
-"""Icons of the indicators of the bar: the dot of recording, the microphone and the muted speaker."""
+"""Icons of the indicators of the bar: the dot of recording, the microphone, the muted speaker
+and the pause of the player."""
 
 from shapes import arc, circle, line, poly, rect
 
@@ -21,4 +22,12 @@ volume_off = (
     + line((60, 64), (92, 36), 7)
 )
 
-ICONS = {0xF026: volume_off, 0xF111: dot, 0xF130: microphone, 0xF131: microphone_off}
+pause = rect(22, 14, 42, 86) + rect(58, 14, 78, 86)
+
+ICONS = {
+    0xF026: volume_off,
+    0xF04C: pause,
+    0xF111: dot,
+    0xF130: microphone,
+    0xF131: microphone_off,
+}

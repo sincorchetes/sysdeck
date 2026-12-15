@@ -1,4 +1,4 @@
-//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording, power) and
+//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording, player, power) and
 //! where, as far as the user chooses. Kept in `config.toml`, so it is untrusted: a place that
 //! is not one is dropped. See `docs/design/bar-indicators.md`.
 
@@ -14,17 +14,19 @@ pub enum Indicator {
     Ethernet,
     Wifi,
     Bluetooth,
+    Player,
     Sound,
     Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
         Self::Wifi,
         Self::Bluetooth,
+        Self::Player,
         Self::Sound,
         Self::Power,
     ];
@@ -37,6 +39,7 @@ impl Indicator {
             Self::Ethernet => "ethernet",
             Self::Wifi => "wifi",
             Self::Bluetooth => "bluetooth",
+            Self::Player => "player",
             Self::Sound => "sound",
             Self::Power => "power",
         }
@@ -61,6 +64,8 @@ pub struct BarIndicators {
     pub wifi: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bluetooth: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub player: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -96,6 +101,7 @@ impl BarIndicators {
             Indicator::Ethernet => self.ethernet,
             Indicator::Wifi => self.wifi,
             Indicator::Bluetooth => self.bluetooth,
+            Indicator::Player => self.player,
             Indicator::Sound => self.sound,
             Indicator::Power => self.power,
         };
@@ -109,6 +115,7 @@ impl BarIndicators {
             Indicator::Ethernet => &mut self.ethernet,
             Indicator::Wifi => &mut self.wifi,
             Indicator::Bluetooth => &mut self.bluetooth,
+            Indicator::Player => &mut self.player,
             Indicator::Sound => &mut self.sound,
             Indicator::Power => &mut self.power,
         };

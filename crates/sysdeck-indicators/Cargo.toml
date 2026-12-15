@@ -13,6 +13,7 @@ sysdeck-wifi.workspace = true
 sysdeck-bluetooth.workspace = true
 sysdeck-ethernet.workspace = true
 sysdeck-monitors.workspace = true
+sysdeck-mpris.workspace = true
 sysdeck-vpn.workspace = true
 
 [dev-dependencies]

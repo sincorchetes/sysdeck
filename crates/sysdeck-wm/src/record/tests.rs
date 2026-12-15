@@ -15,7 +15,7 @@ use crate::sync::ExplicitSync;
 use sysdeck_wm_tree::WindowId;
 
 /// The compositor, with the display it listens on kept alive.
-pub(super) fn compositor() -> (State, Display<State>) {
+pub(crate) fn compositor() -> (State, Display<State>) {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
     let display: Display<State> = Display::new().unwrap();
     let sync = ExplicitSync::new(events.handle());
@@ -31,10 +31,10 @@ pub(super) fn compositor() -> (State, Display<State>) {
 }
 
 /// Folders of a test of its own, taken away at the end.
-pub(super) struct Home(PathBuf);
+pub(crate) struct Home(PathBuf);
 
 impl Home {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         Self(
@@ -42,7 +42,7 @@ impl Home {
         )
     }
 
-    pub(super) fn folders(&self) -> Folders {
+    pub(crate) fn folders(&self) -> Folders {
         Folders {
             config: self.0.join("config"),
             session: self.0.join("session"),

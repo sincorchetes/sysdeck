@@ -187,6 +187,7 @@ impl App {
         self.state.follow_dim();
         self.state.follow_pick();
         self.state.follow_record_request();
+        self.state.follow_focus_request();
         let before = self.state.wishes.trial.clone();
         let changed = self.state.wishes.read_again();
         if self.state.wishes.trial != before && !self.state.wishes.trial.is_empty() {

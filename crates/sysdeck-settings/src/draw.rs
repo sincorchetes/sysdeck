@@ -144,6 +144,7 @@ fn indicator_label(indicator: Indicator) -> String {
         Indicator::Bluetooth => t!("indicator_bluetooth"),
         Indicator::Sound => t!("indicator_sound"),
         Indicator::Power => t!("indicator_power"),
+        Indicator::Player => t!("indicator_player"),
     }
     .into_owned()
 }
