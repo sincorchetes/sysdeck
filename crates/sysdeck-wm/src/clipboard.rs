@@ -8,8 +8,21 @@ use smithay::wayland::selection::ext_data_control as ext;
 use smithay::wayland::selection::primary_selection::PrimarySelectionState;
 use smithay::wayland::selection::wlr_data_control as wlr;
 
+use smithay::reexports::wayland_server::Client;
+
+use crate::client::ClientState;
 use crate::sandbox::trusted;
 use crate::state::State;
+
+/// Who may use the clipboard without a window: a program that is not of a sandbox and, if the
+/// administrator says so (`policy.rs`), only the programs of the session.
+fn allowed(client: &Client) -> bool {
+    trusted(client)
+        && (crate::policy::current().clipboard_managers
+            || client
+                .get_data::<ClientState>()
+                .is_some_and(ClientState::is_session))
+}
 
 pub struct DataControl {
     ext: ext::DataControlState,
@@ -19,8 +32,8 @@ pub struct DataControl {
 impl DataControl {
     pub fn new(display: &DisplayHandle, selected: &PrimarySelectionState) -> Self {
         Self {
-            ext: ext::DataControlState::new::<State, _>(display, Some(selected), trusted),
-            wlr: wlr::DataControlState::new::<State, _>(display, Some(selected), trusted),
+            ext: ext::DataControlState::new::<State, _>(display, Some(selected), allowed),
+            wlr: wlr::DataControlState::new::<State, _>(display, Some(selected), allowed),
         }
     }
 }

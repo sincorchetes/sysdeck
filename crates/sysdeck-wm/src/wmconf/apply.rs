@@ -49,6 +49,10 @@ impl State {
     /// Starts the programs the file says (`exec`), as any program is started here. Once, when
     /// the session starts: a file that changes later does not start them again.
     pub fn run_autostart(&mut self) {
+        if !crate::policy::current().user_programs {
+            eprintln!("sysdeck-wm: the programs of wm.conf were not started: the policy says no");
+            return;
+        }
         let programs = self.wmconf.conf().startup().to_vec();
         for words in &programs {
             let Some((program, arguments)) = words.split_first() else {

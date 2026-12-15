@@ -119,10 +119,13 @@ impl Capture {
     }
 }
 
+/// Whether a client may see the screen: the portal and the recorder, unless the policy of the
+/// administrator says that nothing does.
 pub fn may_see(client: &smithay::reexports::wayland_server::Client) -> bool {
-    client
-        .get_data::<ClientState>()
-        .is_some_and(ClientState::may_see_the_screen)
+    crate::policy::current().screen_capture
+        && client
+            .get_data::<ClientState>()
+            .is_some_and(ClientState::may_see_the_screen)
 }
 
 fn served(session: &SessionRef) -> &AtomicU64 {

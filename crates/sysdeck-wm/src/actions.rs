@@ -155,6 +155,10 @@ impl State {
 
     /// Starts the program a binding of `wm.conf` says, as any program is started here.
     fn run_exec(&self, at: usize) {
+        if !crate::policy::current().user_programs {
+            eprintln!("sysdeck-wm: a program of wm.conf was not started: the policy says no");
+            return;
+        }
         let Some((program, arguments)) =
             self.wmconf.conf().command(at).and_then(<[_]>::split_first)
         else {

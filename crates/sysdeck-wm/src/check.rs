@@ -9,18 +9,22 @@ use std::process::ExitCode;
 
 use sysdeck_monitors::Folders;
 
+use crate::policy::Policy;
 use crate::rules::{Problem, Rules};
 use crate::ruling::read;
 use crate::wmconf::WmConf;
 
 /// The file of the rules of windows has its own words; any other file is `wm.conf`.
 const RULES: &str = "wm-rules.conf";
+/// And the file of the administrator, which `--check /etc/sysdeck/wm-policy.conf` reads.
+const POLICY: &str = "wm-policy.conf";
 
 /// Everything that is wrong in `text`, read as the file `name` would be.
 pub fn problems_of(name: &str, text: &str) -> Vec<Problem> {
-    let found = match name == RULES {
-        true => Rules::parse(text).err(),
-        false => WmConf::parse(text).err(),
+    let found = match name {
+        RULES => Rules::parse(text).err(),
+        POLICY => Policy::parse(text).err(),
+        _ => WmConf::parse(text).err(),
     };
     found.unwrap_or_default()
 }

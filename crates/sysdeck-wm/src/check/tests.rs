@@ -93,3 +93,16 @@ fn the_exit_code_says_whether_everything_is_fine() {
     assert_eq!(code(&[&fine, &wrong]), ExitCode::FAILURE);
     assert_eq!(code(&[&folder.0.join("missing")]), ExitCode::SUCCESS);
 }
+
+#[test]
+fn the_file_of_the_policy_is_read_with_its_own_words() {
+    assert!(problems_of("wm-policy.conf", "screen-capture off\n").is_empty());
+    assert_eq!(
+        lines(&problems_of("wm-policy.conf", "screen-capture\n")),
+        [1]
+    );
+    assert!(
+        !problems_of("wm-policy.conf", "bind mod+x lock\n").is_empty(),
+        "a line of wm.conf is no policy"
+    );
+}

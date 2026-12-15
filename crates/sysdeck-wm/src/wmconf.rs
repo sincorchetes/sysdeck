@@ -19,7 +19,7 @@ mod combo;
 pub mod input;
 mod parse;
 mod verb;
-mod words;
+pub(crate) mod words;
 
 use combo::Combo;
 

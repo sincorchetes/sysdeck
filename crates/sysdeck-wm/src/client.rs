@@ -151,6 +151,11 @@ impl ClientState {
         self.role == Role::Bar
     }
 
+    /// Whether it is a program of the session, which the compositor started itself.
+    pub fn is_session(&self) -> bool {
+        !matches!(self.role, Role::Application | Role::Sandboxed)
+    }
+
     pub fn is_gone(&self) -> bool {
         self.gone.load(Ordering::Relaxed)
     }
