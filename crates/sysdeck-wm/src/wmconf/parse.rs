@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::combo::Combo;
 use super::input::{self, Input};
 use super::words::split;
-use super::{LONGEST_LINE, MOST_BINDINGS, WmConf, verb};
+use super::{LONGEST_LINE, MOST_BINDINGS, MOST_STARTUP, WmConf, verb};
 use crate::rules::Problem;
 
 /// What a line says: nothing (a comment or a blank), a binding, or the turning off of one.
@@ -14,6 +14,8 @@ enum Line {
     Nothing,
     /// A setting of the keyboard or the pointers, already taken.
     Setting,
+    /// A program to start with the session: its words.
+    Start(Vec<String>),
     Bind(Combo, crate::keys::Action),
     Unbind(Combo),
 }
@@ -40,6 +42,8 @@ fn directive(
         ("bind", []) => Err("bind needs a combo and an action".to_owned()),
         ("unbind", [combo]) => Ok(Line::Unbind(Combo::parse(combo)?)),
         ("unbind", _) => Err("unbind needs one combo".to_owned()),
+        ("exec", [_, ..]) => Ok(Line::Start(rest.to_vec())),
+        ("exec", []) => Err("exec needs a program".to_owned()),
         (name @ ("keyboard" | "touchpad" | "mouse"), rest) => {
             input::directive(name, rest, input).map(|()| Line::Setting)
         }
@@ -53,12 +57,18 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
     let mut unbound = HashSet::new();
     let mut commands = Vec::new();
     let mut input = Input::default();
+    let mut startup: Vec<Vec<String>> = Vec::new();
     let mut problems = Vec::new();
     let mut count = 0;
     for (at, line) in text.lines().enumerate() {
         let number = at.saturating_add(1);
         match directive(line, &mut commands, &mut input) {
             Ok(Line::Nothing | Line::Setting) => {}
+            Ok(Line::Start(_)) if startup.len() >= MOST_STARTUP => problems.push(Problem {
+                line: number,
+                what: format!("more than {MOST_STARTUP} programs at the start"),
+            }),
+            Ok(Line::Start(words)) => startup.push(words),
             Ok(_) if count >= MOST_BINDINGS => problems.push(Problem {
                 line: number,
                 what: format!("more than {MOST_BINDINGS} bindings"),
@@ -82,6 +92,7 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
             unbound,
             commands,
             input,
+            startup,
         }),
         false => Err(problems),
     }

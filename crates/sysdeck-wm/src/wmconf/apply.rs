@@ -46,6 +46,20 @@ impl State {
         self.pointers.apply_all(&input);
     }
 
+    /// Starts the programs the file says (`exec`), as any program is started here. Once, when
+    /// the session starts: a file that changes later does not start them again.
+    pub fn run_autostart(&mut self) {
+        let programs = self.wmconf.conf().startup().to_vec();
+        for words in &programs {
+            let Some((program, arguments)) = words.split_first() else {
+                continue;
+            };
+            let arguments: Vec<std::ffi::OsString> =
+                arguments.iter().map(std::ffi::OsString::from).collect();
+            self.start(std::ffi::OsStr::new(program), &arguments);
+        }
+    }
+
     /// A pointer or a touchpad came: it gets the settings of the file.
     pub fn pointer_added(&mut self, device: Device) {
         self.reload_wmconf();

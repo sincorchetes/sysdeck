@@ -28,6 +28,8 @@ const FILE: &str = "wm.conf";
 /// The longest line, and the most bindings and turned-off shortcuts.
 const LONGEST_LINE: usize = 512;
 const MOST_BINDINGS: usize = 256;
+/// The most programs that start with the session.
+const MOST_STARTUP: usize = 32;
 /// The file is looked at again after this long, at the earliest, when a key is pressed.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
 
@@ -40,6 +42,8 @@ pub struct WmConf {
     commands: Vec<Vec<String>>,
     /// The settings of the keyboard and the pointers.
     input: input::Input,
+    /// The program and the arguments of each program that starts with the session.
+    startup: Vec<Vec<String>>,
 }
 
 /// What the file says about a key that was pressed.
@@ -71,6 +75,10 @@ impl WmConf {
 
     pub fn input(&self) -> &input::Input {
         &self.input
+    }
+
+    pub fn startup(&self) -> &[Vec<String>] {
+        &self.startup
     }
 
     /// The program and arguments that `Action::Exec(at)` starts.
@@ -148,5 +156,7 @@ impl State {
     }
 }
 
+#[cfg(test)]
+mod exec_tests;
 #[cfg(test)]
 mod tests;
