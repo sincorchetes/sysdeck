@@ -10,6 +10,10 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
+mod profile;
+mod scheduler;
+mod supply;
+
 use crate::{auto, charge, profiles};
 use crate::{
     model::{
@@ -20,6 +24,9 @@ use crate::{
     power::Failure,
     savings,
 };
+use profile::{describe, profile_line};
+use scheduler::scheduler_lines;
+use supply::supply_lines;
 
 pub fn draw(panel: &mut PowerPanel, frame: &mut Frame, area: Rect) {
     let lines = match &panel.status {
@@ -182,195 +189,6 @@ fn system_line(
     } else {
         line
     }
-}
-
-fn supply_lines(supply: Option<&Supply>) -> Vec<Line<'static>> {
-    let Some(supply) = supply else {
-        return vec![muted(&t!("no_upower"))];
-    };
-    let kind = if supply.laptop {
-        t!("kind_laptop")
-    } else {
-        t!("kind_desktop")
-    };
-    let source = if supply.on_battery {
-        t!("on_battery")
-    } else {
-        t!("on_ac")
-    };
-    let color = if supply.on_battery {
-        palette::warn()
-    } else {
-        palette::good()
-    };
-    let mut lines = vec![Line::from(vec![
-        Span::styled(
-            format!(" {:<16}", t!("source_title")),
-            Style::new().fg(palette::muted()),
-        ),
-        Span::styled(
-            source.to_string(),
-            Style::new().fg(color).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(format!("  ({kind})"), Style::new().fg(palette::muted())),
-    ])];
-    lines.extend(supply.batteries.iter().map(battery_line));
-    lines
-}
-
-fn battery_line(battery: &Battery) -> Line<'static> {
-    let state = match battery.charge {
-        Charge::Charging => t!("charging"),
-        Charge::Discharging => t!("discharging"),
-        Charge::Empty => t!("empty"),
-        Charge::Full => t!("full"),
-        Charge::Unknown => t!("unknown_charge"),
-    };
-    let mut parts = vec![format!("{} %", battery.percentage), state.to_string()];
-    if let Some(minutes) = battery.minutes {
-        let key = if battery.charge == Charge::Charging {
-            "until_full"
-        } else {
-            "left"
-        };
-        parts.push(t!(key, time = duration(minutes)).into_owned());
-    }
-    if let Some(milliwatts) = battery.milliwatts {
-        parts.push(format!(
-            "{}.{} W",
-            milliwatts / 1000,
-            milliwatts % 1000 / 100
-        ));
-    }
-    if let Some(health) = battery.health {
-        parts.push(t!("health", percent = health).into_owned());
-    }
-    muted_line(&format!(
-        "   {}  {}",
-        clean(&battery.model),
-        parts.join(" \u{b7} ")
-    ))
-}
-
-/// `2 h 10 min`, or `45 min`.
-fn duration(minutes: u32) -> String {
-    if minutes >= 60 {
-        t!(
-            "hours_minutes",
-            hours = minutes / 60,
-            minutes = minutes % 60
-        )
-        .into_owned()
-    } else {
-        t!("only_minutes", minutes = minutes).into_owned()
-    }
-}
-
-fn profile_line(profile: &Profile, snapshot: &Snapshot, under_cursor: bool) -> Line<'static> {
-    let active = snapshot.active == profile.name;
-    let mark = if active { "\u{25cf}" } else { "\u{25cb}" };
-    let (label, what) = describe(&profile.name);
-    let mut spans = vec![
-        Span::styled(
-            format!(" {mark} {label:<14}"),
-            Style::new()
-                .fg(if active {
-                    palette::accent()
-                } else {
-                    palette::text()
-                })
-                .add_modifier(if active {
-                    Modifier::BOLD
-                } else {
-                    Modifier::empty()
-                }),
-        ),
-        Span::styled(what, Style::new().fg(palette::muted())),
-    ];
-    if !profile.driver.is_empty() {
-        spans.push(Span::styled(
-            format!("  [{}]", clean(&profile.driver)),
-            Style::new().fg(palette::muted()),
-        ));
-    }
-    let line = Line::from(spans);
-    if under_cursor {
-        line.style(Style::new().bg(palette::surface()))
-    } else {
-        line
-    }
-}
-
-/// The name of a profile for the user, and what it is for.
-fn describe(name: &str) -> (String, String) {
-    match name {
-        "performance" => (
-            t!("profile_performance").into_owned(),
-            t!("what_performance").into_owned(),
-        ),
-        "balanced" => (
-            t!("profile_balanced").into_owned(),
-            t!("what_balanced").into_owned(),
-        ),
-        "power-saver" => (
-            t!("profile_power_saver").into_owned(),
-            t!("what_power_saver").into_owned(),
-        ),
-        other => (clean(other), String::new()),
-    }
-}
-
-/// The scheduler of the CPU: which one is in charge, how it was started, who runs it, and what
-/// can be done about it.
-fn scheduler_lines(scheduler: Option<&Scheduler>) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::raw(""), heading(&t!("scheduler_title"))];
-    let Some(scheduler) = scheduler else {
-        lines.push(muted(&t!("scheduler_none")));
-        return lines;
-    };
-    if !scheduler.running {
-        lines.push(muted(&t!("scheduler_kernel")));
-        return lines;
-    }
-    lines.push(Line::from(vec![
-        Span::styled(
-            format!(" \u{25cf} {}", clean(&scheduler.name)),
-            Style::new()
-                .fg(palette::accent())
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(
-            format!("  {}", t!("scheduler_ext")),
-            Style::new().fg(palette::muted()),
-        ),
-    ]));
-    let mut facts = vec![];
-    if let Some(args) = &scheduler.args {
-        facts.push(t!("scheduler_args", args = clean(args)).into_owned());
-    }
-    if let Some(rejected) = scheduler.rejected {
-        facts.push(t!("scheduler_rejected", count = rejected).into_owned());
-    }
-    if scheduler.switch_all == Some(false) {
-        facts.push(t!("scheduler_partial").into_owned());
-    }
-    if !facts.is_empty() {
-        lines.push(muted_line(&format!("   {}", facts.join(" \u{b7} "))));
-    }
-    match &scheduler.unit {
-        Some(unit) => {
-            lines.push(muted_line(&format!(
-                "   {}",
-                t!("scheduler_unit", unit = clean(unit))
-            )));
-            if scheduler.declarative {
-                lines.push(muted_line(&format!("   {}", t!("scheduler_declarative"))));
-            }
-            lines.push(muted_line(&format!("   {}", t!("scheduler_keys"))));
-        }
-        None => lines.push(muted_line(&format!("   {}", t!("scheduler_no_unit")))),
-    }
-    lines
 }
 
 /// What holds the profile back, who is holding it, and what the daemon does by itself.

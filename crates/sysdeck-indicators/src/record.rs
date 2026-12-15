@@ -12,8 +12,10 @@ use crate::{
     watcher::Server,
 };
 
-/// How often a thread that waits for the folder looks whether it is still wanted.
-const LOOK: Duration = Duration::from_secs(1);
+/// How often a thread that waits for the folder looks whether it is still wanted. A change of
+/// the folder wakes it at once; this only bounds how long a thread nobody listens to stays,
+/// so it is long: each look is a wake-up of the bar for nothing.
+const LOOK: Duration = Duration::from_secs(30);
 
 /// What the bar shows of a recording that began at `since`, if one is going on.
 pub fn state_of(since: Option<u64>) -> State {
