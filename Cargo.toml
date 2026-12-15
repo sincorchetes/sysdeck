@@ -28,6 +28,7 @@ sysdeck-auth = { path = "crates/sysdeck-auth" }
 sysdeck-canvas = { path = "crates/sysdeck-canvas" }
 sysdeck-capture = { path = "crates/sysdeck-capture" }
 sysdeck-look = { path = "crates/sysdeck-look" }
+sysdeck-indicators = { path = "crates/sysdeck-indicators" }
 sysdeck-mpris = { path = "crates/sysdeck-mpris" }
 sysdeck-tray = { path = "crates/sysdeck-tray" }
 sysdeck-color = { path = "crates/sysdeck-color" }

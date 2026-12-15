@@ -1,0 +1,9 @@
+[package]
+name = "sysdeck-indicators"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the indicators of the bar show (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording) and which are loaded"
+
+[dependencies]
+sysdeck-core.workspace = true

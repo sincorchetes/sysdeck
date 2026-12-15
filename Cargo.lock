@@ -4897,6 +4897,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-indicators"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-core",
+]
+
+[[package]]
 name = "sysdeck-lock"
 version = "0.1.0"
 dependencies = [

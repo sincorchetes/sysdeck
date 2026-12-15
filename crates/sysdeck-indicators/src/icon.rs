@@ -1,0 +1,60 @@
+//! The glyph and the color role of each state. The glyphs are those of the font "Sysdeck Icons"
+//! (`docs/design/icon-font.md`); the roles are named, never values, so the bar paints them with
+//! the profile the user chose.
+
+use crate::state::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};
+
+/// Which color of the profile an icon is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    /// Off or idle.
+    Muted,
+    /// On and in use.
+    Text,
+    /// Something is connected that the user chose.
+    Accent,
+    Bad,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Icon {
+    pub glyph: char,
+    pub tone: Tone,
+}
+
+/// The glyphs the indicators and their menus draw.
+pub mod glyph {
+    pub const WIFI: char = '\u{f1eb}';
+    pub const ETHERNET: char = '\u{f6ff}';
+    pub const VPN: char = '\u{f132}';
+    pub const BLUETOOTH: char = '\u{f293}';
+    pub const VOLUME: char = '\u{f028}';
+    pub const VOLUME_OFF: char = '\u{f026}';
+    pub const MICROPHONE: char = '\u{f130}';
+    pub const MICROPHONE_OFF: char = '\u{f131}';
+    pub const RECORD: char = '\u{f111}';
+}
+
+impl State {
+    pub fn icon(self) -> Icon {
+        let (glyph, tone) = match self {
+            State::Wifi(Wifi::Connected) => (glyph::WIFI, Tone::Text),
+            State::Wifi(_) => (glyph::WIFI, Tone::Muted),
+            State::Ethernet(Ethernet::Connected) => (glyph::ETHERNET, Tone::Text),
+            State::Ethernet(Ethernet::Unplugged) => (glyph::ETHERNET, Tone::Muted),
+            State::Vpn(Vpn::Up) => (glyph::VPN, Tone::Text),
+            State::Vpn(Vpn::Down) => (glyph::VPN, Tone::Muted),
+            State::Bluetooth(Bluetooth::Connected) => (glyph::BLUETOOTH, Tone::Accent),
+            State::Bluetooth(Bluetooth::On) => (glyph::BLUETOOTH, Tone::Text),
+            State::Bluetooth(Bluetooth::Off) => (glyph::BLUETOOTH, Tone::Muted),
+            State::Sound(Sound::Muted) => (glyph::VOLUME_OFF, Tone::Muted),
+            State::Sound(Sound::Level(_)) => (glyph::VOLUME, Tone::Text),
+            State::Record(Record::Recording) => (glyph::RECORD, Tone::Bad),
+            State::Record(Record::Idle) => (glyph::RECORD, Tone::Muted),
+        };
+        Icon { glyph, tone }
+    }
+}
+
+#[cfg(test)]
+mod tests;

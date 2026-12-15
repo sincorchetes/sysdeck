@@ -61,3 +61,4 @@ The keys and the bar must do the same thing, so the bar does not start the recor
 ## State
 
 - **Built 2026-12-15:** `[bar_indicators]` in `config.toml` (`sysdeck_core::bar_indicators`: `place` and a boolean for each indicator, all on unless turned off) and its rows in Settings (the place goes round with `Enter`, one row per indicator). **Not yet:** the glyphs, `sysdeck-indicators`, anything in the bar; the bar does not read the section yet.
+- **Built 2026-12-15, second step:** the glyphs for the speaker muted, the microphone (and off) and the dot of recording in the font (`icons_indicators.py`, 44 icons), and the crate `sysdeck-indicators`: the states of each indicator with their glyph and color role (`Icon`, `Tone`), the trait `Source` with a fake, and `Bank`, which loads a source only for an indicator that is on (the reading is of the sources that exist; none of the real ones yet). The icon does not show a level of signal or volume: the menu does (open).
