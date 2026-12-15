@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::combo::Combo;
+use super::input::{self, Input};
 use super::words::split;
 use super::{LONGEST_LINE, MOST_BINDINGS, WmConf, verb};
 use crate::rules::Problem;
@@ -11,11 +12,17 @@ use crate::rules::Problem;
 /// What a line says: nothing (a comment or a blank), a binding, or the turning off of one.
 enum Line {
     Nothing,
+    /// A setting of the keyboard or the pointers, already taken.
+    Setting,
     Bind(Combo, crate::keys::Action),
     Unbind(Combo),
 }
 
-fn directive(line: &str, commands: &mut Vec<Vec<String>>) -> Result<Line, String> {
+fn directive(
+    line: &str,
+    commands: &mut Vec<Vec<String>>,
+    input: &mut Input,
+) -> Result<Line, String> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
         return Ok(Line::Nothing);
@@ -33,6 +40,9 @@ fn directive(line: &str, commands: &mut Vec<Vec<String>>) -> Result<Line, String
         ("bind", []) => Err("bind needs a combo and an action".to_owned()),
         ("unbind", [combo]) => Ok(Line::Unbind(Combo::parse(combo)?)),
         ("unbind", _) => Err("unbind needs one combo".to_owned()),
+        (name @ ("keyboard" | "touchpad" | "mouse"), rest) => {
+            input::directive(name, rest, input).map(|()| Line::Setting)
+        }
         (other, _) => Err(format!("{other} is not a directive")),
     }
 }
@@ -42,12 +52,13 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
     let mut binds = HashMap::new();
     let mut unbound = HashSet::new();
     let mut commands = Vec::new();
+    let mut input = Input::default();
     let mut problems = Vec::new();
     let mut count = 0;
     for (at, line) in text.lines().enumerate() {
         let number = at.saturating_add(1);
-        match directive(line, &mut commands) {
-            Ok(Line::Nothing) => {}
+        match directive(line, &mut commands, &mut input) {
+            Ok(Line::Nothing | Line::Setting) => {}
             Ok(_) if count >= MOST_BINDINGS => problems.push(Problem {
                 line: number,
                 what: format!("more than {MOST_BINDINGS} bindings"),
@@ -70,6 +81,7 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
             binds,
             unbound,
             commands,
+            input,
         }),
         false => Err(problems),
     }

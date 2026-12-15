@@ -59,10 +59,12 @@ pub fn listen_session(
         match &event {
             InputEvent::DeviceAdded { device } => {
                 app.state.touchpads.add(device.clone());
+                app.state.pointer_added(device.clone());
                 app.state.panels.add(device);
             }
             InputEvent::DeviceRemoved { device } => {
                 app.state.touchpads.remove(device);
+                app.state.pointer_removed(device);
                 app.state.panels.remove(device);
             }
             _ => {}

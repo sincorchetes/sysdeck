@@ -100,6 +100,7 @@ pub fn run(program: &[OsString]) -> Result<(), Box<dyn Error>> {
         event_loop.handle(),
     )?;
     let screen = Screen::open(&event_loop.handle(), &mut state)?;
+    state.reload_wmconf();
     if state.bare {
         state.lock.hint = logind::follow(&event_loop.handle());
     }

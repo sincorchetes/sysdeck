@@ -14,7 +14,9 @@ use crate::keys::Action;
 use crate::ruling::{Stamp, read, stamp_of};
 use crate::state::State;
 
+mod apply;
 mod combo;
+pub mod input;
 mod parse;
 mod verb;
 mod words;
@@ -36,6 +38,8 @@ pub struct WmConf {
     unbound: HashSet<Combo>,
     /// The program and the arguments of each `exec`, told by their place (`Action::Exec`).
     commands: Vec<Vec<String>>,
+    /// The settings of the keyboard and the pointers.
+    input: input::Input,
 }
 
 /// What the file says about a key that was pressed.
@@ -65,6 +69,10 @@ impl WmConf {
         }
     }
 
+    pub fn input(&self) -> &input::Input {
+        &self.input
+    }
+
     /// The program and arguments that `Action::Exec(at)` starts.
     pub fn command(&self, at: usize) -> Option<&[String]> {
         self.commands.get(at).map(Vec::as_slice)
@@ -84,24 +92,24 @@ impl Loaded {
         &self.conf
     }
 
-    /// Reads the file again if it changed, but looks at it only now and then. A file that is
-    /// gone leaves nothing; one with mistakes is told and the one of before stays.
-    pub fn refresh(&mut self, file: &Path) {
+    /// Reads the file again if it changed, but looks at it only now and then, and says whether
+    /// what it says is another thing now. A file that is gone leaves nothing; one with
+    /// mistakes is told and the one of before stays.
+    pub fn refresh(&mut self, file: &Path) -> bool {
         if self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
-            return;
+            return false;
         }
         self.looked = Some(Instant::now());
         let now = stamp_of(file);
         if now == self.stamp {
-            return;
+            return false;
         }
         self.stamp = now;
         if now.is_none() {
-            self.conf = WmConf::default();
-            return;
+            return std::mem::take(&mut self.conf) != WmConf::default();
         }
         match read(file).map(|text| WmConf::parse(&text)) {
-            Ok(Ok(conf)) => self.conf = conf,
+            Ok(Ok(conf)) => return std::mem::replace(&mut self.conf, conf) != self.conf,
             Ok(Err(problems)) => {
                 for problem in problems {
                     eprintln!(
@@ -114,11 +122,12 @@ impl Loaded {
                 eprintln!("sysdeck-wm: {FILE} was not read: {error}; the file of before stays")
             }
         }
+        false
     }
 }
 
 impl State {
-    fn wmconf_file(&self) -> Option<PathBuf> {
+    pub(super) fn wmconf_file(&self) -> Option<PathBuf> {
         Folders::of_user(&self.socket).map(|folders| folders.config.join(FILE))
     }
 
@@ -130,9 +139,7 @@ impl State {
         held: &ModifiersState,
         key: Keysym,
     ) -> Option<Action> {
-        if let Some(file) = self.wmconf_file() {
-            self.wmconf.refresh(&file);
-        }
+        self.reload_wmconf();
         match self.wmconf.conf().find(modifiers, self.bare, key) {
             Found::Bound(action) => Some(action),
             Found::Unbound => None,

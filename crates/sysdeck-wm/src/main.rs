@@ -37,6 +37,7 @@ mod marking;
 mod monitors;
 mod neighbor;
 mod pointer;
+mod pointers;
 mod popups;
 mod probe;
 mod record;

@@ -274,3 +274,18 @@ Asked for after an audit of what a system administrator or a user misses against
 - **Steps, each its own change:** (1) the file and the shortcuts; (2) the keyboard (layouts, repeat) and the pointers (libinput: tap, natural scroll, acceleration, per device); (3) `exec` at the start of the session; (4) the wallpaper (a program of the session on the background layer); (5) the state for scripts as an interface of **D-Bus, read only**, on the session bus (workspaces, monitors, the window with the focus, and a signal when they change), served from a thread of its own that the main loop feeds through a channel, so the compositor never waits for anyone. It has **no method that changes anything**, so "nothing outside sends it commands" still holds; tools: `busctl --user`, `gdbus`. (Decided 2026-12-15 on the user's question whether a socket or D-Bus is not faster: speed does not decide, the others of sysdeck already speak D-Bus, and signals give events that files cannot.)
 
 **Built 2026-12-15, step 1 (shortcuts).** `crates/sysdeck-wm/src/wmconf.rs` and `wmconf/`: `bind`, `unbind` and the closed list of actions with `exec`, as above. A binding of the file is looked up before the built-in shortcuts (`State::shortcut_for`), through the two ways what is held can be read (`mod`, or the physical keys). The file is looked at again when a key is pressed, at most every two seconds, and it is read with the same bounded reader as `wm-rules.conf`. **Tried only in unit tests** (the words, the combos, the actions, the mistakes and limits, reading and changing the file): not in a session. Behind the lock and while a program inhibits the shortcuts a binding goes through the same filter as the built-in ones.
+
+**Built 2026-12-15, step 2 (the keyboard and the pointers).** Directives of `wm.conf` (`wmconf/input.rs`, applied by `wmconf/apply.rs` and `pointers.rs`):
+
+```
+keyboard layout us,es            # also: variant, options (names of xkb, up to 128 bytes, may be empty)
+keyboard options grp:alt_shift_toggle
+keyboard repeat 30 400           # keys a second (1 to 100) and milliseconds before it starts (100 to 2000)
+touchpad|mouse tap|natural-scroll|disable-while-typing|middle-emulation|left-handed on|off
+touchpad|mouse accel-profile flat|adaptive
+touchpad|mouse accel-speed -1..1 # up to three decimals
+touchpad|mouse click-method areas|fingers
+touchpad|mouse scroll-method two-finger|edge|button|off
+```
+
+A setting that is not said is left as the machine has it (the layouts then come from `XKB_DEFAULT_*`, as before; the touchpads keep tapping on). The keyboard is given its layouts through `set_xkb_config` and its repeat when the file is first read at the start and each time it changes, nested or on the bare screen; **the pointers only on the bare screen** (nested, they are the host's). A device gets the settings when it comes and all of them again when the file changes, and only what it can do (libinput says: a mouse has no tapping). A new action, **`next-layout`**, goes to the next layout of the keyboard. **Not done:** settings for one device by name, the keyboard model, and the touchpad's own acceleration curve (the points). **Tried only in unit tests** (the values, the ranges, the mistakes): no layout, touchpad or mouse has been seen taking them.

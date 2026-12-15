@@ -67,6 +67,8 @@ pub enum Action {
     Quit,
     /// A program that `wm.conf` says: its place among the commands of the file.
     Exec(usize),
+    /// The next layout of the keyboard, for one that has more than one.
+    NextLayout,
 }
 
 /// The console that Ctrl+Alt+F1 to F12 ask for: the keyboard gives them a symbol of their own.

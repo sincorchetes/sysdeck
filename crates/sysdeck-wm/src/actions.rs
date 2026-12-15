@@ -137,6 +137,10 @@ impl State {
                 self.stop.stop();
                 Ok(())
             }
+            Action::NextLayout => {
+                self.next_layout();
+                return;
+            }
             Action::Exec(at) => {
                 self.run_exec(at);
                 // Nothing of the windows changed.

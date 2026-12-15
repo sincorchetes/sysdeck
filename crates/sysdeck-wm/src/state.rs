@@ -70,8 +70,10 @@ pub struct State {
     pub workspaces: Workspaces,
     pub tearing: Tearing,
     pub ruling: Ruling,
-    /// The shortcuts of the user's own, from `wm.conf`.
+    /// The shortcuts and the settings of the user's own, from `wm.conf`.
     pub wmconf: WmConfFile,
+    /// The mice and touchpads, which get the settings of `wm.conf`.
+    pub pointers: crate::pointers::Pointers,
     pub inhibit: Inhibit,
     pub bell: Bell,
     pub toplevel_drag: ToplevelDrag,
@@ -171,6 +173,7 @@ impl State {
             tearing: Tearing::new(display),
             ruling: Ruling::default(),
             wmconf: WmConfFile::default(),
+            pointers: Default::default(),
             inhibit: Inhibit::new(display),
             data_device: DataDeviceState::new::<Self>(display),
             data_control: DataControl::new(display, compat.selected()),

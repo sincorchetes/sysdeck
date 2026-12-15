@@ -69,6 +69,7 @@ pub fn action(words: &[String], commands: &mut Vec<Vec<String>>) -> Result<Actio
         "move-to-scratchpad" => alone(Action::ToScratchpad),
         "resize-mode" => alone(Action::ResizeMode(true)),
         "quit" => alone(Action::Quit),
+        "next-layout" => alone(Action::NextLayout),
         "exec" => {
             if rest.is_empty() {
                 return Err("exec needs a program".to_owned());

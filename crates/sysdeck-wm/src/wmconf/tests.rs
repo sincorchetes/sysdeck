@@ -94,8 +94,7 @@ fn a_combo_names_modifiers_and_a_key_with_no_regard_to_case() {
         Combo::parse("mod+shift+Return")
     );
     assert_ne!(Combo::parse("mod+q"), Combo::parse("mod+shift+q"));
-    assert!(Combo::parse("XF86AudioMute").is_ok());
-    assert!(Combo::parse("ctrl+shift+p").is_ok());
+    assert!(Combo::parse("XF86AudioMute").is_ok() && Combo::parse("ctrl+shift+p").is_ok());
     for bad in ["", "+", "mod+", "hyper+q", "mod+nonsuchkey", "mod++q"] {
         assert!(Combo::parse(bad).is_err(), "{bad:?}");
     }
@@ -202,6 +201,7 @@ fn every_action_of_the_list_is_understood_with_its_arguments() {
         ("fullscreen", Action::Fullscreen),
         ("scratchpad", Action::Scratchpad),
         ("quit", Action::Quit),
+        ("next-layout", Action::NextLayout),
     ] {
         assert_eq!(
             acts(&format!("bind mod+x {word}")),
