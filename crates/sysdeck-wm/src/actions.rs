@@ -22,7 +22,7 @@ impl State {
                 Ok(())
             }
             Action::Show(number) => {
-                self.desktop.show(number);
+                self.show_workspace(number);
                 Ok(())
             }
             Action::SendTo(number) => {

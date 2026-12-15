@@ -4,7 +4,11 @@
 use smithay::input::keyboard::XkbConfig;
 use smithay::reexports::input::Device;
 
+use smithay::utils::{Logical, Point};
+use sysdeck_wm_tree::{OutputId, WorkspaceNumber};
+
 use super::input::Keyboard;
+use crate::monitors;
 use crate::state::State;
 
 /// What the keyboard needs of what the file says; what is not said is the default of xkb, which
@@ -28,6 +32,66 @@ impl State {
         };
         if self.wmconf.refresh(&file) {
             self.apply_input();
+            if self.place_homes() {
+                self.arrange();
+            }
+        }
+    }
+
+    /// The screen that `wm.conf` says workspace `number` is shown on, if it is there now.
+    fn home_of(&self, number: WorkspaceNumber) -> Option<OutputId> {
+        let homes = &self.wmconf.conf().behavior().homes;
+        let (_, name) = homes.iter().find(|(known, _)| *known == number)?;
+        let screen = self.space.outputs().find(|output| output.name() == *name)?;
+        monitors::id_of(screen)
+    }
+
+    /// Shows each workspace on the screen the file says, for the screens that are there. Says
+    /// whether there was any to place.
+    pub fn place_homes(&mut self) -> bool {
+        let homes: Vec<WorkspaceNumber> = self
+            .wmconf
+            .conf()
+            .behavior()
+            .homes
+            .iter()
+            .map(|(number, _)| *number)
+            .collect();
+        let mut placed = false;
+        for number in homes {
+            if let Some(screen) = self.home_of(number) {
+                placed |= self.desktop.show_on(screen, number);
+            }
+        }
+        placed
+    }
+
+    /// Shows a workspace: on its own screen if `wm.conf` says which and it is there, and then
+    /// the keyboard goes there; else where the keyboard is.
+    pub fn show_workspace(&mut self, number: WorkspaceNumber) {
+        match self.home_of(number) {
+            Some(screen) if self.desktop.show_on(screen, number) => {
+                self.desktop.focus_output(screen);
+            }
+            _ => self.desktop.show(number),
+        }
+    }
+
+    /// With `focus-follows-mouse`, the window the pointer moved onto takes the focus. Never while
+    /// a window is held or a client has the pointer, nor behind the lock.
+    pub fn focus_follows(&mut self, location: Point<f64, Logical>) {
+        let following = self.wmconf.conf().behavior().focus_follows_mouse;
+        let grabbed = self
+            .seat
+            .get_pointer()
+            .is_none_or(|pointer| pointer.is_grabbed());
+        if !following || grabbed || self.drag.is_some() || self.lock.is_locked() {
+            return;
+        }
+        if let Some(window) = self.hit(location).window
+            && self.desktop.focused() != Some(window)
+        {
+            self.focus_hit(Some(window), location);
         }
     }
 

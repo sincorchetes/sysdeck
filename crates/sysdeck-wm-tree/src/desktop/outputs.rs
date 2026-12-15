@@ -93,6 +93,30 @@ impl Desktop {
         at.is_some()
     }
 
+    /// Shows a workspace on a screen (not a mirror). If another screen showed it, the two swap
+    /// what they show, so that none is left with nothing. False if the screen is not one.
+    pub fn show_on(&mut self, id: OutputId, number: WorkspaceNumber) -> bool {
+        let had = self
+            .view(id)
+            .filter(|view| view.mirror_of.is_none())
+            .map(|view| view.shown);
+        let Some(had) = had else {
+            return false;
+        };
+        for view in self
+            .views
+            .iter_mut()
+            .filter(|view| view.mirror_of.is_none())
+        {
+            if view.id == id {
+                view.shown = number;
+            } else if view.shown == number {
+                view.shown = had;
+            }
+        }
+        true
+    }
+
     /// The workspace a screen shows.
     pub fn shown_on(&self, id: OutputId) -> Option<WorkspaceNumber> {
         self.view(self.source_of(id)).map(|view| view.shown)

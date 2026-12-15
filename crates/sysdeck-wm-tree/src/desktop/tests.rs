@@ -10,6 +10,7 @@ mod outputs;
 mod placing;
 mod resizing;
 mod scratchpad;
+mod show_on;
 
 use super::*;
 use crate::node::{Container, Node};

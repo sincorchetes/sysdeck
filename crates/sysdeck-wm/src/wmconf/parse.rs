@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::behavior::{self, Behavior};
 use super::combo::Combo;
 use super::input::{self, Input};
 use super::words::split;
@@ -23,7 +24,7 @@ enum Line {
 fn directive(
     line: &str,
     commands: &mut Vec<Vec<String>>,
-    input: &mut Input,
+    (input, behavior): (&mut Input, &mut Behavior),
 ) -> Result<Line, String> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -47,6 +48,9 @@ fn directive(
         (name @ ("keyboard" | "touchpad" | "mouse"), rest) => {
             input::directive(name, rest, input).map(|()| Line::Setting)
         }
+        (name @ ("focus-follows-mouse" | "workspace"), rest) => {
+            behavior::directive(name, rest, behavior).map(|()| Line::Setting)
+        }
         (other, _) => Err(format!("{other} is not a directive")),
     }
 }
@@ -57,12 +61,13 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
     let mut unbound = HashSet::new();
     let mut commands = Vec::new();
     let mut input = Input::default();
+    let mut behavior = Behavior::default();
     let mut startup: Vec<Vec<String>> = Vec::new();
     let mut problems = Vec::new();
     let mut count = 0;
     for (at, line) in text.lines().enumerate() {
         let number = at.saturating_add(1);
-        match directive(line, &mut commands, &mut input) {
+        match directive(line, &mut commands, (&mut input, &mut behavior)) {
             Ok(Line::Nothing | Line::Setting) => {}
             Ok(Line::Start(_)) if startup.len() >= MOST_STARTUP => problems.push(Problem {
                 line: number,
@@ -92,6 +97,7 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
             unbound,
             commands,
             input,
+            behavior,
             startup,
         }),
         false => Err(problems),

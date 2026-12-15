@@ -15,6 +15,7 @@ use crate::ruling::{Stamp, read, stamp_of};
 use crate::state::State;
 
 mod apply;
+pub mod behavior;
 mod combo;
 pub mod input;
 mod parse;
@@ -42,6 +43,8 @@ pub struct WmConf {
     commands: Vec<Vec<String>>,
     /// The settings of the keyboard and the pointers.
     input: input::Input,
+    /// How the focus follows and where the workspaces are shown.
+    behavior: behavior::Behavior,
     /// The program and the arguments of each program that starts with the session.
     startup: Vec<Vec<String>>,
 }
@@ -75,6 +78,10 @@ impl WmConf {
 
     pub fn input(&self) -> &input::Input {
         &self.input
+    }
+
+    pub fn behavior(&self) -> &behavior::Behavior {
+        &self.behavior
     }
 
     pub fn startup(&self) -> &[Vec<String>] {

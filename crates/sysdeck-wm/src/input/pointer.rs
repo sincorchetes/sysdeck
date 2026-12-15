@@ -55,6 +55,7 @@ impl State {
         self.drag_to(location);
         self.show_edge_cursor(location);
         self.carry_dragged(location);
+        self.focus_follows(location);
     }
 
     pub(super) fn button<B: InputBackend>(&mut self, event: &B::PointerButtonEvent) {

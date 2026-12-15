@@ -43,6 +43,7 @@ impl State {
         }
         output.user_data().insert_if_missing_threadsafe(|| id);
         self.space.map_output(output, (0, 0));
+        self.place_homes();
         self.screens_changed();
         true
     }
