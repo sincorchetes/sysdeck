@@ -27,7 +27,7 @@ mod wifi_menu;
 mod window;
 mod words;
 
-pub use menus::{adjust, click, quick, read as read_menu, slider};
+pub use menus::{adjust, click, quick, read as read_menu, scan, scans_on_open, slider};
 pub use player_menu::open_best as open_player;
 pub use window::open_power;
 pub use words::words;

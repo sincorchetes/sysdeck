@@ -1,7 +1,7 @@
 //! The menus of the indicators: asked for on a thread of their own, shown where the icon is,
 //! and what is chosen in them done on one too, so the bar never waits for a server.
 
-use std::thread;
+use std::{thread, time::Duration};
 
 use smithay_client_toolkit::reexports::client::protocol::wl_output;
 use sysdeck_core::bar_indicators::Indicator;
@@ -11,6 +11,9 @@ use sysdeck_tray::Entry;
 use super::{Bar, Fetched, Local};
 use crate::indicators;
 use crate::menu::{Open, Owner, Pins};
+
+/// What a scan of Wi-Fi networks takes to find them, in the usual case.
+const SCAN_TIME: Duration = Duration::from_secs(4);
 
 impl Bar {
     /// A click on an indicator: its menu is asked for, and shown under the icon, at `anchor` of
@@ -30,12 +33,19 @@ impl Bar {
         self.tell_menu_of(which);
     }
 
-    /// The menu of `which` is read on a thread and comes back as [`Fetched::Indicator`].
+    /// The menu of `which` is read on a thread and comes back as [`Fetched::Indicator`]. If
+    /// opening it asks for a scan, the menu is read again when the scan has had time to find
+    /// networks, and an open menu shows them.
     fn tell_menu_of(&self, which: Indicator) {
         let tell = self.menu.tell.clone();
         thread::spawn(move || {
             let menu = indicators::read_menu(which);
             let _ = tell.send(Fetched::Indicator { which, menu });
+            if indicators::scans_on_open(which) && indicators::scan() {
+                thread::sleep(SCAN_TIME);
+                let menu = indicators::read_menu(which);
+                let _ = tell.send(Fetched::Indicator { which, menu });
+            }
         });
     }
 

@@ -79,3 +79,10 @@ fn an_indicator_is_found_by_its_place_among_the_ones_drawn_and_a_missing_one_is_
     assert_eq!(indicators.nth(at), Some(state));
     assert_eq!(indicators.find(Indicator::Vpn), None, "turned off");
 }
+
+#[test]
+fn only_the_wifi_menu_scans_as_it_opens() {
+    for which in Indicator::ALL {
+        assert_eq!(scans_on_open(which), which == Indicator::Wifi);
+    }
+}

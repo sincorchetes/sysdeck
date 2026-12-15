@@ -131,3 +131,57 @@ fn a_network_that_is_gone_or_changed_since_it_was_shown_is_never_joined() {
     no_interface.interface = None;
     assert!(matches!(plan(&no_interface, &pin), Err(Joined::Changed)));
 }
+
+#[test]
+fn the_status_is_what_the_view_says_without_the_networks() {
+    let mut now = snapshot(vec![network("home", Security::Wpa2, None, 80)]);
+    now.interface.as_mut().unwrap().state = LinkState::Connected;
+    let view = view_of(&now).unwrap();
+    assert_eq!(
+        status_of(&now),
+        Some(Status {
+            radio: view.radio,
+            link: view.link
+        })
+    );
+    assert_eq!(view.networks.len(), 1);
+    now.interface = None;
+    assert_eq!(status_of(&now), None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_burst_of_changes_is_told_once_and_a_later_one_again() {
+    let (tell, mut told) = mpsc::channel(8);
+    let (send, changes) = mpsc::unbounded_channel::<()>();
+    let changes = tokio_stream_of(changes);
+    let task = tokio::spawn(async move { settle(changes, &tell).await });
+    for _ in 0..5 {
+        send.send(()).unwrap();
+    }
+    tokio::time::sleep(SETTLE * 2).await;
+    assert!(told.try_recv().is_ok(), "the burst was told");
+    assert!(told.try_recv().is_err(), "and told once");
+    send.send(()).unwrap();
+    tokio::time::sleep(SETTLE * 2).await;
+    assert!(told.try_recv().is_ok(), "a later change is told again");
+    drop(send);
+    task.await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_is_not_told_before_it_has_settled() {
+    let (tell, mut told) = mpsc::channel(8);
+    let (send, changes) = mpsc::unbounded_channel::<()>();
+    let task = tokio::spawn(async move { settle(tokio_stream_of(changes), &tell).await });
+    send.send(()).unwrap();
+    tokio::time::sleep(SETTLE / 2).await;
+    assert!(told.try_recv().is_err());
+    drop(send);
+    task.await.unwrap();
+}
+
+fn tokio_stream_of(
+    mut rx: mpsc::UnboundedReceiver<()>,
+) -> std::pin::Pin<Box<dyn Stream<Item = ()> + Send>> {
+    Box::pin(futures_util::stream::poll_fn(move |cx| rx.poll_recv(cx)))
+}

@@ -1,15 +1,7 @@
 use super::*;
 
-fn view(radio: Radio, link: Link) -> Option<View> {
-    Some(View {
-        radio,
-        link,
-        networks: vec![],
-    })
-}
-
 fn state(radio: Radio, link: Link) -> Option<State> {
-    state_of(view(radio, link))
+    state_of(Some(Status { radio, link }))
 }
 
 #[test]

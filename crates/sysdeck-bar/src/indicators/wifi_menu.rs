@@ -86,12 +86,17 @@ pub fn read() -> Option<(Entry, Pins)> {
     indicator::read().map(|view| build(&view))
 }
 
+/// Looks for networks again. Blocks. Says whether NetworkManager took it.
+pub fn scan() -> bool {
+    indicator::scan()
+}
+
 /// Does what the entry `id` asks. Blocks. Says whether it was done.
 pub fn click(id: i32, pins: &Pins) -> bool {
     match id {
         RADIO_OFF => indicator::set_radio(false),
         RADIO_ON => indicator::set_radio(true),
-        SCAN => indicator::scan(),
+        SCAN => scan(),
         OPEN_SETTINGS => window::open(window::WIFI),
         DISCONNECT => indicator::disconnect(),
         FIRST_NETWORK.. => {

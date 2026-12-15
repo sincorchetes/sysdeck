@@ -273,6 +273,7 @@ mod enterprise;
 mod hotspot;
 mod profiles;
 mod security;
+mod status;
 
 pub use command::{Command, Reply};
 pub use enterprise::Target;

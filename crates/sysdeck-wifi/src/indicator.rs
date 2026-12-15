@@ -6,7 +6,9 @@
 //! Everything blocks, each on a connection of its own, so it is only called from a thread
 //! that can wait.
 
-use futures_util::StreamExt;
+use std::time::Duration;
+
+use futures_util::{FutureExt, Stream, StreamExt};
 use sysdeck_core::dbus::blocking::{block, forget, system};
 use tokio::sync::mpsc;
 
@@ -51,6 +53,13 @@ pub struct Net {
     /// NetworkManager already has a profile for it, so no password is needed.
     pub saved: bool,
     pub pin: Pin,
+}
+
+/// What the icon shows: the radio and the link, with no networks, which cost a reading each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Status {
+    pub radio: Radio,
+    pub link: Link,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,6 +121,21 @@ fn net_of(network: &Network) -> Net {
 
 /// `None` when the machine has no Wi-Fi interface.
 fn view_of(snapshot: &Snapshot) -> Option<View> {
+    let Status { radio, link } = status_of(snapshot)?;
+    Some(View {
+        radio,
+        link,
+        networks: snapshot
+            .networks
+            .iter()
+            .take(MOST_NETWORKS)
+            .map(net_of)
+            .collect(),
+    })
+}
+
+/// `None` when the machine has no Wi-Fi interface.
+fn status_of(snapshot: &Snapshot) -> Option<Status> {
     let interface = snapshot.interface.as_ref()?;
     let radio = match (snapshot.hardware_enabled, snapshot.enabled) {
         (false, _) => Radio::Blocked,
@@ -123,16 +147,7 @@ fn view_of(snapshot: &Snapshot) -> Option<View> {
         LinkState::Connecting => Link::Connecting,
         LinkState::Disconnected | LinkState::Unavailable => Link::Disconnected,
     };
-    Some(View {
-        radio,
-        link,
-        networks: snapshot
-            .networks
-            .iter()
-            .take(MOST_NETWORKS)
-            .map(net_of)
-            .collect(),
-    })
+    Some(Status { radio, link })
 }
 
 /// What to ask NetworkManager so that `pin` is joined, or why that cannot be done. The
@@ -174,22 +189,51 @@ async fn snapshot() -> Option<Snapshot> {
     snapshot
 }
 
-/// The radio, the link and the networks in range now.
+/// The radio and the interface, read without the networks and their profiles.
+async fn status_snapshot() -> Option<Snapshot> {
+    let snapshot = manager().await?.status().await.ok();
+    if snapshot.is_none() {
+        forget();
+    }
+    snapshot
+}
+
+async fn interface_path() -> Option<String> {
+    Some(status_snapshot().await?.interface?.path)
+}
+
+/// The radio, the link and the networks in range now: what the menu shows when it is opened.
 pub fn read() -> Option<View> {
     block(async { view_of(&snapshot().await?) }).flatten()
 }
 
-/// Sends `()` for each thing NetworkManager announces, until the receiver is gone or the
-/// connection is lost.
+/// The radio and the link now, which is all the icon shows: a few calls, whatever the number
+/// of networks in range.
+pub fn status() -> Option<Status> {
+    block(async { status_of(&status_snapshot().await?) }).flatten()
+}
+
+/// How long a change waits for the ones that follow it, so a burst is read once.
+const SETTLE: Duration = Duration::from_millis(500);
+
+/// Sends `()` when the radio or the link may have changed, at most once for each [`SETTLE`],
+/// until the receiver is gone or the connection is lost.
 pub fn follow(events: &mpsc::Sender<()>) {
     block(async {
-        let mut changes = manager().await?.changes().await.ok()?;
-        while !events.is_closed() && changes.next().await.is_some() {
-            // A full queue already has a reading coming.
-            let _ = events.try_send(());
-        }
+        let changes = manager().await?.status_changes().await.ok()?;
+        settle(Box::pin(changes), events).await;
         Some(())
     });
+}
+
+/// Tells `events` of `changes`, once for each burst of them.
+async fn settle<T>(mut changes: impl Stream<Item = T> + Unpin, events: &mpsc::Sender<()>) {
+    while !events.is_closed() && changes.next().await.is_some() {
+        tokio::time::sleep(SETTLE).await;
+        while changes.next().now_or_never().flatten().is_some() {}
+        // A full queue already has a reading coming.
+        let _ = events.try_send(());
+    }
 }
 
 async fn run(command: &Command) -> bool {
@@ -207,7 +251,7 @@ pub fn set_radio(on: bool) -> bool {
 /// Looks for networks again.
 pub fn scan() -> bool {
     block(async {
-        let interface = snapshot().await?.interface?.path;
+        let interface = interface_path().await?;
         Some(run(&Command::Scan { interface }).await)
     })
     .flatten()
@@ -217,7 +261,7 @@ pub fn scan() -> bool {
 /// Leaves the network the interface is on.
 pub fn disconnect() -> bool {
     block(async {
-        let interface = snapshot().await?.interface?.path;
+        let interface = interface_path().await?;
         Some(run(&Command::Disconnect { interface }).await)
     })
     .flatten()

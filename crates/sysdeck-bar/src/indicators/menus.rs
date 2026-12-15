@@ -28,6 +28,17 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
     }
 }
 
+/// Whether opening the menu asks its server to look again, as the list of Wi-Fi networks is
+/// read only then, and not while the menu is shut. What it finds comes some seconds later.
+pub fn scans_on_open(which: Indicator) -> bool {
+    which == Indicator::Wifi
+}
+
+/// Asks for the scan of [`scans_on_open`]. Says whether the server took it. Blocks.
+pub fn scan() -> bool {
+    wifi_menu::scan()
+}
+
 /// The entry of the menu that `Left` and `Right` move, if it has one.
 pub fn slider(which: Indicator) -> Option<i32> {
     (which == Indicator::Sound).then_some(sound_menu::LEVEL)
