@@ -22,6 +22,7 @@ use smithay::wayland::presentation::{PresentationState, Refresh};
 
 use sysdeck_wm_tree::WindowId;
 
+use crate::commit_timing::{next_frame, release_due};
 use crate::monitors::id_of;
 use crate::state::State;
 
@@ -50,7 +51,7 @@ pub fn seen(
 }
 
 /// How long a frame lasts at a refresh in thousandths of a hertz.
-fn lasts(millihertz: i32) -> Option<Duration> {
+pub(crate) fn lasts(millihertz: i32) -> Option<Duration> {
     let millihertz = u64::try_from(millihertz).ok()?;
     1_000_000_000_000_u64
         .checked_div(millihertz)
@@ -63,6 +64,7 @@ impl State {
         // The global lives as long as the compositor.
         let clock = Clock::<Monotonic>::new().id() as u32;
         PresentationState::new::<Self>(&self.display, clock);
+        self.offer_commit_timing();
     }
 
     /// Who is to be told when the frame about to be shown on a screen is seen.
@@ -91,8 +93,11 @@ impl State {
     /// seen anywhere are let go too, or their programs would stop where they are.
     pub fn release_fifo(&mut self, output: &Output) {
         let mut waiting: HashMap<ClientId, Client> = HashMap::new();
+        let next = next_frame(output);
+        let mut pending = false;
         let mut release = |surface: &WlSurface, states: &SurfaceData| {
             release_barrier(surface, states, &mut waiting);
+            pending |= release_due(surface, states, next, &mut waiting);
         };
         for (id, window) in &self.windows {
             let seen_on = self.desktop.output_of(*id);
@@ -108,6 +113,10 @@ impl State {
             with_surfaces_surface_tree(surface, &mut release);
         }
         self.clear_blockers(waiting);
+        // A commit that waits for its time makes no damage, so nothing would ask again.
+        if pending {
+            self.needs_redraw = true;
+        }
     }
 
     /// A window that is being resized with the pointer is not held to the pace of the screen:

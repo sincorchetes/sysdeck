@@ -10,6 +10,7 @@ mod capture;
 mod client;
 mod clipboard;
 mod color_management;
+mod commit_timing;
 mod compat;
 mod crash;
 mod floating;

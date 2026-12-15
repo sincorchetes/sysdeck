@@ -25,7 +25,8 @@ A client that asks for a protocol above its level **does not see it announced**;
 | `wl_seat`, `wl_output`, `xdg-output`, `cursor-shape` | Keyboard, pointer, monitors | Input only with the focus |
 | `wl_data_device`, primary selection | Copy, paste, drag and drop | Only with the focus; sizes bounded |
 | `xdg-decoration`, `viewporter`, `fractional-scale`, `single-pixel-buffer`, `alpha-modifier` | How it looks | |
-| `presentation-time`, `fifo`, `commit-timing`, `content-type` | When it is shown | |
+| `presentation-time`, `fifo`, `content-type` | When it is shown | |
+| `commit-timing` | When it is to be shown (built 2026-12-15) | |
 | `xdg-activation` | Asking for the focus | Only with a token from a real key or click, short lived |
 | `idle-inhibit` | A video keeps the screen on | **Only while its window is seen** |
 | `text-input` | Writing in other languages | Only with the focus. **Built 2026-12-14** (`src/typing.rs`); `smithay` ties it to the focus of the keyboard |

@@ -99,6 +99,7 @@ pkgs.testers.runNixOSTest {
         "wp_alpha_modifier_v1",
         "wp_content_type_manager_v1",
         "wp_color_manager_v1",
+        "wp_commit_timing_manager_v1",
     ]:
         assert wanted in announced, wanted
     # A clipboard manager reads and sets the selection of the middle button too.
