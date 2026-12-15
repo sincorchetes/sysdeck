@@ -2,6 +2,8 @@ use futures_util::StreamExt;
 use sysdeck_testutil::PrivateBus;
 use zbus::{message::Message, names::OwnedErrorName};
 
+use zbus::fdo;
+
 use super::*;
 use crate::{
     fake::{Fake, Machine},
