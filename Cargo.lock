@@ -4911,6 +4911,7 @@ dependencies = [
  "sysdeck-bluetooth",
  "sysdeck-core",
  "sysdeck-ethernet",
+ "sysdeck-monitors",
  "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",

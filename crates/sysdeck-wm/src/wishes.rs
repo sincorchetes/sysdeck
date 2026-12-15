@@ -186,6 +186,7 @@ impl App {
         // The same folders hold the request to dim.
         self.state.follow_dim();
         self.state.follow_pick();
+        self.state.follow_record_request();
         let before = self.state.wishes.trial.clone();
         let changed = self.state.wishes.read_again();
         if self.state.wishes.trial != before && !self.state.wishes.trial.is_empty() {

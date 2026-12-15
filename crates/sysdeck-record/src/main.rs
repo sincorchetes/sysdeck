@@ -25,7 +25,7 @@ use std::process::ExitCode;
 use jiff::ZonedDateTime;
 use rust_i18n::t;
 use sysdeck_core::locale::resolve_locale;
-use sysdeck_monitors::{Folders, capture};
+use sysdeck_monitors::{Folders, capture, record as marker};
 use wayland_client::Connection;
 
 use session::{FINISH_WAIT, STALL_WAIT, Settings, follow, record};
@@ -66,12 +66,12 @@ fn run() -> Result<(), Box<dyn Error>> {
         stop_asked: &|| capture::stop_asked(&folders),
         paused: &|| capture::paused(&folders),
     };
-    let saved = record(
-        follow(connection, args.target()),
-        &settings,
-        &ZonedDateTime::now(),
-    );
+    let begun = ZonedDateTime::now();
+    // Said so that the bar can show that the screen is being recorded, and for how long.
+    let _ = marker::set_active(&folders, u64::try_from(begun.timestamp().as_second()).ok());
+    let saved = record(follow(connection, args.target()), &settings, &begun);
     // What was asked is done, whether or not it came out.
+    let _ = marker::set_active(&folders, None);
     let _ = capture::clear_stop(&folders);
     let _ = capture::clear_pause(&folders);
     let file = saved?;

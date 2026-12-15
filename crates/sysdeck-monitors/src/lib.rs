@@ -9,6 +9,7 @@ mod modes;
 mod number;
 mod place;
 mod projection;
+pub mod record;
 mod scale;
 mod text;
 mod watch;

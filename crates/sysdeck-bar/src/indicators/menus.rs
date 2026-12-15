@@ -5,11 +5,11 @@ use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::{Sound, State};
 use sysdeck_tray::Entry;
 
-use super::{bluetooth_menu, ethernet_menu, sound_menu, vpn_menu, wifi_menu};
+use super::{bluetooth_menu, ethernet_menu, record_menu, sound_menu, vpn_menu, wifi_menu};
 use crate::menu::Pins;
 
-/// The menu as it is now and what the ids of its entries stand for, or `None` when the
-/// indicator has no menu (yet) or its server does not answer.
+/// The menu as it is now and what the ids of its entries stand for, or `None` when its
+/// server does not answer.
 pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
     match which {
         Indicator::Sound => sound_menu::read().map(|(root, names)| (root, Pins::Names(names))),
@@ -17,7 +17,7 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
         Indicator::Ethernet => ethernet_menu::read(),
         Indicator::Vpn => vpn_menu::read(),
         Indicator::Bluetooth => bluetooth_menu::read(),
-        _ => None,
+        Indicator::Record => record_menu::read(),
     }
 }
 
@@ -43,6 +43,7 @@ pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
         (Indicator::Ethernet, pins) => ethernet_menu::click(id, pins),
         (Indicator::Vpn, pins) => vpn_menu::click(id, pins),
         (Indicator::Bluetooth, pins) => bluetooth_menu::click(id, pins),
+        (Indicator::Record, _) => record_menu::click(id),
         _ => false,
     }
 }

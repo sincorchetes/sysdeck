@@ -72,6 +72,16 @@ impl Folders {
         self.session.join("record-stop")
     }
 
+    /// A request to record, from the bar, see [`crate::record`].
+    pub fn record_request(&self) -> PathBuf {
+        self.session.join("record-request")
+    }
+
+    /// Since when (seconds of the clock) a recording is going on, see [`crate::record`].
+    pub fn recording(&self) -> PathBuf {
+        self.session.join("recording")
+    }
+
     /// The recording is paused while this is there, see [`crate::capture::toggle_pause`].
     pub fn record_pause(&self) -> PathBuf {
         self.session.join("record-pause")

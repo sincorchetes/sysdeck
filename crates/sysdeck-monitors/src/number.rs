@@ -51,6 +51,11 @@ pub(crate) fn get(path: &Path) -> Option<u64> {
     read_limited(path, LONGEST)?.trim().parse().ok()
 }
 
+/// The few words in the file, if it is not longer than `longest` bytes.
+pub(crate) fn get_text(path: &Path, longest: u64) -> Option<String> {
+    read_limited(path, longest)
+}
+
 /// Exactly `N` numbers in the file, separated by spaces.
 pub(crate) fn get_list<const N: usize>(path: &Path) -> Option<[u32; N]> {
     let text = read_limited(path, LONGEST_LIST)?;

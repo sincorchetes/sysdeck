@@ -5,6 +5,9 @@ use std::io;
 use std::mem::MaybeUninit;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::fs::DirBuilderExt;
+use std::time::Duration;
+
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use rustix::fd::OwnedFd;
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
@@ -29,6 +32,21 @@ impl Watch {
             inotify::add_watch(&changes, folder, flags)?;
         }
         Ok(Self { changes })
+    }
+
+    /// Waits until something changed or `timeout` passed, and says whether something did. The
+    /// changes are then taken. For a thread that has nothing else to do.
+    pub fn wait(&self, timeout: Duration) -> bool {
+        let mut room = [PollFd::new(self, PollFlags::IN)];
+        let limit = Timespec {
+            tv_sec: i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX),
+            tv_nsec: i64::from(timeout.subsec_nanos()),
+        };
+        let changed = poll(&mut room, Some(&limit)).is_ok_and(|ready| ready > 0);
+        if changed {
+            self.taken();
+        }
+        changed
     }
 
     /// Takes all that is waiting, or the loop would be woken again for it.
@@ -81,5 +99,20 @@ mod tests {
         }
         std::fs::remove_file(folders.trial()).unwrap();
         assert!(woken(&watch));
+    }
+
+    #[test]
+    fn waiting_ends_when_something_changed_or_when_the_time_is_up_and_takes_what_it_saw() {
+        let home = TempDir::new();
+        let folders = Folders {
+            config: home.path().join("config"),
+            session: home.path().join("session"),
+        };
+        let watch = Watch::of(&folders).unwrap();
+        let little = Duration::from_millis(20);
+        assert!(!watch.wait(little));
+        write(&folders.saved(), &[Entry::wanted("DP-1", Wish::default())]).unwrap();
+        assert!(watch.wait(Duration::from_secs(5)));
+        assert!(!watch.wait(little), "it was taken");
     }
 }

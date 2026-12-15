@@ -15,7 +15,7 @@ use crate::sync::ExplicitSync;
 use sysdeck_wm_tree::WindowId;
 
 /// The compositor, with the display it listens on kept alive.
-fn compositor() -> (State, Display<State>) {
+pub(super) fn compositor() -> (State, Display<State>) {
     let events: EventLoop<'static, App> = EventLoop::try_new().unwrap();
     let display: Display<State> = Display::new().unwrap();
     let sync = ExplicitSync::new(events.handle());
@@ -31,10 +31,10 @@ fn compositor() -> (State, Display<State>) {
 }
 
 /// Folders of a test of its own, taken away at the end.
-struct Home(PathBuf);
+pub(super) struct Home(PathBuf);
 
 impl Home {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         Self(
@@ -42,7 +42,7 @@ impl Home {
         )
     }
 
-    fn folders(&self) -> Folders {
+    pub(super) fn folders(&self) -> Folders {
         Folders {
             config: self.0.join("config"),
             session: self.0.join("session"),
@@ -57,7 +57,7 @@ impl Drop for Home {
 }
 
 /// A recorder that is there: a connection of the role of one, that has not gone.
-fn a_recorder_is_there(state: &mut State, display: &Display<State>) {
+pub(super) fn a_recorder_is_there(state: &mut State, display: &Display<State>) {
     let (ours, _theirs) = UnixStream::pair().unwrap();
     let client = display
         .handle()
@@ -66,7 +66,7 @@ fn a_recorder_is_there(state: &mut State, display: &Display<State>) {
     state.recording = Some(client);
 }
 
-fn a_screen_is_there(state: &mut State, name: &str) {
+pub(super) fn a_screen_is_there(state: &mut State, name: &str) {
     let output = Output::new(
         name.to_owned(),
         PhysicalProperties {

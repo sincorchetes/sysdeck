@@ -205,6 +205,7 @@ impl State {
         // One left by a recording that ended badly is not for this one.
         let _ = capture::clear_stop(folders);
         let _ = capture::clear_pause(folders);
+        let _ = sysdeck_monitors::record::set_active(folders, None);
         let program = env::var_os("SYSDECK_WM_RECORD").unwrap_or_else(|| OsString::from(PROGRAM));
         match self.start_with_pixels(&program, &arguments, ClientState::recorder()) {
             Ok(client) => self.recording = Some(client),
@@ -225,6 +226,8 @@ impl State {
         arguments
     }
 }
+
+mod request;
 
 #[cfg(test)]
 mod tests;
