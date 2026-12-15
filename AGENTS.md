@@ -47,9 +47,9 @@ Cargo workspace, one responsibility per crate (`sysdeckd` is created with its fi
 
 ## Smithay
 
-- `sysdeck-wm` stands on **a fork of `smithay`** (`github.com/sincorchetes/smithay`, the user's), pinned by `rev` in `crates/sysdeck-wm/Cargo.toml` and by `outputHashes` in `nix/wm-package.nix`. **Whatever depends on `smithay` and stands in our way (a protocol it lacks, a property of the kernel that only its `DrmCompositor` can set, a hook it does not give) is added in the fork, not worked around in `sysdeck-wm`.** One branch of the fork for each change, on top of the one before; small commits whose new methods do nothing unless they are used, so that each can be offered to `smithay`; then the pin moves (how, and what the fork has now: `docs/design/compositor.md`, "Tearing").
-- What goes where: the **mechanism** is in the fork (the state and the dispatch of a protocol, a call that needs what `smithay` keeps private); the **policy** is in `sysdeck-wm` (what to answer, what to show, how the windows are arranged).
-- **Nothing gets into the fork that the user did not put there.** The fork accepts interactions from its collaborators only (GitHub's interaction limit, set 2026-12-14, `collaborators_only`; its longest term is six months, so it **must be set again before 2027-06-14**: `gh api -X PUT repos/sincorchetes/smithay/interaction-limits -f limit=collaborators_only -f expiry=six_months`). A pull request from anyone else is not merged, and the pin is only ever moved to a commit that the user pushed.
+- `sysdeck-wm` stands on **`sysdeck-compositor`**, our fork of `smithay` (`github.com/sincorchetes/sysdeck-compositor`, the user's). Its rules (what goes in it, how it is protected, its license and workflow) are in **its own `AGENTS.md`**, not here. The package is named `sysdeck-compositor` and its library is still named `smithay`, so the code says `use smithay::…`.
+- Whatever depends on `smithay` and stands in our way is added in the fork, not worked around in `sysdeck-wm`: the **mechanism** goes there, the **policy** (what to answer, what to show, how the windows are arranged) stays in `sysdeck-wm`.
+- The pin is `rev` in `crates/sysdeck-wm/Cargo.toml` and `outputHashes` in `nix/wm-package.nix`. It only moves to a commit of the fork's `main` that the user pushed, in its own PR here: the new `rev`, the regenerated `Cargo.lock`, and the hash of a clean checkout of that `rev` (`nix hash path --type sha256 --sri`). What the fork has now: `docs/design/compositor.md`, "Tearing".
 
 ## Decision records
 
