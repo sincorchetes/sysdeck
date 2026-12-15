@@ -1513,13 +1513,12 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-compositor"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=265c6164d34b3b25a746b61ee7bb65b0b4c53b40#265c6164d34b3b25a746b61ee7bb65b0b4c53b40"
+source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=a37340488d9cf1ea304d8d8b5a50088830736a07#a37340488d9cf1ea304d8d8b5a50088830736a07"
 dependencies = [
  "aliasable",
  "appendlist",
  "bitflags",
  "calloop",
- "cc",
  "cursor-icon",
  "downcast-rs 2.0.2",
  "drm",
@@ -1535,7 +1534,6 @@ dependencies = [
  "libc",
  "libloading",
  "libseat",
- "pkg-config",
  "portable-atomic",
  "profiling",
  "rand",

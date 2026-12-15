@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 # Text of the title bars: MIT or Apache-2.0, the same version sysdeck-window uses.
 cosmic-text = "0.19"
-smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "265c6164d34b3b25a746b61ee7bb65b0b4c53b40", default-features = false, features = [
+smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "a37340488d9cf1ea304d8d8b5a50088830736a07", default-features = false, features = [
     "backend_drm",
     "backend_egl",
     "backend_gbm",
