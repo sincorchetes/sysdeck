@@ -29,8 +29,12 @@ pub fn is_non_desktop(card: &impl Device, info: &connector::Info) -> bool {
 }
 
 impl Tty {
-    /// Offers the headsets that are plugged in and stops offering those that left.
+    /// Offers the headsets that are plugged in and stops offering those that left: of the first
+    /// card, which is the one the protocol is made for.
     pub fn offer_leases(&mut self, state: &mut State) {
+        if self.index != 0 {
+            return;
+        }
         let Some(leases) = state.compat.leases.as_mut() else {
             return;
         };

@@ -28,8 +28,10 @@ pub struct Plugged {
     pub display: Option<Display>,
 }
 
-/// The monitors connected, the one built into the computer first.
-pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
+/// The monitors connected, the one built into the computer first. `prefix` goes before the
+/// name of each connector, which is only told apart from that of another card by it. The rule
+/// that something is always on is of the first card, whose prefix is empty.
+pub fn plugged(drm: &DrmDevice, wishes: &Wishes, prefix: &str) -> io::Result<Vec<Plugged>> {
     let mut found: Vec<Plugged> = drm
         .resource_handles()?
         .connectors()
@@ -38,7 +40,11 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .filter(|info| info.state() == connector::State::Connected)
         .filter(|info| !is_non_desktop(drm, info))
         .filter_map(|info| {
-            let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
+            let name = format!(
+                "{prefix}{}-{}",
+                info.interface().as_str(),
+                info.interface_id()
+            );
             let wish = wishes.of(&name);
             let display = display_of(drm, &info);
             let mode = chosen(&info, wish)?;
@@ -59,7 +65,9 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
         .take(MAX_MONITORS)
         .collect();
     found.sort_by_key(|plugged| !is_built_in(&plugged.name));
-    never_all_off(found.iter_mut().map(|plugged| &mut plugged.on));
+    if prefix.is_empty() {
+        never_all_off(found.iter_mut().map(|plugged| &mut plugged.on));
+    }
     mirror_the_first(&mut found);
     Ok(found)
 }

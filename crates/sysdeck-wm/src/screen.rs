@@ -31,7 +31,7 @@ use elements::{Element, compose};
 use nested::Nested;
 use solids::Solids;
 use timings::Timings;
-use tty::Tty;
+use tty::Cards;
 
 mod capture;
 mod cursor;
@@ -54,7 +54,7 @@ fn solid(Rgb(red, green, blue): Rgb) -> [f32; 4] {
 
 pub enum Screen {
     Nested(Box<Nested>),
-    Tty(Box<Tty>),
+    Tty(Box<Cards>),
 }
 
 impl Screen {
@@ -69,7 +69,7 @@ impl Screen {
         Ok(if hosted {
             Self::Nested(Box::new(Nested::open(events, state)?))
         } else {
-            Self::Tty(Box::new(Tty::open(events, state)?))
+            Self::Tty(Box::new(Cards::open(events, state)?))
         })
     }
 
@@ -105,7 +105,7 @@ impl Screen {
     pub fn timings(&self) -> &Timings {
         match self {
             Self::Nested(screen) => &screen.painter.timings,
-            Self::Tty(screen) => &screen.painter.timings,
+            Self::Tty(screen) => screen.timings(),
         }
     }
 }

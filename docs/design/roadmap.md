@@ -52,7 +52,7 @@ What was left when the list of features of 2026-12-14 was done. Each item says w
 - **HDR output** (step 3 of `color.md`: `Colorspace` and `HDR_OUTPUT_METADATA`, in the fork): needs a monitor with HDR; the Dell P3425WE is in Standard mode, SDR only.
 - **A game in a window** is slow (20 to 30 frames a second on the Intel laptop, 60 or more in full screen): measure with `SYSDECK_WM_TIMINGS=1 SYSDECK_WM_SECONDS=60`, and tearing.
 - **X11 programs are blurry** at a fractional scale: see what `xwayland-satellite` does with the scale.
-- **A second graphics card**: the card is one today. Two virtual cards in a virtual machine can try it.
+- **A second graphics card** is built behind `SYSDECK_WM_CARDS=all` (`compositor.md`, "More than one card"). To do: try it on a real machine with two cards (a hybrid laptop), see whether the programs' buffers cross from the first card to the second, and move to a renderer that draws on one card and shows on another (`MultiRenderer`) if they do not.
 - **The gamut matrix** (`SYSDECK_WM_GAMUT=1`) has to be tried on the Dell in Standard mode; if it is right, it becomes the default.
 - **Everything built on 2026-12-14 and 2026-12-15 has been tried in virtual machines and unit tests, not on real hardware**: marks and the scratchpad, mirrors (also of another size), rotation, focus and windows between screens, `commit-timing`, `drm-lease` (needs a headset), the projector key, the touch of a screen and its turn, the swipe of three fingers (needs a touchpad), tablets, the portal of `Screenshot` with a real program, and the NixOS package with `sysdeck-compositor` 0.1.0.
 - **`--gpu-report`** has not been run on the Intel laptop, and the **wakeups at rest** have not been measured again on the real desktop.

@@ -38,7 +38,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Gap | What the docs say |
 | --- | --- |
 | Mirroring of screens | Built 2026-12-15, also for screens of another size (scaled to fit, with bars); not tried on real monitors (`desktop.md`) |
-| Second graphics card | "Not yet" |
+| Second graphics card | Built 2026-12-15 behind `SYSDECK_WM_CARDS=all` (`compositor.md`, "More than one card"); tried with two virtual cards only |
 | Moving the focus across screens with the arrows | "Not yet" |
 | A bar that shows the workspace of its own screen | Built 2026-12-15 (`compositor.md`, "Several screens"); tried in the VM only |
 | Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |

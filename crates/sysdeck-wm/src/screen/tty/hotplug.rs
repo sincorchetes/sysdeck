@@ -22,9 +22,11 @@ use crate::state::State;
 const FORGOTTEN_AFTER: Duration = Duration::from_secs(5);
 
 impl Tty {
-    /// Looks again at what is plugged in.
-    pub fn scan(&mut self, state: &mut State) {
-        let plugged = match plugged(self.outputs.device(), &state.wishes) {
+    /// Looks again at what is plugged in. `seen_elsewhere`: another card has a monitor that is
+    /// driven, so this one is not made to drive one that was not wanted just to have something
+    /// to show.
+    pub fn scan(&mut self, state: &mut State, seen_elsewhere: bool) {
+        let plugged = match plugged(self.outputs.device(), &state.wishes, &self.prefix) {
             Ok(plugged) => plugged,
             Err(error) => return eprintln!("sysdeck-wm: could not look for monitors: {error}"),
         };
@@ -34,22 +36,20 @@ impl Tty {
             self.drive_if_not(state, new);
         }
         // Better one that was not wanted than none to see.
-        if let (true, Some(first)) = (self.monitors.is_empty(), plugged.first()) {
+        let nothing = self.monitors.is_empty() && !seen_elsewhere;
+        if let (true, Some(first)) = (nothing, plugged.first()) {
             self.drive_if_not(state, first);
         }
         self.rescale(&plugged);
         self.offer_leases(state);
-        state.screens_changed();
-        let seen: Vec<_> = plugged
+        self.seen = plugged
             .iter()
             .map(|p| {
                 let driven = self.monitor_at(p.info.handle());
                 p.entry(driven.map(|monitor| monitor.mode))
             })
             .collect();
-        state.tell_monitors(&seen);
         self.tint(state);
-        state.needs_redraw = true;
     }
 
     fn monitor_at(&self, connector: connector::Handle) -> Option<&Monitor> {
@@ -92,7 +92,7 @@ impl Tty {
         if changes.is_empty() {
             return;
         }
-        let mut renderer = match self.gpus.single_renderer(&self.card) {
+        let mut renderer = match self.gpus.single_renderer(&self.node) {
             Ok(renderer) => renderer,
             Err(error) => {
                 return eprintln!("sysdeck-wm: no renderer to change the modes: {error}");
@@ -160,7 +160,7 @@ impl Tty {
             leases.free(crtc);
         }
         let output = described(new);
-        let mut renderer = self.gpus.single_renderer(&self.card)?;
+        let mut renderer = self.gpus.single_renderer(&self.node)?;
         let gles: &mut GlesRenderer = renderer.as_mut();
         // If the card cannot take one more monitor at the bandwidth it has, the manager draws the
         // others again without their overlay planes, then with modifiers that do not depend on the
@@ -182,7 +182,7 @@ impl Tty {
             &shown,
         )?;
         let feedback = scanout.with_compositor(|compositor| {
-            dmabuf::surface_feedback(self.card, compositor.surface(), &self.formats)
+            dmabuf::surface_feedback(self.node, compositor.surface(), &self.formats)
         });
         if !state.add_screen(&output) {
             return Err("there are too many".into());

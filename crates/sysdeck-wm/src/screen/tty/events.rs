@@ -12,20 +12,22 @@ use smithay::backend::udev::{UdevBackend, UdevEvent};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::input::Libinput;
 
-use super::Tty;
+use super::cards::Cards;
 use crate::app::App;
 
-pub fn listen(
+/// What a card says: a frame was shown on one of its monitors, and its monitors came or went.
+/// `index` is the place of the card among those that are driven.
+pub fn listen_card(
     events: &LoopHandle<'static, App>,
     session: &LibSeatSession,
-    card: DrmNode,
+    index: usize,
+    node: DrmNode,
     drm: DrmDeviceNotifier,
-    seat: LibSeatSessionNotifier,
-) -> Result<Libinput, Box<dyn Error>> {
-    events.insert_source(drm, |event, metadata, app| match event {
+) -> Result<(), Box<dyn Error>> {
+    events.insert_source(drm, move |event, metadata, app| match event {
         DrmEvent::VBlank(crtc) => {
             let when = metadata.take();
-            app.on_tty(|screen, state| screen.shown(crtc, when, state));
+            app.on_card(index, |card, state| card.shown(crtc, when, state));
         }
         DrmEvent::Error(error) => eprintln!("sysdeck-wm: the graphics card: {error}"),
     })?;
@@ -34,12 +36,20 @@ pub fn listen(
     let udev = UdevBackend::new(session.seat())?;
     events.insert_source(udev, move |event, _, app| {
         if let UdevEvent::Changed { device_id } = event
-            && device_id == card.dev_id()
+            && device_id == node.dev_id()
         {
-            app.on_tty(Tty::set_up_again);
+            app.on_tty(|cards, state| cards.set_up_card_again(index, state));
         }
     })?;
+    Ok(())
+}
 
+/// The keyboard, the pointer and the console, which are one for all the cards.
+pub fn listen_session(
+    events: &LoopHandle<'static, App>,
+    session: &LibSeatSession,
+    seat: LibSeatSessionNotifier,
+) -> Result<Libinput, Box<dyn Error>> {
     let mut libinput = Libinput::new_with_udev(LibinputSessionInterface::from(session.clone()));
     libinput
         .udev_assign_seat(&session.seat())
@@ -61,8 +71,8 @@ pub fn listen(
     })?;
 
     events.insert_source(seat, |event, _, app| match event {
-        SessionEvent::PauseSession => app.on_tty(|screen, _| screen.pause()),
-        SessionEvent::ActivateSession => app.on_tty(Tty::resume),
+        SessionEvent::PauseSession => app.on_tty(|cards, _| cards.pause()),
+        SessionEvent::ActivateSession => app.on_tty(Cards::resume),
     })?;
     Ok(libinput)
 }

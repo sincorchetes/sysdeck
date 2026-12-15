@@ -1,7 +1,9 @@
-//! The screen with no host: the monitors of one graphics card, driven through the kernel (DRM),
-//! with the session, the keyboard and the pointer that `libseat` and `libinput` give.
+//! The screen with no host: the monitors of the graphics cards, driven through the kernel (DRM),
+//! with the session, the keyboard and the pointer that `libseat` and `libinput` give. `Cards`
+//! is all of them; `Tty` is one card, with its monitors.
 
 use std::error::Error;
+use std::path::Path;
 use std::time::Duration;
 
 use smithay::backend::allocator::Fourcc;
@@ -17,18 +19,20 @@ use smithay::backend::session::libseat::LibSeatSession;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{connector, crtc};
-use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
+use sysdeck_monitors::Entry;
 
 use super::cursor::Cursor;
 use super::{Painter, Screen, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
 use crate::timing::seen;
+pub use cards::Cards;
 use monitor::{Monitor, Outputs, Queued};
 
 mod card;
+mod cards;
 mod color;
 mod connectors;
 mod edid;
@@ -42,17 +46,23 @@ mod monitor;
 /// How long a program waits for its next frame when nothing on the screen changed.
 const IDLE_FRAME: Duration = Duration::from_millis(16);
 
+/// One graphics card and the monitors on it.
 pub struct Tty {
-    session: LibSeatSession,
-    libinput: Libinput,
+    /// The place among the cards that are driven: the first is 0.
+    index: usize,
+    /// What goes before the name of a connector, so that two cards that both have a `DP-1` are
+    /// told apart: nothing for the first.
+    prefix: String,
     /// The card, and the monitors on it: the manager is the one that makes each monitor's output,
     /// and the one that knows what to do when the card refuses one more.
     outputs: Outputs,
     gpus: GpuManager<GbmGlesBackend<GlesRenderer, DrmDeviceFd>>,
-    card: DrmNode,
+    node: DrmNode,
     /// What the renderer can draw into.
     formats: FormatSet,
     monitors: Vec<Monitor>,
+    /// What each monitor said of itself the last time they were looked at.
+    seen: Vec<Entry>,
     cursor: Cursor,
     pub(super) painter: Painter,
     events: LoopHandle<'static, App>,
@@ -61,15 +71,17 @@ pub struct Tty {
 }
 
 impl Tty {
-    pub fn open(
+    /// Opens a card. The first one is also where the programs' buffers, the pictures of the
+    /// screen and the headsets are taken.
+    fn open(
         events: &LoopHandle<'static, App>,
         state: &mut State,
+        session: &mut LibSeatSession,
+        index: usize,
+        path: &Path,
     ) -> Result<Self, Box<dyn Error>> {
-        let (mut session, seat_events) = LibSeatSession::new()?;
-        let seat = session.seat();
-        let path = card::chosen(&seat)?;
         let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
-        let card = DrmDeviceFd::new(DeviceFd::from(session.open(&path, flags)?));
+        let card = DrmDeviceFd::new(DeviceFd::from(session.open(path, flags)?));
         let (drm, drm_events) = DrmDevice::new(card.clone(), true)?;
         let gbm = GbmDevice::new(card.clone())?;
         let node = DrmNode::from_file(&card)?;
@@ -78,14 +90,16 @@ impl Tty {
         let formats = {
             let mut renderer = gpus.single_renderer(&node)?;
             let renderer: &mut GlesRenderer = renderer.as_mut();
-            dmabuf::offer(renderer, state);
-            state
-                .capture
-                .offer(renderer, node.dev_path_with_type(NodeType::Primary));
-            syncobj::offer(renderer, state);
+            if index == 0 {
+                dmabuf::offer(renderer, state);
+                state
+                    .capture
+                    .offer(renderer, node.dev_path_with_type(NodeType::Primary));
+                syncobj::offer(renderer, state);
+            }
             renderer.egl_context().dmabuf_render_formats().clone()
         };
-        let libinput = events::listen(events, &session, node, drm_events, seat_events)?;
+        events::listen_card(events, session, index, node, drm_events)?;
         let outputs = Outputs::new(
             drm,
             GbmAllocator::new(
@@ -97,46 +111,27 @@ impl Tty {
             [Fourcc::Argb8888, Fourcc::Xrgb8888],
             formats.clone(),
         );
-        let mut tty = Self {
-            session,
-            libinput,
+        if index == 0 {
+            state.offer_leases(node, card);
+        }
+        Ok(Self {
+            index,
+            prefix: card::prefix_of(index),
             outputs,
             gpus,
-            card: node,
+            node,
             formats,
             monitors: Vec::new(),
+            seen: Vec::new(),
             cursor: Cursor::new(),
             painter: Painter::new(),
             events: events.clone(),
             active: true,
-        };
-        state.follow_wishes(events);
-        color::follow_the_clock(events);
-        state.offer_leases(node, card.clone());
-        tty.scan(state);
-        if tty.monitors.is_empty() {
-            return Err("no monitor is connected".into());
-        }
-        state.on_bare_screen();
-        state.offer_presentation();
-        // Programs name a shape only if we can draw it.
-        if tty.cursor.has_theme() {
-            state.offer_cursor_shapes();
-        }
-        // The pointer starts where it is seen.
-        state.point_at_the_middle();
-        Ok(tty)
+        })
     }
 
-    /// Applies what is wanted of the monitors; on return if another console has the screen.
-    pub fn set_up_again(&mut self, state: &mut State) {
-        if self.active {
-            self.scan(state);
-        }
-    }
-
-    pub fn take_buffers(&mut self, state: &mut State) {
-        match self.gpus.single_renderer(&self.card) {
+    fn take_buffers(&mut self, state: &mut State) {
+        match self.gpus.single_renderer(&self.node) {
             Ok(mut renderer) => {
                 dmabuf::take_buffers(renderer.as_mut(), state);
                 capture::if_asked(renderer.as_mut(), &mut self.painter, state);
@@ -147,16 +142,10 @@ impl Tty {
         }
     }
 
-    pub fn redraw_if_needed(&mut self, state: &mut State) {
-        if let Some(console) = state.switch_to.take()
-            && let Err(error) = self.session.change_vt(console)
-        {
-            eprintln!("sysdeck-wm: could not change console: {error}");
-        }
-        if !self.active {
-            return;
-        }
-        if std::mem::take(&mut state.needs_redraw) {
+    /// Draws the monitors of the card that changed and have no frame on the way. `all`: the
+    /// screens changed, so every one did.
+    fn redraw_if_needed(&mut self, all: bool, state: &mut State) {
+        if all {
             self.monitors.iter_mut().for_each(|m| m.dirty = true);
         }
         // One frame at a time on each: the next is drawn when this one is on the monitor.
@@ -178,7 +167,7 @@ impl Tty {
         monitor.dirty = false;
         let drawn = self
             .gpus
-            .single_renderer(&self.card)
+            .single_renderer(&self.node)
             .map_err(Box::<dyn Error>::from)
             .and_then(|mut renderer| {
                 monitor.render(
@@ -212,6 +201,7 @@ impl Tty {
     }
 
     fn ask_for_frames_later(&mut self, connector: connector::Handle) {
+        let index = self.index;
         let Some(monitor) = self.monitors.iter_mut().find(|m| m.connector == connector) else {
             return;
         };
@@ -220,11 +210,8 @@ impl Tty {
         }
         let timer = Timer::from_duration(IDLE_FRAME);
         let inserted = self.events.insert_source(timer, move |_, _, app| {
-            app.on_tty(|screen, state| {
-                let found = screen
-                    .monitors
-                    .iter_mut()
-                    .find(|m| m.connector == connector);
+            app.on_card(index, |card, state| {
+                let found = card.monitors.iter_mut().find(|m| m.connector == connector);
                 if let Some(monitor) = found {
                     monitor.waiting = false;
                     ask_for_frames(state, &monitor.output, None);
@@ -250,17 +237,14 @@ impl Tty {
         }
     }
 
-    /// Another console takes the screen and the input.
+    /// Another console takes the screen.
     fn pause(&mut self) {
         self.active = false;
-        self.libinput.suspend();
         self.outputs.pause();
     }
 
-    fn resume(&mut self, state: &mut State) {
-        if self.libinput.resume().is_err() {
-            eprintln!("sysdeck-wm: the keyboard and the pointer did not come back");
-        }
+    /// The screen is ours again: what the card forgot is given back.
+    fn resume(&mut self) {
         if let Err(error) = self.outputs.device_mut().activate(false) {
             eprintln!("sysdeck-wm: the screen did not come back: {error}");
         }
@@ -279,15 +263,22 @@ impl Tty {
             monitor.corrected = false;
         }
         self.active = true;
-        // Monitors may have come or gone while we were away.
-        self.scan(state);
     }
 }
 
 impl App {
-    fn on_tty(&mut self, act: impl FnOnce(&mut Tty, &mut State)) {
+    fn on_tty(&mut self, act: impl FnOnce(&mut Cards, &mut State)) {
         if let Screen::Tty(screen) = &mut self.screen {
             act(screen, &mut self.state);
         }
+    }
+
+    /// What one card does, if there is one in that place.
+    fn on_card(&mut self, index: usize, act: impl FnOnce(&mut Tty, &mut State)) {
+        self.on_tty(|cards, state| {
+            if let Some(card) = cards.card_mut(index) {
+                act(card, state);
+            }
+        });
     }
 }
