@@ -19,6 +19,10 @@ pub enum Pins {
     None,
     /// Names the server gave (the outputs of the sound).
     Names(Vec<String>),
+    /// Wired interfaces as they were seen.
+    Wires(Vec<sysdeck_ethernet::indicator::Pin>),
+    /// VPNs as they were seen.
+    Vpns(Vec<sysdeck_vpn::indicator::Pin>),
     /// Networks as they were seen.
     Networks(Vec<sysdeck_wifi::indicator::Pin>),
 }

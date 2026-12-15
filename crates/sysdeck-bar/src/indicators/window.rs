@@ -8,6 +8,8 @@ use std::thread;
 
 pub const WIFI: &str = "wifi";
 pub const AUDIO: &str = "audio";
+pub const ETHERNET: &str = "ethernet";
+pub const VPN: &str = "vpn";
 
 const PROGRAM: &str = "sysdeck-window";
 
@@ -48,7 +50,7 @@ mod tests {
 
     #[test]
     fn the_keys_are_panels_the_window_takes() {
-        for key in [WIFI, AUDIO] {
+        for key in [WIFI, AUDIO, ETHERNET, VPN] {
             assert!(Panel::from_key(key).is_some(), "{key}");
         }
     }

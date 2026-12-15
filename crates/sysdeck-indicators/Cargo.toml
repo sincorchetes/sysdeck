@@ -10,3 +10,9 @@ sysdeck-core.workspace = true
 sysdeck-audio.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 sysdeck-wifi.workspace = true
+sysdeck-ethernet.workspace = true
+sysdeck-vpn.workspace = true
+
+[dev-dependencies]
+sysdeck-ethernet = { workspace = true, features = ["testing"] }
+sysdeck-vpn = { workspace = true, features = ["testing"] }

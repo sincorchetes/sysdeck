@@ -5,17 +5,21 @@
 #![forbid(unsafe_code)]
 
 mod bank;
+mod ethernet;
 mod icon;
 mod sound;
 mod source;
 mod state;
+mod vpn;
 mod watcher;
 mod wifi;
 
 pub use bank::{Bank, Make};
+pub use ethernet::NETWORK_MANAGER as ETHERNET;
 pub use icon::{Icon, Tone, glyph};
 pub use sound::PIPEWIRE;
 pub use source::{Fake, Source};
 pub use state::{Bluetooth, Ethernet, Record, Sound, State, Vpn, Wifi};
+pub use vpn::NETWORK_MANAGER as VPN;
 pub use watcher::{Server, Watcher};
 pub use wifi::NETWORK_MANAGER;

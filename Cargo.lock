@@ -4609,12 +4609,14 @@ dependencies = [
  "sysdeck-audio",
  "sysdeck-canvas",
  "sysdeck-core",
+ "sysdeck-ethernet",
  "sysdeck-indicators",
  "sysdeck-look",
  "sysdeck-monitors",
  "sysdeck-mpris",
  "sysdeck-testutil",
  "sysdeck-tray",
+ "sysdeck-vpn",
  "sysdeck-wifi",
  "sysdeck-window",
  "tokio",
@@ -4906,6 +4908,8 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audio",
  "sysdeck-core",
+ "sysdeck-ethernet",
+ "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",
 ]

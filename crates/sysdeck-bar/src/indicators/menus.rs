@@ -5,7 +5,7 @@ use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::{Sound, State};
 use sysdeck_tray::Entry;
 
-use super::{sound_menu, wifi_menu};
+use super::{ethernet_menu, sound_menu, vpn_menu, wifi_menu};
 use crate::menu::Pins;
 
 /// The menu as it is now and what the ids of its entries stand for, or `None` when the
@@ -14,6 +14,8 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
     match which {
         Indicator::Sound => sound_menu::read().map(|(root, names)| (root, Pins::Names(names))),
         Indicator::Wifi => wifi_menu::read(),
+        Indicator::Ethernet => ethernet_menu::read(),
+        Indicator::Vpn => vpn_menu::read(),
         _ => None,
     }
 }
@@ -37,6 +39,8 @@ pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
     match (which, pins) {
         (Indicator::Sound, Pins::Names(names)) => sound_menu::click(id, names),
         (Indicator::Wifi, pins) => wifi_menu::click(id, pins),
+        (Indicator::Ethernet, pins) => ethernet_menu::click(id, pins),
+        (Indicator::Vpn, pins) => vpn_menu::click(id, pins),
         _ => false,
     }
 }

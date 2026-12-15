@@ -12,6 +12,7 @@ mod bond_form_draw;
 mod draw;
 #[cfg(test)]
 mod fake;
+pub mod indicator;
 mod job;
 mod model;
 mod nm;
