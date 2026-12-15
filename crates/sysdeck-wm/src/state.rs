@@ -99,6 +99,8 @@ pub struct State {
     pub tile_resize: crate::tile_resize::TileResize,
     /// Waiting for the key that names a mark.
     pub marking: Option<crate::marking::Marking>,
+    /// The touch screens plugged in: the seat offers touch while there is one.
+    pub touch_screens: usize,
     /// Windows that have not drawn anything yet.
     pub unseen: HashSet<WindowId>,
     /// The floating window held with the pointer.
@@ -182,6 +184,7 @@ impl State {
             taken_keys: HashSet::new(),
             tile_resize: Default::default(),
             marking: None,
+            touch_screens: 0,
             unseen: HashSet::new(),
             drag: None,
             needs_redraw: true,

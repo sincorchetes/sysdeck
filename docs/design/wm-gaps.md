@@ -46,12 +46,12 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Marks, scratchpad | **Built 2026-12-14** (`compositor.md`, "Marks and scratchpad"), not tried by the user yet. **Resizing tiled windows is built** (2026-12-14: by their edges with the pointer, with the keyboard, and in a resize mode; `compositor.md`), not tried by the user yet |
 | The bar says that a recording is paused | Built 2026-12-15 ("⏸ Recording paused", from the `record-pause` file; `screencast.md`, "Pausing"). Pausing, the folder and quality, and a window as the source of a recording are built (2026-12-13) |
 | Screens that appear after the portal started | "Not yet" in the chooser; not listed |
-| Rotation of a monitor | Built 2026-12-15 (`desktop.md`); touch screens and tablets are not turned with it |
+| Rotation of a monitor | Built 2026-12-15 (`desktop.md`); the touch of a panel is turned with it (built 2026-12-15, `compositor.md`, "Touch screens"); drawing tablets are not |
 | Tearing | **Built 2026-12-14, not tried in a game yet** (`compositor.md`, "Tearing"): `wp-tearing-control` and `SYSDECK_WM_TEARING`, with a change of our own in a fork of `smithay` |
 | HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
 | `commit-timing` | Built 2026-12-15 (`compositor.md`, "Timing"); not tried with a program that uses it |
 | Keys of the projector, the camera and a maker's own | The projector (`XF86Display`, or `Alt+O`) goes round the ways of using the screens, the screen saver locks and sleep or suspend open the session menu (built 2026-12-15, `compositor.md`). The camera key is hardware's, and the keys that start a program (mail, calculator, home page) and the radios (WLAN, Bluetooth) are not handled |
-| Drawing tablets | "Not covered" |
+| Drawing tablets | "Not covered"; the touch of a screen is (`compositor.md`, "Touch screens") |
 
 ## Not known
 

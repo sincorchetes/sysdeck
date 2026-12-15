@@ -12,6 +12,7 @@ use smithay::utils::{Logical, Point, Rectangle, SERIAL_COUNTER};
 use crate::floating::DragKind;
 use crate::keys::{self, Action};
 use crate::state::State;
+use sysdeck_wm_tree::WindowId;
 
 // The codes of the buttons of a mouse, as the kernel names them.
 const LEFT: u32 = 0x110;
@@ -43,11 +44,18 @@ impl State {
             self.lift_veil();
         }
         match event {
+            InputEvent::DeviceAdded { device } => self.touch_device_added(&device),
+            InputEvent::DeviceRemoved { device } => self.touch_device_removed(&device),
             InputEvent::Keyboard { event, .. } => self.key::<B>(&event),
             InputEvent::PointerMotionAbsolute { event, .. } => self.motion::<B>(&event),
             InputEvent::PointerMotion { event, .. } => self.moved::<B>(&event),
             InputEvent::PointerButton { event, .. } => self.button::<B>(&event),
             InputEvent::PointerAxis { event, .. } => self.scroll::<B>(&event),
+            InputEvent::TouchDown { event } => self.touch_down::<B>(&event),
+            InputEvent::TouchMotion { event } => self.touch_motion::<B>(&event),
+            InputEvent::TouchUp { event } => self.touch_up::<B>(&event),
+            InputEvent::TouchFrame { .. } => self.touch_frame(),
+            InputEvent::TouchCancel { .. } => self.touch_cancel(),
             event => self.gesture::<B>(event),
         }
     }
@@ -226,6 +234,19 @@ impl State {
         pointer.frame(self);
     }
 
+    /// Gives the focus to what is pressed or touched: the window, or the screen if it is the bar
+    /// or the background.
+    pub fn focus_hit(&mut self, window: Option<WindowId>, at: Point<f64, Logical>) {
+        let Some(id) = window else {
+            // On the bar or the background of another screen: the keyboard goes there.
+            self.focus_screen_at(at);
+            return;
+        };
+        if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {
+            self.arrange();
+        }
+    }
+
     /// Gives the focus to what is clicked. True if the press took hold of a floating window
     /// and is not for the client.
     fn press(&mut self, button: u32, at: Point<f64, Logical>) -> bool {
@@ -234,13 +255,10 @@ impl State {
         }
         let hit = self.hit(at);
         let Some(id) = hit.window else {
-            // On the bar or the background of another screen: the keyboard goes there.
-            self.focus_screen_at(at);
+            self.focus_hit(None, at);
             return false;
         };
-        if self.desktop.focused() != Some(id) && self.desktop.focus_window(id) {
-            self.arrange();
-        }
+        self.focus_hit(Some(id), at);
         // What fills the screen is not moved nor resized.
         if self.desktop.fullscreen() == Some(id) {
             return false;

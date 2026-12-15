@@ -55,6 +55,7 @@ mod tint;
 mod titles;
 mod toplevel_drag;
 mod toplevels;
+mod touch;
 mod touchpad;
 mod typing;
 mod veil;
