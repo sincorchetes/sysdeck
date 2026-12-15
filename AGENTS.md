@@ -86,6 +86,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Window manager of our own (i3 concept; only its tree of windows is built) | `docs/design/compositor.md`, `compositor-protocols.md` |
 | Lock screen of `sysdeck-wm` | `docs/design/lock.md` |
 | Bar of `sysdeck-wm` | `docs/design/bar.md` |
+| Indicators of the bar: Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording (proposed) | `docs/design/bar-indicators.md` |
 | Screenshots of `sysdeck-wm` and the clipboard keeper | `docs/design/screenshots.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
