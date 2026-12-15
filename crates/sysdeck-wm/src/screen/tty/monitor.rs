@@ -19,7 +19,8 @@ use sysdeck_color::Ramp;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
-use super::mirror::{Shown, fit, fitted};
+use super::mirror::{Shown, fitted};
+use crate::fitting::fit;
 use crate::monitors::pixels_of;
 use crate::state::State;
 

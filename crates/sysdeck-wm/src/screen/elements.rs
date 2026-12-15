@@ -16,8 +16,10 @@ use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
+use super::fitted::{self, Fitted};
 use super::solid;
 use super::solids::Solids;
+use crate::fitting::Fit;
 use crate::monitors::id_of;
 use crate::state::State;
 use crate::tiling::{BORDER, tile};
@@ -26,6 +28,7 @@ use crate::veil;
 render_elements! {
     pub Element<=GlesRenderer>;
     Surface=WaylandSurfaceRenderElement<GlesRenderer>,
+    Fitted=Fitted,
     Frame=SolidColorRenderElement,
     Title=MemoryRenderBufferRenderElement<GlesRenderer>,
 }
@@ -61,7 +64,7 @@ pub fn compose(
     }
     for placed in scene.windows.iter().rev() {
         if let Some(window) = state.windows.get(&placed.window) {
-            frame.menus(window);
+            frame.menus(window, state.fit_of(placed));
         }
     }
     for (surface, at) in state.layer_surfaces(output) {
@@ -130,14 +133,14 @@ struct Frame<'a> {
 // Places on the screen, in pixels: these sums cannot overflow.
 #[allow(clippy::arithmetic_side_effects)]
 impl Frame<'_> {
-    fn menus(&mut self, window: &Window) {
+    fn menus(&mut self, window: &Window, fit: Option<Fit>) {
         let (Some(at), Some(top)) = (self.state.space.element_location(window), window.toplevel())
         else {
             return;
         };
         for (popup, offset) in PopupManager::popups_for_surface(top.wl_surface()) {
             let at = at + offset - popup.geometry().loc;
-            self.surfaces(popup.wl_surface(), at);
+            self.surfaces_fitted(popup.wl_surface(), at, fit);
         }
     }
 
@@ -147,8 +150,24 @@ impl Frame<'_> {
         };
         let at = self.state.space.element_location(window);
         if let (Some(at), Some(top)) = (at, window.toplevel()) {
-            self.surfaces(top.wl_surface(), at - window.geometry().loc);
+            let fit = self.state.fit_of(placed);
+            self.surfaces_fitted(top.wl_surface(), at - window.geometry().loc, fit);
         }
+    }
+
+    /// A surface where it is, or scaled and centered on its area if it is shown at `fit`.
+    fn surfaces_fitted(
+        &mut self,
+        surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+        at: Point<i32, Logical>,
+        fit: Option<Fit>,
+    ) {
+        let Some(fit) = fit else {
+            return self.surfaces(surface, at);
+        };
+        let (at, origin) = (self.pixels(at), self.pixels(fit.corner.to_i32_round()));
+        let scaled = fitted::surfaces(self.renderer, surface, at, self.scale, &fit, origin);
+        self.elements.extend(scaled.into_iter().map(Element::from));
     }
 
     fn floating(&mut self, placed: &Placement) -> Result<(), GlesError> {

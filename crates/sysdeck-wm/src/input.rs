@@ -202,7 +202,7 @@ impl State {
         // While a window is held, no client has the pointer.
         let under = match self.drag {
             Some(_) => None,
-            None => self.hit(location).surface,
+            None => self.hit(location).pointed(),
         };
         let motion = MotionEvent {
             location,

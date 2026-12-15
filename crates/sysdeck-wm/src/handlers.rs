@@ -31,6 +31,7 @@ use smithay::wayland::shm::{ShmBufferUserData, ShmHandler, ShmState};
 
 use crate::budget::Thing;
 use crate::client::ClientState;
+use crate::scaled::Scaled;
 use crate::state::State;
 use crate::sync::wait_for_picture;
 
@@ -203,7 +204,7 @@ impl ShmHandler for State {
 
 impl SeatHandler for State {
     type KeyboardFocus = WlSurface;
-    type PointerFocus = WlSurface;
+    type PointerFocus = Scaled;
     type TouchFocus = WlSurface;
 
     fn seat_state(&mut self) -> &mut SeatState<Self> {

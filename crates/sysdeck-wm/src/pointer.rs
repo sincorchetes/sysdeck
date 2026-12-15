@@ -60,16 +60,17 @@ impl State {
         time: InputTime,
     ) -> Option<Point<f64, Logical>> {
         let pointer = self.seat.get_pointer()?;
-        let under = self.hit(pointer.current_location()).surface;
+        let under = self.hit(pointer.current_location()).pointed();
         let motion = RelativeMotionEvent {
             delta,
             delta_unaccel,
             time,
         };
         pointer.relative_motion(self, under.clone(), &motion);
-        let Some((surface, origin)) = under else {
+        let Some((pointed, origin)) = under else {
             return Some(to);
         };
+        let surface = pointed.surface;
         let (locked, confined) = with_pointer_constraint(&surface, &pointer, |constraint| {
             match constraint.filter(|c| c.is_active()).as_deref() {
                 Some(PointerConstraint::Locked(_)) => (true, false),
@@ -99,8 +100,8 @@ impl State {
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
-        if let Some(surface) = pointer.current_focus() {
-            activate(&surface, &pointer);
+        if let Some(focus) = pointer.current_focus() {
+            activate(&focus.surface, &pointer);
         }
     }
 }
@@ -122,7 +123,10 @@ impl TabletSeatHandler for State {
 
 impl PointerConstraintsHandler for State {
     fn new_constraint(&mut self, surface: &WlSurface, pointer: &PointerHandle<Self>) {
-        if pointer.current_focus().as_ref() == Some(surface) {
+        if pointer
+            .current_focus()
+            .is_some_and(|focus| &focus.surface == surface)
+        {
             activate(surface, pointer);
         }
     }

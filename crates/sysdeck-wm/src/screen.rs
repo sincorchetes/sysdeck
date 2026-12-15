@@ -37,6 +37,7 @@ mod capture;
 mod cursor;
 mod dmabuf;
 mod elements;
+mod fitted;
 mod nested;
 mod solids;
 mod syncobj;

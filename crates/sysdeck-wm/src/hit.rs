@@ -8,16 +8,48 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
 use sysdeck_wm_tree::WindowId;
 
+use crate::fitting::Fit;
 use crate::monitors::id_of;
+use crate::scaled::Scaled;
 use crate::state::State;
 use crate::tiling::tile;
 
-#[derive(Default)]
 pub struct Hit {
     pub window: Option<WindowId>,
-    /// The surface of a client there, and where that surface starts.
+    /// The surface of a client there, and where that surface starts as it is seen.
     pub surface: Option<(WlSurface, Point<f64, Logical>)>,
     pub on_title: bool,
+    /// By how much what the surface draws is seen larger or smaller (`fitting.rs`).
+    pub scale: f64,
+}
+
+impl Default for Hit {
+    fn default() -> Self {
+        Self {
+            window: None,
+            surface: None,
+            on_title: false,
+            scale: 1.0,
+        }
+    }
+}
+
+impl Hit {
+    /// The surface as the pointer has it: with the scale it is seen by.
+    pub fn pointed(&self) -> Option<(Scaled, Point<f64, Logical>)> {
+        let (surface, origin) = self.surface.clone()?;
+        Some((Scaled::new(surface, self.scale), origin))
+    }
+}
+
+/// A point of the screen as the window that is shown at `fit` has it.
+fn seen_by(fit: Option<Fit>, at: Point<f64, Logical>) -> Point<f64, Logical> {
+    fit.map_or(at, |fit| fit.to_window(at))
+}
+
+/// Where a point of a window is on the screen, if the window is shown at `fit`.
+fn shown_at(fit: Option<Fit>, at: Point<f64, Logical>) -> Point<f64, Logical> {
+    fit.map_or(at, |fit| fit.to_screen(at))
 }
 
 // Points inside the screen, in logical pixels: these sums cannot overflow.
@@ -27,10 +59,11 @@ impl State {
         if self.lock.is_locked() {
             return self.lock_hit(at);
         }
-        self.menu_hit(at)
+        let fits = self.fits();
+        self.menu_hit(at, &fits)
             .or_else(|| self.layer_hit(at))
-            .or_else(|| self.floating_hit(at))
-            .or_else(|| self.tiled_hit(at))
+            .or_else(|| self.floating_hit(at, &fits))
+            .or_else(|| self.tiled_hit(at, &fits))
             .unwrap_or_default()
     }
 
@@ -47,15 +80,18 @@ impl State {
         }
     }
 
-    fn menu_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+    fn menu_hit(&self, at: Point<f64, Logical>, fits: &[(WindowId, Fit)]) -> Option<Hit> {
         self.space.elements().rev().find_map(|window| {
             let origin = self.origin_of(window)?;
+            let fit = self.fit_for(fits, window);
             let kinds = WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE;
-            let (surface, offset) = window.surface_under(at - origin.to_f64(), kinds)?;
+            let (surface, offset) =
+                window.surface_under(seen_by(fit, at) - origin.to_f64(), kinds)?;
             Some(Hit {
                 window: self.id_of(window),
-                surface: Some((surface, (offset + origin).to_f64())),
+                surface: Some((surface, shown_at(fit, (offset + origin).to_f64()))),
                 on_title: false,
+                scale: fit.map_or(1.0, |fit| fit.scale),
             })
         })
     }
@@ -74,7 +110,7 @@ impl State {
             })
     }
 
-    fn floating_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
+    fn floating_hit(&self, at: Point<f64, Logical>, fits: &[(WindowId, Fit)]) -> Option<Hit> {
         let scene = self.scene();
         let id = scene
             .windows
@@ -86,10 +122,9 @@ impl State {
                 let area = self.desktop.floating_area(*id);
                 area.is_some_and(|area| tile(area).to_f64().contains(at))
             })?;
-        let surface = self
-            .windows
-            .get(&id)
-            .and_then(|window| self.surface_of(window, at));
+        let window = self.windows.get(&id);
+        let fit = window.and_then(|window| self.fit_for(fits, window));
+        let surface = window.and_then(|window| self.surface_of(window, at, fit));
         let on_title = scene
             .titles
             .iter()
@@ -98,23 +133,27 @@ impl State {
             window: Some(id),
             surface,
             on_title,
+            scale: fit.map_or(1.0, |fit| fit.scale),
         })
     }
 
-    fn tiled_hit(&self, at: Point<f64, Logical>) -> Option<Hit> {
-        if let Some((window, origin)) = self.element_under_but_dragged(at) {
+    fn tiled_hit(&self, at: Point<f64, Logical>, fits: &[(WindowId, Fit)]) -> Option<Hit> {
+        if let Some((window, origin, fit)) = self.element_under_but_dragged(at, fits) {
             let kinds = WindowSurfaceType::ALL;
-            let surface = window.surface_under(at - origin.to_f64(), kinds);
+            let surface = window.surface_under(seen_by(fit, at) - origin.to_f64(), kinds);
             return Some(Hit {
                 window: self.id_of(window),
-                surface: surface.map(|(surface, offset)| (surface, (offset + origin).to_f64())),
+                surface: surface
+                    .map(|(surface, offset)| (surface, shown_at(fit, (offset + origin).to_f64()))),
                 on_title: false,
+                scale: fit.map_or(1.0, |fit| fit.scale),
             });
         }
         self.title_at(at).map(|window| Hit {
             window: Some(window),
             surface: None,
             on_title: true,
+            ..Hit::default()
         })
     }
 
@@ -123,19 +162,23 @@ impl State {
     fn element_under_but_dragged(
         &self,
         at: Point<f64, Logical>,
-    ) -> Option<(&Window, Point<i32, Logical>)> {
+        fits: &[(WindowId, Fit)],
+    ) -> Option<(&Window, Point<i32, Logical>, Option<Fit>)> {
         let dragged = self.toplevel_drag.window();
         self.space.elements().rev().find_map(|window| {
             if dragged.is_some() && self.id_of(window) == dragged {
                 return None;
             }
-            if !self.space.element_bbox(window)?.to_f64().contains(at) {
+            // A window shown scaled is where it is seen, not where it is.
+            let fit = self.fit_for(fits, window);
+            let seen = seen_by(fit, at);
+            if !self.space.element_bbox(window)?.to_f64().contains(seen) {
                 return None;
             }
             let origin = self.origin_of(window)?;
             window
-                .is_in_input_region(&(at - origin.to_f64()))
-                .then_some((window, origin))
+                .is_in_input_region(&(seen - origin.to_f64()))
+                .then_some((window, origin, fit))
         })
     }
 
@@ -149,11 +192,12 @@ impl State {
         &self,
         window: &Window,
         at: Point<f64, Logical>,
+        fit: Option<Fit>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         let origin = self.origin_of(window)?;
         let (surface, offset) =
-            window.surface_under(at - origin.to_f64(), WindowSurfaceType::ALL)?;
-        Some((surface, (offset + origin).to_f64()))
+            window.surface_under(seen_by(fit, at) - origin.to_f64(), WindowSurfaceType::ALL)?;
+        Some((surface, shown_at(fit, (offset + origin).to_f64())))
     }
 
     fn id_of(&self, window: &Window) -> Option<WindowId> {
