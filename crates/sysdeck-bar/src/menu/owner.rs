@@ -27,4 +27,6 @@ pub enum Pins {
     Vpns(Vec<sysdeck_vpn::indicator::Pin>),
     /// Networks as they were seen.
     Networks(Vec<sysdeck_wifi::indicator::Pin>),
+    /// Power profiles, savings and ways to charge as they were seen.
+    Power(Vec<sysdeck_power::indicator::Pin>),
 }

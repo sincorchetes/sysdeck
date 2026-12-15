@@ -1,7 +1,7 @@
 """Icons of the indicators of the bar: the dot of recording, the microphone, the muted speaker
 and the pause of the player."""
 
-from shapes import arc, circle, line, poly, rect
+from shapes import arc, circle, line, poly, rect, ring
 
 dot = circle(50, 50, 36)
 
@@ -24,7 +24,16 @@ volume_off = (
 
 pause = rect(22, 14, 42, 86) + rect(58, 14, 78, 86)
 
+# The profile of power: a leaf to save, a ring to balance (the bolt of the Power panel is the
+# third one).
+leaf = poly([(12, 88), (14, 54), (34, 24), (66, 10), (90, 10), (90, 36), (76, 66), (46, 84)]) + line(
+    (12, 88), (52, 48), 7
+)
+balance = ring(50, 50, 40, 26)
+
 ICONS = {
+    0xF06C: leaf,
+    0xF10C: balance,
     0xF026: volume_off,
     0xF04C: pause,
     0xF111: dot,

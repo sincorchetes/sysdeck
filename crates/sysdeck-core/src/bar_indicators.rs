@@ -1,4 +1,4 @@
-//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording, player, power) and
+//! Which indicators the bar shows (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording, player, power profile, power) and
 //! where, as far as the user chooses. Kept in `config.toml`, so it is untrusted: a place that
 //! is not one is dropped. See `docs/design/bar-indicators.md`.
 
@@ -16,11 +16,12 @@ pub enum Indicator {
     Bluetooth,
     Player,
     Sound,
+    Profile,
     Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
@@ -28,6 +29,7 @@ impl Indicator {
         Self::Bluetooth,
         Self::Player,
         Self::Sound,
+        Self::Profile,
         Self::Power,
     ];
 
@@ -41,6 +43,7 @@ impl Indicator {
             Self::Bluetooth => "bluetooth",
             Self::Player => "player",
             Self::Sound => "sound",
+            Self::Profile => "profile",
             Self::Power => "power",
         }
     }
@@ -68,6 +71,8 @@ pub struct BarIndicators {
     pub player: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<bool>,
 }
@@ -103,6 +108,7 @@ impl BarIndicators {
             Indicator::Bluetooth => self.bluetooth,
             Indicator::Player => self.player,
             Indicator::Sound => self.sound,
+            Indicator::Profile => self.profile,
             Indicator::Power => self.power,
         };
         chosen.unwrap_or(true)
@@ -117,6 +123,7 @@ impl BarIndicators {
             Indicator::Bluetooth => &mut self.bluetooth,
             Indicator::Player => &mut self.player,
             Indicator::Sound => &mut self.sound,
+            Indicator::Profile => &mut self.profile,
             Indicator::Power => &mut self.power,
         };
         *slot = Some(on);

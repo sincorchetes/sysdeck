@@ -12,6 +12,7 @@ mod choice;
 mod draw;
 #[cfg(test)]
 mod fake;
+pub mod indicator;
 mod job;
 mod logind_form;
 mod model;

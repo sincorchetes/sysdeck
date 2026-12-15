@@ -1,7 +1,7 @@
 //! What the tooltip of an indicator says: its name, and what state it is in.
 
 use rust_i18n::t;
-use sysdeck_indicators::{Bluetooth, Ethernet, Playback, Record, Sound, State, Vpn, Wifi};
+use sysdeck_indicators::{Bluetooth, Ethernet, Mode, Playback, Record, Sound, State, Vpn, Wifi};
 
 use crate::tray::Words;
 
@@ -14,6 +14,7 @@ fn name(state: State) -> String {
         State::Sound(_) => t!("bar.tip_sound"),
         State::Record(_) => t!("bar.tip_record"),
         State::Player(_) => t!("bar.tip_player"),
+        State::Profile(_) => t!("bar.tip_profile"),
         State::Power => t!("bar.tip_power"),
     }
     .into_owned()
@@ -39,6 +40,9 @@ fn said(state: State) -> String {
         State::Player(Playback::Playing) => t!("bar.state_playing"),
         State::Player(Playback::Paused) => t!("bar.state_paused"),
         State::Player(Playback::Stopped) => t!("bar.state_stopped"),
+        State::Profile(Mode::Saver) => t!("bar.power_saver"),
+        State::Profile(Mode::Balanced) => t!("bar.power_balanced"),
+        State::Profile(Mode::Performance) => t!("bar.power_performance"),
         State::Power => t!("bar.state_power"),
     }
     .into_owned()

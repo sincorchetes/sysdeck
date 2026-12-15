@@ -6,7 +6,8 @@ use sysdeck_indicators::{Sound, State};
 use sysdeck_tray::Entry;
 
 use super::{
-    bluetooth_menu, ethernet_menu, player_menu, record_menu, sound_menu, vpn_menu, wifi_menu,
+    bluetooth_menu, ethernet_menu, player_menu, profile_menu, record_menu, sound_menu, vpn_menu,
+    wifi_menu,
 };
 use crate::menu::Pins;
 
@@ -21,6 +22,7 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
         Indicator::Bluetooth => bluetooth_menu::read(),
         Indicator::Record => record_menu::read(),
         Indicator::Player => player_menu::read(),
+        Indicator::Profile => profile_menu::read(),
         // It has no menu of the bar: a click opens the window of the session.
         Indicator::Power => None,
     }
@@ -51,6 +53,7 @@ pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
         (Indicator::Bluetooth, pins) => bluetooth_menu::click(id, pins),
         (Indicator::Record, pins) => record_menu::click(id, pins),
         (Indicator::Player, pins) => player_menu::click(id, pins),
+        (Indicator::Profile, pins) => profile_menu::click(id, pins),
         _ => false,
     }
 }

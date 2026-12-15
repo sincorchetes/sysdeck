@@ -48,6 +48,14 @@ pub enum Playback {
     Playing,
 }
 
+/// How the machine is set to spend power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Saver,
+    Balanced,
+    Performance,
+}
+
 /// What one indicator shows now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -59,6 +67,7 @@ pub enum State {
     Record(Record),
     /// The media player that is the one to act on: there is none when the icon is left out.
     Player(Playback),
+    Profile(Mode),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -73,6 +82,7 @@ impl State {
             State::Sound(_) => Indicator::Sound,
             State::Record(_) => Indicator::Record,
             State::Player(_) => Indicator::Player,
+            State::Profile(_) => Indicator::Profile,
             State::Power => Indicator::Power,
         }
     }
