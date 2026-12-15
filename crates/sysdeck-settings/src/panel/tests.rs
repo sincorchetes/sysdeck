@@ -48,11 +48,12 @@ fn the_cursor_goes_through_the_choices_and_the_modules_and_stops_at_both_ends() 
     for _ in 0..20 {
         press(&mut panel, KeyCode::Down);
     }
-    assert_eq!(panel.cursor, 15);
+    let last = panel.rows().len() - 1;
+    assert_eq!(panel.cursor, last);
     press(&mut panel, KeyCode::Home);
     assert_eq!(panel.cursor, 0);
     press(&mut panel, KeyCode::End);
-    assert_eq!(panel.cursor, 15);
+    assert_eq!(panel.cursor, last);
 }
 
 #[test]
@@ -174,13 +175,15 @@ fn a_click_on_a_module_line_changes_it_and_one_on_the_title_does_nothing() {
         row,
         modifiers: crossterm::event::KeyModifiers::NONE,
     };
-    panel.handle_mouse(click(5 + 14));
+    let first = crate::model::lines_before_modules();
+    let line = |at: usize| click(5 + u16::try_from(at).unwrap());
+    panel.handle_mouse(line(first - 1));
     assert!(panel.config.is_enabled("wifi"), "the title of the modules");
-    panel.handle_mouse(click(5 + 15));
+    panel.handle_mouse(line(first));
     assert!(!panel.config.is_enabled("wifi"));
-    assert_eq!(panel.cursor, 14);
+    assert_eq!(panel.cursor, first - 1);
     panel.handle_mouse(click(40));
-    assert_eq!(panel.cursor, 14, "outside the lines");
+    assert_eq!(panel.cursor, first - 1, "outside the lines");
 }
 
 #[test]

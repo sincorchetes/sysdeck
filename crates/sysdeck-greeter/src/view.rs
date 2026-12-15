@@ -26,7 +26,7 @@ pub fn draw<G: Backend>(frame: &mut Frame, screen: &Screen<G>) {
     lines.push(Line::raw(""));
     lines.extend(notes(screen));
     lines.push(Line::styled(
-        help(screen).to_string(),
+        help(screen),
         Style::new().add_modifier(Modifier::DIM),
     ));
     let height = u16::try_from(lines.len() + 2).unwrap_or(u16::MAX);

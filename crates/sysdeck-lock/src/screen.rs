@@ -73,7 +73,7 @@ pub fn run(owner: Owner) -> Result<(), Box<dyn Error>> {
         painter: Painter::new(sysdeck_look::current()),
         lock: Some(lock),
         covered: Vec::new(),
-        connection: connection.clone(),
+        connection,
         queue,
         done: None,
     };

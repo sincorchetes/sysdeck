@@ -158,7 +158,7 @@ fn run(
     let (spec_tx, spec_rx) = mpsc::channel();
     let feeding = Feeding {
         stop: stop.clone(),
-        tell: tell.clone(),
+        tell,
         slot: slot.clone(),
         spec: spec_tx,
     };

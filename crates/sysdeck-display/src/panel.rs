@@ -101,7 +101,7 @@ impl DisplayPanel {
         }
         let command = Command::Set {
             subsystem: device.subsystem,
-            name: device.name.clone(),
+            name: device.name,
             value,
         };
         match self.commands.try_send(command) {
