@@ -57,3 +57,7 @@ The keys and the bar must do the same thing, so the bar does not start the recor
 
 - **Decided 2026-12-15, the user's:** the place is set in Settings; noise reduction is offered only if the system already has the node (the bar loads no module); a turned-off indicator is not loaded; there is no hide-when-idle; a pairing started from the bar opens the Bluetooth window and the bar never offers the PIN (one agent only).
 - **Open:** nothing for now.
+
+## State
+
+- **Built 2026-12-15:** `[bar_indicators]` in `config.toml` (`sysdeck_core::bar_indicators`: `place` and a boolean for each indicator, all on unless turned off) and its rows in Settings (the place goes round with `Enter`, one row per indicator). **Not yet:** the glyphs, `sysdeck-indicators`, anything in the bar; the bar does not read the section yet.

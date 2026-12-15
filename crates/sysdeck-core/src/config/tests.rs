@@ -266,3 +266,21 @@ fn the_size_of_the_overlay_of_the_tray_is_kept_checked_and_not_written_when_unse
     let text = std::fs::read_to_string(store.path()).unwrap();
     assert!(!text.contains("bar_tray"), "{text}");
 }
+
+#[test]
+fn the_indicators_of_the_bar_are_kept_and_a_wrong_place_is_dropped() {
+    use crate::bar_indicators::Indicator;
+    let scratch = Scratch::new();
+    let store = scratch.store();
+
+    store
+        .update(|config| {
+            config.bar_indicators.set(Indicator::Wifi, false);
+            config.bar_indicators.place = Some("middle".to_owned());
+        })
+        .unwrap();
+    let loaded = store.load().config;
+    assert!(!loaded.bar_indicators.is_on(Indicator::Wifi));
+    assert!(loaded.bar_indicators.is_on(Indicator::Sound));
+    assert_eq!(loaded.bar_indicators.place, None);
+}

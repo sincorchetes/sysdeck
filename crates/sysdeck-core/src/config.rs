@@ -16,6 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    bar_indicators::BarIndicators,
     bar_tray::BarTray,
     favorite_app::{self, FavoriteApp},
     session_power::SessionPower,
@@ -63,6 +64,9 @@ pub struct Config {
     /// How the tray of the bar looks (see `bar_tray`).
     #[serde(skip_serializing_if = "BarTray::is_unset")]
     pub bar_tray: BarTray,
+    /// Which indicators the bar shows and where (see `bar_indicators`).
+    #[serde(skip_serializing_if = "BarIndicators::is_unset")]
+    pub bar_indicators: BarIndicators,
     /// How the Terminal panel behaves (see `terminal`).
     #[serde(skip_serializing_if = "TerminalSettings::is_unset")]
     pub terminal: TerminalSettings,
@@ -86,6 +90,7 @@ impl Config {
         self.favorite_apps = favorite_app::sanitized_favorites(self.favorite_apps);
         self.session_power = self.session_power.sanitized();
         self.bar_tray = self.bar_tray.sanitized();
+        self.bar_indicators = self.bar_indicators.sanitized();
         self.terminal = self.terminal.sanitized();
         self
     }

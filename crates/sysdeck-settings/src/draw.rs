@@ -9,7 +9,7 @@ use ratatui::{
     widgets::Paragraph,
 };
 use rust_i18n::t;
-use sysdeck_core::bar_tray::TrayPosition;
+use sysdeck_core::{bar_indicators::Indicator, bar_tray::TrayPosition};
 use sysdeck_panel::{palette, palette::Profile};
 
 use crate::panel::SettingsPanel;
@@ -60,13 +60,21 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
             &t!("row_tray_overlay"),
             &t!("overlay_percent", percent = panel.config.bar_tray.overlay()),
         ),
-        Line::styled(
-            format!(" {}", t!("modules_title")),
-            Style::new()
-                .fg(palette::muted())
-                .add_modifier(Modifier::BOLD),
+        choice(
+            &t!("row_indicators_place"),
+            &position_name(panel.config.bar_indicators.place()),
         ),
     ];
+    lines.extend(Indicator::ALL.into_iter().map(|which| {
+        let on = panel.config.bar_indicators.is_on(which);
+        choice(&indicator_label(which), &on_off(on))
+    }));
+    lines.push(Line::styled(
+        format!(" {}", t!("modules_title")),
+        Style::new()
+            .fg(palette::muted())
+            .add_modifier(Modifier::BOLD),
+    ));
     lines.extend(panel.modules.iter().map(|module| {
         let on = panel.config.is_enabled(&module.id);
         let mark = if on { "[x]" } else { "[ ]" };
@@ -125,6 +133,22 @@ pub(crate) fn position_name(position: TrayPosition) -> String {
         TrayPosition::Right => t!("position_right"),
     }
     .into_owned()
+}
+
+fn indicator_label(indicator: Indicator) -> String {
+    match indicator {
+        Indicator::Record => t!("indicator_record"),
+        Indicator::Vpn => t!("indicator_vpn"),
+        Indicator::Ethernet => t!("indicator_ethernet"),
+        Indicator::Wifi => t!("indicator_wifi"),
+        Indicator::Bluetooth => t!("indicator_bluetooth"),
+        Indicator::Sound => t!("indicator_sound"),
+    }
+    .into_owned()
+}
+
+fn on_off(on: bool) -> String {
+    if on { t!("state_on") } else { t!("state_off") }.into_owned()
 }
 
 fn icons_name(ascii: bool) -> String {

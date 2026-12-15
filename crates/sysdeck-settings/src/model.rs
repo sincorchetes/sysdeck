@@ -1,5 +1,6 @@
 //! What can be changed here, and how a change reaches the configuration.
 
+use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_core::config::Config;
 use sysdeck_panel::palette::Profile;
@@ -20,49 +21,56 @@ pub enum Row {
     TrayPosition,
     /// How large the small picture over the corner of an icon of the tray is.
     TrayOverlay,
+    /// Where the indicators (Wi-Fi, sound...) are in the bar.
+    IndicatorsPlace,
+    /// Whether the bar shows this indicator.
+    Indicator(Indicator),
     /// The module at this place of the list.
     Module(usize),
 }
 
-/// Lines before the first module: the four choices and the title of the modules.
-pub const LINES_BEFORE_MODULES: usize = 5;
+/// The rows before the modules, in the order they are drawn: one line each.
+fn choices() -> Vec<Row> {
+    [
+        Row::Profile,
+        Row::Icons,
+        Row::TrayPosition,
+        Row::TrayOverlay,
+        Row::IndicatorsPlace,
+    ]
+    .into_iter()
+    .chain(Indicator::ALL.into_iter().map(Row::Indicator))
+    .collect()
+}
+
+/// Lines before the first module: the choices and the title of the modules.
+pub fn lines_before_modules() -> usize {
+    choices().len() + 1
+}
 
 impl Row {
     /// The rows there are for `modules` modules, in the order they are drawn.
     pub fn all(modules: usize) -> Vec<Row> {
-        [
-            Row::Profile,
-            Row::Icons,
-            Row::TrayPosition,
-            Row::TrayOverlay,
-        ]
-        .into_iter()
-        .chain((0..modules).map(Row::Module))
-        .collect()
+        choices()
+            .into_iter()
+            .chain((0..modules).map(Row::Module))
+            .collect()
     }
 
     /// The line the row is drawn on.
     pub fn line(self) -> usize {
         match self {
-            Row::Profile => 0,
-            Row::Icons => 1,
-            Row::TrayPosition => 2,
-            Row::TrayOverlay => 3,
-            Row::Module(at) => LINES_BEFORE_MODULES + at,
+            Row::Module(at) => lines_before_modules() + at,
+            choice => choices().iter().position(|row| *row == choice).unwrap_or(0),
         }
     }
 
     /// The row drawn on `line`, if one is.
     pub fn at_line(line: usize, modules: usize) -> Option<Row> {
+        let first = lines_before_modules();
         match line {
-            0 => Some(Row::Profile),
-            1 => Some(Row::Icons),
-            2 => Some(Row::TrayPosition),
-            3 => Some(Row::TrayOverlay),
-            at if at >= LINES_BEFORE_MODULES && at - LINES_BEFORE_MODULES < modules => {
-                Some(Row::Module(at - LINES_BEFORE_MODULES))
-            }
-            _ => None,
+            at if at >= first && at - first < modules => Some(Row::Module(at - first)),
+            at => choices().get(at).copied(),
         }
     }
 }
@@ -74,6 +82,8 @@ pub enum Change {
     AsciiIcons(bool),
     TrayPosition(TrayPosition),
     TrayOverlay(u8),
+    IndicatorsPlace(TrayPosition),
+    Indicator { which: Indicator, on: bool },
     Module { id: String, on: bool },
 }
 
@@ -86,6 +96,10 @@ impl Change {
                 config.bar_tray.position = Some(position.key().to_owned());
             }
             Change::TrayOverlay(percent) => config.bar_tray.overlay_percent = Some(*percent),
+            Change::IndicatorsPlace(place) => {
+                config.bar_indicators.place = Some(place.key().to_owned());
+            }
+            Change::Indicator { which, on } => config.bar_indicators.set(*which, *on),
             Change::Module { id, on } => config.set_enabled(id, *on),
         }
     }

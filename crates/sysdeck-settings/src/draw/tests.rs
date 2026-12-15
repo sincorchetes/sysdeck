@@ -34,7 +34,7 @@ fn screen(panel: &mut SettingsPanel, height: u16) -> String {
 #[test]
 fn the_choices_and_the_modules_are_listed_with_their_state() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    let text = screen(&mut panel, 12);
+    let text = screen(&mut panel, 20);
     assert!(
         text.contains("Color profile") && text.contains("Icons"),
         "{text}"
@@ -81,9 +81,9 @@ fn the_last_change_is_told_at_the_bottom() {
 #[test]
 fn the_cursor_stays_in_view_when_there_are_more_lines_than_room() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    panel.cursor = 5;
+    panel.cursor = 12;
     let text = screen(&mut panel, 5);
-    assert!(text.contains("VPN"), "{text}");
+    assert!(text.contains("[ ] VPN"), "{text}");
 }
 
 #[test]
@@ -91,4 +91,25 @@ fn every_profile_has_a_name() {
     for profile in sysdeck_panel::palette::Profile::ALL {
         assert!(!profile_name(profile).contains("profile_"));
     }
+}
+
+#[test]
+fn the_place_and_the_state_of_each_indicator_are_listed() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    panel
+        .config
+        .bar_indicators
+        .set(sysdeck_core::bar_indicators::Indicator::Wifi, false);
+    let text = screen(&mut panel, 20);
+    assert!(text.contains("Indicators in the bar"), "{text}");
+    let wifi = text
+        .lines()
+        .find(|l| l.contains("Indicator: Wi-Fi"))
+        .unwrap();
+    assert!(wifi.contains("Off"), "{wifi}");
+    let sound = text
+        .lines()
+        .find(|l| l.contains("Indicator: sound"))
+        .unwrap();
+    assert!(sound.contains("On"), "{sound}");
 }

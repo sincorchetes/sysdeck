@@ -18,6 +18,15 @@ position_left: Izquierda (tras los espacios de trabajo)
 position_center: Centro
 position_right: Derecha (antes del reloj)
 overlay_percent: "%{percent} % del icono"
+row_indicators_place: Indicadores en la barra
+indicator_record: "Indicador: grabación"
+indicator_vpn: "Indicador: VPN"
+indicator_ethernet: "Indicador: Ethernet"
+indicator_wifi: "Indicador: Wi-Fi"
+indicator_bluetooth: "Indicador: Bluetooth"
+indicator_sound: "Indicador: sonido"
+state_on: "Sí"
+state_off: "No"
 modules_title: "Módulos (un cambio se aplica la próxima vez que arranque sysdeck)"
 profile_mocha: Catppuccin Mocha (oscuro)
 profile_latte: Catppuccin Latte (claro)

@@ -45,14 +45,14 @@ fn the_cursor_goes_through_the_choices_and_the_modules_and_stops_at_both_ends() 
     let mut panel = SettingsPanel::new(setup(None));
     press(&mut panel, KeyCode::Up);
     assert_eq!(panel.cursor, 0);
-    for _ in 0..10 {
+    for _ in 0..20 {
         press(&mut panel, KeyCode::Down);
     }
-    assert_eq!(panel.cursor, 5);
+    assert_eq!(panel.cursor, 12);
     press(&mut panel, KeyCode::Home);
     assert_eq!(panel.cursor, 0);
     press(&mut panel, KeyCode::End);
-    assert_eq!(panel.cursor, 5);
+    assert_eq!(panel.cursor, 12);
 }
 
 #[test]
@@ -167,20 +167,20 @@ async fn a_file_that_cannot_be_written_is_told() {
 #[test]
 fn a_click_on_a_module_line_changes_it_and_one_on_the_title_does_nothing() {
     let mut panel = SettingsPanel::new(setup(None));
-    panel.area = Rect::new(10, 5, 60, 10);
+    panel.area = Rect::new(10, 5, 60, 20);
     let click = |row: u16| MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: 12,
         row,
         modifiers: crossterm::event::KeyModifiers::NONE,
     };
-    panel.handle_mouse(click(5 + 4));
+    panel.handle_mouse(click(5 + 11));
     assert!(panel.config.is_enabled("wifi"), "the title of the modules");
-    panel.handle_mouse(click(5 + 5));
+    panel.handle_mouse(click(5 + 12));
     assert!(!panel.config.is_enabled("wifi"));
-    assert_eq!(panel.cursor, 4);
+    assert_eq!(panel.cursor, 11);
     panel.handle_mouse(click(40));
-    assert_eq!(panel.cursor, 4, "outside the lines");
+    assert_eq!(panel.cursor, 11, "outside the lines");
 }
 
 #[test]
@@ -203,4 +203,19 @@ fn what_is_not_for_the_panel_is_ignored() {
     let mut panel = SettingsPanel::new(setup(None));
     panel.apply(Box::new(7_u8));
     assert!(panel.notice.is_none());
+}
+
+#[test]
+fn enter_on_an_indicator_turns_it_off_and_on_again() {
+    use sysdeck_core::bar_indicators::Indicator;
+    let mut panel = SettingsPanel::new(setup(None));
+    panel.cursor = Row::all(0)
+        .iter()
+        .position(|row| *row == Row::Indicator(Indicator::Wifi))
+        .unwrap();
+    press(&mut panel, KeyCode::Enter);
+    assert!(!panel.config.bar_indicators.is_on(Indicator::Wifi));
+    assert!(panel.config.bar_indicators.is_on(Indicator::Sound));
+    press(&mut panel, KeyCode::Enter);
+    assert!(panel.config.bar_indicators.is_on(Indicator::Wifi));
 }

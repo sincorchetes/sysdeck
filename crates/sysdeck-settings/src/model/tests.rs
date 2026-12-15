@@ -1,19 +1,32 @@
 use super::*;
 
 #[test]
-fn the_rows_are_the_four_choices_and_then_each_module() {
-    assert_eq!(
-        Row::all(2),
-        [
-            Row::Profile,
-            Row::Icons,
-            Row::TrayPosition,
-            Row::TrayOverlay,
-            Row::Module(0),
-            Row::Module(1)
-        ]
-    );
-    assert_eq!(Row::all(0).len(), 4);
+fn the_rows_are_the_choices_then_one_for_each_indicator_and_then_each_module() {
+    let mut expected = vec![
+        Row::Profile,
+        Row::Icons,
+        Row::TrayPosition,
+        Row::TrayOverlay,
+        Row::IndicatorsPlace,
+    ];
+    expected.extend(Indicator::ALL.map(Row::Indicator));
+    assert_eq!(Row::all(0), expected);
+    expected.extend([Row::Module(0), Row::Module(1)]);
+    assert_eq!(Row::all(2), expected);
+}
+
+#[test]
+fn an_indicator_and_its_place_are_changed_in_the_configuration() {
+    let mut config = Config::default();
+    Change::Indicator {
+        which: Indicator::Sound,
+        on: false,
+    }
+    .apply(&mut config);
+    Change::IndicatorsPlace(TrayPosition::Left).apply(&mut config);
+    assert!(!config.bar_indicators.is_on(Indicator::Sound));
+    assert!(config.bar_indicators.is_on(Indicator::Wifi));
+    assert_eq!(config.bar_indicators.place(), TrayPosition::Left);
 }
 
 #[test]
@@ -22,12 +35,12 @@ fn a_row_and_its_line_are_each_others_inverse_and_the_title_is_no_row() {
         assert_eq!(Row::at_line(row.line(), 3), Some(row));
     }
     assert_eq!(
-        Row::at_line(LINES_BEFORE_MODULES - 1, 3),
+        Row::at_line(lines_before_modules() - 1, 3),
         None,
         "the title of the modules"
     );
     assert_eq!(
-        Row::at_line(LINES_BEFORE_MODULES + 3, 3),
+        Row::at_line(lines_before_modules() + 3, 3),
         None,
         "past the last"
     );

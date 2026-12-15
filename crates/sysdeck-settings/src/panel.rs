@@ -86,6 +86,13 @@ impl SettingsPanel {
             }
             Row::TrayPosition => Change::TrayPosition(self.config.bar_tray.position().next()),
             Row::TrayOverlay => Change::TrayOverlay(self.config.bar_tray.next_overlay()),
+            Row::IndicatorsPlace => {
+                Change::IndicatorsPlace(self.config.bar_indicators.place().next())
+            }
+            Row::Indicator(which) => Change::Indicator {
+                which,
+                on: !self.config.bar_indicators.is_on(which),
+            },
             Row::Module(at) => {
                 let id = self.modules[at].id.clone();
                 let on = !self.config.is_enabled(&id);
