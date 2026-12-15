@@ -15,6 +15,28 @@ use crate::menu::{Open, Owner, Pins};
 /// What a scan of Wi-Fi networks takes to find them, in the usual case.
 const SCAN_TIME: Duration = Duration::from_secs(4);
 
+/// Reads the menu of `which` and sends it. If opening it asks for a scan and the scan was
+/// started, waits `pause` for it to find networks and sends the menu once more.
+fn fetch_menu(
+    which: Indicator,
+    read: impl Fn(Indicator) -> Option<(Entry, Pins)>,
+    scan: impl FnOnce() -> bool,
+    pause: Duration,
+    send: impl Fn(Fetched),
+) {
+    send(Fetched::Indicator {
+        which,
+        menu: read(which),
+    });
+    if indicators::scans_on_open(which) && scan() {
+        thread::sleep(pause);
+        send(Fetched::Indicator {
+            which,
+            menu: read(which),
+        });
+    }
+}
+
 impl Bar {
     /// A click on an indicator: its menu is asked for, and shown under the icon, at `anchor` of
     /// `output`, when it arrives.
@@ -39,13 +61,15 @@ impl Bar {
     fn tell_menu_of(&self, which: Indicator) {
         let tell = self.menu.tell.clone();
         thread::spawn(move || {
-            let menu = indicators::read_menu(which);
-            let _ = tell.send(Fetched::Indicator { which, menu });
-            if indicators::scans_on_open(which) && indicators::scan() {
-                thread::sleep(SCAN_TIME);
-                let menu = indicators::read_menu(which);
-                let _ = tell.send(Fetched::Indicator { which, menu });
-            }
+            fetch_menu(
+                which,
+                indicators::read_menu,
+                indicators::scan,
+                SCAN_TIME,
+                |fetched| {
+                    let _ = tell.send(fetched);
+                },
+            );
         });
     }
 
@@ -115,3 +139,6 @@ impl Bar {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

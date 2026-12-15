@@ -59,6 +59,17 @@ exclude_re = [
     "sysdeck-wm-tree/src/marks.rs:.*replace < with <= in Marks::set",
     # The thread of the battery asks the system bus; what it reads and when it tells are tested
     # beside it.
+    # What the Wi-Fi indicator of the bar calls only opens a connection to the system bus and
+    # hands it to a function that ends in `_on`, which is tested against a NetworkManager on a
+    # private bus (`indicator/bus/tests.rs`); the same for the icon that reads the status and for
+    # the menu that asks for a scan as it opens. `Bar::tell_menu_of` only starts the thread of
+    # `fetch_menu`, which is tested with what it reads and scans given.
+    "sysdeck-wifi/src/indicator/bus.rs:.*replace (on_system|read|status|follow|set_radio|scan|disconnect|connect) ",
+    # A row of a menu for the tests of the crates that draw it, behind the `testing` feature.
+    "sysdeck-wifi/src/indicator.rs:.*replace Net::for_test",
+    "sysdeck-indicators/src/wifi.rs:.*replace read ->",
+    "sysdeck-bar/src/indicators/(menus|wifi_menu).rs:.*replace scan ->",
+    "sysdeck-bar/src/screen/popup/indicator.rs:.*replace Bar::tell_menu_of with",
     # One key press on the sound server or the session bus of the user: what it does there is
     # tested through the function it calls, and in `nix/tests/wm-session.nix`.
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",

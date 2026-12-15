@@ -3,18 +3,12 @@
 //! is only sent to NetworkManager if it is one of its own. Nothing here asks for a password:
 //! a secured network with no saved profile is left to the window of the panel.
 //!
-//! Everything blocks, each on a connection of its own, so it is only called from a thread
-//! that can wait.
-
-use std::time::Duration;
-
-use futures_util::{FutureExt, Stream, StreamExt};
-use sysdeck_core::dbus::blocking::{block, forget, system};
-use tokio::sync::mpsc;
+//! Everything blocks, on the connection to the system bus that the process shares, so it is
+//! only called from a thread that can wait.
 
 use crate::{
     model::{LinkState, Network, Security, Snapshot},
-    nm::{Command, NetworkManager},
+    nm::Command,
 };
 
 /// The most networks the menu lists: the connected one and the strongest.
@@ -177,111 +171,9 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Joined> {
     }
 }
 
-async fn manager() -> Option<NetworkManager> {
-    system().await.map(NetworkManager::new)
-}
+mod bus;
 
-async fn snapshot() -> Option<Snapshot> {
-    let snapshot = manager().await?.snapshot().await.ok();
-    if snapshot.is_none() {
-        forget();
-    }
-    snapshot
-}
-
-/// The radio and the interface, read without the networks and their profiles.
-async fn status_snapshot() -> Option<Snapshot> {
-    let snapshot = manager().await?.status().await.ok();
-    if snapshot.is_none() {
-        forget();
-    }
-    snapshot
-}
-
-async fn interface_path() -> Option<String> {
-    Some(status_snapshot().await?.interface?.path)
-}
-
-/// The radio, the link and the networks in range now: what the menu shows when it is opened.
-pub fn read() -> Option<View> {
-    block(async { view_of(&snapshot().await?) }).flatten()
-}
-
-/// The radio and the link now, which is all the icon shows: a few calls, whatever the number
-/// of networks in range.
-pub fn status() -> Option<Status> {
-    block(async { status_of(&status_snapshot().await?) }).flatten()
-}
-
-/// How long a change waits for the ones that follow it, so a burst is read once.
-const SETTLE: Duration = Duration::from_millis(500);
-
-/// Sends `()` when the radio or the link may have changed, at most once for each [`SETTLE`],
-/// until the receiver is gone or the connection is lost.
-pub fn follow(events: &mpsc::Sender<()>) {
-    block(async {
-        let changes = manager().await?.status_changes().await.ok()?;
-        settle(Box::pin(changes), events).await;
-        Some(())
-    });
-}
-
-/// Tells `events` of `changes`, once for each burst of them.
-async fn settle<T>(mut changes: impl Stream<Item = T> + Unpin, events: &mpsc::Sender<()>) {
-    while !events.is_closed() && changes.next().await.is_some() {
-        tokio::time::sleep(SETTLE).await;
-        while changes.next().now_or_never().flatten().is_some() {}
-        // A full queue already has a reading coming.
-        let _ = events.try_send(());
-    }
-}
-
-async fn run(command: &Command) -> bool {
-    match manager().await {
-        Some(manager) => manager.run(command).await.is_ok(),
-        None => false,
-    }
-}
-
-/// Turns the radio on or off.
-pub fn set_radio(on: bool) -> bool {
-    block(run(&Command::Radio { on })).unwrap_or(false)
-}
-
-/// Looks for networks again.
-pub fn scan() -> bool {
-    block(async {
-        let interface = interface_path().await?;
-        Some(run(&Command::Scan { interface }).await)
-    })
-    .flatten()
-    .unwrap_or(false)
-}
-
-/// Leaves the network the interface is on.
-pub fn disconnect() -> bool {
-    block(async {
-        let interface = interface_path().await?;
-        Some(run(&Command::Disconnect { interface }).await)
-    })
-    .flatten()
-    .unwrap_or(false)
-}
-
-/// Joins the network `pin` stands for, if it is still what the user saw.
-pub fn connect(pin: &Pin) -> Joined {
-    block(async {
-        let Some(now) = snapshot().await else {
-            return Joined::Failed;
-        };
-        match plan(&now, pin) {
-            Ok(command) if run(&command).await => Joined::Done,
-            Ok(_) => Joined::Failed,
-            Err(why) => why,
-        }
-    })
-    .unwrap_or(Joined::Failed)
-}
+pub use bus::{connect, disconnect, follow, read, scan, set_radio, status};
 
 #[cfg(test)]
 mod tests;
