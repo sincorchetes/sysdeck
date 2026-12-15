@@ -181,7 +181,7 @@ fn the_border_counts_as_the_last_column_of_the_pane() {
     );
     text(&mut terminal, 40, 6);
     // The text of the right pane fills columns 21 to 38; the border is at 39.
-    select(&mut terminal, (39, 1), (38, 1));
+    select(&mut terminal, (38, 1), (39, 1));
     assert_eq!(copied(&mut terminal), None, "the same cell");
     select(&mut terminal, (39, 1), (36, 1));
     assert_eq!(copied(&mut terminal).as_deref(), Some("pqr"));
@@ -283,4 +283,14 @@ fn a_press_outside_every_pane_selects_nothing_and_the_drag_after_it_neither() {
     let mut terminal = hello();
     select(&mut terminal, (50, 30), (60, 30));
     assert_eq!(copied(&mut terminal), None);
+}
+
+#[test]
+fn a_double_click_copies_the_word_under_the_pointer() {
+    let mut terminal = hello();
+    for _ in 0..2 {
+        down(&mut terminal, 7, 0);
+        up(&mut terminal, 7, 0);
+    }
+    assert_eq!(copied(&mut terminal).as_deref(), Some("world"));
 }

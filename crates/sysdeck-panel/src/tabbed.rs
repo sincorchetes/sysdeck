@@ -7,9 +7,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
+use std::{borrow::Cow, ops::Range};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -33,6 +33,10 @@ pub struct Tabbed {
     tabs: Vec<Box<dyn PanelView>>,
     opened: Vec<bool>,
     current: usize,
+    /// Where the bar was drawn last and the columns each label took, to find the tab
+    /// under a click.
+    bar: Rect,
+    labels: Vec<Range<u16>>,
 }
 
 impl Tabbed {
@@ -50,6 +54,8 @@ impl Tabbed {
             tabs,
             opened,
             current: 0,
+            bar: Rect::default(),
+            labels: Vec::new(),
         }
     }
 
@@ -100,8 +106,10 @@ impl Tabbed {
         }
     }
 
-    fn draw_bar(&self, frame: &mut Frame, area: Rect) {
+    fn draw_bar(&mut self, frame: &mut Frame, area: Rect) {
         let mut spans = vec![Span::raw(" ")];
+        let mut column = area.x + 1;
+        self.labels.clear();
         for (index, tab) in self.tabs.iter().enumerate() {
             let style = if index == self.current {
                 Style::new()
@@ -111,9 +119,27 @@ impl Tabbed {
             } else {
                 Style::new().fg(palette::muted())
             };
-            spans.push(Span::styled(format!(" {} ", tab.title()), style));
+            let label = Span::styled(format!(" {} ", tab.title()), style);
+            let width = u16::try_from(label.width()).unwrap_or(u16::MAX);
+            self.labels.push(column..column.saturating_add(width));
+            column = column.saturating_add(width);
+            spans.push(label);
         }
+        self.bar = area;
         frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    }
+
+    /// The tab whose label is under a left click on the bar.
+    fn tab_at(&self, mouse: MouseEvent) -> Option<usize> {
+        let on_bar = mouse.kind == MouseEventKind::Down(MouseButton::Left)
+            && self.bar.height > 0
+            && mouse.row == self.bar.y;
+        if !on_bar {
+            return None;
+        }
+        self.labels
+            .iter()
+            .position(|label| label.contains(&mouse.column))
     }
 }
 
@@ -201,12 +227,18 @@ impl PanelView for Tabbed {
         }
     }
 
+    /// Always: the bar of tabs is clicked whatever the tab on show does with the mouse.
     fn wants_mouse(&self) -> bool {
-        self.shown_ref().is_some_and(|tab| tab.wants_mouse())
+        true
     }
 
     fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        if let Some(index) = self.tab_at(mouse) {
+            self.current = index;
+            return self.open_shown();
+        }
         self.shown()
+            .filter(|tab| tab.wants_mouse())
             .map(|tab| tab.handle_mouse(mouse))
             .unwrap_or_default()
     }

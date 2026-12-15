@@ -1,12 +1,12 @@
 //! Where the panes of the active tab are on the screen: which one is under the pointer,
 //! and which one lies next to another in a given direction.
 
-use std::cmp::Reverse;
+use std::{cmp::Reverse, time::Instant};
 
 use ratatui::layout::{Position, Rect};
 
 use super::Workspace;
-use crate::{layout::PaneId, pane::Pane};
+use crate::{layout::PaneId, pane::Pane, tab_bar};
 
 /// Where to look from the focused pane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,9 +71,20 @@ impl Workspace {
             .map(|(id, _)| *id)
     }
 
+    /// A click on a label of the bar of tabs shows that tab. Says whether it was one.
+    pub fn click_tab(&mut self, column: u16, row: u16) -> bool {
+        let titles = self.tab_titles();
+        let Some(index) = tab_bar::tab_at(&titles, self.bar, column, row) else {
+            return false;
+        };
+        self.active = index;
+        true
+    }
+
     /// The mouse button went down: the pane under it takes the focus and starts a
     /// selection, and no other pane keeps one.
     pub fn press_at(&mut self, column: u16, row: u16) {
+        let double = self.clicks.is_double(Instant::now(), column, row);
         self.dragging = self.pane_at(column, row);
         self.panes.values_mut().for_each(Pane::clear_selection);
         let Some(id) = self.dragging else {
@@ -84,6 +95,9 @@ impl Workspace {
         }
         if let Some(pane) = self.panes.get_mut(&id) {
             pane.begin_selection(column, row);
+            if double {
+                pane.select_word(column, row);
+            }
         }
     }
 

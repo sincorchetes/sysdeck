@@ -11,6 +11,7 @@ use ratatui::{
 use sysdeck_panel::{Job, palette};
 
 use crate::{
+    clicks::Clicks,
     layout::{Direction, Node, PaneId, Path},
     pane::Pane,
     pump::{self, Event},
@@ -56,6 +57,8 @@ pub struct Workspace {
     /// dragged in it.
     area: Rect,
     resizing: Option<Path>,
+    clicks: Clicks,
+    bar: Rect,
 }
 
 impl Workspace {
@@ -72,6 +75,8 @@ impl Workspace {
             reporting: None,
             area: Rect::default(),
             resizing: None,
+            clicks: Clicks::default(),
+            bar: Rect::default(),
         }
     }
 
@@ -248,6 +253,7 @@ impl Workspace {
         if !self.is_open() {
             return;
         }
+        self.bar = area;
         let area = tab_bar::draw(frame, area, &self.tab_titles(), self.active);
         self.area = area;
         let tab = &self.tabs[self.active];

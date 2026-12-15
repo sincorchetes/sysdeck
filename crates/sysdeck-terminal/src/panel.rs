@@ -219,7 +219,11 @@ impl PanelView for Terminal {
         }
         let (column, row) = (mouse.column, mouse.row);
         match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => self.workspace.press_at(column, row),
+            MouseEventKind::Down(MouseButton::Left) => {
+                if !self.workspace.click_tab(column, row) {
+                    self.workspace.press_at(column, row);
+                }
+            }
             MouseEventKind::Drag(MouseButton::Left) => self.workspace.drag_to(column, row),
             MouseEventKind::Up(MouseButton::Left) => {
                 if let Some(text) = self.workspace.release() {

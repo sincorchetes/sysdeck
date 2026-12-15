@@ -80,6 +80,18 @@ impl Pane {
         }
     }
 
+    /// A double click: the word under the pointer is selected, and copied when the
+    /// button comes up. On a blank the selection stays as the first press left it.
+    pub fn select_word(&mut self, column: u16, row: u16) {
+        let area = self.area;
+        if let State::Live(live) = &mut self.state {
+            let at = cell_at(area, &live.screen, column, row);
+            if let Some(word) = Selection::word_at(&live.screen, at) {
+                live.selection = Some(word);
+            }
+        }
+    }
+
     /// The mouse moved with the button down. Past the top or the bottom of the pane the
     /// history scrolls with it, as the selection of an editor does.
     pub fn extend_selection(&mut self, column: u16, row: u16) {

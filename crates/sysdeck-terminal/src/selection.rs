@@ -9,6 +9,8 @@ use sysdeck_panel::palette;
 
 use crate::{screen::Screen, session::Size};
 
+mod word;
+
 /// A cell of the history and the screen. `line` counts from the oldest line kept. Ordered
 /// by line and then by column, which is reading order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

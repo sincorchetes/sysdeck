@@ -178,3 +178,25 @@ fn the_wheel_on_a_program_that_ended_does_nothing() {
     wheel(&mut terminal, true, 2, 1);
     assert!(text(&mut terminal, 40, 3).contains("ended"));
 }
+
+#[test]
+fn a_click_on_a_label_of_the_bar_shows_that_tab() {
+    let (mut terminal, _) = opened();
+    command(&mut terminal, KeyCode::Char('c'));
+    text(&mut terminal, 40, 5);
+    assert_eq!(terminal.workspace.active_tab(), 1);
+    click(&mut terminal, 1, 0);
+    assert_eq!(terminal.workspace.active_tab(), 0);
+    click(&mut terminal, 4, 0);
+    assert_eq!(terminal.workspace.active_tab(), 1);
+}
+
+#[test]
+fn a_click_past_the_labels_or_below_the_bar_keeps_the_tab() {
+    let (mut terminal, _) = opened();
+    command(&mut terminal, KeyCode::Char('c'));
+    text(&mut terminal, 40, 5);
+    click(&mut terminal, 30, 0);
+    click(&mut terminal, 1, 2);
+    assert_eq!(terminal.workspace.active_tab(), 1);
+}

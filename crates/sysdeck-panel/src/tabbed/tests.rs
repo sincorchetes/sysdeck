@@ -169,3 +169,38 @@ fn without_tabs_it_does_nothing_and_does_not_crash() {
     let mut terminal = Terminal::new(TestBackend::new(10, 3)).unwrap();
     terminal.draw(|f| tabbed.draw(f, f.area())).unwrap();
 }
+
+fn click(column: u16, row: u16) -> MouseEvent {
+    MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    }
+}
+
+fn drawn(tabbed: &mut Tabbed) {
+    let mut terminal = Terminal::new(TestBackend::new(30, 3)).unwrap();
+    terminal.draw(|f| tabbed.draw(f, f.area())).unwrap();
+}
+
+#[test]
+fn a_click_on_a_label_of_the_bar_shows_that_tab_and_opens_it() {
+    let (mut tabbed, logs) = tabs(false);
+    drawn(&mut tabbed);
+    assert!(tabbed.wants_mouse());
+    tabbed.handle_mouse(click(7, 0));
+    assert_eq!((tabbed.current, logs[1].borrow().opened), (1, 1));
+    tabbed.handle_mouse(click(2, 0));
+    assert_eq!(tabbed.current, 0);
+}
+
+#[test]
+fn a_click_off_the_labels_or_below_the_bar_changes_nothing() {
+    let (mut tabbed, _) = tabs(false);
+    drawn(&mut tabbed);
+    for (column, row) in [(0, 0), (11, 0), (25, 0), (7, 1)] {
+        tabbed.handle_mouse(click(column, row));
+        assert_eq!(tabbed.current, 0, "{column},{row}");
+    }
+}
