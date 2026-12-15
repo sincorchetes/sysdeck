@@ -29,13 +29,14 @@ pub fn is_non_desktop(card: &impl Device, info: &connector::Info) -> bool {
 }
 
 impl Tty {
-    /// Offers the headsets that are plugged in and stops offering those that left: of the first
-    /// card, which is the one the protocol is made for.
+    /// Offers the headsets that are plugged into this card and stops offering those that left.
     pub fn offer_leases(&mut self, state: &mut State) {
-        if self.index != 0 {
-            return;
-        }
-        let Some(leases) = state.compat.leases.as_mut() else {
+        let Some(leases) = state
+            .compat
+            .leases
+            .as_mut()
+            .and_then(|all| all.of(self.node))
+        else {
             return;
         };
         let Ok(resources) = self.outputs.device().resource_handles() else {
@@ -62,7 +63,12 @@ impl Tty {
             }
             let held = leases.held();
             if let Some(ready) = self.ready_to_lease(&resources, info, &held) {
-                let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
+                let name = format!(
+                    "{}{}-{}",
+                    self.prefix,
+                    info.interface().as_str(),
+                    info.interface_id()
+                );
                 leases.offer(*handle, name, ready);
             }
         }

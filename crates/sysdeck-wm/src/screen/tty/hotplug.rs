@@ -158,16 +158,20 @@ impl Tty {
 
     fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
         let resources = self.outputs.device().resource_handles()?;
-        let (held, leased) = state
+        // The leases of this card: the numbers of the controllers of another mean nothing here.
+        let mut leases = state
             .compat
             .leases
+            .as_mut()
+            .and_then(|all| all.of(self.node));
+        let (held, leased) = leases
             .as_ref()
             .map_or((Vec::new(), Vec::new()), |l| (l.held(), l.leased()));
         let crtc = self
             .free_controller(&resources, &new.info, &held, &leased)
             .ok_or("nothing can drive it")?;
         // A headset waiting for a controller gives it up; one in use is left alone.
-        if let Some(leases) = state.compat.leases.as_mut() {
+        if let Some(leases) = leases.as_mut() {
             leases.free(crtc);
         }
         let output = described(new);

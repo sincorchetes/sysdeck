@@ -71,8 +71,8 @@ pub struct Tty {
 }
 
 impl Tty {
-    /// Opens a card. The first one is also where the programs' buffers, the pictures of the
-    /// screen and the headsets are taken.
+    /// Opens a card. The first one is also where the programs' buffers and the pictures of the
+    /// screen are taken; every card has its own headsets.
     fn open(
         events: &LoopHandle<'static, App>,
         state: &mut State,
@@ -111,9 +111,7 @@ impl Tty {
             [Fourcc::Argb8888, Fourcc::Xrgb8888],
             formats.clone(),
         );
-        if index == 0 {
-            state.offer_leases(node, card);
-        }
+        state.offer_leases(node, card);
         Ok(Self {
             index,
             prefix: card::prefix_of(index),

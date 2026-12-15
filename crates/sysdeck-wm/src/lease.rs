@@ -1,7 +1,8 @@
 //! `wp-drm-lease`: a program that drives a headset (virtual reality) is given the connector of
 //! it, to draw straight on it. Only connectors the kernel says are not desktop monitors are
 //! offered, so no program is ever given the screen the user works on, and only programs that are
-//! not of a sandbox may ask.
+//! not of a sandbox may ask. Each graphics card has its own leases, as the protocol has a device
+//! for each card.
 
 use std::collections::HashMap;
 
@@ -14,7 +15,7 @@ use smithay::wayland::drm_lease::{
 use crate::sandbox::trusted;
 use crate::state::State;
 
-/// The most leases at once: each holds a screen and a descriptor of the card.
+/// The most leases at once, of all the cards: each holds a screen and a descriptor of a card.
 const MOST_LEASES: usize = 4;
 
 /// What a connector is leased with.
@@ -23,7 +24,9 @@ pub struct Ready {
     pub claim: PlaneClaim,
 }
 
-pub struct Leases {
+/// The leases of one card. The handles of its connectors and controllers mean something only
+/// there: another card can have the same numbers.
+pub struct CardLeases {
     state: DrmLeaseState,
     card: DrmDeviceFd,
     /// The connectors that may be leased, each with the controller and plane it would use.
@@ -31,7 +34,7 @@ pub struct Leases {
     active: Vec<DrmLease>,
 }
 
-impl Leases {
+impl CardLeases {
     fn new(state: DrmLeaseState, card: DrmDeviceFd) -> Self {
         Self {
             state,
@@ -89,35 +92,73 @@ impl Leases {
     }
 }
 
+/// The leases of every card, by the node of each.
+#[derive(Default)]
+pub struct Leases {
+    cards: Vec<(DrmNode, CardLeases)>,
+}
+
+impl Leases {
+    /// The leases of a card.
+    pub fn of(&mut self, node: DrmNode) -> Option<&mut CardLeases> {
+        self.cards
+            .iter_mut()
+            .find(|(known, _)| *known == node)
+            .map(|(_, card)| card)
+    }
+
+    fn get(&self, node: DrmNode) -> Option<&CardLeases> {
+        self.cards
+            .iter()
+            .find(|(known, _)| *known == node)
+            .map(|(_, card)| card)
+    }
+
+    /// How many leases there are, of all the cards.
+    fn active(&self) -> usize {
+        self.cards.iter().map(|(_, card)| card.active.len()).sum()
+    }
+}
+
 impl State {
-    /// Offers the connectors that are not monitors, once the card is known.
+    /// Offers the connectors that are not monitors, once a card is known: a device of the
+    /// protocol for it.
     pub fn offer_leases(&mut self, node: DrmNode, card: DrmDeviceFd) {
         let created = DrmLeaseState::new_with_filter::<State, _>(&self.display, &node, trusted);
         match created {
-            Ok(state) => self.compat.leases = Some(Leases::new(state, card)),
+            Ok(state) => {
+                let leases = self.compat.leases.get_or_insert_with(Leases::default);
+                leases.cards.push((node, CardLeases::new(state, card)));
+            }
             Err(error) => eprintln!("sysdeck-wm: headsets cannot be leased: {error}"),
         }
     }
 }
 
 impl DrmLeaseHandler for State {
-    fn drm_lease_state(&mut self, _: DrmNode) -> &mut DrmLeaseState {
+    fn drm_lease_state(&mut self, node: DrmNode) -> &mut DrmLeaseState {
         // The global only exists once these do.
-        match &mut self.compat.leases {
-            Some(leases) => &mut leases.state,
+        match self
+            .compat
+            .leases
+            .as_mut()
+            .and_then(|leases| leases.of(node))
+        {
+            Some(card) => &mut card.state,
             None => unreachable!("a lease was asked for before it was offered"),
         }
     }
 
     fn lease_request(
         &mut self,
-        _: DrmNode,
+        node: DrmNode,
         request: DrmLeaseRequest,
     ) -> Result<DrmLeaseBuilder, LeaseRejected> {
-        let leases = self.compat.leases.as_ref().ok_or_default()?;
-        if leases.active.len() >= MOST_LEASES {
+        let all = self.compat.leases.as_ref().ok_or_default()?;
+        if all.active() >= MOST_LEASES {
             return Err(LeaseRejected::default());
         }
+        let leases = all.get(node).ok_or_default()?;
         let mut builder = DrmLeaseBuilder::from_device_fd(leases.card.clone());
         for connector in request.connectors {
             let ready = leases.ready.get(&connector).ok_or_default()?;
@@ -128,15 +169,15 @@ impl DrmLeaseHandler for State {
         Ok(builder)
     }
 
-    fn new_active_lease(&mut self, _: DrmNode, lease: DrmLease) {
-        if let Some(leases) = &mut self.compat.leases {
-            leases.active.push(lease);
+    fn new_active_lease(&mut self, node: DrmNode, lease: DrmLease) {
+        if let Some(card) = self.compat.leases.as_mut().and_then(|l| l.of(node)) {
+            card.active.push(lease);
         }
     }
 
-    fn lease_destroyed(&mut self, _: DrmNode, lease_id: u32) {
-        if let Some(leases) = &mut self.compat.leases {
-            leases.active.retain(|lease| lease.id() != lease_id);
+    fn lease_destroyed(&mut self, node: DrmNode, lease_id: u32) {
+        if let Some(card) = self.compat.leases.as_mut().and_then(|l| l.of(node)) {
+            card.active.retain(|lease| lease.id() != lease_id);
         }
     }
 }
