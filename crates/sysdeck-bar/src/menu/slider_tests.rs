@@ -74,3 +74,13 @@ fn an_indicator_menu_is_not_a_menu_of_the_tray_and_is_read_again_keeping_its_pin
     assert_eq!(open.pins, both);
     assert_eq!(open.chosen(0), Some(0), "what was chosen stays chosen");
 }
+
+#[test]
+fn the_slider_is_found_by_its_place_and_no_other_entry_is() {
+    let open = with_slider();
+    assert_eq!(open.slider_at(0, 0), Some(1));
+    assert_eq!(open.slider_at(0, 1), None);
+    assert_eq!(open.slider_at(0, 9), None, "past the entries");
+    assert_eq!(open.slider_at(3, 0), None, "a panel that is not open");
+    assert_eq!(menu().slider_at(0, 0), None, "a menu of the tray has none");
+}

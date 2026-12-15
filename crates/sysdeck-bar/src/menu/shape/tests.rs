@@ -97,3 +97,14 @@ fn what_is_under_the_pointer_is_found_deepest_panel_first() {
     let (x, y) = (over.left + 1.0, over.rows[0].top + 1.0);
     assert_eq!(shape.hit(x, y), Hit::Entry { level: 1, index: 0 });
 }
+
+#[test]
+fn a_press_is_on_the_left_or_the_right_half_of_the_panel() {
+    let shape = Shape::new(&open(), &[100.0], SCREEN, 50.0);
+    // The panel is from 50 to 150.
+    assert_eq!(shape.side(0, 50.0), -1);
+    assert_eq!(shape.side(0, 99.9), -1);
+    assert_eq!(shape.side(0, 100.0), 1);
+    assert_eq!(shape.side(0, 149.0), 1);
+    assert_eq!(shape.side(5, 10.0), 1, "no such panel");
+}

@@ -94,6 +94,14 @@ impl Shape {
         Self { panels }
     }
 
+    /// Which half of the panel `level` is at `x`: `-1` for the left one, `1` for the right.
+    pub fn side(&self, level: usize, x: f32) -> i8 {
+        match self.panels.get(level) {
+            Some(panel) if x < panel.left + panel.width / 2.0 => -1,
+            _ => 1,
+        }
+    }
+
     /// The deepest panel is the one on top.
     pub fn hit(&self, x: f32, y: f32) -> Hit {
         for (level, panel) in self.panels.iter().enumerate().rev() {

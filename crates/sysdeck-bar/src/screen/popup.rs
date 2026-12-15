@@ -192,8 +192,12 @@ impl Bar {
             (PointerEventKind::Motion { .. }, Hit::Entry { level, index }) => {
                 shown.open.hover(level, index)
             }
+            // A slider is moved a step by a press on its left half (down) or right half (up).
             (PointerEventKind::Press { .. }, Hit::Entry { level, index }) => {
-                shown.open.press(level, index)
+                match shown.open.slider_at(level, index) {
+                    Some(id) => Outcome::Adjust(id, shown.shape.side(level, at.0 as f32)),
+                    None => shown.open.press(level, index),
+                }
             }
             (PointerEventKind::Press { .. }, Hit::Outside) => Outcome::Close,
             _ => Outcome::Same,

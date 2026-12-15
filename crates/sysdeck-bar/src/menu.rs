@@ -4,39 +4,13 @@
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_tray::{Address, Entry, Kind};
 
+mod outcome;
 mod owner;
 pub mod shape;
 
+pub use outcome::{Key, Outcome};
 pub use owner::{Owner, Pins};
 pub use shape::{Hit, Shape};
-
-/// What a key does to the menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Key {
-    Up,
-    Down,
-    Left,
-    Right,
-    Enter,
-    Escape,
-}
-
-/// What came of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outcome {
-    /// Nothing that shows changed.
-    Same,
-    /// The menu has to be drawn again.
-    Changed,
-    /// The entry with this id was chosen: the app is told and the menu closes.
-    Click(i32),
-    /// The slider with this id was moved a step down (`-1`) or up (`1`); the menu stays.
-    Adjust(i32, i8),
-    /// The submenu of the entry with this id is not known: the app is asked for it, and the
-    /// answer goes to [`Open::fill`].
-    Fill(i32),
-    Close,
-}
 
 /// How many panels are open at most: a menu that goes on without end cannot fill the screen.
 const MOST_LEVELS: usize = 12;
@@ -213,6 +187,12 @@ impl Open {
                 .chosen(level)
                 .map_or(Outcome::Same, |at| self.press_and_enter(level, at)),
         }
+    }
+
+    /// The id of the slider, if the entry `index` of the panel `level` is it.
+    pub fn slider_at(&self, level: usize, index: usize) -> Option<i32> {
+        let entry = self.entries(level).get(index)?;
+        self.slider.filter(|id| *id == entry.id)
     }
 
     /// The id of the slider, if it is the entry chosen in the panel `level`.

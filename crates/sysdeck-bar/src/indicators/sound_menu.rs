@@ -39,6 +39,12 @@ pub fn level_bar(percent: u32, muted: bool) -> String {
     }
 }
 
+/// The level with the arrows that say where a press moves it: a press on the left half of the
+/// panel makes it quieter, on the right half louder.
+fn level_row(percent: u32, muted: bool) -> String {
+    format!("◀  {}  ▶", level_bar(percent, muted))
+}
+
 /// The menu for `view`, and what the id of each output stands for.
 pub fn build(view: &View) -> (Entry, Vec<String>) {
     let output = view.output;
@@ -47,7 +53,7 @@ pub fn build(view: &View) -> (Entry, Vec<String>) {
     } else {
         entry(MUTE_OUTPUT, t!("bar.sound_mute").into_owned())
     };
-    let mut children = vec![entry(LEVEL, level_bar(output.percent, output.muted)), mute];
+    let mut children = vec![entry(LEVEL, level_row(output.percent, output.muted)), mute];
     if let Some(input) = view.input {
         children.push(if input.muted {
             entry(UNMUTE_MICROPHONE, t!("bar.microphone_unmute").into_owned())
