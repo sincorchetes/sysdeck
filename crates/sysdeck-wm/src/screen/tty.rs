@@ -4,8 +4,10 @@
 use std::error::Error;
 use std::time::Duration;
 
+use smithay::backend::allocator::Fourcc;
 use smithay::backend::allocator::format::FormatSet;
-use smithay::backend::allocator::gbm::GbmDevice;
+use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
+use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
 use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEventMetadata, DrmNode, NodeType};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::backend::renderer::multigpu::GpuManager;
@@ -24,7 +26,7 @@ use super::{Painter, Screen, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
 use crate::timing::seen;
-use monitor::{Monitor, Queued};
+use monitor::{Monitor, Outputs, Queued};
 
 mod card;
 mod color;
@@ -43,8 +45,9 @@ const IDLE_FRAME: Duration = Duration::from_millis(16);
 pub struct Tty {
     session: LibSeatSession,
     libinput: Libinput,
-    drm: DrmDevice,
-    gbm: GbmDevice<DrmDeviceFd>,
+    /// The card, and the monitors on it: the manager is the one that makes each monitor's output,
+    /// and the one that knows what to do when the card refuses one more.
+    outputs: Outputs,
     gpus: GpuManager<GbmGlesBackend<GlesRenderer, DrmDeviceFd>>,
     card: DrmNode,
     /// What the renderer can draw into.
@@ -83,11 +86,21 @@ impl Tty {
             renderer.egl_context().dmabuf_render_formats().clone()
         };
         let libinput = events::listen(events, &session, node, drm_events, seat_events)?;
+        let outputs = Outputs::new(
+            drm,
+            GbmAllocator::new(
+                gbm.clone(),
+                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+            ),
+            GbmFramebufferExporter::new(gbm.clone(), NodeFilter::All),
+            Some(gbm.clone()),
+            [Fourcc::Argb8888, Fourcc::Xrgb8888],
+            formats.clone(),
+        );
         let mut tty = Self {
             session,
             libinput,
-            drm,
-            gbm,
+            outputs,
             gpus,
             card: node,
             formats,
@@ -227,7 +240,7 @@ impl Tty {
         let Some(monitor) = self.monitors.iter_mut().find(|m| m.crtc == crtc) else {
             return;
         };
-        match monitor.compositor.frame_submitted() {
+        match monitor.scanout.frame_submitted() {
             Ok(Some(feedback)) => seen(feedback, &monitor.output, when),
             Ok(None) => {}
             Err(error) => eprintln!("sysdeck-wm: a frame was lost: {error}"),
@@ -241,18 +254,23 @@ impl Tty {
     fn pause(&mut self) {
         self.active = false;
         self.libinput.suspend();
-        self.drm.pause();
+        self.outputs.pause();
     }
 
     fn resume(&mut self, state: &mut State) {
         if self.libinput.resume().is_err() {
             eprintln!("sysdeck-wm: the keyboard and the pointer did not come back");
         }
-        if let Err(error) = self.drm.activate(false) {
+        if let Err(error) = self.outputs.device_mut().activate(false) {
             eprintln!("sysdeck-wm: the screen did not come back: {error}");
         }
         for monitor in &mut self.monitors {
-            if let Err(error) = monitor.compositor.reset_state() {
+            // Not `activate` of the manager, which resets them too: it says nothing when one
+            // fails, and here nobody listens to the log.
+            let reset = monitor
+                .scanout
+                .with_compositor(|compositor| compositor.reset_state());
+            if let Err(error) = reset {
                 eprintln!("sysdeck-wm: a monitor did not come back: {error}");
             }
             monitor.queued = None;

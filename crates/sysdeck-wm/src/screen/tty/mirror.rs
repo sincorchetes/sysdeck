@@ -1,12 +1,22 @@
 //! A screen that mirrors another shows its picture scaled to fit and centered, with bars where
 //! the shapes differ.
 
+use smithay::backend::renderer::element::render_elements;
 use smithay::backend::renderer::element::utils::{
     Relocate, RelocateRenderElement, RescaleRenderElement,
 };
+use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::utils::{Physical, Point};
 
 use super::super::elements::Element;
+
+render_elements! {
+    /// What one monitor draws: its own picture, or the one of the screen it mirrors, scaled.
+    /// The output manager takes a single kind of element for all the monitors.
+    pub Shown<=GlesRenderer>;
+    Plain=Element,
+    Mirrored=Fitted,
+}
 
 /// What a picture of `source` pixels is scaled by to fit a screen of `target` pixels whole, and
 /// where its corner goes to be centered. None if either has no size.

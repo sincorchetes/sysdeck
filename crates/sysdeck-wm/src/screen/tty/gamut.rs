@@ -145,13 +145,14 @@ impl Tty {
         for monitor in &mut self.monitors {
             // The matrix is of no use without a table of gamma to encode again after it.
             let has_table = self
-                .drm
+                .outputs
+                .device()
                 .get_crtc(monitor.crtc)
                 .is_ok_and(|info| info.gamma_length() >= 2);
             let (Some(matrix), false, true) = (monitor.gamut, monitor.corrected, has_table) else {
                 continue;
             };
-            match put(&self.drm, monitor.crtc, &matrix) {
+            match put(self.outputs.device(), monitor.crtc, &matrix) {
                 Ok(()) => monitor.corrected = true,
                 Err(error) => {
                     eprintln!(
@@ -166,7 +167,7 @@ impl Tty {
 
     pub(super) fn clear_gamuts(&mut self) {
         for monitor in self.monitors.iter_mut().filter(|monitor| monitor.corrected) {
-            clear(&self.drm, monitor.crtc);
+            clear(self.outputs.device(), monitor.crtc);
             monitor.corrected = false;
         }
     }

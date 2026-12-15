@@ -52,7 +52,7 @@ impl Tty {
         self.set_gamuts();
         let minute = minute_now();
         for monitor in &mut self.monitors {
-            let size = entries(&self.drm, monitor.crtc);
+            let size = entries(self.outputs.device(), monitor.crtc);
             let name = monitor.output.name();
             let Some(mut ramp) = state.wishes.tints.ramp(&name, size, minute) else {
                 continue;
@@ -67,14 +67,17 @@ impl Tty {
             // What was never changed and is not to be is not written.
             let untouched = monitor.tinted.is_none() && ramp.is_identity();
             if !untouched
-                && let Err(error) =
-                    self.drm
-                        .set_gamma(monitor.crtc, &ramp.red, &ramp.green, &ramp.blue)
+                && let Err(error) = self.outputs.device().set_gamma(
+                    monitor.crtc,
+                    &ramp.red,
+                    &ramp.green,
+                    &ramp.blue,
+                )
             {
                 eprintln!("sysdeck-wm: the color of {name} was not set: {error}");
                 // A matrix without its table would show the wrong colors: it goes too.
                 if monitor.corrected {
-                    super::gamut::clear(&self.drm, monitor.crtc);
+                    super::gamut::clear(self.outputs.device(), monitor.crtc);
                     (monitor.corrected, monitor.gamut) = (false, None);
                 }
             }
@@ -90,11 +93,14 @@ impl Tty {
                 .tinted
                 .take()
                 .is_some_and(|ramp| !ramp.is_identity());
-            let plain = Ramp::new(entries(&self.drm, monitor.crtc), None, [1.0; 3]);
+            let plain = Ramp::new(entries(self.outputs.device(), monitor.crtc), None, [1.0; 3]);
             if let (true, Some(plain)) = (changed, plain) {
-                let _ = self
-                    .drm
-                    .set_gamma(monitor.crtc, &plain.red, &plain.green, &plain.blue);
+                let _ = self.outputs.device().set_gamma(
+                    monitor.crtc,
+                    &plain.red,
+                    &plain.green,
+                    &plain.blue,
+                );
             }
         }
     }

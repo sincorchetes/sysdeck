@@ -5,10 +5,7 @@
 use std::error::Error;
 use std::time::Duration;
 
-use smithay::backend::allocator::Fourcc;
-use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags};
-use smithay::backend::drm::compositor::DrmCompositor;
-use smithay::backend::drm::exporter::gbm::{GbmFramebufferExporter, NodeFilter};
+use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
@@ -17,7 +14,7 @@ use smithay::utils::Transform;
 use super::super::dmabuf;
 use super::Tty;
 use super::connectors::{Plugged, plugged};
-use super::monitor::Monitor;
+use super::monitor::{Monitor, all_shown};
 use crate::color_management::describe_screen;
 use crate::state::State;
 
@@ -27,12 +24,12 @@ const FORGOTTEN_AFTER: Duration = Duration::from_secs(5);
 impl Tty {
     /// Looks again at what is plugged in.
     pub fn scan(&mut self, state: &mut State) {
-        let plugged = match plugged(&self.drm, &state.wishes) {
+        let plugged = match plugged(self.outputs.device(), &state.wishes) {
             Ok(plugged) => plugged,
             Err(error) => return eprintln!("sysdeck-wm: could not look for monitors: {error}"),
         };
         self.let_go_of_the_others(state, &plugged);
-        self.change_modes(&plugged);
+        self.change_modes(state, &plugged);
         for new in plugged.iter().filter(|new| new.on) {
             self.drive_if_not(state, new);
         }
@@ -79,15 +76,43 @@ impl Tty {
         }
     }
 
-    fn change_modes(&mut self, plugged: &[Plugged]) {
-        for monitor in &mut self.monitors {
-            let found = plugged
-                .iter()
-                .find(|p| p.info.handle() == monitor.connector);
-            let Some(mode) = found.map(|p| p.mode).filter(|mode| *mode != monitor.mode) else {
+    fn change_modes(&mut self, state: &State, plugged: &[Plugged]) {
+        let changes: Vec<_> = self
+            .monitors
+            .iter()
+            .enumerate()
+            .filter_map(|(index, monitor)| {
+                let found = plugged
+                    .iter()
+                    .find(|p| p.info.handle() == monitor.connector);
+                let mode = found.map(|p| p.mode).filter(|mode| *mode != monitor.mode)?;
+                Some((index, mode))
+            })
+            .collect();
+        if changes.is_empty() {
+            return;
+        }
+        let mut renderer = match self.gpus.single_renderer(&self.card) {
+            Ok(renderer) => renderer,
+            Err(error) => {
+                return eprintln!("sysdeck-wm: no renderer to change the modes: {error}");
+            }
+        };
+        for (index, mode) in changes {
+            let gles: &mut GlesRenderer = renderer.as_mut();
+            // If the card cannot take the mode at the bandwidth it has, the manager draws the
+            // other monitors again without their overlay planes: it is given what they show.
+            let shown = all_shown(
+                &self.monitors,
+                gles,
+                &mut self.painter,
+                &mut self.cursor,
+                state,
+            );
+            let Some(monitor) = self.monitors.get_mut(index) else {
                 continue;
             };
-            if let Err(error) = monitor.compositor.use_mode(mode) {
+            if let Err(error) = monitor.scanout.use_mode(mode, gles, &shown) {
                 eprintln!("sysdeck-wm: a monitor kept its mode: {error}");
                 continue;
             }
@@ -121,7 +146,7 @@ impl Tty {
     }
 
     fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
-        let resources = self.drm.resource_handles()?;
+        let resources = self.outputs.device().resource_handles()?;
         let (held, leased) = state
             .compat
             .leases
@@ -134,25 +159,31 @@ impl Tty {
         if let Some(leases) = state.compat.leases.as_mut() {
             leases.free(crtc);
         }
-        let surface = self
-            .drm
-            .create_surface(crtc, new.mode, &[new.info.handle()])?;
         let output = described(new);
-        let compositor = DrmCompositor::new(
+        let mut renderer = self.gpus.single_renderer(&self.card)?;
+        let gles: &mut GlesRenderer = renderer.as_mut();
+        // If the card cannot take one more monitor at the bandwidth it has, the manager draws the
+        // others again without their overlay planes, then with modifiers that do not depend on the
+        // card: it is given what they show, so that they do not go black.
+        let shown = all_shown(
+            &self.monitors,
+            gles,
+            &mut self.painter,
+            &mut self.cursor,
+            state,
+        );
+        let scanout = self.outputs.lock().initialize_output(
+            crtc,
+            new.mode,
+            &[new.info.handle()],
             &output,
-            surface,
             None,
-            GbmAllocator::new(
-                self.gbm.clone(),
-                GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
-            ),
-            GbmFramebufferExporter::new(self.gbm.clone(), NodeFilter::All),
-            [Fourcc::Argb8888, Fourcc::Xrgb8888],
-            self.formats.clone(),
-            self.drm.cursor_size(),
-            Some(self.gbm.clone()),
+            gles,
+            &shown,
         )?;
-        let feedback = dmabuf::surface_feedback(self.card, compositor.surface(), &self.formats);
+        let feedback = scanout.with_compositor(|compositor| {
+            dmabuf::surface_feedback(self.card, compositor.surface(), &self.formats)
+        });
         if !state.add_screen(&output) {
             return Err("there are too many".into());
         }
@@ -163,7 +194,7 @@ impl Tty {
             mode: new.mode,
             output,
             global,
-            compositor,
+            scanout,
             feedback,
             queued: None,
             dirty: true,
@@ -188,7 +219,7 @@ impl Tty {
         let free: Vec<_> = info
             .encoders()
             .iter()
-            .filter_map(|handle| self.drm.get_encoder(*handle).ok())
+            .filter_map(|handle| self.outputs.device().get_encoder(*handle).ok())
             .flat_map(|encoder| resources.filter_crtcs(encoder.possible_crtcs()))
             .filter(|crtc| self.monitors.iter().all(|m| m.crtc != *crtc))
             .filter(|crtc| !leased.contains(crtc))

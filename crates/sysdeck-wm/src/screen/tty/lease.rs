@@ -34,15 +34,15 @@ impl Tty {
         let Some(leases) = state.compat.leases.as_mut() else {
             return;
         };
-        let Ok(resources) = self.drm.resource_handles() else {
+        let Ok(resources) = self.outputs.device().resource_handles() else {
             return;
         };
         let here: HashMap<connector::Handle, connector::Info> = resources
             .connectors()
             .iter()
-            .filter_map(|handle| self.drm.get_connector(*handle, true).ok())
+            .filter_map(|handle| self.outputs.device().get_connector(*handle, true).ok())
             .filter(|info| info.state() == connector::State::Connected)
-            .filter(|info| is_non_desktop(&self.drm, info))
+            .filter(|info| is_non_desktop(self.outputs.device(), info))
             .map(|info| (info.handle(), info))
             .collect();
         for gone in leases
@@ -74,11 +74,18 @@ impl Tty {
         let crtc = info
             .encoders()
             .iter()
-            .filter_map(|handle| self.drm.get_encoder(*handle).ok())
+            .filter_map(|handle| self.outputs.device().get_encoder(*handle).ok())
             .flat_map(|encoder| resources.filter_crtcs(encoder.possible_crtcs()))
             .find(|crtc| self.monitors.iter().all(|m| m.crtc != *crtc) && !held.contains(crtc))?;
-        let plane = self.drm.planes(&crtc).ok()?.primary.first()?.handle;
-        let claim = self.drm.claim_plane(plane, crtc)?;
+        let plane = self
+            .outputs
+            .device()
+            .planes(&crtc)
+            .ok()?
+            .primary
+            .first()?
+            .handle;
+        let claim = self.outputs.device().claim_plane(plane, crtc)?;
         Some(Ready { crtc, claim })
     }
 }

@@ -5,8 +5,9 @@ use std::time::Instant;
 
 use smithay::backend::allocator::gbm::GbmAllocator;
 use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
+use smithay::backend::drm::compositor::{FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::renderer::element::{Id, RenderElement, RenderElementStates};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::utils::OutputPresentationFeedback;
@@ -18,11 +19,21 @@ use sysdeck_color::Ramp;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
-use super::mirror::{fit, fitted};
+use super::mirror::{Shown, fit, fitted};
 use crate::monitors::pixels_of;
 use crate::state::State;
 
-pub type Compositor = DrmCompositor<
+/// What drives one monitor: the output manager makes it, and takes it back when it is dropped.
+pub type Scanout = DrmOutput<
+    GbmAllocator<DrmDeviceFd>,
+    GbmFramebufferExporter<DrmDeviceFd>,
+    OutputPresentationFeedback,
+    DrmDeviceFd,
+>;
+
+/// The card and every monitor on it. It also knows what to do when a card cannot drive one more
+/// monitor, or a larger mode, at the bandwidth it has.
+pub type Outputs = DrmOutputManager<
     GbmAllocator<DrmDeviceFd>,
     GbmFramebufferExporter<DrmDeviceFd>,
     OutputPresentationFeedback,
@@ -42,7 +53,7 @@ pub struct Monitor {
     pub output: Output,
     /// What announces it to the clients.
     pub global: GlobalId,
-    pub compositor: Compositor,
+    pub scanout: Scanout,
     /// What programs are told of the buffers to make for it; none if the planes said nothing.
     pub feedback: Option<SurfaceFeedback>,
     pub queued: Option<Queued>,
@@ -72,19 +83,9 @@ impl Monitor {
         state: &State,
     ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
         let started = Instant::now();
-        // A mirror shows what the screen it mirrors shows, scaled to fit.
-        let Some(source) = state.mirror_source(&self.output) else {
-            let mut elements = cursor.over(renderer, state, &self.output)?;
-            elements.extend(painter.elements(renderer, state, &self.output)?);
-            return self.draw(renderer, painter, state, started, &elements);
-        };
-        let mut elements = cursor.over(renderer, state, &source)?;
-        elements.extend(painter.elements(renderer, state, &source)?);
-        let sizes = pixels_of(&source).zip(pixels_of(&self.output));
-        let Some((scale, offset)) = sizes.and_then(|(from, to)| fit(from, to)) else {
+        let Some(elements) = shown(&self.output, renderer, painter, cursor, state)? else {
             return Ok(None);
         };
-        let elements = fitted(elements, scale, offset);
         self.draw(renderer, painter, state, started, &elements)
     }
 
@@ -97,7 +98,7 @@ impl Monitor {
         started: Instant,
         elements: &[E],
     ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
-        let frame = self.compositor.render_frame(
+        let frame = self.scanout.render_frame(
             renderer,
             elements,
             background(state),
@@ -125,12 +126,13 @@ impl Monitor {
             .and_then(|surface| states.element_render_state(Id::from_wayland_resource(&surface)));
         let feedback = state.feedback_for(&self.output);
         let tear = self.allow_tearing(state);
-        if let Err(error) = self.compositor.queue_frame(feedback) {
+        if let Err(error) = self.scanout.queue_frame(feedback) {
             if tear {
                 // The driver or the plane does not take it: the screen waits again.
                 eprintln!("sysdeck-wm: the screen refused a page flip that may tear: {error}");
                 self.tearing_refused = true;
-                self.compositor.surface().set_async_page_flips(false);
+                self.scanout
+                    .with_compositor(|compositor| compositor.surface().set_async_page_flips(false));
                 self.dirty = true;
             }
             return Err(error.into());
@@ -147,7 +149,57 @@ impl Monitor {
             self.tearing_refused = false;
         }
         let tear = wanted && !self.tearing_refused;
-        self.compositor.surface().set_async_page_flips(tear);
+        self.scanout
+            .with_compositor(|compositor| compositor.surface().set_async_page_flips(tear));
         tear
     }
+}
+
+/// What a monitor shows: the elements of its picture, from the front to the back. None if there is
+/// nothing to draw for it.
+pub fn shown(
+    output: &Output,
+    renderer: &mut GlesRenderer,
+    painter: &mut Painter,
+    cursor: &mut Cursor,
+    state: &State,
+) -> Result<Option<Vec<Shown>>, Box<dyn Error>> {
+    // A mirror shows what the screen it mirrors shows, scaled to fit.
+    let Some(source) = state.mirror_source(output) else {
+        let mut elements = cursor.over(renderer, state, output)?;
+        elements.extend(painter.elements(renderer, state, output)?);
+        return Ok(Some(elements.into_iter().map(Shown::from).collect()));
+    };
+    let mut elements = cursor.over(renderer, state, &source)?;
+    elements.extend(painter.elements(renderer, state, &source)?);
+    let sizes = pixels_of(&source).zip(pixels_of(output));
+    let Some((scale, offset)) = sizes.and_then(|(from, to)| fit(from, to)) else {
+        return Ok(None);
+    };
+    let elements = fitted(elements, scale, offset);
+    Ok(Some(elements.into_iter().map(Shown::from).collect()))
+}
+
+/// What every monitor shows now, for the output manager. When the card cannot take one more
+/// monitor, or a larger mode, at the bandwidth it has, the manager draws the other monitors again
+/// without their overlay planes; with this they keep their picture instead of going black.
+pub fn all_shown(
+    monitors: &[Monitor],
+    renderer: &mut GlesRenderer,
+    painter: &mut Painter,
+    cursor: &mut Cursor,
+    state: &State,
+) -> DrmOutputRenderElements<GlesRenderer, Shown> {
+    let mut all = DrmOutputRenderElements::with_capacity(monitors.len());
+    for monitor in monitors {
+        match shown(&monitor.output, renderer, painter, cursor, state) {
+            Ok(Some(elements)) => all.add_output(&monitor.crtc, background(state).into(), elements),
+            Ok(None) => {}
+            Err(error) => eprintln!(
+                "sysdeck-wm: {} cannot be drawn again for now: {error}",
+                monitor.output.name()
+            ),
+        }
+    }
+    all
 }
