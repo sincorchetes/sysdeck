@@ -33,6 +33,17 @@ impl Folders {
         Self::in_folders(config, &absolute("XDG_RUNTIME_DIR")?, display)
     }
 
+    /// Those of the session this program is in. A program that the compositor starts has no
+    /// `WAYLAND_DISPLAY` (it gets a connection of its own), and is told the name in
+    /// `SYSDECK_WM_DISPLAY`; one started by hand in the session has `WAYLAND_DISPLAY`.
+    pub fn of_session() -> Option<Self> {
+        let display = display_of(
+            std::env::var_os("SYSDECK_WM_DISPLAY"),
+            std::env::var_os("WAYLAND_DISPLAY"),
+        )?;
+        Self::of_user(&display)
+    }
+
     fn in_folders(config: PathBuf, runtime: &Path, display: &OsString) -> Option<Self> {
         let mut parts = Path::new(display).components();
         // One plain name: it becomes part of a path.
@@ -128,6 +139,11 @@ pub fn write(path: &Path, entries: &[Entry]) -> io::Result<()> {
     fs::rename(&temporary, path)
 }
 
+/// The session a program is in: the one the compositor named, else the one it is shown on.
+fn display_of(compositor: Option<OsString>, wayland: Option<OsString>) -> Option<OsString> {
+    compositor.filter(|name| !name.is_empty()).or(wayland)
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
@@ -175,5 +191,18 @@ mod tests {
         for bad in ["", "..", "/x", "a/b"] {
             assert!(of(bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_session_is_the_one_the_compositor_named_and_else_the_one_it_is_shown_on() {
+        let os = |text: &str| Some(OsString::from(text));
+        assert_eq!(
+            display_of(os("wayland-1"), os("wayland-9")),
+            os("wayland-1")
+        );
+        assert_eq!(display_of(os("wayland-1"), None), os("wayland-1"));
+        assert_eq!(display_of(None, os("wayland-9")), os("wayland-9"));
+        assert_eq!(display_of(os(""), os("wayland-9")), os("wayland-9"));
+        assert_eq!(display_of(None, None), None);
     }
 }

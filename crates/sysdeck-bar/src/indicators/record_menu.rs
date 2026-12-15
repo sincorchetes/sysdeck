@@ -6,7 +6,6 @@
 //! compositor, which has the recorder and the lock, checks that the screen or window is still
 //! there and does what its keys would do.
 
-use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rust_i18n::t;
@@ -142,7 +141,7 @@ pub fn build(going: Option<(u64, u64)>, paused: bool, targets: &Targets) -> (Ent
 }
 
 fn folders() -> Option<Folders> {
-    Folders::of_user(&env::var_os("WAYLAND_DISPLAY")?)
+    Folders::of_session()
 }
 
 fn seconds_now() -> u64 {

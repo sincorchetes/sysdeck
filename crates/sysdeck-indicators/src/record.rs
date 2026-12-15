@@ -2,7 +2,7 @@
 //! in the folder of the session (`sysdeck_monitors::record`). It is only there under the
 //! compositor, which is what makes that folder.
 
-use std::{env, time::Duration};
+use std::time::Duration;
 
 use sysdeck_monitors::{Folders, Watch, record};
 use tokio::sync::mpsc;
@@ -25,7 +25,7 @@ pub fn state_of(since: Option<u64>) -> State {
 }
 
 fn folders() -> Option<Folders> {
-    Folders::of_user(&env::var_os("WAYLAND_DISPLAY")?)
+    Folders::of_session()
 }
 
 fn read() -> Option<State> {

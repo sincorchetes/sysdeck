@@ -1,7 +1,6 @@
 //! Whether the screen is being seen, which the compositor says in the folder of the session
 //! (`sysdeck_monitors::capture`): the bar shows it for as long as it is so.
 
-use std::env;
 use std::error::Error;
 
 use rust_i18n::t;
@@ -15,10 +14,9 @@ use crate::screen::Bar;
 /// Tells the bar when a program starts or stops seeing the screen. Where the folder of the
 /// session cannot be watched nothing is shown, and the bar says so once.
 pub fn follow(events: &LoopHandle<'static, Bar>, bar: &mut Bar) -> Result<(), Box<dyn Error>> {
-    let Some(display) = env::var_os("WAYLAND_DISPLAY") else {
-        return Ok(());
-    };
-    let Some(folders) = Folders::of_user(&display) else {
+    // The compositor takes `WAYLAND_DISPLAY` away from the programs it starts, so the session is
+    // named by `SYSDECK_WM_DISPLAY`: it is what `Folders::of_session` reads.
+    let Some(folders) = Folders::of_session() else {
         return Ok(());
     };
     let watch = match Watch::of(&folders) {

@@ -186,3 +186,16 @@ fn the_windows_are_told_in_the_order_they_were_opened_and_as_they_go() {
     state.tell_windows_in(&home.folders());
     assert_eq!(record::windows(&home.folders()).len(), 1);
 }
+
+#[test]
+fn what_is_not_a_request_is_forgotten_too_and_starts_nothing() {
+    let (mut state, _display) = compositor();
+    let home = Home::new();
+    std::fs::create_dir_all(&home.folders().session).unwrap();
+    for text in ["screen; reboot", "window @", "", "STOP", "screen @a b"] {
+        std::fs::write(home.folders().record_request(), text).unwrap();
+        state.follow_record_request_in(&home.folders());
+        assert!(!home.folders().record_request().exists(), "{text:?}");
+        assert!(state.recording.is_none(), "{text:?}");
+    }
+}

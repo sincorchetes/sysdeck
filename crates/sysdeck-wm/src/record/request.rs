@@ -22,11 +22,13 @@ impl State {
     }
 
     fn follow_record_request_in(&mut self, folders: &Folders) {
-        let Some(request) = record::asked(folders) else {
+        let asked = record::asked(folders);
+        // Taken, so that it is not done twice, whatever comes of it: also what is not a request,
+        // which would otherwise stay in the folder until the next one.
+        let _ = record::clear_request(folders);
+        let Some(request) = asked else {
             return;
         };
-        // Taken, so that it is not done twice, whatever comes of it.
-        let _ = record::clear_request(folders);
         if self.lock.is_locked() {
             return eprintln!("sysdeck-wm: a recording is not started behind the lock");
         }
