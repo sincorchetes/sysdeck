@@ -64,12 +64,18 @@ pub fn plugged(drm: &DrmDevice, wishes: &Wishes) -> io::Result<Vec<Plugged>> {
     Ok(found)
 }
 
-/// A monitor told to be the same as the first is driven at its size and scale, if it has that
-/// size; if not, it stays as it was and goes beside the others.
+/// A monitor told to be the same as the first takes its scale and its turn, and the mode of its
+/// size if it has one, so that nothing has to be scaled; if not, its own, and what the first
+/// shows is drawn scaled to fit.
 fn mirror_the_first(found: &mut [Plugged]) {
     let first = found
         .iter()
         .position(|plugged| plugged.on && plugged.wish.side.is_none())
+        .or_else(|| {
+            found
+                .iter()
+                .position(|plugged| plugged.on && plugged.wish.side != Some(Side::Same))
+        })
         .or_else(|| found.iter().position(|plugged| plugged.on));
     let Some((size, scale, rotation)) = first
         .and_then(|at| found.get(at))
@@ -89,9 +95,9 @@ fn mirror_the_first(found: &mut [Plugged]) {
         };
         if let Some(mode) = chosen(&plugged.info, wish).filter(|mode| mode.size() == size) {
             plugged.mode = mode;
-            plugged.scale = scale;
-            plugged.wish.rotation = rotation;
         }
+        plugged.scale = scale;
+        plugged.wish.rotation = rotation;
     }
 }
 

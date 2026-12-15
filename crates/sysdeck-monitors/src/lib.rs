@@ -17,7 +17,7 @@ mod testing;
 
 pub use files::{Folders, read, write};
 pub use modes::pick;
-pub use place::{Placed, is_built_in, mirrors, place};
+pub use place::{MIRROR_AT, Placed, is_built_in, mirrors, place};
 pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
 pub use watch::Watch;
@@ -44,7 +44,7 @@ pub enum Side {
     Right,
     Above,
     Below,
-    /// On top of the first one, showing what it shows: only if both have the same size.
+    /// A mirror: it shows what the first one shows, scaled to fit.
     Same,
 }
 

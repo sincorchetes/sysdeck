@@ -7,7 +7,7 @@ use smithay::backend::allocator::gbm::GbmAllocator;
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::drm::compositor::{DrmCompositor, FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
-use smithay::backend::renderer::element::{Id, RenderElementStates};
+use smithay::backend::renderer::element::{Id, RenderElement, RenderElementStates};
 use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
@@ -18,6 +18,8 @@ use sysdeck_color::Ramp;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
+use super::mirror::{fit, fitted};
+use crate::monitors::pixels_of;
 use crate::state::State;
 
 pub type Compositor = DrmCompositor<
@@ -70,11 +72,34 @@ impl Monitor {
         state: &State,
     ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
         let started = Instant::now();
-        let mut elements = cursor.over(renderer, state, &self.output)?;
-        elements.extend(painter.elements(renderer, state, &self.output)?);
+        // A mirror shows what the screen it mirrors shows, scaled to fit.
+        let Some(source) = state.mirror_source(&self.output) else {
+            let mut elements = cursor.over(renderer, state, &self.output)?;
+            elements.extend(painter.elements(renderer, state, &self.output)?);
+            return self.draw(renderer, painter, state, started, &elements);
+        };
+        let mut elements = cursor.over(renderer, state, &source)?;
+        elements.extend(painter.elements(renderer, state, &source)?);
+        let sizes = pixels_of(&source).zip(pixels_of(&self.output));
+        let Some((scale, offset)) = sizes.and_then(|(from, to)| fit(from, to)) else {
+            return Ok(None);
+        };
+        let elements = fitted(elements, scale, offset);
+        self.draw(renderer, painter, state, started, &elements)
+    }
+
+    /// Hands the elements to the card.
+    fn draw<E: RenderElement<GlesRenderer>>(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        painter: &mut Painter,
+        state: &State,
+        started: Instant,
+        elements: &[E],
+    ) -> Result<Option<RenderElementStates>, Box<dyn Error>> {
         let frame = self.compositor.render_frame(
             renderer,
-            &elements,
+            elements,
             background(state),
             FrameFlags::DEFAULT,
         )?;

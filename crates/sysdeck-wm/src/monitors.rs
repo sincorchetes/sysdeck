@@ -95,7 +95,7 @@ impl State {
             self.space.map_output(output, (*x, *y));
             layer_map_for_output(output).arrange();
         }
-        self.mirror_screens(&outputs, mirrors(&sizes, &placed));
+        self.mirror_screens(&outputs, mirrors(&sizes));
         self.arrange();
         self.size_lock_surfaces();
         if self.lock.is_locked() {
@@ -160,6 +160,13 @@ impl State {
         self.space
             .outputs()
             .find(|output| id_of(output) == Some(id))
+    }
+
+    /// The screen a mirror shows, if this is one.
+    pub fn mirror_source(&self, output: &Output) -> Option<Output> {
+        let id = id_of(output)?;
+        let source = self.desktop.source_of(id);
+        self.output(source).filter(|_| source != id).cloned()
     }
 
     /// The screen with the keyboard.

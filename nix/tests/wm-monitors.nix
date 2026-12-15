@@ -246,6 +246,18 @@ pkgs.testers.runNixOSTest {
         machine.send_key("q")
         machine.sleep(2)
 
+        # The second screen mirrors the first, which is of another size: both are still driven,
+        # the compositor lives and the mirror is not in the row of screens.
+        machine.succeed(f"su alice -c 'echo monitor Virtual-2 on side=same > {saved}'")
+        machine.wait_until_succeeds(outputs + " | grep -q 'x: -100000'", timeout=20)
+        machine.sleep(5)
+        assert machine.succeed(outputs).count("interface: 'wl_output'") == 2
+        machine.succeed("pgrep -u alice -f bin/sysdeck-wm")
+        look("mirror")
+        machine.succeed(f"su alice -c 'echo monitor Virtual-2 on side=left > {saved}'")
+        machine.wait_until_succeeds(outputs + " | grep -q 'x: -1024'", timeout=20)
+        machine.sleep(3)
+
         # A change on trial that nobody keeps is forgotten by the compositor itself.
         count = outputs + " | grep -c \"interface: 'wl_output'\""
         session = "/run/user/$(id -u alice)/sysdeck-wm/wayland-1"

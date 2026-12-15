@@ -17,13 +17,26 @@ pub fn is_built_in(name: &str) -> bool {
         .any(|kind| name.starts_with(kind))
 }
 
+/// Where a mirror is kept: far to the left of everything, so that the pointer and the windows
+/// never reach it. It shows what its monitor shows, drawn by the compositor.
+pub const MIRROR_AT: i32 = -100_000;
+
+/// The monitor the others are placed by: the first with no side chosen, else the first that is
+/// not a mirror, else the first.
+fn anchor_of(monitors: &[(u32, u32, Option<Side>)]) -> usize {
+    let at = |wanted: &dyn Fn(Option<Side>) -> bool| {
+        monitors.iter().position(|(_, _, side)| wanted(*side))
+    };
+    at(&|side| side.is_none())
+        .or_else(|| at(&|side| side != Some(Side::Same)))
+        .unwrap_or(0)
+}
+
 /// Places monitors of these sizes and sides, in this order. The first with no side chosen stays
-/// at the corner; each of the others goes beside all those placed, to the right unless told.
+/// at the corner; each of the others goes beside all those placed, to the right unless told. A
+/// mirror takes no room: it is kept at [`MIRROR_AT`].
 pub fn place(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Placed> {
-    let anchor = monitors
-        .iter()
-        .position(|(_, _, side)| side.is_none())
-        .unwrap_or(0);
+    let anchor = anchor_of(monitors);
     let mut placed = vec![Placed { x: 0, y: 0 }; monitors.len()];
     let Some(&(width, height, _)) = monitors.get(anchor) else {
         return placed;
@@ -32,17 +45,15 @@ pub fn place(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Placed> {
     // What is taken so far.
     let (mut left, mut top) = (0_i32, 0_i32);
     let (mut right, mut bottom) = (length(width), length(height));
-    let sizes: Vec<(i32, i32)> = monitors
-        .iter()
-        .map(|&(width, height, _)| (length(width), length(height)))
-        .collect();
     let others = monitors.iter().zip(&mut placed).enumerate();
     for (_, (&(width, height, side), at)) in others.filter(|(index, _)| *index != anchor) {
         let (width, height) = (length(width), length(height));
-        let same_size = Some((width, height)) == sizes.get(anchor).copied();
         let (x, y) = match side.unwrap_or(Side::Right) {
-            Side::Same if same_size => (0, 0),
-            Side::Right | Side::Same => (right, 0),
+            Side::Same => {
+                *at = Placed { x: MIRROR_AT, y: 0 };
+                continue;
+            }
+            Side::Right => (right, 0),
             Side::Left => (left.saturating_sub(width), 0),
             Side::Above => (0, top.saturating_sub(height)),
             Side::Below => (0, bottom),
@@ -56,18 +67,14 @@ pub fn place(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Placed> {
     placed
 }
 
-/// For each monitor, the one it mirrors: one told to be the same that [`place`] put on top of
-/// another that is not a mirror itself.
-pub fn mirrors(monitors: &[(u32, u32, Option<Side>)], placed: &[Placed]) -> Vec<Option<usize>> {
-    let is_mirror = |at: usize| monitors.get(at).is_some_and(|m| m.2 == Some(Side::Same));
-    (0..monitors.len())
-        .map(|at| {
-            let here = placed.get(at)?;
-            let covered = |other: &usize| !is_mirror(*other) && placed.get(*other) == Some(here);
-            is_mirror(at)
-                .then(|| (0..monitors.len()).find(covered))
-                .flatten()
-        })
+/// For each monitor, the one it mirrors: the one the others are placed by, for a monitor told
+/// to be the same as it.
+pub fn mirrors(monitors: &[(u32, u32, Option<Side>)]) -> Vec<Option<usize>> {
+    let anchor = anchor_of(monitors);
+    monitors
+        .iter()
+        .enumerate()
+        .map(|(at, (_, _, side))| (at != anchor && *side == Some(Side::Same)).then_some(anchor))
         .collect()
 }
 
@@ -92,25 +99,27 @@ mod tests {
     }
 
     #[test]
-    fn a_mirror_covers_the_first_if_it_is_as_large_and_goes_beside_it_if_not() {
+    fn a_mirror_takes_no_room_whatever_its_size() {
         let same = |width, height| (width, height, Some(Side::Same));
-        assert_eq!(at(&[LAPTOP, same(100, 50)]), [(0, 0), (0, 0)]);
-        assert_eq!(at(&[LAPTOP, same(200, 120)]), [(0, 0), (100, 0)]);
+        let kept = (MIRROR_AT, 0);
+        assert_eq!(at(&[LAPTOP, same(100, 50)]), [(0, 0), kept]);
+        assert_eq!(at(&[LAPTOP, same(200, 120)]), [(0, 0), kept]);
         // The next one still goes beside what is there, not beside the mirror.
         let tv = (200, 120, None);
-        assert_eq!(at(&[LAPTOP, same(100, 50), tv]), [(0, 0), (0, 0), (100, 0)]);
+        assert_eq!(at(&[LAPTOP, same(100, 50), tv]), [(0, 0), kept, (100, 0)]);
     }
 
     #[test]
-    fn only_a_monitor_on_top_of_another_is_a_mirror() {
+    fn a_monitor_told_to_be_the_same_mirrors_the_one_the_others_are_placed_by() {
         let same = |width, height| (width, height, Some(Side::Same));
         let tv = (200, 120, None);
         let screens = [LAPTOP, same(100, 50), tv, same(30, 30)];
-        let at = place(&screens);
-        assert_eq!(mirrors(&screens, &at), [None, Some(0), None, None]);
-        assert_eq!(mirrors(&[], &[]), Vec::<Option<usize>>::new());
+        assert_eq!(mirrors(&screens), [None, Some(0), None, Some(0)]);
+        // With no one placed freely, it is the first that is not a mirror.
+        let both = [same(1, 1), (5, 5, Some(Side::Left)), same(2, 2)];
+        assert_eq!(mirrors(&both), [Some(1), None, Some(1)]);
+        assert_eq!(mirrors(&[]), Vec::<Option<usize>>::new());
     }
-
     #[test]
     fn the_laptop_can_be_told_a_side_too() {
         let laptop = (100, 50, Some(Side::Right));

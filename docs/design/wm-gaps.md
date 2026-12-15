@@ -37,7 +37,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 
 | Gap | What the docs say |
 | --- | --- |
-| Mirroring of screens | Built 2026-12-15 for screens that have a mode of the same size (`desktop.md`); different sizes are not scaled |
+| Mirroring of screens | Built 2026-12-15, also for screens of another size (scaled to fit, with bars); not tried on real monitors (`desktop.md`) |
 | Second graphics card | "Not yet" |
 | Moving the focus across screens with the arrows | "Not yet" |
 | A bar that shows the workspace of its own screen | Built 2026-12-15 (`compositor.md`, "Several screens"); tried in the VM only |

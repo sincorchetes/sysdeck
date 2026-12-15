@@ -34,6 +34,7 @@ mod events;
 mod gamut;
 mod hotplug;
 mod lease;
+mod mirror;
 mod monitor;
 
 /// How long a program waits for its next frame when nothing on the screen changed.

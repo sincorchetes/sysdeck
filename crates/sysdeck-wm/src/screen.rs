@@ -191,6 +191,11 @@ fn tell_buffers(state: &State, output: &Output, (feedback, states): Scanout) {
 
 /// The clients that wait to draw their next frame are told they may.
 fn ask_for_frames(state: &mut State, output: &Output, scanout: Option<Scanout>) {
+    // What a mirror shows is drawn for the screen it mirrors, which asks for the frames: twice
+    // would make programs draw at the pace of both.
+    if state.mirror_source(output).is_some() {
+        return;
+    }
     if let Some(scanout) = scanout.filter(|_| !state.lock.is_locked()) {
         tell_buffers(state, output, scanout);
     }
