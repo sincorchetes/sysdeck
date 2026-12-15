@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod bank;
+mod bluetooth;
 mod ethernet;
 mod icon;
 mod sound;
@@ -15,6 +16,7 @@ mod watcher;
 mod wifi;
 
 pub use bank::{Bank, Make};
+pub use bluetooth::BLUEZ;
 pub use ethernet::NETWORK_MANAGER as ETHERNET;
 pub use icon::{Icon, Tone, glyph};
 pub use sound::PIPEWIRE;

@@ -32,6 +32,11 @@ pub enum Command {
         adapter: String,
         on: bool,
     },
+    /// Lets other devices find this machine for a while (`DISCOVERABLE_SECONDS`), or stops it.
+    Discoverable {
+        adapter: String,
+        on: bool,
+    },
     Scan {
         adapter: String,
         on: bool,
@@ -124,6 +129,7 @@ impl Bluez {
     pub async fn run(&self, command: &Command) -> Result<(), String> {
         match command {
             Command::Power { adapter, on } => self.set(adapter, ADAPTER, "Powered", *on).await,
+            Command::Discoverable { adapter, on } => self.discoverable(adapter, *on).await,
             Command::Trust { device, on } => self.set(device, DEVICE, "Trusted", *on).await,
             Command::Scan { adapter, on } => {
                 let method = if *on {
@@ -278,6 +284,7 @@ pub fn describe(error: &zbus::Error) -> String {
     }
 }
 
+pub mod discoverable;
 mod net;
 mod stale;
 

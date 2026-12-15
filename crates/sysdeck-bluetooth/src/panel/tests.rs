@@ -9,6 +9,7 @@ pub(super) fn adapter(powered: bool, discovering: bool) -> Adapter {
         powered,
         discovering,
         sharing: false,
+        discoverable: false,
     }
 }
 

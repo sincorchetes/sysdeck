@@ -23,6 +23,7 @@ sysdeck-mpris.workspace = true
 sysdeck-audio.workspace = true
 sysdeck-indicators.workspace = true
 sysdeck-tray.workspace = true
+sysdeck-bluetooth.workspace = true
 sysdeck-ethernet.workspace = true
 sysdeck-vpn.workspace = true
 sysdeck-wifi.workspace = true
@@ -30,6 +31,7 @@ sysdeck-core.workspace = true
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-bluetooth = { workspace = true, features = ["testing"] }
 sysdeck-ethernet = { workspace = true, features = ["testing"] }
 sysdeck-vpn = { workspace = true, features = ["testing"] }
 sysdeck-wifi = { workspace = true, features = ["testing"] }

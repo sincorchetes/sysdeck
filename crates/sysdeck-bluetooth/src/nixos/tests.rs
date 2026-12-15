@@ -10,6 +10,7 @@ fn snapshot(powered: bool, paired: bool) -> Snapshot {
             powered,
             discovering: false,
             sharing: false,
+            discoverable: false,
         }),
         devices: vec![Device {
             path: "/org/bluez/hci0/dev_1".into(),

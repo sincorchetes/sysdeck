@@ -19,6 +19,8 @@ pub enum Pins {
     None,
     /// Names the server gave (the outputs of the sound).
     Names(Vec<String>),
+    /// Bluetooth devices as they were seen.
+    Devices(Vec<sysdeck_bluetooth::indicator::Pin>),
     /// Wired interfaces as they were seen.
     Wires(Vec<sysdeck_ethernet::indicator::Pin>),
     /// VPNs as they were seen.

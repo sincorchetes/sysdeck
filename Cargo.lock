@@ -4607,6 +4607,7 @@ dependencies = [
  "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-audio",
+ "sysdeck-bluetooth",
  "sysdeck-canvas",
  "sysdeck-core",
  "sysdeck-ethernet",
@@ -4907,6 +4908,7 @@ name = "sysdeck-indicators"
 version = "0.1.0"
 dependencies = [
  "sysdeck-audio",
+ "sysdeck-bluetooth",
  "sysdeck-core",
  "sysdeck-ethernet",
  "sysdeck-vpn",

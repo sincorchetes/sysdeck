@@ -8,11 +8,13 @@ use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
-    Bank, ETHERNET, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Server, Source, State, VPN, Watcher,
+    BLUEZ, Bank, ETHERNET, Icon, Make, NETWORK_MANAGER, PIPEWIRE, Server, Source, State, VPN,
+    Watcher,
 };
 
 use crate::screen::Bar;
 
+mod bluetooth_menu;
 mod entries;
 mod ethernet_menu;
 mod menus;
@@ -46,6 +48,7 @@ impl Indicators {
                 Indicator::Wifi => NETWORK_MANAGER,
                 Indicator::Ethernet => ETHERNET,
                 Indicator::Vpn => VPN,
+                Indicator::Bluetooth => BLUEZ,
                 _ => return None,
             };
             let changed = changed.clone();

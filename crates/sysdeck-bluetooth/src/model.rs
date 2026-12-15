@@ -16,6 +16,8 @@ pub struct Adapter {
     pub discovering: bool,
     /// Whether this machine is sharing its connection with devices that ask for it.
     pub sharing: bool,
+    /// Whether other devices can find this machine now.
+    pub discoverable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

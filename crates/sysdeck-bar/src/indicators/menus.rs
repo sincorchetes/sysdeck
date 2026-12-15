@@ -5,7 +5,7 @@ use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_indicators::{Sound, State};
 use sysdeck_tray::Entry;
 
-use super::{ethernet_menu, sound_menu, vpn_menu, wifi_menu};
+use super::{bluetooth_menu, ethernet_menu, sound_menu, vpn_menu, wifi_menu};
 use crate::menu::Pins;
 
 /// The menu as it is now and what the ids of its entries stand for, or `None` when the
@@ -16,6 +16,7 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
         Indicator::Wifi => wifi_menu::read(),
         Indicator::Ethernet => ethernet_menu::read(),
         Indicator::Vpn => vpn_menu::read(),
+        Indicator::Bluetooth => bluetooth_menu::read(),
         _ => None,
     }
 }
@@ -41,6 +42,7 @@ pub fn click(which: Indicator, id: i32, pins: &Pins) -> bool {
         (Indicator::Wifi, pins) => wifi_menu::click(id, pins),
         (Indicator::Ethernet, pins) => ethernet_menu::click(id, pins),
         (Indicator::Vpn, pins) => vpn_menu::click(id, pins),
+        (Indicator::Bluetooth, pins) => bluetooth_menu::click(id, pins),
         _ => false,
     }
 }

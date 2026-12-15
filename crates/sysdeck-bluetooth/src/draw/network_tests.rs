@@ -12,6 +12,7 @@ fn the_header_says_when_the_connection_is_shared() {
     on.status = Load::Ready(Snapshot {
         adapter: Some(Adapter {
             sharing: true,
+            discoverable: false,
             ..adapter(true, false)
         }),
         devices: vec![],

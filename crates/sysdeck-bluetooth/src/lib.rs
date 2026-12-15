@@ -12,6 +12,7 @@ mod bluez;
 mod draw;
 #[cfg(test)]
 mod fake;
+pub mod indicator;
 mod job;
 mod model;
 mod network;

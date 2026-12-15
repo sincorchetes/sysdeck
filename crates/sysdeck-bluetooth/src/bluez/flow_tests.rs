@@ -154,3 +154,42 @@ async fn bluez_announces_what_changes() {
     let seen = tokio::time::timeout(std::time::Duration::from_secs(5), changes.next()).await;
     assert!(matches!(seen, Ok(Some(_))), "{seen:?}");
 }
+
+#[tokio::test]
+async fn being_found_is_set_for_a_while_and_turned_off() {
+    let fake = Fake::start(None).await;
+    let bluez = client(&fake).await;
+    let found = |on| Command::Discoverable {
+        adapter: ADAPTER.into(),
+        on,
+    };
+    bluez.run(&found(true)).await.unwrap();
+    assert!(
+        bluez
+            .snapshot()
+            .await
+            .unwrap()
+            .adapter
+            .unwrap()
+            .discoverable
+    );
+    bluez.run(&found(false)).await.unwrap();
+    assert!(
+        !bluez
+            .snapshot()
+            .await
+            .unwrap()
+            .adapter
+            .unwrap()
+            .discoverable
+    );
+    // The time is set before it is turned on, and only then: turning it off needs none.
+    assert_eq!(
+        fake.log(),
+        [
+            "DiscoverableTimeout 120",
+            "Discoverable true",
+            "Discoverable false"
+        ]
+    );
+}

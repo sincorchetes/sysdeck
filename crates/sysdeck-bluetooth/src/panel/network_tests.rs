@@ -14,6 +14,7 @@ fn sharing(powered: bool, on: bool) -> BluetoothPanel {
     let mut shot = snapshot(powered, false, vec![phone(Some(false))]);
     shot.adapter = Some(Adapter {
         sharing: on,
+        discoverable: false,
         ..adapter(powered, false)
     });
     unopened_with(shot)

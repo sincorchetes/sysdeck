@@ -4,11 +4,13 @@
 use std::sync::{Arc, Mutex};
 
 use sysdeck_testutil::PrivateBus;
-use zbus::{Connection, ObjectPath, interface, message::Header, object_server::SignalEmitter};
+use zbus::{Connection, interface, message::Header, object_server::SignalEmitter};
 
+mod adapter;
 mod network;
 mod pairing;
 
+use adapter::FakeAdapter;
 pub use network::{BRIDGE_DEVICE, PHONE_ADDRESS, PHONE_DEVICE, serve_nm};
 use network::{NetworkServer, PhoneNetwork};
 use pairing::{Agents, FakeAgentManager};
@@ -30,60 +32,6 @@ pub enum BluezError {
     AlreadyExists(String),
     AuthenticationRejected(String),
     AuthenticationCanceled(String),
-}
-
-struct FakeAdapter {
-    powered: bool,
-    discovering: bool,
-    calls: Calls,
-}
-
-#[interface(name = "org.bluez.Adapter1")]
-impl FakeAdapter {
-    #[zbus(property)]
-    fn alias(&self) -> String {
-        "laptop".into()
-    }
-
-    #[zbus(property)]
-    fn address(&self) -> String {
-        "00:11:22:33:44:55".into()
-    }
-
-    #[zbus(property)]
-    fn powered(&self) -> bool {
-        self.powered
-    }
-
-    #[zbus(property)]
-    fn set_powered(&mut self, on: bool) {
-        self.calls.lock().unwrap().push(format!("Powered {on}"));
-        self.powered = on;
-    }
-
-    #[zbus(property)]
-    fn discovering(&self) -> bool {
-        self.discovering
-    }
-
-    async fn start_discovery(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
-        self.calls.lock().unwrap().push("StartDiscovery".into());
-        self.discovering = true;
-        let _ = self.discovering_changed(&emitter).await;
-    }
-
-    async fn stop_discovery(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
-        self.calls.lock().unwrap().push("StopDiscovery".into());
-        self.discovering = false;
-        let _ = self.discovering_changed(&emitter).await;
-    }
-
-    fn remove_device(&mut self, device: ObjectPath<'_>) {
-        self.calls
-            .lock()
-            .unwrap()
-            .push(format!("RemoveDevice {device}"));
-    }
 }
 
 struct FakeDevice {
@@ -219,6 +167,7 @@ impl Fake {
         let adapter = FakeAdapter {
             powered: true,
             discovering: false,
+            discoverable: false,
             calls: calls.clone(),
         };
         let device = |alias, paired, path| FakeDevice {

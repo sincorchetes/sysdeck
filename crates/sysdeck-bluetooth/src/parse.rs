@@ -67,6 +67,7 @@ fn adapter(path: &str, properties: &Properties) -> Adapter {
         powered: flag(properties, "Powered"),
         discovering: flag(properties, "Discovering"),
         sharing: false,
+        discoverable: flag(properties, "Discoverable"),
     }
 }
 
