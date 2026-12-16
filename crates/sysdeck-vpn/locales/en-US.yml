@@ -14,6 +14,8 @@ failed: "VPNs could not be read: %{error}"
 no_vpns: No VPNs saved. Press a to add one, or i to import its file.
 working: Working...
 busy: Too many requests at once; wait a moment.
+command_timed_out: NetworkManager did not answer in time.
+command_failed: The request failed unexpectedly.
 col_name: VPN
 col_kind: Kind
 col_state: State

@@ -145,12 +145,15 @@ impl VpnPanel {
         self.selected = Some(vpns[to].profile.clone());
     }
 
-    /// Queues a command for the job; says so when the queue is full.
-    fn send(&mut self, command: Command) {
-        match self.commands.try_send(command) {
-            Ok(()) => self.pending += 1,
-            Err(_) => self.notice = Some(t!("busy").into_owned()),
+    /// Queues a command for the job; says so when the queue is full, and whether it was queued.
+    fn send(&mut self, command: Command) -> bool {
+        let queued = self.commands.try_send(command).is_ok();
+        if queued {
+            self.pending += 1;
+        } else {
+            self.notice = Some(t!("busy").into_owned());
         }
+        queued
     }
 }
 

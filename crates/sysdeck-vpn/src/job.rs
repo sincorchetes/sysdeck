@@ -132,7 +132,11 @@ async fn settle(changes: &mut MessageStream) {
 }
 
 async fn act(nm: NetworkManager, command: Command, out: Outbox) {
-    let message = match (nm.run(&command).await, command) {
+    let ran = {
+        let (nm, command) = (nm.clone(), command.clone());
+        guard::within(guard::LIMIT, async move { nm.run(&command).await }).await
+    };
+    let message = match (ran, command) {
         (Ok(Reply::Loaded(settings)), _) => Message::Loaded(Ok(settings)),
         (Err(reason), Command::Load { .. }) => Message::Loaded(Err(reason)),
         (Ok(Reply::Options(options)), _) => Message::Options(Ok(options)),
@@ -147,5 +151,6 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
     out.send(message).await;
 }
 
+mod guard;
 #[cfg(test)]
 mod tests;

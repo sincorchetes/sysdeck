@@ -33,6 +33,8 @@ impl VpnPanel {
         self.pending = self.pending.saturating_sub(1);
         if let Err(reason) = result {
             self.notice = Some(reason);
+            // The plugins that were waited for are not coming: asking again must be possible.
+            self.stop_waiting_for_plugins();
         }
     }
 }
