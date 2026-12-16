@@ -17,7 +17,7 @@ fn text(value: &str) -> Answer {
 fn only_the_plugins_we_know_have_rows() {
     assert!(fields("openvpn").is_some());
     assert!(fields("openconnect").is_some());
-    assert!(fields("strongswan").is_none());
+    assert!(fields("nobody").is_none());
     assert!(fields("").is_none());
 }
 
@@ -99,14 +99,20 @@ fn an_empty_text_removes_the_option() {
     let mut answers = vec![Answer::Choice("anyconnect".into()), text("x")];
     answers.extend((2..fields.len()).map(|_| text("")));
     let merged = merge(fields, &original, &answers);
-    assert_eq!(merged, options(&[("gateway", "x")]));
+    assert_eq!(
+        merged,
+        options(&[("gateway", "x"), ("protocol", "anyconnect")])
+    );
 }
 
 #[test]
-fn the_default_choice_is_not_written_unless_it_was_there() {
+fn a_choice_is_always_written_even_when_it_is_the_first() {
     let protocol = &fields("openconnect").unwrap()[..1];
     let default = [Answer::Choice("anyconnect".into())];
-    assert_eq!(merge(protocol, &[], &default), options(&[]));
+    assert_eq!(
+        merge(protocol, &[], &default),
+        options(&[("protocol", "anyconnect")])
+    );
     let had = options(&[("protocol", "gp")]);
     assert_eq!(
         merge(protocol, &had, &default),
@@ -141,7 +147,10 @@ fn answers_beyond_the_rows_are_ignored() {
     assert_eq!(merged, options(&[("remote", "a")]));
 }
 
-const PLUGINS: [&str; 8] = [
+const PLUGINS: [&str; 11] = [
+    "vpnc",
+    "pptp",
+    "strongswan",
     "openvpn",
     "openconnect",
     "fortisslvpn",
@@ -197,6 +206,13 @@ fn the_keys_are_the_ones_the_plugins_read() {
         ("iodine", "topdomain"),
         ("ssh", "remote-username"),
         ("ssh", "auth-type"),
+        ("vpnc", "IPSec gateway"),
+        ("vpnc", "Xauth username"),
+        ("vpnc", "NAT Traversal Mode"),
+        ("pptp", "require-mppe"),
+        ("strongswan", "address"),
+        ("strongswan", "method"),
+        ("strongswan", "remote-identity"),
     ] {
         assert!(has(plugin, key), "{plugin} {key}");
     }

@@ -51,7 +51,7 @@ fn a_capital_o_and_a_plugin_without_rows_get_the_plain_list() {
     press(&mut panel, KeyCode::Char('O'));
     arrive(&mut panel, &[]);
     assert!(panel.options.form.is_some() && panel.options.guided.is_none());
-    let mut panel = of(Kind::Other("strongswan".into()));
+    let mut panel = of(Kind::Other("nobody".into()));
     press(&mut panel, KeyCode::Char('o'));
     arrive(&mut panel, &[]);
     assert!(panel.options.form.is_some() && panel.options.guided.is_none());
@@ -69,7 +69,12 @@ fn the_rows_are_saved_as_options_and_close() {
     assert!(panel.options.guided.is_none() && !panel.captures_text());
     let save = Command::SaveOptions {
         profile: "/p/work".into(),
-        options: pairs(&[("gateway", "a"), ("lasttoken", "t"), ("cacert", "/ca.pem")]),
+        options: pairs(&[
+            ("gateway", "a"),
+            ("lasttoken", "t"),
+            ("protocol", "anyconnect"),
+            ("cacert", "/ca.pem"),
+        ]),
         reapply: false,
     };
     assert_eq!(sent(&mut panel).last(), Some(&save));

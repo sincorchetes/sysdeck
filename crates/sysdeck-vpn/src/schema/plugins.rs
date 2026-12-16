@@ -153,9 +153,105 @@ const SSH: &[Field] = &[
     toggle("sudo", "field_sudo"),
 ];
 
+const VPNC: &[Field] = &[
+    required("IPSec gateway", "field_gateway"),
+    required("IPSec ID", "field_group"),
+    text("Xauth username", "field_user"),
+    text("Domain", "field_domain"),
+    field(
+        "Vendor",
+        "field_vendor",
+        Kind::Choice(&[("cisco", "Cisco"), ("netscreen", "Netscreen")]),
+    ),
+    field(
+        "IKE Authmode",
+        "field_authentication",
+        Kind::Choice(&[
+            ("psk", "Pre-shared key"),
+            ("hybrid", "Hybrid (certificate)"),
+        ]),
+    ),
+    text("CA-File", "field_ca"),
+    field(
+        "NAT Traversal Mode",
+        "field_nat_mode",
+        Kind::Choice(&[
+            ("natt", "NAT-T when available"),
+            ("none", "Disabled"),
+            ("force-natt", "NAT-T always"),
+            ("cisco-udp", "Cisco UDP"),
+        ]),
+    ),
+    field(
+        "IKE DH Group",
+        "field_dh_group",
+        Kind::Choice(&[
+            ("dh2", "DH group 2"),
+            ("dh1", "DH group 1"),
+            ("dh5", "DH group 5"),
+        ]),
+    ),
+    field(
+        "Perfect Forward Secrecy",
+        "field_pfs",
+        Kind::Choice(&[
+            ("server", "Server decides"),
+            ("nopfs", "Off"),
+            ("dh1", "DH group 1"),
+            ("dh2", "DH group 2"),
+            ("dh5", "DH group 5"),
+        ]),
+    ),
+    text("Application Version", "field_app_version"),
+];
+
+const PPTP: &[Field] = &[
+    required("gateway", "field_gateway"),
+    text("user", "field_user"),
+    text("domain", "field_domain"),
+    toggle("refuse-eap", "field_refuse_eap"),
+    toggle("refuse-pap", "field_refuse_pap"),
+    toggle("refuse-chap", "field_refuse_chap"),
+    toggle("refuse-mschap", "field_refuse_mschap"),
+    toggle("refuse-mschapv2", "field_refuse_mschapv2"),
+    toggle("require-mppe", "field_mppe"),
+    toggle("require-mppe-128", "field_mppe_128"),
+    toggle("mppe-stateful", "field_mppe_stateful"),
+];
+
+const STRONGSWAN: &[Field] = &[
+    required("address", "field_gateway"),
+    field(
+        "method",
+        "field_authentication",
+        Kind::Choice(&[
+            ("key", "Certificate and private key"),
+            ("agent", "Certificate and SSH agent"),
+            ("smartcard", "Smartcard"),
+            ("eap", "EAP (user name and password)"),
+            ("psk", "Pre-shared key"),
+        ]),
+    ),
+    text("certificate", "field_ca"),
+    text("usercert", "field_user_cert"),
+    text("userkey", "field_user_key"),
+    text("user", "field_user"),
+    text("local-identity", "field_local_id"),
+    text("remote-identity", "field_remote_id"),
+    toggle("virtual", "field_virtual"),
+    toggle("encap", "field_udp_encap"),
+    toggle("ipcomp", "field_ipcomp"),
+    toggle("proposal", "field_proposal"),
+    text("ike", "field_ike"),
+    text("esp", "field_esp"),
+];
+
 /// The rows for the plugin named `plugin` (the name its service ends in), if we know it.
 pub fn fields(plugin: &str) -> Option<&'static [Field]> {
     match plugin {
+        "vpnc" => Some(VPNC),
+        "pptp" => Some(PPTP),
+        "strongswan" => Some(STRONGSWAN),
         "openvpn" => Some(OPENVPN),
         "openconnect" => Some(OPENCONNECT),
         "fortisslvpn" => Some(FORTISSLVPN),

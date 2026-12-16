@@ -104,5 +104,5 @@ fn a_profile_with_a_bad_name_service_or_option_is_not_made() {
     assert!(new_profile(&"a".repeat(MAX_NAME), service, &[]).is_some());
     assert!(new_profile("a", "org.evil.openvpn", &[]).is_none());
     assert!(new_profile("a", "org.freedesktop.NetworkManager.", &[]).is_none());
-    assert!(new_profile("a", service, &options(&[("bad key", "x")])).is_none());
+    assert!(new_profile("a", service, &options(&[("bad=key", "x")])).is_none());
 }

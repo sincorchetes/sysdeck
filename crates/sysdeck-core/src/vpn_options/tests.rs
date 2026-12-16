@@ -9,12 +9,23 @@ fn list(pairs: &[(&str, &str)]) -> Options {
 
 #[test]
 fn a_plugin_option_has_a_plain_name() {
-    for key in ["gateway", "trusted-cert", "pppd.lcp_echo", "A_1"] {
+    for key in [
+        "gateway",
+        "trusted-cert",
+        "pppd.lcp_echo",
+        "A_1",
+        "IPSec gateway",
+        "IKE DH Group",
+    ] {
         assert!(is_key(key), "{key}");
     }
     for key in [
         "",
-        "has space",
+        " lead",
+        "trail ",
+        "two  spaces",
+        " ",
+        "a\tb",
         "a=b",
         "n\u{e9}",
         "x\n",
@@ -46,7 +57,7 @@ fn a_good_list_passes_and_each_fault_is_told_apart() {
         Ok(())
     );
     assert_eq!(validate(&[]), Ok(()));
-    assert_eq!(validate(&list(&[("bad key", "x")])), Err(Invalid::Key));
+    assert_eq!(validate(&list(&[("bad=key", "x")])), Err(Invalid::Key));
     assert_eq!(validate(&list(&[("key", "bad\u{7}")])), Err(Invalid::Value));
     assert_eq!(
         validate(&list(&[("a", "1"), ("a", "2")])),

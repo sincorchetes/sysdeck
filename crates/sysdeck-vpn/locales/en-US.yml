@@ -69,7 +69,7 @@ options_new_key: "New option, its name: %{typed}_"
 options_new_value: "New option %{key}, its value: %{typed}_"
 options_confirm: "Save these options and connect again if the VPN is up? y: yes · any other key: back"
 options_not_plugin: This VPN has no plugin options to edit here.
-options_bad_key: "An option name has 1 to 64 letters, digits, - _ or . only."
+options_bad_key: "An option name has 1 to 64 letters, digits, - _ . or single spaces only."
 options_bad_value: A value is at most 1024 characters, with no control characters.
 options_too_many: There are too many options.
 options_duplicate: Two options have the same name.
@@ -115,3 +115,20 @@ field_local_ip: IP address of the local end
 field_netmask: Netmask
 field_tunnel_mtu: Tunnel MTU
 field_sudo: Use sudo on the remote host
+field_nat_mode: NAT traversal
+field_dh_group: IKE DH group
+field_pfs: Perfect forward secrecy
+field_app_version: Application version
+field_refuse_eap: Refuse EAP authentication
+field_refuse_pap: Refuse PAP authentication
+field_refuse_chap: Refuse CHAP authentication
+field_refuse_mschap: Refuse MSCHAP authentication
+field_refuse_mschapv2: Refuse MSCHAPv2 authentication
+field_mppe: Require MPPE encryption
+field_mppe_128: Require 128-bit MPPE
+field_mppe_stateful: Stateful MPPE
+field_local_id: Local ID
+field_virtual: Request an inner IP address
+field_udp_encap: Enforce UDP encapsulation
+field_ipcomp: Request IP payload compression
+field_proposal: Use custom algorithms (IKE and ESP)

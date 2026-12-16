@@ -175,7 +175,7 @@ fn s_asks_and_only_a_yes_saves_what_is_in_the_list() {
 
 #[test]
 fn a_list_that_cannot_be_saved_says_why_and_does_not_ask() {
-    let bad = pairs(&[("fine", "x"), ("bad key", "y")]);
+    let bad = pairs(&[("fine", "x"), ("bad=key", "y")]);
     let mut form = OptionsForm::new("x".into(), bad);
     press(&mut form, &[KeyCode::Char('s')]);
     assert_eq!(form.refusal, Some(Invalid::Key));

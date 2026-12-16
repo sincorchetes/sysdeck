@@ -23,7 +23,7 @@ fn openconnect(original: &[(&str, &str)]) -> Guided {
 
 #[test]
 fn a_plugin_without_rows_has_no_form() {
-    assert!(Guided::new("x", "strongswan", &[]).is_none());
+    assert!(Guided::new("x", "wireguard", &[]).is_none());
 }
 
 #[test]
