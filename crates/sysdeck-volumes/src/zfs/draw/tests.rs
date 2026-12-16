@@ -95,3 +95,14 @@ fn an_encrypted_dataset_says_so_and_a_locked_one_how_to_open_it() {
     assert!(line("  tank/home/me").contains("locked (l: load the key)"));
     assert!(!line("  backup").contains("encrypted"));
 }
+
+#[test]
+fn only_the_line_under_the_cursor_is_marked() {
+    let text = screen(&mut ready(world()), 130, 10);
+    let marked: Vec<&str> = text.lines().filter(|l| l.contains('\u{25b8}')).collect();
+    assert_eq!(marked.len(), 1, "{text}");
+    assert!(
+        marked[0].contains("tank") && marked[0].contains("ONLINE"),
+        "{marked:?}"
+    );
+}
