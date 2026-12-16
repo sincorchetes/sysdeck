@@ -15,6 +15,7 @@ struct Machine {
     can: &'static str,
     lock_result: &'static str,
     percentage: f64,
+    charge_reads: usize,
     calls: Vec<String>,
 }
 
@@ -84,7 +85,9 @@ impl Battery {
 
     #[zbus(property)]
     fn percentage(&self) -> f64 {
-        self.0.lock().unwrap().percentage
+        let mut machine = self.0.lock().unwrap();
+        machine.charge_reads += 1;
+        machine.percentage
     }
 }
 
@@ -332,4 +335,18 @@ async fn a_lock_that_fails_is_announced() {
     let _ = session.sleeping(true).await;
 
     assert_eq!(notices(&machine).len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_charge_is_only_asked_for_when_something_is_to_be_done_about_it() {
+    let (mut session, machine, _server, _bus) = fake().await;
+    session.look(&SessionPower::default()).await.unwrap();
+    assert_eq!(machine.lock().unwrap().charge_reads, 0);
+
+    let power = SessionPower {
+        low_battery: Some("suspend".to_owned()),
+        ..SessionPower::default()
+    };
+    session.look(&power).await.unwrap();
+    assert_eq!(machine.lock().unwrap().charge_reads, 1);
 }
