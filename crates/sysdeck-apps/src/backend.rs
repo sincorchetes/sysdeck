@@ -17,6 +17,8 @@ pub enum Action {
         name: String,
         program: String,
         args: Vec<String>,
+        /// The PCI address of the graphics card to draw on, if not the usual one.
+        gpu: Option<String>,
     },
     StopUnit(String),
     ResetFailed(String),

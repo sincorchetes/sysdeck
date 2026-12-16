@@ -1,10 +1,17 @@
 _version: 1
 title: Apps
-help: " j/k: select · Enter/o: launch · f: pin favorite · n: new · e: edit · x: delete · t: stop · c: clear failed · /: filter · r: refresh"
+help: " j/k: select · Enter/o: launch · g: on another GPU · f: pin favorite · n: new · e: edit · x: delete · t: stop · c: clear failed · /: filter · r: refresh"
 keys_apps: Applications (systemd --user StartTransientUnit)
 key_select: Choose a running app, favorite, or installed application
 key_ends: First or last
 key_launch: Launch via systemd StartTransientUnit (or write in Terminal if CLI)
+key_gpu: Launch on a chosen graphics card (when the machine has more than one)
+gpu_title: "Launch %{name} on"
+gpu_card: Graphics card
+gpu_main: " (main)"
+gpu_hint: "Left/Right: choose card · Enter: launch · Esc: cancel"
+gpu_one_card: There is only one graphics card to choose.
+gpu_not_terminal: A program that runs in a terminal cannot be started on a chosen card from here.
 key_pin: Pin or unpin an installed .desktop application as favorite
 key_new: Add a custom favorite application to config.toml
 key_edit: Edit the selected custom favorite application

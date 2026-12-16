@@ -9,21 +9,29 @@ use super::{AppsPanel, Modal, PendingConfirm, Row};
 use crate::{backend::Action, job::Request};
 
 impl AppsPanel {
-    pub(super) fn launch_selected(&mut self) {
-        let (name, program, args, terminal) = match self.current() {
-            Some(Row::CustomFav(f)) => (
+    /// What the row under the cursor starts: name, program, arguments, and whether it needs
+    /// a terminal. A running unit starts nothing.
+    pub(super) fn launchable(&self) -> Option<(String, String, Vec<String>, bool)> {
+        match self.current()? {
+            Row::CustomFav(f) => Some((
                 f.name.clone(),
                 f.program.clone(),
                 f.args.clone(),
                 f.terminal,
-            ),
-            Some(Row::PinnedFav(a) | Row::Catalog(a)) => (
+            )),
+            Row::PinnedFav(a) | Row::Catalog(a) => Some((
                 a.name.clone(),
                 a.program.clone(),
                 a.args.clone(),
                 a.terminal,
-            ),
-            Some(Row::Running(_)) | None => return,
+            )),
+            Row::Running(_) => None,
+        }
+    }
+
+    pub(super) fn launch_selected(&mut self) {
+        let Some((name, program, args, terminal)) = self.launchable() else {
+            return;
         };
         if terminal {
             match format_terminal_command(&program, &args) {
@@ -40,6 +48,7 @@ impl AppsPanel {
                 name,
                 program,
                 args,
+                gpu: None,
             }));
         }
     }

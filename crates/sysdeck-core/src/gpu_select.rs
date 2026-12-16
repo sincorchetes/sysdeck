@@ -1,0 +1,161 @@
+//! Which graphics card a program is started on.
+//!
+//! A machine can have several cards (an integrated one and a discrete one, or two discrete
+//! ones) and the programs ask the drivers which to use through environment variables that each
+//! driver reads: Mesa (`amdgpu`, `radeon`, `i915`, `xe`, `nouveau`) takes `DRI_PRIME` with the
+//! place of the card on the PCI bus, and NVIDIA's proprietary driver takes its own offload
+//! variables. Nothing here runs a program or changes the machine: it lists the cards that can
+//! be chosen, read from `/sys`, and says what a program needs in its environment to use one.
+//! A card that has no graphics driver (one that `vfio-pci` keeps for a virtual machine, for
+//! example) is not offered, and what a driver puts in `/sys` is checked before it is used.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+/// Most PCI devices looked at.
+const MAX_PCI: usize = 512;
+/// Most cards offered.
+pub const MAX_CHOICES: usize = 8;
+
+/// Which family of driver a card has, which is what decides how a program is pointed to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Driver {
+    /// Mesa's drivers: `DRI_PRIME` chooses the card.
+    Mesa,
+    /// NVIDIA's proprietary driver: its offload variables choose it.
+    Nvidia,
+}
+
+/// A card a program can be started on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// Where it is on the bus: `0000:03:00.0`.
+    pub pci: String,
+    pub vendor: String,
+    /// The name of its kernel driver (`amdgpu`).
+    pub driver_name: String,
+    pub driver: Driver,
+    /// The card the machine started with, which is the one programs use unless told otherwise.
+    pub primary: bool,
+}
+
+/// A PCI address: `dddd:bb:ss.f`, the one thing checked before it is used in a variable.
+pub fn is_pci_address(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 12
+        && bytes[4] == b':'
+        && bytes[7] == b':'
+        && bytes[10] == b'.'
+        && text
+            .chars()
+            .enumerate()
+            .all(|(i, c)| matches!(i, 4 | 7 | 10) || c.is_ascii_hexdigit())
+}
+
+fn text(path: &Path) -> Option<String> {
+    let mut text = fs::read_to_string(path).ok()?;
+    text.truncate(64);
+    Some(text.trim().to_owned())
+}
+
+fn hex(path: &Path) -> Option<u32> {
+    u32::from_str_radix(text(path)?.strip_prefix("0x")?, 16).ok()
+}
+
+fn vendor(id: u32) -> String {
+    match id {
+        0x1002 => "AMD".into(),
+        0x8086 => "Intel".into(),
+        0x10de => "NVIDIA".into(),
+        other => format!("{other:04x}"),
+    }
+}
+
+/// The family a driver belongs to, if it is one that programs can be pointed to.
+fn family(driver: &str) -> Option<Driver> {
+    match driver {
+        "nvidia" => Some(Driver::Nvidia),
+        "amdgpu" | "radeon" | "i915" | "xe" | "nouveau" => Some(Driver::Mesa),
+        _ => None,
+    }
+}
+
+fn driver_name(dir: &Path) -> Option<String> {
+    let name = fs::read_link(dir.join("driver"))
+        .ok()?
+        .file_name()?
+        .to_str()?
+        .to_owned();
+    Some(name)
+}
+
+/// The cards that can be chosen, in the order of their address.
+pub fn detect(root: &Path) -> Vec<Choice> {
+    let Ok(entries) = fs::read_dir(root.join("bus/pci/devices")) else {
+        return vec![];
+    };
+    let mut found: Vec<Choice> = entries
+        .flatten()
+        .take(MAX_PCI)
+        .filter_map(|entry| {
+            let pci = entry
+                .file_name()
+                .into_string()
+                .ok()
+                .filter(|n| is_pci_address(n))?;
+            let dir: PathBuf = entry.path();
+            // The class 0x03 is every kind of display controller: VGA, 3D, other.
+            (hex(&dir.join("class"))? >> 16 == 0x03).then_some(())?;
+            let driver_name = driver_name(&dir)?;
+            Some(Choice {
+                vendor: vendor(hex(&dir.join("vendor"))?),
+                driver: family(&driver_name)?,
+                primary: text(&dir.join("boot_vga")).as_deref() == Some("1"),
+                driver_name,
+                pci,
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| a.pci.cmp(&b.pci));
+    found.truncate(MAX_CHOICES);
+    found
+}
+
+/// What the environment of a program needs so that it draws on `card`, among `cards`, the
+/// ones the machine has. Each entry is `NAME=value`.
+pub fn environment(card: &Choice, cards: &[Choice]) -> Vec<String> {
+    match card.driver {
+        Driver::Nvidia => vec![
+            "__NV_PRIME_RENDER_OFFLOAD=1".into(),
+            "__GLX_VENDOR_LIBRARY_NAME=nvidia".into(),
+            "__VK_LAYER_NV_optimus=NVIDIA_only".into(),
+        ],
+        Driver::Mesa => {
+            let mut vars = vec![format!(
+                "DRI_PRIME=pci-{}",
+                card.pci.replace([':', '.'], "_")
+            )];
+            // With NVIDIA's libraries installed, OpenGL goes to them unless told it is Mesa's turn.
+            if cards.iter().any(|c| c.driver == Driver::Nvidia) {
+                vars.push("__GLX_VENDOR_LIBRARY_NAME=mesa".into());
+            }
+            vars
+        }
+    }
+}
+
+/// The environment for the card at `pci`, read from the machine now: `None` if there is no
+/// such card that can be chosen (it was taken away since it was offered).
+pub fn environment_for(root: &Path, pci: &str) -> Option<Vec<String>> {
+    if !is_pci_address(pci) {
+        return None;
+    }
+    let cards = detect(root);
+    let card = cards.iter().find(|c| c.pci == pci)?;
+    Some(environment(card, &cards))
+}
+
+#[cfg(test)]
+mod tests;

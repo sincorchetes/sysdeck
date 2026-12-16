@@ -27,6 +27,7 @@ impl AppsPanel {
                     }
                 }
             }
+            Modal::Gpu(pick) => self.gpu_key(pick, code),
             Modal::Filter(mut form) => match form.handle_key(code) {
                 LineOutcome::Open => self.modal = Some(Modal::Filter(form)),
                 LineOutcome::Cancelled => {}

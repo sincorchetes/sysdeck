@@ -4,18 +4,12 @@
 //! on the user session bus (`app.slice`, structured `ExecStart` `a(sasb)` argv, zero `Command::new`
 //! fork, zero `/bin/sh -c`).
 
-use std::{
-    path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::{path::PathBuf, sync::atomic::AtomicU64};
 
 use futures_util::future::BoxFuture;
-use sysdeck_core::{
-    config::Store,
-    favorite_app::{SaveAppError, valid_arg, valid_program},
-};
+use sysdeck_core::{config::Store, favorite_app::SaveAppError};
 use tokio::sync::OnceCell;
-use zbus::{Connection, OwnedObjectPath, Proxy, Variant};
+use zbus::{Connection, OwnedObjectPath, Proxy};
 
 use super::{Action, Apps, Outcome, Trouble};
 use crate::{
@@ -49,6 +43,8 @@ pub struct SessionApps {
     app_dirs: Vec<PathBuf>,
     path_dirs: Vec<PathBuf>,
     seq: AtomicU64,
+    /// Where `/sys` is, for the graphics cards a program can be started on.
+    sys_root: PathBuf,
 }
 
 impl Default for SessionApps {
@@ -59,6 +55,7 @@ impl Default for SessionApps {
             app_dirs: default_application_dirs(),
             path_dirs: system_path_dirs(),
             seq: AtomicU64::new(1),
+            sys_root: "/sys".into(),
         }
     }
 }
@@ -79,7 +76,14 @@ impl SessionApps {
             app_dirs,
             path_dirs,
             seq: AtomicU64::new(1),
+            sys_root: "/sys".into(),
         }
+    }
+
+    #[cfg(test)]
+    pub fn with_sys_root(mut self, root: PathBuf) -> Self {
+        self.sys_root = root;
+        self
     }
 
     async fn proxy(&self) -> Result<Proxy<'_>, Trouble> {
@@ -113,55 +117,6 @@ impl SessionApps {
             .collect();
         units.sort_by(|a, b| a.unit.cmp(&b.unit));
         Ok(units)
-    }
-
-    async fn start_transient(
-        &self,
-        name: String,
-        program: String,
-        args: Vec<String>,
-    ) -> Result<Outcome, Trouble> {
-        if !valid_program(&program) || args.len() > 16 || !args.iter().all(|a| valid_arg(a)) {
-            return Err(Trouble::Other(
-                "refused malformed executable or arguments".into(),
-            ));
-        }
-        let search = self.path_dirs.clone();
-        let prog_cl = program.clone();
-        let abs_bin = tokio::task::spawn_blocking(move || resolve_executable(&prog_cl, &search))
-            .await
-            .map_err(|e| Trouble::Other(clean(&e.to_string())))?
-            .map_err(|e| Trouble::Other(clean(&e)))?;
-
-        let n = self.seq.fetch_add(1, Ordering::Relaxed);
-        let unit = format!(
-            "{UNIT_PREFIX}{}-{}-{n}.service",
-            unit_slug(&name),
-            std::process::id()
-        );
-        let desc = clean(&name);
-        let mut argv: Vec<&str> = Vec::with_capacity(1 + args.len());
-        argv.push(abs_bin.as_str());
-        for a in &args {
-            argv.push(a.as_str());
-        }
-        let props: Vec<(&str, Variant<'_>)> = vec![
-            ("Description", Variant::from(desc.as_str())),
-            ("Slice", Variant::from("app.slice")),
-            ("CollectMode", Variant::from("inactive-or-failed")),
-            (
-                "ExecStart",
-                Variant::from(vec![(abs_bin.as_str(), argv, false)]),
-            ),
-        ];
-        let aux: Vec<(&str, Vec<(&str, Variant<'_>)>)> = Vec::new();
-        let _: OwnedObjectPath = self
-            .proxy()
-            .await?
-            .call("StartTransientUnit", &(unit.as_str(), "fail", props, aux))
-            .await
-            .map_err(trouble)?;
-        Ok(Outcome::Launched(unit))
     }
 
     async fn mutate_store<F, T>(&self, op: F) -> Result<T, Trouble>
@@ -210,7 +165,8 @@ impl Apps for SessionApps {
                     name,
                     program,
                     args,
-                } => self.start_transient(name, program, args).await,
+                    gpu,
+                } => self.start_transient(name, program, args, gpu).await,
                 Action::StopUnit(unit) => {
                     if !valid_transient_unit_name(&unit) {
                         return Err(Trouble::Other(
@@ -297,3 +253,5 @@ fn trouble(error: zbus::Error) -> Trouble {
         }
     }
 }
+
+mod launch;

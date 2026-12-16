@@ -1,10 +1,17 @@
 _version: 1
 title: Aplicaciones
-help: " j/k: elegir · Enter/o: lanzar · f: fijar favorita · n: nueva · e: editar · x: borrar · t: parar · c: limpiar fallo · /: filtrar · r: refrescar"
+help: " j/k: elegir · Enter/o: lanzar · g: en otra GPU · f: fijar favorita · n: nueva · e: editar · x: borrar · t: parar · c: limpiar fallo · /: filtrar · r: refrescar"
 keys_apps: Aplicaciones (systemd --user StartTransientUnit)
 key_select: Elegir instancia en ejecución, favorita o aplicación instalada
 key_ends: Primero o último
 key_launch: Lanzar vía systemd StartTransientUnit (o escribir en Terminal si es CLI)
+key_gpu: Lanzar en una tarjeta gráfica elegida (si la máquina tiene más de una)
+gpu_title: "Lanzar %{name} en"
+gpu_card: Tarjeta gráfica
+gpu_main: " (principal)"
+gpu_hint: "Izq/Der: elegir tarjeta · Enter: lanzar · Esc: cancelar"
+gpu_one_card: Solo hay una tarjeta gráfica, no hay nada que elegir.
+gpu_not_terminal: Un programa que corre en una terminal no se puede lanzar en una tarjeta elegida desde aquí.
 key_pin: Fijar o desfijar una aplicación .desktop como favorita
 key_new: Añadir una aplicación favorita propia en config.toml
 key_edit: Editar la aplicación favorita propia elegida

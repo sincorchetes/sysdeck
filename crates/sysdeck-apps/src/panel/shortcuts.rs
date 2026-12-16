@@ -8,6 +8,7 @@ pub(super) fn groups(filter: &str) -> Vec<ShortcutGroup> {
         Shortcut::new("j/k PgUp/PgDn", t!("key_select")),
         Shortcut::new("Home/End", t!("key_ends")),
         Shortcut::new("Enter / o", t!("key_launch")),
+        Shortcut::new("g", t!("key_gpu")),
         Shortcut::new("f", t!("key_pin")),
         Shortcut::new("n", t!("key_new")),
         Shortcut::new("e", t!("key_edit")),

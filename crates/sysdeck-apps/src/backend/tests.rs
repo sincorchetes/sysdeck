@@ -74,8 +74,10 @@ impl FakeSystemdUser {
         let mut desc = String::new();
         let mut exec_bin = String::new();
         let mut exec_argv = Vec::<String>::new();
+        let mut environment = String::new();
         for (k, v) in props {
             match k.as_str() {
+                "Environment" => environment = Vec::<String>::try_from(v).unwrap().join(" "),
                 "Slice" => slice = String::try_from(v).unwrap(),
                 "Description" => desc = String::try_from(v).unwrap(),
                 "ExecStart" => {
@@ -91,6 +93,12 @@ impl FakeSystemdUser {
             "start mode={mode} slice={slice} bin={exec_bin} argc={}",
             exec_argv.len()
         ));
+        if !environment.is_empty() {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("env {environment}"));
+        }
         OwnedObjectPath::try_from("/org/freedesktop/systemd1/job/1").unwrap()
     }
 
@@ -159,6 +167,7 @@ async fn transient_unit_launches_in_app_slice_with_argv_stops_and_persists_favor
             name: "Alacritty".into(),
             program: "alacritty".into(),
             args: vec!["--working-directory".into(), "/tmp".into()],
+            gpu: None,
         })
         .await
         .unwrap();
@@ -219,3 +228,5 @@ async fn transient_unit_launches_in_app_slice_with_argv_stops_and_persists_favor
         ]
     );
 }
+
+mod gpu;

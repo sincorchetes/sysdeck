@@ -32,6 +32,7 @@ async fn job_emits_initial_snapshot_and_refreshes_after_launch() {
         name: "Firefox".into(),
         program: "firefox".into(),
         args: vec![],
+        gpu: None,
     }))
     .await
     .unwrap();

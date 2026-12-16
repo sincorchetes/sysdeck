@@ -114,6 +114,7 @@ impl AppsPanel {
                 self.send(Request::Refresh);
             }
             KeyCode::Enter | KeyCode::Char('o') => self.launch_selected(),
+            KeyCode::Char('g') => self.ask_gpu(),
             KeyCode::Char('f') => self.toggle_pin(),
             KeyCode::Char('n') => self.open_new_favorite(),
             KeyCode::Char('e') => self.open_edit_favorite(),

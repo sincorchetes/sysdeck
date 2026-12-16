@@ -18,6 +18,7 @@ use crate::{
 };
 
 mod actions;
+mod gpu;
 mod launcher;
 mod modals;
 mod rows;
@@ -38,6 +39,7 @@ pub(crate) enum Modal {
         form: OptionForm,
     },
     Filter(LineForm),
+    Gpu(gpu::Pick),
     EditFavorite {
         replacing: Option<String>,
         staged: Option<FavoriteApp>,
@@ -66,6 +68,8 @@ pub struct AppsPanel {
     pub(crate) list_area: Rect,
     pub(crate) row_lines: Vec<usize>,
     pub(crate) declarative: bool,
+    /// Where `/sys` is, for the graphics cards a program can be started on.
+    pub(crate) sys_root: std::path::PathBuf,
     requests: mpsc::Sender<Request>,
     waiting: Option<mpsc::Receiver<Request>>,
 }
@@ -102,6 +106,7 @@ impl AppsPanel {
             list_area: Rect::default(),
             row_lines: Vec::new(),
             declarative: false,
+            sys_root: "/sys".into(),
             requests,
             waiting: Some(waiting),
         }
@@ -249,12 +254,15 @@ impl PanelView for AppsPanel {
             Some(Modal::YesNo { form, .. } | Modal::EditFavorite { form, .. }) => {
                 form.draw(frame, area);
             }
+            Some(Modal::Gpu(pick)) => pick.form.draw(frame, area),
             Some(Modal::Filter(form)) => form.draw(frame, area),
             None => {}
         }
     }
 }
 
+#[cfg(test)]
+mod gpu_tests;
 #[cfg(test)]
 mod launcher_tests;
 #[cfg(test)]

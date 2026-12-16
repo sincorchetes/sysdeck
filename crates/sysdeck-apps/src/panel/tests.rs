@@ -11,7 +11,7 @@ use crate::{
     model::{DesktopApp, RunningUnit, Snapshot},
 };
 
-fn snapshot() -> Snapshot {
+pub(super) fn snapshot() -> Snapshot {
     Snapshot {
         running: vec![RunningUnit {
             unit: "app-sysdeck-firefox-1.service".into(),
@@ -44,11 +44,11 @@ fn panel() -> AppsPanel {
     p
 }
 
-fn press(p: &mut AppsPanel, c: char) {
+pub(super) fn press(p: &mut AppsPanel, c: char) {
     p.handle_key(KeyCode::Char(c), Focus::Work);
 }
 
-fn key(p: &mut AppsPanel, code: KeyCode) {
+pub(super) fn key(p: &mut AppsPanel, code: KeyCode) {
     p.handle_key(code, Focus::Work);
 }
 
@@ -56,7 +56,7 @@ fn type_in(p: &mut AppsPanel, text: &str) {
     text.chars().for_each(|c| press(p, c));
 }
 
-fn sent(p: &mut AppsPanel) -> Vec<Request> {
+pub(super) fn sent(p: &mut AppsPanel) -> Vec<Request> {
     std::iter::from_fn(|| p.waiting.as_mut()?.try_recv().ok()).collect()
 }
 
@@ -98,6 +98,7 @@ fn stops_running_unit_hands_cli_app_to_terminal_and_launches_gui_app_as_transien
                 name: "Firefox".into(),
                 program: "firefox".into(),
                 args: vec!["--new-window".into()],
+                gpu: None,
             }),
         ]
     );
