@@ -31,6 +31,7 @@ use crate::{
 const PROFILES: &str = "org.freedesktop.UPower.PowerProfiles";
 const PROFILES_PATH: &str = "/org/freedesktop/UPower/PowerProfiles";
 const UPOWER: &str = "org.freedesktop.UPower";
+const UPOWER_PATH: &str = "/org/freedesktop/UPower";
 /// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
@@ -118,6 +119,21 @@ impl Power {
             MessageStream::for_match_rule(rule, &self.connection, Some(QUEUED_SIGNALS)).await
         };
         Ok(select(one(PROFILES).await?, one(UPOWER).await?))
+    }
+
+    /// What changes the icon of the bar: the profile of the daemon, and where the power comes
+    /// from. The batteries of UPower (`…/devices/*`) tell their charge every few seconds, and a
+    /// reading of everything is not worth that.
+    pub async fn changes_of_profile(&self) -> zbus::Result<Changes> {
+        let on = |path: &'static str| async move {
+            let rule = MatchRule::builder()
+                .msg_type(Type::Signal)
+                .sender(UPOWER)
+                .path(path)
+                .build()?;
+            MessageStream::for_match_rule(rule, &self.connection, Some(QUEUED_SIGNALS)).await
+        };
+        Ok(select(on(PROFILES_PATH).await?, on(UPOWER_PATH).await?))
     }
 
     /// Where `/sys` is read from.

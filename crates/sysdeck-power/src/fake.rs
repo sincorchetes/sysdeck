@@ -224,6 +224,21 @@ impl Fake {
     pub async fn client(&self) -> Connection {
         self.bus.connect().await
     }
+
+    /// Says, as UPower, that something at `path` changed.
+    pub async fn announce(&self, path: &str) {
+        let nothing = std::collections::HashMap::<String, zbus::Variant<'_>>::new();
+        self._server
+            .emit_signal(
+                None::<&str>,
+                path,
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                &("org.freedesktop.UPower", nothing, Vec::<String>::new()),
+            )
+            .await
+            .unwrap();
+    }
 }
 
 /// `sysdeck-powerd` as the panel sees it: it writes down the profile it is asked to apply.

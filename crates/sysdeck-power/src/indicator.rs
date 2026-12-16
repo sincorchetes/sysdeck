@@ -229,7 +229,7 @@ pub fn read() -> Option<View> {
 /// the connection is lost.
 pub fn follow(events: &mpsc::Sender<()>) {
     block(async {
-        let mut changes = power().await?.changes().await.ok()?;
+        let mut changes = power().await?.changes_of_profile().await.ok()?;
         while !events.is_closed() && changes.next().await.is_some() {
             // A full queue already has a reading coming.
             let _ = events.try_send(());
