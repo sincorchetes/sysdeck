@@ -33,6 +33,7 @@ pub fn letter(id: &str) -> &'static str {
         "users" => "R",
         "sshkeys" => "J",
         "disks" => "K",
+        "volumes" => "Q",
         "usb" => "C",
         "firmware" => "I",
         "containers" => "N",

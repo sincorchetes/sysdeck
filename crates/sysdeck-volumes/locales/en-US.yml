@@ -1,0 +1,53 @@
+_version: 1
+title: Volumes
+raid_title: RAID
+raid_help: " j/k: select · s: start or stop · c: check · a: add disk · r: take out · n: new · x: delete · h: back"
+raid_keys: RAID arrays
+key_select: Select an array
+key_start_stop: Start the array, or stop it (asks first)
+key_check: Check the array, repair it, or stop what it is doing
+key_add: Add a free disk to the array, as a spare or to grow it
+key_remove: Take a failed or spare disk out of the array
+key_new: Make a new array of free disks
+key_delete: Delete the array and wipe the mark it left on its disks, typing its name
+loading: Looking for arrays...
+failed: "The arrays could not be read: %{error}"
+no_udisks: "UDisks2 is not running: arrays cannot be managed."
+no_arrays: No RAID arrays. Press n to make one.
+working: Working...
+busy: Too many requests at once; wait a moment.
+done: Done.
+none: none
+not_running: The array is not running.
+no_free_devices: "There is no free disk to use: it has to be unmounted, with no partition table and in no array."
+nothing_to_remove: There is no failed or spare disk to take out.
+col_name: Array
+col_level: Level
+col_size: Size
+col_state: State
+col_work: Working on
+state_stopped: stopped
+state_ok: healthy
+state_degraded: "degraded (%{missing})"
+members: "(%{count} devices)"
+read_errors: "%{count} read errors"
+confirm_stop: "Stop %{name}? y: yes · any other key: cancel"
+confirm_title: Confirm
+confirm_new: "Type %{name} to make the array. Everything on %{devices} will be erased."
+confirm_delete: "Type %{name} to delete the array and wipe its %{devices} devices' marks. Their data stays unreadable as an array."
+confirm_wrong: What was typed is not the name. Nothing was done.
+form_sync: Check an array
+form_action: Action
+sync_check: Check it (read everything and count the differences)
+sync_repair: Repair it (fix the differences)
+sync_idle: Stop what it is doing
+form_add: Add a disk
+form_remove: Take a disk out
+form_device: Disk
+form_new: New array
+form_new_hint: "Tab: next · Space: choose a disk · Enter: go on · Esc: cancel"
+form_level: Level
+form_name: Name
+form_chunk: Chunk size
+form_bad_name: "A name has 1 to 32 letters, digits, . - or _."
+form_few: "%{level} needs at least %{count} disks."

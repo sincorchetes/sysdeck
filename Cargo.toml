@@ -86,6 +86,7 @@ sysdeck-firewall = { path = "crates/sysdeck-firewall" }
 sysdeck-tasks = { path = "crates/sysdeck-tasks" }
 sysdeck-terminal = { path = "crates/sysdeck-terminal" }
 sysdeck-vpn = { path = "crates/sysdeck-vpn" }
+sysdeck-volumes = { path = "crates/sysdeck-volumes" }
 sysdeck-wifi = { path = "crates/sysdeck-wifi" }
 sysdeck-window = { path = "crates/sysdeck-window" }
 

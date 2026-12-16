@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use super::*;
 
-const IDS: [&str; 24] = [
+const IDS: [&str; 25] = [
     "bluetooth",
     "wifi",
     "ethernet",
@@ -20,6 +20,7 @@ const IDS: [&str; 24] = [
     "users",
     "sshkeys",
     "disks",
+    "volumes",
     "usb",
     "firmware",
     "containers",
