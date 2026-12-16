@@ -56,7 +56,7 @@ impl Drop for Tree {
 #[test]
 fn the_fans_are_named_by_chip_and_place_and_say_what_they_do() {
     let tree = Tree::chip();
-    let found = fans(&tree.0);
+    let found = fans(&tree.0, &[]);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].id, "nct6775:nct6775.656:1");
     assert_eq!(
@@ -72,7 +72,7 @@ fn a_pwm_with_no_enable_beside_it_is_not_a_fan_one_can_control() {
     tree.put("class/hwmon/hwmon0/name", "x");
     tree.put("class/hwmon/hwmon0/pwm1", "100");
     tree.put("class/hwmon/hwmon0/fan1_input", "800");
-    assert!(fans(&tree.0).is_empty());
+    assert!(fans(&tree.0, &[]).is_empty());
 }
 
 #[test]
@@ -104,14 +104,21 @@ fn the_hottest_reading_is_found_and_a_probe_that_says_nonsense_is_not_one() {
 }
 
 #[test]
+fn the_fans_of_a_place_that_is_asleep_are_not_read() {
+    let tree = Tree::chip();
+    assert!(fans(&tree.0, &["nct6775.656".to_owned()]).is_empty());
+    assert_eq!(fans(&tree.0, &["other".to_owned()]).len(), 2);
+}
+
+#[test]
 fn a_machine_without_hwmon_has_no_fans() {
-    assert!(fans(&Tree::new().0).is_empty());
+    assert!(fans(&Tree::new().0, &[]).is_empty());
 }
 
 #[test]
 fn a_fan_says_which_chip_folder_and_number_it_is_so_its_speed_sensor_can_be_told() {
     let tree = Tree::chip();
-    let found = fans(&tree.0);
+    let found = fans(&tree.0, &[]);
     assert_eq!((found[0].hwmon.as_str(), found[0].index), ("hwmon3", 1));
     assert_eq!((found[1].hwmon.as_str(), found[1].index), ("hwmon3", 2));
 }

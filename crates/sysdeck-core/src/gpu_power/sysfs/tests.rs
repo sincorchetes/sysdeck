@@ -64,7 +64,7 @@ impl Drop for Tree {
 
 #[test]
 fn a_card_says_its_limit_what_the_chip_supports_and_its_default() {
-    let found = cards(&Tree::amd().0);
+    let found = cards(&Tree::amd().0, &[]);
     assert_eq!(
         found,
         [Card {
@@ -94,20 +94,20 @@ fn a_chip_that_is_not_a_display_card_or_gives_no_range_is_not_offered() {
     let tree = Tree::new();
     tree.put("bus/pci/devices/0000:00:1f.3/class", "0x040300\n");
     tree.chip("hwmon1", "0000:00:1f.3");
-    assert!(cards(&tree.0).is_empty(), "an audio device");
+    assert!(cards(&tree.0, &[]).is_empty(), "an audio device");
     let no_range = Tree::amd();
     fs::remove_file(no_range.0.join("class/hwmon/hwmon7/power1_cap_min")).unwrap();
-    assert!(cards(&no_range.0).is_empty());
+    assert!(cards(&no_range.0, &[]).is_empty());
     let backwards = Tree::amd();
     backwards.put("class/hwmon/hwmon7/power1_cap_min", "300000000\n");
     assert!(
-        cards(&backwards.0).is_empty(),
+        cards(&backwards.0, &[]).is_empty(),
         "the least is above the most"
     );
     let zero = Tree::amd();
     zero.put("class/hwmon/hwmon7/power1_cap_min", "0\n");
     assert!(
-        cards(&zero.0).is_empty(),
+        cards(&zero.0, &[]).is_empty(),
         "a limit of nothing is not a limit"
     );
 }
@@ -118,7 +118,7 @@ fn two_cards_are_told_apart_by_their_address_and_a_card_without_a_default_is_sti
     tree.put("bus/pci/devices/0000:0a:00.0/class", "0x038000\n");
     tree.chip("hwmon8", "0000:0a:00.0");
     fs::remove_file(tree.0.join("class/hwmon/hwmon8/power1_cap_default")).unwrap();
-    let found = cards(&tree.0);
+    let found = cards(&tree.0, &[]);
     assert_eq!(
         found.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
         ["0000:03:00.0", "0000:0a:00.0"]
@@ -127,6 +127,13 @@ fn two_cards_are_told_apart_by_their_address_and_a_card_without_a_default_is_sti
 }
 
 #[test]
+fn a_card_that_is_asleep_is_not_read_and_the_others_are() {
+    let tree = Tree::amd();
+    assert!(cards(&tree.0, &["0000:03:00.0".to_owned()]).is_empty());
+    assert_eq!(cards(&tree.0, &["0000:09:00.0".to_owned()]).len(), 1);
+}
+
+#[test]
 fn a_machine_without_hwmon_has_no_cards() {
-    assert!(cards(&Tree::new().0).is_empty());
+    assert!(cards(&Tree::new().0, &[]).is_empty());
 }

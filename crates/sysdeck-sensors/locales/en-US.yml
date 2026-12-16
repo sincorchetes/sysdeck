@@ -12,6 +12,7 @@ summary: "low %{low} · high %{high} · average %{average} %{unit}"
 limit_high: "gets hot at %{value} %{unit}"
 limit_critical: "critical at %{value} %{unit}"
 scheduler: "CPU scheduler: %{name} (sched_ext)"
+sleeping: "Asleep, not read so it stays asleep: %{cards}"
 filter_all: All the sensors
 filter_kind: "Only: %{kind}"
 paused: Paused

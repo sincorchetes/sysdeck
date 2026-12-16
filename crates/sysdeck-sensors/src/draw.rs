@@ -184,6 +184,11 @@ fn footer(panel: &SensorsPanel) -> Line<'static> {
     if let Some(name) = panel.snapshot.as_ref().and_then(|s| s.scheduler.as_deref()) {
         parts.push(t!("scheduler", name = fit(name, 40)).into_owned());
     }
+    if let Some(sleeping) = panel.snapshot.as_ref().map(|s| &s.sleeping)
+        && !sleeping.is_empty()
+    {
+        parts.push(t!("sleeping", cards = fit(&sleeping.join(", "), 60)).into_owned());
+    }
     parts.push(match panel.filter {
         Some(kind) => t!("filter_kind", kind = kind_name(kind)).into_owned(),
         None => t!("filter_all").into_owned(),

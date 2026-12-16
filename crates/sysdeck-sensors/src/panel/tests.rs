@@ -30,6 +30,7 @@ fn panel() -> SensorsPanel {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors,
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
         fans: vec![],
     })));
@@ -88,6 +89,7 @@ fn the_cursor_stays_on_its_sensor_when_new_readings_come() {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors,
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
         fans: vec![],
     })));
@@ -101,6 +103,7 @@ fn while_paused_new_readings_are_dropped_and_the_graphs_stand_still() {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors: vec![sensor("t1", Kind::Temperature, 99.0)],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
         fans: vec![],
     })));
@@ -110,6 +113,7 @@ fn while_paused_new_readings_are_dropped_and_the_graphs_stand_still() {
     panel.apply(Box::new(Message::Snapshot(Snapshot {
         sensors: vec![sensor("t1", Kind::Temperature, 99.0)],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
         fans: vec![],
     })));
@@ -177,6 +181,7 @@ fn with_fan() -> SensorsPanel {
         sensors,
         fans: vec![fan("hwmon3", 1)],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
     })));
     panel

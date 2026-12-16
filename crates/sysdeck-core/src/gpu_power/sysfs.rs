@@ -44,9 +44,13 @@ fn display_device(root: &Path, chip: &Path) -> Option<String> {
     (class >> 16 == 0x03 && is_card_id(&pci)).then_some(pci)
 }
 
-/// What a card's chip says, and where its limit is written.
-fn read(root: &Path, chip: &Path) -> Option<(Card, PathBuf)> {
+/// What a card's chip says, and where its limit is written. A card in `asleep` (by its PCI
+/// address) is not read: reading its files would wake it.
+fn read(root: &Path, chip: &Path, asleep: &[String]) -> Option<(Card, PathBuf)> {
     let id = display_device(root, chip)?;
+    if asleep.contains(&id) {
+        return None;
+    }
     let cap = chip.join("power1_cap");
     let (min, max) = (
         watts(&chip.join("power1_cap_min"))?,
@@ -66,7 +70,7 @@ fn read(root: &Path, chip: &Path) -> Option<(Card, PathBuf)> {
     Some((card, cap))
 }
 
-fn found(root: &Path) -> Vec<(Card, PathBuf)> {
+fn found(root: &Path, asleep: &[String]) -> Vec<(Card, PathBuf)> {
     let Ok(entries) = fs::read_dir(root.join("class/hwmon")) else {
         return vec![];
     };
@@ -75,13 +79,17 @@ fn found(root: &Path) -> Vec<(Card, PathBuf)> {
     chips
         .into_iter()
         .take(MAX_CHIPS)
-        .filter_map(|chip| read(root, &chip))
+        .filter_map(|chip| read(root, &chip, asleep))
         .collect()
 }
 
-/// The cards whose limit software may change, with what they say now.
-pub fn cards(root: &Path) -> Vec<Card> {
-    found(root).into_iter().map(|(card, _)| card).collect()
+/// The cards whose limit software may change, with what they say now, except those in
+/// `asleep` (PCI addresses of cards the driver has put to sleep).
+pub fn cards(root: &Path, asleep: &[String]) -> Vec<Card> {
+    found(root, asleep)
+        .into_iter()
+        .map(|(card, _)| card)
+        .collect()
 }
 
 /// The card at `id` and the file its limit is written to, if the machine has such a card.
@@ -89,7 +97,7 @@ pub fn card(root: &Path, id: &str) -> Option<(Card, PathBuf)> {
     if !is_card_id(id) {
         return None;
     }
-    found(root).into_iter().find(|(card, _)| card.id == id)
+    found(root, &[]).into_iter().find(|(card, _)| card.id == id)
 }
 
 #[cfg(test)]

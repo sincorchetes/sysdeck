@@ -93,6 +93,6 @@ fn the_real_machine_is_read_without_trouble() {
     let loaded = Path::new("/sys/module/nvidia").exists();
     let reader = open(Path::new("/sys"));
     if loaded && Path::new("/run/opengl-driver/lib/libnvidia-ml.so.1").exists() {
-        assert!(!reader.expect("NVML answers").read().is_empty());
+        assert!(!reader.expect("NVML answers").read(&[]).is_empty());
     }
 }

@@ -54,7 +54,7 @@ fn place(chip: &Path) -> String {
 }
 
 /// Every fan the machine lets software control: `(id, chip, controls, folder of the chip)`.
-fn found(root: &Path) -> Vec<(String, String, Controls, PathBuf)> {
+fn found(root: &Path, asleep: &[String]) -> Vec<(String, String, Controls, PathBuf)> {
     let Ok(entries) = fs::read_dir(root.join("class/hwmon")) else {
         return vec![];
     };
@@ -62,6 +62,9 @@ fn found(root: &Path) -> Vec<(String, String, Controls, PathBuf)> {
     chips.sort();
     let mut fans = vec![];
     for chip in chips.into_iter().take(MAX_CHIPS) {
+        if asleep.contains(&place(&chip)) {
+            continue;
+        }
         let name = word(&chip.join("name")).unwrap_or_default();
         for n in 1..=16 {
             let controls = Controls {
@@ -82,8 +85,8 @@ fn found(root: &Path) -> Vec<(String, String, Controls, PathBuf)> {
 }
 
 /// The fans, with what they do now.
-pub fn fans(root: &Path) -> Vec<Fan> {
-    found(root)
+pub fn fans(root: &Path, asleep: &[String]) -> Vec<Fan> {
+    found(root, asleep)
         .into_iter()
         .map(|(id, chip, controls, folder)| {
             let n = controls
@@ -117,7 +120,7 @@ pub fn controls(root: &Path, id: &str) -> Option<Controls> {
     if !is_fan_id(id) {
         return None;
     }
-    found(root)
+    found(root, &[])
         .into_iter()
         .find(|(found, ..)| found == id)
         .map(|(_, _, c, _)| c)

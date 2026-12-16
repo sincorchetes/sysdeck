@@ -39,8 +39,21 @@ fn with(sensors: Vec<Sensor>, scheduler: Option<&str>) -> SensorsPanel {
         scheduler: scheduler.map(str::to_owned),
         cards: vec![],
         fans: vec![],
+        sleeping: vec![],
     })));
     panel
+}
+
+#[test]
+fn the_footer_says_which_cards_are_asleep_and_not_read() {
+    let mut panel = with(vec![sensor("a", "x", Kind::Fan, 1.0)], None);
+    panel.apply(Box::new(Message::Snapshot(Snapshot {
+        sleeping: vec!["AMD GPU 0000:03:00.0 (amdgpu)".into()],
+        ..Snapshot::default()
+    })));
+    let text = screen(&mut panel, 8);
+    assert!(text.lines().last().unwrap().contains("Asleep"), "{text}");
+    assert!(text.contains("0000:03:00.0"));
 }
 
 #[test]
@@ -81,6 +94,7 @@ fn the_one_under_the_cursor_has_its_detail_limits_and_summary() {
         panel.history.push(&Snapshot {
             sensors: vec![sensor("k10temp", "Tctl", Kind::Temperature, v)],
             scheduler: None,
+            sleeping: vec![],
             cards: vec![],
             fans: vec![],
         });
@@ -188,6 +202,7 @@ fn a_fan_that_can_be_controlled_says_whether_the_chip_or_a_hand_decides_and_how_
         sensors: sensors.clone(),
         fans: vec![fan(Some(5), Some(50))],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
     })));
     let text = screen(&mut panel, 16);
@@ -199,6 +214,7 @@ fn a_fan_that_can_be_controlled_says_whether_the_chip_or_a_hand_decides_and_how_
         sensors,
         fans: vec![fan(Some(1), Some(60))],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
     })));
     assert!(screen(&mut panel, 16).contains("Held at 60 % by hand"));
@@ -233,6 +249,7 @@ fn a_fan_that_follows_a_curve_says_which() {
         sensors,
         fans: vec![fan],
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
     })));
     panel.apply(Box::new(Message::Following(vec![(

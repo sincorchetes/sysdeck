@@ -27,8 +27,9 @@ pub struct Card {
 }
 
 pub trait Nvidia: Send + Sync + 'static {
-    /// The cards, read now. At most 16.
-    fn read(&self) -> Vec<Card>;
+    /// The cards, read now. At most 16. The ones in `asleep` (by PCI address) are left
+    /// alone: asking a card that the driver has put to sleep wakes it.
+    fn read(&self, asleep: &[String]) -> Vec<Card>;
 }
 
 /// The reader of this machine, if the NVIDIA module is loaded and NVML answers.
@@ -114,12 +115,15 @@ mod real {
     }
 
     impl Nvidia for Library {
-        fn read(&self) -> Vec<Card> {
+        fn read(&self, asleep: &[String]) -> Vec<Card> {
             let count = self.0.device_count().unwrap_or(0).min(16);
             (0..count)
                 .filter_map(|index| {
                     let device = self.0.device_by_index(index).ok()?;
                     let pci = pci_address(&device.pci_info().ok()?.bus_id)?;
+                    if asleep.contains(&pci) {
+                        return None;
+                    }
                     let memory = device.memory_info().ok();
                     Some(Card {
                         pci,

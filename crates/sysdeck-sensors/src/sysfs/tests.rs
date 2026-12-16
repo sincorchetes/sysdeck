@@ -183,7 +183,7 @@ fn an_integrated_card_and_a_discrete_one_are_told_apart_by_their_address() {
 struct Fake(Vec<crate::nvidia::Card>);
 
 impl Nvidia for Fake {
-    fn read(&self) -> Vec<crate::nvidia::Card> {
+    fn read(&self, _asleep: &[String]) -> Vec<crate::nvidia::Card> {
         self.0.clone()
     }
 }

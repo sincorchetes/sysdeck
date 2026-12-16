@@ -12,6 +12,7 @@ summary: "mínimo %{low} · máximo %{high} · media %{average} %{unit}"
 limit_high: "se calienta a %{value} %{unit}"
 limit_critical: "crítico a %{value} %{unit}"
 scheduler: "Scheduler de la CPU: %{name} (sched_ext)"
+sleeping: "Dormida, sin leer para que siga así: %{cards}"
 filter_all: Todos los sensores
 filter_kind: "Solo: %{kind}"
 paused: En pausa

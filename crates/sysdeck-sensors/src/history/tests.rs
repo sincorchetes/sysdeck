@@ -16,6 +16,7 @@ fn snapshot(values: &[(&str, f64)]) -> Snapshot {
             })
             .collect(),
         scheduler: None,
+        sleeping: vec![],
         cards: vec![],
         fans: vec![],
     }

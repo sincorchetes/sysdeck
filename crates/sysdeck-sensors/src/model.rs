@@ -60,6 +60,9 @@ pub struct Snapshot {
     pub fans: Vec<sysdeck_core::fan::Fan>,
     /// The graphics cards whose power limit software may change, with what the chip says.
     pub cards: Vec<sysdeck_core::gpu_power::Card>,
+    /// The graphics cards the driver has put to sleep, by their label. They are not read, so
+    /// that looking at the panel does not wake them.
+    pub sleeping: Vec<String>,
     /// The scheduler of the CPU, when it is not the one of the kernel (sched_ext).
     pub scheduler: Option<String>,
 }

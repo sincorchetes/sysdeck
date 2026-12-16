@@ -2,6 +2,25 @@ use super::*;
 use crate::tree::Tree;
 
 #[test]
+fn only_a_suspended_or_suspending_card_is_asleep() {
+    let tree = Tree::new();
+    tree.card("0000:03:00.0", "0x1002", "amdgpu", "card1");
+    let gpu = detect(&tree.0).remove(0);
+    assert!(!is_asleep(&tree.0, &gpu), "no file");
+    for (status, asleep) in [
+        ("suspended", true),
+        ("suspending", true),
+        ("active", false),
+        ("resuming", false),
+        ("unsupported", false),
+        ("", false),
+    ] {
+        tree.put("bus/pci/devices/0000:03:00.0/power/runtime_status", status);
+        assert_eq!(is_asleep(&tree.0, &gpu), asleep, "{status:?}");
+    }
+}
+
+#[test]
 fn a_display_controller_is_found_with_its_vendor_driver_and_card() {
     let tree = Tree::new();
     tree.card("0000:03:00.0", "0x1002", "amdgpu", "card1");

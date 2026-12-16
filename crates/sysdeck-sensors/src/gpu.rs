@@ -145,6 +145,18 @@ fn card_of(root: &Path, pci: &str) -> Option<String> {
         })
 }
 
+/// Whether the driver has put the card to sleep (runtime power management, which is what a
+/// laptop does with its discrete card when nothing draws on it). Asking such a card for a
+/// temperature or a clock wakes it, and keeps it from ever sleeping while the panel is open,
+/// so its sensors are not read; this file is the one thing that can be read without waking it.
+pub fn is_asleep(root: &Path, gpu: &Gpu) -> bool {
+    let status = root
+        .join("bus/pci/devices")
+        .join(&gpu.pci)
+        .join("power/runtime_status");
+    matches!(word(&status).as_deref(), Some("suspended" | "suspending"))
+}
+
 /// The hwmon folders that belong to a card, by name, with the label the card gives them.
 pub fn hwmon_owners(root: &Path, gpus: &[Gpu]) -> HashMap<String, String> {
     let mut owners = HashMap::new();

@@ -30,6 +30,7 @@ impl Source for Counting {
             }],
             fans: vec![],
             scheduler: None,
+            sleeping: vec![],
             cards: vec![],
         }
     }
@@ -257,6 +258,7 @@ impl Source for Hot {
             }],
             fans: vec![],
             scheduler: None,
+            sleeping: vec![],
             cards: vec![],
         }
     }

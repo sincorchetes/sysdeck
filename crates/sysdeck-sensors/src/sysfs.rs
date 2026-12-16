@@ -71,22 +71,27 @@ impl Sysfs {
 
 impl Source for Sysfs {
     fn read(&self) -> Snapshot {
-        let gpus = gpu::detect(&self.root);
+        let (asleep, gpus): (Vec<_>, Vec<_>) = gpu::detect(&self.root)
+            .into_iter()
+            .partition(|g| gpu::is_asleep(&self.root, g));
+        let sleeping_at: Vec<String> = asleep.iter().map(|g| g.pci.clone()).collect();
         let owners = gpu::hwmon_owners(&self.root, &gpus);
-        let mut sensors = hwmon(&self.root.join("class/hwmon"), &owners);
+        let resting = gpu::hwmon_owners(&self.root, &asleep);
+        let mut sensors = hwmon(&self.root.join("class/hwmon"), &owners, &resting);
         sensors.extend(frequencies(&self.root.join("devices/system/cpu")));
         sensors.extend(gpus.iter().flat_map(|g| gpu::sensors(&self.root, g)));
         // NVML is opened the first time, on the job's own thread, and only if the driver is loaded.
         if let Some(cards) = self.nvidia.get_or_init(|| nvidia::open(&self.root)) {
-            sensors.extend(nvidia::sensors(&cards.read()));
+            sensors.extend(nvidia::sensors(&cards.read(&sleeping_at)));
         }
         sensors.truncate(MAX_SENSORS);
-        let fans = sysdeck_core::fan::sysfs::fans(&self.root);
-        let cards = sysdeck_core::gpu_power::sysfs::cards(&self.root);
+        let fans = sysdeck_core::fan::sysfs::fans(&self.root, &sleeping_at);
+        let cards = sysdeck_core::gpu_power::sysfs::cards(&self.root, &sleeping_at);
         Snapshot {
             sensors,
             fans,
             cards,
+            sleeping: asleep.iter().map(gpu::Gpu::label).collect(),
             scheduler: scheduler(&self.root.join("kernel/sched_ext")),
         }
     }
@@ -144,13 +149,21 @@ const KINDS: [(&str, Kind, f64); 6] = [
     ("freq", Kind::Frequency, 1_000_000.0),
 ];
 
-fn hwmon(dir: &Path, owners: &HashMap<String, String>) -> Vec<Sensor> {
+/// The readings of every chip but those of `resting` cards, which would wake up.
+fn hwmon(
+    dir: &Path,
+    owners: &HashMap<String, String>,
+    resting: &HashMap<String, String>,
+) -> Vec<Sensor> {
     let mut sensors = vec![];
     for chip_dir in numbered(dir, "hwmon") {
         let id = chip_dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        if resting.contains_key(&id) {
+            continue;
+        }
         let chip = owners
             .get(&id)
             .cloned()
@@ -234,5 +247,7 @@ fn scheduler(dir: &Path) -> Option<String> {
         .flatten()
 }
 
+#[cfg(test)]
+mod sleep_tests;
 #[cfg(test)]
 mod tests;

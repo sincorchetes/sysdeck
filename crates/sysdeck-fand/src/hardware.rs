@@ -50,7 +50,7 @@ impl Kernel {
 
 impl Hardware for Kernel {
     fn fans(&self) -> Vec<Fan> {
-        fans(&self.root)
+        fans(&self.root, &[])
     }
 
     fn hottest(&self) -> Option<f64> {
