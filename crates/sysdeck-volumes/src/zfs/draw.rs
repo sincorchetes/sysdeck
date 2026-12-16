@@ -133,13 +133,21 @@ fn pool(pool: &Pool) -> Cells {
 
 fn dataset(set: &Dataset) -> Cells {
     let name = format!("  {}", set.name);
-    (
-        name,
-        size(set.used.saturating_add(set.available)),
-        size(set.used),
-        set.mountpoint.clone(),
-        palette::muted(),
-    )
+    let (state, color) = if set.is_locked() {
+        (
+            t!("zfs_state_locked", at = &set.mountpoint),
+            palette::warn(),
+        )
+    } else if set.is_encrypted() {
+        (
+            t!("zfs_state_encrypted", at = &set.mountpoint),
+            palette::good(),
+        )
+    } else {
+        (set.mountpoint.clone().into(), palette::muted())
+    };
+    let bytes = size(set.used.saturating_add(set.available));
+    (name, bytes, size(set.used), state.into_owned(), color)
 }
 
 fn taken(taken: &Taken) -> Cells {

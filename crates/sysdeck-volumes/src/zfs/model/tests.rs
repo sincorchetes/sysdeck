@@ -22,12 +22,18 @@ pub(crate) fn pool(name: &str, scan: &str) -> Pool {
 }
 
 fn dataset(name: &str) -> Dataset {
+    encrypted(name, "off", "-")
+}
+
+fn encrypted(name: &str, encryption: &str, keystatus: &str) -> Dataset {
     Dataset {
         name: name.into(),
         used: 1,
         available: 9,
         mountpoint: "none".into(),
         guid: "2".into(),
+        encryption: encryption.into(),
+        keystatus: keystatus.into(),
     }
 }
 
@@ -47,10 +53,10 @@ pub(crate) fn world() -> Snapshot {
                 pool("backup", "scrub in progress"),
             ],
             datasets: vec![
-                dataset("tank/home"),
+                encrypted("tank/home", "aes-256-gcm", "available"),
                 dataset("backup"),
                 dataset("tank"),
-                dataset("tank/home/me"),
+                encrypted("tank/home/me", "aes-256-gcm", "unavailable"),
             ],
             snapshots: vec![
                 taken("tank/home/me@b"),

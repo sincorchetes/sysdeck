@@ -6171,6 +6171,7 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+ "zeroize",
 ]
 
 [[package]]

@@ -26,7 +26,7 @@ impl FakeZfs {
         }
         Ok(vec![
             "pool\ttank\tONLINE\t100\t10\t7\tnone requested".into(),
-            "dataset\ttank\t1\t9\tnone\t8".into(),
+            "dataset\ttank\t1\t9\tnone\t8\toff\t-".into(),
         ])
     }
 }

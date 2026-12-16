@@ -51,6 +51,16 @@ pub enum Form {
         dataset: String,
         guid: String,
     },
+    LoadKey {
+        form: OptionForm,
+        name: String,
+        guid: String,
+    },
+}
+
+/// A passphrase, shown as stars.
+fn secret(label: impl Into<String>) -> OptionRow {
+    OptionRow::secret(label, sysdeck_core::zfs::secret::MAX, t!("none"))
 }
 
 fn text(label: String, filter: fn(char) -> bool) -> OptionRow {
@@ -77,11 +87,29 @@ impl Form {
     }
 
     pub fn new_dataset(parent: &str) -> Self {
-        let row = text(t!("zfs_form_dataset_name").into_owned(), is_path);
+        let rows = vec![
+            text(t!("zfs_form_dataset_name").into_owned(), is_path),
+            OptionRow::toggle(t!("zfs_form_encrypted"), false),
+            secret(t!("zfs_form_passphrase")),
+            secret(t!("zfs_form_repeat")),
+        ];
         Self::NewDataset {
-            form: OptionForm::new(t!("zfs_form_new_dataset", parent = parent), vec![row])
+            form: OptionForm::new(t!("zfs_form_new_dataset", parent = parent), rows)
                 .with_hint(t!("zfs_form_hint")),
             parent: parent.to_owned(),
+        }
+    }
+
+    /// The passphrase of a dataset whose key is not loaded.
+    pub fn load_key(name: &str, guid: &str) -> Self {
+        Self::LoadKey {
+            form: OptionForm::new(
+                t!("zfs_form_load_key", of = name),
+                vec![secret(t!("zfs_form_passphrase"))],
+            )
+            .with_hint(t!("zfs_form_hint")),
+            name: name.to_owned(),
+            guid: guid.to_owned(),
         }
     }
 
@@ -114,7 +142,8 @@ impl Form {
             Self::NewPool { form, .. }
             | Self::NewDataset { form, .. }
             | Self::Snapshot { form, .. }
-            | Self::Property { form, .. } => form,
+            | Self::Property { form, .. }
+            | Self::LoadKey { form, .. } => form,
         }
     }
 
@@ -123,7 +152,8 @@ impl Form {
             Self::NewPool { form, .. }
             | Self::NewDataset { form, .. }
             | Self::Snapshot { form, .. }
-            | Self::Property { form, .. } => form,
+            | Self::Property { form, .. }
+            | Self::LoadKey { form, .. } => form,
         }
     }
 
@@ -153,6 +183,7 @@ impl Form {
                 dataset,
                 guid,
             } => build::property(form, dataset, guid),
+            Self::LoadKey { form, name, guid } => build::load_key(form, name, guid),
         }
     }
 }

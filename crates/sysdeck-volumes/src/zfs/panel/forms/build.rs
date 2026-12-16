@@ -1,8 +1,9 @@
 //! Turning what was typed in a box into the request it asks for.
 
 use rust_i18n::t;
-use sysdeck_core::zfs::{Kind, Property, names::is_pool};
+use sysdeck_core::zfs::{Kind, Passphrase, Property, names::is_pool};
 use sysdeck_panel::OptionForm;
+use zeroize::Zeroizing;
 
 use super::{Outcome, made};
 use crate::{candidates::Pinned, confirm::Confirm, zfs::model::Action};
@@ -37,12 +38,45 @@ pub fn new_pool(form: &mut OptionForm, candidates: &[Pinned]) -> Outcome {
 
 pub fn new_dataset(form: &mut OptionForm, parent: &str) -> Outcome {
     let full = format!("{parent}/{}", form.typed(0));
+    if !form.toggled(1) {
+        let bad = t!("zfs_form_bad_name").into_owned();
+        return send(made(form, 0, &["create-dataset", &full], bad));
+    }
+    let Some(secret) = typed_twice(form, 2, 3) else {
+        return Outcome::Open;
+    };
+    let bad = t!("zfs_form_bad_name").into_owned();
     send(made(
         form,
         0,
-        &["create-dataset", &full],
-        t!("zfs_form_bad_name").into_owned(),
+        &["create-encrypted", &full, secret.as_str()],
+        bad,
     ))
+}
+
+pub fn load_key(form: &mut OptionForm, name: &str, guid: &str) -> Outcome {
+    let secret = Zeroizing::new(form.typed(0).to_owned());
+    let bad = t!("zfs_form_bad_passphrase").into_owned();
+    send(made(
+        form,
+        0,
+        &["load-key", name, guid, secret.as_str()],
+        bad,
+    ))
+}
+
+/// The passphrase typed in `first`, if `again` has the same: the box says what is wrong if not.
+fn typed_twice(form: &mut OptionForm, first: usize, again: usize) -> Option<Zeroizing<String>> {
+    let secret = Zeroizing::new(form.typed(first).to_owned());
+    if Passphrase::new(&secret).is_none() {
+        form.refuse(first, t!("zfs_form_bad_passphrase").into_owned());
+        return None;
+    }
+    if *secret != form.typed(again) {
+        form.refuse(again, t!("zfs_form_not_the_same").into_owned());
+        return None;
+    }
+    Some(secret)
 }
 
 pub fn snapshot(form: &mut OptionForm, dataset: &str, guid: &str) -> Outcome {

@@ -78,6 +78,10 @@ impl ZfsPanel {
             (Some(Target::Dataset(set)), 'p') => {
                 self.form = Some(Form::property(&set.name, &set.guid))
             }
+            (Some(Target::Dataset(set)), 'l') if set.is_locked() => {
+                self.form = Some(Form::load_key(&set.name, &set.guid))
+            }
+            (Some(Target::Dataset(set)), 'u') if set.is_encrypted() => self.ask_unload(&set),
             (Some(Target::Dataset(set)), 'x') => {
                 self.ask_destroy("destroy-dataset", &set.name, &set.guid)
             }
@@ -113,6 +117,14 @@ impl ZfsPanel {
             return;
         };
         let question = t!("zfs_confirm_export", name = &pool.name).into_owned();
+        self.confirm = Some(Confirm::yes(question, Action::Run(request)));
+    }
+
+    fn ask_unload(&mut self, set: &Dataset) {
+        let Some(request) = self.request(&["unload-key", &set.name, &set.guid]) else {
+            return;
+        };
+        let question = t!("zfs_confirm_unload", name = &set.name).into_owned();
         self.confirm = Some(Confirm::yes(question, Action::Run(request)));
     }
 

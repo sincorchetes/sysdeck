@@ -13,6 +13,7 @@ sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 zbus.workspace = true
+zeroize = "1"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

@@ -268,3 +268,63 @@ fn the_panel_shows_its_form_and_its_question_over_the_list() {
     key(&mut panel, 'x');
     assert!(text(&mut panel).contains("Type tank/home"));
 }
+
+const SECRET: &str = "correct horse battery";
+
+#[test]
+fn the_key_of_a_locked_dataset_is_loaded_with_its_passphrase() {
+    let mut panel = at(4);
+    key(&mut panel, 'l');
+    assert!(panel.captures_text());
+    type_in(&mut panel, SECRET);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(
+        sent(&mut panel),
+        [run(&["load-key", "tank/home/me", "2", SECRET])]
+    );
+}
+
+#[test]
+fn a_key_is_not_loaded_into_what_is_not_locked() {
+    for line in [0, 1, 2] {
+        let mut panel = at(line);
+        key(&mut panel, 'l');
+        assert!(!panel.captures_text(), "line {line}");
+    }
+}
+
+#[test]
+fn a_key_is_unloaded_after_a_yes_and_only_from_an_encrypted_dataset() {
+    let mut panel = at(2);
+    key(&mut panel, 'u');
+    key(&mut panel, 'y');
+    assert_eq!(sent(&mut panel), [run(&["unload-key", "tank/home", "2"])]);
+    let mut plain = at(1);
+    key(&mut plain, 'u');
+    assert!(plain.confirm.is_none() && sent(&mut plain).is_empty());
+}
+
+#[test]
+fn an_encrypted_dataset_is_made_with_a_passphrase_typed_twice() {
+    let mut panel = at(0);
+    key(&mut panel, 'd');
+    type_in(&mut panel, "vault");
+    press(&mut panel, KeyCode::Tab);
+    key(&mut panel, ' ');
+    press(&mut panel, KeyCode::Tab);
+    type_in(&mut panel, SECRET);
+    press(&mut panel, KeyCode::Tab);
+    type_in(&mut panel, "not the same");
+    press(&mut panel, KeyCode::Enter);
+    assert!(
+        panel.captures_text() && sent(&mut panel).is_empty(),
+        "the two differ"
+    );
+    (0..12).for_each(|_| press(&mut panel, KeyCode::Backspace));
+    type_in(&mut panel, SECRET);
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(
+        sent(&mut panel),
+        [run(&["create-encrypted", "tank/vault", SECRET])]
+    );
+}

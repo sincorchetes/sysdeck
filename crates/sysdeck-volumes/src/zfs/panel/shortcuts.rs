@@ -15,6 +15,8 @@ pub(super) fn groups() -> Vec<ShortcutGroup> {
             Shortcut::new("d", t!("zfs_key_dataset")),
             Shortcut::new("t", t!("zfs_key_snapshot")),
             Shortcut::new("p", t!("zfs_key_property")),
+            Shortcut::new("l", t!("zfs_key_load")),
+            Shortcut::new("u", t!("zfs_key_unload")),
             Shortcut::new("x", t!("zfs_key_destroy")),
         ],
     )]

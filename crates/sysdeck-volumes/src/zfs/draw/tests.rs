@@ -81,3 +81,17 @@ fn the_footer_says_a_question_a_notice_what_was_done_or_that_it_works() {
     panel.confirm = Some(Confirm::yes("Sure?".into(), Action::Refresh));
     assert!(screen(&mut panel, 100, 12).contains("Sure?"));
 }
+
+#[test]
+fn an_encrypted_dataset_says_so_and_a_locked_one_how_to_open_it() {
+    let text = screen(&mut ready(world()), 130, 10);
+    let line = |name: &str| {
+        text.lines()
+            .find(|l| l.contains(name))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(line("  tank/home ").contains("encrypted") && !line("  tank/home ").contains("locked"));
+    assert!(line("  tank/home/me").contains("locked (l: load the key)"));
+    assert!(!line("  backup").contains("encrypted"));
+}
