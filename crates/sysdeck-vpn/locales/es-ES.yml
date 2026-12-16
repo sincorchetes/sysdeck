@@ -132,3 +132,16 @@ field_virtual: Pedir una IP interna
 field_udp_encap: Forzar la encapsulación UDP
 field_ipcomp: Pedir compresión de la carga IP
 field_proposal: Usar algoritmos propios (IKE y ESP)
+add_wireguard_fill: WireGuard (rellenarlo)
+wg_title: "WireGuard: %{name}"
+wg_private_key: Clave privada
+wg_address: Dirección de este extremo
+wg_dns: Servidores DNS
+wg_listen_port: Puerto de escucha
+wg_mtu: MTU
+wg_peer_key: Clave pública del par
+wg_preshared_key: Clave precompartida
+wg_endpoint: Extremo (host:puerto)
+wg_allowed_ips: Direcciones que van por la VPN
+wg_keepalive: Mantener viva (segundos)
+wg_not_valid: Este valor no es válido.

@@ -86,8 +86,9 @@ fn a_missing_or_taken_name_is_refused_and_the_form_stays() {
 }
 
 #[test]
-fn the_last_choice_is_wireguard_which_leads_to_the_import() {
+fn the_last_but_one_choice_is_wireguard_which_leads_to_the_import() {
     let mut panel = adding(vec![]);
+    press(&mut panel, KeyCode::Left);
     press(&mut panel, KeyCode::Left);
     press(&mut panel, KeyCode::Enter);
     assert!(panel.adding.form.is_none() && panel.importing.is_some());

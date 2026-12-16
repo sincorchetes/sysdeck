@@ -137,3 +137,42 @@ fn every_way_a_file_can_be_wrong_has_its_own_sentence() {
     assert!(explain(&ImportError::Bad(2, "port")).contains("port"));
     assert!(explain(&ImportError::Bad(2, "something new")).contains("something new"));
 }
+
+async fn create(fake: &Fake, name: &str, text: &str) -> Result<Reply, String> {
+    let command = Command::CreateWireGuard {
+        name: name.into(),
+        config: Config(text.into()),
+    };
+    NetworkManager::new(fake.bus.connect().await)
+        .run(&command)
+        .await
+}
+
+#[tokio::test]
+async fn what_was_filled_in_becomes_a_saved_wireguard_profile() {
+    let fake = Fake::start().await;
+    let reply = create(&fake, "office", &conf()).await;
+    let report = Report {
+        profile: ADDED.into(),
+        name: "office".into(),
+        ignored: vec!["table".into()],
+    };
+    assert_eq!(reply, Ok(Reply::Imported(report)));
+    assert_eq!(fake.log(), ["AddConnection wireguard office"]);
+}
+
+#[tokio::test]
+async fn what_was_filled_in_is_checked_again_and_a_name_in_use_is_refused() {
+    let fake = Fake::start().await;
+    let taken = create(&fake, "home", &conf()).await.unwrap_err();
+    assert!(taken.contains("already"), "{taken}");
+    let scripts = conf().replace("Table = off", "PostUp = rm -rf /");
+    assert!(
+        create(&fake, "office", &scripts)
+            .await
+            .unwrap_err()
+            .contains("PostUp")
+    );
+    assert!(create(&fake, "office", "words").await.is_err());
+    assert!(fake.log().is_empty());
+}

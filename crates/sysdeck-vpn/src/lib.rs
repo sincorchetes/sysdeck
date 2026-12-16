@@ -20,6 +20,7 @@ mod options_draw;
 mod panel;
 mod parse;
 mod schema;
+mod wireguard;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

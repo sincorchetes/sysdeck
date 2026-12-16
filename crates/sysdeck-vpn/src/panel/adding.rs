@@ -3,12 +3,16 @@
 //! no plugin: choosing it leads to the import of its file.
 
 use crossterm::event::KeyCode;
+use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::vpn_plugins::{MAX_NAME, Plugin};
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use super::VpnPanel;
-use crate::nm::{Command, Report};
+use crate::{
+    nm::{Command, Report},
+    wireguard::{Outcome as WgOutcome, WireGuard},
+};
 
 const PLUGIN_ROW: usize = 0;
 const NAME_ROW: usize = 1;
@@ -22,6 +26,23 @@ pub(super) struct Adding {
     /// The plugin of the VPN that was asked to be saved, until it is.
     pub(super) creating: Option<String>,
     pub(super) form: Option<OptionForm>,
+    /// The rows of a WireGuard VPN, and the name it will have.
+    wireguard: Option<(String, WireGuard)>,
+}
+
+impl Adding {
+    pub(super) fn is_open(&self) -> bool {
+        self.form.is_some() || self.wireguard.is_some()
+    }
+
+    pub(super) fn draw(&self, frame: &mut Frame, area: Rect) {
+        if let Some(form) = &self.form {
+            form.draw(frame, area);
+        }
+        if let Some((_, form)) = &self.wireguard {
+            form.draw(frame, area);
+        }
+    }
 }
 
 fn is_text(c: char) -> bool {
@@ -48,6 +69,7 @@ impl VpnPanel {
         }
         let mut names: Vec<String> = plugins.iter().map(|p| p.name.clone()).collect();
         names.push(t!("add_wireguard").into_owned());
+        names.push(t!("add_wireguard_fill").into_owned());
         self.adding.plugins = plugins;
         self.adding.form = Some(OptionForm::new(
             t!("add_title"),
@@ -59,6 +81,10 @@ impl VpnPanel {
     }
 
     pub(super) fn answer_add(&mut self, code: KeyCode) {
+        if self.adding.wireguard.is_some() {
+            self.answer_wireguard(code);
+            return;
+        }
         let Some(form) = self.adding.form.as_mut() else {
             return;
         };
@@ -69,25 +95,60 @@ impl VpnPanel {
         }
     }
 
-    fn review_add(&mut self) {
-        let Some(form) = &self.adding.form else {
-            return;
-        };
-        let name = form.typed(NAME_ROW).trim().to_owned();
-        let Some(plugin) = self.adding.plugins.get(form.chosen(PLUGIN_ROW)) else {
-            // The last choice is WireGuard, which is imported.
-            self.adding.form = None;
-            self.ask_for_file();
-            return;
-        };
-        let (service, plugin_name) = (plugin.service.clone(), plugin.name.clone());
-        let refusal = if name.is_empty() {
+    /// Why this name cannot be given to a new VPN, if it cannot.
+    fn name_refusal(&self, name: &str) -> Option<String> {
+        if name.is_empty() {
             Some(t!("add_name_missing").into_owned())
         } else if self.vpns().iter().any(|vpn| vpn.name == name) {
             Some(t!("import_exists", name = name).into_owned())
         } else {
             None
+        }
+    }
+
+    /// The last choices are WireGuard: its file is imported, or its rows are filled in.
+    fn add_wireguard(&mut self, importing: bool, name: String) {
+        if importing {
+            self.adding.form = None;
+            self.ask_for_file();
+            return;
+        }
+        match (self.name_refusal(&name), self.adding.form.as_mut()) {
+            (Some(reason), Some(form)) => form.refuse(NAME_ROW, reason),
+            _ => {
+                self.adding.form = None;
+                self.adding.wireguard = Some((name.clone(), WireGuard::new(&name)));
+            }
+        }
+    }
+
+    fn answer_wireguard(&mut self, code: KeyCode) {
+        let Some((name, form)) = self.adding.wireguard.as_mut() else {
+            return;
         };
+        match form.handle_key(code) {
+            WgOutcome::Open => {}
+            WgOutcome::Cancelled => self.adding.wireguard = None,
+            WgOutcome::Apply(config) => {
+                let name = std::mem::take(name);
+                self.adding.wireguard = None;
+                self.send(Command::CreateWireGuard { name, config });
+            }
+        }
+    }
+
+    fn review_add(&mut self) {
+        let Some(form) = &self.adding.form else {
+            return;
+        };
+        let name = form.typed(NAME_ROW).trim().to_owned();
+        let choice = form.chosen(PLUGIN_ROW);
+        let Some(plugin) = self.adding.plugins.get(choice) else {
+            self.add_wireguard(choice == self.adding.plugins.len(), name);
+            return;
+        };
+        let (service, plugin_name) = (plugin.service.clone(), plugin.name.clone());
+        let refusal = self.name_refusal(&name);
         match (refusal, self.adding.form.as_mut()) {
             (Some(reason), Some(form)) => form.refuse(NAME_ROW, reason),
             _ => {

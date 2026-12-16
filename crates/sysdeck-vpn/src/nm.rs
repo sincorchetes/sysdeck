@@ -137,6 +137,10 @@ impl NetworkManager {
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
             Command::Import { path } => self.import(path).await.map(Reply::Imported),
+            Command::CreateWireGuard { name, config } => self
+                .create_wireguard(name, config)
+                .await
+                .map(Reply::Imported),
             Command::LoadPlugins => Ok(Reply::Plugins(self.plugins().await)),
             Command::Create { service, name } => {
                 self.create(service, name).await.map(Reply::Created)
@@ -245,8 +249,8 @@ mod import;
 mod options;
 mod status;
 
-pub use command::{Command, Reply};
-pub use import::Report;
+pub use command::{Command, Config, Reply};
+pub use import::{Report, explain};
 
 #[cfg(test)]
 mod create_tests;
