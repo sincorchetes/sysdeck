@@ -9,12 +9,12 @@ use super::tests::{key, press, sent, snapshot};
 use super::*;
 use crate::job::tests_support::Fake;
 
-const NVIDIA: &str = "0000:01:00.0";
-const AMD: &str = "0000:73:00.0";
+pub(super) const NVIDIA: &str = "0000:01:00.0";
+pub(super) const AMD: &str = "0000:73:00.0";
 const FIREFOX: &str = "desktop:org.mozilla.firefox.desktop";
 
 /// A `/sys` with these cards, each as `(pci, vendor, driver)`.
-fn sys(name: &str, cards: &[(&str, &str, &str)]) -> PathBuf {
+pub(super) fn sys(name: &str, cards: &[(&str, &str, &str)]) -> PathBuf {
     let root = std::env::temp_dir().join(format!("sysdeck-apps-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     for (pci, vendor, driver) in cards {
@@ -31,7 +31,8 @@ fn sys(name: &str, cards: &[(&str, &str, &str)]) -> PathBuf {
     root
 }
 
-const BOTH: [(&str, &str, &str); 2] = [(NVIDIA, "0x10de", "nvidia"), (AMD, "0x1002", "amdgpu")];
+pub(super) const BOTH: [(&str, &str, &str); 2] =
+    [(NVIDIA, "0x10de", "nvidia"), (AMD, "0x1002", "amdgpu")];
 
 /// A panel over this `/sys` with the cursor on Firefox, with these cards chosen already.
 fn on_firefox(root: PathBuf, chosen: &[(&str, &str)]) -> AppsPanel {
@@ -144,24 +145,13 @@ fn a_remembered_card_that_is_not_there_any_more_means_the_usual_one() {
 }
 
 #[test]
-fn with_one_card_or_a_terminal_program_there_is_nothing_to_choose() {
+fn with_one_card_there_is_nothing_to_choose() {
     let root = sys("one", &BOTH[..1]);
     let mut p = on_firefox(root.clone(), &[]);
     press(&mut p, 'g');
-    assert!(p.modal.is_none() && p.notice.as_ref().is_some_and(|(_, good)| !good));
-    let mut both = on_firefox(sys("terminal", &BOTH), &[]);
-    key(&mut both, KeyCode::Home);
-    for _ in 0..8 {
-        if both.launchable().is_some_and(|app| app.terminal) {
-            break;
-        }
-        press(&mut both, 'j');
-    }
-    assert!(both.launchable().is_some_and(|app| app.terminal));
-    press(&mut both, 'g');
     let _ = fs::remove_dir_all(root);
-    assert!(both.modal.is_none() && both.notice.is_some());
-    assert!(sent(&mut both).is_empty() && sent(&mut p).is_empty());
+    assert!(p.modal.is_none() && p.notice.as_ref().is_some_and(|(_, good)| !good));
+    assert!(sent(&mut p).is_empty());
 }
 
 #[test]
@@ -198,4 +188,22 @@ fn the_launcher_takes_g_as_text_and_control_g_as_the_choice_of_card() {
 fn a_snapshot_without_choices_is_the_default() {
     assert!(AppGpu::default().is_unset());
     assert!(snapshot().app_gpu.is_unset());
+}
+
+#[test]
+fn a_remembered_card_that_is_gone_is_said_with_the_launch_and_not_otherwise() {
+    let root = sys("said", &BOTH[..1]);
+    let mut p = on_firefox(root.clone(), &[(FIREFOX, AMD)]);
+    key(&mut p, KeyCode::Enter);
+    p.apply(Box::new(Message::Done(Ok(Outcome::Launched("u".into())))));
+    let (said, good) = p.notice.clone().unwrap();
+    assert!(
+        good && said.contains("Started") && said.contains("not available"),
+        "{said}"
+    );
+    let mut fine = on_firefox(root.clone(), &[]);
+    key(&mut fine, KeyCode::Enter);
+    fine.apply(Box::new(Message::Done(Ok(Outcome::Launched("u".into())))));
+    let _ = fs::remove_dir_all(root);
+    assert!(!fine.notice.unwrap().0.contains("not available"));
 }

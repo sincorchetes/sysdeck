@@ -13,7 +13,6 @@ gpu_remember: Recordar para esta aplicación
 gpu_main: " (principal)"
 gpu_hint: "Izq/Der: elegir · Tab: recordar · Enter: lanzar · Esc: cancelar"
 gpu_one_card: Solo hay una tarjeta gráfica, no hay nada que elegir.
-gpu_not_terminal: Un programa que corre en una terminal no se puede lanzar en una tarjeta elegida desde aquí.
 key_pin: Fijar o desfijar una aplicación .desktop como favorita
 key_new: Añadir una aplicación favorita propia en config.toml
 key_edit: Editar la aplicación favorita propia elegida
@@ -49,6 +48,7 @@ mode_terminal: "Pestaña de Terminal (escrito vía take_command, pulsa Enter all
 busy: Demasiadas peticiones a la vez; espera un momento.
 done: Hecho
 launched: "Iniciada unidad transitoria %{unit} en app.slice."
+gpu_gone: "La tarjeta recordada para %{name} no está disponible; usó la de siempre."
 command_ready: "Comando CLI escrito en Terminal (revísalo y pulsa Enter allí)."
 pinned_on: "%{name} fijada en Favoritas."
 pinned_off: "%{name} quitada de Favoritas."

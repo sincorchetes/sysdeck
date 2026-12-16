@@ -22,7 +22,12 @@ impl AppsPanel {
                         }
                         PendingConfirm::TerminalCommand(cmd) => {
                             self.pending_command = Some(cmd);
-                            self.notice = Some((t!("command_ready").into_owned(), true));
+                            let said = t!("command_ready").into_owned();
+                            let said = self
+                                .gpu_gone
+                                .take()
+                                .map_or(said.clone(), |gone| format!("{said} {gone}"));
+                            self.notice = Some((said, true));
                         }
                     }
                 }

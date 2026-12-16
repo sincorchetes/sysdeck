@@ -13,7 +13,6 @@ gpu_remember: Remember for this application
 gpu_main: " (main)"
 gpu_hint: "Left/Right: choose · Tab: remember · Enter: launch · Esc: cancel"
 gpu_one_card: There is only one graphics card to choose.
-gpu_not_terminal: A program that runs in a terminal cannot be started on a chosen card from here.
 key_pin: Pin or unpin an installed .desktop application as favorite
 key_new: Add a custom favorite application to config.toml
 key_edit: Edit the selected custom favorite application
@@ -49,6 +48,7 @@ mode_terminal: "Terminal tab (written via take_command, press Enter there)"
 busy: Too many requests at once; wait a moment.
 done: Done
 launched: "Started transient unit %{unit} in app.slice."
+gpu_gone: "The card remembered for %{name} is not available; it used the usual one."
 command_ready: "CLI app command written to Terminal (review and press Enter there)."
 pinned_on: "Pinned %{name} to Favorites."
 pinned_off: "Unpinned %{name} from Favorites."

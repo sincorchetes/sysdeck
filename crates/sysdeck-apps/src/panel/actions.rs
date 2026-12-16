@@ -4,7 +4,7 @@
 use rust_i18n::t;
 use sysdeck_core::{
     app_gpu::{desktop_key, favorite_key},
-    favorite_app::{FavoriteApp, MAX_NAME, format_terminal_command},
+    favorite_app::{FavoriteApp, MAX_NAME},
 };
 use sysdeck_panel::{LineForm, OptionForm, OptionRow};
 
@@ -62,24 +62,10 @@ impl AppsPanel {
         else {
             return;
         };
-        if terminal {
-            match format_terminal_command(&program, &args) {
-                Ok(cmd) => {
-                    let q = t!("ask_terminal_launch", cmd = cmd).into_owned();
-                    self.open_yes_no(name, q, PendingConfirm::TerminalCommand(cmd));
-                }
-                Err(_) => {
-                    self.notice = Some((t!("err_program").into_owned(), false));
-                }
-            }
-        } else {
-            self.send(Request::Act(Action::LaunchTransient {
-                name,
-                program,
-                args,
-                gpu: self.saved_gpu(&key),
-            }));
-        }
+        let gpu = self.saved_gpu(&key);
+        self.gpu_gone = (gpu.is_none() && self.has_saved_gpu(&key))
+            .then(|| t!("gpu_gone", name = name).into_owned());
+        self.start(name, program, args, terminal, gpu);
     }
 
     pub(super) fn toggle_pin(&mut self) {
@@ -165,7 +151,7 @@ impl AppsPanel {
         self.modal = Some(Modal::Filter(form));
     }
 
-    fn open_yes_no(&mut self, title: String, question: String, pending: PendingConfirm) {
+    pub(super) fn open_yes_no(&mut self, title: String, question: String, pending: PendingConfirm) {
         let rows = vec![OptionRow::fixed(t!("f_name"), title.clone())];
         let mut form = OptionForm::new(title, rows).showing_whole_values();
         form.ask(question);

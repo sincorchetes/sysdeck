@@ -58,6 +58,8 @@ pub struct AppsPanel {
     pub(crate) modal: Option<Modal>,
     pub(crate) notice: Option<(String, bool)>,
     pub(crate) pending_command: Option<String>,
+    /// Said after the next start: the card remembered for it is gone, so it used the usual one.
+    pub(crate) gpu_gone: Option<String>,
     /// An application was started and nobody asked yet, which closes a launcher.
     launched: bool,
     /// Drawn as a launcher: a search line and the results, and what is typed is the search.
@@ -100,6 +102,7 @@ impl AppsPanel {
             modal: None,
             notice: None,
             pending_command: None,
+            gpu_gone: None,
             launched: false,
             compact: false,
             release: false,
@@ -235,7 +238,10 @@ impl PanelView for AppsPanel {
                 let text = match outcome {
                     Outcome::Launched(unit) => {
                         self.launched = true;
-                        t!("launched", unit = unit).into_owned()
+                        let said = t!("launched", unit = unit).into_owned();
+                        self.gpu_gone
+                            .take()
+                            .map_or(said.clone(), |gone| format!("{said} {gone}"))
                     }
                     Outcome::Pinned { name, on: true } => t!("pinned_on", name = name).into_owned(),
                     Outcome::Pinned { name, on: false } => {
@@ -261,6 +267,8 @@ impl PanelView for AppsPanel {
     }
 }
 
+#[cfg(test)]
+mod gpu_terminal_tests;
 #[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]

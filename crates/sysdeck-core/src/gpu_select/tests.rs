@@ -171,3 +171,30 @@ fn what_is_unknown_in_the_files_is_left_out() {
     tree.device("0000:05:00.0", "0x030000", "0x10de", "somethingelse", false);
     assert!(tree.pcis().is_empty());
 }
+
+#[test]
+fn the_variables_that_are_made_here_are_safe_to_write_in_front_of_a_command() {
+    let tree = Tree::desktop();
+    let nvidia = environment_for(&tree.0, "0000:01:00.0").unwrap();
+    assert_eq!(
+        shell_prefix(&nvidia).unwrap(),
+        "__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only "
+    );
+    let mesa = vec!["DRI_PRIME=pci-0000_73_00_0".to_owned()];
+    assert_eq!(shell_prefix(&mesa).unwrap(), "DRI_PRIME=pci-0000_73_00_0 ");
+    assert_eq!(shell_prefix(&[]).unwrap(), "");
+}
+
+#[test]
+fn anything_a_shell_could_read_as_more_than_a_word_is_refused() {
+    for bad in [
+        "A=b c", "A=$(x)", "A=`x`", "A=b;c", "A='b'", "A=b&", "A=\n", "A=a|b", "=b", "1A=b",
+        "A B=c", "noequals", "A=*",
+    ] {
+        assert_eq!(
+            shell_prefix(&["OK=1".to_owned(), bad.to_owned()]),
+            None,
+            "{bad:?}"
+        );
+    }
+}

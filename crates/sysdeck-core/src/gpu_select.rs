@@ -157,5 +157,25 @@ pub fn environment_for(root: &Path, pci: &str) -> Option<Vec<String>> {
     Some(environment(card, &cards))
 }
 
+/// The variables as words to put in front of a command in a shell (`NAME=value NAME=value `),
+/// or `None` if any is not made only of what is safe there unquoted. The ones made here are;
+/// this is the check that keeps it so if a template is ever changed.
+pub fn shell_prefix(vars: &[String]) -> Option<String> {
+    let safe = |var: &String| {
+        var.split_once('=').is_some_and(|(name, value)| {
+            name.chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                && value
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+        })
+    };
+    vars.iter()
+        .all(safe)
+        .then(|| vars.iter().map(|var| format!("{var} ")).collect())
+}
+
 #[cfg(test)]
 mod tests;
