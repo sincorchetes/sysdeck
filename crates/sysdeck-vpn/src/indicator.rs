@@ -3,14 +3,12 @@
 //! window of the panel. Everything blocks, each on a connection of its own, so it is only
 //! called from a thread that can wait.
 
-use futures_util::StreamExt;
-use sysdeck_core::dbus::blocking::{block, forget, system};
-use tokio::sync::mpsc;
-
 use crate::{
     model::{Snapshot, Vpn, VpnState},
-    nm::{Command, NetworkManager},
+    nm::Command,
 };
+
+pub use crate::model::Status;
 
 /// The most VPNs the menu lists.
 pub const MOST_VPNS: usize = 12;
@@ -48,12 +46,8 @@ pub enum Toggled {
     Failed,
 }
 
-fn is_up(state: VpnState) -> bool {
-    matches!(state, VpnState::Connected | VpnState::Connecting)
-}
-
 fn entry_of(vpn: &Vpn) -> Entry {
-    let up = is_up(vpn.state);
+    let up = vpn.state.is_up();
     Entry {
         name: vpn.name.clone(),
         up,
@@ -97,7 +91,7 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Toggled> {
         .vpns
         .iter()
         .find(|vpn| vpn.profile == pin.profile)
-        .filter(|vpn| vpn.name == pin.name && is_up(vpn.state) == pin.up)
+        .filter(|vpn| vpn.name == pin.name && vpn.state.is_up() == pin.up)
         .ok_or(Toggled::Changed)?;
     if pin.up {
         let active = vpn.active.clone().ok_or(Toggled::Changed)?;
@@ -109,52 +103,9 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Toggled> {
     }
 }
 
-async fn manager() -> Option<NetworkManager> {
-    system().await.map(NetworkManager::new)
-}
+mod bus;
 
-/// The saved VPNs and which are up, now.
-pub fn read() -> Option<View> {
-    block(async {
-        let snapshot = manager().await?.snapshot().await.ok();
-        if snapshot.is_none() {
-            forget();
-        }
-        view_of(&snapshot?)
-    })
-    .flatten()
-}
-
-/// Sends `()` for each thing NetworkManager announces, until the receiver is gone or the
-/// connection is lost.
-pub fn follow(events: &mpsc::Sender<()>) {
-    block(async {
-        let mut changes = manager().await?.changes().await.ok()?;
-        while !events.is_closed() && changes.next().await.is_some() {
-            // A full queue already has a reading coming.
-            let _ = events.try_send(());
-        }
-        Some(())
-    });
-}
-
-/// Brings the VPN `pin` stands for up, or down if it was up, if it is still what the user saw.
-pub fn toggle(pin: &Pin) -> Toggled {
-    block(async {
-        let Some(manager) = manager().await else {
-            return Toggled::Failed;
-        };
-        let Ok(now) = manager.snapshot().await else {
-            return Toggled::Failed;
-        };
-        match plan(&now, pin) {
-            Ok(command) if manager.run(&command).await.is_ok() => Toggled::Done,
-            Ok(_) => Toggled::Failed,
-            Err(why) => why,
-        }
-    })
-    .unwrap_or(Toggled::Failed)
-}
+pub use bus::{follow, read, status, toggle};
 
 #[cfg(test)]
 mod tests;

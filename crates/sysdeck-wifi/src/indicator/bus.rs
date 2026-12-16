@@ -2,32 +2,18 @@
 //! `NetworkManager` (the functions that end in `_on`), which the tests give one on a private
 //! bus; what the bar calls only opens a connection to the system bus and blocks on one of those.
 
-use std::{future::Future, time::Duration};
+use std::future::Future;
 
-use futures_util::{FutureExt, Stream, StreamExt};
-use sysdeck_core::dbus::blocking::{block, forget, system};
+use sysdeck_core::dbus::blocking::{block, or_forget, settle, system};
 use tokio::sync::mpsc;
 
 use super::{Joined, Pin, Status, View, plan, status_of, view_of};
 use crate::nm::{Command, NetworkManager};
 
-/// How long a change waits for the ones that follow it, so a burst is read once.
-const SETTLE: Duration = Duration::from_millis(500);
-
 /// Runs `work` with NetworkManager on the connection to the system bus that the process
 /// shares. Blocks.
 fn on_system<T, F: Future<Output = T>>(work: impl FnOnce(NetworkManager) -> F) -> Option<T> {
     block(async { Some(work(NetworkManager::new(system().await?)).await) }).flatten()
-}
-
-/// What was read, or `None` and the shared connection forgotten, so the next call makes a new
-/// one.
-fn or_forget<T, E>(read: Result<T, E>) -> Option<T> {
-    let read = read.ok();
-    if read.is_none() {
-        forget();
-    }
-    read
 }
 
 async fn read_on(nm: &NetworkManager) -> Option<View> {
@@ -72,21 +58,11 @@ async fn connect_on(nm: &NetworkManager, pin: &Pin) -> Joined {
     }
 }
 
-/// Sends `()` when the radio or the link may have changed, at most once for each [`SETTLE`],
+/// Sends `()` when the radio or the link may have changed, at most once for each `SETTLE`,
 /// until the receiver is gone or the connection is lost.
 async fn follow_on(nm: &NetworkManager, events: &mpsc::Sender<()>) {
     if let Ok(changes) = nm.status_changes().await {
         settle(Box::pin(changes), events).await;
-    }
-}
-
-/// Tells `events` of `changes`, once for each burst of them.
-async fn settle<T>(mut changes: impl Stream<Item = T> + Unpin, events: &mpsc::Sender<()>) {
-    while !events.is_closed() && changes.next().await.is_some() {
-        tokio::time::sleep(SETTLE).await;
-        while changes.next().now_or_never().flatten().is_some() {}
-        // A full queue already has a reading coming.
-        let _ = events.try_send(());
     }
 }
 

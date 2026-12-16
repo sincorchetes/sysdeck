@@ -284,6 +284,11 @@ impl Fake {
         }
     }
 
+    /// Announces that a property of `interface` changed on the object at `path`.
+    pub async fn announce(&self, path: &str, interface: &str) {
+        sysdeck_testutil::announce_change(&self._server, path, interface).await;
+    }
+
     /// What it has been asked, so far.
     pub fn log(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()

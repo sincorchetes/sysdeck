@@ -182,7 +182,7 @@ impl Wired {
 pub struct Fake {
     pub bus: PrivateBus,
     calls: Calls,
-    _server: Connection,
+    server: Connection,
 }
 
 impl Fake {
@@ -237,15 +237,17 @@ impl Fake {
             .build()
             .await
             .expect("serve the fake NetworkManager");
-        Self {
-            bus,
-            calls,
-            _server: server,
-        }
+        Self { bus, calls, server }
     }
 
     /// What it has been asked, so far.
     pub fn log(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// Announces that a property of `interface` changed on the object at `path`, as the real
+    /// one does all the time with the strength of an access point.
+    pub async fn announce(&self, path: &str, interface: &str) {
+        sysdeck_testutil::announce_change(&self.server, path, interface).await;
     }
 }

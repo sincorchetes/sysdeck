@@ -1,14 +1,10 @@
 //! What the Ethernet indicator of the bar shows and does, with the same reading of
-//! NetworkManager as the panel (`nm`). Everything blocks, each on a connection of its own, so
-//! it is only called from a thread that can wait.
-
-use futures_util::StreamExt;
-use sysdeck_core::dbus::blocking::{block, forget, system};
-use tokio::sync::mpsc;
+//! NetworkManager as the panel (`nm`). Everything blocks, on the connection to the system bus
+//! that the process shares, so it is only called from a thread that can wait.
 
 use crate::{
     model::{Link, LinkKind, LinkState, Snapshot},
-    nm::{Command, NetworkManager},
+    nm::Command,
 };
 
 /// The most wired interfaces the menu lists.
@@ -127,54 +123,29 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Toggled> {
     })
 }
 
-async fn manager() -> Option<NetworkManager> {
-    system().await.map(NetworkManager::new)
+/// What the icon shows: whether a wired interface is connected, with no addresses and no
+/// profiles, which cost a reading each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Status {
+    pub connected: bool,
 }
 
-async fn snapshot() -> Option<Snapshot> {
-    let snapshot = manager().await?.snapshot().await.ok();
-    if snapshot.is_none() {
-        forget();
-    }
-    snapshot
-}
-
-/// The wired interfaces now.
-pub fn read() -> Option<View> {
-    block(async { view_of(&snapshot().await?) }).flatten()
-}
-
-/// Sends `()` for each thing NetworkManager announces, until the receiver is gone or the
-/// connection is lost.
-pub fn follow(events: &mpsc::Sender<()>) {
-    block(async {
-        let mut changes = manager().await?.changes().await.ok()?;
-        while !events.is_closed() && changes.next().await.is_some() {
-            // A full queue already has a reading coming.
-            let _ = events.try_send(());
-        }
-        Some(())
-    });
-}
-
-/// Connects the interface `pin` stands for, or takes it down if it was connected, if it is
-/// still what the user saw.
-pub fn toggle(pin: &Pin) -> Toggled {
-    block(async {
-        let Some(manager) = manager().await else {
-            return Toggled::Failed;
-        };
-        let Ok(now) = manager.snapshot().await else {
-            return Toggled::Failed;
-        };
-        match plan(&now, pin) {
-            Ok(command) if manager.run(&command).await.is_ok() => Toggled::Done,
-            Ok(_) => Toggled::Failed,
-            Err(why) => why,
-        }
+/// `None` when the machine has no wired interface to show.
+fn status_of(snapshot: &Snapshot) -> Option<Status> {
+    let mut wires = snapshot
+        .links
+        .iter()
+        .filter(|link| is_wire(link))
+        .peekable();
+    wires.peek()?;
+    Some(Status {
+        connected: wires.any(|link| link.state == LinkState::Connected),
     })
-    .unwrap_or(Toggled::Failed)
 }
+
+mod bus;
+
+pub use bus::{follow, read, status, toggle};
 
 #[cfg(test)]
 mod tests;

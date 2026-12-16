@@ -10,11 +10,11 @@ sha1.workspace = true
 futures-util.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 serde = { version = "1.0.229", features = ["derive"] }
-tokio = { workspace = true, features = ["sync", "rt"] }
+tokio = { workspace = true, features = ["sync", "rt", "time"] }
 toml = "0.8.23"
 jiff = "1.1.0"
 zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }

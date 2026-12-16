@@ -16,7 +16,7 @@ zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
-tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros", "test-util"] }
 
 [features]
 # Helpers for the tests of crates that draw what this one reads.

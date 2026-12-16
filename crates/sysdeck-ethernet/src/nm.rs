@@ -242,6 +242,7 @@ mod connect;
 mod edit;
 mod login;
 mod profiles;
+mod status;
 
 pub use command::{Command, Reply};
 

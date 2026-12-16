@@ -2,10 +2,7 @@
 //! WiFi one connected to `home`, three access points (two of them of the same network) and
 //! a log of what it was asked to do.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use sysdeck_testutil::PrivateBus;
 use zbus::{
@@ -263,18 +260,7 @@ impl Fake {
     /// Announces that a property of `interface` changed on the object at `path`, as the real
     /// one does all the time with the strength of an access point.
     pub async fn announce(&self, path: &str, interface: &str) {
-        let changed: HashMap<&str, Variant<'_>> = HashMap::new();
-        let body = (interface, changed, Vec::<&str>::new());
-        self.server
-            .emit_signal(
-                None::<&str>,
-                path,
-                "org.freedesktop.DBus.Properties",
-                "PropertiesChanged",
-                &body,
-            )
-            .await
-            .expect("announce a change");
+        sysdeck_testutil::announce_change(&self.server, path, interface).await;
     }
 
     /// What it has been asked, so far.

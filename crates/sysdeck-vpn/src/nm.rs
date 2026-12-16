@@ -26,6 +26,7 @@ const MANAGER: &str = "org.freedesktop.NetworkManager";
 const ACTIVE: &str = "org.freedesktop.NetworkManager.Connection.Active";
 const SETTINGS_PATH: &str = "/org/freedesktop/NetworkManager/Settings";
 const SETTINGS: &str = "org.freedesktop.NetworkManager.Settings";
+const VPN_CONNECTION: &str = "org.freedesktop.NetworkManager.VPN.Connection";
 const PROFILE: &str = "org.freedesktop.NetworkManager.Settings.Connection";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 /// Every object of NetworkManager lives under here; a path outside it is never sent a call.
@@ -120,7 +121,8 @@ impl NetworkManager {
     }
 
     /// Everything NetworkManager announces: connections coming up and going down, and
-    /// profiles saved and deleted.
+    /// profiles saved and deleted. What the panel follows while it is open; the bar follows
+    /// `status_changes`.
     pub async fn changes(&self) -> zbus::Result<MessageStream> {
         let rule = MatchRule::builder()
             .msg_type(Type::Signal)
@@ -236,6 +238,7 @@ mod command;
 mod edit;
 mod import;
 mod options;
+mod status;
 
 pub use command::{Command, Reply};
 pub use import::Report;

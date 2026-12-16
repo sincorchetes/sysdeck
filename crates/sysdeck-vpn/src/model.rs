@@ -27,6 +27,20 @@ pub enum VpnState {
     Disconnecting,
 }
 
+impl VpnState {
+    /// Up, or on its way up.
+    pub fn is_up(self) -> bool {
+        matches!(self, Self::Connected | Self::Connecting)
+    }
+}
+
+/// What the icon of the bar needs, when a VPN is saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Status {
+    /// Whether any VPN is up or coming up.
+    pub up: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vpn {
     /// The saved profile, which is how it is told what to do.

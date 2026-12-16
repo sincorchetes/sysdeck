@@ -1,21 +1,15 @@
-use sysdeck_ethernet::indicator::Wire;
+use sysdeck_ethernet::indicator::Status;
 
 use super::*;
 
-fn view(wires: Vec<Wire>) -> Option<View> {
-    Some(View { wires })
-}
-
 #[test]
-fn it_is_connected_when_any_wire_is_and_otherwise_unplugged() {
-    let up = Wire::for_test("eth0", true, true, None);
-    let down = Wire::for_test("eth1", false, false, None);
+fn it_is_connected_when_a_wire_is_and_otherwise_unplugged() {
     assert_eq!(
-        state_of(view(vec![down.clone(), up])),
+        state_of(Some(Status { connected: true })),
         Some(State::Ethernet(Ethernet::Connected))
     );
     assert_eq!(
-        state_of(view(vec![down])),
+        state_of(Some(Status { connected: false })),
         Some(State::Ethernet(Ethernet::Unplugged))
     );
 }

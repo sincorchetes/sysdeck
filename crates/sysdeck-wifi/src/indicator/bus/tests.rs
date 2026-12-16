@@ -1,5 +1,7 @@
 //! What the indicator does, against a NetworkManager on a private bus.
 
+use std::time::Duration;
+
 use super::*;
 use crate::{
     fake::{Fake, PROFILE, WLAN},
@@ -101,46 +103,6 @@ async fn a_joining_that_networkmanager_refuses_has_failed() {
     assert_eq!(connect_on(&nm, &pin).await, Joined::Failed);
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_burst_of_changes_is_told_once_and_a_later_one_again() {
-    let (tell, mut told) = mpsc::channel(8);
-    let (send, changes) = mpsc::unbounded_channel::<()>();
-    let task = tokio::spawn(async move { settle(stream_of(changes), &tell).await });
-    for _ in 0..5 {
-        send.send(()).unwrap();
-    }
-    tokio::time::sleep(SETTLE * 2).await;
-    assert!(told.try_recv().is_ok(), "the burst was told");
-    assert!(told.try_recv().is_err(), "and told once");
-    send.send(()).unwrap();
-    tokio::time::sleep(SETTLE * 2).await;
-    assert!(told.try_recv().is_ok(), "a later change is told again");
-    drop(send);
-    task.await.unwrap();
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_change_is_not_told_before_it_has_settled() {
-    let (tell, mut told) = mpsc::channel(8);
-    let (send, changes) = mpsc::unbounded_channel::<()>();
-    let task = tokio::spawn(async move { settle(stream_of(changes), &tell).await });
-    send.send(()).unwrap();
-    tokio::time::sleep(SETTLE / 2).await;
-    assert!(told.try_recv().is_err());
-    drop(send);
-    task.await.unwrap();
-}
-
-#[tokio::test(start_paused = true)]
-async fn nothing_is_told_once_nobody_listens() {
-    let (tell, told) = mpsc::channel(8);
-    drop(told);
-    let (send, changes) = mpsc::unbounded_channel::<()>();
-    send.send(()).unwrap();
-    // Returns at once: with the receiver gone there is nothing to wait for.
-    settle(stream_of(changes), &tell).await;
-}
-
 #[tokio::test]
 async fn what_the_radio_does_is_followed_and_told() {
     let fake = Fake::start().await;
@@ -162,12 +124,4 @@ async fn what_the_radio_does_is_followed_and_told() {
         }
     }
     panic!("a change of the radio was never told");
-}
-
-fn stream_of(
-    mut receiver: mpsc::UnboundedReceiver<()>,
-) -> std::pin::Pin<Box<dyn Stream<Item = ()> + Send>> {
-    Box::pin(futures_util::stream::poll_fn(move |cx| {
-        receiver.poll_recv(cx)
-    }))
 }

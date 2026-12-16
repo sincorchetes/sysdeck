@@ -95,3 +95,17 @@ fn a_wire_that_changed_since_it_was_shown_is_left_alone() {
         Err(Toggled::Changed)
     ));
 }
+
+#[test]
+fn the_status_is_none_without_a_wire_and_connected_when_any_wire_is() {
+    assert_eq!(status_of(&snapshot(vec![])), None);
+    let unusable = snapshot(vec![link("eth0", LinkState::Unavailable)]);
+    assert_eq!(status_of(&unusable), None);
+    let down = snapshot(vec![link("eth0", LinkState::Disconnected)]);
+    assert_eq!(status_of(&down), Some(Status { connected: false }));
+    let mixed = snapshot(vec![
+        link("eth0", LinkState::Disconnected),
+        link("eth1", LinkState::Connected),
+    ]);
+    assert_eq!(status_of(&mixed), Some(Status { connected: true }));
+}

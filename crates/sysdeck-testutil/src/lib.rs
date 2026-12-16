@@ -1,6 +1,7 @@
 //! Shared helpers for integration tests.
 
 use std::{
+    collections::HashMap,
     fs,
     io::{BufRead, BufReader},
     os::unix::fs::DirBuilderExt,
@@ -20,6 +21,23 @@ pub use packagekit::RealPackageKit;
 pub use polkit::{Asked, FakePolkit, serve_polkit};
 
 const CAP_NET_ADMIN: u32 = 12;
+
+/// Announces, from the connection of a fake service, that a property of `interface` changed on
+/// the object at `path`, as the real one does all the time (the strength of an access point).
+pub async fn announce_change(server: &Connection, path: &str, interface: &str) {
+    let changed: HashMap<&str, zbus::Variant<'_>> = HashMap::new();
+    let body = (interface, changed, Vec::<&str>::new());
+    server
+        .emit_signal(
+            None::<&str>,
+            path,
+            "org.freedesktop.DBus.Properties",
+            "PropertiesChanged",
+            &body,
+        )
+        .await
+        .expect("announce a change");
+}
 
 /// Whether this process holds `CAP_NET_ADMIN` (bit 12 of `CapEff` in /proc).
 /// The kernel only serves nftables dumps to processes that do.
