@@ -6,12 +6,14 @@ license.workspace = true
 
 [dependencies]
 crossterm.workspace = true
+base64.workspace = true
 futures-util.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "fs"] }
+x25519-dalek = { version = "2", default-features = false, features = ["static_secrets"] }
 zbus.workspace = true
 
 [dev-dependencies]

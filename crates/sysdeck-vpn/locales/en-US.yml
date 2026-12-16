@@ -145,3 +145,6 @@ wg_endpoint: Endpoint (host:port)
 wg_allowed_ips: Addresses sent through the VPN
 wg_keepalive: Keepalive (seconds)
 wg_not_valid: This value is not valid.
+wg_own_public: "Public key of this end"
+wg_hint: "F2: new private key (give the public one to the other end) · Enter: save · Esc: cancel"
+wg_no_random: "A new key could not be made: the system gave no random numbers."

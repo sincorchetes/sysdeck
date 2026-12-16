@@ -124,3 +124,25 @@ fn a_form_can_say_its_own_keys_in_the_line_below() {
     let said = form().with_hint("Enter: send it");
     assert_eq!(said.hint.as_deref(), Some("Enter: send it"));
 }
+
+#[test]
+fn a_text_can_be_put_in_a_row_that_takes_it_and_in_no_other() {
+    let mut form = form();
+    assert!(form.set_text(2, "1234"));
+    assert_eq!(form.typed(2), "1234");
+    assert!(!form.set_text(2, "12345"), "longer than the row takes");
+    assert!(
+        !form.set_text(2, "12a"),
+        "a character the row does not take"
+    );
+    assert_eq!(form.typed(2), "1234", "a refused text changes nothing");
+    assert!(!form.set_text(0, "x") && !form.set_text(1, "x") && !form.set_text(9, "x"));
+    assert!(form.toggled(0) && form.chosen(1) == 0);
+}
+
+#[test]
+fn a_row_that_is_only_shown_can_be_changed() {
+    let mut form = OptionForm::new("x", vec![OptionRow::fixed("key", "old")]);
+    assert!(form.set_text(0, "new"));
+    assert!(matches!(&form.rows[0].setting, Setting::Fixed(shown) if shown == "new"));
+}
