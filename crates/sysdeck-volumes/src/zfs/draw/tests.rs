@@ -106,3 +106,36 @@ fn only_the_line_under_the_cursor_is_marked() {
         "{marked:?}"
     );
 }
+
+#[test]
+fn the_columns_have_their_titles() {
+    let text = screen(&mut ready(world()), 130, 10);
+    let head = text.lines().next().unwrap();
+    for title in ["Pool, dataset or snapshot", "Size", "Used", "State"] {
+        assert!(head.contains(title), "{title}: {head}");
+    }
+}
+
+/// The color of the first cell of `needle` on the screen.
+fn color_of(panel: &mut ZfsPanel, needle: &str) -> Color {
+    let mut terminal = Terminal::new(TestBackend::new(130, 10)).unwrap();
+    terminal.draw(|f| draw(panel, f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer();
+    for y in 0..10 {
+        let row: String = (0..130)
+            .map(|x| buffer[(x, y)].symbol().to_string())
+            .collect();
+        if let Some(x) = row.find(needle) {
+            return buffer[(u16::try_from(x).unwrap(), y)].fg;
+        }
+    }
+    panic!("{needle} is not on the screen");
+}
+
+#[test]
+fn a_pool_that_is_online_is_good_and_one_that_is_not_is_bad() {
+    assert_eq!(color_of(&mut ready(world()), "ONLINE"), palette::good());
+    let mut sick = world();
+    sick.listing.pools[0].health = "DEGRADED".into();
+    assert_eq!(color_of(&mut ready(sick), "DEGRADED"), palette::bad());
+}

@@ -28,9 +28,8 @@ fn is_part(part: &str) -> bool {
 pub fn is_pool(name: &str) -> bool {
     let mut chars = name.chars();
     let first = chars.next().is_some_and(|c| c.is_ascii_alphabetic());
-    let digit_after_c = name.len() > 1
-        && name.starts_with('c')
-        && name[1..].starts_with(|c: char| c.is_ascii_digit());
+    let digit_after_c =
+        name.starts_with('c') && name[1..].starts_with(|c: char| c.is_ascii_digit());
     first
         && name.len() <= MAX_NAME
         && is_part(name)

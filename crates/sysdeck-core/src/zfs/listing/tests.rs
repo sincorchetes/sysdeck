@@ -109,3 +109,16 @@ fn a_dataset_is_locked_when_it_is_encrypted_and_its_key_is_not_loaded() {
         assert!(!plain.is_encrypted() && !plain.is_locked(), "{plain:?}");
     }
 }
+
+#[test]
+fn the_bound_holds_when_the_snapshots_come_before_the_datasets() {
+    let mut lines: Vec<String> = (0..MAX_ENTRIES)
+        .map(|n| format!("snapshot\ttank/a@s{n}\t1\t{}", n + 1))
+        .collect();
+    lines.push("dataset\ttank/late\t1\t1\t/x\t5\toff\t-".into());
+    let listing = Listing::parse(&lines);
+    assert_eq!(
+        (listing.snapshots.len(), listing.datasets.len()),
+        (MAX_ENTRIES, 0)
+    );
+}
