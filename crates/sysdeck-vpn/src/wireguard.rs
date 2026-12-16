@@ -9,7 +9,13 @@ use rust_i18n::t;
 use sysdeck_core::vpn_import::{self, ImportError};
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
-use crate::nm::{Config, explain};
+use crate::{
+    nm::{Config, explain},
+    wgkey,
+};
+
+/// The row after those of the `.conf`, which only shows the public key of this end.
+const PUBLIC_ROW: usize = ROWS.len();
 
 /// Where in the `.conf` a row goes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,9 +134,29 @@ impl WireGuard {
                     )
                 }
             })
+            .chain([OptionRow::fixed(t!("wg_own_public"), "")])
             .collect();
         Self {
-            form: OptionForm::new(t!("wg_title", name = name), rows),
+            form: OptionForm::new(t!("wg_title", name = name), rows)
+                .with_hint(t!("wg_hint"))
+                .showing_whole_values(),
+        }
+    }
+
+    /// Shows the public key of the private key that is typed, which is what the other end
+    /// of the tunnel is given.
+    fn show_public_key(&mut self) {
+        let shown = wgkey::public_of(self.form.typed(0)).unwrap_or_default();
+        self.form.set_text(PUBLIC_ROW, &shown);
+    }
+
+    /// Puts a new private key in its row, whatever was there.
+    fn new_private_key(&mut self) {
+        match wgkey::generate() {
+            Ok(key) => {
+                self.form.set_text(0, &key);
+            }
+            Err(_) => self.form.refuse(0, t!("wg_no_random")),
         }
     }
 
@@ -139,11 +165,18 @@ impl WireGuard {
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Outcome {
-        match self.form.handle_key(code) {
+        if code == KeyCode::F(2) {
+            self.new_private_key();
+            self.show_public_key();
+            return Outcome::Open;
+        }
+        let outcome = match self.form.handle_key(code) {
             OptionOutcome::Cancelled => Outcome::Cancelled,
             OptionOutcome::Review => self.review(),
             OptionOutcome::Open | OptionOutcome::Apply => Outcome::Open,
-        }
+        };
+        self.show_public_key();
+        outcome
     }
 
     fn review(&mut self) -> Outcome {

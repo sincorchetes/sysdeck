@@ -170,6 +170,28 @@ impl OptionForm {
         }
     }
 
+    /// Puts `text` in a row that holds text, or in one that is only shown. It is refused (and
+    /// the row stays as it was) if it does not fit the row: too long, or with characters the
+    /// row does not take. Other rows are left alone. Says whether it was taken.
+    pub fn set_text(&mut self, row: usize, text: &str) -> bool {
+        match self.rows.get_mut(row).map(|r| &mut r.setting) {
+            Some(Setting::Text {
+                value,
+                allowed,
+                max,
+                ..
+            }) if text.len() <= *max && text.chars().all(*allowed) => {
+                text.clone_into(value);
+                true
+            }
+            Some(Setting::Fixed(shown)) => {
+                text.clone_into(shown);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Says why the rows cannot be saved and puts the cursor on the one to blame.
     pub fn refuse(&mut self, row: usize, reason: impl Into<String>) {
         self.focus = row.min(self.rows.len().saturating_sub(1));

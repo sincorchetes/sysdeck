@@ -119,18 +119,9 @@ fn the_keys_are_never_printed() {
 }
 
 #[test]
-fn the_keys_are_drawn_as_stars() {
-    use ratatui::{Terminal, backend::TestBackend};
-    let form = filled(&valid());
-    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-    terminal.draw(|f| form.draw(f, f.area())).unwrap();
-    let buffer = terminal.backend().buffer();
-    let screen: String = (0..30)
-        .flat_map(|y| (0..100).map(move |x| (x, y)))
-        .map(|(x, y)| buffer[(x, y)].symbol().to_string())
-        .collect();
+fn the_title_and_the_labels_are_drawn() {
+    let screen = drawn(&filled(&valid()));
     assert!(screen.contains("home") && screen.contains("Private key"));
-    assert!(!screen.contains(KEY));
 }
 
 #[test]
@@ -184,4 +175,58 @@ fn a_control_character_is_not_typed() {
     form.handle_key(KeyCode::Tab);
     type_in(&mut form, "c\u{7}d");
     assert_eq!(form.form.typed(1), "cd");
+}
+
+#[test]
+fn f2_makes_a_private_key_and_shows_the_public_one_that_goes_with_it() {
+    let mut form = WireGuard::new("home");
+    assert_eq!(form.handle_key(KeyCode::F(2)), Outcome::Open);
+    let private = form.form.typed(0).to_owned();
+    assert_eq!(private.len(), 44);
+    let public = wgkey::public_of(&private).unwrap();
+    assert!(drawn(&form).contains(&public));
+    assert!(
+        !drawn(&form).contains(&private),
+        "the private one stays hidden"
+    );
+    form.handle_key(KeyCode::F(2));
+    assert_ne!(form.form.typed(0), private, "each time a new one");
+}
+
+#[test]
+fn a_private_key_that_is_typed_shows_its_public_key_too() {
+    let mut form = WireGuard::new("home");
+    type_in(&mut form, "dwdtCnMYpX08FsFyUbJmRd9ML4frwJkqsXf7pR25LCo=");
+    assert!(drawn(&form).contains("hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo="));
+    for _ in 0..3 {
+        form.handle_key(KeyCode::Backspace);
+    }
+    assert!(
+        !drawn(&form).contains("hSDwCYkwp1R0"),
+        "a key that is not whole shows none"
+    );
+}
+
+#[test]
+fn a_new_key_is_a_key_the_form_accepts() {
+    let mut form = WireGuard::new("home");
+    form.handle_key(KeyCode::F(2));
+    form.handle_key(KeyCode::Tab);
+    type_in(&mut form, "10.0.0.2/32");
+    while form.form.focus_row() != 5 {
+        form.handle_key(KeyCode::Tab);
+    }
+    type_in(&mut form, KEY);
+    assert!(matches!(form.handle_key(KeyCode::Enter), Outcome::Apply(_)));
+}
+
+fn drawn(form: &WireGuard) -> String {
+    use ratatui::{Terminal, backend::TestBackend};
+    let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+    terminal.draw(|f| form.draw(f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..30)
+        .flat_map(|y| (0..140).map(move |x| (x, y)))
+        .map(|(x, y)| buffer[(x, y)].symbol().to_string())
+        .collect()
 }
