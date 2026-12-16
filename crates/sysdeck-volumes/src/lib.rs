@@ -5,6 +5,7 @@ use rust_i18n::t;
 use sysdeck_panel::{PanelView, Tabbed};
 
 mod blocks;
+mod btrfs;
 mod candidates;
 mod confirm;
 mod format;
@@ -25,6 +26,7 @@ pub fn panel() -> Box<dyn PanelView> {
     let tabs: Vec<Box<dyn PanelView>> = vec![
         Box::new(raid::RaidPanel::new()),
         Box::new(lvm::LvmPanel::new()),
+        Box::new(btrfs::BtrfsPanel::new()),
     ];
     Box::new(Tabbed::new(ID, || t!("title"), "\u{f1c0}", tabs))
 }
@@ -46,7 +48,7 @@ mod tests {
     #[test]
     fn its_first_tab_is_the_arrays() {
         assert_eq!(raid::ID, "raid");
-        assert!(panel().owns("raid") && panel().owns("lvm"));
+        assert!(["raid", "lvm", "btrfs"].iter().all(|tab| panel().owns(tab)));
     }
 
     #[test]

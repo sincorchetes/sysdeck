@@ -15,6 +15,7 @@ const IF_SWAP: &str = "org.freedesktop.UDisks2.Swapspace";
 const IF_ENC: &str = "org.freedesktop.UDisks2.Encrypted";
 const IF_PV: &str = "org.freedesktop.UDisks2.PhysicalVolume";
 const IF_LV_BLOCK: &str = "org.freedesktop.UDisks2.Block.LVM2";
+const IF_BTRFS: &str = "org.freedesktop.UDisks2.Filesystem.BTRFS";
 
 /// Most block devices kept.
 pub const MAX_BLOCKS: usize = 512;
@@ -31,6 +32,10 @@ pub struct Block {
     /// `ext4`, `linux_raid_member`, `LVM2_member`...
     pub id_type: String,
     pub label: String,
+    /// The identifier of what is on it (a filesystem shared by several devices has one).
+    pub uuid: String,
+    /// Has the interface of Btrfs: it is a Btrfs filesystem UDisks2 can manage.
+    pub btrfs: bool,
     /// Has a partition table: it is a disk with partitions.
     pub has_table: bool,
     /// The disk this is a partition of.
@@ -84,6 +89,8 @@ fn parse(path: &str, ifs: &Interfaces) -> Option<Block> {
         id_usage: str_prop(p, "IdUsage"),
         id_type: str_prop(p, "IdType"),
         label: str_prop(p, "IdLabel"),
+        uuid: str_prop(p, "IdUUID"),
+        btrfs: ifs.contains_key(IF_BTRFS),
         has_table: ifs.contains_key(IF_TABLE),
         table_of: part
             .and_then(|part| obj_prop(part, "Table"))
