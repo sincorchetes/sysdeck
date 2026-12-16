@@ -39,11 +39,13 @@ fn a_free_disk_may_be_given_and_nothing_else_may() {
     assert!(fails(|b| b.md_member = Some("/x".into()), "member").contains("belongs"));
     assert!(fails(|b| b.md_raid = Some("/x".into()), "face").contains("belongs"));
     assert!(fails(|b| b.id_usage = "raid".into(), "raid usage").contains("belongs"));
-    assert!(
-        fails(|b| b.crypto_backing = Some("/x".into()), "cleartext").contains("another volume")
-    );
     assert!(fails(|b| b.device = "/dev/md5".into(), "md").contains("another volume"));
     assert!(fails(|b| b.device = "/dev/dm-3".into(), "dm").contains("another volume"));
+    let lv_of_luks = |b: &mut Block| {
+        b.crypto_backing = Some("/x".into());
+        b.lvm_volume = Some("/y".into());
+    };
+    assert!(fails(lv_of_luks, "a volume on a LUKS").contains("another volume"));
     assert!(fails(|b| b.lvm_volume = Some("/x".into()), "lv face").contains("another volume"));
     assert!(fails(|b| b.mounts = vec!["/mnt".into()], "mounted").contains("mounted"));
     assert!(fails(|b| b.mounts = vec!["/".into()], "root").contains("system stands"));
@@ -111,4 +113,16 @@ fn a_denial_says_why() {
     assert!(matches!(denial(Denial::Gone), Trouble::Other(t) if t.contains("not there")));
     assert!(matches!(denial(Denial::Critical), Trouble::Other(t) if t.contains("system")));
     assert!(matches!(denial(Denial::InUse), Trouble::Other(t) if t.contains("mounted")));
+}
+
+#[test]
+fn an_unlocked_luks_volume_may_be_given_and_is_offered_as_such() {
+    let mut cleartext = block("dm-0", 1 << 30);
+    cleartext.crypto_backing = Some("/org/freedesktop/UDisks2/block_devices/sda1".into());
+    let blocks = Blocks(vec![cleartext.clone()]);
+    assert!(is_candidate(&blocks, &cleartext));
+    assert_eq!(offered(&blocks)[0].1, "/dev/dm-0 (1.0 GiB) · unlocked LUKS");
+    let mut mounted = cleartext;
+    mounted.mounts = vec!["/mnt".into()];
+    assert!(!is_candidate(&Blocks(vec![mounted.clone()]), &mounted));
 }

@@ -94,3 +94,24 @@ fn only_a_block_device_directly_under_dev_is_a_disk() {
     );
     assert!(disk_name("/dev/does-not-exist").is_err());
 }
+
+#[test]
+fn only_a_partition_of_the_disk_counts_as_one() {
+    let root = sysfs("lookalike");
+    // Starts with the name of the disk, but has no `partition` file: it is not a partition.
+    fs::create_dir_all(root.join("sda/sda-extra")).unwrap();
+    fs::remove_dir_all(root.join("sda/sda1")).unwrap();
+    fs::remove_dir_all(root.join("sda/sda2")).unwrap();
+    fs::create_dir_all(root.join("sda/queue")).unwrap();
+    assert_eq!(partitions(&root, "sda"), Vec::<String>::new());
+    let busy = "/dev/sda-extra /mnt ext4\n/dev/queue /mnt ext4";
+    assert_eq!(free_named(&root, busy, "sda", "/dev/sda"), Ok(()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_device_that_is_not_there_is_not_free() {
+    let root = sysfs("absent");
+    assert!(free(&root, "", "/dev/does-not-exist").is_err());
+    fs::remove_dir_all(root).unwrap();
+}

@@ -39,6 +39,17 @@ pub fn parse_size(text: &str, most: u64) -> Option<u64> {
     (bytes > 0).then_some(bytes)
 }
 
+/// `text` cut or padded to `width` characters, with a `…` where it was cut.
+pub fn fit(text: &str, width: usize) -> String {
+    let length = text.chars().count();
+    if length < width {
+        format!("{text}{}", " ".repeat(width - length))
+    } else {
+        let kept: String = text.chars().take(width.saturating_sub(2)).collect();
+        format!("{kept}\u{2026} ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

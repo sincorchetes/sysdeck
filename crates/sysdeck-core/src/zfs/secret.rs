@@ -62,7 +62,7 @@ mod tests {
     fn it_is_given_back_and_never_shown() {
         let secret = Passphrase::new("hunter2hunter2").unwrap();
         assert_eq!(secret.expose(), "hunter2hunter2");
-        assert!(!format!("{secret:?}").contains("hunter"));
+        assert_eq!(format!("{secret:?}"), "Passphrase(<hidden>)");
         assert_eq!(secret, secret.clone());
         assert_ne!(secret, Passphrase::new("another-secret").unwrap());
     }

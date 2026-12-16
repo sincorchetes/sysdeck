@@ -51,10 +51,12 @@ pub fn check_candidate(blocks: &Blocks, block: &Block) -> Result<(), Trouble> {
             "it already belongs to an array or a volume group; refused",
         ));
     }
-    if block.crypto_backing.is_some()
-        || block.lvm_volume.is_some()
+    // The opened contents of a LUKS volume (a `/dev/dm-*`) are a disk like another; any other
+    // device-mapper name is the face of a volume group or of something unknown.
+    let luks = block.crypto_backing.is_some() && block.lvm_volume.is_none();
+    if block.lvm_volume.is_some()
         || block.device.starts_with("/dev/md")
-        || block.device.starts_with("/dev/dm-")
+        || (block.device.starts_with("/dev/dm-") && !luks)
     {
         return Err(other("it is the face of another volume; refused"));
     }
@@ -102,7 +104,11 @@ pub fn offered(blocks: &Blocks) -> Vec<(Pinned, String)> {
                 device: block.device.clone(),
                 size: block.size,
             };
-            (pin, describe(&block.device, block.size, what))
+            let mut label = describe(&block.device, block.size, what);
+            if block.crypto_backing.is_some() {
+                label.push_str(" · unlocked LUKS");
+            }
+            (pin, label)
         })
         .collect()
 }
