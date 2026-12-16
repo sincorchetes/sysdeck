@@ -14,6 +14,8 @@ failed: "No se pudieron leer las VPN: %{error}"
 no_vpns: No hay ninguna VPN guardada. Pulsa a para añadir una, o i para importar su fichero.
 working: Trabajando...
 busy: Demasiadas peticiones a la vez; espera un momento.
+command_timed_out: NetworkManager no respondió a tiempo.
+command_failed: La petición falló de forma inesperada.
 col_name: VPN
 col_kind: Tipo
 col_state: Estado

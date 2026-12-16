@@ -130,3 +130,28 @@ fn a_vpn_that_could_not_be_added_says_why() {
     assert_eq!(panel.pending, 0);
     assert!(panel.options.form.is_none());
 }
+
+#[test]
+fn a_failed_request_for_the_plugins_lets_a_ask_again() {
+    let mut panel = unopened(vec![]);
+    press(&mut panel, KeyCode::Char('a'));
+    panel.apply(Box::new(Message::Done(Err("late".into()))));
+    assert_eq!((panel.pending, panel.notice.as_deref()), (0, Some("late")));
+    press(&mut panel, KeyCode::Char('a'));
+    assert_eq!(
+        sent(&mut panel),
+        [Command::LoadPlugins, Command::LoadPlugins]
+    );
+}
+
+#[test]
+fn a_a_that_found_the_queue_full_waits_for_nothing() {
+    let mut panel = unopened(vec![vpn("home", VpnState::Inactive)]);
+    for _ in 0..=super::QUEUED_COMMANDS {
+        press(&mut panel, KeyCode::Enter);
+    }
+    press(&mut panel, KeyCode::Char('a'));
+    // The plugins of an earlier answer must not open a form nobody asked for.
+    panel.apply(Box::new(Message::Plugins(vec![plugin("openvpn")])));
+    assert!(panel.adding.form.is_none());
+}

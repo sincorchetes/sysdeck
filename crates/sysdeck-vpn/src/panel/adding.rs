@@ -32,8 +32,11 @@ impl VpnPanel {
         if self.adding.waiting {
             return;
         }
-        self.send(Command::LoadPlugins);
-        self.adding.waiting = self.pending > 0;
+        self.adding.waiting = self.send(Command::LoadPlugins);
+    }
+
+    pub(super) fn stop_waiting_for_plugins(&mut self) {
+        self.adding.waiting = false;
     }
 
     pub(super) fn plugins_loaded(&mut self, plugins: Vec<Plugin>) {
