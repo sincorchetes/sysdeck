@@ -38,6 +38,7 @@ fn snapshot() -> Snapshot {
             terminal: false,
         }],
         pinned_ids: vec!["firefox.desktop".into()],
+        app_gpu: Default::default(),
         catalog: vec![
             app("firefox", "Firefox", "Web browser"),
             app("gimp", "GIMP", "Image editor"),

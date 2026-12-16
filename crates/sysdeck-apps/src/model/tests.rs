@@ -29,6 +29,7 @@ fn unit_slug_transient_name_validation_and_filtering_work() {
         running: vec![],
         custom_favorites: vec![],
         pinned_ids: vec!["org.mozilla.firefox.desktop".into()],
+        app_gpu: Default::default(),
         catalog: vec![app],
     };
     assert_eq!(snap.pinned_catalog_apps().len(), 1);

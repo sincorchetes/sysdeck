@@ -99,6 +99,8 @@ pub struct Snapshot {
     pub running: Vec<RunningUnit>,
     pub custom_favorites: Vec<FavoriteApp>,
     pub pinned_ids: Vec<String>,
+    /// The graphics card the user chose for each application.
+    pub app_gpu: sysdeck_core::app_gpu::AppGpu,
     pub catalog: Vec<DesktopApp>,
 }
 

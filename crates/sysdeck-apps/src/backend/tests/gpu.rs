@@ -83,3 +83,37 @@ async fn a_program_started_on_a_card_gets_the_environment_of_that_card_and_a_mis
         ["env DRI_PRIME=pci-0000_73_00_0 __GLX_VENDOR_LIBRARY_NAME=mesa"]
     );
 }
+
+#[tokio::test]
+async fn the_card_chosen_for_an_application_is_kept_in_the_file_and_read_back() {
+    let dir = std::env::temp_dir().join(format!("sysdeck-apps-keep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let bus = PrivateBus::start();
+    let client = SessionApps::over(
+        bus.connect().await,
+        Store::at(dir.join("config.toml")),
+        vec![],
+        vec![],
+    );
+    let set = |key: &str, gpu: Option<&str>| {
+        client.act(Action::SetGpu {
+            key: key.into(),
+            gpu: gpu.map(str::to_owned),
+        })
+    };
+    set("desktop:firefox.desktop", Some("0000:73:00.0"))
+        .await
+        .unwrap();
+    set("junk", Some("0000:73:00.0")).await.unwrap();
+    set("favorite:Blender", Some("FOO=bar")).await.unwrap();
+    let kept = client.read().await.unwrap().app_gpu;
+    assert_eq!(kept.get("desktop:firefox.desktop"), Some("0000:73:00.0"));
+    assert_eq!(
+        (kept.get("junk"), kept.get("favorite:Blender")),
+        (None, None)
+    );
+    set("desktop:firefox.desktop", None).await.unwrap();
+    assert!(client.read().await.unwrap().app_gpu.is_unset());
+    let _ = fs::remove_dir_all(&dir);
+}

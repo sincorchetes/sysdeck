@@ -20,6 +20,11 @@ pub enum Action {
         /// The PCI address of the graphics card to draw on, if not the usual one.
         gpu: Option<String>,
     },
+    /// Remembers the card for an application (see `sysdeck_core::app_gpu`), or forgets it.
+    SetGpu {
+        key: String,
+        gpu: Option<String>,
+    },
     StopUnit(String),
     ResetFailed(String),
     TogglePin {

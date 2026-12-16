@@ -38,6 +38,7 @@ impl AppsPanel {
             'n' | 'j' => self.step(1),
             'p' | 'k' => self.step(-1),
             'u' => self.search(String::clear),
+            'g' => self.ask_gpu(),
             _ => {}
         }
     }

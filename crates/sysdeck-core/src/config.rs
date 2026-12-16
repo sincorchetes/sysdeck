@@ -16,6 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    app_gpu::AppGpu,
     bar_indicators::BarIndicators,
     bar_tray::BarTray,
     favorite_app::{self, FavoriteApp},
@@ -58,6 +59,9 @@ pub struct Config {
     /// User-defined favorite applications launched via `StartTransientUnit` or Terminal.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub favorite_apps: Vec<FavoriteApp>,
+    /// The graphics card the user chose for an application (see `app_gpu`).
+    #[serde(skip_serializing_if = "AppGpu::is_unset")]
+    pub app_gpu: AppGpu,
     /// What to do with the lid, when idle and on a low battery (see `session_power`).
     #[serde(skip_serializing_if = "SessionPower::is_unset")]
     pub session_power: SessionPower,
@@ -88,6 +92,7 @@ impl Config {
         self.power_profiles = user_profile::sanitized(self.power_profiles);
         self.pinned_apps = favorite_app::sanitized_pinned(self.pinned_apps);
         self.favorite_apps = favorite_app::sanitized_favorites(self.favorite_apps);
+        self.app_gpu = self.app_gpu.sanitized();
         self.session_power = self.session_power.sanitized();
         self.bar_tray = self.bar_tray.sanitized();
         self.bar_indicators = self.bar_indicators.sanitized();

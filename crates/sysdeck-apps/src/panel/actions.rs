@@ -2,35 +2,64 @@
 //! favorites, filtering, and stopping transient `app-sysdeck-*.service` units.
 
 use rust_i18n::t;
-use sysdeck_core::favorite_app::{FavoriteApp, MAX_NAME, format_terminal_command};
+use sysdeck_core::{
+    app_gpu::{desktop_key, favorite_key},
+    favorite_app::{FavoriteApp, MAX_NAME, format_terminal_command},
+};
 use sysdeck_panel::{LineForm, OptionForm, OptionRow};
 
 use super::{AppsPanel, Modal, PendingConfirm, Row};
 use crate::{backend::Action, job::Request};
 
+/// A program the cursor is on, as it is started.
+pub(super) struct Launchable {
+    /// What the card chosen for it is kept under.
+    pub(super) key: String,
+    pub(super) name: String,
+    pub(super) program: String,
+    pub(super) args: Vec<String>,
+    /// Whether it needs a terminal.
+    pub(super) terminal: bool,
+}
+
 impl AppsPanel {
-    /// What the row under the cursor starts: name, program, arguments, and whether it needs
-    /// a terminal. A running unit starts nothing.
-    pub(super) fn launchable(&self) -> Option<(String, String, Vec<String>, bool)> {
-        match self.current()? {
-            Row::CustomFav(f) => Some((
+    /// What the row under the cursor starts. A running unit starts nothing.
+    pub(super) fn launchable(&self) -> Option<Launchable> {
+        let (key, name, program, args, terminal) = match self.current()? {
+            Row::CustomFav(f) => (
+                favorite_key(&f.name),
                 f.name.clone(),
                 f.program.clone(),
                 f.args.clone(),
                 f.terminal,
-            )),
-            Row::PinnedFav(a) | Row::Catalog(a) => Some((
+            ),
+            Row::PinnedFav(a) | Row::Catalog(a) => (
+                desktop_key(&a.desktop_id),
                 a.name.clone(),
                 a.program.clone(),
                 a.args.clone(),
                 a.terminal,
-            )),
-            Row::Running(_) => None,
-        }
+            ),
+            Row::Running(_) => return None,
+        };
+        Some(Launchable {
+            key,
+            name,
+            program,
+            args,
+            terminal,
+        })
     }
 
     pub(super) fn launch_selected(&mut self) {
-        let Some((name, program, args, terminal)) = self.launchable() else {
+        let Some(Launchable {
+            key,
+            name,
+            program,
+            args,
+            terminal,
+        }) = self.launchable()
+        else {
             return;
         };
         if terminal {
@@ -48,7 +77,7 @@ impl AppsPanel {
                 name,
                 program,
                 args,
-                gpu: None,
+                gpu: self.saved_gpu(&key),
             }));
         }
     }

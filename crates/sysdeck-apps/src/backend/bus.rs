@@ -142,17 +142,19 @@ impl Apps for SessionApps {
             let store = self.store.clone();
             let dirs = self.app_dirs.clone();
             let locale = rust_i18n::locale().to_string();
-            let (custom_favorites, pinned_ids, catalog) = tokio::task::spawn_blocking(move || {
-                let cfg = store.map(|s| s.load().config).unwrap_or_default();
-                let catalog = scan_dirs(&dirs, &locale);
-                (cfg.favorite_apps, cfg.pinned_apps, catalog)
-            })
-            .await
-            .map_err(|e| Trouble::Other(clean(&e.to_string())))?;
+            let (custom_favorites, pinned_ids, app_gpu, catalog) =
+                tokio::task::spawn_blocking(move || {
+                    let cfg = store.map(|s| s.load().config).unwrap_or_default();
+                    let catalog = scan_dirs(&dirs, &locale);
+                    (cfg.favorite_apps, cfg.pinned_apps, cfg.app_gpu, catalog)
+                })
+                .await
+                .map_err(|e| Trouble::Other(clean(&e.to_string())))?;
             Ok(Snapshot {
                 running,
                 custom_favorites,
                 pinned_ids,
+                app_gpu,
                 catalog,
             })
         })
@@ -167,6 +169,15 @@ impl Apps for SessionApps {
                     args,
                     gpu,
                 } => self.start_transient(name, program, args, gpu).await,
+                Action::SetGpu { key, gpu } => {
+                    self.mutate_store(move |store| {
+                        store
+                            .update(|cfg| cfg.app_gpu.set(&key, gpu.as_deref()))
+                            .map_err(|e| e.to_string())?;
+                        Ok(Outcome::Done)
+                    })
+                    .await
+                }
                 Action::StopUnit(unit) => {
                     if !valid_transient_unit_name(&unit) {
                         return Err(Trouble::Other(

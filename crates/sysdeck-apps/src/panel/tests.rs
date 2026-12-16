@@ -26,6 +26,7 @@ pub(super) fn snapshot() -> Snapshot {
             terminal: true,
         }],
         pinned_ids: vec![],
+        app_gpu: Default::default(),
         catalog: vec![DesktopApp {
             desktop_id: "org.mozilla.firefox.desktop".into(),
             name: "Firefox".into(),
