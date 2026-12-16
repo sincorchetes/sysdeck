@@ -11,6 +11,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+# Unicode to ASCII transliteration (ISC, no dependencies, tables compiled in): the name of a
+# unit of the Apps panel. Checked 2026-12-16, see docs/design/storage-and-hardware.md.
+any_ascii = "=0.3.3"
 crossterm = "0.29.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 ratatui = "0.30.2"

@@ -46,11 +46,11 @@ fn a_mark_on_its_own_is_nothing_and_full_width_letters_are_plain_ones() {
 fn cyrillic_and_greek_are_romanized() {
     assert_eq!(unit_slug("Блокнот"), "bloknot");
     assert_eq!(unit_slug("Привет, мир!"), "privet-mir");
-    assert_eq!(unit_slug("Щука Ёлка Їжак"), "shchuka-yolka-yizhak");
+    assert_eq!(unit_slug("Щука Ёлка Їжак"), "shchuka-elka-izhak");
     assert_eq!(
         unit_slug("Съёмка объекта"),
-        "syomka-obekta",
-        "signs are nothing"
+        "semka-obekta",
+        "the hard sign writes nothing and does not split the word"
     );
     assert_eq!(unit_slug("Љубав Њива Ћирилица"), "ljubav-njiva-cirilitsa");
     assert_eq!(unit_slug("Εφαρμογή 2"), "efarmogi-2");
@@ -70,14 +70,54 @@ fn symbols_punctuation_and_the_rest_are_separators_whatever_the_script() {
 }
 
 #[test]
-fn a_script_with_no_table_is_a_separator_and_a_name_of_it_alone_is_app() {
-    assert_eq!(unit_slug("Café 日本語 Bar"), "cafe-bar");
-    assert_eq!(unit_slug("日本語"), "app");
-    assert_eq!(unit_slug("مفكرة"), "app");
-    assert_eq!(unit_slug("פנקס"), "app");
-    assert_eq!(unit_slug("메모장 2"), "2");
-    assert_eq!(unit_slug("🎮 Games 🎮"), "games");
+fn chinese_japanese_and_korean_are_written_as_they_sound() {
+    assert_eq!(unit_slug("深圳"), "shenzhen");
+    assert_eq!(unit_slug("北京 Bar"), "beijing-bar");
+    assert_eq!(unit_slug("Café 日本語 Bar"), "cafe-ribenyu-bar");
+    assert_eq!(unit_slug("トヨタ"), "toyota", "kana");
+    assert_eq!(unit_slug("메모장 2"), "memojang-2", "hangul");
+    assert_eq!(unit_slug("한국어"), "hangugeo");
+    // The same character is read once, as Chinese, so a Japanese reading is not what comes.
+    assert_eq!(unit_slug("東京"), unit_slug("东京"));
+}
+
+#[test]
+fn other_scripts_are_written_too_and_two_different_names_are_not_the_same() {
+    assert_eq!(unit_slug("हिन्दी"), "hindi");
+    assert_eq!(unit_slug("ไทย"), "aithy");
+    assert_eq!(unit_slug("مفكرة"), "mfkrh", "consonants only, as in Arabic");
+    assert_eq!(unit_slug("פנקס"), "fnks");
+    assert_ne!(unit_slug("日本語"), unit_slug("中文"));
+    assert_ne!(unit_slug("مفكرة"), unit_slug("פנקס"));
+}
+
+#[test]
+fn symbols_are_written_by_their_name_when_they_have_one_and_the_rest_is_a_separator() {
+    assert_eq!(unit_slug("🎮 Games"), "video-game-games");
+    assert_eq!(unit_slug("👑"), "crown");
+    assert_eq!(unit_slug("€ £ © ™"), "eur-gbp-c-tm");
     assert_eq!(unit_slug("a—b…c"), "a-b-c");
+    assert_eq!(unit_slug("a\u{1f3fb}b"), "ab", "a skin tone writes nothing");
+    assert_eq!(
+        unit_slug("\u{e000}x"),
+        "x",
+        "a private-use character writes nothing"
+    );
+}
+
+#[test]
+fn a_name_that_writes_no_letter_at_all_is_app() {
+    for name in [
+        "",
+        "   ",
+        "---",
+        "&!\"·$%/()=?¿",
+        "\u{301}\u{301}",
+        "\u{e000}",
+        "→ ←",
+    ] {
+        assert_eq!(unit_slug(name), "app", "{name:?}");
+    }
 }
 
 #[test]
@@ -106,4 +146,13 @@ fn whatever_the_name_the_unit_it_makes_is_valid() {
         assert!(valid_transient_unit_name(&unit), "{name:?} -> {unit}");
         assert!(unit.is_ascii());
     }
+}
+
+#[test]
+fn an_apostrophe_typed_in_a_name_still_splits_it_and_one_that_stands_for_a_letter_does_not() {
+    assert_eq!(unit_slug("Joe's App"), "joe-s-app");
+    assert_eq!(unit_slug("l'été"), "l-ete");
+    assert_eq!(unit_slug("объём"), "obem");
+    assert_eq!(unit_slug("подъезд"), "podezd");
+    assert_eq!(unit_slug("мышь день"), "mysh-den");
 }

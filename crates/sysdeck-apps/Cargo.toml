@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+any_ascii.workspace = true
 crossterm.workspace = true
 futures-util.workspace = true
 ratatui.workspace = true
