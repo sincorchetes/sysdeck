@@ -1,0 +1,63 @@
+_version: 1
+title: Claves SSH
+help: " j/k: elegir · Enter: copiar la clave pública · g: nueva · e: comentario · p: contraseña · a: agente · x: borrar · h: volver"
+keys_title: Claves SSH
+key_select: Elegir una clave
+key_copy: Copiar la clave pública al portapapeles
+key_generate: Crear una clave nueva
+key_comment: Cambiar el comentario de la clave
+key_passphrase: Poner, cambiar o quitar la contraseña de la clave privada
+key_add: Dar la clave privada al agente SSH (pide la contraseña si la tiene)
+key_remove: Sacar la clave del agente SSH
+key_delete: Borrar la clave (los dos archivos), tras preguntar
+key_refresh: Leer la carpeta otra vez
+loading: Buscando claves...
+failed: "No se pudieron leer las claves: %{error}"
+no_keys: "No hay claves en %{folder}. Pulsa g para crear una."
+working: Trabajando...
+busy: Demasiadas peticiones a la vez; espera un momento.
+none: ninguna
+col_name: Clave
+col_kind: Tipo
+col_passphrase: Clave privada
+col_agent: Agente
+col_comment: Comentario
+lock_missing: no está
+lock_open: sin contraseña
+lock_locked: con contraseña
+agent_yes: cargada
+agent_no: "no"
+confirm_delete: "¿Borrar %{name}, sus dos archivos? y: sí · otra tecla: cancelar"
+copied: "Clave pública de %{name} copiada."
+done_made: "Creada %{name}."
+done_deleted: "Borrada %{name}."
+done_commented: "Comentario de %{name} cambiado."
+done_passphrase: "Contraseña de %{name} cambiada."
+done_loaded: "%{name} está en el agente."
+done_unloaded: "%{name} ya no está en el agente."
+done_refreshed: Leído otra vez.
+fail_missing: No existe esa clave.
+fail_exists: Ya hay un archivo con ese nombre.
+fail_changed: "La clave no es la que se mostró: ha cambiado. Lee la carpeta otra vez."
+fail_passphrase: La contraseña no es correcta.
+fail_no_private: No hay clave privada con la que hacerlo.
+fail_no_agent: "No hay agente SSH: SSH_AUTH_SOCK no está definido o nadie responde ahí."
+fail_agent_refused: El agente rechazó la clave.
+fail_agent_broken: El agente no respondió bien.
+fail_other: "No se pudo hacer: %{reason}"
+form_new_title: Clave SSH nueva
+form_new_hint: "Tab: siguiente fila · Enter: crearla · Esc: cancelar · RSA tarda en crearse"
+form_name: Nombre del archivo
+form_kind: Tipo
+form_comment: Comentario
+form_passphrase: Contraseña
+form_again: Contraseña otra vez
+form_current: Contraseña actual
+form_new: Contraseña nueva
+form_bad_name: "Un nombre tiene de 1 a 64 letras, dígitos, . - o _, y no empieza por punto ni acaba en .pub."
+form_taken: "Ya hay una clave llamada %{name}."
+form_mismatch: Las dos contraseñas no son iguales.
+form_comment_title: "Comentario de %{name}"
+form_passphrase_title: "Contraseña de %{name}"
+form_passphrase_hint: "Vacía quita la contraseña · Enter: cambiarla · Esc: cancelar"
+form_unlock_title: "Contraseña de %{name}"

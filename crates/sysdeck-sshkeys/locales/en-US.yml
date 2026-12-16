@@ -1,0 +1,63 @@
+_version: 1
+title: SSH keys
+help: " j/k: select · Enter: copy public key · g: new · e: comment · p: passphrase · a: agent · x: delete · h: back"
+keys_title: SSH keys
+key_select: Select a key
+key_copy: Copy the public key to the clipboard
+key_generate: Make a new key
+key_comment: Change the comment of the key
+key_passphrase: Put, change or take off the passphrase of the private key
+key_add: Give the private key to the SSH agent (asks the passphrase if it has one)
+key_remove: Take the key out of the SSH agent
+key_delete: Delete the key (both files), after asking
+key_refresh: Read the folder again
+loading: Looking for keys...
+failed: "The keys could not be read: %{error}"
+no_keys: "No keys in %{folder}. Press g to make one."
+working: Working...
+busy: Too many requests at once; wait a moment.
+none: none
+col_name: Key
+col_kind: Type
+col_passphrase: Private key
+col_agent: Agent
+col_comment: Comment
+lock_missing: not here
+lock_open: no passphrase
+lock_locked: passphrase
+agent_yes: loaded
+agent_no: "no"
+confirm_delete: "Delete %{name}, both its files? y: yes · any other key: cancel"
+copied: "Public key of %{name} copied."
+done_made: "Made %{name}."
+done_deleted: "Deleted %{name}."
+done_commented: "Comment of %{name} changed."
+done_passphrase: "Passphrase of %{name} changed."
+done_loaded: "%{name} is in the agent."
+done_unloaded: "%{name} is out of the agent."
+done_refreshed: Read again.
+fail_missing: There is no such key.
+fail_exists: A file with that name is already there.
+fail_changed: "The key is not the one that was shown: it changed. Read the folder again."
+fail_passphrase: The passphrase is not right.
+fail_no_private: There is no private key to do this with.
+fail_no_agent: "There is no SSH agent: SSH_AUTH_SOCK is not set or nobody answers there."
+fail_agent_refused: The agent refused the key.
+fail_agent_broken: The agent did not answer well.
+fail_other: "It could not be done: %{reason}"
+form_new_title: New SSH key
+form_new_hint: "Tab: next row · Enter: make it · Esc: cancel · RSA takes a while to make"
+form_name: File name
+form_kind: Type
+form_comment: Comment
+form_passphrase: Passphrase
+form_again: Passphrase again
+form_current: Current passphrase
+form_new: New passphrase
+form_bad_name: "A name has 1 to 64 letters, digits, . - or _, and does not start with a dot or end in .pub."
+form_taken: "There is already a key called %{name}."
+form_mismatch: The two passphrases are not the same.
+form_comment_title: "Comment of %{name}"
+form_passphrase_title: "Passphrase of %{name}"
+form_passphrase_hint: "Empty takes the passphrase off · Enter: change it · Esc: cancel"
+form_unlock_title: "Passphrase of %{name}"

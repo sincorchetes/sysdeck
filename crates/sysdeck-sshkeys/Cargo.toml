@@ -1,0 +1,19 @@
+[package]
+name = "sysdeck-sshkeys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+crossterm.workspace = true
+ratatui.workspace = true
+rust-i18n.workspace = true
+ssh-key = { version = "0.6.7", default-features = false, features = ["std", "ed25519", "p256", "rsa", "encryption", "getrandom"] }
+sysdeck-panel.workspace = true
+ssh-encoding = "0.2"
+zeroize = "1"
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "net", "io-util"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros", "net", "io-util"] }

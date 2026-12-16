@@ -58,6 +58,8 @@ pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
         sysdeck_boot::panel(),
         #[cfg(feature = "users")]
         sysdeck_users::panel(),
+        #[cfg(feature = "sshkeys")]
+        sysdeck_sshkeys::panel(),
         #[cfg(feature = "disks")]
         sysdeck_disks::panel(),
         #[cfg(feature = "usb")]
@@ -147,6 +149,7 @@ mod tests {
         feature = "system",
         feature = "boot",
         feature = "users",
+        feature = "sshkeys",
         feature = "disks",
         feature = "usb",
         feature = "firmware",
@@ -186,6 +189,7 @@ mod tests {
                 "System",
                 "Boot",
                 "Users",
+                "SSH keys",
                 "Disks",
                 "USB",
                 "Firmware",
@@ -223,6 +227,7 @@ mod tests {
         feature = "system",
         feature = "boot",
         feature = "users",
+        feature = "sshkeys",
         feature = "disks",
         feature = "usb",
         feature = "firmware",
