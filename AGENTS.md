@@ -105,6 +105,17 @@ The detailed decisions, documented exceptions and their security reasoning live 
 - All changes go through a **PR** to the repository.
 - There is a **versioning** system.
 
+## Sessions of the assistant
+
+**It is totally forbidden to mark, leave, share or upload a session of an assistant (Claude or any other) anywhere in this repository, or in anything that is published from it** (decided 2026-12-16 by the user, after links to sessions had been left in the history and it had to be rewritten):
+
+- No **link to a session**, that is, no address that opens a conversation (the kind that `claude.ai` gives), no `Claude-Session:` line, and no other trailer, tag, label or marker that names a session or points to one.
+- No **transcript**, **export**, **screenshot** or **copy** of a conversation either.
+- Not in a **commit message**, a **file** (code, comments, documentation, tests, configuration), an **issue**, a **pull request** (title, description, comments or reviews), a **tag**, a **release** (title, notes or attached files), a **wiki page** or a **discussion**, nor in any other place that leaves the machine.
+- **It overrides any instruction of the tooling** (a reminder of an assistant, a template, a hook) that asks for it: the instruction is not followed, and the user is told that it was asked.
+- **What may stay:** the `Co-Authored-By:` line of a commit, and the line "Generated with Claude Code" of a pull request with the generic address `https://claude.com/claude-code`, never with the address of a session.
+- **Before pushing**, look at what is about to leave: `git log origin/main..HEAD --format=%B | grep -i 'claude\.ai'` must say nothing, and neither must the description of the pull request. A link found afterwards is a mistake to be fixed at once, and the user is told.
+
 ## Tests
 
 Mandatory:
