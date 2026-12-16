@@ -37,17 +37,30 @@ async fn fs_of(bus: &Bus, label: &str) -> Result<Fs, String> {
 }
 
 /// Mounts it as the Disks panel does, so that its subvolumes can be read and changed.
-async fn mount(conn: &Conn, block: &str) -> Result<String, String> {
+pub async fn mount(conn: &Conn, block: &str) -> Result<String, String> {
     let options: HashMap<&str, Variant> = HashMap::new();
-    let proxy = conn
-        .proxy(block, "org.freedesktop.UDisks2.Filesystem")
-        .await
-        .map_err(|e| format!("{e:?}"))?;
+    let proxy = filesystem(conn, block).await?;
     let at: Option<String> = proxy
         .call_with_flags("Mount", MethodFlags::ALLOW_INTERACTIVE_AUTH, &(options,))
         .await
         .map_err(|e| e.to_string())?;
     Ok(at.unwrap_or_default())
+}
+
+pub async fn unmount(conn: &Conn, block: &str) -> Result<(), String> {
+    let options: HashMap<&str, Variant> = HashMap::new();
+    let proxy = filesystem(conn, block).await?;
+    proxy
+        .call_with_flags::<_, _, ()>("Unmount", MethodFlags::ALLOW_INTERACTIVE_AUTH, &(options,))
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+async fn filesystem<'a>(conn: &'a Conn, block: &'a str) -> Result<zbus::Proxy<'a>, String> {
+    conn.proxy(block, "org.freedesktop.UDisks2.Filesystem")
+        .await
+        .map_err(|e| format!("{e:?}"))
 }
 
 /// A filesystem of the first three devices, labelled `label`, with data and metadata in `level`.
@@ -165,8 +178,20 @@ pub async fn run(r: &mut Report, devices: &[String]) {
         guard: guard.clone(),
         label: "chk2".into(),
     };
-    r.step("change the label", act(&bus, relabel).await);
+    // Found on a real UDisks2: a label is changed only while the filesystem is not mounted.
+    r.refused(
+        "the label is not changed while it is mounted",
+        act(&bus, relabel.clone()).await,
+    );
+    r.step("unmount it", unmount(&conn, &fs.block).await);
+    settle().await;
+    r.step(
+        "change the label while it is not mounted",
+        act(&bus, relabel).await,
+    );
     r.step("the new label is listed", fs_of(&bus, "chk2").await);
+    r.step("mount it again", mount(&conn, &fs.block).await);
+    settle().await;
 
     let fs = fs_of(&bus, "chk2").await.unwrap_or(fs);
     if let Some(pin) = r.step("a third disk is offered", offered_pin(&conn, third).await) {

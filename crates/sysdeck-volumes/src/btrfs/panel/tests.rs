@@ -136,8 +136,13 @@ fn with_no_free_disk_there_is_nothing_to_add_or_make() {
 }
 
 #[test]
-fn a_label_is_changed() {
-    let mut panel = at(world("/mnt/a"), 0);
+fn a_label_is_changed_only_while_the_filesystem_is_not_mounted() {
+    let mut mounted = at(world("/mnt/a"), 0);
+    key(&mut mounted, 'l');
+    assert!(!mounted.captures_text() && mounted.notice.is_some());
+    let mut unmounted = world("/mnt/a");
+    unmounted.filesystems[0].mounts.clear();
+    let mut panel = at(unmounted, 0);
     key(&mut panel, 'l');
     type_in(&mut panel, "2");
     press(&mut panel, KeyCode::Enter);
@@ -245,8 +250,8 @@ fn the_panel_shows_its_form_and_its_question_over_the_list() {
     };
     let mut panel = at(world("/mnt/a"), 0);
     assert!(text(&mut panel).contains("mounted at /mnt/a"));
-    key(&mut panel, 'l');
-    assert!(text(&mut panel).contains("Label of the filesystem"));
+    key(&mut panel, 'v');
+    assert!(text(&mut panel).contains("New subvolume"));
     press(&mut panel, KeyCode::Esc);
     let mut panel = at(world("/mnt/a"), 2);
     key(&mut panel, 'x');

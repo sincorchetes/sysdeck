@@ -11,10 +11,11 @@ use futures_util::StreamExt;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, MatchRule, MessageStream, Proxy, message::Type};
 
-use crate::props::{Objects, ROOT, clean};
+use crate::props::{MANAGER, Objects, ROOT, clean};
 
 pub const SERVICE: &str = "org.freedesktop.UDisks2";
 const OBJ_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
+const IF_MANAGER: &str = "org.freedesktop.UDisks2.Manager";
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
 /// Why something was not done.
@@ -68,6 +69,22 @@ pub fn trouble(error: zbus::Error) -> Trouble {
     }
 }
 
+/// The system bus, with the modules of UDisks2 (LVM2, Btrfs) asked for. UDisks2 loads them on
+/// demand, when a client asks with `EnableModules`: found on a real system, where without it
+/// `Manager.BTRFS` and the LVM2 interfaces were not there. An older UDisks2 that does not know the
+/// call, or one that loads them at startup, answers an error that is not a reason to stop.
+async fn system_with_modules() -> zbus::Result<Connection> {
+    let connection = Connection::system().await?;
+    enable_modules(&connection).await;
+    Ok(connection)
+}
+
+async fn enable_modules(connection: &Connection) {
+    if let Ok(manager) = Proxy::new(connection, SERVICE, MANAGER, IF_MANAGER).await {
+        let _ = manager.call::<_, _, ()>("EnableModules", &(true,)).await;
+    }
+}
+
 /// The connection, made when it is first needed.
 #[derive(Default)]
 pub struct Conn {
@@ -84,7 +101,7 @@ impl Conn {
 
     pub async fn connect(&self) -> Result<&Connection, Trouble> {
         self.connection
-            .get_or_try_init(Connection::system)
+            .get_or_try_init(system_with_modules)
             .await
             .map_err(|e| Trouble::Other(clean(&e.to_string())))
     }
@@ -229,5 +246,42 @@ mod method_errors {
         );
         let none = method_error("org.freedesktop.UDisks2.Error.Failed", None);
         assert!(matches!(trouble(none), Trouble::Other(t) if !t.trim().is_empty()));
+    }
+}
+
+#[cfg(test)]
+mod modules_tests {
+    use std::sync::{Arc, Mutex};
+
+    use sysdeck_testutil::PrivateBus;
+    use zbus::interface;
+
+    use super::*;
+
+    struct Manager(Arc<Mutex<Vec<bool>>>);
+
+    #[interface(name = "org.freedesktop.UDisks2.Manager")]
+    impl Manager {
+        fn enable_modules(&self, enable: bool) {
+            self.0.lock().unwrap().push(enable);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_modules_are_asked_for_and_a_udisks2_that_does_not_know_the_call_is_no_trouble() {
+        let bus = PrivateBus::start();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let service = bus
+            .builder()
+            .name(SERVICE)
+            .serve_at(MANAGER, Manager(asked.clone()))
+            .build()
+            .await
+            .unwrap();
+        enable_modules(&bus.connect().await).await;
+        assert_eq!(*asked.lock().unwrap(), [true]);
+        drop(service);
+        let empty = PrivateBus::start();
+        enable_modules(&empty.connect().await).await;
     }
 }

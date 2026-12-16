@@ -37,23 +37,35 @@ async fn unlocked(conn: &Conn, device: &str) -> Result<(String, String), String>
         .await
         .map_err(|e| e.to_string())?;
     settle().await;
-    let none: HashMap<&str, Variant> = HashMap::new();
-    let encrypted = conn
-        .proxy(&block, IF_ENCRYPTED)
-        .await
-        .map_err(|e| format!("{e:?}"))?;
-    let clear: Option<OwnedObjectPath> = encrypted
-        .call_with_flags("Unlock", flags, &(PASSPHRASE, none))
-        .await
-        .map_err(|e| e.to_string())?;
-    let clear = clear.ok_or("Unlock said nothing")?.to_string();
-    settle().await;
+    // UDisks2 leaves the volume it has just made unlocked; one that is not is unlocked here.
+    let clear = match cleartext(conn, &block).await? {
+        Some(clear) => clear,
+        None => {
+            let none: HashMap<&str, Variant> = HashMap::new();
+            let encrypted = conn
+                .proxy(&block, IF_ENCRYPTED)
+                .await
+                .map_err(|e| format!("{e:?}"))?;
+            let opened: Option<OwnedObjectPath> = encrypted
+                .call_with_flags("Unlock", flags, &(PASSPHRASE, none))
+                .await
+                .map_err(|e| e.to_string())?;
+            settle().await;
+            opened.ok_or("Unlock said nothing")?.to_string()
+        }
+    };
     let all = blocks(conn).await.map_err(|e| format!("{e:?}"))?;
     let device = all
         .get(&clear)
         .map(|b| b.device.clone())
         .ok_or("the opened contents are not described")?;
     Ok((block, device))
+}
+
+/// The opened contents of the LUKS volume at `block`, if it is unlocked.
+async fn cleartext(conn: &Conn, block: &str) -> Result<Option<String>, String> {
+    let all = blocks(conn).await.map_err(|e| format!("{e:?}"))?;
+    Ok(all.get(block).and_then(|b| b.cleartext.clone()))
 }
 
 async fn lock(conn: &Conn, block: &str) -> Result<(), String> {
@@ -124,6 +136,13 @@ pub async fn run(r: &mut Report, devices: &[String]) {
         made.is_some(),
         "it is not",
     );
+    // A filesystem that is not mounted does not hold the volume: it is locked when it is used.
+    if let Some(made) = &made {
+        r.step(
+            "mount the Btrfs filesystem on the LUKS volume",
+            super::btrfs::mount(&conn, &made.block).await,
+        );
+    }
 
     r.refused(
         "a LUKS volume that is in use is not locked (ZFS)",

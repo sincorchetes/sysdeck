@@ -260,18 +260,22 @@ fn a_subvolume_is_removed_when_it_is_the_one_shown_and_the_system_does_not_stand
 }
 
 #[test]
-fn a_label_is_set_on_the_filesystem_shown_even_when_it_is_not_mounted() {
+fn a_label_is_set_on_the_filesystem_shown_only_while_it_is_not_mounted() {
     let set = |label: &str, uuid: &str| Action::SetLabel {
         fs: SDA1.into(),
         guard: FsGuard { uuid: uuid.into() },
         label: label.into(),
     };
-    assert_eq!(verify(&world("/mnt/a"), &set("new", "uuid-a")), Ok(()));
+    let mounted = refused(&world("/mnt/a"), &set("new", "uuid-a"));
+    assert!(
+        mounted.contains("unmount"),
+        "found on a real UDisks2: {mounted}"
+    );
     let mut unmounted = world("/mnt/a");
     unmounted.filesystems[0].mounts.clear();
     assert_eq!(verify(&unmounted, &set("new", "uuid-a")), Ok(()));
-    assert!(refused(&world("/mnt/a"), &set("new", "other")).contains("not the one"));
-    assert!(refused(&world("/mnt/a"), &set("", "uuid-a")).contains("label"));
+    assert!(refused(&unmounted, &set("new", "other")).contains("not the one"));
+    assert!(refused(&unmounted, &set("", "uuid-a")).contains("label"));
     let gone = Action::SetLabel {
         fs: "/x".into(),
         guard: guard(),

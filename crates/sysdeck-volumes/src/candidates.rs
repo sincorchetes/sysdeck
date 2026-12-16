@@ -53,11 +53,10 @@ pub fn check_candidate(blocks: &Blocks, block: &Block) -> Result<(), Trouble> {
     }
     // The opened contents of a LUKS volume (a `/dev/dm-*`) are a disk like another; any other
     // device-mapper name is the face of a volume group or of something unknown.
+    // UDisks2 names them `/dev/dm-N` or, as it found on a real system, `/dev/mapper/name`.
     let luks = block.crypto_backing.is_some() && block.lvm_volume.is_none();
-    if block.lvm_volume.is_some()
-        || block.device.starts_with("/dev/md")
-        || (block.device.starts_with("/dev/dm-") && !luks)
-    {
+    let mapped = block.device.starts_with("/dev/dm-") || block.device.starts_with("/dev/mapper/");
+    if block.lvm_volume.is_some() || block.device.starts_with("/dev/md") || (mapped && !luks) {
         return Err(other("it is the face of another volume; refused"));
     }
     safety::check_free(blocks, &block.path).map_err(denial)

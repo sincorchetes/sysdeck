@@ -178,3 +178,4 @@ zfs_form_repeat: Contraseña otra vez
 zfs_form_load_key: "Clave de %{of}"
 zfs_form_bad_passphrase: "Una contraseña tiene de 8 a 512 caracteres, sin caracteres de control."
 zfs_form_not_the_same: Las dos contraseñas no son iguales.
+btrfs_label_mounted: "Btrfs solo cambia su etiqueta cuando el sistema de archivos no está montado: desmóntalo antes desde el panel de Discos."

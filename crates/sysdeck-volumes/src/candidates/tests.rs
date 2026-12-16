@@ -41,6 +41,9 @@ fn a_free_disk_may_be_given_and_nothing_else_may() {
     assert!(fails(|b| b.id_usage = "raid".into(), "raid usage").contains("belongs"));
     assert!(fails(|b| b.device = "/dev/md5".into(), "md").contains("another volume"));
     assert!(fails(|b| b.device = "/dev/dm-3".into(), "dm").contains("another volume"));
+    assert!(
+        fails(|b| b.device = "/dev/mapper/vg-root".into(), "mapper").contains("another volume")
+    );
     let lv_of_luks = |b: &mut Block| {
         b.crypto_backing = Some("/x".into());
         b.lvm_volume = Some("/y".into());
@@ -118,10 +121,14 @@ fn a_denial_says_why() {
 #[test]
 fn an_unlocked_luks_volume_may_be_given_and_is_offered_as_such() {
     let mut cleartext = block("dm-0", 1 << 30);
+    cleartext.device = "/dev/mapper/luks-1".into();
     cleartext.crypto_backing = Some("/org/freedesktop/UDisks2/block_devices/sda1".into());
     let blocks = Blocks(vec![cleartext.clone()]);
     assert!(is_candidate(&blocks, &cleartext));
-    assert_eq!(offered(&blocks)[0].1, "/dev/dm-0 (1.0 GiB) · unlocked LUKS");
+    assert_eq!(
+        offered(&blocks)[0].1,
+        "/dev/mapper/luks-1 (1.0 GiB) · unlocked LUKS"
+    );
     let mut mounted = cleartext;
     mounted.mounts = vec!["/mnt".into()];
     assert!(!is_candidate(&Blocks(vec![mounted.clone()]), &mounted));

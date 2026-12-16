@@ -92,14 +92,8 @@ impl Bus {
                     metadata.as_str(),
                     &none,
                 );
-                change!(
-                    conn,
-                    MANAGER,
-                    IF_MANAGER,
-                    "CreateVolume",
-                    &body,
-                    OwnedObjectPath
-                )
+                // It answers nothing (found on a real UDisks2): the filesystem is read afterwards.
+                change!(conn, MANAGER, IF_MANAGER, "CreateVolume", &body)
             }
             Action::AddDevice { fs, member, .. } => {
                 require_fs(&fs)?;
