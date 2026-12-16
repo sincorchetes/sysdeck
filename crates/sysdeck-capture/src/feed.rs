@@ -29,6 +29,14 @@ const LOOK_AGAIN: Timespec = Timespec {
     tv_nsec: 100_000_000,
 };
 
+/// How long the list of what may be shared waits for the compositor before looking at whether
+/// to stop. It is told at once when the compositor says something: this only bounds how late
+/// a stop is seen, and a shorter wait would wake the portal that many times a second for nothing.
+const IDLE_LOOK: Timespec = Timespec {
+    tv_sec: 5,
+    tv_nsec: 0,
+};
+
 /// What the pictures of a feed are like, which does not change while it lasts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spec {
@@ -170,20 +178,20 @@ impl Capturer {
             if stop.load(Ordering::Relaxed) {
                 return Ok(false);
             }
-            self.listen_once()?;
+            self.listen_once(&LOOK_AGAIN)?;
         }
     }
 
-    /// Sends what is waiting and reads what the compositor sent, for at most a moment: nothing
+    /// Sends what is waiting and reads what the compositor sent, for at most `wait`: nothing
     /// is waited for without a limit.
-    fn listen_once(&mut self) -> Result<(), Box<dyn Error>> {
+    fn listen_once(&mut self, wait: &Timespec) -> Result<(), Box<dyn Error>> {
         // A full socket is not a failure: what was not sent goes at the next turn.
         patient(self.queue.flush())?;
         if let Some(guard) = self.queue.prepare_read() {
             let readable = {
                 let fd = guard.connection_fd();
                 let mut fds = [PollFd::new(&fd, PollFlags::IN)];
-                poll(&mut fds, Some(&LOOK_AGAIN))?;
+                poll(&mut fds, Some(wait))?;
                 fds.iter().any(|fd| fd.revents().contains(PollFlags::IN))
             };
             if readable {
@@ -198,7 +206,7 @@ impl Capturer {
     /// the screens and windows listed are the ones there are.
     pub fn keep_up(&mut self) -> Result<(), Box<dyn Error>> {
         self.queue.dispatch_pending(&mut self.seen)?;
-        self.listen_once()?;
+        self.listen_once(&IDLE_LOOK)?;
         self.queue.dispatch_pending(&mut self.seen)?;
         Ok(())
     }

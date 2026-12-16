@@ -8,9 +8,8 @@ use std::time::Duration;
 
 use smithay_client_toolkit::compositor::CompositorState;
 use smithay_client_toolkit::output::OutputState;
-use smithay_client_toolkit::reexports::calloop::EventLoop;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Event};
-use smithay_client_toolkit::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay_client_toolkit::reexports::calloop::{EventLoop, LoopHandle, RegistrationToken};
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use smithay_client_toolkit::reexports::client::protocol::wl_shm;
@@ -33,6 +32,7 @@ use crate::sharer::{Wanted, Withdrawn};
 
 mod events;
 mod pointer;
+mod watch;
 
 /// How often the window looks at whether the program took its request back.
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
@@ -61,6 +61,9 @@ pub struct Window {
     /// The pixels drawn to each of the screen.
     scale: u32,
     queue: QueueHandle<Window>,
+    loop_handle: LoopHandle<'static, Window>,
+    /// The timer that looks at whether the request was taken back: there only while one is open.
+    watch: Option<RegistrationToken>,
     dirty: bool,
     closed: bool,
 }
@@ -89,6 +92,8 @@ pub fn run(
         configured: false,
         scale: 1,
         queue: handle,
+        loop_handle: events.handle(),
+        watch: None,
         dirty: false,
         closed: false,
     };
@@ -99,12 +104,6 @@ pub fn run(
             Event::Msg(ask) => window.take(ask),
             // The portal is gone: there is nothing left to ask for.
             Event::Closed => window.closed = true,
-        })?;
-    events
-        .handle()
-        .insert_source(Timer::from_duration(LOOK_AGAIN), |_, _, window| {
-            window.drop_if_withdrawn();
-            TimeoutAction::ToDuration(LOOK_AGAIN)
         })?;
     // Everything it needs is bound: the portal can ask.
     let _ = ready.send(Ok(()));
@@ -131,6 +130,7 @@ impl Window {
             answer: ask.answer,
             withdrawn: ask.withdrawn,
         });
+        self.watch_withdrawal();
         self.dirty = true;
     }
 

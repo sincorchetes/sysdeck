@@ -70,6 +70,9 @@ exclude_re = [
     "sysdeck-indicators/src/(wifi|ethernet|vpn).rs:.*replace read ->",
     "sysdeck-bar/src/indicators/(menus|wifi_menu).rs:.*replace scan ->",
     "sysdeck-bar/src/screen/popup/indicator.rs:.*replace Bar::tell_menu_of with",
+    # The timer that looks at whether a request of the window of the choice was taken back lives
+    # in the loop of a window on a compositor: the machine runs it (`nix/tests/wm-capture.nix`).
+    "sysdeck-portal/src/chooser/window/watch.rs:.*",
     # One key press on the sound server or the session bus of the user: what it does there is
     # tested through the function it calls, and in `nix/tests/wm-session.nix`.
     "sysdeck-audio/src/(keys|media).rs:.*replace press ->",
