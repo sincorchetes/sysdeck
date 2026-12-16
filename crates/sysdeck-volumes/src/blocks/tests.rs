@@ -220,3 +220,25 @@ fn only_an_empty_loop_device_is_left_out() {
     let devices: Vec<_> = blocks.0.iter().map(|b| b.device.as_str()).collect();
     assert_eq!(devices, ["/dev/loop4", "/dev/sdz"]);
 }
+
+#[test]
+fn a_btrfs_filesystem_says_its_uuid() {
+    let ifs = object(vec![
+        (IF_BLOCK, {
+            let mut p = block_props("/dev/sda1", 1 << 30);
+            p.push(("IdUUID", var("1234-abcd")));
+            p
+        }),
+        (IF_BTRFS, vec![("label", var("data"))]),
+    ]);
+    let plain = object(vec![(IF_BLOCK, block_props("/dev/sdb1", 1 << 30))]);
+    let blocks = Blocks::of(&objects(vec![
+        (A, ifs),
+        ("/org/freedesktop/UDisks2/block_devices/sdb1", plain),
+    ]));
+    assert_eq!(
+        (blocks.0[0].btrfs, blocks.0[0].uuid.as_str()),
+        (true, "1234-abcd")
+    );
+    assert_eq!((blocks.0[1].btrfs, blocks.0[1].uuid.as_str()), (false, ""));
+}

@@ -1,6 +1,6 @@
 # Volumes: RAID, LVM and Btrfs
 
-Decided 2026-12-16 (asked for by the user, who chose to go step by step). The Volumes panel (`sysdeck-volumes`) manages the things that are made of disks: **RAID arrays** and **LVM** (built), then **Btrfs** (the next step; each is a tab and its own pull request). **ZFS** is not here: UDisks2 has no module for it and it needs a privileged service of our own, which is a separate decision (below).
+Decided 2026-12-16 (asked for by the user, who chose to go step by step). The Volumes panel (`sysdeck-volumes`) manages the things that are made of disks: **RAID arrays** and **LVM** and **Btrfs** (built; each is a tab and its own pull request). **ZFS** is not here: UDisks2 has no module for it and it needs a privileged service of our own, which is a separate decision (below).
 
 ## How it is built, and polkit
 
@@ -10,7 +10,7 @@ Everything goes through **UDisks2** (`org.freedesktop.UDisks2`, system bus) from
 | --- | --- | --- |
 | RAID arrays (start, stop, add, remove, check, make, delete) | `org.freedesktop.udisks2.manage-md-raid` | `auth_admin_keep` |
 | LVM (volume groups and volumes) | `org.freedesktop.udisks2.lvm2.manage-lvm` | `auth_admin_keep` |
-| Btrfs (next step) | `org.freedesktop.udisks2.btrfs.manage-btrfs` | `auth_admin_keep` |
+| Btrfs | `org.freedesktop.udisks2.btrfs.manage-btrfs` | `auth_admin_keep` |
 
 Each change is sent with `ALLOW_INTERACTIVE_AUTH`, and only from the key press that confirms it, so the text polkit agent that the TUI registers asks the administrator's password on the terminal (see `docs/design/authorization.md`); `auth_admin_keep` keeps it for a few minutes. A machine that wants other rules changes the polkit rules of those actions, not this code. LVM and Btrfs are modules of UDisks2 that the system may not have loaded: the tab for each says so instead of failing.
 
@@ -49,6 +49,22 @@ Keys, by the line the cursor is on. **Anywhere:** `n` makes a group of free disk
 **Found while building it:** the manager of UDisks2 that makes arrays and groups is the object `/org/freedesktop/UDisks2/Manager`, not the root; the RAID tab was calling it on the root (the fake it was tried against served it there too), which a real UDisks2 would have refused. It is fixed, and the tests serve it where UDisks2 does.
 
 **Not verified on real volumes:** only against a fake UDisks2. Try it with loop devices first.
+
+## Btrfs
+
+Decided 2026-12-16. The Btrfs tab works on the **Btrfs module of UDisks2** (`Manager.BTRFS`, `Filesystem.BTRFS`), under the polkit action `org.freedesktop.udisks2.btrfs.manage-btrfs`; if the module is not loaded the tab says there are no filesystems or that UDisks2 does not offer it. A single list shows each filesystem (one per UUID, however many devices it has) with its size, what it uses and where it is mounted, and under it its subvolumes (`GetSubvolumes`, read only while it is mounted).
+
+Keys, by the line the cursor is on. **Anywhere:** `n` makes a filesystem of free disks (`CreateVolume`), with the label, the data level and the metadata level chosen in the form and confirmed by typing the label; the devices needed by the levels are checked before it is sent. **A filesystem:** `a` adds a free disk (`AddDevice`), `r` takes out one of its devices (`RemoveDevice`, never the only one), `v` makes a subvolume (`CreateSubvolume`), `l` changes the label (`SetLabel`). **A subvolume:** `p` makes a snapshot, read-only unless turned off (`CreateSnapshot`), `x` removes it after typing its place (`RemoveSubvolume`).
+
+**Barriers.** The ones of the RAID tab (nothing the system stands on, nothing in use, the target read again and pinned right before the change), and these of its own:
+
+- **The filesystem is pinned by its UUID** and a subvolume by its id **and** its path, read again right before the change, so a filesystem or a subvolume that changed after the user chose it is refused.
+- Subvolumes, devices and labels are only changed while the filesystem is **mounted** (UDisks2 works through the mount); the tab says to mount it from the Disks panel.
+- A label is 1 to 64 characters with no control characters; a subvolume place is up to 200 characters of letters, digits, `.`, `_`, `@`, `+`, `-`, joined by `/`, never absolute and never with `.` or `..` in it.
+- The levels offered are a fixed list (`single`, `raid0`, `raid1`, `raid10`, `raid5`, `raid6` for data; the same and `dup` for metadata), and the form refuses fewer devices than the levels need.
+- Counts are bounded before anything is allocated: 16 filesystems, 32 devices each, 256 subvolumes each; the list read from UDisks2 is untrusted.
+
+**Not verified on real filesystems:** only against a fake UDisks2. Try it with loop devices first.
 
 ## ZFS (not built)
 

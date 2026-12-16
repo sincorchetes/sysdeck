@@ -94,3 +94,39 @@ form_snapshot: "Instantánea (%{free} libres)"
 form_bad_size: "No es un tamaño: escribe un número con K, M, G o T, o max."
 lvm_bad_name: "Un nombre tiene de 1 a 64 letras, dígitos, _ . + o -, y no empieza por un signo."
 lvm_form_few: Un grupo necesita al menos un disco.
+btrfs_title: Btrfs
+btrfs_help: " j/k: elegir · n: nuevo · a: añadir disco · v: subvolumen · p: instantánea · l: etiqueta · x: quitar · h: volver"
+btrfs_keys: Sistemas de archivos Btrfs
+btrfs_key_select: Elegir un sistema de archivos o un subvolumen
+btrfs_key_new: Crear un sistema de archivos con discos libres, en los niveles elegidos
+btrfs_key_add: Añadir un disco libre al sistema de archivos bajo el cursor
+btrfs_key_remove: Sacar un disco del sistema de archivos (lo que guarda pasa a los demás)
+btrfs_key_subvolume: Crear un subvolumen en el sistema de archivos bajo el cursor
+btrfs_key_label: Cambiar la etiqueta del sistema de archivos
+btrfs_key_snapshot: Hacer una instantánea del subvolumen bajo el cursor
+btrfs_key_delete: Quitar el subvolumen bajo el cursor, escribiendo su lugar
+btrfs_loading: Buscando sistemas de archivos Btrfs...
+btrfs_failed: "No se pudieron leer los sistemas de archivos Btrfs: %{error}"
+no_filesystems: "No hay sistemas de archivos Btrfs (o el módulo Btrfs de UDisks2 no está cargado). Pulsa n para crear uno."
+btrfs_col_name: Sistema de archivos o subvolumen
+col_used: Usado
+state_mounted: "montado en %{at}"
+state_not_mounted: sin montar
+not_mounted: "El sistema de archivos no está montado: móntalo antes desde el panel de Discos."
+only_device: Es el único disco del sistema de archivos.
+confirm_remove_subvolume: "Escribe %{name} para quitar el subvolumen y todo lo que hay en él."
+confirm_new_fs: "Escribe %{name} para crear el sistema de archivos. Se borrará todo lo que haya en %{devices}."
+form_new_fs: Sistema de archivos Btrfs nuevo
+form_label: Etiqueta
+form_data_level: Nivel de los datos
+form_metadata_level: Nivel de los metadatos
+btrfs_form_add_device: Añadir un disco al sistema de archivos
+form_remove_device: Sacar un disco del sistema de archivos
+form_new_subvolume: Subvolumen nuevo
+form_place: Lugar
+form_place_hint: "Dónde, dentro del sistema de archivos, como home o a/b · Enter: seguir · Esc: cancelar"
+btrfs_form_snapshot: "Instantánea de %{of}"
+form_read_only: Solo lectura
+form_set_label: Etiqueta del sistema de archivos
+form_bad_label: Una etiqueta es texto, sin caracteres de control, de hasta 64 caracteres.
+form_bad_place: "Un lugar tiene letras, dígitos y . _ @ + -, unidos por / y nunca . ni .. ."

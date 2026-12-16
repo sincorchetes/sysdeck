@@ -94,3 +94,39 @@ form_snapshot: "Snapshot (%{free} free)"
 form_bad_size: "Not a size: write a number with K, M, G or T, or max."
 lvm_bad_name: "A name has 1 to 64 letters, digits, _ . + or -, and does not start with a sign."
 lvm_form_few: A group needs at least one disk.
+btrfs_title: Btrfs
+btrfs_help: " j/k: select · n: new · a: add disk · v: subvolume · p: snapshot · l: label · x: remove · h: back"
+btrfs_keys: Btrfs filesystems
+btrfs_key_select: Select a filesystem or a subvolume
+btrfs_key_new: Make a filesystem out of free disks, at the levels chosen
+btrfs_key_add: Add a free disk to the filesystem under the cursor
+btrfs_key_remove: Take a disk out of the filesystem (what it keeps moves to the others)
+btrfs_key_subvolume: Make a subvolume in the filesystem under the cursor
+btrfs_key_label: Change the label of the filesystem
+btrfs_key_snapshot: Make a snapshot of the subvolume under the cursor
+btrfs_key_delete: Remove the subvolume under the cursor, typing its place
+btrfs_loading: Looking for Btrfs filesystems...
+btrfs_failed: "The Btrfs filesystems could not be read: %{error}"
+no_filesystems: "No Btrfs filesystems (or the Btrfs module of UDisks2 is not loaded). Press n to make one."
+btrfs_col_name: Filesystem or subvolume
+col_used: Used
+state_mounted: "mounted at %{at}"
+state_not_mounted: not mounted
+not_mounted: "The filesystem is not mounted: mount it from the Disks panel first."
+only_device: It is the only disk of the filesystem.
+confirm_remove_subvolume: "Type %{name} to remove the subvolume and everything in it."
+confirm_new_fs: "Type %{name} to make the filesystem. Everything on %{devices} will be erased."
+form_new_fs: New Btrfs filesystem
+form_label: Label
+form_data_level: Data level
+form_metadata_level: Metadata level
+btrfs_form_add_device: Add a disk to the filesystem
+form_remove_device: Take a disk out of the filesystem
+form_new_subvolume: New subvolume
+form_place: Place
+form_place_hint: "Where inside the filesystem, like home or a/b · Enter: go on · Esc: cancel"
+btrfs_form_snapshot: "Snapshot of %{of}"
+form_read_only: Read-only
+form_set_label: Label of the filesystem
+form_bad_label: A label has text, with no control characters, up to 64 characters.
+form_bad_place: "A place has letters, digits and . _ @ + -, joined by / and never . or .. ."
