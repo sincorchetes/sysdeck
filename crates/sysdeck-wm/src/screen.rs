@@ -10,7 +10,9 @@ use smithay::backend::renderer::element::utils::select_dmabuf_feedback;
 use smithay::backend::renderer::element::{
     RenderElementStates, default_primary_scanout_output_compare,
 };
-use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
+
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::renderer::{Bind, ImportAll, ImportMem, Renderer};
 use smithay::desktop::utils::{
     send_frames_surface_tree, surface_primary_scanout_output,
     update_surface_primary_scanout_output, with_surfaces_surface_tree,
@@ -46,6 +48,24 @@ mod timings;
 mod tty;
 
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+
+/// What draws a frame: the renderer of a card, or one that draws on a card and shows on another.
+pub trait Draws:
+    Renderer<TextureId: Clone + Send + 'static, Error: Send + Sync + 'static> + ImportAll + ImportMem
+{
+}
+
+impl<R> Draws for R where
+    R: Renderer<TextureId: Clone + Send + 'static, Error: Send + Sync + 'static>
+        + ImportAll
+        + ImportMem
+{
+}
+
+/// What also draws into the buffers of a card, which is what a monitor needs.
+pub trait Shows: Draws + Bind<Dmabuf> {}
+
+impl<R> Shows for R where R: Draws + Bind<Dmabuf> {}
 
 /// A color of the profile as the renderer takes it.
 fn solid(Rgb(red, green, blue): Rgb) -> [f32; 4] {
@@ -128,12 +148,12 @@ impl Painter {
         }
     }
 
-    fn elements(
+    fn elements<R: Draws>(
         &mut self,
-        renderer: &mut GlesRenderer,
+        renderer: &mut R,
         state: &State,
         output: &Output,
-    ) -> Result<Vec<Element>, GlesError> {
+    ) -> Result<Vec<Element<R>>, R::Error> {
         // The titles of every screen, so that those of the others are not forgotten.
         let all: Vec<_> = state
             .space

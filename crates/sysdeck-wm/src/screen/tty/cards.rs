@@ -39,14 +39,13 @@ impl Cards {
         let (mut session, seat_events) = LibSeatSession::new()?;
         let paths = card::chosen(&session.seat())?;
         let libinput = events::listen_session(events, &session, seat_events)?;
-        let mut opened = paths.iter().enumerate().map(|(index, path)| {
-            let card = Tty::open(events, state, &mut session, index, path);
-            (path, card)
-        });
-        let (_, first) = opened.next().ok_or("there is no graphics card")?;
-        let first = first?;
+        let mut rest = paths.iter();
+        let first_path = rest.next().ok_or("there is no graphics card")?;
+        let first = Tty::open(events, state, &mut session, 0, first_path, None)?;
+        let primary = first.as_primary();
         let mut others = Vec::new();
-        for (path, card) in opened {
+        for (index, path) in (1..).zip(rest) {
+            let card = Tty::open(events, state, &mut session, index, path, Some(&primary));
             match card {
                 Ok(card) => others.push(card),
                 // A card that does not open is left out, as long as the first one does.

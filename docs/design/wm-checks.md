@@ -49,7 +49,7 @@ Each of these is also done from the Display panel of sysdeck.
 
 - **`commit-timing`:** needs a program that uses it (a recent video player or a compositor client that sets a time); if none, skip.
 - **Headset (`drm-lease`):** needs a headset (Monado, SteamVR); if none, skip. With one, bring whether the connector was offered (`journalctl -t sysdeck-wm`) and whether the program took it.
-- **Two graphics cards:** on a machine that has two (`ls /dev/dri`): start with `SYSDECK_WM_CARDS=all`; both cards' monitors should be screens, the second's called `card1-` and its kernel name (`DP-2`...). Programs may show nothing on the second card if its buffers do not cross: say which. Without the variable nothing changes.
+- **Two graphics cards:** on a machine that has two (`ls /dev/dri`): start with `SYSDECK_WM_CARDS=all`; both cards' monitors should be screens, the second's called `card1-` and its kernel name (`DP-2`...). Programs' buffers cross through a `MultiRenderer` that copies from the first card: say whether programs show on the second card and how smooth it is (a game, a video). Without the variable nothing changes.
 - **HDR:** nothing to try: the monitor is SDR and the output is not built.
 - **Input methods** (`SYSDECK_WM_INPUT_METHOD`): only if a real one (fcitx5, ibus) is used.
 

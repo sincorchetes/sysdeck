@@ -22,27 +22,30 @@ impl Tty {
             leases.free(crtc);
         }
         let output = described(new);
-        let mut renderer = self.gpus.single_renderer(&self.node)?;
-        let gles: &mut GlesRenderer = renderer.as_mut();
         // If the card cannot take one more monitor at the bandwidth it has, the manager draws the
         // others again without their overlay planes, then with modifiers that do not depend on the
         // card: it is given what they show, so that they do not go black.
-        let shown = all_shown(
-            &self.monitors,
-            gles,
-            &mut self.painter,
-            &mut self.cursor,
-            state,
-        );
-        let scanout = self.outputs.lock().initialize_output(
-            crtc,
-            new.mode,
-            &[new.info.handle()],
-            &output,
-            None,
-            gles,
-            &shown,
-        )?;
+        let scanout = on_renderer!(self, renderer => {
+            let shown = all_shown(
+                &self.monitors,
+                renderer,
+                &mut self.painter,
+                &mut self.cursor,
+                state,
+            );
+            self.outputs
+                .lock()
+                .initialize_output(
+                    crtc,
+                    new.mode,
+                    &[new.info.handle()],
+                    &output,
+                    None,
+                    renderer,
+                    &shown,
+                )
+                .map_err(Box::<dyn Error>::from)
+        })?;
         let feedback = scanout.with_compositor(|compositor| {
             dmabuf::surface_feedback(self.node, compositor.surface(), &self.formats)
         });

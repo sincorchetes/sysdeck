@@ -9,7 +9,7 @@ use smithay::backend::renderer::element::solid::SolidColorRenderElement;
 use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
-use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
+use smithay::backend::renderer::{ImportAll, ImportMem};
 use smithay::desktop::{PopupManager, Window};
 use smithay::output::Output;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
@@ -17,8 +17,8 @@ use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
 use super::fitted::{self, Fitted};
-use super::solid;
 use super::solids::Solids;
+use super::{Draws, solid};
 use crate::fitting::Fit;
 use crate::monitors::id_of;
 use crate::state::State;
@@ -26,23 +26,23 @@ use crate::tiling::{BORDER, tile};
 use crate::veil;
 
 render_elements! {
-    pub Element<=GlesRenderer>;
-    Surface=WaylandSurfaceRenderElement<GlesRenderer>,
-    Fitted=Fitted,
+    pub Element<R> where R: ImportAll + ImportMem;
+    Surface=WaylandSurfaceRenderElement<R>,
+    Fitted=Fitted<R>,
     Frame=SolidColorRenderElement,
-    Title=MemoryRenderBufferRenderElement<GlesRenderer>,
+    Title=MemoryRenderBufferRenderElement<R>,
 }
 
 /// The frame of one screen. Places are those of all the screens together; `Frame` counts them
 /// from the corner of this one.
-pub fn compose(
-    renderer: &mut GlesRenderer,
+pub fn compose<R: Draws>(
+    renderer: &mut R,
     state: &State,
     output: &Output,
     scene: &Scene,
     titles: &[(Title, MemoryRenderBuffer)],
     solids: &mut Solids,
-) -> Result<Vec<Element>, GlesError> {
+) -> Result<Vec<Element<R>>, R::Error> {
     solids.restart();
     let corner = state.space.output_geometry(output).map(|area| area.loc);
     let mut frame = Frame {
@@ -120,19 +120,19 @@ fn border(state: &State, placed: &Placement) -> Border {
     }
 }
 
-struct Frame<'a> {
-    renderer: &'a mut GlesRenderer,
+struct Frame<'a, R: Draws> {
+    renderer: &'a mut R,
     state: &'a State,
     corner: Point<i32, Logical>,
     scale: Scale<f64>,
     titles: &'a [(Title, MemoryRenderBuffer)],
     solids: &'a mut Solids,
-    elements: Vec<Element>,
+    elements: Vec<Element<R>>,
 }
 
 // Places on the screen, in pixels: these sums cannot overflow.
 #[allow(clippy::arithmetic_side_effects)]
-impl Frame<'_> {
+impl<R: Draws> Frame<'_, R> {
     fn menus(&mut self, window: &Window, fit: Option<Fit>) {
         let (Some(at), Some(top)) = (self.state.space.element_location(window), window.toplevel())
         else {
@@ -170,7 +170,7 @@ impl Frame<'_> {
         self.elements.extend(scaled.into_iter().map(Element::from));
     }
 
-    fn floating(&mut self, placed: &Placement) -> Result<(), GlesError> {
+    fn floating(&mut self, placed: &Placement) -> Result<(), R::Error> {
         let Some(area) = self.state.desktop.floating_area(placed.window) else {
             return Ok(());
         };
@@ -195,7 +195,7 @@ impl Frame<'_> {
     ) {
         let at = self.pixels(at);
         self.elements
-            .extend(render_elements_from_surface_tree::<_, Element>(
+            .extend(render_elements_from_surface_tree::<_, Element<R>>(
                 self.renderer,
                 surface,
                 at,
@@ -213,7 +213,7 @@ impl Frame<'_> {
             .to_i32_round()
     }
 
-    fn title(&mut self, title: &Title, picture: &MemoryRenderBuffer) -> Result<(), GlesError> {
+    fn title(&mut self, title: &Title, picture: &MemoryRenderBuffer) -> Result<(), R::Error> {
         let at: Point<i32, Logical> = (title.area.x, title.area.y).into();
         let size = tile(title.area).size;
         // All of the picture, which has the pixels of the screen. Left unsaid it would be
@@ -268,7 +268,7 @@ impl Frame<'_> {
     fn solid(&mut self, mut area: Rectangle<i32, Logical>, color: [f32; 4]) {
         area.loc -= self.corner;
         let element = self.solids.next(area, self.scale, color);
-        self.elements.extend(element.map(Element::from));
+        self.elements.extend(element.map(Element::<R>::from));
     }
 }
 

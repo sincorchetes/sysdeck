@@ -5,17 +5,16 @@
 use std::error::Error;
 use std::time::Duration;
 
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
+use smithay::output::Mode as OutputMode;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-use smithay::reexports::drm::control::{Device, ResourceHandles, connector, crtc};
-use smithay::utils::Transform;
+use smithay::reexports::drm::control::{Device, Mode, ResourceHandles, connector, crtc};
 
-use super::super::dmabuf;
+use super::super::cursor::Cursor;
+use super::super::{Painter, Shows, dmabuf};
 use super::Tty;
 use super::connectors::{Anchor, Plugged, plugged};
+use super::described::{described, set_rotation, set_scale};
 use super::monitor::{Monitor, all_shown};
-use crate::color_management::describe_screen;
 use crate::state::State;
 
 /// How long a monitor that left is still known to clients that are about to ask for it.
@@ -105,36 +104,13 @@ impl Tty {
         if changes.is_empty() {
             return;
         }
-        let mut renderer = match self.gpus.single_renderer(&self.node) {
-            Ok(renderer) => renderer,
-            Err(error) => {
-                return eprintln!("sysdeck-wm: no renderer to change the modes: {error}");
-            }
-        };
-        for (index, mode) in changes {
-            let gles: &mut GlesRenderer = renderer.as_mut();
-            // If the card cannot take the mode at the bandwidth it has, the manager draws the
-            // other monitors again without their overlay planes: it is given what they show.
-            let shown = all_shown(
-                &self.monitors,
-                gles,
-                &mut self.painter,
-                &mut self.cursor,
-                state,
-            );
-            let Some(monitor) = self.monitors.get_mut(index) else {
-                continue;
-            };
-            if let Err(error) = monitor.scanout.use_mode(mode, gles, &shown) {
-                eprintln!("sysdeck-wm: a monitor kept its mode: {error}");
-                continue;
-            }
-            monitor.mode = mode;
-            let mode = OutputMode::from(mode);
-            monitor
-                .output
-                .change_current_state(Some(mode), None, None, None);
-            monitor.output.set_preferred(mode);
+        let done = on_renderer!(self, renderer => {
+            let screens = (&mut self.painter, &mut self.cursor);
+            use_modes(&mut self.monitors, screens, renderer, state, changes);
+            Ok(())
+        });
+        if let Err(error) = done {
+            eprintln!("sysdeck-wm: no renderer to change the modes: {error}");
         }
     }
 
@@ -159,44 +135,30 @@ impl Tty {
     }
 }
 
-fn described(new: &Plugged) -> Output {
-    let (width, height) = new.info.size().unwrap_or((0, 0));
-    let side = |millimeters: u32| i32::try_from(millimeters).unwrap_or(0);
-    let output = Output::new(
-        new.name.clone(),
-        PhysicalProperties {
-            size: (side(width), side(height)).into(),
-            subpixel: Subpixel::Unknown,
-            make: "unknown".into(),
-            model: "unknown".into(),
-            serial_number: String::new(),
-        },
-    );
-    let mode = OutputMode::from(new.mode);
-    output.change_current_state(Some(mode), None, None, Some((0, 0).into()));
-    output.set_preferred(mode);
-    set_scale(&output, new.scale);
-    set_rotation(&output, new.wish.rotation);
-    describe_screen(&output, new.display.as_ref());
-    output
-}
-
-/// Turns what a screen shows, in degrees counter-clockwise as `wl_output` counts them.
-fn set_rotation(output: &Output, degrees: Option<u16>) {
-    let transform = match degrees {
-        Some(90) => Transform::_90,
-        Some(180) => Transform::_180,
-        Some(270) => Transform::_270,
-        _ => Transform::Normal,
-    };
-    if output.current_transform() != transform {
-        output.change_current_state(None, Some(transform), None, None);
-    }
-}
-
-fn set_scale(output: &Output, percent: u16) {
-    let scale = f64::from(percent) / 100.0;
-    if output.current_scale().fractional_scale() != scale {
-        output.change_current_state(None, None, Some(Scale::Fractional(scale)), None);
+/// Gives each monitor its mode, drawing with `renderer`. `screens` is what the card draws with.
+fn use_modes<R: Shows>(
+    monitors: &mut [Monitor],
+    (painter, cursor): (&mut Painter, &mut Cursor),
+    renderer: &mut R,
+    state: &State,
+    changes: Vec<(usize, Mode)>,
+) {
+    for (index, mode) in changes {
+        // If the card cannot take the mode at the bandwidth it has, the manager draws the other
+        // monitors again without their overlay planes: it is given what they show.
+        let shown = all_shown(monitors, renderer, painter, cursor, state);
+        let Some(monitor) = monitors.get_mut(index) else {
+            continue;
+        };
+        if let Err(error) = monitor.scanout.use_mode(mode, renderer, &shown) {
+            eprintln!("sysdeck-wm: a monitor kept its mode: {error}");
+            continue;
+        }
+        monitor.mode = mode;
+        let mode = OutputMode::from(mode);
+        monitor
+            .output
+            .change_current_state(Some(mode), None, None, None);
+        monitor.output.set_preferred(mode);
     }
 }

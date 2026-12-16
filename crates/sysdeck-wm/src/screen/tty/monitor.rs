@@ -9,13 +9,14 @@ use smithay::backend::drm::compositor::{FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::renderer::element::{Id, RenderElement, RenderElementStates};
-use smithay::backend::renderer::gles::GlesRenderer;
+
 use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
 use smithay::reexports::drm::control::{Mode, connector, crtc};
 use smithay::reexports::wayland_server::backend::GlobalId;
 use sysdeck_color::Ramp;
 
+use super::super::Shows;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
@@ -76,9 +77,9 @@ pub struct Monitor {
 impl Monitor {
     /// Draws and hands the frame to the kernel, and says what became of each element. None if
     /// nothing changed.
-    pub fn render(
+    pub fn render<R: Shows>(
         &mut self,
-        renderer: &mut GlesRenderer,
+        renderer: &mut R,
         painter: &mut Painter,
         cursor: &mut Cursor,
         state: &State,
@@ -91,9 +92,9 @@ impl Monitor {
     }
 
     /// Hands the elements to the card.
-    fn draw<E: RenderElement<GlesRenderer>>(
+    fn draw<R: Shows, E: RenderElement<R>>(
         &mut self,
-        renderer: &mut GlesRenderer,
+        renderer: &mut R,
         painter: &mut Painter,
         state: &State,
         started: Instant,
@@ -158,13 +159,13 @@ impl Monitor {
 
 /// What a monitor shows: the elements of its picture, from the front to the back. None if there is
 /// nothing to draw for it.
-pub fn shown(
+pub fn shown<R: Shows>(
     output: &Output,
-    renderer: &mut GlesRenderer,
+    renderer: &mut R,
     painter: &mut Painter,
     cursor: &mut Cursor,
     state: &State,
-) -> Result<Option<Vec<Shown>>, Box<dyn Error>> {
+) -> Result<Option<Vec<Shown<R>>>, Box<dyn Error>> {
     // A mirror shows what the screen it mirrors shows, scaled to fit.
     let Some(source) = state.mirror_source(output) else {
         let mut elements = cursor.over(renderer, state, output)?;
@@ -184,13 +185,13 @@ pub fn shown(
 /// What every monitor shows now, for the output manager. When the card cannot take one more
 /// monitor, or a larger mode, at the bandwidth it has, the manager draws the other monitors again
 /// without their overlay planes; with this they keep their picture instead of going black.
-pub fn all_shown(
+pub fn all_shown<R: Shows>(
     monitors: &[Monitor],
-    renderer: &mut GlesRenderer,
+    renderer: &mut R,
     painter: &mut Painter,
     cursor: &mut Cursor,
     state: &State,
-) -> DrmOutputRenderElements<GlesRenderer, Shown> {
+) -> DrmOutputRenderElements<R, Shown<R>> {
     let mut all = DrmOutputRenderElements::with_capacity(monitors.len());
     for monitor in monitors {
         match shown(&monitor.output, renderer, painter, cursor, state) {

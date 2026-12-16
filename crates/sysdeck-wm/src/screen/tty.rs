@@ -30,11 +30,15 @@ use crate::state::State;
 use crate::timing::seen;
 pub use cards::Cards;
 use monitor::{Monitor, Outputs, Queued};
+use on_renderer::Primary;
 
+#[macro_use]
+mod on_renderer;
 mod card;
 mod cards;
 mod color;
 mod connectors;
+mod described;
 mod edid;
 mod events;
 mod gamut;
@@ -50,6 +54,9 @@ const IDLE_FRAME: Duration = Duration::from_millis(16);
 pub struct Tty {
     /// The place among the cards that are driven: the first is 0.
     index: usize,
+    /// The card that draws for this one: itself for the first.
+    primary: DrmNode,
+    gbm: GbmDevice<DrmDeviceFd>,
     /// What goes before the name of a connector, so that two cards that both have a `DP-1` are
     /// told apart: nothing for the first.
     prefix: String,
@@ -79,6 +86,7 @@ impl Tty {
         session: &mut LibSeatSession,
         index: usize,
         path: &Path,
+        primary: Option<&Primary>,
     ) -> Result<Self, Box<dyn Error>> {
         let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
         let card = DrmDeviceFd::new(DeviceFd::from(session.open(path, flags)?));
@@ -87,17 +95,22 @@ impl Tty {
         let node = DrmNode::from_file(&card)?;
         let mut gpus = GpuManager::new(GbmGlesBackend::default())?;
         gpus.as_mut().add_node(node, gbm.clone())?;
-        let formats = {
-            let mut renderer = gpus.single_renderer(&node)?;
-            let renderer: &mut GlesRenderer = renderer.as_mut();
-            if index == 0 {
+        // A card after the first is drawn for by the first, which this one has to know.
+        if let Some(first) = primary {
+            gpus.as_mut().add_node(first.node, first.gbm.clone())?;
+        }
+        let formats = match primary {
+            Some(first) => first.formats.clone(),
+            None => {
+                let mut renderer = gpus.single_renderer(&node)?;
+                let renderer: &mut GlesRenderer = renderer.as_mut();
                 dmabuf::offer(renderer, state);
                 state
                     .capture
                     .offer(renderer, node.dev_path_with_type(NodeType::Primary));
                 syncobj::offer(renderer, state);
+                renderer.egl_context().dmabuf_render_formats().clone()
             }
-            renderer.egl_context().dmabuf_render_formats().clone()
         };
         events::listen_card(events, session, index, node, drm_events)?;
         let outputs = Outputs::new(
@@ -114,6 +127,8 @@ impl Tty {
         state.offer_leases(node, card);
         Ok(Self {
             index,
+            primary: primary.map_or(node, |first| first.node),
+            gbm,
             prefix: card::prefix_of(index),
             outputs,
             gpus,
@@ -126,6 +141,15 @@ impl Tty {
             events: events.clone(),
             active: true,
         })
+    }
+
+    /// What the cards after this one need of it.
+    fn as_primary(&self) -> Primary {
+        Primary {
+            node: self.node,
+            gbm: self.gbm.clone(),
+            formats: self.formats.clone(),
+        }
     }
 
     fn take_buffers(&mut self, state: &mut State) {
@@ -163,18 +187,9 @@ impl Tty {
             return;
         };
         monitor.dirty = false;
-        let drawn = self
-            .gpus
-            .single_renderer(&self.node)
-            .map_err(Box::<dyn Error>::from)
-            .and_then(|mut renderer| {
-                monitor.render(
-                    renderer.as_mut(),
-                    &mut self.painter,
-                    &mut self.cursor,
-                    state,
-                )
-            });
+        let drawn = on_renderer!(self, renderer => {
+            monitor.render(renderer, &mut self.painter, &mut self.cursor, state)
+        });
         match drawn {
             Ok(Some(states)) => {
                 monitor.queued = Some(Queued {
