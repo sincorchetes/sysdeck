@@ -130,3 +130,40 @@ form_read_only: Solo lectura
 form_set_label: Etiqueta del sistema de archivos
 form_bad_label: Una etiqueta es texto, sin caracteres de control, de hasta 64 caracteres.
 form_bad_place: "Un lugar tiene letras, dígitos y . _ @ + -, unidos por / y nunca . ni .. ."
+zfs_title: ZFS
+zfs_help: " j/k: elegir · n: pool nuevo · d: dataset · t: instantánea · p: propiedad · s: scrub · x: destruir · r: leer de nuevo · h: volver"
+zfs_keys: Pools ZFS
+zfs_key_select: Elegir un pool, un dataset o una instantánea
+zfs_key_new: Crear un pool con discos libres, con la disposición elegida
+zfs_key_refresh: Leer los pools de nuevo, pidiendo la contraseña si hace falta
+zfs_key_scrub: Empezar un scrub del pool, o parar el que está en marcha
+zfs_key_export: Exportar el pool, para que nada lo use
+zfs_key_dataset: Crear un dataset en el pool o en el dataset bajo el cursor
+zfs_key_snapshot: Hacer una instantánea del dataset bajo el cursor
+zfs_key_property: Cambiar una propiedad del dataset bajo el cursor
+zfs_key_destroy: Destruir el dataset o la instantánea bajo el cursor, escribiendo su nombre
+zfs_loading: Buscando pools ZFS...
+zfs_failed: "No se pudieron leer los pools ZFS: %{error} (r: reintentar)"
+zfs_no_service: "El servicio ZFS de sysdeck no está en marcha: instala sysdeck-zfsd y ZFS."
+zfs_no_pools: No hay pools ZFS. Pulsa n para crear uno.
+zfs_col_name: Pool, dataset o instantánea
+zfs_state_pool: "%{health} · %{scan}"
+zfs_state_snapshot: instantánea
+zfs_not_allowed: Eso no se le puede pedir a ZFS desde aquí.
+zfs_confirm_new_pool: "Escribe %{name} para crear el pool. Se borrará todo lo que haya en %{devices}."
+zfs_confirm_export: "¿Exportar el pool %{name}? Nada lo usará hasta que se vuelva a importar. (y/n)"
+zfs_confirm_destroy: "Escribe %{name} para destruirlo con todo lo que contiene."
+zfs_form_new_pool: Pool ZFS nuevo
+zfs_form_pool_name: Nombre del pool
+zfs_form_layout: Disposición
+zfs_form_new_dataset: "Dataset nuevo en %{parent}"
+zfs_form_dataset_name: Nombre
+zfs_form_new_snapshot: "Instantánea de %{of}"
+zfs_form_label: Nombre de la instantánea
+zfs_form_set_property: "Propiedad de %{of}"
+zfs_form_property: Propiedad
+zfs_form_value: Valor
+zfs_form_hint: "Enter: seguir · Esc: cancelar"
+zfs_form_bad_pool: "El nombre o los discos no hacen un pool: la disposición necesita discos suficientes, y un nombre es una letra y luego letras, dígitos, _ . : -"
+zfs_form_bad_name: "Un nombre tiene letras, dígitos, _ . : - (y / para ir dentro), y no empieza con un signo."
+zfs_form_bad_value: "Ese valor no lo admite la propiedad (compression: off, on, lz4, zstd, gzip, zle · quota, reservation: none o 10G · recordsize: 4K a 1M · atime: on, off · mountpoint: none, legacy o una ruta)."

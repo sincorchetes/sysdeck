@@ -15,7 +15,10 @@ use super::{
     panel::{BtrfsPanel, words},
     storage::Trouble,
 };
-use crate::{confirm::Confirm, format::size};
+use crate::{
+    confirm::Confirm,
+    format::{fit, size},
+};
 
 const NAME: usize = 38;
 const SIZE: usize = 12;
@@ -158,17 +161,6 @@ fn line(snapshot: &Snapshot, row: Row, under_cursor: bool) -> Option<Line<'stati
     } else {
         line
     })
-}
-
-/// `text` cut or padded to `width` characters, with a `…` where it was cut.
-fn fit(text: &str, width: usize) -> String {
-    let length = text.chars().count();
-    if length < width {
-        format!("{text}{}", " ".repeat(width - length))
-    } else {
-        let kept: String = text.chars().take(width.saturating_sub(2)).collect();
-        format!("{kept}\u{2026} ")
-    }
 }
 
 #[cfg(test)]

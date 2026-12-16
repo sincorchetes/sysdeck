@@ -1,0 +1,83 @@
+use ratatui::{Terminal, backend::TestBackend};
+
+use super::*;
+use crate::zfs::model::{Action, tests::world};
+
+fn screen(panel: &mut ZfsPanel, width: u16, height: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|f| draw(panel, f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buffer[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn ready(snapshot: Snapshot) -> ZfsPanel {
+    let mut panel = ZfsPanel::new();
+    panel.status = Load::Ready(snapshot);
+    panel
+}
+
+#[test]
+fn each_state_before_the_list_is_said() {
+    let mut panel = ZfsPanel::new();
+    assert!(screen(&mut panel, 90, 3).contains("Looking for ZFS"));
+    panel.status = Load::Loading;
+    assert!(screen(&mut panel, 90, 3).contains("Looking for ZFS"));
+    panel.status = Load::Failed(Trouble::Other("boom".into()));
+    assert!(screen(&mut panel, 90, 3).contains("could not be read: boom"));
+    panel.status = Load::Failed(Trouble::NoService);
+    assert!(screen(&mut panel, 90, 3).contains("sysdeck-zfsd"));
+    panel.status = Load::Ready(Snapshot::default());
+    assert!(screen(&mut panel, 90, 3).contains("No ZFS pools"));
+}
+
+#[test]
+fn the_pools_datasets_and_snapshots_are_listed_in_their_order() {
+    let mut panel = ready(world());
+    let text = screen(&mut panel, 110, 10);
+    for needle in [
+        "tank",
+        "ONLINE · none requested",
+        "  tank/home/me",
+        "    @b",
+        "snapshot",
+        "scrub in progress",
+        "\u{25b8}",
+    ] {
+        assert!(text.contains(needle), "{needle}\n{text}");
+    }
+    let (home, me) = (
+        text.find("  tank/home ").unwrap(),
+        text.find("  tank/home/me").unwrap(),
+    );
+    assert!(home < me);
+}
+
+#[test]
+fn a_pool_that_is_not_online_is_not_drawn_as_well_and_one_with_no_scan_says_its_health() {
+    let mut sick = world();
+    sick.listing.pools[0].health = "DEGRADED".into();
+    sick.listing.pools[0].scan = String::new();
+    let text = screen(&mut ready(sick), 110, 4);
+    assert!(text.contains("DEGRADED") && !text.contains("DEGRADED ·"));
+}
+
+#[test]
+fn the_footer_says_a_question_a_notice_what_was_done_or_that_it_works() {
+    let mut panel = ready(world());
+    assert!(!screen(&mut panel, 100, 12).contains("Working"));
+    panel.pending = 1;
+    assert!(screen(&mut panel, 100, 12).contains("Working"));
+    panel.info = Some("all done".into());
+    assert!(screen(&mut panel, 100, 12).contains("all done"));
+    panel.notice = Some("it failed".into());
+    assert!(screen(&mut panel, 100, 12).contains("it failed"));
+    panel.confirm = Some(Confirm::yes("Sure?".into(), Action::Refresh));
+    assert!(screen(&mut panel, 100, 12).contains("Sure?"));
+}

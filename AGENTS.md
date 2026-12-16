@@ -78,7 +78,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Users and groups | `docs/design/users.md` |
 | SSH keys of the user: `~/.ssh`, the agent, making and deleting keys | `docs/design/sshkeys.md` |
 | Disks, USB, Firmware, Containers, Apps | `docs/design/storage-and-hardware.md` |
-| Volumes: RAID, LVM and Btrfs over UDisks2 and its polkit actions | `docs/design/volumes.md` |
+| Volumes: RAID, LVM and Btrfs over UDisks2 and its polkit actions, and ZFS over `sysdeck-zfsd` | `docs/design/volumes.md` |
 | Updates, Packages, repository service | `docs/design/packages.md` |
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
 | Color of the monitors: night light and ICC curves | `docs/design/color.md` |

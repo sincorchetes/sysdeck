@@ -6,6 +6,7 @@ use sysdeck_panel::{PanelView, Tabbed};
 
 mod blocks;
 mod btrfs;
+
 mod candidates;
 mod confirm;
 mod format;
@@ -16,6 +17,7 @@ mod raid;
 mod safety;
 mod storage;
 mod udisks;
+mod zfs;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -27,6 +29,7 @@ pub fn panel() -> Box<dyn PanelView> {
         Box::new(raid::RaidPanel::new()),
         Box::new(lvm::LvmPanel::new()),
         Box::new(btrfs::BtrfsPanel::new()),
+        Box::new(zfs::ZfsPanel::new()),
     ];
     Box::new(Tabbed::new(ID, || t!("title"), "\u{f1c0}", tabs))
 }
@@ -48,7 +51,11 @@ mod tests {
     #[test]
     fn its_first_tab_is_the_arrays() {
         assert_eq!(raid::ID, "raid");
-        assert!(["raid", "lvm", "btrfs"].iter().all(|tab| panel().owns(tab)));
+        assert!(
+            ["raid", "lvm", "btrfs", "zfs"]
+                .iter()
+                .all(|tab| panel().owns(tab))
+        );
     }
 
     #[test]
