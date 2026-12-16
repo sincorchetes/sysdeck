@@ -1,6 +1,14 @@
 use super::*;
 use crate::model::valid_transient_unit_name;
 
+/// A character of the private-use area, which no table writes anything for. It is made from
+/// its number and not written as an escape sequence, because the test of the icon font of
+/// `sysdeck-canvas` reads every such sequence in the code, comments included, as an icon that
+/// the font must draw.
+fn private_use() -> String {
+    char::from_u32(0xE000).map(String::from).unwrap_or_default()
+}
+
 #[test]
 fn ascii_names_are_as_before() {
     assert_eq!(
@@ -99,7 +107,7 @@ fn symbols_are_written_by_their_name_when_they_have_one_and_the_rest_is_a_separa
     assert_eq!(unit_slug("a—b…c"), "a-b-c");
     assert_eq!(unit_slug("a\u{1f3fb}b"), "ab", "a skin tone writes nothing");
     assert_eq!(
-        unit_slug("\u{e000}x"),
+        unit_slug(&format!("{}x", private_use())),
         "x",
         "a private-use character writes nothing"
     );
@@ -107,13 +115,14 @@ fn symbols_are_written_by_their_name_when_they_have_one_and_the_rest_is_a_separa
 
 #[test]
 fn a_name_that_writes_no_letter_at_all_is_app() {
+    let private = private_use();
     for name in [
         "",
         "   ",
         "---",
         "&!\"·$%/()=?¿",
         "\u{301}\u{301}",
-        "\u{e000}",
+        private.as_str(),
         "→ ←",
     ] {
         assert_eq!(unit_slug(name), "app", "{name:?}");
