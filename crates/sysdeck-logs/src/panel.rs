@@ -212,6 +212,10 @@ impl PanelView for LogsPanel {
         vec![job::job(requests)]
     }
 
+    fn open_unit_log(&mut self, unit: &str) -> Option<Vec<Job>> {
+        self.show_unit(unit).map(|()| vec![])
+    }
+
     /// While a box or the detail of an entry is open, every key is part of it.
     fn captures_text(&self) -> bool {
         self.asking.is_some() || self.detail.is_some()
@@ -288,3 +292,5 @@ impl PanelView for LogsPanel {
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod unit_tests;

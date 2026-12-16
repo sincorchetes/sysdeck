@@ -1,5 +1,6 @@
-//! What one panel hands to another: a command for the terminal, or a package file for the
-//! panel that installs packages. The shell takes the user there.
+//! What one panel hands to another: a command for the terminal, a package file for the
+//! panel that installs packages, or a unit for the panel that shows the journal. The shell
+//! takes the user there.
 
 use sysdeck_panel::{Focus, Job, PanelView};
 
@@ -16,6 +17,8 @@ impl App {
             self.go_to(|panel| panel.type_command(&command))
         } else if let Some(path) = panel.take_package_file() {
             self.go_to(|panel| panel.open_package_file(&path))
+        } else if let Some(unit) = panel.take_log_unit() {
+            self.go_to(|panel| panel.open_unit_log(&unit))
         } else {
             vec![]
         }

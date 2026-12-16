@@ -159,6 +159,17 @@ pub trait PanelView {
         None
     }
 
+    /// A unit whose log the user asked to see, which the shell takes to the panel that shows
+    /// the journal. Reading it clears it.
+    fn take_log_unit(&mut self) -> Option<String> {
+        None
+    }
+
+    /// Shows the log of a unit, if this panel shows the journal: `None` otherwise.
+    fn open_unit_log(&mut self, _unit: &str) -> Option<Vec<Job>> {
+        None
+    }
+
     /// A message from one of this panel's jobs.
     fn apply(&mut self, _message: Message) {}
 
@@ -260,6 +271,8 @@ mod tests {
         assert!(!bare.take_focus_release());
         assert!(!bare.wants_mouse());
         assert_eq!(bare.take_clipboard(), None);
+        assert_eq!(bare.take_log_unit(), None);
+        assert!(bare.open_unit_log("a.service").is_none());
         let click = MouseEvent {
             kind: crossterm::event::MouseEventKind::Moved,
             column: 0,

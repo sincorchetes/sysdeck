@@ -6,17 +6,40 @@ use crossterm::event::KeyCode;
 use rust_i18n::t;
 use sysdeck_panel::{LineForm, LineOutcome};
 
-use super::{Asking, LogsPanel};
+use super::{Asking, LogsPanel, State};
 use crate::{
     export,
     job::{self, Exported, Request},
-    model::Boot,
+    model::{Boot, Filter, Level, Window},
     picker::{Picked, UnitPicker},
     range::Range,
     range_box::{RangeBox, RangeOutcome},
 };
 
 impl LogsPanel {
+    /// Shows what one unit wrote, all of it from this boot and at every priority, following
+    /// what it writes next. For a unit another panel handed over: `None` if the name is not
+    /// one a query can take.
+    pub(super) fn show_unit(&mut self, unit: &str) -> Option<()> {
+        if !unit_name(unit) {
+            return None;
+        }
+        self.asking = None;
+        self.detail = None;
+        self.filter = Filter {
+            level: Level::All,
+            unit: Some(unit.to_owned()),
+            window: Window::Forever,
+            ..Filter::default()
+        };
+        self.follow = true;
+        // A panel that was never opened asks for its entries when it is.
+        if self.state != State::Idle {
+            self.reload();
+        }
+        Some(())
+    }
+
     /// Opens the list of units, and asks the job which ones the journal has.
     pub(super) fn open_units(&mut self) {
         self.asking = Some(Asking::Unit(UnitPicker::new(self.filter.unit.clone())));

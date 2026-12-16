@@ -1,6 +1,6 @@
 _version: 1
 title: Aplicaciones
-help: " j/k: elegir · Enter/o: lanzar · g: en otra GPU · f: fijar favorita · n: nueva · e: editar · x: borrar · t: parar · c: limpiar fallo · /: filtrar · r: refrescar"
+help: " j/k: elegir · Enter/o: lanzar · g: en otra GPU · f: fijar favorita · n: nueva · e: editar · x: borrar · t: parar · l: registro · c: limpiar fallo · /: filtrar · r: refrescar"
 keys_apps: Aplicaciones (systemd --user StartTransientUnit)
 key_select: Elegir instancia en ejecución, favorita o aplicación instalada
 key_ends: Primero o último
@@ -18,6 +18,8 @@ key_new: Añadir una aplicación favorita propia en config.toml
 key_edit: Editar la aplicación favorita propia elegida
 key_delete: Borrar la aplicación favorita propia elegida
 key_stop: Detener la unidad transitoria app-sysdeck-*.service elegida
+key_log: Ver el registro de la unidad en marcha o fallida elegida (lo que imprimió, con sus errores)
+deny_log: "Mueve el cursor a una unidad en marcha o fallida para ver su registro."
 key_clear: Limpiar estado fallido de una unidad transitoria
 key_filter: Filtrar aplicaciones por nombre o comando
 key_clear_filter: Limpiar filtro de búsqueda activo

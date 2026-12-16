@@ -1,6 +1,6 @@
 _version: 1
 title: Apps
-help: " j/k: select · Enter/o: launch · g: on another GPU · f: pin favorite · n: new · e: edit · x: delete · t: stop · c: clear failed · /: filter · r: refresh"
+help: " j/k: select · Enter/o: launch · g: on another GPU · f: pin favorite · n: new · e: edit · x: delete · t: stop · l: log · c: clear failed · /: filter · r: refresh"
 keys_apps: Applications (systemd --user StartTransientUnit)
 key_select: Choose a running app, favorite, or installed application
 key_ends: First or last
@@ -18,6 +18,8 @@ key_new: Add a custom favorite application to config.toml
 key_edit: Edit the selected custom favorite application
 key_delete: Delete the selected custom favorite application
 key_stop: Stop selected transient app-sysdeck-*.service unit
+key_log: Show the log of the selected running or failed unit (what it printed, errors included)
+deny_log: "Move the cursor to a running or failed unit to see its log."
 key_clear: Reset failed state on a transient app unit
 key_filter: Filter applications by name or command
 key_clear_filter: Clear active search filter

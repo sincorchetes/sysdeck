@@ -34,6 +34,10 @@ pub struct Log {
     pub package: Option<String>,
     pub installer: bool,
     pub opened_files: Vec<String>,
+    /// A unit handed over once, whether this panel shows the journal, and the units it showed.
+    pub log_unit: Option<String>,
+    pub journal: bool,
+    pub shown_logs: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
     /// What the panel answers, once, to `take_sidebar_toggle`.
@@ -159,6 +163,18 @@ impl PanelView for Fake {
         let mut log = self.log.borrow_mut();
         log.installer.then(|| {
             log.opened_files.push(path.to_owned());
+            vec![]
+        })
+    }
+
+    fn take_log_unit(&mut self) -> Option<String> {
+        self.log.borrow_mut().log_unit.take()
+    }
+
+    fn open_unit_log(&mut self, unit: &str) -> Option<Vec<Job>> {
+        let mut log = self.log.borrow_mut();
+        log.journal.then(|| {
+            log.shown_logs.push(unit.to_owned());
             vec![]
         })
     }

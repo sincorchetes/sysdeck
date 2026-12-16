@@ -133,6 +133,16 @@ impl AppsPanel {
         );
     }
 
+    /// Asks the shell to show the journal of the unit under the cursor, which is what a
+    /// program started from here wrote on its output, its errors included.
+    pub(super) fn show_unit_log(&mut self) {
+        let Some(Row::Running(u)) = self.current() else {
+            self.notice = Some((t!("deny_log").into_owned(), false));
+            return;
+        };
+        self.log_unit = Some(u.unit.clone());
+    }
+
     pub(super) fn clear_failed_or_filter(&mut self) {
         if let Some(Row::Running(u)) = self.current() {
             if u.is_failed() {

@@ -43,3 +43,30 @@ fn a_package_file_takes_the_user_to_who_installs_it() {
     assert_eq!(got.borrow().opened_files, ["/home/a/x.deb"]);
     assert_eq!((app.selected(), got.borrow().opened), (1, 1));
 }
+
+#[test]
+fn a_unit_takes_the_user_to_the_panel_that_shows_the_journal() {
+    let (apps, asked) = fake("apps");
+    let (logs, got) = fake("logs");
+    got.borrow_mut().journal = true;
+    let mut app = App::with_panels(vec![apps, logs]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().log_unit = Some("app-sysdeck-x-1.service".into());
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(got.borrow().shown_logs, ["app-sysdeck-x-1.service"]);
+    assert_eq!(
+        (app.selected(), app.focus(), got.borrow().opened),
+        (1, Focus::Work, 1)
+    );
+    assert_eq!(asked.borrow().log_unit, None, "asked once");
+}
+
+#[test]
+fn with_no_journal_panel_the_user_stays_where_they_are() {
+    let (apps, asked) = fake("apps");
+    let mut app = App::with_panels(vec![apps]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().log_unit = Some("app-sysdeck-x-1.service".into());
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(app.selected(), 0);
+}

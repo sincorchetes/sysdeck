@@ -120,6 +120,7 @@ impl AppsPanel {
             KeyCode::Char('e') => self.open_edit_favorite(),
             KeyCode::Char('x') => self.ask_delete_favorite(),
             KeyCode::Char('t') => self.ask_stop_unit(),
+            KeyCode::Char('l') => self.show_unit_log(),
             KeyCode::Char('c') => self.clear_failed_or_filter(),
             KeyCode::Char('/') => self.open_filter(),
             _ => {}

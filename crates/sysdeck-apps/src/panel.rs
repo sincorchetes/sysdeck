@@ -60,6 +60,8 @@ pub struct AppsPanel {
     pub(crate) pending_command: Option<String>,
     /// Said after the next start: the card remembered for it is gone, so it used the usual one.
     pub(crate) gpu_gone: Option<String>,
+    /// A unit whose log the user asked to see, handed once to the shell.
+    pub(crate) log_unit: Option<String>,
     /// An application was started and nobody asked yet, which closes a launcher.
     launched: bool,
     /// Drawn as a launcher: a search line and the results, and what is typed is the search.
@@ -103,6 +105,7 @@ impl AppsPanel {
             notice: None,
             pending_command: None,
             gpu_gone: None,
+            log_unit: None,
             launched: false,
             compact: false,
             release: false,
@@ -159,6 +162,10 @@ impl PanelView for AppsPanel {
 
     fn take_focus_release(&mut self) -> bool {
         std::mem::take(&mut self.release)
+    }
+
+    fn take_log_unit(&mut self) -> Option<String> {
+        self.log_unit.take()
     }
 
     fn take_command(&mut self) -> Option<String> {
@@ -273,5 +280,7 @@ mod gpu_terminal_tests;
 mod gpu_tests;
 #[cfg(test)]
 mod launcher_tests;
+#[cfg(test)]
+mod log_tests;
 #[cfg(test)]
 mod tests;

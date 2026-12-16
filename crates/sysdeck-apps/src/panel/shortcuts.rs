@@ -14,6 +14,7 @@ pub(super) fn groups(filter: &str) -> Vec<ShortcutGroup> {
         Shortcut::new("e", t!("key_edit")),
         Shortcut::new("x", t!("key_delete")),
         Shortcut::new("t", t!("key_stop")),
+        Shortcut::new("l", t!("key_log")),
         Shortcut::new("c", t!("key_clear")),
         Shortcut::new("/", t!("key_filter")),
     ];
