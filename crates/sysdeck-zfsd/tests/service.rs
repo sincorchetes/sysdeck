@@ -6,8 +6,10 @@ use sysdeck_audit::Journal;
 use sysdeck_authz::{AuthError, testing::Scripted};
 use sysdeck_core::{
     daemon::run_zfs,
-    wire::{ACTION_ZFS_DESTROY, ACTION_ZFS_MANAGE, ACTION_ZFS_READ, ZFS_NAME, ZFS_PATH},
-    zfs::Request,
+    wire::{
+        ACTION_ZFS_DESTROY, ACTION_ZFS_KEY, ACTION_ZFS_MANAGE, ACTION_ZFS_READ, ZFS_NAME, ZFS_PATH,
+    },
+    zfs::{Class, Request},
 };
 use sysdeck_testutil::PrivateBus;
 use sysdeck_zfsd::{service::ZfsService, worker::SocketWorker};
@@ -29,6 +31,7 @@ impl Journal for Lines {
 }
 
 struct Rig {
+    dir: std::path::PathBuf,
     _bus: PrivateBus,
     _server: Connection,
     client: Connection,
@@ -39,27 +42,33 @@ struct Rig {
 
 /// The service, with polkit answering `answer` and a worker that lists one pool.
 async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
-    let socket = std::env::temp_dir().join(format!("sysdeck-zfs-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_file(&socket);
-    let listener = UnixListener::bind(&socket).unwrap();
+    let dir = std::env::temp_dir().join(format!("sysdeck-zfs-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
     let asked = Seen::default();
-    let seen = asked.clone();
-    tokio::spawn(async move {
-        while let Ok((mut stream, _)) = listener.accept().await {
-            let mut request = String::new();
-            stream.read_to_string(&mut request).await.unwrap();
-            seen.lock().unwrap().push(request);
-            stream
-                .write_all(b"ok\npool\ttank\tONLINE\t100\t40\t7\tnone requested\n")
-                .await
-                .unwrap();
-        }
-    });
+    // One socket for each class, as the units set up, and each says which one it was.
+    for class in Class::ALL {
+        let listener = UnixListener::bind(class.socket(&dir)).unwrap();
+        let seen = asked.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = String::new();
+                stream.read_to_string(&mut request).await.unwrap();
+                seen.lock()
+                    .unwrap()
+                    .push(format!("{}:{request}", class.word()));
+                stream
+                    .write_all(b"ok\npool\ttank\tONLINE\t100\t40\t7\tnone requested\n")
+                    .await
+                    .unwrap();
+            }
+        });
+    }
     let bus = PrivateBus::start();
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
-    let service = ZfsService::new(SocketWorker::new(socket), polkit, lines.clone());
+    let service = ZfsService::new(SocketWorker::new(&dir), polkit, lines.clone());
     let server = bus
         .builder()
         .name(ZFS_NAME)
@@ -69,6 +78,7 @@ async fn rig(name: &str, answer: Result<(), AuthError>) -> Rig {
         .unwrap();
     let client = bus.connect().await;
     Rig {
+        dir,
         _bus: bus,
         _server: server,
         client,
@@ -100,9 +110,9 @@ async fn what_polkit_allows_reaches_the_worker_with_the_action_it_needs_and_is_n
     assert_eq!(
         *rig.asked.lock().unwrap(),
         [
-            "list\n",
-            "create-dataset\ttank/a\n",
-            "destroy-dataset\ttank/a\t5\n"
+            "read:list\n",
+            "dataset:create-dataset\ttank/a\n",
+            "destroy:destroy-dataset\ttank/a\t5\n"
         ]
     );
     let actions: Vec<_> = rig
@@ -154,4 +164,41 @@ async fn what_is_not_allowed_is_refused_before_polkit_is_asked() {
     assert!(rig.questions.lock().unwrap().is_empty());
     assert!(rig.asked.lock().unwrap().is_empty());
     assert_eq!(rig.lines.0.lock().unwrap().len(), 4, "each is noted");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_passphrase_reaches_only_the_key_class_and_never_the_journal() {
+    let rig = rig("secret", Ok(())).await;
+    let secret = "correct horse battery";
+    for fields in [
+        ["create-encrypted", "tank/a", secret].as_slice(),
+        ["load-key", "tank/a", "5", secret].as_slice(),
+    ] {
+        run_zfs(&rig.client, &request(fields), true).await.unwrap();
+    }
+    let asked = rig.asked.lock().unwrap();
+    assert!(
+        asked.iter().all(|line| line.starts_with("key:")),
+        "{asked:?}"
+    );
+    assert!(
+        asked.iter().all(|line| line.contains(secret)),
+        "the runner is given it"
+    );
+    let lines = rig.lines.0.lock().unwrap();
+    assert_eq!(lines.len(), 2);
+    assert!(!lines.iter().any(|line| line.contains(secret)), "{lines:?}");
+    assert!(lines.iter().all(|line| line.contains("<hidden>")));
+    let questions = rig.questions.lock().unwrap();
+    assert!(
+        questions
+            .iter()
+            .all(|(_, action, _)| action == ACTION_ZFS_KEY)
+    );
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
 }

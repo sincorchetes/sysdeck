@@ -1,13 +1,12 @@
-//! What can be asked, how it is written on the wire, and the command line each ask becomes.
-//! A request only exists if everything in it passed the checks of `names` and `prop`.
+//! What can be asked, and how it is written on the wire. A request only exists if everything in
+//! it passed the checks of `names`, `prop` and `secret`.
 
-use super::{
-    MAX_DEVICES,
-    kind::Kind,
-    names::{is_child_dataset, is_dataset, is_device, is_guid, is_label, is_pool, is_snapshot},
-    prop::Property,
-};
-use crate::wire::{ACTION_ZFS_DESTROY, ACTION_ZFS_MANAGE, ACTION_ZFS_READ};
+use super::{kind::Kind, prop::Property, secret::Passphrase};
+
+mod parse;
+mod run;
+
+pub use run::{Command, Program};
 
 /// The part of a request that is not one of the allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +32,11 @@ pub enum Request {
     CreateDataset {
         name: String,
     },
+    /// A dataset encrypted with a passphrase, which is asked again each time it is loaded.
+    CreateEncrypted {
+        name: String,
+        passphrase: Passphrase,
+    },
     SetProperty {
         dataset: String,
         guid: String,
@@ -44,6 +48,15 @@ pub enum Request {
         guid: String,
         label: String,
     },
+    LoadKey {
+        name: String,
+        guid: String,
+        passphrase: Passphrase,
+    },
+    UnloadKey {
+        name: String,
+        guid: String,
+    },
     DestroyDataset {
         name: String,
         guid: String,
@@ -54,237 +67,71 @@ pub enum Request {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Program {
-    Zpool,
-    Zfs,
-}
+/// What stands where a passphrase would be, in what is written for people.
+const HIDDEN: &str = "<hidden>";
 
-/// A program and its arguments, one by one: no shell reads them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Command {
-    pub program: Program,
-    pub args: Vec<String>,
-}
-
-fn command(program: Program, args: &[&str]) -> Command {
-    Command {
-        program,
-        args: args.iter().map(|a| (*a).to_owned()).collect(),
-    }
-}
-
-fn check(ok: bool, part: &'static str) -> Result<(), Invalid> {
-    ok.then_some(()).ok_or(Invalid(part))
+fn words(list: &[&str]) -> Vec<String> {
+    list.iter().map(|w| (*w).to_owned()).collect()
 }
 
 impl Request {
-    /// The action of polkit that must allow it.
-    pub fn action(&self) -> &'static str {
-        match self {
-            Self::List => ACTION_ZFS_READ,
-            Self::DestroyDataset { .. } | Self::DestroySnapshot { .. } => ACTION_ZFS_DESTROY,
-            _ => ACTION_ZFS_MANAGE,
-        }
-    }
-
-    /// What it is, for the journal.
+    /// What it is, for the journal: never with a passphrase in it.
     pub fn describe(&self) -> String {
-        let fields = self.fields();
-        format!("zfs {}", fields.join(" "))
+        format!("zfs {}", self.written(false).join(" "))
     }
 
     /// The words it is written with; the first says what it is.
     pub fn fields(&self) -> Vec<String> {
-        let own = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+        self.written(true)
+    }
+
+    fn written(&self, secrets: bool) -> Vec<String> {
+        let secret = |p: &Passphrase| {
+            if secrets {
+                p.expose().to_owned()
+            } else {
+                HIDDEN.to_owned()
+            }
+        };
         match self {
-            Self::List => own(&["list"]),
+            Self::List => words(&["list"]),
             Self::Scrub { pool, guid, stop } => {
-                own(&[if *stop { "scrub-stop" } else { "scrub" }, pool, guid])
+                words(&[if *stop { "scrub-stop" } else { "scrub" }, pool, guid])
             }
             Self::CreatePool {
                 name,
                 kind,
                 devices,
             } => {
-                let mut fields = own(&["create-pool", name, kind.word()]);
+                let mut fields = words(&["create-pool", name, kind.word()]);
                 fields.extend(devices.iter().cloned());
                 fields
             }
-            Self::Export { pool, guid } => own(&["export", pool, guid]),
-            Self::CreateDataset { name } => own(&["create-dataset", name]),
+            Self::Export { pool, guid } => words(&["export", pool, guid]),
+            Self::CreateDataset { name } => words(&["create-dataset", name]),
+            Self::CreateEncrypted { name, passphrase } => {
+                words(&["create-encrypted", name, &secret(passphrase)])
+            }
             Self::SetProperty {
                 dataset,
                 guid,
                 property,
                 value,
-            } => own(&["set", dataset, guid, property.word(), value]),
+            } => words(&["set", dataset, guid, property.word(), value]),
             Self::CreateSnapshot {
                 dataset,
                 guid,
                 label,
-            } => own(&["snapshot", dataset, guid, label]),
-            Self::DestroyDataset { name, guid } => own(&["destroy-dataset", name, guid]),
-            Self::DestroySnapshot { name, guid } => own(&["destroy-snapshot", name, guid]),
-        }
-    }
-
-    /// The request those words make, if they make an allowed one.
-    pub fn from_fields<S: AsRef<str>>(fields: &[S]) -> Result<Self, Invalid> {
-        check(fields.len() <= MAX_DEVICES + 3, "request")?;
-        let words: Vec<&str> = fields.iter().map(AsRef::as_ref).collect();
-        let own = |text: &str| text.to_owned();
-        match words.as_slice() {
-            ["list"] => Ok(Self::List),
-            [verb @ ("scrub" | "scrub-stop"), pool, guid] => {
-                check(is_pool(pool), "pool")?;
-                check(is_guid(guid), "guid")?;
-                Ok(Self::Scrub {
-                    pool: own(pool),
-                    guid: own(guid),
-                    stop: *verb == "scrub-stop",
-                })
-            }
-            ["create-pool", name, kind, devices @ ..] => Self::new_pool(name, kind, devices),
-            ["export", pool, guid] => {
-                check(is_pool(pool), "pool")?;
-                check(is_guid(guid), "guid")?;
-                Ok(Self::Export {
-                    pool: own(pool),
-                    guid: own(guid),
-                })
-            }
-            ["create-dataset", name] => {
-                check(is_child_dataset(name), "dataset")?;
-                Ok(Self::CreateDataset { name: own(name) })
-            }
-            ["set", dataset, guid, property, value] => {
-                check(is_dataset(dataset), "dataset")?;
-                check(is_guid(guid), "guid")?;
-                let property = Property::parse(property).ok_or(Invalid("property"))?;
-                check(property.accepts(value), "value")?;
-                Ok(Self::SetProperty {
-                    dataset: own(dataset),
-                    guid: own(guid),
-                    property,
-                    value: own(value),
-                })
-            }
-            ["snapshot", dataset, guid, label] => {
-                check(is_dataset(dataset), "dataset")?;
-                check(is_guid(guid), "guid")?;
-                check(is_label(label), "label")?;
-                Ok(Self::CreateSnapshot {
-                    dataset: own(dataset),
-                    guid: own(guid),
-                    label: own(label),
-                })
-            }
-            ["destroy-dataset", name, guid] => {
-                check(is_child_dataset(name), "dataset")?;
-                check(is_guid(guid), "guid")?;
-                Ok(Self::DestroyDataset {
-                    name: own(name),
-                    guid: own(guid),
-                })
-            }
-            ["destroy-snapshot", name, guid] => {
-                check(is_snapshot(name), "snapshot")?;
-                check(is_guid(guid), "guid")?;
-                Ok(Self::DestroySnapshot {
-                    name: own(name),
-                    guid: own(guid),
-                })
-            }
-            _ => Err(Invalid("request")),
-        }
-    }
-
-    fn new_pool(name: &str, kind: &str, devices: &[&str]) -> Result<Self, Invalid> {
-        check(is_pool(name), "pool")?;
-        let kind = Kind::parse(kind).ok_or(Invalid("kind"))?;
-        check(devices.len() >= kind.fewest(), "devices")?;
-        check(devices.iter().all(|d| is_device(d)), "device")?;
-        let mut sorted = devices.to_vec();
-        sorted.sort_unstable();
-        sorted.dedup();
-        check(sorted.len() == devices.len(), "device")?;
-        let devices = devices.iter().map(|d| (*d).to_owned()).collect();
-        Ok(Self::CreatePool {
-            name: name.to_owned(),
-            kind,
-            devices,
-        })
-    }
-
-    /// What it changes, as the name and guid it must still have: `(is a pool, name, guid)`.
-    pub fn pinned(&self) -> Option<(bool, &str, &str)> {
-        match self {
-            Self::Scrub { pool, guid, .. } | Self::Export { pool, guid } => {
-                Some((true, pool, guid))
-            }
-            Self::SetProperty { dataset, guid, .. }
-            | Self::CreateSnapshot { dataset, guid, .. } => Some((false, dataset, guid)),
-            Self::DestroyDataset { name, guid } | Self::DestroySnapshot { name, guid } => {
-                Some((false, name, guid))
-            }
-            Self::List | Self::CreatePool { .. } | Self::CreateDataset { .. } => None,
-        }
-    }
-
-    /// The command that does it; `None` for what only reads.
-    pub fn command(&self) -> Option<Command> {
-        Some(match self {
-            Self::List => return None,
-            Self::Scrub {
-                pool, stop: false, ..
-            } => command(Program::Zpool, &["scrub", pool]),
-            Self::Scrub {
-                pool, stop: true, ..
-            } => command(Program::Zpool, &["scrub", "-s", pool]),
-            Self::CreatePool {
+            } => words(&["snapshot", dataset, guid, label]),
+            Self::LoadKey {
                 name,
-                kind,
-                devices,
-            } => {
-                // Not mounted, and not in the cache file, which this sandbox does not write.
-                let mut args = [
-                    "create",
-                    "-m",
-                    "none",
-                    "-o",
-                    "cachefile=none",
-                    name.as_str(),
-                ]
-                .map(str::to_owned)
-                .to_vec();
-                if *kind != Kind::Stripe {
-                    args.push(kind.word().to_owned());
-                }
-                args.extend(devices.iter().cloned());
-                Command {
-                    program: Program::Zpool,
-                    args,
-                }
-            }
-            Self::Export { pool, .. } => command(Program::Zpool, &["export", pool]),
-            Self::CreateDataset { name } => command(Program::Zfs, &["create", "-u", name]),
-            Self::SetProperty {
-                dataset,
-                property,
-                value,
-                ..
-            } => command(
-                Program::Zfs,
-                &["set", &format!("{}={value}", property.word()), dataset],
-            ),
-            Self::CreateSnapshot { dataset, label, .. } => {
-                command(Program::Zfs, &["snapshot", &format!("{dataset}@{label}")])
-            }
-            Self::DestroyDataset { name, .. } | Self::DestroySnapshot { name, .. } => {
-                command(Program::Zfs, &["destroy", name])
-            }
-        })
+                guid,
+                passphrase,
+            } => words(&["load-key", name, guid, &secret(passphrase)]),
+            Self::UnloadKey { name, guid } => words(&["unload-key", name, guid]),
+            Self::DestroyDataset { name, guid } => words(&["destroy-dataset", name, guid]),
+            Self::DestroySnapshot { name, guid } => words(&["destroy-snapshot", name, guid]),
+        }
     }
 }
 

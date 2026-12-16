@@ -1,18 +1,19 @@
 [Unit]
-Description=Run ZFS for sysdeck
+Description=Run ZFS for sysdeck: list of pools, datasets and snapshots (no capability)
 
 [Service]
-ExecStart=@LIBEXECDIR@/sysdeck-zfs-run
+ExecStart=@LIBEXECDIR@/sysdeck-zfs-run read
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
 # Making a pool can take a while; nothing here should take longer.
 RuntimeMaxSec=300
+# Nothing of what it holds, a passphrase included, goes to a core file.
+LimitCORE=0
 
-# zpool and zfs ask CAP_SYS_ADMIN for their ioctls on /dev/zfs. That is a broad capability, so
-# nothing else is given and the rest of the sandbox is closed.
-User=root
-CapabilityBoundingSet=CAP_SYS_ADMIN
+DynamicUser=yes
+CapabilityBoundingSet=
+# It only reads: the ioctls that list need no capability, so it has none and is not root.
 NoNewPrivileges=true
 
 # A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets
@@ -22,13 +23,12 @@ RestrictAddressFamilies=AF_NETLINK
 InaccessiblePaths=-/run/systemd -/run/dbus
 IPAddressDeny=any
 
-# Only /dev/zfs and the disks. Datasets are made unmounted and the pool cache is not written, so
-# nothing under /etc is: /etc/zfs holds scripts that root runs.
+# Nothing is written: datasets are made unmounted and the pool cache is not used, so nothing
+# under /etc is touched (/etc/zfs holds scripts that root runs).
 ProtectSystem=strict
 PrivateDevices=false
 DevicePolicy=closed
 DeviceAllow=/dev/zfs rw
-DeviceAllow=block-* rw
 
 ProtectHome=true
 PrivateTmp=true

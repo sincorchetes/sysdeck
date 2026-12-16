@@ -2,7 +2,7 @@
 //! `zfs`**, with an argument list built by `sysdeck_core::zfs`, no shell and nothing from the
 //! environment. Before it changes anything it reads again what it is to change.
 
-use sysdeck_core::zfs::{Command, Program, Request, protocol::Reply};
+use sysdeck_core::zfs::{Class, Command, Program, Request, protocol::Reply};
 
 mod disks;
 mod list;
@@ -18,7 +18,11 @@ pub trait Zfs {
 
 fn run(zfs: &impl Zfs, program: Program, args: &[&str]) -> Result<String, String> {
     let args = args.iter().map(|a| (*a).to_owned()).collect();
-    zfs.run(&Command { program, args })
+    zfs.run(&Command {
+        program,
+        args,
+        stdin: None,
+    })
 }
 
 /// The guid and health of the pool, or the guid of the dataset or snapshot, as they are now.
@@ -89,7 +93,11 @@ fn check_devices(zfs: &impl Zfs, request: &Request) -> Result<(), String> {
 }
 
 /// Does what was asked and says what there is afterwards.
-pub fn answer(zfs: &impl Zfs, request: &Request) -> Reply {
+pub fn answer(zfs: &impl Zfs, request: &Request, class: Class) -> Reply {
+    // Each sub-service serves its own class and nothing else, whatever reaches its socket.
+    if request.class() != class {
+        return Err(format!("this is not the {} service of ZFS", class.word()));
+    }
     if let Some(command) = request.command() {
         verify(zfs, request)?;
         check_alone(zfs, request)?;

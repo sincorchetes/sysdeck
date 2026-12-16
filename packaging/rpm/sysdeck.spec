@@ -174,7 +174,7 @@ fi
 %exclude %{_unitdir}/sysdeck-entryd.service
 %exclude %{_unitdir}/sysdeck-greeter.service
 %{_unitdir}/sysdeck-ufw-run.socket
-%{_unitdir}/sysdeck-zfs-run.socket
+%{_unitdir}/sysdeck-zfs-run-*.socket
 %{_sysusersdir}/%{name}.conf
 %{_tmpfilesdir}/%{name}.conf
 %{_udevrulesdir}/70-%{name}.rules

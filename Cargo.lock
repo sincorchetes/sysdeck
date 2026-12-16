@@ -5296,6 +5296,7 @@ dependencies = [
  "tokio",
  "toml 0.8.23",
  "zbus",
+ "zeroize",
 ]
 
 [[package]]
@@ -6232,6 +6233,7 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+ "zeroize",
 ]
 
 [[package]]

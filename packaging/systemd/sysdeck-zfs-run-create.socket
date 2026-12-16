@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket of the making of pools (the only one that opens disks) of ZFS for sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-zfs-create.sock
+# Only sysdeck-zfsd may connect.
+SocketUser=root
+SocketGroup=sysdeck-zfs
+SocketMode=0660
+Accept=yes
+MaxConnections=2

@@ -117,6 +117,7 @@ pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
 pub const ACTION_ZFS_READ: &str = "org.sysdeck.zfs.read";
 pub const ACTION_ZFS_MANAGE: &str = "org.sysdeck.zfs.manage";
 pub const ACTION_ZFS_DESTROY: &str = "org.sysdeck.zfs.destroy";
+pub const ACTION_ZFS_KEY: &str = "org.sysdeck.zfs.key";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
 pub const ACTION_LOGIND: &str = "org.sysdeck.logind.apply";
 pub const ACTION_SELINUX_MODE: &str = "org.sysdeck.selinux.set-mode";

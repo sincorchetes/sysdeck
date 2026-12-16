@@ -1,8 +1,8 @@
 [Unit]
-Description=Socket of the program that runs ZFS for sysdeck
+Description=Socket of the scrubs and exports of pools of ZFS for sysdeck
 
 [Socket]
-ListenStream=/run/sysdeck-zfs.sock
+ListenStream=/run/sysdeck-zfs-pool.sock
 # Only sysdeck-zfsd may connect.
 SocketUser=root
 SocketGroup=sysdeck-zfs

@@ -1,4 +1,8 @@
 use super::*;
+use crate::{
+    wire::{ACTION_ZFS_DESTROY, ACTION_ZFS_MANAGE, ACTION_ZFS_READ},
+    zfs::{MAX_DEVICES, kind::Kind},
+};
 
 fn parse(fields: &[&str]) -> Result<Request, Invalid> {
     Request::from_fields(fields)
@@ -196,3 +200,5 @@ fn the_journal_says_what_was_asked() {
     assert_eq!(Kind::parse("stripe").map(Kind::fewest), Some(1));
     assert_eq!(Kind::parse("raid5"), None);
 }
+
+mod secrets;

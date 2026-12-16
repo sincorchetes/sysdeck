@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket of the handling of passphrases (the only one that is given one) of ZFS for sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-zfs-key.sock
+# Only sysdeck-zfsd may connect.
+SocketUser=root
+SocketGroup=sysdeck-zfs
+SocketMode=0660
+Accept=yes
+MaxConnections=2

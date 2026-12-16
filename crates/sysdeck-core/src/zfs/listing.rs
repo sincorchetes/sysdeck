@@ -27,6 +27,10 @@ pub struct Dataset {
     pub available: u64,
     pub mountpoint: String,
     pub guid: String,
+    /// What ZFS says of it: `off`, or the algorithm.
+    pub encryption: String,
+    /// `available` once its key is loaded, `unavailable` while it is locked, `-` if it has none.
+    pub keystatus: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,11 +79,24 @@ impl Dataset {
             available,
             mountpoint,
             guid,
+            encryption,
+            keystatus,
         } = self;
         format!(
-            "dataset\t{name}\t{used}\t{available}\t{}\t{guid}",
-            clean(mountpoint)
+            "dataset\t{name}\t{used}\t{available}\t{}\t{guid}\t{}\t{}",
+            clean(mountpoint),
+            clean(encryption),
+            clean(keystatus)
         )
+    }
+
+    pub fn is_encrypted(&self) -> bool {
+        !matches!(self.encryption.as_str(), "" | "off" | "-")
+    }
+
+    /// Encrypted, and its key is not loaded: what is in it cannot be read.
+    pub fn is_locked(&self) -> bool {
+        self.is_encrypted() && self.keystatus == "unavailable"
     }
 }
 
@@ -116,7 +133,16 @@ impl Listing {
                         });
                     }
                 }
-                ["dataset", name, used, available, mountpoint, guid] if entries < MAX_ENTRIES => {
+                [
+                    "dataset",
+                    name,
+                    used,
+                    available,
+                    mountpoint,
+                    guid,
+                    encryption,
+                    keystatus,
+                ] if entries < MAX_ENTRIES => {
                     if let (true, true, Ok(used), Ok(available)) = (
                         is_dataset(name),
                         is_guid(guid),
@@ -130,6 +156,8 @@ impl Listing {
                             available,
                             mountpoint,
                             guid: (*guid).to_owned(),
+                            encryption: clean(encryption),
+                            keystatus: clean(keystatus),
                         });
                     }
                 }

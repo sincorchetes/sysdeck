@@ -1,7 +1,7 @@
 [Unit]
 Description=sysdeck service that manages the ZFS pools and datasets
-Requires=sysdeck-zfs-run.socket
-After=sysdeck-zfs-run.socket
+Requires=sysdeck-zfs-run-read.socket sysdeck-zfs-run-dataset.socket sysdeck-zfs-run-pool.socket sysdeck-zfs-run-create.socket sysdeck-zfs-run-destroy.socket sysdeck-zfs-run-key.socket
+After=sysdeck-zfs-run-read.socket sysdeck-zfs-run-dataset.socket sysdeck-zfs-run-pool.socket sysdeck-zfs-run-create.socket sysdeck-zfs-run-destroy.socket sysdeck-zfs-run-key.socket
 
 [Service]
 Type=dbus

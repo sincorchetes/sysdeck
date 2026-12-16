@@ -12,8 +12,10 @@ use tokio::{
     runtime::Handle,
     time::timeout,
 };
+use zeroize::Zeroizing;
 
-const SOCKET: &str = "/run/sysdeck-zfs.sock";
+/// Where the sockets of the sub-services are.
+const SOCKETS: &str = "/run";
 /// Making a pool or destroying a dataset can take a while.
 const WAIT: Duration = Duration::from_secs(120);
 
@@ -24,26 +26,27 @@ pub trait Worker {
 /// zbus calls the service on its own executor, which has no Tokio reactor or clock, so the
 /// socket is used from the runtime the worker was made in.
 pub struct SocketWorker {
-    path: PathBuf,
+    dir: PathBuf,
     runtime: Handle,
 }
 
 impl SocketWorker {
     /// Must be called inside a Tokio runtime.
-    pub fn new(path: impl Into<PathBuf>) -> Self {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self {
-            path: path.into(),
+            dir: dir.into(),
             runtime: Handle::current(),
         }
     }
 
-    /// The socket the units set up.
+    /// The sockets the units set up.
     pub fn system() -> Self {
-        Self::new(SOCKET)
+        Self::new(SOCKETS)
     }
 }
 
-async fn talk(path: PathBuf, request: String) -> std::io::Result<String> {
+/// The request may hold a passphrase, so what is written is wiped when it is done with.
+async fn talk(path: PathBuf, request: Zeroizing<String>) -> std::io::Result<String> {
     let mut stream = UnixStream::connect(&path).await?;
     stream.write_all(request.as_bytes()).await?;
     stream.shutdown().await?;
@@ -57,7 +60,8 @@ async fn talk(path: PathBuf, request: String) -> std::io::Result<String> {
 
 impl Worker for SocketWorker {
     async fn ask(&self, request: &Request) -> Reply {
-        let talking = talk(self.path.clone(), encode(request));
+        let path = request.class().socket(&self.dir);
+        let talking = talk(path, Zeroizing::new(encode(request)));
         let task = self
             .runtime
             .spawn(async move { timeout(WAIT, talking).await });

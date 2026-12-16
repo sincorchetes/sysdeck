@@ -221,6 +221,19 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-zfs</annotate>
   </action>
 
+  <!-- Passphrases of encrypted datasets: making one and loading or unloading its key. Asked
+       every time, since it opens or closes what is kept secret. -->
+  <action id="org.sysdeck.zfs.key">
+    <description>Make an encrypted ZFS dataset, or load or unload its key</description>
+    <message>Authentication is required to handle the key of an encrypted ZFS dataset</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-zfs</annotate>
+  </action>
+
   <!-- What logind does with the lid and idleness when nobody is logged in, from a closed list.
        Writing other choices undoes it, so the authorization is kept for a while. -->
   <action id="org.sysdeck.logind.apply">

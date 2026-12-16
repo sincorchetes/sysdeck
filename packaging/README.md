@@ -9,7 +9,7 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | --- | --- |
 | `sysdeck` (the dashboard) | `/usr/bin` |
 | the eight services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
-| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd` units (and the sockets of `sysdeck-ufw-run` and `sysdeck-zfs-run`) | `/usr/lib/systemd/system/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd` units (and the sockets of `sysdeck-ufw-run` and of the six classes of `sysdeck-zfs-run`) | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
 | write access of `sysdeck-repod` and `sysdeck-groupd` to the files they manage | `/usr/lib/tmpfiles.d/sysdeck.conf` |
