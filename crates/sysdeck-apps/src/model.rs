@@ -40,6 +40,14 @@ impl RunningUnit {
     pub fn is_failed(&self) -> bool {
         self.active_state == "failed"
     }
+
+    /// The unit name without what every unit of this panel has, the prefix and `.service`:
+    /// what is left tells one from another (the application, the process, the counter) and
+    /// fits a column.
+    pub fn short_name(&self) -> &str {
+        let name = self.unit.strip_prefix(UNIT_PREFIX).unwrap_or(&self.unit);
+        name.strip_suffix(".service").unwrap_or(name)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

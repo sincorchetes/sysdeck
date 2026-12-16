@@ -61,7 +61,7 @@ pub(super) fn sent(p: &mut AppsPanel) -> Vec<Request> {
     std::iter::from_fn(|| p.waiting.as_mut()?.try_recv().ok()).collect()
 }
 
-fn screen(p: &mut AppsPanel) -> String {
+pub(super) fn screen(p: &mut AppsPanel) -> String {
     let mut term = Terminal::new(TestBackend::new(115, 32)).unwrap();
     term.draw(|f| p.draw(f, f.area())).unwrap();
     term.backend().to_string()

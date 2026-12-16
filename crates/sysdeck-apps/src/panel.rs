@@ -284,3 +284,5 @@ mod launcher_tests;
 mod log_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unit_column_tests;

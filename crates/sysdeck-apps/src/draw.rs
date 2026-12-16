@@ -199,6 +199,17 @@ fn pad(text: &str, width: usize) -> String {
     out
 }
 
+/// `text` in `width` characters. A text that is too long loses its beginning, not its end,
+/// which is where a unit name keeps the process and the counter that tell units apart.
+fn pad_tail(text: &str, width: usize) -> String {
+    let length = text.chars().count();
+    if length <= width {
+        return pad(text, width);
+    }
+    let tail: String = text.chars().skip(length - (width - 1)).collect();
+    format!("\u{2026}{tail}")
+}
+
 fn running_line(u: &RunningUnit) -> Line<'static> {
     let col = if u.is_failed() {
         palette::bad()
@@ -215,7 +226,10 @@ fn running_line(u: &RunningUnit) -> Line<'static> {
             format!("   {}", pad(label, NAME_W)),
             Style::new().fg(palette::text()),
         ),
-        Span::styled(pad(&u.unit, CMD_W), Style::new().fg(palette::muted())),
+        Span::styled(
+            pad_tail(u.short_name(), CMD_W),
+            Style::new().fg(palette::muted()),
+        ),
         badge(&format!("{} ({})", u.active_state, u.sub_state), col),
     ])
 }
