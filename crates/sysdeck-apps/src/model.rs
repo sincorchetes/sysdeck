@@ -15,28 +15,9 @@ pub fn clean(text: &str) -> String {
         .collect()
 }
 
-/// Converts an application name or ID into a safe systemd unit name component (`[a-z0-9-]+`, max 28
-/// chars, never starting or ending with `-`).
-pub fn unit_slug(name: &str) -> String {
-    let mut slug = String::new();
-    let mut prev_dash = true;
-    for ch in name.chars() {
-        if slug.len() >= 28 {
-            break;
-        }
-        if ch.is_ascii_alphanumeric() {
-            slug.push(ch.to_ascii_lowercase());
-            prev_dash = false;
-        } else if !prev_dash {
-            slug.push('-');
-            prev_dash = true;
-        }
-    }
-    while slug.ends_with('-') {
-        slug.pop();
-    }
-    if slug.is_empty() { "app".into() } else { slug }
-}
+mod slug;
+
+pub use slug::unit_slug;
 
 pub fn valid_transient_unit_name(unit: &str) -> bool {
     unit.starts_with(UNIT_PREFIX)
