@@ -7,6 +7,7 @@ mod repositories;
 mod selinux;
 mod sysctl;
 mod ufw;
+mod zfs;
 
 pub use groups::{add_member, create_group, delete_group, remove_member};
 pub use logind::write_logind;
@@ -19,6 +20,7 @@ pub use selinux::{set_selinux_boolean, set_selinux_mode};
 pub use sysctl::write_sysctl;
 pub use ufw::{add_ufw_rule, delete_ufw_rule, list_ufw_rules};
 use zbus::Connection;
+pub use zfs::run_zfs;
 
 use crate::{
     host::{priority::Nice, process::ProcessSnapshot, signal::Signal},

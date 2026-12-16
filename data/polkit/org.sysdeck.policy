@@ -186,6 +186,41 @@
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-ufw</annotate>
   </action>
 
+  <!-- Reading ZFS pools and changing them. What can be undone is one action, what loses data is
+       another, so that a machine can ask for more for it. The owner is the service that asks. -->
+  <action id="org.sysdeck.zfs.read">
+    <description>Read the ZFS pools, datasets and snapshots</description>
+    <message>Authentication is required to read the ZFS pools</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-zfs</annotate>
+  </action>
+
+  <action id="org.sysdeck.zfs.manage">
+    <description>Make and change ZFS pools, datasets and snapshots</description>
+    <message>Authentication is required to change ZFS pools</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-zfs</annotate>
+  </action>
+
+  <action id="org.sysdeck.zfs.destroy">
+    <description>Destroy a ZFS dataset or snapshot</description>
+    <message>Authentication is required to destroy ZFS data</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-zfs</annotate>
+  </action>
+
   <!-- What logind does with the lid and idleness when nobody is logged in, from a closed list.
        Writing other choices undoes it, so the authorization is kept for a while. -->
   <action id="org.sysdeck.logind.apply">

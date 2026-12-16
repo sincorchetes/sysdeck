@@ -1,0 +1,51 @@
+[Unit]
+Description=Run ZFS for sysdeck
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-zfs-run
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Making a pool can take a while; nothing here should take longer.
+RuntimeMaxSec=300
+
+# zpool and zfs ask CAP_SYS_ADMIN for their ioctls on /dev/zfs. That is a broad capability, so
+# nothing else is given and the rest of the sandbox is closed.
+User=root
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+
+# A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets
+# (the connection it serves is handed to it already open), no network, and nothing of them to
+# be seen. Netlink is how libzfs hears from udev that a disk has its name.
+RestrictAddressFamilies=AF_NETLINK
+InaccessiblePaths=-/run/systemd -/run/dbus
+IPAddressDeny=any
+
+# Only /dev/zfs and the disks. Datasets are made unmounted and the pool cache is not written, so
+# nothing under /etc is: /etc/zfs holds scripts that root runs.
+ProtectSystem=strict
+PrivateDevices=false
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+DeviceAllow=block-* rw
+
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Being root, it could signal other processes of root; it never needs to.
+SystemCallFilter=~kill pidfd_send_signal
+SystemCallErrorNumber=EPERM

@@ -67,6 +67,12 @@ pub const UFW_NAME: &str = "org.sysdeck.Ufw1";
 pub const UFW_PATH: &str = "/org/sysdeck/Ufw1";
 pub const UFW_USER: &str = "sysdeck-ufw";
 
+/// The service that lists and changes ZFS pools, datasets and snapshots. No privilege of its own:
+/// a program started on its socket runs `zpool` and `zfs`.
+pub const ZFS_NAME: &str = "org.sysdeck.Zfs1";
+pub const ZFS_PATH: &str = "/org/sysdeck/Zfs1";
+pub const ZFS_USER: &str = "sysdeck-zfs";
+
 /// The service that writes the sysctl.d file of sysdeck, which systemd then applies.
 pub const SYSCTL_NAME: &str = "org.sysdeck.Sysctl1";
 pub const SYSCTL_PATH: &str = "/org/sysdeck/Sysctl1";
@@ -108,6 +114,9 @@ pub const ACTION_REPOSITORIES: &str = "org.sysdeck.repositories.manage";
 pub const ACTION_GROUPS: &str = "org.sysdeck.groups.manage";
 pub const ACTION_UFW_READ: &str = "org.sysdeck.ufw.read";
 pub const ACTION_UFW_MANAGE: &str = "org.sysdeck.ufw.manage";
+pub const ACTION_ZFS_READ: &str = "org.sysdeck.zfs.read";
+pub const ACTION_ZFS_MANAGE: &str = "org.sysdeck.zfs.manage";
+pub const ACTION_ZFS_DESTROY: &str = "org.sysdeck.zfs.destroy";
 pub const ACTION_SYSCTL: &str = "org.sysdeck.sysctl.apply";
 pub const ACTION_LOGIND: &str = "org.sysdeck.logind.apply";
 pub const ACTION_SELINUX_MODE: &str = "org.sysdeck.selinux.set-mode";

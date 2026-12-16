@@ -6223,6 +6223,18 @@ name = "sysdeck-wm-tree"
 version = "0.1.0"
 
 [[package]]
+name = "sysdeck-zfsd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeckd"
 version = "0.1.0"
 dependencies = [
