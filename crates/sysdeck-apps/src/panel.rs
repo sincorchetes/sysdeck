@@ -74,6 +74,8 @@ pub struct AppsPanel {
     pub(crate) declarative: bool,
     /// Where `/sys` is, for the graphics cards a program can be started on.
     pub(crate) sys_root: std::path::PathBuf,
+    /// Where the EGL vendor files are, for the programs that talk to Wayland.
+    pub(crate) egl_dirs: Vec<std::path::PathBuf>,
     requests: mpsc::Sender<Request>,
     waiting: Option<mpsc::Receiver<Request>>,
 }
@@ -88,6 +90,7 @@ impl AppsPanel {
     pub fn new() -> Self {
         let mut panel = Self::with(Arc::new(SessionApps::default()));
         panel.declarative = std::path::Path::new("/etc/NIXOS").exists();
+        panel.egl_dirs = sysdeck_core::gpu_select::egl_vendor_dirs();
         panel
     }
 
@@ -113,6 +116,7 @@ impl AppsPanel {
             row_lines: Vec::new(),
             declarative: false,
             sys_root: "/sys".into(),
+            egl_dirs: vec![],
             requests,
             waiting: Some(waiting),
         }

@@ -45,6 +45,8 @@ pub struct SessionApps {
     seq: AtomicU64,
     /// Where `/sys` is, for the graphics cards a program can be started on.
     sys_root: PathBuf,
+    /// Where the EGL vendor files are, for the programs that talk to Wayland.
+    egl_dirs: Vec<PathBuf>,
 }
 
 impl Default for SessionApps {
@@ -56,6 +58,7 @@ impl Default for SessionApps {
             path_dirs: system_path_dirs(),
             seq: AtomicU64::new(1),
             sys_root: "/sys".into(),
+            egl_dirs: sysdeck_core::gpu_select::egl_vendor_dirs(),
         }
     }
 }
@@ -77,7 +80,14 @@ impl SessionApps {
             path_dirs,
             seq: AtomicU64::new(1),
             sys_root: "/sys".into(),
+            egl_dirs: vec![],
         }
+    }
+
+    #[cfg(test)]
+    pub fn with_egl_dirs(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.egl_dirs = dirs;
+        self
     }
 
     #[cfg(test)]

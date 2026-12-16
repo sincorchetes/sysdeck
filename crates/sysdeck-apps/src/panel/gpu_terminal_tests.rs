@@ -123,3 +123,27 @@ fn a_remembered_card_that_is_gone_is_said_after_the_start() {
     );
     assert_eq!(p.gpu_gone, None, "said once");
 }
+
+#[test]
+fn the_egl_vendor_of_the_card_is_written_in_front_of_the_command_too() {
+    let root = sys("t-egl", &BOTH);
+    let egl = root.join("egl_vendor.d");
+    fs::create_dir_all(&egl).unwrap();
+    for file in ["10_nvidia.json", "50_mesa.json"] {
+        fs::write(egl.join(file), "{}").unwrap();
+    }
+    let mut p = on_btop(root.clone(), &[(BTOP, NVIDIA)]);
+    p.egl_dirs = vec![egl.clone()];
+    key(&mut p, KeyCode::Enter);
+    press(&mut p, 'y');
+    let command = p.take_command().unwrap();
+    let _ = fs::remove_dir_all(root);
+    assert!(
+        command.contains(&format!(
+            "__EGL_VENDOR_LIBRARY_FILENAMES={}/10_nvidia.json btop",
+            egl.display()
+        )),
+        "{command}"
+    );
+    assert!(command.starts_with("__NV_PRIME_RENDER_OFFLOAD=1 "));
+}

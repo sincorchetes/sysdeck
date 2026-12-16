@@ -123,15 +123,55 @@ pub fn detect(root: &Path) -> Vec<Choice> {
     found
 }
 
+/// Where GLVND keeps the files that tell EGL which vendors there are (`10_nvidia.json`,
+/// `50_mesa.json`), in the order they are looked at: NixOS first, then the usual places.
+const EGL_VENDOR_DIRS: [&str; 5] = [
+    "/run/opengl-driver/share/glvnd/egl_vendor.d",
+    "/run/current-system/sw/share/glvnd/egl_vendor.d",
+    "/etc/glvnd/egl_vendor.d",
+    "/usr/local/share/glvnd/egl_vendor.d",
+    "/usr/share/glvnd/egl_vendor.d",
+];
+const NVIDIA_EGL: &str = "10_nvidia.json";
+const MESA_EGL: &str = "50_mesa.json";
+
+/// The folders to look for the EGL vendor files in, on this machine.
+pub fn egl_vendor_dirs() -> Vec<PathBuf> {
+    EGL_VENDOR_DIRS.iter().map(PathBuf::from).collect()
+}
+
+/// The variable that makes EGL use the vendor `file` names, if a folder of `dirs` has it and
+/// its path is plain enough to be written unquoted. The name of the file is ours and so are
+/// the folders: nothing a file says goes into the variable.
+fn egl_vendor(dirs: &[PathBuf], file: &str) -> Option<String> {
+    let path = dirs
+        .iter()
+        .map(|dir| dir.join(file))
+        .find(|p| p.is_file())?;
+    let path = path.to_str()?;
+    let plain = path.starts_with('/')
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '.' | '-' | '+'));
+    plain.then(|| format!("__EGL_VENDOR_LIBRARY_FILENAMES={path}"))
+}
+
 /// What the environment of a program needs so that it draws on `card`, among `cards`, the
-/// ones the machine has. Each entry is `NAME=value`.
-pub fn environment(card: &Choice, cards: &[Choice]) -> Vec<String> {
+/// ones the machine has, and with the EGL vendor files that `egl_dirs` has. Each entry is
+/// `NAME=value`. A program that talks to Wayland uses EGL, not GLX, and with the vendors of
+/// both makes installed EGL takes the first one that works (NVIDIA's, by the name of its file)
+/// whatever card was asked for, so the vendor of the card is named too, when its file is found.
+pub fn environment(card: &Choice, cards: &[Choice], egl_dirs: &[PathBuf]) -> Vec<String> {
     match card.driver {
-        Driver::Nvidia => vec![
-            "__NV_PRIME_RENDER_OFFLOAD=1".into(),
-            "__GLX_VENDOR_LIBRARY_NAME=nvidia".into(),
-            "__VK_LAYER_NV_optimus=NVIDIA_only".into(),
-        ],
+        Driver::Nvidia => {
+            let mut vars = vec![
+                "__NV_PRIME_RENDER_OFFLOAD=1".into(),
+                "__GLX_VENDOR_LIBRARY_NAME=nvidia".into(),
+                "__VK_LAYER_NV_optimus=NVIDIA_only".into(),
+            ];
+            vars.extend(egl_vendor(egl_dirs, NVIDIA_EGL));
+            vars
+        }
         Driver::Mesa => {
             let mut vars = vec![format!(
                 "DRI_PRIME=pci-{}",
@@ -140,6 +180,7 @@ pub fn environment(card: &Choice, cards: &[Choice]) -> Vec<String> {
             // With NVIDIA's libraries installed, OpenGL goes to them unless told it is Mesa's turn.
             if cards.iter().any(|c| c.driver == Driver::Nvidia) {
                 vars.push("__GLX_VENDOR_LIBRARY_NAME=mesa".into());
+                vars.extend(egl_vendor(egl_dirs, MESA_EGL));
             }
             vars
         }
@@ -148,13 +189,13 @@ pub fn environment(card: &Choice, cards: &[Choice]) -> Vec<String> {
 
 /// The environment for the card at `pci`, read from the machine now: `None` if there is no
 /// such card that can be chosen (it was taken away since it was offered).
-pub fn environment_for(root: &Path, pci: &str) -> Option<Vec<String>> {
+pub fn environment_for(root: &Path, egl_dirs: &[PathBuf], pci: &str) -> Option<Vec<String>> {
     if !is_pci_address(pci) {
         return None;
     }
     let cards = detect(root);
     let card = cards.iter().find(|c| c.pci == pci)?;
-    Some(environment(card, &cards))
+    Some(environment(card, &cards, egl_dirs))
 }
 
 /// The variables as words to put in front of a command in a shell (`NAME=value NAME=value `),
@@ -167,9 +208,9 @@ pub fn shell_prefix(vars: &[String]) -> Option<String> {
                 .next()
                 .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
                 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && value
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+                && value.chars().all(|c| {
+                    c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-' | '/' | '+')
+                })
         })
     };
     vars.iter()
@@ -177,5 +218,7 @@ pub fn shell_prefix(vars: &[String]) -> Option<String> {
         .then(|| vars.iter().map(|var| format!("{var} ")).collect())
 }
 
+#[cfg(test)]
+mod egl_tests;
 #[cfg(test)]
 mod tests;

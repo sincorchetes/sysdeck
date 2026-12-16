@@ -87,7 +87,7 @@ impl AppsPanel {
     /// What goes in front of a command so that it uses the card: nothing if the card is gone
     /// or its variables are not safe to write unquoted.
     fn terminal_prefix(&self, gpu: Option<&str>) -> String {
-        gpu.and_then(|pci| gpu_select::environment_for(&self.sys_root, pci))
+        gpu.and_then(|pci| gpu_select::environment_for(&self.sys_root, &self.egl_dirs, pci))
             .and_then(|vars| gpu_select::shell_prefix(&vars))
             .unwrap_or_default()
     }

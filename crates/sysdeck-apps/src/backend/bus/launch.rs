@@ -27,11 +27,12 @@ impl SessionApps {
             ));
         }
         let (search, sys) = (self.path_dirs.clone(), self.sys_root.clone());
+        let egl = self.egl_dirs.clone();
         let prog_cl = program.clone();
         let (abs_bin, environment) = tokio::task::spawn_blocking(move || {
             let environment = match &gpu {
                 Some(pci) => Some(
-                    gpu_select::environment_for(&sys, pci)
+                    gpu_select::environment_for(&sys, &egl, pci)
                         .ok_or_else(|| "that graphics card is not available".to_owned())?,
                 ),
                 None => None,

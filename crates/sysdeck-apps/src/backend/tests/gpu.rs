@@ -117,3 +117,76 @@ async fn the_card_chosen_for_an_application_is_kept_in_the_file_and_read_back() 
     assert!(client.read().await.unwrap().app_gpu.is_unset());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_program_for_wayland_is_told_which_egl_vendor_to_use_on_the_card_it_was_started_on() {
+    let dir = std::env::temp_dir().join(format!("sysdeck-apps-egl-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let bin_dir = dir.join("bin");
+    let egl = dir.join("egl_vendor.d");
+    fs::create_dir_all(&bin_dir).unwrap();
+    fs::create_dir_all(&egl).unwrap();
+    for file in ["10_nvidia.json", "50_mesa.json"] {
+        fs::write(egl.join(file), "{}").unwrap();
+    }
+    let exe = bin_dir.join("glmark2");
+    fs::write(&exe, b"#!/bin/sh\n").unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    two_cards(&dir.join("sys"));
+
+    let bus = PrivateBus::start();
+    let calls = Arc::new(Mutex::new(Vec::<String>::new()));
+    let _svc = bus
+        .builder()
+        .name(SERVICE)
+        .serve_at(
+            PATH,
+            FakeSystemdUser {
+                units: Arc::new(Mutex::new(vec![])),
+                calls: calls.clone(),
+            },
+        )
+        .build()
+        .await
+        .unwrap();
+    let client = SessionApps::over(
+        bus.connect().await,
+        Store::at(dir.join("config.toml")),
+        vec![],
+        vec![bin_dir],
+    )
+    .with_sys_root(dir.join("sys"))
+    .with_egl_dirs(vec![egl.clone()]);
+    for pci in ["0000:73:00.0", "0000:01:00.0"] {
+        let launch = Action::LaunchTransient {
+            name: "Marks".into(),
+            program: "glmark2".into(),
+            args: vec![],
+            gpu: Some(pci.into()),
+        };
+        client.act(launch).await.unwrap();
+    }
+    let calls = calls.lock().unwrap().clone();
+    let _ = fs::remove_dir_all(&dir);
+
+    let envs: Vec<&String> = calls.iter().filter(|c| c.starts_with("env")).collect();
+    let (mesa, nvidia) = (
+        format!("{}/50_mesa.json", egl.display()),
+        format!("{}/10_nvidia.json", egl.display()),
+    );
+    assert_eq!(envs.len(), 2);
+    assert!(
+        envs[0].ends_with(&format!(
+            "__GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES={mesa}"
+        )),
+        "{}",
+        envs[0]
+    );
+    assert!(
+        envs[1].ends_with(&format!(
+            "__VK_LAYER_NV_optimus=NVIDIA_only __EGL_VENDOR_LIBRARY_FILENAMES={nvidia}"
+        )),
+        "{}",
+        envs[1]
+    );
+}

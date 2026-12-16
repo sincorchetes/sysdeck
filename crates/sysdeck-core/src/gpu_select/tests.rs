@@ -6,10 +6,10 @@ use std::{
 
 use super::*;
 
-struct Tree(PathBuf);
+pub(super) struct Tree(pub(super) PathBuf);
 
 impl Tree {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let root = std::env::temp_dir().join(format!(
             "sysdeck-gpu-select-{}-{}",
@@ -21,7 +21,14 @@ impl Tree {
     }
 
     /// A PCI device of this class and vendor, with this driver (none if empty).
-    fn device(&self, pci: &str, class: &str, vendor: &str, driver: &str, boot_vga: bool) {
+    pub(super) fn device(
+        &self,
+        pci: &str,
+        class: &str,
+        vendor: &str,
+        driver: &str,
+        boot_vga: bool,
+    ) {
         let dir = self.0.join("bus/pci/devices").join(pci);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("class"), format!("{class}\n")).unwrap();
@@ -39,7 +46,7 @@ impl Tree {
     }
 
     /// The desktop of the user: NVIDIA first, and an AMD card kept for a virtual machine.
-    fn desktop() -> Self {
+    pub(super) fn desktop() -> Self {
         let tree = Self::new();
         tree.device("0000:01:00.0", "0x030000", "0x10de", "nvidia", true);
         tree.device("0000:73:00.0", "0x030000", "0x1002", "vfio-pci", false);
@@ -98,7 +105,7 @@ fn a_mesa_card_is_chosen_by_its_place_and_openglvnd_is_pointed_at_mesa_beside_nv
     fs::remove_file(amd.join("driver")).unwrap();
     symlink("../../../bus/pci/drivers/amdgpu", amd.join("driver")).unwrap();
     assert_eq!(
-        environment_for(&tree.0, "0000:73:00.0").unwrap(),
+        environment_for(&tree.0, &[], "0000:73:00.0").unwrap(),
         [
             "DRI_PRIME=pci-0000_73_00_0",
             "__GLX_VENDOR_LIBRARY_NAME=mesa"
@@ -112,7 +119,7 @@ fn without_nvidia_a_mesa_card_needs_only_its_place() {
     tree.device("0000:00:02.0", "0x030000", "0x8086", "xe", true);
     tree.device("0000:03:00.0", "0x038000", "0x1002", "amdgpu", false);
     assert_eq!(
-        environment_for(&tree.0, "0000:03:00.0").unwrap(),
+        environment_for(&tree.0, &[], "0000:03:00.0").unwrap(),
         ["DRI_PRIME=pci-0000_03_00_0"]
     );
 }
@@ -121,7 +128,7 @@ fn without_nvidia_a_mesa_card_needs_only_its_place() {
 fn nvidia_is_chosen_with_its_offload_variables() {
     let tree = Tree::desktop();
     assert_eq!(
-        environment_for(&tree.0, "0000:01:00.0").unwrap(),
+        environment_for(&tree.0, &[], "0000:01:00.0").unwrap(),
         [
             "__NV_PRIME_RENDER_OFFLOAD=1",
             "__GLX_VENDOR_LIBRARY_NAME=nvidia",
@@ -133,8 +140,16 @@ fn nvidia_is_chosen_with_its_offload_variables() {
 #[test]
 fn a_card_that_is_gone_or_a_name_that_is_not_an_address_gets_nothing() {
     let tree = Tree::desktop();
-    assert_eq!(environment_for(&tree.0, "0000:73:00.0"), None, "on vfio");
-    assert_eq!(environment_for(&tree.0, "0000:09:00.0"), None, "not there");
+    assert_eq!(
+        environment_for(&tree.0, &[], "0000:73:00.0"),
+        None,
+        "on vfio"
+    );
+    assert_eq!(
+        environment_for(&tree.0, &[], "0000:09:00.0"),
+        None,
+        "not there"
+    );
     for bad in [
         "",
         "FOO=bar",
@@ -142,7 +157,7 @@ fn a_card_that_is_gone_or_a_name_that_is_not_an_address_gets_nothing() {
         "../0000:01:00.0",
         "0000:01:00:0",
     ] {
-        assert_eq!(environment_for(&tree.0, bad), None, "{bad:?}");
+        assert_eq!(environment_for(&tree.0, &[], bad), None, "{bad:?}");
     }
     assert_eq!(detect(Path::new("/nonexistent")), vec![]);
 }
@@ -175,7 +190,7 @@ fn what_is_unknown_in_the_files_is_left_out() {
 #[test]
 fn the_variables_that_are_made_here_are_safe_to_write_in_front_of_a_command() {
     let tree = Tree::desktop();
-    let nvidia = environment_for(&tree.0, "0000:01:00.0").unwrap();
+    let nvidia = environment_for(&tree.0, &[], "0000:01:00.0").unwrap();
     assert_eq!(
         shell_prefix(&nvidia).unwrap(),
         "__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only "
