@@ -15,7 +15,7 @@ mod bus;
 mod dimming;
 mod follow;
 mod locking;
-use bus::{login, proxy};
+use bus::{flag, login, properties, proxy};
 pub use dimming::Dimmer;
 pub use locking::Locker;
 
@@ -94,7 +94,7 @@ impl Session {
     /// Looks at the machine and does what the choices say about what changed.
     /// Returns where the power comes from, which decides the choices that apply.
     pub async fn look(&mut self, power: &SessionPower) -> zbus::Result<Supply> {
-        let reading = self.reading().await?;
+        let reading = self.reading(power).await?;
         let orders = self.watch.read(power, reading);
         if !orders.hold_lid {
             self.lid_lock = None;
@@ -121,7 +121,7 @@ impl Session {
     /// The power button was pressed: does what was chosen for the supply in use. With nothing
     /// chosen, logind was not held back and has already done what it does.
     pub async fn power_button_pressed(&self, power: &SessionPower) -> zbus::Result<()> {
-        let reading = self.reading().await?;
+        let reading = self.reading(power).await?;
         match power.on(reading.supply).power_button_action() {
             Some(action) => self.act_and_tell(action).await,
             None => Ok(()),
@@ -172,27 +172,40 @@ impl Session {
         locked
     }
 
-    async fn reading(&self) -> zbus::Result<Reading> {
-        let upower = proxy(&self.system, UPOWER, UPOWER_PATH, UPOWER).await?;
-        let battery = proxy(&self.system, UPOWER, BATTERY_PATH, DEVICE).await?;
-        let on_battery: bool = upower.get_property("OnBattery").await?;
-        let charge = if battery.get_property("IsPresent").await? {
-            let percent: f64 = battery.get_property("Percentage").await?;
-            // Bounded first, so the conversion cannot lose anything that matters.
-            Some(percent.clamp(0.0, 100.0).ceil() as u8)
+    /// Each thing asked is a wake-up of this service, so the fewest are: the charge is only
+    /// read when something is to be done when the battery runs low.
+    async fn reading(&self, power: &SessionPower) -> zbus::Result<Reading> {
+        let upower = properties(&self.system, UPOWER, UPOWER_PATH, UPOWER).await?;
+        let charge = if power.low_battery.is_some() {
+            self.charge().await?
         } else {
             None
         };
         Ok(Reading {
-            supply: if on_battery {
+            supply: if flag(&upower, "OnBattery")? {
                 Supply::Battery
             } else {
                 Supply::Mains
             },
-            lid_closed: upower.get_property("LidIsClosed").await?,
+            lid_closed: flag(&upower, "LidIsClosed")?,
             docked: login(&self.system).await?.get_property("Docked").await?,
             charge,
         })
+    }
+
+    /// The charge of the battery in percent; `None` with no battery.
+    async fn charge(&self) -> zbus::Result<Option<u8>> {
+        let battery = properties(&self.system, UPOWER, BATTERY_PATH, DEVICE).await?;
+        if !flag(&battery, "IsPresent")? {
+            return Ok(None);
+        }
+        let percent = battery
+            .get("Percentage")
+            .map(f64::try_from)
+            .transpose()?
+            .unwrap_or_default();
+        // Bounded first, so the conversion cannot lose anything that matters.
+        Ok(Some(percent.clamp(0.0, 100.0).ceil() as u8))
     }
 
     async fn inhibit(&self, what: &str, mode: &str) -> zbus::Result<OwnedFd> {
