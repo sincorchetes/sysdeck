@@ -66,6 +66,33 @@ Keys, by the line the cursor is on. **Anywhere:** `n` makes a filesystem of free
 
 **Not verified on real filesystems:** only against a fake UDisks2. Try it with loop devices first.
 
-## ZFS (not built)
+## ZFS
 
-UDisks2 does not manage ZFS pools, so there is no D-Bus API to ask. The only ways are to run `zpool` and `zfs` as root, which needs a service of our own with a polkit action of our own (like `sysdeck-ufwd` or `sysdeck-sysctld`), running with the least it needs and with the arguments built by us, never a shell. That adds a new privileged binary, so it is decided on its own before anything is written, with what it may do (list, scrub, create a pool, snapshots, datasets) and what it may not.
+Decided 2026-12-16 (the user approved the design below before any code, including the three-action split of polkit and leaving destroying pools and rollback for later). UDisks2 does not manage ZFS pools and there is no D-Bus API, so the only way is to run `zpool` and `zfs` as root. That is a **new privileged binary**, built like `sysdeck-ufwd` (`docs/design/firewall.md`), with its own polkit actions. It is built in three pull requests: this record, then the service (`sysdeck-zfsd`, with the contract in `sysdeck-core`), then the tab.
+
+**Two programs.** **`sysdeck-zfsd`** (`org.sysdeck.Zfs1` at `/org/sysdeck/Zfs1`, user `sysdeck-zfs`, no capability, no network, nothing to write) validates the request, asks polkit and writes it to the journal with the caller's uid. **`sysdeck-zfs-run`** is started by systemd for each connection on `/run/sysdeck-zfs.sock` (only the group `sysdeck-zfs`), checks the request again and runs `zpool` or `zfs` with an argument list built by us: **no shell, a cleared environment, never `-f`**. It is a documented exception to "no process forks", like `sysdeck-ufw-run`. One line each way, bounded, and the runner trusts nothing of it.
+
+**Polkit actions** (`auth_admin_keep` all): `org.sysdeck.zfs.read` (list), `org.sysdeck.zfs.manage` (everything that can be undone) and `org.sysdeck.zfs.destroy` (only what loses data), apart so that a machine can ask for more for it.
+
+**What it may do:**
+
+- **List:** pools (health, size, allocated, vdevs, state of the last scrub) and datasets and snapshots (used, available, mountpoint, guid).
+- **Pools:** start or stop a scrub, create one (stripe, `mirror`, `raidz1`, `raidz2`, `raidz3` of whole free disks) and export one.
+- **Datasets:** create (`zfs create -u`, not mounted), change a property from a **closed list** (`compression`, `quota`, `reservation`, `recordsize`, `atime`, `mountpoint`, with the values each takes checked by us), destroy.
+- **Snapshots:** create and destroy, one at a time.
+
+**What it may never do:** pass free text to ZFS (names are 1 to 200 characters of letters, digits, `_ . : -` and `/` for a dataset, never starting with `-`, `/` or a digit, never `.`/`..`; snapshot names have no `/`; a mountpoint is `none`, `legacy` or an absolute path with no `..`, never under `/`, `/boot`, `/nix`, `/usr`, `/var` or `/etc`); `-f`, `-r`, `-R` (nothing recursive, so a dataset with children or snapshots is refused, not destroyed); `send` and `receive`; `import` (a pool is only exported here, so importing is done by the system); `zfs allow` and `unallow`; encryption keys; rollback and destroying pools (**not in the first version**, decided later on their own).
+
+**Barriers**, the ones of the other tabs and these of its own:
+
+- **Pinned and re-read.** The runner re-reads what it is to change right before acting and compares the **guid** of the pool or dataset the user chose (and for a snapshot its guid and its dataset), so what was confirmed is what is changed. A pool that is not `ONLINE` is not changed.
+- **Disks.** A device for a new pool is a whole disk under `/dev` that is a block device, has no partition in use, no holder in `/sys/class/block/<name>/holders` and no mount; ZFS itself refuses a disk with a filesystem or another pool on it because `-f` is never sent. The TUI also checks it against UDisks2 first, as for RAID and LVM, and never offers a face of a volume.
+- **Typed confirmation** for destroying a dataset or a snapshot (its name); `y` for the rest.
+- **Bounded** counts and lengths of everything read from `zpool`/`zfs` (pools, datasets, snapshots, lines, bytes): its output is untrusted.
+- **Journal:** every request, accepted or not, with who asked.
+
+**Mounting.** The runner is in a mount namespace of its own (`ProtectSystem=strict`), so what it mounts is not seen by the rest of the system. Because of that **datasets are made unmounted** (`zfs create -u`, and a pool with `-O mountpoint=none`) and mounting is left to the system (`zfs-mount.service`, which the TUI can restart through systemd with its own polkit). Changing the `mountpoint` of a mounted dataset is applied by the system at the next mount, not by us.
+
+**Capability.** `zpool` and `zfs` ask `CAP_SYS_ADMIN` of the kernel for their ioctls on `/dev/zfs`, and that is a broad one. So the unit gives the runner only that, **no network, no Unix sockets** (so it cannot reach D-Bus or systemd and leave the sandbox), `DeviceAllow` for `/dev/zfs` and block devices only, `~kill` in the system calls, and write access only to `/etc/zfs/zpool.cache` and the locks of ZFS. **Residual risk:** whoever took over `sysdeck-zfs-run` could change the pools at will, which is what the actions of polkit and the journal are there for.
+
+**Not on NixOS:** `nix/module.nix` does not carry it (as with `sysdeck-repod`, `sysdeck-groupd` and `sysdeck-ufwd`): ZFS is declared in the configuration there, and changing pools by hand can fight it. It can be added later. **Not verified on a real system:** the tests use a fake runner and the sandbox of the units has not been run; the behavior of `zpool` and `zfs` is read from their manuals.
