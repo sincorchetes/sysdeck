@@ -70,6 +70,7 @@ sysdeck-serviceaudit = { path = "crates/sysdeck-serviceaudit" }
 sysdeck-sysinfo = { path = "crates/sysdeck-sysinfo" }
 sysdeck-system = { path = "crates/sysdeck-system" }
 sysdeck-users = { path = "crates/sysdeck-users" }
+sysdeck-sshkeys = { path = "crates/sysdeck-sshkeys" }
 sysdeck-disks = { path = "crates/sysdeck-disks" }
 sysdeck-usb = { path = "crates/sysdeck-usb" }
 sysdeck-firmware = { path = "crates/sysdeck-firmware" }

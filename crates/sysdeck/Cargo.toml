@@ -7,7 +7,7 @@ license.workspace = true
 # Every panel is its own crate, built in only when its feature is on.
 # `cargo build --no-default-features --features firewall` gives a TUI with that panel alone.
 [features]
-default = ["bluetooth", "wifi", "ethernet", "virtual", "mobile", "vpn", "networkd", "dns", "audio", "firewall", "tasks", "power", "session", "display", "sensors", "services", "security", "sysctl", "logs", "system", "boot", "users", "disks", "usb", "firmware", "containers", "apps", "sysinfo", "updates", "packages", "files", "terminal", "settings"]
+default = ["bluetooth", "wifi", "ethernet", "virtual", "mobile", "vpn", "networkd", "dns", "audio", "firewall", "tasks", "power", "session", "display", "sensors", "services", "security", "sysctl", "logs", "system", "boot", "users", "sshkeys", "disks", "usb", "firmware", "containers", "apps", "sysinfo", "updates", "packages", "files", "terminal", "settings"]
 bluetooth = ["dep:sysdeck-bluetooth"]
 wifi = ["dep:sysdeck-wifi"]
 ethernet = ["dep:sysdeck-ethernet"]
@@ -29,6 +29,7 @@ security = ["dep:sysdeck-security"]
 logs = ["dep:sysdeck-logs"]
 system = ["dep:sysdeck-system"]
 users = ["dep:sysdeck-users"]
+sshkeys = ["dep:sysdeck-sshkeys"]
 disks = ["dep:sysdeck-disks"]
 usb = ["dep:sysdeck-usb"]
 firmware = ["dep:sysdeck-firmware"]
@@ -76,6 +77,7 @@ sysdeck-services = { workspace = true, optional = true }
 sysdeck-security = { workspace = true, optional = true }
 sysdeck-system = { workspace = true, optional = true }
 sysdeck-users = { workspace = true, optional = true }
+sysdeck-sshkeys = { workspace = true, optional = true }
 sysdeck-disks = { workspace = true, optional = true }
 sysdeck-usb = { workspace = true, optional = true }
 sysdeck-firmware = { workspace = true, optional = true }

@@ -76,6 +76,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Security module: tabs for SELinux, AppArmor, audit logs, services audit | `docs/design/security.md` |
 | System, Logs, DNS, Sysinfo, Display | `docs/design/system-and-info.md` |
 | Users and groups | `docs/design/users.md` |
+| SSH keys of the user: `~/.ssh`, the agent, making and deleting keys | `docs/design/sshkeys.md` |
 | Disks, USB, Firmware, Containers, Apps | `docs/design/storage-and-hardware.md` |
 | Updates, Packages, repository service | `docs/design/packages.md` |
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
