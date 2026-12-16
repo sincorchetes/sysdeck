@@ -29,7 +29,7 @@ Keys: `s` starts a stopped array, or stops a running one after a `y`; `c` asks t
 - **Anti-TOCTOU.** Right before a change is sent, the arrays and devices are read again and checked against what the user saw: a device is the same one (object, device name and size), an array has the same UUID and level, free disks are still free, the level has enough devices, a mirror has no chunk size, and no device was chosen twice. A change that no longer fits is aborted with the reason.
 - Every object path sent is checked to be under `/org/freedesktop/UDisks2/mdraid/` or `/org/freedesktop/UDisks2/block_devices/` and without `..`, names of arrays are 1 to 32 letters, digits, `.`, `-` or `_`, and what UDisks2 says (names, labels) is cleaned of control characters and bounded (32 arrays, 64 devices each, 512 block devices).
 
-**Not verified on real disks:** the tests run against a fake UDisks2 on a private bus (the calls, their arguments and that polkit was allowed to ask), not against arrays. Try it first with loop devices.
+**Not verified on real disks:** the tests run against a fake UDisks2 on a private bus (the calls, their arguments and that polkit was allowed to ask), not against arrays. The virtual machine of `nix/tests/volumes.nix` does not run RAID yet.
 
 ## LVM
 
@@ -48,7 +48,7 @@ Keys, by the line the cursor is on. **Anywhere:** `n` makes a group of free disk
 
 **Found while building it:** the manager of UDisks2 that makes arrays and groups is the object `/org/freedesktop/UDisks2/Manager`, not the root; the RAID tab was calling it on the root (the fake it was tried against served it there too), which a real UDisks2 would have refused. It is fixed, and the tests serve it where UDisks2 does.
 
-**Not verified on real volumes:** only against a fake UDisks2. Try it with loop devices first.
+**Not verified on real volumes:** only against a fake UDisks2; the virtual machine of `nix/tests/volumes.nix` does not run LVM yet. (It showed that the LVM2 module has to be asked for with `EnableModules`, which is done for every tab.)
 
 ## Btrfs
 
@@ -59,12 +59,12 @@ Keys, by the line the cursor is on. **Anywhere:** `n` makes a filesystem of free
 **Barriers.** The ones of the RAID tab (nothing the system stands on, nothing in use, the target read again and pinned right before the change), and these of its own:
 
 - **The filesystem is pinned by its UUID** and a subvolume by its id **and** its path, read again right before the change, so a filesystem or a subvolume that changed after the user chose it is refused.
-- Subvolumes, devices and labels are only changed while the filesystem is **mounted** (UDisks2 works through the mount); the tab says to mount it from the Disks panel.
+- Subvolumes and devices are only changed while the filesystem is **mounted** (UDisks2 works through the mount; the tab says to mount it from the Disks panel). **A label is the other way round** (found on a real UDisks2 on 2026-12-17): it is only changed while the filesystem is **not** mounted, because `btrfs filesystem label` refuses a mounted device; the tab says to unmount it.
 - A label is 1 to 64 characters with no control characters; a subvolume place is up to 200 characters of letters, digits, `.`, `_`, `@`, `+`, `-`, joined by `/`, never absolute and never with `.` or `..` in it.
 - The levels offered are a fixed list (`single`, `raid0`, `raid1`, `raid10`, `raid5`, `raid6` for data; the same and `dup` for metadata), and the form refuses fewer devices than the levels need.
 - Counts are bounded before anything is allocated: 16 filesystems, 32 devices each, 256 subvolumes each; the list read from UDisks2 is untrusted.
 
-**Not verified on real filesystems:** only against a fake UDisks2. Try it with loop devices first.
+**Verified on a real system (2026-12-17), in the virtual machine of `nix/tests/volumes.nix`:** making a RAID1 filesystem, mounting it, subvolumes, a read-only snapshot, the label, adding and taking out a device, removing subvolumes and refusing a filesystem that is not the one chosen. What it found that the fakes had hidden, now fixed: UDisks2 loads the LVM2 and Btrfs modules only when a client calls `Manager.EnableModules(true)` (`Conn::connect` now does); `Manager.BTRFS.CreateVolume` answers nothing, so the filesystem is read by its label afterwards; and a label cannot be changed while mounted.
 
 ## ZFS
 
@@ -122,3 +122,15 @@ Every unit is also: no network and no Unix sockets (only netlink, for udev), `Pr
 Keys, by the line the cursor is on. **Anywhere:** `n` makes a pool of free disks (name, layout, the disks ticked; confirmed by typing the name), `r` reads again. **A pool:** `s` starts a scrub, or stops the one that is going on, `e` exports it after a `y`, `d` makes a dataset in it. **A dataset:** `d` makes a dataset inside it, `t` makes a snapshot, `p` changes a property of the closed list, `x` destroys it after typing its name. **A snapshot:** `x` destroys it after typing its name. `l` loads the key of a locked dataset (it asks the passphrase) and `u` unloads the key of an encrypted one after a `y`; the form of a new dataset has a toggle for encrypting it, with the passphrase typed twice. A dataset says `encrypted`, or `locked` while its key is not loaded. The root dataset of a pool is never destroyed from here.
 
 What is asked is the guid of what was chosen: the tab sends it, and `sysdeck-zfs-run` compares it with the live one right before acting (anti-TOCTOU), so a dataset renamed or replaced after the user chose it is refused.
+
+## The virtual machine
+
+`nix/tests/volumes.nix` boots NixOS with the real UDisks2, polkit, ZFS, Btrfs and cryptsetup, the real services of sysdeck (`sysdeck-zfsd` and the six units of `sysdeck-zfs-run`, from `packaging/`, with their sandbox) and seven empty virtual disks, and runs `sysdeck_volumes::real_check` (the `real-check` feature and the `real_check` example, which **change disks** and are for this machine only). Each step prints `PASS` or `FAIL` with what it saw. How to run it is at the top of the file: the programs are built with `cargo`, copied to a folder the machine shares, and the `driver` of the test is run outside the sandbox.
+
+**Result of 2026-12-17: 69 steps, 0 failed**, for Btrfs (see above), ZFS and LUKS:
+
+- **ZFS** (the sandbox of all six units, a mirror pool, datasets, a property, a snapshot, a scrub, an encrypted dataset with its key unloaded, refused with a wrong passphrase and loaded with the right one, destroying, and `zpool export` with no cache file) works as designed: `zfs create` reads the passphrase on its standard input with `keylocation=prompt`, the `read` class lists with no capability and not as root, and what must be refused is (a disk that does not exist, a property not on the list, a guid that is not the dataset's, a dataset with a snapshot).
+- **LUKS:** the opened contents of a LUKS2 volume is offered as a disk (UDisks2 names it `/dev/mapper/luks-...`, which the filter of the face of a volume did not expect and now does), a ZFS pool and a Btrfs filesystem are made on it, it is **not locked while either is in use** (a Btrfs that is not mounted holds nothing, and the volume can then be locked), and it is locked once the pool is exported.
+- `Block.Format` with a passphrase leaves the new LUKS volume unlocked.
+
+**Not covered:** RAID and LVM, the keys and screens of the TUI (the checks use the buses the tabs use, not the terminal), and anything on a machine with a real GPU, other kernels or NixOS configurations that declare ZFS.

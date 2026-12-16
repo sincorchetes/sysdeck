@@ -132,14 +132,6 @@ async fn each_change_is_asked_of_udisks_with_polkit_allowed_to_ask() {
             },
             "remove subvolume snap".to_owned(),
         ),
-        (
-            Action::SetLabel {
-                fs: fs(),
-                guard: guard(),
-                label: "new".into(),
-            },
-            "label new".to_owned(),
-        ),
     ];
     for (action, said) in cases {
         let calls = done(&rig, action).await.unwrap();
@@ -240,4 +232,22 @@ async fn the_watching_goes_on_until_the_panel_is_gone() {
         tokio::time::timeout(std::time::Duration::from_millis(300), rig.bus.watch(tx)).await;
     assert!(waited.is_err(), "it was still watching");
     drop(rx);
+}
+
+#[tokio::test]
+async fn a_label_is_sent_only_while_the_filesystem_is_not_mounted() {
+    let rig = rig().await;
+    let set = || Action::SetLabel {
+        fs: SDA1.into(),
+        guard: guard(),
+        label: "new".into(),
+    };
+    let said = done(&rig, set()).await.unwrap_err();
+    assert!(matches!(said, Trouble::Other(text) if text.contains("unmount")));
+    assert!(rig.calls.lock().unwrap().is_empty());
+    *rig.mount.lock().unwrap() = String::new();
+    assert_eq!(
+        done(&rig, set()).await.unwrap(),
+        [("label new".to_owned(), true)]
+    );
 }

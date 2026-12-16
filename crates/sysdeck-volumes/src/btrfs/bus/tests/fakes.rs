@@ -145,13 +145,15 @@ impl FakeManager {
         metadata: String,
         _o: Options,
         #[zbus(header)] h: Header<'_>,
-    ) -> fdo::Result<OwnedObjectPath> {
+        // The real one answers nothing: found on a real UDisks2, where the filesystem is then
+        // looked for by its label.
+    ) -> fdo::Result<()> {
         let names: Vec<&str> = devices.iter().map(|d| d.as_str()).collect();
         note(
             &self.0,
             format!("create {label} {data} {metadata} {}", names.join(",")),
             &h,
         );
-        Ok(OwnedObjectPath::try_from(SDC).unwrap())
+        Ok(())
     }
 }

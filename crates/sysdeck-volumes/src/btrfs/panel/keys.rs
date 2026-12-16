@@ -73,6 +73,9 @@ impl BtrfsPanel {
             (Some(Target::Fs(fs)), 'a') => self.open_add(&fs),
             (Some(Target::Fs(fs)), 'r') => self.open_remove(&fs),
             (Some(Target::Fs(fs)), 'v') => self.open_subvolume(&fs),
+            (Some(Target::Fs(fs)), 'l') if fs.is_mounted() => {
+                self.notice = Some(t!("btrfs_label_mounted").into_owned())
+            }
             (Some(Target::Fs(fs)), 'l') => {
                 self.form = Some(Form::label(&fs.block, guard(&fs), &fs.label))
             }

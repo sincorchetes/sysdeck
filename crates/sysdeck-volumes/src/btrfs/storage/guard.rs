@@ -189,9 +189,15 @@ pub fn verify(snapshot: &Snapshot, action: &Action) -> Result<(), Trouble> {
             }
         }
         Action::SetLabel { fs, guard, label } => {
-            if snapshot.fs(fs).is_none_or(|f| f.uuid != guard.uuid) {
+            let Some(found) = snapshot.fs(fs).filter(|f| f.uuid == guard.uuid) else {
                 return Err(other(
                     "the filesystem is not the one that was shown; aborted",
+                ));
+            };
+            // Found on a real UDisks2: `btrfs filesystem label` refuses a device that is mounted.
+            if found.is_mounted() {
+                return Err(other(
+                    "the filesystem is mounted: Btrfs changes its label only when it is not, unmount it first; refused",
                 ));
             }
             if is_label(label) {

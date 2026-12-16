@@ -1,4 +1,4 @@
-//! The Volumes panel: arrays of disks (RAID), logical volumes (LVM) and Btrfs, over
+//! The Volumes panel: arrays of disks (RAID), logical volumes (LVM), Btrfs and ZFS, over
 //! `org.freedesktop.UDisks2`, which asks polkit itself for each change.
 
 use rust_i18n::t;
@@ -18,6 +18,10 @@ mod safety;
 mod storage;
 mod udisks;
 mod zfs;
+
+/// Checks of every tab against a real system, run inside a virtual machine (`nix/tests/volumes.nix`).
+#[cfg(feature = "real-check")]
+pub mod real_check;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

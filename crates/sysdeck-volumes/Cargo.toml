@@ -15,6 +15,14 @@ tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 zbus.workspace = true
 zeroize = "1"
 
+[features]
+# The checks of `real_check`, which change real disks: only for a virtual machine made for them.
+real-check = []
+
+[[example]]
+name = "real_check"
+required-features = ["real-check"]
+
 [dev-dependencies]
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros", "test-util"] }
