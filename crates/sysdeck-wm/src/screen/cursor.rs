@@ -7,12 +7,13 @@ use smithay::backend::renderer::element::memory::{
     MemoryRenderBuffer, MemoryRenderBufferRenderElement,
 };
 use smithay::backend::renderer::element::surface::render_elements_from_surface_tree;
-use smithay::backend::renderer::gles::{GlesError, GlesRenderer};
+
 use smithay::input::pointer::{CursorImageStatus, CursorImageSurfaceData};
 use smithay::output::Output;
 use smithay::utils::{Logical, Physical, Point, Rectangle, Transform};
 use smithay::wayland::compositor::with_states;
 
+use super::Draws;
 use super::elements::Element;
 use super::theme::{Picture, Theme};
 use crate::state::State;
@@ -65,12 +66,12 @@ impl Cursor {
     }
 
     /// The pointer as it is seen on `output`: nothing if it is over another screen.
-    pub fn over(
+    pub fn over<R: Draws>(
         &mut self,
-        renderer: &mut GlesRenderer,
+        renderer: &mut R,
         state: &State,
         output: &Output,
-    ) -> Result<Vec<Element>, GlesError> {
+    ) -> Result<Vec<Element<R>>, R::Error> {
         let at = state.seat.get_pointer().map(|p| p.current_location());
         let at = at.unwrap_or_default();
         let corner = state.space.output_geometry(output);
@@ -84,13 +85,13 @@ impl Cursor {
         self.elements(renderer, &state.cursor, at, scale)
     }
 
-    pub fn elements(
+    pub fn elements<R: Draws>(
         &mut self,
-        renderer: &mut GlesRenderer,
+        renderer: &mut R,
         image: &CursorImageStatus,
         at: Point<f64, Logical>,
         scale: f64,
-    ) -> Result<Vec<Element>, GlesError> {
+    ) -> Result<Vec<Element<R>>, R::Error> {
         match image {
             CursorImageStatus::Hidden => Ok(Vec::new()),
             CursorImageStatus::Surface(surface) => {
@@ -131,12 +132,12 @@ impl Cursor {
 }
 
 /// A picture of the theme, which has the pixels of the screen: drawn one to one.
-fn themed(
-    renderer: &mut GlesRenderer,
+fn themed<R: Draws>(
+    renderer: &mut R,
     picture: &Picture,
     at: Point<f64, Logical>,
     scale: f64,
-) -> Result<MemoryRenderBufferRenderElement<GlesRenderer>, GlesError> {
+) -> Result<MemoryRenderBufferRenderElement<R>, R::Error> {
     let (hot_x, hot_y) = picture.hotspot;
     let pointed = at.to_physical(scale);
     let corner: Point<f64, Physical> =

@@ -113,7 +113,7 @@ fn screen_elements(
     pointer: Option<&mut Cursor>,
     state: &State,
     output: &Output,
-) -> Result<Vec<Element>, CaptureFailureReason> {
+) -> Result<Vec<Element<GlesRenderer>>, CaptureFailureReason> {
     let mut elements = match pointer {
         Some(cursor) => cursor.over(renderer, state, output).map_err(failed)?,
         None => Vec::new(),
@@ -132,7 +132,7 @@ fn window_elements(
     state: &State,
     id: WindowId,
     scale: f64,
-) -> Result<Vec<Element>, CaptureFailureReason> {
+) -> Result<Vec<Element<GlesRenderer>>, CaptureFailureReason> {
     let window = state
         .windows
         .get(&id)

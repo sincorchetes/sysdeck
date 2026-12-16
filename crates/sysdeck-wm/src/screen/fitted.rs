@@ -8,29 +8,28 @@ use smithay::backend::renderer::element::surface::{
 use smithay::backend::renderer::element::utils::{
     Relocate, RelocateRenderElement, RescaleRenderElement,
 };
-use smithay::backend::renderer::gles::GlesRenderer;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Physical, Point, Scale};
 
+use super::Draws;
 use crate::fitting::Fit;
 
-pub type Fitted =
-    RelocateRenderElement<RescaleRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>>;
+pub type Fitted<R> = RelocateRenderElement<RescaleRenderElement<WaylandSurfaceRenderElement<R>>>;
 
 /// The surface tree drawn where it would be, `at` on this screen, then scaled about `origin`, the
 /// place of the corner of the area on this screen, and moved to be centered.
 // Places on the screen, in pixels: these sums cannot overflow.
 #[allow(clippy::arithmetic_side_effects)]
-pub fn surfaces(
-    renderer: &mut GlesRenderer,
+pub fn surfaces<R: Draws>(
+    renderer: &mut R,
     surface: &WlSurface,
     at: Point<i32, Physical>,
     scale: Scale<f64>,
     fit: &Fit,
     origin: Point<i32, Physical>,
-) -> Vec<Fitted> {
+) -> Vec<Fitted<R>> {
     let centered = (fit.shown - fit.corner).to_physical(scale).to_i32_round();
-    render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
+    render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<R>>(
         renderer,
         surface,
         at,
