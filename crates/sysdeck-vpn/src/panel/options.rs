@@ -1,15 +1,19 @@
 //! What the `o` key does: asks for the options of the VPN's plugin, opens the form with
-//! them, and sends them back when the user confirms.
+//! them, and sends them back when the user confirms. A plugin with rows (see `schema`) gets
+//! them labelled; `O`, and every other plugin, gets the plain list of `name = value`.
 
 use crossterm::event::KeyCode;
+use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::vpn_options::Options;
 
 use super::{Target, VpnPanel};
 use crate::{
+    guided::Guided,
     model::{Kind, VpnState},
     nm::Command,
     options::{OptionsForm, Outcome},
+    options_draw,
 };
 
 /// The options being edited: the VPN they were asked for, and then the form.
@@ -17,11 +21,37 @@ use crate::{
 pub(super) struct Editing {
     target: Option<Target>,
     pub(super) form: Option<OptionsForm>,
+    pub(super) guided: Option<Guided>,
+}
+
+impl Editing {
+    pub(super) fn is_open(&self) -> bool {
+        self.form.is_some() || self.guided.is_some()
+    }
+
+    pub(super) fn draw(&self, frame: &mut Frame, area: Rect) {
+        if let Some(form) = &self.form {
+            options_draw::draw(form, frame, area);
+        }
+        if let Some(guided) = &self.guided {
+            guided.draw(frame, area);
+        }
+    }
+}
+
+/// The name of the plugin a kind of VPN runs on, if it is one.
+fn plugin_of(kind: &Kind) -> Option<String> {
+    match kind {
+        Kind::OpenVpn => Some("openvpn".to_owned()),
+        Kind::Other(name) => Some(name.clone()),
+        Kind::WireGuard => None,
+    }
 }
 
 impl VpnPanel {
-    /// Asks for the options of the plugin of the VPN under the cursor.
-    pub(super) fn edit_options(&mut self) {
+    /// Asks for the options of the plugin of the VPN under the cursor; `plain` asks for the
+    /// list of `name = value` even when the plugin has rows.
+    pub(super) fn edit_options(&mut self, plain: bool) {
         let Some(vpn) = self.current() else {
             return;
         };
@@ -33,18 +63,26 @@ impl VpnPanel {
             return;
         }
         let reapply = matches!(vpn.state, VpnState::Connected | VpnState::Connecting);
-        self.open_options(vpn.profile.clone(), vpn.name.clone(), reapply);
+        let plugin = if plain { None } else { plugin_of(&vpn.kind) };
+        self.open_options(vpn.profile.clone(), vpn.name.clone(), plugin, reapply);
     }
 
     /// Asks for the options of this profile; the form opens when they come.
-    pub(super) fn open_options(&mut self, profile: String, name: String, reapply: bool) {
-        self.send(Command::LoadOptions {
+    pub(super) fn open_options(
+        &mut self,
+        profile: String,
+        name: String,
+        plugin: Option<String>,
+        reapply: bool,
+    ) {
+        let asked = self.send(Command::LoadOptions {
             profile: profile.clone(),
         });
-        if self.pending > 0 {
+        if asked {
             self.options.target = Some(Target {
                 profile,
                 name,
+                plugin,
                 reapply,
             });
         }
@@ -55,7 +93,15 @@ impl VpnPanel {
         self.pending = self.pending.saturating_sub(1);
         match (result, &self.options.target) {
             (Ok(options), Some(target)) => {
-                self.options.form = Some(OptionsForm::new(target.name.clone(), options));
+                let guided = target
+                    .plugin
+                    .as_deref()
+                    .and_then(|plugin| Guided::new(&target.name, plugin, &options));
+                if guided.is_some() {
+                    self.options.guided = guided;
+                } else {
+                    self.options.form = Some(OptionsForm::new(target.name.clone(), options));
+                }
             }
             (Err(reason), _) => {
                 self.options.target = None;
@@ -66,10 +112,12 @@ impl VpnPanel {
     }
 
     pub(super) fn answer_options(&mut self, code: KeyCode) {
-        let Some(form) = self.options.form.as_mut() else {
-            return;
+        let outcome = match (self.options.guided.as_mut(), self.options.form.as_mut()) {
+            (Some(guided), _) => guided.handle_key(code),
+            (None, Some(form)) => form.handle_key(code),
+            (None, None) => return,
         };
-        match form.handle_key(code) {
+        match outcome {
             Outcome::Open => {}
             Outcome::Cancelled => {
                 self.close_options();
@@ -89,6 +137,7 @@ impl VpnPanel {
     /// Closes the form, giving back what it was editing.
     fn close_options(&mut self) -> Option<Target> {
         self.options.form = None;
+        self.options.guided = None;
         self.options.target.take()
     }
 }

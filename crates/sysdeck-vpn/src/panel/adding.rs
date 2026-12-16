@@ -19,6 +19,8 @@ pub(super) struct Adding {
     /// The plugins were asked for and have not come yet.
     waiting: bool,
     plugins: Vec<Plugin>,
+    /// The plugin of the VPN that was asked to be saved, until it is.
+    pub(super) creating: Option<String>,
     pub(super) form: Option<OptionForm>,
 }
 
@@ -78,7 +80,7 @@ impl VpnPanel {
             self.ask_for_file();
             return;
         };
-        let service = plugin.service.clone();
+        let (service, plugin_name) = (plugin.service.clone(), plugin.name.clone());
         let refusal = if name.is_empty() {
             Some(t!("add_name_missing").into_owned())
         } else if self.vpns().iter().any(|vpn| vpn.name == name) {
@@ -90,7 +92,9 @@ impl VpnPanel {
             (Some(reason), Some(form)) => form.refuse(NAME_ROW, reason),
             _ => {
                 self.adding.form = None;
-                self.send(Command::Create { service, name });
+                if self.send(Command::Create { service, name }) {
+                    self.adding.creating = Some(plugin_name);
+                }
             }
         }
     }
@@ -98,11 +102,12 @@ impl VpnPanel {
     /// The VPN was saved: the cursor goes to it and its options open, empty as they are.
     pub(super) fn created(&mut self, result: Result<Report, String>) {
         self.pending = self.pending.saturating_sub(1);
+        let plugin = self.adding.creating.take();
         match result {
             Ok(report) => {
                 self.info = Some(t!("added", name = report.name).into_owned());
                 self.selected = Some(report.profile.clone());
-                self.open_options(report.profile, report.name, false);
+                self.open_options(report.profile, report.name, plugin, false);
             }
             Err(reason) => self.notice = Some(reason),
         }

@@ -24,7 +24,7 @@ fn work() -> VpnPanel {
 #[test]
 fn o_asks_for_the_options_and_the_form_opens_when_they_arrive() {
     let mut panel = work();
-    press(&mut panel, KeyCode::Char('o'));
+    press(&mut panel, KeyCode::Char('O'));
     assert!(panel.options.form.is_none(), "not before they arrive");
     let ask = Command::LoadOptions {
         profile: "/p/work".into(),
@@ -86,7 +86,7 @@ fn escape_closes_the_form_and_sends_nothing_more() {
 #[test]
 fn a_confirmed_save_sends_the_options_and_reconnects_a_vpn_that_is_up() {
     let mut panel = work();
-    press(&mut panel, KeyCode::Char('o'));
+    press(&mut panel, KeyCode::Char('O'));
     loaded(&mut panel);
     for key in ["e", "!", "\n"] {
         let code = if key == "\n" {
@@ -113,7 +113,7 @@ fn j_and_k_are_typed_into_the_form_and_not_taken_by_the_list() {
         vpn("one", VpnState::Connected),
         vpn("two", VpnState::Inactive),
     ]);
-    press(&mut panel, KeyCode::Char('o'));
+    press(&mut panel, KeyCode::Char('O'));
     loaded(&mut panel);
     press(&mut panel, KeyCode::Char('e'));
     press(&mut panel, KeyCode::Char('j'));

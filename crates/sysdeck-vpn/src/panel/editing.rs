@@ -20,6 +20,7 @@ impl VpnPanel {
         let target = Target {
             profile: vpn.profile.clone(),
             name: vpn.name.clone(),
+            plugin: None,
             reapply: matches!(vpn.state, VpnState::Connected | VpnState::Connecting),
         };
         self.send(Command::Load {
