@@ -126,6 +126,25 @@ async fn a_change_is_announced_to_whoever_listens() {
     assert!(news.is_ok(), "a signal came");
 }
 
+#[tokio::test]
+async fn the_icon_hears_of_the_profile_and_the_supply_but_not_of_each_battery_reading() {
+    let fake = Fake::start(laptop()).await;
+    let power = Power::new(fake.client().await);
+    let mut changes = power.changes_of_profile().await.unwrap();
+    fake.announce("/org/freedesktop/UPower/devices/battery_BAT0")
+        .await;
+    assert!(!heard(&mut changes).await, "a battery is not news");
+    fake.announce("/org/freedesktop/UPower/PowerProfiles").await;
+    assert!(heard(&mut changes).await, "a profile is");
+    fake.announce("/org/freedesktop/UPower").await;
+    assert!(heard(&mut changes).await, "the supply is");
+}
+
+async fn heard(changes: &mut Changes) -> bool {
+    let wait = std::time::Duration::from_millis(500);
+    tokio::time::timeout(wait, changes.next()).await.is_ok()
+}
+
 fn method_error(name: &str, message: Option<&str>) -> zbus::Error {
     let reply = Message::method_call("/", "Anything").build(&()).unwrap();
     zbus::Error::MethodError(
