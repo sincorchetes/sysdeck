@@ -57,6 +57,12 @@ pub struct Spawned {
 /// Starts the program the panel shows, in a folder if one is given.
 pub trait Spawner {
     fn spawn(&self, size: Size, directory: Option<&Path>) -> io::Result<Spawned>;
+
+    /// Hands a web address (already checked by `link::is_openable`) to the program that opens
+    /// them. It is the only other thing that starts a process, so it lives here.
+    fn open_link(&self, _url: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
 }
 
 #[cfg(test)]
