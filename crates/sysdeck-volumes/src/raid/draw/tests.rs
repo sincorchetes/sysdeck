@@ -1,9 +1,9 @@
 use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
-use crate::raid::{
-    panel::Confirm,
-    storage::{
+use crate::{
+    confirm::Confirm,
+    raid::storage::{
         Action,
         tests::{array, member, world},
     },
@@ -118,10 +118,10 @@ fn the_line_below_has_a_question_a_failure_news_or_work_in_that_order() {
     panel.notice = Some("It failed.".into());
     let text = screen(&mut panel, 100, 12);
     assert!(text.contains("It failed.") && !text.contains("Done."));
-    panel.confirm = Some(Confirm::Stop {
-        array: "a".into(),
-        name: "data".into(),
-    });
+    panel.confirm = Some(Confirm::yes(
+        "Stop data? y: yes".into(),
+        Action::Stop { array: "a".into() },
+    ));
     let text = screen(&mut panel, 100, 12);
     assert!(text.contains("Stop data?") && !text.contains("It failed."));
     panel.confirm = Some(Confirm::typed(

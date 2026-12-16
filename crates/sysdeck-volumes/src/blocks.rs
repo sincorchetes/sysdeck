@@ -13,6 +13,8 @@ const IF_PART: &str = "org.freedesktop.UDisks2.Partition";
 const IF_FS: &str = "org.freedesktop.UDisks2.Filesystem";
 const IF_SWAP: &str = "org.freedesktop.UDisks2.Swapspace";
 const IF_ENC: &str = "org.freedesktop.UDisks2.Encrypted";
+const IF_PV: &str = "org.freedesktop.UDisks2.PhysicalVolume";
+const IF_LV_BLOCK: &str = "org.freedesktop.UDisks2.Block.LVM2";
 
 /// Most block devices kept.
 pub const MAX_BLOCKS: usize = 512;
@@ -44,6 +46,12 @@ pub struct Block {
     pub md_raid: Option<String>,
     /// The array this device belongs to, assembled or not.
     pub md_member: Option<String>,
+    /// The volume group this device is a physical volume of.
+    pub lvm_group: Option<String>,
+    /// How much of it no logical volume uses, when it is a physical volume.
+    pub pv_free: u64,
+    /// The logical volume this device is the face of.
+    pub lvm_volume: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -93,6 +101,14 @@ fn parse(path: &str, ifs: &Interfaces) -> Option<Block> {
         crypto_backing: obj_prop(p, "CryptoBackingDevice").filter(|b| valid_block_path(b)),
         md_raid: obj_prop(p, "MDRaid"),
         md_member: obj_prop(p, "MDRaidMember"),
+        lvm_group: ifs.get(IF_PV).and_then(|pv| obj_prop(pv, "VolumeGroup")),
+        lvm_volume: ifs
+            .get(IF_LV_BLOCK)
+            .and_then(|b| obj_prop(b, "LogicalVolume")),
+        pv_free: ifs
+            .get(IF_PV)
+            .and_then(|pv| u64_prop(pv, "FreeSize"))
+            .unwrap_or(0),
     })
 }
 

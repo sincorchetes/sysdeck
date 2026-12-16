@@ -1,6 +1,6 @@
 # Volumes: RAID, LVM and Btrfs
 
-Decided 2026-12-16 (asked for by the user, who chose to go step by step). The Volumes panel (`sysdeck-volumes`) manages the things that are made of disks: **RAID arrays** (this first step), then **LVM** and **Btrfs** (next steps, each its own tab and its own pull request). **ZFS** is not here: UDisks2 has no module for it and it needs a privileged service of our own, which is a separate decision (below).
+Decided 2026-12-16 (asked for by the user, who chose to go step by step). The Volumes panel (`sysdeck-volumes`) manages the things that are made of disks: **RAID arrays** and **LVM** (built), then **Btrfs** (the next step; each is a tab and its own pull request). **ZFS** is not here: UDisks2 has no module for it and it needs a privileged service of our own, which is a separate decision (below).
 
 ## How it is built, and polkit
 
@@ -9,7 +9,7 @@ Everything goes through **UDisks2** (`org.freedesktop.UDisks2`, system bus) from
 | What | polkit action | Default for the active session |
 | --- | --- | --- |
 | RAID arrays (start, stop, add, remove, check, make, delete) | `org.freedesktop.udisks2.manage-md-raid` | `auth_admin_keep` |
-| LVM (next step) | `org.freedesktop.udisks2.lvm2.manage-lvm` | `auth_admin_keep` |
+| LVM (volume groups and volumes) | `org.freedesktop.udisks2.lvm2.manage-lvm` | `auth_admin_keep` |
 | Btrfs (next step) | `org.freedesktop.udisks2.btrfs.manage-btrfs` | `auth_admin_keep` |
 
 Each change is sent with `ALLOW_INTERACTIVE_AUTH`, and only from the key press that confirms it, so the text polkit agent that the TUI registers asks the administrator's password on the terminal (see `docs/design/authorization.md`); `auth_admin_keep` keeps it for a few minutes. A machine that wants other rules changes the polkit rules of those actions, not this code. LVM and Btrfs are modules of UDisks2 that the system may not have loaded: the tab for each says so instead of failing.
@@ -30,6 +30,25 @@ Keys: `s` starts a stopped array, or stops a running one after a `y`; `c` asks t
 - Every object path sent is checked to be under `/org/freedesktop/UDisks2/mdraid/` or `/org/freedesktop/UDisks2/block_devices/` and without `..`, names of arrays are 1 to 32 letters, digits, `.`, `-` or `_`, and what UDisks2 says (names, labels) is cleaned of control characters and bounded (32 arrays, 64 devices each, 512 block devices).
 
 **Not verified on real disks:** the tests run against a fake UDisks2 on a private bus (the calls, their arguments and that polkit was allowed to ask), not against arrays. Try it first with loop devices.
+
+## LVM
+
+Decided 2026-12-16. The LVM tab works on the **LVM2 module of UDisks2** (`org.freedesktop.UDisks2.Manager.LVM2`, `VolumeGroup`, `LogicalVolume`, `PhysicalVolume`), under the polkit action `org.freedesktop.udisks2.lvm2.manage-lvm`; if the module is not loaded the tab says UDisks2 does not offer it. A single list shows each volume group, its logical volumes and its devices (physical volumes), with size, free space and state (devices missing, active or not, how much of a device is used).
+
+Keys, by the line the cursor is on. **Anywhere:** `n` makes a group of free disks (`VolumeGroupCreate`, name typed and confirmed by typing it again). **A group:** `a` adds a free disk (`AddDevice`), `v` makes a plain volume of a size (`CreatePlainVolume`; `max` is all the free space), `x` deletes the group and its volumes and wipes the mark of its devices (`Delete` with `wipe`), after typing its name. **A volume:** `s` activates it, or deactivates it after a `y` (`Activate`, `Deactivate`), `z` makes it bigger (`Resize`) and then grows the filesystem on it if it has one (`Filesystem.Resize(0)`, the same order the Disks panel uses for a partition), `p` makes a snapshot (`CreateSnapshot`), `x` deletes it after typing its name (`Delete`). **A device:** `m` moves what the volumes keep on it to the other devices of the group (`EmptyDevice`, only if they have the room), `r` takes out a device that no volume uses and wipes its mark (`RemoveDevice`), both after a `y`.
+
+**Barriers.** The ones of the RAID tab (nothing the system stands on, nothing in use, the target read again and pinned right before the change: the UUID of a group or a volume, the device, its size), and these of its own:
+
+- **A volume is only made bigger.** Making one smaller would cut off what is on it, because UDisks2 resizes the volume and not what is inside; it is refused.
+- **Only plain volumes are changed** (`Type` is `block`); pools, thin volumes, caches and VDO are shown, not touched.
+- A group is deleted only when none of its volumes is mounted, in use as swap or opened; the same for a volume that is deleted or deactivated. `/`, `/boot`, `/nix`, `/usr` and `/var` are never touched.
+- A device is taken out of a group only when it keeps no data, and is emptied only when the other devices have room for it.
+- The face of a volume (a block device that is a logical volume, `/dev/dm-*`) is **never offered as a free disk** for an array or a group: UDisks2 says which block devices are volumes (`Block.LVM2`) and device-mapper names are refused as well.
+- Names of groups and volumes are 1 to 64 letters, digits, `_`, `.`, `+` and `-`, not starting with a sign; sizes are a number with `K`, `M`, `G` or `T` (powers of 1024) or `max`; object paths sent are under `/org/freedesktop/UDisks2/lvm2/` (one segment for a group, two for a volume) or `/org/freedesktop/UDisks2/block_devices/`, with no `..`.
+
+**Found while building it:** the manager of UDisks2 that makes arrays and groups is the object `/org/freedesktop/UDisks2/Manager`, not the root; the RAID tab was calling it on the root (the fake it was tried against served it there too), which a real UDisks2 would have refused. It is fixed, and the tests serve it where UDisks2 does.
+
+**Not verified on real volumes:** only against a fake UDisks2. Try it with loop devices first.
 
 ## ZFS (not built)
 

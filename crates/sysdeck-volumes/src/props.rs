@@ -16,6 +16,8 @@ pub const MAX_TEXT: usize = 128;
 pub const MAX_LIST: usize = 64;
 
 pub const ROOT: &str = "/org/freedesktop/UDisks2";
+/// Where the manager of UDisks2 is: the object that makes arrays and volume groups.
+pub const MANAGER: &str = "/org/freedesktop/UDisks2/Manager";
 pub const BLOCK_PREFIX: &str = "/org/freedesktop/UDisks2/block_devices/";
 pub const RAID_PREFIX: &str = "/org/freedesktop/UDisks2/mdraid/";
 

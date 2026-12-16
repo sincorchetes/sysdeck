@@ -3,10 +3,14 @@ use std::sync::{Arc, Mutex};
 use sysdeck_testutil::PrivateBus;
 
 use super::*;
-use crate::raid::storage::{ArrayGuard, Pinned, SyncAction};
+use crate::{
+    props::ROOT,
+    raid::storage::{ArrayGuard, Pinned, SyncAction},
+};
 use fakes::*;
 
 mod fakes;
+mod refusal_tests;
 
 const SERVICE: &str = crate::udisks::SERVICE;
 
@@ -27,7 +31,7 @@ async fn rig() -> Rig {
         .name(SERVICE)
         .serve_at(ROOT, FakeObjects(mounted.clone()))
         .serve_at(ARRAY, FakeRaid(calls.clone()))
-        .serve_at(ROOT, FakeManager(calls.clone()))
+        .serve_at(MANAGER, FakeManager(calls.clone()))
         .build()
         .await
         .unwrap();
@@ -246,59 +250,4 @@ async fn a_change_that_udisks_announces_is_told() {
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     watching.abort();
     assert!(rx.try_recv().is_err(), "nothing was announced");
-}
-
-#[tokio::test]
-async fn what_udisks_refuses_is_said_in_its_words() {
-    let rig = rig().await;
-    let idle = Action::Sync {
-        array: ARRAY.into(),
-        action: SyncAction::Idle,
-    };
-    let Err(Trouble::Other(text)) = rig.bus.act(idle).await else {
-        panic!("it was refused");
-    };
-    assert!(text.contains("not authorized by polkit"), "{text}");
-}
-
-#[tokio::test]
-async fn the_watching_goes_on_until_the_panel_is_gone() {
-    let rig = rig().await;
-    let (tx, rx) = tokio::sync::mpsc::channel(4);
-    let waited =
-        tokio::time::timeout(std::time::Duration::from_millis(300), rig.bus.watch(tx)).await;
-    assert!(waited.is_err(), "it was still watching");
-    drop(rx);
-}
-
-#[tokio::test]
-async fn the_wrong_kind_of_path_is_named_in_the_refusal() {
-    let rig = rig().await;
-    let start = Action::Start { array: SDA.into() };
-    assert_eq!(
-        rig.bus.act(start).await,
-        Err(Trouble::other("refused an unexpected array path"))
-    );
-    let add = Action::AddMember {
-        array: ARRAY.into(),
-        member: pin("/etc/shadow", "/dev/x"),
-    };
-    assert!(matches!(rig.bus.act(add).await, Err(Trouble::Other(_))));
-    let remove = Action::RemoveMember {
-        array: ARRAY.into(),
-        block: "/etc/shadow".into(),
-    };
-    assert!(rig.bus.act(remove).await.is_err());
-    assert!(rig.calls.lock().unwrap().is_empty());
-}
-
-#[test]
-fn a_device_path_that_is_not_one_is_refused_before_anything_is_built() {
-    assert_eq!(
-        object("/etc/shadow"),
-        Err(Trouble::other("refused an unexpected device path"))
-    );
-    assert!(object(SDA).is_ok());
-    assert!(require_block("/org/freedesktop/UDisks2/mdraid/r1").is_err());
-    assert!(require_block(SDA).is_ok());
 }

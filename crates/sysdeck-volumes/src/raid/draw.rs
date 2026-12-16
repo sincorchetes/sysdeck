@@ -13,10 +13,10 @@ use sysdeck_panel::{Load, palette};
 
 use super::{
     model::{Array, Member},
-    panel::{Confirm, RaidPanel, words},
+    panel::{RaidPanel, words},
     storage::Trouble,
 };
-use crate::format::size;
+use crate::{confirm::Confirm, format::size};
 
 const NAME: usize = 22;
 const LEVEL: usize = 9;
@@ -77,11 +77,8 @@ fn show(panel: &mut RaidPanel, frame: &mut Frame, area: Rect) {
 }
 
 fn footer(panel: &RaidPanel) -> (String, Color) {
-    if let Some(Confirm::Stop { name, .. }) = &panel.confirm {
-        return (
-            t!("confirm_stop", name = name).into_owned(),
-            palette::warn(),
-        );
+    if let Some(question) = panel.confirm.as_ref().and_then(Confirm::question) {
+        return (question.to_owned(), palette::warn());
     }
     if let Some(notice) = &panel.notice {
         (notice.clone(), palette::bad())
