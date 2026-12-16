@@ -92,3 +92,26 @@ field_trojan: Allow the security (CSD) script
 field_trojan_script: Security (CSD) script
 field_required: This field is needed.
 field_unset: not set
+field_realm: Realm
+field_trusted_cert: Trusted certificate (SHA256 hash)
+field_domain: Domain
+field_ignore_cert: Ignore certificate warnings
+field_proxy_server: Proxy server
+field_proxy_port: Proxy port
+field_proxy_user: Proxy user name
+field_ipsec: Use IPsec encryption
+field_remote_id: Remote ID
+field_group: Group name
+field_ike: Phase 1 algorithms (IKE)
+field_esp: Phase 2 algorithms (ESP)
+field_vendor: Vendor
+field_ikev2: IKEv2
+field_topdomain: Top-level domain
+field_nameserver: DNS server
+field_fragsize: Fragment size
+field_key_file: Key file
+field_remote_ip: IP address of the remote end
+field_local_ip: IP address of the local end
+field_netmask: Netmask
+field_tunnel_mtu: Tunnel MTU
+field_sudo: Use sudo on the remote host

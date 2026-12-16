@@ -52,14 +52,14 @@ fn the_chosen_protocol_and_the_typed_gateway_are_what_is_saved() {
     keys(&mut form, &[KeyCode::Right, KeyCode::Right, KeyCode::Tab]);
     type_in(&mut form, "vpn.example.org");
     keys(&mut form, &[KeyCode::Tab]);
-    type_in(&mut form, "ana");
+    type_in(&mut form, "/ca.pem");
     let outcome = form.handle_key(KeyCode::Enter);
     assert_eq!(
         outcome,
         Outcome::Apply(options(&[
             ("protocol", "gp"),
             ("gateway", "vpn.example.org"),
-            ("user-name", "ana"),
+            ("cacert", "/ca.pem"),
         ]))
     );
 }
