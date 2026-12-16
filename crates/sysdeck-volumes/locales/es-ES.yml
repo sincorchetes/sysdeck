@@ -1,0 +1,53 @@
+_version: 1
+title: Volúmenes
+raid_title: RAID
+raid_help: " j/k: elegir · s: arrancar o parar · c: comprobar · a: añadir disco · r: sacar · n: nuevo · x: borrar · h: volver"
+raid_keys: Arrays RAID
+key_select: Elegir un array
+key_start_stop: Arrancar el array, o pararlo (pregunta antes)
+key_check: Comprobar el array, repararlo, o parar lo que hace
+key_add: Añadir un disco libre al array, como repuesto o para hacerlo crecer
+key_remove: Sacar del array un disco averiado o de repuesto
+key_new: Crear un array nuevo con discos libres
+key_delete: Borrar el array y limpiar la marca de sus discos, escribiendo su nombre
+loading: Buscando arrays...
+failed: "No se pudieron leer los arrays: %{error}"
+no_udisks: "UDisks2 no está en marcha: no se pueden gestionar arrays."
+no_arrays: No hay arrays RAID. Pulsa n para crear uno.
+working: Trabajando...
+busy: Demasiadas peticiones a la vez; espera un momento.
+done: Hecho.
+none: ninguno
+not_running: El array no está en marcha.
+no_free_devices: "No hay ningún disco libre: debe estar desmontado, sin tabla de particiones y en ningún array."
+nothing_to_remove: No hay ningún disco averiado o de repuesto que sacar.
+col_name: Array
+col_level: Nivel
+col_size: Tamaño
+col_state: Estado
+col_work: Haciendo
+state_stopped: parado
+state_ok: sano
+state_degraded: "degradado (%{missing})"
+members: "(%{count} dispositivos)"
+read_errors: "%{count} errores de lectura"
+confirm_stop: "¿Parar %{name}? y: sí · otra tecla: cancelar"
+confirm_title: Confirmar
+confirm_new: "Escribe %{name} para crear el array. Se borrará todo lo que haya en %{devices}."
+confirm_delete: "Escribe %{name} para borrar el array y limpiar la marca de sus %{devices} dispositivos. Sus datos dejarán de poder leerse como array."
+confirm_wrong: Lo escrito no es el nombre. No se hizo nada.
+form_sync: Comprobar un array
+form_action: Acción
+sync_check: Comprobarlo (leer todo y contar las diferencias)
+sync_repair: Repararlo (corregir las diferencias)
+sync_idle: Parar lo que hace
+form_add: Añadir un disco
+form_remove: Sacar un disco
+form_device: Disco
+form_new: Array nuevo
+form_new_hint: "Tab: siguiente · Espacio: elegir un disco · Enter: seguir · Esc: cancelar"
+form_level: Nivel
+form_name: Nombre
+form_chunk: Tamaño del trozo
+form_bad_name: "Un nombre tiene de 1 a 32 letras, dígitos, . - o _."
+form_few: "%{level} necesita al menos %{count} discos."

@@ -1,0 +1,51 @@
+//! The Volumes panel: arrays of disks (RAID), logical volumes (LVM) and Btrfs, over
+//! `org.freedesktop.UDisks2`, which asks polkit itself for each change.
+
+use rust_i18n::t;
+use sysdeck_panel::{PanelView, Tabbed};
+
+mod blocks;
+mod format;
+mod props;
+mod raid;
+mod safety;
+mod udisks;
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+/// Id that routes messages to this panel.
+pub const ID: &str = "volumes";
+
+pub fn panel() -> Box<dyn PanelView> {
+    let tabs: Vec<Box<dyn PanelView>> = vec![Box::new(raid::RaidPanel::new())];
+    Box::new(Tabbed::new(ID, || t!("title"), "\u{f1c0}", tabs))
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_testutil::assert_same_keys;
+
+    use super::*;
+
+    #[test]
+    fn the_panel_is_named_and_titled() {
+        let panel = panel();
+        assert_eq!(panel.id(), ID);
+        assert_eq!(t!("title", locale = "en-US"), "Volumes");
+        assert_eq!(t!("title", locale = "es-ES"), "Volúmenes");
+    }
+
+    #[test]
+    fn its_first_tab_is_the_arrays() {
+        assert_eq!(raid::ID, "raid");
+        assert!(panel().owns("raid"));
+    }
+
+    #[test]
+    fn the_catalogs_have_the_same_keys() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
+}
