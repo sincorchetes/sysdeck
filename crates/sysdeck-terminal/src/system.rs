@@ -6,6 +6,7 @@ use std::{
     io::{self, Write},
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    process::{Command, Stdio},
     sync::mpsc::{SyncSender, sync_channel},
     thread,
 };
@@ -14,10 +15,11 @@ use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system}
 
 use sysdeck_core::nesting;
 
-use crate::procfs;
 use crate::session::{Session, Size, Spawned, Spawner};
+use crate::{link, procfs};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
+const OPENER: &str = "xdg-open";
 /// Writes waiting for a program that is not reading; past this they are refused.
 const PENDING_WRITES: usize = 256;
 
@@ -46,6 +48,8 @@ pub struct SystemSpawner {
     /// Whether what it starts is told that it is inside a Terminal panel (`nesting`): the shell
     /// of the panel is, a program that the window of sysdeck starts is not.
     marks_nesting: bool,
+    /// What opens a web address: `xdg-open`, found through the user's `PATH`.
+    opener: PathBuf,
 }
 
 impl SystemSpawner {
@@ -70,6 +74,16 @@ impl SystemSpawner {
             program: program.into(),
             args: args.into_iter().collect(),
             marks_nesting: false,
+            opener: OPENER.into(),
+        }
+    }
+
+    /// The same, opening addresses with another program.
+    #[cfg(test)]
+    fn opening_with(self, opener: impl Into<PathBuf>) -> Self {
+        Self {
+            opener: opener.into(),
+            ..self
         }
     }
 }
@@ -124,6 +138,23 @@ impl Spawner for SystemSpawner {
             }),
             output,
         })
+    }
+
+    /// Starts the opener with the address as its only argument (never through a shell), with
+    /// nothing to read or write, and reaps it when it ends. Anything that is not a plain web
+    /// address is refused, so what the screen showed cannot become an option or another scheme.
+    fn open_link(&self, url: &str) -> io::Result<()> {
+        if !link::is_openable(url) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut child = Command::new(&self.opener)
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        thread::spawn(move || child.wait());
+        Ok(())
     }
 }
 

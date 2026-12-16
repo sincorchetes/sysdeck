@@ -121,6 +121,7 @@ fn shortcut_groups() -> Vec<ShortcutGroup> {
                 Shortcut::new("Click", t!("key_click")),
                 Shortcut::new("Drag", t!("key_select")),
                 Shortcut::new("Alt+Drag", t!("key_select_own")),
+                Shortcut::new("Ctrl+Click", t!("key_open_link")),
                 Shortcut::new("Drag ┃", t!("key_resize")),
             ],
         ),
@@ -220,7 +221,7 @@ impl PanelView for Terminal {
         let (column, row) = (mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
-                if !self.workspace.click_tab(column, row) {
+                if !self.workspace.click_link(mouse) && !self.workspace.click_tab(column, row) {
                     self.workspace.press_at(column, row);
                 }
             }
@@ -250,8 +251,8 @@ impl PanelView for Terminal {
     }
 
     /// In a tab of its own, so it is never typed into a program that is running, and only once
-    /// its shell has finished starting. Nothing that
-    /// could run it (a line break or any other control character) is written.
+    /// its shell has finished starting. Nothing that could run it (a line break or any other
+    /// control character) is written.
     fn type_command(&mut self, command: &str) -> Option<Vec<Job>> {
         if command.chars().any(char::is_control) {
             return None;
@@ -282,6 +283,8 @@ impl PanelView for Terminal {
 mod command_tests;
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod mouse_tests;
 #[cfg(test)]

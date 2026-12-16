@@ -6,6 +6,7 @@ use ratatui::layout::{Position, Rect};
 
 use super::{Pane, State};
 use crate::{
+    link,
     report::{self, Mouse},
     screen::Screen,
     selection::{Cell, Selection},
@@ -69,6 +70,18 @@ impl Pane {
             }
             None => false,
         }
+    }
+
+    /// The web address on the cell under the pointer of the rows now shown, if there is one.
+    pub fn link_at(&self, column: u16, row: u16) -> Option<String> {
+        let State::Live(live) = &self.state else {
+            return None;
+        };
+        if !self.area.contains(Position::new(column, row)) {
+            return None;
+        }
+        let (row, col) = visible_cell(self.area, live.screen.size(), column, row);
+        link::link_at(&live.screen, row, col)
     }
 
     /// The mouse went down: a new selection starts there and the old one is gone.

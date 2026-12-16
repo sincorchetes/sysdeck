@@ -23,6 +23,8 @@ pub(super) struct Record {
     pub(super) folder: Option<std::path::PathBuf>,
     pub(super) title: Option<String>,
     pub(super) dropped: usize,
+    /// The addresses that were handed to the program that opens them.
+    pub(super) opened: Vec<String>,
 }
 
 pub(super) type Shared = Arc<Mutex<Record>>;
@@ -71,6 +73,11 @@ impl Spawner for FakeSpawner {
             session: Box::new(FakeSession(Arc::clone(&self.0))),
             output,
         })
+    }
+
+    fn open_link(&self, url: &str) -> io::Result<()> {
+        self.0.lock().unwrap().opened.push(url.to_owned());
+        Ok(())
     }
 }
 

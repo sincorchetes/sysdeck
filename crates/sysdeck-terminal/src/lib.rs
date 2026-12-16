@@ -11,6 +11,7 @@ mod draw;
 mod keys;
 
 mod layout;
+mod link;
 mod pane;
 mod panel;
 mod paste;

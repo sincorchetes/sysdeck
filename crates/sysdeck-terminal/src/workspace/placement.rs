@@ -3,6 +3,7 @@
 
 use std::{cmp::Reverse, time::Instant};
 
+use crossterm::event::{KeyModifiers, MouseEvent};
 use ratatui::layout::{Position, Rect};
 
 use super::Workspace;
@@ -78,6 +79,25 @@ impl Workspace {
             return false;
         };
         self.active = index;
+        true
+    }
+
+    /// A click with Ctrl on a web address opens it. Says whether it did; then nothing else
+    /// happens with that click: no focus change and no selection.
+    pub fn click_link(&mut self, mouse: MouseEvent) -> bool {
+        if !mouse.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
+        }
+        let (column, row) = (mouse.column, mouse.row);
+        let url = self
+            .pane_at(column, row)
+            .and_then(|id| self.panes.get(&id))
+            .and_then(|pane| pane.link_at(column, row));
+        let Some(url) = url else {
+            return false;
+        };
+        // A browser that does not start leaves nothing to tell: the click did what it could.
+        let _ = self.spawner.open_link(&url);
         true
     }
 
