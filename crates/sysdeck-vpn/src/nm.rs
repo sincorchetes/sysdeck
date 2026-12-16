@@ -137,6 +137,10 @@ impl NetworkManager {
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
             Command::Import { path } => self.import(path).await.map(Reply::Imported),
+            Command::LoadPlugins => Ok(Reply::Plugins(self.plugins().await)),
+            Command::Create { service, name } => {
+                self.create(service, name).await.map(Reply::Created)
+            }
             Command::Save {
                 profile,
                 ip,
@@ -235,6 +239,7 @@ pub fn describe(error: &zbus::Error) -> String {
 
 mod addresses;
 mod command;
+mod create;
 mod edit;
 mod import;
 mod options;
@@ -243,6 +248,8 @@ mod status;
 pub use command::{Command, Reply};
 pub use import::Report;
 
+#[cfg(test)]
+mod create_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! What the panel can ask NetworkManager to do, and what comes back.
 
-use sysdeck_core::{netconf::IpConfig, vpn_options::Options};
+use sysdeck_core::{netconf::IpConfig, vpn_options::Options, vpn_plugins::Plugin};
 
 use super::Report;
 
@@ -16,6 +16,12 @@ pub enum Command {
     /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
     /// [`crate::job::Message::Imported`].
     Import { path: String },
+    /// Lists the VPN plugins that are installed. The job answers with
+    /// [`crate::job::Message::Plugins`].
+    LoadPlugins,
+    /// Saves a new, empty VPN of the plugin with this service. The job answers with
+    /// [`crate::job::Message::Created`].
+    Create { service: String, name: String },
     /// Reads the IP settings of a profile, to edit them. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { profile: String },
@@ -48,4 +54,8 @@ pub enum Reply {
     Options(Options),
     /// The VPN a file made.
     Imported(Report),
+    /// The plugins a [`Command::LoadPlugins`] asked for.
+    Plugins(Vec<Plugin>),
+    /// The VPN a [`Command::Create`] made.
+    Created(Report),
 }

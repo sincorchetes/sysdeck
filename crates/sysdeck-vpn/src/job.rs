@@ -6,7 +6,9 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
-use sysdeck_core::{netconf::IpConfig, secrets::Question, vpn_options::Options};
+use sysdeck_core::{
+    netconf::IpConfig, secrets::Question, vpn_options::Options, vpn_plugins::Plugin,
+};
 use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::{Connection, MessageStream};
@@ -41,6 +43,10 @@ pub enum Message {
     Ask(Question),
     /// The result of making a VPN out of a file.
     Imported(Result<Report, String>),
+    /// The VPN plugins that are installed.
+    Plugins(Vec<Plugin>),
+    /// The result of adding an empty VPN of a plugin.
+    Created(Result<Report, String>),
 }
 
 /// The job, to be started once. It does what comes in `commands`, and ends when the
@@ -133,6 +139,9 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
         (Err(reason), Command::LoadOptions { .. }) => Message::Options(Err(reason)),
         (Ok(Reply::Imported(report)), _) => Message::Imported(Ok(report)),
         (Err(reason), Command::Import { .. }) => Message::Imported(Err(reason)),
+        (Ok(Reply::Plugins(plugins)), _) => Message::Plugins(plugins),
+        (Ok(Reply::Created(report)), _) => Message::Created(Ok(report)),
+        (Err(reason), Command::Create { .. }) => Message::Created(Err(reason)),
         (result, _) => Message::Done(result.map(|_| ())),
     };
     out.send(message).await;

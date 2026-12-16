@@ -7,7 +7,7 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_core::secrets::Question;
 use sysdeck_panel::{
-    Focus, IpForm, Job, LineForm, Load, PanelView, Scroll, SecretForm, Shortcut, ShortcutGroup,
+    Focus, IpForm, Job, LineForm, Load, PanelView, Scroll, SecretForm, ShortcutGroup,
 };
 use tokio::sync::mpsc;
 
@@ -23,10 +23,12 @@ use crate::{
 use crate::model::VpnState;
 
 mod actions;
+mod adding;
 mod editing;
 mod importing;
 mod options;
 mod secrets;
+mod shortcuts;
 
 /// Commands that can wait for the job. A person does not press keys faster than
 /// NetworkManager answers, so a full queue is a sign that something is stuck.
@@ -57,6 +59,8 @@ pub struct VpnPanel {
     pub(crate) editor: Option<IpForm>,
     /// The options of the plugin being edited.
     options: options::Editing,
+    /// The form where a VPN of a plugin is added.
+    adding: adding::Adding,
     /// The box where the path of a VPN file is typed.
     pub(crate) importing: Option<LineForm>,
     /// What the last action did, when it went well.
@@ -89,6 +93,7 @@ impl VpnPanel {
             editing: None,
             editor: None,
             options: options::Editing::default(),
+            adding: adding::Adding::default(),
             importing: None,
             info: None,
             asking: VecDeque::new(),
@@ -149,20 +154,6 @@ impl VpnPanel {
     }
 }
 
-fn shortcut_groups() -> Vec<ShortcutGroup> {
-    vec![ShortcutGroup::new(
-        t!("keys_vpn"),
-        vec![
-            Shortcut::new("j/k", t!("key_select")),
-            Shortcut::new("Enter/c", t!("key_toggle")),
-            Shortcut::new("i", t!("key_import")),
-            Shortcut::new("e", t!("key_edit")),
-            Shortcut::new("o", t!("key_options")),
-            Shortcut::new("x", t!("key_delete")),
-        ],
-    )]
-}
-
 impl PanelView for VpnPanel {
     fn id(&self) -> &'static str {
         ID
@@ -181,7 +172,7 @@ impl PanelView for VpnPanel {
     }
 
     fn shortcuts(&self) -> Vec<ShortcutGroup> {
-        shortcut_groups()
+        shortcuts::groups()
     }
 
     /// NetworkManager is only talked to once someone looks at the panel.
@@ -197,6 +188,7 @@ impl PanelView for VpnPanel {
     fn captures_text(&self) -> bool {
         self.secret.is_some()
             || self.options.form.is_some()
+            || self.adding.form.is_some()
             || self.importing.is_some()
             || self.editor.is_some()
             || self.deleting.is_some()
@@ -213,6 +205,10 @@ impl PanelView for VpnPanel {
         }
         if self.importing.is_some() {
             self.answer_path(code);
+            return vec![];
+        }
+        if self.adding.form.is_some() {
+            self.answer_add(code);
             return vec![];
         }
         if self.options.form.is_some() {
@@ -235,6 +231,7 @@ impl PanelView for VpnPanel {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Enter | KeyCode::Char('c') => self.toggle(),
+            KeyCode::Char('a') => self.ask_to_add(),
             KeyCode::Char('i') => self.ask_for_file(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('o') => self.edit_options(),
@@ -256,6 +253,8 @@ impl PanelView for VpnPanel {
             Message::Options(result) => self.options_loaded(result),
             Message::Ask(question) => self.ask(question),
             Message::Imported(result) => self.imported(result),
+            Message::Plugins(plugins) => self.plugins_loaded(plugins),
+            Message::Created(result) => self.created(result),
         }
     }
 
@@ -263,6 +262,9 @@ impl PanelView for VpnPanel {
         self.next_question();
         draw::draw(self, frame, area);
         if let Some(form) = &self.importing {
+            form.draw(frame, area);
+        }
+        if let Some(form) = &self.adding.form {
             form.draw(frame, area);
         }
         if let Some(editor) = &self.editor {
@@ -277,6 +279,8 @@ impl PanelView for VpnPanel {
     }
 }
 
+#[cfg(test)]
+mod add_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

@@ -1,16 +1,17 @@
 _version: 1
 title: VPN
-help: " j/k: select · Enter: connect or disconnect · i: import · e: edit IP · o: options · x: delete · h: back"
+help: " j/k: select · Enter: connect or disconnect · a: add · i: import · e: edit IP · o: options · x: delete · h: back"
 keys_vpn: VPN
 key_select: Select a VPN
 key_toggle: Connect the VPN, or disconnect it if it is connected
+key_add: Add a VPN of one of the plugins NetworkManager has, and fill in its options
 key_import: Make a VPN out of the file it came with (a WireGuard .conf or an OpenVPN .ovpn)
 key_edit: Edit the IP settings (addresses, DNS, routes) of the VPN profile
 key_delete: Delete the VPN profile, after asking
 loading: Looking for VPNs...
 unavailable: "VPN is not available: NetworkManager is not running."
 failed: "VPNs could not be read: %{error}"
-no_vpns: No VPNs saved. Add one with NetworkManager (nm-connection-editor, or importing its file).
+no_vpns: No VPNs saved. Press a to add one, or i to import its file.
 working: Working...
 busy: Too many requests at once; wait a moment.
 col_name: VPN
@@ -24,6 +25,15 @@ state_connected: Connected
 state_disconnecting: Disconnecting
 confirm_delete: "Delete %{name}, with its keys and passwords? y: yes · any other key: cancel"
 not_valid: Those settings are not valid.
+add_title: Add a VPN
+add_plugin: Plugin
+add_name: Name
+add_name_empty: (type a name)
+add_name_missing: The VPN needs a name.
+add_wireguard: WireGuard (import its file)
+add_no_plugin: That plugin is not installed any more.
+add_bad_name: The name is not valid for a VPN.
+added: "Added %{name}. Fill in its options and save them."
 import_title: Import a VPN
 import_question: "Where is the file? (a WireGuard .conf or an OpenVPN .ovpn)"
 imported: "Imported %{name}."

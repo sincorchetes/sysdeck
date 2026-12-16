@@ -32,16 +32,21 @@ impl VpnPanel {
             self.notice = Some(t!("options_not_plugin").into_owned());
             return;
         }
-        let target = Target {
-            profile: vpn.profile.clone(),
-            name: vpn.name.clone(),
-            reapply: matches!(vpn.state, VpnState::Connected | VpnState::Connecting),
-        };
+        let reapply = matches!(vpn.state, VpnState::Connected | VpnState::Connecting);
+        self.open_options(vpn.profile.clone(), vpn.name.clone(), reapply);
+    }
+
+    /// Asks for the options of this profile; the form opens when they come.
+    pub(super) fn open_options(&mut self, profile: String, name: String, reapply: bool) {
         self.send(Command::LoadOptions {
-            profile: target.profile.clone(),
+            profile: profile.clone(),
         });
         if self.pending > 0 {
-            self.options.target = Some(target);
+            self.options.target = Some(Target {
+                profile,
+                name,
+                reapply,
+            });
         }
     }
 
