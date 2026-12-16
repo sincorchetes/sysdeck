@@ -93,7 +93,7 @@ async fn a_vpn_that_is_up_is_connected_again_after_saving() {
 async fn options_that_do_not_pass_the_checks_are_not_saved_and_nothing_is_activated() {
     let fake = Fake::start().await;
     for bad in [
-        pairs(&[("bad key", "x")]),
+        pairs(&[("bad=key", "x")]),
         pairs(&[("key", "bad\u{1b}")]),
         pairs(&[("a", "1"), ("a", "2")]),
     ] {

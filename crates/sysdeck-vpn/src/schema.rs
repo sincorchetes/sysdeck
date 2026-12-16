@@ -18,8 +18,8 @@ pub const NO: &str = "no";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Text,
-    /// One of these `(value, what the user reads)`; the first is what the plugin does when
-    /// the option is not there.
+    /// One of these `(value, what the user reads)`; the first is shown when the profile has
+    /// none, and it is always written, so a plugin never has to guess.
     Choice(&'static [(&'static str, &'static str)]),
     /// `yes` or `no`; off when it is not there.
     Toggle,
@@ -102,8 +102,8 @@ pub enum Answer {
     Toggle(bool),
 }
 
-/// The options of the profile with the answers of the rows put in. What is the same as
-/// when it is not there is not written, so a profile keeps the few options it had.
+/// The options of the profile with the answers of the rows put in. A switch that is off is
+/// not written unless the profile had it, so a profile keeps the few options it had.
 pub fn merge(fields: &[Field], original: &[(String, String)], answers: &[Answer]) -> Options {
     let mut options: Options = original.to_vec();
     for (field, answer) in fields.iter().zip(answers) {
@@ -113,13 +113,7 @@ pub fn merge(fields: &[Field], original: &[(String, String)], answers: &[Answer]
                 options.retain(|(name, _)| name != field.key);
             }
             Answer::Text(text) => set(&mut options, field.key, text.trim()),
-            Answer::Choice(value) => {
-                let default =
-                    matches!(field.kind, Kind::Choice([(first, _), ..]) if first == value);
-                if present || !default {
-                    set(&mut options, field.key, value);
-                }
-            }
+            Answer::Choice(value) => set(&mut options, field.key, value),
             Answer::Toggle(true) => set(&mut options, field.key, YES),
             Answer::Toggle(false) if present => set(&mut options, field.key, NO),
             Answer::Toggle(false) => {}

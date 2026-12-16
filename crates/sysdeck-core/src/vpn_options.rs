@@ -60,13 +60,17 @@ impl From<ClientError> for OptionsError {
     }
 }
 
-/// Whether `key` is a name a plugin could use: letters, digits, `-`, `_` and `.`.
+/// Whether `key` is a name a plugin could use: letters, digits, `-`, `_` and `.`, and single
+/// spaces between them (the keys of vpnc are `IPSec gateway` and `Xauth username`).
 pub fn is_key(key: &str) -> bool {
     !key.is_empty()
         && key.chars().count() <= MAX_KEY
+        && !key.starts_with(' ')
+        && !key.ends_with(' ')
+        && !key.contains("  ")
         && key
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '))
 }
 
 /// Whether `value` can be stored: bounded, with nothing that could act on a terminal.

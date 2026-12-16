@@ -69,7 +69,7 @@ options_new_key: "Nueva opción, su nombre: %{typed}_"
 options_new_value: "Nueva opción %{key}, su valor: %{typed}_"
 options_confirm: "¿Guardar estas opciones y reconectar si la VPN está activa? y: sí · otra tecla: volver"
 options_not_plugin: Esta VPN no tiene opciones de plugin que editar aquí.
-options_bad_key: "El nombre de una opción tiene de 1 a 64 letras, dígitos, - _ o . solamente."
+options_bad_key: "El nombre de una opción tiene de 1 a 64 letras, dígitos, - _ . o espacios sueltos solamente."
 options_bad_value: Un valor tiene como mucho 1024 caracteres, sin caracteres de control.
 options_too_many: Hay demasiadas opciones.
 options_duplicate: Dos opciones tienen el mismo nombre.
@@ -115,3 +115,20 @@ field_local_ip: Dirección IP del extremo local
 field_netmask: Máscara de red
 field_tunnel_mtu: MTU del túnel
 field_sudo: Usar sudo en el equipo remoto
+field_nat_mode: Atravesar NAT
+field_dh_group: Grupo DH de IKE
+field_pfs: Perfect forward secrecy
+field_app_version: Versión de la aplicación
+field_refuse_eap: Rechazar la autenticación EAP
+field_refuse_pap: Rechazar la autenticación PAP
+field_refuse_chap: Rechazar la autenticación CHAP
+field_refuse_mschap: Rechazar la autenticación MSCHAP
+field_refuse_mschapv2: Rechazar la autenticación MSCHAPv2
+field_mppe: Exigir cifrado MPPE
+field_mppe_128: Exigir MPPE de 128 bits
+field_mppe_stateful: MPPE con estado
+field_local_id: ID local
+field_virtual: Pedir una IP interna
+field_udp_encap: Forzar la encapsulación UDP
+field_ipcomp: Pedir compresión de la carga IP
+field_proposal: Usar algoritmos propios (IKE y ESP)
