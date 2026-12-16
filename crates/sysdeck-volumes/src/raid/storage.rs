@@ -1,24 +1,8 @@
-//! What the panel asks of the system, as a trait, so that the panel is tried against a fake
-//! and the real one (`bus`) is tried against a fake UDisks2.
-
-use futures_util::future::BoxFuture;
-use tokio::sync::mpsc;
-
-use super::model::Snapshot;
+//! What the RAID tab asks of the system: the actions, and what is asked about each.
 
 pub(crate) mod guard;
-pub use guard::is_candidate;
 
-pub use crate::udisks::Trouble;
-
-/// A device as the user saw it when choosing it: what it was and how big, so that a device
-/// that is something else by the time it is used is not touched.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pinned {
-    pub block: String,
-    pub device: String,
-    pub size: u64,
-}
+pub use crate::{candidates::Pinned, udisks::Trouble};
 
 /// The array as the user saw it when confirming.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,13 +75,6 @@ pub enum Action {
         array: String,
         guard: ArrayGuard,
     },
-}
-
-pub trait Storage: Send + Sync {
-    fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>>;
-    fn act(&self, action: Action) -> BoxFuture<'_, Result<(), Trouble>>;
-    /// Says on `events` whenever something of UDisks2 changes, for as long as it is open.
-    fn watch(&self, events: mpsc::Sender<()>) -> BoxFuture<'_, Result<(), Trouble>>;
 }
 
 #[cfg(test)]

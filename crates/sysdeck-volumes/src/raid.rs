@@ -2,7 +2,6 @@
 
 pub(crate) mod bus;
 mod draw;
-mod job;
 pub(crate) mod model;
 mod panel;
 mod parse;

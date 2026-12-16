@@ -4,13 +4,14 @@
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{LineForm, LineOutcome, OptionForm, OptionOutcome, OptionRow};
+use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
 use crate::{
-    format::size,
+    candidates::Pinned,
+    confirm::Confirm,
     raid::{
         bus::{MAX_NAME, is_name},
-        storage::{Action, LEVELS, Pinned, SyncAction, fewest},
+        storage::{Action, LEVELS, SyncAction, fewest},
     },
 };
 
@@ -32,20 +33,11 @@ fn is_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')
 }
 
-/// A device on offer, as the user reads it.
-pub fn describe(device: &str, bytes: u64, what: &str) -> String {
-    if what.is_empty() {
-        format!("{device} ({})", size(bytes))
-    } else {
-        format!("{device} ({}, {what}: erased)", size(bytes))
-    }
-}
-
 pub enum Outcome {
     Open,
     Cancelled,
     Send(Action),
-    Confirm(Confirm),
+    Confirm(Confirm<Action>),
 }
 
 pub enum Form {
@@ -230,69 +222,6 @@ fn review_new(form: &mut OptionForm, candidates: &[(Pinned, String)]) -> Outcome
         members,
     };
     Outcome::Confirm(Confirm::typed(name, action, &question))
-}
-
-/// A question to answer before a change is made.
-pub enum Confirm {
-    /// A yes or no, drawn in the line below.
-    Stop { array: String, name: String },
-    /// The name of what is to be destroyed, typed.
-    Typed {
-        expected: String,
-        action: Action,
-        form: LineForm,
-    },
-}
-
-pub enum Answer {
-    Open,
-    Cancelled,
-    Send(Action),
-    /// What was typed is not what was asked for.
-    Wrong,
-}
-
-impl Confirm {
-    pub fn typed(expected: String, action: Action, question: &str) -> Self {
-        let form = LineForm::new(t!("confirm_title"), question.to_owned());
-        Self::Typed {
-            expected,
-            action,
-            form,
-        }
-    }
-
-    pub fn draw(&self, frame: &mut Frame, area: Rect) {
-        if let Self::Typed { form, .. } = self {
-            form.draw(frame, area);
-        }
-    }
-
-    pub fn handle_key(&mut self, code: KeyCode) -> Answer {
-        match self {
-            Self::Stop { array, .. } => {
-                if code == KeyCode::Char('y') {
-                    Answer::Send(Action::Stop {
-                        array: array.clone(),
-                    })
-                } else {
-                    Answer::Cancelled
-                }
-            }
-            Self::Typed {
-                expected,
-                action,
-                form,
-            } => match form.handle_key(code) {
-                LineOutcome::Open => Answer::Open,
-                LineOutcome::Cancelled => Answer::Cancelled,
-                LineOutcome::Submit(text) if text.trim() == expected => {
-                    Answer::Send(action.clone())
-                }
-                LineOutcome::Submit(_) => Answer::Wrong,
-            },
-        }
-    }
 }
 
 #[cfg(test)]

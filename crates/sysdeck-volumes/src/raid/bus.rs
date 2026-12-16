@@ -9,10 +9,11 @@ use zbus::{OwnedObjectPath, Variant};
 use super::{
     model::Snapshot,
     parse::{is_array_path, snapshot},
-    storage::{Action, Storage, Trouble, guard},
+    storage::{Action, Trouble, guard},
 };
 use crate::{
-    props::{ROOT, valid_block_path},
+    props::{MANAGER, valid_block_path},
+    storage::Storage,
     udisks::{Conn, change},
 };
 
@@ -116,7 +117,7 @@ impl Bus {
                 let body = (blocks, level.as_str(), name.as_str(), chunk, &none);
                 change!(
                     conn,
-                    ROOT,
+                    MANAGER,
                     IF_MANAGER,
                     "MDRaidCreate",
                     &body,
@@ -132,6 +133,16 @@ impl Bus {
 }
 
 impl Storage for Bus {
+    type Snapshot = Snapshot;
+    type Action = Action;
+
+    fn working(&self, snapshot: &Snapshot) -> bool {
+        snapshot
+            .arrays
+            .iter()
+            .any(|a| a.running && !matches!(a.sync_action.as_str(), "" | "idle"))
+    }
+
     fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>> {
         Box::pin(async move { Ok(snapshot(&self.conn.objects().await?)) })
     }

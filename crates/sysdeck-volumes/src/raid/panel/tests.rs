@@ -1,14 +1,14 @@
 use super::*;
-use crate::raid::{
+use crate::{
     job::tests::Fake,
-    storage::{
+    raid::storage::{
         ArrayGuard, SyncAction,
         tests::{ARRAY, block, pin, world},
     },
 };
 
 fn panel_over(snapshot: Snapshot) -> RaidPanel {
-    let mut panel = RaidPanel::with(Fake::new(vec![Ok(snapshot.clone())]));
+    let mut panel = RaidPanel::with(Fake::<Snapshot, Action>::new(vec![Ok(snapshot.clone())]));
     panel.status = Load::Ready(snapshot);
     panel
 }
@@ -254,15 +254,17 @@ fn the_cursor_moves_between_arrays_and_stays_on_its_own() {
 
 #[test]
 fn what_the_job_says_is_shown() {
-    let mut panel = RaidPanel::with(Fake::new(vec![Ok(world(true))]));
-    panel.apply(Box::new(Message::State(Ok(world(true)))));
+    let mut panel = RaidPanel::with(Fake::<Snapshot, Action>::new(vec![Ok(world(true))]));
+    panel.apply(Box::new(Said::State(Ok(world(true)))));
     assert!(matches!(panel.status, Load::Ready(_)));
-    panel.apply(Box::new(Message::State(Err(Trouble::NoService))));
+    panel.apply(Box::new(Said::<Snapshot>::State(Err(Trouble::NoService))));
     assert_eq!(panel.status, Load::Failed(Trouble::NoService));
     panel.pending = 2;
-    panel.apply(Box::new(Message::Done(Ok(()))));
+    panel.apply(Box::new(Said::<Snapshot>::Done(Ok(()))));
     assert_eq!((panel.pending, panel.info.as_deref()), (1, Some("Done.")));
-    panel.apply(Box::new(Message::Done(Err(Trouble::other("not allowed")))));
+    panel.apply(Box::new(Said::<Snapshot>::Done(Err(Trouble::other(
+        "not allowed",
+    )))));
     assert_eq!(
         (panel.pending, panel.notice.as_deref()),
         (0, Some("not allowed"))

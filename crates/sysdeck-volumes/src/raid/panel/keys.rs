@@ -5,9 +5,13 @@ use rust_i18n::t;
 
 use super::{
     RaidPanel,
-    forms::{Answer, Confirm, Form, Outcome, describe},
+    forms::{Form, Outcome},
 };
-use crate::raid::storage::{Action, ArrayGuard, Pinned, Trouble, is_candidate};
+use crate::{
+    candidates::{Pinned, offered},
+    confirm::{Answer, Confirm},
+    raid::storage::{Action, ArrayGuard, Trouble},
+};
 
 /// What a trouble says, in the words of the user.
 pub fn words(trouble: &Trouble) -> String {
@@ -84,7 +88,8 @@ impl RaidPanel {
         };
         let (path, name, running) = (array.path.clone(), array.name.clone(), array.running);
         if running {
-            self.confirm = Some(Confirm::Stop { array: path, name });
+            let question = t!("confirm_stop", name = name).into_owned();
+            self.confirm = Some(Confirm::yes(question, Action::Stop { array: path }));
         } else {
             self.send(Action::Start { array: path });
         }
@@ -103,28 +108,9 @@ impl RaidPanel {
 
     /// The devices that may be given to an array, as the user reads them.
     fn candidates(&self) -> Vec<(Pinned, String)> {
-        let Some(snapshot) = self.snapshot() else {
-            return vec![];
-        };
-        snapshot
-            .blocks
-            .0
-            .iter()
-            .filter(|block| is_candidate(&snapshot.blocks, block))
-            .map(|block| {
-                let what = if block.id_usage.is_empty() {
-                    ""
-                } else {
-                    block.id_type.as_str()
-                };
-                let pin = Pinned {
-                    block: block.path.clone(),
-                    device: block.device.clone(),
-                    size: block.size,
-                };
-                (pin, describe(&block.device, block.size, what))
-            })
-            .collect()
+        self.snapshot()
+            .map(|snapshot| offered(&snapshot.blocks))
+            .unwrap_or_default()
     }
 
     fn open_add(&mut self) {

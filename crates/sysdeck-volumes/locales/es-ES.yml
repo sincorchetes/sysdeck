@@ -51,3 +51,46 @@ form_name: Nombre
 form_chunk: Tamaño del trozo
 form_bad_name: "Un nombre tiene de 1 a 32 letras, dígitos, . - o _."
 form_few: "%{level} necesita al menos %{count} discos."
+lvm_title: LVM
+lvm_help: " j/k: elegir · n: grupo nuevo · v: volumen nuevo · s: activar · z: ampliar · p: instantánea · x: borrar · h: volver"
+lvm_keys: Grupos de volúmenes LVM
+lvm_key_select: Elegir un grupo, un volumen o un dispositivo
+lvm_key_new_group: Crear un grupo de volúmenes con discos libres
+lvm_key_add_device: Añadir un disco libre al grupo bajo el cursor
+lvm_key_new_volume: Crear un volumen en el grupo bajo el cursor
+lvm_key_activate: Activar el volumen, o desactivarlo (pregunta antes)
+lvm_key_grow: Ampliar el volumen, y su sistema de archivos con él
+lvm_key_snapshot: Hacer una instantánea del volumen
+lvm_key_empty: Pasar lo que los volúmenes guardan en un dispositivo a los demás del grupo
+lvm_key_remove: Sacar del grupo un dispositivo que ningún volumen usa
+lvm_key_delete: Borrar el grupo o el volumen bajo el cursor, escribiendo su nombre
+lvm_loading: Buscando grupos de volúmenes...
+lvm_failed: "No se pudieron leer los grupos de volúmenes: %{error}"
+no_groups: No hay grupos de volúmenes. Pulsa n para crear uno con discos libres.
+lvm_col_name: Grupo, volumen o dispositivo
+col_free: Libre
+state_missing: "dispositivos que faltan: %{count}"
+state_devices: "%{count} dispositivos"
+state_kind: "%{kind}"
+state_active: activo
+state_inactive: inactivo
+state_used: "%{used} en uso"
+only_plain: Aquí solo se cambian los volúmenes simples.
+confirm_deactivate: "¿Desactivar %{name}? y: sí · otra tecla: cancelar"
+confirm_delete_group: "Escribe %{name} para borrar el grupo y sus volúmenes, y limpiar la marca de sus %{devices} dispositivos."
+confirm_delete_volume: "Escribe %{name} para borrar el volumen y todo lo que hay en él."
+confirm_remove_device: "¿Sacar %{device} del grupo y limpiar su marca? y: sí · otra tecla: cancelar"
+confirm_empty_device: "¿Pasar lo que hay en %{device} a los demás dispositivos? y: sí · otra tecla: cancelar"
+confirm_new_group: "Escribe %{name} para crear el grupo. Se borrará todo lo que haya en %{devices}."
+form_new_group: Grupo de volúmenes nuevo
+form_choose_hint: "Tab: siguiente · Espacio: elegir un disco · Enter: seguir · Esc: cancelar"
+form_add_device: Añadir un disco al grupo
+form_new_volume: "Volumen nuevo (%{free} libres)"
+form_size: Tamaño
+form_size_hint: "Un tamaño es un número con K, M, G o T, o max · Enter: seguir · Esc: cancelar"
+form_grow: "Ampliar (ahora %{now}, %{free} libres)"
+form_new_size: Tamaño nuevo
+form_snapshot: "Instantánea (%{free} libres)"
+form_bad_size: "No es un tamaño: escribe un número con K, M, G o T, o max."
+lvm_bad_name: "Un nombre tiene de 1 a 64 letras, dígitos, _ . + o -, y no empieza por un signo."
+lvm_form_few: Un grupo necesita al menos un disco.

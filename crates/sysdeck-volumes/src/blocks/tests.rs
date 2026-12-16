@@ -162,3 +162,61 @@ fn the_devices_are_sorted_and_bounded() {
     assert_eq!(blocks.0.len(), MAX_BLOCKS);
     assert!(blocks.0.windows(2).all(|w| w[0].device <= w[1].device));
 }
+
+#[test]
+fn a_physical_volume_says_its_group_and_what_is_free() {
+    let vg = "/org/freedesktop/UDisks2/lvm2/data";
+    let pv = vec![
+        ("VolumeGroup", var(path(vg))),
+        ("FreeSize", var(5_u64 << 20)),
+    ];
+    let ifs = object(vec![
+        (IF_BLOCK, block_props("/dev/sda1", 1 << 30)),
+        (IF_PV, pv),
+    ]);
+    let blocks = Blocks::of(&objects(vec![(A, ifs)]));
+    assert_eq!(blocks.0[0].lvm_group.as_deref(), Some(vg));
+    assert_eq!(blocks.0[0].pv_free, 5 << 20);
+    let plain = Blocks::of(&objects(vec![(
+        B,
+        object(vec![(IF_BLOCK, block_props("/dev/sda", 1 << 30))]),
+    )]));
+    assert_eq!(
+        (plain.0[0].lvm_group.clone(), plain.0[0].pv_free),
+        (None, 0)
+    );
+}
+
+#[test]
+fn the_face_of_a_logical_volume_says_which_volume() {
+    let lv = "/org/freedesktop/UDisks2/lvm2/data/root";
+    let ifs = object(vec![
+        (IF_BLOCK, block_props("/dev/dm-0", 1 << 30)),
+        (IF_LV_BLOCK, vec![("LogicalVolume", var(path(lv)))]),
+    ]);
+    let blocks = Blocks::of(&objects(vec![(A, ifs)]));
+    assert_eq!(blocks.0[0].lvm_volume.as_deref(), Some(lv));
+}
+
+#[test]
+fn only_an_empty_loop_device_is_left_out() {
+    let empty_loop = block_props("/dev/loop3", 0);
+    let loop_with_size = block_props("/dev/loop4", 1 << 30);
+    let empty_disk = block_props("/dev/sdz", 0);
+    let blocks = Blocks::of(&objects(vec![
+        (
+            "/org/freedesktop/UDisks2/block_devices/loop3",
+            object(vec![(IF_BLOCK, empty_loop)]),
+        ),
+        (
+            "/org/freedesktop/UDisks2/block_devices/loop4",
+            object(vec![(IF_BLOCK, loop_with_size)]),
+        ),
+        (
+            "/org/freedesktop/UDisks2/block_devices/sdz",
+            object(vec![(IF_BLOCK, empty_disk)]),
+        ),
+    ]));
+    let devices: Vec<_> = blocks.0.iter().map(|b| b.device.as_str()).collect();
+    assert_eq!(devices, ["/dev/loop4", "/dev/sdz"]);
+}

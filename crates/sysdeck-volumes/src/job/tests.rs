@@ -5,29 +5,37 @@ use sysdeck_panel::Update;
 use tokio::time::timeout;
 
 use super::*;
-use crate::raid::storage::tests::world;
 
 /// A storage that gives scripted readings and keeps what it was asked.
-pub(crate) struct Fake {
-    pub reads: Mutex<Vec<Result<Snapshot, Trouble>>>,
-    pub asked: Mutex<Vec<Action>>,
+pub(crate) struct Fake<S, A> {
+    pub reads: Mutex<Vec<Result<S, Trouble>>>,
+    pub asked: Mutex<Vec<A>>,
     pub answer: Mutex<Result<(), Trouble>>,
     pub announce: bool,
+    pub busy: bool,
 }
 
-impl Fake {
-    pub(crate) fn new(reads: Vec<Result<Snapshot, Trouble>>) -> Arc<Self> {
+impl<S: Clone, A> Fake<S, A> {
+    pub(crate) fn new(reads: Vec<Result<S, Trouble>>) -> Arc<Self> {
         Arc::new(Self {
             reads: Mutex::new(reads),
             asked: Mutex::default(),
             answer: Mutex::new(Ok(())),
             announce: false,
+            busy: false,
         })
     }
 }
 
-impl Storage for Fake {
-    fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>> {
+impl<S, A> Storage for Fake<S, A>
+where
+    S: Clone + Send + Sync + 'static,
+    A: Send + 'static,
+{
+    type Snapshot = S;
+    type Action = A;
+
+    fn read(&self) -> BoxFuture<'_, Result<S, Trouble>> {
         let mut reads = self.reads.lock().unwrap();
         let next = if reads.len() > 1 {
             reads.remove(0)
@@ -37,7 +45,7 @@ impl Storage for Fake {
         Box::pin(async move { next })
     }
 
-    fn act(&self, action: Action) -> BoxFuture<'_, Result<(), Trouble>> {
+    fn act(&self, action: A) -> BoxFuture<'_, Result<(), Trouble>> {
         self.asked.lock().unwrap().push(action);
         let answer = self.answer.lock().unwrap().clone();
         Box::pin(async move { answer })
@@ -52,45 +60,53 @@ impl Storage for Fake {
             std::future::pending().await
         })
     }
+
+    fn working(&self, _: &S) -> bool {
+        self.busy
+    }
 }
+
+type Text = Fake<String, u32>;
 
 const WAIT: Duration = Duration::from_secs(5);
 
 struct Watching {
-    commands: mpsc::Sender<Action>,
+    commands: mpsc::Sender<u32>,
     updates: mpsc::Receiver<Update>,
 }
 
 impl Watching {
-    fn start(storage: Arc<Fake>, refresh: Duration) -> Self {
+    fn start(storage: Arc<Text>, refresh: Duration) -> Self {
         let (commands, command_rx) = mpsc::channel(4);
         let (tx, updates) = mpsc::channel(32);
-        tokio::spawn(watch(storage, command_rx, Outbox::new("raid", tx), refresh));
+        let storage: Arc<Source<String, u32>> = storage;
+        tokio::spawn(watch(storage, command_rx, Outbox::new("t", tx), refresh));
         Self { commands, updates }
     }
 
-    async fn next(&mut self) -> Message {
+    async fn next(&mut self) -> Message<String> {
         let update = timeout(WAIT, self.updates.recv())
             .await
             .expect("a message")
             .unwrap();
-        *update.message.downcast::<Message>().unwrap()
+        *update.message.downcast::<Message<String>>().unwrap()
     }
+}
+
+fn reading(text: &str) -> Result<String, Trouble> {
+    Ok(text.to_owned())
 }
 
 #[tokio::test]
 async fn the_first_thing_it_says_is_what_it_read() {
-    let mut job = Watching::start(Fake::new(vec![Ok(world(true))]), Duration::from_secs(60));
-    let Message::State(Ok(snapshot)) = job.next().await else {
-        panic!("a reading was expected");
-    };
-    assert_eq!(snapshot.arrays.len(), 1);
+    let mut job = Watching::start(Text::new(vec![reading("one")]), Duration::from_secs(60));
+    assert!(matches!(job.next().await, Message::State(Ok(s)) if s == "one"));
 }
 
 #[tokio::test]
 async fn what_cannot_be_read_is_said_as_it_is() {
     let mut job = Watching::start(
-        Fake::new(vec![Err(Trouble::NoService)]),
+        Text::new(vec![Err(Trouble::NoService)]),
         Duration::from_secs(60),
     );
     assert!(matches!(
@@ -101,34 +117,22 @@ async fn what_cannot_be_read_is_said_as_it_is() {
 
 #[tokio::test]
 async fn a_command_is_carried_out_and_the_result_and_a_new_reading_follow() {
-    let storage = Fake::new(vec![Ok(world(true)), Ok(world(false))]);
+    let storage = Text::new(vec![reading("before"), reading("after")]);
     let mut job = Watching::start(Arc::clone(&storage), Duration::from_secs(60));
     assert!(matches!(job.next().await, Message::State(Ok(_))));
-    job.commands
-        .send(Action::Stop { array: "a".into() })
-        .await
-        .unwrap();
+    job.commands.send(7).await.unwrap();
     assert!(matches!(job.next().await, Message::Done(Ok(()))));
-    let Message::State(Ok(after)) = job.next().await else {
-        panic!("a new reading was expected");
-    };
-    assert!(!after.arrays[0].running);
-    assert_eq!(
-        *storage.asked.lock().unwrap(),
-        [Action::Stop { array: "a".into() }]
-    );
+    assert!(matches!(job.next().await, Message::State(Ok(s)) if s == "after"));
+    assert_eq!(*storage.asked.lock().unwrap(), [7]);
 }
 
 #[tokio::test]
 async fn a_command_that_fails_says_why() {
-    let storage = Fake::new(vec![Ok(world(true))]);
+    let storage = Text::new(vec![reading("x")]);
     *storage.answer.lock().unwrap() = Err(Trouble::other("not allowed"));
     let mut job = Watching::start(storage, Duration::from_secs(60));
     job.next().await;
-    job.commands
-        .send(Action::Start { array: "a".into() })
-        .await
-        .unwrap();
+    job.commands.send(1).await.unwrap();
     assert!(
         matches!(job.next().await, Message::Done(Err(Trouble::Other(t))) if t == "not allowed")
     );
@@ -136,44 +140,54 @@ async fn a_command_that_fails_says_why() {
 
 #[tokio::test]
 async fn a_change_that_is_announced_is_read_again_by_itself() {
-    let storage = Arc::new(Fake {
+    let storage = Arc::new(Text {
         announce: true,
-        ..Arc::try_unwrap(Fake::new(vec![Ok(world(false)), Ok(world(true))]))
-            .ok()
-            .unwrap()
+        reads: Mutex::new(vec![reading("old"), reading("new")]),
+        asked: Mutex::default(),
+        answer: Mutex::new(Ok(())),
+        busy: false,
     });
     let mut job = Watching::start(storage, Duration::from_secs(60));
-    assert!(matches!(job.next().await, Message::State(Ok(s)) if !s.arrays[0].running));
-    assert!(matches!(job.next().await, Message::State(Ok(s)) if s.arrays[0].running));
+    assert!(matches!(job.next().await, Message::State(Ok(s)) if s == "old"));
+    assert!(matches!(job.next().await, Message::State(Ok(s)) if s == "new"));
 }
 
 #[tokio::test]
 async fn it_reads_again_after_the_refresh_time() {
-    let mut job = Watching::start(Fake::new(vec![Ok(world(true))]), Duration::from_millis(50));
+    let mut job = Watching::start(Text::new(vec![reading("x")]), Duration::from_millis(50));
     job.next().await;
     assert!(matches!(job.next().await, Message::State(Ok(_))));
 }
 
-#[test]
-fn an_array_that_is_working_is_read_sooner() {
-    assert!(!working(&Ok(world(true))));
-    let mut busy = world(true);
-    busy.arrays[0].sync_action = "recover".into();
-    assert!(working(&Ok(busy.clone())));
-    busy.arrays[0].running = false;
-    assert!(!working(&Ok(busy)));
-    assert!(!working(&Err(Trouble::NoService)));
+#[tokio::test(start_paused = true)]
+async fn something_that_is_working_is_read_sooner_than_the_refresh_time() {
+    let storage = Arc::new(Text {
+        busy: true,
+        reads: Mutex::new(vec![reading("x")]),
+        asked: Mutex::default(),
+        answer: Mutex::new(Ok(())),
+        announce: false,
+    });
+    let started = tokio::time::Instant::now();
+    let mut job = Watching::start(storage, Duration::from_millis(60_000));
+    job.next().await;
+    assert!(matches!(job.next().await, Message::State(Ok(_))));
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "it waited the shorter time"
+    );
     assert!(WORKING < REFRESH);
 }
 
 #[tokio::test]
 async fn the_job_ends_when_the_panel_does() {
-    let (commands, command_rx) = mpsc::channel::<Action>(1);
+    let (commands, command_rx) = mpsc::channel::<u32>(1);
     let (tx, updates) = mpsc::channel(8);
+    let storage: Arc<Source<String, u32>> = Text::new(vec![reading("x")]);
     let task = tokio::spawn(watch(
-        Fake::new(vec![Ok(world(true))]),
+        storage,
         command_rx,
-        Outbox::new("raid", tx),
+        Outbox::new("t", tx),
         Duration::from_secs(60),
     ));
     drop(updates);

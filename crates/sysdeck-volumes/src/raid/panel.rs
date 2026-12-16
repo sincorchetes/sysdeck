@@ -11,14 +11,14 @@ use tokio::sync::mpsc;
 
 use super::{
     bus::Bus,
-    draw, job,
-    job::Message,
+    draw,
     model::{Array, Snapshot},
-    storage::{Action, Storage, Trouble},
+    storage::{Action, Trouble},
 };
+use crate::job::{self, Message as Said, Source};
 use forms::Form;
 
-pub(crate) use forms::Confirm;
+use crate::confirm::Confirm;
 pub(crate) use keys::words;
 
 mod forms;
@@ -36,9 +36,9 @@ pub struct RaidPanel {
     pub(crate) pending: usize,
     pub(crate) notice: Option<String>,
     pub(crate) info: Option<String>,
-    pub(crate) confirm: Option<Confirm>,
+    pub(crate) confirm: Option<Confirm<Action>>,
     form: Option<Form>,
-    storage: Arc<dyn Storage>,
+    storage: Arc<Source<Snapshot, Action>>,
     commands: mpsc::Sender<Action>,
     waiting: Option<mpsc::Receiver<Action>>,
     pub(crate) scroll: Scroll,
@@ -49,7 +49,7 @@ impl RaidPanel {
         Self::with(Arc::new(Bus::default()))
     }
 
-    pub(crate) fn with(storage: Arc<dyn Storage>) -> Self {
+    pub(crate) fn with(storage: Arc<Source<Snapshot, Action>>) -> Self {
         let (commands, waiting) = mpsc::channel(QUEUED);
         Self {
             status: Load::Idle,
@@ -115,11 +115,11 @@ impl RaidPanel {
         queued
     }
 
-    fn arrived(&mut self, message: Message) {
+    fn arrived(&mut self, message: Said<Snapshot>) {
         match message {
-            Message::State(Ok(snapshot)) => self.status = Load::Ready(snapshot),
-            Message::State(Err(trouble)) => self.status = Load::Failed(trouble),
-            Message::Done(result) => {
+            Said::State(Ok(snapshot)) => self.status = Load::Ready(snapshot),
+            Said::State(Err(trouble)) => self.status = Load::Failed(trouble),
+            Said::Done(result) => {
                 self.pending = self.pending.saturating_sub(1);
                 match result {
                     Ok(()) => self.info = Some(t!("done").into_owned()),
@@ -182,7 +182,7 @@ impl PanelView for RaidPanel {
     }
 
     fn apply(&mut self, message: sysdeck_panel::Message) {
-        if let Ok(message) = message.downcast::<Message>() {
+        if let Ok(message) = message.downcast::<Said<Snapshot>>() {
             self.arrived(*message);
         }
     }

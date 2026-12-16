@@ -5,10 +5,15 @@ use rust_i18n::t;
 use sysdeck_panel::{PanelView, Tabbed};
 
 mod blocks;
+mod candidates;
+mod confirm;
 mod format;
+mod job;
+mod lvm;
 mod props;
 mod raid;
 mod safety;
+mod storage;
 mod udisks;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
@@ -17,7 +22,10 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "volumes";
 
 pub fn panel() -> Box<dyn PanelView> {
-    let tabs: Vec<Box<dyn PanelView>> = vec![Box::new(raid::RaidPanel::new())];
+    let tabs: Vec<Box<dyn PanelView>> = vec![
+        Box::new(raid::RaidPanel::new()),
+        Box::new(lvm::LvmPanel::new()),
+    ];
     Box::new(Tabbed::new(ID, || t!("title"), "\u{f1c0}", tabs))
 }
 
@@ -38,7 +46,7 @@ mod tests {
     #[test]
     fn its_first_tab_is_the_arrays() {
         assert_eq!(raid::ID, "raid");
-        assert!(panel().owns("raid"));
+        assert!(panel().owns("raid") && panel().owns("lvm"));
     }
 
     #[test]

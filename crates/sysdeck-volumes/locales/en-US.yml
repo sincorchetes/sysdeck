@@ -51,3 +51,46 @@ form_name: Name
 form_chunk: Chunk size
 form_bad_name: "A name has 1 to 32 letters, digits, . - or _."
 form_few: "%{level} needs at least %{count} disks."
+lvm_title: LVM
+lvm_help: " j/k: select · n: new group · v: new volume · s: activate · z: grow · p: snapshot · x: delete · h: back"
+lvm_keys: LVM volume groups
+lvm_key_select: Select a group, a volume or a device
+lvm_key_new_group: Make a volume group out of free disks
+lvm_key_add_device: Add a free disk to the group under the cursor
+lvm_key_new_volume: Make a volume in the group under the cursor
+lvm_key_activate: Activate the volume, or deactivate it (asks first)
+lvm_key_grow: Make the volume bigger, and its filesystem with it
+lvm_key_snapshot: Make a snapshot of the volume
+lvm_key_empty: Move what the volumes keep on a device to the others of the group
+lvm_key_remove: Take a device that no volume uses out of the group
+lvm_key_delete: Delete the group or the volume under the cursor, typing its name
+lvm_loading: Looking for volume groups...
+lvm_failed: "The volume groups could not be read: %{error}"
+no_groups: No volume groups. Press n to make one from free disks.
+lvm_col_name: Group, volume or device
+col_free: Free
+state_missing: "missing devices: %{count}"
+state_devices: "%{count} devices"
+state_kind: "%{kind}"
+state_active: active
+state_inactive: inactive
+state_used: "%{used} used"
+only_plain: Only plain volumes are changed here.
+confirm_deactivate: "Deactivate %{name}? y: yes · any other key: cancel"
+confirm_delete_group: "Type %{name} to delete the group and its volumes, and wipe the mark of its %{devices} devices."
+confirm_delete_volume: "Type %{name} to delete the volume and everything on it."
+confirm_remove_device: "Take %{device} out of the group and wipe its mark? y: yes · any other key: cancel"
+confirm_empty_device: "Move what is kept on %{device} to the other devices? y: yes · any other key: cancel"
+confirm_new_group: "Type %{name} to make the group. Everything on %{devices} will be erased."
+form_new_group: New volume group
+form_choose_hint: "Tab: next · Space: choose a disk · Enter: go on · Esc: cancel"
+form_add_device: Add a disk to the group
+form_new_volume: "New volume (%{free} free)"
+form_size: Size
+form_size_hint: "A size is a number with K, M, G or T, or max · Enter: go on · Esc: cancel"
+form_grow: "Make bigger (now %{now}, %{free} free)"
+form_new_size: New size
+form_snapshot: "Snapshot (%{free} free)"
+form_bad_size: "Not a size: write a number with K, M, G or T, or max."
+lvm_bad_name: "A name has 1 to 64 letters, digits, _ . + or -, and does not start with a sign."
+lvm_form_few: A group needs at least one disk.

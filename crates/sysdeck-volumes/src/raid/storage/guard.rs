@@ -1,66 +1,15 @@
 //! The checks made against a fresh reading right before a change is asked of UDisks2: what
 //! the user confirmed must still be what is changed.
 
-use super::{Action, ArrayGuard, Pinned, Trouble, fewest};
+use super::{Action, ArrayGuard, Trouble, fewest};
 use crate::{
-    blocks::{Block, Blocks},
+    candidates::{check_candidate, denial, pinned},
     raid::model::{Array, Snapshot},
-    safety::{self, Denial},
+    safety,
 };
-
-/// Smallest device taken into an array, in bytes.
-const SMALLEST: u64 = 64 << 20;
 
 fn other(text: &str) -> Trouble {
     Trouble::Other(text.to_owned())
-}
-
-fn denial(denial: Denial) -> Trouble {
-    other(match denial {
-        Denial::Critical => "the system stands on it; refused",
-        Denial::InUse => "it is mounted, in use as swap or opened; refused",
-        Denial::Gone => "it is not there any more; aborted",
-    })
-}
-
-/// Whether the device may be given to an array: nothing is on it, nothing uses it, and it is
-/// not already part of an array or of a volume.
-pub fn check_candidate(blocks: &Blocks, block: &Block) -> Result<(), Trouble> {
-    if block.read_only {
-        return Err(other("it is read-only; refused"));
-    }
-    if block.size < SMALLEST {
-        return Err(other("it is too small for an array; refused"));
-    }
-    if block.has_table || block.is_container {
-        return Err(other(
-            "it has a partition table: use its partitions; refused",
-        ));
-    }
-    if block.md_raid.is_some() || block.md_member.is_some() || block.id_usage == "raid" {
-        return Err(other(
-            "it already belongs to an array or a volume group; refused",
-        ));
-    }
-    if block.crypto_backing.is_some() || block.device.starts_with("/dev/md") {
-        return Err(other("it is the face of another volume; refused"));
-    }
-    safety::check_free(blocks, &block.path).map_err(denial)
-}
-
-pub fn is_candidate(blocks: &Blocks, block: &Block) -> bool {
-    check_candidate(blocks, block).is_ok()
-}
-
-/// The device as it is now, if it is still the one that was chosen.
-fn pinned<'a>(blocks: &'a Blocks, pin: &Pinned) -> Result<&'a Block, Trouble> {
-    let live = blocks
-        .get(&pin.block)
-        .ok_or_else(|| other("a device is not there any more; aborted"))?;
-    if live.device != pin.device || live.size != pin.size {
-        return Err(other("a device is not the one that was chosen; aborted"));
-    }
-    Ok(live)
 }
 
 fn live<'a>(snapshot: &'a Snapshot, array: &str) -> Result<&'a Array, Trouble> {

@@ -1,4 +1,5 @@
 use super::{guard::*, *};
+use crate::candidates::Pinned;
 use crate::{
     blocks::{Block, Blocks},
     raid::model::{Array, Member, Snapshot},
@@ -77,45 +78,6 @@ fn refused(snapshot: &Snapshot, action: &Action) -> String {
         Err(Trouble::Other(text)) => text,
         other => panic!("it was to be refused: {other:?}"),
     }
-}
-
-#[test]
-fn a_free_disk_may_be_given_to_an_array_and_nothing_else_may() {
-    let world = world(true);
-    let free = world.blocks.get(&block("sda", 0).path).unwrap();
-    assert!(is_candidate(&world.blocks, free));
-    let fails = |change: fn(&mut Block), why: &str| {
-        let mut bad = block("sda", 1 << 30);
-        change(&mut bad);
-        let blocks = Blocks(vec![bad.clone()]);
-        let Err(Trouble::Other(text)) = check_candidate(&blocks, &bad) else {
-            panic!("{why} was to be refused");
-        };
-        assert!(!is_candidate(&blocks, &bad), "{why}");
-        text
-    };
-    assert!(fails(|b| b.read_only = true, "read-only").contains("read-only"));
-    assert!(fails(|b| b.size = 1 << 20, "small").contains("small"));
-    assert!(fails(|b| b.has_table = true, "table").contains("partition table"));
-    assert!(fails(|b| b.is_container = true, "container").contains("partition table"));
-    assert!(fails(|b| b.md_member = Some("/x".into()), "member").contains("belongs"));
-    assert!(fails(|b| b.md_raid = Some("/x".into()), "face").contains("belongs"));
-    assert!(fails(|b| b.id_usage = "raid".into(), "raid usage").contains("belongs"));
-    assert!(
-        fails(|b| b.crypto_backing = Some("/x".into()), "cleartext").contains("another volume")
-    );
-    assert!(fails(|b| b.device = "/dev/md5".into(), "md").contains("another volume"));
-    assert!(fails(|b| b.mounts = vec!["/mnt".into()], "mounted").contains("mounted"));
-    assert!(fails(|b| b.mounts = vec!["/".into()], "root").contains("system stands"));
-    assert!(fails(|b| b.swap_active = true, "swap").contains("swap"));
-}
-
-#[test]
-fn a_device_with_a_filesystem_on_it_may_be_chosen_since_the_user_is_told() {
-    let mut used = block("sda", 1 << 30);
-    used.id_usage = "filesystem".into();
-    used.id_type = "ext4".into();
-    assert!(is_candidate(&Blocks(vec![used.clone()]), &used));
 }
 
 #[test]
@@ -279,12 +241,4 @@ fn the_levels_have_their_fewest_devices() {
     assert_eq!(fewest("raid6"), Some(4));
     assert_eq!(fewest("raid10"), Some(2));
     assert_eq!(fewest("nothing"), None);
-}
-
-#[test]
-fn a_disk_of_the_smallest_size_is_taken_and_one_byte_less_is_not() {
-    let exactly = block("sda", 64 << 20);
-    assert!(is_candidate(&Blocks(vec![exactly.clone()]), &exactly));
-    let less = block("sda", (64 << 20) - 1);
-    assert!(!is_candidate(&Blocks(vec![less.clone()]), &less));
 }
