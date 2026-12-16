@@ -192,7 +192,7 @@ impl PanelView for VpnPanel {
     fn captures_text(&self) -> bool {
         self.secret.is_some()
             || self.options.is_open()
-            || self.adding.form.is_some()
+            || self.adding.is_open()
             || self.importing.is_some()
             || self.editor.is_some()
             || self.deleting.is_some()
@@ -211,7 +211,7 @@ impl PanelView for VpnPanel {
             self.answer_path(code);
             return vec![];
         }
-        if self.adding.form.is_some() {
+        if self.adding.is_open() {
             self.answer_add(code);
             return vec![];
         }
@@ -269,9 +269,7 @@ impl PanelView for VpnPanel {
         if let Some(form) = &self.importing {
             form.draw(frame, area);
         }
-        if let Some(form) = &self.adding.form {
-            form.draw(frame, area);
-        }
+        self.adding.draw(frame, area);
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
@@ -296,3 +294,5 @@ mod options_tests;
 mod secret_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod wireguard_tests;

@@ -132,3 +132,16 @@ field_virtual: Request an inner IP address
 field_udp_encap: Enforce UDP encapsulation
 field_ipcomp: Request IP payload compression
 field_proposal: Use custom algorithms (IKE and ESP)
+add_wireguard_fill: WireGuard (fill it in)
+wg_title: "WireGuard: %{name}"
+wg_private_key: Private key
+wg_address: Address of this end
+wg_dns: DNS servers
+wg_listen_port: Listen port
+wg_mtu: MTU
+wg_peer_key: Public key of the peer
+wg_preshared_key: Preshared key
+wg_endpoint: Endpoint (host:port)
+wg_allowed_ips: Addresses sent through the VPN
+wg_keepalive: Keepalive (seconds)
+wg_not_valid: This value is not valid.

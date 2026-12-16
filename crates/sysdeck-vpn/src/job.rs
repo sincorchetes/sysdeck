@@ -142,7 +142,9 @@ async fn act(nm: NetworkManager, command: Command, out: Outbox) {
         (Ok(Reply::Options(options)), _) => Message::Options(Ok(options)),
         (Err(reason), Command::LoadOptions { .. }) => Message::Options(Err(reason)),
         (Ok(Reply::Imported(report)), _) => Message::Imported(Ok(report)),
-        (Err(reason), Command::Import { .. }) => Message::Imported(Err(reason)),
+        (Err(reason), Command::Import { .. } | Command::CreateWireGuard { .. }) => {
+            Message::Imported(Err(reason))
+        }
         (Ok(Reply::Plugins(plugins)), _) => Message::Plugins(plugins),
         (Ok(Reply::Created(report)), _) => Message::Created(Ok(report)),
         (Err(reason), Command::Create { .. }) => Message::Created(Err(reason)),

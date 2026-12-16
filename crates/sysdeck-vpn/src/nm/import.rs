@@ -3,7 +3,7 @@
 use sysdeck_core::vpn_import::{self, ImportError, MAX_FILE};
 
 use super::*;
-use crate::model::clean;
+use crate::{model::clean, nm::Config};
 
 /// What an import made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +83,21 @@ impl NetworkManager {
             .unwrap_or_default();
         let text = read_text(&path).await?;
         let imported = vpn_import::import(&stem, &text).map_err(|e| explain(&e))?;
+        self.save_imported(imported).await
+    }
+
+    /// Reads what the user filled in for a WireGuard VPN, and saves the profile it makes.
+    pub(super) async fn create_wireguard(
+        &self,
+        name: &str,
+        config: &Config,
+    ) -> Result<Report, String> {
+        let imported = vpn_import::wireguard(name, &config.0).map_err(|e| explain(&e))?;
+        self.save_imported(imported).await
+    }
+
+    /// Saves a profile that was read. A VPN with the name of one that exists is refused.
+    async fn save_imported(&self, imported: vpn_import::Imported) -> Result<Report, String> {
         let known = self
             .snapshot()
             .await

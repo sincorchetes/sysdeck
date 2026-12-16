@@ -4,6 +4,17 @@ use sysdeck_core::{netconf::IpConfig, vpn_options::Options, vpn_plugins::Plugin}
 
 use super::Report;
 
+/// The text of a WireGuard configuration filled in by hand. It holds keys, so it is never
+/// printed: not even by a `{:?}` of the command that carries it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Config(pub String);
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Config(..)")
+    }
+}
+
 /// What the user can ask NetworkManager to do. Paths are its own object paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
@@ -16,6 +27,9 @@ pub enum Command {
     /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
     /// [`crate::job::Message::Imported`].
     Import { path: String },
+    /// Makes a WireGuard VPN named `name` out of what the user filled in, read as a `.conf`.
+    /// The job answers with [`crate::job::Message::Imported`].
+    CreateWireGuard { name: String, config: Config },
     /// Lists the VPN plugins that are installed. The job answers with
     /// [`crate::job::Message::Plugins`].
     LoadPlugins,
