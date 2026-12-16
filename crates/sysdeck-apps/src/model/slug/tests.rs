@@ -43,11 +43,39 @@ fn a_mark_on_its_own_is_nothing_and_full_width_letters_are_plain_ones() {
 }
 
 #[test]
-fn what_has_no_plain_form_is_a_separator_and_a_name_of_it_alone_is_app() {
+fn cyrillic_and_greek_are_romanized() {
+    assert_eq!(unit_slug("Блокнот"), "bloknot");
+    assert_eq!(unit_slug("Привет, мир!"), "privet-mir");
+    assert_eq!(unit_slug("Щука Ёлка Їжак"), "shchuka-yolka-yizhak");
+    assert_eq!(
+        unit_slug("Съёмка объекта"),
+        "syomka-obekta",
+        "signs are nothing"
+    );
+    assert_eq!(unit_slug("Љубав Њива Ћирилица"), "ljubav-njiva-cirilitsa");
+    assert_eq!(unit_slug("Εφαρμογή 2"), "efarmogi-2");
+    assert_eq!(unit_slug("Ελληνικά ΩΜΕΓΑ"), "ellinika-omega");
+    assert_eq!(unit_slug("Ψάρι Θέμα Χαρτί"), "psari-thema-charti");
+}
+
+#[test]
+fn symbols_punctuation_and_the_rest_are_separators_whatever_the_script() {
+    assert_eq!(unit_slug("àâáäâçñ&!\"·$%&/()=?¿"), "aaaaacn");
+    assert_eq!(
+        unit_slug("¡Hola!¿Qué tal? (ñandú) · ç"),
+        "hola-que-tal-nandu-c"
+    );
+    assert_eq!(unit_slug("a&b|c;d`e$(f)\\g'h\"i"), "a-b-c-d-e-f-g-h-i");
+    assert_eq!(unit_slug("\"; rm -rf / #"), "rm-rf");
+}
+
+#[test]
+fn a_script_with_no_table_is_a_separator_and_a_name_of_it_alone_is_app() {
     assert_eq!(unit_slug("Café 日本語 Bar"), "cafe-bar");
     assert_eq!(unit_slug("日本語"), "app");
-    assert_eq!(unit_slug("Блокнот"), "app");
-    assert_eq!(unit_slug("Εφαρμογή 2"), "2");
+    assert_eq!(unit_slug("مفكرة"), "app");
+    assert_eq!(unit_slug("פנקס"), "app");
+    assert_eq!(unit_slug("메모장 2"), "2");
     assert_eq!(unit_slug("🎮 Games 🎮"), "games");
     assert_eq!(unit_slug("a—b…c"), "a-b-c");
 }

@@ -3,9 +3,12 @@
 //! A systemd unit name is made of ASCII letters, digits and a few signs, and the names of
 //! applications are not: `Prueba gráfica`, `Ñandú`, `Café Noir`, `日本語`. So the letters that
 //! have a plain form (a Latin letter with an accent or a stroke, a ligature, a full-width
-//! letter) are written as that form, accents on their own are dropped, and everything else
-//! (another script, a symbol, an emoji) is a separator, like a space. The real name is still
-//! the description of the unit, which can hold any text.
+//! letter) are written as that form, Cyrillic and Greek letters are romanized (`scripts`),
+//! accents on their own are dropped, and everything else (a script with no table here, such
+//! as Chinese, Arabic or Hebrew, a symbol, an emoji) is a separator, like a space. The real
+//! name is still the description of the unit, which can hold any text.
+
+mod scripts;
 
 /// The longest part of a unit name that an application name makes.
 const MAX_SLUG: usize = 28;
@@ -41,7 +44,7 @@ fn fold(ch: char) -> Option<&'static str> {
         'ŵ' => "w",
         'ý' | 'ÿ' | 'ŷ' | 'ỳ'..='ỹ' => "y",
         'ź' | 'ż' | 'ž' => "z",
-        _ => return None,
+        _ => return scripts::fold(ch),
     })
 }
 
