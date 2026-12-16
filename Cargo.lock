@@ -5296,6 +5296,7 @@ dependencies = [
  "tokio",
  "toml 0.8.23",
  "zbus",
+ "zeroize",
 ]
 
 [[package]]
@@ -6221,6 +6222,19 @@ dependencies = [
 [[package]]
 name = "sysdeck-wm-tree"
 version = "0.1.0"
+
+[[package]]
+name = "sysdeck-zfsd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
 
 [[package]]
 name = "sysdeckd"

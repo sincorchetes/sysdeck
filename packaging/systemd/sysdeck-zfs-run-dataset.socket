@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket of the making of datasets and snapshots, and their properties of ZFS for sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-zfs-dataset.sock
+# Only sysdeck-zfsd may connect.
+SocketUser=root
+SocketGroup=sysdeck-zfs
+SocketMode=0660
+Accept=yes
+MaxConnections=4

@@ -52,3 +52,4 @@ pub mod vpn_plugins;
 pub mod wifi_settings;
 pub mod wire;
 pub mod wired_settings;
+pub mod zfs;

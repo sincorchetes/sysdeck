@@ -1,0 +1,39 @@
+[Unit]
+Description=sysdeck service that manages the ZFS pools and datasets
+Requires=sysdeck-zfs-run-read.socket sysdeck-zfs-run-dataset.socket sysdeck-zfs-run-pool.socket sysdeck-zfs-run-create.socket sysdeck-zfs-run-destroy.socket sysdeck-zfs-run-key.socket
+After=sysdeck-zfs-run-read.socket sysdeck-zfs-run-dataset.socket sysdeck-zfs-run-pool.socket sysdeck-zfs-run-create.socket sysdeck-zfs-run-destroy.socket sysdeck-zfs-run-key.socket
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Zfs1
+ExecStart=@LIBEXECDIR@/sysdeck-zfsd
+Restart=on-failure
+User=sysdeck-zfs
+
+# No capability, no network, nothing to write. It only talks to the bus and to the socket of the
+# program that runs ZFS.
+CapabilityBoundingSet=
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

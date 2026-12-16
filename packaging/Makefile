@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -33,12 +33,16 @@ SERVICES = \
 	sysdeck-repod:org.sysdeck.Repositories1:sysdeck-repo \
 	sysdeck-groupd:org.sysdeck.Groups1:sysdeck-group \
 	sysdeck-ufwd:org.sysdeck.Ufw1:sysdeck-ufw \
+	sysdeck-zfsd:org.sysdeck.Zfs1:sysdeck-zfs \
 	sysdeck-sysctld:org.sysdeck.Sysctl1:sysdeck-sysctl \
 	sysdeck-logindd:org.sysdeck.Logind1:sysdeck-logind \
 	sysdeck-netd:org.sysdeck.Network1:sysdeck-net \
 	sysdeck-selinuxd:org.sysdeck.Selinux1:sysdeck-selinux
 
 PERMISSIONS = power saving charge fan gpu
+
+# The classes of request of ZFS, each served by a program of its own (see docs/design/volumes.md).
+ZFS_CLASSES = read dataset pool create destroy key
 
 SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
 
@@ -97,6 +101,12 @@ install:
 	install -Dm0755 $(TARGET)/sysdeck-ufw-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-ufw-run
 	install -Dm0644 systemd/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket
 	$(SUBST) systemd/sysdeck-ufw-run@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
+	# The program that runs ZFS, once for each class of request, started by its own socket.
+	install -Dm0755 $(TARGET)/sysdeck-zfs-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-zfs-run
+	for c in $(ZFS_CLASSES); do \
+		install -Dm0644 systemd/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket; \
+		$(SUBST) systemd/sysdeck-zfs-run-$$c@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; \
+	done
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
@@ -124,6 +134,7 @@ uninstall:
 		if [ -f /etc/group ]; then chgrp root /etc/group && chmod 0644 /etc/group; fi; \
 		if [ -f /etc/gshadow ]; then if getent group shadow >/dev/null 2>&1; then chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow; else chgrp root /etc/gshadow && chmod 0000 /etc/gshadow; fi; fi; fi
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
+	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.
