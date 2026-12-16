@@ -60,7 +60,7 @@ import_word_value: valor
 import_word_section: sección
 import_word_line: línea
 import_word_before_a_section: ajuste fuera de una sección
-key_options: Editar todas las opciones del plugin de la VPN (pasarela, usuario, certificados y el resto)
+key_options: Rellenar la VPN de su plugin (servidor, usuario, certificados y el resto) en filas con nombre
 options_title: "Opciones de %{name}"
 options_empty: No hay opciones. Pulsa a para añadir una.
 options_hint: "j/k: elegir · Enter: editar valor · a: añadir · d: quitar · s: guardar · Esc: cancelar"
@@ -73,3 +73,22 @@ options_bad_key: "El nombre de una opción tiene de 1 a 64 letras, dígitos, - _
 options_bad_value: Un valor tiene como mucho 1024 caracteres, sin caracteres de control.
 options_too_many: Hay demasiadas opciones.
 options_duplicate: Dos opciones tienen el mismo nombre.
+key_options_plain: Editar las opciones del plugin como una lista simple de nombre = valor
+field_authentication: Autenticación
+field_gateway: Servidor (pasarela)
+field_port: Puerto
+field_tcp: Conectar por TCP
+field_user: Usuario
+field_ca: Certificado de la CA (archivo)
+field_user_cert: Certificado de usuario (archivo)
+field_user_key: Clave privada (archivo)
+field_tls_auth: Clave de autenticación TLS (archivo)
+field_cipher: Cifrado
+field_hmac: Autenticación HMAC
+field_protocol: Protocolo
+field_proxy: Proxy
+field_user_agent: Agente de usuario
+field_trojan: Permitir el script de seguridad (CSD)
+field_trojan_script: Script de seguridad (CSD)
+field_required: Este campo es necesario.
+field_unset: sin definir

@@ -16,7 +16,6 @@ use crate::{
     job::{self, Message},
     model::{Snapshot, Vpn},
     nm::{Command, Failure},
-    options_draw,
 };
 
 #[cfg(test)]
@@ -38,6 +37,8 @@ const QUEUED_COMMANDS: usize = 16;
 struct Target {
     profile: String,
     name: String,
+    /// The plugin it runs on, when its options are edited with rows of their own.
+    plugin: Option<String>,
     /// Whether the VPN is up, so it is connected again and the settings apply now.
     reapply: bool,
 }
@@ -190,7 +191,7 @@ impl PanelView for VpnPanel {
     /// While the form is open, or a VPN waits for a yes to be deleted, every key is an answer.
     fn captures_text(&self) -> bool {
         self.secret.is_some()
-            || self.options.form.is_some()
+            || self.options.is_open()
             || self.adding.form.is_some()
             || self.importing.is_some()
             || self.editor.is_some()
@@ -214,7 +215,7 @@ impl PanelView for VpnPanel {
             self.answer_add(code);
             return vec![];
         }
-        if self.options.form.is_some() {
+        if self.options.is_open() {
             self.answer_options(code);
             return vec![];
         }
@@ -237,7 +238,8 @@ impl PanelView for VpnPanel {
             KeyCode::Char('a') => self.ask_to_add(),
             KeyCode::Char('i') => self.ask_for_file(),
             KeyCode::Char('e') => self.edit(),
-            KeyCode::Char('o') => self.edit_options(),
+            KeyCode::Char('o') => self.edit_options(false),
+            KeyCode::Char('O') => self.edit_options(true),
             KeyCode::Char('x') => self.ask_to_delete(),
             _ => {}
         }
@@ -273,9 +275,7 @@ impl PanelView for VpnPanel {
         if let Some(editor) = &self.editor {
             editor.draw(frame, area);
         }
-        if let Some(form) = &self.options.form {
-            options_draw::draw(form, frame, area);
-        }
+        self.options.draw(frame, area);
         if let Some((_, form)) = &self.secret {
             form.draw(frame, area);
         }
@@ -286,6 +286,8 @@ impl PanelView for VpnPanel {
 mod add_tests;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod guided_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]

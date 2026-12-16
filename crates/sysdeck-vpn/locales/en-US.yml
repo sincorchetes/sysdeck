@@ -60,7 +60,7 @@ import_word_value: value
 import_word_section: section
 import_word_line: line
 import_word_before_a_section: setting outside a section
-key_options: Edit all the options of the VPN's plugin (gateway, user, certificates, and the rest)
+key_options: Fill in the VPN of its plugin (gateway, user, certificates and the rest) in labelled rows
 options_title: "Options of %{name}"
 options_empty: No options. Press a to add one.
 options_hint: "j/k: select · Enter: edit value · a: add · d: remove · s: save · Esc: cancel"
@@ -73,3 +73,22 @@ options_bad_key: "An option name has 1 to 64 letters, digits, - _ or . only."
 options_bad_value: A value is at most 1024 characters, with no control characters.
 options_too_many: There are too many options.
 options_duplicate: Two options have the same name.
+key_options_plain: Edit the options of the plugin as a plain list of name = value
+field_authentication: Authentication
+field_gateway: Gateway
+field_port: Port
+field_tcp: Connect over TCP
+field_user: User name
+field_ca: CA certificate (file)
+field_user_cert: User certificate (file)
+field_user_key: Private key (file)
+field_tls_auth: TLS authentication key (file)
+field_cipher: Cipher
+field_hmac: HMAC authentication
+field_protocol: Protocol
+field_proxy: Proxy
+field_user_agent: User agent
+field_trojan: Allow the security (CSD) script
+field_trojan_script: Security (CSD) script
+field_required: This field is needed.
+field_unset: not set

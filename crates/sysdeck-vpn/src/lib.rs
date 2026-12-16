@@ -10,6 +10,7 @@ use sysdeck_panel::PanelView;
 mod draw;
 #[cfg(test)]
 mod fake;
+mod guided;
 pub mod indicator;
 mod job;
 mod model;
@@ -18,6 +19,7 @@ mod options;
 mod options_draw;
 mod panel;
 mod parse;
+mod schema;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

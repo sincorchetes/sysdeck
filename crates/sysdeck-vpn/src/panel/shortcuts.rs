@@ -13,6 +13,7 @@ pub(super) fn groups() -> Vec<ShortcutGroup> {
             Shortcut::new("i", t!("key_import")),
             Shortcut::new("e", t!("key_edit")),
             Shortcut::new("o", t!("key_options")),
+            Shortcut::new("O", t!("key_options_plain")),
             Shortcut::new("x", t!("key_delete")),
         ],
     )]
