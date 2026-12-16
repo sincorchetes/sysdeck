@@ -34,6 +34,7 @@ use crate::client::ClientState;
 use crate::scaled::Scaled;
 use crate::state::State;
 use crate::sync::wait_for_picture;
+use crate::timing::ask_for_a_frame;
 
 impl CompositorHandler for State {
     fn compositor_state(&mut self) -> &mut CompositorState {
@@ -51,6 +52,7 @@ impl CompositorHandler for State {
 
     fn new_surface(&mut self, surface: &WlSurface) {
         self.count_for(surface, Thing::Surface);
+        add_pre_commit_hook::<Self, _>(surface, ask_for_a_frame);
         add_pre_commit_hook::<Self, _>(surface, wait_for_picture);
     }
 

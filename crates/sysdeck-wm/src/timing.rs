@@ -14,7 +14,7 @@ use smithay::output::Output;
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
 use smithay::reexports::wayland_server::backend::ClientId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, Resource};
+use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
 use smithay::utils::{Clock, Monotonic, Time};
 use smithay::wayland::compositor::{CompositorHandler, SurfaceData};
 use smithay::wayland::fifo::FifoBarrierCachedState;
@@ -141,6 +141,18 @@ impl State {
     }
 }
 
+/// Run before each commit of a surface, so that a frame is asked for whatever becomes of it.
+///
+/// A commit that waits for its time (`commit-timing`) or for its turn (`fifo`) is held and
+/// makes no damage, and what holds it is let go only when a frame goes out ([`State::release_fifo`]).
+/// The EGL of NVIDIA names the next refresh as the time of each picture, right after the frame
+/// before was shown: with no frame on the way, nothing would draw again, and the program would
+/// wait for a picture that nobody asked for until a key or the pointer made the screen change.
+/// A frame that is asked for for a held commit shows nothing new, and lets it go.
+pub fn ask_for_a_frame(state: &mut State, _: &DisplayHandle, _: &WlSurface) {
+    state.needs_redraw = true;
+}
+
 /// Lets the next commit of a surface through, and notes whose it is.
 fn release_barrier(
     surface: &WlSurface,
@@ -168,3 +180,6 @@ mod tests {
         assert_eq!(lasts(-1), None);
     }
 }
+
+#[cfg(test)]
+mod held_tests;

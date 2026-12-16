@@ -1588,6 +1588,8 @@ dependencies = [
  "sysdeck-monitors",
  "sysdeck-pixels",
  "sysdeck-wm-tree",
+ "wayland-client",
+ "wayland-protocols",
  "xcursor",
  "zbus",
 ]
