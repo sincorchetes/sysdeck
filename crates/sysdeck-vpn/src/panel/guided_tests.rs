@@ -64,12 +64,12 @@ fn the_rows_are_saved_as_options_and_close() {
     arrive(&mut panel, &[("gateway", "a"), ("lasttoken", "t")]);
     press(&mut panel, KeyCode::Tab);
     press(&mut panel, KeyCode::Tab);
-    type_in(&mut panel, "ana");
+    type_in(&mut panel, "/ca.pem");
     press(&mut panel, KeyCode::Enter);
     assert!(panel.options.guided.is_none() && !panel.captures_text());
     let save = Command::SaveOptions {
         profile: "/p/work".into(),
-        options: pairs(&[("gateway", "a"), ("lasttoken", "t"), ("user-name", "ana")]),
+        options: pairs(&[("gateway", "a"), ("lasttoken", "t"), ("cacert", "/ca.pem")]),
         reapply: false,
     };
     assert_eq!(sent(&mut panel).last(), Some(&save));

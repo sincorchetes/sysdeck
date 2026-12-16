@@ -5,7 +5,11 @@
 //! What the plugin keeps that is not here stays as it is: [`merge`] only touches what the
 //! rows show. Plugins without a schema are edited as the plain list.
 
-use sysdeck_core::vpn_options::{Options, USER_NAME};
+use sysdeck_core::vpn_options::Options;
+
+pub use plugins::fields;
+
+mod plugins;
 
 pub const YES: &str = "yes";
 pub const NO: &str = "no";
@@ -47,63 +51,6 @@ const fn required(key: &'static str, label: &'static str) -> Field {
         label,
         kind: Kind::Text,
         required: true,
-    }
-}
-
-const OPENVPN: &[Field] = &[
-    field(
-        "connection-type",
-        "field_authentication",
-        Kind::Choice(&[
-            ("tls", "Certificates (TLS)"),
-            ("password", "Password"),
-            ("password-tls", "Password with certificates (TLS)"),
-            ("static-key", "Static key"),
-        ]),
-    ),
-    required("remote", "field_gateway"),
-    field("port", "field_port", Kind::Text),
-    field("proto-tcp", "field_tcp", Kind::Toggle),
-    field(USER_NAME, "field_user", Kind::Text),
-    field("ca", "field_ca", Kind::Text),
-    field("cert", "field_user_cert", Kind::Text),
-    field("key", "field_user_key", Kind::Text),
-    field("ta", "field_tls_auth", Kind::Text),
-    field("cipher", "field_cipher", Kind::Text),
-    field("auth", "field_hmac", Kind::Text),
-];
-
-const OPENCONNECT: &[Field] = &[
-    field(
-        "protocol",
-        "field_protocol",
-        Kind::Choice(&[
-            ("anyconnect", "Cisco AnyConnect"),
-            ("nc", "Juniper Network Connect"),
-            ("gp", "Palo Alto GlobalProtect"),
-            ("pulse", "Pulse Connect Secure"),
-            ("f5", "F5 BIG-IP"),
-            ("fortinet", "Fortinet SSL VPN"),
-            ("array", "Array Networks SSL VPN"),
-        ]),
-    ),
-    required("gateway", "field_gateway"),
-    field(USER_NAME, "field_user", Kind::Text),
-    field("cacert", "field_ca", Kind::Text),
-    field("usercert", "field_user_cert", Kind::Text),
-    field("userkey", "field_user_key", Kind::Text),
-    field("proxy", "field_proxy", Kind::Text),
-    field("useragent", "field_user_agent", Kind::Text),
-    field("csd_enable", "field_trojan", Kind::Toggle),
-    field("csd_wrapper", "field_trojan_script", Kind::Text),
-];
-
-/// The rows for the plugin named `plugin` (the name its service ends in), if we know it.
-pub fn fields(plugin: &str) -> Option<&'static [Field]> {
-    match plugin {
-        "openvpn" => Some(OPENVPN),
-        "openconnect" => Some(OPENCONNECT),
-        _ => None,
     }
 }
 

@@ -1,3 +1,5 @@
+use sysdeck_core::vpn_options;
+
 use super::*;
 
 fn options(pairs: &[(&str, &str)]) -> Options {
@@ -70,8 +72,7 @@ fn the_rows_set_what_they_show_and_leave_the_rest_alone() {
     let answers = [
         Answer::Choice("gp".into()),
         text(" vpn.example.org "),
-        text("ana"),
-        text(""),
+        text("ca.pem"),
         text(""),
         text(""),
         text(""),
@@ -86,7 +87,7 @@ fn the_rows_set_what_they_show_and_leave_the_rest_alone() {
             ("gateway", "vpn.example.org"),
             ("lasttoken", "abc"),
             ("protocol", "gp"),
-            (USER_NAME, "ana"),
+            ("cacert", "ca.pem"),
         ])
     );
 }
@@ -120,11 +121,17 @@ fn a_switch_is_yes_when_on_and_no_only_if_it_was_there() {
     let on = [Answer::Toggle(true)];
     let off = [Answer::Toggle(false)];
     let empty: [(&str, &str); 0] = [];
-    let toggle = &[fields("openconnect").unwrap()[8]];
-    assert_eq!(merge(toggle, &[], &on), options(&[("csd_enable", "yes")]));
+    let toggle = &[fields("openconnect").unwrap()[7]];
+    assert_eq!(
+        merge(toggle, &[], &on),
+        options(&[("enable_csd_trojan", "yes")])
+    );
     assert_eq!(merge(toggle, &[], &off), options(&empty));
-    let had = options(&[("csd_enable", "yes")]);
-    assert_eq!(merge(toggle, &had, &off), options(&[("csd_enable", "no")]));
+    let had = options(&[("enable_csd_trojan", "yes")]);
+    assert_eq!(
+        merge(toggle, &had, &off),
+        options(&[("enable_csd_trojan", "no")])
+    );
 }
 
 #[test]
@@ -132,4 +139,73 @@ fn answers_beyond_the_rows_are_ignored() {
     let gateway = &fields("openvpn").unwrap()[1..2];
     let merged = merge(gateway, &[], &[text("a"), text("ignored")]);
     assert_eq!(merged, options(&[("remote", "a")]));
+}
+
+const PLUGINS: [&str; 8] = [
+    "openvpn",
+    "openconnect",
+    "fortisslvpn",
+    "sstp",
+    "l2tp",
+    "libreswan",
+    "iodine",
+    "ssh",
+];
+
+#[test]
+fn every_plugin_we_list_has_rows_of_its_own() {
+    for plugin in PLUGINS {
+        let rows = fields(plugin).unwrap_or_else(|| panic!("{plugin} has no rows"));
+        let mut keys: Vec<_> = rows.iter().map(|f| f.key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), rows.len(), "{plugin} repeats a key");
+        assert!(
+            rows.iter().any(|f| f.required),
+            "{plugin} has no required row"
+        );
+        assert!(rows.iter().all(|f| vpn_options::is_key(f.key)), "{plugin}");
+    }
+}
+
+#[test]
+fn every_label_is_in_the_catalogs() {
+    for plugin in PLUGINS {
+        for row in fields(plugin).unwrap() {
+            for locale in ["en-US", "es-ES"] {
+                let text = rust_i18n::t!(row.label, locale = locale);
+                assert_ne!(text, row.label, "{} is missing in {locale}", row.label);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_keys_are_the_ones_the_plugins_read() {
+    let has = |plugin: &str, key: &str| fields(plugin).unwrap().iter().any(|f| f.key == key);
+    for (plugin, key) in [
+        ("openvpn", "username"),
+        ("openvpn", "remote"),
+        ("openconnect", "gateway"),
+        ("openconnect", "enable_csd_trojan"),
+        ("fortisslvpn", "trusted-cert"),
+        ("sstp", "ignore-cert-warn"),
+        ("l2tp", "ipsec-enabled"),
+        ("l2tp", "user-auth-type"),
+        ("libreswan", "right"),
+        ("libreswan", "leftxauthusername"),
+        ("iodine", "topdomain"),
+        ("ssh", "remote-username"),
+        ("ssh", "auth-type"),
+    ] {
+        assert!(has(plugin, key), "{plugin} {key}");
+    }
+    assert!(
+        !has("openvpn", "user-name"),
+        "the user of OpenVPN is `username`"
+    );
+    assert!(
+        !has("openconnect", "user-name"),
+        "OpenConnect asks when it connects"
+    );
 }
