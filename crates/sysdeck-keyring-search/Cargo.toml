@@ -1,0 +1,22 @@
+[package]
+name = "sysdeck-keyring-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A box over the screen of sysdeck-wm to find a password and copy it"
+
+[dependencies]
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-clipboard = { path = "../sysdeck-clipboard" }
+sysdeck-core.workspace = true
+sysdeck-overlay.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+zbus.workspace = true
+zeroize = "1"
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+sysdeck-keyringd.workspace = true
+sysdeck-vault.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }

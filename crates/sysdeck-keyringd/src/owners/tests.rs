@@ -53,10 +53,15 @@ fn not_owner(result: Result<(), Denied>) -> bool {
 }
 
 #[test]
-fn the_owners_are_the_tui_the_window_and_the_helper_of_the_login() {
+fn the_owners_are_the_tui_the_window_the_helper_of_the_login_and_the_search() {
     assert_eq!(
         OWNERS,
-        ["sysdeck", "sysdeck-window", "sysdeck-keyring-login"]
+        [
+            "sysdeck",
+            "sysdeck-window",
+            "sysdeck-keyring-login",
+            "sysdeck-keyring-search"
+        ]
     );
 }
 
