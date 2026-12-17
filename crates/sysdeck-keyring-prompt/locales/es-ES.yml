@@ -7,6 +7,7 @@ password: "Contraseña: "
 again: "Otra vez: "
 wrong: "Contraseña incorrecta. Intentos que quedan: %{count}"
 mismatch: Las dos contraseñas no son iguales.
+login_changed: "La contraseña de tu inicio de sesión cambió. Escribe la anterior, una vez."
 no_recovery: Nada puede recuperar esta contraseña.
 help_unlock: "Enter: desbloquear · Esc: cancelar"
 help_create: "Enter: aceptar · Esc: cancelar"

@@ -5671,6 +5671,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-keyring-login"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-core",
+ "sysdeck-keyringd",
+ "sysdeck-testutil",
+ "sysdeck-vault",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-keyring-prompt"
 version = "0.1.0"
 dependencies = [

@@ -40,12 +40,19 @@ fn say(frame: &mut Frame, area: Rect, text: &str, color: Color) {
 }
 
 fn show(panel: &mut KeyringPanel, frame: &mut Frame, area: Rect) {
-    let [head, list, foot] = Layout::vertical([
+    let [login, head, list, foot] = Layout::vertical([
+        Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Min(0),
         Constraint::Length(1),
     ])
     .areas(area);
+    let (text, color) = if panel.login_slot() {
+        (t!("login_on"), palette::good())
+    } else {
+        (t!("login_off"), palette::muted())
+    };
+    say(frame, login, &text, color);
     if panel.items().is_empty() {
         say(frame, list, &t!("no_entries"), palette::muted());
     } else {

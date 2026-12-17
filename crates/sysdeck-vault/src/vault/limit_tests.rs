@@ -52,3 +52,18 @@ fn a_vault_that_would_be_bigger_than_a_file_may_be_is_not_made() {
     }
     assert_eq!(vault.to_bytes().unwrap_err(), Error::Full);
 }
+
+#[test]
+fn the_kinds_of_the_slots_are_read_from_the_header_with_no_password() {
+    let mut vault = vault();
+    vault
+        .set_slot(SlotKind::Login, b"login password", LIGHT)
+        .unwrap();
+    let bytes = vault.to_bytes().unwrap();
+    assert_eq!(
+        Vault::slots_of(&bytes).unwrap(),
+        [SlotKind::Own, SlotKind::Login]
+    );
+    assert_eq!(Vault::slots_of(&bytes[..5]).unwrap_err(), Error::Format);
+    assert_eq!(Vault::slots_of(b"").unwrap_err(), Error::Format);
+}

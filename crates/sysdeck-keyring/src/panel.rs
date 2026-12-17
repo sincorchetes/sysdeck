@@ -80,6 +80,11 @@ impl KeyringPanel {
         }
     }
 
+    /// Whether the keyring opens with the password of the login.
+    pub(crate) fn login_slot(&self) -> bool {
+        matches!(&self.status, Load::Ready(snapshot) if snapshot.login_slot)
+    }
+
     pub(crate) fn items(&self) -> &[Item] {
         match &self.status {
             Load::Ready(snapshot) => &snapshot.items,
@@ -236,5 +241,9 @@ impl PanelView for KeyringPanel {
     }
 }
 
+#[cfg(test)]
+mod login_tests;
+#[cfg(test)]
+mod more_tests;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -16,6 +16,8 @@ const PASSWORD: &str = "correct horse";
 pub(crate) struct Script {
     answers: Mutex<VecDeque<Result<Option<&'static str>, ()>>>,
     asked: Mutex<Vec<(Kind, Option<u32>)>>,
+    /// Whether each question said that the password of the login changed.
+    changed: Mutex<Vec<bool>>,
     slow: bool,
 }
 
@@ -24,6 +26,7 @@ impl Script {
         Self {
             answers: Mutex::new(answers.into()),
             asked: Mutex::default(),
+            changed: Mutex::default(),
             slow: false,
         }
     }
@@ -35,6 +38,10 @@ impl Script {
     pub(crate) fn asked(&self) -> Vec<(Kind, Option<u32>)> {
         self.asked.lock().unwrap().clone()
     }
+
+    pub(crate) fn changed(&self) -> Vec<bool> {
+        self.changed.lock().unwrap().clone()
+    }
 }
 
 impl Prompter for Script {
@@ -42,9 +49,11 @@ impl Prompter for Script {
         &self,
         kind: Kind,
         attempts_left: Option<u32>,
+        login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
         Box::pin(async move {
             self.asked.lock().unwrap().push((kind, attempts_left));
+            self.changed.lock().unwrap().push(login_changed);
             if self.slow {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
@@ -193,6 +202,7 @@ async fn if_somebody_else_opens_it_while_asking_it_stops_asking_and_says_it_did_
             &self,
             kind: Kind,
             left: Option<u32>,
+            changed: bool,
         ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
             if left.is_some() {
                 self.0
@@ -200,10 +210,51 @@ async fn if_somebody_else_opens_it_while_asking_it_stops_asking_and_says_it_did_
                     .with(|state, now| state.unlock(PASSWORD.as_bytes(), now))
                     .unwrap();
             }
-            self.1.ask(kind, left)
+            self.1.ask(kind, left, changed)
         }
     }
     let other = Other(&rig, Script::typing(&["nope", "never asked"]));
     assert_eq!(unlock(&rig.shared, &other).await, Ok(false));
     assert_eq!(other.1.asked().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_says_when_the_password_of_the_login_changed_and_the_answer_mends_the_slot() {
+    use sysdeck_vault::SlotKind;
+    let folder = std::env::temp_dir().join(format!(
+        "sysdeck-keyringd-prompt-login-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&folder);
+    let state = State::in_folder(&folder).unwrap().with_params(LIGHT);
+    let shared = Arc::new(Shared::new(state, None));
+    shared
+        .with(|state, now| state.create_with(SlotKind::Login, PASSWORD.as_bytes(), now))
+        .unwrap();
+    shared.lock();
+    // The login hands over a new password, which does not open it.
+    let new = "the new password of the login";
+    assert!(
+        shared
+            .with(|state, now| state.unlock_with_login(new, now))
+            .is_err()
+    );
+    let script = Script::typing(&[PASSWORD]);
+    assert_eq!(unlock(&shared, &script).await, Ok(true));
+    assert_eq!(script.changed(), [true]);
+    shared.lock();
+    assert!(
+        shared
+            .with(|state, now| state.unlock_with_login(new, now))
+            .is_ok()
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ordinary_question_does_not_say_it() {
+    let rig = rig("plain", true);
+    let script = Script::typing(&["nope", PASSWORD]);
+    assert_eq!(unlock(&rig.shared, &script).await, Ok(true));
+    assert_eq!(script.changed(), [false, false]);
 }

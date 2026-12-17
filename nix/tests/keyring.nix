@@ -153,9 +153,32 @@ pkgs.testers.runNixOSTest {
     assert status() == "bb true true", "the nudge postponed it"
     machine.wait_until_succeeds(f"su alice -s /run/current-system/sw/bin/bash -c \"{ENV} {CALL} Status\" | grep -q 'true false'", timeout=90)
 
+    # The helper that the login manager starts as the user: the password of the login on its
+    # input, the keyring opened with it, and nothing of it in the journal.
+    alice(f"{CALL} Lock")
+    alice(f"{CALL} Unlock h 3 3< <(printf %s 'hunter2-of-alice')")
+    alice(f"{CALL} SetLoginSlot h 3 3< <(printf %s 'the-login-password')")
+    alice(f"{CALL} Lock")
+    helper = "/mnt/bin/sysdeck-keyring-login"
+    alice(f"printf %s 'the-login-password' | env {ENV} {helper}")
+    assert status() == "bb true true", status()
+    # A login password that changed: it opens nothing and is remembered; the next opening, with
+    # the previous password, writes it into the slot, and then it opens.
+    alice(f"{CALL} Lock")
+    code, out = alice_status(f"printf %s 'the-new-login-password' | env {ENV} {helper}")
+    assert code != 0 and "did not open" in out, out
+    assert status() == "bb true false", status()
+    alice(f"{CALL} Unlock h 3 3< <(printf %s 'the-login-password')")
+    alice(f"{CALL} Lock")
+    alice(f"printf %s 'the-new-login-password' | env {ENV} {helper}")
+    assert status() == "bb true true", status()
+    # Nothing on the input is refused, and so is a terminal.
+    code, out = alice_status(f"env {ENV} {helper} < /dev/null")
+    assert code != 0 and "no password" in out, out
+
     # What the journal says is what was done, never a secret.
     journal = machine.succeed("journalctl _UID=1000 --no-pager")
-    for secret in ("hunter2-of-alice", "s3cret-of-bank"):
+    for secret in ("hunter2-of-alice", "s3cret-of-bank", "the-login-password", "the-new-login-password"):
         assert secret not in journal, f"{secret} is in the journal"
     assert "unlocks" in journal and "locks" in journal
   '';

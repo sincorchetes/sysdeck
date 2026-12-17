@@ -29,7 +29,15 @@ pub enum Command {
     Refresh,
     /// The user is there: the service starts counting its idle time again.
     Touch,
-    Create(Secret),
+    /// Makes the vault; with `login` it opens with the password of the login, which is the
+    /// one typed.
+    Create {
+        password: Secret,
+        login: bool,
+    },
+    /// The vault also opens with the password of the login, which is the one typed.
+    SetLoginSlot(Secret),
+    RemoveLoginSlot,
     Unlock(Secret),
     Lock,
     SetPassword(Secret),
@@ -59,6 +67,8 @@ pub enum Done {
     Unlocked,
     Locked,
     PasswordSet,
+    LoginSlotSet,
+    LoginSlotRemoved,
     Added(String),
     Changed(String),
     Deleted(String),
@@ -76,6 +86,8 @@ pub enum Failure {
     Locked,
     Password,
     Missing,
+    /// The last way in of the vault cannot be taken away.
+    LastSlot,
     Invalid,
     Other(String),
 }
@@ -123,5 +135,9 @@ pub async fn watch(connection: Connection, mut commands: mpsc::Receiver<Command>
     }
 }
 
+#[cfg(test)]
+mod login_tests;
+#[cfg(test)]
+mod state_tests;
 #[cfg(test)]
 mod tests;

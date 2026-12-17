@@ -146,3 +146,23 @@ async fn without_a_screen_it_says_so() {
     let prompter = PrompterProxy::new(&client).await.unwrap();
     assert!(prompter.ask("unlock", HashMap::new()).await.is_err());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn that_the_login_changed_reaches_the_screen() {
+    let (_bus, _server, client) = serving(|question| {
+        let said = format!("{}", question.login_changed);
+        Some(Box::leak(said.into_boxed_str()))
+    })
+    .await;
+    let prompter = PrompterProxy::new(&client).await.unwrap();
+    let said = HashMap::from([(detail::LOGIN_CHANGED.to_owned(), "1".to_owned())]);
+    let (_, fd) = prompter.ask("unlock", said).await.unwrap();
+    assert_eq!(read(fd), "true");
+    for other in ["0", "yes", ""] {
+        let details = HashMap::from([(detail::LOGIN_CHANGED.to_owned(), other.to_owned())]);
+        let (_, fd) = prompter.ask("unlock", details).await.unwrap();
+        assert_eq!(read(fd), "false", "{other:?}");
+    }
+    let (_, fd) = prompter.ask("unlock", HashMap::new()).await.unwrap();
+    assert_eq!(read(fd), "false");
+}

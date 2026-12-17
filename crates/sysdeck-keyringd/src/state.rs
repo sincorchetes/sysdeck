@@ -13,9 +13,11 @@ use sysdeck_vault::{
 use zeroize::Zeroizing;
 
 mod change;
+mod login;
 mod network;
 
 pub use change::Fields;
+pub use login::REMEMBERED_FOR;
 pub use network::{CONNECTION, SETTING, UUID};
 
 /// The name of the one vault of the user.
@@ -32,6 +34,8 @@ pub enum Error {
     Password,
     /// There is no such entry, or the entry is not of the kind the call needs.
     Missing,
+    /// The last slot of the vault cannot go: nothing would open it.
+    LastSlot,
     Invalid(Invalid),
     Vault(VaultError),
     Store(store::Error),
@@ -44,6 +48,7 @@ impl From<VaultError> for Error {
         match error {
             VaultError::Password => Self::Password,
             VaultError::Missing => Self::Missing,
+            VaultError::LastSlot => Self::LastSlot,
             VaultError::Invalid(invalid) => Self::Invalid(invalid),
             other => Self::Vault(other),
         }
@@ -69,6 +74,8 @@ pub struct State {
     file: PathBuf,
     params: Params,
     open: Option<Open>,
+    /// A login password that did not open the vault, see `login.rs`.
+    login: Option<login::Remembered>,
 }
 
 struct Open {
@@ -85,6 +92,7 @@ impl State {
             file: store::path(dir, VAULT)?,
             params: Params::default(),
             open: None,
+            login: None,
         })
     }
 
@@ -104,10 +112,21 @@ impl State {
 
     /// Makes the vault, opened by `password`, and leaves it unlocked.
     pub fn create(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
+        self.create_with(SlotKind::Own, password, now)
+    }
+
+    /// Makes the vault with a first slot of this kind, opened by `password`, and leaves it
+    /// unlocked.
+    pub fn create_with(
+        &mut self,
+        slot: SlotKind,
+        password: &[u8],
+        now: Instant,
+    ) -> Result<(), Error> {
         if self.exists() {
             return Err(Error::VaultExists);
         }
-        let vault = Vault::create(SlotKind::Own, password, self.params)?;
+        let vault = Vault::create(slot, password, self.params)?;
         store::write(&self.file, &vault.to_bytes()?)?;
         self.open = Some(Open {
             vault,
@@ -123,12 +142,15 @@ impl State {
             vault,
             touched: now,
         });
+        self.adopt_login(now);
         Ok(())
     }
 
     /// Wipes the key: the vault is dropped, and what it held is zeroed with it.
     pub fn lock(&mut self) {
         self.open = None;
+        // A password of the login that is waiting is not kept while the vault is locked.
+        self.login = None;
     }
 
     /// Locks if nothing was asked for `limit`; true if it did.

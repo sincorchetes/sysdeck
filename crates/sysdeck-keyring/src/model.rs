@@ -52,6 +52,8 @@ pub struct Snapshot {
     pub items: Vec<Item>,
     /// The code of each one-time entry now, and the seconds it lasts.
     pub codes: HashMap<String, (String, u32)>,
+    /// Whether the vault opens with the password of the login (it has a `login` slot).
+    pub login_slot: bool,
 }
 
 /// `text` without control characters, cut to `most` characters.
@@ -63,14 +65,19 @@ pub fn clean(text: &str, most: usize) -> String {
 }
 
 impl Snapshot {
-    pub fn locked(vault: Vault) -> Self {
+    pub fn locked(vault: Vault, login_slot: bool) -> Self {
         Self {
             vault,
+            login_slot,
             ..Self::default()
         }
     }
 
-    pub fn from_rows(rows: Vec<Row>, codes: HashMap<String, (String, u32)>) -> Self {
+    pub fn from_rows(
+        rows: Vec<Row>,
+        codes: HashMap<String, (String, u32)>,
+        login_slot: bool,
+    ) -> Self {
         let items = rows
             .into_iter()
             .take(MAX_ITEMS)
@@ -89,6 +96,7 @@ impl Snapshot {
             vault: Vault::Unlocked,
             items,
             codes,
+            login_slot,
         }
     }
 }

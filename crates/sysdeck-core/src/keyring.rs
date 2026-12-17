@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+pub mod location;
 pub mod pipe;
 pub mod prompt;
 
@@ -11,6 +12,8 @@ pub const NAME: &str = "org.sysdeck.Keyring1";
 pub const PATH: &str = "/org/sysdeck/Keyring1";
 
 /// What `List` says of an entry: id, kind, name and attributes. Never a secret.
+pub use location::vault_folder;
+
 pub type Row = (String, String, String, HashMap<String, String>);
 
 /// The kinds of entry, as the service says them.
@@ -25,6 +28,16 @@ pub trait Keyring {
     /// Whether the vault is there, and whether it is unlocked.
     fn status(&self) -> zbus::Result<(bool, bool)>;
     fn create(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    /// Makes the vault with a first way in of this kind (`own`, `login` or `recovery`).
+    fn create_with_slot(&self, slot: &str, password: zbus::OwnedFd) -> zbus::Result<()>;
+    /// Opens the vault with the password of the login, for the helper that the login manager
+    /// starts: a wrong one is remembered if the vault has a `login` slot.
+    fn unlock_with_login(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    /// The vault now also opens with this password, as the password of the login.
+    fn set_login_slot(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    fn remove_login_slot(&self) -> zbus::Result<()>;
+    /// The ways in the vault has: `own`, `login`, `recovery`.
+    fn slots(&self) -> zbus::Result<Vec<String>>;
     fn unlock(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
     fn set_password(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
     fn lock(&self) -> zbus::Result<()>;

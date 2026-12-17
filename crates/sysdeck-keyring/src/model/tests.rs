@@ -26,7 +26,7 @@ fn what_is_listed_is_cleaned_and_bounded() {
         attributes.insert(format!("a{at:03}"), "x".into());
     }
     let rows = vec![("id".into(), "totp".into(), "bank\u{1b}".into(), attributes)];
-    let snapshot = Snapshot::from_rows(rows, HashMap::new());
+    let snapshot = Snapshot::from_rows(rows, HashMap::new(), false);
     let item = &snapshot.items[0];
     assert_eq!(item.name, "bank");
 
@@ -40,14 +40,14 @@ fn no_more_entries_than_the_vault_holds_are_kept() {
         .map(|at| row(&format!("{at}"), "n"))
         .collect();
     assert_eq!(
-        Snapshot::from_rows(rows, HashMap::new()).items.len(),
+        Snapshot::from_rows(rows, HashMap::new(), false).items.len(),
         MAX_ITEMS
     );
 }
 
 #[test]
 fn a_locked_snapshot_lists_nothing() {
-    let snapshot = Snapshot::locked(Vault::Locked);
+    let snapshot = Snapshot::locked(Vault::Locked, false);
     assert!(snapshot.items.is_empty() && snapshot.codes.is_empty());
     assert_eq!(
         Item {
@@ -65,6 +65,13 @@ fn a_locked_snapshot_lists_nothing() {
 fn the_attributes_that_are_kept_are_cleaned() {
     let attributes = HashMap::from([("user".to_owned(), "an\u{7}a".to_owned())]);
     let rows = vec![("id".into(), "password".into(), "bank".into(), attributes)];
-    let snapshot = Snapshot::from_rows(rows, HashMap::new());
+    let snapshot = Snapshot::from_rows(rows, HashMap::new(), false);
     assert_eq!(snapshot.items[0].attribute("user"), "ana");
+}
+
+#[test]
+fn whether_the_login_opens_it_is_kept_locked_or_not() {
+    assert!(Snapshot::locked(Vault::Locked, true).login_slot);
+    assert!(!Snapshot::locked(Vault::Locked, false).login_slot);
+    assert!(Snapshot::from_rows(vec![], HashMap::new(), true).login_slot);
 }

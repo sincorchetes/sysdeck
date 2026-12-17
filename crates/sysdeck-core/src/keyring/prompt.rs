@@ -36,6 +36,9 @@ impl Kind {
 pub mod detail {
     /// Set when the last answer did not open the vault: how many tries are left.
     pub const ATTEMPTS_LEFT: &str = "attempts_left";
+    /// Set to `1` when the password of the login changed, so that the one that is asked for is
+    /// the previous one, once.
+    pub const LOGIN_CHANGED: &str = "login_changed";
 }
 
 #[zbus::proxy(

@@ -3,33 +3,18 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use sysdeck_vault::Kind;
 use zbus::{Connection, OwnedFd, interface, message::Header};
-use zeroize::Zeroizing;
 
 use crate::{
-    pipe,
     prompt::{self, OnTheBus},
     shared::{Shared, blocking, unix_now},
-    state::Fields,
 };
 
+mod support;
+
 pub use crate::failure::Failure;
+use support::{fields, give, kind, note, slot_kind, slot_word, text};
 pub use sysdeck_core::keyring::{NAME, PATH};
-
-fn text(fd: OwnedFd) -> Result<Zeroizing<String>, Failure> {
-    pipe::take(fd.into()).map_err(|why| Failure::Invalid(format!("not allowed: secret ({why:?})")))
-}
-
-fn kind(word: &str) -> Result<Kind, Failure> {
-    Kind::parse(word).ok_or_else(|| Failure::Invalid("not allowed: kind".into()))
-}
-
-/// A line for the journal: who, and what. Never a secret.
-fn note(header: &Header<'_>, what: &str) {
-    let who = header.sender().map_or("?", |sender| sender.as_str());
-    eprintln!("sysdeck-keyringd: {who} {what}");
-}
 
 pub struct Service {
     shared: Arc<Shared>,
@@ -101,6 +86,78 @@ impl Service {
         self.shared.woke.notify_one();
         announce(connection, "Unlocked").await;
         Ok(())
+    }
+
+    /// Makes the vault, with its first way in of this kind (`own`, `login` or `recovery`),
+    /// opened by the password in the pipe.
+    async fn create_with_slot(
+        &self,
+        slot: &str,
+        password: OwnedFd,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), Failure> {
+        note(&header, "creates the vault");
+        let slot = slot_kind(slot)?;
+        let password = text(password)?;
+        blocking(&self.shared, move |state, now| {
+            state.create_with(slot, password.as_bytes(), now)
+        })
+        .await?;
+        self.shared.woke.notify_one();
+        announce(connection, "Unlocked").await;
+        Ok(())
+    }
+
+    /// Opens the vault with the password of the login, for the helper that the login manager
+    /// starts. If the password is wrong and the vault has a `login` slot, it is remembered for
+    /// a few minutes, to be written into the slot when the vault is opened some other way.
+    async fn unlock_with_login(
+        &self,
+        password: OwnedFd,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), Failure> {
+        note(&header, "unlocks with the password of the login");
+        let password = text(password)?;
+        let was_open = self.shared.with(|state, _| state.is_unlocked());
+        blocking(&self.shared, move |state, now| {
+            state.unlock_with_login(&password, now)
+        })
+        .await?;
+        if !was_open {
+            self.shared.woke.notify_one();
+            announce(connection, "Unlocked").await;
+        }
+        Ok(())
+    }
+
+    /// The vault now also opens with the password in the pipe, as the password of the login.
+    async fn set_login_slot(
+        &self,
+        password: OwnedFd,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), Failure> {
+        note(&header, "makes the password of the login open the vault");
+        let password = text(password)?;
+        Ok(blocking(&self.shared, move |state, now| {
+            state.set_login_slot(password.as_bytes(), now)
+        })
+        .await?)
+    }
+
+    /// The vault no longer opens with the password of the login.
+    async fn remove_login_slot(&self, #[zbus(header)] header: Header<'_>) -> Result<(), Failure> {
+        note(&header, "stops the password of the login opening the vault");
+        Ok(self
+            .shared
+            .with(|state, now| state.remove_login_slot(now))?)
+    }
+
+    /// The ways in that the vault has: `own`, `login`, `recovery`. Nothing is derived.
+    async fn slots(&self) -> Result<Vec<String>, Failure> {
+        let slots = self.shared.with(|state, _| state.slots())?;
+        Ok(slots.into_iter().map(slot_word).collect())
     }
 
     async fn lock(
@@ -235,28 +292,14 @@ impl Service {
     async fn unlocked(emitter: &zbus::object_server::SignalEmitter<'_>) -> zbus::Result<()>;
 }
 
-fn give(secret: &str) -> Result<OwnedFd, Failure> {
-    pipe::give(secret)
-        .map(Into::into)
-        .map_err(|_| Failure::Failed("the secret could not be given".into()))
-}
-
-fn fields(
-    name: &str,
-    attributes: HashMap<String, String>,
-    secret: OwnedFd,
-    notes: OwnedFd,
-) -> Result<Fields, Failure> {
-    Ok(Fields {
-        name: name.to_owned(),
-        attributes: attributes.into_iter().collect(),
-        secret: text(secret)?,
-        notes: text(notes)?,
-    })
-}
-
 #[cfg(test)]
 mod tests;
 
 #[cfg(test)]
 mod prompt_tests;
+
+#[cfg(test)]
+mod login_tests;
+
+#[cfg(test)]
+mod lock_tests;
