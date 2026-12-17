@@ -51,7 +51,17 @@ const ALLOWED: [(&str, &[&str]); 3] = [
     ("wireguard", &["private-key"]),
 ];
 
-fn well_formed(key: &str) -> bool {
+/// Every secret a section may hold, for keeping what NetworkManager hands over; `None` for the
+/// sections whose secrets have names of their own (a VPN plugin's).
+pub fn allowed(setting: &str) -> Option<&'static [&'static str]> {
+    ALLOWED
+        .iter()
+        .find(|(name, _)| *name == setting)
+        .map(|(_, keys)| *keys)
+}
+
+/// Whether `key` is a name that a secret may have.
+pub fn well_formed(key: &str) -> bool {
     !key.is_empty()
         && key.len() <= 64
         && key.bytes().all(|b| {

@@ -4,6 +4,7 @@
 //! It is the only program that ever has the key. Secrets come in and go out in pipes, never in
 //! a message, and nothing here writes one to the journal.
 
+pub mod agent;
 pub mod config;
 pub use sysdeck_core::keyring::pipe;
 pub mod failure;

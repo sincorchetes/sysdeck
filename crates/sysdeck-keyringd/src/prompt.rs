@@ -115,4 +115,4 @@ impl Prompter for OnTheBus {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

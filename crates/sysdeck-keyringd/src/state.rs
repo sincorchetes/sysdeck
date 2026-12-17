@@ -13,8 +13,10 @@ use sysdeck_vault::{
 use zeroize::Zeroizing;
 
 mod change;
+mod network;
 
 pub use change::Fields;
+pub use network::{CONNECTION, SETTING, UUID};
 
 /// The name of the one vault of the user.
 pub const VAULT: &str = "main";

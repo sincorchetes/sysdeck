@@ -18,7 +18,7 @@ use tokio::sync::{mpsc, oneshot};
 use zbus::{Connection, Proxy};
 
 mod agent;
-mod fields;
+pub mod fields;
 
 pub use fields::{MAX_FIELDS, MAX_VALUE};
 

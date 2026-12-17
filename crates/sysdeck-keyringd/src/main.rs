@@ -2,7 +2,9 @@ use std::{path::PathBuf, sync::Arc};
 
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
+    agent::{self, Agent},
     config::{idle_limit, vault_folder},
+    prompt::OnTheBus,
     service::{NAME, PATH, Service, ask_to_lock},
     shared::Shared,
     state::State,
@@ -43,6 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(follow_idle(shared.clone(), session.clone()));
     match Connection::system().await {
         Ok(system) => {
+            serve_networkmanager(&shared, &session, &system).await;
             if let Err(error) =
                 follow_logind(shared, session, system, rustix::process::getuid().as_raw()).await
             {
@@ -58,4 +61,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The time it sits unused still locks it, so the service stays.
     std::future::pending::<()>().await;
     Ok(())
+}
+
+/// The agent of NetworkManager: served on the system bus and told to NetworkManager whenever it
+/// is there. A failure is said and the rest goes on.
+async fn serve_networkmanager(shared: &Arc<Shared>, session: &Connection, system: &Connection) {
+    let prompter = Arc::new(OnTheBus(session.clone()));
+    let agent = Agent::new(shared.clone(), prompter, session.clone());
+    if let Err(error) = agent::serve(system, agent).await {
+        eprintln!("sysdeck-keyringd: the agent of NetworkManager is not served: {error}");
+        return;
+    }
+    let system = system.clone();
+    tokio::spawn(async move {
+        if let Err(error) = agent::keep_registered(&system).await {
+            eprintln!("sysdeck-keyringd: the agent of NetworkManager is no longer told: {error}");
+        }
+    });
 }

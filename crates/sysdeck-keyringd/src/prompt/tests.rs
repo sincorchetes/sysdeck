@@ -13,14 +13,14 @@ const LIGHT: Params = Params {
 const PASSWORD: &str = "correct horse";
 
 /// What the user does, in order, and what was asked of them.
-struct Script {
+pub(crate) struct Script {
     answers: Mutex<VecDeque<Result<Option<&'static str>, ()>>>,
     asked: Mutex<Vec<(Kind, Option<u32>)>>,
     slow: bool,
 }
 
 impl Script {
-    fn new(answers: Vec<Result<Option<&'static str>, ()>>) -> Self {
+    pub(crate) fn new(answers: Vec<Result<Option<&'static str>, ()>>) -> Self {
         Self {
             answers: Mutex::new(answers.into()),
             asked: Mutex::default(),
@@ -28,11 +28,11 @@ impl Script {
         }
     }
 
-    fn typing(passwords: &[&'static str]) -> Self {
+    pub(crate) fn typing(passwords: &[&'static str]) -> Self {
         Self::new(passwords.iter().map(|p| Ok(Some(*p))).collect())
     }
 
-    fn asked(&self) -> Vec<(Kind, Option<u32>)> {
+    pub(crate) fn asked(&self) -> Vec<(Kind, Option<u32>)> {
         self.asked.lock().unwrap().clone()
     }
 }
