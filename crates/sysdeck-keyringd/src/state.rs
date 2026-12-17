@@ -16,11 +16,13 @@ mod change;
 mod grants;
 mod login;
 mod network;
+mod secrets;
 
 pub use change::{Fields, Planned};
 pub use grants::INTERNAL;
 pub use login::REMEMBERED_FOR;
 pub use network::{CONNECTION, SETTING, UUID};
+pub use secrets::Detail;
 
 /// The name of the one vault of the user.
 pub const VAULT: &str = "main";

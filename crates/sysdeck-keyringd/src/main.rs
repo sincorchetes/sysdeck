@@ -3,8 +3,10 @@ use std::{path::PathBuf, sync::Arc};
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     agent::{self, Agent},
-    config::{idle_limit, vault_folder},
+    config::{idle_limit, secret_service_enabled, vault_folder},
+    peer,
     prompt::OnTheBus,
+    secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock},
     shared::Shared,
     state::State,
@@ -43,6 +45,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     session.request_name(NAME).await?;
     tokio::spawn(follow_idle(shared.clone(), session.clone()));
+    if secret_service_enabled(
+        std::env::var("SYSDECK_KEYRING_SECRET_SERVICE")
+            .ok()
+            .as_deref(),
+    ) {
+        serve_secret_service(&shared, &session).await;
+    }
     match Connection::system().await {
         Ok(system) => {
             serve_networkmanager(&shared, &session, &system).await;
@@ -61,6 +70,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The time it sits unused still locks it, so the service stays.
     std::future::pending::<()>().await;
     Ok(())
+}
+
+/// The Secret Service, if the user turned it on: served only if nobody else has the name, and
+/// said in one line either way.
+async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection) {
+    let prompter = Arc::new(OnTheBus(session.clone()));
+    let peers = Arc::new(peer::OnTheBus(session.clone()));
+    match secret_service::serve(session, shared.clone(), prompter, peers).await {
+        Ok(Claim::Served) => eprintln!("sysdeck-keyringd: the Secret Service is served"),
+        Ok(Claim::Taken) => {
+            eprintln!("sysdeck-keyringd: another program has org.freedesktop.secrets: not served")
+        }
+        Err(error) => eprintln!("sysdeck-keyringd: the Secret Service is not served: {error}"),
+    }
 }
 
 /// The agent of NetworkManager: served on the system bus and told to NetworkManager whenever it
