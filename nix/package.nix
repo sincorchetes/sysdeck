@@ -18,7 +18,7 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../Cargo.lock;
 
-  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" "--package" "sysdeck-fand" "--package" "sysdeck-gpud" "--package" "sysdeck-sessiond" "--package" "sysdeck-keyringd" ];
+  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" "--package" "sysdeck-fand" "--package" "sysdeck-gpud" "--package" "sysdeck-sessiond" "--package" "sysdeck-keyringd" "--package" "sysdeck-zfsd" ];
 
   # rustables generates its netlink bindings with bindgen at build time.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];
