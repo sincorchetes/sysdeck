@@ -35,7 +35,21 @@ The first stage of the build (below) has the slots and the modal, so it **works 
 
 ## Locking
 
-The key is wiped (`zeroize`) and the service says it is locked when: the user asks, the session is locked (`sysdeck-lock` or `sysdeck-sessiond`), the computer goes to sleep, or nothing was asked for a time (a time of its own in the configuration, 15 minutes by default). A locked service still lists nothing: even the names of the entries are in the body.
+The key is wiped (`zeroize`) and the service says it is locked, and a locked service lists nothing (even the names of the entries are in the body), **when any of these happens** (asked for by the user: *with a combination of keys, and whenever the session is locked, a suspension included*):
+
+1. **The user asks, with a combination of keys.**
+   - **In the graphical session,** a shortcut of `wm.conf` (`compositor.md`, "The file `wm.conf`"), which the user chooses and which is not bound by default so that it takes no key that someone else uses: `bind mod+shift+k exec sysdeck-keyringd lock`. `sysdeck-keyringd lock` is the same program as the service, started with that word: it calls `Lock` on the session bus and exits, with no secret anywhere. The shortcut also runs while the vault is unlocked and a program has the focus, since the compositor takes it; **behind the lock screen it does not run** (only the keys of the laptop, locking again and the power button do), which is right: by then the vault is locked already.
+   - **In the dashboard,** `L` in the panel locks at once (the panel has no global key, as no panel has), and the modal has a button for it.
+2. **The session is locked**, by any way it is locked: the idle time (`sysdeck-sessiond`), `loginctl lock-session`, the lock key of `sysdeck-wm`, the lid. The service listens to the **`Lock` signal of the session in `systemd-logind`**, as `sysdeck-wm` does (`lock.md`, "Locking by itself"), on the system bus (a read of a signal, nothing else, from a service that has `AF_UNIX` and no more), and wipes the key **when the signal comes, before the lock screen is drawn**.
+3. **The computer goes to sleep** (suspend, hibernate, hybrid sleep): the service listens to **`PrepareForSleep(true)`** of the manager of logind and takes **a delay inhibitor** of its own, as `sysdeck-sessiond` does, so that **the key is wiped before the machine sleeps** and the inhibitor is let go once it is. A machine that wakes up finds a locked vault whatever the lock screen did. A session that sleeps without being locked first (the lid on a machine that is told not to lock) is covered by this, not by 2.
+4. **Nothing was asked for a time** (a time of its own in the configuration, **15 minutes** by default, with a value for never, which the panel warns about).
+5. **The session ends** (the user service stops: the key is in the memory of the process, and the process goes).
+
+Locking does not depend on any other: **each is enough**, and a vault that cannot be told it is locked (the signal is missed) still locks by 4. After a lock the first thing asked is the password, in the modal.
+
+## Post-quantum
+
+**The keyring uses no public-key cryptography, so there is nothing in it for a quantum computer to break** (decided 2026-12-17, asked by the user). XChaCha20-Poly1305 with a key of 256 bits and Argon2id are symmetric: the best that is known of a quantum computer against them (Grover) halves the security of the key, to 128 bits, which is out of reach. What a quantum computer breaks is RSA and elliptic curves (Shor), and the vault has neither. **The weak point is the password,** which a quantum computer does not make easier to guess than a classical one does, and which Argon2id makes dearer. If the vault is ever **shared between computers** (not covered), whatever agrees on keys has to be hybrid (X25519 with ML-KEM), and that is decided then. Outside the keyring: the encryption of ZFS and LUKS is symmetric and stays as it is; the SSH keys and the keys of WireGuard are public-key and will have to move, which OpenSSH is doing by itself (hybrid key exchange); a **preshared key** for WireGuard (symmetric, 256 bits) is a change for the VPN panel that this record does not make.
 
 ## What the service says, and to whom
 
