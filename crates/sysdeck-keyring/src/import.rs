@@ -55,7 +55,7 @@ impl Policy {
 }
 
 /// The path that is typed, with `~/` as the home of the user.
-fn path_of(typed: &str) -> Result<PathBuf, String> {
+pub(crate) fn path_of(typed: &str) -> Result<PathBuf, String> {
     let typed = typed.trim();
     if typed.is_empty() {
         return Err("no file was named".into());

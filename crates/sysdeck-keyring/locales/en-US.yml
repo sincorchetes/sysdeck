@@ -1,6 +1,6 @@
 _version: 1
 title: Keyring
-help: " j/k: select · Enter: copy · a: add · e: edit · x: delete · L: lock · u: unlock · P: password · i: import · h: back"
+help: " j/k: select · Enter: copy · a: add · e: edit · x: delete · L: lock · u: unlock · P: password · i: import · E: export · h: back"
 keys_title: Keyring
 key_select: Select an entry
 key_copy: Copy the secret, or the code of a one-time entry, to the clipboard
@@ -103,3 +103,9 @@ form_import_protected_hint: "Enter: read it · Esc: cancel · A password, a key 
 form_import_password: Password
 form_import_key_file: Key file
 import_wrong_password: That does not open the file.
+key_export: Write every entry as a KDBX file (for KeePass, KeePassXC and others), protected by a password
+done_exported: "%{count} entries are written. The file is protected by the password you chose: keep it safe."
+fail_export: "The file could not be written: %{reason}"
+form_export_title: Export as a KDBX file
+form_export_path: File
+form_export_hint: "Enter: write it · Esc: cancel · A file that is there is never written over · The password is the only way in: nothing can recover it"

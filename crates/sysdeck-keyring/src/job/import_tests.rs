@@ -131,3 +131,39 @@ async fn a_file_that_is_not_one_is_a_failure_that_says_why_and_a_locked_keyring_
     let (done, _) = rig.ask(read_command(other.path())).await;
     assert_eq!(done, Err(Failure::Locked));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_exported_opens_with_its_password_and_is_what_is_in_the_keyring() {
+    let mut rig = rig("export").await;
+    rig.made().await;
+    added(&mut rig, "password", "Mail", "hunter2").await;
+    added(&mut rig, "secret", "Note", "a secret").await;
+    let path = std::env::temp_dir().join(format!(
+        "sysdeck-keyring-export-{}.kdbx",
+        std::process::id()
+    ));
+    let _ = fs::remove_file(&path);
+    let export = Command::Export {
+        path: path.display().to_string(),
+        password: Secret::new("the file password"),
+    };
+    let (done, _) = rig.ask(export.clone()).await;
+    assert_eq!(done, Ok(Done::Exported { count: 2 }));
+    let bytes = fs::read(&path).unwrap();
+    let credentials = sysdeck_import::Credentials::with_password("the file password");
+    let read = sysdeck_import::read_with(&bytes, None, &credentials).unwrap();
+    let mut names: Vec<&str> = read.entries.iter().map(|e| e.name.as_str()).collect();
+    names.sort();
+    assert_eq!(names, ["Mail", "Note"]);
+    let mail = read.entries.iter().find(|e| e.name == "Mail").unwrap();
+    assert_eq!(mail.secret.as_str(), "hunter2");
+    assert_eq!(mail.attributes["user"], "ana");
+    // Again, to the same place: it is not written over.
+    let (done, _) = rig.ask(export).await;
+    assert_eq!(
+        done,
+        Err(Failure::Export("there is a file there already".into()))
+    );
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let _ = fs::remove_file(&path);
+}

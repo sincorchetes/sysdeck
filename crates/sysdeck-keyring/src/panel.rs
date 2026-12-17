@@ -249,6 +249,8 @@ impl PanelView for KeyringPanel {
 }
 
 #[cfg(test)]
+mod export_tests;
+#[cfg(test)]
 mod import_tests;
 #[cfg(test)]
 mod login_tests;

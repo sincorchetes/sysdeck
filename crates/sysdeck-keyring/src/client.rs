@@ -171,6 +171,7 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
                     import::Refused::Other(reason) => Failure::Import(reason),
                 })
         }
+        Command::Export { path, password } => export(&keyring, path, password).await,
         Command::Import { items } => {
             let bytes = batch::encode(&items).map_err(|_| Failure::Invalid)?;
             let pipe = pipe::stream(bytes).map_err(|_| Failure::Invalid)?;
@@ -217,4 +218,41 @@ async fn change(
         )
         .await?;
     Ok(Done::Changed(fields.name))
+}
+
+/// Every entry of the keyring with its secret and notes, written as a KDBX file. The entries of
+/// NetworkManager are not part of it: they are the agent's.
+async fn export(
+    keyring: &KeyringProxy<'_>,
+    path: String,
+    password: Secret,
+) -> Result<Done, Failure> {
+    let mut records = Vec::new();
+    for (id, kind, name, attributes) in keyring.list().await? {
+        if kind == "network" {
+            continue;
+        }
+        let secret = read_fd(keyring.get_secret(&id).await?)?;
+        let notes = read_fd(keyring.get_notes(&id).await?)?;
+        records.push(sysdeck_export::Record {
+            kind,
+            name,
+            attributes: attributes.into_iter().collect(),
+            secret: zeroize::Zeroizing::new(secret.as_str().to_owned()),
+            notes: zeroize::Zeroizing::new(notes.as_str().to_owned()),
+        });
+    }
+    let written = tokio::task::spawn_blocking(move || {
+        crate::export::write(
+            &path,
+            &records,
+            password.as_str(),
+            sysdeck_export::Cost::default(),
+        )
+    })
+    .await
+    .map_err(|e| Failure::Other(e.to_string()))?;
+    written
+        .map(|count| Done::Exported { count })
+        .map_err(Failure::Export)
 }
