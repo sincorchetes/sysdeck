@@ -78,6 +78,25 @@ pub fn is_id(id: &str) -> bool {
             .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
 }
 
+impl Kind {
+    /// The word a caller says for the kind.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Password => "password",
+            Self::Secret => "secret",
+            Self::Totp => "totp",
+            Self::Network => "network",
+        }
+    }
+
+    /// The kind that `name` says, if it says one.
+    pub fn parse(name: &str) -> Option<Self> {
+        [Self::Password, Self::Secret, Self::Totp, Self::Network]
+            .into_iter()
+            .find(|kind| kind.name() == name)
+    }
+}
+
 impl Entry {
     /// An entry that is to be added: with no id and no times yet.
     pub fn new(kind: Kind, name: &str, secret: &str) -> Self {

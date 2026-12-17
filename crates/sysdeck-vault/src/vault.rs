@@ -43,6 +43,7 @@ impl From<Invalid> for Error {
     }
 }
 
+#[derive(Clone)]
 pub struct Vault {
     master: Key,
     slots: Vec<Slot>,

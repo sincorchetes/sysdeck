@@ -1,0 +1,31 @@
+[Unit]
+Description=sysdeck keyring (holds the key of the vault while it is unlocked)
+# The folder of the vault, which the sandbox below needs to be there.
+After=systemd-tmpfiles-setup.service
+Wants=systemd-tmpfiles-setup.service
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Keyring1
+ExecStart=@BINDIR@/sysdeck-keyringd
+Restart=on-failure
+# Minutes unused before it locks by itself; 0 is never.
+Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
+
+# It writes the vault and nothing else, and it talks to the two buses and to nobody on a network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.local/share/sysdeck/keyring
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

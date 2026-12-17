@@ -1,6 +1,6 @@
 # Keyring
 
-Decided 2026-12-17 (asked for by the user, who chose **to unlock it with the login password from the start**, and **to build first the store, the one-time codes and the panel**). A keyring for the user's session: it keeps passwords, other secrets, **one-time codes (TOTP)** and the **passwords of the Wi-Fi and VPN networks of NetworkManager**, in a file that is encrypted, with a panel in the dashboard, a modal window for the graphical session, and, later, the freedesktop Secret Service for other programs. Nothing of it is built yet; this is the record that is read before it is.
+Decided 2026-12-17 (asked for by the user, who chose **to unlock it with the login password from the start**, and **to build first the store, the one-time codes and the panel**). A keyring for the user's session: it keeps passwords, other secrets, **one-time codes (TOTP)** and the **passwords of the Wi-Fi and VPN networks of NetworkManager**, in a file that is encrypted, with a panel in the dashboard, a modal window for the graphical session, and, later, the freedesktop Secret Service for other programs. What is built so far: `sysdeck-vault` (stage 2) and `sysdeck-keyringd` (stage 3a); the rest is not, and this is the record that is read before it is.
 
 ## What it is made of
 
@@ -80,7 +80,7 @@ NetworkManager asks **agents** for the secrets of a connection (`org.freedesktop
 
 1. **This record.**
 2. **`sysdeck-vault`:** the format, the slots, the encryption, the entries, the codes. With unit tests, tests of malformed and hostile files, mutation, and the vectors of RFC 4226 and RFC 6238.
-3. **`sysdeck-keyringd` and the panel `sysdeck-keyring`:** the service, the pipes, the panel with its icon, the box that asks for the password, locking, and the codes with their bar. Tried on the virtual machine (`nix/tests/`).
+3. **`sysdeck-keyringd` and the panel `sysdeck-keyring`**, in two parts. **3a, the service (built):** the methods of the bus, the pipes, the five ways of locking, the hardening of the process, `sysdeck-keyringd lock`, and the user unit and activation file in `packaging/user/` (not wired into the Makefile or the NixOS module yet: that is reviewed apart). **3b, the panel:** the icon, the box that asks for the password, the strength meter, the list, and the codes with their bar. Both tried on the virtual machine (`nix/tests/`).
 4. **The modal window** `sysdeck-keyring-prompt` and its prompter protocol.
 5. **The agent of NetworkManager** and what the Network panels do with it.
 6. **Unlocking at login** (the worker of the login manager; reviewed apart).
@@ -116,3 +116,12 @@ The keyring takes what the user already has in **Bitwarden, LastPass, KeePass an
 - **Export** (to KDBX, so that nobody is tied to the keyring) is wanted, **not decided here**.
 
 Stage 8 of "How it is built" is this: first Bitwarden (JSON and CSV), LastPass and the CSV and XML of KeePass; then KDBX, which covers Passbolt; then 1Password; then the encrypted JSON of Bitwarden, if it is wanted.
+
+## As built in 3a (the service)
+
+- **Methods:** `Status` (is there a vault, is it unlocked), `Create`, `Unlock`, `SetPassword` (each takes the password in a pipe), `Lock`, `List` (id, kind, name, attributes), `Add`, `Change` (the kind of an entry never changes), `Delete`, `GetSecret` and `GetNotes` (each gives a pipe), `Code`. **Signals:** `Locked` and `Unlocked`. Errors are named `org.sysdeck.Keyring1.Error.*` (`NoVault`, `Exists`, `Locked`, `Password`, `Missing`, `Invalid`, `Failed`).
+- **One vault,** `main`, in `$XDG_DATA_HOME/sysdeck/keyring/` (`~/.local/share/...`). Every change is made on a copy and written first; only a copy that reached the disk replaces the one in memory.
+- **Idle time:** `SYSDECK_KEYRING_IDLE_MINUTES`, 15 by default, `0` for never. Any call that touches the vault starts the wait again. The setting in the configuration file comes with the panel.
+- **Who may ask is not built yet:** the bus of a session is the user's, and every program of the user may ask. The journal notes the unique name of the caller and what it did (the name of an entry, cut to 40 characters, never a secret). Telling the panel and the prompt from other programs is done with the Secret Service (stage 7), when there is a program to tell apart.
+- **The derivation of the key** (a quarter of a second or more, 64 MiB) runs on a thread of its own: the bus is answered on its own executor, not on Tokio, so `spawn_blocking` is not there.
+- **Tests:** the state, the pipes, the methods over a private bus, and the three ways of locking by themselves (the `Lock` signal of the session, `PrepareForSleep` and its inhibitor, the idle time) against a fake `systemd-logind`. Not tried yet on a real session or on the virtual machine.

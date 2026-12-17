@@ -1,0 +1,199 @@
+//! What the service knows: whether the vault is there, whether it is unlocked, and the vault
+//! when it is. No bus and no clock of its own: the times are the caller's.
+
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+use sysdeck_vault::{
+    Kind, SlotKind, Vault, crypto::Params, entry::Invalid, store, vault::Error as VaultError,
+};
+use zeroize::Zeroizing;
+
+mod change;
+
+pub use change::Fields;
+
+/// The name of the one vault of the user.
+pub const VAULT: &str = "main";
+
+#[derive(Debug)]
+pub enum Error {
+    /// The service has no vault yet, or has one already.
+    NoVault,
+    VaultExists,
+    /// The vault is locked: nothing can be listed, read or changed.
+    Locked,
+    /// The password opens nothing.
+    Password,
+    /// There is no such entry, or the entry is not of the kind the call needs.
+    Missing,
+    Invalid(Invalid),
+    Vault(VaultError),
+    Store(store::Error),
+}
+
+impl From<VaultError> for Error {
+    fn from(error: VaultError) -> Self {
+        match error {
+            VaultError::Password => Self::Password,
+            VaultError::Missing => Self::Missing,
+            VaultError::Invalid(invalid) => Self::Invalid(invalid),
+            other => Self::Vault(other),
+        }
+    }
+}
+
+impl From<store::Error> for Error {
+    fn from(error: store::Error) -> Self {
+        Self::Store(error)
+    }
+}
+
+/// What a listing says of an entry: never the secret, never the notes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    pub id: String,
+    pub kind: Kind,
+    pub name: String,
+    pub attributes: BTreeMap<String, String>,
+}
+
+pub struct State {
+    file: PathBuf,
+    params: Params,
+    open: Option<Open>,
+}
+
+struct Open {
+    vault: Vault,
+    /// When something was last asked, for the time that locks it by itself.
+    touched: Instant,
+}
+
+impl State {
+    /// The keyring whose vault lives in `dir`, which is made if it is not there.
+    pub fn in_folder(dir: &Path) -> Result<Self, Error> {
+        store::prepare(dir)?;
+        Ok(Self {
+            file: store::path(dir, VAULT)?,
+            params: Params::default(),
+            open: None,
+        })
+    }
+
+    /// The same with a cheaper derivation, for tests.
+    pub fn with_params(mut self, params: Params) -> Self {
+        self.params = params;
+        self
+    }
+
+    pub fn exists(&self) -> bool {
+        self.file.exists()
+    }
+
+    pub fn is_unlocked(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// Makes the vault, opened by `password`, and leaves it unlocked.
+    pub fn create(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
+        if self.exists() {
+            return Err(Error::VaultExists);
+        }
+        let vault = Vault::create(SlotKind::Own, password, self.params)?;
+        store::write(&self.file, &vault.to_bytes()?)?;
+        self.open = Some(Open {
+            vault,
+            touched: now,
+        });
+        Ok(())
+    }
+
+    pub fn unlock(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
+        let bytes = store::read(&self.file)?.ok_or(Error::NoVault)?;
+        let (vault, _) = Vault::open(&bytes, password)?;
+        self.open = Some(Open {
+            vault,
+            touched: now,
+        });
+        Ok(())
+    }
+
+    /// Wipes the key: the vault is dropped, and what it held is zeroed with it.
+    pub fn lock(&mut self) {
+        self.open = None;
+    }
+
+    /// Locks if nothing was asked for `limit`; true if it did.
+    pub fn lock_if_idle(&mut self, now: Instant, limit: Duration) -> bool {
+        let idle = self
+            .open
+            .as_ref()
+            .is_some_and(|open| now.saturating_duration_since(open.touched) >= limit);
+        if idle {
+            self.lock();
+        }
+        idle
+    }
+
+    /// How long until it locks by itself, if it is unlocked.
+    pub fn due_in(&self, now: Instant, limit: Duration) -> Option<Duration> {
+        self.open
+            .as_ref()
+            .map(|open| limit.saturating_sub(now.saturating_duration_since(open.touched)))
+    }
+
+    fn vault(&mut self, now: Instant) -> Result<&mut Vault, Error> {
+        let open = self.open.as_mut().ok_or(Error::Locked)?;
+        open.touched = now;
+        Ok(&mut open.vault)
+    }
+
+    pub fn list(&mut self, now: Instant) -> Result<Vec<Item>, Error> {
+        Ok(self
+            .vault(now)?
+            .entries()
+            .iter()
+            .map(|entry| Item {
+                id: entry.id.clone(),
+                kind: entry.kind,
+                name: entry.name.clone(),
+                attributes: entry.attributes.clone(),
+            })
+            .collect())
+    }
+
+    pub fn secret(&mut self, id: &str, now: Instant) -> Result<Zeroizing<String>, Error> {
+        let entry = self.vault(now)?.get(id).ok_or(Error::Missing)?;
+        Ok(entry.secret.clone())
+    }
+
+    pub fn notes(&mut self, id: &str, now: Instant) -> Result<Zeroizing<String>, Error> {
+        let entry = self.vault(now)?.get(id).ok_or(Error::Missing)?;
+        Ok(entry.notes.clone())
+    }
+
+    /// The code of a one-time entry at `unix` seconds, and the seconds it still lasts.
+    pub fn code(&mut self, id: &str, unix: u64, now: Instant) -> Result<(String, u64), Error> {
+        let entry = self.vault(now)?.get(id).ok_or(Error::Missing)?;
+        if entry.kind != Kind::Totp {
+            return Err(Error::Missing);
+        }
+        let totp = entry.totp().map_err(|_| Error::Missing)?;
+        Ok((totp.code(unix), totp.remaining(unix)))
+    }
+
+    fn save(&mut self, next: Vault) -> Result<(), Error> {
+        store::write(&self.file, &next.to_bytes()?)?;
+        if let Some(open) = &mut self.open {
+            open.vault = next;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
