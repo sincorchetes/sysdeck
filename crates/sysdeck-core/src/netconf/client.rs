@@ -73,10 +73,16 @@ pub(crate) async fn with_secrets(
         if !settings.contains_key(name) {
             continue;
         }
-        let secrets: Settings = proxy
-            .call("GetSecrets", &(name,))
-            .await
-            .map_err(|e| bus(&e))?;
+        let secrets: Settings = match proxy.call("GetSecrets", &(name,)).await {
+            Ok(secrets) => secrets,
+            // A VPN that has none yet (a new one with no password or login saved) is asked of
+            // every agent and none has anything: that is no secret to carry, as long as the
+            // profile does not say that it keeps one itself.
+            Err(error) if name == "vpn" && is_no_secrets(&error) && keeps_none(&settings) => {
+                continue;
+            }
+            Err(error) => return Err(bus(&error)),
+        };
         if let Some(section) = secrets.into_iter().find(|(found, _)| found == name) {
             settings
                 .entry(name.to_owned())
@@ -85,6 +91,33 @@ pub(crate) async fn with_secrets(
         }
     }
     Ok(settings)
+}
+
+/// NetworkManager says that nobody had the secrets (its `NoSecrets`, "No agents were available").
+fn is_no_secrets(error: &zbus::Error) -> bool {
+    match error {
+        zbus::Error::MethodError(name, message, _) => {
+            name.as_str().ends_with(".NoSecrets")
+                || message
+                    .as_deref()
+                    .is_some_and(|text| text.contains("No agents were available"))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the VPN of these settings does not say that it keeps a secret in the profile: a
+/// `*-flags` option of `0` is the plugin's way to say that the secret is the profile's own.
+fn keeps_none(settings: &Settings) -> bool {
+    let data = settings
+        .get("vpn")
+        .and_then(|section| section.get("data"))
+        .and_then(|value| value.try_clone().ok())
+        .and_then(|value| std::collections::HashMap::<String, String>::try_from(value).ok())
+        .unwrap_or_default();
+    !data
+        .iter()
+        .any(|(key, value)| key.ends_with("-flags") && value == "0")
 }
 
 /// The IP settings the profile holds now.
