@@ -27,3 +27,15 @@ sha2 = "0.10"
 # MIT. Only to read one member of the .1pux; no encryption, no other codec, no zopfli (that one only
 # compresses). The deflate reader is flate2's.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# KDBX 3 and 4 (`src/keepass_kdbx.rs`). `keepass` is MIT, pure Rust, with no `unsafe` of ours; it
+# reads from memory and does no I/O and no network. It does not bound what a file asks of the key
+# derivation, so the header is checked first. Default features: no YubiKey, TOTP or tools. Pinned.
+keepass = { version = "=0.18.9", default-features = false }
+# The XML that KeePass exports (`src/keepass_xml.rs`): MIT or Apache-2.0, a reader of a tree that
+# refuses a DTD (no entity bombs) and counts its nodes.
+roxmltree = "0.21"
+
+[dev-dependencies]
+# Fixtures of the tests: KDBX 4 files are written by the crate that reads them (`save_kdbx4` is
+# turned on only here); a KDBX 3 file is written by hand with `aes` and `sha2` above.
+keepass = { version = "=0.18.9", default-features = false, features = ["save_kdbx4"] }
