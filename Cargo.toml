@@ -51,6 +51,7 @@ sysdeck-import = { path = "crates/sysdeck-import" }
 sysdeck-vault = { path = "crates/sysdeck-vault" }
 sysdeck-keyring-login = { path = "crates/sysdeck-keyring-login" }
 sysdeck-overlay = { path = "crates/sysdeck-overlay" }
+sysdeck-owners = { path = "crates/sysdeck-owners" }
 sysdeck-keyring = { path = "crates/sysdeck-keyring" }
 sysdeck-keyringd = { path = "crates/sysdeck-keyringd" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }
