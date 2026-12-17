@@ -6,7 +6,7 @@ use sysdeck_testutil::PrivateBus;
 
 use super::{
     bus::{ROOT, SERVICE},
-    fakes::{Calls, FakeBlock, FakeEncrypted, FakeManager, FakePartition},
+    fakes::{Calls, FakeAta, FakeBlock, FakeEncrypted, FakeManager, FakeNvme, FakePartition},
     *,
 };
 use crate::model::{ALIGN, Space};
@@ -137,4 +137,81 @@ async fn missing_udisks2_is_reported_as_no_service() {
     let bus = PrivateBus::start();
     let client = Bus::over(bus.connect().await, fake_space);
     assert_eq!(client.read().await, Err(Trouble::NoService));
+}
+
+#[tokio::test]
+async fn smart_is_refreshed_through_the_interface_the_drive_has() {
+    let bus = PrivateBus::start();
+    let calls = Calls::default();
+    let ata = "/org/freedesktop/UDisks2/drives/Disk_ATA";
+    let nvme = "/org/freedesktop/UDisks2/drives/Disk_NVMe";
+    let _svc = bus
+        .builder()
+        .name(SERVICE)
+        .serve_at(ata, FakeAta(calls.clone(), false))
+        .serve_at(nvme, FakeNvme(calls.clone()))
+        .build()
+        .await
+        .unwrap();
+    let client = Bus::over(bus.connect().await, fake_space);
+    for drive in [ata, nvme] {
+        client
+            .act(Action::SmartRefresh {
+                drive: drive.into(),
+            })
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [
+            ("ata_smart".to_owned(), true),
+            ("nvme_smart".to_owned(), true)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_smart_refresh_that_fails_is_not_tried_again_through_the_other_interface() {
+    let bus = PrivateBus::start();
+    let calls = Calls::default();
+    let drive = "/org/freedesktop/UDisks2/drives/Disk_Both";
+    let _svc = bus
+        .builder()
+        .name(SERVICE)
+        .serve_at(drive, FakeAta(calls.clone(), true))
+        .serve_at(drive, FakeNvme(calls.clone()))
+        .build()
+        .await
+        .unwrap();
+    let client = Bus::over(bus.connect().await, fake_space);
+    let result = client
+        .act(Action::SmartRefresh {
+            drive: drive.into(),
+        })
+        .await;
+    assert_eq!(result, Err(Trouble::Other("the disk said no".into())));
+    assert_eq!(*calls.lock().unwrap(), [("ata_smart".to_owned(), true)]);
+}
+
+#[test]
+fn only_a_missing_interface_is_a_missing_interface() {
+    use zbus::{fdo, names::ErrorName};
+    let missing = zbus::Error::FDO(Box::new(fdo::Error::UnknownInterface("x".into())));
+    assert!(super::helpers::is_unknown_interface(&missing));
+    let named = zbus::Error::MethodError(
+        ErrorName::try_from("org.freedesktop.DBus.Error.UnknownInterface")
+            .unwrap()
+            .into(),
+        None,
+        zbus::message::Message::method_call("/", "M")
+            .build(&())
+            .unwrap(),
+    );
+    assert!(super::helpers::is_unknown_interface(&named));
+    let other = zbus::Error::FDO(Box::new(fdo::Error::Failed("x".into())));
+    assert!(!super::helpers::is_unknown_interface(&other));
+    assert!(!super::helpers::is_unknown_interface(
+        &zbus::Error::Failure("x".into())
+    ));
 }

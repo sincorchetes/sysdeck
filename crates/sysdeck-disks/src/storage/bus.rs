@@ -16,7 +16,9 @@ use zbus::{
 use super::{
     Action, Storage, Trouble,
     guard::{needs_fresh_guard, verify_fresh},
-    helpers::{Options, format_options, require_block, require_drive, trouble},
+    helpers::{
+        Options, format_options, is_unknown_interface, require_block, require_drive, trouble,
+    },
     parse::{Objects, snapshot},
 };
 use crate::{
@@ -29,6 +31,7 @@ pub(super) const ROOT: &str = "/org/freedesktop/UDisks2";
 const OBJ_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
 const IF_DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const IF_ATA: &str = "org.freedesktop.UDisks2.Drive.Ata";
+const IF_NVME: &str = "org.freedesktop.UDisks2.NVMe.Controller";
 const IF_BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const IF_TABLE: &str = "org.freedesktop.UDisks2.PartitionTable";
 const IF_PART: &str = "org.freedesktop.UDisks2.Partition";
@@ -106,6 +109,29 @@ macro_rules! udisks_call {
 
 mod partitions;
 
+impl Bus {
+    /// Asks the drive for fresh SMART data. An ATA disk and an NVMe one have different
+    /// interfaces and only the drive knows which it has, so the NVMe one is tried when the drive
+    /// says it has no ATA one.
+    async fn smart_update(&self, drive: &str, empty: &Options<'_>) -> Result<(), Trouble> {
+        let ata = self
+            .proxy(drive, IF_ATA)
+            .await?
+            .call_with_flags::<_, _, ()>(
+                "SmartUpdate",
+                MethodFlags::ALLOW_INTERACTIVE_AUTH,
+                &(empty,),
+            )
+            .await;
+        match ata {
+            Err(error) if is_unknown_interface(&error) => {
+                udisks_call!(self, drive, IF_NVME, "SmartUpdate", (), &(empty,))
+            }
+            other => other.map(|_| ()).map_err(trouble),
+        }
+    }
+}
+
 impl Storage for Bus {
     fn read(&self) -> BoxFuture<'_, Result<Snapshot, Trouble>> {
         Box::pin(async move {
@@ -181,7 +207,7 @@ impl Storage for Bus {
                 }
                 Action::SmartRefresh { drive } => {
                     require_drive(&drive)?;
-                    udisks_call!(self, &drive, IF_ATA, "SmartUpdate", (), &(&empty,))
+                    self.smart_update(&drive, &empty).await
                 }
                 Action::CreateTable { disk, kind, .. } => {
                     require_block(&disk)?;
