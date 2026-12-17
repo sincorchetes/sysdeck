@@ -10,6 +10,7 @@ use sysdeck_panel::PanelView;
 mod agent;
 mod draw;
 mod job;
+mod kex;
 mod model;
 mod panel;
 mod secret;

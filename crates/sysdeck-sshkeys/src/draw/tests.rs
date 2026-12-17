@@ -156,3 +156,55 @@ fn only_the_row_under_the_cursor_has_the_mark() {
     assert_eq!(marked.len(), 1);
     assert!(marked[0].contains("two@host"));
 }
+
+fn of_kind(name: &str, kind: &str) -> Key {
+    Key {
+        kind: kind.into(),
+        ..key(name, Private::Locked)
+    }
+}
+
+#[test]
+fn each_key_says_how_strong_it_is_and_the_weak_ones_are_marked_as_such() {
+    let mut panel = with(vec![]);
+    panel.status = Load::Ready(snapshot(
+        vec![
+            of_kind("new", "ed25519"),
+            of_kind("mid", "rsa-2048"),
+            of_kind("old", "ssh-dss"),
+            of_kind("odd", "mystery"),
+        ],
+        None,
+    ));
+    let text = screen(&mut panel, 110, 10);
+    let line = |name: &str| text.lines().find(|l| l.contains(name)).unwrap().to_owned();
+    assert!(text.contains("Strength"));
+    assert!(line("new").contains("strong"));
+    assert!(line("mid").contains("moderate"));
+    assert!(line("old").contains("weak"));
+    assert!(line("odd").contains("unknown"));
+}
+
+fn with_kex(kex: Kex) -> String {
+    let mut panel = with(vec![]);
+    let mut shown = snapshot(vec![key("one", Private::Locked)], None);
+    shown.kex = kex;
+    panel.status = Load::Ready(shown);
+    screen(&mut panel, 120, 6)
+}
+
+#[test]
+fn the_panel_says_what_the_openssh_of_the_machine_does_about_a_quantum_computer() {
+    let on = with_kex(Kex::On(vec!["mlkem768x25519-sha256".into()]));
+    assert!(on.contains("post-quantum (mlkem768x25519-sha256)"), "{on}");
+    assert!(with_kex(Kex::Missing).contains("no post-quantum algorithm: update it"));
+    assert!(with_kex(Kex::Off).contains("leaves no post-quantum algorithm"));
+    assert!(with_kex(Kex::Unknown).contains("OpenSSH was not found"));
+}
+
+#[test]
+fn the_line_of_the_key_exchange_is_the_first_one() {
+    let text = with_kex(Kex::Missing);
+    let first = text.lines().next().unwrap();
+    assert!(first.contains("Key exchange"), "{text}");
+}
