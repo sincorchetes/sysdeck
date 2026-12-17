@@ -18,8 +18,8 @@ pub(crate) fn looks_like(text: &str) -> bool {
 }
 
 pub(crate) fn read(text: &str) -> Result<(Vec<Entry>, LeftOut), Error> {
+    // A DTD is refused by default (`allow_dtd` is false), and a test says so.
     let options = ParsingOptions {
-        allow_dtd: false,
         nodes_limit: MAX_NODES,
         ..ParsingOptions::default()
     };

@@ -198,17 +198,21 @@ fn a_document_that_is_not_whole_or_that_asks_for_much_is_an_error_and_never_a_pa
 
 #[test]
 fn groups_nested_too_deep_are_an_error() {
-    let mut inside = entry("Deep", "u", "p", "");
-    for depth in 0..70 {
-        inside = group(&format!("g{depth}"), "1", &inside);
+    let nested = |wraps: usize| {
+        let mut inside = entry("Deep", "u", "p", "");
+        for depth in 0..wraps {
+            inside = group(&format!("g{depth}"), "1", &inside);
+        }
+        file(&inside, "")
+    };
+    assert_eq!(import(&nested(65)).entries.len(), 1);
+    for wraps in [66, 70] {
+        let result = read(nested(wraps).as_bytes(), None);
+        assert!(
+            matches!(result, Err(Error::Malformed(_))),
+            "{wraps}: {result:?}"
+        );
     }
-    let result = read(file(&inside, "").as_bytes(), None);
-    assert!(matches!(result, Err(Error::Malformed(_))), "{result:?}");
-    let mut fine = entry("Deep", "u", "p", "");
-    for depth in 0..60 {
-        fine = group(&format!("g{depth}"), "1", &fine);
-    }
-    assert_eq!(import(&file(&fine, "")).entries.len(), 1);
 }
 
 #[test]

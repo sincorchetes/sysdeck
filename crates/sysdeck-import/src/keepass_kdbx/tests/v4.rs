@@ -204,14 +204,23 @@ fn what_the_vault_cannot_take_is_counted_and_the_rest_is_kept() {
 
 #[test]
 fn groups_nested_too_deep_are_an_error() {
-    let mut database = quick();
-    let mut at = database.root().id();
-    for _ in 0..70 {
-        at = database.group_mut(at).unwrap().add_group().id();
+    for (depth, fits) in [(64, true), (65, false), (70, false)] {
+        let mut database = quick();
+        let mut at = database.root().id();
+        for _ in 0..depth {
+            at = database.group_mut(at).unwrap().add_group().id();
+        }
+        let bytes = save(&database, key(PASSWORD));
+        let result = open(&bytes, &Credentials::with_password(PASSWORD));
+        if fits {
+            assert!(result.unwrap().entries.is_empty(), "{depth}");
+        } else {
+            assert!(
+                matches!(result, Err(Error::Malformed(_))),
+                "{depth}: {result:?}"
+            );
+        }
     }
-    let bytes = save(&database, key(PASSWORD));
-    let result = open(&bytes, &Credentials::with_password(PASSWORD));
-    assert!(matches!(result, Err(Error::Malformed(_))), "{result:?}");
 }
 
 fn xml(inside: &str) -> String {
