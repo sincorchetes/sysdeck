@@ -21,6 +21,7 @@ pub(crate) fn snapshot(keys: Vec<Key>, agent: Option<Vec<String>>) -> Snapshot {
         keys,
         agent,
         folder: "~/.ssh".into(),
+        kex: crate::kex::Kex::default(),
     }
 }
 

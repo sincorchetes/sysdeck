@@ -13,6 +13,7 @@ use tokio::{sync::mpsc, task::spawn_blocking};
 
 use crate::{
     ID, agent,
+    kex::{self, Kex},
     model::Snapshot,
     secret::Passphrase,
     store::{self, Spec},
@@ -28,6 +29,9 @@ pub struct Place {
     pub socket: Option<PathBuf>,
     /// The folder as the user wrote it, to say where the keys are.
     pub shown: String,
+    /// What the OpenSSH of the machine does about a quantum computer, found out once when the
+    /// panel opens.
+    pub kex: Kex,
 }
 
 impl Place {
@@ -48,6 +52,7 @@ impl Place {
                 .filter(|socket| !socket.is_empty())
                 .map(PathBuf::from),
             shown: "~/.ssh".to_owned(),
+            kex: Kex::default(),
         })
     }
 }
@@ -124,7 +129,16 @@ pub enum Message {
 pub fn job(commands: mpsc::Receiver<Command>, place: Option<Place>) -> Job {
     Job::new(ID, move |out| async move {
         match place {
-            Some(place) => watch(place, commands, out, REFRESH).await,
+            Some(mut place) => {
+                // Asked of `ssh` once: what an installed OpenSSH can do does not change while
+                // the panel is open.
+                if let Some(home) = place.folder.parent().map(Path::to_path_buf) {
+                    place.kex = spawn_blocking(move || kex::check(&home))
+                        .await
+                        .unwrap_or_default();
+                }
+                watch(place, commands, out, REFRESH).await;
+            }
             None => {
                 let _ = out
                     .send(Message::State(Err("HOME is not set".to_owned())))
@@ -145,6 +159,7 @@ async fn read(place: &Place) -> Result<Snapshot, String> {
         keys,
         agent,
         folder: place.shown.clone(),
+        kex: place.kex.clone(),
     })
 }
 

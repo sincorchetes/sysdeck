@@ -62,3 +62,9 @@ form_passphrase_title: "Passphrase of %{name}"
 form_passphrase_hint: "Empty takes the passphrase off · Enter: change it · Esc: cancel"
 form_unlock_title: "Passphrase of %{name}"
 form_strength: Strength
+col_strength: Strength
+strength_unknown: unknown
+kex_on: "Key exchange: post-quantum (%{name}): what is recorded today stays unreadable"
+kex_missing: "Key exchange: this OpenSSH has no post-quantum algorithm: update it"
+kex_off: "Key exchange: your ssh configuration (KexAlgorithms) leaves no post-quantum algorithm"
+kex_unknown: "Key exchange: OpenSSH was not found to ask"

@@ -9,7 +9,10 @@ use tokio::{
 };
 
 use super::*;
-use crate::store::{Kind, tests::Folder};
+use crate::{
+    kex::Kex,
+    store::{Kind, tests::Folder},
+};
 
 const LONG: Duration = Duration::from_secs(60);
 const WAIT: Duration = Duration::from_secs(10);
@@ -21,12 +24,17 @@ struct Watching {
 
 impl Watching {
     fn start(folder: &Folder, socket: Option<PathBuf>) -> Self {
+        Self::start_with(folder, socket, Kex::default())
+    }
+
+    fn start_with(folder: &Folder, socket: Option<PathBuf>, kex: Kex) -> Self {
         let (commands, command_rx) = mpsc::channel(8);
         let (tx, updates) = mpsc::channel(32);
         let place = Place {
             folder: folder.0.clone(),
             socket,
             shown: "~/.ssh".into(),
+            kex,
         };
         tokio::spawn(watch(place, command_rx, Outbox::new(ID, tx), LONG));
         Self { commands, updates }
@@ -272,4 +280,14 @@ async fn without_a_home_it_says_so() {
         *update.message.downcast::<Message>().unwrap(),
         Message::State(Err(_))
     ));
+}
+
+#[tokio::test]
+async fn what_the_openssh_of_the_machine_does_is_in_every_reading() {
+    let folder = Folder::new();
+    let kex = Kex::On(vec!["mlkem768x25519-sha256".into()]);
+    let mut job = Watching::start_with(&folder, None, kex.clone());
+    assert_eq!(job.state().await.kex, kex);
+    let (_, after) = job.ask(Command::Generate(spec("new"))).await;
+    assert_eq!(after.kex, kex, "also after a change");
 }

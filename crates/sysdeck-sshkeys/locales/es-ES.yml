@@ -62,3 +62,9 @@ form_passphrase_title: "Contraseña de %{name}"
 form_passphrase_hint: "Vacía quita la contraseña · Enter: cambiarla · Esc: cancelar"
 form_unlock_title: "Contraseña de %{name}"
 form_strength: Fortaleza
+col_strength: Fortaleza
+strength_unknown: desconocida
+kex_on: "Intercambio de claves: poscuántico (%{name}): lo que se grabe hoy seguirá ilegible"
+kex_missing: "Intercambio de claves: este OpenSSH no tiene algoritmo poscuántico: actualízalo"
+kex_off: "Intercambio de claves: tu configuración de ssh (KexAlgorithms) no deja ninguno poscuántico"
+kex_unknown: "Intercambio de claves: no se encontró OpenSSH para preguntarle"

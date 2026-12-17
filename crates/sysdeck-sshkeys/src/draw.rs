@@ -11,13 +11,17 @@ use ratatui::{
 use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
+use sysdeck_strength::Strength;
+
 use crate::{
-    model::{Key, Private},
+    kex::Kex,
+    model::{self, Key, Private},
     panel::SshKeysPanel,
 };
 
 const NAME: usize = 24;
 const KIND: usize = 13;
+const STRENGTH: usize = 10;
 const LOCK: usize = 16;
 const AGENT: usize = 9;
 
@@ -42,13 +46,31 @@ fn say(frame: &mut Frame, area: Rect, text: &str, color: Color) {
     frame.render_widget(Paragraph::new(line), area);
 }
 
+/// What the line above the table says of the key exchange of this OpenSSH.
+fn kex_line(kex: &Kex) -> (String, Color) {
+    match kex {
+        Kex::On(names) => (
+            t!("kex_on", name = names.first().map_or("", String::as_str)).into_owned(),
+            palette::good(),
+        ),
+        Kex::Missing => (t!("kex_missing").into_owned(), palette::warn()),
+        Kex::Off => (t!("kex_off").into_owned(), palette::warn()),
+        Kex::Unknown => (t!("kex_unknown").into_owned(), palette::muted()),
+    }
+}
+
 fn show(panel: &mut SshKeysPanel, frame: &mut Frame, area: Rect) {
-    let [head, list, foot] = Layout::vertical([
+    let [kex, head, list, foot] = Layout::vertical([
+        Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Min(0),
         Constraint::Length(1),
     ])
     .areas(area);
+    if let Load::Ready(snapshot) = &panel.status {
+        let (text, color) = kex_line(&snapshot.kex);
+        say(frame, kex, &text, color);
+    }
     frame.render_widget(Paragraph::new(titles()), head);
     panel
         .scroll
@@ -85,9 +107,10 @@ fn footer(panel: &SshKeysPanel) -> (String, Color) {
 
 fn titles() -> Line<'static> {
     let text = format!(
-        "  {}{}{}{}{}",
+        "  {}{}{}{}{}{}",
         fit(&t!("col_name"), NAME),
         fit(&t!("col_kind"), KIND),
+        fit(&t!("col_strength"), STRENGTH),
         fit(&t!("col_passphrase"), LOCK),
         fit(&t!("col_agent"), AGENT),
         t!("col_comment"),
@@ -127,10 +150,17 @@ fn row(key: &Key, in_agent: bool, has_agent: bool, under_cursor: bool) -> Line<'
         (true, true) => (t!("agent_yes"), palette::good()),
         (true, false) => (t!("agent_no"), palette::muted()),
     };
+    let (strength, strength_color) = match model::strength(&key.kind) {
+        Some(level @ Strength::Weak) => (level.word(), palette::bad()),
+        Some(level @ Strength::Moderate) => (level.word(), palette::warn()),
+        Some(level @ Strength::Strong) => (level.word(), palette::good()),
+        None => (t!("strength_unknown").into_owned(), palette::muted()),
+    };
     let line = Line::from(vec![
         Span::raw(marker),
         Span::styled(fit(&key.name, NAME), Style::new().fg(palette::text())),
         Span::styled(fit(&key.kind, KIND), Style::new().fg(palette::muted())),
+        Span::styled(fit(&strength, STRENGTH), Style::new().fg(strength_color)),
         Span::styled(fit(&lock, LOCK), Style::new().fg(lock_color)),
         Span::styled(fit(&agent, AGENT), Style::new().fg(agent_color)),
         Span::styled(key.comment.clone(), Style::new().fg(palette::text())),
