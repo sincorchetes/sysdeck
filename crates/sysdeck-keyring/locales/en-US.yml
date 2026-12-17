@@ -97,3 +97,9 @@ policy_skip: Leave the one that is there
 policy_replace: Put the one of the file in its place
 policy_both: Keep both
 import_nothing: There is nothing to write with this choice.
+fail_protected: "The file is protected: a password is needed."
+form_import_protected_title: The file is protected
+form_import_protected_hint: "Enter: read it · Esc: cancel · A password, a key file (a path) or both, as the file asks"
+form_import_password: Password
+form_import_key_file: Key file
+import_wrong_password: That does not open the file.

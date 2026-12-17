@@ -35,6 +35,7 @@ pub fn failure(failure: &Failure) -> String {
         Failure::Missing => t!("fail_missing"),
         Failure::LastSlot => t!("fail_last_slot"),
         Failure::Invalid => t!("fail_invalid"),
+        Failure::NeedsPassword { .. } => t!("fail_protected"),
         Failure::Import(reason) => t!("fail_import", reason = reason),
         Failure::Other(reason) => t!("fail_other", reason = reason),
     }

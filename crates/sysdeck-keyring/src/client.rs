@@ -144,14 +144,32 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             Ok(Done::Added(fields.name))
         }
         Command::Change { id, fields } => change(&keyring, &id, fields).await,
-        Command::ReadImport { path } => {
+        Command::ReadImport {
+            path,
+            password,
+            key_file,
+        } => {
             let rows = keyring.list().await?;
             let held = Snapshot::from_rows(rows, HashMap::new(), false).items;
-            let read = tokio::task::spawn_blocking(move || import::prepare(&path, &held))
-                .await
-                .map_err(|e| Failure::Other(e.to_string()))?;
+            let again = path.clone();
+            let read = tokio::task::spawn_blocking(move || {
+                let typed = password.as_ref().map(Secret::as_str);
+                import::prepare(&path, &held, typed, &key_file)
+            })
+            .await
+            .map_err(|e| Failure::Other(e.to_string()))?;
             read.map(|preview| Done::Prepared(Box::new(preview)))
-                .map_err(Failure::Import)
+                .map_err(|refused| match refused {
+                    import::Refused::NeedsPassword => Failure::NeedsPassword {
+                        path: again,
+                        wrong: false,
+                    },
+                    import::Refused::WrongPassword => Failure::NeedsPassword {
+                        path: again,
+                        wrong: true,
+                    },
+                    import::Refused::Other(reason) => Failure::Import(reason),
+                })
         }
         Command::Import { items } => {
             let bytes = batch::encode(&items).map_err(|_| Failure::Invalid)?;

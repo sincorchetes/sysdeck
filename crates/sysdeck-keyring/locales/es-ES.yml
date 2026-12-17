@@ -97,3 +97,9 @@ policy_skip: Dejar la que hay
 policy_replace: Poner la del fichero en su lugar
 policy_both: Conservar las dos
 import_nothing: No hay nada que escribir con esta elección.
+fail_protected: "El fichero está protegido: hace falta una contraseña."
+form_import_protected_title: El fichero está protegido
+form_import_protected_hint: "Enter: leerlo · Esc: cancelar · Una contraseña, un fichero de clave (una ruta) o las dos cosas, según pida el fichero"
+form_import_password: Contraseña
+form_import_key_file: Fichero de clave
+import_wrong_password: Eso no abre el fichero.

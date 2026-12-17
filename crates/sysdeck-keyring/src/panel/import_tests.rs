@@ -10,6 +10,7 @@ use super::{
 use crate::{
     import::{Candidate, Preview},
     job::{Done, Failure},
+    secret::Secret,
 };
 
 fn candidate(name: &str, existing: Option<&str>) -> Candidate {
@@ -57,7 +58,9 @@ fn i_asks_for_the_file_and_sends_it_to_be_read() {
     assert_eq!(
         sent(&mut panel),
         [Command::ReadImport {
-            path: "~/export.csv".into()
+            path: "~/export.csv".into(),
+            password: None,
+            key_file: String::new(),
         }]
     );
     assert!(!panel.captures_text());
@@ -208,4 +211,63 @@ fn what_is_left_out_is_the_sum_of_the_kinds_and_of_what_does_not_fit() {
     let screen = shown(&mut panel);
     let line = screen.lines().find(|l| l.contains("Left out")).unwrap();
     assert!(line.contains(" 3 "), "{line}");
+}
+
+fn protected(panel: &mut KeyringPanel, wrong: bool) {
+    panel.pending = 1;
+    panel.arrived(Message::Done(Err(Failure::NeedsPassword {
+        path: "/x/vault.kdbx".into(),
+        wrong,
+    })));
+}
+
+#[test]
+fn a_protected_file_asks_for_what_opens_it_and_reads_it_again_with_that() {
+    let mut panel = open_with_two();
+    protected(&mut panel, false);
+    assert!(panel.captures_text());
+    assert_eq!(panel.pending, 0);
+    assert_eq!(panel.notice, None, "it is a question, not a failure");
+    press(&mut panel, KeyCode::Enter);
+    assert!(sent(&mut panel).is_empty(), "nothing typed, nothing sent");
+    type_in(&mut panel, "hunter2");
+    press(&mut panel, KeyCode::Tab);
+    type_in(&mut panel, " /keys/key.keyx ");
+    press(&mut panel, KeyCode::Enter);
+    assert_eq!(
+        sent(&mut panel),
+        [Command::ReadImport {
+            path: "/x/vault.kdbx".into(),
+            password: Some(Secret::new("hunter2")),
+            key_file: "/keys/key.keyx".into(),
+        }]
+    );
+}
+
+#[test]
+fn a_key_file_alone_is_enough_and_a_wrong_password_is_said() {
+    let mut panel = open_with_two();
+    protected(&mut panel, true);
+    assert!(shown(&mut panel).contains("does not open the file"));
+    press(&mut panel, KeyCode::Tab);
+    type_in(&mut panel, "/keys/key.keyx");
+    press(&mut panel, KeyCode::Enter);
+    let [
+        Command::ReadImport {
+            password, key_file, ..
+        },
+    ] = &sent(&mut panel)[..]
+    else {
+        panic!("a reading was expected");
+    };
+    assert_eq!(password, &Some(Secret::new("")));
+    assert_eq!(key_file, "/keys/key.keyx");
+}
+
+#[test]
+fn esc_leaves_the_protected_box_and_sends_nothing() {
+    let mut panel = open_with_two();
+    protected(&mut panel, false);
+    press(&mut panel, KeyCode::Esc);
+    assert!(!panel.captures_text() && sent(&mut panel).is_empty());
 }

@@ -6,6 +6,7 @@
 use std::{fs::File, io::Read, path::PathBuf};
 
 use sysdeck_core::keyring::batch;
+use sysdeck_import::Credentials;
 use sysdeck_strength::Strength;
 use zeroize::Zeroizing;
 
@@ -65,18 +66,55 @@ fn path_of(typed: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// The file, if it is a file and not more than the importer reads; in memory that is wiped.
-fn read_file(typed: &str) -> Result<Zeroizing<Vec<u8>>, String> {
+/// Why a file was not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// It is protected and no password or key file was given.
+    NeedsPassword,
+    /// What was given does not open it.
+    WrongPassword,
+    /// Anything else, in words.
+    Other(String),
+}
+
+impl From<String> for Refused {
+    fn from(reason: String) -> Self {
+        Self::Other(reason)
+    }
+}
+
+/// The file, if it is a file and not more than `most`; in memory that is wiped.
+fn read_file(typed: &str, most: usize) -> Result<Zeroizing<Vec<u8>>, String> {
     let file = File::open(path_of(typed)?).map_err(|e| e.to_string())?;
     let meta = file.metadata().map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err("it is not a file".into());
     }
     let mut bytes = Zeroizing::new(Vec::new());
-    file.take(sysdeck_import::MAX_FILE as u64 + 1)
+    file.take(most as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     Ok(bytes)
+}
+
+/// What opens the file: the password typed, and the key file named, which is read as the file is.
+fn credentials(password: Option<&str>, key_file: &str) -> Result<Credentials, String> {
+    let key = key_file.trim();
+    let key_file = if key.is_empty() {
+        None
+    } else {
+        let bytes = read_file(key, sysdeck_import::MAX_KEY_FILE)?;
+        if bytes.len() > sysdeck_import::MAX_KEY_FILE {
+            return Err("the key file is too big".into());
+        }
+        Some(bytes)
+    };
+    Ok(Credentials {
+        password: password
+            .filter(|p| !p.is_empty())
+            .map(|p| Zeroizing::new(p.to_owned())),
+        key_file,
+    })
 }
 
 fn same(item: &batch::Item, held: &Item) -> bool {
@@ -93,10 +131,21 @@ fn is_weak(item: &batch::Item) -> bool {
         && sysdeck_strength::rate(&item.secret, &[&item.name, user]).strength == Strength::Weak
 }
 
-/// Reads the file at `typed` and says what is in it. `held` is what the keyring has now.
-pub fn prepare(typed: &str, held: &[Item]) -> Result<Preview, String> {
-    let bytes = read_file(typed)?;
-    let imported = sysdeck_import::read(&bytes, None).map_err(|e| e.to_string())?;
+/// Reads the file at `typed` and says what is in it. `held` is what the keyring has now;
+/// `password` and `key_file` (a path, or empty) open a protected file.
+pub fn prepare(
+    typed: &str,
+    held: &[Item],
+    password: Option<&str>,
+    key_file: &str,
+) -> Result<Preview, Refused> {
+    let bytes = read_file(typed, sysdeck_import::MAX_FILE)?;
+    let credentials = credentials(password, key_file)?;
+    let imported = sysdeck_import::read_with(&bytes, None, &credentials).map_err(|e| match e {
+        sysdeck_import::Error::NeedsPassword => Refused::NeedsPassword,
+        sysdeck_import::Error::WrongPassword => Refused::WrongPassword,
+        other => Refused::Other(other.to_string()),
+    })?;
     drop(bytes);
     let mut preview = Preview {
         format: imported.format.name().to_owned(),
