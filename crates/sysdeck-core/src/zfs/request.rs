@@ -80,9 +80,43 @@ impl Request {
         format!("zfs {}", self.written(false).join(" "))
     }
 
-    /// The words it is written with; the first says what it is.
+    /// The words it is written with, a passphrase included: for the socket of the program that
+    /// runs ZFS, where it stays in memory that is wiped. The first says what it is.
     pub fn fields(&self) -> Vec<String> {
         self.written(true)
+    }
+
+    /// The passphrase it carries, if it carries one.
+    pub fn secret(&self) -> Option<&Passphrase> {
+        match self {
+            Self::CreateEncrypted { passphrase, .. } | Self::LoadKey { passphrase, .. } => {
+                Some(passphrase)
+            }
+            _ => None,
+        }
+    }
+
+    /// The words that go over the bus: all but the passphrase, which goes in a pipe of its own
+    /// (`Passphrase::into_pipe`) so that no message holds it.
+    pub fn bus_fields(&self) -> Vec<String> {
+        let mut fields = self.written(false);
+        if self.secret().is_some() {
+            fields.pop();
+        }
+        fields
+    }
+
+    /// The request that the words of the bus and the passphrase from its pipe make.
+    pub fn from_bus<S: AsRef<str>>(fields: &[S], secret: &Passphrase) -> Result<Self, Invalid> {
+        let mut words: Vec<&str> = fields.iter().map(AsRef::as_ref).collect();
+        words.push(secret.expose());
+        let request = Self::from_fields(&words)?;
+        // A request that has no passphrase must not come by the way of the ones that have.
+        if request.secret().is_some() {
+            Ok(request)
+        } else {
+            Err(Invalid("request"))
+        }
     }
 
     fn written(&self, secrets: bool) -> Vec<String> {

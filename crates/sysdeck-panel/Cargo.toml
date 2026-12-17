@@ -11,6 +11,7 @@ rust-i18n.workspace = true
 sysdeck-look.workspace = true
 sysdeck-core.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
+zeroize = "1"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

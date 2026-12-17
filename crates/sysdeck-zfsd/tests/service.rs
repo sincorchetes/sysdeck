@@ -202,3 +202,81 @@ impl Drop for Rig {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
+
+/// A call by hand of `method`, with the pipe in the place of the passphrase.
+async fn call_with_pipe(
+    rig: &Rig,
+    fields: Vec<&str>,
+    pipe: &std::os::fd::OwnedFd,
+) -> zbus::Result<zbus::Message> {
+    let body = (fields, zbus::Fd::from(pipe), false);
+    rig.client
+        .call_method(
+            Some(ZFS_NAME),
+            ZFS_PATH,
+            Some("org.sysdeck.Zfs1"),
+            "RunWithSecret",
+            &body,
+        )
+        .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pipe_that_is_not_whole_is_refused_and_does_not_hold_the_service() {
+    use std::io::Write;
+    let rig = rig("pipes", Ok(())).await;
+    let fields = vec!["create-encrypted", "tank/a"];
+    // Open and empty: a caller that keeps the pipe and says nothing.
+    let (reader, _open) = std::io::pipe().unwrap();
+    let reader: std::os::fd::OwnedFd = reader.into();
+    assert!(call_with_pipe(&rig, fields.clone(), &reader).await.is_err());
+    // Written but not closed: it may still be getting more.
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(b"a passphrase, not closed").unwrap();
+    let reader: std::os::fd::OwnedFd = reader.into();
+    assert!(call_with_pipe(&rig, fields.clone(), &reader).await.is_err());
+    // Too short for ZFS.
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(b"short").unwrap();
+    drop(writer);
+    let reader: std::os::fd::OwnedFd = reader.into();
+    assert!(call_with_pipe(&rig, fields, &reader).await.is_err());
+    assert!(
+        rig.questions.lock().unwrap().is_empty(),
+        "nothing got as far as polkit"
+    );
+    assert!(rig.asked.lock().unwrap().is_empty());
+    assert_eq!(rig.lines.0.lock().unwrap().len(), 3, "each is noted");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_passphrase_in_a_pipe_is_for_the_requests_that_have_one_and_in_a_message_for_none() {
+    let rig = rig("route", Ok(())).await;
+    let secret = crate_secret("a passphrase of enough bytes");
+    let pipe = secret.into_pipe().unwrap();
+    // A request that takes no passphrase does not take it from a pipe.
+    assert!(
+        call_with_pipe(&rig, vec!["export", "tank", "1"], &pipe)
+            .await
+            .is_err()
+    );
+    // And one that does is not taken with the passphrase in the message.
+    let words = ["create-encrypted", "tank/a", "a passphrase of enough bytes"];
+    let body = (words.to_vec(), false);
+    let call = rig
+        .client
+        .call_method(
+            Some(ZFS_NAME),
+            ZFS_PATH,
+            Some("org.sysdeck.Zfs1"),
+            "Run",
+            &body,
+        )
+        .await;
+    assert!(call.is_err());
+    assert!(rig.questions.lock().unwrap().is_empty() && rig.asked.lock().unwrap().is_empty());
+}
+
+fn crate_secret(text: &str) -> sysdeck_core::zfs::Passphrase {
+    sysdeck_core::zfs::Passphrase::new(text).unwrap()
+}

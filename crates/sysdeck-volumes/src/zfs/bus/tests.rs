@@ -29,6 +29,20 @@ impl FakeZfs {
             "dataset\ttank\t1\t9\tnone\t8\toff\t-".into(),
         ])
     }
+
+    /// What a request with a passphrase asks: the passphrase is read from the pipe, and is
+    /// noted after the words, as the service would put it together.
+    async fn run_with_secret(
+        &self,
+        mut fields: Vec<String>,
+        secret: zbus::OwnedFd,
+        interactive: bool,
+    ) -> fdo::Result<Vec<String>> {
+        let secret = sysdeck_core::zfs::Passphrase::from_pipe(secret.into())
+            .ok_or_else(|| fdo::Error::InvalidArgs("no passphrase in the pipe".into()))?;
+        fields.push(format!("<in the pipe: {}>", secret.expose()));
+        self.run(fields, interactive).await
+    }
 }
 
 struct Rig {
@@ -120,4 +134,20 @@ async fn a_scrub_going_on_is_working() {
     assert!(!rig.bus.working(&snapshot));
     snapshot.listing.pools[0].scan = "scrub in progress since today".into();
     assert!(rig.bus.working(&snapshot));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_passphrase_goes_in_a_pipe_and_in_none_of_the_words() {
+    let rig = rig(false).await;
+    let secret = "a passphrase for the tab";
+    let request = Request::from_fields(&["create-encrypted", "tank/vault", secret]).unwrap();
+    rig.bus.act(Action::Run(request)).await.unwrap();
+    let calls = rig.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    let (words, interactive) = &calls[0];
+    assert_eq!(words.len(), 3, "the words and the pipe, nothing more");
+    assert_eq!(words[..2], ["create-encrypted", "tank/vault"]);
+    // The fake puts together what the pipe held: it was there, and not in the message.
+    assert_eq!(words[2], format!("<in the pipe: {secret}>"));
+    assert!(*interactive);
 }
