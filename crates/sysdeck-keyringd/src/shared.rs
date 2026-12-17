@@ -2,13 +2,13 @@
 //! unused.
 
 use std::{
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use tokio::sync::Notify;
+use tokio::sync::{Notify, oneshot};
 
-use crate::state::State;
+use crate::state::{self, State};
 
 pub struct Shared {
     state: Mutex<State>,
@@ -16,6 +16,23 @@ pub struct Shared {
     pub idle: Option<Duration>,
     /// Told when the vault is unlocked, so the wait for the idle time starts.
     pub woke: Notify,
+    /// Held while the user is being asked for a password: one question at a time.
+    pub asking: tokio::sync::Mutex<()>,
+}
+
+/// Does `job` on the state on a thread of its own, off the ones that answer the bus: the
+/// derivation of a key takes a quarter of a second or more. (The bus answers on its own
+/// executor, not on a Tokio runtime, so `spawn_blocking` is not there to be had.)
+pub async fn blocking<T: Send + 'static>(
+    shared: &Arc<Shared>,
+    job: impl FnOnce(&mut State, Instant) -> Result<T, state::Error> + Send + 'static,
+) -> Result<T, state::Error> {
+    let shared = shared.clone();
+    let (done, result) = oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(shared.with(job));
+    });
+    result.await.map_err(|_| state::Error::Interrupted)?
 }
 
 impl Shared {
@@ -24,6 +41,7 @@ impl Shared {
             state: Mutex::new(state),
             idle,
             woke: Notify::new(),
+            asking: tokio::sync::Mutex::new(()),
         }
     }
 

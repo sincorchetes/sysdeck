@@ -50,7 +50,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn systemd_gives_the_folder_and_the_first_of_several_is_taken() {
         assert_eq!(
             vault_folder(path("/home/ana/.local/state/sysdeck/keyring"), None, None),

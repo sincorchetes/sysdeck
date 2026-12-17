@@ -1,8 +1,8 @@
 use std::{path::PathBuf, sync::Arc};
 
+use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     config::{idle_limit, vault_folder},
-    harden::harden,
     service::{NAME, PATH, Service, ask_to_lock},
     shared::Shared,
     state::State,
@@ -19,9 +19,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("lock") {
         return Ok(ask_to_lock(&Connection::session().await?).await?);
     }
-    if let Err(error) = harden() {
-        eprintln!("sysdeck-keyringd: the memory is not protected as it should be: {error}");
-    }
+    keep_memory_private("sysdeck-keyringd");
     let folder = vault_folder(
         variable("STATE_DIRECTORY"),
         variable("XDG_STATE_HOME"),

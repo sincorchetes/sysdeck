@@ -47,6 +47,7 @@ sysdeck-session-exec = { path = "crates/sysdeck-session-exec" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-strength = { path = "crates/sysdeck-strength" }
 sysdeck-vault = { path = "crates/sysdeck-vault" }
+sysdeck-overlay = { path = "crates/sysdeck-overlay" }
 sysdeck-keyring = { path = "crates/sysdeck-keyring" }
 sysdeck-keyringd = { path = "crates/sysdeck-keyringd" }
 sysdeck-testutil = { path = "crates/sysdeck-testutil" }

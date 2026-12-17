@@ -1,0 +1,96 @@
+//! `org.sysdeck.KeyringPrompt1` on the session bus: the keyring asks, the box on the screen
+//! answers. What the user types goes back to the keyring in a pipe.
+
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use sysdeck_core::keyring::{
+    pipe,
+    prompt::{Kind, NAME, PATH, detail},
+};
+use tokio::sync::oneshot;
+use zbus::{Connection, OwnedFd, fdo, interface};
+
+use crate::ask::Question;
+
+/// More tries than the keyring gives; what is said above this is not believed.
+const MOST_TRIES: u32 = 99;
+
+/// Puts a question on the screen. False if there is no screen to put it on.
+type Tell = Box<dyn Fn(Question) -> bool + Send + Sync>;
+
+pub struct Prompter {
+    tell: Tell,
+    busy: Arc<AtomicBool>,
+}
+
+/// One question at a time is on the screen: it is let go when the answer is given, however.
+struct OnTheScreen(Arc<AtomicBool>);
+
+impl Drop for OnTheScreen {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+#[interface(name = "org.sysdeck.KeyringPrompt1")]
+impl Prompter {
+    /// Shows the question and waits for the user.
+    async fn ask(
+        &self,
+        kind: &str,
+        details: HashMap<String, String>,
+    ) -> fdo::Result<(bool, OwnedFd)> {
+        let kind =
+            Kind::parse(kind).ok_or_else(|| fdo::Error::InvalidArgs("not a question".into()))?;
+        let attempts_left = details
+            .get(detail::ATTEMPTS_LEFT)
+            .and_then(|left| left.parse::<u32>().ok())
+            .map(|left| left.min(MOST_TRIES));
+        if self
+            .busy
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(fdo::Error::LimitsExceeded("a question is open".into()));
+        }
+        let _open = OnTheScreen(self.busy.clone());
+        let (reply, answer) = oneshot::channel();
+        let question = Question {
+            kind,
+            attempts_left,
+            reply,
+        };
+        if !(self.tell)(question) {
+            return Err(fdo::Error::Failed("there is no screen".into()));
+        }
+        // A box that is gone without answering is a question closed.
+        let typed = answer.await.ok().flatten();
+        let given = pipe::give(typed.as_ref().map_or("", |typed| typed.as_str()))
+            .map_err(|_| fdo::Error::Failed("the answer could not be given".into()))?;
+        Ok((typed.is_some(), given.into()))
+    }
+}
+
+/// Serves the prompter on `connection` and takes its name. `tell` puts a question on the
+/// screen.
+pub async fn serve(
+    connection: &Connection,
+    tell: impl Fn(Question) -> bool + Send + Sync + 'static,
+) -> zbus::Result<()> {
+    let prompter = Prompter {
+        tell: Box::new(tell),
+        busy: Arc::default(),
+    };
+    connection.object_server().at(PATH, prompter).await?;
+    connection.request_name(NAME).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

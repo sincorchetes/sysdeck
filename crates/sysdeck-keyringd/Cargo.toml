@@ -6,8 +6,8 @@ license.workspace = true
 
 [dependencies]
 futures-util.workspace = true
-rustix = { workspace = true, features = ["process"] }
 sysdeck-core.workspace = true
+rustix = { workspace = true, features = ["process"] }
 sysdeck-vault.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 zbus.workspace = true

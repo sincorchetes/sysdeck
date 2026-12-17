@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 pub mod pipe;
+pub mod prompt;
 
 pub const NAME: &str = "org.sysdeck.Keyring1";
 pub const PATH: &str = "/org/sysdeck/Keyring1";
@@ -27,6 +28,9 @@ pub trait Keyring {
     fn unlock(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
     fn set_password(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
     fn lock(&self) -> zbus::Result<()>;
+    /// Asks the user for the password in a window of the session, or for a new one if there is
+    /// no vault yet, and returns when it is open. May take as long as the user does.
+    fn unlock_with_prompt(&self) -> zbus::Result<()>;
     /// Someone is using it: the wait for the idle time starts again. Listing does not.
     fn touch(&self) -> zbus::Result<()>;
     fn list(&self) -> zbus::Result<Vec<Row>>;

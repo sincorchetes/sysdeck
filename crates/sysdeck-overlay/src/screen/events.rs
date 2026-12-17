@@ -17,9 +17,9 @@ use smithay_client_toolkit::{
     delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_registry,
     delegate_seat, delegate_shm, registry_handlers,
 };
-use sysdeck_auth::prompt::Key;
 
 use super::Screen;
+use crate::{Content, Key};
 
 /// What a key means to the prompt, and the characters it types.
 fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
@@ -36,7 +36,7 @@ fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
     }
 }
 
-impl LayerShellHandler for Screen {
+impl<C: Content> LayerShellHandler for Screen<C> {
     // The screen it was on is gone. It is drawn again once the screen is known to be gone.
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
         self.taken_away();
@@ -54,7 +54,7 @@ impl LayerShellHandler for Screen {
     }
 }
 
-impl SeatHandler for Screen {
+impl<C: Content> SeatHandler for Screen<C> {
     fn seat_state(&mut self) -> &mut SeatState {
         &mut self.seats
     }
@@ -71,7 +71,7 @@ impl SeatHandler for Screen {
         if capability == Capability::Keyboard
             && let Err(error) = self.seats.get_keyboard(queue, &seat, None)
         {
-            eprintln!("sysdeck-polkit: no keyboard: {error}");
+            eprintln!("{}: no keyboard: {error}", C::NAMESPACE);
         }
     }
 
@@ -87,7 +87,7 @@ impl SeatHandler for Screen {
     fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
 }
 
-impl KeyboardHandler for Screen {
+impl<C: Content> KeyboardHandler for Screen<C> {
     fn enter(
         &mut self,
         _: &Connection,
@@ -145,7 +145,7 @@ impl KeyboardHandler for Screen {
     }
 }
 
-impl CompositorHandler for Screen {
+impl<C: Content> CompositorHandler for Screen<C> {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
@@ -186,7 +186,7 @@ impl CompositorHandler for Screen {
     }
 }
 
-impl OutputHandler for Screen {
+impl<C: Content> OutputHandler for Screen<C> {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.outputs
     }
@@ -201,26 +201,26 @@ impl OutputHandler for Screen {
     }
 }
 
-impl ShmHandler for Screen {
+impl<C: Content> ShmHandler for Screen<C> {
     fn shm_state(&mut self) -> &mut Shm {
         &mut self.shm
     }
 }
 
-impl ProvidesRegistryState for Screen {
+impl<C: Content> ProvidesRegistryState for Screen<C> {
     fn registry(&mut self) -> &mut RegistryState {
         &mut self.registry
     }
     registry_handlers![OutputState, SeatState];
 }
 
-delegate_compositor!(Screen);
-delegate_output!(Screen);
-delegate_layer!(Screen);
-delegate_seat!(Screen);
-delegate_keyboard!(Screen);
-delegate_shm!(Screen);
-delegate_registry!(Screen);
+delegate_compositor!(@<C: Content> Screen<C>);
+delegate_output!(@<C: Content> Screen<C>);
+delegate_layer!(@<C: Content> Screen<C>);
+delegate_seat!(@<C: Content> Screen<C>);
+delegate_keyboard!(@<C: Content> Screen<C>);
+delegate_shm!(@<C: Content> Screen<C>);
+delegate_registry!(@<C: Content> Screen<C>);
 
 #[cfg(test)]
 mod tests {

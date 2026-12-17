@@ -1,0 +1,12 @@
+_version: 1
+title_unlock: Keyring
+title_create: New keyring
+what_unlock: The keyring is locked
+what_create: There is no keyring yet. Choose a password for it.
+password: "Password: "
+again: "Again: "
+wrong: "Wrong password. Attempts left: %{count}"
+mismatch: The two passwords are not the same.
+no_recovery: Nothing can recover this password.
+help_unlock: "Enter: unlock · Esc: cancel"
+help_create: "Enter: accept · Esc: cancel"

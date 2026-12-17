@@ -17,6 +17,7 @@ pub mod gpu_power;
 pub mod gpu_select;
 pub mod group_file;
 pub mod gsm_profile;
+pub mod hardening;
 pub mod host;
 pub mod ip_state;
 pub mod keyring;

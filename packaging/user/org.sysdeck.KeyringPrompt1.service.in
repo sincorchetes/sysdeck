@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.sysdeck.KeyringPrompt1
+Exec=@BINDIR@/sysdeck-keyring-prompt
