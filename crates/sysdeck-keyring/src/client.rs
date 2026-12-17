@@ -2,10 +2,11 @@
 
 use std::collections::HashMap;
 
-use sysdeck_core::keyring::{KeyringProxy, pipe};
+use sysdeck_core::keyring::{KeyringProxy, batch, pipe};
 use zbus::{Connection, OwnedFd};
 
 use crate::{
+    import,
     job::{Command, Done, Failure},
     model::{Snapshot, Vault},
     secret::Secret,
@@ -143,6 +144,21 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             Ok(Done::Added(fields.name))
         }
         Command::Change { id, fields } => change(&keyring, &id, fields).await,
+        Command::ReadImport { path } => {
+            let rows = keyring.list().await?;
+            let held = Snapshot::from_rows(rows, HashMap::new(), false).items;
+            let read = tokio::task::spawn_blocking(move || import::prepare(&path, &held))
+                .await
+                .map_err(|e| Failure::Other(e.to_string()))?;
+            read.map(|preview| Done::Prepared(Box::new(preview)))
+                .map_err(Failure::Import)
+        }
+        Command::Import { items } => {
+            let bytes = batch::encode(&items).map_err(|_| Failure::Invalid)?;
+            let pipe = pipe::stream(bytes).map_err(|_| Failure::Invalid)?;
+            let (added, replaced) = keyring.add_many(pipe.into()).await?;
+            Ok(Done::Imported { added, replaced })
+        }
         Command::Delete { id, name } => {
             keyring.delete(&id).await?;
             Ok(Done::Deleted(name))

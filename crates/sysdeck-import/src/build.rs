@@ -50,7 +50,7 @@ fn name_of(item: &Item) -> String {
 
 fn complete(mut entry: Entry, item: &Item) -> Entry {
     for (key, value) in [
-        ("username", &item.username),
+        ("user", &item.username),
         ("url", &item.url),
         ("folder", &item.folder),
     ] {

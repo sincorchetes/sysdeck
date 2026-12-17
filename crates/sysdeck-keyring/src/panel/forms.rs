@@ -7,11 +7,14 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
+mod import;
 mod password;
 
+use import::{path_form, preview_form, review_path, review_preview};
 use password::{new_password, review_create, review_password};
 
 use crate::{
+    import::Preview,
     job::{Command, Fields},
     model::{Item, MAX_TEXT},
     secret::Secret,
@@ -57,6 +60,13 @@ pub enum Form {
     /// The password of the login, for the vault to open with it too.
     LoginSlot(OptionForm),
     Add(OptionForm),
+    /// The file to import.
+    Import(OptionForm),
+    /// What is in the file, and what to do with what is there already.
+    Preview {
+        preview: Preview,
+        form: OptionForm,
+    },
     Edit {
         item: Item,
         form: OptionForm,
@@ -91,6 +101,15 @@ impl Form {
         Self::Add(form)
     }
 
+    pub fn import() -> Self {
+        Self::Import(path_form())
+    }
+
+    pub fn preview(preview: Preview) -> Self {
+        let form = preview_form(&preview);
+        Self::Preview { preview, form }
+    }
+
     pub fn edit(item: Item) -> Self {
         let rows = entry_rows(&item.name, item.attribute("user"), item.attribute("url"));
         let title = t!("form_edit_title", name = &item.name);
@@ -105,6 +124,8 @@ impl Form {
             | Self::Unlock(form)
             | Self::LoginSlot(form)
             | Self::Add(form)
+            | Self::Import(form)
+            | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
     }
@@ -116,6 +137,8 @@ impl Form {
             | Self::Unlock(form)
             | Self::LoginSlot(form)
             | Self::Add(form)
+            | Self::Import(form)
+            | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
     }
@@ -155,7 +178,7 @@ impl Form {
                 );
                 form.set_text(EDIT_STRENGTH, &shown);
             }
-            Self::Unlock(_) | Self::LoginSlot(_) => {}
+            Self::Unlock(_) | Self::LoginSlot(_) | Self::Import(_) | Self::Preview { .. } => {}
         }
     }
 
@@ -168,6 +191,8 @@ impl Form {
             Self::Password(form) => review_password(form, Command::SetPassword),
             Self::Unlock(form) => Outcome::Send(Command::Unlock(Secret::new(form.typed(0)))),
             Self::Add(form) => review_add(form),
+            Self::Import(form) => review_path(form),
+            Self::Preview { preview, form } => review_preview(preview, form),
             Self::Edit { item, form } => review_edit(item, form),
         }
     }

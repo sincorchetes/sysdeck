@@ -36,6 +36,7 @@ impl KeyringPanel {
             KeyCode::Char('e') => self.form = self.current().cloned().map(Form::edit),
             KeyCode::Char('x') => self.deleting = self.current().cloned(),
             KeyCode::Char('P') => self.form = Some(Form::password()),
+            KeyCode::Char('i') => self.form = Some(Form::import()),
             KeyCode::Char('l') => self.toggle_login_slot(),
             KeyCode::Char('L') => {
                 self.send(Command::Lock);

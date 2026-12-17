@@ -8,7 +8,9 @@ use sysdeck_panel::{Job, Outbox};
 use tokio::sync::mpsc;
 use zbus::Connection;
 
-use crate::{ID, client, model::Snapshot, secret::Secret};
+use sysdeck_core::keyring::batch;
+
+use crate::{ID, client, import::Preview, model::Snapshot, secret::Secret};
 
 /// How often it looks when something has a code that runs out, and when nothing does.
 pub const FAST: Duration = Duration::from_secs(1);
@@ -53,6 +55,14 @@ pub enum Command {
         id: String,
         name: String,
     },
+    /// Reads a file of another manager and says what is in it; nothing is written.
+    ReadImport {
+        path: String,
+    },
+    /// Adds and replaces these, all or none, in one write.
+    Import {
+        items: Vec<batch::Item>,
+    },
     /// The secret of an entry, or the code of a one-time one, for the clipboard.
     Copy {
         id: String,
@@ -72,7 +82,16 @@ pub enum Done {
     Added(String),
     Changed(String),
     Deleted(String),
-    Copied { name: String, text: Secret },
+    Copied {
+        name: String,
+        text: Secret,
+    },
+    /// What a file holds; the box that asks what to do with it opens.
+    Prepared(Box<Preview>),
+    Imported {
+        added: u32,
+        replaced: u32,
+    },
     Refreshed,
 }
 
@@ -89,6 +108,8 @@ pub enum Failure {
     /// The last way in of the vault cannot be taken away.
     LastSlot,
     Invalid,
+    /// The file could not be read or is not one that is read, and why.
+    Import(String),
     Other(String),
 }
 
@@ -135,6 +156,8 @@ pub async fn watch(connection: Connection, mut commands: mpsc::Receiver<Command>
     }
 }
 
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod login_tests;
 #[cfg(test)]

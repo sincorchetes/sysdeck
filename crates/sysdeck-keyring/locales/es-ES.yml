@@ -1,6 +1,6 @@
 _version: 1
 title: Llavero
-help: " j/k: elegir · Enter: copiar · a: añadir · e: cambiar · x: borrar · L: bloquear · u: desbloquear · P: contraseña · h: atrás"
+help: " j/k: elegir · Enter: copiar · a: añadir · e: cambiar · x: borrar · L: bloquear · u: desbloquear · P: contraseña · i: importar · h: atrás"
 keys_title: Llavero
 key_select: Elegir una entrada
 key_copy: Copiar el secreto, o el código de una entrada de un solo uso, al portapapeles
@@ -77,3 +77,23 @@ form_strength: Fuerza
 form_empty: No puede estar vacío.
 form_name_empty: Hace falta un nombre.
 form_mismatch: Las dos contraseñas no son iguales.
+key_import: Importar las contraseñas de otro gestor (por ahora Bitwarden o LastPass)
+done_prepared: El fichero está leído.
+done_imported: "Importado: %{added} nuevas, %{replaced} sustituidas."
+fail_import: "No se pudo importar el fichero: %{reason}"
+form_import_title: Importar de otro gestor
+form_import_path: Fichero
+form_import_hint: "Enter: leerlo · Esc: cancelar · Ese fichero tiene todas las contraseñas en claro: no lo dejes por ahí y bórralo al terminar (en un SSD o en un disco Btrfs o ZFS borrar no lo hace ilegible)"
+form_preview_title: Lo que contiene el fichero
+form_preview_hint: "Enter: escribirlo todo o nada · Esc: cancelar · No se escribe nada hasta que pulses Enter"
+import_format: Formato
+import_entries: Entradas
+import_codes: Códigos de un solo uso
+import_present: Ya están en el llavero
+import_weak: Contraseñas débiles
+import_left_out: Dejadas fuera (tarjetas, identidades, lo que no cabe)
+import_policy: Si ya está
+policy_skip: Dejar la que hay
+policy_replace: Poner la del fichero en su lugar
+policy_both: Conservar las dos
+import_nothing: No hay nada que escribir con esta elección.
