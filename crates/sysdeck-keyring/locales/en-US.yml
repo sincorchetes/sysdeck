@@ -1,6 +1,6 @@
 _version: 1
 title: Keyring
-help: " j/k: select · Enter: copy · a: add · e: edit · x: delete · L: lock · u: unlock · P: password · h: back"
+help: " j/k: select · Enter: copy · a: add · e: edit · x: delete · L: lock · u: unlock · P: password · i: import · h: back"
 keys_title: Keyring
 key_select: Select an entry
 key_copy: Copy the secret, or the code of a one-time entry, to the clipboard
@@ -77,3 +77,23 @@ form_strength: Strength
 form_empty: It cannot be empty.
 form_name_empty: A name is needed.
 form_mismatch: The two passwords are not the same.
+key_import: Import the passwords of another manager (Bitwarden or LastPass for now)
+done_prepared: The file is read.
+done_imported: "Imported: %{added} new, %{replaced} replaced."
+fail_import: "The file could not be imported: %{reason}"
+form_import_title: Import from another manager
+form_import_path: File
+form_import_hint: "Enter: read it · Esc: cancel · That file has every password in plain text: do not leave it around, and delete it when you are done (on an SSD or a Btrfs or ZFS disk deleting does not make it unreadable)"
+form_preview_title: What the file holds
+form_preview_hint: "Enter: write it all or nothing · Esc: cancel · Nothing is written until you press Enter"
+import_format: Format
+import_entries: Entries
+import_codes: One-time codes
+import_present: Already in the keyring
+import_weak: Weak passwords
+import_left_out: Left out (cards, identities, what does not fit)
+import_policy: If it is there already
+policy_skip: Leave the one that is there
+policy_replace: Put the one of the file in its place
+policy_both: Keep both
+import_nothing: There is nothing to write with this choice.

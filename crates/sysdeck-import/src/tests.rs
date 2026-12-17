@@ -44,7 +44,7 @@ fn a_bitwarden_json_gives_logins_notes_and_codes_and_counts_the_rest() {
     let mail = get(&imported, "Mail");
     assert_eq!(mail.kind, Kind::Password);
     assert_eq!(mail.secret.as_str(), "hunter2");
-    assert_eq!(mail.attributes["username"], "ana");
+    assert_eq!(mail.attributes["user"], "ana");
     assert_eq!(mail.attributes["url"], "https://mail.example");
     assert_eq!(mail.attributes["folder"], "Work");
     assert_eq!(mail.notes.as_str(), "my mail\npin: 1234");
@@ -119,7 +119,7 @@ fn control_characters_do_not_get_into_names_and_attributes() {
     let text = "{\"items\": [{\"type\": 1, \"name\": \"a\\u0007b\", \"login\": {\"username\": \"x\\ty\", \"password\": \"p\"}}]}";
     let imported = read_json(text).unwrap();
     assert_eq!(imported.entries[0].name, "a b");
-    assert_eq!(imported.entries[0].attributes["username"], "x y");
+    assert_eq!(imported.entries[0].attributes["user"], "x y");
 }
 
 const BITWARDEN_CSV: &str = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n\

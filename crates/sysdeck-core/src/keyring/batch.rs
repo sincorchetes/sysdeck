@@ -15,7 +15,7 @@ pub const MAX_ITEMS: usize = 4096;
 /// Most bytes of a batch: more than a vault file (16 MiB) can hold once it is encrypted.
 pub const MAX_BATCH: usize = 20 * 1024 * 1024;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
     /// `password`, `secret` or `totp`.
     pub kind: String,

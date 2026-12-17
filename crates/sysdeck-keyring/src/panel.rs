@@ -161,6 +161,10 @@ impl KeyringPanel {
     }
 
     fn finished(&mut self, done: job::Done) {
+        if let job::Done::Prepared(preview) = done {
+            self.form = Some(Form::preview(*preview));
+            return;
+        }
         // A touch is not something to tell the user about.
         if done != job::Done::Refreshed {
             self.info = Some(messages::done(&done));
@@ -241,6 +245,8 @@ impl PanelView for KeyringPanel {
     }
 }
 
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod login_tests;
 #[cfg(test)]

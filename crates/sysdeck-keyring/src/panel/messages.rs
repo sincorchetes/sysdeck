@@ -17,6 +17,10 @@ pub fn done(done: &Done) -> String {
         Done::Deleted(name) => t!("done_deleted", name = name),
         Done::Copied { name, .. } => t!("done_copied", name = name),
         Done::Refreshed => t!("done_refreshed"),
+        Done::Prepared(_) => t!("done_prepared"),
+        Done::Imported { added, replaced } => {
+            t!("done_imported", added = added, replaced = replaced)
+        }
     }
     .into_owned()
 }
@@ -31,6 +35,7 @@ pub fn failure(failure: &Failure) -> String {
         Failure::Missing => t!("fail_missing"),
         Failure::LastSlot => t!("fail_last_slot"),
         Failure::Invalid => t!("fail_invalid"),
+        Failure::Import(reason) => t!("fail_import", reason = reason),
         Failure::Other(reason) => t!("fail_other", reason = reason),
     }
     .into_owned()

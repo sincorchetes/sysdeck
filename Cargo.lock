@@ -5671,6 +5671,7 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-import",
  "sysdeck-keyringd",
  "sysdeck-panel",
  "sysdeck-strength",
