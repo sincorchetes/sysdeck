@@ -184,6 +184,7 @@ let
 in
 {
   imports = [
+    ./keyring-module.nix
     ./login-module.nix
     ./wm-module.nix
     (lib.mkRemovedOptionModule [ "programs" "sysdeck" "desktop" "enable" ] ''
