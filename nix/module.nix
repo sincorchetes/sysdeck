@@ -185,6 +185,7 @@ in
 {
   imports = [
     ./keyring-module.nix
+    ./zfs-module.nix
     ./login-module.nix
     ./wm-module.nix
     (lib.mkRemovedOptionModule [ "programs" "sysdeck" "desktop" "enable" ] ''
@@ -280,7 +281,7 @@ in
       environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || tui.zfs.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
