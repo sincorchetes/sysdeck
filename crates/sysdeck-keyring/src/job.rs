@@ -58,6 +58,9 @@ pub enum Command {
     /// Reads a file of another manager and says what is in it; nothing is written.
     ReadImport {
         path: String,
+        /// What opens a protected file; both empty for one that is not.
+        password: Option<Secret>,
+        key_file: String,
     },
     /// Adds and replaces these, all or none, in one write.
     Import {
@@ -110,6 +113,11 @@ pub enum Failure {
     Invalid,
     /// The file could not be read or is not one that is read, and why.
     Import(String),
+    /// The file is protected: the panel asks for what opens it. `wrong` if it was tried.
+    NeedsPassword {
+        path: String,
+        wrong: bool,
+    },
     Other(String),
 }
 

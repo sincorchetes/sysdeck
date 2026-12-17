@@ -10,7 +10,10 @@ use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 mod import;
 mod password;
 
-use import::{path_form, preview_form, review_path, review_preview};
+use import::{
+    password_form, path_form, preview_form, review_password as review_import_password, review_path,
+    review_preview,
+};
 use password::{new_password, review_create, review_password};
 
 use crate::{
@@ -62,6 +65,11 @@ pub enum Form {
     Add(OptionForm),
     /// The file to import.
     Import(OptionForm),
+    /// What opens a protected file.
+    ImportPassword {
+        path: String,
+        form: OptionForm,
+    },
     /// What is in the file, and what to do with what is there already.
     Preview {
         preview: Preview,
@@ -105,6 +113,13 @@ impl Form {
         Self::Import(path_form())
     }
 
+    pub fn import_password(path: String, wrong: bool) -> Self {
+        Self::ImportPassword {
+            path,
+            form: password_form(wrong),
+        }
+    }
+
     pub fn preview(preview: Preview) -> Self {
         let form = preview_form(&preview);
         Self::Preview { preview, form }
@@ -125,6 +140,7 @@ impl Form {
             | Self::LoginSlot(form)
             | Self::Add(form)
             | Self::Import(form)
+            | Self::ImportPassword { form, .. }
             | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
@@ -138,6 +154,7 @@ impl Form {
             | Self::LoginSlot(form)
             | Self::Add(form)
             | Self::Import(form)
+            | Self::ImportPassword { form, .. }
             | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
@@ -178,7 +195,11 @@ impl Form {
                 );
                 form.set_text(EDIT_STRENGTH, &shown);
             }
-            Self::Unlock(_) | Self::LoginSlot(_) | Self::Import(_) | Self::Preview { .. } => {}
+            Self::Unlock(_)
+            | Self::LoginSlot(_)
+            | Self::Import(_)
+            | Self::ImportPassword { .. }
+            | Self::Preview { .. } => {}
         }
     }
 
@@ -192,6 +213,7 @@ impl Form {
             Self::Unlock(form) => Outcome::Send(Command::Unlock(Secret::new(form.typed(0)))),
             Self::Add(form) => review_add(form),
             Self::Import(form) => review_path(form),
+            Self::ImportPassword { path, form } => review_import_password(path, form),
             Self::Preview { preview, form } => review_preview(preview, form),
             Self::Edit { item, form } => review_edit(item, form),
         }

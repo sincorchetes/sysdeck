@@ -154,6 +154,9 @@ impl KeyringPanel {
                 self.pending = self.pending.saturating_sub(1);
                 match result {
                     Ok(done) => self.finished(done),
+                    Err(job::Failure::NeedsPassword { path, wrong }) => {
+                        self.form = Some(Form::import_password(path, wrong));
+                    }
                     Err(failure) => self.notice = Some(messages::failure(&failure)),
                 }
             }

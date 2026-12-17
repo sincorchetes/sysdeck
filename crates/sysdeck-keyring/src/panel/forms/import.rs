@@ -7,10 +7,12 @@ use super::{Outcome, is_text};
 use crate::{
     import::{Policy, Preview},
     job::Command,
+    secret::Secret,
 };
 
-/// Longest path typed.
+/// Longest path typed, and longest password.
 const MAX_PATH: usize = 1024;
+const MAX_PASSWORD: usize = 1024;
 /// Row of the choice in the box of a preview.
 pub(super) const POLICY_ROW: usize = 6;
 
@@ -31,7 +33,45 @@ pub(super) fn review_path(form: &mut OptionForm) -> Outcome {
         form.refuse(0, t!("form_empty"));
         return Outcome::Open;
     }
-    Outcome::Send(Command::ReadImport { path })
+    Outcome::Send(Command::ReadImport {
+        path,
+        password: None,
+        key_file: String::new(),
+    })
+}
+
+/// The box that asks for what opens a protected file: a password, a key file, or both.
+pub(super) fn password_form(wrong: bool) -> OptionForm {
+    let rows = vec![
+        OptionRow::secret(t!("form_import_password"), MAX_PASSWORD, t!("none")),
+        OptionRow::text(
+            t!("form_import_key_file"),
+            "",
+            is_text,
+            MAX_PATH,
+            t!("none"),
+        ),
+    ];
+    let mut form = OptionForm::new(t!("form_import_protected_title"), rows)
+        .with_hint(t!("form_import_protected_hint"));
+    if wrong {
+        form.refuse(0, t!("import_wrong_password"));
+    }
+    form
+}
+
+pub(super) fn review_password(path: &str, form: &mut OptionForm) -> Outcome {
+    let key_file = form.typed(1).trim().to_owned();
+    let password = form.typed(0);
+    if password.is_empty() && key_file.is_empty() {
+        form.refuse(0, t!("form_empty"));
+        return Outcome::Open;
+    }
+    Outcome::Send(Command::ReadImport {
+        path: path.to_owned(),
+        password: Some(Secret::new(password)),
+        key_file,
+    })
 }
 
 fn policy_word(policy: Policy) -> String {

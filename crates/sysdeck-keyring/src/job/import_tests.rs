@@ -34,8 +34,16 @@ impl Drop for File {
     }
 }
 
+fn read_command(path: String) -> Command {
+    Command::ReadImport {
+        path,
+        password: None,
+        key_file: String::new(),
+    }
+}
+
 async fn read(rig: &mut Rig, file: &File) -> Preview {
-    let (done, _) = rig.ask(Command::ReadImport { path: file.path() }).await;
+    let (done, _) = rig.ask(read_command(file.path())).await;
     match done {
         Ok(Done::Prepared(preview)) => *preview,
         other => panic!("a preview was expected: {other:?}"),
@@ -106,17 +114,13 @@ async fn what_is_written_is_what_the_choice_says_in_one_go() {
 async fn a_file_that_is_not_one_is_a_failure_that_says_why_and_a_locked_keyring_takes_none() {
     let mut rig = rig("import-fail").await;
     rig.made().await;
-    let (done, _) = rig
-        .ask(Command::ReadImport {
-            path: "/nonexistent/x.csv".into(),
-        })
-        .await;
+    let (done, _) = rig.ask(read_command("/nonexistent/x.csv".into())).await;
     assert!(
         matches!(&done, Err(Failure::Import(why)) if why.contains("No such file")),
         "{done:?}"
     );
     let other = File::new("other", "hello");
-    let (done, _) = rig.ask(Command::ReadImport { path: other.path() }).await;
+    let (done, _) = rig.ask(read_command(other.path())).await;
     assert_eq!(
         done,
         Err(Failure::Import(
@@ -124,6 +128,6 @@ async fn a_file_that_is_not_one_is_a_failure_that_says_why_and_a_locked_keyring_
         ))
     );
     assert!(rig.ask(Command::Lock).await.0.is_ok());
-    let (done, _) = rig.ask(Command::ReadImport { path: other.path() }).await;
+    let (done, _) = rig.ask(read_command(other.path())).await;
     assert_eq!(done, Err(Failure::Locked));
 }
