@@ -17,11 +17,12 @@ pub enum Indicator {
     Player,
     Sound,
     Profile,
+    Keyring,
     Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
@@ -30,6 +31,7 @@ impl Indicator {
         Self::Player,
         Self::Sound,
         Self::Profile,
+        Self::Keyring,
         Self::Power,
     ];
 
@@ -44,6 +46,7 @@ impl Indicator {
             Self::Player => "player",
             Self::Sound => "sound",
             Self::Profile => "profile",
+            Self::Keyring => "keyring",
             Self::Power => "power",
         }
     }
@@ -73,6 +76,8 @@ pub struct BarIndicators {
     pub sound: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyring: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<bool>,
 }
@@ -109,6 +114,7 @@ impl BarIndicators {
             Indicator::Player => self.player,
             Indicator::Sound => self.sound,
             Indicator::Profile => self.profile,
+            Indicator::Keyring => self.keyring,
             Indicator::Power => self.power,
         };
         chosen.unwrap_or(true)
@@ -124,6 +130,7 @@ impl BarIndicators {
             Indicator::Player => &mut self.player,
             Indicator::Sound => &mut self.sound,
             Indicator::Profile => &mut self.profile,
+            Indicator::Keyring => &mut self.keyring,
             Indicator::Power => &mut self.power,
         };
         *slot = Some(on);
