@@ -12,7 +12,7 @@ use std::{
 };
 
 use sysdeck_entry::protocol::{Event, MAX_TEXT, ProtocolError, Request};
-use sysdeck_pam::{Conversation, Reply, Style};
+use sysdeck_pam::{Conversation, Reply, Secret, Style};
 
 /// Why the conversation stopped before PAM was done.
 pub(crate) enum Interrupt {
@@ -34,6 +34,44 @@ impl From<Interrupt> for ProtocolError {
 struct Wire<S> {
     link: S,
     interrupt: Option<Interrupt>,
+    password: Password,
+}
+
+/// The password of the login, for the one thing that is done with it besides PAM: handing it to
+/// the keyring of the user (`docs/design/keyring.md`, "Stage 6"). **It is the answer to the one
+/// hidden question of an attempt, and only if there was exactly one**: a login with a second
+/// hidden question (a token, a new password) has no answer that can be taken for the password.
+/// Nothing is kept unless it was asked for, and a copy is a `Secret`, wiped when dropped.
+#[derive(Default)]
+struct Password {
+    keep: bool,
+    hidden_answers: usize,
+    first: Option<Secret>,
+}
+
+impl Password {
+    fn note(&mut self, answer: &Secret) {
+        if !self.keep {
+            return;
+        }
+        self.hidden_answers += 1;
+        self.first = if self.hidden_answers == 1 {
+            Secret::from_bytes(answer.as_bytes()).ok()
+        } else {
+            None
+        };
+    }
+
+    fn forget(&mut self) {
+        self.hidden_answers = 0;
+        self.first = None;
+    }
+
+    fn take(&mut self) -> Option<Secret> {
+        let password = self.first.take().filter(|_| self.hidden_answers == 1);
+        self.forget();
+        password
+    }
 }
 
 /// `link` must not buffer: a buffer would keep a copy of an answer (see the protocol).
@@ -50,7 +88,24 @@ impl<S: Read + Write> Greeter<S> {
         Self(Rc::new(RefCell::new(Wire {
             link,
             interrupt: None,
+            password: Password::default(),
         })))
+    }
+
+    /// Whether the answer to the one hidden question of an attempt is kept, to be taken.
+    pub(crate) fn keep_password(&self, keep: bool) {
+        self.0.borrow_mut().password.keep = keep;
+    }
+
+    /// A new attempt: what was kept of the last is wiped.
+    pub(crate) fn forget_password(&self) {
+        self.0.borrow_mut().password.forget();
+    }
+
+    /// The password of the attempt that was just authorized, if it can be known: the answer to its
+    /// one hidden question. Taken, so that it is held by one place only.
+    pub(crate) fn take_password(&self) -> Option<Secret> {
+        self.0.borrow_mut().password.take()
     }
 
     pub(crate) fn send(&self, event: &Event) -> Result<(), ProtocolError> {
@@ -81,7 +136,12 @@ impl<S: Read + Write> Greeter<S> {
         };
         self.send(&event).map_err(Interrupt::Broken)?;
         match (self.receive().map_err(Interrupt::Broken)?, style.asks()) {
-            (Request::Answer(Some(secret)), true) => Ok(Reply::Answer(secret)),
+            (Request::Answer(Some(secret)), true) => {
+                if style == Style::Hidden {
+                    self.0.borrow_mut().password.note(&secret);
+                }
+                Ok(Reply::Answer(secret))
+            }
             (Request::Answer(None), false) => Ok(Reply::Nothing),
             (Request::Cancel, _) => Err(Interrupt::Cancelled),
             _ => Err(Interrupt::Broken(ProtocolError::Malformed(

@@ -35,6 +35,12 @@ in
       managers off yourself, preferably only in a specialisation
     '';
 
+    keyringUnlock = lib.mkEnableOption ''
+      opening the keyring of the user with the password typed at the login (off by default; it
+      hands that password to the user's own keyring service, see docs/design/keyring.md, "Stage 6").
+      It needs a review by someone other than its author before it runs on a real machine
+    '';
+
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ./login-package.nix { };
@@ -55,6 +61,12 @@ in
         services.greetd to enable = false (lib.mkForce) where you enable it.
       '';
     }];
+
+    # The switch that the worker looks for: a file of root that nobody else can write.
+    environment.etc."sysdeck/keyring-login" = lib.mkIf cfg.keyringUnlock {
+      text = "";
+      mode = "0644";
+    };
 
     users.users.sysdeck-greeter = {
       isSystemUser = true;

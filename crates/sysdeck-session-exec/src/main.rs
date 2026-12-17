@@ -1,13 +1,22 @@
-//! `sysdeck-session-exec USER PROGRAM [ARG...]`, with the environment of the session on its input
-//! as `NAME=value` entries each ended by a NUL. See the library for what it does and refuses.
+//! `sysdeck-session-exec [--keep-input] USER PROGRAM [ARG...]`, with the environment of the session
+//! on its input as `NAME=value` entries each ended by a NUL. See the library for what it does and
+//! refuses.
+//!
+//! With `--keep-input` the environment ends with an empty entry (one more NUL), **what follows is
+//! not read** and the program gets the input as its own. Without it the input is read to its end
+//! and the program gets `/dev/null`.
 #![forbid(unsafe_code)]
 
-use std::{
-    io::{self, Read},
-    process::ExitCode,
+use std::{io, process::ExitCode};
+
+use sysdeck_session_exec::{
+    Error, Request,
+    input::{Unbuffered, read_to_end, read_until_terminator},
+    os::Os,
+    run,
 };
 
-use sysdeck_session_exec::{Error, MAX_ENV_BYTES, Request, os::Os, run};
+const KEEP_INPUT: &str = "--keep-input";
 
 fn main() -> ExitCode {
     let error = match request() {
@@ -19,14 +28,14 @@ fn main() -> ExitCode {
 }
 
 fn request() -> Result<Request, Error> {
-    // One byte more than the most it may be, to tell a list that fits from one that is too long.
-    let mut environment = Vec::new();
-    io::stdin()
-        .take(MAX_ENV_BYTES as u64 + 1)
-        .read_to_end(&mut environment)
-        .map_err(Error::step("reading the environment"))?;
-    if environment.len() > MAX_ENV_BYTES {
-        return Err(Error::Environment("it is longer than it may be"));
-    }
-    Request::parse(std::env::args_os().skip(1), &environment)
+    let mut arguments = std::env::args_os().skip(1).peekable();
+    let keep_input = arguments.next_if(|first| first == KEEP_INPUT).is_some();
+    let environment = if keep_input {
+        read_until_terminator(Unbuffered::stdin())?
+    } else {
+        read_to_end(io::stdin())?
+    };
+    let mut request = Request::parse(arguments, &environment)?;
+    request.keep_input = keep_input;
+    Ok(request)
 }

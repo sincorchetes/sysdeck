@@ -4,7 +4,7 @@ mod support;
 use sysdeck_entry::protocol::{Event, ProtocolError, Reason, Request, VERSION};
 use sysdeck_pam::Style;
 
-use support::{answer, begin, hello, no, run, start, yes};
+use support::{Attempt, answer, begin, hello, no, run, run_keeping, start, yes};
 
 const PASSWORD: (Style, &str) = (Style::Hidden, "Password: ");
 
@@ -149,4 +149,89 @@ fn nothing_is_done_before_a_hello_of_the_version_spoken_here() {
         Err(ProtocolError::UnsupportedVersion(9))
     ));
     assert!(done.pam.users.is_empty());
+}
+
+/// What the dialogue kept as the password of the user who got in.
+fn kept(done: &support::Run) -> Option<Vec<u8>> {
+    let ready = done.result.as_ref().ok()?.as_ref()?;
+    ready
+        .password
+        .as_ref()
+        .map(|secret| secret.as_bytes().to_vec())
+}
+
+#[test]
+fn the_answer_to_the_one_hidden_question_is_the_password_when_it_was_asked_to_be_kept() {
+    let requests = [hello(), begin("ana"), answer("pass"), start("sway")];
+    let kept_one = run_keeping(&requests, vec![yes(&[PASSWORD])], true);
+    assert_eq!(kept(&kept_one), Some(b"pass".to_vec()));
+    // Not asked: not kept at all.
+    let not_asked = run_keeping(&requests, vec![yes(&[PASSWORD])], false);
+    assert_eq!(kept(&not_asked), None);
+    assert_eq!(not_asked.ready(), Some(("ana", "sway")));
+}
+
+#[test]
+fn a_visible_question_and_messages_do_not_make_it_ambiguous() {
+    let requests = [
+        hello(),
+        begin("ana"),
+        Request::Answer(None),
+        answer("123456"),
+        answer("pass"),
+        start("sway"),
+    ];
+    let asks = [
+        (Style::Info, "Welcome"),
+        (Style::Visible, "Code: "),
+        PASSWORD,
+    ];
+    let done = run_keeping(&requests, vec![yes(&asks)], true);
+    assert_eq!(kept(&done), Some(b"pass".to_vec()));
+}
+
+#[test]
+fn two_hidden_questions_have_no_answer_that_can_be_taken_for_the_password() {
+    let requests = [
+        hello(),
+        begin("ana"),
+        answer("first"),
+        answer("second"),
+        start("sway"),
+    ];
+    let done = run_keeping(
+        &requests,
+        vec![yes(&[PASSWORD, (Style::Hidden, "Token: ")])],
+        true,
+    );
+    assert_eq!(done.ready(), Some(("ana", "sway")));
+    assert_eq!(kept(&done), None);
+}
+
+#[test]
+fn a_login_with_no_hidden_question_has_no_password() {
+    let requests = [hello(), begin("ana"), answer("123"), start("sway")];
+    let done = run_keeping(&requests, vec![yes(&[(Style::Visible, "Code: ")])], true);
+    assert_eq!(kept(&done), None);
+}
+
+#[test]
+fn what_a_failed_attempt_was_answered_is_not_the_password_of_the_next() {
+    let refused = Attempt {
+        asks: vec![PASSWORD],
+        result: no(7).result,
+    };
+    let requests = [
+        hello(),
+        begin("ana"),
+        answer("wrong"),
+        begin("ana"),
+        Request::Answer(None),
+        answer("right"),
+        start("sway"),
+    ];
+    // The second attempt shows a message first, which is answered with nothing.
+    let second = yes(&[(Style::Info, "Again"), PASSWORD]);
+    let done = run_keeping(&requests, vec![refused, second], true);
+    assert_eq!(kept(&done), Some(b"right".to_vec()));
 }

@@ -4,7 +4,7 @@ use sysdeck_entry::protocol::{Event, Reason, Request};
 use sysdeck_pam::Style;
 
 use super::*;
-use support::{Machine, Stays, run};
+use support::{Machine, Stays, run, run_keeping, run_without_keyring};
 
 #[test]
 fn a_session_is_described_opened_started_once_the_greeter_left_and_closed() {
@@ -178,4 +178,57 @@ fn each_error_says_what_failed() {
     ] {
         assert_eq!(error.to_string(), shown);
     }
+}
+
+#[test]
+fn the_password_is_handed_over_once_the_session_is_open_and_before_it_runs() {
+    let done = run_keeping(Machine::default(), &[], Stays::No, Some(b"hunter2"), false);
+    assert!(done.result.is_ok());
+    let give = done
+        .log
+        .iter()
+        .position(|line| line == "give ana 7")
+        .unwrap();
+    let open = done.log.iter().position(|line| line == "open").unwrap();
+    let run = done
+        .log
+        .iter()
+        .position(|line| line == "run ana sway")
+        .unwrap();
+    assert!(open < give && give < run, "{:?}", done.log);
+    assert_eq!(done.log.last().map(String::as_str), Some("close"));
+}
+
+#[test]
+fn nothing_is_handed_over_without_a_way_to_or_without_a_password() {
+    let none = run_without_keyring(Machine::default(), &[], Stays::No, Some(b"hunter2"));
+    assert!(none.result.is_ok());
+    assert!(!none.log.iter().any(|line| line.starts_with("give")));
+    let none = run_keeping(Machine::default(), &[], Stays::No, None, false);
+    assert!(!none.log.iter().any(|line| line.starts_with("give")));
+}
+
+#[test]
+fn a_hand_over_that_fails_does_not_keep_the_user_out() {
+    let done = run_keeping(Machine::default(), &[], Stays::No, Some(b"hunter2"), true);
+    assert_eq!(done.result.unwrap().code(), Some(0));
+    assert!(done.log.contains(&"give ana 7".to_owned()));
+    assert!(done.log.contains(&"run ana sway".to_owned()));
+    assert_eq!(done.log.last().map(String::as_str), Some("close"));
+}
+
+#[test]
+fn a_session_that_does_not_open_gets_no_password_and_neither_does_root() {
+    let machine = Machine {
+        fails: Some("open"),
+        ..Machine::default()
+    };
+    let done = run_keeping(machine, &[], Stays::No, Some(b"hunter2"), false);
+    assert!(!done.log.iter().any(|line| line.starts_with("give")));
+    let machine = Machine {
+        uid: 0,
+        ..Machine::default()
+    };
+    let done = run_keeping(machine, &[], Stays::No, Some(b"hunter2"), false);
+    assert!(!done.log.iter().any(|line| line.starts_with("give")));
 }

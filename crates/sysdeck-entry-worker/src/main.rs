@@ -15,13 +15,15 @@ use std::{
 
 use sysdeck_entry::catalog::{Catalog, Trust, default_dirs};
 use sysdeck_entry_worker::{
-    AfterGreeter, Audited, HelperLauncher, Seat, SystemAccounts, SystemPam, ThisProcess, harden,
-    note, run_session, serve,
+    AfterGreeter, Audited, HandOver, HelperLauncher, KeyringLogin, SWITCH, Seat, SystemAccounts,
+    SystemPam, ThisProcess, enabled, harden, note, run_session, serve,
 };
 use sysdeck_pam::Service;
 
 const PAM_SERVICE: &str = "sysdeck-entry";
 const HELPER: &str = "sysdeck-session-exec";
+/// Gives the password of the login to the keyring of the user, if the administrator asked for it.
+const KEYRING_HELPER: &str = "sysdeck-keyring-login";
 /// By its full path: the worker has no `PATH`. Where it is not in `/usr/bin` (NixOS), the build
 /// says where.
 const SYSTEMCTL: &str = match option_env!("SYSDECK_SYSTEMCTL") {
@@ -49,8 +51,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     let _seat = hold_seat()?;
     let greeter = take_input()?;
     let catalog = catalog();
+    let mut keyring = keyring_login()?;
     let mut pam = Audited::new(SystemPam::new(Service::new(PAM_SERVICE)?), io::stderr());
-    let Some(ready) = serve(greeter.try_clone()?, &mut pam, &catalog)? else {
+    let Some(ready) = serve(greeter.try_clone()?, &mut pam, &catalog, keyring.is_some())? else {
         log("the connection ended with nobody logged in");
         return Ok(());
     };
@@ -58,7 +61,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     greeter.set_read_timeout(Some(LEAVE_WITHIN))?;
     log(&format!("starting the session {}", ready.session.id));
     let mut launcher = AfterGreeter::new(HelperLauncher::new(helper()?), SYSTEMCTL);
-    let status = run_session(ready, &seat, &SystemAccounts, &mut launcher)?;
+    let keyring = keyring.as_mut().map(|keyring| keyring as &mut dyn HandOver);
+    let status = run_session(ready, &seat, &SystemAccounts, &mut launcher, keyring)?;
     log(&format!("the session ended: {status}"));
     Ok(())
 }
@@ -98,6 +102,23 @@ fn catalog() -> Catalog {
         ));
     }
     catalog
+}
+
+/// The way to hand the password of the login to the keyring, if the administrator turned it on
+/// (see `sysdeck_entry_worker::enabled`) and the helper is installed. Off by default: without
+/// the file of the administrator the password is not kept at all.
+fn keyring_login() -> io::Result<Option<KeyringLogin>> {
+    if !enabled(std::path::Path::new(SWITCH), 0) {
+        return Ok(None);
+    }
+    let helper = std::env::current_exe()?.with_file_name(KEYRING_HELPER);
+    if !helper.is_file() {
+        log(
+            "the keyring of the user is not opened with the password of the login: its helper is not installed",
+        );
+        return Ok(None);
+    }
+    Ok(Some(KeyringLogin::new(self::helper()?, helper)))
 }
 
 /// The helper is installed beside the worker.

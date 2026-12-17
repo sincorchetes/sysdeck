@@ -157,6 +157,7 @@ fn request() -> Request {
         program: OsString::from("niri-session"),
         args: vec![],
         env: vec![],
+        keep_input: false,
     }
 }
 
