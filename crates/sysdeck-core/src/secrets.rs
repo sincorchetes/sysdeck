@@ -18,6 +18,7 @@ use tokio::sync::{mpsc, oneshot};
 use zbus::{Connection, Proxy};
 
 mod agent;
+pub mod dialog;
 pub mod fields;
 
 pub use fields::{MAX_FIELDS, MAX_VALUE};
@@ -142,6 +143,8 @@ async fn register(connection: &Connection) -> Result<(), String> {
     with.map_err(|e| e.to_string())
 }
 
+#[cfg(test)]
+mod login_tests;
 #[cfg(test)]
 mod request_tests;
 #[cfg(test)]

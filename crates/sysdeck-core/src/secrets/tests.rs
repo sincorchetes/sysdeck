@@ -12,11 +12,11 @@ use zbus::{Connection, OwnedVariant, Proxy, Variant, interface};
 
 use super::*;
 
-const WAIT: Duration = Duration::from_secs(5);
-const AGENT: &str = "org.freedesktop.NetworkManager.SecretAgent";
+pub(super) const WAIT: Duration = Duration::from_secs(5);
+pub(super) const AGENT: &str = "org.freedesktop.NetworkManager.SecretAgent";
 pub(super) const INTERACTIVE: u32 = 1;
 
-type Log = Arc<Mutex<Vec<String>>>;
+pub(super) type Log = Arc<Mutex<Vec<String>>>;
 
 /// An AgentManager that logs how it was registered with, and that has (or has not) the call
 /// that takes capabilities.
@@ -49,7 +49,7 @@ impl Manager {
     }
 }
 
-async fn manager(bus: &PrivateBus, log: &Log, knows_capabilities: bool) -> Connection {
+pub(super) async fn manager(bus: &PrivateBus, log: &Log, knows_capabilities: bool) -> Connection {
     bus.builder()
         .name(SERVICE)
         .serve_at(

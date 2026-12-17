@@ -5,11 +5,14 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use std::{collections::HashMap, path::PathBuf};
+
 use tokio::sync::mpsc;
 use zbus::{ObjectPath, interface};
 
 use super::{
     Question,
+    dialog::{self, Request},
     fields::{self, Settings},
 };
 
@@ -42,6 +45,10 @@ struct Pending {
 pub struct Agent {
     questions: mpsc::Sender<Question>,
     pending: Mutex<Vec<Pending>>,
+    /// Where the plugins of VPN say where their login window is.
+    plugin_dirs: Vec<PathBuf>,
+    /// Who must own the file of a plugin: root.
+    plugin_owner: u32,
 }
 
 impl Agent {
@@ -49,7 +56,48 @@ impl Agent {
         Self {
             questions,
             pending: Mutex::new(Vec::new()),
+            plugin_dirs: dialog::PLUGIN_DIRS.iter().map(PathBuf::from).collect(),
+            plugin_owner: 0,
         }
+    }
+
+    #[cfg(test)]
+    pub fn with_plugins(mut self, dirs: Vec<PathBuf>, owner: u32) -> Self {
+        self.plugin_dirs = dirs;
+        self.plugin_owner = owner;
+        self
+    }
+
+    /// The login window of the plugin, for a VPN whose login is not a password. `None` when the
+    /// plugin is not one of those, so it is asked as always.
+    async fn log_in(&self, connection: &Settings) -> Option<Result<Settings, AgentError>> {
+        let vpn = connection.get("vpn")?;
+        let service = vpn.get("service-type")?.downcast_ref::<&str>().ok()?;
+        let program = dialog::find_owned_by(&self.plugin_dirs, service, self.plugin_owner)?;
+        let uuid = connection
+            .get("connection")?
+            .get("uuid")?
+            .downcast_ref::<&str>()
+            .ok()?;
+        let request = Request {
+            uuid: uuid
+                .chars()
+                .filter(|c| c.is_ascii_hexdigit() || *c == '-')
+                .take(36)
+                .collect(),
+            id: name_of(connection),
+            service: service.to_owned(),
+            data: strings(vpn.get("data")),
+            secrets: strings(vpn.get("secrets")),
+        };
+        let said = dialog::ask(program, request, dialog::WAIT).await;
+        Some(match said {
+            Some(pairs) => {
+                let (keys, values): (Vec<String>, Vec<String>) = pairs.into_iter().unzip();
+                Ok(fields::reply("vpn", &keys, values))
+            }
+            None => Err(AgentError::UserCanceled("not logged in".into())),
+        })
     }
 
     fn track(&self, path: &str, setting: &str, cancelled: &Arc<AtomicBool>) {
@@ -66,6 +114,14 @@ impl Agent {
             .unwrap()
             .retain(|p| !Arc::ptr_eq(&p.cancelled, cancelled));
     }
+}
+
+/// A map of text to text out of a setting, or nothing.
+fn strings(value: Option<&zbus::OwnedVariant>) -> HashMap<String, String> {
+    value
+        .and_then(|v| v.try_clone().ok())
+        .and_then(|v| HashMap::<String, String>::try_from(v).ok())
+        .unwrap_or_default()
 }
 
 /// The name of the connection, from the settings NetworkManager sent, cleaned.
@@ -93,6 +149,11 @@ impl Agent {
     ) -> Result<Settings, AgentError> {
         if flags & ALLOW_INTERACTION == 0 || !fields::supported(&setting_name) {
             return Err(no_secrets());
+        }
+        if setting_name == "vpn"
+            && let Some(login) = self.log_in(&connection).await
+        {
+            return login;
         }
         let keys = fields::fields(&setting_name, &hints);
         if keys.is_empty() {
