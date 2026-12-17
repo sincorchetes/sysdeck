@@ -8,7 +8,11 @@ use zbus::{OwnedFd, message::Header};
 use zeroize::Zeroizing;
 
 use super::Failure;
-use crate::{pipe, state::Fields};
+use crate::{
+    pipe,
+    state::{Fields, Planned},
+};
+use sysdeck_core::keyring::batch;
 
 pub(super) fn text(fd: OwnedFd) -> Result<Zeroizing<String>, Failure> {
     pipe::take(fd.into()).map_err(|why| Failure::Invalid(format!("not allowed: secret ({why:?})")))
@@ -62,4 +66,32 @@ pub(super) fn slot_word(kind: SlotKind) -> String {
         SlotKind::Recovery => "recovery",
     }
     .to_owned()
+}
+
+/// What a batch says, as the vault would take it: a kind that holds a secret of the user (never a
+/// network's), and the same limits as an entry that comes by `Add`.
+pub(super) fn plan(fd: OwnedFd) -> Result<Vec<Planned>, Failure> {
+    let bytes = pipe::take_up_to(fd.into(), batch::MAX_BATCH)
+        .map_err(|why| Failure::Invalid(format!("not allowed: batch ({why:?})")))?;
+    let items = batch::decode(&bytes)
+        .map_err(|why| Failure::Invalid(format!("not allowed: batch ({why:?})")))?;
+    items
+        .into_iter()
+        .map(|item| {
+            let kind = kind(&item.kind).and_then(|kind| match kind {
+                Kind::Network => Err(Failure::Invalid("not allowed: kind".into())),
+                other => Ok(other),
+            })?;
+            Ok(Planned {
+                replaces: item.replaces,
+                kind,
+                fields: Fields {
+                    name: item.name,
+                    attributes: item.attributes,
+                    secret: item.secret,
+                    notes: item.notes,
+                },
+            })
+        })
+        .collect()
 }

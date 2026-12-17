@@ -42,6 +42,29 @@ pub fn take(fd: OwnedFd) -> Result<Zeroizing<String>, Refused> {
     Ok(Zeroizing::new(text.to_owned()))
 }
 
+/// What the descriptor holds, to its end, as bytes, if it is at most `most`.
+pub fn take_up_to(fd: OwnedFd, most: usize) -> Result<Zeroizing<Vec<u8>>, Refused> {
+    let mut bytes = Zeroizing::new(Vec::new());
+    File::from(fd)
+        .take(most as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| Refused::Io)?;
+    if bytes.len() > most {
+        return Err(Refused::TooLong);
+    }
+    Ok(bytes)
+}
+
+/// The read end of a pipe that is filled by a thread of its own, for what is more than a pipe
+/// holds: the bytes are written while the other end reads, and wiped when they are all written.
+pub fn stream(bytes: Zeroizing<Vec<u8>>) -> Result<OwnedFd, Refused> {
+    let (read, write) = pipe_with(PipeFlags::CLOEXEC).map_err(|_| Refused::Io)?;
+    std::thread::spawn(move || {
+        let _ = File::from(write).write_all(&bytes);
+    });
+    Ok(read)
+}
+
 /// The read end of a pipe that holds `secret` and is already closed at the other end.
 pub fn give(secret: &str) -> Result<OwnedFd, Refused> {
     if secret.len() > MOST {

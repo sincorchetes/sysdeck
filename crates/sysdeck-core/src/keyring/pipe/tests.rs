@@ -43,3 +43,26 @@ fn what_is_not_text_is_refused() {
 fn nothing_longer_than_a_pipe_holds_is_given() {
     assert_eq!(give(&"a".repeat(MOST + 1)).unwrap_err(), Refused::TooLong);
 }
+
+#[test]
+fn what_is_streamed_is_taken_up_to_its_limit_and_no_more() {
+    let bytes = Zeroizing::new(vec![b'x'; 1_000_000]);
+    let taken = take_up_to(stream(bytes).unwrap(), 1_000_000).unwrap();
+    assert_eq!(taken.len(), 1_000_000);
+    let more = Zeroizing::new(vec![b'x'; 1_000_001]);
+    assert_eq!(
+        take_up_to(stream(more).unwrap(), 1_000_000).unwrap_err(),
+        Refused::TooLong
+    );
+    assert!(
+        take_up_to(stream(Zeroizing::new(Vec::new())).unwrap(), 0)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn bytes_that_are_not_text_are_still_bytes() {
+    let taken = take_up_to(stream(Zeroizing::new(vec![0xff, 0, 1])).unwrap(), 10).unwrap();
+    assert_eq!(taken.as_slice(), [0xff, 0, 1]);
+}
