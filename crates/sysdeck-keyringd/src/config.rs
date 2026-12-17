@@ -17,9 +17,31 @@ pub fn idle_limit(minutes: Option<&str>) -> Option<Duration> {
     (minutes > 0).then(|| Duration::from_secs(minutes.saturating_mul(60)))
 }
 
+/// Whether the Secret Service is served: only if the variable says `1`. It is off by default
+/// because it gives secrets to other programs.
+pub fn secret_service_enabled(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_secret_service_is_off_unless_the_variable_is_exactly_one() {
+        assert!(secret_service_enabled(Some("1")));
+        for off in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some("yes"),
+            Some(" 1"),
+            Some("11"),
+        ] {
+            assert!(!secret_service_enabled(off), "{off:?}");
+        }
+    }
 
     #[test]
     fn the_idle_time_is_in_minutes_with_fifteen_by_default_and_zero_for_never() {

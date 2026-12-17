@@ -12,6 +12,7 @@ pub mod failure;
 pub mod grants;
 pub mod peer;
 pub mod prompt;
+pub mod secret_service;
 pub mod service;
 pub mod shared;
 pub mod state;
