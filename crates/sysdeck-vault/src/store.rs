@@ -1,0 +1,128 @@
+//! The file of a vault on disk: a folder only the user enters, a file only the user reads, a read
+//! that is bounded and a write that never leaves half a file.
+
+use std::{
+    fs::{self, DirBuilder, File, OpenOptions},
+    io::{self, Read, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+};
+
+use crate::limits::MAX_FILE;
+
+#[derive(Debug)]
+pub enum Error {
+    Io(io::Error),
+    /// The name of a vault is 1 to 32 characters of a-z, 0-9, `-` and `_`.
+    Name,
+    /// The folder or the file is not the user's alone, or is not what it should be.
+    Unsafe,
+    /// The file is bigger than a vault may be.
+    TooBig,
+}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// Where the vault `name` lives inside `dir`.
+pub fn path(dir: &Path, name: &str) -> Result<PathBuf, Error> {
+    let ok = (1..=32).contains(&name.len())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_'));
+    if ok {
+        Ok(dir.join(format!("{name}.vault")))
+    } else {
+        Err(Error::Name)
+    }
+}
+
+/// Makes `dir` if it is not there, for the user alone, and checks it is theirs and closed to
+/// others.
+pub fn prepare(dir: &Path) -> Result<(), Error> {
+    DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    let meta = fs::symlink_metadata(dir)?;
+    if !meta.is_dir()
+        || meta.mode() & 0o077 != 0
+        || meta.uid() != rustix::process::getuid().as_raw()
+    {
+        return Err(Error::Unsafe);
+    }
+    Ok(())
+}
+
+/// The bytes of the file, at most `MAX_FILE` of them; `None` if there is no file.
+pub fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    let meta = match fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if !meta.is_file() || meta.mode() & 0o077 != 0 {
+        return Err(Error::Unsafe);
+    }
+    if meta.len() > MAX_FILE as u64 {
+        return Err(Error::TooBig);
+    }
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(MAX_FILE as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > MAX_FILE {
+        return Err(Error::TooBig);
+    }
+    Ok(Some(bytes))
+}
+
+/// Writes `bytes` as the file, whole or not at all. What was there stays as `<file>.bak`.
+pub fn write(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    if bytes.len() > MAX_FILE {
+        return Err(Error::TooBig);
+    }
+    let temp = sibling(path, "tmp");
+    let done = write_temp(&temp, bytes).and_then(|()| keep_and_replace(path, &temp));
+    if done.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    done.map_err(Error::Io)?;
+    sync_folder(path)
+}
+
+fn write_temp(temp: &Path, bytes: &[u8]) -> io::Result<()> {
+    let _ = fs::remove_file(temp);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(temp)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+fn keep_and_replace(path: &Path, temp: &Path) -> io::Result<()> {
+    let backup = sibling(path, "bak");
+    if path.exists() {
+        let _ = fs::remove_file(&backup);
+        fs::hard_link(path, &backup)?;
+    }
+    fs::rename(temp, path)
+}
+
+fn sync_folder(path: &Path) -> Result<(), Error> {
+    let folder = path.parent().ok_or(Error::Unsafe)?;
+    File::open(folder)?.sync_all()?;
+    Ok(())
+}
+
+fn sibling(path: &Path, extension: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".");
+    name.push(extension);
+    PathBuf::from(name)
+}
+
+#[cfg(test)]
+mod tests;

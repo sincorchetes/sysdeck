@@ -1,0 +1,158 @@
+use std::os::unix::fs::{PermissionsExt, symlink};
+
+use super::*;
+
+/// A folder of the test, removed when the test ends, also when it fails.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(label: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("sysdeck-vault-{label}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        prepare(&dir).unwrap();
+        Self(dir)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn mode(path: &Path) -> u32 {
+    fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+#[test]
+fn names_are_short_and_plain() {
+    let dir = Path::new("/x");
+    assert!(path(dir, "login").is_ok() && path(dir, "a_b-9").is_ok());
+    for bad in ["", "Login", "a/b", "..", "a.b", "a b", &"n".repeat(33)] {
+        assert!(matches!(path(dir, bad), Err(Error::Name)), "{bad}");
+    }
+    assert!(path(dir, &"n".repeat(32)).is_ok());
+    assert_eq!(path(dir, "login").unwrap(), Path::new("/x/login.vault"));
+}
+
+#[test]
+fn the_folder_is_made_for_the_user_alone() {
+    let scratch = Scratch::new("dir");
+    let inner = scratch.0.join("a/b");
+    prepare(&inner).unwrap();
+    assert_eq!(mode(&inner), 0o700);
+}
+
+#[test]
+fn a_folder_open_to_others_is_refused() {
+    let scratch = Scratch::new("open");
+    fs::set_permissions(&scratch.0, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(matches!(prepare(&scratch.0), Err(Error::Unsafe)));
+}
+
+#[test]
+fn what_is_written_is_read_back_and_is_the_users_alone() {
+    let scratch = Scratch::new("rw");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"first").unwrap();
+    assert_eq!(read(&file).unwrap().unwrap(), b"first");
+    assert_eq!(mode(&file), 0o600);
+}
+
+#[test]
+fn no_file_is_none() {
+    let scratch = Scratch::new("none");
+    assert!(read(&path(&scratch.0, "main").unwrap()).unwrap().is_none());
+}
+
+#[test]
+fn a_second_write_keeps_the_first_as_a_backup() {
+    let scratch = Scratch::new("bak");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"first").unwrap();
+    write(&file, b"second").unwrap();
+    write(&file, b"third").unwrap();
+    assert_eq!(read(&file).unwrap().unwrap(), b"third");
+    assert_eq!(fs::read(sibling(&file, "bak")).unwrap(), b"second");
+    assert_eq!(mode(&sibling(&file, "bak")), 0o600);
+}
+
+#[test]
+fn nothing_is_left_beside_the_file() {
+    let scratch = Scratch::new("clean");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"x").unwrap();
+    assert!(!sibling(&file, "tmp").exists());
+}
+
+#[test]
+fn a_stale_temporary_file_does_not_stop_a_write() {
+    let scratch = Scratch::new("stale");
+    let file = path(&scratch.0, "main").unwrap();
+    fs::write(sibling(&file, "tmp"), b"left by a crash").unwrap();
+    write(&file, b"fresh").unwrap();
+    assert_eq!(read(&file).unwrap().unwrap(), b"fresh");
+}
+
+#[test]
+fn a_failed_write_leaves_the_file_as_it_was() {
+    let scratch = Scratch::new("fail");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"first").unwrap();
+    fs::create_dir(sibling(&file, "bak")).unwrap();
+    fs::write(sibling(&file, "bak").join("x"), b"").unwrap();
+    assert!(write(&file, b"second").is_err());
+    assert_eq!(read(&file).unwrap().unwrap(), b"first");
+    assert!(!sibling(&file, "tmp").exists());
+}
+
+#[test]
+fn a_file_open_to_others_is_refused() {
+    let scratch = Scratch::new("mode");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, b"x").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(matches!(read(&file), Err(Error::Unsafe)));
+}
+
+#[test]
+fn a_link_is_not_followed() {
+    let scratch = Scratch::new("link");
+    let target = scratch.0.join("target");
+    fs::write(&target, b"x").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
+    let file = path(&scratch.0, "main").unwrap();
+    symlink(&target, &file).unwrap();
+    assert!(matches!(read(&file), Err(Error::Unsafe)));
+}
+
+#[test]
+fn a_file_that_is_too_big_is_not_read() {
+    let scratch = Scratch::new("big");
+    let file = path(&scratch.0, "main").unwrap();
+    let big = File::create(&file).unwrap();
+    big.set_len(MAX_FILE as u64 + 1).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(matches!(read(&file), Err(Error::TooBig)));
+    assert!(matches!(
+        write(&file, &vec![0; MAX_FILE + 1]),
+        Err(Error::TooBig)
+    ));
+}
+
+#[test]
+fn a_file_of_the_most_is_taken() {
+    let scratch = Scratch::new("most");
+    let file = path(&scratch.0, "main").unwrap();
+    write(&file, &vec![1; MAX_FILE]).unwrap();
+    assert_eq!(read(&file).unwrap().unwrap().len(), MAX_FILE);
+}
+
+#[test]
+fn an_error_that_is_not_a_missing_file_is_an_error() {
+    let scratch = Scratch::new("notdir");
+    let plain = scratch.0.join("plain");
+    fs::write(&plain, b"x").unwrap();
+    assert!(read(&plain.join("inside.vault")).is_err());
+}
