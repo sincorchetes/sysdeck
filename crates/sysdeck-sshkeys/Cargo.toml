@@ -10,6 +10,7 @@ ratatui.workspace = true
 rust-i18n.workspace = true
 ssh-key = { version = "0.6.7", default-features = false, features = ["std", "ed25519", "p256", "rsa", "encryption", "getrandom"] }
 sysdeck-panel.workspace = true
+sysdeck-strength.workspace = true
 ssh-encoding = "0.2"
 zeroize = "1"
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "net", "io-util"] }

@@ -12,6 +12,9 @@ use crate::{
     store::{Kind, Spec, is_name},
 };
 
+/// The row of a new key that shows how strong its passphrase is.
+const STRENGTH_OF_NEW: usize = 5;
+
 /// Most characters a passphrase takes.
 const MAX_PASSPHRASE: usize = 256;
 
@@ -93,6 +96,7 @@ impl Form {
             ),
             secret(t!("form_passphrase").into_owned()),
             secret(t!("form_again").into_owned()),
+            OptionRow::fixed(t!("form_strength"), ""),
         ];
         Self::Generate {
             form: OptionForm::new(t!("form_new_title"), rows).with_hint(t!("form_new_hint")),
@@ -122,6 +126,7 @@ impl Form {
         }
         rows.push(secret(t!("form_new").into_owned()));
         rows.push(secret(t!("form_again").into_owned()));
+        rows.push(OptionRow::fixed(t!("form_strength"), ""));
         let title = t!("form_passphrase_title", name = &target.name);
         Self::Passphrase {
             target,
@@ -161,10 +166,35 @@ impl Form {
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Outcome {
-        match self.form_mut().handle_key(code) {
+        let outcome = match self.form_mut().handle_key(code) {
             OptionOutcome::Cancelled => Outcome::Cancelled,
             OptionOutcome::Review => self.review(),
             OptionOutcome::Open | OptionOutcome::Apply => Outcome::Open,
+        };
+        self.show_strength();
+        outcome
+    }
+
+    /// Under the box where a new passphrase is typed, how strong it is. It only tells: a key
+    /// may have none, or a weak one, if the user wants.
+    fn show_strength(&mut self) {
+        match self {
+            Self::Generate { form, .. } => {
+                let own = [form.typed(0).to_owned(), form.typed(2).to_owned()];
+                let own: Vec<&str> = own.iter().map(String::as_str).collect();
+                let shown = sysdeck_strength::describe(form.typed(3), &own);
+                form.set_text(STRENGTH_OF_NEW, &shown);
+            }
+            Self::Passphrase {
+                target,
+                locked,
+                form,
+            } => {
+                let new = usize::from(*locked);
+                let shown = sysdeck_strength::describe(form.typed(new), &[&target.name]);
+                form.set_text(new + 2, &shown);
+            }
+            Self::Comment { .. } | Self::Unlock { .. } => {}
         }
     }
 

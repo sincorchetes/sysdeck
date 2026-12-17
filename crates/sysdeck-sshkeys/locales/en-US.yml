@@ -61,3 +61,4 @@ form_comment_title: "Comment of %{name}"
 form_passphrase_title: "Passphrase of %{name}"
 form_passphrase_hint: "Empty takes the passphrase off · Enter: change it · Esc: cancel"
 form_unlock_title: "Passphrase of %{name}"
+form_strength: Strength

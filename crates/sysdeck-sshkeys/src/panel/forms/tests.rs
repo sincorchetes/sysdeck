@@ -207,3 +207,64 @@ fn a_form_is_drawn() {
         .collect();
     assert!(text.contains("Passphrase of k") && text.contains("Current passphrase"));
 }
+
+fn drawn(form: &Form) -> String {
+    use ratatui::{Terminal, backend::TestBackend};
+    let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+    terminal.draw(|f| form.draw(f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..24)
+        .flat_map(|y| (0..120).map(move |x| (x, y)))
+        .map(|(x, y)| buffer[(x, y)].symbol().to_string())
+        .collect()
+}
+
+#[test]
+fn a_new_key_says_how_strong_its_passphrase_is_as_it_is_typed() {
+    let mut form = Form::generate(vec![], "me@host");
+    assert!(drawn(&form).contains("Strength"));
+    for _ in 0..3 {
+        form.handle_key(KeyCode::Tab);
+    }
+    type_in(&mut form, "password");
+    assert!(drawn(&form).contains("weak"), "{}", drawn(&form));
+    for _ in 0..8 {
+        form.handle_key(KeyCode::Backspace);
+    }
+    type_in(&mut form, "k9#Vq2!xLp7@mZ4w");
+    assert!(drawn(&form).contains("strong"), "{}", drawn(&form));
+    assert!(
+        !drawn(&form).contains("k9#Vq2"),
+        "the passphrase stays hidden"
+    );
+}
+
+#[test]
+fn what_the_key_is_known_by_does_not_make_a_passphrase() {
+    let mut form = Form::generate(vec![], "me@host");
+    for _ in 0..3 {
+        form.handle_key(KeyCode::Tab);
+    }
+    type_in(&mut form, "Rex-Vault-me@host-9x!Q");
+    assert!(drawn(&form).contains("moderate"), "{}", drawn(&form));
+}
+
+#[test]
+fn a_key_with_no_passphrase_is_said_to_have_none_and_is_still_made() {
+    let mut form = Form::generate(vec![], "");
+    assert!(drawn(&form).contains("none"));
+    assert!(matches!(form.handle_key(KeyCode::Enter), Outcome::Send(_)));
+}
+
+#[test]
+fn a_new_passphrase_for_a_key_shows_its_strength_too() {
+    let target = Target {
+        name: "id_work".into(),
+        fingerprint: "SHA256:x".into(),
+    };
+    let mut form = Form::passphrase(target, true);
+    form.handle_key(KeyCode::Tab);
+    type_in(&mut form, "id_work-2026");
+    assert!(drawn(&form).contains("Strength"));
+    assert!(!drawn(&form).contains("strong"), "{}", drawn(&form));
+}
