@@ -13,30 +13,36 @@ pub const VPN: &str = "vpn";
 pub const BLUETOOTH: &str = "bluetooth";
 
 const PROGRAM: &str = "sysdeck-window";
+const SEARCH: &str = "sysdeck-keyring-search";
 const POWER_FLAG: &str = "--power";
 
 /// The program beside the bar if there is one, else the one on the path.
-fn program() -> PathBuf {
+fn program(name: &str) -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| Some(exe.parent()?.join(PROGRAM)))
+        .and_then(|exe| Some(exe.parent()?.join(name)))
         .filter(|beside| beside.is_file())
-        .unwrap_or_else(|| PathBuf::from(PROGRAM))
+        .unwrap_or_else(|| PathBuf::from(name))
 }
 
 /// Opens the window on the panel `key`. Says whether it started.
 pub fn open(key: &'static str) -> bool {
-    start(&["--panel", key])
+    start(PROGRAM, &["--panel", key])
 }
 
 /// Opens the menu of the session (lock, log out, suspend, reboot, power off), which is
 /// `sysdeck-window --power`. Says whether it started.
 pub fn open_power() -> bool {
-    start(&[POWER_FLAG])
+    start(PROGRAM, &[POWER_FLAG])
 }
 
-fn start(arguments: &[&str]) -> bool {
-    let started = Command::new(program())
+/// Opens the box that finds a password and copies it. Says whether it started.
+pub fn open_search() -> bool {
+    start(SEARCH, &[])
+}
+
+fn start(name: &str, arguments: &[&str]) -> bool {
+    let started = Command::new(program(name))
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

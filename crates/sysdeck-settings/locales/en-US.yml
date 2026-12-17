@@ -41,3 +41,4 @@ working: Saving...
 saved: Saved
 save_failed: "It could not be saved: %{error}"
 restart_needed: Saved; the module list changes the next time sysdeck starts
+indicator_keyring: "Indicator: keyring"

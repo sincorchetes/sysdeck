@@ -34,7 +34,7 @@ fn screen(panel: &mut SettingsPanel, height: u16) -> String {
 #[test]
 fn the_choices_and_the_modules_are_listed_with_their_state() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    let text = screen(&mut panel, 20);
+    let text = screen(&mut panel, 22);
     assert!(
         text.contains("Color profile") && text.contains("Icons"),
         "{text}"

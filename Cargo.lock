@@ -5889,16 +5889,21 @@ dependencies = [
 name = "sysdeck-indicators"
 version = "0.1.0"
 dependencies = [
+ "futures-lite",
  "sysdeck-bluetooth",
  "sysdeck-core",
  "sysdeck-ethernet",
+ "sysdeck-keyringd",
  "sysdeck-monitors",
  "sysdeck-mpris",
  "sysdeck-power",
  "sysdeck-sound",
+ "sysdeck-testutil",
+ "sysdeck-vault",
  "sysdeck-vpn",
  "sysdeck-wifi",
  "tokio",
+ "zbus",
 ]
 
 [[package]]

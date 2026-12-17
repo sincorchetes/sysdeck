@@ -2,7 +2,7 @@
 //! (`docs/design/icon-font.md`); the roles are named, never values, so the bar paints them with
 //! the profile the user chose.
 
-use crate::state::{Bluetooth, Ethernet, Mode, Playback, Record, Sound, State, Vpn, Wifi};
+use crate::state::{Bluetooth, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi};
 
 /// Which color of the profile an icon is drawn in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +39,9 @@ pub mod glyph {
     pub const BALANCE: char = '\u{f10c}';
     /// The bolt of the Power panel.
     pub const BOLT: char = '\u{f0e7}';
+    /// The lock and the key of the keyring.
+    pub const LOCK: char = '\u{f023}';
+    pub const KEY: char = '\u{f084}';
     /// The same glyph the Session menu draws for power off.
     pub const POWER: char = '\u{f011}';
 }
@@ -65,6 +68,8 @@ impl State {
             State::Profile(Mode::Saver) => (glyph::LEAF, Tone::Accent),
             State::Profile(Mode::Balanced) => (glyph::BALANCE, Tone::Text),
             State::Profile(Mode::Performance) => (glyph::BOLT, Tone::Accent),
+            State::Keyring(Keyring::Unlocked) => (glyph::KEY, Tone::Accent),
+            State::Keyring(Keyring::Locked) => (glyph::LOCK, Tone::Muted),
             State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }

@@ -9,6 +9,8 @@ description = "What the indicators of the bar show (Wi-Fi, VPN, Ethernet, sound,
 sysdeck-core.workspace = true
 sysdeck-sound.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+zbus.workspace = true
+futures-lite = "2.6"
 sysdeck-wifi.workspace = true
 sysdeck-bluetooth.workspace = true
 sysdeck-ethernet.workspace = true
@@ -18,6 +20,10 @@ sysdeck-power.workspace = true
 sysdeck-vpn.workspace = true
 
 [dev-dependencies]
+sysdeck-keyringd.workspace = true
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread", "time"] }
+sysdeck-vault.workspace = true
 sysdeck-bluetooth = { workspace = true, features = ["testing"] }
 sysdeck-ethernet = { workspace = true, features = ["testing"] }
 sysdeck-vpn = { workspace = true, features = ["testing"] }

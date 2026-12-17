@@ -48,6 +48,13 @@ pub enum Playback {
     Playing,
 }
 
+/// Whether the keyring is open: a locked one is asked for its password before it gives anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keyring {
+    Locked,
+    Unlocked,
+}
+
 /// How the machine is set to spend power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -68,6 +75,8 @@ pub enum State {
     /// The media player that is the one to act on: there is none when the icon is left out.
     Player(Playback),
     Profile(Mode),
+    /// The keyring of the session: there is none when no vault was ever made.
+    Keyring(Keyring),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -83,6 +92,7 @@ impl State {
             State::Record(_) => Indicator::Record,
             State::Player(_) => Indicator::Player,
             State::Profile(_) => Indicator::Profile,
+            State::Keyring(_) => Indicator::Keyring,
             State::Power => Indicator::Power,
         }
     }

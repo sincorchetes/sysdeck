@@ -91,6 +91,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Bar of `sysdeck-wm` | `docs/design/bar.md` |
 | Indicators of the bar: Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording (proposed) | `docs/design/bar-indicators.md` |
 | Screenshots of `sysdeck-wm` and the clipboard keeper | `docs/design/screenshots.md` |
+| Clipboard manager: the history in memory only, who may read it, its menu and settings | `docs/design/clipboard.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
 | Known gaps of `sysdeck-wm` against the usual complaints about sway, Hyprland and Wayland (working list) | `docs/design/wm-gaps.md` |
