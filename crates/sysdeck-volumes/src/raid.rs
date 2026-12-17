@@ -5,7 +5,7 @@ mod draw;
 pub(crate) mod model;
 mod panel;
 mod parse;
-mod storage;
+pub(crate) mod storage;
 
 pub use panel::RaidPanel;
 

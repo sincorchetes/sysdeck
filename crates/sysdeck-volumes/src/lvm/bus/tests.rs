@@ -202,12 +202,12 @@ async fn a_volume_is_made_bigger_and_then_its_filesystem() {
         guard: volume_guard("root"),
     };
     let bare = done(&rig, grow(None)).await.unwrap();
-    assert_eq!(bare, [("resize 1610612736 pvs=0".to_owned(), true)]);
+    assert_eq!(bare, [("resize 1610612736".to_owned(), true)]);
     let with = done(&rig, grow(Some(FACE))).await.unwrap();
     assert_eq!(
         with,
         [
-            ("resize 1610612736 pvs=0".to_owned(), true),
+            ("resize 1610612736".to_owned(), true),
             ("filesystem resize 0".to_owned(), true)
         ]
     );
@@ -265,7 +265,7 @@ async fn a_path_that_is_not_a_group_a_volume_or_a_device_is_never_sent() {
             volume: "/etc/passwd".into(),
         },
         Action::AddDevice {
-            group: "/org/freedesktop/UDisks2/lvm2/../x".into(),
+            group: "/org/freedesktop/UDisks2/lvm/../x".into(),
             member: pin(SDC, "/dev/sdc"),
         },
     ] {

@@ -15,9 +15,9 @@ use crate::props::{Interfaces, Objects, Properties};
 /// What was called, and whether it asked polkit to be interactive.
 pub(super) type Calls = Arc<Mutex<Vec<(String, bool)>>>;
 
-pub(super) const GROUP: &str = "/org/freedesktop/UDisks2/lvm2/data";
-pub(super) const ROOT_LV: &str = "/org/freedesktop/UDisks2/lvm2/data/root";
-pub(super) const HOME_LV: &str = "/org/freedesktop/UDisks2/lvm2/data/home";
+pub(super) const GROUP: &str = "/org/freedesktop/UDisks2/lvm/data";
+pub(super) const ROOT_LV: &str = "/org/freedesktop/UDisks2/lvm/data/root";
+pub(super) const HOME_LV: &str = "/org/freedesktop/UDisks2/lvm/data/home";
 pub(super) const SDA1: &str = "/org/freedesktop/UDisks2/block_devices/sda1";
 pub(super) const SDB1: &str = "/org/freedesktop/UDisks2/block_devices/sdb1";
 pub(super) const SDC: &str = "/org/freedesktop/UDisks2/block_devices/sdc";
@@ -181,14 +181,10 @@ impl FakeVolume {
         note(&self.0, "delete volume".into(), &h);
     }
 
-    fn resize(
-        &self,
-        size: u64,
-        pvs: Vec<OwnedObjectPath>,
-        _o: Options,
-        #[zbus(header)] h: Header<'_>,
-    ) {
-        note(&self.0, format!("resize {size} pvs={}", pvs.len()), &h);
+    /// `Resize (t new_size, a{sv} options)`: found on a real UDisks2, which refused the list of
+    /// devices that was sent between the two.
+    fn resize(&self, size: u64, _o: Options, #[zbus(header)] h: Header<'_>) {
+        note(&self.0, format!("resize {size}"), &h);
     }
 
     fn create_snapshot(

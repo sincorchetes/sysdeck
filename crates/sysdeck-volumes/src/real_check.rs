@@ -14,6 +14,11 @@ use crate::{
 
 mod btrfs;
 mod luks;
+mod lvm;
+mod raid;
+mod tui;
+mod tui_btrfs;
+mod tui_zfs;
 mod zfs;
 
 /// How long a change takes to show in what UDisks2 and ZFS say.
@@ -81,6 +86,15 @@ pub async fn offered_pin(conn: &Conn, device: &str) -> Result<Pinned, String> {
         .ok_or_else(|| format!("{device} is not offered as a free disk"))
 }
 
+/// The place of `device` among the free disks the forms offer, which is the order of their rows.
+pub async fn candidate_index(conn: &Conn, device: &str) -> Result<usize, String> {
+    let blocks = blocks(conn).await.map_err(|e| format!("{e:?}"))?;
+    let found = offered(&blocks)
+        .iter()
+        .position(|(pin, _)| pin.device == device);
+    found.ok_or_else(|| format!("{device} is not offered as a free disk"))
+}
+
 /// Runs the checks named, each with the devices it is given; true if every step passed.
 pub async fn run(which: &str, devices: &[String]) -> bool {
     let mut report = Report::default();
@@ -88,8 +102,27 @@ pub async fn run(which: &str, devices: &[String]) -> bool {
         "btrfs" => btrfs::run(&mut report, devices).await,
         "zfs" => zfs::run(&mut report, devices).await,
         "luks" => luks::run(&mut report, devices).await,
+        "raid" => raid::run(&mut report, devices).await,
+        "lvm" => lvm::run(&mut report, devices).await,
+        "tui-btrfs" => tui_btrfs::run(&mut report, devices).await,
+        "tui-zfs" => tui_zfs::run(&mut report, devices).await,
         other => report.check("a check that exists", false, other),
     }
     println!("{} failed: {:?}", report.failed().len(), report.failed());
     report.failed().is_empty()
+}
+
+/// What `find` finds, waited for up to half a minute: what UDisks2 shows of LVM and of arrays
+/// comes a moment after the change, and the tab reads again every few seconds.
+pub async fn eventually<T, F>(find: impl Fn() -> F) -> Result<T, String>
+where
+    F: std::future::Future<Output = Result<T, String>>,
+{
+    for _ in 0..20 {
+        if let Ok(found) = find().await {
+            return Ok(found);
+        }
+        settle().await;
+    }
+    find().await
 }

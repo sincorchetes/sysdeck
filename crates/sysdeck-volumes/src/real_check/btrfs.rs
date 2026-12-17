@@ -27,7 +27,7 @@ async fn act(bus: &Bus, action: Action) -> Result<(), String> {
 }
 
 /// The filesystem with this label, as it is now.
-async fn fs_of(bus: &Bus, label: &str) -> Result<Fs, String> {
+pub(super) async fn fs_of(bus: &Bus, label: &str) -> Result<Fs, String> {
     read(bus)
         .await?
         .filesystems

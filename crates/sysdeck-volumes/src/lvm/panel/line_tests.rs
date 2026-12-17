@@ -10,7 +10,7 @@ use crate::lvm::storage::{
 };
 
 fn home() -> String {
-    "/org/freedesktop/UDisks2/lvm2/vg/home".into()
+    "/org/freedesktop/UDisks2/lvm/vg/home".into()
 }
 
 #[test]

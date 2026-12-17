@@ -12,6 +12,8 @@ pub type Objects = HashMap<OwnedObjectPath, Interfaces>;
 
 /// Longest text taken from a property.
 pub const MAX_TEXT: usize = 128;
+/// What UDisks2 says went wrong may be long, and its last words are the ones that help.
+pub const MAX_ERROR: usize = 480;
 /// Most items taken from a list property.
 pub const MAX_LIST: usize = 64;
 
@@ -31,9 +33,14 @@ pub fn valid_raid_path(path: &str) -> bool {
 
 /// `text` without control characters, at most `MAX_TEXT` characters.
 pub fn clean(text: &str) -> String {
+    clean_to(text, MAX_TEXT)
+}
+
+/// `text` without control characters, at most `most` characters.
+pub fn clean_to(text: &str, most: usize) -> String {
     text.chars()
         .map(|c| if c.is_control() { ' ' } else { c })
-        .take(MAX_TEXT)
+        .take(most)
         .collect()
 }
 
