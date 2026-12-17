@@ -143,3 +143,13 @@ fn notes_are_text_with_lines_and_tabs_and_not_more_than_the_limit() {
     entry.notes = Zeroizing::new("bell\u{7}".into());
     assert_eq!(entry.check(), Err(Invalid::Notes));
 }
+
+#[test]
+fn a_kind_is_said_and_read_by_its_word() {
+    for kind in [Kind::Password, Kind::Secret, Kind::Totp, Kind::Network] {
+        assert_eq!(Kind::parse(kind.name()), Some(kind));
+    }
+    assert_eq!(Kind::parse("Password"), None);
+    assert_eq!(Kind::parse(""), None);
+    assert_eq!(Kind::Totp.name(), "totp");
+}

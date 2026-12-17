@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.sysdeck.Keyring1
+Exec=@BINDIR@/sysdeck-keyringd
+SystemdService=sysdeck-keyringd.service
