@@ -299,3 +299,14 @@ A program that talks to the Secret Service is **found out by the bus, never by w
 **Tests:** unit (identity, grants, conversion of attributes), integration (a private bus and a client as the specification says), mutation on every crate that changes, and types (grants and identity are types of their own, not strings).
 
 **Needs a review by someone other than its author before it runs on a real machine** (the rule of `AGENTS.md` for what handles secrets).
+
+## As built in 8, encrypted Bitwarden
+
+`bitwarden_encrypted.rs` reads "Account/Vault export, password protected". It was written from what the open source clients of Bitwarden do (their export and key services, as remembered, not checked against a file made by a real account: the round trips of the tests use our own encrypt side, with the same rules), so a file from a real account is the first thing to try on the machine.
+
+- **The key:** `kdfType` 0 is PBKDF2-SHA256 over the password and the bytes of `salt` as the text it is (the file's `salt` is already a base64 text; it is not decoded). Type 1 is Argon2id with `kdfIterations` passes, `kdfMemory` MiB and `kdfParallelism` lanes, and the salt of Argon2 is the SHA-256 of the same text (the clients do this because Argon2 wants a longer salt). The 32 bytes are the master key, which is stretched with HKDF-Expand-SHA256 (one block, info `enc` and `mac`) into the key that encrypts and the key that authenticates. No lowercasing or trimming, as for the login.
+- **The strings:** type 2, `2.<iv>|<ciphertext>|<mac>` in base64, with an iv of 16 bytes, a mac of 32 and a ciphertext of whole blocks. The HMAC-SHA256 of the iv and the ciphertext is checked, in constant time (`verify_slice`), before anything is decrypted; then AES-256-CBC and PKCS7. Another type is an error.
+- **The password:** `encKeyValidation_DO_NOT_EDIT` is opened first; if its mac does not fit, it is `Error::WrongPassword` (a changed file and a wrong password cannot be told apart, and are not). A `data` that does not open after that is `Error::Malformed`. No password is `Error::NeedsPassword`, answered before the KDF runs.
+- **Bounds before the KDF runs:** PBKDF2 at most 5,000,000 passes; Argon2id at most 256 MiB, 10 passes and 4 lanes; every one at least 1; a salt of 1 to 256 bytes; the strings checked piece by piece (all of them before the KDF, so a cut file costs nothing). More is `Error::Malformed`.
+- **After:** the plaintext is held in wiped memory, must be text, and is read by the same reader as the unprotected export (so a plaintext that is not an export, or says it is encrypted itself, is an error). Keys are wiped too. Nothing prints the password or what was decrypted.
+- **Dependencies:** `aes`, `cbc`, `hmac`, `sha2` and `pbkdf2` (RustCrypto, the older line that `pbkdf2` stands on) and `argon2` (as the vault), all MIT or Apache-2.0; HKDF-Expand is three lines over `hmac` and has a test with the vector of RFC 5869.
