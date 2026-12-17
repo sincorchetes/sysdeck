@@ -55,15 +55,18 @@ pub(super) fn export_data(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
             "zip: {MEMBER} is {declared} bytes, at most {MAX_UNCOMPRESSED}"
         )));
     }
-    let too_long = || Error::Malformed(format!("zip: {MEMBER} is longer than it says"));
     let mut json = Zeroizing::new(Vec::with_capacity(usize::try_from(declared).unwrap_or(0)));
     let read_error = |e: std::io::Error| Error::Malformed(format!("zip: {MEMBER}: {e}"));
     (&mut file)
         .take(declared)
         .read_to_end(&mut json)
         .map_err(read_error)?;
+    // Asking for one byte more makes the zip reader check the size and the CRC it declares, which
+    // `take` alone would never reach: a header that lies is an error, not a shorter text.
     if file.read(&mut [0_u8; 1]).map_err(read_error)? > 0 {
-        return Err(too_long());
+        return Err(Error::Malformed(format!(
+            "zip: {MEMBER} is longer than it says"
+        )));
     }
     Ok(json)
 }

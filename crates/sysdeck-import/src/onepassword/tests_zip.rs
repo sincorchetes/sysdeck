@@ -94,3 +94,21 @@ fn a_header_that_lies_about_the_size_is_an_error_and_never_more_memory() {
         assert!(matches!(error, Error::Malformed(_)), "{size}: {error:?}");
     }
 }
+
+#[test]
+fn the_reader_never_gives_more_than_the_member_declares() {
+    let valid = r#"{"accounts":[]}"#;
+    let json = format!("{valid}{}", " ".repeat(5000));
+    let size = u32::try_from(valid.len()).unwrap();
+    let error = read(&lying_about_the_size(pux(&json), size), PUX).unwrap_err();
+    assert!(matches!(error, Error::Malformed(_)), "{error:?}");
+}
+
+#[test]
+fn a_member_of_exactly_the_most_is_read() {
+    let mut json = br#"{"accounts":[],"pad":""#.to_vec();
+    json.resize(usize::try_from(MAX_UNCOMPRESSED).unwrap() - 2, b'a');
+    json.extend_from_slice(b"\"}");
+    assert_eq!(json.len() as u64, MAX_UNCOMPRESSED);
+    assert!(read(&zip_of(&[("export.data", &json)]), PUX).is_ok());
+}
