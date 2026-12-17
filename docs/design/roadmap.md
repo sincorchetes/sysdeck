@@ -14,7 +14,7 @@ Noted as the user listed them; each gets its own decision in its area file befor
 - **Compatibility** of the window manager: keep going.
 - **Printing** management panel.
 - **Remove niri**: built 2026-12-12 (session, configuration and the Display panel backend).
-- **Keyring.**
+- **Keyring** (decided 2026-12-17, `keyring.md`): the store, the one-time codes and the panel first; unlocked by the password of the login; later the modal, the Wi-Fi passwords of NetworkManager and the Secret Service.
 - **Clipboard manager** with history. `sysdeck-clipboard` keeps what was copied (2026-12-12, `screenshots.md`); the history is to do.
 - **MPRIS:** what is playing is shown in the bar (built 2026-12-12, see `bar.md`). The player has its own icon in the bar (built 2026-12-15, see `bar-indicators.md`).
 - **Performance review.**
