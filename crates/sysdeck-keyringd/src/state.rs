@@ -16,7 +16,7 @@ mod change;
 mod login;
 mod network;
 
-pub use change::Fields;
+pub use change::{Fields, Planned};
 pub use login::REMEMBERED_FOR;
 pub use network::{CONNECTION, SETTING, UUID};
 

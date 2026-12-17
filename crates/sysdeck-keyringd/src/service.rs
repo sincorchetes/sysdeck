@@ -13,7 +13,7 @@ use crate::{
 mod support;
 
 pub use crate::failure::Failure;
-use support::{fields, give, kind, note, slot_kind, slot_word, text};
+use support::{fields, give, kind, note, plan, slot_kind, slot_word, text};
 pub use sysdeck_core::keyring::{NAME, PATH};
 
 pub struct Service {
@@ -247,6 +247,21 @@ impl Service {
             .with(|state, now| state.change(id, fields, unix_now(), now))?)
     }
 
+    /// Many entries at once, all or none: the pipe holds a batch (`sysdeck_core::keyring::batch`).
+    /// Gives how many were added and how many replaced.
+    async fn add_many(
+        &self,
+        batch: OwnedFd,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(u32, u32), Failure> {
+        let planned = plan(batch)?;
+        note(&header, &format!("imports {} entries", planned.len()));
+        let (added, replaced) = self
+            .shared
+            .with(|state, now| state.add_many(planned, unix_now(), now))?;
+        Ok((added as u32, replaced as u32))
+    }
+
     async fn delete(&self, id: &str, #[zbus(header)] header: Header<'_>) -> Result<(), Failure> {
         note(&header, &format!("deletes {id:.32}"));
         Ok(self.shared.with(|state, now| state.delete(id, now))?)
@@ -295,6 +310,8 @@ impl Service {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod prompt_tests;
 

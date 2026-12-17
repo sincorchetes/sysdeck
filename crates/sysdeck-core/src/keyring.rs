@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+pub mod batch;
 pub mod location;
 pub mod pipe;
 pub mod prompt;
@@ -63,6 +64,9 @@ pub trait Keyring {
         secret: zbus::OwnedFd,
         notes: zbus::OwnedFd,
     ) -> zbus::Result<()>;
+    /// Adds and replaces many entries at once, all or none, in one write: the pipe holds a
+    /// batch (`batch::encode`). Gives how many were added and how many replaced.
+    fn add_many(&self, batch: zbus::OwnedFd) -> zbus::Result<(u32, u32)>;
     fn delete(&self, id: &str) -> zbus::Result<()>;
     fn get_secret(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
     fn get_notes(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;

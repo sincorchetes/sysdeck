@@ -27,7 +27,45 @@ impl Fields {
     }
 }
 
+/// One entry of a batch: new, or in the place of `replaces`.
+pub struct Planned {
+    pub replaces: Option<String>,
+    pub kind: Kind,
+    pub fields: Fields,
+}
+
 impl State {
+    /// Adds and replaces many entries in one write: all of them, or none if any is refused.
+    /// Gives how many were added and how many replaced.
+    pub fn add_many(
+        &mut self,
+        planned: Vec<Planned>,
+        unix: u64,
+        now: Instant,
+    ) -> Result<(usize, usize), Error> {
+        let mut next = self.vault(now)?.clone();
+        let (mut added, mut replaced) = (0, 0);
+        for Planned {
+            replaces,
+            kind,
+            fields,
+        } in planned
+        {
+            if let Some(id) = replaces {
+                let kind = next.get(&id).ok_or(Error::Missing)?.kind;
+                let mut entry = fields.entry(kind);
+                entry.id = id;
+                next.update(entry, unix)?;
+                replaced += 1;
+            } else {
+                next.add(fields.entry(kind), unix)?;
+                added += 1;
+            }
+        }
+        self.save(next)?;
+        Ok((added, replaced))
+    }
+
     /// Adds an entry and gives its id.
     pub fn add(
         &mut self,
