@@ -1,6 +1,5 @@
 use sysdeck_auth::prompt::{Key, Prompt};
 use sysdeck_auth::{Ask, Challenge};
-use sysdeck_look::{MOCHA, Rgb};
 use tokio::sync::oneshot;
 
 use super::*;
@@ -95,54 +94,4 @@ fn waiting_is_said_when_nothing_is_asked() {
         user: "u".into(),
     }));
     assert!(texts(&prompt).contains(&"Waiting for the system…".to_owned()));
-}
-
-#[test]
-fn the_box_is_as_tall_as_its_lines_and_framed_in_the_accent() {
-    let mut writer = Writer::monospace();
-    let prompt = asking(false, "ab", "short");
-    let mut sheet = Sheet::new(&mut writer, prompt.request().unwrap());
-    let height = sheet.height();
-    // The box less its border and padding at each side.
-    assert_eq!(TEXT_WIDTH, 436);
-    // Title 19, what 21, user 17, gap 8, typed 21, gap 8, help 17, and 40 around.
-    assert_eq!(height, 139);
-
-    let mut pixels = vec![0u8; (WIDTH * height * 4) as usize];
-    sheet.draw(&mut writer, (&mut pixels, 1), MOCHA);
-    let at = |x: u32, y: u32| {
-        let start = ((y * WIDTH + x) * 4) as usize;
-        pixels[start..start + 3].to_vec()
-    };
-    let bytes = |Rgb(red, green, blue): Rgb| vec![blue, green, red];
-    assert_eq!(at(0, 0), bytes(MOCHA.base), "square");
-    assert_eq!(at(400, 9), bytes(MOCHA.accent));
-    assert_eq!(at(400, 15), bytes(MOCHA.base));
-    // The words start at the padding, from the first line to the last, and stay inside.
-    let ink = |x: u32, y: u32| at(x, y) != bytes(MOCHA.base);
-    let rows = |from, to| (from..to).any(|y| (20..300).any(|x| ink(x, y)));
-    assert!(
-        (2..18).any(|y| (20..300).any(|x| at(x, y) != bytes(MOCHA.base))),
-        "title"
-    );
-    assert!(rows(25, 46), "what");
-    assert!(rows(100, 117), "help");
-    let first = (12..300).find(|&x| (25..height - 10).any(|y| ink(x, y)));
-    assert!(first.is_some_and(|x| (22..=26).contains(&x)), "{first:?}");
-
-    let longer = asking(false, "", &"words ".repeat(60));
-    let mut sheet = Sheet::new(&mut writer, longer.request().unwrap());
-    let tall = sheet.height();
-    assert!(tall > height, "{tall} {height}");
-    let mut pixels = vec![0u8; (WIDTH * tall * 4) as usize];
-    sheet.draw(&mut writer, (&mut pixels, 1), MOCHA);
-    let surface = bytes(MOCHA.base);
-    let at = |x: u32, y: u32| {
-        let start = ((y * WIDTH + x) * 4) as usize;
-        pixels[start..start + 3].to_vec()
-    };
-    // Wrapped to the box: nothing in the padding at the right, and words reach near it.
-    let column = |x| (25..tall - 10).any(|y| at(x, y) != surface);
-    assert!((WIDTH - 21..WIDTH - 9).all(|x| !column(x)));
-    assert!((WIDTH - 90..WIDTH - 21).any(column));
 }

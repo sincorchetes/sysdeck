@@ -1,0 +1,94 @@
+use sysdeck_core::keyring::prompt::Kind;
+use sysdeck_overlay::{Content, Key, Role};
+use tokio::sync::oneshot;
+
+use crate::ask::{Asking, Question};
+
+// The language is global: these tests read English, the one nothing else changes.
+fn asking(kind: Kind, left: Option<u32>) -> Asking {
+    let (reply, _answer) = oneshot::channel();
+    let mut asking = Asking::default();
+    asking.event(Question {
+        kind,
+        attempts_left: left,
+        reply,
+    });
+    asking
+}
+
+fn texts(asking: &Asking) -> Vec<String> {
+    asking
+        .lines()
+        .unwrap()
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect()
+}
+
+fn type_in(asking: &mut Asking, text: &str) {
+    for c in text.chars() {
+        asking.key(Key::Char(c));
+    }
+}
+
+#[test]
+fn unlocking_says_what_is_wanted_and_hides_the_password() {
+    let mut asking = asking(Kind::Unlock, None);
+    type_in(&mut asking, "secret");
+    assert_eq!(
+        texts(&asking),
+        [
+            "Keyring",
+            "The keyring is locked",
+            "",
+            "Password: ••••••▏",
+            "",
+            "Enter: unlock · Esc: cancel",
+        ]
+    );
+}
+
+#[test]
+fn a_long_password_has_no_telling_length() {
+    let mut asking = asking(Kind::Unlock, None);
+    type_in(&mut asking, &"x".repeat(100));
+    let line = format!("Password: {}▏", "•".repeat(32));
+    assert!(texts(&asking).contains(&line));
+}
+
+#[test]
+fn a_wrong_password_says_how_many_tries_are_left_in_the_color_of_trouble() {
+    let asking = asking(Kind::Unlock, Some(3));
+    let lines = asking.lines().unwrap();
+    let wrong = lines
+        .iter()
+        .find(|(text, _)| text == "Wrong password. Attempts left: 3");
+    assert_eq!(wrong.map(|(_, role)| *role), Some(Role::Wrong));
+}
+
+#[test]
+fn a_new_keyring_says_how_strong_the_password_is_and_that_nothing_recovers_it() {
+    let mut asking = asking(Kind::Create, None);
+    type_in(&mut asking, "password");
+    let said = texts(&asking);
+    assert_eq!(said[0], "New keyring");
+    assert!(said.iter().any(|line| line.contains("weak")), "{said:?}");
+    assert!(said.contains(&"Nothing can recover this password.".to_owned()));
+    asking.key(Key::Enter);
+    let said = texts(&asking);
+    assert!(said.contains(&"Again: ▏".to_owned()), "{said:?}");
+    assert!(
+        !said.iter().any(|line| line.contains("weak")),
+        "the strength is told once"
+    );
+}
+
+#[test]
+fn two_that_differ_are_told_so() {
+    let mut asking = asking(Kind::Create, None);
+    type_in(&mut asking, "one");
+    asking.key(Key::Enter);
+    type_in(&mut asking, "two");
+    asking.key(Key::Enter);
+    assert!(texts(&asking).contains(&"The two passwords are not the same.".to_owned()));
+}

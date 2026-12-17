@@ -13,14 +13,14 @@ const LIGHT: Params = Params {
     passes: 1,
     lanes: 1,
 };
-const PASSWORD: &str = "correct horse";
+pub(super) const PASSWORD: &str = "correct horse";
 
-struct Fixture {
-    _bus: PrivateBus,
-    _server: Connection,
+pub(super) struct Fixture {
+    pub(super) _bus: PrivateBus,
+    pub(super) _server: Connection,
     folder: PathBuf,
-    shared: Arc<Shared>,
-    client: Proxy<'static>,
+    pub(super) shared: Arc<Shared>,
+    pub(super) client: Proxy<'static>,
 }
 
 impl Drop for Fixture {
@@ -29,7 +29,7 @@ impl Drop for Fixture {
     }
 }
 
-async fn fixture(label: &str) -> Fixture {
+pub(super) async fn fixture(label: &str) -> Fixture {
     let bus = PrivateBus::start();
     let folder = std::env::temp_dir().join(format!(
         "sysdeck-keyringd-bus-{label}-{}",
@@ -57,7 +57,7 @@ async fn fixture(label: &str) -> Fixture {
     }
 }
 
-fn fd(text: &str) -> OwnedFd {
+pub(super) fn fd(text: &str) -> OwnedFd {
     pipe::give(text).unwrap().into()
 }
 
@@ -68,7 +68,7 @@ fn bytes_fd(bytes: &[u8]) -> OwnedFd {
     read.into()
 }
 
-fn error_name(error: &zbus::Error) -> String {
+pub(super) fn error_name(error: &zbus::Error) -> String {
     match error {
         zbus::Error::MethodError(name, _, _) => name.to_string(),
         other => format!("{other:?}"),
@@ -83,7 +83,7 @@ fn read_all(fd: OwnedFd) -> String {
     text
 }
 
-async fn create(fixture: &Fixture) {
+pub(super) async fn create(fixture: &Fixture) {
     fixture
         .client
         .call::<_, _, ()>("Create", &(fd(PASSWORD),))

@@ -1,0 +1,30 @@
+{ lib, rustPlatform, pkg-config, libxkbcommon }:
+
+# `sysdeck-keyring-prompt`, the window in which the keyring asks for its password.
+rustPlatform.buildRustPackage {
+  pname = "sysdeck-keyring-prompt";
+  version = "0.1.0";
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../Cargo.toml
+      ../Cargo.lock
+      # Not the compositor: a workspace of its own, with a large `target/` where it was built.
+      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
+      ../vendor
+    ];
+  };
+  cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "--package" "sysdeck-keyring-prompt" ];
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ libxkbcommon ];
+  doCheck = false;
+
+  meta = {
+    description = "The window in which the keyring of sysdeck asks for its password";
+    license = lib.licenses.gpl3Plus;
+    mainProgram = "sysdeck-keyring-prompt";
+    platforms = lib.platforms.linux;
+  };
+}

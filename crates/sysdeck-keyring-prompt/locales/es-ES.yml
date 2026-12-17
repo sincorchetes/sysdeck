@@ -1,0 +1,12 @@
+_version: 1
+title_unlock: Llavero
+title_create: Llavero nuevo
+what_unlock: El llavero está bloqueado
+what_create: Todavía no hay llavero. Elige una contraseña para él.
+password: "Contraseña: "
+again: "Otra vez: "
+wrong: "Contraseña incorrecta. Intentos que quedan: %{count}"
+mismatch: Las dos contraseñas no son iguales.
+no_recovery: Nada puede recuperar esta contraseña.
+help_unlock: "Enter: desbloquear · Esc: cancelar"
+help_create: "Enter: aceptar · Esc: cancelar"

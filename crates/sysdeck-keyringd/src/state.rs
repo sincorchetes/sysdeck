@@ -33,6 +33,8 @@ pub enum Error {
     Invalid(Invalid),
     Vault(VaultError),
     Store(store::Error),
+    /// The thread that was doing it is gone.
+    Interrupted,
 }
 
 impl From<VaultError> for Error {

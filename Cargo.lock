@@ -5671,6 +5671,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-keyring-prompt"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-core",
+ "sysdeck-overlay",
+ "sysdeck-strength",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-keyringd"
 version = "0.1.0"
 dependencies = [
@@ -5691,7 +5707,6 @@ version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
  "rust-i18n",
- "rustix 1.1.6",
  "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
@@ -5814,6 +5829,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-overlay"
+version = "0.1.0"
+dependencies = [
+ "smithay-client-toolkit",
+ "sysdeck-canvas",
+ "sysdeck-look",
+]
+
+[[package]]
 name = "sysdeck-packagekit"
 version = "0.1.0"
 dependencies = [
@@ -5887,13 +5911,10 @@ name = "sysdeck-polkit"
 version = "0.1.0"
 dependencies = [
  "rust-i18n",
- "rustix 1.1.6",
- "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-auth",
- "sysdeck-canvas",
  "sysdeck-core",
- "sysdeck-look",
+ "sysdeck-overlay",
  "sysdeck-testutil",
  "tokio",
  "zbus",

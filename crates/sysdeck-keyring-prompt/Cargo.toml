@@ -1,0 +1,21 @@
+[package]
+name = "sysdeck-keyring-prompt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The window of sysdeck-wm in which the keyring asks for its password"
+
+[dependencies]
+futures-util.workspace = true
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-core.workspace = true
+sysdeck-overlay.workspace = true
+sysdeck-strength.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+zbus.workspace = true
+zeroize = "1"
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }

@@ -5,8 +5,9 @@
 //! a message, and nothing here writes one to the journal.
 
 pub mod config;
-pub mod harden;
 pub use sysdeck_core::keyring::pipe;
+pub mod failure;
+pub mod prompt;
 pub mod service;
 pub mod shared;
 pub mod state;

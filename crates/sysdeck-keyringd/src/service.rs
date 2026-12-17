@@ -4,45 +4,18 @@
 use std::{collections::HashMap, sync::Arc};
 
 use sysdeck_vault::Kind;
-use zbus::{Connection, DBusError, OwnedFd, interface, message::Header};
+use zbus::{Connection, OwnedFd, interface, message::Header};
 use zeroize::Zeroizing;
 
 use crate::{
     pipe,
-    shared::{Shared, unix_now},
-    state::{self, Fields},
+    prompt::{self, OnTheBus},
+    shared::{Shared, blocking, unix_now},
+    state::Fields,
 };
 
+pub use crate::failure::Failure;
 pub use sysdeck_core::keyring::{NAME, PATH};
-
-#[derive(Debug, DBusError)]
-#[zbus(prefix = "org.sysdeck.Keyring1.Error")]
-pub enum Failure {
-    #[zbus(error)]
-    ZBus(zbus::Error),
-    NoVault(String),
-    Exists(String),
-    Locked(String),
-    Password(String),
-    Missing(String),
-    Invalid(String),
-    Failed(String),
-}
-
-impl From<state::Error> for Failure {
-    fn from(error: state::Error) -> Self {
-        use state::Error::*;
-        match error {
-            NoVault => Self::NoVault("there is no vault yet".into()),
-            VaultExists => Self::Exists("there is a vault already".into()),
-            Locked => Self::Locked("the keyring is locked".into()),
-            Password => Self::Password("that password opens nothing".into()),
-            Missing => Self::Missing("there is no such entry".into()),
-            Invalid(part) => Self::Invalid(format!("not allowed: {part:?}")),
-            Vault(_) | Store(_) => Self::Failed("the vault could not be read or written".into()),
-        }
-    }
-}
 
 fn text(fd: OwnedFd) -> Result<Zeroizing<String>, Failure> {
     pipe::take(fd.into()).map_err(|why| Failure::Invalid(format!("not allowed: secret ({why:?})")))
@@ -104,9 +77,10 @@ impl Service {
     ) -> Result<(), Failure> {
         note(&header, "creates the vault");
         let password = text(password)?;
-        let shared = self.shared.clone();
-        run_blocking(move || shared.with(|state, now| state.create(password.as_bytes(), now)))
-            .await?;
+        blocking(&self.shared, move |state, now| {
+            state.create(password.as_bytes(), now)
+        })
+        .await?;
         self.shared.woke.notify_one();
         announce(connection, "Unlocked").await;
         Ok(())
@@ -120,9 +94,10 @@ impl Service {
     ) -> Result<(), Failure> {
         note(&header, "unlocks");
         let password = text(password)?;
-        let shared = self.shared.clone();
-        run_blocking(move || shared.with(|state, now| state.unlock(password.as_bytes(), now)))
-            .await?;
+        blocking(&self.shared, move |state, now| {
+            state.unlock(password.as_bytes(), now)
+        })
+        .await?;
         self.shared.woke.notify_one();
         announce(connection, "Unlocked").await;
         Ok(())
@@ -147,9 +122,27 @@ impl Service {
     ) -> Result<(), Failure> {
         note(&header, "changes the password");
         let password = text(password)?;
-        let shared = self.shared.clone();
-        run_blocking(move || shared.with(|state, now| state.set_password(password.as_bytes(), now)))
-            .await
+        Ok(blocking(&self.shared, move |state, now| {
+            state.set_password(password.as_bytes(), now)
+        })
+        .await?)
+    }
+
+    /// Opens the vault by asking the user for the password in a window of the session, or makes
+    /// it if there is none. For a program that needs it open and has no box of its own. Returns
+    /// when it is open, or says why it is not. It may take as long as the user does.
+    async fn unlock_with_prompt(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> Result<(), Failure> {
+        note(&header, "asks the user to unlock");
+        let opened = prompt::unlock(&self.shared, &OnTheBus(connection.clone())).await?;
+        if opened {
+            self.shared.woke.notify_one();
+            announce(connection, "Unlocked").await;
+        }
+        Ok(())
     }
 
     /// Id, kind, name and attributes of each entry.
@@ -262,21 +255,8 @@ fn fields(
     })
 }
 
-/// The slow derivation of a key runs on a thread of its own, off the ones that answer the bus.
-/// (The bus answers on its own executor, not on a Tokio runtime, so `spawn_blocking` is not
-/// there to be had.)
-async fn run_blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, state::Error> + Send + 'static,
-) -> Result<T, Failure> {
-    let (done, result) = tokio::sync::oneshot::channel();
-    std::thread::spawn(move || {
-        let _ = done.send(job());
-    });
-    result
-        .await
-        .map_err(|_| Failure::Failed("the work did not finish".into()))?
-        .map_err(Failure::from)
-}
-
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod prompt_tests;

@@ -9,13 +9,12 @@ mod screen;
 
 use std::process::ExitCode;
 
-use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
 use sysdeck_core::locale::resolve_locale;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
-    keep_the_password_in();
+    sysdeck_core::hardening::keep_memory_private("sysdeck-polkit");
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match screen::run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -23,20 +22,6 @@ fn main() -> ExitCode {
             eprintln!("sysdeck-polkit: {error}");
             ExitCode::FAILURE
         }
-    }
-}
-
-/// No core file and no debugger gets to what is typed.
-fn keep_the_password_in() {
-    let none = Rlimit {
-        current: Some(0),
-        maximum: Some(0),
-    };
-    if let Err(error) = setrlimit(Resource::Core, none) {
-        eprintln!("sysdeck-polkit: could not turn core files off: {error}");
-    }
-    if let Err(error) = set_dumpable_behavior(DumpableBehavior::NotDumpable) {
-        eprintln!("sysdeck-polkit: could not refuse a debugger: {error}");
     }
 }
 

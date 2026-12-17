@@ -1,0 +1,12 @@
+[package]
+name = "sysdeck-overlay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A box in the middle of the screen of sysdeck-wm that takes the keyboard: what the password windows share"
+
+[dependencies]
+# The client side of `layer-shell` and the keyboard: MIT, already in the build through winit.
+smithay-client-toolkit = "0.19.2"
+sysdeck-canvas.workspace = true
+sysdeck-look.workspace = true
