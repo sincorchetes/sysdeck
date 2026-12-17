@@ -62,11 +62,8 @@ pub(super) fn export_data(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
         .read_to_end(&mut json)
         .map_err(read_error)?;
     // Asking for one byte more makes the zip reader check the size and the CRC it declares, which
-    // `take` alone would never reach: a header that lies is an error, not a shorter text.
-    if file.read(&mut [0_u8; 1]).map_err(read_error)? > 0 {
-        return Err(Error::Malformed(format!(
-            "zip: {MEMBER} is longer than it says"
-        )));
-    }
+    // `take` alone would never reach: it answers with an error when the header lied (and with
+    // nothing when it did not), so a header that lies is an error and not a shorter text.
+    file.read(&mut [0_u8; 1]).map_err(read_error)?;
     Ok(json)
 }
