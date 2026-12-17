@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Reads the files that other password managers export, into entries of the vault of the keyring"
+
+[dependencies]
+# Both are MIT or Apache-2.0 and are already used by the vault. The CSV is read by a reader of our
+# own (src/csv.rs): it is small, and bounded as the rest of what comes from a file.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysdeck-vault.workspace = true
+zeroize = { version = "1", features = ["serde"] }

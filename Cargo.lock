@@ -5637,6 +5637,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-import"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sysdeck-vault",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-indicators"
 version = "0.1.0"
 dependencies = [
