@@ -13,10 +13,12 @@ use sysdeck_vault::{
 use zeroize::Zeroizing;
 
 mod change;
+mod grants;
 mod login;
 mod network;
 
 pub use change::{Fields, Planned};
+pub use grants::INTERNAL;
 pub use login::REMEMBERED_FOR;
 pub use network::{CONNECTION, SETTING, UUID};
 
@@ -76,6 +78,8 @@ pub struct State {
     open: Option<Open>,
     /// A login password that did not open the vault, see `login.rs`.
     login: Option<login::Remembered>,
+    /// How many times it was locked, so that what was said "for this time" can be forgotten.
+    locks: u64,
 }
 
 struct Open {
@@ -93,6 +97,7 @@ impl State {
             params: Params::default(),
             open: None,
             login: None,
+            locks: 0,
         })
     }
 
@@ -149,8 +154,14 @@ impl State {
     /// Wipes the key: the vault is dropped, and what it held is zeroed with it.
     pub fn lock(&mut self) {
         self.open = None;
+        self.locks = self.locks.wrapping_add(1);
         // A password of the login that is waiting is not kept while the vault is locked.
         self.login = None;
+    }
+
+    /// How many times it was locked since the service started.
+    pub fn locks(&self) -> u64 {
+        self.locks
     }
 
     /// Locks if nothing was asked for `limit`; true if it did.
@@ -198,6 +209,7 @@ impl State {
             .peek()?
             .entries()
             .iter()
+            .filter(|entry| !entry.attributes.contains_key(INTERNAL))
             .map(|entry| Item {
                 id: entry.id.clone(),
                 kind: entry.kind,
