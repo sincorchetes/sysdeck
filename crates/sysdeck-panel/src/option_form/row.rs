@@ -1,6 +1,6 @@
 //! The rows of an option form: what each holds, and how a secret is kept.
 
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 /// What a row holds.
 pub enum Setting {
@@ -13,9 +13,11 @@ pub enum Setting {
     /// Shown and never changed.
     Fixed(String),
     /// Text of which only some characters are taken, up to `max` bytes. `empty` is what an
-    /// empty value means, shown while it is not being typed.
+    /// empty value means, shown while it is not being typed. What is typed is wiped, the whole
+    /// of the memory it has and not only what is left of it after the backspaces, when the row
+    /// goes: a password must not outlive its box.
     Text {
-        value: String,
+        value: Zeroizing<String>,
         allowed: fn(char) -> bool,
         max: usize,
         empty: String,
@@ -24,31 +26,9 @@ pub enum Setting {
     },
 }
 
-impl Setting {
-    /// Wipes what is typed in a secret, the whole of the memory it has and not only what is
-    /// left of it after the backspaces. Other settings hold nothing to hide.
-    fn wipe(&mut self) {
-        if let Self::Text {
-            value,
-            hidden: true,
-            ..
-        } = self
-        {
-            value.zeroize();
-        }
-    }
-}
-
 pub struct OptionRow {
     pub(crate) label: String,
     pub(crate) setting: Setting,
-}
-
-/// A secret does not outlive its box: it is wiped when the row goes.
-impl Drop for OptionRow {
-    fn drop(&mut self) {
-        self.setting.wipe();
-    }
 }
 
 impl OptionRow {
@@ -81,7 +61,7 @@ impl OptionRow {
             *hidden = true;
             // All the room it will ever need, so that typing never moves it and leaves a copy
             // of what was typed in the memory it came from.
-            *value = String::with_capacity(max);
+            *value = Zeroizing::new(String::with_capacity(max));
         }
         row
     }
@@ -96,7 +76,7 @@ impl OptionRow {
         Self {
             label: label.into(),
             setting: Setting::Text {
-                value: value.into(),
+                value: Zeroizing::new(value.into()),
                 allowed,
                 max,
                 empty: empty.into(),
@@ -110,32 +90,37 @@ impl OptionRow {
 mod tests {
     use super::*;
 
-    fn text_of(row: &OptionRow) -> &str {
-        match &row.setting {
-            Setting::Text { value, .. } => value,
-            _ => panic!("a text row"),
-        }
-    }
-
     #[test]
-    fn a_secret_has_room_for_all_it_may_hold_and_is_wiped() {
+    fn a_secret_has_room_for_all_it_may_hold_so_that_typing_never_moves_it() {
         let mut row = OptionRow::secret("passphrase", 64, "none");
-        let Setting::Text { value, .. } = &mut row.setting else {
+        let Setting::Text { value, hidden, .. } = &mut row.setting else {
             panic!("a text row");
         };
-        assert!(value.capacity() >= 64, "typing must never move it");
-        value.push_str("hunter2hunter2");
-        row.setting.wipe();
-        assert_eq!(text_of(&row), "");
+        assert!(*hidden);
+        let room = value.capacity();
+        assert!(room >= 64);
+        value.push_str(&"x".repeat(64));
+        assert_eq!(
+            value.capacity(),
+            room,
+            "it was moved: a copy is left behind"
+        );
     }
 
     #[test]
-    fn what_is_not_a_secret_is_left_alone() {
-        let mut row = OptionRow::text("name", "keep", |_| true, 16, "none");
-        row.setting.wipe();
-        assert_eq!(text_of(&row), "keep");
-        let mut toggle = OptionRow::toggle("on", true);
-        toggle.setting.wipe();
-        assert!(matches!(toggle.setting, Setting::Toggle(true)));
+    fn what_is_not_a_secret_is_not_hidden_and_keeps_what_it_was_given() {
+        let row = OptionRow::text("name", "keep", |_| true, 16, "none");
+        let Setting::Text { value, hidden, .. } = &row.setting else {
+            panic!("a text row");
+        };
+        assert_eq!((value.as_str(), *hidden), ("keep", false));
+        assert!(matches!(
+            OptionRow::toggle("on", true).setting,
+            Setting::Toggle(true)
+        ));
+        assert!(matches!(
+            OptionRow::toggle("off", false).setting,
+            Setting::Toggle(false)
+        ));
     }
 }
