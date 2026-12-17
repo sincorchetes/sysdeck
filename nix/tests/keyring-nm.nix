@@ -122,8 +122,21 @@ pkgs.testers.runNixOSTest {
         f"su alice -s {SH} -c \"{ENV} {CALL} List\" | grep -vq '802-1x'", timeout=30
     )
 
+    # A Wi-Fi password as the panel hands it over (the flag 1 that `sysdeck-wifi` sets when the
+    # keyring is open): kept by the agent, and not in the file of the connection.
+    alice(
+        "nmcli connection add type wifi con-name cafe ifname '*' ssid cafe "
+        "wifi-sec.key-mgmt wpa-psk wifi-sec.psk correct-horse-battery wifi-sec.psk-flags 1"
+    )
+    machine.wait_until_succeeds(
+        f"su alice -s {SH} -c \"{ENV} {CALL} List\" | grep -q 'cafe (802-11-wireless-security)'", timeout=30
+    )
+    machine.fail("grep -rq correct-horse-battery /etc/NetworkManager/system-connections/")
+    alice("nmcli connection delete cafe")
+
     # The password was never written where it should not be.
     journal = machine.succeed("journalctl --no-pager")
     assert PASSWORD not in journal and "hunter2-of-alice" not in journal
+    assert "correct-horse-battery" not in journal
   '';
 }

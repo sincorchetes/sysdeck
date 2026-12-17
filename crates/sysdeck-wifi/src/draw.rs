@@ -96,6 +96,7 @@ fn header(panel: &WifiPanel) -> Vec<Line<'static>> {
         let working = format!("   {}", t!("working"));
         radio.push(Span::styled(working, Style::new().fg(palette::muted())));
     }
+    radio.push(passwords_span(snapshot, panel.keep));
     vec![
         Line::styled(
             format!(" {}  {}", interface.name, state(interface)),
@@ -126,6 +127,17 @@ fn status_spans(snapshot: &Snapshot) -> Vec<Span<'static>> {
         spans.push(Span::styled(sharing, Style::new().fg(palette::good())));
     }
     spans
+}
+
+/// Where a new password goes: to the keyring, or into the connection (and why, if the user
+/// wanted the keyring and it is not open).
+fn passwords_span(snapshot: &Snapshot, keep: bool) -> Span<'static> {
+    let (words, color) = match (keep, snapshot.keyring_open) {
+        (true, true) => (t!("passwords_keyring"), palette::good()),
+        (_, false) => (t!("passwords_profile_closed"), palette::muted()),
+        (false, true) => (t!("passwords_profile"), palette::muted()),
+    };
+    Span::styled(format!("   {words}"), Style::new().fg(color))
 }
 
 fn state(interface: &Interface) -> String {
@@ -266,3 +278,6 @@ fn fit(text: &str, width: usize) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod keyring_tests;

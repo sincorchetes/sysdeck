@@ -23,6 +23,8 @@ pub enum Command {
         access_point: String,
         security: Security,
         password: Option<Secret>,
+        /// The password is kept in the keyring, not in the profile.
+        keep: bool,
     },
     /// Connects to a network that does not announce its name, saving a profile for it.
     JoinHidden {
@@ -30,6 +32,8 @@ pub enum Command {
         name: String,
         security: Security,
         password: Option<Secret>,
+        /// The password is kept in the keyring, not in the profile.
+        keep: bool,
     },
     /// Connects to a network that logs in (802.1X), saving a profile with the login.
     JoinEnterprise {

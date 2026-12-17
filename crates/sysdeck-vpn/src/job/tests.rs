@@ -270,6 +270,7 @@ async fn a_file_that_cannot_be_used_is_sent_as_a_failed_import() {
     job.commands
         .send(Command::Import {
             path: "/nonexistent/vpn.conf".into(),
+            keep: false,
         })
         .await
         .unwrap();

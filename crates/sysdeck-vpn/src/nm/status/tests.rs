@@ -100,3 +100,46 @@ async fn with_no_vpn_up_and_none_saved_there_is_no_status() {
     let nm = NetworkManager::new(bus.connect().await);
     assert_eq!(nm.status().await.unwrap(), None);
 }
+
+#[tokio::test]
+async fn the_snapshot_says_whether_the_keyring_is_open() {
+    use sysdeck_core::keyring::{NAME, PATH};
+    use zbus::interface;
+
+    struct Keyring(bool);
+
+    #[interface(name = "org.sysdeck.Keyring1")]
+    impl Keyring {
+        fn status(&self) -> (bool, bool) {
+            (true, self.0)
+        }
+    }
+
+    let fake = Fake::start().await;
+    let ask = |session: Option<zbus::Connection>| async {
+        NetworkManager::new(fake.bus.connect().await)
+            .with_session(session)
+            .snapshot()
+            .await
+            .unwrap()
+            .keyring_open
+    };
+    assert!(!ask(None).await);
+    let session = fake.bus.connect().await;
+    assert!(
+        !ask(Some(session.clone())).await,
+        "no keyring, and none is started"
+    );
+    for open in [false, true] {
+        let service = fake.bus.connect().await;
+        service
+            .object_server()
+            .at(PATH, Keyring(open))
+            .await
+            .unwrap();
+        service.request_name(NAME).await.unwrap();
+        assert_eq!(ask(Some(session.clone())).await, open);
+        drop(service);
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+}

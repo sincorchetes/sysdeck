@@ -55,6 +55,7 @@ fn an_open_network_is_joined_at_once() {
         access_point: "/ap/cafe".into(),
         security: Security::Open,
         password: None,
+        keep: false,
     };
     assert_eq!(sent(&mut panel), [command]);
 }
@@ -85,6 +86,7 @@ fn an_owe_network_is_joined_at_once_like_an_open_one() {
         access_point: "/ap/cafe".into(),
         security: Security::Owe,
         password: None,
+        keep: false,
     };
     assert_eq!(sent(&mut panel), [command]);
 }
@@ -112,6 +114,7 @@ fn the_password_typed_is_sent_with_the_join_and_the_question_closes() {
         access_point: "/ap/cafe".into(),
         security: Security::Wpa3,
         password: Secret::for_security(Security::Wpa2, "12345678"),
+        keep: false,
     };
     assert_eq!(sent(&mut panel), [command]);
     assert_eq!(panel.pending, 1);

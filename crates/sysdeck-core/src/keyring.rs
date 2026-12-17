@@ -61,3 +61,28 @@ pub trait Keyring {
     #[zbus(signal)]
     fn unlocked(&self) -> zbus::Result<()>;
 }
+
+/// Whether the keyring is there and open, asked **without starting it**: a program that only
+/// wants to know must not make the service start (and make a folder) for a user who never
+/// made a keyring.
+pub async fn is_open(session: &zbus::Connection) -> bool {
+    let Ok(bus) = zbus::fdo::DBusProxy::new(session).await else {
+        return false;
+    };
+    let Ok(name) = zbus::names::BusName::try_from(NAME) else {
+        return false;
+    };
+    if !bus.name_has_owner(name).await.unwrap_or(false) {
+        return false;
+    }
+    let Ok(keyring) = KeyringProxy::new(session).await else {
+        return false;
+    };
+    keyring
+        .status()
+        .await
+        .is_ok_and(|(exists, unlocked)| exists && unlocked)
+}
+
+#[cfg(test)]
+mod tests;

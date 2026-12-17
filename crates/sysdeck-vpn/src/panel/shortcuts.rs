@@ -11,6 +11,7 @@ pub(super) fn groups() -> Vec<ShortcutGroup> {
             Shortcut::new("Enter/c", t!("key_toggle")),
             Shortcut::new("a", t!("key_add")),
             Shortcut::new("i", t!("key_import")),
+            Shortcut::new("K", t!("key_keyring")),
             Shortcut::new("e", t!("key_edit")),
             Shortcut::new("o", t!("key_options")),
             Shortcut::new("O", t!("key_options_plain")),

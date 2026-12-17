@@ -46,7 +46,11 @@ pub fn job(commands: mpsc::Receiver<Command>) -> Job {
     Job::new(ID, move |out| async move {
         match Connection::system().await {
             Ok(connection) => {
-                watch(NetworkManager::new(connection), commands, out, REFRESH).await;
+                // The keyring is on the bus of the session; without it the passwords stay in
+                // the profiles, as they did.
+                let session = Connection::session().await.ok();
+                let nm = NetworkManager::new(connection).with_session(session);
+                watch(nm, commands, out, REFRESH).await;
             }
             Err(e) => {
                 let failure = Failure::Other(e.to_string());

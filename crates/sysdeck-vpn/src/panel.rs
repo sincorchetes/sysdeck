@@ -25,6 +25,7 @@ mod actions;
 mod adding;
 mod editing;
 mod importing;
+mod keyring;
 mod options;
 mod secrets;
 mod shortcuts;
@@ -66,6 +67,8 @@ pub struct VpnPanel {
     pub(crate) importing: Option<LineForm>,
     /// What the last action did, when it went well.
     pub(crate) info: Option<String>,
+    /// Whether the password of a new VPN is left to the keyring when it is open.
+    pub(crate) keep: bool,
     /// What NetworkManager asks for, waiting its turn.
     asking: VecDeque<Question>,
     /// The question on screen and the box where it is answered.
@@ -97,6 +100,7 @@ impl VpnPanel {
             adding: adding::Adding::default(),
             importing: None,
             info: None,
+            keep: true,
             asking: VecDeque::new(),
             secret: None,
             commands,
@@ -134,21 +138,9 @@ impl VpnPanel {
             .map(|v| v.name.as_str())
     }
 
-    fn step(&mut self, delta: isize) {
-        let vpns = self.vpns();
-        if vpns.is_empty() {
-            return;
-        }
-        let to = self
-            .cursor()
-            .saturating_add_signed(delta)
-            .min(vpns.len() - 1);
-        self.selected = Some(vpns[to].profile.clone());
-    }
-
     /// Queues a command for the job; says so when the queue is full, and whether it was queued.
     fn send(&mut self, command: Command) -> bool {
-        let queued = self.commands.try_send(command).is_ok();
+        let queued = self.commands.try_send(self.keeping(command)).is_ok();
         if queued {
             self.pending += 1;
         } else {
@@ -237,6 +229,7 @@ impl PanelView for VpnPanel {
             KeyCode::Enter | KeyCode::Char('c') => self.toggle(),
             KeyCode::Char('a') => self.ask_to_add(),
             KeyCode::Char('i') => self.ask_for_file(),
+            KeyCode::Char('K') => self.keep = !self.keep,
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('o') => self.edit_options(false),
             KeyCode::Char('O') => self.edit_options(true),
@@ -288,6 +281,8 @@ mod edit_tests;
 mod guided_tests;
 #[cfg(test)]
 mod import_tests;
+#[cfg(test)]
+mod keyring_tests;
 #[cfg(test)]
 mod options_tests;
 #[cfg(test)]

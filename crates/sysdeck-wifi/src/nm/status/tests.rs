@@ -55,3 +55,49 @@ async fn what_an_access_point_or_a_scan_announces_is_not() {
     assert_eq!(header.path().unwrap().as_str(), WLAN);
     assert_eq!(header.member().unwrap().as_str(), "PropertiesChanged");
 }
+
+#[tokio::test]
+async fn the_snapshot_says_whether_the_keyring_is_open() {
+    use sysdeck_core::keyring::{NAME, PATH};
+    use zbus::interface;
+
+    struct Keyring(bool);
+
+    #[interface(name = "org.sysdeck.Keyring1")]
+    impl Keyring {
+        fn status(&self) -> (bool, bool) {
+            (true, self.0)
+        }
+    }
+
+    let fake = Fake::start().await;
+    let nm = |session: Option<zbus::Connection>| async {
+        NetworkManager::new(fake.bus.connect().await).with_session(session)
+    };
+    // No bus of the session to ask: not open.
+    assert!(!nm(None).await.snapshot().await.unwrap().keyring_open);
+    // A bus with no keyring: not open, and nothing is started.
+    let session = fake.bus.connect().await;
+    assert!(
+        !nm(Some(session.clone()))
+            .await
+            .snapshot()
+            .await
+            .unwrap()
+            .keyring_open
+    );
+    // A keyring that is locked, and one that is open.
+    for open in [false, true] {
+        let service = fake.bus.connect().await;
+        service
+            .object_server()
+            .at(PATH, Keyring(open))
+            .await
+            .unwrap();
+        service.request_name(NAME).await.unwrap();
+        let snapshot = nm(Some(session.clone())).await.snapshot().await.unwrap();
+        assert_eq!(snapshot.keyring_open, open);
+        drop(service);
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+}

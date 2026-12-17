@@ -81,6 +81,7 @@ impl WifiPanel {
                 access_point,
                 security,
                 password: None,
+                keep: false,
             }),
             security @ (Security::Enterprise | Security::Wpa3Enterprise) => {
                 let (name, target) = (network.ssid.clone(), Target::AccessPoint(access_point));

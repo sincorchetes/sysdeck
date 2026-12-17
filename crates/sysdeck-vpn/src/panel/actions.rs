@@ -4,6 +4,19 @@ use super::VpnPanel;
 use crate::{model::VpnState, nm::Command};
 
 impl VpnPanel {
+    /// Moves the cursor, and stops at the ends.
+    pub(super) fn step(&mut self, delta: isize) {
+        let vpns = self.vpns();
+        if vpns.is_empty() {
+            return;
+        }
+        let to = self
+            .cursor()
+            .saturating_add_signed(delta)
+            .min(vpns.len() - 1);
+        self.selected = Some(vpns[to].profile.clone());
+    }
+
     /// Connects the VPN under the cursor, or takes it down if it is up.
     pub(super) fn toggle(&mut self) {
         let Some(vpn) = self.current() else {

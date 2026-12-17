@@ -50,7 +50,10 @@ fn conf() -> String {
 
 async fn import(fake: &Fake, path: &str) -> Result<Reply, String> {
     NetworkManager::new(fake.bus.connect().await)
-        .run(&Command::Import { path: path.into() })
+        .run(&Command::Import {
+            path: path.into(),
+            keep: false,
+        })
         .await
 }
 
@@ -175,4 +178,29 @@ async fn what_was_filled_in_is_checked_again_and_a_name_in_use_is_refused() {
     );
     assert!(create(&fake, "office", "words").await.is_err());
     assert!(fake.log().is_empty());
+}
+
+const OPENVPN: &str = "remote vpn.example.com 1194\nca /ca.crt\nauth-user-pass\n";
+
+#[tokio::test]
+async fn an_openvpn_password_is_asked_each_time_unless_it_is_left_to_the_keyring() {
+    for (keep, flags) in [(false, "2"), (true, "1")] {
+        let fake = Fake::start().await;
+        let file = Temp::new("office.ovpn", OPENVPN);
+        let reply = NetworkManager::new(fake.bus.connect().await)
+            .run(&Command::Import {
+                path: file.path(),
+                keep,
+            })
+            .await;
+        assert!(reply.is_ok(), "{reply:?}");
+        assert_eq!(
+            fake.log(),
+            [
+                "AddConnection vpn office".to_owned(),
+                format!("PasswordFlags {flags}")
+            ],
+            "keep {keep}"
+        );
+    }
 }

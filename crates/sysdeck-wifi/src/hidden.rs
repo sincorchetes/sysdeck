@@ -158,6 +158,7 @@ impl HiddenForm {
             name: self.name.clone(),
             security: self.security,
             password,
+            keep: false,
         })
     }
 }

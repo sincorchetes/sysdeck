@@ -153,6 +153,9 @@ pub struct Snapshot {
     pub connectivity: Connectivity,
     /// Whether this machine is sharing its connection through a hotspot of its own.
     pub hotspot: bool,
+    /// Whether the keyring of the session is there and open, so that a new password can be
+    /// kept in it and not in the profile.
+    pub keyring_open: bool,
 }
 
 impl Network {

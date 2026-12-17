@@ -99,6 +99,7 @@ fn enter_with_a_name_and_a_good_password_joins_and_forgets_what_was_typed() {
         name,
         security,
         password,
+        keep,
     }) = outcome
     else {
         panic!("expected a join");
@@ -106,6 +107,7 @@ fn enter_with_a_name_and_a_good_password_joins_and_forgets_what_was_typed() {
     assert_eq!((interface.as_str(), name.as_str()), ("/i", "secret-net"));
     assert_eq!(security, Security::Wpa2);
     assert_eq!(password.unwrap().expose(), "hunter2hunter2");
+    assert!(!keep, "the panel decides, not the form");
     assert_eq!(form.typed_len(), 0);
 }
 

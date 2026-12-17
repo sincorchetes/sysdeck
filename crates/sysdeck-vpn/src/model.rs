@@ -60,6 +60,9 @@ pub struct Vpn {
 pub struct Snapshot {
     /// Connected ones first, then the ones that are changing, then by name.
     pub vpns: Vec<Vpn>,
+    /// Whether the keyring of the session is there and open, so that the password of a new VPN
+    /// can be left to it.
+    pub keyring_open: bool,
 }
 
 /// Sorts into the order of the list and drops what is past the limit.

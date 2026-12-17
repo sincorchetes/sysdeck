@@ -248,6 +248,7 @@ pub fn snapshot(
         networks: arrange(networks),
         connectivity: connectivity(radio),
         hotspot: false,
+        keyring_open: false,
     }
 }
 

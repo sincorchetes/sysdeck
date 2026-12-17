@@ -43,11 +43,16 @@ pub enum Failure {
 #[derive(Clone)]
 pub struct NetworkManager {
     connection: Connection,
+    /// The bus of the session, where the keyring is, if the panel can reach it.
+    session: Option<Connection>,
 }
 
 impl NetworkManager {
     pub fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            session: None,
+        }
     }
 
     /// The radio, the first WiFi interface and the networks it sees, read now.
@@ -67,6 +72,7 @@ impl NetworkManager {
         let profiles = self.profiles().await;
         let mut snapshot = parse::snapshot(&radio, Some(interface), networks, &profiles);
         snapshot.hotspot = self.hotspot_up(&radio).await;
+        snapshot.keyring_open = self.keyring_open().await;
         Ok(snapshot)
     }
 
@@ -142,9 +148,10 @@ impl NetworkManager {
                 access_point,
                 security,
                 password,
+                keep,
             } => {
                 let password = password.as_ref();
-                let joined = self.join(interface, access_point, *security, password);
+                let joined = self.join(interface, access_point, *security, password, *keep);
                 done(joined.await)
             }
             Command::JoinHidden {
@@ -152,8 +159,10 @@ impl NetworkManager {
                 name,
                 security,
                 password,
+                keep,
             } => {
-                let joined = self.join_hidden(interface, name, *security, password.as_ref());
+                let password = password.as_ref();
+                let joined = self.join_hidden(interface, name, *security, password, *keep);
                 done(joined.await)
             }
             Command::JoinEnterprise {
@@ -271,6 +280,7 @@ mod connect;
 mod edit;
 mod enterprise;
 mod hotspot;
+mod keyring;
 mod profiles;
 mod security;
 mod status;

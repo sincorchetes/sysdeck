@@ -22,7 +22,7 @@ impl VpnPanel {
             LineOutcome::Cancelled => self.importing = None,
             LineOutcome::Submit(path) => {
                 self.importing = None;
-                self.send(Command::Import { path });
+                self.send(Command::Import { path, keep: false });
             }
         }
     }
