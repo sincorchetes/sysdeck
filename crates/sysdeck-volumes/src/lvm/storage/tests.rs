@@ -7,8 +7,8 @@ use crate::{
     },
 };
 
-pub(crate) const GROUP: &str = "/org/freedesktop/UDisks2/lvm2/a";
-pub(crate) const ROOT: &str = "/org/freedesktop/UDisks2/lvm2/vg/root";
+pub(crate) const GROUP: &str = "/org/freedesktop/UDisks2/lvm/a";
+pub(crate) const ROOT: &str = "/org/freedesktop/UDisks2/lvm/vg/root";
 
 pub(crate) fn block(name: &str) -> Block {
     Block {
@@ -126,7 +126,7 @@ fn a_group_is_deleted_only_when_it_is_the_one_shown_and_nothing_of_it_is_in_use(
     assert!(refused(&root_face_mounted("/mnt/x"), &delete("vg-a")).contains("mounted"));
     assert!(refused(&root_face_mounted("/"), &delete("vg-a")).contains("system stands"));
     let gone = Action::DeleteGroup {
-        group: "/org/freedesktop/UDisks2/lvm2/x".into(),
+        group: "/org/freedesktop/UDisks2/lvm/x".into(),
         guard: GroupGuard { uuid: "x".into() },
     };
     assert!(refused(&world(), &gone).contains("not there"));
@@ -139,9 +139,7 @@ fn a_free_device_is_added_to_a_group_that_is_there() {
         member: pin(device),
     };
     assert_eq!(verify(&world(), &add(GROUP, "sdc")), Ok(()));
-    assert!(
-        refused(&world(), &add("/org/freedesktop/UDisks2/lvm2/x", "sdc")).contains("not there")
-    );
+    assert!(refused(&world(), &add("/org/freedesktop/UDisks2/lvm/x", "sdc")).contains("not there"));
     assert!(refused(&world(), &add(GROUP, "nothing")).contains("not there"));
 }
 
@@ -225,7 +223,7 @@ fn a_volume_is_only_made_bigger_and_by_what_the_group_has_free() {
 
 #[test]
 fn a_volume_is_activated_when_it_is_not_and_deactivated_when_nothing_uses_it() {
-    let home = "/org/freedesktop/UDisks2/lvm2/vg/home";
+    let home = "/org/freedesktop/UDisks2/lvm/vg/home";
     assert_eq!(
         verify(
             &world(),

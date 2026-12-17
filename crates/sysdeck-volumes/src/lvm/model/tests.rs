@@ -2,7 +2,7 @@ use super::*;
 
 pub(crate) fn lv(name: &str, size: u64, active: bool) -> Lv {
     Lv {
-        path: format!("/org/freedesktop/UDisks2/lvm2/vg/{name}"),
+        path: format!("/org/freedesktop/UDisks2/lvm/vg/{name}"),
         name: name.into(),
         uuid: format!("lv-{name}"),
         size,
@@ -26,7 +26,7 @@ pub(crate) fn vg(name: &str, volumes: Vec<Lv>, devices: Vec<Pv>) -> Vg {
     let size = devices.iter().map(|d| d.size).sum();
     let free = devices.iter().map(|d| d.free).sum();
     Vg {
-        path: format!("/org/freedesktop/UDisks2/lvm2/{name}"),
+        path: format!("/org/freedesktop/UDisks2/lvm/{name}"),
         name: name.into(),
         uuid: format!("vg-{name}"),
         size,
@@ -89,11 +89,11 @@ fn a_row_is_found_again_by_its_key() {
     let snapshot = two_groups();
     assert_eq!(
         snapshot.key(Row::Group(1)).as_deref(),
-        Some("/org/freedesktop/UDisks2/lvm2/b")
+        Some("/org/freedesktop/UDisks2/lvm/b")
     );
     assert_eq!(
         snapshot.key(Row::Volume(0, 1)).as_deref(),
-        Some("/org/freedesktop/UDisks2/lvm2/vg/home")
+        Some("/org/freedesktop/UDisks2/lvm/vg/home")
     );
     assert_eq!(
         snapshot.key(Row::Device(1, 1)).as_deref(),
@@ -109,14 +109,14 @@ fn groups_and_volumes_are_found_by_path() {
     let snapshot = two_groups();
     assert_eq!(
         snapshot
-            .group("/org/freedesktop/UDisks2/lvm2/b")
+            .group("/org/freedesktop/UDisks2/lvm/b")
             .unwrap()
             .name,
         "b"
     );
     assert!(snapshot.group("/x").is_none());
     let (group, volume) = snapshot
-        .volume("/org/freedesktop/UDisks2/lvm2/vg/home")
+        .volume("/org/freedesktop/UDisks2/lvm/vg/home")
         .unwrap();
     assert_eq!((group.name.as_str(), volume.name.as_str()), ("a", "home"));
     assert!(snapshot.volume("/x").is_none());

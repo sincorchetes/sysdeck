@@ -41,6 +41,21 @@ pkgs.testers.runNixOSTest {
   nodes.machine = { pkgs, ... }: {
     boot.supportedFilesystems = [ "zfs" "btrfs" ];
     boot.zfs.forceImportRoot = false;
+    # RAID and LVM: the array tools and LVM.
+    boot.swraid.enable = true;
+    # UDisks2 of nixpkgs has no `modprobe` in its fixed path, and `mdadm` asks for it when the
+    # module is not there ("Can't load kernel module md_mod"): so the modules are loaded.
+    boot.kernelModules = [ "md_mod" "raid0" "raid1" "raid10" "raid456" "dm_snapshot" "dm_mod" ];
+    services.lvm.enable = true;
+    # UDisks2 of nixpkgs sets its own PATH, fixed when it is built, with the tools of the
+    # filesystems and neither `mdadm` nor `lvm`: found on the first run of the machine, where a
+    # new array and a new group failed with "The mdadm utility is not available". So here it is
+    # built with them, which is also what a NixOS that wants the RAID and LVM tabs has to do.
+    services.udisks2.package = pkgs.udisks2.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        sed -i 's|g_setenv ("PATH", "\(.*\)", TRUE);|g_setenv ("PATH", "\1:${pkgs.mdadm}/bin:${pkgs.lvm2.bin}/bin", TRUE);|' src/main.c
+      '';
+    });
     networking.hostId = "8425e349";
 
     services.udisks2 = {
@@ -69,13 +84,16 @@ pkgs.testers.runNixOSTest {
     virtualisation = {
       memorySize = 3072;
       cores = 2;
-      # vdb to vdh, 512 MiB each: three for Btrfs, two for ZFS and two for LUKS.
-      emptyDiskImages = [ 512 512 512 512 512 512 512 ];
+      # vdb to vdq, 512 MiB each: three for Btrfs, two for ZFS, two for LUKS, three for RAID and
+      # two for LVM, and two for the Btrfs tab and one for the ZFS tab driven with the keyboard.
+      emptyDiskImages = [ 512 512 512 512 512 512 512 512 512 512 512 512 512 512 512 512 ];
       sharedDirectories.bin = { source = binDir; target = libexec; };
     };
   };
 
   testScript = ''
+    import os
+
     machine.wait_for_unit("multi-user.target")
     machine.succeed("modprobe zfs")
     machine.succeed("test -c /dev/zfs")
@@ -87,15 +105,24 @@ pkgs.testers.runNixOSTest {
         ("btrfs", "/dev/vdb /dev/vdc /dev/vdd"),
         ("zfs", "/dev/vde /dev/vdf"),
         ("luks", "/dev/vdg /dev/vdh"),
+        ("raid", "/dev/vdi /dev/vdj /dev/vdk"),
+        ("lvm", "/dev/vdl /dev/vdm"),
+        ("tui-btrfs", "/dev/vdn /dev/vdo"),
+        ("tui-zfs", "/dev/vdp"),
     ]
+    # `VOLUMES_ONLY="raid lvm"` runs only those, to look at one while it is being fixed.
+    only = os.environ.get("VOLUMES_ONLY", "").split()
+    checks = [c for c in checks if not only or c[0] in only]
     failed = []
     for name, devices in checks:
         status, output = machine.execute(f"${libexec}/real_check {name} {devices} 2>&1")
         print(f"===== {name} (exit {status}) =====\n{output}")
+        if name == "lvm" and status != 0:
+            print(machine.execute("lvm pvs 2>&1; lvm vgs 2>&1; busctl tree org.freedesktop.UDisks2 2>&1 | grep -i vg")[1])
         if status != 0:
             failed.append(name)
 
-    print(machine.execute("journalctl -u 'sysdeck-zfs*' -u udisks2 --no-pager -o cat | tail -80")[1])
+    print(machine.execute("journalctl -u 'sysdeck-zfs*' -u udisks2 --no-pager -o cat | tail -200")[1])
     assert not failed, f"checks that failed: {failed}"
   '';
 }

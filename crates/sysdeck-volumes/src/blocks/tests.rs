@@ -165,7 +165,7 @@ fn the_devices_are_sorted_and_bounded() {
 
 #[test]
 fn a_physical_volume_says_its_group_and_what_is_free() {
-    let vg = "/org/freedesktop/UDisks2/lvm2/data";
+    let vg = "/org/freedesktop/UDisks2/lvm/data";
     let pv = vec![
         ("VolumeGroup", var(path(vg))),
         ("FreeSize", var(5_u64 << 20)),
@@ -189,7 +189,7 @@ fn a_physical_volume_says_its_group_and_what_is_free() {
 
 #[test]
 fn the_face_of_a_logical_volume_says_which_volume() {
-    let lv = "/org/freedesktop/UDisks2/lvm2/data/root";
+    let lv = "/org/freedesktop/UDisks2/lvm/data/root";
     let ifs = object(vec![
         (IF_BLOCK, block_props("/dev/dm-0", 1 << 30)),
         (IF_LV_BLOCK, vec![("LogicalVolume", var(path(lv)))]),

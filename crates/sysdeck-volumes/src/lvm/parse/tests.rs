@@ -5,9 +5,9 @@ use zbus::OwnedVariant;
 use super::*;
 use crate::props::tests::{path, props, var};
 
-const VG: &str = "/org/freedesktop/UDisks2/lvm2/data";
-const ROOT_LV: &str = "/org/freedesktop/UDisks2/lvm2/data/root";
-const POOL_LV: &str = "/org/freedesktop/UDisks2/lvm2/data/pool";
+const VG: &str = "/org/freedesktop/UDisks2/lvm/data";
+const ROOT_LV: &str = "/org/freedesktop/UDisks2/lvm/data/root";
+const POOL_LV: &str = "/org/freedesktop/UDisks2/lvm/data/pool";
 const SDA1: &str = "/org/freedesktop/UDisks2/block_devices/sda1";
 const FACE: &str = "/org/freedesktop/UDisks2/block_devices/dm_0";
 
@@ -105,7 +105,7 @@ fn a_group_says_what_it_is_its_devices_and_its_volumes() {
 fn a_face_that_is_not_a_block_device_of_udisks_is_ignored() {
     let mut objects = objects();
     objects.insert(
-        path("/org/freedesktop/UDisks2/lvm2/other/x"),
+        path("/org/freedesktop/UDisks2/lvm/other/x"),
         volume("x", "block", true, Some("/etc/passwd")),
     );
     let snapshot = snapshot(&objects);
@@ -126,7 +126,7 @@ fn what_is_out_of_place_is_left_out() {
         group(vec![]),
     );
     objects.insert(
-        path("/org/freedesktop/UDisks2/lvm2/data/too/deep"),
+        path("/org/freedesktop/UDisks2/lvm/data/too/deep"),
         group(vec![]),
     );
     let snapshot = snapshot(&objects);
@@ -138,7 +138,7 @@ fn the_groups_are_sorted_by_name_and_bounded() {
     let many: Objects = (0..MAX_GROUPS + 5)
         .map(|n| {
             (
-                path(&format!("/org/freedesktop/UDisks2/lvm2/g{n:03}")),
+                path(&format!("/org/freedesktop/UDisks2/lvm/g{n:03}")),
                 group(vec![("Name", var(format!("n{:03}", MAX_GROUPS + 5 - n)))]),
             )
         })
@@ -153,7 +153,7 @@ fn the_volumes_and_devices_of_a_group_are_bounded() {
     let mut objects = objects();
     for n in 0..MAX_ITEMS + 9 {
         objects.insert(
-            path(&format!("/org/freedesktop/UDisks2/lvm2/data/v{n:03}")),
+            path(&format!("/org/freedesktop/UDisks2/lvm/data/v{n:03}")),
             volume(&format!("v{n:03}"), "block", false, None),
         );
         objects.insert(
@@ -176,12 +176,12 @@ fn only_the_paths_of_groups_and_volumes_are_sent_back() {
         "",
         "/",
         PREFIX,
-        "/org/freedesktop/UDisks2/lvm2/",
-        "/org/freedesktop/UDisks2/lvm2/a/b/c",
-        "/org/freedesktop/UDisks2/lvm2/a//b",
-        "/org/freedesktop/UDisks2/lvm2/a/",
-        "/org/freedesktop/UDisks2/lvm2/../x",
-        "/org/freedesktop/UDisks2/lvm2/a b",
+        "/org/freedesktop/UDisks2/lvm/",
+        "/org/freedesktop/UDisks2/lvm/a/b/c",
+        "/org/freedesktop/UDisks2/lvm/a//b",
+        "/org/freedesktop/UDisks2/lvm/a/",
+        "/org/freedesktop/UDisks2/lvm/../x",
+        "/org/freedesktop/UDisks2/lvm/a b",
         SDA1,
         "/etc/passwd",
     ] {

@@ -11,7 +11,7 @@ use futures_util::StreamExt;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, MatchRule, MessageStream, Proxy, message::Type};
 
-use crate::props::{MANAGER, Objects, ROOT, clean};
+use crate::props::{MANAGER, MAX_ERROR, Objects, ROOT, clean, clean_to};
 
 pub const SERVICE: &str = "org.freedesktop.UDisks2";
 const OBJ_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
@@ -52,7 +52,9 @@ pub fn trouble(error: zbus::Error) -> Trouble {
         return Trouble::NoService;
     }
     match error {
-        zbus::Error::MethodError(_, Some(msg), _) if !msg.is_empty() => Trouble::Other(clean(&msg)),
+        zbus::Error::MethodError(_, Some(msg), _) if !msg.is_empty() => {
+            Trouble::Other(clean_to(&msg, MAX_ERROR))
+        }
         other => {
             let text = other.to_string();
             let words = text
@@ -64,7 +66,7 @@ pub fn trouble(error: zbus::Error) -> Trouble {
             } else {
                 words
             };
-            Trouble::Other(clean(words))
+            Trouble::Other(clean_to(words, MAX_ERROR))
         }
     }
 }
@@ -283,5 +285,27 @@ mod modules_tests {
         drop(service);
         let empty = PrivateBus::start();
         enable_modules(&empty.connect().await).await;
+    }
+}
+
+#[cfg(test)]
+mod error_bound_tests {
+    use super::*;
+
+    #[test]
+    fn what_udisks2_says_went_wrong_is_kept_far_longer_than_a_property() {
+        let long = "w".repeat(MAX_ERROR + 100);
+        let Trouble::Other(text) = trouble(zbus::Error::Failure(format!("it: {long}"))) else {
+            panic!("a trouble with words");
+        };
+        assert_eq!(text.chars().count(), MAX_ERROR);
+        assert!(MAX_ERROR > crate::props::MAX_TEXT * 2);
+    }
+
+    #[test]
+    fn the_words_have_no_control_characters_and_are_cut_where_they_are_told() {
+        assert_eq!(clean_to("a\nb\u{7}c", 10), "a b c");
+        assert_eq!(clean_to("abcdef", 3), "abc");
+        assert_eq!(crate::props::clean("abcdef"), "abcdef");
     }
 }

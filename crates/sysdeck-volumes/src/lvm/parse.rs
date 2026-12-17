@@ -10,7 +10,7 @@ use crate::{
 
 const IF_GROUP: &str = "org.freedesktop.UDisks2.VolumeGroup";
 const IF_VOLUME: &str = "org.freedesktop.UDisks2.LogicalVolume";
-pub const PREFIX: &str = "/org/freedesktop/UDisks2/lvm2/";
+pub const PREFIX: &str = "/org/freedesktop/UDisks2/lvm/";
 
 fn safe(path: &str) -> bool {
     path.starts_with(PREFIX)

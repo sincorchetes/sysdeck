@@ -126,8 +126,7 @@ impl Bus {
             } => {
                 require_volume(&volume)?;
                 let filesystem = filesystem.as_deref().map(object).transpose()?;
-                let pvs: Vec<OwnedObjectPath> = Vec::new();
-                change!(conn, &volume, IF_VOLUME, "Resize", &(new_size, pvs, &none))?;
+                change!(conn, &volume, IF_VOLUME, "Resize", &(new_size, &none))?;
                 match filesystem {
                     Some(block) => change!(conn, block.as_str(), IF_FS, "Resize", &(0_u64, &none)),
                     None => Ok(()),
