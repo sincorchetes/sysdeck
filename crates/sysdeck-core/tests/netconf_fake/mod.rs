@@ -21,6 +21,14 @@ pub const LOGIN: &str = "/org/freedesktop/NetworkManager/Settings/2";
 pub const WIFI: &str = "/org/freedesktop/NetworkManager/Settings/3";
 pub const LOCKED: &str = "/org/freedesktop/NetworkManager/Settings/4";
 pub const VPN: &str = "/org/freedesktop/NetworkManager/Settings/5";
+/// A new VPN that has no secrets and that no agent has any for.
+pub const NEW_VPN: &str = "/org/freedesktop/NetworkManager/Settings/6";
+/// A VPN that says its password is the profile's own, and that NetworkManager cannot give.
+/// A new VPN that NetworkManager fails to read for another reason than having none.
+pub const REFUSING_VPN: &str = "/org/freedesktop/NetworkManager/Settings/8";
+/// A VPN whose password is for an agent to keep (`password-flags=2`), which has none.
+pub const AGENT_VPN: &str = "/org/freedesktop/NetworkManager/Settings/9";
+pub const KEEPING_VPN: &str = "/org/freedesktop/NetworkManager/Settings/7";
 
 pub type Stored = Arc<Mutex<Settings>>;
 
@@ -59,6 +67,17 @@ pub fn copy(settings: &Settings) -> Settings {
 struct FakeProfile {
     pub stored: Stored,
     secrets: Option<Settings>,
+    /// Answers `GetSecrets` as NetworkManager does when no agent has anything.
+    no_agents: bool,
+}
+
+/// What NetworkManager answers when it has no secrets to give.
+#[derive(zbus::DBusError, Debug)]
+#[zbus(prefix = "org.freedesktop.NetworkManager.AgentManager")]
+enum NmError {
+    #[zbus(error)]
+    ZBus(zbus::Error),
+    NoSecrets(String),
 }
 
 impl FakeProfile {
@@ -66,6 +85,7 @@ impl FakeProfile {
         Self {
             stored,
             secrets: Some(Settings::new()),
+            no_agents: false,
         }
     }
 }
@@ -76,11 +96,15 @@ impl FakeProfile {
         copy(&self.stored.lock().unwrap())
     }
 
-    fn get_secrets(&self, section: String) -> zbus::fdo::Result<Settings> {
-        let secrets = self
-            .secrets
-            .as_ref()
-            .ok_or_else(|| zbus::fdo::Error::Failed("secrets refused".into()))?;
+    fn get_secrets(&self, section: String) -> Result<Settings, NmError> {
+        if self.no_agents {
+            return Err(NmError::NoSecrets(
+                "No agents were available for this request.".into(),
+            ));
+        }
+        let secrets = self.secrets.as_ref().ok_or_else(|| {
+            NmError::ZBus(zbus::fdo::Error::Failed("secrets refused".into()).into())
+        })?;
         Ok(copy(secrets)
             .into_iter()
             .filter(|(name, _)| *name == section)
@@ -98,6 +122,10 @@ pub struct Fixture {
     pub wifi: Stored,
     pub locked: Stored,
     pub vpn: Stored,
+    pub new_vpn: Stored,
+    pub keeping_vpn: Stored,
+    pub refusing_vpn: Stored,
+    pub agent_vpn: Stored,
     pub login: Stored,
     _server: Connection,
 }
@@ -133,6 +161,22 @@ pub fn vpn() -> Settings {
     settings
 }
 
+/// An OpenConnect profile with these options.
+pub fn openconnect(data: &[(&str, &str)]) -> Settings {
+    let mut settings = vpn();
+    let section = settings.get_mut("vpn").unwrap();
+    section.insert(
+        "service-type".into(),
+        owned("org.freedesktop.NetworkManager.openconnect"),
+    );
+    let data: std::collections::HashMap<String, String> = data
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    section.insert("data".into(), Variant::from(data).try_to_owned().unwrap());
+    settings
+}
+
 pub fn vpn_secrets() -> Settings {
     Settings::from([(
         "vpn".to_owned(),
@@ -153,6 +197,10 @@ pub async fn fixture() -> Fixture {
     let wifi_stored: Stored = Arc::new(Mutex::new(wifi()));
     let locked_stored: Stored = Arc::new(Mutex::new(wifi()));
     let vpn_stored: Stored = Arc::new(Mutex::new(vpn()));
+    let new_vpn_stored: Stored = Arc::new(Mutex::new(openconnect(&[])));
+    let refusing_vpn_stored: Stored = Arc::new(Mutex::new(openconnect(&[])));
+    let agent_vpn_stored: Stored = Arc::new(Mutex::new(openconnect(&[("password-flags", "2")])));
+    let keeping_vpn_stored: Stored = Arc::new(Mutex::new(openconnect(&[("password-flags", "0")])));
     let mut login = wired();
     login.insert(
         "802-1x".into(),
@@ -168,6 +216,7 @@ pub async fn fixture() -> Fixture {
             FakeProfile {
                 stored: login_stored.clone(),
                 secrets: Some(login_secrets()),
+                no_agents: false,
             },
         )
         .serve_at(
@@ -175,6 +224,39 @@ pub async fn fixture() -> Fixture {
             FakeProfile {
                 stored: vpn_stored.clone(),
                 secrets: Some(vpn_secrets()),
+                no_agents: false,
+            },
+        )
+        .serve_at(
+            NEW_VPN,
+            FakeProfile {
+                stored: new_vpn_stored.clone(),
+                secrets: None,
+                no_agents: true,
+            },
+        )
+        .serve_at(
+            REFUSING_VPN,
+            FakeProfile {
+                stored: refusing_vpn_stored.clone(),
+                secrets: None,
+                no_agents: false,
+            },
+        )
+        .serve_at(
+            AGENT_VPN,
+            FakeProfile {
+                stored: agent_vpn_stored.clone(),
+                secrets: None,
+                no_agents: true,
+            },
+        )
+        .serve_at(
+            KEEPING_VPN,
+            FakeProfile {
+                stored: keeping_vpn_stored.clone(),
+                secrets: None,
+                no_agents: true,
             },
         )
         .serve_at(
@@ -182,6 +264,7 @@ pub async fn fixture() -> Fixture {
             FakeProfile {
                 stored: wifi_stored.clone(),
                 secrets: Some(password()),
+                no_agents: false,
             },
         )
         .serve_at(
@@ -189,6 +272,7 @@ pub async fn fixture() -> Fixture {
             FakeProfile {
                 stored: locked_stored.clone(),
                 secrets: None,
+                no_agents: false,
             },
         )
         .build()
@@ -200,6 +284,10 @@ pub async fn fixture() -> Fixture {
         wifi: wifi_stored,
         locked: locked_stored,
         vpn: vpn_stored,
+        new_vpn: new_vpn_stored,
+        keeping_vpn: keeping_vpn_stored,
+        refusing_vpn: refusing_vpn_stored,
+        agent_vpn: agent_vpn_stored,
         login: login_stored,
         _server: server,
     }

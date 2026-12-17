@@ -75,3 +75,61 @@ async fn saving_a_vpn_profile_keeps_its_secrets() {
         "the rest of the section stays"
     );
 }
+
+fn data_of(stored: &Stored) -> std::collections::HashMap<String, String> {
+    let stored = stored.lock().unwrap();
+    std::collections::HashMap::try_from(stored["vpn"]["data"].try_clone().unwrap()).unwrap()
+}
+
+fn options(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_new_vpn_that_nobody_has_secrets_for_is_saved_with_its_options() {
+    let fixture = fixture().await;
+    let connection = fixture.bus.connect().await;
+    let saved = options(&[("gateway", "vpn.example.com"), ("protocol", "anyconnect")]);
+    sysdeck_core::vpn_options::save(&connection, netconf_fake::NEW_VPN, &saved)
+        .await
+        .unwrap();
+    let data = data_of(&fixture.new_vpn);
+    assert_eq!(data["gateway"], "vpn.example.com");
+    assert_eq!(data["protocol"], "anyconnect");
+}
+
+#[tokio::test]
+async fn a_vpn_that_keeps_its_password_in_the_profile_is_not_saved_without_it() {
+    let fixture = fixture().await;
+    let connection = fixture.bus.connect().await;
+    let saved = options(&[("gateway", "vpn.example.com"), ("password-flags", "0")]);
+    let result =
+        sysdeck_core::vpn_options::save(&connection, netconf_fake::KEEPING_VPN, &saved).await;
+    assert!(result.is_err(), "{result:?}");
+    assert!(!data_of(&fixture.keeping_vpn).contains_key("gateway"));
+}
+
+#[tokio::test]
+async fn a_vpn_whose_secrets_fail_for_another_reason_is_not_saved() {
+    let fixture = fixture().await;
+    let connection = fixture.bus.connect().await;
+    let saved = options(&[("gateway", "vpn.example.com")]);
+    let result =
+        sysdeck_core::vpn_options::save(&connection, netconf_fake::REFUSING_VPN, &saved).await;
+    assert!(result.is_err(), "{result:?}");
+    assert!(!data_of(&fixture.refusing_vpn).contains_key("gateway"));
+}
+
+#[tokio::test]
+async fn a_vpn_whose_password_is_an_agent_s_is_saved_when_the_agents_have_none() {
+    let fixture = fixture().await;
+    let connection = fixture.bus.connect().await;
+    let saved = options(&[("gateway", "vpn.example.com"), ("password-flags", "2")]);
+    sysdeck_core::vpn_options::save(&connection, netconf_fake::AGENT_VPN, &saved)
+        .await
+        .unwrap();
+    assert_eq!(data_of(&fixture.agent_vpn)["gateway"], "vpn.example.com");
+}
