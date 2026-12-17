@@ -2,7 +2,10 @@ use super::*;
 use crate::{model::Kind, model::tests::vpn};
 
 pub(crate) fn snapshot(vpns: Vec<Vpn>) -> Snapshot {
-    Snapshot { vpns }
+    Snapshot {
+        vpns,
+        keyring_open: false,
+    }
 }
 
 /// A panel that has been shown and has read this state.

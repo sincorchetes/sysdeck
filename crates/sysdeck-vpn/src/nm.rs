@@ -48,11 +48,16 @@ pub enum Failure {
 #[derive(Clone)]
 pub struct NetworkManager {
     connection: Connection,
+    /// The bus of the session, where the keyring is, if the panel can reach it.
+    session: Option<Connection>,
 }
 
 impl NetworkManager {
     pub fn new(connection: Connection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            session: None,
+        }
     }
 
     /// The saved VPNs and which are up, read now.
@@ -85,6 +90,7 @@ impl NetworkManager {
         }
         Ok(Snapshot {
             vpns: arrange(vpns),
+            keyring_open: self.keyring_open().await,
         })
     }
 
@@ -136,7 +142,7 @@ impl NetworkManager {
         let done = |result: Result<(), String>| result.map(|()| Reply::Done);
         match command {
             Command::Load { profile } => self.load(profile).await.map(Reply::Loaded),
-            Command::Import { path } => self.import(path).await.map(Reply::Imported),
+            Command::Import { path, keep } => self.import(path, *keep).await.map(Reply::Imported),
             Command::CreateWireGuard { name, config } => self
                 .create_wireguard(name, config)
                 .await
@@ -246,6 +252,7 @@ mod command;
 mod create;
 mod edit;
 mod import;
+mod keyring;
 mod options;
 mod status;
 

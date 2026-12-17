@@ -6,6 +6,7 @@ key_select: Select a VPN
 key_toggle: Connect the VPN, or disconnect it if it is connected
 key_add: Add a VPN of one of the plugins NetworkManager has, and fill in its options
 key_import: Make a VPN out of the file it came with (a WireGuard .conf or an OpenVPN .ovpn)
+key_keyring: "Leave the password of a VPN you import to the keyring when it is open, or ask it each time (toggles)"
 key_edit: Edit the IP settings (addresses, DNS, routes) of the VPN profile
 key_delete: Delete the VPN profile, after asking
 loading: Looking for VPNs...
@@ -13,6 +14,9 @@ unavailable: "VPN is not available: NetworkManager is not running."
 failed: "VPNs could not be read: %{error}"
 no_vpns: No VPNs saved. Press a to add one, or i to import its file.
 working: Working...
+passwords_keyring: "Passwords of new VPNs: keyring"
+passwords_asked: "Passwords of new VPNs: asked each time"
+passwords_asked_closed: "Passwords of new VPNs: asked each time (keyring not open)"
 busy: Too many requests at once; wait a moment.
 command_timed_out: NetworkManager did not answer in time.
 command_failed: The request failed unexpectedly.

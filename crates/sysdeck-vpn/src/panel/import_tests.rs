@@ -35,7 +35,8 @@ fn the_path_goes_to_the_job_which_reads_it_and_the_box_closes() {
     assert_eq!(
         sent(&mut panel),
         [Command::Import {
-            path: "~/work.conf".into()
+            path: "~/work.conf".into(),
+            keep: false
         }]
     );
     assert_eq!(panel.pending, 1);

@@ -50,6 +50,7 @@ fn enter_with_a_good_password_submits_the_join_and_forgets_what_was_typed() {
             access_point: "/ap".into(),
             security: Security::Wpa2,
             password: Secret::for_security(Security::Wpa2, "12345678"),
+            keep: false,
         }
     );
     assert_eq!(prompt.typed_len(), 0);

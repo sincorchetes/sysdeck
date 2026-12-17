@@ -7,6 +7,7 @@
 
 use crate::netconf::Settings;
 
+mod keyring;
 mod openvpn;
 mod wireguard;
 

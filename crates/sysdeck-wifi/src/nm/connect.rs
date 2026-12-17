@@ -29,13 +29,14 @@ impl NetworkManager {
         access_point: &str,
         security: Security,
         password: Option<&Secret>,
+        keep: bool,
     ) -> Result<(), String> {
         let access_point = object(access_point)?;
         let announced = self
             .all(access_point.as_str(), ACCESS_POINT)
             .await
             .map_err(|e| describe(&e))?;
-        let profile = new_profile(&parse::raw_ssid(&announced), security, password)?;
+        let profile = new_profile(&parse::raw_ssid(&announced), security, password, keep)?;
         self.add_and_activate(profile, interface, access_point)
             .await
     }
@@ -48,8 +49,9 @@ impl NetworkManager {
         name: &str,
         security: Security,
         password: Option<&Secret>,
+        keep: bool,
     ) -> Result<(), String> {
-        let profile = new_hidden_profile(name.as_bytes(), security, password)?;
+        let profile = new_hidden_profile(name.as_bytes(), security, password, keep)?;
         let any = ObjectPath::try_from("/").map_err(|e| e.to_string())?;
         self.add_and_activate(profile, interface, any).await
     }
@@ -95,18 +97,21 @@ pub(super) fn new_hidden_profile(
     ssid: &[u8],
     security: Security,
     password: Option<&Secret>,
+    keep: bool,
 ) -> Result<NewProfile, String> {
-    new_profile(ssid, security, password).map(hidden)
+    new_profile(ssid, security, password, keep).map(hidden)
 }
 
 /// The settings of a new profile. What needs a password and does not have one, and a login
-/// (which has its own form), is an error and nothing is sent.
+/// (which has its own form), is an error and nothing is sent. With `keep` the password is
+/// left for the keyring and is not written in the profile.
 pub(super) fn new_profile(
     ssid: &[u8],
     security: Security,
     password: Option<&Secret>,
+    keep: bool,
 ) -> Result<NewProfile, String> {
-    let sections = super::security::sections(security, password)?;
+    let sections = super::security::sections(security, password, keep)?;
     Ok(profile_with(ssid, sections))
 }
 

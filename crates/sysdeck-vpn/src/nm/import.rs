@@ -75,7 +75,7 @@ fn word(token: &str) -> String {
 impl NetworkManager {
     /// Reads the VPN file at `path`, and saves the profile it makes. NetworkManager asks
     /// polkit whether the user may. A VPN with the name of one that exists is refused.
-    pub(super) async fn import(&self, path: &str) -> Result<Report, String> {
+    pub(super) async fn import(&self, path: &str, keep: bool) -> Result<Report, String> {
         let path = expand(path, std::env::var_os("HOME").as_deref());
         let stem = path
             .file_stem()
@@ -83,6 +83,11 @@ impl NetworkManager {
             .unwrap_or_default();
         let text = read_text(&path).await?;
         let imported = vpn_import::import(&stem, &text).map_err(|e| explain(&e))?;
+        let imported = if keep {
+            imported.password_to_keyring()
+        } else {
+            imported
+        };
         self.save_imported(imported).await
     }
 

@@ -29,6 +29,11 @@ pub fn draw(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
         }
         Load::Ready(snapshot) if snapshot.vpns.is_empty() => {
             say(frame, area, &t!("no_vpns"), palette::muted());
+            // The first VPN is imported from here: where its password goes is said, and what
+            // happened to the import.
+            let [_, foot] =
+                Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
+            say_below(panel, frame, foot);
         }
         Load::Ready(_) => show(panel, frame, area),
     }
@@ -54,6 +59,12 @@ fn show(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
     let count = lines.len();
     panel.scroll.show(frame, list, lines);
     sysdeck_panel::click::list(list, panel.scroll.offset(), count, panel.cursor());
+    say_below(panel, frame, foot);
+}
+
+/// The line below the list: a question, a failure, what was done, that something is going on,
+/// or else where the password of a VPN that is imported goes.
+fn say_below(panel: &VpnPanel, frame: &mut Frame, foot: Rect) {
     let deleting = panel
         .deleting_name()
         .map(|name| (t!("confirm_delete", name = name), palette::warn()));
@@ -66,10 +77,28 @@ fn show(panel: &mut VpnPanel, frame: &mut Frame, area: Rect) {
         .as_ref()
         .map(|i| (i.as_str().into(), palette::good()));
     let working = (panel.pending > 0).then(|| (t!("working"), palette::muted()));
-    if let Some((text, color)) = deleting.or(failed).or(info).or(working) {
+    if let Some((text, color)) = deleting
+        .or(failed)
+        .or(info)
+        .or(working)
+        .or(passwords(panel))
+    {
         let line = Line::styled(format!(" {text}"), Style::new().fg(color));
         frame.render_widget(Paragraph::new(line), foot);
     }
+}
+
+/// Where the password of a VPN that is imported goes: to the keyring, or asked each time (and
+/// why, if the user wanted the keyring and it is not open).
+fn passwords(panel: &VpnPanel) -> Option<(std::borrow::Cow<'static, str>, Color)> {
+    let Load::Ready(snapshot) = &panel.status else {
+        return None;
+    };
+    Some(match (panel.keep, snapshot.keyring_open) {
+        (true, true) => (t!("passwords_keyring"), palette::good()),
+        (_, false) => (t!("passwords_asked_closed"), palette::muted()),
+        (false, true) => (t!("passwords_asked"), palette::muted()),
+    })
 }
 
 fn titles() -> Line<'static> {
@@ -153,3 +182,6 @@ fn fit(text: &str, width: usize) -> String {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod keyring_tests;

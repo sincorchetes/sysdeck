@@ -14,7 +14,10 @@ fn vpn(name: &str, state: VpnState) -> Vpn {
 }
 
 fn snapshot(vpns: Vec<Vpn>) -> Snapshot {
-    Snapshot { vpns }
+    Snapshot {
+        vpns,
+        keyring_open: false,
+    }
 }
 
 fn pin_of(snapshot: &Snapshot, name: &str) -> Pin {

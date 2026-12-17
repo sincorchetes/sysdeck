@@ -89,6 +89,7 @@ impl Prompt {
             access_point: self.access_point.clone(),
             security: self.security,
             password: Some(password),
+            keep: false,
         })
     }
 }

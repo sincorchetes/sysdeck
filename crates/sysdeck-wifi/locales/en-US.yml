@@ -69,6 +69,7 @@ settings_bad_priority: "The priority is a number from -999 to 999."
 settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."
 settings_not_wifi: This is not a WiFi profile.
 key_hotspot: Share this machine's connection through a hotspot of its own (or stop it)
+key_keyring: "Keep new passwords in the keyring when it is open, or in the connection (toggles)"
 key_internet: Check now whether the internet is reachable
 internet: "Internet: %{state}"
 internet_unknown: not checked
@@ -77,6 +78,9 @@ internet_portal: sign in at a web page first
 internet_limited: network without internet
 internet_full: reachable
 hotspot_on: Sharing a hotspot
+passwords_keyring: "Passwords: keyring"
+passwords_profile: "Passwords: connection"
+passwords_profile_closed: "Passwords: connection (keyring not open)"
 hotspot_title: Hotspot
 hotspot_hint: "Tab: field · ←/→: choose · Enter: start · Esc: cancel"
 hotspot_security: A hotspot is protected with WPA2 or WPA3.

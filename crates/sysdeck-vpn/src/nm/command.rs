@@ -26,7 +26,11 @@ pub enum Command {
     Delete { profile: String },
     /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
     /// [`crate::job::Message::Imported`].
-    Import { path: String },
+    Import {
+        path: String,
+        /// The password of the VPN, if it has one, is left to the keyring.
+        keep: bool,
+    },
     /// Makes a WireGuard VPN named `name` out of what the user filled in, read as a `.conf`.
     /// The job answers with [`crate::job::Message::Imported`].
     CreateWireGuard { name: String, config: Config },

@@ -29,7 +29,18 @@ impl FakeSettings {
                 .to_owned()
         };
         let line = format!("AddConnection {} {}", text("type"), text("id"));
-        self.calls.lock().unwrap().push(line);
+        let mut calls = self.calls.lock().unwrap();
+        calls.push(line);
+        // Who owns the password of a VPN that has one: 2, nobody (asked each time); 1, an agent.
+        let flags = settings
+            .get("vpn")
+            .and_then(|vpn| vpn.get("data"))
+            .and_then(|data| data.try_clone().ok())
+            .and_then(|data| HashMap::<String, String>::try_from(data).ok())
+            .and_then(|data| data.get("password-flags").cloned());
+        if let Some(flags) = flags {
+            calls.push(format!("PasswordFlags {flags}"));
+        }
         path(ADDED)
     }
 }

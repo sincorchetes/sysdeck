@@ -27,6 +27,7 @@ mod behavior;
 mod editing;
 mod forms;
 mod hotspot;
+mod keyring;
 mod keys;
 mod login;
 use login::Login;
@@ -71,6 +72,8 @@ pub struct WifiPanel {
     editing: Option<Target>,
     /// The form where the IPv4 settings are edited.
     pub(crate) editor: Option<IpForm>,
+    /// Whether a new password goes to the keyring (when it is open) and not into the profile.
+    pub(crate) keep: bool,
     /// What NetworkManager asks for, waiting its turn.
     asking: VecDeque<Question>,
     /// The question on screen and the box where it is answered.
@@ -103,6 +106,7 @@ impl WifiPanel {
             behavior: behavior::Adjusting::default(),
             editing: None,
             editor: None,
+            keep: true,
             asking: VecDeque::new(),
             secret: None,
             commands,
@@ -147,8 +151,10 @@ impl WifiPanel {
         self.selected = Some(networks[to].ssid.clone());
     }
 
-    /// Queues a command for the job; says so when the queue is full.
+    /// Queues a command for the job; says so when the queue is full. A new password goes to the
+    /// keyring when the user wants that and the keyring is open, and into the profile when not.
     fn send(&mut self, command: Command) {
+        let command = self.keeping(command);
         match self.commands.try_send(command) {
             Ok(()) => self.pending += 1,
             Err(_) => self.notice = Some(t!("busy").into_owned()),
@@ -221,6 +227,7 @@ impl PanelView for WifiPanel {
             KeyCode::Char('x') => self.ask_to_forget(),
             KeyCode::Char('a') => self.add_hidden(),
             KeyCode::Char('H') => self.toggle_hotspot(),
+            KeyCode::Char('K') => self.keep = !self.keep,
             KeyCode::Char('r') => self.check_connectivity(),
             KeyCode::Char('e') => self.edit(),
             KeyCode::Char('o') => self.adjust(),
@@ -263,6 +270,8 @@ mod edit_tests;
 mod hidden_tests;
 #[cfg(test)]
 mod hotspot_tests;
+#[cfg(test)]
+mod keyring_tests;
 #[cfg(test)]
 mod login_tests;
 #[cfg(test)]

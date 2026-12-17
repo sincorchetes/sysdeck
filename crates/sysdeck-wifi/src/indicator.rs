@@ -166,6 +166,7 @@ fn plan(snapshot: &Snapshot, pin: &Pin) -> Result<Command, Joined> {
             access_point: network.path.clone(),
             security: Security::Open,
             password: None,
+            keep: false,
         }),
         (None, _) => Err(Joined::NeedsSecret),
     }
