@@ -7,6 +7,7 @@ fn ask(kind: Kind, left: Option<u32>) -> (Asking, oneshot::Receiver<Option<Zeroi
         kind,
         attempts_left: left,
         login_changed: false,
+        wants: None,
         reply,
     }));
     (asking, answer)
@@ -109,6 +110,7 @@ fn a_second_question_is_refused_and_the_first_stays() {
         kind: Kind::Unlock,
         attempts_left: None,
         login_changed: false,
+        wants: None,
         reply,
     }));
     assert_eq!(answer(second), Some(None));

@@ -8,6 +8,9 @@ mod ask;
 mod serve;
 mod words;
 
+#[cfg(test)]
+mod allow_tests;
+
 use std::{error::Error, process::ExitCode, thread};
 
 use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};

@@ -5,7 +5,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use futures_util::future::BoxFuture;
-use sysdeck_core::keyring::prompt::{Kind, PrompterProxy, detail};
+use sysdeck_core::keyring::prompt::{Action, Kind, PrompterProxy, Verdict, detail};
 use zbus::Connection;
 use zeroize::Zeroizing;
 
@@ -45,6 +45,17 @@ pub trait Prompter: Send + Sync {
         attempts_left: Option<u32>,
         login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>>;
+
+    /// Asks whether the program at `program` may do `action` with the secrets. `None` if the
+    /// user closed the box. A prompter that does not know how to ask is `Unreachable`, which is
+    /// a no.
+    fn allow(
+        &self,
+        _program: &str,
+        _action: Action,
+    ) -> BoxFuture<'_, Result<Option<Verdict>, Unreachable>> {
+        Box::pin(async { Err(Unreachable) })
+    }
 }
 
 /// There is no prompter to ask.
@@ -71,7 +82,7 @@ pub async fn unlock(shared: &Arc<Shared>, prompter: &dyn Prompter) -> Result<boo
         else {
             return Err(Refused::Cancelled);
         };
-        match try_password(shared, kind, password).await {
+        match try_password(shared, exists, password).await {
             Ok(()) => return Ok(true),
             Err(Error::Password) => left = Some(MOST_TRIES - tried - 1),
             Err(other) => return Err(Refused::State(StateFailure(format!("{other:?}")))),
@@ -82,12 +93,15 @@ pub async fn unlock(shared: &Arc<Shared>, prompter: &dyn Prompter) -> Result<boo
 
 async fn try_password(
     shared: &Arc<Shared>,
-    kind: Kind,
+    exists: bool,
     password: Zeroizing<String>,
 ) -> Result<(), Error> {
-    blocking(shared, move |state, now| match kind {
-        Kind::Unlock => state.unlock(password.as_bytes(), now),
-        Kind::Create => state.create(password.as_bytes(), now),
+    blocking(shared, move |state, now| {
+        if exists {
+            state.unlock(password.as_bytes(), now)
+        } else {
+            state.create(password.as_bytes(), now)
+        }
     })
     .await
 }
@@ -119,7 +133,33 @@ impl Prompter for OnTheBus {
             Ok(answered.then_some(text))
         })
     }
+
+    fn allow(
+        &self,
+        program: &str,
+        action: Action,
+    ) -> BoxFuture<'_, Result<Option<Verdict>, Unreachable>> {
+        let details = HashMap::from([
+            (detail::PROGRAM.to_owned(), program.to_owned()),
+            (detail::ACTION.to_owned(), action.word().to_owned()),
+        ]);
+        Box::pin(async move {
+            let prompter = PrompterProxy::new(&self.0).await.map_err(|_| Unreachable)?;
+            let (answered, fd) = prompter
+                .ask(Kind::Allow.name(), details)
+                .await
+                .map_err(|_| Unreachable)?;
+            let word = pipe::take(fd.into()).map_err(|_| Unreachable)?;
+            if !answered {
+                return Ok(None);
+            }
+            Verdict::parse(&word).map(Some).ok_or(Unreachable)
+        })
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+#[cfg(test)]
+mod allow_tests;

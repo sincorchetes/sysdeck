@@ -1,17 +1,51 @@
 //! The lines of the box, from the top: the same words as the rest of sysdeck.
 
 use rust_i18n::t;
-use sysdeck_core::keyring::prompt::Kind;
+use sysdeck_core::keyring::prompt::{Action, Kind, Verdict};
 use sysdeck_overlay::Role;
 
-use crate::ask::{Active, Stage};
+use crate::ask::{Active, Stage, Wants};
 
 const MASK: char = '•';
 const CURSOR: char = '▏';
 /// The most of what is typed that is drawn: how long a long password is stays untold.
 const MARKS: usize = 32;
 
+/// The box that asks whether a program may have the secrets: who, what it wants, the three
+/// answers (the chosen one marked) and the keys.
+fn allow_words(active: &Active, wants: &Wants) -> Vec<(String, Role)> {
+    let wanted = match wants.action {
+        Action::Read => t!("wants_read"),
+        Action::Write => t!("wants_write"),
+    };
+    let mut lines = vec![
+        (t!("title_allow").into_owned(), Role::Title),
+        (wants.program.clone(), Role::What),
+        (wanted.into_owned(), Role::Quiet),
+        (String::new(), Role::Gap),
+    ];
+    let options = [
+        (Verdict::Once, t!("choice_once")),
+        (Verdict::Always, t!("choice_always")),
+        (Verdict::Never, t!("choice_never")),
+    ];
+    for (verdict, text) in options {
+        let mark = if active.chosen == Some(verdict) {
+            '▸'
+        } else {
+            ' '
+        };
+        lines.push((format!("{mark} {text}"), Role::Typed));
+    }
+    lines.push((String::new(), Role::Gap));
+    lines.push((t!("help_allow").into_owned(), Role::Quiet));
+    lines
+}
+
 pub(crate) fn words(active: &Active) -> Vec<(String, Role)> {
+    if let Some(wants) = &active.wants {
+        return allow_words(active, wants);
+    }
     let creating = active.kind == Kind::Create;
     let (title, what, help) = if creating {
         (t!("title_create"), t!("what_create"), t!("help_create"))
