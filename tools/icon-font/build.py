@@ -13,6 +13,7 @@ from icons_indicators import ICONS as INDICATOR_ICONS
 from icons_session import ICONS as SESSION_ICONS
 from icons_system import ICONS as SYSTEM_ICONS
 from icons_ui import ICONS as UI_ICONS
+from icons_volumes import ICONS as VOLUME_ICONS
 
 FAMILY = "Sysdeck Icons"
 UNITS_PER_EM = 1000
@@ -76,7 +77,7 @@ def build(icons):
 
 
 def main():
-    icons = {**UI_ICONS, **SYSTEM_ICONS, **SESSION_ICONS, **INDICATOR_ICONS}
+    icons = {**UI_ICONS, **SYSTEM_ICONS, **SESSION_ICONS, **INDICATOR_ICONS, **VOLUME_ICONS}
     default = Path(__file__).resolve().parents[2] / "data" / "fonts" / "sysdeck-icons.ttf"
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else default
     target.parent.mkdir(parents=True, exist_ok=True)
