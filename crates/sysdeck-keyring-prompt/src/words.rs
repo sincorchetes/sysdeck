@@ -31,7 +31,7 @@ fn allow_words(active: &Active, wants: &Wants) -> Vec<(String, Role)> {
     ];
     for (verdict, text) in options {
         let mark = if active.chosen == Some(verdict) {
-            '▸'
+            '>'
         } else {
             ' '
         };

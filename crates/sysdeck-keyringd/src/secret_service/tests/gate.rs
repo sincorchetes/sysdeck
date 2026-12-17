@@ -160,7 +160,7 @@ async fn a_connection_that_leaves_takes_its_sessions_with_it() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_connection_holds_only_so_many_sessions() {
-    let rig = rig("many", true, vec![]).await;
+    let rig = rig("gate-many", true, vec![]).await;
     let service = rig.proxy(&rig.client, SERVICE_PATH, SERVICE).await;
     for _ in 0..session::MOST_PER_CONNECTION {
         rig.open_session(&rig.client).await;

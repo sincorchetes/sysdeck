@@ -56,11 +56,10 @@ impl Access {
     /// Lets the program of `sender` through, or says why not. If the keyring is locked the user
     /// is asked to open it first (the grants are in the vault).
     pub async fn check(&self, sender: &str, action: Action) -> Result<(), Refusal> {
-        let program = self
-            .peers
-            .identify(sender)
-            .await
-            .map_err(|_| Refusal::Denied)?;
+        let program = self.peers.identify(sender).await.map_err(|why| {
+            eprintln!("sysdeck-keyringd: {sender} is denied: it cannot be told ({why:?})");
+            Refusal::Denied
+        })?;
         self.open().await?;
         if self.allowed_this_time(sender, &program) {
             return Ok(());
@@ -121,7 +120,13 @@ impl Access {
             .prompter
             .allow(&program.exe, action)
             .await
-            .map_err(|_| Refusal::Denied)?
+            .map_err(|_| {
+                eprintln!(
+                    "sysdeck-keyringd: {} is denied: nobody could be asked",
+                    program.exe
+                );
+                Refusal::Denied
+            })?
             .ok_or(Refusal::Denied)?;
         eprintln!(
             "sysdeck-keyringd: {} is told {}",
