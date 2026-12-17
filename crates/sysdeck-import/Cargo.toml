@@ -24,3 +24,6 @@ cbc = "0.1"
 hmac = "0.12"
 pbkdf2 = "0.12"
 sha2 = "0.10"
+# MIT. Only to read one member of the .1pux; no encryption, no other codec, no zopfli (that one only
+# compresses). The deflate reader is flate2's.
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
