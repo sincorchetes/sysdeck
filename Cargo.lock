@@ -5951,6 +5951,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-keyring-search"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-clipboard",
+ "sysdeck-core",
+ "sysdeck-keyringd",
+ "sysdeck-overlay",
+ "sysdeck-testutil",
+ "sysdeck-vault",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-keyringd"
 version = "0.1.0"
 dependencies = [

@@ -106,6 +106,7 @@ impl Content for Asking {
                 }
             }
             Key::Enter => return self.accept(),
+            Key::Up | Key::Down | Key::Tab => return false,
         }
         true
     }

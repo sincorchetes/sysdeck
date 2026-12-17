@@ -30,5 +30,7 @@ in
     systemd.packages = [ files ];
     # The session bus reads `share/dbus-1/services` of these packages.
     services.dbus.packages = [ files ];
+    # `sysdeck-keyring-search`, to bind to a key of the window manager, is in the same package.
+    environment.systemPackages = [ prompt ];
   };
 }

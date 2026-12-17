@@ -27,6 +27,9 @@ fn keys(keysym: Keysym, text: Option<&str>) -> Vec<Key> {
         Keysym::Return | Keysym::KP_Enter => vec![Key::Enter],
         Keysym::BackSpace => vec![Key::Backspace],
         Keysym::Escape => vec![Key::Escape],
+        Keysym::Up | Keysym::KP_Up => vec![Key::Up],
+        Keysym::Down | Keysym::KP_Down => vec![Key::Down],
+        Keysym::Tab | Keysym::ISO_Left_Tab => vec![Key::Tab],
         _ => text
             .unwrap_or_default()
             .chars()
@@ -232,6 +235,12 @@ mod tests {
         assert_eq!(keys(Keysym::KP_Enter, None), [Key::Enter]);
         assert_eq!(keys(Keysym::BackSpace, Some("\u{8}")), [Key::Backspace]);
         assert_eq!(keys(Keysym::Escape, Some("\u{1b}")), [Key::Escape]);
+        assert_eq!(keys(Keysym::Up, None), [Key::Up]);
+        assert_eq!(keys(Keysym::KP_Up, None), [Key::Up]);
+        assert_eq!(keys(Keysym::Down, None), [Key::Down]);
+        assert_eq!(keys(Keysym::KP_Down, None), [Key::Down]);
+        assert_eq!(keys(Keysym::Tab, Some("\t")), [Key::Tab]);
+        assert_eq!(keys(Keysym::ISO_Left_Tab, None), [Key::Tab]);
         assert_eq!(keys(Keysym::a, Some("á")), [Key::Char('á')]);
         assert!(keys(Keysym::Shift_L, None).is_empty());
         assert!(keys(Keysym::c, Some("\u{3}")).is_empty());

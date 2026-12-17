@@ -20,6 +20,9 @@ pub enum Key {
     Backspace,
     Enter,
     Escape,
+    Up,
+    Down,
+    Tab,
 }
 
 /// What is shown, and what happens to it.

@@ -1,0 +1,9 @@
+title: Llavero
+search: "Buscar: "
+no_matches: No se ha encontrado nada
+code: código
+help: "Intro copia la contraseña · Tab copia el usuario · Esc cierra"
+help_closed: Esc cierra
+no_vault: Todavía no hay un llavero.
+locked: No se ha abierto el llavero.
+bus: No se ha podido hablar con el llavero.

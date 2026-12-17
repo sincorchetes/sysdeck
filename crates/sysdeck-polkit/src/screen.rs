@@ -36,6 +36,8 @@ impl Content for Asking {
             Key::Backspace => AuthKey::Backspace,
             Key::Enter => AuthKey::Enter,
             Key::Escape => AuthKey::Escape,
+            // A password has no use for them.
+            Key::Up | Key::Down | Key::Tab => return false,
         })
     }
 

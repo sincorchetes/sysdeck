@@ -11,8 +11,14 @@ use futures_util::future::BoxFuture;
 use zbus::{Connection, fdo::DBusProxy, names::BusName};
 
 /// The names of the executables that may ask: the TUI (which holds the panel), the same panel in
-/// a window, and the helper that gives the keyring the password of the login.
-pub const OWNERS: [&str; 3] = ["sysdeck", "sysdeck-window", "sysdeck-keyring-login"];
+/// a window, the helper that gives the keyring the password of the login, and the box that finds
+/// a password and copies it.
+pub const OWNERS: [&str; 4] = [
+    "sysdeck",
+    "sysdeck-window",
+    "sysdeck-keyring-login",
+    "sysdeck-keyring-search",
+];
 
 /// The user that must own an owner's file and its folder.
 const ROOT: u32 = 0;

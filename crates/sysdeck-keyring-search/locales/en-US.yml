@@ -1,0 +1,9 @@
+title: Keyring
+search: "Search: "
+no_matches: Nothing found
+code: code
+help: "Enter copies the password · Tab copies the user · Esc closes"
+help_closed: Esc closes
+no_vault: There is no keyring yet.
+locked: The keyring was not opened.
+bus: The keyring could not be reached.
