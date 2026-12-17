@@ -1,0 +1,75 @@
+# Keyring
+
+Decided 2026-12-17 (asked for by the user, who chose **to unlock it with the login password from the start**, and **to build first the store, the one-time codes and the panel**). A keyring for the user's session: it keeps passwords, other secrets, **one-time codes (TOTP)** and the **passwords of the Wi-Fi and VPN networks of NetworkManager**, in a file that is encrypted, with a panel in the dashboard, a modal window for the graphical session, and, later, the freedesktop Secret Service for other programs. Nothing of it is built yet; this is the record that is read before it is.
+
+## What it is made of
+
+| Crate | What it does |
+| --- | --- |
+| `sysdeck-vault` | The library: the format of the file, the encryption, the keys, the entries and the one-time codes. No D-Bus, no graphics, no `unsafe`. |
+| `sysdeck-keyringd` | The service of the session: an unprivileged **user** service on the **session bus** (`org.sysdeck.Keyring1`) that holds the key while the vault is unlocked. It is the only program that ever has the key. |
+| `sysdeck-keyring` | The panel of the dashboard (icon of its own in `tools/icon-font`). |
+| `sysdeck-keyring-prompt` | The modal window of the graphical session, drawn with `sysdeck-canvas` as `sysdeck-polkit` is. The TUI has its own box for the same questions. |
+
+Nothing of this is privileged, and the service never runs as root: a user's secrets are the user's, and what reads them is whatever runs as that user and the service lets (see "Who may ask").
+
+## The file
+
+`~/.local/share/sysdeck/keyring/<name>.vault`, rights `0600` in a folder `0700`, made as the files of the SSH keys panel are (`create_new`, never a link). Written by a temporary file in the same folder, `fsync`ed and renamed over the old one, which is kept once as `.bak`.
+
+- **Content.** A header (magic, version, the parameters of the derivation, the slots) and a body that is encrypted: the entries. Each entry has an id, a kind (`password`, `secret`, `totp`, `network`), a name, attributes (user name, address, the UUID and the setting of a NetworkManager connection...), the secret, notes, and the times it was made and changed.
+- **Encryption.** The body is encrypted with **XChaCha20-Poly1305** under a **master key of 32 random bytes** (from the system's generator, `getrandom`), with a random nonce at each write; the header is the associated data, so a header that was changed does not open.
+- **Slots** (as LUKS has keyslots). The master key is written once for each slot, encrypted under a key that **Argon2id** derives from a password, with a salt and a nonce of its own. Kinds: `login` (the password of the user's login), `own` (a password of the keyring alone, optional) and, later, `recovery`. Any slot opens the vault; a password that is changed rewrites its slot, not the body.
+- **Argon2id parameters:** 64 MiB, 3 passes, 1 lane, as written in the file. **What is read from a file is untrusted**: parameters outside a fixed range (memory up to 256 MiB, passes up to 10) are refused, so that a file that was made for it cannot ask for gigabytes; the number of slots (8), the entries (4096), the size of a secret (64 KiB) and of the file (16 MiB) are bounded before anything is allocated, and a file that is not whole is an error, never a panic.
+- **Dependencies** (licenses are looked at when each is added, as the rule asks): `argon2`, `chacha20poly1305`, `zeroize` (already there), `getrandom`, and `hmac`, `sha1`, `sha2` for the codes.
+
+## Unlocking with the login password
+
+The vault is unlocked by the **password of the login**, as gnome-keyring does with its PAM module, **without a PAM module of ours**: a module is a library that PAM loads, written with `extern "C"` and `unsafe`, and the only crate of ours that may have `unsafe` is `sysdeck-pam`. So:
+
+1. **At login (second stage, after the service exists).** The login manager's worker (`sysdeck-entry-worker`) already holds the password during its conversation with PAM. It would hand it, in a **pipe** (never an argument, a variable or a file), to a small program that `sysdeck-session-exec` starts **as the user**, which gives it to the user's `sysdeck-keyringd` the way a passphrase is given to `sysdeck-zfsd` (a pipe whose read end travels as a file descriptor) and exits. This touches the login manager, so it is **decided and reviewed on its own** (`login.md`, `pam-binding.md`) before it is written, and it only exists for the sessions that our login manager starts.
+2. **By hand, always.** Anywhere else (a session of another login manager, `ssh`, a text console, a keyring that was locked) the **modal** asks for the password, and any slot opens the vault.
+3. **When the password was changed** (`passwd`, an administrator): the `login` slot does not open any more, since nothing of ours is in the stack of `passwd`. The modal then says so and asks for **the old password once**, opens the vault with it and **rewrites the `login` slot with the current one**, which the login has just given. If the old one is lost the vault does not open, which is what a vault is for; an `own` slot or a `recovery` slot is how that is avoided.
+
+The first stage of the build (below) has the slots and the modal, so it **works with the login password typed by hand**; step 1 is added after.
+
+## Locking
+
+The key is wiped (`zeroize`) and the service says it is locked when: the user asks, the session is locked (`sysdeck-lock` or `sysdeck-sessiond`), the computer goes to sleep, or nothing was asked for a time (a time of its own in the configuration, 15 minutes by default). A locked service still lists nothing: even the names of the entries are in the body.
+
+## What the service says, and to whom
+
+`org.sysdeck.Keyring1` on the session bus. Methods: `Unlock`, `Lock`, `Status`, `List` (names and kinds), `Add`, `Change`, `Delete`, `GetSecret`, `Code` (the code of a TOTP entry now, and the seconds it lasts).
+
+- **Secrets never travel in a message.** A secret that goes in (`Add`, `Change`, `Unlock`) is **a pipe**, and a secret that comes out (`GetSecret`) is **a pipe too**: written whole and closed by the service, whose read end is sent as a file descriptor. This is the way a passphrase goes to `sysdeck-zfsd` (`volumes.md`), and for the same reasons: the bus daemon holds no copy, and a message is not wiped. Names, kinds, attributes and the one-time codes (which are worth thirty seconds) are ordinary arguments.
+- **Who may ask.** Every call is **from the same user** (the bus of a session is that user's). The service looks at who asks (`GetConnectionCredentials`: the process and its executable). **The panel and the prompt of sysdeck are the owners** (their executables are known); any other program, when the Secret Service arrives, has to be **allowed by the user** in the modal (*once*, *while this session lasts*, *always*), and the answer is kept by the executable and the entry. This is why the Secret Service is a decision of its own.
+- **The modal.** The service asks the user through **one prompter at a time**: the panel, if it is open on the screen, else `sysdeck-keyring-prompt`, which D-Bus starts in a graphical session. Both only draw the question and give back the answer; neither can read the vault.
+- **Journal.** Every call is noted (who, what, which entry by its name), **never a secret**, as the other services do (`sysdeck-audit`).
+
+## One-time codes (TOTP)
+
+`totp` entries hold a secret in base32 and the parameters of RFC 6238: **SHA-1** by default, **SHA-256** and **SHA-512**, **6 to 8 digits**, a period of **15 to 120 seconds**. They are added by typing the secret or by an `otpauth://totp/...` address, which is read with the same limits as everything that comes from outside. The code is **computed in the service**: the panel gets the code and the seconds it has left, **not the secret**, which only comes out by `GetSecret` with a request from an owner. The panel draws the code with a bar that counts down and copies it to the clipboard; **`sysdeck-clipboard` is told that it is sensitive, does not keep it in its history and clears it after 30 seconds** (what it needs for that is checked when it is built).
+
+## The Wi-Fi and VPN passwords of NetworkManager
+
+NetworkManager asks **agents** for the secrets of a connection (`org.freedesktop.NetworkManager.SecretAgent`, on the **system bus**, with `AgentManager.Register`), and it only does it for secrets that the connection says are **owned by an agent** (`psk-flags=1` in Wi-Fi, the same for a VPN's password), as `nm-applet` and gnome-keyring do. So `sysdeck-keyringd` registers as an agent while the session lasts and answers `GetSecrets`, `SaveSecrets` and `DeleteSecrets` with `network` entries keyed by the UUID of the connection and the name of the setting. Then the password is no longer in the file of the connection (which is readable by root), and it is in the vault. A locked vault answers to NetworkManager with the modal. What the Network and VPN panels do about the flag (offering **store in the keyring** when a password is typed) is decided when this stage is built.
+
+## Hardening
+
+- No `unsafe`, as everywhere (`AGENTS.md`). **That means no `mlock`**: a secret can reach swap. This is a residual risk and it is written in the panel's help; whoever cannot accept it uses encrypted swap.
+- The service does not dump core (`RLIMIT_CORE` at 0) and is not traceable by processes of the same user (`PR_SET_DUMPABLE` at 0), with the safe functions of `rustix`.
+- Secrets are `Zeroizing` from the moment they are read to the moment they are written, `Debug` never shows them, and the boxes that ask for them show stars and wipe their memory (`OptionRow::secret` of `sysdeck-panel`).
+- The unit of the service (`systemd --user`): `NoNewPrivileges`, `ProtectSystem=strict` with only the folder of the vault writable, `PrivateTmp`, `MemoryDenyWriteExecute`, `RestrictAddressFamilies=AF_UNIX`, `SystemCallFilter=@system-service`.
+- **What is not defended:** a program that runs as the same user and can read the memory of the service or the screen, or type in the modal, is the user as far as the system can tell; a vault that is unlocked is unlocked for the user's programs that the service lets in, as with any keyring.
+
+## How it is built, in pull requests
+
+1. **This record.**
+2. **`sysdeck-vault`:** the format, the slots, the encryption, the entries, the codes. With unit tests, tests of malformed and hostile files, mutation, and the vectors of RFC 4226 and RFC 6238.
+3. **`sysdeck-keyringd` and the panel `sysdeck-keyring`:** the service, the pipes, the panel with its icon, the box that asks for the password, locking, and the codes with their bar. Tried on the virtual machine (`nix/tests/`).
+4. **The modal window** `sysdeck-keyring-prompt` and its prompter protocol.
+5. **The agent of NetworkManager** and what the Network panels do with it.
+6. **Unlocking at login** (the worker of the login manager; reviewed apart).
+7. **The Secret Service** (`org.freedesktop.secrets`), with the grants per program.
+
+**Not covered:** keys of GPG or SSH (the SSH keys panel has its own agent), importing from KeePass or gnome-keyring, a browser extension, hardware keys, and sharing a vault between computers.
