@@ -220,3 +220,22 @@ fn anomalous_deep_partition_chain_terminates_at_max_tree_depth() {
     let listed = rows::rows(&snap);
     assert_eq!(listed.len(), 9, "root (depth 0) + 8 nested levels");
 }
+
+#[test]
+fn a_member_of_a_zfs_pool_is_not_mounted_and_says_where_it_is_managed() {
+    let mut p = panel();
+    p.snapshot
+        .as_mut()
+        .unwrap()
+        .blocks
+        .iter_mut()
+        .find(|block| block.object_path == BLK_SDB1)
+        .unwrap()
+        .id_type = "zfs_member".into();
+    for _ in 0..5 {
+        press(&mut p, 'j');
+    }
+    press(&mut p, 'm');
+    assert!(sent(&mut p).is_empty());
+    assert!(p.notice.as_ref().unwrap().0.contains("Volumes panel"));
+}

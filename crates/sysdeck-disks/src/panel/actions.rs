@@ -23,6 +23,7 @@ impl DisksPanel {
             Denial::NotRemovable => t!("deny_not_removable"),
             Denial::MbrLimit => t!("deny_mbr_limit"),
             Denial::NotMounted => t!("deny_select_mountable"),
+            Denial::PoolMember => t!("deny_pool_member", name = name),
         };
         self.notice = Some((msg.into_owned(), false));
     }
@@ -48,11 +49,14 @@ impl DisksPanel {
         if block.has_filesystem {
             let mounted = !block.mounts.is_empty();
             match (want, mounted) {
-                (Some(true) | None, false) => {
-                    self.send(Action::Mount {
-                        block: block.object_path,
-                    });
-                }
+                (Some(true) | None, false) => match safety::check_mount(&block) {
+                    Ok(()) => {
+                        self.send(Action::Mount {
+                            block: block.object_path,
+                        });
+                    }
+                    Err(denial) => self.deny(block.short_name(), denial),
+                },
                 (Some(false) | None, true) => match safety::check_unmount(&block) {
                     Ok(()) => {
                         self.send(Action::Unmount {

@@ -154,6 +154,29 @@ impl FakeBlock {
     }
 }
 
+/// A drive with the ATA SMART interface; the call is noted.
+pub(super) struct FakeAta(pub Calls, pub bool);
+
+#[interface(name = "org.freedesktop.UDisks2.Drive.Ata")]
+impl FakeAta {
+    fn smart_update(&self, _options: HashMap<String, OwnedVariant>) -> fdo::Result<()> {
+        self.0.lock().unwrap().push(("ata_smart".into(), true));
+        if self.1 {
+            return Err(fdo::Error::Failed("the disk said no".into()));
+        }
+        Ok(())
+    }
+}
+
+pub(super) struct FakeNvme(pub Calls);
+
+#[interface(name = "org.freedesktop.UDisks2.NVMe.Controller")]
+impl FakeNvme {
+    fn smart_update(&self, _options: HashMap<String, OwnedVariant>) {
+        self.0.lock().unwrap().push(("nvme_smart".into(), true));
+    }
+}
+
 pub(super) struct FakePartition(pub Calls);
 
 #[interface(name = "org.freedesktop.UDisks2.Partition")]

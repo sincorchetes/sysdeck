@@ -39,6 +39,8 @@ pub enum Denial {
     CannotShrinkXfs,
     NotRemovable,
     MbrLimit,
+    /// Part of a ZFS pool, a RAID or an LVM group: not a filesystem of its own.
+    PoolMember,
 }
 
 pub fn has_critical_mount(block: &Block) -> bool {
@@ -96,6 +98,16 @@ pub fn tree_in_use(snapshot: &Snapshot, block: &Block) -> bool {
             .any(|child| walk(snapshot, child, depth + 1))
     }
     walk(snapshot, block, 0)
+}
+
+/// Whether a block can be mounted: what ends in `_member` (`zfs_member`, `LVM2_member`,
+/// `linux_raid_member`...) belongs to something that is assembled, not mounted, and mounting it
+/// can only fail (or, where it does not, show the raw side of a pool).
+pub fn check_mount(block: &Block) -> Result<(), Denial> {
+    if block.id_type.ends_with("_member") {
+        return Err(Denial::PoolMember);
+    }
+    Ok(())
 }
 
 pub fn check_unmount(block: &Block) -> Result<(), Denial> {

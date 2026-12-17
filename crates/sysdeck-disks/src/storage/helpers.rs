@@ -31,6 +31,17 @@ pub(super) fn format_options<'a>(
     opts
 }
 
+/// Whether the object has no such interface (a drive that is not ATA has no `Drive.Ata`).
+pub(super) fn is_unknown_interface(error: &zbus::Error) -> bool {
+    match error {
+        zbus::Error::FDO(e) => matches!(**e, zbus::fdo::Error::UnknownInterface(_)),
+        zbus::Error::MethodError(name, _, _) => {
+            name.as_str() == "org.freedesktop.DBus.Error.UnknownInterface"
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn require_block(path: &str) -> Result<(), Trouble> {
     valid_block_path(path)
         .then_some(())

@@ -66,6 +66,7 @@ deny_mbr_limit: "Rechazado: las tablas MBR admiten 4 ranuras primarias como máx
 deny_select_gap: "Lleva el cursor a una fila de Espacio libre bajo un disco particionado para crear una partición."
 deny_select_drive: "Lleva el cursor a una unidad física para esta acción."
 deny_select_luks: "Elige una partición o volumen cifrado con LUKS."
+deny_pool_member: "%{name} pertenece a un pool (ZFS, RAID o LVM) y no se monta por sí sola: usa el panel de Volúmenes."
 deny_select_mountable: "Elige una partición con sistema de archivos o swap."
 unlock_title: "Desbloquear %{name}"
 unlock_message: "Introduce la contraseña LUKS de %{name}."

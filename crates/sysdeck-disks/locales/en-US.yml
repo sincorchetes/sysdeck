@@ -66,6 +66,7 @@ deny_mbr_limit: "Refused: MBR tables allow at most 4 primary slots (under 2 TiB)
 deny_select_gap: "Move the cursor to a Free space row under a partitioned disk to create a partition."
 deny_select_drive: "Move the cursor to a physical drive for this action."
 deny_select_luks: "Select a LUKS encrypted partition or volume."
+deny_pool_member: "%{name} belongs to a pool (ZFS, RAID or LVM) and is not mounted by itself: use the Volumes panel."
 deny_select_mountable: "Select a filesystem or swap partition."
 unlock_title: "Unlock %{name}"
 unlock_message: "Enter the LUKS passphrase for %{name}."

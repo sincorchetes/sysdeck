@@ -201,3 +201,17 @@ fn cyclic_and_overdeep_dependency_graphs_terminate_and_fail_closed() {
     assert!(tree_in_use(&deep, &chain[0]));
     assert_eq!(check_format(&deep, &chain[0]), Err(Denial::CriticalMount));
 }
+
+#[test]
+fn a_member_of_a_pool_is_not_mounted_and_a_filesystem_is() {
+    for kind in ["zfs_member", "LVM2_member", "linux_raid_member"] {
+        let mut member = block("/b/p2", "/dev/nvme0n1p2");
+        member.id_type = kind.into();
+        assert_eq!(check_mount(&member), Err(Denial::PoolMember), "{kind}");
+    }
+    for kind in ["ext4", "btrfs", "vfat", ""] {
+        let mut plain = block("/b/p2", "/dev/nvme0n1p2");
+        plain.id_type = kind.into();
+        assert_eq!(check_mount(&plain), Ok(()), "{kind}");
+    }
+}
