@@ -6,27 +6,37 @@ Type=dbus
 BusName=org.sysdeck.Keyring1
 ExecStart=@BINDIR@/sysdeck-keyringd
 Restart=on-failure
-# Made by systemd, for the user alone, before the sandbox closes, as ~/.local/state/sysdeck/keyring:
-# it is also the only place the sandbox lets the service write, and what the service is told in
-# $STATE_DIRECTORY.
+# Made by systemd, for the user alone, as ~/.local/state/sysdeck/keyring: it is what the service is
+# told in $STATE_DIRECTORY.
 StateDirectory=sysdeck/keyring
 StateDirectoryMode=0700
 # Minutes unused before it locks by itself; 0 is never.
 Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 
-# It writes the vault and nothing else, and it talks to the two buses and to nobody on a network.
+# It talks to the two buses and to nobody on a network.
+#
+# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
+# ProtectControlGroups on purpose: for a user service systemd gives them a user namespace of its
+# own, and from inside it /proc/<pid>/exe of the other programs of the user cannot be read, so the
+# service could not tell the programs of sysdeck from any other, which is what decides who may ask
+# for a secret (docs/design/keyring.md, "Who may ask"). What is left needs no namespace.
+#
+# What does not need a namespace is closed as far as it goes: no capability at all, no setuid or
+# setgid file, private files, only local sockets, no kernel module, clock, debugger, mount, raw
+# I/O, reboot or swap in the system calls. What the namespace options gave (a read-only system
+# and home, a private /tmp) is given instead by the service itself with Landlock: it can write
+# nowhere but its own folder (docs/design/keyring.md, "Who may ask").
 NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=read-only
-PrivateTmp=true
-PrivateDevices=true
-ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectControlGroups=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=true
+UMask=0077
+LimitCORE=0
 RestrictAddressFamilies=AF_UNIX
 RestrictNamespaces=true
 RestrictRealtime=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native

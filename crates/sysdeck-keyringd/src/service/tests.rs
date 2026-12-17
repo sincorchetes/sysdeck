@@ -6,7 +6,7 @@ use sysdeck_vault::crypto::Params;
 use zbus::{Connection, OwnedFd, Proxy};
 
 use super::*;
-use crate::{pipe, state::State};
+use crate::{owners::Owners, pipe, shared::Shared, state::State};
 
 const LIGHT: Params = Params {
     memory_kib: 8,
@@ -30,6 +30,10 @@ impl Drop for Fixture {
 }
 
 pub(super) async fn fixture(label: &str) -> Fixture {
+    fixture_with(label, Arc::new(crate::owners::Everyone)).await
+}
+
+pub(super) async fn fixture_with(label: &str, owners: Arc<dyn Owners>) -> Fixture {
     let bus = PrivateBus::start();
     let folder = std::env::temp_dir().join(format!(
         "sysdeck-keyringd-bus-{label}-{}",
@@ -41,7 +45,7 @@ pub(super) async fn fixture(label: &str) -> Fixture {
     let server = bus.connect().await;
     server
         .object_server()
-        .at(PATH, Service::new(shared.clone()))
+        .at(PATH, Service::new(shared.clone(), owners))
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();

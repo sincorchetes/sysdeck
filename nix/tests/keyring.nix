@@ -62,7 +62,7 @@ pkgs.testers.runNixOSTest {
 
     ENV = "XDG_RUNTIME_DIR=/run/user/1000"
     CALL = (
-        "busctl --user call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
+        "/opt/owner/sysdeck --user call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
     )
 
     def alice(command):
@@ -75,6 +75,9 @@ pkgs.testers.runNixOSTest {
         return alice(f"{CALL} Status").strip()
 
     machine.wait_for_unit("multi-user.target")
+    # Only the programs of sysdeck may call the keyring, and they are told by their name and by
+    # being root's: `busctl` and the helper of the login are installed so, as the packages do.
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck && install -m755 /mnt/bin/sysdeck-keyring-login /opt/owner/sysdeck-keyring-login")
     machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
     machine.wait_for_unit("user@1000.service")
 
@@ -159,7 +162,7 @@ pkgs.testers.runNixOSTest {
     alice(f"{CALL} Unlock h 3 3< <(printf %s 'hunter2-of-alice')")
     alice(f"{CALL} SetLoginSlot h 3 3< <(printf %s 'the-login-password')")
     alice(f"{CALL} Lock")
-    helper = "/mnt/bin/sysdeck-keyring-login"
+    helper = "/opt/owner/sysdeck-keyring-login"
     alice(f"printf %s 'the-login-password' | env {ENV} {helper}")
     assert status() == "bb true true", status()
     # A login password that changed: it opens nothing and is remembered; the next opening, with

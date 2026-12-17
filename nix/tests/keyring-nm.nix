@@ -59,7 +59,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     ENV = "XDG_RUNTIME_DIR=/run/user/1000"
-    CALL = "busctl --user call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
+    CALL = "/opt/owner/sysdeck --user call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
     SH = "/run/current-system/sw/bin/bash"
     UUID = "0f7c4d2e-1111-4222-8333-444455556666"
     PASSWORD = "wired-secret-of-bob"
@@ -77,6 +77,8 @@ pkgs.testers.runNixOSTest {
         return alice(f"{CALL} List")
 
     machine.wait_for_unit("multi-user.target")
+    # Only the programs of sysdeck may call the keyring, told by their name and by being root's.
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
     machine.wait_for_unit("NetworkManager.service")
     machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
     machine.wait_for_unit("user@1000.service")

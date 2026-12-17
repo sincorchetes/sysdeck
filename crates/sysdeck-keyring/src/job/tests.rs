@@ -49,7 +49,10 @@ async fn serve(bus: &PrivateBus, label: &str) -> (Connection, PathBuf) {
     let server = bus.connect().await;
     server
         .object_server()
-        .at(PATH, Service::new(shared))
+        .at(
+            PATH,
+            Service::new(shared, Arc::new(sysdeck_keyringd::owners::Everyone)),
+        )
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();
