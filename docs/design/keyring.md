@@ -237,3 +237,65 @@ A session started by another login manager, by `ssh` or by a text console (the m
 ## As built in 8, the scaffold for the other formats
 
 Every format is a file of its own in `sysdeck-import` (`keepass_kdbx.rs`, `keepass_csv.rs`, `keepass_xml.rs`, `onepassword.rs`, `bitwarden_encrypted.rs`), each with `looks_like` (how `detect` knows it) and `read`, so that they are built apart and a pull request for one touches almost nothing of the others. A protected file is read with `read_with(bytes, format, &Credentials)` (a password, a key file or both, in wiped memory and never printed); a file that needs them and has none is `Error::NeedsPassword`, and a wrong one `Error::WrongPassword`. In the panel those two open a box that asks for the password and the key file (a path) and read the file again; the first box is the file. The files that are not built yet answer "not a file of a format that is read".
+
+## Stage 7, the Secret Service (decided 2026-12-17, asked for by the user)
+
+The text above says that stage 7 is `org.freedesktop.secrets` with grants per program; this is how it is built and why, **before** it is written, because it is the first thing that gives secrets to programs that are not ours. It is built in **small pull requests, each merged before the next**: this record; the question "may this program?" in the modal window; the identity of a program and the grants; the objects of the service, claiming the name; and a test on the virtual machine with `secret-tool`.
+
+### What it is for, and what it is not
+
+Programs that keep a password through libsecret (`secret-tool`, Chromium and Firefox through it, `git-credential-libsecret`, Evolution, `gh`...) talk to `org.freedesktop.secrets` on the session bus. With ours there, they use the same vault as the panel. **It is not a replacement that takes over by itself:** it is **off by default**, it never takes the name from another keyring, and the bus does not start it (see "The switch").
+
+### What of the specification is built (the minimum that real clients need)
+
+| Part | Decision |
+| --- | --- |
+| `Service.OpenSession` | **`plain` only.** `dh-ietf1024-sha256-aes128-cbc-pkcs7` is answered with `org.freedesktop.DBus.Error.NotSupported`, which libsecret takes as "ask again with `plain`". Any other algorithm is `NotSupported` too. The reason is in "The exception". |
+| `Service.SearchItems`, `GetSecrets`, `Unlock`, `Lock`, `ReadAlias`, property `Collections` | Built. `ReadAlias("default")` is the one collection; any other alias is `/`. |
+| `Service.CreateCollection`, `SetAlias` | **Refused** (`NotSupported`): there is one vault and one collection. |
+| Collection `/org/freedesktop/secrets/collection/main` (alias `default`) | Built: `Items`, `SearchItems`, `CreateItem` (with `replace`), `Label`, `Locked`, `Created`, `Modified`. `Delete` is refused. |
+| Items | Built: `Attributes`, `Label`, `Locked`, `Type`, `Created`, `Modified`, `GetSecret`, `SetSecret`, `Delete`. |
+| `Prompt` objects | Built for `Unlock` of a locked keyring: `Prompt(window_id)` asks in the modal window and ends with `Completed(dismissed, result)`; `Dismiss`. The window id is ignored. |
+| Signals `ItemCreated`, `ItemChanged`, `ItemDeleted`, `CollectionChanged` | **Not sent** at first: no client of the list above needs them. |
+
+**What is in the collection.** The entries of the vault of kind `password` and `secret`. **Never** `network` (the passwords of NetworkManager are the agent's, stage 5), **never** `totp` (a one-time secret is not what libsecret asks for; it stays in the panel), and **never** the internal entry that holds the grants (below). An entry that a client makes is a `password` with two attributes of the vault: `ss.attrs` (the attributes of the specification as a JSON object, because the vault only takes names in `a-z0-9._-` and the specification has names such as `xdg:schema`; at most 2048 bytes, the limit of a value of the vault, so a client cannot fill the entry) and `ss.type` (the content type, `text/plain` by default). An entry that the panel made shows its own attributes (`user`, `url`...) as the attributes of the item. **A secret that is not text** (not UTF-8, or with control characters other than a new line, or over 64 KiB) is **refused** with `InvalidArgs`; no such client is known, and encoding them is left for when one asks.
+
+**Locked.** A locked vault lists nothing, not even names (they are in the body). So `SearchItems` and `CreateItem` on a locked keyring **ask the user to unlock it** (the prompter of stage 4, as `UnlockWithPrompt`) and go on if it opens, and `Unlock` of the specification returns a prompt object for the clients that do it by the book. If the user closes the question, `SearchItems` answers an empty result and the rest answers `org.freedesktop.Secret.Error.IsLocked`. A client with the usual 25 seconds of D-Bus may give up before the user types; it asks again, which is fine.
+
+### The exception: secret bytes in a message
+
+The rule of this keyring is that **secrets never travel in a message** (pipes). **The Secret Service puts them in one**: `Item.GetSecret` answers `(session, parameters, value, content_type)` with the bytes of the secret, and `CreateItem` and `SetSecret` receive them. The specification has no pipe, and the clients cannot be changed. The exception is **this and nothing else**:
+
+- The transport is **the session bus of the user**, which only that user (and root) can connect to. The daemon of the bus and a monitor of the same user can read the message; that is not a new boundary: a program of the same user that can attach a monitor can read the memory of the clients too.
+- That is why **`plain` alone is accepted**: the `dh` session would only hide the secret from the daemon of the user's own bus, at the price of a 1024-bit group and AES-CBC (weaker than the vault itself) and of a big-number implementation that we would have to add and review. It can be added **later**, with a modern group, if it is asked for; it is not needed to work.
+- **Our copies are wiped:** what comes in is read into `Zeroizing` memory and moved, never cloned; what goes out is built from the entry's `Zeroizing` secret, and the message is the only other copy. The journal never has a secret, a label or an attribute value: only the name of the program and counts.
+- `org.sysdeck.Keyring1` keeps using pipes. The exception is only in `org.freedesktop.Secret.*`, which is served only while **the switch is on**.
+
+### Grants: which program may
+
+A program that talks to the Secret Service is **found out by the bus, never by what it says of itself**: the service asks the daemon for the process of the connection (`GetConnectionUnixProcessID`), reads **`/proc/<pid>/exe`** and hashes the file that is running (SHA-256, at most 256 MiB; a file that cannot be read or is larger is a program that cannot be told, and is **denied**). A program is **its executable path and that hash**, so a binary that is replaced (an update, or someone's change) is **a new program that asks again**. **Not covered:** an interpreter (`python3`, `node`, `bash`) is one program for every script it runs, since what runs is not the executable; the question shows the path, and whoever grants a `python3` knows what it is. And a process that exits while another holds its socket leaves a pid that can be reused before it is read; reading the process through a file descriptor of it (`ProcessFD` of newer buses) is left as a hardening.
+
+**The first time a program reads or writes** (`SearchItems`, `GetSecret`, `GetSecrets`, `CreateItem`, `SetSecret`, `Delete`; opening a session and `ReadAlias` give nothing and need no grant) the modal asks: **this time**, **always** or **never**.
+
+- *This time* is kept **in memory by the connection of the program** (its unique name, which the bus never reuses) until the vault locks.
+- *Always* and *never* are kept **in the vault**, as one internal entry (kind `secret`, attribute `sysdeck.internal` = `grants`, a JSON list of path, hash and verdict; at most 256 programs). **Why in the vault and not in a file of its own:** a file that the service reads and a program of the same user can write is a file that the program edits to grant itself the right; the vault can only be written by the service that holds the key. The cost is that grants cannot be consulted while locked, and nothing is read or written while locked anyway (the first question is the unlock, the second is the grant). The entry is hidden from `List`, so the panel does not show it; showing and **revoking** grants in the panel is a later small pull request. *Never* answers `org.freedesktop.DBus.Error.AccessDenied` with no window.
+- If the question **cannot be asked** (no prompter) or the user closes it, the answer is `AccessDenied` for that call and nothing is kept.
+- **The panel and the prompt of sysdeck are not asked**: they use `org.sysdeck.Keyring1`, not this.
+
+**What the grants do not protect** (written so that nobody believes more): a program of the same user that calls `org.sysdeck.Keyring1` directly (`GetSecret` of an id taken from `List`) **does not go through them**. "Who may ask" of `org.sysdeck.Keyring1` is the item left open since 3a, and it is **the next thing to do after stage 7**, for the same reasons. Until then, turning the Secret Service on does not make the keyring weaker than it already is, and does not make it stronger against hostile programs of the user either.
+
+### The switch
+
+**Off by default.** The service serves `org.freedesktop.secrets` **only if `SYSDECK_KEYRING_SECRET_SERVICE=1`** is in its environment (a drop-in of the user unit: `systemctl --user edit sysdeck-keyringd`, `[Service] Environment=SYSDECK_KEYRING_SECRET_SERVICE=1`). **There is no activation file for the name** in `packaging/user/`, so nothing starts the keyring because a program asked for secrets. **If another program owns the name** (gnome-keyring, KWallet, KeePassXC) the request is made **without** replacing or queueing, and when it fails the service says so in one line to the journal and goes on without it: **it never takes the place of another keyring**.
+
+### How it is built
+
+1. **This record.**
+2. **The question in the modal:** a kind `allow` of the prompter protocol (`Ask("allow", {program, action})`, the answer `once`, `always` or `never` in the pipe) and its box in `sysdeck-keyring-prompt`. A prompter that does not know it fails, and that is *no*.
+3. **Programs and grants:** `peer` (the process of a connection, its executable and its hash), `grants` (the list, in the vault) and the check that asks.
+4. **The objects** (`secret_service`): session, service, collection, items and prompts; the switch; the name taken without replacement. Tests against a private bus with a client that speaks the specification.
+5. **The virtual machine:** `nix/tests/keyring-secrets.nix` with `secret-tool` (libsecret): store, look up, clear, a program asked once, "never", the name taken by another program, and no secret in the journal.
+
+**Tests:** unit (identity, grants, conversion of attributes), integration (a private bus and a client as the specification says), mutation on every crate that changes, and types (grants and identity are types of their own, not strings).
+
+**Needs a review by someone other than its author before it runs on a real machine** (the rule of `AGENTS.md` for what handles secrets).
