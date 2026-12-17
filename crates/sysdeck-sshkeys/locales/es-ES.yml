@@ -61,3 +61,4 @@ form_comment_title: "Comentario de %{name}"
 form_passphrase_title: "Contraseña de %{name}"
 form_passphrase_hint: "Vacía quita la contraseña · Enter: cambiarla · Esc: cancelar"
 form_unlock_title: "Contraseña de %{name}"
+form_strength: Fortaleza

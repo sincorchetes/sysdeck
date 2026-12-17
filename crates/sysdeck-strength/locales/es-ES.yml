@@ -1,0 +1,10 @@
+_version: 1
+strength_weak: débil
+strength_moderate: moderada
+strength_strong: fuerte
+strength_none: ninguna
+reason_short: corta
+reason_one_kind: un solo tipo de carácter
+reason_repeated: repite un carácter
+reason_guessable: fácil de adivinar
+reason_own: tiene palabras tuyas
