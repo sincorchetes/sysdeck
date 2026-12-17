@@ -14,6 +14,9 @@ use crate::{
     wgkey,
 };
 
+/// The row of the preshared key, which F3 fills.
+const PRESHARED_ROW: usize = 6;
+
 /// The row after those of the `.conf`, which only shows the public key of this end.
 const PUBLIC_ROW: usize = ROWS.len();
 
@@ -160,15 +163,34 @@ impl WireGuard {
         }
     }
 
+    /// Puts a new preshared key in its row, whatever was there. The other end of the tunnel
+    /// needs the same one, so it is shown nowhere (the row is stars) and is copied from the
+    /// keyring, or typed there, when the peer is set up.
+    fn new_preshared_key(&mut self) {
+        match wgkey::generate_preshared() {
+            Ok(key) => {
+                self.form.set_text(PRESHARED_ROW, &key);
+            }
+            Err(_) => self.form.refuse(PRESHARED_ROW, t!("wg_no_random")),
+        }
+    }
+
     pub fn draw(&self, frame: &mut Frame, area: Rect) {
         self.form.draw(frame, area);
     }
 
     pub fn handle_key(&mut self, code: KeyCode) -> Outcome {
-        if code == KeyCode::F(2) {
-            self.new_private_key();
-            self.show_public_key();
-            return Outcome::Open;
+        match code {
+            KeyCode::F(2) => {
+                self.new_private_key();
+                self.show_public_key();
+                return Outcome::Open;
+            }
+            KeyCode::F(3) => {
+                self.new_preshared_key();
+                return Outcome::Open;
+            }
+            _ => {}
         }
         let outcome = match self.form.handle_key(code) {
             OptionOutcome::Cancelled => Outcome::Cancelled,

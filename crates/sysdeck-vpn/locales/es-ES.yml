@@ -146,5 +146,5 @@ wg_allowed_ips: Direcciones que van por la VPN
 wg_keepalive: Mantener viva (segundos)
 wg_not_valid: Este valor no es válido.
 wg_own_public: "Clave pública de este extremo"
-wg_hint: "F2: clave privada nueva (da la pública al otro extremo) · Enter: guardar · Esc: cancelar"
+wg_hint: "F2: clave privada nueva (da la pública al otro extremo) · F3: clave precompartida nueva (el otro extremo necesita la misma) · Enter: guardar · Esc: cancelar"
 wg_no_random: "No se pudo crear una clave nueva: el sistema no dio números aleatorios."

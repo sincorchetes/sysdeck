@@ -230,3 +230,43 @@ fn drawn(form: &WireGuard) -> String {
         .map(|(x, y)| buffer[(x, y)].symbol().to_string())
         .collect()
 }
+
+#[test]
+fn the_row_of_the_preshared_key_is_the_one_f3_fills() {
+    assert_eq!(ROWS[PRESHARED_ROW].name, "PresharedKey");
+    assert!(ROWS[PRESHARED_ROW].section == Section::Peer);
+    assert!(ROWS[PRESHARED_ROW].secret);
+}
+
+#[test]
+fn f3_makes_a_preshared_key_and_leaves_the_private_one_alone() {
+    let mut form = WireGuard::new("home");
+    form.handle_key(KeyCode::F(2));
+    let private = form.form.typed(0).to_owned();
+    assert_eq!(form.handle_key(KeyCode::F(3)), Outcome::Open);
+    let psk = form.form.typed(PRESHARED_ROW).to_owned();
+    assert_eq!(psk.len(), 44);
+    assert_eq!(form.form.typed(0), private);
+    assert!(!drawn(&form).contains(&psk), "a secret is stars");
+    form.handle_key(KeyCode::F(3));
+    assert_ne!(form.form.typed(PRESHARED_ROW), psk, "each time a new one");
+    assert_eq!(form.form.typed(0), private);
+}
+
+#[test]
+fn a_form_with_a_made_preshared_key_is_saved_with_it() {
+    let mut form = WireGuard::new("home");
+    form.handle_key(KeyCode::F(2));
+    form.handle_key(KeyCode::F(3));
+    let psk = form.form.typed(PRESHARED_ROW).to_owned();
+    form.handle_key(KeyCode::Tab);
+    type_in(&mut form, "10.0.0.2/32");
+    while form.form.focus_row() != 5 {
+        form.handle_key(KeyCode::Tab);
+    }
+    type_in(&mut form, KEY);
+    let Outcome::Apply(Config(text)) = form.handle_key(KeyCode::Enter) else {
+        panic!("it is to be saved");
+    };
+    assert!(text.contains(&format!("PresharedKey = {psk}")), "{text}");
+}
