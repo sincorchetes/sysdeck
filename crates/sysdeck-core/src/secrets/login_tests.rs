@@ -162,7 +162,7 @@ async fn a_vpn_of_a_plugin_with_a_login_window_gets_the_window_and_what_it_says(
 
 #[tokio::test]
 async fn a_user_who_does_not_log_in_cancels_the_request() {
-    let plugin = Plugin::new("exit 1");
+    let plugin = Plugin::new("echo 'no display' >&2; exit 1");
     let (answer, asked) = vpn_call(&plugin, "org.freedesktop.NetworkManager.openconnect").await;
     assert!(!asked);
     let error = answer.unwrap_err();
@@ -170,6 +170,8 @@ async fn a_user_who_does_not_log_in_cancels_the_request() {
         error_name(&error).ends_with("Error.UserCanceled"),
         "{error:?}"
     );
+    // NetworkManager writes the reason down, so that nobody has to guess.
+    assert!(format!("{error:?}").contains("no display"), "{error:?}");
 }
 
 #[tokio::test]

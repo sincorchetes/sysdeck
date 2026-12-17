@@ -44,6 +44,9 @@ const MAX_NAME_FILE: u64 = 8 * 1024;
 const MAX_OUTPUT: u64 = 64 * 1024;
 const MAX_PAIRS: usize = 16;
 const MAX_VALUE: usize = 16 * 1024;
+/// What the program says of itself, and how much of it goes in a reason.
+const MAX_ERRORS: u64 = 4 * 1024;
+const MAX_REASON: usize = 300;
 const MAX_ITEMS: usize = 64;
 const MAX_ITEM: usize = 1024;
 
@@ -146,7 +149,30 @@ pub fn parse_output(text: &str) -> Vec<(String, String)> {
     pairs
 }
 
-fn run(program: &Path, request: &Request, wait: Duration) -> Option<Vec<(String, String)>> {
+/// Why the user did not log in, in a line that NetworkManager can write down.
+fn reason(what: &str, said: &[u8]) -> String {
+    let text: String = String::from_utf8_lossy(said)
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let text = text.trim();
+    // The end of what it said is the part that says why.
+    let tail: String = text
+        .chars()
+        .rev()
+        .take(MAX_REASON)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    if tail.is_empty() {
+        what.to_owned()
+    } else {
+        format!("{what}: {tail}")
+    }
+}
+
+fn run(program: &Path, request: &Request, wait: Duration) -> Result<Vec<(String, String)>, String> {
     let mut child = Command::new(program)
         .args([
             "-u",
@@ -159,11 +185,18 @@ fn run(program: &Path, request: &Request, wait: Duration) -> Option<Vec<(String,
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
-        .ok()?;
-    let mut stdin = child.stdin.take()?;
-    let mut stdout = child.stdout.take()?;
+        .map_err(|e| format!("the login program did not start: {e}"))?;
+    let mut stdin = child.stdin.take().ok_or("no input for the login program")?;
+    let mut stdout = child
+        .stdout
+        .take()
+        .ok_or("no output of the login program")?;
+    let mut stderr = child
+        .stderr
+        .take()
+        .ok_or("no errors of the login program")?;
     // A program that does not read its input is not waited on.
     let _ = stdin.write_all(input_of(request).as_bytes());
     drop(stdin);
@@ -174,6 +207,12 @@ fn run(program: &Path, request: &Request, wait: Duration) -> Option<Vec<(String,
         let mut text = Vec::new();
         let _ = stdout.by_ref().take(MAX_OUTPUT).read_to_end(&mut text);
         let _ = sent.send(text);
+    });
+    let (sent_errors, errors) = mpsc::channel();
+    thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = stderr.by_ref().take(MAX_ERRORS).read_to_end(&mut text);
+        let _ = sent_errors.send(text);
     });
     let deadline = Instant::now() + wait;
     let status = loop {
@@ -188,8 +227,20 @@ fn run(program: &Path, request: &Request, wait: Duration) -> Option<Vec<(String,
         }
     };
     let said = said.recv_timeout(DRAIN).unwrap_or_default();
+    let complained = errors.recv_timeout(DRAIN).unwrap_or_default();
+    let Some(status) = status else {
+        return Err("the login program took too long".into());
+    };
     let pairs = parse_output(&String::from_utf8_lossy(&said));
-    (status?.success() && !pairs.is_empty()).then_some(pairs)
+    if status.success() && !pairs.is_empty() {
+        return Ok(pairs);
+    }
+    let what = if status.success() {
+        "the login program said nothing".to_owned()
+    } else {
+        format!("the login program ended with {status}")
+    };
+    Err(reason(&what, &complained))
 }
 
 /// Runs the program and waits for what it says, on a thread of its own: the one that serves the
@@ -198,12 +249,13 @@ pub async fn ask(
     program: PathBuf,
     request: Request,
     wait: Duration,
-) -> Option<Vec<(String, String)>> {
+) -> Result<Vec<(String, String)>, String> {
     let (tx, rx) = oneshot::channel();
     thread::spawn(move || {
         let _ = tx.send(run(&program, &request, wait));
     });
-    rx.await.ok().flatten()
+    rx.await
+        .unwrap_or_else(|_| Err("the login program was lost".into()))
 }
 
 #[cfg(test)]
