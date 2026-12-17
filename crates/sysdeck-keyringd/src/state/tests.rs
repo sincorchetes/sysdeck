@@ -90,10 +90,10 @@ fn a_locked_keyring_lists_and_reads_nothing_and_changes_nothing() {
         .add(Kind::Password, fields("bank", "s3cret"), 10, now)
         .unwrap();
     state.lock();
-    assert!(matches!(state.list(now), Err(Error::Locked)));
+    assert!(matches!(state.list(), Err(Error::Locked)));
     assert!(matches!(state.secret(&id, now), Err(Error::Locked)));
     assert!(matches!(state.notes(&id, now), Err(Error::Locked)));
-    assert!(matches!(state.code(&id, 0, now), Err(Error::Locked)));
+    assert!(matches!(state.code(&id, 0), Err(Error::Locked)));
     assert!(matches!(
         state.add(Kind::Password, fields("x", "y"), 1, now),
         Err(Error::Locked)
@@ -116,7 +116,7 @@ fn what_is_added_is_listed_without_its_secret_and_read_by_its_id() {
     let id = state
         .add(Kind::Password, fields("bank", "s3cret"), 10, now)
         .unwrap();
-    let list = state.list(now).unwrap();
+    let list = state.list().unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(
         (list[0].id.as_str(), list[0].name.as_str()),
@@ -149,8 +149,8 @@ fn changing_replaces_and_the_kind_stays() {
         .unwrap();
     state.change(&id, fields("bank 2", "new"), 20, now).unwrap();
     assert_eq!(state.secret(&id, now).unwrap().as_str(), "new");
-    assert_eq!(state.list(now).unwrap()[0].name, "bank 2");
-    assert_eq!(state.list(now).unwrap()[0].kind, Kind::Password);
+    assert_eq!(state.list().unwrap()[0].name, "bank 2");
+    assert_eq!(state.list().unwrap()[0].kind, Kind::Password);
     assert!(matches!(
         state.change("0".repeat(32).as_str(), fields("x", "y"), 30, now),
         Err(Error::Missing)
@@ -165,7 +165,7 @@ fn deleting_takes_it_out_for_good() {
         .add(Kind::Password, fields("bank", "s3cret"), 10, now)
         .unwrap();
     state.delete(&id, now).unwrap();
-    assert!(state.list(now).unwrap().is_empty());
+    assert!(state.list().unwrap().is_empty());
     assert!(matches!(state.delete(&id, now), Err(Error::Missing)));
 }
 
@@ -177,7 +177,7 @@ fn an_entry_outside_the_limits_is_refused_and_nothing_changes() {
         state.add(Kind::Password, fields("", "x"), 1, now),
         Err(Error::Invalid(_))
     ));
-    assert!(state.list(now).unwrap().is_empty());
+    assert!(state.list().unwrap().is_empty());
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn a_failed_write_changes_nothing_in_memory() {
         state.add(Kind::Password, fields("bank", "s3cret"), 1, now),
         Err(Error::Store(_))
     ));
-    assert!(state.list(now).unwrap().is_empty());
+    assert!(state.list().unwrap().is_empty());
 }
 
 #[test]
@@ -200,12 +200,12 @@ fn the_code_of_a_one_time_entry_is_made_in_the_service() {
     let (mut state, now) = unlocked(&scratch);
     let totp = fields("mail", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
     let id = state.add(Kind::Totp, totp, 10, now).unwrap();
-    let (code, left) = state.code(&id, 59, now).unwrap();
+    let (code, left) = state.code(&id, 59).unwrap();
     assert_eq!((code.as_str(), left), ("287082", 1));
     let other = state
         .add(Kind::Password, fields("bank", "x"), 10, now)
         .unwrap();
-    assert!(matches!(state.code(&other, 59, now), Err(Error::Missing)));
+    assert!(matches!(state.code(&other, 59), Err(Error::Missing)));
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn asking_starts_the_wait_again() {
     let scratch = Scratch::new("touch");
     let (mut state, now) = unlocked(&scratch);
     let limit = 10 * SECOND;
-    state.list(now + 8 * SECOND).unwrap();
+    state.touch(now + 8 * SECOND);
     assert!(!state.lock_if_idle(now + 15 * SECOND, limit));
     assert_eq!(state.due_in(now + 15 * SECOND, limit), Some(3 * SECOND));
     assert_eq!(state.due_in(now + 99 * SECOND, limit), Some(Duration::ZERO));
@@ -248,4 +248,24 @@ fn a_locked_keyring_has_nothing_due() {
     assert_eq!(state.due_in(Instant::now(), SECOND), None);
     state.lock();
     assert_eq!(state.due_in(Instant::now(), SECOND), None);
+}
+
+#[test]
+fn listing_and_the_codes_do_not_count_as_somebody_using_it() {
+    let scratch = Scratch::new("passive");
+    let (mut state, now) = unlocked(&scratch);
+    let totp = fields("mail", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    let id = state.add(Kind::Totp, totp, 10, now).unwrap();
+    let limit = 10 * SECOND;
+    state.list().unwrap();
+    state.code(&id, 59).unwrap();
+    assert!(state.lock_if_idle(now + 10 * SECOND, limit));
+}
+
+#[test]
+fn touching_a_locked_keyring_does_nothing() {
+    let scratch = Scratch::new("touchlocked");
+    let mut state = scratch.state();
+    state.touch(Instant::now());
+    assert!(!state.is_unlocked());
 }

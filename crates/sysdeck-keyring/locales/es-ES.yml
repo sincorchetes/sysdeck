@@ -1,0 +1,67 @@
+_version: 1
+title: Llavero
+help: " j/k: elegir · Enter: copiar · a: añadir · e: cambiar · x: borrar · L: bloquear · u: desbloquear · P: contraseña · h: atrás"
+keys_title: Llavero
+key_select: Elegir una entrada
+key_copy: Copiar el secreto, o el código de una entrada de un solo uso, al portapapeles
+key_add: Añadir una contraseña, un secreto o un código de un solo uso
+key_edit: "Cambiar una entrada (deja vacío el secreto o las notas para conservarlos)"
+key_delete: Borrar la entrada, tras preguntar
+key_lock: Bloquear el llavero ahora
+key_unlock: Desbloquear el llavero, o crearlo la primera vez
+key_password: Cambiar la contraseña del llavero
+key_refresh: Preguntar otra vez
+loading: Preguntando al llavero...
+failed: "No se pudo hablar con el llavero: %{error}"
+no_vault: "Todavía no hay llavero. Pulsa Enter para crearlo con una contraseña."
+is_locked: "El llavero está bloqueado. Pulsa Enter para desbloquearlo."
+no_entries: "El llavero está vacío. Pulsa a para añadir algo."
+working: Trabajando...
+busy: Demasiadas peticiones a la vez; espera un momento.
+none: ninguno
+col_name: Nombre
+col_kind: Tipo
+col_user: Usuario
+col_code: Código
+col_url: Dirección
+kind_password: Contraseña
+kind_secret: Secreto
+kind_totp: Código de un solo uso
+confirm_delete: "¿Borrar %{name}? y: sí · cualquier otra tecla: cancelar"
+done_created: El llavero está creado y abierto.
+done_unlocked: El llavero está abierto.
+done_locked: El llavero está bloqueado.
+done_password: Se cambió la contraseña del llavero.
+done_added: "%{name} está en el llavero."
+done_changed: "%{name} se ha cambiado."
+done_deleted: "%{name} se ha borrado."
+done_copied: "%{name} está en el portapapeles."
+done_refreshed: Preguntado otra vez.
+fail_no_service: "El servicio del llavero no está en marcha y no se pudo arrancar."
+fail_no_vault: Todavía no hay llavero.
+fail_exists: Ya hay un llavero.
+fail_locked: El llavero está bloqueado.
+fail_password: Esa contraseña no abre el llavero.
+fail_missing: No existe esa entrada, o no es de ese tipo.
+fail_invalid: "No se admite: un nombre, un secreto o un código de un solo uso demasiado largo, vacío o erróneo."
+fail_other: "No se pudo hacer: %{reason}"
+form_create_title: Llavero nuevo
+form_password_title: Contraseña nueva del llavero
+form_password_hint: "Tab: siguiente fila · Enter: guardar · Esc: cancelar · La contraseña es la única entrada: nada puede recuperarla"
+form_unlock_title: Desbloquear el llavero
+form_add_title: Entrada nueva
+form_add_hint: "Tab: siguiente fila · Enter: guardar · Esc: cancelar · Para un código de un solo uso, escribe su secreto o su dirección otpauth://"
+form_edit_title: "Cambiar %{name}"
+form_edit_hint: "Tab: siguiente fila · Enter: guardar · Esc: cancelar · Un secreto o unas notas vacíos se quedan como están"
+form_kind: Tipo
+form_name: Nombre
+form_user: Usuario
+form_url: Dirección
+form_secret: Secreto
+form_notes: Notas
+form_password: Contraseña
+form_again: Contraseña otra vez
+form_strength: Fuerza
+form_empty: No puede estar vacío.
+form_name_empty: Hace falta un nombre.
+form_mismatch: Las dos contraseñas no son iguales.

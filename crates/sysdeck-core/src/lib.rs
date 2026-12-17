@@ -19,6 +19,7 @@ pub mod group_file;
 pub mod gsm_profile;
 pub mod host;
 pub mod ip_state;
+pub mod keyring;
 pub mod limit;
 pub mod locale;
 pub mod logind_dropin;

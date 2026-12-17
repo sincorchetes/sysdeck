@@ -1,0 +1,67 @@
+_version: 1
+title: Keyring
+help: " j/k: select · Enter: copy · a: add · e: edit · x: delete · L: lock · u: unlock · P: password · h: back"
+keys_title: Keyring
+key_select: Select an entry
+key_copy: Copy the secret, or the code of a one-time entry, to the clipboard
+key_add: Add a password, a secret or a one-time code
+key_edit: "Change an entry (leave the secret or the notes empty to keep them)"
+key_delete: Delete the entry, after asking
+key_lock: Lock the keyring now
+key_unlock: Unlock the keyring, or make it the first time
+key_password: Change the password of the keyring
+key_refresh: Ask again
+loading: Asking the keyring...
+failed: "The keyring could not be reached: %{error}"
+no_vault: "There is no keyring yet. Press Enter to make one with a password."
+is_locked: "The keyring is locked. Press Enter to unlock it."
+no_entries: "The keyring is empty. Press a to add something."
+working: Working...
+busy: Too many requests at once; wait a moment.
+none: none
+col_name: Name
+col_kind: Kind
+col_user: User
+col_code: Code
+col_url: Address
+kind_password: Password
+kind_secret: Secret
+kind_totp: One-time code
+confirm_delete: "Delete %{name}? y: yes · any other key: cancel"
+done_created: The keyring is made and open.
+done_unlocked: The keyring is open.
+done_locked: The keyring is locked.
+done_password: The password of the keyring is changed.
+done_added: "%{name} is in the keyring."
+done_changed: "%{name} is changed."
+done_deleted: "%{name} is deleted."
+done_copied: "%{name} is on the clipboard."
+done_refreshed: Asked again.
+fail_no_service: "The keyring service is not running and could not be started."
+fail_no_vault: There is no keyring yet.
+fail_exists: There is a keyring already.
+fail_locked: The keyring is locked.
+fail_password: That password does not open the keyring.
+fail_missing: There is no such entry, or it is not of that kind.
+fail_invalid: "Not allowed: a name, a secret or a one-time code that is too long, empty or wrong."
+fail_other: "It could not be done: %{reason}"
+form_create_title: New keyring
+form_password_title: New password of the keyring
+form_password_hint: "Tab: next row · Enter: save · Esc: cancel · The password is the only way in: nothing can recover it"
+form_unlock_title: Unlock the keyring
+form_add_title: New entry
+form_add_hint: "Tab: next row · Enter: save · Esc: cancel · For a one-time code, type its secret or its otpauth:// address"
+form_edit_title: "Change %{name}"
+form_edit_hint: "Tab: next row · Enter: save · Esc: cancel · Empty secret or notes stay as they are"
+form_kind: Kind
+form_name: Name
+form_user: User
+form_url: Address
+form_secret: Secret
+form_notes: Notes
+form_password: Password
+form_again: Password again
+form_strength: Strength
+form_empty: It cannot be empty.
+form_name_empty: A name is needed.
+form_mismatch: The two passwords are not the same.

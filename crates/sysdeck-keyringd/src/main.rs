@@ -22,8 +22,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(error) = harden() {
         eprintln!("sysdeck-keyringd: the memory is not protected as it should be: {error}");
     }
-    let folder = vault_folder(variable("XDG_DATA_HOME"), variable("HOME"))
-        .ok_or("no folder for the vault: HOME is not set")?;
+    let folder = vault_folder(
+        variable("STATE_DIRECTORY"),
+        variable("XDG_STATE_HOME"),
+        variable("HOME"),
+    )
+    .ok_or("no folder for the vault: HOME is not set")?;
     let limit = idle_limit(
         std::env::var("SYSDECK_KEYRING_IDLE_MINUTES")
             .ok()
@@ -41,8 +45,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(follow_idle(shared.clone(), session.clone()));
     match Connection::system().await {
         Ok(system) => {
-            let session_id = std::env::var("XDG_SESSION_ID").ok();
-            if let Err(error) = follow_logind(shared, session, system, session_id).await {
+            if let Err(error) =
+                follow_logind(shared, session, system, rustix::process::getuid().as_raw()).await
+            {
                 eprintln!(
                     "sysdeck-keyringd: the lock of the session is no longer followed: {error}"
                 );

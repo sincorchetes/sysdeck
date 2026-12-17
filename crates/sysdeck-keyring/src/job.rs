@@ -1,0 +1,127 @@
+//! The job of the panel: asks the service how things are now and every so often, and does what
+//! it is asked, on the session bus. Secrets go in pipes; the commands that hold one never print
+//! it.
+
+use std::{collections::BTreeMap, time::Duration};
+
+use sysdeck_panel::{Job, Outbox};
+use tokio::sync::mpsc;
+use zbus::Connection;
+
+use crate::{ID, client, model::Snapshot, secret::Secret};
+
+/// How often it looks when something has a code that runs out, and when nothing does.
+pub const FAST: Duration = Duration::from_secs(1);
+pub const SLOW: Duration = Duration::from_secs(3);
+
+/// What an entry holds, as typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fields {
+    pub name: String,
+    pub attributes: BTreeMap<String, String>,
+    /// `None` on a change keeps what is there.
+    pub secret: Option<Secret>,
+    pub notes: Option<Secret>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    Refresh,
+    /// The user is there: the service starts counting its idle time again.
+    Touch,
+    Create(Secret),
+    Unlock(Secret),
+    Lock,
+    SetPassword(Secret),
+    Add {
+        kind: String,
+        fields: Fields,
+    },
+    Change {
+        id: String,
+        fields: Fields,
+    },
+    Delete {
+        id: String,
+        name: String,
+    },
+    /// The secret of an entry, or the code of a one-time one, for the clipboard.
+    Copy {
+        id: String,
+        name: String,
+        code: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Done {
+    Created,
+    Unlocked,
+    Locked,
+    PasswordSet,
+    Added(String),
+    Changed(String),
+    Deleted(String),
+    Copied { name: String, text: Secret },
+    Refreshed,
+}
+
+/// Why it was not, by what the service said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// The service is not running and cannot be started.
+    NoService,
+    NoVault,
+    Exists,
+    Locked,
+    Password,
+    Missing,
+    Invalid,
+    Other(String),
+}
+
+#[derive(Debug)]
+pub enum Message {
+    State(Result<Snapshot, Failure>),
+    Done(Result<Done, Failure>),
+}
+
+pub fn job(commands: mpsc::Receiver<Command>) -> Job {
+    Job::new(ID, move |out| async move {
+        match Connection::session().await {
+            Ok(connection) => watch(connection, commands, out).await,
+            Err(error) => {
+                let failure = Failure::Other(error.to_string());
+                let _ = out.send(Message::State(Err(failure))).await;
+            }
+        }
+    })
+}
+
+/// Reports how things are now, after each command and every `FAST` or `SLOW`, and carries the
+/// commands out.
+pub async fn watch(connection: Connection, mut commands: mpsc::Receiver<Command>, out: Outbox) {
+    loop {
+        let state = client::read(&connection).await;
+        let every = match &state {
+            Ok(snapshot) if !snapshot.codes.is_empty() => FAST,
+            _ => SLOW,
+        };
+        if !out.send(Message::State(state)).await {
+            return;
+        }
+        tokio::select! {
+            command = commands.recv() => {
+                let Some(command) = command else { return };
+                let done = client::run(&connection, command).await;
+                if !out.send(Message::Done(done)).await {
+                    return;
+                }
+            }
+            () = out.rest(every) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

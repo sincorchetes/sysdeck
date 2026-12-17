@@ -15,7 +15,7 @@ Nothing of this is privileged, and the service never runs as root: a user's secr
 
 ## The file
 
-`~/.local/share/sysdeck/keyring/<name>.vault`, rights `0600` in a folder `0700`, made as the files of the SSH keys panel are (`create_new`, never a link). Written by a temporary file in the same folder, `fsync`ed and renamed over the old one, which is kept once as `.bak`.
+`~/.local/state/sysdeck/keyring/<name>.vault`, rights `0600` in a folder `0700`, made as the files of the SSH keys panel are (`create_new`, never a link). Written by a temporary file in the same folder, `fsync`ed and renamed over the old one, which is kept once as `.bak`.
 
 - **Content.** A header (magic, version, the parameters of the derivation, the slots) and a body that is encrypted: the entries. Each entry has an id, a kind (`password`, `secret`, `totp`, `network`), a name, attributes (user name, address, the UUID and the setting of a NetworkManager connection...), the secret, notes, and the times it was made and changed.
 - **Encryption.** The body is encrypted with **XChaCha20-Poly1305** under a **master key of 32 random bytes** (from the system's generator, `getrandom`), with a random nonce at each write; the header is the associated data, so a header that was changed does not open.
@@ -80,7 +80,7 @@ NetworkManager asks **agents** for the secrets of a connection (`org.freedesktop
 
 1. **This record.**
 2. **`sysdeck-vault`:** the format, the slots, the encryption, the entries, the codes. With unit tests, tests of malformed and hostile files, mutation, and the vectors of RFC 4226 and RFC 6238.
-3. **`sysdeck-keyringd` and the panel `sysdeck-keyring`**, in two parts. **3a, the service (built):** the methods of the bus, the pipes, the five ways of locking, the hardening of the process, `sysdeck-keyringd lock`, and the user unit and activation file in `packaging/user/` (not wired into the Makefile or the NixOS module yet: that is reviewed apart). **3b, the panel:** the icon, the box that asks for the password, the strength meter, the list, and the codes with their bar. Both tried on the virtual machine (`nix/tests/`).
+3. **`sysdeck-keyringd` and the panel `sysdeck-keyring`**, in two parts. **3a, the service (built, #34):** the methods of the bus, the pipes, the five ways of locking, the hardening of the process, `sysdeck-keyringd lock`, and the user unit and activation file in `packaging/user/` (not wired into the Makefile or the NixOS module yet: that is reviewed apart; found on the virtual machine: the sandbox cannot start if the folder is not there, so systemd makes it). **3b, the panel (built):** `sysdeck-keyring`, with its icon (a safe, `U+F2C1`), the boxes for the password and the entries, the strength meter, the list, the codes with their bar, and copy to the clipboard. Both tried on the virtual machine (`nix/tests/`).
 4. **The modal window** `sysdeck-keyring-prompt` and its prompter protocol.
 5. **The agent of NetworkManager** and what the Network panels do with it.
 6. **Unlocking at login** (the worker of the login manager; reviewed apart).
@@ -120,8 +120,26 @@ Stage 8 of "How it is built" is this: first Bitwarden (JSON and CSV), LastPass a
 ## As built in 3a (the service)
 
 - **Methods:** `Status` (is there a vault, is it unlocked), `Create`, `Unlock`, `SetPassword` (each takes the password in a pipe), `Lock`, `List` (id, kind, name, attributes), `Add`, `Change` (the kind of an entry never changes), `Delete`, `GetSecret` and `GetNotes` (each gives a pipe), `Code`. **Signals:** `Locked` and `Unlocked`. Errors are named `org.sysdeck.Keyring1.Error.*` (`NoVault`, `Exists`, `Locked`, `Password`, `Missing`, `Invalid`, `Failed`).
-- **One vault,** `main`, in `$XDG_DATA_HOME/sysdeck/keyring/` (`~/.local/share/...`). Every change is made on a copy and written first; only a copy that reached the disk replaces the one in memory.
+- **One vault,** `main`, in `~/.local/state/sysdeck/keyring/` (`$XDG_STATE_HOME`; the unit asks systemd for it with `StateDirectory=`, which makes it for the user alone before the sandbox closes, and the service is told where in `$STATE_DIRECTORY`). Every change is made on a copy and written first; only a copy that reached the disk replaces the one in memory.
 - **Idle time:** `SYSDECK_KEYRING_IDLE_MINUTES`, 15 by default, `0` for never. Any call that touches the vault starts the wait again. The setting in the configuration file comes with the panel.
 - **Who may ask is not built yet:** the bus of a session is the user's, and every program of the user may ask. The journal notes the unique name of the caller and what it did (the name of an entry, cut to 40 characters, never a secret). Telling the panel and the prompt from other programs is done with the Secret Service (stage 7), when there is a program to tell apart.
 - **The derivation of the key** (a quarter of a second or more, 64 MiB) runs on a thread of its own: the bus is answered on its own executor, not on Tokio, so `spawn_blocking` is not there.
 - **Tests:** the state, the pipes, the methods over a private bus, and the three ways of locking by themselves (the `Lock` signal of the session, `PrepareForSleep` and its inhibitor, the idle time) against a fake `systemd-logind`. Not tried yet on a real session or on the virtual machine.
+
+## As built in 3b (the panel)
+
+- **`sysdeck-keyring`** is a client of the service on the session bus (the proxy and the pipes are in `sysdeck-core::keyring`, shared with the service) and never has the key. It is in the sidebar after SSH keys.
+- **Keys:** `j/k` select, `Enter`/`c` copy (the secret, or the code of a one-time entry), `a` add, `e` edit, `x` delete (asks first), `L` lock, `u` unlock, `P` change the password, `r` ask again. With no vault `Enter` makes one; with a locked one `Enter` asks for the password.
+- **Strength:** a new password of the vault, and the secret of a new `password` entry, show weak, moderate or strong as they are typed (`sysdeck-strength`). It only tells.
+- **Editing:** an empty secret or empty notes keep what the entry has (the panel asks the service for them and sends them back). The attributes the panel does not show (the UUID of a network, for example) are kept.
+- **Codes:** the panel asks for them every second while an entry has one, and draws a bar that empties and turns to a warning in the last five seconds.
+- **Idle time:** the panel's own reading (`Status`, `List`, `Code`) does **not** count as someone using the keyring, or an open panel would keep it open forever. A key press tells the service (`Touch`), at most once every 20 seconds, while the vault is open.
+- **The clipboard:** what is copied goes to the clipboard as the other panels do; that it is **sensitive, not kept in the history and cleared after 30 seconds** needs `sysdeck-clipboard` to be looked at, and is **not done yet**.
+- **Not done:** showing a secret on the screen, notes in the list, the kind `network` (the service's), and moving an entry between kinds.
+- **Which session** (found out while writing the virtual machine test): a user service lives in `user@.service` and **is not in any session**, so `GetSessionByPID` fails for it and `XDG_SESSION_ID` is not in its environment. The service therefore hears the `Lock` signal of **every** session on the system bus and acts when the session is **one of the user's** (`GetUser(uid)`, property `Sessions`); if logind cannot say, it locks anyway, since locking too much is the safe mistake.
+
+## Tried on the virtual machine
+
+`nix/tests/keyring.nix` boots NixOS with logind, polkit, a session bus and a session of `alice`, installs the unit and the activation file of `packaging/user/` as they are, and drives the service with `busctl` (how to run it is at the top of the file). It passes (128 s). It checks: the bus starts the unit; the sandbox lets the service write its folder, which is `0700`, and the vault file is `0600` and has no secret in clear; the process has no core dump and is not dumpable; **a monitor of the session bus sees no password, secret or one-time secret in any message**; the code of a one-time entry; the delay inhibitor of `sleep` is held; **`loginctl lock-session` wipes the key** and a locked keyring answers "locked"; a wrong password opens nothing; `sysdeck-keyringd lock`; **after a minute unused it locks, and a `Touch` postpones it**; and the journal has what was done and no secret.
+
+What it found, that the unit tests could not: the sandbox did not start without the folder (now `StateDirectory=`); the service was in no session, so it could not look its session up (now it hears all of them); logind refuses the inhibitor without polkit (a desktop has it); and `Lock` is only sent to graphical sessions. **Not tried:** a real suspend (the machine cannot), and the panel on a real terminal with the keys.

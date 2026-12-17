@@ -1,0 +1,81 @@
+//! What the keys do, by what the keyring is in.
+
+use crossterm::event::KeyCode;
+
+use super::{
+    KeyringPanel,
+    forms::{Form, Outcome},
+};
+use crate::{job::Command, model::Vault};
+
+impl KeyringPanel {
+    /// A key with nothing open: what it does depends on whether there is a vault and whether it
+    /// is open.
+    pub(super) fn act(&mut self, code: KeyCode) {
+        match (self.vault(), code) {
+            (_, KeyCode::Char('r')) => {
+                self.send(Command::Refresh);
+            }
+            (Vault::Missing, KeyCode::Enter | KeyCode::Char('n' | 'u')) => {
+                self.form = Some(Form::create());
+            }
+            (Vault::Locked, KeyCode::Enter | KeyCode::Char('u')) => {
+                self.form = Some(Form::unlock());
+            }
+            (Vault::Unlocked, code) => self.act_unlocked(code),
+            _ => {}
+        }
+    }
+
+    fn act_unlocked(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Down | KeyCode::Char('j') => self.step(1),
+            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
+            KeyCode::Enter | KeyCode::Char('c') => self.copy(),
+            KeyCode::Char('a') => self.form = Some(Form::add()),
+            KeyCode::Char('e') => self.form = self.current().cloned().map(Form::edit),
+            KeyCode::Char('x') => self.deleting = self.current().cloned(),
+            KeyCode::Char('P') => self.form = Some(Form::password()),
+            KeyCode::Char('L') => {
+                self.send(Command::Lock);
+            }
+            _ => {}
+        }
+    }
+
+    /// Puts the secret of the entry, or the code of a one-time one, on the clipboard.
+    fn copy(&mut self) {
+        let Some(item) = self.current() else { return };
+        let command = Command::Copy {
+            id: item.id.clone(),
+            name: item.name.clone(),
+            code: item.kind == "totp",
+        };
+        self.send(command);
+    }
+
+    pub(super) fn answer_form(&mut self, code: KeyCode) {
+        let Some(form) = &mut self.form else { return };
+        match form.handle_key(code) {
+            Outcome::Open => {}
+            Outcome::Cancelled => self.form = None,
+            Outcome::Send(command) => {
+                if self.send(command) {
+                    self.form = None;
+                }
+            }
+        }
+    }
+
+    pub(super) fn answer_delete(&mut self, code: KeyCode) {
+        let Some(item) = self.deleting.take() else {
+            return;
+        };
+        if code == KeyCode::Char('y') {
+            self.send(Command::Delete {
+                id: item.id,
+                name: item.name,
+            });
+        }
+    }
+}

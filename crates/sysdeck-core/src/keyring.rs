@@ -1,0 +1,59 @@
+//! The contract of the keyring service (`sysdeck-keyringd`, `org.sysdeck.Keyring1` on the
+//! session bus): its names, its proxy, and the pipes in which secrets travel. A secret is never
+//! an argument of a message: the bus daemon would hold a copy that nobody wipes.
+
+use std::collections::HashMap;
+
+pub mod pipe;
+
+pub const NAME: &str = "org.sysdeck.Keyring1";
+pub const PATH: &str = "/org/sysdeck/Keyring1";
+
+/// What `List` says of an entry: id, kind, name and attributes. Never a secret.
+pub type Row = (String, String, String, HashMap<String, String>);
+
+/// The kinds of entry, as the service says them.
+pub const KINDS: [&str; 4] = ["password", "secret", "totp", "network"];
+
+#[zbus::proxy(
+    interface = "org.sysdeck.Keyring1",
+    default_service = "org.sysdeck.Keyring1",
+    default_path = "/org/sysdeck/Keyring1"
+)]
+pub trait Keyring {
+    /// Whether the vault is there, and whether it is unlocked.
+    fn status(&self) -> zbus::Result<(bool, bool)>;
+    fn create(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    fn unlock(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    fn set_password(&self, password: zbus::OwnedFd) -> zbus::Result<()>;
+    fn lock(&self) -> zbus::Result<()>;
+    /// Someone is using it: the wait for the idle time starts again. Listing does not.
+    fn touch(&self) -> zbus::Result<()>;
+    fn list(&self) -> zbus::Result<Vec<Row>>;
+    fn add(
+        &self,
+        kind: &str,
+        name: &str,
+        attributes: HashMap<String, String>,
+        secret: zbus::OwnedFd,
+        notes: zbus::OwnedFd,
+    ) -> zbus::Result<String>;
+    fn change(
+        &self,
+        id: &str,
+        name: &str,
+        attributes: HashMap<String, String>,
+        secret: zbus::OwnedFd,
+        notes: zbus::OwnedFd,
+    ) -> zbus::Result<()>;
+    fn delete(&self, id: &str) -> zbus::Result<()>;
+    fn get_secret(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
+    fn get_notes(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
+    /// The code of a one-time entry now, and the seconds it lasts.
+    fn code(&self, id: &str) -> zbus::Result<(String, u32)>;
+
+    #[zbus(signal)]
+    fn locked(&self) -> zbus::Result<()>;
+    #[zbus(signal)]
+    fn unlocked(&self) -> zbus::Result<()>;
+}

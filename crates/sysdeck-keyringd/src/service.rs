@@ -13,8 +13,7 @@ use crate::{
     state::{self, Fields},
 };
 
-pub const NAME: &str = "org.sysdeck.Keyring1";
-pub const PATH: &str = "/org/sysdeck/Keyring1";
+pub use sysdeck_core::keyring::{NAME, PATH};
 
 #[derive(Debug, DBusError)]
 #[zbus(prefix = "org.sysdeck.Keyring1.Error")]
@@ -155,7 +154,7 @@ impl Service {
 
     /// Id, kind, name and attributes of each entry.
     async fn list(&self) -> Result<Vec<Row>, Failure> {
-        let items = self.shared.with(|state, now| state.list(now))?;
+        let items = self.shared.with(|state, _| state.list())?;
         Ok(items
             .into_iter()
             .map(|item| {
@@ -226,10 +225,14 @@ impl Service {
 
     /// The code of a one-time entry now, and the seconds it lasts.
     async fn code(&self, id: &str) -> Result<(String, u32), Failure> {
-        let (code, left) = self
-            .shared
-            .with(|state, now| state.code(id, unix_now(), now))?;
+        let (code, left) = self.shared.with(|state, _| state.code(id, unix_now()))?;
         Ok((code, u32::try_from(left).unwrap_or(u32::MAX)))
+    }
+
+    /// Says that someone is using it, so that it does not lock for being unused. `List`, `Code`
+    /// and `Status` do not say it: a panel that looks again and again is not a person.
+    async fn touch(&self) {
+        self.shared.with(|state, now| state.touch(now));
     }
 
     #[zbus(signal)]
