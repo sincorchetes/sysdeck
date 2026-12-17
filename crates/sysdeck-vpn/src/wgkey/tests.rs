@@ -56,3 +56,35 @@ fn clamping_sets_and_clears_the_bits_the_curve_wants() {
     let clamped = clamp([0; 32]);
     assert_eq!((clamped[0], clamped[31]), (0, 64));
 }
+
+#[test]
+fn a_preshared_key_is_32_random_bytes_in_44_characters_and_different_each_time() {
+    let one = generate_preshared().unwrap();
+    let two = generate_preshared().unwrap();
+    assert_ne!(one, two);
+    assert_eq!(one.len(), 44);
+    assert_eq!(STANDARD.decode(&one).unwrap().len(), 32);
+    // Not clamped: over many keys the bits that clamping would fix are not fixed.
+    let keys: Vec<Vec<u8>> = (0..64)
+        .map(|_| STANDARD.decode(generate_preshared().unwrap()).unwrap())
+        .collect();
+    assert!(
+        keys.iter().any(|k| k[0] & 7 != 0),
+        "the low bits are those of a clamped key"
+    );
+    assert!(
+        keys.iter().any(|k| k[31] & 0xC0 != 0x40),
+        "the high bits are those of a clamped key"
+    );
+}
+
+#[test]
+fn a_preshared_key_is_one_the_importer_takes() {
+    for _ in 0..20 {
+        let (private, psk) = (generate().unwrap(), generate_preshared().unwrap());
+        let text = format!(
+            "[Interface]\nPrivateKey = {private}\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = {private}\nPresharedKey = {psk}\nAllowedIPs = 0.0.0.0/0\n"
+        );
+        assert!(sysdeck_core::vpn_import::wireguard("t", &text).is_ok());
+    }
+}
