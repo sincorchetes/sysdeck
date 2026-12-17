@@ -1,0 +1,175 @@
+//! May this program have the secrets? The question of the Secret Service, answered before any
+//! secret is read or written: who it is (`peer`), what the user said before (`grants`), and, the
+//! first time, the user is asked in the modal window.
+
+use std::{collections::HashSet, sync::Arc, sync::Mutex};
+
+use sysdeck_core::keyring::prompt::{Action, Verdict};
+
+use crate::{
+    grants::Standing,
+    peer::{Peers, Program},
+    prompt::{self, Prompter},
+    shared::{Shared, unix_now},
+};
+
+/// Most connections whose *this time* is remembered; past it the oldest answers are forgotten
+/// and asked again, which only costs the user a question.
+const MOST_ONCE: usize = 1024;
+
+/// Why a program may not have the secrets.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The user said never, or closed the question, or there was nobody to ask, or the program
+    /// could not be told.
+    Denied,
+    /// The keyring is locked and was not opened.
+    Locked,
+}
+
+pub struct Access {
+    shared: Arc<Shared>,
+    prompter: Arc<dyn Prompter>,
+    peers: Arc<dyn Peers>,
+    /// *This time*: a connection (its unique name, which the bus never reuses) and the program it
+    /// was. Gone when the keyring locks.
+    once: Mutex<Once>,
+}
+
+/// The programs let through this time, and how many times the keyring had locked when they were.
+#[derive(Default)]
+struct Once {
+    locks: u64,
+    programs: HashSet<(String, Program)>,
+}
+
+impl Access {
+    pub fn new(shared: Arc<Shared>, prompter: Arc<dyn Prompter>, peers: Arc<dyn Peers>) -> Self {
+        Self {
+            shared,
+            prompter,
+            peers,
+            once: Mutex::default(),
+        }
+    }
+
+    /// Lets the program of `sender` through, or says why not. If the keyring is locked the user
+    /// is asked to open it first (the grants are in the vault).
+    pub async fn check(&self, sender: &str, action: Action) -> Result<(), Refusal> {
+        let program = self
+            .peers
+            .identify(sender)
+            .await
+            .map_err(|_| Refusal::Denied)?;
+        self.open().await?;
+        if self.allowed_this_time(sender, &program) {
+            return Ok(());
+        }
+        match self.standing(&program) {
+            Some(Standing::Always) => Ok(()),
+            Some(Standing::Never) => Err(Refusal::Denied),
+            None => self.ask(sender, program, action).await,
+        }
+    }
+
+    /// Opens the keyring if it is locked, by asking the user.
+    async fn open(&self) -> Result<(), Refusal> {
+        if self.shared.with(|state, _| state.is_unlocked()) {
+            return Ok(());
+        }
+        prompt::unlock(&self.shared, self.prompter.as_ref())
+            .await
+            .map(|_| ())
+            .map_err(|_| Refusal::Locked)
+    }
+
+    /// *This time*, forgotten whenever the keyring has locked since it was said.
+    fn once(&self) -> std::sync::MutexGuard<'_, Once> {
+        let locks = self.shared.with(|state, _| state.locks());
+        let mut once = self.once.lock().unwrap_or_else(|p| p.into_inner());
+        if once.locks != locks {
+            once.programs.clear();
+            once.locks = locks;
+        }
+        once
+    }
+
+    fn allowed_this_time(&self, sender: &str, program: &Program) -> bool {
+        self.once()
+            .programs
+            .contains(&(sender.to_owned(), program.clone()))
+    }
+
+    fn standing(&self, program: &Program) -> Option<Standing> {
+        self.shared
+            .with(|state, now| state.grants(now))
+            .ok()
+            .and_then(|grants| grants.standing(program))
+    }
+
+    /// The first time. One question at a time, and the answer of whoever was before is looked at
+    /// again, so that two calls of one program ask once.
+    async fn ask(&self, sender: &str, program: Program, action: Action) -> Result<(), Refusal> {
+        let _asking = self.shared.asking.lock().await;
+        if self.allowed_this_time(sender, &program) {
+            return Ok(());
+        }
+        if let Some(standing) = self.standing(&program) {
+            return judge(standing);
+        }
+        let verdict = self
+            .prompter
+            .allow(&program.exe, action)
+            .await
+            .map_err(|_| Refusal::Denied)?
+            .ok_or(Refusal::Denied)?;
+        eprintln!(
+            "sysdeck-keyringd: {} is told {}",
+            program.exe,
+            verdict.word()
+        );
+        match verdict {
+            Verdict::Once => {
+                self.remember_this_time(sender, program);
+                Ok(())
+            }
+            Verdict::Always => self.keep(program, Standing::Always),
+            Verdict::Never => self.keep(program, Standing::Never),
+        }
+    }
+
+    fn remember_this_time(&self, sender: &str, program: Program) {
+        let mut once = self.once();
+        if once.programs.len() >= MOST_ONCE {
+            once.programs.clear();
+        }
+        once.programs.insert((sender.to_owned(), program));
+    }
+
+    /// Writes what the user said in the vault. If it cannot be written the answer is still
+    /// obeyed for this call (yes is yes, no is no), and the user is asked again next time.
+    fn keep(&self, program: Program, standing: Standing) -> Result<(), Refusal> {
+        let kept = self.shared.with(|state, now| -> Result<(), ()> {
+            let mut grants = state.grants(now).map_err(|_| ())?;
+            grants.set(program, standing).map_err(|_| ())?;
+            state.set_grants(&grants, unix_now(), now).map_err(|_| ())
+        });
+        if kept.is_err() {
+            eprintln!("sysdeck-keyringd: what the user said of a program could not be kept");
+        }
+        judge(standing)
+    }
+}
+
+fn judge(standing: Standing) -> Result<(), Refusal> {
+    match standing {
+        Standing::Always => Ok(()),
+        Standing::Never => Err(Refusal::Denied),
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod crowd_tests;
