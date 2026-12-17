@@ -62,6 +62,11 @@ pub enum Command {
         password: Option<Secret>,
         key_file: String,
     },
+    /// Writes every entry as a KDBX file protected by `password`, where `path` says.
+    Export {
+        path: String,
+        password: Secret,
+    },
     /// Adds and replaces these, all or none, in one write.
     Import {
         items: Vec<batch::Item>,
@@ -95,6 +100,9 @@ pub enum Done {
         added: u32,
         replaced: u32,
     },
+    Exported {
+        count: usize,
+    },
     Refreshed,
 }
 
@@ -113,6 +121,8 @@ pub enum Failure {
     Invalid,
     /// The file could not be read or is not one that is read, and why.
     Import(String),
+    /// The file could not be written, and why.
+    Export(String),
     /// The file is protected: the panel asks for what opens it. `wrong` if it was tried.
     NeedsPassword {
         path: String,

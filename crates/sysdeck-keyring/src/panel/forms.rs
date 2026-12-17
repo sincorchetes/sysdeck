@@ -7,9 +7,11 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
+mod export;
 mod import;
 mod password;
 
+use export::{STRENGTH_ROW, export_form, review_export};
 use import::{
     password_form, path_form, preview_form, review_password as review_import_password, review_path,
     review_preview,
@@ -63,6 +65,8 @@ pub enum Form {
     /// The password of the login, for the vault to open with it too.
     LoginSlot(OptionForm),
     Add(OptionForm),
+    /// Where to write the KDBX file, and its password.
+    Export(OptionForm),
     /// The file to import.
     Import(OptionForm),
     /// What opens a protected file.
@@ -109,6 +113,10 @@ impl Form {
         Self::Add(form)
     }
 
+    pub fn export() -> Self {
+        Self::Export(export_form())
+    }
+
     pub fn import() -> Self {
         Self::Import(path_form())
     }
@@ -139,6 +147,7 @@ impl Form {
             | Self::Unlock(form)
             | Self::LoginSlot(form)
             | Self::Add(form)
+            | Self::Export(form)
             | Self::Import(form)
             | Self::ImportPassword { form, .. }
             | Self::Preview { form, .. }
@@ -153,6 +162,7 @@ impl Form {
             | Self::Unlock(form)
             | Self::LoginSlot(form)
             | Self::Add(form)
+            | Self::Export(form)
             | Self::Import(form)
             | Self::ImportPassword { form, .. }
             | Self::Preview { form, .. }
@@ -180,6 +190,10 @@ impl Form {
             Self::Create(form) | Self::Password(form) => {
                 let shown = sysdeck_strength::describe(form.typed(0), &[]);
                 form.set_text(2, &shown);
+            }
+            Self::Export(form) => {
+                let shown = sysdeck_strength::describe(form.typed(1), &[]);
+                form.set_text(STRENGTH_ROW, &shown);
             }
             Self::Add(form) => {
                 let own = [form.typed(1).to_owned(), form.typed(2).to_owned()];
@@ -212,6 +226,7 @@ impl Form {
             Self::Password(form) => review_password(form, Command::SetPassword),
             Self::Unlock(form) => Outcome::Send(Command::Unlock(Secret::new(form.typed(0)))),
             Self::Add(form) => review_add(form),
+            Self::Export(form) => review_export(form),
             Self::Import(form) => review_path(form),
             Self::ImportPassword { path, form } => review_import_password(path, form),
             Self::Preview { preview, form } => review_preview(preview, form),

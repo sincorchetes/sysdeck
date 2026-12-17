@@ -5724,6 +5724,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-export"
+version = "0.1.0"
+dependencies = [
+ "keepass",
+ "sysdeck-import",
+ "sysdeck-vault",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-fand"
 version = "0.1.0"
 dependencies = [
@@ -5868,6 +5878,7 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "sysdeck-core",
+ "sysdeck-export",
  "sysdeck-import",
  "sysdeck-keyringd",
  "sysdeck-panel",

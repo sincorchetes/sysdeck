@@ -6,6 +6,7 @@ use sysdeck_panel::PanelView;
 
 mod client;
 mod draw;
+mod export;
 mod import;
 mod job;
 mod model;

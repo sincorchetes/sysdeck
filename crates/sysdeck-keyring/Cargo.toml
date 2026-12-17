@@ -9,6 +9,7 @@ crossterm.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-core.workspace = true
+sysdeck-export.workspace = true
 sysdeck-import.workspace = true
 sysdeck-panel.workspace = true
 sysdeck-strength.workspace = true
@@ -17,6 +18,7 @@ zbus.workspace = true
 zeroize = "1"
 
 [dev-dependencies]
+sysdeck-import.workspace = true
 sysdeck-keyringd.workspace = true
 sysdeck-testutil.workspace = true
 sysdeck-vault.workspace = true

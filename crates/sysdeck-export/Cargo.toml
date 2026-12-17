@@ -1,0 +1,16 @@
+[package]
+name = "sysdeck-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Writes the entries of the keyring as a KDBX file, so that nobody is tied to the keyring"
+
+[dependencies]
+# MIT, pure Rust, no `unsafe` of ours; it writes to a buffer in memory and does no I/O and no
+# network (the same crate and version that reads KDBX in `sysdeck-import`). Pinned.
+keepass = { version = "=0.18.9", default-features = false, features = ["save_kdbx4"] }
+zeroize = "1"
+
+[dev-dependencies]
+sysdeck-import.workspace = true
+sysdeck-vault.workspace = true

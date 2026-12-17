@@ -1,6 +1,6 @@
 _version: 1
 title: Llavero
-help: " j/k: elegir · Enter: copiar · a: añadir · e: cambiar · x: borrar · L: bloquear · u: desbloquear · P: contraseña · i: importar · h: atrás"
+help: " j/k: elegir · Enter: copiar · a: añadir · e: cambiar · x: borrar · L: bloquear · u: desbloquear · P: contraseña · i: importar · E: exportar · h: atrás"
 keys_title: Llavero
 key_select: Elegir una entrada
 key_copy: Copiar el secreto, o el código de una entrada de un solo uso, al portapapeles
@@ -103,3 +103,9 @@ form_import_protected_hint: "Enter: leerlo · Esc: cancelar · Una contraseña, 
 form_import_password: Contraseña
 form_import_key_file: Fichero de clave
 import_wrong_password: Eso no abre el fichero.
+key_export: Escribir todas las entradas como un fichero KDBX (para KeePass, KeePassXC y otros), protegido por una contraseña
+done_exported: "%{count} entradas escritas. El fichero está protegido por la contraseña que elegiste: guárdala."
+fail_export: "No se pudo escribir el fichero: %{reason}"
+form_export_title: Exportar como fichero KDBX
+form_export_path: Fichero
+form_export_hint: "Enter: escribirlo · Esc: cancelar · Nunca se escribe sobre un fichero que ya existe · La contraseña es la única entrada: nada la puede recuperar"
