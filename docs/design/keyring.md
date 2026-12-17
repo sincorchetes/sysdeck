@@ -85,9 +85,34 @@ NetworkManager asks **agents** for the secrets of a connection (`org.freedesktop
 5. **The agent of NetworkManager** and what the Network panels do with it.
 6. **Unlocking at login** (the worker of the login manager; reviewed apart).
 7. **The Secret Service** (`org.freedesktop.secrets`), with the grants per program.
+8. **Importing** from Bitwarden, LastPass, KeePass and KeePassXC, 1Password and Passbolt (see the section above).
 
-**Not covered:** keys of GPG or SSH (the SSH keys panel has its own agent), importing from KeePass or gnome-keyring, a browser extension, hardware keys, and sharing a vault between computers.
+**Not covered:** keys of GPG or SSH (the SSH keys panel has its own agent), importing from gnome-keyring (the other managers are in "Importing"), a browser extension, hardware keys, and sharing a vault between computers.
 
 ## How strong a new password is (decided 2026-12-17, asked for by the user)
 
 When a password is typed to be **kept** (a new entry or a changed one), the box says **weak, moderate or strong** as it is typed, with the reasons (short, one kind of character, a repeated character, easy to guess, made of the user's own words), as the panel of the SSH keys does for the passphrase of a new key. It is `sysdeck-strength`, a small crate that the keyring, the SSH keys panel and whatever asks for a new password share; it uses `zxcvbn` (MIT; dictionaries and patterns, offline, nothing sent) and adds three rules: **under 8 characters it is weak, under 12 it is at most moderate**, and **what holds the name of the entry or the user name is at most moderate**. It **only tells**: the user may keep a weak password, since an entry is often a password that somebody else chose; what it never does is send the password anywhere, and the copy that is rated is wiped. It cannot know that a password is in a leak (that needs the network, which the keyring does not use), and it says so in the help. For the list of the panel, entries with a weak password are marked, and so are those that **share the same password** (compared in the service, and only whether two are equal is said, never the password).
+
+## Importing from other managers (decided 2026-12-17, asked for by the user)
+
+The keyring takes what the user already has in **Bitwarden, LastPass, KeePass and KeePassXC, 1Password and Passbolt**, so that nobody has to type it again. It is not a requirement of the first stages: it needs the vault, and it is built after the panel (stage 8 below).
+
+| Origin | File | How |
+| --- | --- | --- |
+| Bitwarden | JSON not encrypted, or CSV | `serde_json` and `csv`; logins, notes, the `totp` address, folders, extra fields |
+| LastPass | CSV (`url, username, password, extra, name, grouping, fav`) | `csv`; secure notes by their `NoteType` |
+| KeePass, KeePassXC | **KDBX 3 and 4**; or the CSV and XML they export | the `keepass` crate (MIT, pure Rust): the AES, Twofish and ChaCha20 ciphers, AES-KDF and Argon2; the key is a password, a key file or both, asked in the modal |
+| 1Password | **`.1pux`** (a zip with `export.data`, a JSON); the CSV loses data | the `zip` crate (MIT), reading **only** that one member |
+| Passbolt | **none of its own** (what it keeps is encrypted with OpenPGP in the browser); it **exports KDBX and CSV in the formats of the others** | covered by those |
+| Bitwarden, encrypted | JSON protected with a password (PBKDF2 or Argon2id with AES-256-CBC and HMAC) | last, if it is wanted |
+
+**Rules** (the file comes from outside, so it is untrusted like anything else):
+
+- **Bounded before anything is allocated:** the file (64 MiB), the entries (the 4096 a vault holds: more is refused with the number, not cut), every text field, the members of a zip (a few, never more than 64 MiB once uncompressed, only the one that is read), and what a KDBX asks of its derivation (the same ranges as a vault). A file that is not whole or not what it says is an error with the line or the place, never a panic.
+- **Nothing is written in plain:** the importer reads, makes entries in memory that is wiped, and gives them to the service **in pipes** as everything else; it makes **no temporary copy**, writes no log with a secret, and the preview shows names and counts, never a password. The key of a KDBX and the password of an encrypted file are typed in the modal and go in a pipe.
+- **A preview before anything is kept:** *312 entries, 14 with a one-time code, 9 that are already in the vault, 41 with a weak password* (by `sysdeck-strength`), with what will be done to the ones that are there already: **skip**, **replace** or **keep both** (the user chooses; an entry is "the same" if name, user name and address are). Nothing is changed until the user confirms, and then **one write** makes it all or nothing.
+- **What does not fit is said:** what the vault has no place for (attachments, history of changes, custom icons, the types of 1Password that are not logins or notes) is **left out and counted** in the preview, not dropped without a word. One-time codes are taken from `otpauth://` addresses and from the fields that KeePass and 1Password keep them in, and checked like the ones that are typed.
+- **The warning that matters:** nearly all of those files are **a plain text with every password**. The dialog says so, advises exporting to a folder that is thrown away or to an encrypted disk, and says that deleting a file does not make it unreadable on an SSD or on a copy-on-write filesystem (Btrfs, ZFS), where the old blocks may stay. It does not delete the file itself: the user chose where it is, and what a deletion promises is false.
+- **Export** (to KDBX, so that nobody is tied to the keyring) is wanted, **not decided here**.
+
+Stage 8 of "How it is built" is this: first Bitwarden (JSON and CSV), LastPass and the CSV and XML of KeePass; then KDBX, which covers Passbolt; then 1Password; then the encrypted JSON of Bitwarden, if it is wanted.
