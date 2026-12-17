@@ -92,11 +92,11 @@ impl Agent {
         };
         let said = dialog::ask(program, request, dialog::WAIT).await;
         Some(match said {
-            Some(pairs) => {
+            Ok(pairs) => {
                 let (keys, values): (Vec<String>, Vec<String>) = pairs.into_iter().unzip();
                 Ok(fields::reply("vpn", &keys, values))
             }
-            None => Err(AgentError::UserCanceled("not logged in".into())),
+            Err(reason) => Err(AgentError::UserCanceled(reason)),
         })
     }
 

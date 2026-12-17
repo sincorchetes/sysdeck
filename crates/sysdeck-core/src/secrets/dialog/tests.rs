@@ -188,20 +188,42 @@ fn the_program_is_started_as_the_user_with_the_connection_and_what_it_says_is_ta
 }
 
 #[test]
-fn a_program_that_fails_or_says_nothing_or_does_not_exist_is_a_user_who_did_not_log_in() {
+fn a_program_that_fails_or_says_nothing_or_does_not_exist_says_why_the_user_did_not_log_in() {
     let scratch = Scratch::new();
-    let fails = scratch.program("printf 'cookie\\nabc\\n\\n\\n'; exit 1");
-    assert_eq!(run(&fails, &request(), Duration::from_secs(10)), None);
-    let silent = scratch.write("silent", "#!/bin/sh\nexit 0\n", 0o755);
-    assert_eq!(run(&silent, &request(), Duration::from_secs(10)), None);
-    assert_eq!(
-        run(
-            Path::new("/nonexistent/x"),
-            &request(),
-            Duration::from_secs(1)
-        ),
-        None
+    let wait = Duration::from_secs(10);
+    let fails =
+        scratch.program("printf 'cookie\\nabc\\n\\n\\n'; echo 'cannot open display' >&2; exit 1");
+    let why = run(&fails, &request(), wait).unwrap_err();
+    assert!(
+        why.starts_with("the login program ended with exit status: 1"),
+        "{why}"
     );
+    assert!(why.ends_with(": cannot open display"), "{why}");
+    let silent = scratch.write("silent", "#!/bin/sh\nexit 0\n", 0o755);
+    assert_eq!(
+        run(&silent, &request(), wait),
+        Err("the login program said nothing".to_owned())
+    );
+    let missing = run(
+        Path::new("/nonexistent/x"),
+        &request(),
+        Duration::from_secs(1),
+    );
+    assert!(
+        missing
+            .unwrap_err()
+            .starts_with("the login program did not start")
+    );
+}
+
+#[test]
+fn what_the_program_complained_of_is_cleaned_and_only_its_end_is_kept() {
+    assert_eq!(reason("it ended", b""), "it ended");
+    assert_eq!(reason("it ended", b" a\x07b\nc \n"), "it ended: a b c");
+    let long = format!("{}END", "x".repeat(1000));
+    let said = reason("it ended", long.as_bytes());
+    assert_eq!(said.len(), "it ended: ".len() + MAX_REASON);
+    assert!(said.ends_with("xxEND"));
 }
 
 #[test]
@@ -209,7 +231,10 @@ fn a_program_that_takes_too_long_is_stopped() {
     let scratch = Scratch::new();
     let slow = scratch.program("sleep 30");
     let started = Instant::now();
-    assert_eq!(run(&slow, &request(), Duration::from_millis(300)), None);
+    assert_eq!(
+        run(&slow, &request(), Duration::from_millis(300)),
+        Err("the login program took too long".to_owned())
+    );
     assert!(started.elapsed() < Duration::from_secs(10));
 }
 
@@ -218,7 +243,7 @@ async fn asking_runs_it_off_the_thread_of_the_bus_and_gives_what_it_says() {
     let scratch = Scratch::new();
     let program = scratch.program("printf 'cookie\\nabc\\n\\n\\n'");
     let said = ask(program, request(), Duration::from_secs(10)).await;
-    assert_eq!(said, Some(vec![("cookie".to_owned(), "abc".to_owned())]));
+    assert_eq!(said, Ok(vec![("cookie".to_owned(), "abc".to_owned())]));
 }
 
 #[test]
@@ -252,4 +277,10 @@ fn a_file_of_the_user_is_not_the_file_of_root() {
     if me() != 0 {
         assert_eq!(find(std::slice::from_ref(&scratch.0), SERVICE), None);
     }
+}
+
+#[test]
+fn the_limits_of_what_it_complains_of_are_what_they_say() {
+    assert_eq!(MAX_ERRORS, 4096);
+    assert_eq!(MAX_REASON, 300);
 }
