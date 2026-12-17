@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-owners"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Which programs of sysdeck may call a service of the session: told by the bus and /proc"
+
+[dependencies]
+futures-util.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -5983,6 +5983,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "sysdeck-core",
+ "sysdeck-owners",
  "sysdeck-testutil",
  "sysdeck-vault",
  "tokio",
@@ -6124,6 +6125,17 @@ dependencies = [
  "smithay-client-toolkit",
  "sysdeck-canvas",
  "sysdeck-look",
+]
+
+[[package]]
+name = "sysdeck-owners"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "rustix 1.1.6",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]

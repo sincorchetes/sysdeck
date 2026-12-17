@@ -65,7 +65,7 @@ async fn serve(
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
         );
     }
-    let owners = Arc::new(owners::OnTheBus(session.clone()));
+    let owners = Arc::new(owners::on_the_bus(session.clone()));
     session
         .object_server()
         .at(PATH, Service::new(shared.clone(), owners))
