@@ -31,6 +31,8 @@ pub struct Dataset {
     pub encryption: String,
     /// `available` once its key is loaded, `unavailable` while it is locked, `-` if it has none.
     pub keystatus: String,
+    /// Whether it is mounted now (`mounted=yes`): a mountpoint says only where it would be.
+    pub mounted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,12 +83,14 @@ impl Dataset {
             guid,
             encryption,
             keystatus,
+            mounted,
         } = self;
         format!(
-            "dataset\t{name}\t{used}\t{available}\t{}\t{guid}\t{}\t{}",
+            "dataset\t{name}\t{used}\t{available}\t{}\t{guid}\t{}\t{}\t{}",
             clean(mountpoint),
             clean(encryption),
-            clean(keystatus)
+            clean(keystatus),
+            if *mounted { "yes" } else { "no" }
         )
     }
 
@@ -142,6 +146,7 @@ impl Listing {
                     guid,
                     encryption,
                     keystatus,
+                    mounted,
                 ] if entries < MAX_ENTRIES => {
                     if let (true, true, Ok(used), Ok(available)) = (
                         is_dataset(name),
@@ -158,6 +163,7 @@ impl Listing {
                             guid: (*guid).to_owned(),
                             encryption: clean(encryption),
                             keystatus: clean(keystatus),
+                            mounted: *mounted == "yes",
                         });
                     }
                 }

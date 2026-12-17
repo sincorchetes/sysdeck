@@ -34,6 +34,7 @@ fn encrypted(name: &str, encryption: &str, keystatus: &str) -> Dataset {
         guid: "2".into(),
         encryption: encryption.into(),
         keystatus: keystatus.into(),
+        mounted: false,
     }
 }
 

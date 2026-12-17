@@ -146,8 +146,24 @@ fn dataset(set: &Dataset) -> Cells {
     } else {
         (set.mountpoint.clone().into(), palette::muted())
     };
+    let state = mounted_note(set, state);
     let bytes = size(set.used.saturating_add(set.available));
     (name, bytes, size(set.used), state.into_owned(), color)
+}
+
+/// Where a dataset would be is not where it is: a real path says if it is mounted now.
+fn mounted_note(
+    set: &Dataset,
+    state: std::borrow::Cow<'static, str>,
+) -> std::borrow::Cow<'static, str> {
+    if !set.mountpoint.starts_with('/') {
+        return state;
+    }
+    if set.mounted {
+        t!("zfs_state_mounted", state = &state)
+    } else {
+        t!("zfs_state_not_mounted", state = &state)
+    }
 }
 
 fn taken(taken: &Taken) -> Cells {

@@ -131,7 +131,7 @@ form_set_label: Etiqueta del sistema de archivos
 form_bad_label: Una etiqueta es texto, sin caracteres de control, de hasta 64 caracteres.
 form_bad_place: "Un lugar tiene letras, dígitos y . _ @ + -, unidos por / y nunca . ni .. ."
 zfs_title: ZFS
-zfs_help: " j/k: elegir · n: pool nuevo · d: dataset · t: instantánea · p: propiedad · s: scrub · x: destruir · r: leer de nuevo · h: volver"
+zfs_help: " j/k: elegir · n: pool nuevo · m: montar todo · d: dataset · t: instantánea · p: propiedad · s: scrub · x: destruir · r: leer de nuevo · h: volver"
 zfs_keys: Pools ZFS
 zfs_key_select: Elegir un pool, un dataset o una instantánea
 zfs_key_new: Crear un pool con discos libres, con la disposición elegida
@@ -169,6 +169,8 @@ zfs_form_bad_name: "Un nombre tiene letras, dígitos, _ . : - (y / para ir dentr
 zfs_form_bad_value: "Ese valor no lo admite la propiedad (compression: off, on, lz4, zstd, gzip, zle · quota, reservation: none o 10G · recordsize: 4K a 1M · atime: on, off · mountpoint: none, legacy o una ruta)."
 zfs_key_load: Cargar la clave del dataset cifrado bajo el cursor, escribiendo su contraseña
 zfs_key_unload: Descargar la clave del dataset cifrado, para que no se pueda leer
+zfs_state_mounted: "%{state} · montado"
+zfs_state_not_mounted: "%{state} · sin montar"
 zfs_state_locked: "%{at} · bloqueado (l: cargar la clave)"
 zfs_state_encrypted: "%{at} · cifrado"
 zfs_confirm_unload: "¿Descargar la clave de %{name}? No se podrá leer hasta que se cargue otra vez. (y/n)"

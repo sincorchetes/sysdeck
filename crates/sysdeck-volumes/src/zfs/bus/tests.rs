@@ -26,7 +26,7 @@ impl FakeZfs {
         }
         Ok(vec![
             "pool\ttank\tONLINE\t100\t10\t7\tnone requested".into(),
-            "dataset\ttank\t1\t9\tnone\t8\toff\t-".into(),
+            "dataset\ttank\t1\t9\tnone\t8\toff\t-\tno".into(),
         ])
     }
 
@@ -150,4 +150,41 @@ async fn a_passphrase_goes_in_a_pipe_and_in_none_of_the_words() {
     // The fake puts together what the pipe held: it was there, and not in the message.
     assert_eq!(words[2], format!("<in the pipe: {secret}>"));
     assert!(*interactive);
+}
+
+/// The manager of systemd, as far as a restart goes: the names it was asked to restart.
+struct FakeSystemd(Arc<Mutex<Vec<(String, String)>>>);
+
+#[interface(name = "org.freedesktop.systemd1.Manager")]
+impl FakeSystemd {
+    fn restart_unit(&self, name: String, mode: String) -> zbus::OwnedObjectPath {
+        self.0.lock().unwrap().push((name, mode));
+        zbus::OwnedObjectPath::try_from("/org/freedesktop/systemd1/job/1").unwrap()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mounting_everything_restarts_the_mount_unit_of_the_system() {
+    let private = PrivateBus::start();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let _systemd = private
+        .builder()
+        .name("org.freedesktop.systemd1")
+        .serve_at("/org/freedesktop/systemd1", FakeSystemd(asked.clone()))
+        .build()
+        .await
+        .unwrap();
+    let bus = Bus::over(private.connect().await);
+    bus.act(Action::MountAll).await.unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [("zfs-mount.service".to_owned(), "replace".to_owned())]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mounting_everything_without_systemd_says_so() {
+    let private = PrivateBus::start();
+    let bus = Bus::over(private.connect().await);
+    assert!(bus.act(Action::MountAll).await.is_err());
 }

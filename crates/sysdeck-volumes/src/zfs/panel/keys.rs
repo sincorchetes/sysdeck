@@ -49,6 +49,9 @@ impl ZfsPanel {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Char('n') => self.open_new_pool(),
+            KeyCode::Char('m') => {
+                self.send(Action::MountAll);
+            }
             KeyCode::Char('r') => {
                 self.send(Action::Refresh);
             }
