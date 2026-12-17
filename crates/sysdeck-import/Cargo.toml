@@ -12,3 +12,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysdeck-vault.workspace = true
 zeroize = { version = "1", features = ["serde"] }
+# For the export of Bitwarden that is protected with a password (src/bitwarden_encrypted.rs). All are
+# RustCrypto crates, MIT or Apache-2.0, pure Rust with no `unsafe` of ours, looked at on 2026-12-17:
+# `aes` and `cbc` decrypt (AES-256-CBC), `hmac` and `sha2` authenticate (and `verify_slice` compares in
+# constant time), `pbkdf2` and `argon2` are the two KDFs that Bitwarden offers, `base64` reads the
+# strings. They do nothing but compute: no network, no files, no processes.
+aes = "0.8"
+argon2 = "0.6"
+base64.workspace = true
+cbc = "0.1"
+hmac = "0.12"
+pbkdf2 = "0.12"
+sha2 = "0.10"
