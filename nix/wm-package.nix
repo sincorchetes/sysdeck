@@ -24,7 +24,7 @@ rustPlatform.buildRustPackage {
   buildAndTestSubdir = "crates/sysdeck-wm";
   cargoLock = {
     lockFile = ../crates/sysdeck-wm/Cargo.lock;
-    outputHashes."sysdeck-compositor-0.1.0" = "sha256-+iAwSoz0kbVzsJRVXDKjIPjcmfB1bH1nV0I17VWw0Xw=";
+    outputHashes."sysdeck-compositor-0.1.0" = "sha256-a5HFfNJi6ORKDU7gXW4VdYL+TSBIcQtehTaVGkoK/uQ=";
   };
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libxkbcommon libgbm libinput seatd udev ];
