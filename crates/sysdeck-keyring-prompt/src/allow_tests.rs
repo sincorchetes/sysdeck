@@ -109,7 +109,7 @@ fn the_box_says_who_what_and_marks_the_choice() {
         ["  1  This time", "  2  Always", "  3  Never"]
     );
     asking.key(Key::Char('2'));
-    assert_eq!(texts(&asking)[5], "▸ 2  Always");
+    assert_eq!(texts(&asking)[5], "> 2  Always");
     assert_eq!(texts(&asking)[4], "  1  This time");
     assert!(texts(&asking).last().unwrap().contains("Enter"));
     let (reading, _answer) = allowing("/usr/bin/x", Action::Read);

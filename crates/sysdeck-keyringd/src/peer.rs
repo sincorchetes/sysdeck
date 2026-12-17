@@ -50,7 +50,12 @@ impl Peers for OnTheBus {
             let pid = bus
                 .get_connection_unix_process_id(name)
                 .await
-                .map_err(|_| Unknown::Gone)?;
+                .map_err(|error| {
+                    eprintln!(
+                        "sysdeck-keyringd: the bus does not know the process of {sender}: {error}"
+                    );
+                    Unknown::Gone
+                })?;
             // Reading and hashing a file is not for the thread that answers the bus.
             let (done, result) = tokio::sync::oneshot::channel();
             std::thread::spawn(move || {
@@ -61,10 +66,30 @@ impl Peers for OnTheBus {
     }
 }
 
+/// Whether this process can tell the programs of its user apart. It cannot from a user namespace
+/// of its own (what systemd makes for a user service that has `ProtectSystem` and the like): the
+/// other processes of the user are out of reach there, `/proc/<pid>/exe` is refused, and every
+/// program would be denied. In the namespace of the machine the map of users is the whole range.
+pub fn can_tell_programs() -> bool {
+    std::fs::read_to_string("/proc/self/uid_map").is_ok_and(|map| is_whole_map(&map))
+}
+
+fn is_whole_map(map: &str) -> bool {
+    let mut lines = map.lines();
+    let first = lines
+        .next()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>());
+    first.is_some_and(|fields| fields == ["0", "0", "4294967295"]) && lines.next().is_none()
+}
+
 /// The program of the process `pid`, under the `/proc` at `proc`.
 pub fn of_process(proc: &Path, pid: u32) -> Result<Program, Unknown> {
     let link: PathBuf = proc.join(pid.to_string()).join("exe");
-    let exe = kept_path(&std::fs::read_link(&link).map_err(|_| Unknown::Gone)?)?;
+    let target = std::fs::read_link(&link).map_err(|error| {
+        eprintln!("sysdeck-keyringd: the program of process {pid} cannot be read: {error}");
+        Unknown::Gone
+    })?;
+    let exe = kept_path(&target)?;
     // Opened by the link and not by the path, so what is hashed is the file that runs, even if
     // it was deleted or replaced since.
     let file = File::open(&link).map_err(|_| Unknown::Unreadable)?;

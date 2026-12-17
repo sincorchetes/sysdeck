@@ -106,6 +106,29 @@ fn this_very_process_is_found_in_the_real_proc() {
     assert!(program.hash.chars().all(|c| c.is_ascii_hexdigit()));
 }
 
+#[test]
+fn only_the_whole_map_of_users_is_the_namespace_of_the_machine() {
+    assert!(is_whole_map("         0          0 4294967295\n"));
+    assert!(is_whole_map("0 0 4294967295"));
+    for other in [
+        "",
+        "1000 1000 1\n",
+        "0 1000 1\n",
+        "0 0 1000\n",
+        "0 0 4294967295\n1000 1000 1\n",
+        "0 0 4294967295 7\n",
+        "x",
+    ] {
+        assert!(!is_whole_map(other), "{other:?}");
+    }
+}
+
+#[test]
+fn the_probe_reads_the_map_of_this_very_process() {
+    let map = std::fs::read_to_string("/proc/self/uid_map").unwrap();
+    assert_eq!(can_tell_programs(), is_whole_map(&map));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bus_says_which_process_a_connection_is() {
     let bus = PrivateBus::start();
