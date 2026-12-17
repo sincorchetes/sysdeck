@@ -139,3 +139,27 @@ fn a_pool_that_is_online_is_good_and_one_that_is_not_is_bad() {
     sick.listing.pools[0].health = "DEGRADED".into();
     assert_eq!(color_of(&mut ready(sick), "DEGRADED"), palette::bad());
 }
+
+#[test]
+fn a_dataset_with_a_path_says_if_it_is_mounted_and_one_without_does_not() {
+    let mut snapshot = world();
+    for set in &mut snapshot.listing.datasets {
+        match set.name.as_str() {
+            "tank/home" => (set.mountpoint, set.mounted) = ("/home".into(), true),
+            "tank/home/me" => (set.mountpoint, set.mounted) = ("/home/me".into(), false),
+            _ => {}
+        }
+    }
+    let text = screen(&mut ready(snapshot), 130, 10);
+    let line = |name: &str| {
+        text.lines()
+            .find(|l| l.contains(name))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(
+        line("  tank/home ").contains("· mounted") && !line("  tank/home ").contains("not mounted")
+    );
+    assert!(line("  tank/home/me").contains("not mounted"));
+    assert!(!line("  backup").contains("mounted"));
+}

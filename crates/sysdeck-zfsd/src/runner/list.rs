@@ -47,7 +47,7 @@ pub fn listing(zfs: &impl Zfs) -> Result<Vec<String>, String> {
             "-t",
             "filesystem",
             "-o",
-            "name,used,available,mountpoint,guid,encryption,keystatus",
+            "name,used,available,mountpoint,guid,encryption,keystatus,mounted",
         ],
     )?;
     let snapshots = run(

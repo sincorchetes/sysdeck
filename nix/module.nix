@@ -281,7 +281,7 @@ in
       environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || tui.zfs.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || config.services.sysdeckd.zfs.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })

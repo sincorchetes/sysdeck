@@ -131,7 +131,7 @@ form_set_label: Label of the filesystem
 form_bad_label: A label has text, with no control characters, up to 64 characters.
 form_bad_place: "A place has letters, digits and . _ @ + -, joined by / and never . or .. ."
 zfs_title: ZFS
-zfs_help: " j/k: select · n: new pool · d: dataset · t: snapshot · p: property · s: scrub · x: destroy · r: read again · h: back"
+zfs_help: " j/k: select · n: new pool · m: mount all · d: dataset · t: snapshot · p: property · s: scrub · x: destroy · r: read again · h: back"
 zfs_keys: ZFS pools
 zfs_key_select: Select a pool, a dataset or a snapshot
 zfs_key_new: Make a pool of free disks, in the layout chosen
@@ -169,6 +169,8 @@ zfs_form_bad_name: "A name has letters, digits, _ . : - (and / to go inside), an
 zfs_form_bad_value: "That value is not one this property takes (compression: off, on, lz4, zstd, gzip, zle · quota, reservation: none or 10G · recordsize: 4K to 1M · atime: on, off · mountpoint: none, legacy or a path)."
 zfs_key_load: Load the key of the encrypted dataset under the cursor, typing its passphrase
 zfs_key_unload: Unload the key of the encrypted dataset, so that it cannot be read
+zfs_state_mounted: "%{state} · mounted"
+zfs_state_not_mounted: "%{state} · not mounted"
 zfs_state_locked: "%{at} · locked (l: load the key)"
 zfs_state_encrypted: "%{at} · encrypted"
 zfs_confirm_unload: "Unload the key of %{name}? It cannot be read until the key is loaded again. (y/n)"

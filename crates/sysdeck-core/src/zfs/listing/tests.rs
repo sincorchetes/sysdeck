@@ -18,6 +18,7 @@ fn sample() -> Listing {
             guid: "8".into(),
             encryption: "aes-256-gcm".into(),
             keystatus: "unavailable".into(),
+            mounted: true,
         }],
         snapshots: vec![Snapshot {
             name: "tank/home@a".into(),
@@ -46,8 +47,8 @@ fn what_is_not_what_it_says_is_left_out() {
         "pool\ttank\tONLINE\tnope\t1\t7\t",
         "pool\ttank\tONLINE\t1\t1\tg\t",
         "pool\ttank\tONLINE\t1\t1\t7",
-        "dataset\ttank//a\t1\t1\t/a\t7\toff\t-",
-        "dataset\ttank/a\t-1\t1\t/a\t7\toff\t-",
+        "dataset\ttank//a\t1\t1\t/a\t7\toff\t-\tno",
+        "dataset\ttank/a\t-1\t1\t/a\t7\toff\t-\tno",
         "dataset\ttank/a\t1\t1\t/a\t7",
         "snapshot\ttank/a\t1\t7",
         "snapshot\ttank/a@b/c\t1\t7",
@@ -75,7 +76,7 @@ fn what_is_read_is_bounded() {
         .collect();
     assert_eq!(Listing::parse(&pools).pools.len(), MAX_POOLS);
     let many: Vec<String> = (0..MAX_ENTRIES + 5)
-        .map(|n| format!("dataset\ttank/d{n}\t1\t1\t/x\t{}\toff\t-", n + 1))
+        .map(|n| format!("dataset\ttank/d{n}\t1\t1\t/x\t{}\toff\t-\tno", n + 1))
         .collect();
     assert_eq!(Listing::parse(&many).datasets.len(), MAX_ENTRIES);
     let mixed: Vec<String> = many
@@ -93,7 +94,7 @@ fn what_is_read_is_bounded() {
 #[test]
 fn a_dataset_is_locked_when_it_is_encrypted_and_its_key_is_not_loaded() {
     let set = |encryption: &str, keystatus: &str| {
-        let line = format!("dataset\ttank/a\t1\t1\t/a\t7\t{encryption}\t{keystatus}");
+        let line = format!("dataset\ttank/a\t1\t1\t/a\t7\t{encryption}\t{keystatus}\tno");
         Listing::parse(&[line]).datasets.remove(0)
     };
     let locked = set("aes-256-gcm", "unavailable");
@@ -115,10 +116,22 @@ fn the_bound_holds_when_the_snapshots_come_before_the_datasets() {
     let mut lines: Vec<String> = (0..MAX_ENTRIES)
         .map(|n| format!("snapshot\ttank/a@s{n}\t1\t{}", n + 1))
         .collect();
-    lines.push("dataset\ttank/late\t1\t1\t/x\t5\toff\t-".into());
+    lines.push("dataset\ttank/late\t1\t1\t/x\t5\toff\t-\tno".into());
     let listing = Listing::parse(&lines);
     assert_eq!(
         (listing.snapshots.len(), listing.datasets.len()),
         (MAX_ENTRIES, 0)
     );
+}
+
+#[test]
+fn a_dataset_is_mounted_only_when_zfs_says_yes() {
+    let set = |mounted: &str| {
+        let line = format!("dataset\ttank/a\t1\t1\t/a\t7\toff\t-\t{mounted}");
+        Listing::parse(&[line]).datasets.remove(0).mounted
+    };
+    assert!(set("yes"));
+    for other in ["no", "-", "", "YES"] {
+        assert!(!set(other), "{other}");
+    }
 }

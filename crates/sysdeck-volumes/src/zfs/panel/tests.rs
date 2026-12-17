@@ -328,3 +328,12 @@ fn an_encrypted_dataset_is_made_with_a_passphrase_typed_twice() {
         [run(&["create-encrypted", "tank/vault", SECRET])]
     );
 }
+
+#[test]
+fn m_asks_to_mount_what_is_not_mounted_from_any_line() {
+    for line in [0, 2, 3] {
+        let mut panel = at(line);
+        key(&mut panel, 'm');
+        assert_eq!(sent(&mut panel), [Action::MountAll], "line {line}");
+    }
+}

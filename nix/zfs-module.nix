@@ -7,7 +7,7 @@
 # undone by the next rebuild: it is for looking, and for what the user does on purpose.
 let
   tui = config.programs.sysdeck;
-  cfg = tui.zfs;
+  cfg = config.services.sysdeckd.zfs;
   bin = "${tui.package}/bin";
   user = "sysdeck-zfs";
   busName = "org.sysdeck.Zfs1";
@@ -30,7 +30,7 @@ let
   '';
 in
 {
-  options.programs.sysdeck.zfs.enable = lib.mkEnableOption ''
+  options.services.sysdeckd.zfs.enable = lib.mkEnableOption ''
     the service that lists and changes ZFS pools, datasets and snapshots, for the ZFS tab of the
     Volumes panel. It needs ZFS in the system (`boot.supportedFilesystems = [ "zfs" ]`)
   '';

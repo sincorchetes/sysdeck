@@ -3,7 +3,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::future::BoxFuture;
-use sysdeck_core::{daemon::run_zfs, zfs::Request};
+use sysdeck_core::{
+    daemon::run_zfs,
+    dbus::{UnitAction, ZbusSystemd},
+    zfs::Request,
+};
 use tokio::sync::mpsc;
 
 use super::model::{Action, Snapshot};
@@ -12,6 +16,9 @@ use crate::{
     storage::{Storage, Trouble},
     udisks::{Conn, trouble},
 };
+
+/// The unit of the system that mounts the datasets that have a mountpoint.
+const MOUNT_UNIT: &str = "zfs-mount.service";
 
 pub struct Bus {
     conn: Conn,
@@ -46,6 +53,15 @@ impl Bus {
         run_zfs(conn, request, interactive).await.map_err(trouble)
     }
 
+    /// systemd does the mounting, and asks polkit by itself (`manage-units`).
+    async fn mount_all(&self) -> Result<(), Trouble> {
+        let conn = self.conn.connect().await?;
+        ZbusSystemd::new(conn.clone())
+            .control(MOUNT_UNIT, UnitAction::Restart, true)
+            .await
+            .map_err(|error| Trouble::Other(error.to_string()))
+    }
+
     async fn reading(&self) -> Result<Snapshot, Trouble> {
         let interactive = self.first.swap(false, Ordering::Relaxed);
         let listing = self.ask(&Request::List, interactive).await?;
@@ -72,6 +88,7 @@ impl Storage for Bus {
         Box::pin(async move {
             let request = match &action {
                 Action::Refresh => Request::List,
+                Action::MountAll => return self.mount_all().await,
                 Action::Run(request) => request.clone(),
             };
             self.ask(&request, true).await.map(|_| ())

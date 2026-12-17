@@ -12,6 +12,9 @@ use crate::blocks::Blocks;
 pub enum Action {
     /// Read again, asking for the password if it is needed.
     Refresh,
+    /// Mount what is not mounted: systemd restarts `zfs-mount.service` (`zfs mount -a`), as the
+    /// mounts are the system's and not the runner's (`docs/design/volumes.md`, "Mounting").
+    MountAll,
     Run(Request),
 }
 

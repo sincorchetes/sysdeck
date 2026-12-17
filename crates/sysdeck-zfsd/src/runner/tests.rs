@@ -31,8 +31,8 @@ impl Fake {
                 "  pool: tank\n state: ONLINE\n  scan: scrub repaired 0B in 00:01:00\n",
             ),
             (
-                "zfs list -Hp -t filesystem -o name,used,available,mountpoint,guid,encryption,keystatus",
-                "tank\t5\t60\tnone\t8\toff\t-\ntank/home\t4\t60\t/home\t9\taes-256-gcm\tunavailable\n",
+                "zfs list -Hp -t filesystem -o name,used,available,mountpoint,guid,encryption,keystatus,mounted",
+                "tank\t5\t60\tnone\t8\toff\t-\tno\ntank/home\t4\t60\t/home\t9\taes-256-gcm\tunavailable\tyes\n",
             ),
             (
                 "zfs list -Hp -t snapshot -o name,used,guid",
@@ -105,10 +105,10 @@ fn the_listing_is_what_is_there_with_the_last_scrub_of_each_pool() {
         lines[0],
         "pool\ttank\tONLINE\t100\t40\t7\tscrub repaired 0B in 00:01:00"
     );
-    assert_eq!(lines[1], "dataset\ttank\t5\t60\tnone\t8\toff\t-");
+    assert_eq!(lines[1], "dataset\ttank\t5\t60\tnone\t8\toff\t-\tno");
     assert_eq!(
         lines[2],
-        "dataset\ttank/home\t4\t60\t/home\t9\taes-256-gcm\tunavailable"
+        "dataset\ttank/home\t4\t60\t/home\t9\taes-256-gcm\tunavailable\tyes"
     );
     assert_eq!(lines[3], "snapshot\ttank/home@a\t1\t10");
     assert!(zfs.changes().is_empty());
