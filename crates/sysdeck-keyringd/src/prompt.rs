@@ -37,11 +37,13 @@ pub struct StateFailure(pub String);
 
 /// Whoever can show a question and give back what the user typed.
 pub trait Prompter: Send + Sync {
-    /// `None` if the user cancelled; an error if there is nobody to ask.
+    /// `None` if the user cancelled; an error if there is nobody to ask. With `login_changed`
+    /// the box says that the password of the login changed, and asks for the previous one.
     fn ask(
         &self,
         kind: Kind,
         attempts_left: Option<u32>,
+        login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>>;
 }
 
@@ -61,8 +63,9 @@ pub async fn unlock(shared: &Arc<Shared>, prompter: &dyn Prompter) -> Result<boo
             return Ok(false);
         }
         let kind = if exists { Kind::Unlock } else { Kind::Create };
+        let changed = shared.with(|state, now| state.login_changed(now));
         let Some(password) = prompter
-            .ask(kind, left)
+            .ask(kind, left, changed)
             .await
             .map_err(|Unreachable| Refused::NoPrompter)?
         else {
@@ -97,12 +100,16 @@ impl Prompter for OnTheBus {
         &self,
         kind: Kind,
         attempts_left: Option<u32>,
+        login_changed: bool,
     ) -> BoxFuture<'_, Result<Option<Zeroizing<String>>, Unreachable>> {
         Box::pin(async move {
             let prompter = PrompterProxy::new(&self.0).await.map_err(|_| Unreachable)?;
             let mut details = HashMap::new();
             if let Some(left) = attempts_left {
                 details.insert(detail::ATTEMPTS_LEFT.to_owned(), left.to_string());
+            }
+            if login_changed {
+                details.insert(detail::LOGIN_CHANGED.to_owned(), "1".to_owned());
             }
             let (answered, fd) = prompter
                 .ask(kind.name(), details)

@@ -64,6 +64,9 @@ impl Prompter {
         let question = Question {
             kind,
             attempts_left,
+            login_changed: details
+                .get(detail::LOGIN_CHANGED)
+                .is_some_and(|said| said == "1"),
             reply,
         };
         if !(self.tell)(question) {

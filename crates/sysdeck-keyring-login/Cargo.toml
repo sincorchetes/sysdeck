@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-keyring-login"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Hands the password of the login to the keyring of the user, once, when the session starts"
+
+[dependencies]
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "macros"] }
+zbus.workspace = true
+zeroize = "1"
+
+[dev-dependencies]
+sysdeck-keyringd.workspace = true
+sysdeck-testutil.workspace = true
+sysdeck-vault.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time", "macros"] }

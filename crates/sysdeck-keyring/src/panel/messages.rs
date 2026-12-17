@@ -10,6 +10,8 @@ pub fn done(done: &Done) -> String {
         Done::Unlocked => t!("done_unlocked"),
         Done::Locked => t!("done_locked"),
         Done::PasswordSet => t!("done_password"),
+        Done::LoginSlotSet => t!("done_login_set"),
+        Done::LoginSlotRemoved => t!("done_login_removed"),
         Done::Added(name) => t!("done_added", name = name),
         Done::Changed(name) => t!("done_changed", name = name),
         Done::Deleted(name) => t!("done_deleted", name = name),
@@ -27,6 +29,7 @@ pub fn failure(failure: &Failure) -> String {
         Failure::Locked => t!("fail_locked"),
         Failure::Password => t!("fail_password"),
         Failure::Missing => t!("fail_missing"),
+        Failure::LastSlot => t!("fail_last_slot"),
         Failure::Invalid => t!("fail_invalid"),
         Failure::Other(reason) => t!("fail_other", reason = reason),
     }

@@ -10,6 +10,7 @@ key_delete: Delete the entry, after asking
 key_lock: Lock the keyring now
 key_unlock: Unlock the keyring, or make it the first time
 key_password: Change the password of the keyring
+key_login: Let the password of your login open the keyring too, or stop it
 key_refresh: Ask again
 loading: Asking the keyring...
 failed: "The keyring could not be reached: %{error}"
@@ -32,6 +33,8 @@ done_created: The keyring is made and open.
 done_unlocked: The keyring is open.
 done_locked: The keyring is locked.
 done_password: The password of the keyring is changed.
+done_login_set: The password of your login now opens the keyring.
+done_login_removed: The password of your login no longer opens the keyring.
 done_added: "%{name} is in the keyring."
 done_changed: "%{name} is changed."
 done_deleted: "%{name} is deleted."
@@ -43,6 +46,7 @@ fail_exists: There is a keyring already.
 fail_locked: The keyring is locked.
 fail_password: That password does not open the keyring.
 fail_missing: There is no such entry, or it is not of that kind.
+fail_last_slot: "That is the only way in the keyring has: add another first."
 fail_invalid: "Not allowed: a name, a secret or a one-time code that is too long, empty or wrong."
 fail_other: "It could not be done: %{reason}"
 form_create_title: New keyring
@@ -60,6 +64,14 @@ form_url: Address
 form_secret: Secret
 form_notes: Notes
 form_password: Password
+form_login_title: The password of your login
+form_login_hint: "Enter: save · Esc: cancel · It is the password you type to log in; it has to be the right one"
+form_login_password: Password of your login
+form_opens_with: Opens with
+opens_with_login: The password of my login (this one)
+opens_with_own: Only this password
+login_on: "The password of your login opens the keyring (l: stop)"
+login_off: "Only the keyring's own password opens it (l: let the login password open it)"
 form_again: Password again
 form_strength: Strength
 form_empty: It cannot be empty.

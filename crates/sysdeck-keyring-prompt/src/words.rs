@@ -23,6 +23,9 @@ pub(crate) fn words(active: &Active) -> Vec<(String, Role)> {
         (what.into_owned(), Role::What),
         (String::new(), Role::Gap),
     ];
+    if active.login_changed && active.kind == Kind::Unlock {
+        lines.push((t!("login_changed").into_owned(), Role::Quiet));
+    }
     if let Some(left) = active.attempts_left {
         lines.push((t!("wrong", count = left).into_owned(), Role::Wrong));
     }

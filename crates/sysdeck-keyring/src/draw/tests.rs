@@ -135,3 +135,15 @@ fn a_name_as_long_as_the_column_is_cut_and_a_shorter_one_is_not() {
     assert_eq!(fit("abcde", 5), "abc\u{2026} ");
     assert_eq!(fit("abcd", 5), "abcd ");
 }
+
+#[test]
+fn it_says_whether_the_password_of_the_login_opens_the_keyring() {
+    let mut off = with(Vault::Unlocked, vec![item("a", "bank", "password")]);
+    assert!(screen(&mut off, 120, 6).contains("Only the keyring's own password opens it"));
+    let mut on = with(Vault::Unlocked, vec![item("a", "bank", "password")]);
+    on.status = Load::Ready(Snapshot {
+        login_slot: true,
+        ..snapshot(Vault::Unlocked, vec![item("a", "bank", "password")])
+    });
+    assert!(screen(&mut on, 120, 6).contains("The password of your login opens the keyring"));
+}

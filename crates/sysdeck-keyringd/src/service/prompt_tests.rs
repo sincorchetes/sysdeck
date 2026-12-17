@@ -142,3 +142,35 @@ async fn an_open_vault_is_not_asked_about() {
         .unwrap();
     assert!(asked.lock().unwrap().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_box_is_told_when_the_password_of_the_login_changed() {
+    let fixture = fixture("promptchanged").await;
+    fixture
+        .client
+        .call::<_, _, ()>("CreateWithSlot", &("login", super::tests::fd(PASSWORD)))
+        .await
+        .unwrap();
+    fixture.client.call::<_, _, ()>("Lock", &()).await.unwrap();
+    let new = "the new password of the login";
+    let error = fixture
+        .client
+        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(new),))
+        .await
+        .unwrap_err();
+    assert!(error_name(&error).ends_with("Password"), "{error:?}");
+    let (_user, asked) = the_user(&fixture, vec![Some(PASSWORD)]).await;
+    fixture
+        .client
+        .call::<_, _, ()>("UnlockWithPrompt", &())
+        .await
+        .unwrap();
+    assert_eq!(asked.lock().unwrap()[0].1["login_changed"], "1");
+    // And the login password now opens it.
+    fixture.client.call::<_, _, ()>("Lock", &()).await.unwrap();
+    fixture
+        .client
+        .call::<_, _, ()>("UnlockWithLogin", &(super::tests::fd(new),))
+        .await
+        .unwrap();
+}

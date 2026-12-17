@@ -10,6 +10,7 @@ key_delete: Borrar la entrada, tras preguntar
 key_lock: Bloquear el llavero ahora
 key_unlock: Desbloquear el llavero, o crearlo la primera vez
 key_password: Cambiar la contraseña del llavero
+key_login: Dejar que la contraseña de tu inicio de sesión abra también el llavero, o quitarlo
 key_refresh: Preguntar otra vez
 loading: Preguntando al llavero...
 failed: "No se pudo hablar con el llavero: %{error}"
@@ -32,6 +33,8 @@ done_created: El llavero está creado y abierto.
 done_unlocked: El llavero está abierto.
 done_locked: El llavero está bloqueado.
 done_password: Se cambió la contraseña del llavero.
+done_login_set: La contraseña de tu inicio de sesión ya abre el llavero.
+done_login_removed: La contraseña de tu inicio de sesión ya no abre el llavero.
 done_added: "%{name} está en el llavero."
 done_changed: "%{name} se ha cambiado."
 done_deleted: "%{name} se ha borrado."
@@ -43,6 +46,7 @@ fail_exists: Ya hay un llavero.
 fail_locked: El llavero está bloqueado.
 fail_password: Esa contraseña no abre el llavero.
 fail_missing: No existe esa entrada, o no es de ese tipo.
+fail_last_slot: "Es la única forma de abrir el llavero: añade otra antes."
 fail_invalid: "No se admite: un nombre, un secreto o un código de un solo uso demasiado largo, vacío o erróneo."
 fail_other: "No se pudo hacer: %{reason}"
 form_create_title: Llavero nuevo
@@ -60,6 +64,14 @@ form_url: Dirección
 form_secret: Secreto
 form_notes: Notas
 form_password: Contraseña
+form_login_title: La contraseña de tu inicio de sesión
+form_login_hint: "Enter: guardar · Esc: cancelar · Es la contraseña con la que inicias sesión; tiene que ser la correcta"
+form_login_password: Contraseña de tu inicio de sesión
+form_opens_with: Se abre con
+opens_with_login: La contraseña de mi inicio de sesión (esta)
+opens_with_own: Solo esta contraseña
+login_on: "La contraseña de tu inicio de sesión abre el llavero (l: quitarlo)"
+login_off: "Solo la contraseña propia del llavero lo abre (l: dejar que la del inicio de sesión lo abra)"
 form_again: Contraseña otra vez
 form_strength: Fuerza
 form_empty: No puede estar vacío.

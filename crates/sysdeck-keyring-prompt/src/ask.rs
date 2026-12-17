@@ -15,6 +15,8 @@ pub const MOST_TYPED: usize = 256;
 pub struct Question {
     pub kind: Kind,
     pub attempts_left: Option<u32>,
+    /// The password of the login changed: the one asked for is the previous one.
+    pub login_changed: bool,
     pub reply: oneshot::Sender<Option<Zeroizing<String>>>,
 }
 
@@ -29,6 +31,7 @@ pub enum Stage {
 pub(crate) struct Active {
     pub(crate) kind: Kind,
     pub(crate) attempts_left: Option<u32>,
+    pub(crate) login_changed: bool,
     pub(crate) stage: Stage,
     pub(crate) typed: Zeroizing<String>,
     first: Zeroizing<String>,
@@ -55,6 +58,7 @@ impl Content for Asking {
         self.active = Some(Active {
             kind: question.kind,
             attempts_left: question.attempts_left,
+            login_changed: question.login_changed,
             stage: Stage::First,
             typed: Zeroizing::default(),
             first: Zeroizing::default(),

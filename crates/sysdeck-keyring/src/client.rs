@@ -35,6 +35,7 @@ impl Failure {
             "Locked" => Self::Locked,
             "Password" => Self::Password,
             "Missing" => Self::Missing,
+            "LastSlot" => Self::LastSlot,
             "Invalid" => Self::Invalid,
             _ => Self::Other(name.to_owned()),
         }
@@ -64,14 +65,20 @@ pub async fn read(connection: &Connection) -> Result<Snapshot, Failure> {
     let keyring = KeyringProxy::new(connection).await?;
     let (exists, unlocked) = keyring.status().await?;
     let vault = Vault::of(exists, unlocked);
+    // Read from the header of the file: nothing is derived, and it can be said while locked.
+    let login_slot = exists
+        && keyring
+            .slots()
+            .await
+            .is_ok_and(|slots| slots.iter().any(|slot| slot == "login"));
     if vault != Vault::Unlocked {
-        return Ok(Snapshot::locked(vault));
+        return Ok(Snapshot::locked(vault, login_slot));
     }
     let rows = match keyring.list().await {
         Ok(rows) => rows,
         // It locked between the two questions.
         Err(error) if Failure::of(&error) == Failure::Locked => {
-            return Ok(Snapshot::locked(Vault::Locked));
+            return Ok(Snapshot::locked(Vault::Locked, login_slot));
         }
         Err(error) => return Err(error.into()),
     };
@@ -81,7 +88,7 @@ pub async fn read(connection: &Connection) -> Result<Snapshot, Failure> {
             codes.insert(id.clone(), code);
         }
     }
-    Ok(Snapshot::from_rows(rows, codes))
+    Ok(Snapshot::from_rows(rows, codes, login_slot))
 }
 
 pub async fn run(connection: &Connection, command: Command) -> Result<Done, Failure> {
@@ -93,9 +100,20 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             .await
             .map(|()| Done::Refreshed)
             .map_err(Into::into),
-        Command::Create(password) => {
-            keyring.create(fd(password.as_str())?).await?;
+        Command::Create { password, login } => {
+            let slot = if login { "login" } else { "own" };
+            keyring
+                .create_with_slot(slot, fd(password.as_str())?)
+                .await?;
             Ok(Done::Created)
+        }
+        Command::SetLoginSlot(password) => {
+            keyring.set_login_slot(fd(password.as_str())?).await?;
+            Ok(Done::LoginSlotSet)
+        }
+        Command::RemoveLoginSlot => {
+            keyring.remove_login_slot().await?;
+            Ok(Done::LoginSlotRemoved)
         }
         Command::Unlock(password) => {
             keyring.unlock(fd(password.as_str())?).await?;

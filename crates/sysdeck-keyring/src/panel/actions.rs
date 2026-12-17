@@ -36,10 +36,20 @@ impl KeyringPanel {
             KeyCode::Char('e') => self.form = self.current().cloned().map(Form::edit),
             KeyCode::Char('x') => self.deleting = self.current().cloned(),
             KeyCode::Char('P') => self.form = Some(Form::password()),
+            KeyCode::Char('l') => self.toggle_login_slot(),
             KeyCode::Char('L') => {
                 self.send(Command::Lock);
             }
             _ => {}
+        }
+    }
+
+    /// Makes the password of the login open the keyring too (asking for it), or stops it.
+    fn toggle_login_slot(&mut self) {
+        if self.login_slot() {
+            self.send(Command::RemoveLoginSlot);
+        } else {
+            self.form = Some(Form::login_slot());
         }
     }
 

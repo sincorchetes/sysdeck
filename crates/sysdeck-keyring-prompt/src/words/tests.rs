@@ -6,11 +6,16 @@ use crate::ask::{Asking, Question};
 
 // The language is global: these tests read English, the one nothing else changes.
 fn asking(kind: Kind, left: Option<u32>) -> Asking {
+    changed_asking(kind, left, false)
+}
+
+fn changed_asking(kind: Kind, left: Option<u32>, changed: bool) -> Asking {
     let (reply, _answer) = oneshot::channel();
     let mut asking = Asking::default();
     asking.event(Question {
         kind,
         attempts_left: left,
+        login_changed: changed,
         reply,
     });
     asking
@@ -91,4 +96,21 @@ fn two_that_differ_are_told_so() {
     type_in(&mut asking, "two");
     asking.key(Key::Enter);
     assert!(texts(&asking).contains(&"The two passwords are not the same.".to_owned()));
+}
+
+#[test]
+fn a_changed_login_password_says_so_when_unlocking_and_only_then() {
+    let said = texts(&changed_asking(Kind::Unlock, None, true));
+    assert!(
+        said.contains(
+            &"The password of your login changed. Type the previous one, once.".to_owned()
+        )
+    );
+    let creating = texts(&changed_asking(Kind::Create, None, true));
+    assert!(!creating.iter().any(|line| line.contains("login changed")));
+    assert!(
+        !texts(&asking(Kind::Unlock, None))
+            .iter()
+            .any(|line| line.contains("login changed"))
+    );
 }

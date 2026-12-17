@@ -15,6 +15,7 @@ pub(super) fn groups() -> Vec<ShortcutGroup> {
             Shortcut::new("L", t!("key_lock")),
             Shortcut::new("u", t!("key_unlock")),
             Shortcut::new("P", t!("key_password")),
+            Shortcut::new("l", t!("key_login")),
             Shortcut::new("r", t!("key_refresh")),
         ],
     )]

@@ -15,6 +15,8 @@ pub enum Failure {
     Locked(String),
     Password(String),
     Missing(String),
+    /// The last slot of the vault cannot go.
+    LastSlot(String),
     Invalid(String),
     Failed(String),
     /// The user closed the question.
@@ -45,6 +47,7 @@ impl From<state::Error> for Failure {
             Locked => Self::Locked("the keyring is locked".into()),
             Password => Self::Password("that password opens nothing".into()),
             Missing => Self::Missing("there is no such entry".into()),
+            LastSlot => Self::LastSlot("the last way in cannot be taken away".into()),
             Invalid(part) => Self::Invalid(format!("not allowed: {part:?}")),
             Vault(_) | Store(_) | Interrupted => {
                 Self::Failed("the vault could not be read or written".into())

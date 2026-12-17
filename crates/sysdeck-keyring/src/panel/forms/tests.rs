@@ -34,7 +34,10 @@ fn a_password_is_asked_twice_and_both_have_to_be_the_same() {
     type_in(&mut form, "e");
     assert_eq!(
         form.handle_key(KeyCode::Enter),
-        Outcome::Send(Command::Create(Secret::new("correct horse")))
+        Outcome::Send(Command::Create {
+            password: Secret::new("correct horse"),
+            login: true
+        })
     );
 }
 
@@ -246,4 +249,36 @@ fn editing_shows_the_strength_of_a_password_and_not_of_other_kinds() {
     };
     assert!(strong_word("password"));
     assert!(!strong_word("secret"));
+}
+
+#[test]
+fn a_new_keyring_opens_with_the_login_password_unless_the_user_chooses_its_own() {
+    let mut own = Form::create();
+    type_in(&mut own, "correct horse");
+    next(&mut own);
+    type_in(&mut own, "correct horse");
+    next(&mut own);
+    next(&mut own);
+    own.handle_key(KeyCode::Right);
+    assert_eq!(
+        own.handle_key(KeyCode::Enter),
+        Outcome::Send(Command::Create {
+            password: Secret::new("correct horse"),
+            login: false
+        })
+    );
+}
+
+#[test]
+fn the_password_of_the_login_is_taken_as_typed() {
+    let mut form = Form::login_slot();
+    type_in(&mut form, "the login");
+    assert_eq!(
+        form.handle_key(KeyCode::Enter),
+        Outcome::Send(Command::SetLoginSlot(Secret::new("the login")))
+    );
+    assert_eq!(
+        Form::login_slot().handle_key(KeyCode::Esc),
+        Outcome::Cancelled
+    );
 }

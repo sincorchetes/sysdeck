@@ -7,6 +7,10 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
+mod password;
+
+use password::{new_password, review_create, review_password};
+
 use crate::{
     job::{Command, Fields},
     model::{Item, MAX_TEXT},
@@ -50,6 +54,8 @@ pub enum Form {
     /// A new password for a vault that is open.
     Password(OptionForm),
     Unlock(OptionForm),
+    /// The password of the login, for the vault to open with it too.
+    LoginSlot(OptionForm),
     Add(OptionForm),
     Edit {
         item: Item,
@@ -59,11 +65,17 @@ pub enum Form {
 
 impl Form {
     pub fn create() -> Self {
-        Self::Create(new_password(t!("form_create_title")))
+        Self::Create(new_password(t!("form_create_title"), true))
     }
 
     pub fn password() -> Self {
-        Self::Password(new_password(t!("form_password_title")))
+        Self::Password(new_password(t!("form_password_title"), false))
+    }
+
+    pub fn login_slot() -> Self {
+        let rows = vec![secret(t!("form_login_password").into_owned())];
+        let form = OptionForm::new(t!("form_login_title"), rows).with_hint(t!("form_login_hint"));
+        Self::LoginSlot(form)
     }
 
     pub fn unlock() -> Self {
@@ -91,6 +103,7 @@ impl Form {
             Self::Create(form)
             | Self::Password(form)
             | Self::Unlock(form)
+            | Self::LoginSlot(form)
             | Self::Add(form)
             | Self::Edit { form, .. } => form,
         }
@@ -101,6 +114,7 @@ impl Form {
             Self::Create(form)
             | Self::Password(form)
             | Self::Unlock(form)
+            | Self::LoginSlot(form)
             | Self::Add(form)
             | Self::Edit { form, .. } => form,
         }
@@ -141,13 +155,16 @@ impl Form {
                 );
                 form.set_text(EDIT_STRENGTH, &shown);
             }
-            Self::Unlock(_) => {}
+            Self::Unlock(_) | Self::LoginSlot(_) => {}
         }
     }
 
     fn review(&mut self) -> Outcome {
         match self {
-            Self::Create(form) => review_password(form, Command::Create),
+            Self::Create(form) => review_create(form),
+            Self::LoginSlot(form) => {
+                Outcome::Send(Command::SetLoginSlot(Secret::new(form.typed(0))))
+            }
             Self::Password(form) => review_password(form, Command::SetPassword),
             Self::Unlock(form) => Outcome::Send(Command::Unlock(Secret::new(form.typed(0)))),
             Self::Add(form) => review_add(form),
@@ -179,27 +196,6 @@ fn strength(form: &OptionForm, at: usize, own: &[String], password: bool) -> Str
     }
     let own: Vec<&str> = own.iter().map(String::as_str).collect();
     sysdeck_strength::describe(form.typed(at), &own)
-}
-
-fn new_password(title: std::borrow::Cow<'static, str>) -> OptionForm {
-    let rows = vec![
-        secret(t!("form_password").into_owned()),
-        secret(t!("form_again").into_owned()),
-        OptionRow::fixed(t!("form_strength"), ""),
-    ];
-    OptionForm::new(title, rows).with_hint(t!("form_password_hint"))
-}
-
-fn review_password(form: &mut OptionForm, send: fn(Secret) -> Command) -> Outcome {
-    if form.typed(0).is_empty() {
-        form.refuse(0, t!("form_empty"));
-        return Outcome::Open;
-    }
-    if form.typed(0) != form.typed(1) {
-        form.refuse(1, t!("form_mismatch"));
-        return Outcome::Open;
-    }
-    Outcome::Send(send(Secret::new(form.typed(0))))
 }
 
 /// The attributes typed in a box, over the ones the entry already has.

@@ -101,6 +101,16 @@ impl Vault {
         self.slots.iter().map(|slot| slot.kind).collect()
     }
 
+    /// The kinds of the slots of the file in `bytes`, read from its header: nothing is derived
+    /// and no password is needed, since the kind of a slot is not a secret.
+    pub fn slots_of(bytes: &[u8]) -> Result<Vec<SlotKind>, Error> {
+        Ok(format::split(bytes)?
+            .slots
+            .iter()
+            .map(|slot| slot.kind)
+            .collect())
+    }
+
     /// Makes the slot of `kind` open with `password`, replacing the one of that kind if there is.
     pub fn set_slot(
         &mut self,
