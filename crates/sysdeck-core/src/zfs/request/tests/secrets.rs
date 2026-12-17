@@ -132,3 +132,43 @@ fn each_request_is_served_by_one_class_and_asks_one_action() {
         );
     }
 }
+
+#[test]
+fn the_passphrase_is_not_among_the_words_of_the_bus_and_comes_back_with_the_pipe() {
+    let secret = crate::zfs::Passphrase::new(SECRET).unwrap();
+    for fields in [
+        ["create-encrypted", "tank/a", SECRET].as_slice(),
+        ["load-key", "tank/a", "5", SECRET].as_slice(),
+    ] {
+        let request = parse(fields).unwrap();
+        let on_the_bus = request.bus_fields();
+        assert_eq!(on_the_bus.len(), fields.len() - 1);
+        assert!(
+            !on_the_bus.iter().any(|w| w.contains(SECRET)),
+            "{on_the_bus:?}"
+        );
+        assert_eq!(Request::from_bus(&on_the_bus, &secret), Ok(request.clone()));
+        assert_eq!(request.secret(), Some(&secret));
+    }
+}
+
+#[test]
+fn what_has_no_passphrase_says_none_and_is_not_made_with_one() {
+    let secret = crate::zfs::Passphrase::new(SECRET).unwrap();
+    for fields in [
+        ["list"].as_slice(),
+        ["scrub", "tank", "1"].as_slice(),
+        ["create-dataset", "tank/a"].as_slice(),
+        ["unload-key", "tank/a", "1"].as_slice(),
+        ["destroy-snapshot", "tank/a@b", "1"].as_slice(),
+    ] {
+        let request = parse(fields).unwrap();
+        assert_eq!(request.secret(), None);
+        assert_eq!(request.bus_fields(), fields);
+        assert_eq!(
+            Request::from_bus(&request.bus_fields(), &secret),
+            Err(Invalid("request")),
+            "{fields:?}"
+        );
+    }
+}

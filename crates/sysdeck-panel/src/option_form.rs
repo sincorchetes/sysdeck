@@ -4,85 +4,9 @@
 //! [`crate::option_form_draw`].
 
 use crossterm::event::KeyCode;
+mod row;
 
-/// What a row holds.
-pub enum Setting {
-    Toggle(bool),
-    /// One of `options`, by index.
-    Choice {
-        options: Vec<String>,
-        at: usize,
-    },
-    /// Shown and never changed.
-    Fixed(String),
-    /// Text of which only some characters are taken, up to `max` bytes. `empty` is what an
-    /// empty value means, shown while it is not being typed.
-    Text {
-        value: String,
-        allowed: fn(char) -> bool,
-        max: usize,
-        empty: String,
-        /// Whether what is typed is secret: it is shown as stars.
-        hidden: bool,
-    },
-}
-
-pub struct OptionRow {
-    pub(crate) label: String,
-    pub(crate) setting: Setting,
-}
-
-impl OptionRow {
-    pub fn toggle(label: impl Into<String>, on: bool) -> Self {
-        Self {
-            label: label.into(),
-            setting: Setting::Toggle(on),
-        }
-    }
-
-    pub fn choice(label: impl Into<String>, options: Vec<String>, at: usize) -> Self {
-        Self {
-            label: label.into(),
-            setting: Setting::Choice { options, at },
-        }
-    }
-    /// A value that is only there to be read.
-    pub fn fixed(label: impl Into<String>, value: impl Into<String>) -> Self {
-        Self {
-            label: label.into(),
-            setting: Setting::Fixed(value.into()),
-        }
-    }
-
-    /// A secret (a password, a PIN): anything printable up to `max` bytes, shown as stars.
-    /// `empty` is what leaving it empty means ("unchanged", for example).
-    pub fn secret(label: impl Into<String>, max: usize, empty: impl Into<String>) -> Self {
-        let mut row = Self::text(label, "", |c| !c.is_control(), max, empty);
-        if let Setting::Text { hidden, .. } = &mut row.setting {
-            *hidden = true;
-        }
-        row
-    }
-
-    pub fn text(
-        label: impl Into<String>,
-        value: impl Into<String>,
-        allowed: fn(char) -> bool,
-        max: usize,
-        empty: impl Into<String>,
-    ) -> Self {
-        Self {
-            label: label.into(),
-            setting: Setting::Text {
-                value: value.into(),
-                allowed,
-                max,
-                empty: empty.into(),
-                hidden: false,
-            },
-        }
-    }
-}
+pub use row::{OptionRow, Setting};
 
 /// What a key did to the form.
 #[derive(Debug, PartialEq, Eq)]

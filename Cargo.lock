@@ -5692,6 +5692,7 @@ dependencies = [
  "sysdeck-look",
  "sysdeck-testutil",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
