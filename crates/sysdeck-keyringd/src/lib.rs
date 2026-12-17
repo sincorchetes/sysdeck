@@ -6,8 +6,21 @@
 
 pub mod config;
 pub mod harden;
-pub mod pipe;
+pub use sysdeck_core::keyring::pipe;
 pub mod service;
 pub mod shared;
 pub mod state;
 pub mod triggers;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_pipe_takes_what_the_vault_takes_and_the_names_are_the_contract() {
+        assert_eq!(
+            sysdeck_core::keyring::pipe::MAX_SECRET,
+            sysdeck_vault::limits::MAX_SECRET
+        );
+        assert_eq!(crate::service::NAME, "org.sysdeck.Keyring1");
+        assert_eq!(crate::service::PATH, "/org/sysdeck/Keyring1");
+    }
+}

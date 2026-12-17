@@ -9,8 +9,11 @@ use std::{
 };
 
 use rustix::pipe::{PipeFlags, pipe_with};
-use sysdeck_vault::limits::MAX_SECRET;
 use zeroize::Zeroizing;
+
+/// The most a secret may be: the same as the vault takes (`sysdeck_vault::limits::MAX_SECRET`,
+/// which `sysdeck-keyringd` checks this against).
+pub const MAX_SECRET: usize = 64 * 1024;
 
 /// More than any password or note: a pipe holds this much without anyone reading it, so the
 /// service never waits on a caller to take what it writes.

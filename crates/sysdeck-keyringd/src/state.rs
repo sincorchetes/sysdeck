@@ -152,9 +152,24 @@ impl State {
         Ok(&mut open.vault)
     }
 
-    pub fn list(&mut self, now: Instant) -> Result<Vec<Item>, Error> {
+    /// Someone is using the keyring: the wait for the idle time starts again. Listing and the
+    /// codes do not do this, since a panel that looks again and again is not a person.
+    pub fn touch(&mut self, now: Instant) {
+        if let Some(open) = &mut self.open {
+            open.touched = now;
+        }
+    }
+
+    fn peek(&self) -> Result<&Vault, Error> {
+        self.open
+            .as_ref()
+            .map(|open| &open.vault)
+            .ok_or(Error::Locked)
+    }
+
+    pub fn list(&self) -> Result<Vec<Item>, Error> {
         Ok(self
-            .vault(now)?
+            .peek()?
             .entries()
             .iter()
             .map(|entry| Item {
@@ -177,8 +192,8 @@ impl State {
     }
 
     /// The code of a one-time entry at `unix` seconds, and the seconds it still lasts.
-    pub fn code(&mut self, id: &str, unix: u64, now: Instant) -> Result<(String, u64), Error> {
-        let entry = self.vault(now)?.get(id).ok_or(Error::Missing)?;
+    pub fn code(&self, id: &str, unix: u64) -> Result<(String, u64), Error> {
+        let entry = self.peek()?.get(id).ok_or(Error::Missing)?;
         if entry.kind != Kind::Totp {
             return Err(Error::Missing);
         }

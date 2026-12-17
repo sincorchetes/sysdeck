@@ -1,7 +1,10 @@
 use std::{
     fs::File,
     io::Read,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -17,13 +20,17 @@ const LIGHT: Params = Params {
     passes: 1,
     lanes: 1,
 };
-const SESSION_PATH: &str = "/org/freedesktop/login1/session/auto";
+const SESSION_PATH: &str = "/org/freedesktop/login1/session/_31";
+/// A session of somebody else.
+const OTHER_PATH: &str = "/org/freedesktop/login1/session/_32";
+const USER_PATH: &str = "/org/freedesktop/login1/user/_1000";
+const UID: u32 = 1000;
 
 /// The read ends of the inhibitors that logind gave: one reads the end of file once the
 /// service lets its lock go.
 type Given = Arc<Mutex<Vec<File>>>;
 
-struct Manager(Given);
+struct Manager(Given, Arc<AtomicBool>);
 
 #[interface(name = "org.freedesktop.login1.Manager")]
 impl Manager {
@@ -33,14 +40,24 @@ impl Manager {
         write.into()
     }
 
-    fn get_session(&self, id: String) -> zbus::fdo::Result<OwnedObjectPath> {
-        match id.as_str() {
-            "auto" => Ok(OwnedObjectPath::try_from(SESSION_PATH).unwrap()),
-            _ => Err(zbus::fdo::Error::Failed("no such session".into())),
+    fn get_user(&self, uid: u32) -> zbus::fdo::Result<OwnedObjectPath> {
+        if self.1.load(Ordering::SeqCst) || uid != UID {
+            return Err(zbus::fdo::Error::Failed("no such user".into()));
         }
+        Ok(OwnedObjectPath::try_from(USER_PATH).unwrap())
     }
 }
 
+/// The user of the test, with one session.
+struct User;
+
+#[interface(name = "org.freedesktop.login1.User")]
+impl User {
+    #[zbus(property)]
+    fn sessions(&self) -> Vec<(String, OwnedObjectPath)> {
+        vec![("1".into(), OwnedObjectPath::try_from(SESSION_PATH).unwrap())]
+    }
+}
 struct Session;
 
 #[interface(name = "org.freedesktop.login1.Session")]
@@ -51,6 +68,8 @@ struct Rig {
     logind: Connection,
     session: Connection,
     given: Given,
+    /// Makes logind say it knows no such user.
+    broken: Arc<AtomicBool>,
     shared: Arc<Shared>,
     _folder: Folder,
 }
@@ -66,13 +85,19 @@ impl Drop for Folder {
 async fn rig(label: &str, idle: Option<Duration>) -> Rig {
     let bus = PrivateBus::start();
     let given = Given::default();
+    let broken = Arc::new(AtomicBool::new(false));
     let logind = bus.connect().await;
     let objects = logind.object_server();
     objects
-        .at("/org/freedesktop/login1", Manager(given.clone()))
+        .at(
+            "/org/freedesktop/login1",
+            Manager(given.clone(), broken.clone()),
+        )
         .await
         .unwrap();
     objects.at(SESSION_PATH, Session).await.unwrap();
+    objects.at(OTHER_PATH, Session).await.unwrap();
+    objects.at(USER_PATH, User).await.unwrap();
     logind.request_name(LOGIND).await.unwrap();
     let folder = std::env::temp_dir().join(format!(
         "sysdeck-keyringd-trig-{label}-{}",
@@ -89,6 +114,7 @@ async fn rig(label: &str, idle: Option<Duration>) -> Rig {
         _bus: bus,
         logind,
         given,
+        broken,
         shared,
         _folder: Folder(folder),
     }
@@ -110,7 +136,7 @@ async fn follow(rig: &Rig) {
         rig.shared.clone(),
         rig.session.clone(),
         system,
-        Some("auto".into()),
+        UID,
     ));
     let given = rig.given.clone();
     // It has subscribed to both signals by the time it asks for the inhibitor.
@@ -183,26 +209,11 @@ async fn waking_up_asks_to_be_waited_for_again() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_session_that_logind_does_not_know_is_an_error() {
-    let rig = rig("unknown", None).await;
-    let system = rig._bus.connect().await;
-    let result = follow_logind(
-        rig.shared.clone(),
-        rig.session.clone(),
-        system,
-        Some("nope".into()),
-    )
-    .await;
-    assert!(result.is_err());
-    assert!(rig.shared.with(|state, _| state.is_unlocked()));
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn sitting_unused_locks_it_and_asking_postpones_that() {
     let rig = rig("idle", Some(Duration::from_millis(300))).await;
     tokio::spawn(follow_idle(rig.shared.clone(), rig.session.clone()));
     tokio::time::sleep(Duration::from_millis(200)).await;
-    rig.shared.with(|state, now| state.list(now)).unwrap();
+    rig.shared.with(|state, now| state.touch(now));
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(
         rig.shared.with(|state, _| state.is_unlocked()),
@@ -241,4 +252,61 @@ async fn without_a_time_it_never_locks_by_itself() {
     tokio::spawn(follow_idle(rig.shared.clone(), rig.session.clone()));
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(rig.shared.with(|state, _| state.is_unlocked()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_lock_of_a_session_of_somebody_else_leaves_the_key_alone() {
+    let rig = rig("other", None).await;
+    follow(&rig).await;
+    emit(&rig, OTHER_PATH, SESSION, "Lock", ()).await;
+    // Then one of the user's, so that the first has been looked at by the time this one is.
+    emit(&rig, SESSION_PATH, SESSION, "Lock", ()).await;
+    let shared = rig.shared.clone();
+    until("the key is wiped by the second", move || {
+        !shared.with(|state, _| state.is_unlocked())
+    })
+    .await;
+    let again = rig
+        .shared
+        .with(|state, now| state.unlock(b"correct horse", now));
+    assert!(again.is_ok());
+    emit(&rig, OTHER_PATH, SESSION, "Lock", ()).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(rig.shared.with(|state, _| state.is_unlocked()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn when_logind_cannot_say_whose_the_session_is_the_key_is_wiped_all_the_same() {
+    let rig = rig("broken", None).await;
+    follow(&rig).await;
+    rig.broken.store(true, Ordering::SeqCst);
+    emit(&rig, OTHER_PATH, SESSION, "Lock", ()).await;
+    let shared = rig.shared.clone();
+    until("the key is wiped", move || {
+        !shared.with(|state, _| state.is_unlocked())
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_user_that_logind_does_not_know_wipes_too() {
+    let rig = rig("nouser", None).await;
+    let system = rig._bus.connect().await;
+    tokio::spawn(follow_logind(
+        rig.shared.clone(),
+        rig.session.clone(),
+        system,
+        UID + 1,
+    ));
+    let given = rig.given.clone();
+    until("the inhibitor is asked for", move || {
+        !given.lock().unwrap().is_empty()
+    })
+    .await;
+    emit(&rig, SESSION_PATH, SESSION, "Lock", ()).await;
+    let shared = rig.shared.clone();
+    until("the key is wiped", move || {
+        !shared.with(|state, _| state.is_unlocked())
+    })
+    .await;
 }

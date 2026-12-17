@@ -5196,6 +5196,7 @@ dependencies = [
  "sysdeck-files",
  "sysdeck-firewall",
  "sysdeck-firmware",
+ "sysdeck-keyring",
  "sysdeck-logs",
  "sysdeck-mobile",
  "sysdeck-networkd",
@@ -5652,12 +5653,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-keyring"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-keyringd",
+ "sysdeck-panel",
+ "sysdeck-strength",
+ "sysdeck-testutil",
+ "sysdeck-vault",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-keyringd"
 version = "0.1.0"
 dependencies = [
  "futures-util",
  "rustix 1.1.6",
  "serde",
+ "sysdeck-core",
  "sysdeck-testutil",
  "sysdeck-vault",
  "tokio",

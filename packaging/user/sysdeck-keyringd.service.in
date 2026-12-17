@@ -1,14 +1,16 @@
 [Unit]
 Description=sysdeck keyring (holds the key of the vault while it is unlocked)
-# The folder of the vault, which the sandbox below needs to be there.
-After=systemd-tmpfiles-setup.service
-Wants=systemd-tmpfiles-setup.service
 
 [Service]
 Type=dbus
 BusName=org.sysdeck.Keyring1
 ExecStart=@BINDIR@/sysdeck-keyringd
 Restart=on-failure
+# Made by systemd, for the user alone, before the sandbox closes, as ~/.local/state/sysdeck/keyring:
+# it is also the only place the sandbox lets the service write, and what the service is told in
+# $STATE_DIRECTORY.
+StateDirectory=sysdeck/keyring
+StateDirectoryMode=0700
 # Minutes unused before it locks by itself; 0 is never.
 Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 
@@ -16,7 +18,6 @@ Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%h/.local/share/sysdeck/keyring
 PrivateTmp=true
 PrivateDevices=true
 ProtectKernelTunables=true
