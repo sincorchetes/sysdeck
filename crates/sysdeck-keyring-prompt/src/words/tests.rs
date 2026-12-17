@@ -16,6 +16,7 @@ fn changed_asking(kind: Kind, left: Option<u32>, changed: bool) -> Asking {
         kind,
         attempts_left: left,
         login_changed: changed,
+        wants: None,
         reply,
     });
     asking

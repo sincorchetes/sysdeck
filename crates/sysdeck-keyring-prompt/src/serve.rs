@@ -11,12 +11,12 @@ use std::{
 
 use sysdeck_core::keyring::{
     pipe,
-    prompt::{Kind, NAME, PATH, detail},
+    prompt::{Action, Kind, NAME, PATH, detail},
 };
 use tokio::sync::oneshot;
 use zbus::{Connection, OwnedFd, fdo, interface};
 
-use crate::ask::Question;
+use crate::ask::{Question, Wants};
 
 /// More tries than the keyring gives; what is said above this is not believed.
 const MOST_TRIES: u32 = 99;
@@ -38,6 +38,29 @@ impl Drop for OnTheScreen {
     }
 }
 
+/// Longest path of a program that is shown; what is said above this is cut.
+const MOST_PROGRAM: usize = 256;
+
+/// Who asks and for what, of an `allow` question. What the caller says is shown to the user, so
+/// it is cut and has no control characters (a path may have a new line, and a box that shows
+/// one could be made to say something else).
+fn wanted(kind: Kind, details: &HashMap<String, String>) -> fdo::Result<Option<Wants>> {
+    if kind != Kind::Allow {
+        return Ok(None);
+    }
+    let program: String = details
+        .get(detail::PROGRAM)
+        .map(|path| path.chars().filter(|c| !c.is_control()).collect::<String>())
+        .map(|path| path.chars().take(MOST_PROGRAM).collect())
+        .filter(|path: &String| !path.is_empty())
+        .ok_or_else(|| fdo::Error::InvalidArgs("no program".into()))?;
+    let action = details
+        .get(detail::ACTION)
+        .and_then(|word| Action::parse(word))
+        .ok_or_else(|| fdo::Error::InvalidArgs("no action".into()))?;
+    Ok(Some(Wants { program, action }))
+}
+
 #[interface(name = "org.sysdeck.KeyringPrompt1")]
 impl Prompter {
     /// Shows the question and waits for the user.
@@ -52,6 +75,7 @@ impl Prompter {
             .get(detail::ATTEMPTS_LEFT)
             .and_then(|left| left.parse::<u32>().ok())
             .map(|left| left.min(MOST_TRIES));
+        let wants = wanted(kind, &details)?;
         if self
             .busy
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -63,6 +87,7 @@ impl Prompter {
         let (reply, answer) = oneshot::channel();
         let question = Question {
             kind,
+            wants,
             attempts_left,
             login_changed: details
                 .get(detail::LOGIN_CHANGED)

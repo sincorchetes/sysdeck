@@ -11,3 +11,10 @@ login_changed: "The password of your login changed. Type the previous one, once.
 no_recovery: Nothing can recover this password.
 help_unlock: "Enter: unlock · Esc: cancel"
 help_create: "Enter: accept · Esc: cancel"
+title_allow: A program asks for your secrets
+wants_read: It wants to read secrets of the keyring.
+wants_write: It wants to save a secret in the keyring.
+choice_once: "1  This time"
+choice_always: "2  Always"
+choice_never: "3  Never"
+help_allow: "1-3: choose · Enter: accept · Esc: not now"

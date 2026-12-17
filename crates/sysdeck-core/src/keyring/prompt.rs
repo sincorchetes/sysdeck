@@ -15,6 +15,9 @@ pub enum Kind {
     Unlock,
     /// The password of a vault that is to be made; the prompter asks it twice.
     Create,
+    /// Whether a program may read or write the secrets of the keyring (the Secret Service). Not
+    /// a password: the answer is a [`Verdict`].
+    Allow,
 }
 
 impl Kind {
@@ -22,13 +25,63 @@ impl Kind {
         match self {
             Self::Unlock => "unlock",
             Self::Create => "create",
+            Self::Allow => "allow",
         }
     }
 
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Unlock, Self::Create]
+        [Self::Unlock, Self::Create, Self::Allow]
             .into_iter()
             .find(|kind| kind.name() == name)
+    }
+}
+
+/// What the user says to an `allow` question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// Yes, until the program leaves the bus or the keyring locks.
+    Once,
+    /// Yes, and it is kept.
+    Always,
+    /// No, and it is kept.
+    Never,
+}
+
+impl Verdict {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Once => "once",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<Self> {
+        [Self::Once, Self::Always, Self::Never]
+            .into_iter()
+            .find(|verdict| verdict.word() == word)
+    }
+}
+
+/// What a program wants to do, as the box of an `allow` question says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Read,
+    Write,
+}
+
+impl Action {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Write => "write",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<Self> {
+        [Self::Read, Self::Write]
+            .into_iter()
+            .find(|action| action.word() == word)
     }
 }
 
@@ -39,6 +92,10 @@ pub mod detail {
     /// Set to `1` when the password of the login changed, so that the one that is asked for is
     /// the previous one, once.
     pub const LOGIN_CHANGED: &str = "login_changed";
+    /// Of an `allow` question: the path of the executable that asks, and what it wants
+    /// ([`super::Action`]).
+    pub const PROGRAM: &str = "program";
+    pub const ACTION: &str = "action";
 }
 
 #[zbus::proxy(
@@ -62,10 +119,31 @@ mod tests {
 
     #[test]
     fn a_kind_is_said_and_read_by_its_word() {
-        for kind in [Kind::Unlock, Kind::Create] {
+        for kind in [Kind::Unlock, Kind::Create, Kind::Allow] {
             assert_eq!(Kind::parse(kind.name()), Some(kind));
         }
         assert_eq!(Kind::parse("Unlock"), None);
         assert_eq!(Kind::parse(""), None);
+    }
+
+    #[test]
+    fn the_answers_and_the_actions_are_said_and_read_by_their_words() {
+        for verdict in [Verdict::Once, Verdict::Always, Verdict::Never] {
+            assert_eq!(Verdict::parse(verdict.word()), Some(verdict));
+        }
+        for action in [Action::Read, Action::Write] {
+            assert_eq!(Action::parse(action.word()), Some(action));
+        }
+        assert_eq!(Verdict::parse("Always"), None);
+        assert_eq!(Verdict::parse(""), None);
+        assert_eq!(Action::parse("delete"), None);
+        assert_eq!(
+            [
+                Verdict::Once.word(),
+                Verdict::Always.word(),
+                Verdict::Never.word()
+            ],
+            ["once", "always", "never"]
+        );
     }
 }

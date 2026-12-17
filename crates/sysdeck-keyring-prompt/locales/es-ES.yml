@@ -11,3 +11,10 @@ login_changed: "La contraseña de tu inicio de sesión cambió. Escribe la anter
 no_recovery: Nada puede recuperar esta contraseña.
 help_unlock: "Enter: desbloquear · Esc: cancelar"
 help_create: "Enter: aceptar · Esc: cancelar"
+title_allow: Un programa pide tus secretos
+wants_read: Quiere leer secretos del llavero.
+wants_write: Quiere guardar un secreto en el llavero.
+choice_once: "1  Esta vez"
+choice_always: "2  Siempre"
+choice_never: "3  Nunca"
+help_allow: "1-3: elegir · Enter: aceptar · Esc: ahora no"
