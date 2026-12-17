@@ -4,8 +4,9 @@ use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     agent::{self, Agent},
     config::{idle_limit, secret_service_enabled, vault_folder},
-    peer,
+    owners, peer,
     prompt::OnTheBus,
+    sandbox,
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock},
     shared::Shared,
@@ -18,10 +19,18 @@ fn variable(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).map(PathBuf::from)
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+}
+
+/// The runtime starts after the service has confined itself (`sandbox`): Landlock holds back the
+/// thread that asks and the ones it makes afterwards, not those that already run.
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("lock") {
-        return Ok(ask_to_lock(&Connection::session().await?).await?);
+        return runtime()?
+            .block_on(async { Ok(ask_to_lock(&Connection::session().await?).await?) });
     }
     keep_memory_private("sysdeck-keyringd");
     let folder = vault_folder(
@@ -37,11 +46,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
+    eprintln!(
+        "sysdeck-keyringd: {}",
+        sandbox::say(&sandbox::confine(&folder))
+    );
+    runtime()?.block_on(serve(state, limit))
+}
+
+async fn serve(
+    state: State,
+    limit: Option<std::time::Duration>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared::new(state, limit));
     let session = Connection::session().await?;
+    if !peer::can_tell_programs() {
+        eprintln!(
+            "sysdeck-keyringd: this sandbox cannot tell the programs of the user apart: every \
+             call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
+        );
+    }
+    let owners = Arc::new(owners::OnTheBus(session.clone()));
     session
         .object_server()
-        .at(PATH, Service::new(shared.clone()))
+        .at(PATH, Service::new(shared.clone(), owners))
         .await?;
     session.request_name(NAME).await?;
     tokio::spawn(follow_idle(shared.clone(), session.clone()));

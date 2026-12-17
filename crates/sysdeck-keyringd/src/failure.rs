@@ -24,6 +24,8 @@ pub enum Failure {
     /// There is no window to ask in: no prompter runs and none could be started.
     NoPrompter(String),
     TooManyTries(String),
+    /// The program that asked is not one of sysdeck's, or could not be told.
+    NotOwner(String),
 }
 
 impl From<prompt::Refused> for Failure {

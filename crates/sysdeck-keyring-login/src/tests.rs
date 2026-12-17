@@ -52,7 +52,10 @@ async fn rig(label: &str, slot: Option<SlotKind>) -> Rig {
     let server = bus.connect().await;
     server
         .object_server()
-        .at(PATH, Service::new(shared.clone()))
+        .at(
+            PATH,
+            Service::new(shared.clone(), Arc::new(sysdeck_keyringd::owners::Everyone)),
+        )
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();

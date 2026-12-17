@@ -1,18 +1,80 @@
 //! What the methods of the service share: reading a secret from its pipe, the kind of an entry,
 //! the line for the journal, and the fields of an entry.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use sysdeck_vault::{Kind, SlotKind};
 use zbus::{OwnedFd, message::Header};
 use zeroize::Zeroizing;
 
-use super::Failure;
+use super::{Failure, NAME, PATH};
 use crate::{
+    owners::{self, Owners},
     pipe,
+    shared::Shared,
     state::{Fields, Planned},
 };
 use sysdeck_core::keyring::batch;
+use zbus::Connection;
+
+/// Id, kind, name and attributes of an entry, as `List` gives them.
+pub(super) type Row = (String, String, String, HashMap<String, String>);
+
+/// Tells whoever listens that the key was wiped or is back.
+pub async fn announce(connection: &Connection, signal: &str) {
+    if let Err(error) = connection
+        .emit_signal(None::<&str>, PATH, NAME, signal, &())
+        .await
+    {
+        eprintln!("sysdeck-keyringd: {signal} was not announced: {error}");
+    }
+}
+
+/// What `sysdeck-keyringd lock` does: asks the running service to lock. It carries no secret.
+pub async fn ask_to_lock(connection: &Connection) -> zbus::Result<()> {
+    connection
+        .call_method(Some(NAME), PATH, Some(NAME), "Lock", &())
+        .await
+        .map(|_| ())
+}
+
+/// The service: the vault, and who may use it.
+pub struct Service {
+    pub(super) shared: Arc<Shared>,
+    owners: Arc<dyn Owners>,
+}
+
+impl Service {
+    pub fn new(shared: Arc<Shared>, owners: Arc<dyn Owners>) -> Self {
+        Self { shared, owners }
+    }
+
+    /// Lets the call through if its sender is an owner; if not, the journal says who and why,
+    /// and the answer is `NotOwner`.
+    pub(super) async fn gate(&self, header: &Header<'_>) -> Result<(), Failure> {
+        let Some(sender) = header.sender() else {
+            return Err(Failure::NotOwner("the call has no sender".into()));
+        };
+        self.owners.check(sender.as_str()).await.map_err(|denied| {
+            let why = owners::reason(&denied);
+            eprintln!("sysdeck-keyringd: {sender} is refused: {why}");
+            Failure::NotOwner(why)
+        })
+    }
+
+    /// `gate`, and then the line for the journal of what the owner does.
+    pub(super) async fn enter(&self, header: &Header<'_>, what: &str) -> Result<(), Failure> {
+        self.gate(header).await?;
+        note(header, what);
+        Ok(())
+    }
+
+    /// The vault is open: wakes the timer of idleness and tells whoever listens.
+    pub(super) async fn opened(&self, connection: &Connection) {
+        self.shared.woke.notify_one();
+        announce(connection, "Unlocked").await;
+    }
+}
 
 pub(super) fn text(fd: OwnedFd) -> Result<Zeroizing<String>, Failure> {
     pipe::take(fd.into()).map_err(|why| Failure::Invalid(format!("not allowed: secret ({why:?})")))

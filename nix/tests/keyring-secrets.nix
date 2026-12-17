@@ -62,7 +62,12 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     ENV = "export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1;"
-    KEYRING = "busctl --user --timeout=90 call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
+    # Only the programs of sysdeck may call the keyring: here `busctl` is installed by root under
+    # one of their names (`sysdeck`), which is what the packages do, and the same `busctl` under
+    # its own name is a program of the user that gets nothing.
+    CALL = "--user --timeout=90 call org.sysdeck.Keyring1 /org/sysdeck/Keyring1 org.sysdeck.Keyring1"
+    KEYRING = f"/opt/owner/sysdeck {CALL}"
+    STRANGER = f"busctl {CALL}"
     SH = "/run/current-system/sw/bin/bash"
     TOOL = "/run/current-system/sw/bin/secret-tool"
 
@@ -101,6 +106,7 @@ pkgs.testers.runNixOSTest {
         machine.sleep(3)
 
     machine.wait_for_unit("multi-user.target")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) /opt/owner/sysdeck")
     machine.wait_until_succeeds("test -S /run/user/1000/wayland-1", timeout=60)
     alice("dbus-update-activation-environment --systemd WAYLAND_DISPLAY=wayland-1")
 
@@ -113,15 +119,11 @@ pkgs.testers.runNixOSTest {
     code, out = alice_status(f"printf %s x | {TOOL} store --label=Nope user nobody")
     assert code != 0, out
 
-    # The variable alone is not enough: the sandbox of the unit puts the service in a user
-    # namespace from which the programs of the user cannot be told apart, and the service says
-    # so and does not serve a Secret Service that would deny everybody.
-    alice("systemctl --user set-environment SYSDECK_KEYRING_SECRET_SERVICE=1")
-    alice("systemctl --user restart sysdeck-keyringd.service")
-    alice(f"{KEYRING} Status")
-    machine.wait_until_succeeds("journalctl _UID=1000 --no-pager | grep -q 'cannot tell the programs'", timeout=30)
-    assert "org.freedesktop.secrets" not in alice("busctl --user list --no-legend")
-    alice("systemctl --user unset-environment SYSDECK_KEYRING_SECRET_SERVICE")
+    # A program of the user that is not one of sysdeck's is refused by the keyring itself, with
+    # the name of the error, and is given nothing; `Status` is open to it.
+    code, out = alice_status(f"{STRANGER} List")
+    assert code != 0 and "NotOwner" in out, (code, out)
+    assert "true" in alice(f"{STRANGER} Status"), "Status is open"
 
     # Turned on, as the user does it: the drop-in of `packaging/user/`.
     dropin = "/home/alice/.config/systemd/user/sysdeck-keyringd.service.d"
@@ -131,11 +133,13 @@ pkgs.testers.runNixOSTest {
     alice("systemctl --user restart sysdeck-keyringd.service")
     alice(f"{KEYRING} Status")
     kpid = alice("systemctl --user show -p MainPID --value sysdeck-keyringd.service").strip()
-    # With the drop-in the service is in the user namespace of the machine, and what is left of
-    # the sandbox is still there.
+    # The service is in the user namespace of the machine (the unit has no option that makes
+    # one), and what is left of the sandbox is there.
     assert machine.succeed(f"cat /proc/{kpid}/uid_map").split() == ["0", "0", "4294967295"]
     assert "NoNewPrivs:\t1" in machine.succeed(f"grep NoNewPrivs /proc/{kpid}/status")
-    assert "Seccomp:\t2" in machine.succeed(f"grep -w Seccomp /proc/{kpid}/status")
+    # No capability at all, and it holds itself to writing only its own folder (Landlock).
+    assert "CapEff:\t0000000000000000" in machine.succeed(f"grep CapEff /proc/{kpid}/status")
+    machine.succeed("journalctl _UID=1000 --no-pager | grep -q 'it can write only in the folder of the vault'")    assert "Seccomp:\t2" in machine.succeed(f"grep -w Seccomp /proc/{kpid}/status")
     machine.wait_until_succeeds(f'su alice -s {SH} -c "{ENV} busctl --user list --no-legend" | grep -q org.freedesktop.secrets', timeout=30)
     alice(f"{KEYRING} Unlock h 3 3< <(printf %s 'hunter2-of-alice')")
 
@@ -158,6 +162,10 @@ pkgs.testers.runNixOSTest {
     alice(f"printf %s 's3cret-of-bank' | {TOOL} store --label=Bank user bob")
     listing = alice(f"{KEYRING} List")
     assert "Bank" in listing and "s3cret-of-bank" not in listing, listing
+    # Nor can a program that only speaks D-Bus take the secret by its id.
+    entry = listing.split('"')[1]
+    code, out = alice_status(f"{STRANGER} GetSecret s {entry}")
+    assert code != 0 and "NotOwner" in out and "s3cret-of-bank" not in out, (code, out)
     vault = "/home/alice/.local/state/sysdeck/keyring/main.vault"
     assert machine.succeed(f"grep -c s3cret-of-bank {vault} || true").strip() == "0"
 
