@@ -51,24 +51,18 @@ pub fn trouble(error: zbus::Error) -> Trouble {
     if missing {
         return Trouble::NoService;
     }
-    match error {
-        zbus::Error::MethodError(_, Some(msg), _) if !msg.is_empty() => {
-            Trouble::Other(clean_to(&msg, MAX_ERROR))
-        }
-        other => {
-            let text = other.to_string();
-            let words = text
-                .split_once(": ")
-                .map_or(text.as_str(), |(_, rest)| rest);
-            // An error with no words of its own is still named.
-            let words = if words.trim().is_empty() {
-                text.as_str()
-            } else {
-                words
-            };
-            Trouble::Other(clean_to(words, MAX_ERROR))
-        }
-    }
+    // The words are what follows the name of the error, which is what a service that answers
+    // `name: words` says; and an error with no words of its own is still named.
+    let text = error.to_string();
+    let words = text
+        .split_once(": ")
+        .map_or(text.as_str(), |(_, rest)| rest);
+    let words = if words.trim().is_empty() {
+        text.as_str()
+    } else {
+        words
+    };
+    Trouble::Other(clean_to(words, MAX_ERROR))
 }
 
 /// The system bus, with the modules of UDisks2 (LVM2, Btrfs) asked for. UDisks2 loads them on
@@ -299,7 +293,7 @@ mod error_bound_tests {
             panic!("a trouble with words");
         };
         assert_eq!(text.chars().count(), MAX_ERROR);
-        assert!(MAX_ERROR > crate::props::MAX_TEXT * 2);
+        const { assert!(MAX_ERROR > crate::props::MAX_TEXT * 2) };
     }
 
     #[test]
@@ -307,5 +301,37 @@ mod error_bound_tests {
         assert_eq!(clean_to("a\nb\u{7}c", 10), "a b c");
         assert_eq!(clean_to("abcdef", 3), "abc");
         assert_eq!(crate::props::clean("abcdef"), "abcdef");
+    }
+}
+
+#[cfg(test)]
+mod method_error_tests {
+    use super::*;
+
+    fn method_error(words: Option<&str>) -> zbus::Error {
+        let message = zbus::Message::method_call("/org/example", "Method")
+            .build(&())
+            .expect("a message");
+        let name = zbus::names::OwnedErrorName::try_from("org.example.Error.Failed").unwrap();
+        zbus::Error::MethodError(name, words.map(str::to_owned), message)
+    }
+
+    #[test]
+    fn the_words_of_the_service_are_what_is_said_and_an_error_with_none_is_still_named() {
+        assert_eq!(
+            trouble(method_error(Some("Device is busy"))),
+            Trouble::other("Device is busy")
+        );
+        let Trouble::Other(named) = trouble(method_error(Some(""))) else {
+            panic!("a trouble with words");
+        };
+        assert!(named.contains("org.example.Error.Failed"), "{named}");
+        let Trouble::Other(none) = trouble(method_error(None)) else {
+            panic!("a trouble with words");
+        };
+        assert!(
+            !none.trim().is_empty(),
+            "an error with no words is still named"
+        );
     }
 }
