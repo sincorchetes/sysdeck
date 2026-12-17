@@ -113,13 +113,15 @@ async fn a_player_is_followed_while_it_plays_and_until_it_leaves() {
     let (told, events) = mpsc::channel();
     follow(bus.connect().await, move |event| told.send(event).is_ok());
     let player = bus.connect().await;
+    // The thread tells `Started` once it listens and has found nobody: waiting for it, and not
+    // for a guess of time, keeps the test from racing the thread on a busy machine.
+    let next = || events.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(next(), Event::Started);
     // As a real player has, which is how its leaving is known.
     player
         .request_name("org.mpris.MediaPlayer2.test")
         .await
         .unwrap();
-    // The thread needs a moment to be listening.
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
     say(
         &player,
@@ -133,9 +135,6 @@ async fn a_player_is_followed_while_it_plays_and_until_it_leaves() {
     .await;
     say(&player, HashMap::from([("Volume", text("loud"))])).await;
 
-    let next = || events.recv_timeout(Duration::from_secs(3)).unwrap();
-    // Nobody was there before.
-    assert_eq!(next(), Event::Started);
     let Event::Update {
         player: who,
         status,
