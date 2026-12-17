@@ -13,11 +13,11 @@ use sysdeck_entry::{
     protocol::{Event, Request},
 };
 use sysdeck_pam::{
-    Conversation, EnvName, EnvValue, EnvVar, Failure, Step, Style, TtyName, UserName,
+    Conversation, EnvName, EnvValue, EnvVar, Failure, Secret, Step, Style, TtyName, UserName,
 };
 
 use crate::{
-    Account, Accounts, AuthorizedLogin, Environment, Launcher, OpenLogin, Ready, Seat,
+    Account, Accounts, AuthorizedLogin, Environment, HandOver, Launcher, OpenLogin, Ready, Seat,
     SessionError, greeter::Greeter, run_session,
 };
 
@@ -175,7 +175,56 @@ pub struct Done {
     pub sent: Vec<Event>,
 }
 
+/// Hands over by writing down that it did, and how long the password was, and never what it was.
+pub struct Gives {
+    pub log: Log,
+    pub fails: bool,
+}
+
+impl HandOver for Gives {
+    fn give(&mut self, user: &UserName, _: &Environment, password: Secret) -> io::Result<()> {
+        let line = format!("give {} {}", user.as_str(), password.len());
+        self.log.borrow_mut().push(line);
+        if self.fails {
+            return Err(io::Error::other("no helper"));
+        }
+        Ok(())
+    }
+}
+
 pub fn run(machine: Machine, greeter_says: &[Request], stays: Stays) -> Done {
+    run_keeping(machine, greeter_says, stays, None, false)
+}
+
+/// The same, with the password of the login that the dialogue kept (if any) and a way to hand it
+/// over (whose handing fails if `give_fails`) when there is a password and `keyring` says so.
+pub fn run_keeping(
+    machine: Machine,
+    greeter_says: &[Request],
+    stays: Stays,
+    password: Option<&[u8]>,
+    give_fails: bool,
+) -> Done {
+    run_with(machine, greeter_says, stays, password, Some(give_fails))
+}
+
+/// Without a way to hand it over at all, as when the administrator did not turn it on.
+pub fn run_without_keyring(
+    machine: Machine,
+    greeter_says: &[Request],
+    stays: Stays,
+    password: Option<&[u8]>,
+) -> Done {
+    run_with(machine, greeter_says, stays, password, None)
+}
+
+fn run_with(
+    machine: Machine,
+    greeter_says: &[Request],
+    stays: Stays,
+    password: Option<&[u8]>,
+    keyring: Option<bool>,
+) -> Done {
     let mut says = Vec::new();
     for request in greeter_says {
         request.write(&mut says).unwrap();
@@ -202,6 +251,7 @@ pub fn run(machine: Machine, greeter_says: &[Request], stays: Stays) -> Done {
             desktops: vec![],
         },
         greeter,
+        password: password.map(|bytes| Secret::from_bytes(bytes).unwrap()),
     };
     let seat = Seat {
         name: "seat0".into(),
@@ -211,7 +261,12 @@ pub fn run(machine: Machine, greeter_says: &[Request], stays: Stays) -> Done {
         log: Rc::clone(&log),
         fails: machine.fails,
     };
-    let result = run_session(ready, &seat, &Users(machine.uid), &mut launcher);
+    let mut gives = keyring.map(|fails| Gives {
+        log: Rc::clone(&log),
+        fails,
+    });
+    let keyring = gives.as_mut().map(|gives| gives as &mut dyn HandOver);
+    let result = run_session(ready, &seat, &Users(machine.uid), &mut launcher, keyring);
     let heard = heard.borrow();
     let mut rest = heard.as_slice();
     let mut sent = vec![];

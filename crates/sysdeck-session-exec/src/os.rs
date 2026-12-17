@@ -133,7 +133,13 @@ impl System for Os {
     /// carried the environment, and the session is not to read it.
     fn exec(&mut self, request: &Request) -> io::Error {
         let mut command = Command::new(&request.program);
-        command.args(&request.args).env_clear().stdin(Stdio::null());
+        command.args(&request.args).env_clear();
+        // The input is the program's own only if the worker asked for it, to leave it a secret.
+        command.stdin(if request.keep_input {
+            Stdio::inherit()
+        } else {
+            Stdio::null()
+        });
         for (name, value) in &request.env {
             command.env(name, OsStr::from_bytes(value));
         }

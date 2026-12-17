@@ -53,7 +53,7 @@ SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
 LOGINDIR    ?= $(PREFIX)/libexec/sysdeck-login
 SYSCONFDIR  ?= /etc
 PAM_FAMILY  ?= rhel
-LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-greeter sysdeck-window
+LOGIN_PROGRAMS = sysdeck-entryd sysdeck-entry-worker sysdeck-session-exec sysdeck-keyring-login sysdeck-greeter sysdeck-window
 LOGIN_SUBST = sed -e 's|@LIBEXEC@|$(LOGINDIR)|g'
 
 install-login:

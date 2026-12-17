@@ -15,8 +15,8 @@ use sysdeck_entry::{
 use sysdeck_pam::{EnvName, EnvValue, Failure, InvalidName, TtyName, UserName};
 
 use crate::{
-    AccountError, Accounts, AuthorizedLogin, Environment, Launcher, OpenLogin, Ready, account_of,
-    greeter::Greeter,
+    AccountError, Accounts, AuthorizedLogin, Environment, HandOver, Launcher, OpenLogin, Ready,
+    account_of, greeter::Greeter,
 };
 
 /// Where the session is shown: decided by the supervisor, never by the greeter.
@@ -71,12 +71,15 @@ struct Opened<O> {
     environment: Environment,
 }
 
-/// Starts the session of `ready` and returns how it ended, when it ends.
+/// Starts the session of `ready` and returns how it ended, when it ends. If there is a `keyring`
+/// and the login gave a password to hand over, it is handed over once the session is open and
+/// the greeter has left, and a failure to do so is said and is no reason to keep the user out.
 pub fn run_session<L, S>(
     ready: Ready<L, S>,
     seat: &Seat,
     accounts: &impl Accounts,
     launcher: &mut impl Launcher,
+    keyring: Option<&mut dyn HandOver>,
 ) -> Result<ExitStatus, SessionError>
 where
     L: AuthorizedLogin,
@@ -86,6 +89,7 @@ where
         login,
         session,
         greeter,
+        password,
     } = ready;
     let opened = open(login, &session, seat, accounts)
         // PAM may talk to the greeter while it opens; a greeter that gave up gets no session.
@@ -95,6 +99,14 @@ where
         })
         .inspect_err(|error| tell_failure(&greeter, error))?;
     hand_over(&greeter)?;
+    if let (Some(keyring), Some(password)) = (keyring, password)
+        && let Err(error) = keyring.give(&opened.user, &opened.environment, password)
+    {
+        crate::note(
+            &mut io::stderr(),
+            &format!("the password of the login was not handed to the keyring: {error}"),
+        );
+    }
     let status = launcher
         .run(&opened.user, &session.command, &opened.environment)
         .map_err(SessionError::Launch);

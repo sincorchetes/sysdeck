@@ -10,7 +10,7 @@ use sysdeck_entry::{
     catalog::{Catalog, Session},
     protocol::{Event, ProtocolError, Reason, Request, VERSION, expect_version},
 };
-use sysdeck_pam::UserName;
+use sysdeck_pam::{Secret, UserName};
 
 use crate::{
     Pam,
@@ -27,27 +27,34 @@ pub struct Ready<L, S> {
     pub login: L,
     pub session: Session,
     pub(crate) greeter: Greeter<S>,
+    /// The password of the login, if the worker was asked to keep it and it can be known (see
+    /// `greeter.rs`). Wiped when dropped.
+    pub password: Option<Secret>,
 }
 
 enum Outcome<L> {
-    In(L),
+    In(L, Option<Secret>),
     Out,
     /// No further attempt is to be taken.
     Over,
 }
 
 /// Talks with the greeter at the other end of `link`, which must not buffer. `None` when the
-/// connection used up its attempts or PAM ended it; an error closes it too.
+/// connection used up its attempts or PAM ended it; an error closes it too. With `keep_password`
+/// the password of the user who gets in is kept in what is returned, for whoever it is to be handed
+/// to; otherwise it is not kept at all.
 pub fn serve<S, P>(
     link: S,
     pam: &mut P,
     catalog: &Catalog,
+    keep_password: bool,
 ) -> Result<Option<Ready<P::Login, S>>, ProtocolError>
 where
     S: Read + Write + 'static,
     P: Pam,
 {
     let greeter = Greeter::new(link);
+    greeter.keep_password(keep_password);
     greet(&greeter)?;
     let mut attempts = 0;
     while attempts < MAX_ATTEMPTS {
@@ -58,12 +65,13 @@ where
             Request::Begin { user } => {
                 attempts += 1;
                 match attempt(&greeter, pam, &user)? {
-                    Outcome::In(login) => {
+                    Outcome::In(login, password) => {
                         if let Some(session) = choose(&greeter, catalog)? {
                             return Ok(Some(Ready {
                                 login,
                                 session,
                                 greeter,
+                                password,
                             }));
                         }
                     }
@@ -109,6 +117,7 @@ where
         greeter.send(&Event::Rejected)?;
         return Ok(Outcome::Out);
     };
+    greeter.forget_password();
     let result = pam.authorize(&user, Box::new(greeter.clone()));
     // Looked at first: a module that ignores a cancel and says yes must not let anyone in.
     match greeter.take_interrupt() {
@@ -118,8 +127,9 @@ where
     }
     match result {
         Ok(login) => {
+            let password = greeter.take_password();
             greeter.send(&Event::Ready)?;
-            Ok(Outcome::In(login))
+            Ok(Outcome::In(login, password))
         }
         Err(refusal) => {
             greeter.send(&refusal.event())?;

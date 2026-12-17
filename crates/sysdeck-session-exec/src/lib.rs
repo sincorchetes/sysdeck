@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod error;
+pub mod input;
 pub mod os;
 pub mod request;
 pub mod run;

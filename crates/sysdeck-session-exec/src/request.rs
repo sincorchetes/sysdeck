@@ -26,6 +26,9 @@ pub struct Request {
     pub args: Vec<OsString>,
     /// The values are bytes: anything but a NUL may be in one.
     pub env: Vec<(String, Vec<u8>)>,
+    /// What follows the environment on the input is for the program, which gets the input as its
+    /// own (`--keep-input`); otherwise its input is `/dev/null`.
+    pub keep_input: bool,
 }
 
 impl Request {
@@ -50,6 +53,7 @@ impl Request {
             program,
             args,
             env: environment_of(environment)?,
+            keep_input: false,
         })
     }
 }
@@ -58,9 +62,14 @@ fn user_name(user: OsString) -> Result<String, Error> {
     let user = user
         .into_string()
         .map_err(|_| Error::Usage("the user is not UTF-8"))?;
-    if user.is_empty() || user.len() > MAX_USER || user.chars().any(char::is_control) {
+    // No user's name starts with `-`, and one that does could be taken for a flag.
+    if user.is_empty()
+        || user.len() > MAX_USER
+        || user.starts_with('-')
+        || user.chars().any(char::is_control)
+    {
         return Err(Error::Usage(
-            "the user is empty, too long or has a control character",
+            "the user is empty, too long, starts with - or has a control character",
         ));
     }
     Ok(user)

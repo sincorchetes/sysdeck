@@ -18,7 +18,7 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../Cargo.lock;
   cargoBuildFlags = lib.concatMap (name: [ "--package" name ])
-    [ "sysdeck-entryd" "sysdeck-entry-worker" "sysdeck-session-exec" "sysdeck-greeter" "sysdeck-window" ];
+    [ "sysdeck-entryd" "sysdeck-entry-worker" "sysdeck-session-exec" "sysdeck-keyring-login" "sysdeck-greeter" "sysdeck-window" ];
   buildInputs = [ linux-pam ];
   doCheck = false;
 

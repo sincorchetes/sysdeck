@@ -62,6 +62,13 @@ fn the_arguments_are_bounded() {
     let too_long = "a".repeat(MAX_ARG + 1);
     assert!(parse(&["ana", "x", longest.as_str()], b"").is_ok());
     assert!(parse(&["ana", "x", too_long.as_str()], b"").is_err());
+    assert!(parse(&["ana", longest.as_str()], b"").is_ok());
+    assert!(parse(&["ana", too_long.as_str()], b"").is_err());
+}
+
+#[test]
+fn the_most_environment_is_every_entry_at_its_longest_with_its_nul() {
+    assert_eq!(MAX_ENV_BYTES, 256 * 4097);
 }
 
 #[test]
@@ -152,4 +159,23 @@ fn the_environment_is_bounded() {
     );
     let longest_name = format!("{}=", "N".repeat(MAX_ENV_NAME));
     assert!(parse(&["ana", "x"], &entry(&longest_name, 100)).is_ok());
+}
+
+#[test]
+fn a_user_whose_name_starts_with_a_dash_is_refused_so_that_no_flag_is_a_user() {
+    for user in ["-x", "--keep-input", "-"] {
+        let arguments = [OsString::from(user), OsString::from("session")];
+        assert!(
+            matches!(Request::parse(arguments, b""), Err(Error::Usage(_))),
+            "{user}"
+        );
+    }
+    let arguments = [OsString::from("ana-b"), OsString::from("session")];
+    assert!(Request::parse(arguments, b"").is_ok());
+}
+
+#[test]
+fn the_input_is_the_programs_only_if_it_was_asked() {
+    let arguments = [OsString::from("ana"), OsString::from("session")];
+    assert!(!Request::parse(arguments, b"").unwrap().keep_input);
 }

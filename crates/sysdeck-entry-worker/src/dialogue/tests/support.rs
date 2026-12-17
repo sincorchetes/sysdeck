@@ -158,6 +158,11 @@ impl Run {
 
 /// Serves a greeter that says `requests`, in order, and then hangs up.
 pub fn run(requests: &[Request], attempts: Vec<Attempt>) -> Run {
+    run_keeping(requests, attempts, false)
+}
+
+/// The same, with the password of the user who gets in kept, or not.
+pub fn run_keeping(requests: &[Request], attempts: Vec<Attempt>, keep_password: bool) -> Run {
     let mut greeter = Vec::new();
     for request in requests {
         request.write(&mut greeter).unwrap();
@@ -171,7 +176,7 @@ pub fn run(requests: &[Request], attempts: Vec<Attempt>) -> Run {
         attempts: attempts.into(),
         ..FakePam::default()
     };
-    let result = serve(link, &mut pam, &catalog());
+    let result = serve(link, &mut pam, &catalog(), keep_password);
     let written = manager.borrow();
     let mut rest = written.as_slice();
     let mut sent = vec![];
