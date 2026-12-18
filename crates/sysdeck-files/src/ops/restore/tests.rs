@@ -2,7 +2,10 @@ use std::fs;
 
 use super::*;
 use crate::{
-    ops::{Operation, run, tests::places},
+    ops::{
+        Operation, run,
+        tests::{pinned, places},
+    },
     scratch::Scratch,
 };
 
@@ -11,7 +14,7 @@ fn trashed(scratch: &Scratch, path: &str) -> Places {
     let (folder, name) = path.rsplit_once('/').unwrap();
     let operation = Operation::Trash {
         folder: scratch.path(folder),
-        names: vec![name.to_owned()],
+        targets: pinned(&scratch.path(folder), &[name]),
     };
     assert_eq!(run(&places, &operation).unwrap().done, 1);
     places
@@ -114,7 +117,7 @@ fn deleting_for_good_from_the_trash_takes_the_record_too() {
     let places = trashed(&scratch, "home/work/a.txt");
     let operation = Operation::Remove {
         folder: places.files(),
-        names: vec!["a.txt".into()],
+        targets: pinned(&places.files(), &["a.txt"]),
     };
     assert_eq!(run(&places, &operation).unwrap().done, 1);
     assert!(!scratch.path("home/.trash/files/a.txt").exists());

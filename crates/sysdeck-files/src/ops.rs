@@ -12,11 +12,14 @@ use std::{
 
 mod copy;
 mod names;
+mod pinned;
 mod restore;
 mod transfer;
 mod trash;
 
 pub use names::{NameProblem, check_name};
+use pinned::Anchor;
+pub use pinned::{Pin, Pinned};
 pub(crate) use restore::origin;
 pub use trash::Places;
 
@@ -44,18 +47,18 @@ pub enum Operation {
         names: Vec<String>,
         cut: bool,
     },
+    /// What the user chose to send to the trash, as it was when it was listed.
     Trash {
         folder: PathBuf,
-        names: Vec<String>,
+        targets: Vec<Pinned>,
     },
+    /// What the user confirmed to delete for good, as it was when it was listed.
     Remove {
         folder: PathBuf,
-        names: Vec<String>,
+        targets: Vec<Pinned>,
     },
     /// Puts things of the trash back where they were.
-    Restore {
-        names: Vec<String>,
-    },
+    Restore { names: Vec<String> },
     /// Deletes everything in the trash for good.
     Empty,
 }
@@ -98,15 +101,16 @@ pub fn run(places: &Places, operation: &Operation) -> Result<Report, String> {
             names,
             cut,
         } => each(names, |name| transfer::paste(from, to, name, *cut)),
-        Operation::Trash { folder, names } => each(names, |name| {
-            let path = target(places, folder, name)?;
+        Operation::Trash { folder, targets } => each_pinned(targets, |chosen| {
+            let path = target(places, folder, &chosen.name)?;
+            Anchor::open(folder)?.check(&chosen.name, chosen.pin)?;
             trash::send(places, &path)
         }),
-        Operation::Remove { folder, names } => each(names, |name| {
-            let path = target(places, folder, name)?;
-            remove(&path)?;
+        Operation::Remove { folder, targets } => each_pinned(targets, |chosen| {
+            target(places, folder, &chosen.name)?;
+            Anchor::open(folder)?.remove(&chosen.name, chosen.pin)?;
             if *folder == places.files() {
-                restore::forget(places, name);
+                restore::forget(places, &chosen.name);
             }
             Ok(())
         }),
@@ -118,17 +122,34 @@ pub fn run(places: &Places, operation: &Operation) -> Result<Report, String> {
 
 /// Applies `action` to each name, collecting what failed.
 fn each(names: &[String], mut action: impl FnMut(&str) -> io::Result<()>) -> io::Result<Report> {
-    if names.len() > MAX_TARGETS {
+    each_of(names, String::as_str, |name| action(name))
+}
+
+/// The same for what was pinned.
+fn each_pinned(
+    targets: &[Pinned],
+    action: impl FnMut(&Pinned) -> io::Result<()>,
+) -> io::Result<Report> {
+    each_of(targets, |chosen| chosen.name.as_str(), action)
+}
+
+fn each_of<T>(
+    items: &[T],
+    name_of: impl Fn(&T) -> &str,
+    mut action: impl FnMut(&T) -> io::Result<()>,
+) -> io::Result<Report> {
+    if items.len() > MAX_TARGETS {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "too many entries",
         ));
     }
     let mut report = Report::default();
-    for name in names {
+    for item in items {
+        let name = name_of(item);
         match check_name(name)
             .map_err(io::Error::from)
-            .and_then(|()| action(name))
+            .and_then(|()| action(item))
         {
             Ok(()) => report.succeeded(),
             Err(error) => report.failure(name, &error),
