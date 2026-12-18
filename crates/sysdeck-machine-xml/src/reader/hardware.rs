@@ -5,12 +5,11 @@ use crate::error::XmlError;
 use crate::tree::Node;
 use sysdeck_machine_spec::{
     BootDevice, ByteSize, Cores, Cpu, CpuMode, CpuModel, FirmwareKind, MachineType, Ranged,
-    Sockets, Template, Threads,
+    Sockets, Threads,
 };
 
 pub struct Hardware {
     pub machine: MachineType,
-    pub template: Option<Template>,
     pub boot: Vec<BootDevice>,
     pub firmware: FirmwareKind,
     pub secure_boot: bool,
@@ -36,12 +35,11 @@ pub fn map(domain: &mut Node) -> Result<Hardware, XmlError> {
         }
     }
     let cpu = cpu_of(domain, vcpus)?;
-    let template = domain.take_child("clock").and_then(|clock| {
-        (clock.take_attr("offset").as_deref() == Some("localtime")).then_some(Template::Windows11)
-    });
+    if let Some(clock) = domain.take_child("clock") {
+        clock.take_attr("offset");
+    }
     Ok(Hardware {
         machine,
-        template,
         boot,
         firmware,
         secure_boot,

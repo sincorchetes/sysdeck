@@ -14,12 +14,14 @@
 
 mod error;
 pub mod limits;
+mod metadata;
 mod reader;
 mod tree;
 mod verify;
 mod writer;
 
 pub use error::XmlError;
+pub use metadata::METADATA_NAMESPACE;
 pub use reader::{LockReason, ReadDomain, read_domain};
 pub use verify::verify;
 pub use writer::to_xml;

@@ -2,6 +2,9 @@
   <name>win11-dev</name>
   <uuid>5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11</uuid>
   <description>Windows 11 development machine</description>
+  <metadata>
+    <sysdeck:machine xmlns:sysdeck="https://sysdeck.dev/ns/machine/1" template="windows11"/>
+  </metadata>
   <memory unit="bytes">8589934592</memory>
   <currentMemory unit="bytes">8589934592</currentMemory>
   <vcpu placement="static">8</vcpu>

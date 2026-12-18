@@ -167,6 +167,7 @@ fn every_lock_reason_has_its_own_key_for_the_translation() {
         (EthernetCard, "machines.lock.ethernet_card"),
         (HostCharDevice, "machines.lock.host_char_device"),
         (ExposedGraphics, "machines.lock.exposed_graphics"),
+        (SysdeckMetadata, "machines.lock.sysdeck_metadata"),
     ];
     for (reason, code) in all {
         assert_eq!(reason.code(), code);
