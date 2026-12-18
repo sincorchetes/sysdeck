@@ -205,12 +205,26 @@ mod tests {
     }
 
     #[test]
-    fn a_file_over_the_bound_is_not_looked_at() {
-        let big = "#".repeat(MAX_BYTES + 1);
-        assert!(!private(&big, GROUP, 1000, 1000));
-        assert!(!private(PASSWD, &big, 1000, 1000));
-        let at_the_bound = format!("{PASSWD}{}", "\n".repeat(MAX_BYTES - PASSWD.len()));
-        assert!(private(&at_the_bound, GROUP, 1000, 1000));
+    fn a_file_over_the_bound_is_not_looked_at_whichever_it_is() {
+        // Sound files that are one byte too long: only the length says no.
+        let long = |text: &str| format!("{text}{}", "\n".repeat(MAX_BYTES + 1 - text.len()));
+        assert!(!private(&long(PASSWD), GROUP, 1000, 1000));
+        assert!(!private(PASSWD, &long(GROUP), 1000, 1000));
+        assert!(!private(&long(PASSWD), &long(GROUP), 1000, 1000));
+    }
+
+    #[test]
+    fn a_file_of_exactly_the_bound_is_looked_at() {
+        let full = |text: &str| format!("{text}{}", "\n".repeat(MAX_BYTES - text.len()));
+        assert_eq!(full(PASSWD).len(), MAX_BYTES);
+        assert!(private(&full(PASSWD), GROUP, 1000, 1000));
+        assert!(private(PASSWD, &full(GROUP), 1000, 1000));
+        assert!(private(&full(PASSWD), &full(GROUP), 1000, 1000));
+    }
+
+    #[test]
+    fn the_bound_is_one_mebibyte() {
+        assert_eq!(MAX_BYTES, 1_048_576);
     }
 
     #[test]
