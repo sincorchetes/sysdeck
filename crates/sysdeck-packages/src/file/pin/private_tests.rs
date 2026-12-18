@@ -164,3 +164,29 @@ fn the_group_write_of_the_file_itself_is_not_what_is_decided_here() {
     fs::set_permissions(&place.file, fs::Permissions::from_mode(0o664)).unwrap();
     assert_eq!(place.take(&place.private()), Ok(()));
 }
+
+/// A group file of exactly `len` bytes whose last line is the owner's own private group: the
+/// blank lines before it carry nothing, so only the last bytes can say yes or no.
+fn group_file_of(place: &Place, len: usize, ends_in_line_break: bool) -> String {
+    let last = format!(
+        "mine:x:{}:me{}",
+        place.gid,
+        if ends_in_line_break { "\n" } else { "" }
+    );
+    format!("{}{last}", "\n".repeat(len - last.len()))
+}
+
+#[test]
+fn a_group_file_of_exactly_the_bound_is_read_whole_and_one_byte_more_is_not_read_at_all() {
+    let place = Place::new(0o770);
+    // The very last byte matters: cut off, the member would be "m" and not the owner.
+    let exact = group_file_of(&place, MAX_ACCOUNT_BYTES, false);
+    assert_eq!(exact.len(), MAX_ACCOUNT_BYTES);
+    let trust = place.accounts(&place.own_account(), &exact);
+    assert_eq!(place.take(&trust), Ok(()));
+    // One byte more is a file that is too big, not one that is cut at the bound and then read.
+    let over = group_file_of(&place, MAX_ACCOUNT_BYTES + 1, true);
+    assert_eq!(over.len(), MAX_ACCOUNT_BYTES + 1);
+    let trust = place.accounts(&place.own_account(), &over);
+    assert_eq!(place.take(&trust), Err(Problem::Unsafe));
+}
