@@ -6,7 +6,9 @@
 #![forbid(unsafe_code)]
 
 mod document;
+mod editor;
 mod effects;
+mod keys;
 mod model;
 mod render;
 mod shapes;
@@ -17,6 +19,8 @@ mod testing;
 pub use document::{
     Document, MOST_CHARACTERS, MOST_OPERATIONS, MOST_POINTS, Refused, SIZES, WIDTHS, fits,
 };
+pub use editor::Editor;
+pub use keys::{Key, Outcome, Tool};
 pub use model::{Op, Point, Rgb, Style, Text};
 pub use render::render;
 pub use surface::Surface;

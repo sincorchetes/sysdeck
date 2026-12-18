@@ -11,6 +11,10 @@ fn the_pixels_must_be_the_size_of_the_picture() {
     let mut pixels = [0; 24];
     let surface = Surface::new(&mut pixels, 3, 2).unwrap();
     assert_eq!((surface.width(), surface.height()), (3, 2));
+    let mut surface = surface;
+    surface.bytes()[0] = 7;
+    assert_eq!(surface.bytes().len(), 24);
+    assert_eq!(surface.pixel(0, 0), Some([7, 0, 0, 0]));
 }
 
 #[test]

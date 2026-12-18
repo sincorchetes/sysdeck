@@ -33,6 +33,11 @@ impl<'a> Surface<'a> {
         self.height
     }
 
+    /// The bytes, for whoever draws its own way (text): rows of `width` pixels.
+    pub fn bytes(&mut self) -> &mut [u8] {
+        self.pixels
+    }
+
     fn start(&self, x: u32, y: u32) -> usize {
         (y as usize * self.width as usize + x as usize) * 4
     }
