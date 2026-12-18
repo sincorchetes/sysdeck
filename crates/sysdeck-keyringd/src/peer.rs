@@ -1,21 +1,21 @@
 //! Which program is on the other end of a connection of the bus: found out by the daemon of the
-//! bus and by `/proc`, never by what the program says of itself. A program is its executable
-//! and what that file holds, so a binary that was replaced is another program.
+//! bus and, for the file, by the probe, never by what the program says of itself. A program is its
+//! executable and what that file holds, so a binary that was replaced is another program.
+//!
+//! The service is confined with Landlock, and a confined process cannot read `/proc/<pid>/exe` of
+//! any process outside its domain. So the file is read, hashed and named by a probe that was
+//! started before the confinement (`sysdeck-owners`), and that is bounded in size and in time.
 
 use std::{
-    fs::File,
-    io::Read,
-    path::{Path, PathBuf},
+    os::fd::{AsFd, OwnedFd},
+    sync::Arc,
 };
 
 use futures_util::future::BoxFuture;
-use sha2::{Digest, Sha256};
-use zbus::{Connection, fdo::DBusProxy, names::BusName};
+use sysdeck_owners::{Probe, Unidentified, process_of};
+use zbus::Connection;
 
-/// Largest executable that is hashed; a bigger one is a program that cannot be told.
-pub const MOST_EXECUTABLE: u64 = 256 * 1024 * 1024;
-/// Longest path that is kept. A longer one cannot be a grant: it would not fit the vault.
-pub const MOST_PATH: usize = 512;
+pub use sysdeck_owners::programs::{MOST_EXECUTABLE, MOST_PATH};
 
 /// A program: where its file is, and the SHA-256 of what the file holds, in hexadecimal.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -27,7 +27,7 @@ pub struct Program {
 /// Why a program could not be told. Every one of them is a no.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unknown {
-    /// The process is gone, or the bus does not know the connection.
+    /// The process is gone, the bus does not know the connection, or the probe is not there.
     Gone,
     /// Its executable cannot be read, has no path that can be kept, or is too big to hash.
     Unreadable,
@@ -38,32 +38,54 @@ pub trait Peers: Send + Sync {
     fn identify(&self, sender: &str) -> BoxFuture<'_, Result<Program, Unknown>>;
 }
 
-/// The daemon of the session bus, and the `/proc` of this machine.
-pub struct OnTheBus(pub Connection);
+/// The daemon of the session bus, and the probe that reads `/proc` for the service.
+pub struct OnTheBus {
+    connection: Connection,
+    probe: Arc<Probe>,
+}
+
+impl OnTheBus {
+    pub fn new(connection: Connection, probe: Arc<Probe>) -> Self {
+        Self { connection, probe }
+    }
+}
 
 impl Peers for OnTheBus {
     fn identify(&self, sender: &str) -> BoxFuture<'_, Result<Program, Unknown>> {
         let sender = sender.to_owned();
         Box::pin(async move {
-            let name = BusName::try_from(sender.as_str()).map_err(|_| Unknown::Gone)?;
-            let bus = DBusProxy::new(&self.0).await.map_err(|_| Unknown::Gone)?;
-            let pid = bus
-                .get_connection_unix_process_id(name)
-                .await
-                .map_err(|error| {
-                    eprintln!(
-                        "sysdeck-keyringd: the bus does not know the process of {sender}: {error}"
-                    );
-                    Unknown::Gone
-                })?;
-            // Reading and hashing a file is not for the thread that answers the bus.
-            let (done, result) = tokio::sync::oneshot::channel();
-            std::thread::spawn(move || {
-                let _ = done.send(of_process(Path::new("/proc"), pid));
-            });
-            result.await.map_err(|_| Unknown::Gone)?
+            let (pid, pidfd) = process_of(&self.connection, &sender).await.map_err(|_| {
+                eprintln!("sysdeck-keyringd: the bus does not know the process of {sender}");
+                Unknown::Gone
+            })?;
+            let told = ask(self.probe.clone(), pid, pidfd).await?;
+            Ok(Program {
+                exe: told.exe,
+                hash: told.hash.iter().map(|byte| format!("{byte:02x}")).collect(),
+            })
         })
     }
+}
+
+/// Asks the probe, on a thread of its own: reading and hashing a file is not for the thread that
+/// answers the bus, and not `spawn_blocking`, since the call can be polled by the executor of
+/// zbus, which is not a tokio runtime.
+async fn ask(
+    probe: Arc<Probe>,
+    pid: u32,
+    pidfd: OwnedFd,
+) -> Result<sysdeck_owners::Program, Unknown> {
+    let (done, result) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(probe.program(pid, pidfd.as_fd()));
+    });
+    result
+        .await
+        .map_err(|_| Unknown::Gone)?
+        .map_err(|why| match why {
+            Unidentified::Gone => Unknown::Gone,
+            Unidentified::Unreadable => Unknown::Unreadable,
+        })
 }
 
 /// Whether this process can tell the programs of its user apart. It cannot from a user namespace
@@ -80,58 +102,6 @@ fn is_whole_map(map: &str) -> bool {
         .next()
         .map(|line| line.split_whitespace().collect::<Vec<_>>());
     first.is_some_and(|fields| fields == ["0", "0", "4294967295"]) && lines.next().is_none()
-}
-
-/// The program of the process `pid`, under the `/proc` at `proc`.
-pub fn of_process(proc: &Path, pid: u32) -> Result<Program, Unknown> {
-    let link: PathBuf = proc.join(pid.to_string()).join("exe");
-    let target = std::fs::read_link(&link).map_err(|error| {
-        eprintln!("sysdeck-keyringd: the program of process {pid} cannot be read: {error}");
-        Unknown::Gone
-    })?;
-    let exe = kept_path(&target)?;
-    // Opened by the link and not by the path, so what is hashed is the file that runs, even if
-    // it was deleted or replaced since.
-    let file = File::open(&link).map_err(|_| Unknown::Unreadable)?;
-    Ok(Program {
-        exe,
-        hash: hash_up_to(file, MOST_EXECUTABLE)?,
-    })
-}
-
-/// The path as it is kept and shown: text, with no control character, and not longer than a grant
-/// can hold.
-fn kept_path(path: &Path) -> Result<String, Unknown> {
-    let text = path.to_str().ok_or(Unknown::Unreadable)?;
-    if text.is_empty() || text.len() > MOST_PATH || text.chars().any(char::is_control) {
-        return Err(Unknown::Unreadable);
-    }
-    Ok(text.to_owned())
-}
-
-/// The SHA-256 of what the file holds, if it holds no more than `most` bytes. A file that grows
-/// while it is read is stopped at one byte over.
-fn hash_up_to(file: File, most: u64) -> Result<String, Unknown> {
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0_u8; 64 * 1024];
-    let mut reader = file.take(most + 1);
-    let mut seen = 0_u64;
-    loop {
-        let read = reader.read(&mut buffer).map_err(|_| Unknown::Unreadable)?;
-        if read == 0 {
-            break;
-        }
-        seen += read as u64;
-        hasher.update(&buffer[..read]);
-    }
-    if seen > most {
-        return Err(Unknown::Unreadable);
-    }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
 }
 
 #[cfg(test)]

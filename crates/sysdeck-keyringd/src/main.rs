@@ -36,6 +36,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     keep_memory_private("sysdeck-keyringd");
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = owners::start_probe();
+    let programs = owners::start_program_probe(secret_service_enabled(
+        std::env::var("SYSDECK_KEYRING_SECRET_SERVICE")
+            .ok()
+            .as_deref(),
+    ));
     let folder = vault_folder(
         variable("STATE_DIRECTORY"),
         variable("XDG_STATE_HOME"),
@@ -50,13 +55,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
     eprintln!("sysdeck-keyringd: {}", say(&confine(Some(&folder)), true));
-    runtime()?.block_on(serve(state, limit, probe))
+    runtime()?.block_on(serve(state, limit, probe, programs))
 }
 
 async fn serve(
     state: State,
     limit: Option<std::time::Duration>,
     probe: Arc<Probe>,
+    programs: Arc<Probe>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared::new(state, limit));
     let session = Connection::session().await?;
@@ -78,7 +84,7 @@ async fn serve(
             .ok()
             .as_deref(),
     ) {
-        serve_secret_service(&shared, &session).await;
+        serve_secret_service(&shared, &session, programs).await;
     }
     match Connection::system().await {
         Ok(system) => {
@@ -102,7 +108,7 @@ async fn serve(
 
 /// The Secret Service, if the user turned it on: served only if nobody else has the name, and
 /// said in one line either way.
-async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection) {
+async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection, programs: Arc<Probe>) {
     if !peer::can_tell_programs() {
         eprintln!(
             "sysdeck-keyringd: the Secret Service is not served: this sandbox cannot tell the \
@@ -111,7 +117,7 @@ async fn serve_secret_service(shared: &Arc<Shared>, session: &Connection) {
         return;
     }
     let prompter = Arc::new(OnTheBus(session.clone()));
-    let peers = Arc::new(peer::OnTheBus(session.clone()));
+    let peers = Arc::new(peer::OnTheBus::new(session.clone(), programs));
     match secret_service::serve(session, shared.clone(), prompter, peers).await {
         Ok(Claim::Served) => eprintln!("sysdeck-keyringd: the Secret Service is served"),
         Ok(Claim::Taken) => {

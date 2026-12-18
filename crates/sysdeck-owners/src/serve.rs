@@ -12,7 +12,13 @@ use std::{
 
 use rustix::event::{PollFd, PollFlags, poll};
 
-use crate::{Denied, channel, channel::Received, of_process, wire};
+use crate::{
+    Denied, channel,
+    channel::Received,
+    of_process, program_wire,
+    programs::{self, Program, Unidentified, identify},
+    wire::{self, Kind},
+};
 
 /// How a conversation ended. Every end but `Closed` is the other side breaking the protocol.
 #[derive(Debug, PartialEq, Eq)]
@@ -34,14 +40,30 @@ pub fn serve(socket: &OwnedFd, proc: &Path, trusted: u32, names: &[&str]) -> End
             Ok(Received::Refused) => return Ended::Refused,
             Err(_) => return Ended::Failed,
         };
-        let (Some(pid), Some(fd)) = (wire::pid_of(&buffer[..len]), fd) else {
+        let (Some((kind, pid)), Some(fd)) = (wire::kind_of(&buffer[..len]), fd) else {
             return Ended::Refused;
         };
-        let verdict = answer(&fd, pid, proc, trusted, names);
-        if channel::send(socket, &wire::reply(&verdict), None).is_err() {
+        let reply = match kind {
+            Kind::Owner => wire::reply(&answer(&fd, pid, proc, trusted, names)),
+            Kind::Program => program_wire::reply(&answer_program(&fd, pid, proc)),
+        };
+        if channel::send(socket, &reply, None).is_err() {
             return Ended::Failed;
         }
     }
+}
+
+/// The program of the process that `pidfd` holds, with the same care as [`answer`]: it is `pid`,
+/// and it is there still when its file has been read and hashed.
+fn answer_program(pidfd: &OwnedFd, pid: u32, proc: &Path) -> Result<Program, Unidentified> {
+    if pid_of_descriptor(pidfd) != Some(pid) || has_exited(pidfd) {
+        return Err(Unidentified::Gone);
+    }
+    let program = identify(proc, pid, programs::BUDGET);
+    if has_exited(pidfd) {
+        return Err(Unidentified::Gone);
+    }
+    program
 }
 
 /// The verdict on the process that `pidfd` holds, which has to be `pid`, and which has to be

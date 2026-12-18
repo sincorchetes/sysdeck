@@ -416,6 +416,36 @@ The keyring and the clipboard keep Landlock on for their whole life, so they can
 - **Not covered:** the Secret Service (`peer.rs`) hashes the executable of its callers, which a confined service cannot do for itself either; it needs its own request in this channel (open decision).
 - **Tests:** the frames (every verdict, truncated, long, wrong magic, control characters), the conversation over a socket pair served by a thread (an owner, another program, a wrong pid, a process that exited, closed channel, no descriptor, a probe that dies mid-request, slow, or lying), the real program started as a service starts it, and **a child that really confines itself with Landlock** (the service's code path), where the direct read of `/proc/<pid>/exe` fails and the probe tells the owner from another program.
 
+### The probe also tells the programs of the Secret Service (2026-12-18)
+
+The Secret Service tells programs apart (the grants of "always", "never" and "this time", and the
+name shown in the question) by **the path of the executable and the SHA-256 of what the file
+holds**. That read `/proc/<pid>/exe` too (`peer.rs`), so a confined `sysdeck-keyringd` found
+every program unreadable and `secret-tool` and the browsers were denied (found by the virtual
+machine test `keyring-secrets.nix`). The probe now answers this second question too, with these
+bounds (decided with the user's review):
+
+- **A probe of its own.** The keyring starts a **second** `sysdeck-owners-probe`, only when the
+  Secret Service is served, apart from the one of the owners: hashing a file can take long, and a
+  slow one must not hold up the answers that the owners are waiting for. It is given no owner, so it
+  refuses every question of the first kind. Each question is a request of its own kind
+  (`SDP1` and the pid, with the process descriptor, as the other).
+- **Same anchoring.** The descriptor of the process must be `pid` and must not have exited, before
+  the file is read **and** after it is hashed, so that a pid that was reused is not the program that
+  was asked about.
+- **The file is opened once**, through `/proc/<pid>/exe`, and the path is read from **that open
+  file** (`/proc/self/fd/<n>`) and the hash is of **that open file**: nothing can be swapped between
+  the name and what is hashed.
+- **A budget before the first byte and while reading.** A file bigger than 256 MiB is refused before
+  anything is read; the reading stops at one byte over, and **the probe itself gives up on a file
+  after 8 seconds** (the service waits 12), so a slow file system or a hostile file cannot hold the
+  probe, whatever the service does.
+- **A path is clean or it is not told.** It is text, not empty, at most 512 bytes and with no
+  control character: it goes into the question that the user is asked, so a name with a line break
+  or an escape sequence is a program that cannot be told, not a name to be cleaned.
+- **Fails closed**, as the owners' probe: one that cannot start, dies, is slow or says what it should
+  not is given up for good, and every program is then "not told".
+
 ### The owners that keep their memory private (found and decided 2026-12-18)
 
 **Found** by a virtual machine test with Landlock off: `sysdeck-keyring-login` was refused. The cause is the one that the guess in `nixos-module-audit.md` named, and it is checked (the integration test `crates/sysdeck-owners/tests/probe.rs` first failed on it: a program that made itself non-dumpable was "not told"): `keep_memory_private` sets `PR_SET_DUMPABLE 0`, and for a process that is not dumpable the kernel lets only a process with `CAP_SYS_PTRACE` read `/proc/<pid>/exe` (the same rule as `ptrace`, `__ptrace_may_access`). So **an owner that is not dumpable cannot be told by anything that is not root**, the probe included. It hit three owners: `sysdeck-keyring-login`, `sysdeck-keyring-search` and `sysdeck-clipboard-search`.

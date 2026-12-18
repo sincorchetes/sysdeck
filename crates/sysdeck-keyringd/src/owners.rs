@@ -24,6 +24,17 @@ pub fn start_probe() -> Arc<Probe> {
     Arc::new(Probe::start(ROOT, &OWNERS))
 }
 
+/// The probe that tells which program a process runs, for the Secret Service: a probe of its own,
+/// since it hashes whole files and may take a while, and only if the Secret Service is served.
+/// Like the other, it has to start **before** `confine`.
+pub fn start_program_probe(secret_service: bool) -> Arc<Probe> {
+    Arc::new(if secret_service {
+        Probe::start_for_programs()
+    } else {
+        Probe::gone()
+    })
+}
+
 /// The daemon of the session bus, with the owners of the keyring.
 pub fn on_the_bus(connection: Connection, probe: Arc<Probe>) -> sysdeck_owners::OnTheBus {
     sysdeck_owners::OnTheBus::new(connection, probe)
