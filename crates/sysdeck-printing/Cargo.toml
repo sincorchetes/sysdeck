@@ -3,15 +3,17 @@ name = "sysdeck-printing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The panel of the printers and the print queue of the user, read over IPP on the socket of cupsd"
+description = "The panel of the printers and the print queue of the user, read over IPP on the socket of cupsd, and the printers it finds on USB and the network"
 
 [dependencies]
 crossterm.workspace = true
+futures-util.workspace = true
 ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-ipp.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
+zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

@@ -11,11 +11,14 @@ use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
 use crate::{
     ID,
     backend::{Action, Failure, PrintBackend, Printers},
+    discovery::{self, Discovery, Entry, Found},
     draw,
-    job::{JOBS_EVERY, PRINTERS_EVERY, ask, poll},
-    notice::{Notice, acted, not_accepting, not_possible, printed},
+    job::{JOBS_EVERY, PRINTERS_EVERY, poll},
+    notice::{Notice, acted, printed},
     work::{Pin, Reply, Request},
 };
+
+mod actions;
 
 /// Rows a page key moves.
 const PAGE: usize = 10;
@@ -24,6 +27,8 @@ const PAGE: usize = 10;
 pub enum Section {
     Printers,
     Jobs,
+    /// What was discovered and is not a queue yet.
+    Found,
 }
 
 /// A cancel that waits for `y`: the job as the user saw it, and its name for the question.
@@ -42,6 +47,12 @@ pub struct PrintingPanel {
     pub(crate) job_cursor: usize,
     pub(crate) printer_scroll: Scroll,
     pub(crate) job_scroll: Scroll,
+    /// Where printers are looked for (USB, network); without it nothing is looked for.
+    pub(crate) discovery: Option<Arc<dyn Discovery>>,
+    /// `None` until the first look.
+    pub(crate) found: Option<Found>,
+    pub(crate) found_cursor: usize,
+    pub(crate) found_scroll: Scroll,
     pub(crate) confirm: Option<Confirm>,
     pub(crate) notice: Option<Notice>,
     /// Seconds since the epoch, to say how long ago a job was made.
@@ -59,10 +70,26 @@ impl PrintingPanel {
             job_cursor: 0,
             printer_scroll: Scroll::default(),
             job_scroll: Scroll::default(),
+            discovery: None,
+            found: None,
+            found_cursor: 0,
+            found_scroll: Scroll::default(),
             confirm: None,
             notice: None,
             clock,
         }
+    }
+
+    pub fn with_discovery(mut self, discovery: Arc<dyn Discovery>) -> Self {
+        self.discovery = Some(discovery);
+        self
+    }
+
+    /// What was found and is not in the list of printers yet.
+    pub(crate) fn discovered(&self) -> Vec<Entry<'_>> {
+        self.found
+            .as_ref()
+            .map_or_else(Vec::new, |found| found.entries(self.printer_list()))
     }
 
     pub(crate) fn printer_list(&self) -> &[sysdeck_ipp::Printer] {
@@ -97,6 +124,7 @@ impl PrintingPanel {
         match self.section {
             Section::Printers => self.printer_list().len(),
             Section::Jobs => self.job_list().len(),
+            Section::Found => self.discovered().len(),
         }
     }
 
@@ -104,6 +132,7 @@ impl PrintingPanel {
         match self.section {
             Section::Printers => &mut self.printer_cursor,
             Section::Jobs => &mut self.job_cursor,
+            Section::Found => &mut self.found_cursor,
         }
     }
 
@@ -118,80 +147,24 @@ impl PrintingPanel {
             .printer_cursor
             .min(self.printer_list().len().saturating_sub(1));
         self.job_cursor = self.job_cursor.min(self.job_list().len().saturating_sub(1));
+        self.found_cursor = self
+            .found_cursor
+            .min(self.discovered().len().saturating_sub(1));
     }
 
     fn selected_job(&self) -> Option<&QueuedJob> {
         match self.section {
             Section::Jobs => self.job_list().get(self.job_cursor),
-            Section::Printers => None,
+            Section::Printers | Section::Found => None,
         }
     }
 
-    fn other_section(&self) -> Section {
+    /// `Tab`: the queue (where the panel opens), the printers, what was found, and round again.
+    fn next_section(&self) -> Section {
         match self.section {
-            Section::Printers => Section::Jobs,
             Section::Jobs => Section::Printers,
-        }
-    }
-
-    fn refresh(&self) -> Vec<Job> {
-        [Request::Printers, Request::Jobs]
-            .into_iter()
-            .map(|request| ask(Arc::clone(&self.backend), request))
-            .collect()
-    }
-
-    /// What `c`, `p` and `u` do: ask first for a cancel, act at once for the others.
-    fn on_job(&mut self, action: Action) -> Vec<Job> {
-        let Some(job) = self.selected_job() else {
-            return vec![];
-        };
-        if !action.allowed(job.state) {
-            self.notice = Some(not_possible());
-            return vec![];
-        }
-        let pin = Pin::of(job);
-        if action == Action::Cancel {
-            let name = job.name.as_str().to_owned();
-            self.confirm = Some(Confirm { pin, name });
-            return vec![];
-        }
-        vec![self.act(action, pin)]
-    }
-
-    /// `t`: a test page for the chosen printer, if it takes jobs.
-    fn test_page(&mut self) -> Vec<Job> {
-        if self.section != Section::Printers {
-            return vec![];
-        }
-        let Some(printer) = self.printer_list().get(self.printer_cursor) else {
-            return vec![];
-        };
-        if !printer.accepting_jobs {
-            self.notice = Some(not_accepting());
-            return vec![];
-        }
-        let is_default =
-            matches!(&self.printers, Some(Ok(p)) if p.default.as_ref() == Some(&printer.name));
-        let request = Request::TestPage {
-            printer: printer.clone(),
-            is_default,
-            when: (self.clock)(),
-        };
-        vec![ask(Arc::clone(&self.backend), request)]
-    }
-
-    fn act(&self, action: Action, pin: Pin) -> Job {
-        ask(Arc::clone(&self.backend), Request::Act(action, pin))
-    }
-
-    fn answer_confirmation(&mut self, code: KeyCode) -> Vec<Job> {
-        let Some(Confirm { pin, .. }) = self.confirm.take() else {
-            return vec![];
-        };
-        match code {
-            KeyCode::Char('y') => vec![self.act(Action::Cancel, pin)],
-            _ => vec![],
+            Section::Printers => Section::Found,
+            Section::Found => Section::Jobs,
         }
     }
 }
@@ -231,13 +204,15 @@ impl PanelView for PrintingPanel {
     }
 
     fn on_open(&mut self) -> Vec<Job> {
-        [
+        let mut jobs: Vec<Job> = [
             (Request::Printers, PRINTERS_EVERY),
             (Request::Jobs, JOBS_EVERY),
         ]
         .into_iter()
         .map(|(request, every)| poll(Arc::clone(&self.backend), request, every))
-        .collect()
+        .collect();
+        jobs.extend(self.discovery.iter().map(discovery::poll));
+        jobs
     }
 
     /// While a cancel waits for its answer, every key is the answer: `q` and `Esc` too.
@@ -260,7 +235,7 @@ impl PanelView for PrintingPanel {
             KeyCode::PageUp => self.step(-(PAGE as isize)),
             KeyCode::Home => *self.cursor() = 0,
             KeyCode::End => *self.cursor() = self.len().saturating_sub(1),
-            KeyCode::Tab => self.section = self.other_section(),
+            KeyCode::Tab => self.section = self.next_section(),
             KeyCode::Char('r') => return self.refresh(),
             KeyCode::Char('c') => return self.on_job(Action::Cancel),
             KeyCode::Char('p') => return self.on_job(Action::Hold),
@@ -278,6 +253,7 @@ impl PanelView for PrintingPanel {
         match *reply {
             Reply::Printers(read) => self.printers = Some(read),
             Reply::Jobs(read) => self.jobs = Some(read),
+            Reply::Found(found) => self.found = Some(found),
             Reply::Acted(action, outcome, read) => {
                 self.notice = Some(acted(action, outcome));
                 self.jobs = Some(read);
