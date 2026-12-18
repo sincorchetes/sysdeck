@@ -11,6 +11,7 @@ pub mod operation {
     pub const CUPS_GET_DEFAULT: u16 = 0x4001;
     pub const CUPS_GET_PRINTERS: u16 = 0x4002;
     pub const CUPS_GET_CLASSES: u16 = 0x4005;
+    pub const CUPS_GET_PPDS: u16 = 0x400C;
 }
 
 /// The status code of a response.
