@@ -151,4 +151,13 @@ mod tests {
         assert!(frame.len() <= REPLY_MOST);
         assert!(std::str::from_utf8(&frame[1..]).is_ok());
     }
+
+    #[test]
+    fn a_cut_that_falls_inside_a_character_goes_back_to_where_it_starts() {
+        // 4096 is not a multiple of 3, so the limit is in the middle of a character.
+        let frame = reply(&Err(Denied::NotOwner("€".repeat(MOST_PATH))));
+        assert_eq!(frame.len(), 1 + 3 * (MOST_PATH / 3));
+        assert_eq!(cut("€€€", 4), "€");
+        assert_eq!(cut("€€€", 2), "");
+    }
 }

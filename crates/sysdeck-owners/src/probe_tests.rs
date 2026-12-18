@@ -231,3 +231,54 @@ fn a_reply_that_carries_a_descriptor_or_is_too_long_is_given_up() {
         let _theirs = liar.join().unwrap();
     }
 }
+
+#[test]
+fn a_message_that_does_not_fit_or_carries_two_descriptors_is_refused_by_the_channel() {
+    let (ours, theirs) = channel::pair().unwrap();
+    channel::send(&ours, &[7u8; 20], None).unwrap();
+    assert!(matches!(
+        channel::receive(&theirs, &mut [0; 16]),
+        Ok(Received::Refused)
+    ));
+    let (first, second) = (some_pidfd().unwrap(), some_pidfd().unwrap());
+    let fds = [first.as_fd(), second.as_fd()];
+    let mut space = [std::mem::MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(2))];
+    let mut ancillary = rustix::net::SendAncillaryBuffer::new(&mut space);
+    ancillary.push(rustix::net::SendAncillaryMessage::ScmRights(&fds));
+    rustix::net::sendmsg(
+        &ours,
+        &[std::io::IoSlice::new(&[1u8; 4])],
+        &mut ancillary,
+        rustix::net::SendFlags::NOSIGNAL,
+    )
+    .unwrap();
+    let got = channel::receive(&theirs, &mut [0; 16]);
+    assert!(matches!(got, Ok(Received::Refused)), "{got:?}");
+}
+
+#[test]
+fn a_probe_that_is_given_up_says_so_and_is_ended_when_it_is_dropped() {
+    let (ours, theirs) = channel::pair().unwrap();
+    channel::bound_the_wait(&ours, Duration::from_millis(100)).unwrap();
+    let child = Command::new("sleep").arg("30").spawn().unwrap();
+    let pid = child.id();
+    let probe = Probe::over(ours, Some(child));
+    assert!(!probe.is_gone());
+    assert_eq!(identify_myself(&probe), Err(Denied::Unknown));
+    assert!(probe.is_gone(), "no answer in time: given up for good");
+    drop(probe);
+    drop(theirs);
+    assert!(
+        !Path::new(&format!("/proc/{pid}")).exists(),
+        "the probe was killed and waited for"
+    );
+}
+
+#[test]
+fn a_probe_that_is_dropped_while_well_ends_its_process() {
+    let (ours, _theirs) = channel::pair().unwrap();
+    let child = Command::new("sleep").arg("30").spawn().unwrap();
+    let pid = child.id();
+    drop(Probe::over(ours, Some(child)));
+    assert!(!Path::new(&format!("/proc/{pid}")).exists());
+}

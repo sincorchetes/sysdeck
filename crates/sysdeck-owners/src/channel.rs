@@ -83,12 +83,19 @@ pub fn receive(socket: impl AsFd, buffer: &mut [u8]) -> io::Result<Received> {
         &mut ancillary,
         RecvFlags::CMSG_CLOEXEC,
     )?;
-    let mut fds = ancillary.drain().filter_map(|message| match message {
-        RecvAncillaryMessage::ScmRights(fds) => Some(fds),
-        _ => None,
-    });
-    let fd = fds.next().and_then(|mut fds| fds.next());
-    let too_many = fds.next().is_some();
+    // Every descriptor that came is counted and all but the first are closed as they are dropped:
+    // the padding of the control buffer can take two of them where one was meant.
+    let mut fd = None;
+    let mut count = 0_usize;
+    for message in ancillary.drain() {
+        if let RecvAncillaryMessage::ScmRights(fds) = message {
+            for received in fds {
+                count += 1;
+                fd = fd.or(Some(received));
+            }
+        }
+    }
+    let too_many = count > 1;
     if got
         .flags
         .intersects(rustix::net::ReturnFlags::TRUNC | rustix::net::ReturnFlags::CTRUNC)

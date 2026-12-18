@@ -103,6 +103,20 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_forgotten_until_the_bound_is_reached() {
+        let proven = Proven::default();
+        for n in 0..MOST {
+            proven.settle(&format!(":1.{n}"), Ok(()), false).unwrap();
+        }
+        assert_eq!(proven.0.lock().unwrap().len(), MOST);
+        assert_eq!(
+            proven.settle(":1.0", Err(Denied::Unknown), false),
+            Ok(()),
+            "the first is still there"
+        );
+    }
+
+    #[test]
     fn what_is_kept_is_bounded() {
         let proven = Proven::default();
         for n in 0..=MOST {
