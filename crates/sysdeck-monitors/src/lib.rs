@@ -13,6 +13,7 @@ mod projection;
 pub mod record;
 mod scale;
 mod text;
+mod update;
 mod watch;
 
 #[cfg(test)]
@@ -24,6 +25,7 @@ pub use place::{MIRROR_AT, Placed, is_built_in, mirrors, place};
 pub use projection::Projection;
 pub use scale::{SCALES, automatic, step};
 pub use text::{parse, render};
+pub use update::update;
 pub use watch::Watch;
 
 /// The turns a monitor can be given, in degrees counter-clockwise as `wl_output` counts them.

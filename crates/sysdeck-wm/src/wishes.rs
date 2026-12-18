@@ -9,7 +9,9 @@ use std::time::Duration;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
-use sysdeck_monitors::{Entry, Folders, Projection, Watch, Wish, read, step, wish_of, with, write};
+use sysdeck_monitors::{
+    Entry, Folders, Projection, Watch, Wish, read, step, update, wish_of, with, write,
+};
 
 use crate::app::App;
 use crate::monitors::percent_of;
@@ -132,12 +134,13 @@ impl State {
             return;
         };
         let (name, now, path) = (output.name(), percent_of(output), folders.saved());
-        let saved = read(&path).and_then(|saved| {
+        // One turn with the Display panel, which changes the same file.
+        let saved = update(&path, |saved| {
             let wish = Wish {
                 scale: sizing.from(now),
                 ..wish_of(&saved, &name)
             };
-            write(&path, &with(saved, Entry::wanted(&name, wish)))
+            with(saved, Entry::wanted(&name, wish))
         });
         if let Err(error) = saved {
             eprintln!("sysdeck-wm: could not keep the size of {name}: {error}");
@@ -155,8 +158,7 @@ impl State {
                 return Ok(());
             }
             let next = Projection::of(&seen).next();
-            let saved = read(&folders.saved())?;
-            write(&folders.saved(), &next.apply(&seen, saved))
+            update(&folders.saved(), |saved| next.apply(&seen, saved))
         });
         if let Err(error) = changed {
             eprintln!("sysdeck-wm: could not change the way the screens are used: {error}");

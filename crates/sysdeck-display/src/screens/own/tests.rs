@@ -1,6 +1,8 @@
 use sysdeck_monitors::Side;
 
 use super::*;
+use sysdeck_monitors::write;
+
 use crate::screens::testing::TempDir;
 
 const HD: sysdeck_monitors::Mode = sysdeck_monitors::Mode {
@@ -93,4 +95,31 @@ fn a_change_is_on_trial_until_it_is_kept() {
     // One that cannot be forgotten is said.
     fs::create_dir_all(folders.trial()).unwrap();
     assert!(wm.keep("HDMI-A-1", &on_the_left()).is_err());
+}
+
+#[test]
+fn a_kept_change_and_a_shortcut_of_the_compositor_at_once_both_stay_in_the_file() {
+    let home = TempDir::new();
+    let (wm, folders) = desktop(&home);
+    let saved = folders.saved();
+    // The compositor changes the size of its own screen with a key while the panel keeps another.
+    let key = {
+        let saved = saved.clone();
+        std::thread::spawn(move || {
+            for n in 0..6 {
+                let name = format!("DP-{n}");
+                sysdeck_monitors::update(&saved, |entries| {
+                    with(entries, Entry::wanted(&name, Wish::default()))
+                })
+                .unwrap();
+            }
+        })
+    };
+    for _ in 0..20 {
+        wm.keep("HDMI-A-1", &on_the_left()).unwrap();
+    }
+    key.join().unwrap();
+    let names: Vec<_> = read(&saved).unwrap().into_iter().map(|e| e.name).collect();
+    assert_eq!(names.len(), 7, "{names:?}");
+    assert!(names.contains(&"HDMI-A-1".to_owned()));
 }

@@ -3,12 +3,11 @@
 //! compositor says and `trial` a change not confirmed yet.
 
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::fs;
+use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{Entry, parse, render};
+use crate::{Entry, parse, render, update::replace};
 
 const MAX_BYTES: u64 = 64 * 1024;
 
@@ -137,21 +136,10 @@ pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
 }
 
 /// Writes the whole file through one of its own renamed over it, so it is never read halfway.
+/// For a file that only one program writes; one that two do is changed with
+/// [`crate::update`], or one erases the other's change.
 pub fn write(path: &Path, entries: &[Entry]) -> io::Result<()> {
-    let folder = path.parent().ok_or_else(|| io::Error::other("no folder"))?;
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)?;
-    let temporary = folder.join(format!(".monitors.{}", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)?;
-    file.write_all(render(entries).as_bytes())?;
-    fs::rename(&temporary, path)
+    replace(path, render(entries).as_bytes())
 }
 
 /// The session a program is in: the one the compositor named, else the one it is shown on.
