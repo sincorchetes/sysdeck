@@ -1,7 +1,7 @@
 { lib, rustPlatform, sqlite
 # The crates to build, and the panels of the dashboard (`null`: all of them). The module fills them
 # in from the options that are on (`components.nix`), so nothing that is off is compiled.
-, crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-zfsd" "sysdeck-clipboardd" ]
+, crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-zfsd" "sysdeck-clipboardd" "sysdeck-sysctld" "sysdeck-logindd" ]
 , panels ? null
 }:
 

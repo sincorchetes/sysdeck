@@ -37,6 +37,7 @@ let
     sysdeck-wm = wrapped;
     sysdeck = config.programs.sysdeck.package;
     inherit (cfg.session) lockMinutes;
+    clipboard = config.programs.sysdeck.clipboard.enable;
   };
 in
 {

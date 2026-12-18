@@ -23,7 +23,9 @@ let
     { crate = "sysdeck-zfsd"; on = services.zfs.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
     { crate = "sysdeck-sessiond"; on = tui.wm.session.enable; }
-    { crate = "sysdeck-clipboardd"; on = tui.wm.session.enable; }
+    { crate = "sysdeck-clipboardd"; on = tui.clipboard.enable; }
+    { crate = "sysdeck-sysctld"; on = services.sysctl.enable; }
+    { crate = "sysdeck-logindd"; on = services.logind.enable; }
   ];
 in
 {

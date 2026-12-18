@@ -44,6 +44,10 @@ in
     ./hardware-module.nix
     ./modules-module.nix
     ./settings
+    ./small-services-module.nix
+    ./clipboard-module.nix
+    ./printing-module.nix
+    ./machines-module.nix
     ./zfs-module.nix
     ./login-module.nix
     ./wm-module.nix
@@ -140,7 +144,8 @@ in
       environment.systemPackages = [ (pkgs.callPackage ./window.nix { }) ];
     })
 
-    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || config.services.sysdeckd.zfs.enable) {
+    (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || config.services.sysdeckd.zfs.enable
+      || cfg.sysctl.enable || cfg.logind.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];
     })
