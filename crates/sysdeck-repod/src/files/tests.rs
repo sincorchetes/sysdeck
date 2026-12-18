@@ -100,6 +100,49 @@ fn of_many_adds_of_one_name_exactly_one_wins_and_its_files_are_whole() {
 }
 
 #[test]
+fn a_file_that_changed_after_the_change_was_planned_is_not_written_over() {
+    let planned = "[a]\nname=A\n";
+    for now in [
+        "[a]\nname=Other\n",
+        "[a]\nname=A\n[b]\nname=B\n",
+        "[a]\nname=",
+    ] {
+        let tree = Tree::new("changed");
+        let disk = Disk::under(&tree.0);
+        let file = tree.0.join("etc/yum.repos.d/one.repo");
+        fs::write(&file, now).unwrap();
+        let refused = disk.save(&file, planned, "[a]\nname=Mine\n").unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::ResourceBusy, "{now:?}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), now);
+        assert!(!tree.0.join("var/lib/sysdeck-repo").exists());
+    }
+}
+
+#[test]
+fn putting_back_a_file_replaces_all_of_it_and_never_follows_a_link() {
+    let tree = Tree::new("putback");
+    let file = tree.0.join("etc/yum.repos.d/one.repo");
+    fs::write(&file, "something that is long").unwrap();
+    overwrite(&file, "short").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "short");
+    let link = tree.0.join("etc/yum.repos.d/link.repo");
+    std::os::unix::fs::symlink(&file, &link).unwrap();
+    assert!(overwrite(&link, "x").is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "short");
+}
+
+#[test]
+fn a_file_that_is_still_as_planned_is_written_whole_even_when_the_new_text_is_shorter() {
+    let tree = Tree::new("shorter");
+    let disk = Disk::under(&tree.0);
+    let file = tree.0.join("etc/yum.repos.d/one.repo");
+    fs::write(&file, "[a]\nname=A very long name\n").unwrap();
+    disk.save(&file, "[a]\nname=A very long name\n", "[a]\n")
+        .unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "[a]\n");
+}
+
+#[test]
 fn editing_changes_one_section_in_place_and_keeps_a_copy_of_what_was() {
     let tree = Tree::new("edit");
     let disk = Disk::under(&tree.0);
