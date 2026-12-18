@@ -30,13 +30,14 @@ context.modules = [
 pub struct Daemon {
     child: Child,
     pub folder: PathBuf,
+    /// A new folder, private, with a name nobody can guess, taken away with the daemon.
+    _own: sysdeck_testutil::TempDir,
 }
 
 impl Daemon {
     pub fn start(name: &str) -> Option<Self> {
-        let folder =
-            std::env::temp_dir().join(format!("sysdeck-portal-{name}-{}", std::process::id()));
-        fs::create_dir_all(&folder).ok()?;
+        let own = sysdeck_testutil::TempDir::new(name);
+        let folder = own.path().to_owned();
         // Not the configuration of the user: it may need modules this test has no use for.
         let config = folder.join("minimal.conf");
         fs::write(&config, MINIMAL).ok()?;
@@ -49,11 +50,12 @@ impl Daemon {
             .stderr(Stdio::null())
             .spawn()
             .ok();
-        let Some(child) = child else {
-            let _ = fs::remove_dir_all(&folder);
-            return None;
+        let child = child?;
+        let daemon = Self {
+            child,
+            folder,
+            _own: own,
         };
-        let daemon = Self { child, folder };
         let socket = daemon.socket();
         let started = Instant::now();
         while !socket.exists() {
@@ -84,6 +86,5 @@ impl Drop for Daemon {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = fs::remove_dir_all(&self.folder);
     }
 }

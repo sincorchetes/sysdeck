@@ -17,20 +17,17 @@ use crate::quality::Quality;
 use crate::sound::Sound;
 
 /// A folder of the test that goes away with it.
-struct Folder(PathBuf);
+struct Folder(
+    PathBuf,
+    /// Removes the folder, which is new and has a name nobody can guess, when it is dropped.
+    #[allow(dead_code)]
+    sysdeck_testutil::TempDir,
+);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("sysdeck-record-{name}-{}", std::process::id()));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let dir = sysdeck_testutil::TempDir::new(name);
+        Self(dir.path().to_owned(), dir)
     }
 }
 

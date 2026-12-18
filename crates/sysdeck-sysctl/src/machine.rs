@@ -97,8 +97,8 @@ mod tests {
 
     #[test]
     fn values_the_applied_profile_and_later_files_are_read() {
-        let root = std::env::temp_dir().join(format!("sysdeck-machine-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let dir = sysdeck_testutil::TempDir::new("machine");
+        let root = dir.path().to_owned();
         write(
             &root,
             "proc/sys/net/ipv4/tcp_rmem",

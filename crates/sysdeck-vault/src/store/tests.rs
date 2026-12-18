@@ -2,22 +2,20 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 
 use super::*;
 
-/// A folder of the test, removed when the test ends, also when it fails.
-struct Scratch(PathBuf);
+/// A new folder of the test, with a name nobody can guess, removed when the test ends, also
+/// when it fails.
+struct Scratch(
+    PathBuf,
+    /// Removes the folder when it is dropped.
+    #[allow(dead_code)]
+    sysdeck_testutil::TempDir,
+);
 
 impl Scratch {
     fn new(label: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("sysdeck-vault-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        prepare(&dir).unwrap();
-        Self(dir)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let dir = sysdeck_testutil::TempDir::new(label);
+        prepare(dir.path()).unwrap();
+        Self(dir.path().to_owned(), dir)
     }
 }
 

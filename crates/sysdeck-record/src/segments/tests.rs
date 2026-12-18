@@ -54,19 +54,17 @@ fn nothing_or_one_piece_is_left_as_it_is() {
 }
 
 /// A folder of the test that goes away with it.
-struct Folder(PathBuf);
+struct Folder(
+    PathBuf,
+    /// Removes the folder, which is new and has a name nobody can guess, when it is dropped.
+    #[allow(dead_code)]
+    sysdeck_testutil::TempDir,
+);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("sysdeck-join-{name}-{}", std::process::id()));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let dir = sysdeck_testutil::TempDir::new(name);
+        Self(dir.path().to_owned(), dir)
     }
 }
 

@@ -12,25 +12,23 @@ const LIGHT: Params = Params {
 const PASSWORD: &[u8] = b"correct horse";
 const SECOND: Duration = Duration::from_secs(1);
 
-/// A folder of the test, removed when it ends, also when it fails.
-struct Scratch(PathBuf);
+/// A new folder of the test, with a name nobody can guess, removed when it ends, also when it
+/// fails.
+struct Scratch(
+    PathBuf,
+    /// Removes the folder when it is dropped.
+    #[allow(dead_code)]
+    sysdeck_testutil::TempDir,
+);
 
 impl Scratch {
     fn new(label: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("sysdeck-keyringd-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        Self(dir)
+        let dir = sysdeck_testutil::TempDir::new(label);
+        Self(dir.path().to_owned(), dir)
     }
 
     fn state(&self) -> State {
         State::in_folder(&self.0).unwrap().with_params(LIGHT)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
