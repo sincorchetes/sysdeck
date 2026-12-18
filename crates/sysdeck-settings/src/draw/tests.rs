@@ -238,3 +238,19 @@ fn the_path_that_is_being_typed_is_shown_with_its_end_marked() {
     let file = text.lines().find(|l| l.contains("picture file")).unwrap();
     assert!(file.contains("/p/ty\u{2581}"), "{file}");
 }
+
+#[test]
+fn the_row_of_printing_shows_whether_the_names_are_told() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    let text = screen(&mut panel, 40);
+    let row = |text: &str| {
+        text.lines()
+            .find(|l| l.contains("document names"))
+            .unwrap_or("")
+            .to_owned()
+    };
+    assert!(row(&text).contains("Off"), "{text}");
+    panel.config.printing.show_titles = Some(true);
+    let text = screen(&mut panel, 40);
+    assert!(row(&text).contains("On"), "{text}");
+}

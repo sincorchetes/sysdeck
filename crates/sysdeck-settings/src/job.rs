@@ -1,7 +1,7 @@
 //! Writing a change to the file, on a task of its own: the disk is not touched on the thread
 //! that draws.
 
-use sysdeck_core::{clipboard::ClipboardProxy, config::Store};
+use sysdeck_core::{clipboard::ClipboardProxy, config::Store, printing_service::PrintingProxy};
 use sysdeck_panel::Job;
 use tokio::task;
 use zbus::Connection;
@@ -12,19 +12,36 @@ use crate::{ID, model::Change};
 #[derive(Debug)]
 pub struct Saved(pub Result<(), String>);
 
+/// The services of the session that read a setting of their own and are told when it changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    Clipboard,
+    Printing,
+}
+
+fn reader_of(change: &Change) -> Option<Reader> {
+    match change {
+        Change::Clipboard(_) => Some(Reader::Clipboard),
+        Change::PrintingTitles(_) => Some(Reader::Printing),
+        _ => None,
+    }
+}
+
 pub fn save(store: Store, change: Change) -> Job {
-    let clipboard = matches!(change, Change::Clipboard(_));
+    let reader = reader_of(&change);
     Job::new(ID, move |out| async move {
         let written = task::spawn_blocking(move || store.update(|c| change.apply(c))).await;
         let result = match written {
             Ok(done) => done.map_err(|e| e.to_string()),
             Err(error) => Err(error.to_string()),
         };
-        if clipboard
-            && result.is_ok()
+        if let (Some(reader), true) = (reader, result.is_ok())
             && let Ok(session) = Connection::session().await
         {
-            reload_clipboard(&session).await;
+            match reader {
+                Reader::Clipboard => reload_clipboard(&session).await,
+                Reader::Printing => reload_printing(&session).await,
+            };
         }
         out.send(Saved(result)).await;
     })
@@ -34,6 +51,14 @@ pub fn save(store: Store, change: Change) -> Job {
 /// then there is nothing to tell: the choice is read when it starts.
 pub(crate) async fn reload_clipboard(connection: &Connection) -> bool {
     match ClipboardProxy::new(connection).await {
+        Ok(proxy) => proxy.reload().await.is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// The same for the printing service, which may not be running either.
+pub(crate) async fn reload_printing(connection: &Connection) -> bool {
+    match PrintingProxy::new(connection).await {
         Ok(proxy) => proxy.reload().await.is_ok(),
         Err(_) => false,
     }
