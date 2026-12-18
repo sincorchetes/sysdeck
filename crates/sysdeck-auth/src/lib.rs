@@ -12,6 +12,7 @@
 //! privileges.
 
 mod agent;
+mod caller;
 mod connect;
 mod identity;
 mod line;
