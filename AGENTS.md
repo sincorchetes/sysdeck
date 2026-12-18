@@ -101,6 +101,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | What to try on real hardware, in order, and what to bring back | `docs/design/wm-checks.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
+| NixOS module audit: every binary, unit, option and parameter against what the module installs | `docs/design/nixos-module-audit.md` |
 | The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |
 | TOCTOU audit: what is checked and then used, lost updates of files two processes write, what is fixed and what is open | `docs/design/toctou-audit.md` |
 

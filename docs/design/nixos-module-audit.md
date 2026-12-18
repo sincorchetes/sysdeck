@@ -1,0 +1,102 @@
+# NixOS module audit
+
+Written 2026-12-18. What the workspace builds and expects, against what `nix/` installs, enables and exposes. The rule from here on is in `packaging.md`: "Every new binary, unit or option comes with its Nix part". **Status words:** *yes* (the module has it), *partly* (it has it but something is missing), *no*, *n/a on NixOS* (by design, see "Not on NixOS"). The column "PR" names the change of the `nixos-module` series that closes the gap.
+
+Nothing here was run on a real machine. The module was **evaluated** (`nixos` evaluation of the options and of the `config` values); the VM tests of `nix/tests/` have never been run by whoever wrote them down here, except as the file for each says.
+
+## 1. Binaries (38)
+
+| Binary (crate) | Package today | Module option today | Missing | PR |
+| --- | --- | --- | --- | --- |
+| `sysdeck` | `package.nix` | `programs.sysdeck.enable` | one feature per panel cannot be left out of the build | modules |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud` | `package.nix` | `services.sysdeckd.*.enable` | always built even when off | modules |
+| `sysdeck-zfsd`, `sysdeck-zfs-run` | `package.nix` | `services.sysdeckd.zfs.enable` | always built even when off | modules |
+| `sysdeck-sysctld` | no | no | package, unit, bus files, user, tmpfiles | services |
+| `sysdeck-logindd` | no | no | package, unit, bus files, user, tmpfiles | services |
+| `sysdeck-ufwd`, `sysdeck-ufw-run` | no | no | n/a on NixOS (no ufw module in nixpkgs, firewall is `networking.firewall`) | not on NixOS |
+| `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-netd`, `sysdeck-selinuxd` | no | no | n/a on NixOS (they edit files that NixOS generates) | not on NixOS |
+| `sysdeck-sessiond` | `package.nix` | `wm.session.enable` (unit written in `wm-session.nix`) | only with the session | keep |
+| `sysdeck-keyringd` | `package.nix` | `programs.sysdeck.keyring.enable` | Secret Service switch, always built | modules, keyring |
+| `sysdeck-keyring-prompt`, `sysdeck-keyring-search`, `sysdeck-clipboard-search` | `keyring-prompt-package.nix` | installed with `keyring.enable` | `clipboard-search` is installed with the keyring, not with the clipboard | clipboard |
+| `sysdeck-clipboardd` | `package.nix` | none of its own: the unit comes with `wm.session.enable` | `programs.sysdeck.clipboard.enable` | clipboard |
+| `sysdeck-clipboard` | `clipboard-package.nix` | `wm.clipboardPackage` | none | |
+| `sysdeck-window` | `window.nix` | `programs.sysdeck.window.enable` | none | |
+| `sysdeck-wm` | `wm-package.nix` | `programs.sysdeck.wm.enable` | `--check` of its files is not run | settings |
+| `sysdeck-bar`, `sysdeck-lock`, `sysdeck-notifyd`, `sysdeck-polkit`, `sysdeck-shot`, `sysdeck-record`, `xdg-desktop-portal-sysdeck` | one package each | `wm.<name>Package` | none (the packages are options, not switches: see "Switches") | |
+| `sysdeck-entryd`, `sysdeck-entry-worker`, `sysdeck-session-exec`, `sysdeck-keyring-login`, `sysdeck-greeter` | `login-package.nix` | `programs.sysdeck.login.enable` | none | |
+
+## 2. Units, bus files, policy, users
+
+| Item | Where in the repo | In the module | Missing |
+| --- | --- | --- | --- |
+| System units of `sysdeckd`, signals, priority, power, fan, gpu | `packaging/systemd/*.in` | yes, **written again in Nix** in `module.nix`, not generated from the templates | drift risk: the hardening lists differ (the Nix `sandbox` has no `ProtectKernelLogs`, `ProtectClock`, `ProtectHostname`, `ProtectProc`, `RestrictSUIDSGID`, `SystemCallFilter`; the templates do) |
+| System units of zfsd and the six `zfs-run` classes | `packaging/systemd` | yes, generated from the templates (`zfs-module.nix`) | none |
+| `sysdeck-sysctld`, `sysdeck-logindd` units | `packaging/systemd` | no | services PR |
+| D-Bus policy and activation file of the services | `packaging/dbus/*.in` | yes for those above | sysctld, logindd |
+| System users (`sysusers.conf`) | `packaging/sysusers.conf` | yes (`users.users`) for those above | sysctld, logindd |
+| tmpfiles | `packaging/tmpfiles.conf` | no (`sysctl.d` and `logind.conf.d` files) | services PR |
+| udev rules and the five `*-permissions` scripts | `packaging/udev.rules.in`, `packaging/libexec` | yes, written again in Nix | none |
+| Polkit actions | `data/polkit/org.sysdeck.policy` | yes | none |
+| Polkit rules | `packaging/polkit-rules.js` | no (it is for `sysdeck-net`, not on NixOS) | none |
+| User units `sysdeck-keyringd`, bus files `org.sysdeck.Keyring1`, `KeyringPrompt1` | `packaging/user` | yes (`keyring-module.nix`) | none |
+| Secret Service switch | `packaging/user/sysdeck-keyringd-secret-service.conf` | no | `programs.sysdeck.keyring.secretService.enable` |
+| User unit `sysdeck-clipboardd` | `packaging/user` | partly (inside `wm-session.nix`, `Wants=` of the session target) | own option, outside the session |
+| User units `sysdeck-wm-sessiond`, `sysdeck-wm-session.target` | none (made in `wm-session.nix`) | yes | none |
+| Login manager units, PAM, SELinux and AppArmor | `packaging/login` | yes (`login-module.nix`, NixOS has no SELinux or AppArmor profile of ours) | none |
+| `/etc/sysdeck/wm-policy.conf` (policy of the administrator, `compositor.md`) | doc only | no | `programs.sysdeck.wm.policy` |
+| `data/portal/sysdeck.portal`, `sysdeck-portals.conf` | `data/portal` | yes (`xdg.portal`) | none |
+| `data/desktop/*.desktop` | `data/desktop` | yes (`window.nix`) | none |
+| Font | `data/fonts` | yes (`programs.sysdeck.font`) | none |
+| Hardening in the user units | Landlock inside the program (`sysdeck-confine`) | the unit is the packaging file | Landlock needs kernel 5.13+ with `CONFIG_SECURITY_LANDLOCK` and `lsm=landlock`; every kernel of NixOS 25.11 has it, so the module adds no check |
+
+## 3. Programs and services the code spawns or expects
+
+| Program or service | Used by | Module today | Missing |
+| --- | --- | --- | --- |
+| `ffmpeg`, `ffprobe` | `sysdeck-record`, thumbnails | in `record-package.nix` | none |
+| `xwayland-satellite` | `sysdeck-wm` | yes (`wm.xwayland`) | none |
+| `pipewire`, `pw-link`, `pw-dump` | audio, noise cancelling | yes (noise cancel needs the user's PipeWire) | none |
+| NetworkManager | Wi-Fi, Ethernet, VPN, Mobile, Virtual | no, left to the user | documented, not forced |
+| ModemManager, UDisks2, PackageKit, fwupd, bluez, UPower, firewalld, systemd-networkd, resolved, logind | their panels | upower only (session) | documented, not forced: a panel without its service shows that it is missing |
+| `podman` / `docker` sockets | Containers | no | documented |
+| `ssh-agent` | SSH keys | no | documented |
+| CUPS, `cups-pk-helper`, avahi | printing (`printing.md`, `sysdeck-ipp`) | no | `programs.sysdeck.printing.enable` |
+| libvirt, `libvirt-dbus`, `virt-viewer`, swtpm, OVMF, qemu | machines (`machines.md`, designed) | no | `programs.sysdeck.machines.enable`, off |
+| `zfs`, `zpool` | zfsd | `boot.supportedFilesystems` is the user's | documented in the option |
+| MIME (`mimeapps.list`) | `sysdeck-mime`, `sysdeck-mimeapps` | nothing needed (the user's own file) | only the panel feature |
+
+## 4. Configuration
+
+| Parameter | Parsed by | In the module today | PR |
+| --- | --- | --- | --- |
+| `config.toml` keys: `profile`, `ascii_icons`, `folded`, `disabled`, `auto_power`, `power_profiles`, `pinned_apps`, `favorite_apps`, `app_gpu`, `session_power`, `bar_tray`, `bar_indicators`, `terminal`, `clipboard` | `sysdeck_core::config` (bounded, 16 KiB) | no | settings |
+| `wm.conf` (`bind`, `unbind`, `keyboard`, `touchpad`, `mouse`, `exec`) | `sysdeck-wm` (`--check`) | no | settings |
+| `wm-rules.conf` | `sysdeck-wm` (`--check`) | no | settings |
+| `wm-policy.conf` | `sysdeck-wm` (`--check`) | no | settings |
+| Environment of the wm (`SYSDECK_WM_*`, `XKB_*`, cursor) | `wm-module.nix` | yes | none |
+| `SYSDECK_KEYRING_IDLE_MINUTES`, `SYSDECK_KEYRING_SECRET_SERVICE` | keyringd | no | keyring |
+| `SYSDECK_SESSIOND_LOCK_MINUTES` | sessiond | yes (`wm.session.lockMinutes`) | none |
+
+**Where the file goes.** `sysdeck_core::config::Store::of_user` reads only `$XDG_CONFIG_HOME/sysdeck/config.toml` or `~/.config/sysdeck/config.toml`: **there is no system-wide fallback** (no `/etc/xdg`, no `/etc/sysdeck`), and the Settings panel writes the file (a symlink into the store would make `Store::update` fail). The module does not write into homes (decided by the task). It therefore renders the files into `/etc/sysdeck/` (`environment.etc`), with the **same names**, and the user links or copies them (`ln -s /etc/sysdeck/config.toml ~/.config/sysdeck/`). Questions in section 7.
+
+## 5. Switches (what the user may leave out)
+
+| What | Today | After |
+| --- | --- | --- |
+| Panels of the TUI (38 cargo features: `default` has all) | all compiled in | `programs.sysdeck.modules.<panel>` (typed bool each, default true) builds `--no-default-features --features` |
+| Services | built always, started only when enabled | the package is built from the crates of the enabled services only |
+| Crates without a feature | `sysdeck-window`, `sysdeck-wm`, the bar, lock, notifyd, polkit, shot, record, portal: each is its own package and option | no gap |
+| Gaps found | **a panel without a feature:** none. **A binary without a switch:** `sysdeck-clipboardd` (only with the session) | clipboard PR |
+
+The panels that do **not** have their own crate feature in a dependency crate (`sysdeck-bluetooth`, `ethernet`, `security`, `sensors`, `volumes`, `vpn`, `wifi`, `authz` have a `[features]` of their own: inside the panel, not a switch of the shell) are listed so nobody confuses the two.
+
+## 6. Not on NixOS (by design, to be confirmed)
+
+`sysdeck-repod` (repositories of dnf and apt), `sysdeck-groupd` (`/etc/group` is generated by NixOS: `users.groups`), `sysdeck-netd` (netplan), `sysdeck-selinuxd` (NixOS has no SELinux), `sysdeck-ufwd` (no ufw module). Each edits a file that NixOS regenerates or manages through its own option; a change made by hand would be undone by the next switch. The panel works read-only there, as it does with a service that is missing.
+
+## 7. Questions for the user
+
+1. **A system-wide default for `config.toml`:** the Rust code has none (see section 4). Options: (a) the module installs `/etc/sysdeck/config.toml` and each user links it (chosen for now, nothing in the home); (b) add a fallback to `Store::of_user` (read `/etc/sysdeck/config.toml` when the user's file is missing; the panel writes the user's file and the defaults stay as the base); (c) a home-manager module. (b) is a change of Rust and not done here.
+2. **A check of the rendered `config.toml` by the real parser:** there is no command that loads a file (as `sysdeck-wm --check` does for `wm.conf`). The module mirrors the bounds in its option types and assertions, and the `wm` files are checked with `sysdeck-wm --check` at build time. A `sysdeck --check-config FILE` would close the gap (Rust, not done here).
+3. Whether the services of section 6 should exist on NixOS in a read-only form.
+4. `module.nix` was 554 lines when this audit began (the size limit is 300); it is split in the series, the hardening lists of the Nix services differ from the templates (section 2): generate them from `packaging/systemd` as `zfs-module.nix` does, or keep the Nix text?
