@@ -39,10 +39,12 @@ pkgs.testers.runNixOSTest {
         ATTR name requesting-user-name root
       }
     '';
+    environment.systemPackages = [ pkgs.glib ];
     virtualisation.memorySize = 2048;
   };
 
   testScript = ''
+    import re
     import shlex
     ENV = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
     alice = lambda cmd: machine.succeed("su alice -s /run/current-system/sw/bin/bash -c " + shlex.quote(f"export {ENV}; {cmd}"))
@@ -129,6 +131,45 @@ pkgs.testers.runNixOSTest {
         journal = machine.succeed("journalctl _UID=1000 -u user@1000.service --no-pager | grep printingd || true")
         assert "the notifier of CUPS is not heard" not in journal, journal
 
+    def the_actions_and_their_errors_are_the_ones_the_panel_expects():
+        # What the panel sends and reads (`sysdeck-printing`, `queue.rs`), said by the real service:
+        # a job that waits on a printer that is paused, and gdbus, which prints the name of an error.
+        machine.succeed("mkdir -p /opt/gdbus && chmod 755 /opt/gdbus && install -m755 $(readlink -f $(command -v gdbus)) /opt/gdbus/sysdeck")
+        machine.succeed("cupsdisable vm")
+        machine.succeed("su alice -s /run/current-system/sw/bin/bash -c 'echo hi | lp -d vm'")
+        gd = lambda method, *args: alice_status("/opt/gdbus/sysdeck call --session --dest org.sysdeck.Printing1 --object-path /org/sysdeck/Printing1 --method org.sysdeck.Printing1." + method + " " + " ".join(args))
+        def waiting():
+            _, text = gd("ListJobs")
+            return re.findall(r"\((\d+), '(urn:uuid:[^']+)', 'vm', '[^']*', '(\w+)'", text)
+        state_of = lambda job: ([r for r in waiting() if r[0] == job] or [(0, 0, "gone")])[0][2]
+        found = []
+        for _ in range(20):
+            found = [row for row in waiting() if row[2] in ("pending", "held")]
+            if found:
+                break
+            machine.sleep(1)
+        assert found, gd("ListJobs")
+        job, uuid, _ = max(found, key=lambda row: int(row[0]))  # the one just queued
+        status, text = gd("Hold", "vm", job, "'urn:uuid:not-this-one'")
+        assert status != 0 and "org.sysdeck.Printing1.Error.Changed" in text, text
+        status, text = gd("Cancel", "vm", "99999", f"'{uuid}'")
+        assert status != 0 and "org.sysdeck.Printing1.Error.Missing" in text, text
+        assert gd("Hold", "vm", job, f"'{uuid}'")[0] == 0
+        # The answer of an action is cupsd's; the list changes when the service has read it again
+        # (it is woken at once and tells `JobsChanged`), so each state is waited for.
+        def becomes(wanted):
+            for _ in range(15):
+                if state_of(job) == wanted:
+                    return
+                machine.sleep(1)
+            raise AssertionError((wanted, state_of(job), gd("ListJobs")))
+        becomes("held")
+        assert gd("Release", "vm", job, f"'{uuid}'")[0] == 0
+        becomes("pending")
+        assert gd("Cancel", "vm", job, f"'{uuid}'")[0] == 0
+        becomes("canceled")
+        machine.succeed("cupsenable vm")
+
     def it_ends_by_itself_and_cancels_the_subscription():
         alice("systemctl --user stop sysdeck-printingd.service")
         text = subscriptions()
@@ -140,6 +181,7 @@ pkgs.testers.runNixOSTest {
     attempt("cupsd keeps a dbus: subscription for it", cupsd_keeps_the_subscription)
     attempt("the notifier wakes it up in seconds", the_notifier_wakes_it_up)
     attempt("and it still does after cupsd restarts", and_still_after_cupsd_restarts)
+    attempt("the actions and their errors are the ones the panel expects", the_actions_and_their_errors_are_the_ones_the_panel_expects)
     attempt("it cancels its subscription when it stops", it_ends_by_itself_and_cancels_the_subscription)
 
     if failures:
