@@ -2,9 +2,10 @@
 
 # `programs.sysdeck.machines.anyUserMayCall`, both states, with a normal user, `alice`, who is not in
 # the group `libvirtd`. Off (the default): the bus itself refuses her call to `libvirt-dbus`, cleanly.
-# On: the bus lets the call through and polkit decides: what libvirt marks as a read is allowed, what
-# changes something is refused for her until a polkit rule says otherwise. No program of sysdeck is
-# needed.
+# On: the bus lets the call through. libvirtd then asks polkit (`access_drivers = [ "polkit" ]`, which
+# the module sets with it; without it nothing is asked and every user may do anything): reads are
+# allowed, changes refused. The test also records a FINDING: polkit judges the account of
+# `libvirt-dbus`, not the caller. No program of sysdeck is needed.
 #   nix-build nix/tests/machines-any-user.nix
 let
   common = { ... }: {
@@ -49,16 +50,29 @@ pkgs.testers.runNixOSTest {
         print("ON alice read:", status, out)
         assert status == 0, out
 
-    with subtest("on: a change is refused for her by polkit, not by the bus"):
+    with subtest("on: a change is refused by polkit (the access driver), not by the bus"):
         status, out = on.execute(as_alice(define))
         print("ON alice define:", status, out)
         assert status != 0, "alice defined a machine without any authorization"
+        assert "access denied" in out, out
 
-    with subtest("on: a rule of polkit is what lets her, and only for what it names"):
-        rule = 'polkit.addRule(function (a, s) { if (s.user == "alice" && a.id == "org.libvirt.api.connect.write") { return polkit.Result.YES; } });'
-        on.succeed("echo " + shlex.quote(rule) + " > /etc/polkit-1/rules.d/50-alice.rules")
+    # FINDING: libvirt-dbus does not hand the identity of the caller to libvirt, so polkit judges
+    # the account of the service (`libvirtdbus`), never `alice`. A rule for her does nothing...
+    with subtest("on: a polkit rule for alice does not authorize her"):
+        alice_rule = 'polkit.addRule(function (a, s) { if (s.user == "alice" && a.id.indexOf("org.libvirt.api.") == 0) { return polkit.Result.YES; } });'
+        on.succeed("echo " + shlex.quote(alice_rule) + " > /etc/polkit-1/rules.d/50-alice.rules")
+        on.succeed("systemctl restart polkit.service")
         status, out = on.execute(as_alice(define))
-        print("ON alice define with the rule:", status, out)
+        print("ON alice define with a rule for alice:", status, out)
+        assert status != 0, "a rule for the user worked: libvirt-dbus now forwards the caller, update machines.md"
+
+    # ... and a rule for the account of the service is a rule for every local user.
+    with subtest("on: a rule for the service account authorizes every user"):
+        service_rule = 'polkit.addRule(function (a, s) { if (s.user == "libvirtdbus" && a.id.indexOf("org.libvirt.api.") == 0) { return polkit.Result.YES; } });'
+        on.succeed("echo " + shlex.quote(service_rule) + " > /etc/polkit-1/rules.d/50-alice.rules")
+        on.succeed("systemctl restart polkit.service")
+        status, out = on.execute(as_alice(define))
+        print("ON alice define with a rule for libvirtdbus:", status, out)
         assert status == 0, out
   '';
 }

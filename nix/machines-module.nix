@@ -24,9 +24,13 @@ in
     };
 
     anyUserMayCall = lib.mkEnableOption ''
-      letting any local user call `libvirt-dbus`, so that polkit alone decides (the contract of
-      `machines.md`). Off, only root and the group `libvirtd` can call it, which is the default of
-      the package, and which already gives that group control of libvirt: add users to it on purpose
+      letting any local user call `libvirt-dbus` (the contract of `machines.md`). Off (the default),
+      only root and the group `libvirtd` can call it, which is the package's default, and which
+      already gives that group control of libvirt: add users to it on purpose. On, libvirt asks polkit
+      (`access_drivers = [ "polkit" ]` is set, or nothing would be asked): reads are allowed and
+      changes refused. **Known limit** (`nix/tests/machines-any-user.nix`): `libvirt-dbus` does not
+      pass the caller on to libvirt, so polkit judges its service account, `libvirtdbus`, and a rule
+      for one user does nothing, while a rule for `libvirtdbus` lets every local user in
     '';
   };
 

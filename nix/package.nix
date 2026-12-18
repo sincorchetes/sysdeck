@@ -1,4 +1,4 @@
-{ lib, rustPlatform, sqlite
+{ lib, rustPlatform, sqlite, pkg-config, libxkbcommon
 # The crates to build, and the panels of the dashboard (`null`: all of them). The module fills them
 # in from the options that are on (`components.nix`), so nothing that is off is compiled.
 , crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-zfsd" "sysdeck-clipboardd" "sysdeck-sysctld" "sysdeck-logindd" ]
@@ -29,12 +29,13 @@ rustPlatform.buildRustPackage {
   buildNoDefaultFeatures = panels != null && builtins.elem "sysdeck" crates;
   buildFeatures = lib.optionals (panels != null) (map (name: "sysdeck/${name}") panels);
 
-  # rustables generates its netlink bindings with bindgen at build time.
-  nativeBuildInputs = [ rustPlatform.bindgenHook ];
+  # rustables generates its netlink bindings with bindgen at build time; `sysdeck-clipboardd` (smithay-client-toolkit)
+  # asks pkg-config for xkbcommon, found by building the clipboard for real.
+  nativeBuildInputs = [ rustPlatform.bindgenHook pkg-config ];
 
   # The Sysinfo panel counts packages by reading the databases of rpm and Nix with SQLite, and
   # the linker asks for it (`-lsqlite3`): without it the build fails with "cannot find -lsqlite3".
-  buildInputs = [ sqlite ];
+  buildInputs = [ sqlite libxkbcommon ];
 
   # The integration tests start their own dbus-daemon; CI and `t-int` run them.
   doCheck = false;
