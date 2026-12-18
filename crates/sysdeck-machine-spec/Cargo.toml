@@ -1,0 +1,12 @@
+[package]
+name = "sysdeck-machine-spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The closed, typed TOML profile of a virtual machine: newtypes, bounds, cross-checks, Draft and Applicable"
+
+# Both dependencies are MIT OR Apache-2.0 and are already used by the workspace
+# (docs/design/machines.md, "Built / Verified").
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "0.8.23"
