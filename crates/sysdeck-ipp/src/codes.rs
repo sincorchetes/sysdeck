@@ -8,6 +8,7 @@ pub mod operation {
     pub const GET_PRINTER_ATTRIBUTES: u16 = 0x000B;
     pub const HOLD_JOB: u16 = 0x000C;
     pub const RELEASE_JOB: u16 = 0x000D;
+    pub const CUPS_GET_DEFAULT: u16 = 0x4001;
     pub const CUPS_GET_PRINTERS: u16 = 0x4002;
     pub const CUPS_GET_CLASSES: u16 = 0x4005;
 }
