@@ -237,7 +237,7 @@ async fn possible(system: &Connection) -> Vec<Action> {
 pub fn save(chosen: SessionPower) -> Result<(), String> {
     let store = Store::of_user().ok_or_else(|| "no configuration folder".to_owned())?;
     store
-        .update(|config| config.session_power = chosen)
+        .update(|config| config.session_power = chosen.clone())
         .map_err(|e| e.to_string())
 }
 

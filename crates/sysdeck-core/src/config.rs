@@ -7,9 +7,7 @@
 //! that cannot be understood is an error told to the user, never a panic.
 
 use std::{
-    fs::{self, DirBuilder, File, OpenOptions},
-    io::{self, Read, Write},
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -218,81 +216,62 @@ impl Store {
 
     /// Reads the file. One that is not there is the defaults, with nothing wrong.
     pub fn load(&self) -> Loaded {
-        match read(&self.path) {
-            Ok(None) => Loaded::default(),
-            Ok(Some(config)) => Loaded {
-                config: config.sanitized(),
-                problem: None,
-            },
-            Err(problem) => Loaded {
-                config: Config::default(),
-                problem: Some(problem),
-            },
-        }
+        loaded_from(&file::bytes(&self.path))
     }
 
     /// Applies `change` to what is in the file now and writes it back, so two writers do
-    /// not undo each other. A file that cannot be understood is kept as `config.toml.broken`
-    /// before it is replaced.
-    pub fn update(&self, change: impl FnOnce(&mut Config)) -> io::Result<()> {
-        let loaded = self.load();
+    /// not undo each other. If the file changes between the read and the write (a program that
+    /// does not wait its turn), what was read is dropped and `change` is applied again to the
+    /// new file, a bounded number of times: no change of another writer is lost. A file that
+    /// cannot be understood is kept as `config.toml.broken` before it is replaced.
+    pub fn update(&self, change: impl FnMut(&mut Config)) -> io::Result<()> {
+        self.update_observed(change, |_| {})
+    }
+
+    /// [`Store::update`], telling `after_read` the number of each attempt once the file is read:
+    /// the tests change the file there.
+    fn update_observed(
+        &self,
+        mut change: impl FnMut(&mut Config),
+        mut after_read: impl FnMut(usize),
+    ) -> io::Result<()> {
         let target = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
-        if loaded.problem.is_some() {
-            let _ = fs::rename(&target, target.with_extension("toml.broken"));
+        let _turn = file::Turn::take(&target)?;
+        for attempt in 0..file::ATTEMPTS {
+            let seen = file::bytes(&target);
+            let loaded = loaded_from(&seen);
+            let mut config = loaded.config;
+            change(&mut config);
+            let text = toml::to_string(&config.sanitized()).map_err(io::Error::other)?;
+            after_read(attempt);
+            if file::write_if_unchanged(&target, &text, &seen, loaded.problem.is_some())? {
+                return Ok(());
+            }
         }
-        let mut config = loaded.config;
-        change(&mut config);
-        let text = toml::to_string(&config.sanitized()).map_err(io::Error::other)?;
-        write(&target, &text)
+        Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            "the configuration keeps changing under the writer",
+        ))
     }
 }
 
-/// The file as a configuration; `None` if there is no file.
-fn read(path: &Path) -> Result<Option<Config>, String> {
-    let file = match File::open(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
-    };
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("it is not a regular file".to_owned());
+/// What the bytes of the file say: the defaults with the problem if they cannot be used.
+fn loaded_from(seen: &file::Seen) -> Loaded {
+    match file::parse(seen) {
+        Ok(config) => Loaded {
+            config: config.sanitized(),
+            problem: None,
+        },
+        Err(problem) => Loaded {
+            config: Config::default(),
+            problem: Some(problem),
+        },
     }
-    let mut text = String::new();
-    file.take(MAX_BYTES + 1)
-        .read_to_string(&mut text)
-        .map_err(|e| e.to_string())?;
-    if text.len() as u64 > MAX_BYTES {
-        return Err(format!("it is longer than {MAX_BYTES} bytes"));
-    }
-    toml::from_str(&text)
-        .map(Some)
-        .map_err(|e| e.message().to_owned())
 }
 
-/// Writes `text` to `target` through a file of its own that is then renamed over it, so a
-/// crash never leaves half a file. Only the user can read it.
-fn write(target: &Path, text: &str) -> io::Result<()> {
-    let folder = target
-        .parent()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no folder"))?;
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)?;
-    let temporary = folder.join(format!(".config.toml.{}", std::process::id()));
-    let result = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)
-        .and_then(|mut file| file.write_all(text.as_bytes()))
-        .and_then(|()| fs::rename(&temporary, target));
-    if result.is_err() {
-        let _ = fs::remove_file(&temporary);
-    }
-    result
-}
+mod file;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod update_tests;
