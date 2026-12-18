@@ -47,7 +47,7 @@ fail_locked: El llavero está bloqueado.
 fail_password: Esa contraseña no abre el llavero.
 fail_missing: No existe esa entrada, o no es de ese tipo.
 fail_last_slot: "Es la única forma de abrir el llavero: añade otra antes."
-fail_changed: "El fichero del llavero cambió desde que lo abriste (otro servicio del llavero u otro programa lo escribió), así que no se guardó nada. Lo que cambiaste se guarda aparte en memoria y no sale en la lista ni se da a otros programas: E lo escribe, con el resto, en un fichero como copia; bloquear el llavero y abrirlo otra vez lee el fichero y lo descarta."
+fail_changed: "El fichero del llavero cambió desde que lo abriste (otro servicio del llavero u otro programa lo escribió), así que no se guardó nada. Lo que cambiaste se guarda aparte en memoria y no sale en la lista ni se da a otros programas: E lo escribe, con el resto, en un fichero como copia; R bloquea el llavero y, al abrirlo otra vez, lee el fichero y lo descarta."
 key_reload: Volver a leer el fichero (bloquear y abrir), descartando lo que no se pudo guardar
 fail_invalid: "No se admite: un nombre, un secreto o un código de un solo uso demasiado largo, vacío o erróneo."
 fail_other: "No se pudo hacer: %{reason}"
