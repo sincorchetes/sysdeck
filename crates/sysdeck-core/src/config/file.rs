@@ -9,7 +9,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use rustix::fs::{FlockOperation, flock};
+use rustix::fs::{FlockOperation, OFlags, flock};
+use toml::Table;
 
 use super::{Config, MAX_BYTES};
 
@@ -22,7 +23,12 @@ pub(super) const ATTEMPTS: usize = 8;
 
 /// The bytes of the file, at most [`MAX_BYTES`].
 pub(super) fn bytes(path: &Path) -> Seen {
-    let file = match File::open(path) {
+    // Never wait for the other end of a pipe someone put where the file should be.
+    let opened = OpenOptions::new()
+        .read(true)
+        .custom_flags(OFlags::NONBLOCK.bits() as i32)
+        .open(path);
+    let file = match opened {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
@@ -40,13 +46,19 @@ pub(super) fn bytes(path: &Path) -> Seen {
     Ok(Some(bytes))
 }
 
-/// The configuration the bytes say; the defaults, with nothing wrong, if there is no file.
-pub(super) fn parse(seen: &Seen) -> Result<Config, String> {
+/// The table the bytes say, empty if there is no file. It is only returned if it is also a
+/// configuration whose every key has the type it should: one wrong value costs the whole file.
+pub(super) fn parse_table(seen: &Seen) -> Result<Table, String> {
     let Some(bytes) = seen.as_ref().map_err(Clone::clone)? else {
-        return Ok(Config::default());
+        return Ok(Table::new());
     };
     let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
-    toml::from_str(text).map_err(|e| e.message().to_owned())
+    let table: Table = toml::from_str(text).map_err(|e| e.message().to_owned())?;
+    table
+        .clone()
+        .try_into::<Config>()
+        .map_err(|e| e.message().to_owned())?;
+    Ok(table)
 }
 
 /// Keeps the writers of one file one after the other for as long as it lives. Only programs that

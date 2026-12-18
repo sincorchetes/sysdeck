@@ -6,8 +6,9 @@
 //! untrusted: it is bounded in size and every value is checked before it is used, and a file
 //! that cannot be understood is an error told to the user, never a panic.
 
+#[cfg(test)]
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
 };
 
@@ -178,99 +179,27 @@ fn is_id(text: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// What was found in the file.
+/// What was found in the files.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Loaded {
     pub config: Config,
-    /// Why the file could not be used, if it could not: the defaults are used then.
+    /// Why the user's file could not be used, if it could not: the system-wide default (or the
+    /// defaults) are used then.
     pub problem: Option<String>,
-}
-
-/// The configuration file.
-#[derive(Debug, Clone)]
-pub struct Store {
-    path: PathBuf,
-}
-
-impl Store {
-    pub fn at(path: PathBuf) -> Self {
-        Self { path }
-    }
-
-    /// `config.toml` in `$XDG_CONFIG_HOME/sysdeck` or `~/.config/sysdeck`, if there is a
-    /// home to put it in.
-    pub fn of_user() -> Option<Self> {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .or_else(|| {
-                let home = PathBuf::from(std::env::var_os("HOME")?);
-                home.is_absolute().then(|| home.join(".config"))
-            })?;
-        Some(Self::at(base.join("sysdeck").join("config.toml")))
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// Reads the file. One that is not there is the defaults, with nothing wrong.
-    pub fn load(&self) -> Loaded {
-        loaded_from(&file::bytes(&self.path))
-    }
-
-    /// Applies `change` to what is in the file now and writes it back, so two writers do
-    /// not undo each other. If the file changes between the read and the write (a program that
-    /// does not wait its turn), what was read is dropped and `change` is applied again to the
-    /// new file, a bounded number of times: no change of another writer is lost. A file that
-    /// cannot be understood is kept as `config.toml.broken` before it is replaced.
-    pub fn update(&self, change: impl FnMut(&mut Config)) -> io::Result<()> {
-        self.update_observed(change, |_| {})
-    }
-
-    /// [`Store::update`], telling `after_read` the number of each attempt once the file is read:
-    /// the tests change the file there.
-    fn update_observed(
-        &self,
-        mut change: impl FnMut(&mut Config),
-        mut after_read: impl FnMut(usize),
-    ) -> io::Result<()> {
-        let target = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
-        let _turn = file::Turn::take(&target)?;
-        for attempt in 0..file::ATTEMPTS {
-            let seen = file::bytes(&target);
-            let loaded = loaded_from(&seen);
-            let mut config = loaded.config;
-            change(&mut config);
-            let text = toml::to_string(&config.sanitized()).map_err(io::Error::other)?;
-            after_read(attempt);
-            if file::write_if_unchanged(&target, &text, &seen, loaded.problem.is_some())? {
-                return Ok(());
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::WouldBlock,
-            "the configuration keeps changing under the writer",
-        ))
-    }
-}
-
-/// What the bytes of the file say: the defaults with the problem if they cannot be used.
-fn loaded_from(seen: &file::Seen) -> Loaded {
-    match file::parse(seen) {
-        Ok(config) => Loaded {
-            config: config.sanitized(),
-            problem: None,
-        },
-        Err(problem) => Loaded {
-            config: Config::default(),
-            problem: Some(problem),
-        },
-    }
+    /// Why the system-wide default could not be used, if it could not: it is ignored then.
+    pub base_problem: Option<String>,
 }
 
 mod file;
+mod merge;
+mod store;
 
+pub use store::{SYSTEM_DEFAULT, Store};
+
+#[cfg(test)]
+mod merge_tests;
+#[cfg(test)]
+mod merge_write_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
