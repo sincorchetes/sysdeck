@@ -1,0 +1,66 @@
+# cargo-deny: what the workspace may depend on (docs/design/backups.md, "Built, step 3").
+# Run: `cargo deny check`. A new transitive crate with a license outside the list, or with an
+# advisory, fails here instead of reaching a machine. The GPL-3.0-or-later of the workspace
+# (AGENTS.md, "License") accepts every license below.
+
+[graph]
+# The default features of every crate, as they are built. The `rest`, `opendal` and `rclone`
+# features of `rustic_backend` are off and stay off (docs/design/backups.md).
+all-features = false
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "Unlicense",
+    "CC0-1.0",
+    "MIT-0",
+    "GPL-3.0-or-later",
+    # Permissive and GPL-3 compatible; found in the workspace before `rustic_core` (the
+    # clipboard of the window, the root certificates of the TLS stack).
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+]
+
+# The one non-permissive license of the tree of `rustic_core` (docs/design/backups.md,
+# "Decided 2026-12-18"): `option-ext` is MPL-2.0 only (file-level weak copyleft, compatible with
+# GPL-3 by its section 3.3) and is used unmodified. Accepted by the user; it is allowed for this
+# crate alone, never for any other.
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "option-ext" },
+]
+
+[advisories]
+version = 2
+# A yanked crate is a warning, not a failure: one is in the lock today (`owned_ttf_parser`).
+yanked = "warn"
+# Advisories that were already in the lock when this file was added (2026-12-18); NONE of them
+# comes from `rustic_core` (its local-only tree is clean). They are listed so that a NEW
+# advisory fails the check, not to say they are fine: each is to be fixed or accepted on its
+# own, and removed from here when its crate moves.
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "rsa (Marvin): pre-existing, via a dependency of the workspace" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained: pre-existing, via the window's text stack" },
+    { id = "RUSTSEC-2026-0344", reason = "ruzstd decompression bomb: pre-existing, see the pending note of the sdjournal update" },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint timing: pre-existing, via rsa" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained: pre-existing" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512: pre-existing" },
+]
+
+[bans]
+# Two versions of one crate are common while the ecosystem moves; the lock is reviewed in PRs.
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -63,6 +63,8 @@ fn backup_list_and_read<H: Harness>(h: &mut H) {
     );
     assert_eq!(h.repo().read_file_at(&info.id, &file, 99, 3).unwrap(), b"");
     assert_eq!(h.repo().read_file_at(&info.id, &file, 0, 0).unwrap(), b"");
+    let most = h.repo().read_file_at(&info.id, &file, 0, MAX_READ_BYTES);
+    assert_eq!(most.unwrap(), b"hello");
     let over = h
         .repo()
         .read_file_at(&info.id, &file, 0, MAX_READ_BYTES + 1);

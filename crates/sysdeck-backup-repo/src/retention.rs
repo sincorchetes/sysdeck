@@ -77,6 +77,8 @@ pub struct RepoPin {
 /// Why a retention run did nothing. Always safe: nothing was deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Skip {
+    /// The folder is gone or is not a repository now (a disk not mounted, not plugged).
+    Unreachable,
     /// The repository's id is not the pinned one.
     WrongRepository,
     /// The marker file written at creation is missing or not ours (a folder in its place).

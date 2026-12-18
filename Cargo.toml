@@ -120,3 +120,11 @@ sysdeck-window = { path = "crates/sysdeck-window" }
 # (see vendor/README.md).
 [patch.crates-io]
 rustables = { path = "vendor/rustables" }
+
+# The key derivation of a repository (scrypt) takes about a minute at opt-level 0: every test
+# that opens a repository would wait for it (docs/design/backups.md, step 3).
+[profile.dev.package.scrypt]
+opt-level = 3
+
+[profile.dev.package.salsa20]
+opt-level = 3

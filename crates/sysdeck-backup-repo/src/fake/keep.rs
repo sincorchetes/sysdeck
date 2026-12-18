@@ -2,7 +2,7 @@
 //! Calendar periods are fixed lengths (day, 7 days, 30 days, 365 days): a stand-in for the
 //! real calendar, enough for the callers' tests.
 
-use crate::{id::NodeId, retention::KeepPolicy};
+use crate::{id::NodeId, retention::KeepPolicy, spec::BackupSpec};
 
 const DAY: i64 = 86_400;
 
@@ -30,6 +30,13 @@ pub(super) fn kept(times: &[i64], policy: &KeepPolicy) -> Vec<usize> {
     keep.sort_unstable();
     keep.dedup();
     keep
+}
+
+/// Whether any name of the path matches a pattern of the backup.
+pub(super) fn excluded(spec: &BackupSpec, relative: &str) -> bool {
+    relative
+        .split('/')
+        .any(|name| spec.excludes().iter().any(|p| glob(p.as_str(), name)))
 }
 
 /// A 64-digit hex id made of a number, for the ids of the fake.
@@ -86,6 +93,22 @@ mod tests {
         assert_eq!(kept(&times, &policy(0, 0, 2, 0, 0)), [2, 3]);
         assert_eq!(kept(&times, &policy(0, 0, 0, 2, 0)), [2, 3]);
         assert_eq!(kept(&times, &policy(0, 0, 0, 0, 2)), [2, 3]);
+    }
+
+    #[test]
+    fn the_fingerprint_is_fnv_1a_of_the_bytes() {
+        assert_eq!(fingerprint(b"").as_str(), hex64(0xcbf2_9ce4_8422_2325));
+        assert_eq!(fingerprint(b"a").as_str(), hex64(0xaf63_dc4c_8601_ec8c));
+    }
+
+    #[test]
+    fn a_period_keeps_one_however_many_fall_in_it() {
+        let in_a_week = [0, 2 * DAY, 3 * DAY];
+        assert_eq!(kept(&in_a_week, &policy(0, 0, 2, 0, 0)), [2]);
+        let in_a_month = [0, 10 * DAY, 20 * DAY];
+        assert_eq!(kept(&in_a_month, &policy(0, 0, 0, 2, 0)), [2]);
+        let in_a_year = [0, 100 * DAY, 200 * DAY];
+        assert_eq!(kept(&in_a_year, &policy(0, 0, 0, 0, 2)), [2]);
     }
 
     #[test]

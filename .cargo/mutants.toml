@@ -40,12 +40,21 @@ exclude_globs = [
     # and the sample data of the fakes is only data (docs/design/machines.md, step 4).
     "crates/sysdeck-libvirt/src/contract/**",
     "crates/sysdeck-libvirt/src/world.rs",
+    # The same for the contract suite of the Repository trait (docs/design/backups.md, step 3):
+    # it is judged by mutating the fake and the rustic implementation against it.
+    "crates/sysdeck-backup-repo/src/contract.rs",
 ]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
 # `impl Backend for Kernel` and `dump_rules` are one-line delegations to rustables' netlink dumps. Without
 # CAP_NET_ADMIN the kernel refuses before they matter, so mutants there cannot be told apart;
 # `tests/netlink_read.rs` exercises them for real when run with the capability.
 exclude_re = [
+    # `TreePath::root()` is `Default`, so `Default::default()` is the same value; and a folder
+    # that cannot be listed fails the same way (`Io`) whether or not it is then made.
+    "sysdeck-backup-repo/src/path.rs:.*replace TreePath::root",
+    "sysdeck-backup-repo/src/rustic.rs:.*replace match guard .* in make_folder",
+    # A kernel that names no host: the name is empty or "unknown", no machine here has none.
+    "sysdeck-backup-repo/src/rustic/backup.rs:.*replace match guard .* in host",
     # `Connection::Session` is the default of the type, so a default is the same answer.
     "sysdeck-libvirt-dbus/src/client.rs:.*connection -> Which with Default::default",
     # The sync of the folder after the rename only makes the write survive a power cut: no test
