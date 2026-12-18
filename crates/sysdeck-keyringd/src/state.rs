@@ -134,7 +134,13 @@ impl State {
             return Err(Error::VaultExists);
         }
         let vault = Vault::create(slot, password, self.params)?;
-        store::write(&self.file, &vault.to_bytes()?)?;
+        // Not a write: a vault that another program made since `exists` looked is not replaced.
+        store::create(&self.file, &vault.to_bytes()?).map_err(|error| match error {
+            store::Error::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists => {
+                Error::VaultExists
+            }
+            other => other.into(),
+        })?;
         self.open = Some(Open {
             vault,
             touched: now,

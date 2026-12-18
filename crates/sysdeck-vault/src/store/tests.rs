@@ -79,6 +79,35 @@ fn a_second_write_keeps_the_first_as_a_backup() {
 }
 
 #[test]
+fn a_file_made_by_another_program_in_the_meantime_is_never_replaced_by_a_create() {
+    let scratch = Scratch::new("create");
+    let file = path(&scratch.0, "main").unwrap();
+    create(&file, b"first").unwrap();
+    assert_eq!(mode(&file), 0o600);
+    assert_eq!(read(&file).unwrap().unwrap(), b"first");
+    let again = create(&file, b"second");
+    assert!(matches!(again, Err(Error::Io(e)) if e.kind() == io::ErrorKind::AlreadyExists));
+    assert_eq!(read(&file).unwrap().unwrap(), b"first");
+    assert!(
+        !sibling(&file, "bak").exists(),
+        "no copy: nothing was replaced"
+    );
+    assert!(!sibling(&file, "tmp").exists());
+}
+
+#[test]
+fn a_create_of_more_than_a_vault_may_be_is_refused_before_anything_is_written() {
+    let scratch = Scratch::new("create-big");
+    let file = path(&scratch.0, "main").unwrap();
+    let big = vec![0; crate::limits::MAX_FILE + 1];
+    assert!(matches!(create(&file, &big), Err(Error::TooBig)));
+    assert!(!file.exists() && !sibling(&file, "tmp").exists());
+    let exact = vec![0; crate::limits::MAX_FILE];
+    create(&file, &exact).unwrap();
+    assert_eq!(fs::metadata(&file).unwrap().len(), exact.len() as u64);
+}
+
+#[test]
 fn nothing_is_left_beside_the_file() {
     let scratch = Scratch::new("clean");
     let file = path(&scratch.0, "main").unwrap();
