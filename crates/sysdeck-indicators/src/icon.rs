@@ -2,7 +2,9 @@
 //! (`docs/design/icon-font.md`); the roles are named, never values, so the bar paints them with
 //! the profile the user chose.
 
-use crate::state::{Bluetooth, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi};
+use crate::state::{
+    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
+};
 
 /// Which color of the profile an icon is drawn in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +44,8 @@ pub mod glyph {
     /// The lock and the key of the keyring.
     pub const LOCK: char = '\u{f023}';
     pub const KEY: char = '\u{f084}';
+    /// The clipboard.
+    pub const CLIPBOARD: char = '\u{f328}';
     /// The same glyph the Session menu draws for power off.
     pub const POWER: char = '\u{f011}';
 }
@@ -70,6 +74,8 @@ impl State {
             State::Profile(Mode::Performance) => (glyph::BOLT, Tone::Accent),
             State::Keyring(Keyring::Unlocked) => (glyph::KEY, Tone::Accent),
             State::Keyring(Keyring::Locked) => (glyph::LOCK, Tone::Muted),
+            State::Clipboard(Clipboard::Keeping) => (glyph::CLIPBOARD, Tone::Text),
+            State::Clipboard(Clipboard::Paused) => (glyph::CLIPBOARD, Tone::Muted),
             State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }

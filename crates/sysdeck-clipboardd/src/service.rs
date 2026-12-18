@@ -5,13 +5,11 @@
 
 use std::sync::{Arc, PoisonError};
 
-use zbus::{interface, message::Header};
+use zbus::{interface, message::Header, object_server::SignalEmitter};
 
 use crate::{failure::Failure, put::Put, watch::Shared};
+pub use sysdeck_core::clipboard::{NAME, PATH};
 use sysdeck_owners::{Owners, reason};
-
-pub const NAME: &str = "org.sysdeck.Clipboard1";
-pub const PATH: &str = "/org/sysdeck/Clipboard1";
 
 /// The most entries `List` gives, whatever is asked.
 pub const MOST_LISTED: u32 = 100;
@@ -80,18 +78,28 @@ impl Service {
         self.put.put(&content).map_err(Failure::Failed)
     }
 
-    async fn delete(&self, id: u64, #[zbus(header)] header: Header<'_>) -> Result<(), Failure> {
+    async fn delete(
+        &self,
+        id: u64,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), Failure> {
         self.enter(&header, "deletes an entry").await?;
-        if self.history().delete(id) {
-            Ok(())
-        } else {
-            Err(Failure::Missing("there is no such entry".into()))
+        if !self.history().delete(id) {
+            return Err(Failure::Missing("there is no such entry".into()));
         }
+        Self::changed(&emitter).await.ok();
+        Ok(())
     }
 
-    async fn clear(&self, #[zbus(header)] header: Header<'_>) -> Result<(), Failure> {
+    async fn clear(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), Failure> {
         self.enter(&header, "clears the history").await?;
         self.history().clear();
+        Self::changed(&emitter).await.ok();
         Ok(())
     }
 
@@ -100,9 +108,11 @@ impl Service {
         &self,
         paused: bool,
         #[zbus(header)] header: Header<'_>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<(), Failure> {
         self.enter(&header, "pauses or resumes").await?;
         self.history().set_paused(paused);
+        Self::changed(&emitter).await.ok();
         Ok(())
     }
 
@@ -110,6 +120,11 @@ impl Service {
         self.enter(&header, "asks whether it is paused").await?;
         Ok(self.history().is_paused())
     }
+
+    /// The history was cleared, an entry was deleted, or it was paused or resumed. A new copy is
+    /// not told.
+    #[zbus(signal)]
+    async fn changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 }
 
 #[cfg(test)]

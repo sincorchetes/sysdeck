@@ -5557,12 +5557,14 @@ dependencies = [
  "sys-locale",
  "sysdeck-bluetooth",
  "sysdeck-canvas",
+ "sysdeck-clipboardd",
  "sysdeck-core",
  "sysdeck-ethernet",
  "sysdeck-indicators",
  "sysdeck-look",
  "sysdeck-monitors",
  "sysdeck-mpris",
+ "sysdeck-owners",
  "sysdeck-power",
  "sysdeck-sound",
  "sysdeck-testutil",
@@ -5573,6 +5575,7 @@ dependencies = [
  "tokio",
  "wayland-protocols",
  "zbus",
+ "zeroize",
 ]
 
 [[package]]
@@ -5915,11 +5918,13 @@ version = "0.1.0"
 dependencies = [
  "futures-lite",
  "sysdeck-bluetooth",
+ "sysdeck-clipboardd",
  "sysdeck-core",
  "sysdeck-ethernet",
  "sysdeck-keyringd",
  "sysdeck-monitors",
  "sysdeck-mpris",
+ "sysdeck-owners",
  "sysdeck-power",
  "sysdeck-sound",
  "sysdeck-testutil",

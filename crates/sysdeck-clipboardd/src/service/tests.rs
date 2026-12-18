@@ -224,3 +224,33 @@ async fn a_program_that_is_no_owner_gets_nothing_and_changes_nothing() {
     drop(history);
     let _ = &rig.bus;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pausing_clearing_and_deleting_are_told_and_a_failed_delete_is_not() {
+    let rig = rig(Arc::new(Everyone), Arc::new(Offered::default())).await;
+    let id = keep(&rig, "one");
+    let mut changed = rig.client.receive_signal("Changed").await.unwrap();
+    rig.client
+        .call::<_, _, ()>("SetPaused", &(true,))
+        .await
+        .unwrap();
+    assert!(told(&mut changed).await, "pausing");
+    rig.client.call::<_, _, ()>("Delete", &(id,)).await.unwrap();
+    assert!(told(&mut changed).await, "deleting");
+    rig.client.call::<_, _, ()>("Clear", &()).await.unwrap();
+    assert!(told(&mut changed).await, "clearing");
+    let _ = rig.client.call::<_, _, ()>("Delete", &(id,)).await;
+    assert!(
+        !told(&mut changed).await,
+        "a delete that failed changed nothing"
+    );
+}
+
+/// Whether the next signal comes soon.
+async fn told(stream: &mut zbus::proxy::SignalStream<'_>) -> bool {
+    use futures_util::StreamExt;
+
+    tokio::time::timeout(std::time::Duration::from_millis(800), stream.next())
+        .await
+        .is_ok_and(|signal| signal.is_some())
+}

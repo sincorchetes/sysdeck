@@ -6,6 +6,7 @@
 
 mod bank;
 mod bluetooth;
+mod clipboard;
 mod ethernet;
 mod icon;
 mod keyring;
@@ -22,6 +23,7 @@ mod wifi;
 
 pub use bank::{Bank, Make};
 pub use bluetooth::BLUEZ;
+pub use clipboard::SESSION_BUS as CLIPBOARD;
 pub use ethernet::NETWORK_MANAGER as ETHERNET;
 pub use icon::{Icon, Tone, glyph};
 pub use keyring::SESSION_BUS as KEYRING;
@@ -31,7 +33,9 @@ pub use profile::POWER_DAEMON;
 pub use record::COMPOSITOR;
 pub use sound::PIPEWIRE;
 pub use source::{Fake, Source};
-pub use state::{Bluetooth, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi};
+pub use state::{
+    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
+};
 pub use vpn::NETWORK_MANAGER as VPN;
 pub use watcher::{Server, Watcher};
 pub use wifi::NETWORK_MANAGER;
