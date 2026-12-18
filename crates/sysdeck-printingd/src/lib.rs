@@ -9,12 +9,17 @@ pub mod act;
 pub mod cups;
 pub mod failure;
 pub mod follow;
+pub mod notices;
 pub mod notifier;
 pub mod owners;
 pub mod rows;
+pub mod say;
 pub mod service;
 pub mod state;
 pub mod subscribe;
+pub mod words;
+
+rust_i18n::i18n!("locales", fallback = "en-US");
 
 #[cfg(test)]
 mod testing;

@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use tokio::sync::{Notify, mpsc::UnboundedSender};
+use tokio::sync::{
+    Notify,
+    mpsc::{UnboundedReceiver, UnboundedSender},
+};
 
 use crate::{
     cups::Cups,
@@ -92,6 +95,16 @@ pub async fn run(
         tokio::select! {
             () = wake.notified() => {}
             () = tokio::time::sleep(wait) => {}
+        }
+    }
+}
+
+/// Gives every change to each of `to`, for as long as one of them listens.
+pub async fn fan_out(mut from: UnboundedReceiver<Change>, to: Vec<UnboundedSender<Change>>) {
+    while let Some(change) = from.recv().await {
+        let heard = to.iter().filter(|one| one.send(change).is_ok()).count();
+        if heard == 0 {
+            return;
         }
     }
 }

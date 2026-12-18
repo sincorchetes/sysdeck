@@ -158,3 +158,30 @@ fn the_pace_is_one_a_second_five_while_busy_and_a_minute_when_idle() {
         )
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_goes_to_each_listener_and_it_ends_when_none_is_left() {
+    let (send, receive) = mpsc::unbounded_channel();
+    let (one, mut first) = mpsc::unbounded_channel();
+    let (two, mut second) = mpsc::unbounded_channel();
+    let task = tokio::spawn(fan_out(receive, vec![one, two]));
+    let change = Change {
+        jobs: true,
+        printers: false,
+    };
+    send.send(change).unwrap();
+    assert_eq!(next(&mut first, Duration::from_secs(5)).await, Some(change));
+    assert_eq!(
+        next(&mut second, Duration::from_secs(5)).await,
+        Some(change)
+    );
+    drop(first);
+    send.send(change).unwrap();
+    assert_eq!(
+        next(&mut second, Duration::from_secs(5)).await,
+        Some(change)
+    );
+    drop(second);
+    send.send(change).unwrap();
+    assert!(timeout(Duration::from_secs(5), task).await.is_ok());
+}
