@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use sysdeck_core::config::Store;
+use sysdeck_core::notifications::NotificationSettings;
 use zbus::{OwnedVariant, Variant};
 
 const MOST_APP: usize = 40;
@@ -10,10 +12,49 @@ const MOST_SUMMARY: usize = 160;
 const MOST_BODY: usize = 400;
 /// The longest a notice that says a time stays.
 const LONGEST: Duration = Duration::from_secs(60);
-const USUAL: Duration = Duration::from_secs(6);
+/// A notice of low urgency stays no longer than this, whatever the usual time is.
 const SHORT: Duration = Duration::from_secs(3);
 /// How long a notice about a level or a song stays.
 const BRIEF: Duration = Duration::from_millis(1800);
+
+/// How long a notice stays when the program leaves it to us, and how long one that would stay
+/// until it is clicked does: what the user chose (`[notifications]` of `config.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timing {
+    pub usual: Duration,
+    /// `None`: until it is clicked.
+    pub sticky: Option<Duration>,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Self::of(&NotificationSettings::default())
+    }
+}
+
+impl Timing {
+    pub fn of(settings: &NotificationSettings) -> Self {
+        Self {
+            usual: Duration::from_secs(settings.timeout().into()),
+            sticky: settings
+                .sticky_timeout()
+                .map(|seconds| Duration::from_secs(seconds.into())),
+        }
+    }
+
+    /// What the user chose, read again each time (a change is seen at once); the defaults if
+    /// there is no file to read.
+    pub fn of_user() -> Self {
+        Self::from_store(Store::of_user().as_ref())
+    }
+
+    /// What a configuration says, or the defaults if there is none.
+    pub fn from_store(store: Option<&Store>) -> Self {
+        store.map_or_else(Self::default, |store| {
+            Self::of(&store.load().config.notifications)
+        })
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Urgency {
@@ -46,6 +87,7 @@ pub fn notice(
     actions: &[String],
     hints: &HashMap<String, OwnedVariant>,
     expire: i32,
+    timing: Timing,
 ) -> Notice {
     let urgency = urgency(hints.get("urgency"));
     let level = level(hints.get("value"));
@@ -56,7 +98,7 @@ pub fn notice(
         summary: clean(summary, MOST_SUMMARY),
         body: clean(&without_markup(body), MOST_BODY),
         urgency,
-        lasts: lasts(expire, urgency, passing),
+        lasts: lasts(expire, urgency, passing, timing),
         level,
         passing,
         // Keys and names come in turns.
@@ -79,20 +121,21 @@ fn level(hint: Option<&OwnedVariant>) -> Option<u8> {
     }
 }
 
-fn lasts(expire: i32, urgency: Urgency, passing: bool) -> Option<Duration> {
+fn lasts(expire: i32, urgency: Urgency, passing: bool, timing: Timing) -> Option<Duration> {
     if passing {
         return Some(BRIEF);
     }
-    // A critical one stays until it is seen, whatever it says.
+    // A critical one stays until it is seen, whatever it says: for the time that the user
+    // chose, or until it is clicked if they chose that.
     if urgency == Urgency::Critical {
-        return None;
+        return timing.sticky;
     }
     match u64::try_from(expire) {
-        Ok(0) => None,
+        Ok(0) => timing.sticky,
         Ok(milliseconds) => Some(Duration::from_millis(milliseconds).min(LONGEST)),
         // -1: ours to choose.
-        Err(_) if urgency == Urgency::Low => Some(SHORT),
-        Err(_) => Some(USUAL),
+        Err(_) if urgency == Urgency::Low => Some(timing.usual.min(SHORT)),
+        Err(_) => Some(timing.usual),
     }
 }
 

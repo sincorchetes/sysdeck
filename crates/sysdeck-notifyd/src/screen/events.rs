@@ -8,7 +8,7 @@ use smithay_client_toolkit::reexports::client::protocol::{
 use smithay_client_toolkit::reexports::client::{Connection, QueueHandle};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::{
-    BTN_LEFT, PointerEvent, PointerEventKind, PointerHandler,
+    BTN_LEFT, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
 };
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{
@@ -82,13 +82,12 @@ impl PointerHandler for Screen {
         events: &[PointerEvent],
     ) {
         for event in events {
-            if let PointerEventKind::Press {
-                button: BTN_LEFT,
-                serial,
-                ..
-            } = event.kind
+            // The left button takes the user to the program; the right one only sends it away.
+            if let PointerEventKind::Press { button, serial, .. } = event.kind
+                && matches!(button, BTN_LEFT | BTN_RIGHT)
             {
-                self.click(&event.surface, event.position.1, serial);
+                let go_to_program = button == BTN_LEFT;
+                self.click(&event.surface, event.position.1, serial, go_to_program);
             }
         }
     }
