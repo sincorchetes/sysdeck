@@ -1,0 +1,35 @@
+[Unit]
+Description=sysdeck printing (printers and print jobs of the user, in memory only)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Printing1
+ExecStart=@BINDIR@/sysdeck-printingd
+Restart=on-failure
+RestartSec=5
+
+# It talks to the session bus (its own name and the notices), to the system bus (the notifier of
+# cupsd, which only wakes it up) and to the socket of cupsd, all local sockets, and writes nothing:
+# the state is only in memory (the service also confines itself with Landlock so that it can write
+# nowhere).
+#
+# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
+# ProtectControlGroups on purpose, for the reason of sysdeck-clipboardd.service: in a user service
+# they give it a user namespace of its own, and from inside it /proc/<pid>/exe of the other
+# programs of the user cannot be read, so it could not tell the programs of sysdeck from any other,
+# which is what decides who may cancel a job (docs/design/printing.md).
+# No CapabilityBoundingSet= or AmbientCapabilities= here either (docs/design/packaging.md).
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+UMask=0077
+LimitCORE=0
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallArchitectures=native
