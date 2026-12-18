@@ -1,6 +1,6 @@
 # Virtual machines
 
-Decision record for the Machines panel (`sysdeck-machines`), a manager of libvirt/QEMU-KVM virtual machines in the spirit of virt-manager. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); nothing built** (step 0, no code). The rules in `AGENTS.md` still apply. Not to be confused with the `sysdeck-virtual` panel, which is about virtual **network** interfaces.
+Decision record for the Machines panel (`sysdeck-machines`), a manager of libvirt/QEMU-KVM virtual machines in the spirit of virt-manager. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); transport decided (Decision 13); steps 1 and 2 built, see "Built / Verified"**. The rules in `AGENTS.md` still apply. Not to be confused with the `sysdeck-virtual` panel, which is about virtual **network** interfaces.
 
 ## Facts this rests on
 
@@ -229,8 +229,8 @@ A disk with `cdrom = true` and a user-supplied ISO (and the virtio-win ISO) is a
 
 | Option | `unsafe` | Effort | Risk | Verdict |
 | --- | --- | --- | --- | --- |
-| libvirt-dbus | none of ours | smallest: `zbus` proxies, about 1 PR for reads | availability: packaged on Fedora and Debian, no known NixOS module, not on every distro; some calls (console fd, stats) unverified | **first choice** (decided), after the matrix check below |
-| Own safe-Rust client of the RPC socket (XDR) | none | about 2,000 lines, 4-5 PRs for about 40 procedures, plus fuzzing of the packet decoder; follows protocol versions | maintenance; polkit auth on the socket goes through the daemon (peer credentials) so it works the same | **second implementation, designed now** (decided): own crate, same trait, same contract suite, built after libvirt-dbus |
+| libvirt-dbus | none of ours | smallest: `zbus` proxies, about 1 PR for reads | availability: packaged on Fedora and Debian, no known NixOS module, not on every distro; some calls (console fd, stats) unverified | **transport of `qemu:///session`** (decided 2026-12-18); not for the system connection (polkit finding below) |
+| Own safe-Rust client of the RPC socket (XDR) | none | about 2,000 lines, 4-5 PRs for about 40 procedures, plus fuzzing of the packet decoder; follows protocol versions | maintenance; polkit auth on the socket goes through the daemon (peer credentials) so it works the same | **transport of `qemu:///system`** (decided 2026-12-18; also the only way to the serial console): own crate, same trait, same contract suite, built right after the session path |
 | `virt` FFI crate in-process | the dependency's, large C | smallest after libvirt-dbus | C parser of hostile XML and guest text inside the TUI | rejected |
 | Isolated FFI helper (own process, one audited and fuzzed boundary, no network, no capability) | in the helper only, needs a record of its own | 2-3 PRs plus an IPC protocol of ours | a second protocol to keep, still C | only if both options above fail |
 
@@ -251,20 +251,34 @@ A disk with `cdrom = true` and a user-supplied ISO (and the virtio-win ISO) is a
 
 ## Build steps
 
-1. This record accepted, plus the checks of libvirt-dbus on the five distributions (`busctl introspect` of both buses, the polkit action list, `OpenConsole`, bulk stats) and of the licenses of the dependencies (`toml`, `quick-xml`, `sha2`, `rustix`).
-2. `sysdeck-machine-spec`: TOML schema, newtypes, bounds, `Draft` and `Applicable`, the `HOST_DEVICES_ENABLED` switch, hostile-TOML tests, one example per feature.
+Order decided 2026-12-18 (see Decision 13): the transport of `qemu:///system` is our own RPC client, so it moves forward; `sysdeck-machine-paths` and the review screen are explicit dependencies of every flow that creates or imports.
+
+1. Done: this record accepted, plus the checks of libvirt-dbus and of the licenses of the dependencies (see "Built / Verified").
+2. Done: `sysdeck-machine-spec`: TOML schema, newtypes, bounds, `Draft` and `Applicable`, the `HOST_DEVICES_ENABLED` switch, hostile-TOML tests, one example per feature.
 3. `sysdeck-machine-xml`: the writer (takes `Applicable` only) with golden files, and the reader with the list of unmapped elements, the locked state and refusals; hostile-XML tests.
-4. `sysdeck-libvirt`: the trait, the bounded types, the fake and the **contract test-suite**; `sysdeck-libvirt-dbus` against a fake `org.libvirt`: read operations (list, XML, stats), `qemu:///session` only.
-5. `sysdeck-machines` panel, read-only: list, state, detail, "not installed" screens, sanitizing.
-6. Lifecycle actions with pinning (start, shut down, force off, reboot, pause, resume, autostart).
-7. `sysdeck-machine-paths` (the storage guard, ISO verification); create from a profile and the wizard, the review screen and the dangerous-option levels; pools and volumes.
-8. **`sysdeck-libvirt-rpc`**: the own client, run against the same contract suite and the same mutation run as step 4 (not an afterthought: its crate, interface and tests are defined by this record).
-9. Edit hardware (disks, NICs, vCPU, memory, boot order, CD-ROM media); snapshots; virtual networks.
-10. Performance graphs; serial console in the Terminal; the viewer hand-off with its transient unit.
-11. Export to TOML, the locked state and the unmapped-elements screen; clone.
-12. **`qemu:///system`:** the polkit-action table and its CI and per-distribution VM tests, then the system connection. Then host devices (USB, then PCI with the IOMMU-group check; the `HOST_DEVICES_ENABLED` switch and the real type), shared folders.
-13. NixOS module (`virtualisation.libvirtd`, libvirt-dbus, swtpm, OVMF) and packaging notes, reviewed before use.
-14. **Last:** `sysdeck-machinesd`, the bar indicator and the notifications.
+4. **`sysdeck-libvirt` first:** the `Hypervisor` trait, the bounded types, the fake and the **contract test-suite**. Nothing below is written before the contract exists.
+5. `sysdeck-libvirt-dbus` against a fake `org.libvirt` on a private bus: read operations (list, XML, stats), **`qemu:///session` only** (libvirt-dbus is the transport of the session connection, where there is no polkit and the user bus is the identity).
+6. `sysdeck-machines` panel, read-only, session connection: list, state, detail, "not installed" screens, sanitizing.
+7. Lifecycle actions with pinning (start, shut down, force off, reboot, pause, resume, autostart), session connection.
+8. **Dependencies of every create or import flow:** `sysdeck-machine-paths` (the storage guard, ISO verification) and **the import review screen** with the dangerous-option levels. **No create, import, clone or wizard flow is enabled before both exist**, on either connection.
+9. **`sysdeck-libvirt-rpc`, the transport of `qemu:///system`** (not a fallback). Sub-steps, each its own PR, each run against the same contract suite:
+   - 9a. Packet framing and the XDR codec, bounded, with fuzzing (declared length, endless stream, bad XDR, deep or huge arrays and strings: `Err`, never a panic or a huge allocation).
+   - 9b. Connect and authentication on the socket (`/run/libvirt/libvirt-sock`, identity by socket peer; no `libvirt` group), protocol version and handshake.
+   - 9c. The subset of procedures the panel needs (list, XML, define, lifecycle, stats, pools and volumes, networks, snapshots, `OpenConsole`), each with its polkit action in the table.
+   - 9d. Events (domain lifecycle) and reconnection after a disconnect.
+10. **Contract tests against a real libvirtd.** The contract suite of the RPC client also runs in the NixOS VM tests of the distributions we can run, with a real `libvirtd` and polkit: actions denied without authorization (rejection by polkit, shown to the user), disconnects and restarts of the daemon, frame and XDR limits against the real server. Not only mocks: the fake server and the real daemon must agree.
+11. Create from a profile and the wizard (requires step 8), pools and volumes.
+12. **Enable `qemu:///system`:** the polkit-action table checked by those VM tests, then the system connection in the panel through the RPC client.
+13. Edit hardware (disks, NICs, vCPU, memory, boot order, CD-ROM media); snapshots; virtual networks.
+14. Performance graphs; **serial console in the Terminal** (RPC client only: libvirt-dbus has no `OpenConsole`); the viewer hand-off with its transient unit.
+15. Export to TOML, the locked state and the unmapped-elements screen; clone.
+16. Host devices (USB, then PCI with the IOMMU-group check; the `HOST_DEVICES_ENABLED` switch and the real type), shared folders.
+17. NixOS module (`virtualisation.libvirtd`, libvirt-dbus, swtpm, OVMF) and packaging notes, reviewed before use.
+18. **Last:** `sysdeck-machinesd`, the bar indicator and the notifications.
+
+### The doubled transport risk
+
+Two implementations of one trait (libvirt-dbus for the session, the RPC client for the system) can **drift**: the same call may differ in error mapping, ordering, limits, what a missing capability returns, or what a refusal looks like. The mitigation is structural: **one contract suite, generic over the transport, runs against the fake, against `sysdeck-libvirt-dbus` and against `sysdeck-libvirt-rpc`**, and a behavior is part of the contract or it is not allowed to differ. A difference found is fixed in the contract first. Capabilities that exist in one transport only (the serial console) are a declared capability of the trait ("not available through this transport"), never a silent difference.
 
 ## Tests
 
@@ -292,6 +306,8 @@ A disk with `cdrom = true` and a user-supplied ISO (and the virtio-win ISO) is a
 10. **Templates `windows11` and `linux`, with virtio-win;** the ISO is supplied by the user and **verified** (a hash the user provides, or a confirmed origin with the computed hash shown), never trusted by a blind path; nothing is downloaded.
 11. **Clipboard of a machine:** off by default; text copied by the guest **never enters `sysdeck-clipboardd`'s history**; when enabled for a machine it is an ephemeral, explicit bridge that triggers no automatic action.
 12. **No privileged broker of ours is built** (no `vm-control`, no `vm-session-broker`); the authorization contract verifies the polkit actions in tests.
+13. **Transport, DECIDED 2026-12-18.** `qemu:///system` goes through our own safe-Rust libvirt RPC client (`sysdeck-libvirt-rpc`) talking to the libvirtd socket: identity by socket peer, polkit per action decided by libvirtd itself. It is also the only way to the serial console, since libvirt-dbus has no `OpenConsole`. `qemu:///session` goes through libvirt-dbus. This supersedes the "libvirt-dbus first, RPC as second implementation" wording of Decisions 1 and 2 and the first order of the build steps. The RPC client moves forward with its own sub-steps and real-libvirtd contract tests, and `sysdeck-machine-paths` plus the import review screen are explicit dependencies of every create or import flow. The doubled transport risk and its mitigation (one contract suite over both and the fake) are stated under "Build steps".
+
 
 ## Built / Verified
 
@@ -326,7 +342,7 @@ Sources: the `libvirt-dbus` repository on GitLab (`master`, last commit 2026-11-
 - using it means putting the user in the `libvirt` group, which this record forbids ("the libvirt group is root");
 - the table of actions and the "agent denies, then allows" VM tests of step 12 would test nothing through that transport.
 
-libvirt's own pages confirm the naming (`org.libvirt.api.$object.$permission`, underscores become hyphens, for example `org.libvirt.api.storage-pool.search-storage-vols`; read-only operations are allowed by default, the rest denied) and that this polkit driver works on the **daemon's socket**, where `libvirtd` takes the identity from the socket peer. That is what the **own RPC client** has and libvirt-dbus lacks: it connects to `/run/libvirt/libvirt-sock` as the user and `libvirtd` asks polkit about the real user. **Proposed:** for `qemu:///system` the own client is the transport that keeps this record's security model; libvirt-dbus stays right for `qemu:///session` (no polkit, user bus). The session first PR (step 4) is unaffected; step 8 would move before step 12, and step 12 would use the own client. **Not decided here: the user decides.** The ids used by the record (`org.libvirt.api.domain.start`, `.stop`, `.getattr`, `.read`, `.write`, `.save`, `.snapshot`, `.delete`) exist in libvirt's ACL table (`getattr` and `read` are the anonymous, read-only ones); their defaults are to be read from the installed `org.libvirt.api.policy` in the step 12 VM tests.
+libvirt's own pages confirm the naming (`org.libvirt.api.$object.$permission`, underscores become hyphens, for example `org.libvirt.api.storage-pool.search-storage-vols`; read-only operations are allowed by default, the rest denied) and that this polkit driver works on the **daemon's socket**, where `libvirtd` takes the identity from the socket peer. That is what the **own RPC client** has and libvirt-dbus lacks: it connects to `/run/libvirt/libvirt-sock` as the user and `libvirtd` asks polkit about the real user. **Proposed, now DECIDED (Decision 13):** for `qemu:///system` the own client is the transport that keeps this record's security model; libvirt-dbus stays right for `qemu:///session` (no polkit, user bus). The session first PR (step 4) is unaffected; the RPC client moved forward and the system connection uses it. **The user decided it on 2026-12-18 (Decision 13).** The ids used by the record (`org.libvirt.api.domain.start`, `.stop`, `.getattr`, `.read`, `.write`, `.save`, `.snapshot`, `.delete`) exist in libvirt's ACL table (`getattr` and `read` are the anonymous, read-only ones); their defaults are to be read from the installed `org.libvirt.api.policy` in the step 12 VM tests.
 
 #### Licenses of the dependencies the record proposes
 
