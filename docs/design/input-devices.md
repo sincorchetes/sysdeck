@@ -142,3 +142,9 @@ All seven questions were answered as recommended.
 6. **No serial number (`uniq`) as a selector.**
 7. **Nested session:** the panel lists nothing.
 
+## Built
+
+### Step 1: one primitive for the files two programs write
+
+Checked first against `main`: finding 7 of `toctou-audit.md` was **already fixed** there (`sysdeck_monitors::update`, with the same `flock` and an atomic write, used by `sysdeck-wm` and the Display panel) and `Turn` was already lifted to `sysdeck_core::turn` (used by the sysctl store). What was left, and is built, is the generic half that `input.conf` needs: `sysdeck_core::own_file::update(path, max, change)`. It makes the folder 0700, takes the `Turn` of `.<name>.lock`, reads the file bounded (`max`, regular file, a link is refused and never followed), asks `change` for the new bytes (an error of `change` stops with the file untouched: the panel's "a line I do not understand"), writes a temporary file (`create_new`, 0600, `NOFOLLOW`), `fsync`, **compares the file with what was read** and only then `rename`s; if it differs, `change` is asked again, at most `ATTEMPTS` (8) times. The config store and the monitors keep their own copies for now (no behavior change; moving them over is a separate cleanup that this plan does not need).
+
