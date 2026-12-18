@@ -21,6 +21,13 @@ use sysdeck_machine_spec::Connection;
 pub trait Harness: Sized {
     type Hv: Hypervisor;
 
+    /// Can the transport carry a NUL or invalid UTF-8 inside a text? The RPC one can; a D-Bus
+    /// string cannot, the bus itself refuses it.
+    const CARRIES_RAW_BYTES: bool;
+
+    /// The connections the transport serves: libvirt-dbus the session one, the RPC client both.
+    const CONNECTIONS: &'static [Connection];
+
     /// A backend that serves `world` for `connection`, with a transport in front of it.
     fn start(connection: Connection, world: World) -> Self;
 
@@ -73,6 +80,7 @@ macro_rules! hypervisor_contract {
             xml_hash_follows_an_edit,
             xml_refuses_the_oversized_and_the_malformed,
             stats_are_per_domain,
+            stats_are_only_for_active_domains,
             stats_refuse_a_bad_reply,
             reads_make_exactly_the_calls_asked
         );

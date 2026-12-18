@@ -37,6 +37,11 @@ pub enum HvError {
 }
 
 impl HvError {
+    /// libvirt failed and said something: its text is untrusted, sanitized and cut.
+    pub fn failed(text: &str) -> Self {
+        Self::Failed(SafeText::new(text, crate::limits::MAX_TEXT_CHARS))
+    }
+
     /// The key of the translated message of the panel.
     pub fn key(&self) -> &'static str {
         match self {
@@ -98,6 +103,19 @@ mod tests {
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), all.len());
+    }
+
+    #[test]
+    fn a_failure_text_is_sanitized_and_cut() {
+        let HvError::Failed(text) = HvError::failed("a\u{1b}b") else {
+            unreachable!("failed() makes a Failed")
+        };
+        assert_eq!(text.as_str(), "a\u{FFFD}b");
+        let long = "x".repeat(crate::limits::MAX_TEXT_CHARS + 5);
+        let HvError::Failed(text) = HvError::failed(&long) else {
+            unreachable!("failed() makes a Failed")
+        };
+        assert_eq!(text.as_str().chars().count(), crate::limits::MAX_TEXT_CHARS);
     }
 
     #[test]

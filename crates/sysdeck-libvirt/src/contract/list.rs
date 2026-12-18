@@ -115,7 +115,7 @@ pub fn list_refuses_a_bad_reply<H: Harness>() {
 }
 
 pub fn list_reports_the_connection<H: Harness>() {
-    for connection in [Connection::Session, Connection::System] {
+    for &connection in H::CONNECTIONS {
         let harness = H::start(connection, World::sample(1));
         assert_eq!(harness.hypervisor().connection(), connection);
     }

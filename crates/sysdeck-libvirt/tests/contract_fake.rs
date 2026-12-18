@@ -7,6 +7,8 @@ struct FakeHarness(FakeHypervisor);
 
 impl Harness for FakeHarness {
     type Hv = FakeHypervisor;
+    const CARRIES_RAW_BYTES: bool = true;
+    const CONNECTIONS: &'static [Connection] = &[Connection::Session, Connection::System];
 
     fn start(connection: Connection, world: World) -> Self {
         Self(FakeHypervisor::new(connection, world))

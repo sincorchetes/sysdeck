@@ -6,7 +6,7 @@ use crate::hypervisor::{Call, Capabilities, Hypervisor};
 use crate::info::{DomainInfo, DomainStats};
 use crate::uuid::DomainUuid;
 use crate::wire;
-use crate::world::World;
+use crate::world::{World, WorldDomain};
 use crate::xml::{DomainXml, XmlKind};
 use std::sync::Mutex;
 use sysdeck_machine_spec::Connection;
@@ -102,8 +102,9 @@ impl Hypervisor for FakeHypervisor {
         let raw = lock(&self.world)
             .domains
             .iter()
-            .map(|d| d.stats.clone())
-            .collect();
+            .filter(|d| d.raw.is_active())
+            .map(WorldDomain::raw_stats)
+            .collect::<Vec<_>>();
         wire::stats(raw)
     }
 }
