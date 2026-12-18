@@ -6106,6 +6106,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-mimeapps"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-mobile"
 version = "0.1.0"
 dependencies = [

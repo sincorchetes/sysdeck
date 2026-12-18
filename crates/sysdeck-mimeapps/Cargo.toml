@@ -1,0 +1,8 @@
+[package]
+name = "sysdeck-mimeapps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MIME types and default applications: mimeapps.list, the MIME database and the desktop entries, with no process spawned"
+
+[dependencies]
