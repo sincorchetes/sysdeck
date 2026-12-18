@@ -149,8 +149,10 @@ for the services and the dashboard). **Passed:** `units-eval.nix`, `settings-eva
 (evaluations); `settings-build.nix` (the package builds, `sysdeck --check-config` says `ok` on the rendered
 file and refuses five bad ones); `wm-files-build.nix` (`sysdeck-wm` builds from the fork, `sysdeck-wm --check`
 says `fine` on the three rendered files); `machines-any-user.nix`; `services.nix` (eight services activated by
-the bus under the templates' hardening, sysctld and logindd written through polkit); `volumes.nix` (old, with
-freshly built programs). **Failed, and they are findings:** `keyring.nix`, `keyring-prompt.nix`,
+the bus under the templates' hardening, sysctld and logindd written through polkit); and the old VM tests
+`printing-machines.nix`, `volumes.nix` (with freshly built programs), `wm.nix`, `wm-cards.nix`, `wm-idle.nix`,
+`wm-indicators.nix`, `wm-monitors.nix`, `wm-capture.nix`, `wm-session.nix`, `lock.nix` and `login.nix` (all
+built from the workspace by `nix-build`). **Failed, and they are findings:** `keyring.nix`, `keyring-prompt.nix`,
 `keyring-nm.nix`, `keyring-secrets.nix` (old) and `session-units.nix` (new), all for the same reason (first item).
 
 - **The user units of the keyring and the clipboard do not start with this systemd (262.2):**
