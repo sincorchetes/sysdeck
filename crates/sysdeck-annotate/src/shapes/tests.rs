@@ -136,7 +136,7 @@ fn an_ellipse_outline_is_a_line_wide_ring() {
     let filled = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(1), true));
     assert_eq!(shut, filled);
     // A ring as wide as the reach of the ellipse has no hole either, across or down.
-    for (corner, width) in [((10, 10), 5), ((16, 6), 3)] {
+    for (corner, width) in [((10, 10), 5), ((16, 6), 3), ((6, 16), 3)] {
         let to = at(corner.0, corner.1);
         let (w, h) = (corner.0 as u32 + 1, corner.1 as u32 + 1);
         let ring = picture(w, h, |s| ellipse(s, at(0, 0), to, style(width), false));
