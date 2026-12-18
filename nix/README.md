@@ -238,3 +238,18 @@ them (`ln -s /etc/sysdeck/config.toml ~/.config/sysdeck/`; copy it if the Settin
 it). The policy is the exception: the window manager reads `/etc/sysdeck/wm-policy.conf` itself, and
 the module installs it as a plain file of root (a copy, not a link, since a link would not count).
 Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine).
+
+## The other options
+
+- `programs.sysdeck.clipboard.enable` (default: with the session of `sysdeck-wm`): the clipboard
+  history unit and `sysdeck-clipboard-search`.
+- `programs.sysdeck.keyring.secretService.enable` (off) and `keyring.idleMinutes` (15).
+- `services.sysdeckd.sysctl.enable` and `services.sysdeckd.logind.enable` (off): the two services
+  that write one small file, from the units of `packaging/`.
+- `programs.sysdeck.printing.enable` (off): `services.printing`, `cups-pk-helper`, and Avahi
+  (`printing.discovery.enable`).
+- `programs.sysdeck.machines.enable` (off, the panel is not built): libvirt, `libvirt-dbus` and
+  `virt-viewer`; `machines.tpm.enable`, `machines.anyUserMayCall`.
+
+Tests that evaluate and build no program: `nix-build nix/tests/options-eval.nix` and
+`nix-build nix/tests/settings-eval.nix`.

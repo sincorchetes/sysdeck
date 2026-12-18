@@ -26,7 +26,26 @@ in
     description = "The keyring service of the user and its password window, for the keyring panel.";
   };
 
+  options.programs.sysdeck.keyring.idleMinutes = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 15;
+    description = "Minutes unused before the keyring locks by itself; 0 is never (`SYSDECK_KEYRING_IDLE_MINUTES`).";
+  };
+
+  options.programs.sysdeck.keyring.secretService.enable = lib.mkEnableOption ''
+    the freedesktop Secret Service (`org.freedesktop.secrets`) of the keyring, so that other programs
+    of the user can ask for secrets. Every program is asked about the first time, and the keyring never
+    takes the name from another keyring that has it (docs/design/keyring.md, "Stage 7"). Off by
+    default: it gives secrets to other programs
+  '';
+
   config = lib.mkIf cfg.enable {
+    systemd.user.services.sysdeck-keyringd = {
+      overrideStrategy = "asDropin";
+      environment = {
+        SYSDECK_KEYRING_IDLE_MINUTES = toString cfg.idleMinutes;
+      } // lib.optionalAttrs cfg.secretService.enable { SYSDECK_KEYRING_SECRET_SERVICE = "1"; };
+    };
     systemd.packages = [ files ];
     # The session bus reads `share/dbus-1/services` of these packages.
     services.dbus.packages = [ files ];

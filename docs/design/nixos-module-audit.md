@@ -100,3 +100,19 @@ The panels that do **not** have their own crate feature in a dependency crate (`
 2. **A check of the rendered `config.toml` by the real parser:** there is no command that loads a file (as `sysdeck-wm --check` does for `wm.conf`). The module mirrors the bounds in its option types and assertions, and the `wm` files are checked with `sysdeck-wm --check` at build time. A `sysdeck --check-config FILE` would close the gap (Rust, not done here).
 3. Whether the services of section 6 should exist on NixOS in a read-only form.
 4. `module.nix` was 554 lines when this audit began (the size limit is 300); it is split in the series, the hardening lists of the Nix services differ from the templates (section 2): generate them from `packaging/systemd` as `zfs-module.nix` does, or keep the Nix text?
+
+## 8. Status after the series (2026-12-18)
+
+Closed: the switches (`programs.sysdeck.modules.<panel>`, `components.nix`, a package that compiles
+only what is on), `programs.sysdeck.settings` (`config.toml`, `wm.conf`, `wm-rules.conf`,
+`wm-policy.conf`; rendered to `/etc/sysdeck/`), `programs.sysdeck.clipboard.enable` (unit, search
+box, `Wants=` of the session), `keyring.secretService.enable` and `keyring.idleMinutes`,
+`services.sysdeckd.sysctl.enable` and `.logind.enable` (units generated from the templates of
+`packaging/`, tmpfiles, users), `programs.sysdeck.printing.enable` (CUPS, `cups-pk-helper`, Avahi),
+`programs.sysdeck.machines.enable` (libvirt, `libvirt-dbus`, viewer, optional swtpm; designed, the
+panel is not built), and `module.nix` split into `service-lib.nix` and `hardware-module.nix`.
+
+Still open: the hardening of the older Nix services (power, fans, gpu, signals, priority, sysdeckd)
+is written in Nix and is shorter than their templates (section 2, question 4); no VM test has been run
+on a real machine (the tests of `nix/tests/` need the virtual machine of the build host, and the two
+new ones, `settings-eval.nix` and `options-eval.nix`, are evaluations only).

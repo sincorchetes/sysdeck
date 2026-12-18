@@ -1,0 +1,60 @@
+{ config, lib, pkgs, ... }:
+
+# What the virtual machines module of sysdeck is designed to need (docs/design/machines.md; the
+# panel is not built yet): libvirt, `libvirt-dbus` (the `org.libvirt` service of the system bus,
+# which asks polkit for each call) and a viewer. Off by default, and the options here only name
+# what the design lists, so they are the first thing to review when the panel arrives.
+let
+  cfg = config.programs.sysdeck.machines;
+in
+{
+  options.programs.sysdeck.machines = {
+    enable = lib.mkEnableOption ''
+      libvirt with `libvirt-dbus` and a viewer, for the Machines panel (designed, not built yet).
+      It turns on `virtualisation.libvirtd`
+    '';
+
+    tpm.enable = lib.mkEnableOption "a virtual TPM for the machines (`swtpm`), for Windows 11 guests";
+
+    viewer = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = pkgs.virt-viewer;
+      defaultText = lib.literalExpression "pkgs.virt-viewer";
+      description = "The program that shows the screen of a machine (`remote-viewer`). `null` for none.";
+    };
+
+    anyUserMayCall = lib.mkEnableOption ''
+      letting any local user call `libvirt-dbus`, so that polkit alone decides (the contract of
+      `machines.md`). Off, only root and the group `libvirtd` can call it, which is the default of
+      the package, and which already gives that group control of libvirt: add users to it on purpose
+    '';
+  };
+
+  config = lib.mkIf cfg.enable (lib.mkMerge [
+    {
+      virtualisation.libvirtd.enable = true;
+      security.polkit.enable = true;
+      # The package brings its unit, its D-Bus policy and activation file, and the polkit rule that
+      # lets its own user manage libvirt (the user is then judged by the actions `org.libvirt.api.*`).
+      services.dbus.packages = [ pkgs.libvirt-dbus ];
+      systemd.packages = [ pkgs.libvirt-dbus ];
+      environment.systemPackages = [ pkgs.libvirt-dbus ] ++ lib.optional (cfg.viewer != null) cfg.viewer;
+    }
+    (lib.mkIf cfg.tpm.enable {
+      virtualisation.libvirtd.qemu.swtpm.enable = true;
+    })
+    (lib.mkIf cfg.anyUserMayCall {
+      services.dbus.packages = [
+        (pkgs.writeTextDir "share/dbus-1/system.d/org.sysdeck.libvirt-any-user.conf" ''
+          <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+           "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+          <busconfig>
+            <policy context="default">
+              <allow send_destination="org.libvirt"/>
+            </policy>
+          </busconfig>
+        '')
+      ];
+    })
+  ]);
+}
