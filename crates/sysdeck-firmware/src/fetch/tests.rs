@@ -19,6 +19,25 @@ fn sealed_memfd_reads_exact_bytes_and_rejects_any_subsequent_write() {
 }
 
 #[test]
+fn a_local_cab_is_sealed_so_changing_the_file_afterwards_changes_nothing() {
+    let dir = std::env::temp_dir().join(format!("sysdeck-fw-seal-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let cab = dir.join("valid.cab");
+    fs::write(&cab, b"MSCF-before").unwrap();
+    fs::set_permissions(&cab, fs::Permissions::from_mode(0o644)).unwrap();
+
+    let mut handed = open_local_cab(cab.to_str().unwrap()).unwrap();
+    fs::write(&cab, b"MSCF-after!").unwrap();
+
+    let mut out = Vec::new();
+    handed.read_to_end(&mut out).unwrap();
+    assert_eq!(out, b"MSCF-before");
+    assert!(handed.write_all(b"tamper").is_err(), "the bytes are sealed");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn local_cab_opener_rejects_symlinks_world_writable_pipes_and_bad_extensions() {
     let dir = std::env::temp_dir().join(format!("sysdeck-fw-cab-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
