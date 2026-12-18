@@ -11,22 +11,18 @@
 use std::{
     fs::{self, DirBuilder, File},
     io::{self, Write},
-    os::{fd::OwnedFd, unix::fs::DirBuilderExt},
+    os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
-    thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-use rustix::{
-    fs::{FlockOperation, Mode, OFlags, flock, open},
-    io::Errno,
-};
+use rustix::fs::{Mode, OFlags, open};
+use sysdeck_turn::Turn;
 
 use crate::{Entry, files::read, render};
 
 /// How long a change waits for the other program to end its own.
 const WAIT: Duration = Duration::from_secs(3);
-const POLL: Duration = Duration::from_millis(10);
 
 /// Reads the file, lets `change` say what it becomes, and writes it, all while no other program
 /// that changes it this way can do the same. A program that only reads is never held back, since
@@ -41,7 +37,7 @@ pub(crate) fn update_within(
     wait: Duration,
 ) -> io::Result<()> {
     let folder = make_folder(path)?;
-    let _turn = Turn::take(&lock_of(path, &folder), wait)?;
+    let _turn = Turn::take_for(&lock_of(path, &folder), wait)?;
     let entries = read(path)?;
     replace(path, render(&change(entries)).as_bytes())
 }
@@ -84,42 +80,6 @@ fn make_folder(path: &Path) -> io::Result<PathBuf> {
 fn lock_of(path: &Path, folder: &Path) -> PathBuf {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     folder.join(format!(".{name}.lock"))
-}
-
-/// The lock, for as long as this lives.
-pub(crate) struct Turn {
-    _held: OwnedFd,
-}
-
-impl Turn {
-    /// Opened read-only (a lock needs no more), so that taking it is not a change that the
-    /// compositor's watch of the folder would wake for.
-    pub(crate) fn take(lock: &Path, wait: Duration) -> io::Result<Self> {
-        let flags = OFlags::RDONLY
-            .union(OFlags::CREATE)
-            .union(OFlags::NOFOLLOW)
-            .union(OFlags::CLOEXEC);
-        let held = open(lock, flags, Mode::from_raw_mode(0o600))?;
-        let started = Instant::now();
-        loop {
-            match flock(&held, FlockOperation::NonBlockingLockExclusive) {
-                Ok(()) => return Ok(Self { _held: held }),
-                Err(Errno::WOULDBLOCK) if started.elapsed() < wait => thread::sleep(POLL),
-                Err(Errno::WOULDBLOCK) => return Err(busy(lock)),
-                Err(error) => return Err(error.into()),
-            }
-        }
-    }
-}
-
-fn busy(lock: &Path) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::TimedOut,
-        format!(
-            "another program is changing the monitors ({}); try again",
-            lock.display()
-        ),
-    )
 }
 
 #[cfg(test)]

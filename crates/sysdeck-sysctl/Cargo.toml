@@ -11,6 +11,7 @@ rust-i18n.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
+sysdeck-turn.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 zbus.workspace = true
 

@@ -14,7 +14,11 @@ use crate::limits::MAX_FILE;
 mod stamp;
 
 pub use stamp::Stamp;
-use stamp::{Turn, guarded};
+use stamp::guarded;
+use sysdeck_turn::Turn;
+
+/// How long a write waits for another one to end.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Debug)]
 pub enum Error {
@@ -103,7 +107,7 @@ pub fn write_if_unchanged(path: &Path, bytes: &[u8], seen: &Stamp) -> Result<Sta
     if bytes.len() > MAX_FILE {
         return Err(Error::TooBig);
     }
-    let _turn = Turn::take(&sibling(path, "lock"))?;
+    let _turn = Turn::take_for(&sibling(path, "lock"), WAIT)?;
     match read_stamped(path)? {
         Some((_, now)) if now == *seen => write(path, bytes),
         _ => Err(Error::Changed),

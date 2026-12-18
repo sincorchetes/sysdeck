@@ -39,6 +39,7 @@ sysdeck-color = { path = "crates/sysdeck-color" }
 sysdeck-monitors = { path = "crates/sysdeck-monitors" }
 sysdeck-authz = { path = "crates/sysdeck-authz" }
 sysdeck-core = { path = "crates/sysdeck-core" }
+sysdeck-turn = { path = "crates/sysdeck-turn" }
 sysdeck-packagekit = { path = "crates/sysdeck-packagekit" }
 sysdeck-packagekit-view = { path = "crates/sysdeck-packagekit-view" }
 sysdeck-entry = { path = "crates/sysdeck-entry" }

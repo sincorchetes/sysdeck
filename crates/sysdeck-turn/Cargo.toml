@@ -1,0 +1,13 @@
+[package]
+name = "sysdeck-turn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A turn between the programs that read a file, change it and write it all: one flock"
+
+[dependencies]
+# MIT or Apache-2.0, already used by the whole workspace. Nothing else, and no `unsafe` of ours.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

@@ -46,7 +46,6 @@ pub mod sysctl;
 pub mod system_settings;
 pub mod systemd_time;
 pub mod terminal;
-pub mod turn;
 pub mod ufw;
 pub mod unit_file;
 pub mod units;

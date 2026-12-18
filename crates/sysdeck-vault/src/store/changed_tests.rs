@@ -111,10 +111,7 @@ fn the_wait_for_the_lock_is_bounded_and_the_lock_goes_with_its_holder() {
     let late = Turn::take_for(&lock, Duration::from_millis(50))
         .err()
         .unwrap();
-    assert_eq!(
-        late.raw_os_error(),
-        Some(rustix::io::Errno::WOULDBLOCK.raw_os_error())
-    );
+    assert_eq!(late.kind(), io::ErrorKind::TimedOut);
     drop(held);
     assert!(Turn::take_for(&lock, Duration::from_millis(50)).is_ok());
 }

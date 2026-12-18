@@ -175,7 +175,7 @@ fn taking_the_turn_does_not_wake_the_compositor_and_a_change_does() {
     let watch = Watch::of(&folders).unwrap();
     let path = folders.saved();
     let lock = lock_of(&path, &folders.config);
-    drop(Turn::take(&lock, Duration::from_millis(50)).unwrap());
+    drop(Turn::take_for(&lock, Duration::from_millis(50)).unwrap());
     assert!(
         !watch.wait(Duration::from_millis(100)),
         "a lock is no change"
@@ -188,7 +188,8 @@ fn taking_the_turn_does_not_wake_the_compositor_and_a_change_does() {
 fn the_same_turn_is_taken_by_whoever_changes_the_same_file() {
     let home = TempDir::new();
     let path = home.path().join("monitors");
-    let _held = Turn::take(&lock_of(&path, home.path()), Duration::from_millis(50)).unwrap();
+    let held = lock_of(&path, home.path());
+    let _held = Turn::take_for(&held, Duration::from_millis(50)).unwrap();
     let late = update_within(&path, |entries| entries, Duration::from_millis(50));
     assert_eq!(late.unwrap_err().kind(), io::ErrorKind::TimedOut);
 }
