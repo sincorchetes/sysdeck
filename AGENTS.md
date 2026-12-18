@@ -95,6 +95,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Clipboard manager: the history in memory only, who may read it, its menu and settings | `docs/design/clipboard.md` |
 | MIME types and default applications: `mimeapps.list`, the library `sysdeck-mimeapps` | `docs/design/mime.md` |
 | Virtual machines: libvirt/QEMU-KVM over libvirt-dbus, closed TOML profiles converted to domain XML, storage guard, passthrough gate, snapshots, consoles (decided) | `docs/design/machines.md` |
+| Backups: snapshots of ZFS, Btrfs and LVM, a restic-compatible encrypted repository with rustic, custody of keys, retention, integrity checks, hardened restore (proposed) | `docs/design/backups.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
 | Known gaps of `sysdeck-wm` against the usual complaints about sway, Hyprland and Wayland (working list) | `docs/design/wm-gaps.md` |
