@@ -72,7 +72,9 @@ fn a_wrong_password_and_then_a_login_as_far_as_the_session_chosen() {
         .set_read_timeout(Some(Duration::from_secs(20)))
         .unwrap();
     let worker = thread::spawn(move || {
-        let ready = serve(manager, &mut Password, &catalog()).unwrap().unwrap();
+        let ready = serve(manager, &mut Password, &catalog(), false)
+            .unwrap()
+            .unwrap();
         (ready.login, ready.session.id)
     });
     let mut link = Some(greeter);
