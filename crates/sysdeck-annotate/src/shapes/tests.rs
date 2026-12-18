@@ -165,3 +165,50 @@ fn free_hand_follows_its_points() {
     );
     assert_eq!(picture(3, 3, |s| free(s, &[], style(1))), ["..."; 3]);
 }
+
+#[test]
+fn the_wings_of_an_arrow_end_where_the_width_says() {
+    let rows = picture(41, 31, |s| arrow(s, at(1, 15), at(29, 15), style(2)));
+    let upper = &rows[..14];
+    let first = upper.iter().position(|row| row.contains('#')).unwrap();
+    let left = upper.iter().filter_map(|row| row.find('#')).min().unwrap();
+    // The tip is 18 away at half a radian from the line, with a dot of three around it.
+    assert_eq!((left, first), (12, 5));
+    let last = rows[17..]
+        .iter()
+        .rposition(|row| row.contains('#'))
+        .unwrap()
+        + 17;
+    assert_eq!(last, 25);
+}
+
+#[test]
+fn an_outline_has_a_hole_from_the_first_size_that_has_room() {
+    let square = picture(9, 9, |s| rectangle(s, at(0, 0), at(4, 4), style(2), false));
+    assert_eq!(square[2], "##.##....");
+    assert_eq!(square[1], "#####....");
+    let tall = picture(9, 9, |s| rectangle(s, at(0, 0), at(4, 8), style(2), false));
+    assert_eq!(tall[4], "##.##....");
+    let wide = picture(9, 9, |s| rectangle(s, at(0, 0), at(8, 4), style(2), false));
+    assert_eq!(wide[2], "##.....##");
+    // Four across the lines of two leave no hole.
+    let shut = picture(9, 9, |s| rectangle(s, at(0, 0), at(8, 3), style(2), false));
+    assert_eq!(shut[1], "#########");
+    assert_eq!(shut[2], "#########");
+    let shut = picture(9, 9, |s| rectangle(s, at(0, 0), at(3, 8), style(2), false));
+    assert_eq!(shut[4], "####.....");
+}
+
+#[test]
+fn a_rectangle_narrower_than_its_lines_stays_inside_its_corners() {
+    let narrow = picture(12, 12, |s| {
+        rectangle(s, at(2, 0), at(3, 11), style(4), false)
+    });
+    assert_eq!(narrow[5], "..##........");
+    let short = picture(12, 12, |s| {
+        rectangle(s, at(0, 2), at(11, 3), style(4), false)
+    });
+    assert!(short[1].chars().all(|c| c == '.'));
+    assert!(short[4].chars().all(|c| c == '.'));
+    assert_eq!(short[2], "############");
+}

@@ -61,7 +61,7 @@ pub fn ellipse(surface: &mut Surface, from: Point, to: Point, style: Style, fill
     let (center_x, center_y) = (middle(left, right), middle(top, bottom));
     let (reach_x, reach_y) = (reach(left, right), reach(top, bottom));
     if filled {
-        let last_row = i32::try_from(surface.height()).unwrap_or(i32::MAX) - 1;
+        let last_row = i32::try_from(surface.height().saturating_sub(1)).unwrap_or(i32::MAX);
         for y in top.max(0)..=bottom.min(last_row) {
             let up = if reach_y == 0.0 {
                 0.0
