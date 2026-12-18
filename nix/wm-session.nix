@@ -37,7 +37,10 @@ runCommand "sysdeck-wm-session"
       'Exec=${session}' 'DesktopNames=sysdeck' > $out/share/wayland-sessions/sysdeck-wm.desktop
     printf '%s\n' '[Unit]' 'Description=Session of sysdeck-wm' \
       'BindsTo=graphical-session.target' 'Wants=graphical-session-pre.target' \
-      'After=graphical-session-pre.target' 'Wants=${sessiond}' > $out/lib/systemd/user/${target}
+      'After=graphical-session-pre.target' 'Wants=${sessiond}' 'Wants=sysdeck-clipboardd.service' \
+      > $out/lib/systemd/user/${target}
+    sed 's|@BINDIR@|${sysdeck}/bin|g' ${../packaging/user/sysdeck-clipboardd.service.in} \
+      > $out/lib/systemd/user/sysdeck-clipboardd.service
     printf '%s\n' '[Unit]' 'Description=sysdeck session service for sysdeck-wm' \
       'PartOf=${target}' 'After=graphical-session.target' '[Service]' \
       'ExecStart=${sysdeck}/bin/sysdeck-sessiond' 'Restart=on-failure' 'RestartSec=5' \

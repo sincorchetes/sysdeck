@@ -1,9 +1,11 @@
-//! What the options of the unit that need a user namespace used to give (a system and a home that
-//! cannot be written), given by the service to itself with Landlock, which needs no namespace and
-//! so leaves `/proc/<pid>/exe` of the other programs readable (see `owners`).
+//! What the options of a unit that need a user namespace give (a system and a home that cannot
+//! be written), given by the service to itself with Landlock, which needs no namespace and so
+//! leaves `/proc/<pid>/exe` of the other programs readable (see `sysdeck-owners`).
 //!
 //! Landlock confines the thread that asks and the threads it makes afterwards, so it is asked for
 //! before the runtime starts.
+
+#![forbid(unsafe_code)]
 
 use std::path::Path;
 
@@ -28,30 +30,32 @@ pub enum Confined {
     Not,
 }
 
-/// From now on this process and its threads can change no file but those under `folder`. Reading,
-/// the sockets and the pipes that are open are not touched.
-pub fn confine(folder: &Path) -> Result<Confined, Failed> {
+/// From now on this process and its threads can change no file but those under `folder`, or none
+/// at all if there is no folder. Reading, the sockets and the pipes that are open are not touched.
+pub fn confine(folder: Option<&Path>) -> Result<Confined, Failed> {
     let writes = AccessFs::from_write(ABI_ASKED);
-    let status = Ruleset::default()
-        .handle_access(writes)?
-        .create()?
-        .add_rule(PathBeneath::new(PathFd::new(folder)?, writes))?
-        .restrict_self()?;
-    Ok(match status.ruleset {
+    let ruleset = Ruleset::default().handle_access(writes)?.create()?;
+    let ruleset = match folder {
+        Some(folder) => ruleset.add_rule(PathBeneath::new(PathFd::new(folder)?, writes))?,
+        None => ruleset,
+    };
+    Ok(match ruleset.restrict_self()?.ruleset {
         RulesetStatus::FullyEnforced => Confined::Fully,
         RulesetStatus::PartiallyEnforced => Confined::Partly,
         RulesetStatus::NotEnforced => Confined::Not,
     })
 }
 
-/// The line for the journal about how it went.
-pub fn say(result: &Result<Confined, Failed>) -> String {
+/// The line for the journal about how it went; `folder` is whether it was left a place to write.
+pub fn say(result: &Result<Confined, Failed>, folder: bool) -> String {
+    let allowed = if folder {
+        "it can write only in its own folder"
+    } else {
+        "it can write nowhere"
+    };
     match result {
-        Ok(Confined::Fully) => "it can write only in the folder of the vault".into(),
-        Ok(Confined::Partly) => {
-            "it can write only in the folder of the vault, as far as this kernel's Landlock goes"
-                .into()
-        }
+        Ok(Confined::Fully) => allowed.into(),
+        Ok(Confined::Partly) => format!("{allowed}, as far as this kernel's Landlock goes"),
         Ok(Confined::Not) => {
             "this kernel has no Landlock: nothing keeps it from writing elsewhere".into()
         }

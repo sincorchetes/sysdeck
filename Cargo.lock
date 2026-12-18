@@ -5631,8 +5631,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-clipboardd"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "rustix 1.1.6",
+ "smithay-client-toolkit",
+ "sysdeck-clipboard",
+ "sysdeck-confine",
+ "sysdeck-core",
+ "sysdeck-owners",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-color"
 version = "0.1.0"
+
+[[package]]
+name = "sysdeck-confine"
+version = "0.1.0"
+dependencies = [
+ "landlock",
+]
 
 [[package]]
 name = "sysdeck-containers"
@@ -5977,11 +6001,11 @@ name = "sysdeck-keyringd"
 version = "0.1.0"
 dependencies = [
  "futures-util",
- "landlock",
  "rustix 1.1.6",
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-owners",
  "sysdeck-testutil",

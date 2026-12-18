@@ -1,12 +1,12 @@
 use std::{path::PathBuf, sync::Arc};
 
+use sysdeck_confine::{confine, say};
 use sysdeck_core::hardening::keep_memory_private;
 use sysdeck_keyringd::{
     agent::{self, Agent},
     config::{idle_limit, secret_service_enabled, vault_folder},
     owners, peer,
     prompt::OnTheBus,
-    sandbox,
     secret_service::{self, Claim},
     service::{NAME, PATH, Service, ask_to_lock},
     shared::Shared,
@@ -25,7 +25,7 @@ fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
         .build()
 }
 
-/// The runtime starts after the service has confined itself (`sandbox`): Landlock holds back the
+/// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds back the
 /// thread that asks and the ones it makes afterwards, not those that already run.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("lock") {
@@ -46,10 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
-    eprintln!(
-        "sysdeck-keyringd: {}",
-        sandbox::say(&sandbox::confine(&folder))
-    );
+    eprintln!("sysdeck-keyringd: {}", say(&confine(Some(&folder)), true));
     runtime()?.block_on(serve(state, limit))
 }
 

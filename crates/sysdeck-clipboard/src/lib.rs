@@ -55,6 +55,18 @@ pub fn keep(kind: &str, content: Vec<u8>) -> Result<(), Box<dyn Error>> {
 /// What password managers put next to a secret so that clipboard histories leave it out.
 pub const SECRET_HINT: &str = "x-kde-passwordManagerHint";
 
+/// Puts a text on the clipboard as every kind of text, and stays until another program copies
+/// something else. Blocks.
+pub fn keep_text(text: &str) -> Result<(), Box<dyn Error>> {
+    let mut options = Options::new();
+    options.foreground(true);
+    options.copy(
+        Source::Bytes(text.as_bytes().to_vec().into_boxed_slice()),
+        MimeType::Text,
+    )?;
+    Ok(())
+}
+
 /// What a secret is offered as: as text (`None`), and the hint that it is not to be kept.
 pub fn secret_sources(text: &str) -> Vec<(Option<&'static str>, Vec<u8>)> {
     vec![
