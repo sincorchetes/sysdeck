@@ -48,4 +48,5 @@ detail_network: Network
 "machines.lock.script": A card runs a program of the host
 "machines.lock.ethernet_card": A card is wired to a host script
 "machines.lock.host_char_device": A serial port or console is wired to the host
+"machines.lock.sysdeck_metadata": Its description carries a note of sysdeck that is not the one sysdeck writes
 "machines.lock.exposed_graphics": Its screen listens beyond this computer

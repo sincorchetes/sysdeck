@@ -72,6 +72,7 @@ mod tests {
                 LockReason::EthernetCard,
                 LockReason::HostCharDevice,
                 LockReason::ExposedGraphics,
+                LockReason::SysdeckMetadata,
             ]
             .map(|reason| reason.code().to_owned()),
         );

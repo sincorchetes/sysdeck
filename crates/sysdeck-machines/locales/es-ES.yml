@@ -48,4 +48,5 @@ detail_network: Red
 "machines.lock.script": Una tarjeta ejecuta un programa del equipo
 "machines.lock.ethernet_card": Una tarjeta está conectada a un script del equipo
 "machines.lock.host_char_device": Un puerto serie o consola está conectado al equipo
+"machines.lock.sysdeck_metadata": Su descripción lleva una nota de sysdeck que no es la que escribe sysdeck
 "machines.lock.exposed_graphics": Su pantalla escucha más allá de este equipo
