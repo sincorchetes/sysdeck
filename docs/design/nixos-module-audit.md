@@ -77,7 +77,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | `SYSDECK_KEYRING_IDLE_MINUTES`, `SYSDECK_KEYRING_SECRET_SERVICE` | keyringd | no | keyring |
 | `SYSDECK_SESSIOND_LOCK_MINUTES` | sessiond | yes (`wm.session.lockMinutes`) | none |
 
-**Where the file goes.** `sysdeck_core::config::Store::of_user` reads only `$XDG_CONFIG_HOME/sysdeck/config.toml` or `~/.config/sysdeck/config.toml`: **there is no system-wide fallback** (no `/etc/xdg`, no `/etc/sysdeck`), and the Settings panel writes the file (a symlink into the store would make `Store::update` fail). The module does not write into homes (decided by the task). It therefore renders the files into `/etc/sysdeck/` (`environment.etc`), with the **same names**, and the user links or copies them (`ln -s /etc/sysdeck/config.toml ~/.config/sysdeck/`). Questions in section 7.
+**Where the file goes.** `sysdeck_core::config::Store::of_user` reads `/etc/sysdeck/config.toml` as a read-only default under `$XDG_CONFIG_HOME/sysdeck/config.toml` or `~/.config/sysdeck/config.toml` (decided 2026-12-18, `docs/design/config.md`); the Settings panel writes only the user file. The module does not write into homes: it renders `config.toml` to `/etc/sysdeck/` (`environment.etc`) and nobody has to link it. `wm.conf` and `wm-rules.conf` have no system-wide fallback in `sysdeck-wm` and are still rendered there for the user to link or copy. Questions in section 7.
 
 ## 5. Switches (what the user may leave out)
 
@@ -100,6 +100,14 @@ The panels that do **not** have their own crate feature in a dependency crate (`
 2. **A check of the rendered `config.toml` by the real parser:** there is no command that loads a file (as `sysdeck-wm --check` does for `wm.conf`). The module mirrors the bounds in its option types and assertions, and the `wm` files are checked with `sysdeck-wm --check` at build time. A `sysdeck --check-config FILE` would close the gap (Rust, not done here).
 3. Whether the services of section 6 should exist on NixOS in a read-only form.
 4. `module.nix` was 554 lines when this audit began (the size limit is 300); it is split in the series, the hardening lists of the Nix services differ from the templates (section 2): generate them from `packaging/systemd` as `zfs-module.nix` does, or keep the Nix text?
+
+### Decisions of the user (2026-12-18), answering the questions above
+
+1. **Decided (b):** `Store::of_user` reads `/etc/sysdeck/config.toml` as a read-only default under the user's file (`docs/design/config.md`). The module renders it there; nobody links it, and the Settings panel writes only the user's file.
+2. **Decided:** `sysdeck --check-config FILE` exists, and the module runs it on the rendered `config.toml` at build time, so a value the real parser would drop fails the build (`programs.sysdeck.settings.check`).
+3. **Decided: on purpose, the module does not provide `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-netd` and `sysdeck-selinuxd`** (nor `sysdeck-ufwd`): no option, unit or package of them in `nix/`. Each edits what NixOS generates or has no module for; their panels are read-only there.
+4. **Decided:** the units of the older services are generated from `packaging/systemd` as the newer ones, so the hardening comes from one place.
+5. **Decided:** `programs.sysdeck.machines.anyUserMayCall` stays off by default and may be turned on.
 
 ## 8. Status after the series (2026-12-18)
 
