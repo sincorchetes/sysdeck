@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
 
 use sysdeck_keyringd::{
-    service::{NAME, PATH, Service},
+    service::{NAME, PATH, Service, unsaved::Unsaved},
     shared::Shared,
     state::State,
 };
@@ -47,12 +47,12 @@ async fn serve(bus: &PrivateBus, label: &str) -> (Connection, PathBuf) {
     let state = State::in_folder(&folder).unwrap().with_params(LIGHT);
     let shared = Arc::new(Shared::new(state, None));
     let server = bus.connect().await;
-    server
-        .object_server()
-        .at(
-            PATH,
-            Service::new(shared, Arc::new(sysdeck_keyringd::owners::Everyone)),
-        )
+    let owners = Arc::new(sysdeck_keyringd::owners::Everyone);
+    let objects = server.object_server();
+    let service = Service::new(shared.clone(), owners.clone());
+    objects.at(PATH, service).await.unwrap();
+    objects
+        .at(PATH, Unsaved::new(shared, owners))
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();
@@ -94,8 +94,11 @@ impl Rig {
     /// Asks, and answers with the result and the reading that follows it.
     pub(super) async fn ask(&mut self, command: Command) -> (Result<Done, Failure>, Snapshot) {
         self.commands.send(command).await.unwrap();
-        let Message::Done(done) = self.next().await else {
-            panic!("a result was expected");
+        // A reading that was due on its own, because the machine was slow, can come first.
+        let done = loop {
+            if let Message::Done(done) = self.next().await {
+                break done;
+            }
         };
         (done, self.state().await)
     }

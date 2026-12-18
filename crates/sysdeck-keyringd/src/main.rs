@@ -8,7 +8,7 @@ use sysdeck_keyringd::{
     owners, peer,
     prompt::OnTheBus,
     secret_service::{self, Claim},
-    service::{NAME, PATH, Service, ask_to_lock},
+    service::{NAME, PATH, Service, ask_to_lock, unsaved::Unsaved},
     shared::Shared,
     state::State,
     triggers::{follow_idle, follow_logind},
@@ -72,10 +72,15 @@ async fn serve(
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
         );
     }
+    // The same owners, told by the same probe, for both interfaces: the one that is kept apart is
+    // not a way round them.
     let owners = Arc::new(owners::on_the_bus(session.clone(), probe));
-    session
-        .object_server()
-        .at(PATH, Service::new(shared.clone(), owners))
+    let server = session.object_server();
+    server
+        .at(PATH, Service::new(shared.clone(), owners.clone()))
+        .await?;
+    server
+        .at(PATH, Unsaved::new(shared.clone(), owners))
         .await?;
     session.request_name(NAME).await?;
     tokio::spawn(follow_idle(shared.clone(), session.clone()));

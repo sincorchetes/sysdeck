@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use sysdeck_core::keyring::{KeyringProxy, batch, pipe};
 use zbus::{Connection, OwnedFd};
 
+mod source;
+
 use crate::{
     import::{self, Tried},
     job::{Command, Done, Failure},
@@ -163,7 +165,7 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             read.map(|preview| Done::Prepared(Box::new(preview)))
                 .map_err(|refused| refusal(refused, again, confirmed))
         }
-        Command::Export { path, password } => export(&keyring, path, password).await,
+        Command::Export { path, password } => export(connection, &keyring, path, password).await,
         Command::Import { items } => {
             let bytes = batch::encode(&items).map_err(|_| Failure::Invalid)?;
             let pipe = pipe::stream(bytes).map_err(|_| Failure::Invalid)?;
@@ -235,17 +237,19 @@ async fn change(
 /// Every entry of the keyring with its secret and notes, written as a KDBX file. The entries of
 /// NetworkManager are not part of it: they are the agent's.
 async fn export(
+    connection: &Connection,
     keyring: &KeyringProxy<'_>,
     path: String,
     password: Secret,
 ) -> Result<Done, Failure> {
+    let source = source::Source::of(connection, keyring).await?;
     let mut records = Vec::new();
-    for (id, kind, name, attributes) in keyring.list().await? {
+    for (id, kind, name, attributes) in source.list().await? {
         if kind == "network" {
             continue;
         }
-        let secret = read_fd(keyring.get_secret(&id).await?)?;
-        let notes = read_fd(keyring.get_notes(&id).await?)?;
+        let secret = read_fd(source.secret(&id).await?)?;
+        let notes = read_fd(source.notes(&id).await?)?;
         records.push(sysdeck_export::Record {
             kind,
             name,

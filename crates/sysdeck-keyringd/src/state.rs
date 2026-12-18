@@ -21,6 +21,7 @@ mod grants;
 mod login;
 mod network;
 mod secrets;
+mod unsaved;
 
 pub use change::{Fields, Planned};
 pub use grants::INTERNAL;
@@ -45,7 +46,8 @@ pub enum Error {
     /// The last slot of the vault cannot go: nothing would open it.
     LastSlot,
     /// The file was written by another program since it was unlocked: nothing was saved. What was
-    /// changed stays in memory only, to be exported, until the vault is locked.
+    /// changed stays apart in memory only, for the export of the panel and for nothing else (not
+    /// listed, not given to a client of Secret Service), until the vault is locked.
     Changed,
     Invalid(Invalid),
     Vault(VaultError),
@@ -100,6 +102,9 @@ struct Open {
     touched: Instant,
     /// The file as it was when it was read or last written: a save is refused if it is not that.
     stamp: Stamp,
+    /// What a save that was refused (`Changed`) tried to write, and what was changed after it. It
+    /// is never read, listed or served: only `unsaved.rs` gives it, to the export of the panel.
+    unsaved: Option<Vault>,
 }
 
 impl State {
@@ -157,6 +162,7 @@ impl State {
             vault,
             touched: now,
             stamp,
+            unsaved: None,
         });
         Ok(())
     }
@@ -168,6 +174,7 @@ impl State {
             vault,
             touched: now,
             stamp,
+            unsaved: None,
         });
         self.adopt_login(now);
         Ok(())
@@ -227,18 +234,7 @@ impl State {
     }
 
     pub fn list(&self) -> Result<Vec<Item>, Error> {
-        Ok(self
-            .peek()?
-            .entries()
-            .iter()
-            .filter(|entry| !entry.attributes.contains_key(INTERNAL))
-            .map(|entry| Item {
-                id: entry.id.clone(),
-                kind: entry.kind,
-                name: entry.name.clone(),
-                attributes: entry.attributes.clone(),
-            })
-            .collect())
+        Ok(unsaved::items_of(self.peek()?))
     }
 
     pub fn secret(&mut self, id: &str, now: Instant) -> Result<Zeroizing<String>, Error> {
@@ -262,19 +258,21 @@ impl State {
     }
 
     /// Writes `next` if the file is still the one this vault was read from, and only then does
-    /// it replace what is in memory. If the file changed, nothing is written, and `next` is kept
-    /// in memory so that it can still be exported: it is never saved over what is there.
+    /// it replace what is served. If the file changed, nothing is written and what is served stays
+    /// what the file had: `next` is kept apart (`unsaved`) so that it can still be exported, and
+    /// is never saved over what is there.
     fn save(&mut self, next: Vault) -> Result<(), Error> {
         let open = self.open.as_mut().ok_or(Error::Locked)?;
         match store::write_if_unchanged(&self.file, &next.to_bytes()?, &open.stamp) {
             Ok(stamp) => {
                 open.stamp = stamp;
                 open.vault = next;
+                open.unsaved = None;
                 Ok(())
             }
             Err(error) => {
                 if matches!(error, store::Error::Changed) {
-                    open.vault = next;
+                    open.unsaved = Some(next);
                 }
                 Err(error.into())
             }

@@ -49,8 +49,94 @@ fn the_service_that_saves_second_is_refused_and_the_first_one_is_not_lost() {
     assert_eq!(names(&second), ["base", "mine"]);
 }
 
+fn unsaved_names(state: &State) -> Vec<String> {
+    let items = state.list_unsaved().unwrap();
+    items.into_iter().map(|item| item.name).collect()
+}
+
 #[test]
-fn what_was_refused_stays_in_memory_to_be_exported_until_the_lock() {
+fn what_was_refused_is_kept_apart_to_be_exported_and_is_not_what_is_served() {
+    let dir = TempDir::new("keyringd");
+    let (mut first, mut second, now) = two(&dir);
+    assert!(!second.has_unsaved());
+    first.add(Kind::Password, fields("mine"), 2, now).unwrap();
+    assert!(matches!(
+        second.add(Kind::Password, fields("yours"), 3, now),
+        Err(Error::Changed)
+    ));
+    assert!(second.has_unsaved());
+    // What is listed and read is what the file had when it was read, and not the refused entry.
+    assert_eq!(names(&second), ["base"]);
+    assert_eq!(unsaved_names(&second), ["base", "yours"]);
+    let yours = second.list_unsaved().unwrap().remove(1).id;
+    assert!(matches!(second.secret(&yours, now), Err(Error::Missing)));
+    assert!(matches!(second.notes(&yours, now), Err(Error::Missing)));
+    assert!(matches!(second.code(&yours, 0), Err(Error::Missing)));
+    assert_eq!(
+        second.secret_unsaved(&yours, now).unwrap().as_str(),
+        "s3cret"
+    );
+    assert_eq!(second.notes_unsaved(&yours, now).unwrap().as_str(), "");
+    assert!(matches!(
+        second.secret_unsaved("nope", now),
+        Err(Error::Missing)
+    ));
+}
+
+#[test]
+fn what_is_refused_after_a_refusal_is_kept_with_it_and_the_served_vault_does_not_move() {
+    let dir = TempDir::new("keyringd");
+    let (mut first, mut second, now) = two(&dir);
+    first.add(Kind::Password, fields("mine"), 2, now).unwrap();
+    let base = second.list().unwrap()[0].id.clone();
+    let mut edit = fields("renamed");
+    edit.secret = Zeroizing::new("NEW".into());
+    assert!(matches!(
+        second.change(&base, edit, 3, now),
+        Err(Error::Changed)
+    ));
+    assert!(matches!(
+        second.add(Kind::Password, fields("more"), 4, now),
+        Err(Error::Changed)
+    ));
+    assert_eq!(unsaved_names(&second), ["renamed", "more"]);
+    assert_eq!(second.secret_unsaved(&base, now).unwrap().as_str(), "NEW");
+    // The served vault is the file as it was read: the old name and the old secret.
+    assert_eq!(names(&second), ["base"]);
+    assert_eq!(second.secret(&base, now).unwrap().as_str(), "s3cret");
+    // A refused delete does not remove it from what is served either.
+    assert!(matches!(second.delete(&base, now), Err(Error::Changed)));
+    assert_eq!(names(&second), ["base"]);
+    assert_eq!(unsaved_names(&second), ["more"]);
+}
+
+#[test]
+fn what_was_kept_apart_is_wiped_by_the_lock_and_not_there_when_opened_again() {
+    let dir = TempDir::new("keyringd");
+    let (mut first, mut second, now) = two(&dir);
+    first.add(Kind::Password, fields("mine"), 2, now).unwrap();
+    let _ = second.add(Kind::Password, fields("yours"), 3, now);
+    assert!(second.has_unsaved());
+    second.lock();
+    assert!(!second.has_unsaved());
+    assert!(matches!(second.list_unsaved(), Err(Error::Locked)));
+    second.unlock(PASSWORD, now).unwrap();
+    assert!(!second.has_unsaved());
+    assert!(matches!(second.list_unsaved(), Err(Error::Missing)));
+    assert_eq!(names(&second), ["base", "mine"]);
+}
+
+#[test]
+fn a_save_that_works_leaves_nothing_apart() {
+    let dir = TempDir::new("keyringd");
+    let (mut first, _second, now) = two(&dir);
+    first.add(Kind::Password, fields("mine"), 2, now).unwrap();
+    assert!(!first.has_unsaved());
+    assert!(matches!(first.list_unsaved(), Err(Error::Missing)));
+}
+
+#[test]
+fn nothing_more_is_saved_after_a_refusal() {
     let dir = TempDir::new("keyringd");
     let (mut first, mut second, now) = two(&dir);
     first.add(Kind::Password, fields("mine"), 2, now).unwrap();
@@ -58,7 +144,6 @@ fn what_was_refused_stays_in_memory_to_be_exported_until_the_lock() {
         second.add(Kind::Password, fields("yours"), 3, now),
         Err(Error::Changed)
     ));
-    assert_eq!(names(&second), ["base", "yours"]);
     // Nothing more is saved either, whatever it is that is asked.
     let id = second.list().unwrap()[0].id.clone();
     assert!(matches!(second.delete(&id, now), Err(Error::Changed)));

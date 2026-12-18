@@ -43,11 +43,11 @@ pub(super) async fn fixture_with(label: &str, owners: Arc<dyn Owners>) -> Fixtur
     let state = State::in_folder(&folder).unwrap().with_params(LIGHT);
     let shared = Arc::new(Shared::new(state, None));
     let server = bus.connect().await;
-    server
-        .object_server()
-        .at(PATH, Service::new(shared.clone(), owners))
-        .await
-        .unwrap();
+    let objects = server.object_server();
+    let service = Service::new(shared.clone(), owners.clone());
+    objects.at(PATH, service).await.unwrap();
+    let unsaved = unsaved::Unsaved::new(shared.clone(), owners);
+    objects.at(PATH, unsaved).await.unwrap();
     server.request_name(NAME).await.unwrap();
     let client = Proxy::new(&bus.connect().await, NAME, PATH, NAME)
         .await
@@ -79,7 +79,7 @@ pub(super) fn error_name(error: &zbus::Error) -> String {
     }
 }
 
-fn read_all(fd: OwnedFd) -> String {
+pub(super) fn read_all(fd: OwnedFd) -> String {
     let mut text = String::new();
     std::fs::File::from(std::os::fd::OwnedFd::from(fd))
         .read_to_string(&mut text)
@@ -95,7 +95,7 @@ pub(super) async fn create(fixture: &Fixture) {
         .unwrap();
 }
 
-async fn add(fixture: &Fixture, kind: &str, name: &str, secret: &str) -> String {
+pub(super) async fn add(fixture: &Fixture, kind: &str, name: &str, secret: &str) -> String {
     let attributes = HashMap::from([("user".to_owned(), "ana".to_owned())]);
     fixture
         .client
