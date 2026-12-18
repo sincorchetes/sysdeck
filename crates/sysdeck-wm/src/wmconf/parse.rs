@@ -48,7 +48,7 @@ fn directive(
         (name @ ("keyboard" | "touchpad" | "mouse"), rest) => {
             input::directive(name, rest, input).map(|()| Line::Setting)
         }
-        (name @ ("focus-follows-mouse" | "workspace"), rest) => {
+        (name @ ("focus-follows-mouse" | "primary-selection" | "workspace"), rest) => {
             behavior::directive(name, rest, behavior).map(|()| Line::Setting)
         }
         (other, _) => Err(format!("{other} is not a directive")),

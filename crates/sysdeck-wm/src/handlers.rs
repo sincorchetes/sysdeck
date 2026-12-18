@@ -17,11 +17,11 @@ use smithay::wayland::compositor::{
     is_sync_subsurface,
 };
 use smithay::wayland::output::OutputHandler;
-use smithay::wayland::selection::SelectionHandler;
+use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use smithay::wayland::selection::data_device::{
     DataDeviceHandler, DataDeviceState, WaylandDndGrabHandler, set_data_device_focus,
 };
-use smithay::wayland::selection::primary_selection::set_primary_focus;
+use smithay::wayland::selection::primary_selection::{clear_primary_selection, set_primary_focus};
 use smithay::wayland::shell::xdg::decoration::XdgDecorationHandler;
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
@@ -230,6 +230,26 @@ impl SeatHandler for State {
 
 impl SelectionHandler for State {
     type SelectionUserData = ();
+
+    // `primary-selection off` of `wm.conf`: what a program selects is not offered to the middle
+    // button, so there is nothing to paste with it.
+    fn new_selection(
+        &mut self,
+        target: SelectionTarget,
+        source: Option<SelectionSource>,
+        seat: Seat<Self>,
+    ) {
+        let off = self.wmconf.conf().behavior().primary_selection_off;
+        if refuses_primary(target, source.is_some(), off) {
+            clear_primary_selection(&self.display, &seat);
+        }
+    }
+}
+
+/// Whether a new selection is refused: one of the middle button that is not an end of a
+/// selection, while the setting is off. Clearing is not refused (it would never end).
+fn refuses_primary(target: SelectionTarget, has_source: bool, off: bool) -> bool {
+    target == SelectionTarget::Primary && has_source && off
 }
 
 impl DataDeviceHandler for State {
@@ -279,3 +299,23 @@ impl WaylandDndGrabHandler for State {
 impl OutputHandler for State {}
 
 smithay::delegate_dispatch2!(State);
+
+#[cfg(test)]
+mod primary_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_new_selection_of_the_middle_button_is_refused_and_only_while_it_is_off() {
+        use SelectionTarget::{Clipboard, Primary};
+        assert!(refuses_primary(Primary, true, true));
+        assert!(!refuses_primary(Primary, true, false));
+        assert!(
+            !refuses_primary(Primary, false, true),
+            "clearing is let through"
+        );
+        assert!(
+            !refuses_primary(Clipboard, true, true),
+            "Ctrl+C is not touched"
+        );
+    }
+}
