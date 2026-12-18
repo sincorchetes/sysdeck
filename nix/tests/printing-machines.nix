@@ -20,6 +20,7 @@ pkgs.testers.runNixOSTest {
         wm.policy.screenCapture = false;
       };
     };
+    environment.systemPackages = [ pkgs.qpdf pkgs.poppler-utils ];
     virtualisation.memorySize = 1536;
   };
 
@@ -32,6 +33,16 @@ pkgs.testers.runNixOSTest {
 
     with subtest("Avahi finds the printers of the network"):
         machine.wait_for_unit("avahi-daemon.service")
+
+    with subtest("the generated test page is a PDF that real tools accept"):
+        # The file is the one the writer of `sysdeck-printing` makes (a Rust test keeps it equal).
+        machine.copy_from_host("${./fixtures/test-page.pdf}", "/root/test-page.pdf")
+        machine.succeed("qpdf --check /root/test-page.pdf")
+        machine.succeed("pdftotext /root/test-page.pdf - | grep -q vm-printer")
+        # cupsd turns it into what a driver needs, through pdftops, the filter that feeds drivers wanting PostScript.
+        machine.copy_from_host("${./fixtures/generic.ppd}", "/root/generic.ppd")
+        machine.succeed("cupsfilter -p /root/generic.ppd -m application/vnd.cups-postscript /root/test-page.pdf > /root/page.ps")
+        machine.succeed("head -c 4 /root/page.ps | grep -q '%!PS'")
 
     with subtest("cups-pk-helper is on the bus and asks polkit"):
         machine.succeed("busctl --system list --activatable > /tmp/activatable")
