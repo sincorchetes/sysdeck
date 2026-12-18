@@ -49,6 +49,13 @@ in
       virtualisation.libvirtd.qemu.swtpm.enable = true;
     })
     (lib.mkIf cfg.anyUserMayCall {
+      # Without this, libvirtd does not ask polkit about the API at all (its access driver is
+      # `none`), and every local user the bus lets through would be allowed to do anything:
+      # found by `nix/tests/machines-any-user.nix`. With it, each call is judged by polkit for
+      # the user who made it.
+      virtualisation.libvirtd.extraConfig = ''
+        access_drivers = [ "polkit" ]
+      '';
       services.dbus.packages = [
         (pkgs.writeTextDir "share/dbus-1/system.d/org.sysdeck.libvirt-any-user.conf" ''
           <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
