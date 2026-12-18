@@ -6451,6 +6451,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-printingd"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "sysdeck-confine",
+ "sysdeck-core",
+ "sysdeck-ipp",
+ "sysdeck-owners",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-priorityd"
 version = "0.1.0"
 dependencies = [
