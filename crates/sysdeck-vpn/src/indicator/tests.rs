@@ -10,6 +10,7 @@ fn vpn(name: &str, state: VpnState) -> Vpn {
         active: matches!(state, VpnState::Connected | VpnState::Connecting)
             .then(|| format!("/active/{name}")),
         addresses: vec![],
+        uuid: None,
     }
 }
 

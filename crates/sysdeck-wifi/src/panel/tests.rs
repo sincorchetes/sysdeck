@@ -18,6 +18,7 @@ pub(crate) fn network(ssid: &str, strength: u8, active: bool) -> Network {
         frequency_mhz: 5180,
         active,
         saved: None,
+        saved_uuid: None,
     }
 }
 

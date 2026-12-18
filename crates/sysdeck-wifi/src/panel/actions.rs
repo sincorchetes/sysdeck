@@ -154,13 +154,13 @@ impl WifiPanel {
     }
 
     pub(super) fn forget(&mut self, name: &str) {
-        let profile = self
+        let saved = self
             .networks()
             .iter()
             .find(|network| network.ssid == name)
-            .and_then(|network| network.saved.clone());
-        if let Some(profile) = profile {
-            self.send(Command::Forget { profile });
+            .and_then(|network| Some((network.saved.clone()?, network.saved_uuid.clone()?)));
+        if let Some((profile, uuid)) = saved {
+            self.send(Command::Forget { profile, uuid });
         }
     }
 }

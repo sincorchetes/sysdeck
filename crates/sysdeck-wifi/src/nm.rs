@@ -198,7 +198,7 @@ impl NetworkManager {
                     .await,
             ),
             Command::CheckConnectivity => done(self.check_connectivity().await),
-            Command::Forget { profile } => done(self.forget(profile).await),
+            Command::Forget { profile, uuid } => done(self.forget(profile, uuid).await),
         }
     }
 

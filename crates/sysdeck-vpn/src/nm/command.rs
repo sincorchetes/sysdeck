@@ -22,8 +22,8 @@ pub enum Command {
     Connect { profile: String },
     /// Takes down a VPN that is up, by its active connection.
     Disconnect { active: String },
-    /// Deletes a saved VPN, with its keys and passwords.
-    Delete { profile: String },
+    /// Deletes a saved VPN, with its keys and passwords, if it is still the one with this uuid.
+    Delete { profile: String, uuid: String },
     /// Makes a VPN out of the file at this path (a WireGuard `.conf` or an OpenVPN `.ovpn`). The job answers with
     /// [`crate::job::Message::Imported`].
     Import {

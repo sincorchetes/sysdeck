@@ -45,6 +45,7 @@ bond_bad_mode: That mode does not exist.
 bond_no_members: Choose at least one interface.
 bond_too_many: Too many interfaces for one bond.
 bond_not_found: "There is no bond called %{name}."
+profile_changed: The saved connection changed while it was being deleted, so nothing was deleted. Look at the list again.
 no_free_interfaces: There is no wired interface free to put in a bond.
 member_of_a_bond: "This interface is part of %{bond}: its settings are the bond's."
 confirm_delete_bond: "Delete %{name} and the connections of its members? y: yes · any other key: cancel"

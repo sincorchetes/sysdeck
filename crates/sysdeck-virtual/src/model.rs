@@ -144,6 +144,8 @@ pub struct Profile {
     pub local: String,
     /// For a tunnel, the other end; for a VXLAN, the other end or the group it joins.
     pub remote: String,
+    /// The uuid of the profile when it was read: what a delete is checked against.
+    pub uuid: Option<String>,
 }
 
 /// A saved profile that makes an interface a member of a bridge.
@@ -152,6 +154,8 @@ pub struct MemberProfile {
     pub path: String,
     pub interface: Option<String>,
     pub master: String,
+    /// The uuid of the profile when it was read: what a delete is checked against.
+    pub uuid: Option<String>,
 }
 
 /// The kinds of tunnel that can be made.

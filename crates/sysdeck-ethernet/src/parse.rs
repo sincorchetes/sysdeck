@@ -142,6 +142,7 @@ pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
             .filter(|master| member_of_a_bond && !master.is_empty())
             .map(clean),
         bond_mode: bond_mode(settings),
+        uuid: text(connection, "uuid").map(str::to_owned),
     })
 }
 

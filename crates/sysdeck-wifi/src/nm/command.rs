@@ -63,8 +63,8 @@ pub enum Command {
     },
     /// Asks NetworkManager to check now whether the internet is reachable.
     CheckConnectivity,
-    /// Deletes a saved profile.
-    Forget { profile: String },
+    /// Deletes a saved profile, if it is still the one with this uuid.
+    Forget { profile: String, uuid: String },
     /// Reads the IPv4 settings of a profile, to edit them. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { profile: String },

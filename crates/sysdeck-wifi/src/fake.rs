@@ -14,8 +14,8 @@ mod hotspot;
 mod profiles;
 
 use access_point::AccessPoint;
-pub use profiles::PROFILE;
 use profiles::{FakeProfile, FakeSettings, SETTINGS};
+pub use profiles::{PROFILE, PROFILE_UUID};
 
 const ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
 pub const ROOT: &str = "/org/freedesktop/NetworkManager";

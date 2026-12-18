@@ -29,6 +29,7 @@ state_inactive: Not connected
 state_connecting: Connecting
 state_connected: Connected
 state_disconnecting: Disconnecting
+profile_changed: The saved connection changed while you were deciding, so nothing was deleted. Look at the list again.
 confirm_delete: "Delete %{name}, with its keys and passwords? y: yes · any other key: cancel"
 not_valid: Those settings are not valid.
 add_title: Add a VPN

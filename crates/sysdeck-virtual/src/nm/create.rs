@@ -165,11 +165,11 @@ impl NetworkManager {
             return Err(refusal_text(Refusal::BadName));
         }
         let saved = self.saved().await;
-        let mut found: Vec<&str> = saved
+        let mut found: Vec<(&str, Option<&str>)> = saved
             .virtuals
             .iter()
             .filter(|p| p.interface == name && p.kind == kind)
-            .map(|p| p.path.as_str())
+            .map(|p| (p.path.as_str(), p.uuid.as_deref()))
             .collect();
         if found.is_empty() {
             return Err(t!("not_found", name = name).into_owned());
@@ -181,11 +181,11 @@ impl NetworkManager {
                     .members
                     .iter()
                     .filter(|m| m.master == name)
-                    .map(|m| m.path.as_str()),
+                    .map(|m| (m.path.as_str(), m.uuid.as_deref())),
             );
         }
-        for path in found {
-            self.delete_profile(path).await?;
+        for (path, uuid) in found {
+            self.delete_pinned(path, uuid).await?;
         }
         Ok(())
     }

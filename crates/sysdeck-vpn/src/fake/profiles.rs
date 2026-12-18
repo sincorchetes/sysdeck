@@ -5,9 +5,14 @@ use std::{collections::HashMap, sync::Mutex};
 
 use zbus::{OwnedObjectPath, OwnedVariant, interface};
 
-use super::{ADDED, Calls, ETHERNET, HOME, WORK, dict, path};
+use super::{ADDED, Calls, ETHERNET, HOME, WORK, dict, owned, path};
 
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
+
+/// The uuid every fake profile is given, from its name (`uuid-work`).
+pub fn uuid_of(id: &str) -> String {
+    format!("uuid-{id}")
+}
 
 pub struct FakeSettings {
     pub calls: Calls,
@@ -59,10 +64,16 @@ impl FakeProfile {
         secrets: Settings,
         calls: Calls,
     ) -> Self {
-        let settings = settings
+        let mut settings: Settings = settings
             .into_iter()
             .map(|(name, entries)| (name.to_owned(), dict(entries)))
             .collect();
+        let id = settings["connection"]["id"]
+            .downcast_ref::<&str>()
+            .map(str::to_owned);
+        if let (Ok(id), Some(connection)) = (id, settings.get_mut("connection")) {
+            connection.insert("uuid".to_owned(), owned(uuid_of(&id)));
+        }
         Self {
             settings: Mutex::new(settings),
             secrets,

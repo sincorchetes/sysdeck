@@ -112,6 +112,8 @@ pub struct Profile {
     pub master: Option<String>,
     /// For a bond profile, its mode.
     pub bond_mode: Option<String>,
+    /// The uuid of the profile when it was read: what a delete is checked against.
+    pub uuid: Option<String>,
 }
 
 /// Sorts into the order of the list and drops what is past the limit.

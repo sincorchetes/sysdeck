@@ -141,9 +141,42 @@ fn x_asks_before_deleting_and_only_y_confirms() {
     assert_eq!(
         sent(&mut again),
         [Command::Delete {
-            profile: "/p/work".into()
+            profile: "/p/work".into(),
+            uuid: "uuid-work".into(),
         }]
     );
+}
+
+#[test]
+fn the_uuid_is_the_one_of_the_question_even_if_the_path_is_given_to_another_vpn() {
+    let mut panel = unopened(two());
+    press(&mut panel, KeyCode::Char('x'));
+    let mut other = two();
+    other[0].uuid = Some("uuid-stranger".into());
+    panel.status = Load::Ready(snapshot(other));
+    assert_eq!(
+        panel.deleting_name(),
+        None,
+        "the name is not the stranger's"
+    );
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        sent(&mut panel),
+        [Command::Delete {
+            profile: "/p/work".into(),
+            uuid: "uuid-work".into(),
+        }]
+    );
+}
+
+#[test]
+fn a_vpn_without_a_uuid_cannot_be_asked_about() {
+    let mut vpns = two();
+    vpns[0].uuid = None;
+    let mut panel = unopened(vpns);
+    press(&mut panel, KeyCode::Char('x'));
+    assert!(panel.deleting.is_none());
+    assert!(sent(&mut panel).is_empty());
 }
 
 #[test]

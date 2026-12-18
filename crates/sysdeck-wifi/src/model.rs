@@ -60,6 +60,8 @@ pub struct Network {
     pub active: bool,
     /// The saved profile of NetworkManager for this name, if there is one.
     pub saved: Option<String>,
+    /// The uuid of that profile when it was read: what a delete is checked against.
+    pub saved_uuid: Option<String>,
 }
 
 /// A password. It never shows in `Debug`, so it cannot end up in a log or a panic message.

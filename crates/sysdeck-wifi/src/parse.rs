@@ -163,6 +163,7 @@ pub fn network(path: &str, properties: &Properties, active_path: &str) -> Option
         frequency_mhz: number(properties, "Frequency").unwrap_or(0),
         active: !active_path.is_empty() && path == active_path,
         saved: None,
+        saved_uuid: None,
     })
 }
 
@@ -181,8 +182,21 @@ pub fn profile_id(settings: &Settings) -> Option<&str> {
         .ok()
 }
 
-/// The name and path of a saved profile, when it is one of a WiFi network.
-pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
+/// The uuid of a profile, which stays with it when its object path is handed out again.
+pub fn profile_uuid(settings: &Settings) -> Option<String> {
+    let uuid = settings.get("connection")?.get("uuid")?;
+    uuid.downcast_ref::<&str>().ok().map(str::to_owned)
+}
+
+/// A saved profile: where it is now and who it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Saved {
+    pub path: String,
+    pub uuid: Option<String>,
+}
+
+/// The name and the saved profile, when it is one of a WiFi network.
+pub fn profile(path: &str, settings: &Settings) -> Option<(String, Saved)> {
     let kind = settings
         .get("connection")?
         .get("type")?
@@ -201,7 +215,11 @@ pub fn profile(path: &str, settings: &Settings) -> Option<(String, String)> {
         return None;
     }
     let ssid = clean_name(&bytes(wireless, "ssid"));
-    (!ssid.is_empty()).then(|| (ssid, path.to_owned()))
+    let saved = Saved {
+        path: path.to_owned(),
+        uuid: profile_uuid(settings),
+    };
+    (!ssid.is_empty()).then_some((ssid, saved))
 }
 
 fn security(flags: u32, wpa: u32, rsn: u32) -> Security {
@@ -235,11 +253,13 @@ pub fn snapshot(
     radio: &Properties,
     interface: Option<Interface>,
     mut networks: Vec<Network>,
-    profiles: &HashMap<String, String>,
+    profiles: &HashMap<String, Saved>,
 ) -> Snapshot {
     let (enabled, hardware_enabled) = self::radio(radio);
     for network in &mut networks {
-        network.saved = profiles.get(&network.ssid).cloned();
+        let saved = profiles.get(&network.ssid);
+        network.saved = saved.map(|saved| saved.path.clone());
+        network.saved_uuid = saved.and_then(|saved| saved.uuid.clone());
     }
     Snapshot {
         enabled,

@@ -80,6 +80,18 @@ async fn a_bond_and_the_profiles_of_its_members_are_deleted() {
 }
 
 #[tokio::test]
+async fn a_path_handed_out_again_after_the_listing_deletes_nothing_and_says_so() {
+    let fake = Fake::start().await;
+    fake.reuse_the_paths();
+    let delete = Command::DeleteBond {
+        name: "bond0".into(),
+    };
+    let error = run(&fake, delete).await.unwrap_err();
+    assert_eq!(error, rust_i18n::t!("profile_changed"));
+    assert!(fake.log().iter().all(|line| !line.starts_with("Delete")));
+}
+
+#[tokio::test]
 async fn a_bond_that_does_not_exist_or_has_a_bad_name_is_not_deleted() {
     let fake = Fake::start().await;
     let missing = run(

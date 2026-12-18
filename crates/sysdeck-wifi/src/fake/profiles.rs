@@ -10,6 +10,8 @@ use crate::parse::Properties;
 pub const SETTINGS: &str = "/org/freedesktop/NetworkManager/Settings";
 /// The profile of `home`, the only one saved.
 pub const PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/1";
+/// The uuid of that profile.
+pub const PROFILE_UUID: &str = "11111111-2222-3333-4444-555555555555";
 
 pub type Settings = HashMap<String, Properties>;
 
@@ -41,7 +43,10 @@ impl FakeProfile {
         let settings = HashMap::from([
             (
                 "connection".to_owned(),
-                HashMap::from([("type".to_owned(), owned("802-11-wireless".to_owned()))]),
+                HashMap::from([
+                    ("type".to_owned(), owned("802-11-wireless".to_owned())),
+                    ("uuid".to_owned(), owned(PROFILE_UUID.to_owned())),
+                ]),
             ),
             (
                 "802-11-wireless".to_owned(),

@@ -1,7 +1,10 @@
 //! The mobile broadband profiles NetworkManager has saved, and making, changing and
 //! deleting them, through the shared `gsm_profile`.
 
-use sysdeck_core::gsm_profile::{self, GsmError, GsmProfile, Invalid};
+use sysdeck_core::{
+    gsm_profile::{self, GsmError, GsmProfile, Invalid},
+    netconf::{self, DeleteError, uuid_of},
+};
 
 use super::*;
 use crate::model::Profile;
@@ -45,6 +48,7 @@ impl NetworkManager {
                 found.push(Profile {
                     path: path.to_string(),
                     gsm,
+                    uuid: uuid_of(&settings),
                 });
             }
         }
@@ -89,13 +93,15 @@ impl NetworkManager {
             .map_err(|e| explain(&e))
     }
 
-    pub(super) async fn delete_profile(&self, path: &str) -> Result<(), String> {
+    /// Deletes the profile only if it is still the one the user confirmed: the path can be
+    /// handed out again, so the uuid is read again right before.
+    pub(super) async fn delete_profile(&self, path: &str, uuid: &str) -> Result<(), String> {
         object(path)?;
-        self.proxy(NM, path, PROFILE)
+        netconf::delete(&self.connection, path, uuid)
             .await
-            .map_err(|e| describe(&e))?
-            .call::<_, _, ()>("Delete", &())
-            .await
-            .map_err(|e| describe(&e))
+            .map_err(|error| match error {
+                DeleteError::Changed => rust_i18n::t!("profile_changed").into_owned(),
+                DeleteError::Bus(reason) => reason,
+            })
     }
 }

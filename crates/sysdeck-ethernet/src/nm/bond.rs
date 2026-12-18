@@ -1,6 +1,8 @@
 //! Making a bond and taking it away: the profile of the bond, the profile that makes each
 //! interface a member of it, and bringing them up.
 
+use sysdeck_core::netconf::DeleteError;
+
 use super::{profiles::PROFILE, *};
 use crate::{
     bond::{self, valid_name},
@@ -83,9 +85,25 @@ impl NetworkManager {
             return Err(rust_i18n::t!("bond_not_found", name = name).into_owned());
         }
         for profile in found {
-            self.delete_profile(&profile.path).await?;
+            self.delete_pinned(&profile.path, profile.uuid.as_deref())
+                .await?;
         }
         Ok(())
+    }
+
+    /// Deletes a profile that was just read, but only if it is still the one that was read:
+    /// the path can be handed out again, so the uuid is read again right before. A profile
+    /// with no uuid cannot be told from another one and is left alone.
+    async fn delete_pinned(&self, path: &str, uuid: Option<&str>) -> Result<(), String> {
+        object(path)?;
+        let changed = || rust_i18n::t!("profile_changed").into_owned();
+        let uuid = uuid.ok_or_else(changed)?;
+        sysdeck_core::netconf::delete(&self.connection, path, uuid)
+            .await
+            .map_err(|error| match error {
+                DeleteError::Changed => changed(),
+                DeleteError::Bus(reason) => reason,
+            })
     }
 
     async fn add_profile(&self, profile: NewProfile) -> Result<String, String> {

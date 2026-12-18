@@ -1,7 +1,13 @@
 //! The saved profiles of the fake NetworkManager: the one of `eth0`, a bond with its mode,
 //! and the profile that makes `eth1` a member of that bond. Adding and deleting is logged.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 use zbus::{OwnedObjectPath, OwnedVariant, interface};
 
@@ -50,17 +56,35 @@ impl FakeSettings {
 pub struct FakeProfile {
     settings: Mutex<Settings>,
     calls: Calls,
+    reads: AtomicUsize,
+}
+
+/// A line of the log that makes every profile that was read once answer with the uuid of
+/// another profile from then on: its object path was handed out again after being listed.
+pub const REUSED: &str = "path reused";
+
+/// The uuid every fake profile is given, from its name (`uuid-bond0`).
+pub fn uuid_of(id: &str) -> String {
+    format!("uuid-{id}")
 }
 
 impl FakeProfile {
     fn with(pairs: Vec<(&str, Vec<(&str, OwnedVariant)>)>, calls: Calls) -> Self {
-        let settings = pairs
+        let mut settings: Settings = pairs
             .into_iter()
             .map(|(section, entries)| (section.to_owned(), dict(entries)))
             .collect();
+        let id = settings
+            .get("connection")
+            .and_then(|connection| connection.get("id")?.downcast_ref::<&str>().ok())
+            .map(uuid_of);
+        if let (Some(uuid), Some(connection)) = (id, settings.get_mut("connection")) {
+            connection.insert("uuid".to_owned(), owned(uuid));
+        }
         Self {
             settings: Mutex::new(settings),
             calls,
+            reads: AtomicUsize::new(0),
         }
     }
 
@@ -128,8 +152,10 @@ impl FakeProfile {
 #[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
 impl FakeProfile {
     fn get_settings(&self) -> Settings {
-        let settings = self.settings.lock().unwrap();
-        settings
+        let mut copy: Settings = self
+            .settings
+            .lock()
+            .unwrap()
             .iter()
             .map(|(name, section)| {
                 let copy = section
@@ -138,7 +164,13 @@ impl FakeProfile {
                     .collect();
                 (name.clone(), copy)
             })
-            .collect()
+            .collect();
+        let read_before = self.reads.fetch_add(1, Ordering::SeqCst) > 0;
+        let reused = self.calls.lock().unwrap().iter().any(|line| line == REUSED);
+        if let (true, Some(connection)) = (read_before && reused, copy.get_mut("connection")) {
+            connection.insert("uuid".to_owned(), owned("uuid-of-a-stranger"));
+        }
+        copy
     }
 
     fn update(&self, settings: Settings) {

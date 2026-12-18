@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Lock, Modem, Profile, Row, Snapshot},
+    model::{Deleting, Lock, Modem, Profile, Row, Snapshot},
     nm::{Command, Failure},
 };
 
@@ -41,8 +41,8 @@ pub struct MobilePanel {
     pub(crate) profile_form: Option<ProfileForm>,
     /// The box where the PIN of a SIM is typed.
     pub(crate) pin_form: Option<PinForm>,
-    /// The profile waiting for a yes to be deleted: its path and its name.
-    pub(crate) deleting: Option<(String, String)>,
+    /// The profile waiting for a yes to be deleted.
+    pub(crate) deleting: Option<Deleting>,
     commands: mpsc::Sender<Command>,
     /// The other end of `commands`, until the job takes it when the panel is first shown.
     pub(crate) waiting: Option<mpsc::Receiver<Command>>,
@@ -187,7 +187,7 @@ impl MobilePanel {
         if let Some(Row::Profile(at)) = self.current()
             && let Some(profile) = self.profile(at)
         {
-            self.deleting = Some((profile.path.clone(), profile.gsm.name.clone()));
+            self.deleting = Deleting::of(profile);
         }
     }
 }
@@ -231,9 +231,12 @@ impl PanelView for MobilePanel {
         if focus != Focus::Work {
             return vec![];
         }
-        if let Some((path, _)) = self.deleting.take() {
+        if let Some(deleting) = self.deleting.take() {
             if code == KeyCode::Char('y') {
-                self.send(Command::Delete { path });
+                self.send(Command::Delete {
+                    path: deleting.path,
+                    uuid: deleting.uuid,
+                });
             }
             return vec![];
         }

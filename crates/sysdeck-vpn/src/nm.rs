@@ -7,7 +7,7 @@
 use std::{collections::HashMap, num::NonZeroUsize};
 
 use sysdeck_core::{
-    netconf::IpConfig,
+    netconf::{DeleteError, IpConfig},
     secrets::{self, Question},
 };
 use tokio::sync::mpsc;
@@ -166,7 +166,7 @@ impl NetworkManager {
             } => done(self.save_options(profile, options, *reapply).await),
             Command::Connect { profile } => done(self.activate(profile).await),
             Command::Disconnect { active } => done(self.deactivate(active).await),
-            Command::Delete { profile } => done(self.delete(profile).await),
+            Command::Delete { profile, uuid } => done(self.delete(profile, uuid).await),
         }
     }
 
@@ -193,14 +193,16 @@ impl NetworkManager {
             .map_err(|e| describe(&e))
     }
 
-    async fn delete(&self, profile: &str) -> Result<(), String> {
+    /// Deletes the profile only if it is still the one the user confirmed: the path can be
+    /// handed out again, so the uuid is read again right before.
+    async fn delete(&self, profile: &str, uuid: &str) -> Result<(), String> {
         object(profile)?;
-        self.proxy(profile, PROFILE)
+        sysdeck_core::netconf::delete(&self.connection, profile, uuid)
             .await
-            .map_err(|e| describe(&e))?
-            .call::<_, _, ()>("Delete", &())
-            .await
-            .map_err(|e| describe(&e))
+            .map_err(|error| match error {
+                DeleteError::Changed => rust_i18n::t!("profile_changed").into_owned(),
+                DeleteError::Bus(reason) => reason,
+            })
     }
 
     async fn proxy(&self, path: &str, interface: &'static str) -> zbus::Result<Proxy<'_>> {

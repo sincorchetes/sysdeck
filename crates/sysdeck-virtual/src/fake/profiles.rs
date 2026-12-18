@@ -1,7 +1,13 @@
 //! The saved profiles of the fake NetworkManager: they keep what they are given, like
 //! NetworkManager does, and say in the log what is done to them.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 use zbus::{OwnedObjectPath, OwnedVariant, Variant, interface};
 
@@ -122,13 +128,31 @@ impl FakeSettings {
 pub struct FakeProfile {
     settings: Mutex<Settings>,
     calls: Calls,
+    reads: AtomicUsize,
+}
+
+/// A line of the log that makes every profile that was read once answer with the uuid of
+/// another profile from then on: its object path was handed out again after being listed.
+pub const REUSED: &str = "path reused";
+
+/// The uuid every fake profile is given, from its name (`uuid-br0`).
+pub fn uuid_of(id: &str) -> String {
+    format!("uuid-{id}")
 }
 
 impl FakeProfile {
-    pub fn new(settings: Settings, calls: Calls) -> Self {
+    pub fn new(mut settings: Settings, calls: Calls) -> Self {
+        let id = settings
+            .get("connection")
+            .and_then(|connection| connection.get("id")?.downcast_ref::<&str>().ok())
+            .map(uuid_of);
+        if let (Some(uuid), Some(connection)) = (id, settings.get_mut("connection")) {
+            connection.insert("uuid".to_owned(), owned(uuid));
+        }
         Self {
             settings: Mutex::new(settings),
             calls,
+            reads: AtomicUsize::new(0),
         }
     }
 
@@ -157,7 +181,13 @@ fn copy(settings: &Settings) -> Settings {
 #[interface(name = "org.freedesktop.NetworkManager.Settings.Connection")]
 impl FakeProfile {
     fn get_settings(&self) -> Settings {
-        copy(&self.settings.lock().unwrap())
+        let mut settings = copy(&self.settings.lock().unwrap());
+        let read_before = self.reads.fetch_add(1, Ordering::SeqCst) > 0;
+        let reused = self.calls.lock().unwrap().iter().any(|line| line == REUSED);
+        if let (true, Some(connection)) = (read_before && reused, settings.get_mut("connection")) {
+            connection.insert("uuid".to_owned(), owned("uuid-of-a-stranger".to_owned()));
+        }
+        settings
     }
 
     fn update(&self, settings: Settings) {

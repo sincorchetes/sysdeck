@@ -3,7 +3,7 @@
 use sysdeck_core::gsm_profile::GsmProfile;
 
 use super::*;
-use crate::fake::{Fake, GSM_PROFILE, OTHER_PROFILE};
+use crate::fake::{Fake, GSM_PROFILE, OTHER_PROFILE, uuid_of};
 
 fn profile() -> GsmProfile {
     GsmProfile {
@@ -104,13 +104,26 @@ async fn deleting_a_profile_deletes_it() {
         run(
             &fake,
             Command::Delete {
-                path: GSM_PROFILE.into()
+                path: GSM_PROFILE.into(),
+                uuid: uuid_of("Orange"),
             }
         )
         .await,
         Ok(Reply::Done)
     );
     assert_eq!(fake.log(), ["Delete Orange"]);
+}
+
+#[tokio::test]
+async fn a_path_now_held_by_another_profile_deletes_nothing_and_says_so() {
+    let fake = Fake::start().await;
+    let command = Command::Delete {
+        path: GSM_PROFILE.into(),
+        uuid: uuid_of("Somebody else"),
+    };
+    let error = run(&fake, command).await.unwrap_err();
+    assert_eq!(error, rust_i18n::t!("profile_changed"));
+    assert!(fake.log().is_empty());
 }
 
 #[tokio::test]
@@ -144,6 +157,7 @@ async fn what_does_not_pass_the_checks_or_is_not_a_mobile_profile_is_never_saved
         },
         Command::Delete {
             path: "/org/bluez/hci0".into(),
+            uuid: uuid_of("Orange"),
         },
     ] {
         assert!(run(&fake, command).await.is_err());

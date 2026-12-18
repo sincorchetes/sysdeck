@@ -65,6 +65,28 @@ pub struct Modem {
 pub struct Profile {
     pub path: String,
     pub gsm: GsmProfile,
+    /// The uuid of the profile when it was read: what a delete is checked against.
+    pub uuid: Option<String>,
+}
+
+/// A profile the user is being asked about deleting: where it is, who it is (the path can be
+/// handed out again to another profile, the uuid cannot) and the name for the question.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deleting {
+    pub path: String,
+    pub uuid: String,
+    pub name: String,
+}
+
+impl Deleting {
+    /// `None` for a profile that has no uuid to be pinned by.
+    pub fn of(profile: &Profile) -> Option<Self> {
+        Some(Self {
+            path: profile.path.clone(),
+            uuid: profile.uuid.clone()?,
+            name: profile.gsm.name.clone(),
+        })
+    }
 }
 
 /// A PIN. It never shows in `Debug`, so it cannot end up in a log or a panic message.

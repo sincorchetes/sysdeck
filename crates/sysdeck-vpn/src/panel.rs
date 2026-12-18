@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use crate::{
     ID, draw,
     job::{self, Message},
-    model::{Snapshot, Vpn},
+    model::{Pinned, Snapshot, Vpn},
     nm::{Command, Failure},
 };
 
@@ -53,8 +53,8 @@ pub struct VpnPanel {
     pub(crate) pending: usize,
     /// Why the last command did not work.
     pub(crate) notice: Option<String>,
-    /// The VPN waiting for a yes to be deleted, by profile.
-    pub(crate) deleting: Option<String>,
+    /// The VPN waiting for a yes to be deleted, by profile and uuid.
+    pub(crate) deleting: Option<Pinned>,
     /// The VPN whose settings were asked for, from the key press until the form closes.
     editing: Option<Target>,
     /// The form where the IP settings are edited.
@@ -131,10 +131,10 @@ impl VpnPanel {
 
     /// The name of the VPN waiting to be deleted, for the question.
     pub(crate) fn deleting_name(&self) -> Option<&str> {
-        let profile = self.deleting.as_ref()?;
+        let pinned = self.deleting.as_ref()?;
         self.vpns()
             .iter()
-            .find(|v| &v.profile == profile)
+            .find(|v| pinned.is(v))
             .map(|v| v.name.as_str())
     }
 
@@ -215,9 +215,9 @@ impl PanelView for VpnPanel {
             self.answer_editor(code);
             return vec![];
         }
-        if let Some(profile) = self.deleting.take() {
+        if let Some(pinned) = self.deleting.take() {
             if code == KeyCode::Char('y') {
-                self.delete(profile);
+                self.delete(pinned);
             }
             return vec![];
         }

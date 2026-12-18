@@ -33,6 +33,7 @@ fn profile(interface: Option<&str>, path: &str) -> Profile {
         path: path.into(),
         master: None,
         bond_mode: None,
+        uuid: None,
     }
 }
 
@@ -47,6 +48,7 @@ fn bond(interface: &str, mode: &str) -> Profile {
     Profile {
         kind: ProfileKind::Bond,
         bond_mode: Some(mode.into()),
+        uuid: None,
         ..profile(Some(interface), &format!("/p/{interface}"))
     }
 }

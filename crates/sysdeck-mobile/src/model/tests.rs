@@ -17,6 +17,7 @@ fn modem(name: &str, state: LinkState) -> Modem {
 fn profile(name: &str) -> Profile {
     Profile {
         path: format!("/p/{name}"),
+        uuid: Some(format!("uuid-{name}")),
         gsm: GsmProfile {
             name: name.into(),
             apn: String::new(),

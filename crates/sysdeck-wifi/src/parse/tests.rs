@@ -163,7 +163,11 @@ fn the_snapshot_carries_the_radio_the_interface_and_the_arranged_networks() {
 #[test]
 fn a_network_with_a_saved_profile_carries_its_path() {
     let net = |ssid: &str| network("/ap/1", &access_point(ssid.as_bytes(), 50, (0, 0, 0)), "");
-    let profiles = HashMap::from([("home".to_owned(), "/p/1".to_owned())]);
+    let saved = Saved {
+        path: "/p/1".into(),
+        uuid: Some("u-1".into()),
+    };
+    let profiles = HashMap::from([("home".to_owned(), saved)]);
     let got = snapshot(
         &props(vec![]),
         None,
@@ -172,6 +176,12 @@ fn a_network_with_a_saved_profile_carries_its_path() {
     );
     let saved: Vec<_> = got.networks.iter().map(|n| n.saved.as_deref()).collect();
     assert_eq!(saved, [Some("/p/1"), None]);
+    let uuids: Vec<_> = got
+        .networks
+        .iter()
+        .map(|n| n.saved_uuid.as_deref())
+        .collect();
+    assert_eq!(uuids, [Some("u-1"), None]);
 }
 
 fn settings(kind: &str, ssid: &[u8]) -> Settings {
@@ -187,7 +197,27 @@ fn settings(kind: &str, ssid: &[u8]) -> Settings {
 #[test]
 fn a_wifi_profile_is_known_by_its_name_and_path() {
     let found = profile("/p/1", &settings("802-11-wireless", b"home"));
-    assert_eq!(found, Some(("home".to_owned(), "/p/1".to_owned())));
+    let saved = Saved {
+        path: "/p/1".into(),
+        uuid: None,
+    };
+    assert_eq!(found, Some(("home".to_owned(), saved)));
+}
+
+#[test]
+fn the_uuid_of_a_profile_is_read_from_its_connection() {
+    let mut with_uuid = settings("802-11-wireless", b"home");
+    with_uuid
+        .get_mut("connection")
+        .unwrap()
+        .insert("uuid".to_owned(), value("u-9"));
+    assert_eq!(profile_uuid(&with_uuid).as_deref(), Some("u-9"));
+    assert_eq!(
+        profile("/p/1", &with_uuid).unwrap().1.uuid.as_deref(),
+        Some("u-9")
+    );
+    assert_eq!(profile_uuid(&settings("802-11-wireless", b"home")), None);
+    assert_eq!(profile_uuid(&Settings::new()), None);
 }
 
 #[test]

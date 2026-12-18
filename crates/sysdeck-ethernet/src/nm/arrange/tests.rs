@@ -8,6 +8,7 @@ fn bond(name: &str, mode: &str) -> Profile {
         path: format!("/p/{name}"),
         master: None,
         bond_mode: Some(mode.into()),
+        uuid: None,
     }
 }
 
@@ -18,6 +19,7 @@ fn member(interface: &str, master: &str) -> Profile {
         path: format!("/p/{interface}"),
         master: Some(master.into()),
         bond_mode: None,
+        uuid: None,
     }
 }
 

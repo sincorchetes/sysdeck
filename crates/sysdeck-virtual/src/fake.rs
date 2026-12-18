@@ -279,6 +279,11 @@ impl Fake {
         }
     }
 
+    /// From now on the profiles that were read once answer with another uuid.
+    pub fn reuse_the_paths(&self) {
+        self.calls.lock().unwrap().push(profiles::REUSED.into());
+    }
+
     /// What it has been asked, so far.
     pub fn log(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()

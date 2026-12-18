@@ -141,7 +141,7 @@ impl NetworkManager {
                 .map(|profile| Reply::Loaded(Box::new(profile))),
             Command::Create { profile } => done(self.create_profile(profile).await),
             Command::Save { path, profile } => done(self.save_profile(path, profile).await),
-            Command::Delete { path } => done(self.delete_profile(path).await),
+            Command::Delete { path, uuid } => done(self.delete_profile(path, uuid).await),
             Command::Connect { device, profile } => done(self.activate(profile, device).await),
             Command::Disconnect { device } => done(self.disconnect(device).await),
             Command::Unlock { sim, pin } => done(self.unlock(sim, pin.expose()).await),

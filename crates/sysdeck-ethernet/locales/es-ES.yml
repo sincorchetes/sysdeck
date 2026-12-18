@@ -45,6 +45,7 @@ bond_bad_mode: Ese modo no existe.
 bond_no_members: Elige al menos una interfaz.
 bond_too_many: Demasiadas interfaces para un solo bond.
 bond_not_found: "No hay ningún bond llamado %{name}."
+profile_changed: La conexión guardada cambió mientras se borraba, así que no se borró nada. Mira la lista otra vez.
 no_free_interfaces: No hay ninguna interfaz cableada libre para poner en un bond.
 member_of_a_bond: "Esta interfaz es parte de %{bond}: sus ajustes son los del bond."
 confirm_delete_bond: "¿Borrar %{name} y las conexiones de sus miembros? y: sí · otra tecla: cancelar"

@@ -9,6 +9,11 @@ use super::{ADDED, Calls, GSM_PROFILE, OTHER_PROFILE, path};
 
 pub type Settings = HashMap<String, HashMap<String, OwnedVariant>>;
 
+/// The uuid every fake profile is given, from its name (`uuid-Orange`).
+pub fn uuid_of(id: &str) -> String {
+    format!("uuid-{id}")
+}
+
 fn owned<'a, T>(value: T) -> OwnedVariant
 where
     Variant<'a>: From<T>,
@@ -66,7 +71,11 @@ pub struct FakeProfile {
 }
 
 impl FakeProfile {
-    pub fn new(settings: Settings, secrets: Settings, calls: Calls) -> Self {
+    pub fn new(mut settings: Settings, secrets: Settings, calls: Calls) -> Self {
+        let uuid = uuid_of(&read(&settings, "connection", "id"));
+        if let Some(connection) = settings.get_mut("connection") {
+            connection.insert("uuid".to_owned(), text(&uuid));
+        }
         Self {
             settings: Mutex::new(settings),
             secrets,

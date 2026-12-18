@@ -68,6 +68,7 @@ settings_confirm: "Save and connect again if it is in use? y: yes · other key: 
 settings_bad_priority: "The priority is a number from -999 to 999."
 settings_bad_address: "An address is six pairs of hexadecimal digits, like aa:bb:cc:dd:ee:ff."
 settings_not_wifi: This is not a WiFi profile.
+profile_changed: The saved connection changed while you were deciding, so nothing was deleted. Look at the list again.
 key_hotspot: Share this machine's connection through a hotspot of its own (or stop it)
 key_keyring: "Keep new passwords in the keyring when it is open, or in the connection (toggles)"
 key_internet: Check now whether the internet is reachable

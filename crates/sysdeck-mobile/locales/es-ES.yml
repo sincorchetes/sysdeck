@@ -64,6 +64,7 @@ profile_default: por defecto
 profile_unchanged: sin cambios
 profile_confirm: "¿Guardar este perfil? y: sí · otra tecla: volver"
 profile_not_gsm: Este no es un perfil de banda ancha móvil.
+profile_changed: La conexión guardada cambió mientras decidías, así que no se borró nada. Mira la lista otra vez.
 profile_bad_name: Un perfil necesita un nombre de hasta 64 caracteres.
 profile_bad_apn: "Un APN son letras, dígitos, . - _ o : solamente, hasta 100 caracteres."
 profile_bad_text: Ese texto es demasiado largo o tiene caracteres de control.

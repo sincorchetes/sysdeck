@@ -29,6 +29,7 @@ pub type Calls = Arc<Mutex<Vec<String>>>;
 
 mod profiles;
 
+pub use profiles::uuid_of;
 use profiles::{FakeProfile, FakeSettings, Settings};
 
 fn path(text: &str) -> OwnedObjectPath {

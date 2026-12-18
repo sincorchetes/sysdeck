@@ -29,6 +29,7 @@ state_inactive: Sin conexión
 state_connecting: Conectando
 state_connected: Conectada
 state_disconnecting: Desconectando
+profile_changed: La conexión guardada cambió mientras decidías, así que no se borró nada. Mira la lista otra vez.
 confirm_delete: "¿Borrar %{name}, con sus claves y contraseñas? y: sí · otra tecla: cancelar"
 not_valid: Esos ajustes no son válidos.
 add_title: Añadir una VPN

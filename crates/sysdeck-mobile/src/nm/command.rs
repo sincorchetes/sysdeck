@@ -22,7 +22,7 @@ pub enum Command {
         profile: Box<GsmProfile>,
     },
     /// Deletes a saved profile, with its password and PIN.
-    Delete { path: String },
+    Delete { path: String, uuid: String },
     /// Reads a profile, to edit it. The job answers with
     /// [`crate::job::Message::Loaded`], not with a plain result.
     Load { path: String },

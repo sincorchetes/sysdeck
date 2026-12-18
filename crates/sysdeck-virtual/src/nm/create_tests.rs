@@ -127,6 +127,19 @@ async fn deleting_a_bridge_takes_it_away_first_and_then_the_profiles_of_its_memb
 }
 
 #[tokio::test]
+async fn a_path_handed_out_again_after_the_listing_deletes_nothing_and_says_so() {
+    let fake = Fake::start().await;
+    fake.reuse_the_paths();
+    let delete = Command::Delete {
+        name: "br0".into(),
+        kind: Kind::Bridge,
+    };
+    let error = run(&fake, delete).await.unwrap_err();
+    assert_eq!(error, rust_i18n::t!("profile_changed"));
+    assert!(fake.log().iter().all(|line| !line.starts_with("Delete")));
+}
+
+#[tokio::test]
 async fn deleting_a_saved_bridge_that_is_not_active_works_too() {
     let fake = Fake::start().await;
     let delete = Command::Delete {

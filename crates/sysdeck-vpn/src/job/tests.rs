@@ -121,6 +121,7 @@ async fn a_command_that_fails_reports_the_reason() {
     job.commands
         .send(Command::Delete {
             profile: "/org/bluez/hci0".into(),
+            uuid: "uuid-home".into(),
         })
         .await
         .unwrap();

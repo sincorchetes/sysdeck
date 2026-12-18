@@ -53,6 +53,30 @@ pub struct Vpn {
     /// The addresses it has inside the VPN's network, with their prefix; empty while it
     /// is not up.
     pub addresses: Vec<String>,
+    /// The uuid of the profile when it was read: what a delete is checked against.
+    pub uuid: Option<String>,
+}
+
+/// A VPN the user is being asked about: where it is and who it is. The path can be handed out
+/// again to another profile, the uuid cannot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pinned {
+    pub profile: String,
+    pub uuid: String,
+}
+
+impl Pinned {
+    /// `None` for a VPN that has no uuid to be pinned by.
+    pub fn of(vpn: &Vpn) -> Option<Self> {
+        Some(Self {
+            profile: vpn.profile.clone(),
+            uuid: vpn.uuid.clone()?,
+        })
+    }
+
+    pub fn is(&self, vpn: &Vpn) -> bool {
+        vpn.profile == self.profile && vpn.uuid.as_deref() == Some(self.uuid.as_str())
+    }
 }
 
 /// Everything about VPNs at one moment.
