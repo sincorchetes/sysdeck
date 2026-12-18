@@ -49,14 +49,13 @@ mod tests {
     #[test]
     fn the_folder_that_was_chosen_is_made_for_the_user_alone_and_is_the_one_used() {
         use std::os::unix::fs::PermissionsExt;
-        let base = std::env::temp_dir().join(format!("sysdeck-folder-{}", std::process::id()));
-        let chosen = base.join("a").join("b");
+        let dir = sysdeck_testutil::TempDir::new("folder");
+        let chosen = dir.path().join("a").join("b");
         assert_eq!(folder(Some(chosen.clone())).unwrap(), chosen);
         let mode = fs::metadata(&chosen).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
         // Again, with the folder there, is not an error.
         assert_eq!(folder(Some(chosen.clone())).unwrap(), chosen);
-        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

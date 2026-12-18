@@ -3,7 +3,7 @@
 
 use std::{
     fs::{self, OpenOptions},
-    io::Write,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -84,15 +84,24 @@ impl Kernel {
     /// is already by hand (somebody else's doing) has nothing worth going back to.
     fn remember(&self, fan: &str, enable: &Path) -> Result<(), String> {
         let file = self.remembered(fan);
-        if file.exists() {
-            return Ok(());
-        }
         let now = fs::read_to_string(enable)
             .ok()
             .and_then(|t| t.trim().parse::<u32>().ok());
         let before = now.filter(|v| *v > 1).unwrap_or(CHIP_CONTROL);
         fs::create_dir_all(&self.memory).map_err(|e| e.to_string())?;
-        fs::write(file, before.to_string()).map_err(|e| e.to_string())
+        // Made only if it is not there, in one step: a second request that arrives at the same
+        // time finds it made, and the first thing written down is kept.
+        let made = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file);
+        match made {
+            Ok(mut made) => made
+                .write_all(before.to_string().as_bytes())
+                .map_err(|e| e.to_string()),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
     }
 
     /// The fans that were taken and not given back, by id.

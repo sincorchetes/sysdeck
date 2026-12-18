@@ -2,8 +2,9 @@ use std::{
     fs,
     os::unix::fs::{MetadataExt, symlink},
     path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
 };
+
+use sysdeck_testutil::TempDir;
 
 use super::*;
 use crate::{
@@ -11,26 +12,28 @@ use crate::{
     secret::Passphrase,
 };
 
-static NEXT: AtomicU32 = AtomicU32::new(0);
-
-/// A folder of our own that goes away when the test ends, also when it fails.
-pub(crate) struct Folder(pub PathBuf);
+/// A new folder of our own, with a name nobody can guess, that goes away when the test ends,
+/// also when it fails.
+pub(crate) struct Folder(
+    pub PathBuf,
+    /// Removes the folder when it is dropped.
+    #[allow(dead_code)]
+    TempDir,
+);
 
 impl Folder {
     pub(crate) fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "sysdeck-sshkeys-test-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst)
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
+        let dir = TempDir::new("sshkeys");
+        Self(dir.path().to_owned(), dir)
     }
-}
 
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+    /// The temporary files of a replacement that are still there.
+    fn temporaries(&self) -> Vec<String> {
+        fs::read_dir(&self.0)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".sysdeck-tmp"))
+            .collect()
     }
 }
 
@@ -210,7 +213,7 @@ fn a_comment_changes_in_the_public_file_only() {
         set_comment(&folder.0, "k", "SHA256:other", "x"),
         Err(Error::Changed)
     );
-    assert!(!folder.0.join(".k.pub.sysdeck-tmp").exists());
+    assert_eq!(folder.temporaries(), Vec::<String>::new());
 }
 
 #[test]
@@ -241,7 +244,7 @@ fn a_passphrase_is_put_changed_and_taken_off() {
         (after.fingerprint, after.comment),
         (key.fingerprint, key.comment)
     );
-    assert!(!folder.0.join(".k.sysdeck-tmp").exists());
+    assert_eq!(folder.temporaries(), Vec::<String>::new());
 }
 
 #[test]
@@ -254,6 +257,35 @@ fn a_passphrase_cannot_be_changed_where_there_is_no_private_key() {
         change_passphrase(&folder.0, "k", &key.fingerprint, &none, &none),
         Err(Error::NoPrivate)
     );
+}
+
+#[test]
+fn a_file_planted_at_the_old_fixed_name_of_the_temporary_is_never_written_through() {
+    let folder = Folder::new();
+    let key = generate(&folder.0, &spec("k", "")).unwrap();
+    let elsewhere = folder.0.join("elsewhere");
+    fs::write(&elsewhere, "keep").unwrap();
+    for planted in [".k.pub.sysdeck-tmp", ".k.sysdeck-tmp"] {
+        symlink(&elsewhere, folder.0.join(planted)).unwrap();
+    }
+    set_comment(&folder.0, "k", &key.fingerprint, "mine").unwrap();
+    assert_eq!(fs::read_to_string(&elsewhere).unwrap(), "keep");
+    assert_eq!(list(&folder.0).unwrap()[0].comment, "mine");
+}
+
+#[test]
+fn the_name_of_a_temporary_file_is_beside_the_file_and_never_the_same_twice() {
+    let path = std::path::Path::new("/home/ana/.ssh/id");
+    let (first, second) = (write::temporary_for(path), write::temporary_for(path));
+    assert_ne!(first, second);
+    assert_eq!(first.parent(), path.parent());
+    let name = first.file_name().unwrap().to_string_lossy();
+    assert!(
+        name.starts_with(".id.") && name.ends_with(".sysdeck-tmp"),
+        "{name}"
+    );
+    // Sixteen hexadecimal digits between the two.
+    assert_eq!(name.len(), ".id.".len() + 16 + ".sysdeck-tmp".len());
 }
 
 #[test]

@@ -4,13 +4,13 @@ use std::{
     fs,
     io::Write,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use ssh_key::{
     Algorithm, EcdsaCurve, LineEnding, PrivateKey, PublicKey,
     private::{KeypairData, RsaKeypair},
-    rand_core::OsRng,
+    rand_core::{OsRng, RngCore},
 };
 
 use super::{Error, is_name, path_of, read};
@@ -68,14 +68,23 @@ fn create_new(path: &Path, mode: u32, bytes: &[u8]) -> Result<(), Error> {
     Ok(())
 }
 
-/// Replaces a file with these bytes, all or nothing: they are written beside it and moved over.
-fn replace(path: &Path, mode: u32, bytes: &[u8]) -> Result<(), Error> {
+/// Where the bytes of a replacement are written first: beside the file, under a name nobody can
+/// guess and no two programs share. It is made with `O_EXCL`, so nothing planted under it is
+/// followed or taken over.
+pub(super) fn temporary_for(path: &Path) -> PathBuf {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
-    let temporary = path.with_file_name(format!(".{name}.sysdeck-tmp"));
-    let _ = fs::remove_file(&temporary);
+    let mut random = [0u8; 8];
+    OsRng.fill_bytes(&mut random);
+    let suffix: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+    path.with_file_name(format!(".{name}.{suffix}.sysdeck-tmp"))
+}
+
+/// Replaces a file with these bytes, all or nothing: they are written beside it and moved over.
+fn replace(path: &Path, mode: u32, bytes: &[u8]) -> Result<(), Error> {
+    let temporary = temporary_for(path);
     let done = create_new(&temporary, mode, bytes).and_then(|()| Ok(fs::rename(&temporary, path)?));
     if done.is_err() {
         let _ = fs::remove_file(&temporary);

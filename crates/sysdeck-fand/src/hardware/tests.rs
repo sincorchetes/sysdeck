@@ -1,25 +1,22 @@
-use std::{
-    os::unix::fs::symlink,
-    sync::atomic::{AtomicU32, Ordering},
-};
+use std::os::unix::fs::symlink;
+
+use sysdeck_testutil::TempDir;
 
 use super::*;
 
 struct Rig {
     sys: PathBuf,
     run: PathBuf,
+    /// Removes everything when the test ends.
+    _dir: TempDir,
 }
 
 const FAN: &str = "nct6775:nct6775.656:1";
 
 impl Rig {
     fn new(enable: &str) -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let base = std::env::temp_dir().join(format!(
-            "sysdeck-fand-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let dir = TempDir::new("fand");
+        let base = dir.path().to_owned();
         let chip = base.join("sys/class/hwmon/hwmon3");
         fs::create_dir_all(&chip).unwrap();
         fs::write(chip.join("name"), "nct6775\n").unwrap();
@@ -29,6 +26,7 @@ impl Rig {
         Self {
             sys: base.join("sys"),
             run: base.join("run"),
+            _dir: dir,
         }
     }
 
@@ -41,12 +39,6 @@ impl Rig {
             .unwrap()
             .trim()
             .to_owned()
-    }
-}
-
-impl Drop for Rig {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(self.sys.parent().unwrap());
     }
 }
 
@@ -84,6 +76,29 @@ fn what_was_before_is_remembered_once_so_a_second_hold_does_not_forget_it() {
         "5",
         "not 1, which is what the first hold wrote"
     );
+}
+
+#[test]
+fn a_memory_made_by_a_request_that_came_first_is_kept_and_nothing_planted_is_written_through() {
+    let rig = Rig::new("5");
+    let kernel = rig.kernel();
+    fs::create_dir_all(&rig.run).unwrap();
+    let elsewhere = rig.run.join("elsewhere");
+    fs::write(&elsewhere, "keep").unwrap();
+    let memory = kernel.remembered(FAN);
+    symlink(&elsewhere, &memory).unwrap();
+    kernel.apply(FAN, Control::Manual(50)).unwrap();
+    assert_eq!(fs::read_to_string(&elsewhere).unwrap(), "keep");
+    // The one that was there first stays, as the first of two requests that cross would.
+    let first = Rig::new("5");
+    first
+        .kernel()
+        .remember(FAN, &first.sys.join("class/hwmon/hwmon3/pwm1_enable"))
+        .unwrap();
+    fs::write(first.kernel().remembered(FAN), "7").unwrap();
+    first.kernel().apply(FAN, Control::Manual(50)).unwrap();
+    first.kernel().apply(FAN, Control::Automatic).unwrap();
+    assert_eq!(first.read("pwm1_enable"), "7");
 }
 
 #[test]
