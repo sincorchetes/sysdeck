@@ -22,7 +22,7 @@ const ROOT: &str = "/org/freedesktop/Accounts";
 type Calls = Arc<Mutex<Vec<(String, bool)>>>;
 
 struct FakeAccounts {
-    calls: Calls,
+    pub(super) calls: Calls,
     fail: bool,
 }
 
@@ -120,11 +120,11 @@ impl FakeUser {
     }
 }
 
-struct Fake {
+pub(super) struct Fake {
     _bus: PrivateBus,
     _service: Connection,
-    bus: Bus,
-    calls: Calls,
+    pub(super) bus: Bus,
+    pub(super) calls: Calls,
 }
 
 fn etc() -> PathBuf {
@@ -140,7 +140,7 @@ fn etc() -> PathBuf {
     root
 }
 
-async fn fake(fail: bool) -> Fake {
+pub(super) async fn fake(fail: bool) -> Fake {
     let bus = PrivateBus::start();
     let calls = Calls::default();
     let user = |uid, name, system, kind| FakeUser {
@@ -206,6 +206,8 @@ async fn a_user_is_made_and_deleted_with_polkit_allowed_to_ask() {
         .unwrap();
     fake.bus
         .act(Action::Delete {
+            name: "bob".into(),
+            home: "/home/bob".into(),
             uid: 1001,
             remove_files: true,
         })

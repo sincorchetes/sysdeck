@@ -18,9 +18,14 @@ pub enum Action {
         full_name: String,
         admin: bool,
     },
-    /// By number, so the name of the account cannot be mistaken for another.
+    /// By number, so the name of the account cannot be mistaken for another. `name` and `home`
+    /// are what the user was shown and confirmed: right before deleting, the account with that
+    /// number must still have both, or nothing is deleted (the number may have been given to
+    /// another account since).
     Delete {
         uid: u32,
+        name: String,
+        home: String,
         remove_files: bool,
     },
     CreateGroup {

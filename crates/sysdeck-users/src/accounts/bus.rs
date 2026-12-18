@@ -101,6 +101,18 @@ impl Bus {
             .map_err(trouble)
     }
 
+    /// Reads the accounts again and checks that `uid` is still the account the user confirmed.
+    async fn confirm_still_there(&self, uid: u32, name: &str, home: &str) -> Result<(), Trouble> {
+        let found = self.users().await?.into_iter().find(|u| u.uid == uid);
+        match found {
+            Some(user) if user.name == name && user.home == home => Ok(()),
+            _ => Err(Trouble::Other(
+                "the account is not the one that was confirmed any more: nothing was deleted"
+                    .into(),
+            )),
+        }
+    }
+
     async fn delete_user(
         &self,
         connection: &Connection,
@@ -151,7 +163,13 @@ impl Accounts for Bus {
                     full_name,
                     admin,
                 } => self.create_user(connection, name, full_name, admin).await,
-                Action::Delete { uid, remove_files } => {
+                Action::Delete {
+                    uid,
+                    name,
+                    home,
+                    remove_files,
+                } => {
+                    self.confirm_still_there(uid, &name, &home).await?;
                     self.delete_user(connection, uid, remove_files).await
                 }
                 Action::CreateGroup { name } => daemon::create_group(connection, &name, true)
@@ -207,5 +225,7 @@ impl Accounts for Bus {
 
 #[cfg(test)]
 mod group_tests;
+#[cfg(test)]
+mod pin_tests;
 #[cfg(test)]
 mod tests;

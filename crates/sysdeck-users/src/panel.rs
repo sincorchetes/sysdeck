@@ -29,7 +29,11 @@ pub(crate) use rows::{Key, Row};
 const QUEUED: usize = 8;
 
 pub(crate) enum DeleteTarget {
-    User { uid: u32, remove_files: bool },
+    User {
+        uid: u32,
+        home: String,
+        remove_files: bool,
+    },
     Group,
 }
 

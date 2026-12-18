@@ -66,6 +66,8 @@ fn timing(fallback: Duration, settle: Duration, retry: Duration) -> Timing {
 
 fn delete() -> Action {
     Action::Delete {
+        name: "bob".into(),
+        home: "/home/bob".into(),
         uid: 1001,
         remove_files: false,
     }

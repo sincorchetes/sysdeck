@@ -194,6 +194,8 @@ fn a_user_is_deleted_only_after_their_name_is_typed() {
     assert_eq!(
         sent(&mut panel),
         [Action::Delete {
+            name: "bob".into(),
+            home: "/home/bob".into(),
             uid: 1001,
             remove_files: false
         }]
@@ -211,6 +213,8 @@ fn a_capital_x_says_that_the_files_go_too_and_asks_the_same() {
     assert_eq!(
         sent(&mut panel),
         [Action::Delete {
+            name: "bob".into(),
+            home: "/home/bob".into(),
             uid: 1001,
             remove_files: true
         }]
