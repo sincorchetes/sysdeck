@@ -38,6 +38,13 @@ fn a_local_cab_is_sealed_so_changing_the_file_afterwards_changes_nothing() {
 }
 
 #[test]
+fn a_payload_is_bounded_to_exactly_the_limit() {
+    assert_eq!(read_bounded(&b"abcd"[..], 4).unwrap(), b"abcd");
+    assert!(read_bounded(&b"abcde"[..], 4).is_err());
+    assert_eq!(read_bounded(&b"abc"[..], 4).unwrap(), b"abc");
+}
+
+#[test]
 fn local_cab_opener_rejects_symlinks_world_writable_pipes_and_bad_extensions() {
     let dir = std::env::temp_dir().join(format!("sysdeck-fw-cab-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
