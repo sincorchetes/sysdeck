@@ -24,6 +24,7 @@ use crate::{
     session_power::SessionPower,
     terminal::TerminalSettings,
     user_profile::{self, UserProfile},
+    wallpaper::WallpaperSettings,
 };
 
 /// The most bytes of the file that are read: a configuration is a few lines.
@@ -81,6 +82,9 @@ pub struct Config {
     /// How long the notifications stay (see `notifications`).
     #[serde(skip_serializing_if = "NotificationSettings::is_unset")]
     pub notifications: NotificationSettings,
+    /// The desktop background (see `wallpaper`).
+    #[serde(skip_serializing_if = "WallpaperSettings::is_unset")]
+    pub wallpaper: WallpaperSettings,
 }
 
 impl Config {
@@ -106,6 +110,7 @@ impl Config {
         self.terminal = self.terminal.sanitized();
         self.clipboard = self.clipboard.sanitized();
         self.notifications = self.notifications.sanitized();
+        self.wallpaper = self.wallpaper.sanitized();
         self
     }
 

@@ -2,7 +2,7 @@
 
 # `config.toml` of sysdeck itself, as typed options. The names, the keys and the bounds are those
 # of `sysdeck_core::config` and the modules it uses (`clipboard_settings`, `bar_indicators`,
-# `bar_tray`, `session_power`, `terminal`, `notifications`, `favorite_app`, `user_profile`, `app_gpu`): the Rust code
+# `bar_tray`, `wallpaper`, `session_power`, `terminal`, `notifications`, `favorite_app`, `user_profile`, `app_gpu`): the Rust code
 # silently drops what is out of bounds, and here it is an error when the configuration is built.
 let
   inherit (lib) mkOption types;
@@ -56,6 +56,13 @@ let
     args = mkOption { type = types.addCheck (types.listOf token) (l: builtins.length l <= 16); default = [ ]; description = "At most 16 arguments."; };
     terminal = mkOption { type = types.bool; default = false; description = "Whether it runs in the Terminal."; };
   }; };
+
+  roles = [ "base" "surface" "text" "accent" "muted" "good" "warn" "bad" ];
+  # `wallpaper::valid_image_path`: absolute, at most 4096 bytes, no control character, no `..`.
+  imagePath = types.addCheck types.str (s:
+    lib.hasPrefix "/" s && !(lib.hasSuffix "/" s) && builtins.stringLength s <= 4096
+    && !(lib.elem ".." (lib.splitString "/" s)) && builtins.match ".*[[:cntrl:]].*" s == null)
+    // { description = "an absolute path without `..`"; };
 
   indicators = [ "record" "vpn" "ethernet" "wifi" "bluetooth" "player" "sound" "profile" "keyring" "clipboard" "power" ];
   place = types.enum [ "left" "center" "right" ];
@@ -121,6 +128,17 @@ in
     bar_indicators = {
       place = nullableDoc place "Where the indicators are.";
     } // lib.genAttrs indicators (n: nullableDoc types.bool "Whether the bar shows the ${n} indicator.");
+    wallpaper = {
+      kind = nullableDoc (types.enum [ "profile" "gradient" "theme" "image" ]) "What the background is: the color of the profile, a gradient, a background of ours or a picture.";
+      shape = nullableDoc (types.enum [ "linear" "radial" ]) "How the gradient spreads.";
+      direction = nullableDoc (types.enum [ "vertical" "horizontal" "diagonal" ]) "Where a linear gradient goes.";
+      colors = nullableDoc
+        (types.addCheck (types.listOf (types.enum roles)) (l: builtins.length l >= 2 && builtins.length l <= 3))
+        "The two or three colors of the gradient, by the color of the profile.";
+      theme = nullableDoc (types.enum [ "aurora" "horizon" "grid" "rings" "stripes" ]) "The background that sysdeck draws.";
+      image = nullableDoc imagePath "The picture: the absolute path of a PNG or JPEG file.";
+      fit = nullableDoc (types.enum [ "fill" "fit" "stretch" "center" "tile" ]) "How the picture is put on the screen.";
+    };
     terminal.scrollback = nullableDoc (types.ints.between 100 5000) "Lines of history of each pane.";
     clipboard = {
       enabled = nullableDoc types.bool "Whether the clipboard history runs.";
@@ -157,6 +175,7 @@ in
         };
         bar_tray = table cfg.bar_tray;
         bar_indicators = table cfg.bar_indicators;
+        wallpaper = table cfg.wallpaper;
         terminal = table cfg.terminal;
         clipboard = table cfg.clipboard;
         notifications = table cfg.notifications;

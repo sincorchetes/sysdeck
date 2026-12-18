@@ -29,6 +29,7 @@ let
     clipboard = { entries = 100; images = false; text_limit_kib = 256; };
     bar_indicators = { place = "left"; vpn = false; };
     notifications = { timeout = 10; sticky_timeout = 0; };
+    wallpaper = { kind = "gradient"; colors = [ "base" "accent" ]; image = "/home/me/a.png"; };
     wm = {
       bind."mod+Return" = [ "terminal" ];
       touchpad.accel-speed = -0.25;
@@ -47,6 +48,13 @@ let
     { notifications.timeout = 61; }
     { notifications.sticky_timeout = 3601; }
     { bar_tray.overlay_percent = 19; }
+    { wallpaper.kind = "video"; }
+    { wallpaper.colors = [ "base" ]; }
+    { wallpaper.colors = [ "base" "accent" "text" "bad" ]; }
+    { wallpaper.colors = [ "base" "pink" ]; }
+    { wallpaper.image = "relative.png"; }
+    { wallpaper.image = "/a/../b.png"; }
+    { wallpaper.fit = "zoom"; }
     { session_power.mains.lid = "reboot"; }
     { disabled = [ "settings" ]; }
     { profile = "Not An Id"; }
@@ -76,6 +84,8 @@ pkgs.runCommand "sysdeck-settings-eval" { } ''
   grep -q '^vpn = false' ${good."sysdeck/config.toml".source}
   grep -q '^sticky_timeout = 0' ${good."sysdeck/config.toml".source}
   grep -qx '\[notifications\]' ${good."sysdeck/config.toml".source}
+  grep -qx '\[wallpaper\]' ${good."sysdeck/config.toml".source}
+  grep -q '^image = "/home/me/a.png"' ${good."sysdeck/config.toml".source}
   grep -qx 'bind mod+Return terminal' ${good."sysdeck/wm.conf".source}
   grep -qx 'touchpad accel-speed -0.250' ${good."sysdeck/wm.conf".source}
   grep -qx 'title="Data Grip" float workspace 2' ${good."sysdeck/wm-rules.conf".source}

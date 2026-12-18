@@ -55,6 +55,7 @@ pub mod user_profile;
 pub mod vpn_import;
 pub mod vpn_options;
 pub mod vpn_plugins;
+pub mod wallpaper;
 pub mod wifi_settings;
 pub mod wire;
 pub mod wired_settings;
