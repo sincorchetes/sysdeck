@@ -1,4 +1,9 @@
-{ lib, rustPlatform, sqlite }:
+{ lib, rustPlatform, sqlite
+# The crates to build, and the panels of the dashboard (`null`: all of them). The module fills them
+# in from the options that are on (`components.nix`), so nothing that is off is compiled.
+, crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-zfsd" "sysdeck-clipboardd" ]
+, panels ? null
+}:
 
 rustPlatform.buildRustPackage {
   # One package: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand` and `sysdeck-gpud` (the services), `sysdeck-sessiond` (the session service) and `sysdeck-keyringd` (the keyring).
@@ -18,7 +23,11 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../Cargo.lock;
 
-  cargoBuildFlags = [ "--package" "sysdeck" "--package" "sysdeckd" "--package" "sysdeck-signalsd" "--package" "sysdeck-priorityd" "--package" "sysdeck-powerd" "--package" "sysdeck-fand" "--package" "sysdeck-gpud" "--package" "sysdeck-sessiond" "--package" "sysdeck-keyringd" "--package" "sysdeck-zfsd" "--package" "sysdeck-clipboardd" ];
+  cargoBuildFlags = lib.concatMap (name: [ "--package" name ]) crates;
+
+  # Only the panels asked for: `sysdeck` has one cargo feature for each (docs/design/panels.md).
+  buildNoDefaultFeatures = panels != null && builtins.elem "sysdeck" crates;
+  buildFeatures = lib.optionals (panels != null) (map (name: "sysdeck/${name}") panels);
 
   # rustables generates its netlink bindings with bindgen at build time.
   nativeBuildInputs = [ rustPlatform.bindgenHook ];
