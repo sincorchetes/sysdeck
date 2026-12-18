@@ -12,7 +12,7 @@ mod words;
 
 use std::{error::Error, process::ExitCode, thread};
 
-use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
+use sysdeck_core::locale::resolve_locale;
 use sysdeck_overlay::{Sender, channel};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -21,7 +21,7 @@ use crate::search::{Act, Event, Search};
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
-    keep_memory_private("sysdeck-keyring-search");
+    // The memory is made private on the bus thread, after the keyring has told this program.
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match run() {
         Ok(()) => ExitCode::SUCCESS,

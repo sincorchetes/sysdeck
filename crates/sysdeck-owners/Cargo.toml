@@ -3,13 +3,19 @@ name = "sysdeck-owners"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Which programs of sysdeck may call a service of the session: told by the bus and /proc"
+description = "Which programs of sysdeck may call a service of the session: told by the bus and by a helper that reads /proc"
+
+[[bin]]
+name = "sysdeck-owners-probe"
+path = "src/bin/sysdeck-owners-probe.rs"
 
 [dependencies]
 futures-util.workspace = true
+rustix = { workspace = true, features = ["process", "net", "event"] }
+tokio = { workspace = true, features = ["sync"] }
 zbus.workspace = true
 
 [dev-dependencies]
-rustix = { workspace = true, features = ["process"] }
+sysdeck-confine.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

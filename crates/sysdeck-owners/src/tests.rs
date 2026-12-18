@@ -2,6 +2,7 @@ use std::{
     fs,
     os::unix::fs::{PermissionsExt, symlink},
     path::PathBuf,
+    sync::Arc,
 };
 
 use sysdeck_testutil::PrivateBus;
@@ -144,12 +145,27 @@ async fn on_the_bus_a_program_of_the_user_is_found_out_and_refused() {
     let bus = PrivateBus::start();
     let connection = bus.connect().await;
     let name = connection.unique_name().unwrap().to_string();
-    let owners = OnTheBus::new(bus.connect().await, NAMES);
+    let (ours, theirs) = crate::channel::pair().unwrap();
+    std::thread::spawn(move || serve::serve(&theirs, Path::new("/proc"), me(), NAMES));
+    let owners = OnTheBus::new(bus.connect().await, Arc::new(Probe::over(ours, None)));
     // This test is a program of the user, and is not called `sysdeck`.
     let refused = owners.check(&name).await;
     assert!(not_owner(refused));
     assert_eq!(owners.check(":1.9999").await, Err(Denied::Unknown));
     assert_eq!(owners.check("not a name").await, Err(Denied::Unknown));
+}
+
+/// The call is polled by the executor of zbus in a service, which is not a tokio runtime.
+#[test]
+fn a_check_does_not_need_a_tokio_runtime_to_be_polled() {
+    let bus = PrivateBus::start();
+    let (ours, theirs) = crate::channel::pair().unwrap();
+    std::thread::spawn(move || serve::serve(&theirs, Path::new("/proc"), me(), NAMES));
+    let (connection, stranger) =
+        zbus::block_on(async { (bus.connect().await, bus.connect().await) });
+    let name = stranger.unique_name().unwrap().to_string();
+    let owners = OnTheBus::new(connection, Arc::new(Probe::over(ours, None)));
+    assert!(not_owner(zbus::block_on(owners.check(&name))));
 }
 
 #[tokio::test]

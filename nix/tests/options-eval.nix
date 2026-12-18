@@ -48,7 +48,7 @@ let
     "minimal: no libvirt" = !minimal.virtualisation.libvirtd.enable;
     "minimal: no avahi" = !minimal.services.avahi.enable;
     "minimal: no service user" = !(minimal.users.users ? sysdeck-sysctl) && !(minimal.users.users ? sysdeckd);
-    "minimal: builds the dashboard and the keyring only" = crates minimal == [ "sysdeck" "sysdeck-keyringd" ];
+    "minimal: builds the dashboard and the keyring only" = crates minimal == [ "sysdeck" "sysdeck-keyringd" "sysdeck-owners" ];
     "minimal: every panel" = minimal.programs.sysdeck.package.buildFeatures == [ ];
 
     "everything: printing" = everything.services.printing.enable && everything.services.avahi.enable;
