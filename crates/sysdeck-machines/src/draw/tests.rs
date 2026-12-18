@@ -60,6 +60,55 @@ fn the_list_shows_name_state_cpus_memory_and_flags() {
 }
 
 #[test]
+fn each_flag_is_on_the_row_that_has_it_and_only_there() {
+    let mut world = World::sample(3);
+    world.domains[0].raw.autostart = true;
+    world.domains[2].raw.persistent = false;
+    let (mut panel, _) = loaded(world);
+    let text = screen(&mut panel, 10);
+    let rows: Vec<&str> = text.lines().collect();
+    let row = |name: &str| rows.iter().find(|r| r.contains(name)).copied().unwrap();
+    assert!(row("vm0").contains("autostart") && !row("vm0").contains("transient"));
+    assert!(!row("vm1").contains("autostart") && !row("vm1").contains("transient"));
+    assert!(row("vm2").contains("transient") && !row("vm2").contains("autostart"));
+}
+
+#[test]
+fn only_the_chosen_row_has_the_highlight() {
+    use ratatui::style::Modifier;
+    let (mut panel, _) = loaded(World::sample(3));
+    panel.handle_key(crossterm::event::KeyCode::Char('j'), Focus::Work);
+    rust_i18n::set_locale("en-US");
+    let mut terminal = Terminal::new(TestBackend::new(150, 8)).unwrap();
+    terminal.draw(|f| panel.draw(f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer();
+    let bold = |y: u16| buffer[(5, y)].modifier.contains(Modifier::BOLD);
+    // Row 0 is the title; the machines are on rows 1 to 3.
+    assert_eq!((bold(1), bold(2), bold(3)), (false, true, false));
+}
+
+#[test]
+fn a_clean_machine_has_no_line_about_what_is_not_shown() {
+    let (mut panel, hypervisor) = loaded(World::sample(1));
+    open_detail(&mut panel, &hypervisor);
+    let text = screen(&mut panel, 14);
+    assert!(text.contains("Machine"), "{text}");
+    assert!(!text.contains("not shown"), "{text}");
+}
+
+#[test]
+fn the_detail_names_the_machine_with_its_uuid_and_memory() {
+    let (mut panel, hypervisor) = loaded(World::sample(2));
+    panel.handle_key(crossterm::event::KeyCode::Char('j'), Focus::Work);
+    open_detail(&mut panel, &hypervisor);
+    let text = screen(&mut panel, 14);
+    assert!(
+        text.contains("vm1 · 10000000-0000-0000-0000-000000000002 · 2 GiB"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_hostile_name_is_not_drawn_as_a_control_sequence() {
     let mut world = World::sample(1);
     world.domains[0].raw.name = "evil\u{1b}]52;c;AAAA\u{7}".into();

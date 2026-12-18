@@ -70,6 +70,22 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_poll_ends_when_the_panel_is_gone() {
+        let shown = Visibility::default();
+        shown.show_only(Some(ID));
+        let (tx, rx) = mpsc::channel(1);
+        drop(rx);
+        let hypervisor: Arc<dyn Hypervisor> = fake();
+        let job = poll(hypervisor, Request::List, LIST_EVERY).into_future_in(tx, &shown);
+        assert!(
+            tokio::time::timeout(Duration::from_secs(600), job)
+                .await
+                .is_ok(),
+            "the job went on with nobody to listen"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn the_list_is_read_every_five_seconds_and_only_while_the_panel_is_shown() {
         let fake = fake();
         let shown = Visibility::default();

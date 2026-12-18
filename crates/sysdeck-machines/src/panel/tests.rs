@@ -217,6 +217,7 @@ fn the_panel_asks_for_the_list_when_it_is_opened() {
 fn the_help_and_the_shortcuts_are_translated() {
     rust_i18n::set_locale("en-US");
     let panel = loaded(1);
+    assert_eq!(panel.title(), "Machines");
     assert!(panel.help().contains("Enter"));
     let groups = panel.shortcuts();
     assert_eq!(groups.len(), 1);
