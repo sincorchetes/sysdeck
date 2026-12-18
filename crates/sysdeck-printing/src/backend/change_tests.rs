@@ -4,6 +4,10 @@ use sysdeck_ipp::wire::Value;
 
 use super::*;
 use crate::fake_cupsd::{Answer, job_group, ok, printer_group, serve};
+use crate::{
+    connection::{DeviceUri, Kind},
+    helper::Driver,
+};
 
 const GET_JOBS: u16 = 0x000A;
 const GET_PRINTER: u16 = 0x000B;
@@ -28,6 +32,10 @@ impl Recording {
 }
 
 impl Admin for Recording {
+    fn add(&self, printer: &NewPrinter) -> Result<(), AdminError> {
+        self.note(format!("add {} {}", printer.name, printer.uri))
+    }
+
     fn remove(&self, name: &PrinterName) -> Result<(), AdminError> {
         self.note(format!("remove {name}"))
     }
@@ -78,6 +86,23 @@ fn every_change_is_one_call_to_the_helper() {
             "remove hp",
         ]
     );
+}
+
+#[test]
+fn a_new_printer_is_one_call_to_the_helper() {
+    let admin = Recording::new(Ok(()));
+    let new = NewPrinter {
+        name: hp(),
+        uri: DeviceUri::build(Kind::Socket, "10.0.0.7", "", "").unwrap(),
+        driver: Driver::Driverless,
+    };
+    backend(&admin).add(&new).unwrap();
+    assert_eq!(
+        *admin.calls.lock().unwrap(),
+        ["add hp socket://10.0.0.7:9100"]
+    );
+    let denied = Recording::new(Err(AdminError::Denied));
+    assert_eq!(backend(&denied).add(&new), Err(Failure::NeedsAuthorization));
 }
 
 #[test]

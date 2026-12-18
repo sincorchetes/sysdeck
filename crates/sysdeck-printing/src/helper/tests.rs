@@ -2,6 +2,7 @@ use sysdeck_testutil::PrivateBus;
 use tokio::task::spawn_blocking;
 
 use super::{fake::*, *};
+use crate::connection::Kind;
 
 fn hp() -> PrinterName {
     PrinterName::new("hp").unwrap()
@@ -42,6 +43,35 @@ async fn each_write_is_one_call_with_the_arguments_it_was_given() {
             "PrinterSetEnabled hp false",
             "PrinterSetEnabled hp true",
             "PrinterSetAcceptJobs hp false \"\"",
+        ]
+    );
+}
+
+fn office() -> NewPrinter {
+    NewPrinter {
+        name: PrinterName::new("office").unwrap(),
+        uri: DeviceUri::build(Kind::Ipps, "office.lan", "", "").unwrap(),
+        driver: Driver::Driverless,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_printer_is_added_with_the_uri_and_the_ppd_it_was_given() {
+    let by_name = NewPrinter {
+        driver: Driver::Installed(PpdName::new("lsb/acme.ppd").unwrap()),
+        ..office()
+    };
+    let (result, calls) = run(Some(Answer::Done), move |helper| {
+        helper.add(&office())?;
+        helper.add(&by_name)
+    })
+    .await;
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        calls,
+        [
+            "PrinterAdd office ipps://office.lan:631/ipp/print everywhere \"\" \"\"",
+            "PrinterAdd office ipps://office.lan:631/ipp/print lsb/acme.ppd \"\" \"\"",
         ]
     );
 }

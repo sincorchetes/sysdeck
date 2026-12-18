@@ -60,6 +60,34 @@ printer_rejecting: La impresora ya no acepta trabajos
 printer_removed: Impresora quitada
 printer_changed: Esa impresora cambió o ya no existe; no se hizo nada
 helper_missing: Instala cups-pk-helper para cambiar impresoras
+key_add: Añadir una impresora (la elegida entre las encontradas, o a mano)
+add_title: Añadir una impresora
+add_found: Impresora encontrada
+add_connection: Conexión
+add_host: Servidor o dirección
+add_port: Puerto
+add_resource: Cola o recurso
+add_search: Buscar controladores instalados
+add_driver: Controlador
+add_name: Nombre
+kind_ipps: IPPS (cifrado)
+kind_ipp: IPP
+kind_socket: Socket (JetDirect)
+kind_lpd: LPD
+driver_driverless: sin controlador
+add_plain_note: Esta conexión no está cifrada ni autenticada.
+add_keys: "Tab: fila siguiente · Izquierda/Derecha: elegir · Enter: comprobar y añadir (Enter en la búsqueda busca controladores) · Esc: cerrar"
+refused_host: Ese servidor no es un nombre ni una dirección válidos
+refused_port: El puerto debe ser un número de 1 a 65535
+refused_resource: El recurso solo puede tener letras, dígitos y _ . / -
+refused_queue: La cola solo puede tener letras, dígitos y _ . / -
+refused_usb: El nombre o el número de serie de esa impresora USB tiene caracteres que no se pueden usar
+refused_name: El nombre debe tener de 1 a 127 letras, dígitos, _ . o -
+confirm_add: "¿Añadir %{name} en %{uri} con %{driver}? y: sí · cualquier otra tecla: no"
+printer_added: Impresora añadida
+name_taken: Ahora existe una impresora con ese nombre; no se hizo nada
+no_driver: Ningún controlador instalado coincide. Busca un paquete de controladores (cups-filters, foomatic, hplip, gutenprint o el del fabricante) en Paquetes
+add_unavailable: Esa impresora no se puede añadir desde aquí
 test_sent: "Página de prueba enviada a %{printer} (trabajo %{id})"
 test_not_accepting: Esa impresora no acepta trabajos
 page_title: Página de prueba de sysdeck

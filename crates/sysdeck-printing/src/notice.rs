@@ -53,6 +53,25 @@ pub fn changed(change: Change, outcome: Outcome) -> Notice {
     notice(said, true)
 }
 
+/// How a new queue was added.
+pub fn added(outcome: Outcome) -> Notice {
+    match outcome {
+        Outcome::Done => notice(t!("printer_added"), true),
+        Outcome::Changed => notice(t!("name_taken"), false),
+        Outcome::Refused(failure) => failed(failure),
+    }
+}
+
+/// The search of installed drivers found none.
+pub fn no_driver() -> Notice {
+    notice(t!("no_driver"), false)
+}
+
+/// The printer that was chosen cannot be turned into a form (LPD, or no usable address).
+pub fn add_unavailable() -> Notice {
+    notice(t!("add_unavailable"), false)
+}
+
 /// How the test page went: queued as a job, or why not.
 pub fn printed(printer: &PrinterName, result: Result<JobId, Failure>) -> Notice {
     match result {

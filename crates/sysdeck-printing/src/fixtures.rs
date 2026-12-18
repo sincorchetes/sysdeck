@@ -4,12 +4,14 @@
 use std::sync::Mutex;
 
 use sysdeck_ipp::{
-    Job, JobId, JobState, Printer, PrinterName, PrinterState, SafeText, wire::Attribute,
+    Job, JobId, JobState, Ppd, PpdQuery, Printer, PrinterName, PrinterState, SafeText,
+    wire::Attribute,
 };
 
 use crate::{
     backend::{Action, Failure, PrintBackend, Printers},
     change::Change,
+    helper::NewPrinter,
 };
 
 fn text(raw: &str) -> SafeText {
@@ -69,6 +71,10 @@ pub struct Fake {
     pub change_result: Result<(), Failure>,
     /// A printer that takes the place of "hp" in what `printer` answers.
     pub replaced: Mutex<Option<Printer>>,
+    pub adds: Mutex<Vec<NewPrinter>>,
+    /// What `ppds` answers, and the queries it was asked.
+    pub ppd_list: Result<Vec<Ppd>, Failure>,
+    pub asked: Mutex<Vec<PpdQuery>>,
 }
 
 impl Fake {
@@ -89,6 +95,9 @@ impl Fake {
             queued: 0,
             change_result: Ok(()),
             replaced: Mutex::new(None),
+            adds: Mutex::new(Vec::new()),
+            ppd_list: Ok(vec![]),
+            asked: Mutex::new(Vec::new()),
         }
     }
 
@@ -156,6 +165,16 @@ impl PrintBackend for Fake {
 
     fn queued(&self, _: &PrinterName) -> Result<usize, Failure> {
         Ok(self.queued)
+    }
+
+    fn ppds(&self, query: &PpdQuery) -> Result<Vec<Ppd>, Failure> {
+        self.asked.lock().unwrap().push(query.clone());
+        self.ppd_list.clone()
+    }
+
+    fn add(&self, printer: &NewPrinter) -> Result<(), Failure> {
+        self.adds.lock().unwrap().push(printer.clone());
+        self.change_result
     }
 
     fn change(&self, change: Change, name: &PrinterName) -> Result<(), Failure> {

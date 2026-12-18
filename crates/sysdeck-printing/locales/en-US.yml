@@ -60,6 +60,34 @@ printer_rejecting: The printer no longer accepts jobs
 printer_removed: Printer removed
 printer_changed: That printer changed or is gone; nothing was done
 helper_missing: Install cups-pk-helper to change printers
+key_add: Add a printer (the chosen one from what was found, or by hand)
+add_title: Add a printer
+add_found: Printer found
+add_connection: Connection
+add_host: Host or address
+add_port: Port
+add_resource: Queue or resource
+add_search: Search installed drivers
+add_driver: Driver
+add_name: Name
+kind_ipps: IPPS (encrypted)
+kind_ipp: IPP
+kind_socket: Socket (JetDirect)
+kind_lpd: LPD
+driver_driverless: driverless
+add_plain_note: This connection is not encrypted and not authenticated.
+add_keys: "Tab: next row · Left/Right: choose · Enter: check and add (Enter on the search row looks for drivers) · Esc: close"
+refused_host: That host is not a valid name or address
+refused_port: The port must be a number from 1 to 65535
+refused_resource: The resource may only have letters, digits and _ . / -
+refused_queue: The queue may only have letters, digits and _ . / -
+refused_usb: The name or the serial of that USB printer has characters that cannot be used
+refused_name: The name must be 1 to 127 letters, digits, _ . or -
+confirm_add: "Add %{name} at %{uri} with %{driver}? y: yes · any other key: no"
+printer_added: Printer added
+name_taken: A printer with that name exists now; nothing was done
+no_driver: No installed driver matches. Look for a driver package (cups-filters, foomatic, hplip, gutenprint or the maker's) in Packages
+add_unavailable: That printer cannot be added from here
 test_sent: "Test page sent to %{printer} (job %{id})"
 test_not_accepting: That printer is not accepting jobs
 page_title: sysdeck test page

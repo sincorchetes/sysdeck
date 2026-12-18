@@ -1,12 +1,13 @@
 //! What a job of the panel does with the backend, on a thread that may block: read, or act on
 //! one job. An action is pinned: the job the user saw is the one that is changed, or nothing is.
 
-use sysdeck_ipp::{Job, JobId, JobState, Printer, PrinterName};
+use sysdeck_ipp::{Job, JobId, JobState, Ppd, PpdQuery, Printer, PrinterName};
 
 use crate::{
     backend::{Action, Failure, PrintBackend, Printers},
     change::{Change, PrinterPin},
     discovery::Found,
+    helper::NewPrinter,
     testpage,
 };
 
@@ -62,6 +63,10 @@ pub enum Request {
     Change(Change, PrinterPin),
     /// Reads the printer and how many jobs wait on it, to ask before it is removed.
     PrepareRemoval(PrinterName),
+    /// The installed PPDs that fit the query.
+    Ppds(PpdQuery),
+    /// A new queue.
+    Add(NewPrinter),
 }
 
 /// How an action ended.
@@ -87,6 +92,10 @@ pub enum Reply {
     Changed(Change, Outcome, Result<Printers, Failure>),
     /// The printer to remove, pinned as it is now, with the jobs that wait on it.
     Prepared(Result<PrinterPin, Failure>),
+    /// The installed PPDs that were asked for.
+    Ppds(Result<Vec<Ppd>, Failure>),
+    /// How the add ended, and the printers as they are after it.
+    Added(Outcome, Result<Printers, Failure>),
 }
 
 pub fn run(backend: &dyn PrintBackend, request: Request) -> Reply {
@@ -108,6 +117,22 @@ pub fn run(backend: &dyn PrintBackend, request: Request) -> Reply {
             Reply::Changed(change, apply(backend, change, &pin), backend.printers())
         }
         Request::PrepareRemoval(name) => Reply::Prepared(prepare(backend, &name)),
+        Request::Ppds(query) => Reply::Ppds(backend.ppds(&query)),
+        Request::Add(printer) => Reply::Added(add(backend, &printer), backend.printers()),
+    }
+}
+
+/// Adds the queue unless the name is taken now: a queue that someone else made under it since
+/// the user filled the form is not replaced.
+fn add(backend: &dyn PrintBackend, printer: &NewPrinter) -> Outcome {
+    match backend.printer(&printer.name) {
+        Err(Failure::Gone) => {}
+        Ok(_) => return Outcome::Changed,
+        Err(failure) => return Outcome::Refused(failure),
+    }
+    match backend.add(printer) {
+        Ok(()) => Outcome::Done,
+        Err(failure) => Outcome::Refused(failure),
     }
 }
 
