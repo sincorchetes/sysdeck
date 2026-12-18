@@ -5405,6 +5405,7 @@ dependencies = [
  "sysdeck-auth",
  "sysdeck-bluetooth",
  "sysdeck-boot",
+ "sysdeck-clipboard-view",
  "sysdeck-containers",
  "sysdeck-core",
  "sysdeck-disks",
@@ -5643,6 +5644,23 @@ dependencies = [
  "sysdeck-core",
  "sysdeck-overlay",
  "sysdeck-owners",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "sysdeck-clipboard-view"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-clipboardd",
+ "sysdeck-core",
+ "sysdeck-owners",
+ "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
  "zbus",

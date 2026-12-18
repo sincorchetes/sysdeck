@@ -1,0 +1,25 @@
+_version: 1
+title: Clipboard
+help: " j/k: select · Enter: put back · d: delete · C: clear · p: pause · r: refresh · h: back"
+keys_clipboard: Clipboard history
+key_select: Select an entry
+key_page: Move a page
+key_ends: Go to the first or the last one
+key_put: Put the entry back on the clipboard
+key_delete: Delete the entry
+key_clear: Clear the whole history
+key_pause: Pause or resume keeping what is copied
+key_refresh: Read the history again
+not_running: "The clipboard history is not running. It starts with the session, unless it is turned off in Settings."
+empty: The history is empty
+state_running: Keeping what is copied
+state_paused: Paused, nothing new is kept
+settings_line: "Keeps %{entries} entries · the menu lists %{shown} · images %{images} · text up to %{text} KiB · images up to %{image} MiB (change them in Settings)"
+images_on: kept
+images_off: not kept
+put_back: Put back on the clipboard
+deleted: Deleted
+cleared: The history was cleared
+paused: Paused
+resumed: Resumed
+failed: That could not be done (the entry may be gone)
