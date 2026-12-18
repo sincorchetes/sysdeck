@@ -1,0 +1,36 @@
+{ config, lib }:
+
+# What has to be compiled for the options that are on: the crates of the package, and the panels
+# of the dashboard. Nothing is built that nobody asked for. A new binary adds one line here.
+let
+  tui = config.programs.sysdeck;
+  services = config.services.sysdeckd;
+
+  # The panels are the features of `crates/sysdeck`, read from its `Cargo.toml` so that a new
+  # panel cannot be forgotten here.
+  panels = (builtins.fromTOML (builtins.readFile ../crates/sysdeck/Cargo.toml)).features.default;
+  panelsOn = lib.filter (name: tui.modules.${name}) panels;
+
+  wanted = [
+    # The window and the window manager open `sysdeck` in a terminal of theirs.
+    { crate = "sysdeck"; on = tui.enable || tui.window.enable || tui.wm.enable; }
+    { crate = "sysdeckd"; on = services.enable; }
+    { crate = "sysdeck-signalsd"; on = services.signals.enable; }
+    { crate = "sysdeck-priorityd"; on = services.priority.enable; }
+    { crate = "sysdeck-powerd"; on = services.power.enable; }
+    { crate = "sysdeck-fand"; on = services.fans.enable; }
+    { crate = "sysdeck-gpud"; on = services.gpu.enable; }
+    { crate = "sysdeck-zfsd"; on = services.zfs.enable; }
+    { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
+    { crate = "sysdeck-sessiond"; on = tui.wm.session.enable; }
+    { crate = "sysdeck-clipboardd"; on = tui.wm.session.enable; }
+  ];
+in
+{
+  crates = map (w: w.crate) (lib.filter (w: w.on) wanted);
+  # `null` when every panel is on: the package is then built with the default features, as it
+  # always was.
+  panels = if panelsOn == panels then null else panelsOn;
+  inherit panelsOn;
+  allPanels = panels;
+}

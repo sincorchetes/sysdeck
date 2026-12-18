@@ -205,3 +205,21 @@ If something fails:
 - A failed unit or `Operation not permitted`: the sandbox or the capability.
 
 In every case, share the `journalctl -u sysdeckd -b` output.
+
+## Choose what is built
+
+The package is built from the options that are on (`components.nix`): a service that is off is
+not compiled, and the dashboard has one switch for each panel, in
+`programs.sysdeck.modules.<panel>` (all on by default; the names are the cargo features of
+`crates/sysdeck`, read from its `Cargo.toml`). For example, a dashboard with only the firewall and
+the settings:
+
+```nix
+programs.sysdeck.modules = lib.genAttrs [ "bluetooth" "wifi" /* ...every other panel... */ ] (_: false);
+```
+
+A panel that is off is not compiled (`--no-default-features --features sysdeck/<panel>`). This is
+not the `disabled` list of `config.toml`, which only hides a panel that is there.
+
+`service-lib.nix` has the D-Bus files and the sandbox that every service shares, and
+`hardware-module.nix` the three services that write `/sys` files through a udev rule.
