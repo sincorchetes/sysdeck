@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use crossterm::event::KeyCode;
+use sysdeck_ipp::PrinterState;
 use sysdeck_panel::Job;
 
 use super::{Confirm, PrintingPanel, Section};
 use crate::{
     backend::Action,
+    change::{Change, PrinterPin},
     discovery,
     job::ask,
     notice::{not_accepting, not_possible},
@@ -66,6 +68,42 @@ impl PrintingPanel {
 
     pub(super) fn act(&self, action: Action, pin: Pin) -> Job {
         ask(Arc::clone(&self.backend), Request::Act(action, pin))
+    }
+
+    /// `d`, `e`, `a` and `x` on the chosen printer: what an administrator does. A removal asks
+    /// first, after reading how many jobs wait; the others are made at once.
+    pub(super) fn on_printer(&mut self, key: char) -> Vec<Job> {
+        if self.section != Section::Printers {
+            return vec![];
+        }
+        let Some(printer) = self.printer_list().get(self.printer_cursor) else {
+            return vec![];
+        };
+        let change = match key {
+            'd' => Change::Default,
+            'e' => Change::Enable(printer.state == PrinterState::Stopped),
+            'a' => Change::Accept(!printer.accepting_jobs),
+            'x' => {
+                let request = Request::PrepareRemoval(printer.name.clone());
+                return vec![ask(Arc::clone(&self.backend), request)];
+            }
+            _ => return vec![],
+        };
+        let pin = PrinterPin::of(printer, 0);
+        vec![ask(Arc::clone(&self.backend), Request::Change(change, pin))]
+    }
+
+    /// The answer to "remove it?": only `y` goes on.
+    pub(super) fn answer_removal(&mut self, code: KeyCode) -> Vec<Job> {
+        match (self.removal.take(), code) {
+            (Some(pin), KeyCode::Char('y')) => {
+                vec![ask(
+                    Arc::clone(&self.backend),
+                    Request::Change(Change::Remove, pin),
+                )]
+            }
+            _ => vec![],
+        }
     }
 
     pub(super) fn answer_confirmation(&mut self, code: KeyCode) -> Vec<Job> {

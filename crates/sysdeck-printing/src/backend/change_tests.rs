@@ -1,0 +1,117 @@
+use std::sync::Mutex;
+
+use super::*;
+use crate::fake_cupsd::{Answer, job_group, ok, printer_group, serve};
+
+const GET_JOBS: u16 = 0x000A;
+const GET_PRINTER: u16 = 0x000B;
+
+struct Recording {
+    calls: Mutex<Vec<String>>,
+    answer: Result<(), AdminError>,
+}
+
+impl Recording {
+    fn new(answer: Result<(), AdminError>) -> Arc<Self> {
+        Arc::new(Self {
+            calls: Mutex::new(Vec::new()),
+            answer,
+        })
+    }
+
+    fn note(&self, text: String) -> Result<(), AdminError> {
+        self.calls.lock().unwrap().push(text);
+        self.answer
+    }
+}
+
+impl Admin for Recording {
+    fn remove(&self, name: &PrinterName) -> Result<(), AdminError> {
+        self.note(format!("remove {name}"))
+    }
+
+    fn set_default(&self, name: &PrinterName) -> Result<(), AdminError> {
+        self.note(format!("default {name}"))
+    }
+
+    fn set_enabled(&self, name: &PrinterName, enabled: bool) -> Result<(), AdminError> {
+        self.note(format!("enabled {name} {enabled}"))
+    }
+
+    fn set_accepting(&self, name: &PrinterName, accepting: bool) -> Result<(), AdminError> {
+        self.note(format!("accepting {name} {accepting}"))
+    }
+}
+
+fn hp() -> PrinterName {
+    PrinterName::new("hp").unwrap()
+}
+
+fn backend(admin: &Arc<Recording>) -> Ipp {
+    Ipp::new(Client::at("/nonexistent")).with_admin(admin.clone())
+}
+
+#[test]
+fn every_change_is_one_call_to_the_helper() {
+    let admin = Recording::new(Ok(()));
+    let ipp = backend(&admin);
+    for change in [
+        Change::Default,
+        Change::Enable(true),
+        Change::Enable(false),
+        Change::Accept(true),
+        Change::Accept(false),
+        Change::Remove,
+    ] {
+        ipp.change(change, &hp()).unwrap();
+    }
+    assert_eq!(
+        *admin.calls.lock().unwrap(),
+        [
+            "default hp",
+            "enabled hp true",
+            "enabled hp false",
+            "accepting hp true",
+            "accepting hp false",
+            "remove hp",
+        ]
+    );
+}
+
+#[test]
+fn the_errors_of_the_helper_become_the_words_of_the_panel() {
+    for (error, failure) in [
+        (AdminError::HelperMissing, Failure::HelperMissing),
+        (AdminError::Denied, Failure::NeedsAuthorization),
+        (AdminError::Failed, Failure::Other),
+    ] {
+        let ipp = backend(&Recording::new(Err(error)));
+        assert_eq!(ipp.change(Change::Remove, &hp()), Err(failure));
+    }
+    assert!(!Failure::HelperMissing.is_unreachable());
+}
+
+#[test]
+fn one_printer_is_read_by_its_name() {
+    let fake = serve(vec![ok(vec![printer_group("hp")])]);
+    let printer = Ipp::new(fake.client()).printer(&hp()).unwrap();
+    assert_eq!(printer.name, hp());
+    assert_eq!(fake.operations(), [GET_PRINTER]);
+}
+
+#[test]
+fn the_queue_counts_the_jobs_of_everyone() {
+    let fake = serve(vec![ok(vec![
+        job_group(1, 3, "u1"),
+        job_group(2, 4, "u2"),
+        job_group(3, 5, "u3"),
+    ])]);
+    assert_eq!(Ipp::new(fake.client()).queued(&hp()), Ok(3));
+    assert_eq!(fake.operations(), [GET_JOBS]);
+}
+
+#[test]
+fn a_queue_that_cupsd_does_not_know_is_gone() {
+    let fake = serve(vec![Answer(0x0406, vec![])]);
+    assert_eq!(Ipp::new(fake.client()).queued(&hp()), Err(Failure::Gone));
+}

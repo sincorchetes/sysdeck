@@ -11,12 +11,14 @@ use std::{
 use sysdeck_panel::PanelView;
 
 mod backend;
+mod change;
 mod discovery;
 mod draw;
 #[cfg(test)]
 mod fake_cupsd;
 #[cfg(test)]
 mod fixtures;
+mod helper;
 #[cfg(test)]
 mod ipp_tests;
 mod job;

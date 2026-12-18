@@ -1,6 +1,6 @@
 _version: 1
 title: Impresión
-help: " j/k: elegir · Tab: impresoras/trabajos/encontradas · c: cancelar · p: retener · u: liberar · t: página de prueba · r: recargar · h: volver"
+help: " j/k: elegir · Tab: impresoras/trabajos/encontradas · c: cancelar · p: retener · u: liberar · t: página de prueba · d: predeterminada · e: pausa · a: aceptar · x: quitar · r: recargar · h: volver"
 keys_printing: Impresoras y cola de impresión
 key_select: Elegir una impresora o un trabajo
 key_page: Mover una página
@@ -47,6 +47,19 @@ not_installed: CUPS no está instalado
 failed: No se pudo hacer
 not_possible: El trabajo no está en un estado en que se pueda hacer eso
 key_test_page: Imprimir una página de prueba en la impresora elegida
+key_default: Poner la impresora elegida como predeterminada del sistema (pide autorización)
+key_pause: Pausar o reanudar la impresora elegida (pide autorización)
+key_accept: Aceptar o rechazar trabajos nuevos en la impresora elegida (pide autorización)
+key_remove: Quitar la impresora elegida (pregunta antes, pide autorización)
+confirm_remove: "¿Quitar la impresora %{name}? Hay %{queued} trabajo(s) esperando en ella. y: sí · cualquier otra tecla: no"
+default_set: La impresora es ahora la predeterminada del sistema
+printer_resumed: Impresora reanudada
+printer_paused: Impresora en pausa
+printer_accepting: La impresora vuelve a aceptar trabajos
+printer_rejecting: La impresora ya no acepta trabajos
+printer_removed: Impresora quitada
+printer_changed: Esa impresora cambió o ya no existe; no se hizo nada
+helper_missing: Instala cups-pk-helper para cambiar impresoras
 test_sent: "Página de prueba enviada a %{printer} (trabajo %{id})"
 test_not_accepting: Esa impresora no acepta trabajos
 page_title: Página de prueba de sysdeck

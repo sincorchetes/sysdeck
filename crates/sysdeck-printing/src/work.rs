@@ -5,6 +5,7 @@ use sysdeck_ipp::{Job, JobId, JobState, Printer, PrinterName};
 
 use crate::{
     backend::{Action, Failure, PrintBackend, Printers},
+    change::{Change, PrinterPin},
     discovery::Found,
     testpage,
 };
@@ -57,6 +58,10 @@ pub enum Request {
         is_default: bool,
         when: i64,
     },
+    /// A change of an administrator to the printer as the user saw it.
+    Change(Change, PrinterPin),
+    /// Reads the printer and how many jobs wait on it, to ask before it is removed.
+    PrepareRemoval(PrinterName),
 }
 
 /// How an action ended.
@@ -78,6 +83,10 @@ pub enum Reply {
     Acted(Action, Outcome, Result<Vec<Job>, Failure>),
     /// The test page was queued as this job on this printer, or why not.
     Printed(PrinterName, Result<JobId, Failure>),
+    /// How a change of a printer ended, and the printers as they are after it.
+    Changed(Change, Outcome, Result<Printers, Failure>),
+    /// The printer to remove, pinned as it is now, with the jobs that wait on it.
+    Prepared(Result<PrinterPin, Failure>),
 }
 
 pub fn run(backend: &dyn PrintBackend, request: Request) -> Reply {
@@ -95,6 +104,31 @@ pub fn run(backend: &dyn PrintBackend, request: Request) -> Reply {
             printer.name.clone(),
             test_page(backend, &printer, is_default, when),
         ),
+        Request::Change(change, pin) => {
+            Reply::Changed(change, apply(backend, change, &pin), backend.printers())
+        }
+        Request::PrepareRemoval(name) => Reply::Prepared(prepare(backend, &name)),
+    }
+}
+
+fn prepare(backend: &dyn PrintBackend, name: &PrinterName) -> Result<PrinterPin, Failure> {
+    let printer = backend.printer(name)?;
+    let queued = backend.queued(name)?;
+    Ok(PrinterPin::of(&printer, queued))
+}
+
+/// Reads the printer again right before the change, and makes it only if it is still the pinned
+/// one.
+fn apply(backend: &dyn PrintBackend, change: Change, pin: &PrinterPin) -> Outcome {
+    match backend.printer(&pin.name) {
+        Ok(printer) if pin.is(&printer, change) => {}
+        Ok(_) | Err(Failure::Gone) => return Outcome::Changed,
+        Err(failure) => return Outcome::Refused(failure),
+    }
+    match backend.change(change, &pin.name) {
+        Ok(()) => Outcome::Done,
+        Err(Failure::Gone) => Outcome::Changed,
+        Err(failure) => Outcome::Refused(failure),
     }
 }
 
@@ -134,6 +168,8 @@ fn act(backend: &dyn PrintBackend, action: Action, pin: &Pin) -> Outcome {
     }
 }
 
+#[cfg(test)]
+mod change_tests;
 #[cfg(test)]
 mod test_page_tests;
 #[cfg(test)]

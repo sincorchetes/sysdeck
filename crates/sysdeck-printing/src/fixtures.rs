@@ -7,7 +7,10 @@ use sysdeck_ipp::{
     Job, JobId, JobState, Printer, PrinterName, PrinterState, SafeText, wire::Attribute,
 };
 
-use crate::backend::{Action, Failure, PrintBackend, Printers};
+use crate::{
+    backend::{Action, Failure, PrintBackend, Printers},
+    change::Change,
+};
 
 fn text(raw: &str) -> SafeText {
     SafeText::new(raw, 255)
@@ -60,6 +63,12 @@ pub struct Fake {
     pub extra: Result<Vec<Attribute>, Failure>,
     pub prints: Mutex<Vec<(String, Vec<u8>, String)>>,
     pub print_result: Result<JobId, Failure>,
+    /// The changes `change` was asked for, how many jobs `queued` counts and what `change` says.
+    pub changes: Mutex<Vec<(Change, String)>>,
+    pub queued: usize,
+    pub change_result: Result<(), Failure>,
+    /// A printer that takes the place of "hp" in what `printer` answers.
+    pub replaced: Mutex<Option<Printer>>,
 }
 
 impl Fake {
@@ -76,7 +85,15 @@ impl Fake {
             extra: Ok(vec![]),
             prints: Mutex::new(Vec::new()),
             print_result: Ok(id(99)),
+            changes: Mutex::new(Vec::new()),
+            queued: 0,
+            change_result: Ok(()),
+            replaced: Mutex::new(None),
         }
+    }
+
+    pub fn changed(&self) -> Vec<(Change, String)> {
+        self.changes.lock().unwrap().clone()
     }
 
     pub fn acted(&self) -> Vec<(Action, i32)> {
@@ -124,5 +141,28 @@ impl PrintBackend for Fake {
             .unwrap()
             .push((name.to_string(), pdf.to_vec(), job_name.to_owned()));
         self.print_result
+    }
+
+    fn printer(&self, name: &PrinterName) -> Result<Printer, Failure> {
+        let listed = self.printers.clone()?.list;
+        match self.replaced.lock().unwrap().clone() {
+            Some(one) if listed.iter().any(|p| &p.name == name) => Ok(one),
+            _ => listed
+                .into_iter()
+                .find(|p| &p.name == name)
+                .ok_or(Failure::Gone),
+        }
+    }
+
+    fn queued(&self, _: &PrinterName) -> Result<usize, Failure> {
+        Ok(self.queued)
+    }
+
+    fn change(&self, change: Change, name: &PrinterName) -> Result<(), Failure> {
+        self.changes
+            .lock()
+            .unwrap()
+            .push((change, name.to_string()));
+        self.change_result
     }
 }

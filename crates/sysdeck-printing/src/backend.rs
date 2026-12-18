@@ -1,7 +1,13 @@
 //! What the panel asks of CUPS, as a trait: the panel never holds a `Client`, so a test puts a
 //! fake in its place. [`Ipp`] is the real one, over the socket of cupsd.
 
-use crate::presence::Presence;
+use std::sync::Arc;
+
+use crate::{
+    change::Change,
+    helper::{Admin, AdminError, Helper},
+    presence::Presence,
+};
 use sysdeck_ipp::{
     Client, Error, Job, JobId, JobsQuery, MimeType, Printer, PrinterName, codes::Status,
     wire::Attribute,
@@ -18,6 +24,8 @@ pub enum Failure {
     NeedsAuthorization,
     /// cupsd does not know it (any more).
     Gone,
+    /// `cups-pk-helper`, which does the writes of an administrator, is not on the bus.
+    HelperMissing,
     Other,
 }
 
@@ -65,6 +73,22 @@ pub trait PrintBackend: Send + Sync + 'static {
     -> Result<Vec<Attribute>, Failure>;
     /// Sends a PDF to a printer as a job of the user.
     fn print(&self, name: &PrinterName, pdf: &[u8], job_name: &str) -> Result<JobId, Failure>;
+    /// One printer, as cupsd has it now.
+    fn printer(&self, name: &PrinterName) -> Result<Printer, Failure>;
+    /// How many jobs of anyone are waiting or printing on that queue.
+    fn queued(&self, name: &PrinterName) -> Result<usize, Failure>;
+    /// A write of an administrator, through `cups-pk-helper`.
+    fn change(&self, change: Change, name: &PrinterName) -> Result<(), Failure>;
+}
+
+impl From<AdminError> for Failure {
+    fn from(error: AdminError) -> Self {
+        match error {
+            AdminError::HelperMissing => Self::HelperMissing,
+            AdminError::Denied => Self::NeedsAuthorization,
+            AdminError::Failed => Self::Other,
+        }
+    }
 }
 
 /// Whether this is how cupsd says that no default printer is set: "not found", or an answer
@@ -82,6 +106,7 @@ pub struct Ipp {
     client: Client,
     /// What is on disk, to tell "not installed" from "not running"; without it, never the first.
     presence: Option<Presence>,
+    admin: Arc<dyn Admin>,
 }
 
 impl Ipp {
@@ -93,7 +118,14 @@ impl Ipp {
         Self {
             client,
             presence: None,
+            admin: Arc::new(Helper::system()),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_admin(mut self, admin: Arc<dyn Admin>) -> Self {
+        self.admin = admin;
+        self
     }
 
     pub(crate) fn with_presence(mut self, presence: Presence) -> Self {
@@ -160,7 +192,33 @@ impl PrintBackend for Ipp {
         let pdf_type = MimeType::new("application/pdf").map_err(|_| Failure::Other)?;
         self.run(|client| client.print_job(name, pdf, &pdf_type, job_name))
     }
+
+    fn printer(&self, name: &PrinterName) -> Result<Printer, Failure> {
+        self.run(|client| client.get_printer(name))
+    }
+
+    fn queued(&self, name: &PrinterName) -> Result<usize, Failure> {
+        let query = JobsQuery {
+            printer: Some(name.clone()),
+            mine_only: false,
+            ..JobsQuery::default()
+        };
+        self.run(|client| client.get_jobs(&query))
+            .map(|jobs| jobs.len())
+    }
+
+    fn change(&self, change: Change, name: &PrinterName) -> Result<(), Failure> {
+        let done = match change {
+            Change::Default => self.admin.set_default(name),
+            Change::Enable(enabled) => self.admin.set_enabled(name, enabled),
+            Change::Accept(accepting) => self.admin.set_accepting(name, accepting),
+            Change::Remove => self.admin.remove(name),
+        };
+        done.map_err(Failure::from)
+    }
 }
 
+#[cfg(test)]
+mod change_tests;
 #[cfg(test)]
 mod tests;
