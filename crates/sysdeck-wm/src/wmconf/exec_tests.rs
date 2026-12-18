@@ -54,3 +54,16 @@ fn a_binding_that_starts_a_program_is_not_a_program_of_the_start() {
 fn a_file_with_a_mistake_starts_nothing() {
     assert!(WmConf::parse("exec notify-tool\nexec \"unclosed\n").is_err());
 }
+
+#[test]
+fn the_clipboard_box_is_an_action_of_its_own_and_takes_nothing_more() {
+    use smithay::input::keyboard::{Keysym, ModifiersState};
+
+    let alt = ModifiersState {
+        alt: true,
+        ..ModifiersState::default()
+    };
+    let found = conf("bind mod+x clipboard").find(&alt, false, Keysym::x);
+    assert_eq!(found, Found::Bound(Action::Clipboard));
+    assert!(WmConf::parse("bind mod+x clipboard now").is_err());
+}

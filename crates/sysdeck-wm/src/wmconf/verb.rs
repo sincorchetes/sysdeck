@@ -58,6 +58,7 @@ pub fn action(words: &[String], commands: &mut Vec<Vec<String>>) -> Result<Actio
         },
         "terminal" => alone(Action::Terminal),
         "launcher" => alone(Action::Launcher),
+        "clipboard" => alone(Action::Clipboard),
         "session" => alone(Action::Session),
         "lock" => alone(Action::Lock),
         "close" => alone(Action::Close),

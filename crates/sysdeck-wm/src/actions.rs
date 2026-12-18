@@ -49,6 +49,11 @@ impl State {
                 self.toggle_launcher();
                 Ok(())
             }
+            Action::Clipboard => {
+                self.start(OsStr::new("sysdeck-clipboard-search"), &[]);
+                // Nothing of the windows changed.
+                return;
+            }
             Action::Lock => {
                 self.lock_screen();
                 Ok(())
