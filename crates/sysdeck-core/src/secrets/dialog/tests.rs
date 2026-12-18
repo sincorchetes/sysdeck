@@ -169,7 +169,7 @@ fn the_program_is_started_as_the_user_with_the_connection_and_what_it_says_is_ta
         "echo \"$@\" > {seen}\ncat > {seen}.in\nprintf 'cookie\\nabc\\ngateway\\ng\\n\\n\\n'",
         seen = seen.display()
     ));
-    let said = run(&program, &request(), Duration::from_secs(10)).unwrap();
+    let said = run_again(&program, &request(), Duration::from_secs(10)).unwrap();
     assert_eq!(
         said,
         [
@@ -193,7 +193,7 @@ fn a_program_that_fails_or_says_nothing_or_does_not_exist_says_why_the_user_did_
     let wait = Duration::from_secs(10);
     let fails =
         scratch.program("printf 'cookie\\nabc\\n\\n\\n'; echo 'cannot open display' >&2; exit 1");
-    let why = run(&fails, &request(), wait).unwrap_err();
+    let why = run_again(&fails, &request(), wait).unwrap_err();
     assert!(
         why.starts_with("the login program ended with exit status: 1"),
         "{why}"
@@ -201,7 +201,7 @@ fn a_program_that_fails_or_says_nothing_or_does_not_exist_says_why_the_user_did_
     assert!(why.ends_with(": cannot open display"), "{why}");
     let silent = scratch.write("silent", "#!/bin/sh\nexit 0\n", 0o755);
     assert_eq!(
-        run(&silent, &request(), wait),
+        run_again(&silent, &request(), wait),
         Err("the login program said nothing".to_owned())
     );
     let missing = run(
@@ -232,18 +232,10 @@ fn a_program_that_takes_too_long_is_stopped() {
     let slow = scratch.program("sleep 30");
     let started = Instant::now();
     assert_eq!(
-        run(&slow, &request(), Duration::from_millis(300)),
+        run_again(&slow, &request(), Duration::from_millis(300)),
         Err("the login program took too long".to_owned())
     );
     assert!(started.elapsed() < Duration::from_secs(10));
-}
-
-#[tokio::test]
-async fn asking_runs_it_off_the_thread_of_the_bus_and_gives_what_it_says() {
-    let scratch = Scratch::new();
-    let program = scratch.program("printf 'cookie\\nabc\\n\\n\\n'");
-    let said = ask(program, request(), Duration::from_secs(10)).await;
-    assert_eq!(said, Ok(vec![("cookie".to_owned(), "abc".to_owned())]));
 }
 
 #[test]
@@ -284,3 +276,6 @@ fn the_limits_of_what_it_complains_of_are_what_they_say() {
     assert_eq!(MAX_ERRORS, 4096);
     assert_eq!(MAX_REASON, 300);
 }
+
+mod busy;
+use busy::run_again;
