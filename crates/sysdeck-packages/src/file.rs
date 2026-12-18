@@ -1,6 +1,7 @@
 //! Whether a text names a package file that this machine can be asked to install. PackageKit
 //! reads the file as root, so it has to be one that nobody else can swap between being shown and
-//! being installed: the user's or root's, and not writable by everyone.
+//! being installed: a regular file of the user's or root's, not writable by everyone, in folders
+//! that only the user and root can write. Whatever passes is pinned (`pin`).
 
 use std::{
     fs,
@@ -8,7 +9,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use rust_i18n::t;
 use sysdeck_packagekit::Daemon;
+
+mod pin;
+
+pub use pin::{Pin, Trust};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
@@ -20,6 +26,8 @@ pub enum Problem {
     Missing,
     /// Somebody else could change it.
     Unsafe,
+    /// It is not what it was when it was shown.
+    Changed,
 }
 
 /// The endings of the package files of a backend.
@@ -39,8 +47,14 @@ fn me() -> Option<u32> {
     fs::metadata("/proc/self").ok().map(|m| m.uid())
 }
 
-/// The full path of what was typed, `~/` being the home folder.
-pub fn check(typed: &str, home: Option<&Path>, daemon: &Daemon) -> Result<String, Problem> {
+/// The full path of what was typed, `~/` being the home folder, and the file pinned. A link is
+/// refused, and so is a file in a folder that others can write.
+pub fn check(
+    typed: &str,
+    home: Option<&Path>,
+    daemon: &Daemon,
+    trust: &Trust,
+) -> Result<(String, Pin), Problem> {
     let typed = typed.trim();
     let path = match (typed.strip_prefix("~/"), home) {
         (Some(rest), Some(home)) => home.join(rest),
@@ -53,40 +67,35 @@ pub fn check(typed: &str, home: Option<&Path>, daemon: &Daemon) -> Result<String
     if !endings(daemon).iter().any(|end| text.ends_with(end)) {
         return Err(Problem::Kind);
     }
-    let found = fs::metadata(&path).map_err(|_| Problem::Missing)?;
-    if !found.is_file() {
-        return Err(Problem::Missing);
-    }
-    let owner = found.uid() == 0 || Some(found.uid()) == me();
-    if !owner || found.mode() & 0o002 != 0 {
+    let found = fs::symlink_metadata(&path).map_err(|_| Problem::Missing)?;
+    if found.is_symlink() {
         return Err(Problem::Unsafe);
     }
-    Ok(text.to_owned())
+    // A folder on the way that is a link (`/home` on some systems) is followed once, here: what
+    // is then examined and pinned is the real path.
+    let real = fs::canonicalize(&path).map_err(|_| Problem::Missing)?;
+    let pin = Pin::take(&real, trust)?;
+    let text = real.to_str().ok_or(Problem::Path)?.to_owned();
+    Ok((text, pin))
+}
+
+/// Fails unless the file is still what the user was shown. It is called right before
+/// PackageKit is asked to read the path, which is as late as this program can look.
+pub async fn still_the_same(path: &str, pin: &Pin) -> Result<(), sysdeck_packagekit::Error> {
+    let (path, pin) = (PathBuf::from(path), pin.clone());
+    let refused = |problem: Problem| {
+        let said = match problem {
+            Problem::Changed => t!("file_changed"),
+            Problem::Missing => t!("file_missing"),
+            _ => t!("file_unsafe"),
+        };
+        sysdeck_packagekit::Error::Failed(said.into_owned())
+    };
+    match tokio::task::spawn_blocking(move || pin.verify(&path)).await {
+        Ok(checked) => checked.map_err(refused),
+        Err(_) => Err(refused(Problem::Changed)),
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
-    use super::*;
-    use crate::testing::daemon;
-
-    #[test]
-    fn only_a_package_of_this_system_that_nobody_else_can_change() {
-        let home = std::env::temp_dir().join(format!("sysdeck-file-{}", std::process::id()));
-        fs::create_dir_all(&home).unwrap();
-        let file = home.join("a.deb");
-        fs::write(&file, "x").unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o664)).unwrap();
-        let mut apt = daemon("ubuntu;24.04;x86_64");
-        apt.backend = "apt".into();
-        let ask = |typed: &str| check(typed, Some(&home), &apt);
-        assert_eq!(ask("~/a.deb"), Ok(file.to_str().unwrap().to_owned()));
-        assert_eq!(ask("a.deb"), Err(Problem::Path));
-        assert_eq!(ask("~/a.rpm"), Err(Problem::Kind));
-        assert_eq!(ask("~/b.deb"), Err(Problem::Missing));
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).unwrap();
-        assert_eq!(ask("~/a.deb"), Err(Problem::Unsafe));
-        fs::remove_dir_all(&home).unwrap();
-    }
-}
+mod tests;

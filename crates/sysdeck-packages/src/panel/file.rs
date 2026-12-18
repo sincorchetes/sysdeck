@@ -52,12 +52,13 @@ impl PackagesPanel {
             }
             KeyCode::Enter => {
                 let home = std::env::var_os("HOME").map(PathBuf::from);
-                match file::check(&typing.typed, home.as_deref(), daemon) {
+                match file::check(&typing.typed, home.as_deref(), daemon, &self.trust) {
                     // PackageKit cannot read a file for pacman: the user installs it.
-                    Ok(path) if pacman => self.hand_over_file(&path),
-                    Ok(path) => {
+                    Ok((path, _)) if pacman => self.hand_over_file(&path),
+                    Ok((path, pin)) => {
                         if self.send(Request::File(path.clone())) {
                             self.file_box = None;
+                            self.file_pin = Some(pin);
                             self.stage = Stage::ReadingFile(path);
                         }
                     }
@@ -86,6 +87,7 @@ impl PackagesPanel {
             return;
         }
         self.stage = Stage::Idle;
+        let pin = self.file_pin.take();
         let (id, details) = match result {
             Ok(said) => said,
             Err(error) => {
@@ -93,7 +95,15 @@ impl PackagesPanel {
                 return;
             }
         };
-        self.start(Act::File(PackageFile::new(path, id.as_ref(), &details)));
+        let Some(pin) = pin else {
+            return;
+        };
+        self.start(Act::File(PackageFile::new(
+            path,
+            id.as_ref(),
+            &details,
+            pin,
+        )));
     }
 
     /// Nothing signs the file: asks again, by name, whether to install it all the same.

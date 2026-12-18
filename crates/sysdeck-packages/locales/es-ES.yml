@@ -149,7 +149,9 @@ file_hint: "Enter: verlo · Esc: cancelar"
 file_bad_path: "Una ruta completa, o que empiece por ~/"
 file_bad_kind: No es un paquete de este sistema
 file_missing: No existe ese fichero
-file_unsafe: Otros podrían cambiar ese fichero; tiene que ser tuyo y no escribible por todos
+file_unsafe: "Otros podrían cambiar ese fichero o sus carpetas: tiene que ser un fichero normal tuyo, no escribible por todos, en carpetas que solo tú y root puedan escribir (no /tmp)"
+file_changed: Ese fichero cambió después de elegirlo; no se instaló nada. Vuelve a mirarlo
+file_window_note: "Esto reduce pero no cierra la ventana: el fichero se comprueba justo antes de que PackageKit lo lea, pero quien pueda escribirlo aún podría cambiarlo en ese instante."
 file_question: "¿Instalar %{name} %{version} desde este fichero?"
 untrusted_title: Este paquete no está firmado
 untrusted_question: "¿Instalar %{name} de todos modos?"

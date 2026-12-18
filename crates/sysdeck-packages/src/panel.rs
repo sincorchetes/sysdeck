@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     act::{Act, PackageFile},
+    file::{Pin, Trust},
     job::Request,
     source::{Live, Query, Source},
 };
@@ -93,6 +94,10 @@ pub struct PackagesPanel {
     pub(crate) typing: Option<String>,
     /// A file handed over before PackageKit said what it is.
     pending_file: Option<String>,
+    /// The file whose details are being read, as it was when its path was typed.
+    pub(crate) file_pin: Option<Pin>,
+    /// How strictly the folders of a package file are examined.
+    pub(crate) trust: Trust,
     /// The path of a package file to install.
     pub(crate) file_box: Option<FileBox>,
     pub(crate) open: Option<Open>,
@@ -142,6 +147,8 @@ impl PackagesPanel {
             scroll: Scroll::default(),
             typing: None,
             pending_file: None,
+            file_pin: None,
+            trust: Trust::default(),
             file_box: None,
             open: None,
             repos: None,

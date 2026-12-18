@@ -149,7 +149,9 @@ file_hint: "Enter: look at it · Esc: cancel"
 file_bad_path: "A full path, or one starting with ~/"
 file_bad_kind: Not a package of this system
 file_missing: There is no such file
-file_unsafe: Others could change that file; it must be yours and not writable by everyone
+file_unsafe: "Others could change that file or its folders: it must be a regular file of yours, not writable by everyone, in folders that only you and root can write (not /tmp)"
+file_changed: That file changed after you chose it; nothing was installed. Look at it again
+file_window_note: "This narrows but does not close the window: the file is checked just before PackageKit reads it, but anyone who can write it could still swap it in the instant between."
 file_question: "Install %{name} %{version} from this file?"
 untrusted_title: Nothing signs this package
 untrusted_question: "Install %{name} anyway?"

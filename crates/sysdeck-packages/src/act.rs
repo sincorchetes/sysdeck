@@ -9,6 +9,8 @@ use sysdeck_core::{
 };
 use sysdeck_packagekit::{Change, Details, PackageId, clean};
 
+use crate::file::Pin;
+
 /// Most names written out in the question about several packages.
 const NAMED: usize = 12;
 
@@ -22,10 +24,13 @@ pub struct PackageFile {
     pub about: String,
     /// Only trusted: nothing unsigned goes in without being asked for by name.
     pub trusted: bool,
+    /// The file as it was when the user typed its path: it is checked again right before
+    /// PackageKit is asked to read it.
+    pub pin: Pin,
 }
 
 impl PackageFile {
-    pub fn new(path: String, id: Option<&PackageId>, details: &Details) -> Self {
+    pub fn new(path: String, id: Option<&PackageId>, details: &Details, pin: Pin) -> Self {
         let file = path.rsplit('/').next().unwrap_or_default();
         Self {
             name: id.map_or_else(|| clean(file, 100, false), |id| id.name().to_owned()),
@@ -37,6 +42,7 @@ impl PackageFile {
             ),
             path,
             trusted: true,
+            pin,
         }
     }
 }
@@ -254,7 +260,11 @@ impl Act {
             return vec![text];
         }
         match self {
-            Self::File(file) => vec![file.path.clone(), file.about.clone()],
+            Self::File(file) => vec![
+                file.path.clone(),
+                file.about.clone(),
+                t!("file_window_note").into_owned(),
+            ],
             Self::AddRepo { new, fingerprint } => vec![
                 format!("{PREFIX}{}  {}", new.name, new.url),
                 t!("add_fingerprint", fingerprint = fingerprint).into_owned(),
