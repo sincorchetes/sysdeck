@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-libvirt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Hypervisor trait of the Machines panel: bounded types, an in-memory fake and the contract test suite every transport must pass"
+
+# sha2 is MIT OR Apache-2.0 and is already used by the workspace (docs/design/machines.md).
+[dependencies]
+sha2 = "0.11"
+sysdeck-machine-spec.workspace = true

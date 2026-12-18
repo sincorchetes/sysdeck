@@ -35,6 +35,11 @@ exclude_globs = [
     "crates/sysdeck-clipboard/src/main.rs",
     # The harness of the fuzzer is test code.
     "crates/sysdeck-pam/src/converse/fuzzing.rs",
+    # The contract suite of the Hypervisor trait is test code that the transports run (a case
+    # replaced by `()` passes by itself); it is judged by mutating each transport against it,
+    # and the sample data of the fakes is only data (docs/design/machines.md, step 4).
+    "crates/sysdeck-libvirt/src/contract/**",
+    "crates/sysdeck-libvirt/src/world.rs",
 ]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
 # `impl Backend for Kernel` and `dump_rules` are one-line delegations to rustables' netlink dumps. Without
