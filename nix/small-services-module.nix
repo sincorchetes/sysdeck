@@ -30,16 +30,10 @@ let
     };
   };
 
-  filesOf = s: pkgs.runCommand "${s.unit}-files" { } ''
-    mkdir -p $out/lib/systemd/system $out/share/dbus-1/system.d $out/share/dbus-1/system-services
-    sed 's|@LIBEXECDIR@|${bin}|g' ${../packaging/systemd}/${s.unit}.service.in \
-      > $out/lib/systemd/system/${s.unit}.service
-    sed -e 's|@BUS@|${s.bus}|g' -e 's|@USER@|${s.user}|g' ${../packaging/dbus/bus.conf.in} \
-      > $out/share/dbus-1/system.d/${s.bus}.conf
-    sed -e 's|@BUS@|${s.bus}|g' -e 's|@USER@|${s.user}|g' -e 's|@LIBEXECDIR@|${bin}|g' \
-        -e 's|@UNIT@|${s.unit}|g' ${../packaging/dbus/bus.service.in} \
-      > $out/share/dbus-1/system-services/${s.bus}.service
-  '';
+  filesOf = s: (import ./service-lib.nix { inherit pkgs; }).filesFromTemplates {
+    inherit (s) unit bus user;
+    inherit bin;
+  };
 in
 {
   options.services.sysdeckd = lib.mapAttrs (_: s: {

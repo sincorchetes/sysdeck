@@ -1,54 +1,32 @@
 { pkgs }:
 
-# What the system services of sysdeck share: the D-Bus files of one service and its sandbox.
+# What the system services of sysdeck share. The unit, the D-Bus policy and the activation file of a
+# service are the templates of `packaging/` with the folder of the programs filled in, so the
+# hardening (capabilities, system calls, the sandbox) is written once, in `packaging/systemd`, for
+# the packages of every distribution and for NixOS. Nothing of it is repeated in Nix.
 rec {
-  # D-Bus policy and activation file of one service, installed under the paths that
-  # `services.dbus.packages` reads (share/dbus-1/{system.d,system-services}).
-  dbusFilesOf = { name, bus, serviceUser, exec, unit }: pkgs.symlinkJoin {
-    name = "${name}-dbus";
-    paths = [
-      (pkgs.writeTextDir "share/dbus-1/system.d/${bus}.conf" ''
-        <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
-         "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-        <busconfig>
-          <policy user="root">
-            <allow own="${bus}"/>
-          </policy>
-          <policy user="${serviceUser}">
-            <allow own="${bus}"/>
-          </policy>
-          <!-- Any local user may call the service. Who may do what is polkit's to decide:
-               every method asks it first. -->
-          <policy context="default">
-            <allow send_destination="${bus}"/>
-          </policy>
-        </busconfig>
-      '')
-      (pkgs.writeTextDir "share/dbus-1/system-services/${bus}.service" ''
-        [D-BUS Service]
-        Name=${bus}
-        Exec=${exec}
-        User=${serviceUser}
-        SystemdService=${unit}.service
-      '')
-    ];
-  };
-  
-  # What every service of sysdeck gets: no new privileges, a read-only system, no devices.
-  # The capabilities and the address families are each service's own.
-  sandbox = {
-    NoNewPrivileges = true;
-    ProtectSystem = "strict";
-    ProtectHome = true;
-    PrivateTmp = true;
-    PrivateDevices = true;
-    ProtectKernelTunables = true;
-    ProtectKernelModules = true;
-    ProtectControlGroups = true;
-    RestrictNamespaces = true;
-    RestrictRealtime = true;
-    LockPersonality = true;
-    MemoryDenyWriteExecute = true;
-    SystemCallArchitectures = "native";
-  };
+  # What every service has in the system: its user and group, its unit, its policy and its
+  # activation file. A bus-activated unit has no `wantedBy`: the bus starts it.
+  serviceOf = { unit, bus, user, description, bin }:
+    let files = filesFromTemplates { inherit unit bus user bin; }; in
+    {
+      users.users.${user} = { isSystemUser = true; group = user; inherit description; };
+      users.groups.${user} = { };
+      systemd.packages = [ files ];
+      services.dbus.packages = [ files ];
+    };
+
+  # `unit` is the name of the unit and of its template; `bus`, the name on the system bus; `user`,
+  # the user it runs as; `bin`, the folder of the programs. The result goes in `systemd.packages`
+  # and `services.dbus.packages`.
+  filesFromTemplates = { unit, bus, user, bin }: pkgs.runCommand "${unit}-files" { } ''
+    mkdir -p $out/lib/systemd/system $out/share/dbus-1/system.d $out/share/dbus-1/system-services
+    sed 's|@LIBEXECDIR@|${bin}|g' ${../packaging/systemd}/${unit}.service.in \
+      > $out/lib/systemd/system/${unit}.service
+    sed -e 's|@BUS@|${bus}|g' -e 's|@USER@|${user}|g' ${../packaging/dbus/bus.conf.in} \
+      > $out/share/dbus-1/system.d/${bus}.conf
+    sed -e 's|@BUS@|${bus}|g' -e 's|@USER@|${user}|g' -e 's|@LIBEXECDIR@|${bin}|g' \
+        -e 's|@UNIT@|${unit}|g' ${../packaging/dbus/bus.service.in} \
+      > $out/share/dbus-1/system-services/${bus}.service
+  '';
 }

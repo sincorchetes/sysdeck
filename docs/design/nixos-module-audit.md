@@ -112,10 +112,13 @@ box, `Wants=` of the session), `keyring.secretService.enable` and `keyring.idleM
 `programs.sysdeck.machines.enable` (libvirt, `libvirt-dbus`, viewer, optional swtpm; designed, the
 panel is not built), and `module.nix` split into `service-lib.nix` and `hardware-module.nix`.
 
-Still open: the hardening of the older Nix services (power, fans, gpu, signals, priority, sysdeckd)
-is written in Nix and is shorter than their templates (section 2, question 4); no VM test has been run
-on a real machine (the tests of `nix/tests/` need the virtual machine of the build host, and the two
-new ones, `settings-eval.nix` and `options-eval.nix`, are evaluations only).
+Closed on 2026-12-18: the hardening of the older Nix services (power, fans, gpu, signals, priority,
+sysdeckd) is no longer written in Nix. Their units are the templates of `packaging/systemd`, as the newer
+ones (`service-lib.nix`), and `nix/tests/units-eval.nix` shows it.
+
+Still open: no VM test has been run on a real machine for the units (the tests of `nix/tests/` need the
+virtual machine of the build host; `settings-eval.nix`, `options-eval.nix` and `units-eval.nix` are
+evaluations only).
 
 ## 9. What the first VM test found (2026-12-18)
 
