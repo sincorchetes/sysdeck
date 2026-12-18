@@ -98,6 +98,11 @@ impl Server {
         _domain: &str,
         _flags: u32,
     ) -> fdo::Result<OwnedObjectPath> {
+        // Every interface and every protocol is -1 for avahi; the real one answers nothing else
+        // the way the panel wants it.
+        if interface != -1 || protocol != -1 {
+            return Err(fdo::Error::InvalidArgs("not every interface".into()));
+        }
         let number = {
             let mut next = self.next.lock().unwrap();
             *next += 1;

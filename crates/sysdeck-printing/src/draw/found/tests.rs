@@ -216,6 +216,26 @@ fn the_section_is_at_most_five_rows_and_the_chosen_row_is_marked_only_when_it_ha
 }
 
 #[test]
+fn only_the_chosen_row_of_what_was_found_is_marked() {
+    let found = Found {
+        usb: vec![usb(), usb(), usb()],
+        network: Some(vec![]),
+    };
+    let mut panel = panel(Some(found));
+    panel.section = Section::Found;
+    panel.found_cursor = 1;
+    let mut terminal = Terminal::new(TestBackend::new(200, 16)).unwrap();
+    terminal.draw(|f| panel.draw(f, f.area())).unwrap();
+    let buffer = terminal.backend().buffer().clone();
+    let marked: std::collections::BTreeSet<u16> = (0..buffer.area.height)
+        .filter(|y| {
+            (0..buffer.area.width).any(|x| buffer[(x, *y)].bg == sysdeck_panel::palette::surface())
+        })
+        .collect();
+    assert_eq!(marked.len(), 1, "one row: {marked:?}");
+}
+
+#[test]
 fn escape_sequences_in_what_was_found_never_reach_the_screen() {
     let mut hostile = network();
     hostile.model = sysdeck_ipp::SafeText::new("Evil\u{1b}]52;c;AA\u{7}", 120);

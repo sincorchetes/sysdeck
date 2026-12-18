@@ -54,6 +54,17 @@ fn a_database_file_is_read_up_to_64_kibibytes_only() {
 }
 
 #[test]
+fn a_database_file_of_several_kibibytes_is_read_whole() {
+    let tree = Tree::new();
+    let mut text = "E:EARLY=1\n".to_owned();
+    text.push_str(&"#".repeat(8 * 1024));
+    text.push_str("\nE:LATE=2\n");
+    tree.udev(0, &text);
+    let keys = database(&tree.roots().udev, 1, 1);
+    assert_eq!(keys.get("LATE").map(String::as_str), Some("2"));
+}
+
+#[test]
 fn no_more_than_thirty_two_printers_are_kept() {
     let tree = Tree::new();
     for n in 0..40 {

@@ -51,6 +51,11 @@ exclude_re = [
     # The sync of the folder after the rename only makes the write survive a power cut: no test
     # can see whether it was asked for.
     "sysdeck-mimeapps/src/store.rs:.*replace sync_folder",
+    # Each avahi browser keeps at most 64 services and the three together are cut at 64 again, so
+    # a 65th kept by one browser can never be seen from outside; the per-browser cap only bounds
+    # memory. The poller that `look_and_send -> true` makes never ends.
+    "sysdeck-printing/src/discovery/avahi.rs:.*replace < with <= in announcement",
+    "sysdeck-printing/src/discovery/job.rs:.*replace look_and_send -> bool with true",
     # The inotify flags of the monitors' files are one bit each: `^` of them is the same as `|`.
     "sysdeck-monitors/src/watch.rs:.*replace \\| with \\^ in Watch::of",
     # A picture with no width is refused by the encoder too: the check is there so that it is

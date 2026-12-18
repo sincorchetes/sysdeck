@@ -5,12 +5,12 @@ use sysdeck_testutil::PrivateBus;
 use super::*;
 use crate::discovery::fake_avahi::{Announcement, Answer, Script, Seen, serve};
 
-const QUICK: Patience = Patience {
+pub(super) const QUICK: Patience = Patience {
     browse: Duration::from_millis(600),
     resolve: Duration::from_millis(600),
 };
 
-fn announce(names: &[&str], all_for_now: bool) -> Announcement {
+pub(super) fn announce(names: &[&str], all_for_now: bool) -> Announcement {
     Announcement {
         items: names
             .iter()
@@ -21,7 +21,10 @@ fn announce(names: &[&str], all_for_now: bool) -> Announcement {
     }
 }
 
-async fn search_with(script: Script, patience: Patience) -> (Option<Vec<NetworkPrinter>>, Seen) {
+pub(super) async fn search_with(
+    script: Script,
+    patience: Patience,
+) -> (Option<Vec<NetworkPrinter>>, Seen) {
     let bus = PrivateBus::start();
     let (_server, seen) = serve(&bus, script).await;
     let client = bus.connect().await;

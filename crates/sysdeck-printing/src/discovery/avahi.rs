@@ -218,4 +218,6 @@ async fn resolve(server: &Proxy<'_>, item: &Heard, patience: Duration) -> Option
 }
 
 #[cfg(test)]
+mod driverless_tests;
+#[cfg(test)]
 mod tests;
