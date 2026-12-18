@@ -55,6 +55,7 @@ sysdeck-overlay = { path = "crates/sysdeck-overlay" }
 sysdeck-owners = { path = "crates/sysdeck-owners" }
 sysdeck-ipp = { path = "crates/sysdeck-ipp" }
 sysdeck-machine-spec = { path = "crates/sysdeck-machine-spec" }
+sysdeck-machine-xml = { path = "crates/sysdeck-machine-xml" }
 sysdeck-confine = { path = "crates/sysdeck-confine" }
 sysdeck-clipboardd = { path = "crates/sysdeck-clipboardd" }
 sysdeck-clipboard-view = { path = "crates/sysdeck-clipboard-view" }

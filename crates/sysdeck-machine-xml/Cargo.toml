@@ -1,0 +1,12 @@
+[package]
+name = "sysdeck-machine-xml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "libvirt domain XML: the writer from an Applicable profile and the bounded reader of existing domains"
+
+# quick-xml is MIT (checked 2026-12-18, docs/design/machines.md) and is already in Cargo.lock
+# through other crates; no feature is needed here (no serde, no async, no encoding).
+[dependencies]
+quick-xml = { version = "0.42.0", default-features = false }
+sysdeck-machine-spec = { path = "../sysdeck-machine-spec" }

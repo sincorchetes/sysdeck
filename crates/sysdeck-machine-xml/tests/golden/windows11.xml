@@ -1,0 +1,66 @@
+<domain type="kvm">
+  <name>win11-dev</name>
+  <uuid>5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11</uuid>
+  <description>Windows 11 development machine</description>
+  <memory unit="bytes">8589934592</memory>
+  <currentMemory unit="bytes">8589934592</currentMemory>
+  <vcpu placement="static">8</vcpu>
+  <os firmware="efi">
+    <type arch="x86_64" machine="q35">hvm</type>
+    <firmware>
+      <feature enabled="yes" name="secure-boot"/>
+    </firmware>
+    <boot dev="cdrom"/>
+    <boot dev="hd"/>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+    <smm state="on"/>
+  </features>
+  <cpu mode="host-passthrough" check="none">
+    <topology sockets="1" cores="4" threads="2"/>
+  </cpu>
+  <clock offset="localtime"/>
+  <devices>
+    <disk type="volume" device="disk">
+      <driver name="qemu" type="qcow2" cache="none" discard="unmap"/>
+      <source pool="default" volume="win11-dev-system.qcow2"/>
+      <target dev="vda" bus="virtio"/>
+    </disk>
+    <disk type="volume" device="cdrom">
+      <driver name="qemu" type="raw" cache="none"/>
+      <source pool="isos" volume="Win11_24H2.iso"/>
+      <target dev="sda" bus="sata"/>
+      <readonly/>
+    </disk>
+    <disk type="volume" device="cdrom">
+      <driver name="qemu" type="raw" cache="none"/>
+      <source pool="isos" volume="virtio-win.iso"/>
+      <target dev="sdb" bus="sata"/>
+      <readonly/>
+    </disk>
+    <interface type="network">
+      <source network="default"/>
+      <model type="virtio"/>
+    </interface>
+    <graphics type="spice" autoport="yes">
+      <listen type="socket"/>
+      <clipboard copypaste="no"/>
+      <filetransfer enable="no"/>
+    </graphics>
+    <video>
+      <model type="virtio"/>
+    </video>
+    <sound model="ich9"/>
+    <redirdev bus="usb" type="spicevmc"/>
+    <redirdev bus="usb" type="spicevmc"/>
+    <tpm model="tpm-crb">
+      <backend type="emulator" version="2.0"/>
+    </tpm>
+    <channel type="unix">
+      <target type="virtio" name="org.qemu.guest_agent.0"/>
+    </channel>
+    <memballoon model="virtio"/>
+  </devices>
+</domain>

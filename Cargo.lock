@@ -6131,6 +6131,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-machine-xml"
+version = "0.1.0"
+dependencies = [
+ "quick-xml 0.42.0",
+ "sysdeck-machine-spec",
+]
+
+[[package]]
 name = "sysdeck-mime"
 version = "0.1.0"
 dependencies = [
