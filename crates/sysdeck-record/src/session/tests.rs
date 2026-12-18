@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use sysdeck_capture::XRGB8888;
 
+mod paused;
 mod says_why;
 mod stuck;
 
@@ -156,7 +157,10 @@ fn it_never_writes_over_a_file_that_is_there() {
     fs::write(&taken, b"mine").unwrap();
     let stop = after(0.5);
     let result = record(gradient(spec(64, 32)), &settings(&folder.0, &stop), &now);
-    assert!(result.is_err());
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        "the file to record to is already there"
+    );
     assert_eq!(fs::read(&taken).unwrap(), b"mine");
 }
 

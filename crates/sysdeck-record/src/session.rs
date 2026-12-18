@@ -71,6 +71,8 @@ pub struct Settings<'a> {
 pub(crate) enum Ended {
     Stopped,
     Paused,
+    /// Stopped or paused before there was a picture: no encoder was started.
+    Nothing,
 }
 
 /// Records until it ends, and says where the video is.
@@ -123,6 +125,9 @@ fn encode(
     let joined = segments::join(&settings.encoder, &parts, settings.finish_wait);
     recorded?;
     joined?;
+    if parts.is_empty() {
+        return Err("nothing was recorded".into());
+    }
     Ok(file)
 }
 
@@ -148,7 +153,9 @@ fn record_parts(
             file: &part,
         };
         let ended = piece::encode(&recipe, settings, size, (stop, slot), &mut last)?;
-        parts.push(part);
+        if ended != Ended::Nothing {
+            parts.push(part);
+        }
         if ended == Ended::Stopped || !wait_while_paused(settings, stop) {
             return Ok(());
         }
