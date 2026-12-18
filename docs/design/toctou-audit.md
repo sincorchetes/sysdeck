@@ -66,3 +66,60 @@ Found by search (every non-test use of `fs::write`, `rename`, `remove_file`, `Op
 1. Finding 3: is a copy owned by root (a service that receives the file) acceptable for local package files, or is the residual accepted?
 2. Finding 5: may the keyring refuse a `save` when the file changed since the unlock (user sees "the vault changed, unlock again")?
 3. Finding 12: raise the minimum of the bus daemon (`ProcessFD` needs dbus-daemon 1.15 or dbus-broker)?
+
+## Round 2 (2026-12-18)
+
+Same method and severity scale as round 1. Findings are numbered **R2-n**. What is listed as read was read line by line.
+
+### What was read, and what was not
+
+Read: `sysdeck-sessiond` (`session.rs`, `watch.rs`, `saver.rs`, `idle.rs`, `session/locking.rs`, `session/dimming.rs`), `sysdeckd` (`service.rs`, `process_service.rs`, `processes.rs`, `reader.rs`: it only reads, behind polkit), `sysdeck-zfsd` (`runner.rs`, `runner/disks.rs`, `service.rs`, `worker.rs`) with the pinning in `sysdeck-core` (`zfs/request/run.rs`, `parse.rs`), `sysdeck-session-exec` (`run.rs`, `os.rs`), `sysdeck-entry` (`catalog.rs`, `catalog/trust.rs`), `sysdeck-entry-worker` (`account.rs`, head of `main.rs`), `sysdeck-pam` (searched for shared state, `static`, `errno` and the environment: none; its `unsafe` was read for races only), `sysdeck-disks` (`storage/guard.rs`), `sysdeck-volumes` (`lvm/storage/guard.rs`, the actions and guards of RAID and Btrfs), `sysdeck-firmware` (`fetch.rs`), `sysdeck-vpn` (`nm/import.rs`, `nm/create.rs`), `sysdeck-wifi` (`forget`), `sysdeck-portal` (`stream/daemon.rs`, `try_capture.rs`), `sysdeck-shot` (`main.rs`), `sysdeck-record` (`segments.rs`), `sysdeck-tray` (`image.rs`, the watcher), `sysdeck-auth` (`agent.rs`), `sysdeck-clipboardd` (the service and its ids), `sysdeck-wm` (`shot.rs`).
+
+Found by search (every non-test `fs::write`, `rename`, `remove_file`, `OpenOptions`, `File::create`, `temp_dir`, `create_dir`, `UnixListener`, `bind`, `XDG_RUNTIME_DIR`, `Command::new`) and judged from the line: `sysdeck-usb`, `sysdeck-boot` (it reads and prints commands for the user), `sysdeck-updates` (a thin layer over PackageKit), `sysdeck-bluetooth`, `sysdeck-ethernet`, `sysdeck-audio`, `sysdeck-sound`, `sysdeck-window`, `sysdeck-lock`, `sysdeck-bar`, `sysdeck-notifyd`, `sysdeck-capture`, `sysdeck-pixels`, `sysdeck-mpris`, `sysdeck-overlay`, `sysdeck-polkit`, `sysdeck-greeter`. None of them makes a file, a socket or a folder in a shared place (the bar, the lock, the notices and the overlay only bind Wayland globals).
+
+**Still not read:** the bodies of `sysdeck-usb`, `sysdeck-bluetooth`, `sysdeck-ethernet`, `sysdeck-audio`, `sysdeck-updates` and `sysdeck-boot` beyond the searches above; the guards of Firmware and USB for actions on a device by object path; the launcher of `sysdeck-window`; the pictures of `sysdeck-lock`; the cover art of `sysdeck-mpris`; `sysdeck-capture` and `sysdeck-pixels` beyond the open of the render node; `sysdeck-packagekit`; `sysdeck-entryd/src/host.rs` beyond the spawn. The `unsafe` of `sysdeck-pam` was not reviewed for memory safety.
+
+### Summary
+
+| Severity | Found | Fixed by this work |
+| --- | --- | --- |
+| HIGH | 0 | 0 |
+| MEDIUM | 4 | see Status |
+| LOW | 11 | 0 |
+
+### Findings
+
+| # | Sev | Where | What is checked | What is used | How it is raced | Fix | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R2-1 | MEDIUM | `sysdeck-sessiond/src/session.rs:105` (`look`), `watch.rs:34` | One reading of UPower and logind (lid, `OnBattery`, charge) decides `orders.act`. | `act` asks logind to suspend, hibernate or power off, after a notice is shown (a D-Bus call that may wait on the notice daemon). | The lid is opened again, or the charger plugged in, between the reading and the call: the machine sleeps or powers off with the lid open or on mains, with unsaved work. logind's `CanX` is asked, but it does not know why. | Read the machine again right before acting and act only if what caused the order still holds (lid closed and not docked; on battery). | open |
+| R2-2 | MEDIUM | `sysdeck-firmware/src/fetch.rs:92` (`open_local_cab`) | A regular file, not world-writable, bounded size, on the descriptor. | The descriptor goes to fwupd, which verifies the signature and installs as root. | The file stays the user's and writable: its bytes can change after fwupd verified them and before it applied them. Downloads are sealed in a `memfd`; local files are not. | Read the file bounded and hand fwupd a sealed `memfd`, as for downloads. | open |
+| R2-3 | MEDIUM | `sysdeck-zfsd/src/runner.rs:80` (`answer`) | `verify` (guid and health), `check_alone` and `check_devices` read the live state. | `zfs destroy`, `zpool export`, `zfs load-key`..., by **name**, in another process. | Another administrator (or a script) replaces the dataset between the last read and the command: a window of milliseconds, privileged, destructive. `zfs` cannot destroy by guid, so it is not closable from outside. | None with the CLI; the re-read already narrows it. | accepted (question 4) |
+| R2-4 | MEDIUM | `sysdeck-wifi/src/nm/connect.rs:80`, `sysdeck-vpn/src/panel/actions.rs:42` | The user confirmed a profile shown by name. | `Delete` of the settings **object path**; a VPN delete takes its keys and passwords with it. | The paths of NetworkManager count up while it runs, but after a restart they are handed out again in another order: the name confirmed and the profile deleted can differ. Unprivileged and narrow. | Carry the uuid in the command; read `GetSettings` again and compare before `Delete`. | open |
+| R2-5 | LOW | `sysdeck-zfsd/src/runner/disks.rs:42`, `runner.rs:93` | The device is canonicalized and checked to be a free whole disk. | `zpool create` gets the path as written (a `by-id` link). | The link or the disk changes (a partition or a mount appears) in between; `-f` is never sent, so ZFS refuses what holds a filesystem. | Pass the canonical path that was checked. | open |
+| R2-6 | LOW | `sysdeck-sessiond/src/session.rs:128` (`idled`) | The compositor said the machine is idle. | Lock, suspend or power off. | Somebody is back by the time of the call; the window is the D-Bus call. The compositor decides, so it cannot be re-read here. | None cheap. | accepted |
+| R2-7 | LOW | `sysdeck-vpn/src/nm/import.rs:29`, `nm/create.rs:29` | `metadata`: a regular file not larger than the bound. | `fs::read`, with no bound. | The file is swapped (a link to a huge file, a FIFO) between the two calls: one read of unbounded size or that never ends. The user's own file. | Open once, check on the descriptor, `take(MAX + 1)`. | open |
+| R2-8 | LOW | `sysdeck-tray/src/image.rs:45,55` | The file is regular and small, **after** `File::open`. | The same descriptor. | `open` of a FIFO planted by a program that names an icon path blocks the bar. Same user, denial of service only. | `O_NONBLOCK`, as `sysdeck-files` does. | open |
+| R2-9 | LOW | `sysdeck-auth/src/agent.rs:100` | Nothing: whoever can reach the object is served. | A prompt with the message the caller wrote. | A program that may send to the agent (the bus policy decides) shows a false request for a password and learns only whether it was right. | Compare the sender with the owner of `org.freedesktop.PolicyKit1`. | open (question 5) |
+| R2-10 | LOW | `sysdeck-shot/src/main.rs:49` | The picture is opened by path. | `remove_file` by path afterwards. | In `XDG_RUNTIME_DIR` (`0700`, the user's); the compositor writes it with `create_new` and `0600` (`sysdeck-wm/src/shot.rs:115`). | None. | accepted |
+| R2-11 | LOW | `sysdeck-record/src/segments.rs:76-100` | `create_new` and `0600` for the list; fixed hidden names next to the first piece. | `ffmpeg` writes `joined`, then `rename` over `first`. | The folder is the user's own (their videos). | A random suffix. | open |
+| R2-12 | LOW | `sysdeck-entry-worker/src/account.rs:30`, `sysdeck-session-exec/src/run.rs:27` | The worker looks the account up after PAM, by the name PAM returns. | `sysdeck-session-exec` looks it up again by name and drops to the uid it finds. | An administrator changes the uid of the user in the milliseconds between the two. The second lookup is the one used for the drop, and it is verified (`verify`). | None needed. | accepted |
+| R2-13 | LOW | `sysdeck-disks`, `sysdeck-volumes` (`guard.rs`) | A fresh snapshot of UDisks2 is compared with the pin (uuid, level) right before the call. | The D-Bus call to UDisks2, by object path. | The window is the call itself, and polkit decides inside UDisks2. `Mount`, `Unlock` and `Eject` are not pinned (not destructive). | None. | accepted |
+| R2-14 | LOW | `sysdeck-portal/src/stream/daemon.rs:38`, `sysdeck-tray` (tests) | Tests make folders in the system temp with `process::id()` names and `create_dir_all`. | Code that is only compiled for tests. | A local user may create the folder first (as finding 17). | A unique folder (`create_dir`, which fails if it is there). | open |
+| R2-15 | LOW | `sysdeck-zfsd/src/worker.rs:60`, `sysdeck-entryd/src/host.rs` | The sockets and the worker are at fixed places under `/run` and next to the executable. | Connect by path. | The folders are root's (systemd makes the sockets); another user cannot put a socket there. | None. | accepted |
+
+### Already correct (coverage)
+
+- **zfsd:** each class has its own socket and the runner refuses any other class (`runner.rs:80`); every destructive request carries the **guid** of the pool, dataset or snapshot, and `verify` reads it again, and the health of the pool; `check_alone` refuses a dataset with children (nothing is recursive); `-f` is never sent; a passphrase comes in a pipe, not in the message.
+- **sysdeckd:** no method acts: every one reads `/proc` or netlink behind polkit, by the bus name of the caller.
+- **sessiond:** the screen-saver holds belong to the **unique bus name** of the caller and end when it leaves the bus (`saver.rs`); the dimmer takes a backlight name only if it is plain (`dimming.rs`); `act` asks `CanX` first.
+- **Login chain:** the account is looked up **after** PAM with the name PAM gives back; `sysdeck-session-exec` refuses uid 0, allows only the three standard descriptors, checks it cannot become root again and re-checks its parent after `PDEATHSIG` (`run.rs`); the catalog is opened and checked on the descriptor (`trust.rs:107`); `sysdeck-pam` keeps no global state.
+- **Disks, Volumes (LVM, RAID, Btrfs):** the fresh snapshot is compared with the pin (uuid of the group, volume or filesystem, level of the array) before every destructive call (`lvm/storage/guard.rs`, `raid/storage/guard.rs`, `btrfs/storage/guard.rs`); growing is allowed, shrinking refused.
+- **Firmware downloads:** `https` only, bounded, sealed `memfd`; a local file is opened `NOFOLLOW` and `NONBLOCK` and checked on the descriptor.
+- **Window manager screenshots:** `create_new`, `0600`, in `XDG_RUNTIME_DIR`.
+- **Clipboard history:** an entry is chosen by its **id**, not by its place in the list, so a new copy cannot shift it; every method is for owners only.
+- **Tray watcher:** the owner of the registered name is read at registration, and the entry goes when that owner leaves.
+
+### Questions that need the user (round 2)
+
+4. R2-3: accept the millisecond window of `zfs` (no destroy by guid exists), or make the object ours first (a `zfs hold` or a rename) before it is destroyed?
+5. R2-9: may `sysdeck-auth` refuse `BeginAuthentication` from anyone who is not the owner of `org.freedesktop.PolicyKit1`? (One more call to the bus; a polkit under another name would be refused.)
