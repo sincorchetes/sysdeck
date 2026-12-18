@@ -102,6 +102,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |
 | Packaging (NixOS module, RPM, deb, Arch) | `docs/design/packaging.md` |
 | The font of the icons (own, OFL, built from `tools/icon-font`) | `docs/design/icon-font.md` |
+| TOCTOU audit: what is checked and then used, lost updates of files two processes write, what is fixed and what is open | `docs/design/toctou-audit.md` |
 
 ## Rendering
 
