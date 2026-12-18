@@ -1,0 +1,79 @@
+_version: 1
+title: Printing
+help: " j/k: select · Tab: printers/jobs · c: cancel · p: hold · u: release · t: test page · r: refresh · h: back"
+keys_printing: Printers and print queue
+key_select: Select a printer or a job
+key_page: Move a page
+key_ends: Go to the first or the last one
+key_section: Switch between the printers and your jobs
+key_cancel: Cancel the job (asks first)
+key_hold: Hold the job
+key_release: Release a held job
+key_refresh: Read the printers and the jobs again
+view_not_running: "CUPS is not running, or it is not installed. Start cups.socket in Services, or install CUPS."
+view_needs_authorization: CUPS says that reading this needs authorization.
+view_unavailable: CUPS gave an answer that could not be read.
+reading: Reading the printers and the jobs...
+printers_title: Printers
+jobs_title: Your print queue
+no_printers: No printer is set up
+no_jobs: You have no jobs waiting
+default_mark: default
+accepting: accepting jobs
+rejecting: not accepting jobs
+no_location: no location
+printer_idle: idle
+printer_processing: printing
+printer_stopped: stopped
+printer_unknown: unknown
+job_pending: waiting
+job_held: held
+job_processing: printing
+job_stopped: stopped
+job_canceled: canceled
+job_aborted: aborted
+job_completed: completed
+job_unknown: unknown
+no_reason: none
+confirm_cancel: "Cancel job %{id} \"%{name}\"? y: yes · any other key: no"
+canceled: Job canceled
+held: Job held
+released: Job released
+changed: That job changed or is gone; nothing was done
+needs_authorization: CUPS says this needs authorization
+not_running: CUPS is not running
+failed: That could not be done
+not_possible: The job is not in a state where that can be done
+key_test_page: Print a test page on the chosen printer
+test_sent: "Test page sent to %{printer} (job %{id})"
+test_not_accepting: That printer is not accepting jobs
+page_title: sysdeck test page
+page_printer: Printer
+page_model: Model
+page_state: State
+page_default: Default
+page_driver: Driver
+page_connection: Connection
+page_time: Date and time
+page_version: sysdeck version
+page_uri: Device URI
+page_host: Host
+page_port: Port
+page_resource: Resource
+page_protocol: Protocol
+page_uuid: Printer UUID
+page_info: Description
+page_location: Location
+page_firmware: Firmware
+page_formats: Formats
+page_colors: Color modes
+page_sides: Sides
+page_media: Paper sizes
+page_media_default: Default paper
+page_resolution: Resolutions
+page_resolution_default: Default resolution
+page_yes: "yes"
+page_no: "no"
+page_not_reported: not reported
+page_driverless: driverless
+page_more: "and %{n} more"

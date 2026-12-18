@@ -1,0 +1,79 @@
+_version: 1
+title: Impresión
+help: " j/k: elegir · Tab: impresoras/trabajos · c: cancelar · p: retener · u: liberar · t: página de prueba · r: recargar · h: volver"
+keys_printing: Impresoras y cola de impresión
+key_select: Elegir una impresora o un trabajo
+key_page: Mover una página
+key_ends: Ir al primero o al último
+key_section: Cambiar entre las impresoras y tus trabajos
+key_cancel: Cancelar el trabajo (pregunta antes)
+key_hold: Retener el trabajo
+key_release: Liberar un trabajo retenido
+key_refresh: Leer de nuevo las impresoras y los trabajos
+view_not_running: "CUPS no se está ejecutando, o no está instalado. Inicia cups.socket en Servicios, o instala CUPS."
+view_needs_authorization: CUPS dice que leer esto necesita autorización.
+view_unavailable: CUPS dio una respuesta que no se pudo leer.
+reading: Leyendo las impresoras y los trabajos...
+printers_title: Impresoras
+jobs_title: Tu cola de impresión
+no_printers: No hay ninguna impresora configurada
+no_jobs: No tienes trabajos en espera
+default_mark: predeterminada
+accepting: acepta trabajos
+rejecting: no acepta trabajos
+no_location: sin ubicación
+printer_idle: libre
+printer_processing: imprimiendo
+printer_stopped: detenida
+printer_unknown: desconocido
+job_pending: en espera
+job_held: retenido
+job_processing: imprimiendo
+job_stopped: detenido
+job_canceled: cancelado
+job_aborted: abortado
+job_completed: completado
+job_unknown: desconocido
+no_reason: ninguna
+confirm_cancel: "¿Cancelar el trabajo %{id} \"%{name}\"? y: sí · cualquier otra tecla: no"
+canceled: Trabajo cancelado
+held: Trabajo retenido
+released: Trabajo liberado
+changed: Ese trabajo cambió o ya no existe; no se hizo nada
+needs_authorization: CUPS dice que esto necesita autorización
+not_running: CUPS no se está ejecutando
+failed: No se pudo hacer
+not_possible: El trabajo no está en un estado en que se pueda hacer eso
+key_test_page: Imprimir una página de prueba en la impresora elegida
+test_sent: "Página de prueba enviada a %{printer} (trabajo %{id})"
+test_not_accepting: Esa impresora no acepta trabajos
+page_title: Página de prueba de sysdeck
+page_printer: Impresora
+page_model: Modelo
+page_state: Estado
+page_default: Predeterminada
+page_driver: Controlador
+page_connection: Conexión
+page_time: Fecha y hora
+page_version: Versión de sysdeck
+page_uri: URI del dispositivo
+page_host: Anfitrión
+page_port: Puerto
+page_resource: Recurso
+page_protocol: Protocolo
+page_uuid: UUID de la impresora
+page_info: Descripción
+page_location: Ubicación
+page_firmware: Firmware
+page_formats: Formatos
+page_colors: Modos de color
+page_sides: Caras
+page_media: Tamaños de papel
+page_media_default: Papel predeterminado
+page_resolution: Resoluciones
+page_resolution_default: Resolución predeterminada
+page_yes: "sí"
+page_no: "no"
+page_not_reported: no informado
+page_driverless: sin controlador
+page_more: "y %{n} más"

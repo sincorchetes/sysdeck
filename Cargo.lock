@@ -5423,6 +5423,7 @@ dependencies = [
  "sysdeck-packages",
  "sysdeck-panel",
  "sysdeck-power",
+ "sysdeck-printing",
  "sysdeck-security",
  "sysdeck-sensors",
  "sysdeck-services",
@@ -6359,6 +6360,19 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-printing"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-ipp",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
