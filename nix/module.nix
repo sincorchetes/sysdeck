@@ -3,40 +3,23 @@
 let
   cfg = config.services.sysdeckd;
   signals = cfg.signals;
+  priority = cfg.priority;
+  power = cfg.power;
+  fans = cfg.fans;
+  gpu = cfg.gpu;
   tui = config.programs.sysdeck;
   # One package holds the programs of the options that are on, so they are built once and nothing
   # else is compiled (`components.nix`).
   components = import ./components.nix { inherit config lib; };
   defaultPackage = pkgs.callPackage ./package.nix { inherit (components) crates panels; };
-
-  daemon = lib.getExe' cfg.package "sysdeckd";
-  busName = "org.sysdeck.Daemon1";
-  user = "sysdeckd";
-
-  # The service that signals the processes of other users. It is a service of its own,
-  # with a user of its own, so that CAP_KILL is held by nothing else.
-  signalsDaemon = lib.getExe' cfg.package "sysdeck-signalsd";
-  signalsBusName = "org.sysdeck.Signals1";
-  signalsUser = "sysdeck-signals";
-
-  # The service that changes the niceness of the processes of other users, or lowers it.
-  # Also a service of its own, so that CAP_SYS_NICE is held by nothing else.
-  priority = cfg.priority;
-  priorityDaemon = lib.getExe' cfg.package "sysdeck-priorityd";
-  priorityBusName = "org.sysdeck.Priority1";
-  priorityUser = "sysdeck-priority";
-
-  power = cfg.power;
-  fans = cfg.fans;
-  gpu = cfg.gpu;
-
+  bin = "${cfg.package}/bin";
 
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
   # looks for them (share/polkit-1/actions of the system profile).
   polkitActions = pkgs.writeTextDir "share/polkit-1/actions/org.sysdeck.policy"
     (builtins.readFile ../data/polkit/org.sysdeck.policy);
 
-  inherit (import ./service-lib.nix { inherit pkgs; }) dbusFilesOf sandbox;
+  inherit (import ./service-lib.nix { inherit pkgs; }) serviceOf;
 in
 {
   imports = [
@@ -150,116 +133,34 @@ in
       environment.systemPackages = [ polkitActions ];
     })
 
-    (lib.mkIf cfg.enable {
-      users.users.${user} = {
-        isSystemUser = true;
-        group = user;
-        description = "sysdeck system service";
-      };
-      users.groups.${user} = { };
+    # The units, the policy and the activation files of these services are the templates of
+    # `packaging/` (`service-lib.nix`): their capabilities and their sandbox are written there, once.
+    # A unit that D-Bus starts on demand has no `wantedBy`.
+    (lib.mkIf cfg.enable (serviceOf {
+      unit = "sysdeckd";
+      bus = "org.sysdeck.Daemon1";
+      user = "sysdeckd";
+      description = "sysdeck system service";
+      inherit bin;
+    }))
 
-      services.dbus.packages = [
-        (dbusFilesOf {
-          name = "sysdeckd";
-          bus = busName;
-          serviceUser = user;
-          exec = daemon;
-          unit = "sysdeckd";
-        })
-      ];
+    # The only service with CAP_KILL: it signals the processes of other users.
+    (lib.mkIf signals.enable (serviceOf {
+      unit = "sysdeck-signalsd";
+      bus = "org.sysdeck.Signals1";
+      user = "sysdeck-signals";
+      description = "sysdeck service that signals processes";
+      inherit bin;
+    }))
 
-      # Started on demand by D-Bus activation (SystemdService= above), so there is
-      # no wantedBy: a bus-activated unit must not carry an [Install] section.
-      systemd.services.sysdeckd = {
-        description = "sysdeck system service";
-        serviceConfig = sandbox // {
-          Type = "dbus";
-          BusName = busName;
-          ExecStart = daemon;
-          Restart = "on-failure";
-          User = user;
-
-          # Least privilege. CAP_NET_ADMIN is the only capability: the kernel serves
-          # nftables dumps (read-only here) just to processes that hold it.
-          CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
-          AmbientCapabilities = [ "CAP_NET_ADMIN" ];
-          RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" ];
-        };
-      };
-    })
-
-    (lib.mkIf signals.enable {
-      users.users.${signalsUser} = {
-        isSystemUser = true;
-        group = signalsUser;
-        description = "sysdeck service that signals processes";
-      };
-      users.groups.${signalsUser} = { };
-
-      services.dbus.packages = [
-        (dbusFilesOf {
-          name = "sysdeck-signalsd";
-          bus = signalsBusName;
-          serviceUser = signalsUser;
-          exec = signalsDaemon;
-          unit = "sysdeck-signalsd";
-        })
-      ];
-
-      systemd.services.sysdeck-signalsd = {
-        description = "sysdeck service that signals processes";
-        serviceConfig = sandbox // {
-          Type = "dbus";
-          BusName = signalsBusName;
-          ExecStart = signalsDaemon;
-          Restart = "on-failure";
-          User = signalsUser;
-
-          # CAP_KILL is the only capability, and this is the only service that has it:
-          # it lets the service signal processes of other users. It needs no network.
-          CapabilityBoundingSet = [ "CAP_KILL" ];
-          AmbientCapabilities = [ "CAP_KILL" ];
-          RestrictAddressFamilies = [ "AF_UNIX" ];
-        };
-      };
-    })
-
-    (lib.mkIf priority.enable {
-      users.users.${priorityUser} = {
-        isSystemUser = true;
-        group = priorityUser;
-        description = "sysdeck service that changes process priorities";
-      };
-      users.groups.${priorityUser} = { };
-
-      services.dbus.packages = [
-        (dbusFilesOf {
-          name = "sysdeck-priorityd";
-          bus = priorityBusName;
-          serviceUser = priorityUser;
-          exec = priorityDaemon;
-          unit = "sysdeck-priorityd";
-        })
-      ];
-
-      systemd.services.sysdeck-priorityd = {
-        description = "sysdeck service that changes process priorities";
-        serviceConfig = sandbox // {
-          Type = "dbus";
-          BusName = priorityBusName;
-          ExecStart = priorityDaemon;
-          Restart = "on-failure";
-          User = priorityUser;
-
-          # CAP_SYS_NICE is the only capability, and this is the only service that has
-          # it: it lets the service set the niceness of any process. It needs no network.
-          # The sandbox's RestrictRealtime stays on: the service only calls setpriority.
-          CapabilityBoundingSet = [ "CAP_SYS_NICE" ];
-          AmbientCapabilities = [ "CAP_SYS_NICE" ];
-          RestrictAddressFamilies = [ "AF_UNIX" ];
-        };
-      };
-    })
+    # The only service with CAP_SYS_NICE: it changes the niceness of the processes of other users.
+    (lib.mkIf priority.enable (serviceOf {
+      unit = "sysdeck-priorityd";
+      bus = "org.sysdeck.Priority1";
+      user = "sysdeck-priority";
+      description = "sysdeck service that changes process priorities";
+      inherit bin;
+    }))
 
   ];
 }
