@@ -17,8 +17,13 @@ use sysdeck_panel::{
 use crate::{
     ID, Setup, draw,
     job::{self, Saved},
-    model::{Change, Module, Row, next_profile},
+    model::{Change, Module, Row, WallpaperChange, WallpaperRow, next_profile},
 };
+
+mod typing;
+
+use typing::Typed;
+pub(crate) use typing::Typing;
 
 /// Rows a page key moves.
 const PAGE: usize = 10;
@@ -36,6 +41,8 @@ pub struct SettingsPanel {
     pub(crate) scroll: Scroll,
     /// Where the lines were drawn, to tell what a click is on.
     pub(crate) area: Rect,
+    /// The path of the picture of the wallpaper, while it is being typed.
+    pub(crate) typing: Option<Typing>,
 }
 
 impl SettingsPanel {
@@ -51,6 +58,7 @@ impl SettingsPanel {
             notice: None,
             scroll: Scroll::default(),
             area: Rect::default(),
+            typing: None,
         }
     }
 
@@ -94,18 +102,62 @@ impl SettingsPanel {
                 on: !self.config.bar_indicators.is_on(which),
             },
             Row::Clipboard(row) => Change::Clipboard(row.next(&self.config.clipboard)),
+            Row::Wallpaper(WallpaperRow::Image) => return self.start_typing(),
+            Row::Wallpaper(row) => match row.next(&self.config.wallpaper) {
+                Some(change) => Change::Wallpaper(change),
+                None => return vec![],
+            },
             Row::Module(at) => {
                 let id = self.modules[at].id.clone();
                 let on = !self.config.is_enabled(&id);
                 Change::Module { id, on }
             }
         };
+        let restart = matches!(row, Row::Module(_));
+        self.make(change, restart)
+    }
+
+    /// Applies a change to what is shown and writes it to the file.
+    fn make(&mut self, change: Change, restart: bool) -> Vec<Job> {
         change.apply(&mut self.config);
-        self.notice = Some(match row {
-            Row::Module(_) => (t!("restart_needed").into_owned(), true),
-            _ => (t!("working").into_owned(), true),
+        self.notice = Some(if restart {
+            (t!("restart_needed").into_owned(), true)
+        } else {
+            (t!("working").into_owned(), true)
         });
         self.save(change)
+    }
+
+    /// The path of the picture is typed in the line of its row.
+    fn start_typing(&mut self) -> Vec<Job> {
+        let now = self.config.wallpaper.image.as_deref().unwrap_or_default();
+        self.typing = Some(Typing::starting_with(now));
+        self.notice = Some((t!("typing_hint").into_owned(), true));
+        vec![]
+    }
+
+    /// A key while the path is being typed: all of them are for the line.
+    fn type_key(&mut self, code: KeyCode) -> Vec<Job> {
+        let Some(line) = self.typing.as_mut() else {
+            return vec![];
+        };
+        match line.press(code) {
+            Typed::Going => vec![],
+            Typed::Left => {
+                self.typing = None;
+                vec![]
+            }
+            Typed::Done(text) => {
+                self.typing = None;
+                match WallpaperChange::image(&text) {
+                    Ok(change) => self.make(Change::Wallpaper(change), false),
+                    Err(_) => {
+                        self.notice = Some((t!("not_a_path").into_owned(), false));
+                        vec![]
+                    }
+                }
+            }
+        }
     }
 
     fn save(&mut self, change: Change) -> Vec<Job> {
@@ -167,6 +219,9 @@ impl PanelView for SettingsPanel {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.typing.is_some() {
+            return self.type_key(code);
+        }
         self.notice = None;
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
@@ -214,3 +269,5 @@ impl PanelView for SettingsPanel {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wallpaper_tests;

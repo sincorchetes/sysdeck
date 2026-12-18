@@ -12,9 +12,13 @@ use rust_i18n::t;
 use sysdeck_core::{bar_indicators::Indicator, bar_tray::TrayPosition};
 use sysdeck_panel::{palette, palette::Profile};
 
-use crate::{model::ClipboardRow, panel::SettingsPanel};
+use crate::{
+    model::{ClipboardRow, WallpaperRow},
+    panel::SettingsPanel,
+};
 
 mod clipboard;
+mod wallpaper;
 
 pub fn draw(panel: &mut SettingsPanel, frame: &mut Frame, area: Rect) {
     let [head, body, foot] = Layout::vertical([
@@ -75,6 +79,13 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
         choice(
             &clipboard::label(row),
             &clipboard::value(row, &panel.config.clipboard),
+        )
+    }));
+    let typing = panel.typing.as_ref().map(|line| line.text());
+    lines.extend(WallpaperRow::ALL.into_iter().map(|row| {
+        choice(
+            &wallpaper::label(row),
+            &wallpaper::value(row, &panel.config.wallpaper, typing),
         )
     }));
     lines.push(Line::styled(
