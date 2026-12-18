@@ -223,3 +223,18 @@ not the `disabled` list of `config.toml`, which only hides a panel that is there
 
 `service-lib.nix` has the D-Bus files and the sandbox that every service shares, and
 `hardware-module.nix` the three services that write `/sys` files through a udev rule.
+
+## The configuration of sysdeck itself
+
+`programs.sysdeck.settings` (`settings/`) renders `config.toml` from typed options, one for each
+key of `sysdeck_core::config` with the bounds of the Rust code (a value out of them is an error when
+the system is built, where the program would silently drop it), and the files of the window manager
+(`settings.wm.*`: `wm.conf`, `wm-rules.conf` and the policy `wm-policy.conf`). When the window
+manager is installed, those files are checked at build time with `sysdeck-wm --check`.
+
+sysdeck reads only `~/.config/sysdeck/` and has no system-wide default, and the module does not
+write into a home. So the files are **rendered to `/etc/sysdeck/`** and each user links or copies
+them (`ln -s /etc/sysdeck/config.toml ~/.config/sysdeck/`; copy it if the Settings panel is to change
+it). The policy is the exception: the window manager reads `/etc/sysdeck/wm-policy.conf` itself, and
+the module installs it as a plain file of root (a copy, not a link, since a link would not count).
+Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine).
