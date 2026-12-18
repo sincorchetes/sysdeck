@@ -49,6 +49,7 @@ impl UsersPanel {
         self.deleting = Some(Deleting {
             target: DeleteTarget::User {
                 uid: user.uid,
+                home: user.home.clone(),
                 remove_files,
             },
             name: user.name.clone(),
@@ -106,9 +107,16 @@ impl UsersPanel {
                     return;
                 }
                 let action = match deleting.target {
-                    DeleteTarget::User { uid, remove_files } => {
-                        Action::Delete { uid, remove_files }
-                    }
+                    DeleteTarget::User {
+                        uid,
+                        home,
+                        remove_files,
+                    } => Action::Delete {
+                        uid,
+                        name: deleting.name,
+                        home,
+                        remove_files,
+                    },
                     DeleteTarget::Group => Action::DeleteGroup {
                         name: deleting.name,
                     },
