@@ -34,7 +34,7 @@ fn screen(panel: &mut SettingsPanel, height: u16) -> String {
 #[test]
 fn the_choices_and_the_modules_are_listed_with_their_state() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    let text = screen(&mut panel, 30);
+    let text = screen(&mut panel, 60);
     assert!(
         text.contains("Color profile") && text.contains("Icons"),
         "{text}"
@@ -133,4 +133,108 @@ fn the_rows_of_the_clipboard_show_their_values() {
     assert!(row("paused").contains("Off"), "{text}");
     assert!(row("text limit").contains("1024 KiB"), "{text}");
     assert!(row("image limit").contains("16 MiB"), "{text}");
+}
+
+fn wallpaper_text(panel: &mut SettingsPanel) -> impl Fn(&str) -> String + use<> {
+    let text = screen(panel, 60);
+    move |label: &str| {
+        text.lines()
+            .find(|l| l.contains(label))
+            .unwrap_or("")
+            .to_owned()
+    }
+}
+
+#[test]
+fn the_rows_of_the_wallpaper_show_what_is_chosen_and_what_is_not() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    let row = wallpaper_text(&mut panel);
+    assert!(row("Wallpaper  ").contains("Color of the profile"));
+    assert!(row("Wallpaper: gradient  ").contains("Dusk"));
+    assert!(row("gradient shape").contains("Linear"));
+    assert!(row("gradient goes").contains("Top to bottom"));
+    assert!(row("first color").contains("Base"));
+    assert!(row("second color").contains("Surface"));
+    assert!(row("third color").contains("Accent"));
+    assert!(row("Wallpaper: theme").contains("Aurora"));
+    assert!(row("picture fit").contains("Fill (crops)"));
+    assert!(row("picture file").contains("none"));
+
+    let w = &mut panel.config.wallpaper;
+    w.kind = Some("image".into());
+    w.shape = Some("radial".into());
+    w.colors = Some(vec!["good".into(), "bad".into()]);
+    w.theme = Some("rings".into());
+    w.fit = Some("tile".into());
+    w.image = Some("/p/a\u{1b}.png".into());
+    let row = wallpaper_text(&mut panel);
+    assert!(row("Wallpaper  ").contains("Picture"));
+    assert!(row("Wallpaper: gradient  ").contains("Custom"));
+    assert!(row("gradient shape").contains("Radial"));
+    assert!(row("first color").contains("Good"));
+    assert!(row("second color").contains("Bad"));
+    assert!(row("third color").contains("none"));
+    assert!(row("Wallpaper: theme").contains("Rings"));
+    assert!(row("picture fit").contains("Tile"));
+    let file = row("picture file");
+    assert!(
+        file.contains("/p/a?.png"),
+        "control characters are not drawn: {file}"
+    );
+}
+
+#[test]
+fn every_name_of_the_wallpaper_is_in_the_catalog() {
+    use sysdeck_core::wallpaper::{Direction, Fit, Kind, Role, Shape, Theme};
+    // A name that is missing is drawn as its key, which has an underscore.
+    let mut panel = SettingsPanel::new(setup(None, None));
+    let missing = |panel: &mut SettingsPanel| {
+        let text = screen(panel, 60);
+        let unknown = text
+            .lines()
+            .find(|l| l.contains("Wallpaper") && l.contains('_'));
+        assert!(unknown.is_none(), "{unknown:?}");
+    };
+    for kind in Kind::ALL {
+        panel.config.wallpaper.kind = Some(kind.key().into());
+        missing(&mut panel);
+    }
+    for shape in Shape::ALL {
+        panel.config.wallpaper.shape = Some(shape.key().into());
+        missing(&mut panel);
+    }
+    for direction in Direction::ALL {
+        panel.config.wallpaper.direction = Some(direction.key().into());
+        missing(&mut panel);
+    }
+    for theme in Theme::ALL {
+        panel.config.wallpaper.theme = Some(theme.key().into());
+        missing(&mut panel);
+    }
+    for fit in Fit::ALL {
+        panel.config.wallpaper.fit = Some(fit.key().into());
+        missing(&mut panel);
+    }
+    for role in Role::ALL {
+        panel.config.wallpaper.colors = Some(vec![role.key().into(), role.key().into()]);
+        missing(&mut panel);
+    }
+    for preset in sysdeck_core::wallpaper::PRESETS.iter() {
+        panel.config.wallpaper.shape = Some(preset.shape.key().into());
+        panel.config.wallpaper.direction = Some(preset.direction.key().into());
+        panel.config.wallpaper.colors =
+            Some(preset.colors.iter().map(|r| r.key().into()).collect());
+        let text = screen(&mut panel, 60);
+        assert!(!text.contains("preset_"), "{}", preset.key);
+        assert!(!text.contains("Custom"), "{}", preset.key);
+    }
+}
+
+#[test]
+fn the_path_that_is_being_typed_is_shown_with_its_end_marked() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    panel.typing = Some(crate::panel::Typing::starting_with("/p/ty"));
+    let text = screen(&mut panel, 60);
+    let file = text.lines().find(|l| l.contains("picture file")).unwrap();
+    assert!(file.contains("/p/ty\u{2581}"), "{file}");
 }

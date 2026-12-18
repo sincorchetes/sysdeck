@@ -1,12 +1,14 @@
 //! What can be changed here, and how a change reaches the configuration.
 
 mod clipboard;
+mod wallpaper;
 
 pub use clipboard::{ClipboardChange, ClipboardRow};
 use sysdeck_core::bar_indicators::Indicator;
 use sysdeck_core::bar_tray::TrayPosition;
 use sysdeck_core::config::Config;
 use sysdeck_panel::palette::Profile;
+pub use wallpaper::{WallpaperChange, WallpaperRow};
 
 /// A module of this build, whether it is on or not.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +32,8 @@ pub enum Row {
     Indicator(Indicator),
     /// A line of the clipboard history.
     Clipboard(ClipboardRow),
+    /// A line of the wallpaper.
+    Wallpaper(WallpaperRow),
     /// The module at this place of the list.
     Module(usize),
 }
@@ -46,6 +50,7 @@ fn choices() -> Vec<Row> {
     .into_iter()
     .chain(Indicator::ALL.into_iter().map(Row::Indicator))
     .chain(ClipboardRow::ALL.into_iter().map(Row::Clipboard))
+    .chain(WallpaperRow::ALL.into_iter().map(Row::Wallpaper))
     .collect()
 }
 
@@ -91,6 +96,7 @@ pub enum Change {
     IndicatorsPlace(TrayPosition),
     Indicator { which: Indicator, on: bool },
     Clipboard(ClipboardChange),
+    Wallpaper(WallpaperChange),
     Module { id: String, on: bool },
 }
 
@@ -108,6 +114,7 @@ impl Change {
             }
             Change::Indicator { which, on } => config.bar_indicators.set(*which, *on),
             Change::Clipboard(change) => change.apply(config),
+            Change::Wallpaper(change) => change.apply(config),
             Change::Module { id, on } => config.set_enabled(id, *on),
         }
     }
