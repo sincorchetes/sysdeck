@@ -99,11 +99,11 @@ impl MachineUuid {
         if lengths != [8, 4, 4, 4, 12] {
             return Err(bad());
         }
-        let mut value: u128 = 0;
-        for group in groups {
-            let part = hex(group, "uuid").map_err(|_| bad())?;
-            value = (value << (4 * group.len())) | u128::from(part);
+        let digits = groups.concat();
+        if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(bad());
         }
+        let value = u128::from_str_radix(&digits, 16).map_err(|_| bad())?;
         if value == 0 {
             return Err(SpecError::invalid("uuid", "the nil uuid is refused"));
         }
@@ -146,18 +146,23 @@ pub struct PciAddress {
 impl PciAddress {
     pub fn parse(text: &str) -> Result<Self, SpecError> {
         let bad = || SpecError::invalid("pci", "write it as 0000:03:00.0");
-        let b = text.as_bytes();
-        if b.len() != 12 || b[4] != b':' || b[7] != b':' || b[10] != b'.' || !text.is_ascii() {
+        let parts: Vec<&str> = text.split([':', '.']).collect();
+        let [domain, bus, slot, function] = parts.as_slice() else {
             return Err(bad());
-        }
-        let field = |range: std::ops::Range<usize>, max| small(&text[range], "pci", max);
+        };
         let narrow = |v: u64| u8::try_from(v).map_err(|_| bad());
-        Ok(Self {
-            domain: u16::try_from(field(0..4, 0xffff)?).map_err(|_| bad())?,
-            bus: narrow(field(5..7, 0xff)?)?,
-            slot: narrow(field(8..10, 0x1f)?)?,
-            function: narrow(field(11..12, 7)?)?,
-        })
+        let address = Self {
+            domain: u16::try_from(small(domain, "pci", 0xffff)?).map_err(|_| bad())?,
+            bus: narrow(small(bus, "pci", 0xff)?)?,
+            slot: narrow(small(slot, "pci", 0x1f)?)?,
+            function: narrow(small(function, "pci", 7)?)?,
+        };
+        // The separators and the widths are the canonical form or nothing.
+        if address.to_string().eq_ignore_ascii_case(text) {
+            Ok(address)
+        } else {
+            Err(bad())
+        }
     }
 }
 

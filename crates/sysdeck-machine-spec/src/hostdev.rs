@@ -125,6 +125,31 @@ mod tests {
     }
 
     #[test]
+    fn each_refusal_says_its_own_reason() {
+        let usb = UsbId::parse("046d:c52b").unwrap();
+        let also_with_usb = HostDevice {
+            pci: None,
+            also: vec![pci("0000:03:00.0")],
+            usb: Some(usb),
+        };
+        assert_eq!(
+            also_with_usb.kind(),
+            Err(SpecError::Conflict("`also` goes with `pci`, not `usb`"))
+        );
+        let both = HostDevice {
+            pci: Some(pci("0000:03:00.0")),
+            also: vec![],
+            usb: Some(usb),
+        };
+        assert_eq!(
+            both.kind(),
+            Err(SpecError::Conflict(
+                "a host device is one of `pci` or `usb`"
+            ))
+        );
+    }
+
+    #[test]
     fn also_is_bounded() {
         let many = |n| HostDevice {
             pci: Some(pci("0000:03:00.0")),

@@ -33,7 +33,7 @@ impl ByteSize {
         let bad = || SpecError::invalid("size", "write it as digits and a unit, like 8GiB");
         let digits_end = text.bytes().take_while(u8::is_ascii_digit).count();
         let (digits, unit) = text.split_at(digits_end);
-        if digits.is_empty() || digits.len() > 19 || digits.starts_with('0') {
+        if digits.starts_with('0') {
             return Err(bad());
         }
         let factor = UNITS

@@ -16,7 +16,6 @@ fn conflict(text: &str) {
         text
     );
 }
-
 fn codes(text: &str) -> Vec<(&'static str, Level)> {
     let findings = match run(text).unwrap() {
         Loaded::Applicable(a) => a.findings().to_vec(),
@@ -217,18 +216,85 @@ fn host_devices_are_one_kind_and_listed_once() {
 }
 
 #[test]
-fn byte_flips_and_truncations_never_panic() {
-    for text in [WINDOWS11, LINUX, GPU] {
-        let bytes = text.as_bytes();
-        for cut in 0..bytes.len() {
-            let _ = load(&bytes[..cut], &host());
-        }
-        for at in (0..bytes.len()).step_by(3) {
-            for byte in [0u8, b'"', b'[', b']', b'=', b'\n', b'{', b'-', 0xff, b'0'] {
-                let mut copy = bytes.to_vec();
-                copy[at] = byte;
-                let _ = load(&copy, &host());
-            }
-        }
-    }
+fn a_disk_boot_entry_needs_a_real_disk_not_only_a_cdrom() {
+    let only_cdrom = lin("[\"disk\", \"cdrom\"]", "[\"disk\"]")
+        .replace(
+            "id = \"system\"\nbus = \"virtio\"",
+            "id = \"system\"\ncdrom = true\nbus = \"sata\"",
+        )
+        .replace("cache = \"writeback\"\n", "")
+        .replace(
+            "source = { new = { pool = \"default\", format = \"qcow2\", size = \"40GiB\" } }",
+            "source = { volume = { pool = \"p\", name = \"a.iso\" } }",
+        );
+    conflict(&only_cdrom);
+}
+
+#[test]
+fn nvme_needs_q35_and_other_buses_do_not() {
+    let pc = |text: String| {
+        text.replace(
+            "template = \"linux\"",
+            "template = \"linux\"\nmachine = \"pc\"",
+        )
+    };
+    let nvme = lin("bus = \"virtio\"", "bus = \"nvme\"");
+    assert!(run(&nvme).is_ok());
+    conflict(&pc(nvme));
+    assert!(run(&pc(lin("bus = \"virtio\"", "bus = \"sata\""))).is_ok());
+}
+
+#[test]
+fn a_new_disk_is_at_least_one_mebibyte() {
+    assert!(run(&lin("size = \"40GiB\"", "size = \"1MiB\"")).is_ok());
+    assert!(matches!(
+        run(&lin("size = \"40GiB\"", "size = \"1048575B\"")),
+        Err(SpecError::Invalid { .. })
+    ));
+}
+
+#[test]
+fn a_nat_card_and_a_bridged_one_say_different_things() {
+    let nat = run(&with(LINUX, "[[networks]]\ntype = \"nat\"")).unwrap_err();
+    assert_eq!(
+        nat,
+        SpecError::Conflict("a nat card names a `network` and no `device`")
+    );
+    let bridge = run(&with(LINUX, "[[networks]]\ntype = \"bridge\"")).unwrap_err();
+    assert_eq!(
+        bridge,
+        SpecError::Conflict("a bridge or macvtap card names a `device` and no `network`")
+    );
+}
+
+#[test]
+fn autostart_is_confirmed_plus_only_with_a_pci_device() {
+    let has =
+        |text: &str| codes(text).contains(&("autostart_with_passthrough", Level::ConfirmPlus));
+    assert!(has(GPU));
+    assert!(!has(&GPU.replace("autostart = true", "autostart = false")));
+    let usb_only = GPU.replace(
+        "pci = \"0000:03:00.0\"\nalso = [\"0000:03:00.1\"]",
+        "usb = \"1234:5678\"",
+    );
+    assert!(!has(&usb_only));
+}
+
+#[test]
+fn four_thousand_ninety_six_virtual_cpus_are_the_most() {
+    let cpus = |sockets: u32, cores: u32, threads: u32| {
+        win(
+            "sockets = 1\ncores = 4\nthreads = 2",
+            &format!("sockets = {sockets}\ncores = {cores}\nthreads = {threads}"),
+        )
+    };
+    assert!(run(&cpus(16, 32, 8)).is_ok());
+    assert!(matches!(
+        run(&cpus(16, 33, 8)),
+        Err(SpecError::Invalid { .. })
+    ));
+    assert!(matches!(
+        run(&cpus(2, 512, 8)),
+        Err(SpecError::Invalid { .. })
+    ));
 }

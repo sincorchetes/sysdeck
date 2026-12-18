@@ -142,6 +142,15 @@ fn an_empty_allow_list_permits_nothing() {
 }
 
 #[test]
+fn only_the_named_single_folders_are_roots() {
+    let home = path("/home/ana");
+    for fine in ["/srv", "/opt", "/mnt", "/usr"] {
+        assert!(check_share_source(&path(fine), &home).is_ok(), "{fine}");
+        assert!(AllowList::new(&[path(fine)], &home).is_ok(), "{fine}");
+    }
+}
+
+#[test]
 fn share_sources_must_be_subfolders() {
     let home = path("/home/ana");
     for good in [
