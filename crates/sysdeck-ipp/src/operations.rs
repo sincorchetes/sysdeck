@@ -222,7 +222,7 @@ impl Client {
         .map(drop)
     }
 
-    fn job_attributes(&self, id: JobId) -> Vec<Attribute> {
+    pub(crate) fn job_attributes(&self, id: JobId) -> Vec<Attribute> {
         vec![
             uri_attribute("job-uri", &format!("ipp://localhost/jobs/{id}")),
             Attribute::string("requesting-user-name", StringKind::Name, self.user()),

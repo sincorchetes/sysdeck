@@ -16,6 +16,7 @@ mod model;
 mod operations;
 mod ppd;
 mod sanitize;
+mod subscriptions;
 mod types;
 pub mod wire;
 
@@ -25,4 +26,5 @@ pub use model::{Job, JobState, Printer, PrinterState};
 pub use operations::{JobsQuery, WhichJobs};
 pub use ppd::{Ppd, PpdName, PpdQuery};
 pub use sanitize::{SafeText, sanitize};
+pub use subscriptions::{Event, LEAST_LEASE, MOST_LEASE, SubscriptionId};
 pub use types::{Invalid, JobId, MimeType, PrinterName, Uri};
