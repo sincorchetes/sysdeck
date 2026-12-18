@@ -7,7 +7,10 @@ use std::{
     io::{Read, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -30,6 +33,8 @@ pub struct Fake {
     dir: PathBuf,
     path: PathBuf,
     thread: Option<JoinHandle<Vec<u16>>>,
+    /// The requests it read, kept as they were decoded.
+    seen: Arc<Mutex<Vec<Message>>>,
 }
 
 pub fn serve(answers: Vec<Answer>) -> Fake {
@@ -41,16 +46,19 @@ pub fn serve(answers: Vec<Answer>) -> Fake {
     fs::create_dir(&dir).unwrap();
     let path = dir.join("cups.sock");
     let listener = UnixListener::bind(&path).unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&seen);
     let thread = thread::spawn(move || {
         answers
             .into_iter()
-            .map_while(|a| one(&listener, a))
+            .map_while(|a| one(&listener, a, &kept))
             .collect()
     });
     Fake {
         dir,
         path,
         thread: Some(thread),
+        seen,
     }
 }
 
@@ -59,6 +67,17 @@ impl Fake {
         Client::at(&self.path)
             .with_timeout(Duration::from_secs(5))
             .acting_as("alice")
+    }
+
+    /// The value of an attribute of the operation group of the first request it read.
+    pub fn first_request_value(&self, name: &str) -> Option<Value> {
+        let seen = self.seen.lock().unwrap();
+        seen.first()?
+            .groups
+            .first()?
+            .attribute(name)?
+            .first()
+            .cloned()
     }
 
     /// The operation codes of the requests it read, in order. Call it after the calls are made.
@@ -77,7 +96,7 @@ impl Drop for Fake {
 }
 
 /// Serves one connection: the operation code it asked for, or `None` if it was not a request.
-fn one(listener: &UnixListener, answer: Answer) -> Option<u16> {
+fn one(listener: &UnixListener, answer: Answer, seen: &Mutex<Vec<Message>>) -> Option<u16> {
     let (mut stream, _) = listener.accept().ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
     let mut head = Vec::new();
@@ -95,6 +114,7 @@ fn one(listener: &UnixListener, answer: Answer) -> Option<u16> {
     let mut body = vec![0u8; length];
     stream.read_exact(&mut body).ok()?;
     let request = wire::decode(&body).ok()?;
+    seen.lock().unwrap().push(request.clone());
     let Answer(status, groups) = answer;
     let reply = Message {
         version: (1, 1),

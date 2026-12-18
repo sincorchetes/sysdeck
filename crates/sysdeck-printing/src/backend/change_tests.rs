@@ -1,5 +1,7 @@
 use std::sync::Mutex;
 
+use sysdeck_ipp::wire::Value;
+
 use super::*;
 use crate::fake_cupsd::{Answer, job_group, ok, printer_group, serve};
 
@@ -107,6 +109,17 @@ fn the_queue_counts_the_jobs_of_everyone() {
         job_group(3, 5, "u3"),
     ])]);
     assert_eq!(Ipp::new(fake.client()).queued(&hp()), Ok(3));
+    assert_eq!(
+        fake.first_request_value("my-jobs"),
+        Some(Value::Boolean(false)),
+        "the jobs of everyone, not only of the user"
+    );
+    let uri = fake.first_request_value("printer-uri");
+    assert_eq!(
+        uri.as_ref().and_then(Value::as_str),
+        Some("ipp://localhost/printers/hp"),
+        "that queue only"
+    );
     assert_eq!(fake.operations(), [GET_JOBS]);
 }
 
