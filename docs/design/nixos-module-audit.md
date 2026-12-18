@@ -69,7 +69,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 
 | Parameter | Parsed by | In the module today | PR |
 | --- | --- | --- | --- |
-| `config.toml` keys: `profile`, `ascii_icons`, `folded`, `disabled`, `auto_power`, `power_profiles`, `pinned_apps`, `favorite_apps`, `app_gpu`, `session_power`, `bar_tray`, `bar_indicators`, `terminal`, `clipboard` | `sysdeck_core::config` (bounded, 16 KiB) | no | settings |
+| `config.toml` keys: `profile`, `ascii_icons`, `folded`, `disabled`, `auto_power`, `power_profiles`, `pinned_apps`, `favorite_apps`, `app_gpu`, `session_power`, `bar_tray`, `bar_indicators`, `terminal`, `clipboard`, `wallpaper` | `sysdeck_core::config` (bounded, 16 KiB) | no | settings |
 | `wm.conf` (`bind`, `unbind`, `keyboard`, `touchpad`, `mouse`, `exec`) | `sysdeck-wm` (`--check`) | no | settings |
 | `wm-rules.conf` | `sysdeck-wm` (`--check`) | no | settings |
 | `wm-policy.conf` | `sysdeck-wm` (`--check`) | no | settings |

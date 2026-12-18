@@ -26,6 +26,7 @@ let
           terminal.scrollback = 2000;
           clipboard = { entries = 100; images = false; };
           notifications = { timeout = 10; sticky_timeout = 0; };
+          wallpaper = { kind = "image"; image = "/home/me/a.png"; fit = "tile"; };
         };
       };
     };
@@ -38,6 +39,8 @@ let
     "[terminal]\nscrollback = 99"
     "[bar_tray]\noverlay_percent = 9000"
     "[notifications]\ntimeout = 0"
+    "[wallpaper]\nkind = \"video\""
+    "[wallpaper]\nimage = \"relative.png\""
     "not toml ["
   ];
 in
