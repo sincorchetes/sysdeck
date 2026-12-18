@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use sysdeck_core::keyring::{KeyringProxy, pipe};
+use sysdeck_core::{
+    hardening::keep_memory_private,
+    keyring::{KeyringProxy, pipe},
+};
 use tokio::sync::mpsc::UnboundedReceiver;
 use zbus::Connection;
 use zeroize::Zeroizing;
@@ -18,6 +21,12 @@ pub const HOLD: Duration = Duration::from_secs(30);
 /// Opens the keyring (asking the user if it is closed) and lists it, or says why not.
 pub async fn open(session: &Connection) -> Result<(KeyringProxy<'static>, Vec<Entry>), Fail> {
     let keyring = KeyringProxy::new(session).await.map_err(|_| Fail::Bus)?;
+    // The keyring tells its callers by their executable, which nobody can read once the memory
+    // is private: it is told first, with a call that carries nothing, and only then is the
+    // memory made private, before any secret comes (`docs/design/keyring.md`, "The owners that
+    // keep their memory private").
+    let _ = keyring.touch().await;
+    keep_memory_private("sysdeck-keyring-search");
     let (exists, open) = keyring.status().await.map_err(|_| Fail::Bus)?;
     if !exists {
         return Err(Fail::NoVault);

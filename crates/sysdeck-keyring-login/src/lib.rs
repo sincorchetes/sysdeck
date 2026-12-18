@@ -76,6 +76,17 @@ pub fn address_of(runtime: Option<PathBuf>) -> Option<String> {
 
 /// Does it: finds the keyring, waits for the bus, and asks it to open with `password`.
 pub async fn hand_over(password: &str, plan: &Plan) -> Outcome {
+    hand_over_after(plan, || Ok(password)).await
+}
+
+/// The same, with the password **fetched only after the keyring has told this program to be an
+/// owner**. `give` is where the program makes its memory private and reads the password: it
+/// runs after the keyring knows the program, which it could not tell any more afterwards (see
+/// `bus::connect_as_owner`), and before the password exists in this process.
+pub async fn hand_over_after<P: AsRef<str>>(
+    plan: &Plan,
+    give: impl FnOnce() -> Result<P, Outcome>,
+) -> Outcome {
     let Some(folder) = &plan.folder else {
         return Outcome::NoKeyring;
     };
@@ -88,7 +99,17 @@ pub async fn hand_over(password: &str, plan: &Plan) -> Outcome {
     if !bus::wait_for(address, plan.wait).await {
         return Outcome::NoBus;
     }
-    match bus::unlock(address, password).await {
+    let connection = match bus::connect_as_owner(address).await {
+        Ok(connection) => connection,
+        Err(Failure::NoKeyring) => return Outcome::NoKeyring,
+        Err(Failure::NotOpened) => return Outcome::NotOpened,
+        Err(Failure::Other(why)) => return Outcome::Failed(why),
+    };
+    let password = match give() {
+        Ok(password) => password,
+        Err(outcome) => return outcome,
+    };
+    match bus::unlock_on(&connection, password.as_ref()).await {
         Ok(()) => Outcome::Unlocked,
         Err(Failure::NotOpened) => Outcome::NotOpened,
         Err(Failure::NoKeyring) => Outcome::NoKeyring,

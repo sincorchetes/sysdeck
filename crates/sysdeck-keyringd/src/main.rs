@@ -13,6 +13,7 @@ use sysdeck_keyringd::{
     state::State,
     triggers::{follow_idle, follow_logind},
 };
+use sysdeck_owners::Probe;
 use zbus::Connection;
 
 fn variable(name: &str) -> Option<PathBuf> {
@@ -33,6 +34,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .block_on(async { Ok(ask_to_lock(&Connection::session().await?).await?) });
     }
     keep_memory_private("sysdeck-keyringd");
+    // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
+    let probe = owners::start_probe();
     let folder = vault_folder(
         variable("STATE_DIRECTORY"),
         variable("XDG_STATE_HOME"),
@@ -47,12 +50,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state =
         State::in_folder(&folder).map_err(|error| format!("the vault folder: {error:?}"))?;
     eprintln!("sysdeck-keyringd: {}", say(&confine(Some(&folder)), true));
-    runtime()?.block_on(serve(state, limit))
+    runtime()?.block_on(serve(state, limit, probe))
 }
 
 async fn serve(
     state: State,
     limit: Option<std::time::Duration>,
+    probe: Arc<Probe>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared::new(state, limit));
     let session = Connection::session().await?;
@@ -62,7 +66,7 @@ async fn serve(
              call that needs an owner will be refused (see packaging/user/sysdeck-keyringd.service.in)"
         );
     }
-    let owners = Arc::new(owners::on_the_bus(session.clone()));
+    let owners = Arc::new(owners::on_the_bus(session.clone(), probe));
     session
         .object_server()
         .at(PATH, Service::new(shared.clone(), owners))

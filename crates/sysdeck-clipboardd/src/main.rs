@@ -10,7 +10,7 @@ use std::{
 
 use sysdeck_clipboardd::{
     history::History,
-    owners::on_the_bus,
+    owners::{on_the_bus, start_probe},
     put::OnClipboard,
     service::{NAME, PATH, Service},
     settings::{OfUser, Settings, limits_of},
@@ -18,6 +18,7 @@ use sysdeck_clipboardd::{
 };
 use sysdeck_confine::{confine, say};
 use sysdeck_core::hardening::keep_memory_private;
+use sysdeck_owners::Probe;
 use tokio::sync::Notify;
 use zbus::Connection;
 
@@ -26,14 +27,16 @@ use zbus::Connection;
 /// is no place left to write: the history is nowhere but in memory.
 fn main() -> Result<(), Box<dyn Error>> {
     keep_memory_private("sysdeck-clipboardd");
+    // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
+    let probe = start_probe();
     eprintln!("sysdeck-clipboardd: {}", say(&confine(None), false));
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(serve())
+        .block_on(serve(probe))
 }
 
-async fn serve() -> Result<(), Box<dyn Error>> {
+async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     let chosen = OfUser.current();
     if !chosen.enabled() {
         eprintln!("sysdeck-clipboardd: the history is turned off in the settings");
@@ -52,7 +55,7 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     let quit = Arc::new(Notify::new());
     let service = Service::new(
         history,
-        Arc::new(on_the_bus(session.clone())),
+        Arc::new(on_the_bus(session.clone(), probe)),
         Arc::new(OnClipboard),
     )
     .with_settings(Arc::new(OfUser), quit.clone());

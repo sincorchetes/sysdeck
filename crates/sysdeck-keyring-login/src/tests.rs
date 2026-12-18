@@ -35,6 +35,14 @@ impl Drop for Rig {
 
 /// A keyring whose vault is made with this slot and the login password, locked.
 async fn rig(label: &str, slot: Option<SlotKind>) -> Rig {
+    rig_with(label, slot, Arc::new(sysdeck_keyringd::owners::Everyone)).await
+}
+
+async fn rig_with(
+    label: &str,
+    slot: Option<SlotKind>,
+    owners: Arc<dyn sysdeck_keyringd::owners::Owners>,
+) -> Rig {
     let bus = PrivateBus::start();
     let folder = std::env::temp_dir().join(format!(
         "sysdeck-keyring-login-{label}-{}",
@@ -52,10 +60,7 @@ async fn rig(label: &str, slot: Option<SlotKind>) -> Rig {
     let server = bus.connect().await;
     server
         .object_server()
-        .at(
-            PATH,
-            Service::new(shared.clone(), Arc::new(sysdeck_keyringd::owners::Everyone)),
-        )
+        .at(PATH, Service::new(shared.clone(), owners))
         .await
         .unwrap();
     server.request_name(NAME).await.unwrap();
@@ -86,6 +91,62 @@ async fn the_password_of_the_login_opens_a_keyring_made_for_it() {
     let rig = rig("opens", Some(SlotKind::Login)).await;
     assert_eq!(hand_over(LOGIN, &rig.plan()).await, Outcome::Unlocked);
     assert!(rig.open());
+}
+
+/// Owners that say when they were asked, and let everybody in.
+struct Asked(Arc<std::sync::atomic::AtomicBool>);
+
+impl sysdeck_keyringd::owners::Owners for Asked {
+    fn check(
+        &self,
+        _sender: &str,
+    ) -> std::pin::Pin<
+        Box<dyn Future<Output = Result<(), sysdeck_keyringd::owners::Denied>> + Send + '_>,
+    > {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async { Ok(()) })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_password_is_fetched_only_after_the_keyring_has_told_the_program() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let told = Arc::new(AtomicBool::new(false));
+    let rig = rig_with(
+        "order",
+        Some(SlotKind::Login),
+        Arc::new(Asked(told.clone())),
+    )
+    .await;
+    let fetched_after_told = AtomicBool::new(false);
+    let outcome = hand_over_after(&rig.plan(), || {
+        fetched_after_told.store(told.load(Ordering::SeqCst), Ordering::SeqCst);
+        Ok(LOGIN)
+    })
+    .await;
+    assert_eq!(outcome, Outcome::Unlocked);
+    assert!(fetched_after_told.load(Ordering::SeqCst));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_password_is_not_fetched_when_there_is_nothing_to_open() {
+    let rig = rig("not-fetched", None).await;
+    let outcome = hand_over_after(&rig.plan(), || -> Result<&str, Outcome> {
+        panic!("there is no keyring: the password is not needed")
+    })
+    .await;
+    assert_eq!(outcome, Outcome::NoKeyring);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_that_cannot_be_read_is_a_failure_after_the_keyring_was_asked() {
+    let rig = rig("unreadable", Some(SlotKind::Login)).await;
+    let outcome = hand_over_after(&rig.plan(), || -> Result<&str, Outcome> {
+        Err(Outcome::Failed("no password was given".into()))
+    })
+    .await;
+    assert_eq!(outcome, Outcome::Failed("no password was given".into()));
+    assert!(!rig.open());
 }
 
 #[tokio::test(flavor = "multi_thread")]

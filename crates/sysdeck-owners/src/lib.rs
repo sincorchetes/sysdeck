@@ -11,10 +11,20 @@
 use std::{fs::File, os::unix::fs::MetadataExt, path::Path};
 
 use futures_util::future::BoxFuture;
-use zbus::{Connection, fdo::DBusProxy, names::BusName};
+
+pub mod args;
+mod bus;
+pub mod channel;
+mod probe;
+mod proven;
+pub mod serve;
+mod wire;
+
+pub use bus::OnTheBus;
+pub use probe::{PROGRAM, Probe};
 
 /// The user that must own an owner's file and its folder.
-const ROOT: u32 = 0;
+pub const ROOT: u32 = 0;
 /// What the kernel adds to the link of an executable that was replaced or removed while it runs.
 const DELETED: &str = " (deleted)";
 /// The bits of a mode that let the group or anyone else write.
@@ -41,36 +51,6 @@ pub struct Everyone;
 impl Owners for Everyone {
     fn check(&self, _sender: &str) -> BoxFuture<'_, Result<(), Denied>> {
         Box::pin(async { Ok(()) })
-    }
-}
-
-/// The daemon of the session bus, and the `/proc` of this machine, with the names of the
-/// executables that are owners.
-pub struct OnTheBus {
-    connection: Connection,
-    names: &'static [&'static str],
-}
-
-impl OnTheBus {
-    pub fn new(connection: Connection, names: &'static [&'static str]) -> Self {
-        Self { connection, names }
-    }
-}
-
-impl Owners for OnTheBus {
-    fn check(&self, sender: &str) -> BoxFuture<'_, Result<(), Denied>> {
-        let sender = sender.to_owned();
-        Box::pin(async move {
-            let name = BusName::try_from(sender.as_str()).map_err(|_| Denied::Unknown)?;
-            let bus = DBusProxy::new(&self.connection)
-                .await
-                .map_err(|_| Denied::Unknown)?;
-            let pid = bus
-                .get_connection_unix_process_id(name)
-                .await
-                .map_err(|_| Denied::Unknown)?;
-            of_process(Path::new("/proc"), pid, ROOT, self.names)
-        })
     }
 }
 
@@ -115,5 +95,7 @@ pub fn reason(denied: &Denied) -> String {
     }
 }
 
+#[cfg(test)]
+mod probe_tests;
 #[cfg(test)]
 mod tests;
