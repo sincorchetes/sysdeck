@@ -3,6 +3,7 @@ use tokio::sync::mpsc;
 
 use super::*;
 use crate::{
+    add::Field,
     discovery::{Found, samples},
     fixtures::Fake,
     helper::Driver,
@@ -77,6 +78,32 @@ async fn n_opens_an_empty_form_that_takes_every_key_until_it_closes() {
     assert!(panel.dialog.is_some(), "q is text, not a way out");
     key(&mut panel, KeyCode::Esc);
     assert!(panel.dialog.is_none() && !panel.captures_text());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_keys_move_choose_and_erase_in_the_form() {
+    let fake = Arc::new(Fake::with_jobs(vec![]));
+    let mut panel = panel(&fake);
+    key(&mut panel, KeyCode::Char('n'));
+    let focus = |panel: &PrintingPanel| panel.dialog.as_ref().unwrap().focus;
+    let kind = |panel: &PrintingPanel| panel.dialog.as_ref().unwrap().kind;
+    key(&mut panel, KeyCode::Down);
+    assert_eq!(focus(&panel), Field::Host);
+    key(&mut panel, KeyCode::Up);
+    assert_eq!(focus(&panel), Field::Connection);
+    key(&mut panel, KeyCode::Tab);
+    key(&mut panel, KeyCode::BackTab);
+    assert_eq!(focus(&panel), Field::Connection);
+    key(&mut panel, KeyCode::Right);
+    assert_eq!(kind(&panel), crate::connection::Kind::Ipp);
+    key(&mut panel, KeyCode::Left);
+    assert_eq!(kind(&panel), crate::connection::Kind::Ipps);
+    key(&mut panel, KeyCode::Left);
+    assert_eq!(kind(&panel), crate::connection::Kind::Lpd);
+    key(&mut panel, KeyCode::Tab);
+    type_text(&mut panel, "ab");
+    key(&mut panel, KeyCode::Backspace);
+    assert_eq!(panel.dialog.as_ref().unwrap().host, "a");
 }
 
 #[tokio::test(flavor = "multi_thread")]

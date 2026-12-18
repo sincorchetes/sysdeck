@@ -149,6 +149,26 @@ fn the_queue_counts_the_jobs_of_everyone() {
 }
 
 #[test]
+fn the_installed_ppds_are_asked_with_the_query_and_come_back() {
+    use sysdeck_ipp::wire::{Attribute, Group, GroupKind, StringKind};
+    let group = Group::new(
+        GroupKind::Printer,
+        vec![Attribute::string("ppd-name", StringKind::Name, "lsb/a.ppd")],
+    );
+    let fake = serve(vec![ok(vec![group])]);
+    let query = PpdQuery {
+        make: Some("Acme".into()),
+        device_id: None,
+    };
+    let ppds = Ipp::new(fake.client()).ppds(&query).unwrap();
+    assert_eq!(ppds.len(), 1);
+    assert_eq!(ppds[0].name.as_str(), "lsb/a.ppd");
+    let make = fake.first_request_value("ppd-make");
+    assert_eq!(make.as_ref().and_then(Value::as_str), Some("Acme"));
+    assert_eq!(fake.operations(), [0x400C]);
+}
+
+#[test]
 fn a_queue_that_cupsd_does_not_know_is_gone() {
     let fake = serve(vec![Answer(0x0406, vec![])]);
     assert_eq!(Ipp::new(fake.client()).queued(&hp()), Err(Failure::Gone));
