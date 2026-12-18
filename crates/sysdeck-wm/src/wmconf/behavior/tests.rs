@@ -61,3 +61,13 @@ fn what_is_not_a_workspace_or_a_connector_or_a_value_is_refused() {
 fn a_line_with_a_mistake_makes_the_whole_file_unused() {
     assert!(WmConf::parse("focus-follows-mouse on\nworkspace 99 output DP-1\n").is_err());
 }
+
+#[test]
+fn the_selection_of_the_middle_button_is_on_unless_the_file_says_off_and_the_last_line_stands() {
+    assert!(!Behavior::default().primary_selection_off);
+    assert!(!behavior("# nothing\n").primary_selection_off);
+    assert!(behavior("primary-selection off\n").primary_selection_off);
+    assert!(!behavior("primary-selection off\nprimary-selection on\n").primary_selection_off);
+    assert!(wrong("primary-selection maybe\n").contains("on or off"));
+    assert!(wrong("primary-selection\n").contains("one value"));
+}
