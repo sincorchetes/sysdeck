@@ -52,6 +52,11 @@ let
     "minimal: every panel" = minimal.programs.sysdeck.package.buildFeatures == [ ];
 
     "everything: printing" = everything.services.printing.enable && everything.services.avahi.enable;
+    "everything: printingd is built and started by a graphical session" =
+      lib.elem "sysdeck-printingd" (crates everything)
+      && everything.systemd.user.services.sysdeck-printingd.wantedBy == [ "graphical-session.target" ];
+    "minimal: no printingd" = !(lib.elem "sysdeck-printingd" (crates minimal))
+      && !(minimal.systemd.user.services ? sysdeck-printingd);
     "everything: cups-pk-helper on the bus" = lib.any (n: lib.hasPrefix "cups-pk-helper" n) (dbusNames everything);
     "everything: libvirt and libvirt-dbus" =
       everything.virtualisation.libvirtd.enable && everything.virtualisation.libvirtd.qemu.swtpm.enable

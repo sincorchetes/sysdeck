@@ -22,9 +22,10 @@ let
     { crate = "sysdeck-gpud"; on = services.gpu.enable; }
     { crate = "sysdeck-zfsd"; on = services.zfs.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
-    # `sysdeck-owners-probe`, which the keyring and the clipboard start before they confine
-    # themselves: it has to sit in the same folder as the program that starts it.
-    { crate = "sysdeck-owners"; on = tui.keyring.enable || tui.clipboard.enable; }
+    # `sysdeck-owners-probe`, which the keyring, the clipboard and the printing service start before
+    # they confine themselves: it has to sit in the same folder as the program that starts it.
+    { crate = "sysdeck-owners"; on = tui.keyring.enable || tui.clipboard.enable || tui.printing.enable; }
+    { crate = "sysdeck-printingd"; on = tui.printing.enable; }
     { crate = "sysdeck-sessiond"; on = tui.wm.session.enable; }
     { crate = "sysdeck-clipboardd"; on = tui.clipboard.enable; }
     { crate = "sysdeck-sysctld"; on = services.sysctl.enable; }

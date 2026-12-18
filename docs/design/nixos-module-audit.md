@@ -17,9 +17,10 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-netd`, `sysdeck-selinuxd` | no | no | n/a on NixOS (they edit files that NixOS generates) | not on NixOS |
 | `sysdeck-sessiond` | `package.nix` | `wm.session.enable` (unit written in `wm-session.nix`) | only with the session | keep |
 | `sysdeck-keyringd` | `package.nix` | `programs.sysdeck.keyring.enable` | Secret Service switch, always built | modules, keyring |
-| `sysdeck-owners-probe` (the helper outside Landlock that tells the callers of `sysdeck-keyringd` and `sysdeck-clipboardd`; `keyring.md`, "The probe") | `package.nix` (`sysdeck-owners`, next to the daemons: they start it from their own folder) | built with `keyring.enable` or `clipboard.enable` | none | keyring, clipboard |
+| `sysdeck-owners-probe` (the helper outside Landlock that tells the callers of `sysdeck-keyringd` and `sysdeck-clipboardd`; `keyring.md`, "The probe") | `package.nix` (`sysdeck-owners`, next to the daemons: they start it from their own folder) | built with `keyring.enable`, `clipboard.enable` or `printing.enable` | none | keyring, clipboard |
 | `sysdeck-keyring-prompt`, `sysdeck-keyring-search`, `sysdeck-clipboard-search` | `keyring-prompt-package.nix` | installed with `keyring.enable` | `clipboard-search` is installed with the keyring, not with the clipboard | clipboard |
 | `sysdeck-clipboardd` | `package.nix` | none of its own: the unit comes with `wm.session.enable` | `programs.sysdeck.clipboard.enable` | clipboard |
+| `sysdeck-printingd` (user unit of `packaging/user/`, `printing.md`) | `package.nix` | `programs.sysdeck.printing.enable` (`printing-module.nix` writes the unit; any graphical session starts it, `WantedBy=graphical-session.target`, since it needs no compositor of sysdeck) | none of its own | printing; `nix/tests/printingd.nix` |
 | `sysdeck-clipboard` | `clipboard-package.nix` | `wm.clipboardPackage` | none | |
 | `sysdeck-window` | `window.nix` | `programs.sysdeck.window.enable` | none | |
 | `sysdeck-wm` | `wm-package.nix` | `programs.sysdeck.wm.enable` | `--check` of its files is not run | settings |

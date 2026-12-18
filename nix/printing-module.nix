@@ -4,9 +4,19 @@
 # `sysdeck-ipp` speaks IPP over; `cups-pk-helper`, which does the administration for an
 # unprivileged user after asking polkit (no process of sysdeck is put in the admin group of CUPS);
 # and Avahi, to find the printers of the network. Off by default: nothing of it is installed or
-# started unless it is turned on. The panel itself is `programs.sysdeck.modules.printing`.
+# started unless it is turned on, `sysdeck-printingd` (the user service the bar, the notices and the
+# jobs window read) included. The panel itself is `programs.sysdeck.modules.printing`.
 let
-  cfg = config.programs.sysdeck.printing;
+  tui = config.programs.sysdeck;
+  cfg = tui.printing;
+
+  # The user service of the session: the unit of `packaging/user/` with the folder of the programs
+  # filled in.
+  unit = pkgs.runCommand "sysdeck-printingd-unit" { } ''
+    mkdir -p $out/lib/systemd/user
+    sed 's|@BINDIR@|${tui.package}/bin|g' ${../packaging/user/sysdeck-printingd.service.in} \
+      > $out/lib/systemd/user/sysdeck-printingd.service
+  '';
 in
 {
   options.programs.sysdeck.printing = {
@@ -33,6 +43,12 @@ in
       services.dbus.packages = [ pkgs.cups-pk-helper ];
       # Its policy file (`share/polkit-1/actions`) is found in the system profile.
       environment.systemPackages = [ pkgs.cups-pk-helper ];
+    }
+    # `sysdeck-printingd`: what the user sees of CUPS, followed once for every program of sysdeck.
+    # Any graphical session starts it, since it needs no compositor of sysdeck.
+    {
+      systemd.packages = [ unit ];
+      systemd.user.services.sysdeck-printingd.wantedBy = [ "graphical-session.target" ];
     }
     (lib.mkIf cfg.discovery.enable {
       services.avahi = {

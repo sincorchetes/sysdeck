@@ -1,0 +1,149 @@
+{ pkgs ? import <nixpkgs> { } }:
+
+# `sysdeck-printingd` against a real cupsd, in the session of a user: the unit of `packaging/user`
+# confined as it says, the owners-only methods, the subscription `dbus:` that cupsd keeps for it,
+# and that the notifier wakes it up (the pace of a quiet service is 60 s, so a signal that comes in
+# seconds did not come from the clock), also after cupsd is restarted. A queue on `file:///dev/null`
+# stands for a printer.
+#   nix-build nix/tests/printingd.nix
+pkgs.testers.runNixOSTest {
+  name = "sysdeck-printingd";
+
+  nodes.machine = { config, pkgs, ... }: {
+    imports = [ ../module.nix ];
+    programs.sysdeck = {
+      enable = true;
+      printing = { enable = true; discovery.enable = false; };
+    };
+    services.printing.extraFilesConf = "FileDevice Yes";
+    users.users.alice = { isNormalUser = true; uid = 1000; };
+    # A session of logind for alice, as a login would make it (the user manager and the session bus).
+    systemd.services.session = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-user-sessions.service" ];
+      environment.XDG_SESSION_TYPE = "wayland";
+      serviceConfig = {
+        User = "alice";
+        PAMName = "login";
+        ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+      };
+    };
+    environment.etc."subscriptions.test".text = ''
+      {
+        NAME "the subscriptions of cupsd"
+        OPERATION Get-Subscriptions
+        GROUP operation-attributes-tag
+        ATTR charset attributes-charset utf-8
+        ATTR language attributes-natural-language en
+        ATTR uri printer-uri ipp://localhost/
+        ATTR name requesting-user-name root
+      }
+    '';
+    virtualisation.memorySize = 2048;
+  };
+
+  testScript = ''
+    import shlex
+    ENV = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+    alice = lambda cmd: machine.succeed("su alice -s /run/current-system/sw/bin/bash -c " + shlex.quote(f"export {ENV}; {cmd}"))
+    alice_status = lambda cmd: machine.execute("su alice -s /run/current-system/sw/bin/bash -c " + shlex.quote(f"export {ENV}; {cmd} 2>&1"))
+
+    # The program the service accepts as one of sysdeck: its name and being root's decide it.
+    OWNER = "/opt/owner/sysdeck"
+    CALL = f"{OWNER} --user call org.sysdeck.Printing1 /org/sysdeck/Printing1 org.sysdeck.Printing1"
+
+    # Each part is tried and the failures are told together at the end, so one finding does not hide
+    # the others.
+    failures = []
+
+    def attempt(name, body):
+        try:
+            body()
+            print(f"PASS {name}")
+        except Exception as error:
+            print(f"FAIL {name}: {str(error)[:600]}")
+            failures.append(name)
+
+    def subscriptions():
+        return machine.succeed("ipptool -tv ipp://localhost/ /etc/subscriptions.test || true")
+
+    def signals_after(action, name):
+        """Runs `action` while a monitor listens, and waits for a signal for at most 15 s."""
+        log = f"/tmp/{name}.log"
+        alice(f"rm -f {log}; systemd-run --user --unit=monitor-{name} sh -c \"timeout 20 busctl --user monitor --match 'type=signal,interface=org.sysdeck.Printing1' > {log} 2>&1\"; sleep 1")
+        action()
+        try:
+            machine.wait_until_succeeds(f"grep -q JobsChanged {log}", timeout=15)
+        except Exception:
+            print(machine.succeed(f"cat {log} || true"))
+            raise
+
+    machine.wait_for_unit("multi-user.target")
+    # cupsd starts when something asks it, by its socket.
+    machine.wait_for_unit("cups.socket")
+    machine.succeed("lpstat -r")
+    machine.wait_until_succeeds("loginctl list-sessions | grep -q alice", timeout=60)
+    machine.wait_for_unit("user@1000.service")
+    machine.succeed("mkdir -p /opt/owner && chmod 755 /opt/owner && install -m755 $(readlink -f $(command -v busctl)) " + OWNER)
+    machine.succeed("lpadmin -p vm -E -v file:///dev/null -m drv:///sample.drv/generic.ppd")
+    machine.succeed("lpadmin -d vm")
+
+    def the_unit_is_the_packaging():
+        text = alice("systemctl --user cat sysdeck-printingd.service")
+        assert "/nix/store/" in text and "/bin/sysdeck-printingd" in text and "@BINDIR@" not in text, text
+        for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true"):
+            assert line in text, line
+        wanted = alice("systemctl --user show -p WantedBy --value sysdeck-printingd.service")
+        assert "graphical-session.target" in wanted, wanted
+
+    def it_starts_confined_and_reads_cups():
+        alice("systemctl --user start sysdeck-printingd.service")
+        pid = alice("systemctl --user show -p MainPID --value sysdeck-printingd.service").strip()
+        assert pid not in ("", "0"), "it is not running"
+        fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+        assert fields["NoNewPrivs"].strip() == "1" and int(fields["CapEff"].strip(), 16) == 0, fields
+        assert fields["Seccomp"].strip() == "2", fields
+        # The answer comes from cupsd: Landlock, which writes nowhere, must not have shut the socket.
+        printers = alice(f"{CALL} ListPrinters")
+        assert '"vm"' in printers, printers
+
+    def only_programs_of_sysdeck_may_ask():
+        out = alice_status("busctl --user call org.sysdeck.Printing1 /org/sysdeck/Printing1 org.sysdeck.Printing1 Status")
+        assert out[0] != 0 and "is not a program of sysdeck" in out[1], out
+        assert alice(f"{CALL} Status").strip(), "an owner is refused"
+
+    def cupsd_keeps_the_subscription():
+        machine.wait_until_succeeds("ipptool -tv ipp://localhost/ /etc/subscriptions.test | grep -q 'dbus:'", timeout=30)
+        text = subscriptions()
+        for event in ("job-created", "job-state-changed", "printer-state-changed"):
+            assert event in text, text
+
+    def the_notifier_wakes_it_up():
+        signals_after(lambda: machine.succeed("su alice -s /run/current-system/sw/bin/bash -c 'echo hi | lp -d vm'"), "first")
+
+    def and_still_after_cupsd_restarts():
+        machine.succeed("systemctl restart cups.service")
+        machine.wait_until_succeeds("lpstat -r")
+        machine.wait_until_succeeds("ipptool -tv ipp://localhost/ /etc/subscriptions.test | grep -q 'dbus:'", timeout=90)
+        signals_after(lambda: machine.succeed("su alice -s /run/current-system/sw/bin/bash -c 'echo hi | lp -d vm'"), "second")
+        journal = machine.succeed("journalctl _UID=1000 -u user@1000.service --no-pager | grep printingd || true")
+        assert "the notifier of CUPS is not heard" not in journal, journal
+
+    def it_ends_by_itself_and_cancels_the_subscription():
+        alice("systemctl --user stop sysdeck-printingd.service")
+        text = subscriptions()
+        assert "dbus:" not in text, text
+
+    attempt("the unit is the one of the packaging", the_unit_is_the_packaging)
+    attempt("it starts confined and reads cupsd", it_starts_confined_and_reads_cups)
+    attempt("only the programs of sysdeck may ask", only_programs_of_sysdeck_may_ask)
+    attempt("cupsd keeps a dbus: subscription for it", cupsd_keeps_the_subscription)
+    attempt("the notifier wakes it up in seconds", the_notifier_wakes_it_up)
+    attempt("and it still does after cupsd restarts", and_still_after_cupsd_restarts)
+    attempt("it cancels its subscription when it stops", it_ends_by_itself_and_cancels_the_subscription)
+
+    if failures:
+        print(machine.succeed("journalctl _UID=1000 -u user@1000.service --no-pager | grep -i 'printingd' || true"))
+    assert not failures, failures
+  '';
+}
