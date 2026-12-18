@@ -34,8 +34,15 @@ impl RequestDataExt for Click {
 }
 
 impl Screen {
-    /// A click at `y` on the pile closes the box there.
-    pub fn click(&mut self, surface: &wl_surface::WlSurface, y: f64, serial: u32) {
+    /// A click at `y` on the pile closes the box there. Only a click that `go_to_program` (the
+    /// left button) tells the program, so that it comes forward; the other one only closes it.
+    pub fn click(
+        &mut self,
+        surface: &wl_surface::WlSurface,
+        y: f64,
+        serial: u32,
+        go_to_program: bool,
+    ) {
         let pile = self
             .surfaces
             .iter()
@@ -46,7 +53,7 @@ impl Screen {
             return;
         };
         if self.store.remove(id) {
-            if clickable {
+            if opens_program(clickable, go_to_program) {
                 let seat = self.seats.seats().next();
                 self.clicked(Click {
                     id,
@@ -83,4 +90,26 @@ impl ActivationHandler for Screen {
     }
 }
 
+/// Whether a click takes the user to the program: only the left button does, and only if the
+/// program asked to be told. The other button only sends the notification away.
+fn opens_program(clickable: bool, left_button: bool) -> bool {
+    clickable && left_button
+}
+
 delegate_activation!(Screen, Click);
+
+#[cfg(test)]
+mod tests {
+    use super::opens_program;
+
+    #[test]
+    fn only_the_left_button_on_a_notification_that_asked_takes_to_the_program() {
+        assert!(opens_program(true, true));
+        assert!(
+            !opens_program(true, false),
+            "the right button only closes it"
+        );
+        assert!(!opens_program(false, true));
+        assert!(!opens_program(false, false));
+    }
+}

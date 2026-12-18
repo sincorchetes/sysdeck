@@ -6225,6 +6225,7 @@ dependencies = [
  "futures-lite",
  "smithay-client-toolkit",
  "sysdeck-canvas",
+ "sysdeck-core",
  "sysdeck-look",
  "sysdeck-mpris",
  "sysdeck-testutil",

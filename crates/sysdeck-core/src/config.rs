@@ -20,6 +20,7 @@ use crate::{
     bar_tray::BarTray,
     clipboard_settings::ClipboardSettings,
     favorite_app::{self, FavoriteApp},
+    notifications::NotificationSettings,
     session_power::SessionPower,
     terminal::TerminalSettings,
     user_profile::{self, UserProfile},
@@ -77,6 +78,9 @@ pub struct Config {
     /// How the clipboard history behaves (see `clipboard_settings`).
     #[serde(skip_serializing_if = "ClipboardSettings::is_unset")]
     pub clipboard: ClipboardSettings,
+    /// How long the notifications stay (see `notifications`).
+    #[serde(skip_serializing_if = "NotificationSettings::is_unset")]
+    pub notifications: NotificationSettings,
 }
 
 impl Config {
@@ -101,6 +105,7 @@ impl Config {
         self.bar_indicators = self.bar_indicators.sanitized();
         self.terminal = self.terminal.sanitized();
         self.clipboard = self.clipboard.sanitized();
+        self.notifications = self.notifications.sanitized();
         self
     }
 

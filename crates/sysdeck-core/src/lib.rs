@@ -31,6 +31,7 @@ pub mod netconf;
 pub mod netfilter;
 pub mod netplan;
 pub mod nix;
+pub mod notifications;
 pub mod own_file;
 pub mod pictures;
 pub mod power_profile;

@@ -11,7 +11,7 @@ use smithay_client_toolkit::reexports::calloop::channel::Sender;
 use zbus::fdo::RequestNameFlags;
 use zbus::{Connection, OwnedVariant, interface};
 
-use crate::notice::{Notice, notice};
+use crate::notice::{Notice, Timing, notice};
 use crate::store::Why;
 
 pub const NAME: &str = "org.freedesktop.Notifications";
@@ -82,7 +82,16 @@ impl Service {
             0 => self.next.fetch_add(1, Ordering::Relaxed),
             kept => kept,
         };
-        let shown = notice(&app_name, &summary, &body, &actions, &hints, expire_timeout);
+        let timing = Timing::of_user();
+        let shown = notice(
+            &app_name,
+            &summary,
+            &body,
+            &actions,
+            &hints,
+            expire_timeout,
+            timing,
+        );
         self.ask(Request::Show(id, Box::new(shown)));
         id
     }
