@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use crate::{
     change::Change,
-    helper::{Admin, AdminError, Helper},
+    helper::{Admin, AdminError, Helper, NewPrinter},
     presence::Presence,
 };
 use sysdeck_ipp::{
-    Client, Error, Job, JobId, JobsQuery, MimeType, Printer, PrinterName, codes::Status,
-    wire::Attribute,
+    Client, Error, Job, JobId, JobsQuery, MimeType, Ppd, PpdQuery, Printer, PrinterName,
+    codes::Status, wire::Attribute,
 };
 
 /// Why a call to CUPS did not give an answer, in the words a panel can tell apart.
@@ -79,6 +79,10 @@ pub trait PrintBackend: Send + Sync + 'static {
     fn queued(&self, name: &PrinterName) -> Result<usize, Failure>;
     /// A write of an administrator, through `cups-pk-helper`.
     fn change(&self, change: Change, name: &PrinterName) -> Result<(), Failure>;
+    /// A new queue, through `cups-pk-helper`.
+    fn add(&self, printer: &NewPrinter) -> Result<(), Failure>;
+    /// The PPDs that cupsd has installed, narrowed by the query.
+    fn ppds(&self, query: &PpdQuery) -> Result<Vec<Ppd>, Failure>;
 }
 
 impl From<AdminError> for Failure {
@@ -215,6 +219,14 @@ impl PrintBackend for Ipp {
             Change::Remove => self.admin.remove(name),
         };
         done.map_err(Failure::from)
+    }
+
+    fn add(&self, printer: &NewPrinter) -> Result<(), Failure> {
+        self.admin.add(printer).map_err(Failure::from)
+    }
+
+    fn ppds(&self, query: &PpdQuery) -> Result<Vec<Ppd>, Failure> {
+        self.run(|client| client.get_ppds(query))
     }
 }
 

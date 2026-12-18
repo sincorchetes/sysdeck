@@ -16,6 +16,7 @@ use crate::{
     panel::{PrintingPanel, Section},
 };
 
+mod dialog;
 mod found;
 mod jobs;
 mod printers;
@@ -45,6 +46,11 @@ pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(footer(panel)), foot);
+    if let Some(form) = &panel.dialog {
+        let height = area.height.saturating_sub(1);
+        dialog::draw(form, frame, Rect { height, ..area });
+        return;
+    }
     if let Some(words) = message(panel) {
         frame.render_widget(Paragraph::new(muted(words)), printers_head);
         return;
@@ -111,6 +117,16 @@ fn footer(panel: &PrintingPanel) -> Line<'static> {
             "confirm_cancel",
             id = confirm.pin.id,
             name = crate::text::clean(&confirm.name, 80)
+        );
+        return Line::styled(format!(" {words}"), Style::new().fg(palette::warn()));
+    }
+    if let Some(printer) = panel.dialog.as_ref().and_then(|form| form.staged.as_ref()) {
+        let driver = dialog::driver_name(&printer.driver);
+        let words = t!(
+            "confirm_add",
+            name = printer.name,
+            uri = crate::text::clean(printer.uri.as_str(), 120),
+            driver = driver
         );
         return Line::styled(format!(" {words}"), Style::new().fg(palette::warn()));
     }

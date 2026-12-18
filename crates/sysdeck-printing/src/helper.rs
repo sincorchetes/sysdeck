@@ -4,9 +4,41 @@
 
 use std::future::Future;
 
-use sysdeck_ipp::PrinterName;
+use sysdeck_ipp::{PpdName, PrinterName};
 use tokio::runtime::Handle;
 use zbus::{Connection, fdo};
+
+use crate::connection::DeviceUri;
+
+/// The PPD name that cupsd takes for a driverless queue (IPP Everywhere).
+pub const DRIVERLESS: &str = "everywhere";
+
+/// The driver of a new queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Driver {
+    /// IPP Everywhere: the printer says what it prints.
+    Driverless,
+    /// A PPD that cupsd lists as installed.
+    Installed(PpdName),
+}
+
+impl Driver {
+    fn ppd(&self) -> &str {
+        match self {
+            Self::Driverless => DRIVERLESS,
+            Self::Installed(name) => name.as_str(),
+        }
+    }
+}
+
+/// A queue to add, made of parts that were validated: no text typed by the user reaches the
+/// helper as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewPrinter {
+    pub name: PrinterName,
+    pub uri: DeviceUri,
+    pub driver: Driver,
+}
 
 const NOT_PRIVILEGED: &str = "org.opensuse.CupsPkHelper.Mechanism.NotPrivileged";
 
@@ -18,6 +50,14 @@ const NOT_PRIVILEGED: &str = "org.opensuse.CupsPkHelper.Mechanism.NotPrivileged"
     default_path = "/"
 )]
 trait Mechanism {
+    fn printer_add(
+        &self,
+        name: &str,
+        uri: &str,
+        ppd: &str,
+        info: &str,
+        location: &str,
+    ) -> zbus::Result<String>;
     fn printer_delete(&self, name: &str) -> zbus::Result<String>;
     fn printer_set_default(&self, name: &str) -> zbus::Result<String>;
     fn printer_set_enabled(&self, name: &str, enabled: bool) -> zbus::Result<String>;
@@ -42,6 +82,7 @@ pub enum AdminError {
 
 /// What an administrator does to a printer. Each call is one request to the helper.
 pub trait Admin: Send + Sync + 'static {
+    fn add(&self, printer: &NewPrinter) -> Result<(), AdminError>;
     fn remove(&self, name: &PrinterName) -> Result<(), AdminError>;
     /// The default of the system (the `lpoptions` of the user is not written).
     fn set_default(&self, name: &PrinterName) -> Result<(), AdminError>;
@@ -114,6 +155,15 @@ fn is_missing(error: &fdo::Error) -> bool {
 }
 
 impl Admin for Helper {
+    fn add(&self, printer: &NewPrinter) -> Result<(), AdminError> {
+        self.call(|helper| async move {
+            let (name, uri) = (printer.name.as_str(), printer.uri.as_str());
+            helper
+                .printer_add(name, uri, printer.driver.ppd(), "", "")
+                .await
+        })
+    }
+
     fn remove(&self, name: &PrinterName) -> Result<(), AdminError> {
         self.call(|helper| async move { helper.printer_delete(name.as_str()).await })
     }

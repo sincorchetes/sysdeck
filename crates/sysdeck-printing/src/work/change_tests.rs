@@ -114,3 +114,73 @@ fn the_removal_is_prepared_with_the_printer_and_the_jobs_that_wait() {
         Reply::Prepared(Err(Failure::Gone))
     );
 }
+
+fn office() -> NewPrinter {
+    NewPrinter {
+        name: PrinterName::new("office").unwrap(),
+        uri: crate::connection::DeviceUri::build(crate::connection::Kind::Ipps, "o.lan", "", "")
+            .unwrap(),
+        driver: crate::helper::Driver::Driverless,
+    }
+}
+
+#[test]
+fn a_free_name_is_added_and_the_printers_are_read_after() {
+    let fake = Fake::with_jobs(vec![]);
+    let reply = run(&fake, Request::Add(office()));
+    assert_eq!(*fake.adds.lock().unwrap(), [office()]);
+    assert!(matches!(reply, Reply::Added(Outcome::Done, Ok(_))));
+}
+
+#[test]
+fn a_name_that_exists_is_never_replaced() {
+    let fake = Fake::with_jobs(vec![]);
+    let taken = NewPrinter {
+        name: hp(),
+        ..office()
+    };
+    let reply = run(&fake, Request::Add(taken));
+    assert!(fake.adds.lock().unwrap().is_empty());
+    assert!(matches!(reply, Reply::Added(Outcome::Changed, _)));
+}
+
+#[test]
+fn a_failed_read_or_helper_stops_or_reports_the_add() {
+    let mut fake = Fake::with_jobs(vec![]);
+    fake.printers = Err(Failure::NotRunning);
+    let reply = run(&fake, Request::Add(office()));
+    assert!(fake.adds.lock().unwrap().is_empty());
+    assert!(matches!(
+        reply,
+        Reply::Added(Outcome::Refused(Failure::NotRunning), _)
+    ));
+    let mut fake = Fake::with_jobs(vec![]);
+    fake.change_result = Err(Failure::HelperMissing);
+    let reply = run(&fake, Request::Add(office()));
+    assert!(matches!(
+        reply,
+        Reply::Added(Outcome::Refused(Failure::HelperMissing), _)
+    ));
+}
+
+#[test]
+fn the_ppds_are_asked_with_the_query_and_the_answer_is_passed_on() {
+    let mut fake = Fake::with_jobs(vec![]);
+    let query = PpdQuery {
+        make: Some("HP".into()),
+        device_id: None,
+    };
+    assert_eq!(
+        run(&fake, Request::Ppds(query.clone())),
+        Reply::Ppds(Ok(vec![]))
+    );
+    assert_eq!(
+        fake.asked.lock().unwrap().as_slice(),
+        std::slice::from_ref(&query)
+    );
+    fake.ppd_list = Err(Failure::NeedsAuthorization);
+    assert_eq!(
+        run(&fake, Request::Ppds(query)),
+        Reply::Ppds(Err(Failure::NeedsAuthorization))
+    );
+}

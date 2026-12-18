@@ -51,6 +51,19 @@ impl Mechanism {
 
 #[interface(name = "org.opensuse.CupsPkHelper.Mechanism")]
 impl Mechanism {
+    fn printer_add(
+        &self,
+        name: &str,
+        uri: &str,
+        ppd: &str,
+        info: &str,
+        location: &str,
+    ) -> Result<String, MechanismError> {
+        self.record(format!(
+            "PrinterAdd {name} {uri} {ppd} {info:?} {location:?}"
+        ))
+    }
+
     fn printer_delete(&self, name: &str) -> Result<String, MechanismError> {
         self.record(format!("PrinterDelete {name}"))
     }

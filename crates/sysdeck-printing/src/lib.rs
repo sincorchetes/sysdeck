@@ -10,8 +10,10 @@ use std::{
 
 use sysdeck_panel::PanelView;
 
+mod add;
 mod backend;
 mod change;
+mod connection;
 mod discovery;
 mod draw;
 #[cfg(test)]

@@ -4,6 +4,10 @@ use sysdeck_ipp::wire::Value;
 
 use super::*;
 use crate::fake_cupsd::{Answer, job_group, ok, printer_group, serve};
+use crate::{
+    connection::{DeviceUri, Kind},
+    helper::Driver,
+};
 
 const GET_JOBS: u16 = 0x000A;
 const GET_PRINTER: u16 = 0x000B;
@@ -28,6 +32,10 @@ impl Recording {
 }
 
 impl Admin for Recording {
+    fn add(&self, printer: &NewPrinter) -> Result<(), AdminError> {
+        self.note(format!("add {} {}", printer.name, printer.uri))
+    }
+
     fn remove(&self, name: &PrinterName) -> Result<(), AdminError> {
         self.note(format!("remove {name}"))
     }
@@ -81,6 +89,23 @@ fn every_change_is_one_call_to_the_helper() {
 }
 
 #[test]
+fn a_new_printer_is_one_call_to_the_helper() {
+    let admin = Recording::new(Ok(()));
+    let new = NewPrinter {
+        name: hp(),
+        uri: DeviceUri::build(Kind::Socket, "10.0.0.7", "", "").unwrap(),
+        driver: Driver::Driverless,
+    };
+    backend(&admin).add(&new).unwrap();
+    assert_eq!(
+        *admin.calls.lock().unwrap(),
+        ["add hp socket://10.0.0.7:9100"]
+    );
+    let denied = Recording::new(Err(AdminError::Denied));
+    assert_eq!(backend(&denied).add(&new), Err(Failure::NeedsAuthorization));
+}
+
+#[test]
 fn the_errors_of_the_helper_become_the_words_of_the_panel() {
     for (error, failure) in [
         (AdminError::HelperMissing, Failure::HelperMissing),
@@ -121,6 +146,26 @@ fn the_queue_counts_the_jobs_of_everyone() {
         "that queue only"
     );
     assert_eq!(fake.operations(), [GET_JOBS]);
+}
+
+#[test]
+fn the_installed_ppds_are_asked_with_the_query_and_come_back() {
+    use sysdeck_ipp::wire::{Attribute, Group, GroupKind, StringKind};
+    let group = Group::new(
+        GroupKind::Printer,
+        vec![Attribute::string("ppd-name", StringKind::Name, "lsb/a.ppd")],
+    );
+    let fake = serve(vec![ok(vec![group])]);
+    let query = PpdQuery {
+        make: Some("Acme".into()),
+        device_id: None,
+    };
+    let ppds = Ipp::new(fake.client()).ppds(&query).unwrap();
+    assert_eq!(ppds.len(), 1);
+    assert_eq!(ppds[0].name.as_str(), "lsb/a.ppd");
+    let make = fake.first_request_value("ppd-make");
+    assert_eq!(make.as_ref().and_then(Value::as_str), Some("Acme"));
+    assert_eq!(fake.operations(), [0x400C]);
 }
 
 #[test]

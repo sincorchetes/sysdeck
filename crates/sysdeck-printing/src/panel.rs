@@ -10,6 +10,7 @@ use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
 
 use crate::{
     ID,
+    add::Form,
     backend::{Action, Failure, PrintBackend, Printers},
     change::PrinterPin,
     discovery::{self, Discovery, Entry, Found},
@@ -20,6 +21,8 @@ use crate::{
 };
 
 mod actions;
+mod cursors;
+mod dialog;
 
 /// Rows a page key moves.
 const PAGE: usize = 10;
@@ -57,6 +60,8 @@ pub struct PrintingPanel {
     pub(crate) confirm: Option<Confirm>,
     /// A removal that waits for `y`: the printer as it was read when the user was asked.
     pub(crate) removal: Option<PrinterPin>,
+    /// The form to add a printer, while it is open.
+    pub(crate) dialog: Option<Form>,
     pub(crate) notice: Option<Notice>,
     /// Seconds since the epoch, to say how long ago a job was made.
     pub(crate) clock: fn() -> i64,
@@ -79,6 +84,7 @@ impl PrintingPanel {
             found_scroll: Scroll::default(),
             confirm: None,
             removal: None,
+            dialog: None,
             notice: None,
             clock,
         }
@@ -123,54 +129,6 @@ impl PrintingPanel {
             .find(|failure| failure.is_unreachable())
             .or_else(|| failures.into_iter().next())
     }
-
-    fn len(&self) -> usize {
-        match self.section {
-            Section::Printers => self.printer_list().len(),
-            Section::Jobs => self.job_list().len(),
-            Section::Found => self.discovered().len(),
-        }
-    }
-
-    fn cursor(&mut self) -> &mut usize {
-        match self.section {
-            Section::Printers => &mut self.printer_cursor,
-            Section::Jobs => &mut self.job_cursor,
-            Section::Found => &mut self.found_cursor,
-        }
-    }
-
-    fn step(&mut self, delta: isize) {
-        let last = self.len().saturating_sub(1);
-        let cursor = self.cursor();
-        *cursor = cursor.saturating_add_signed(delta).min(last);
-    }
-
-    fn clamp_cursors(&mut self) {
-        self.printer_cursor = self
-            .printer_cursor
-            .min(self.printer_list().len().saturating_sub(1));
-        self.job_cursor = self.job_cursor.min(self.job_list().len().saturating_sub(1));
-        self.found_cursor = self
-            .found_cursor
-            .min(self.discovered().len().saturating_sub(1));
-    }
-
-    fn selected_job(&self) -> Option<&QueuedJob> {
-        match self.section {
-            Section::Jobs => self.job_list().get(self.job_cursor),
-            Section::Printers | Section::Found => None,
-        }
-    }
-
-    /// `Tab`: the queue (where the panel opens), the printers, what was found, and round again.
-    fn next_section(&self) -> Section {
-        match self.section {
-            Section::Jobs => Section::Printers,
-            Section::Printers => Section::Found,
-            Section::Found => Section::Jobs,
-        }
-    }
 }
 
 impl PanelView for PrintingPanel {
@@ -202,6 +160,7 @@ impl PanelView for PrintingPanel {
                 Shortcut::new("p", t!("key_hold")),
                 Shortcut::new("u", t!("key_release")),
                 Shortcut::new("t", t!("key_test_page")),
+                Shortcut::new("n", t!("key_add")),
                 Shortcut::new("d", t!("key_default")),
                 Shortcut::new("e", t!("key_pause")),
                 Shortcut::new("a", t!("key_accept")),
@@ -225,7 +184,7 @@ impl PanelView for PrintingPanel {
 
     /// While a cancel waits for its answer, every key is the answer: `q` and `Esc` too.
     fn captures_text(&self) -> bool {
-        self.confirm.is_some() || self.removal.is_some()
+        self.confirm.is_some() || self.removal.is_some() || self.dialog.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -233,6 +192,9 @@ impl PanelView for PrintingPanel {
             return vec![];
         }
         self.notice = None;
+        if self.dialog.is_some() {
+            return self.on_dialog_key(code);
+        }
         if self.confirm.is_some() {
             return self.answer_confirmation(code);
         }
@@ -253,6 +215,7 @@ impl PanelView for PrintingPanel {
             KeyCode::Char('u') => return self.on_job(Action::Release),
             KeyCode::Char('t') => return self.test_page(),
             KeyCode::Char(key @ ('d' | 'e' | 'a' | 'x')) => return self.on_printer(key),
+            KeyCode::Char('n') => return self.open_form(),
             _ => {}
         }
         vec![]
@@ -277,6 +240,11 @@ impl PanelView for PrintingPanel {
                 self.notice = Some(changed(change, outcome));
                 self.printers = Some(read);
             }
+            Reply::Ppds(read) => self.drivers_arrive(read),
+            Reply::Added(outcome, read) => {
+                self.add_ends(outcome);
+                self.printers = Some(read);
+            }
             Reply::Prepared(Ok(pin)) => self.removal = Some(pin),
             Reply::Prepared(Err(failure)) => self.notice = Some(failed(failure)),
         }
@@ -290,6 +258,8 @@ impl PanelView for PrintingPanel {
 
 #[cfg(test)]
 mod change_tests;
+#[cfg(test)]
+mod dialog_tests;
 #[cfg(test)]
 mod test_page_tests;
 #[cfg(test)]
