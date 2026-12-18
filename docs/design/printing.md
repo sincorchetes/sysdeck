@@ -20,6 +20,17 @@ Decision record for the Printing panel (`sysdeck-printing`). **Status: proposed 
 4. **Discovery: avahi over D-Bus, read-only,** only to propose URIs in the add dialog. TXT records (`rp`, `ty`, `UUID`) are untrusted text. Nothing is added unless the user chooses it. Without avahi, the user types a URI.
 5. **No service of ours (`sysdeck-printd`) by default.** Fallback if `cups-pk-helper` is missing on a supported target or cannot add a driverless printer: the panel says "install cups-pk-helper" and hands off to the Terminal with the `lpadmin` command shown, as with pacman (`docs/design/packages.md`). A service of ours would have to be a cupsd admin (root-equivalent through cupsd) behind a fixed list of operations and its own polkit actions; that is a decision of its own and **is not made here**.
 
+## Core scope (the user's four items, 2026-12-18)
+
+| # | What | Route | polkit action |
+| --- | --- | --- | --- |
+| 1 | **Automatic discovery.** USB: printers connected (udev `usb` class 0x07 and the `usblp` `ieee1284_id` attribute in sysfs when present, vendor/product/serial from udev properties; the USB panel shows the device and links here). Network: avahi `_ipp._tcp`, `_ipps._tcp`, and `_printer._tcp` (LPD, listed but offered only as "not supported", see Scope). Already configured queues come from IPP. Driverless (IPP Everywhere) is the first choice offered for anything with `_ipp(s)._tcp` and `rp`/`ty`/`URF`/`pdl` in its TXT record. | udev (read-only, the `udev` crate the USB panel already uses; no device is opened), avahi on the system bus (read-only), IPP `CUPS-Get-Printers` | none (reads). `CUPS-Get-Devices` is **not** used: cupsd runs backends as root for it and requires an admin; the device ID of a USB printer without `usblp` is not read by opening the device, it is shown as unknown and the user may choose by hand. |
+| 2 | **Add by hand.** Choose a discovered device or type a URI (`ipp`, `ipps`; `usb:` and `socket:`/`lpd:` only if the user accepts it in question 5, see Scope), then the **driver**: *driverless* (`everywhere`), or a PPD matched by the IEEE 1284 device ID (cupsd matches it itself in `CUPS-Get-PPDs` with `ppd-device-id`), or chosen by hand from the **installed** PPDs listed with IPP `CUPS-Get-PPDs` (`ppd-name`, `ppd-make-and-model`, `ppd-natural-language`, bounded: 5,000 entries, 256 B per name; the query may be narrowed by `ppd-make`, so the whole database is never pulled). The list is what is installed: if the matching driver package is missing (`cups-filters`, `foomatic`, `hplip`, `gutenprint`, a vendor package) the panel says that no installed driver matches this device, names the packages to look for, and offers the Packages panel; it installs nothing itself. | list: IPP `CUPS-Get-PPDs` (open to any user in the default policy; if a site restricts it, "forbidden" is shown and only driverless is offered). Add: D-Bus `cups-pk-helper` `PrinterAdd(name, uri, ppd, info, location)` (`PrinterAddWithPpdFile` is **not** used: no file of ours is handed to root) | `org.opensuse.cupspkhelper.mechanism.printer-add` (auth_admin by default) |
+| 3 | **Print a test page.** The built-in fixed document, to the chosen queue. | IPP `Print-Job` (own job, no admin) | none; cupsd's own policy decides |
+| 4 | **Set the default printer.** | D-Bus `cups-pk-helper` `PrinterSetDefault` | `...mechanism.printer-edit` (a system default; the user's `lpoptions` is not written) |
+
+Also built, from the first plan: state of printers and classes, enable/disable, accept/reject, the queue with cancel/hold/release, remove a printer (`...printer-remove`), options. All with the pinning and the limits below.
+
 ## Scope
 
 Built, read-only first:
@@ -29,10 +40,10 @@ Built, read-only first:
 - Enable/disable and accept/reject jobs. "Pause/resume" in the UI means enable/disable.
 - Queue: jobs per printer with owner, name, size, state, pages, time; filter "mine" or "all". Cancel, hold and release own jobs by IPP; jobs of other users through `job-not-owned-edit`. No "cancel all".
 - Test page: `Print-Job` of a **fixed document built into the binary** (a few KB), never a file chosen by the user.
-- Add a network printer by URI, **driverless only** (`ipp://`, `ipps://`, model `everywhere`), and remove a printer. `socket:`, `lpd:`, `file:`, `smb:` and any backend that runs a program are refused.
+- Add a printer (see the core table: driverless, matched PPD or an installed PPD chosen by hand) and remove one. `file:`, `smb:`, `cups-brf:` and any backend that runs a program are refused always. `socket:` and `lpd:` are refused in the first build and decided in question 5; `usb:` URIs are built only from a udev entry the panel itself showed, not typed.
 - Options by IPP attributes: `media`, `sides` (duplex), `print-quality`, `print-color-mode`. A value is accepted only if the freshly read `*-supported` lists it; written as the printer's default (`printer-edit`).
 
-**Not built:** PPD and driver management (no `.ppd` upload); printing user files (the application's job); `lp`, `lpstat`, `lpadmin` or any shell spawned; server settings (`cupsd.conf`, remote admin, `server-settings`); SMB; print accounting, quotas and policies; scanners (SANE); `Create-Local-Printer`; cups-browsed configuration; Bluetooth printers; IPP over TCP to cupsd or straight to a printer (everything goes through cupsd).
+**Not built:** installing drivers, uploading or editing a `.ppd`, `PrinterAddWithPpdFile`; printing user files (the application's job); `lp`, `lpstat`, `lpadmin` or any shell spawned; server settings (`cupsd.conf`, remote admin, `server-settings`); SMB; print accounting, quotas and policies; scanners (SANE); `Create-Local-Printer`; cups-browsed configuration; Bluetooth printers; IPP over TCP to cupsd or straight to a printer (everything goes through cupsd).
 
 ## Security rules
 
@@ -60,7 +71,7 @@ Built, read-only first:
 4. `sysdeck-printing`, read-only: printers, classes, queue, states, the "not running" screen, sanitizing.
 5. Own-job actions (cancel, hold, release) and the test page.
 6. Admin actions through `cups-pk-helper`, with pinning and re-read.
-7. Add driverless and remove, with avahi suggestions.
+7. Discovery (udev, avahi), add driverless and by PPD (`CUPS-Get-PPDs` list, device-ID match), remove.
 8. Options (media, sides, quality).
 9. NixOS module line (`services.printing` plus `cups-pk-helper`) and packaging notes, reviewed before use.
 
@@ -76,7 +87,7 @@ Built, read-only first:
 
 1. May the TUI speak IPP on `/run/cups/cups.sock` for reads and own jobs (the exception to "everything through D-Bus", justified above)?
 2. Is `cups-pk-helper` accepted as the way to administer (a dependency to install, on NixOS added by our module), or do you prefer a service of ours despite it needing a cupsd admin identity?
-3. If `cups-pk-helper` cannot add a driverless printer: accept "unsupported, use the Terminal handoff", or build the service?
+3. If `cups-pk-helper` cannot add a driverless printer (`PrinterAdd` with the `everywhere` model), or cannot take a PPD by name: accept "unsupported, use the Terminal handoff", or build the service?
 4. Polling now (3 s and 10 s while shown), notifier later: agreed?
-5. Is "driverless only, no PPD" the right limit for the first version?
+5. Are `socket://` (JetDirect) and `lpd://` URIs allowed when typed by hand, with a visible warning? They are plain, unauthenticated TCP to an address the user types. (Default proposed: no.)
 6. Test page: a document built into the binary, or the PDF CUPS ships (`testprint`, path varies by distribution)?
