@@ -1,0 +1,76 @@
+//! The panel of the printers and the print queue of the user, read-only plus the actions on the
+//! user's own jobs (cancel, hold, release). Everything comes from cupsd over IPP on its unix
+//! socket (`sysdeck-ipp`, `docs/design/printing.md`): the panel is unprivileged and sends nothing
+//! that needs an administrator. Reading goes on only while the panel is on screen.
+
+use std::{
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use sysdeck_panel::PanelView;
+
+mod backend;
+mod draw;
+#[cfg(test)]
+mod fake_cupsd;
+#[cfg(test)]
+mod fixtures;
+#[cfg(test)]
+mod ipp_tests;
+mod job;
+mod notice;
+mod panel;
+mod testpage;
+mod text;
+mod work;
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+/// Id that routes messages to this panel.
+pub const ID: &str = "printing";
+
+pub fn panel() -> Box<dyn PanelView> {
+    Box::new(panel::PrintingPanel::new(
+        Arc::new(backend::Ipp::local()),
+        epoch_seconds,
+    ))
+}
+
+fn epoch_seconds() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use rust_i18n::t;
+    use sysdeck_testutil::assert_same_keys;
+
+    use super::*;
+
+    #[test]
+    fn the_panel_is_named_and_titled() {
+        let panel = panel();
+        assert_eq!(panel.id(), ID);
+        assert_eq!(panel.icon(), "\u{f02f}");
+        assert_eq!(t!("title", locale = "en-US"), "Printing");
+        assert!(!t!("title", locale = "es-ES").contains("title"));
+    }
+
+    #[test]
+    fn the_catalogs_have_the_same_keys() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
+
+    #[test]
+    fn the_clock_gives_a_time_after_2020() {
+        assert!(epoch_seconds() > 1_577_836_800);
+    }
+}

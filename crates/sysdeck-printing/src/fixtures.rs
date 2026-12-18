@@ -1,0 +1,128 @@
+//! What the tests of the crate share: printers, jobs and a backend that remembers what it was
+//! asked.
+
+use std::sync::Mutex;
+
+use sysdeck_ipp::{
+    Job, JobId, JobState, Printer, PrinterName, PrinterState, SafeText, wire::Attribute,
+};
+
+use crate::backend::{Action, Failure, PrintBackend, Printers};
+
+fn text(raw: &str) -> SafeText {
+    SafeText::new(raw, 255)
+}
+
+pub fn id(n: i32) -> JobId {
+    JobId::new(n).unwrap()
+}
+
+pub fn printer(name: &str) -> Printer {
+    Printer {
+        name: PrinterName::new(name).unwrap(),
+        state: PrinterState::Idle,
+        state_reasons: vec![text("none")],
+        accepting_jobs: true,
+        shared: false,
+        device_uri: None,
+        info: text(""),
+        location: text("Office"),
+        make_and_model: text("Acme LaserJet"),
+        uuid: None,
+        state_change_time: None,
+    }
+}
+
+pub fn job(n: i32, state: JobState) -> Job {
+    Job {
+        id: id(n),
+        printer: PrinterName::new("hp").ok(),
+        name: text("report.pdf"),
+        owner: text("alice"),
+        state,
+        state_reasons: vec![text("none")],
+        size_kib: Some(12),
+        created: Some(1_000),
+        completed: None,
+        uuid: Some(text(&format!("urn:uuid:{n}"))),
+        printer_state_message: text(""),
+    }
+}
+
+/// A backend with fixed answers that remembers the actions it was asked for.
+pub struct Fake {
+    pub printers: Result<Printers, Failure>,
+    pub jobs: Mutex<Result<Vec<Job>, Failure>>,
+    pub acts: Mutex<Vec<(Action, i32)>>,
+    pub act_result: Result<(), Failure>,
+    pub reads: Mutex<usize>,
+    /// What `attributes` answers, and the PDFs `print` was given with the name of the job.
+    pub extra: Result<Vec<Attribute>, Failure>,
+    pub prints: Mutex<Vec<(String, Vec<u8>, String)>>,
+    pub print_result: Result<JobId, Failure>,
+}
+
+impl Fake {
+    pub fn with_jobs(jobs: Vec<Job>) -> Self {
+        Self {
+            printers: Ok(Printers {
+                list: vec![printer("hp")],
+                default: PrinterName::new("hp").ok(),
+            }),
+            jobs: Mutex::new(Ok(jobs)),
+            acts: Mutex::new(Vec::new()),
+            act_result: Ok(()),
+            reads: Mutex::new(0),
+            extra: Ok(vec![]),
+            prints: Mutex::new(Vec::new()),
+            print_result: Ok(id(99)),
+        }
+    }
+
+    pub fn acted(&self) -> Vec<(Action, i32)> {
+        self.acts.lock().unwrap().clone()
+    }
+
+    pub fn reads(&self) -> usize {
+        *self.reads.lock().unwrap()
+    }
+}
+
+impl PrintBackend for Fake {
+    fn printers(&self) -> Result<Printers, Failure> {
+        *self.reads.lock().unwrap() += 1;
+        self.printers.clone()
+    }
+
+    fn jobs(&self) -> Result<Vec<Job>, Failure> {
+        *self.reads.lock().unwrap() += 1;
+        self.jobs.lock().unwrap().clone()
+    }
+
+    fn job(&self, wanted: JobId) -> Result<Job, Failure> {
+        self.jobs
+            .lock()
+            .unwrap()
+            .clone()?
+            .into_iter()
+            .find(|job| job.id == wanted)
+            .ok_or(Failure::Gone)
+    }
+
+    fn act(&self, action: Action, id: JobId) -> Result<(), Failure> {
+        self.acts.lock().unwrap().push((action, id.get()));
+        self.act_result
+    }
+
+    fn attributes(&self, _: &PrinterName, _: &[&str]) -> Result<Vec<Attribute>, Failure> {
+        self.extra.clone()
+    }
+
+    fn print(&self, name: &PrinterName, pdf: &[u8], job_name: &str) -> Result<JobId, Failure> {
+        self.prints
+            .lock()
+            .unwrap()
+            .push((name.to_string(), pdf.to_vec(), job_name.to_owned()));
+        self.print_result
+    }
+}
