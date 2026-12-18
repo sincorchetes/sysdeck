@@ -17,6 +17,8 @@ pub enum Failure {
     Missing(String),
     /// The last slot of the vault cannot go.
     LastSlot(String),
+    /// The vault file was written by another program since it was unlocked: nothing was saved.
+    Changed(String),
     Invalid(String),
     Failed(String),
     /// The user closed the question.
@@ -50,6 +52,9 @@ impl From<state::Error> for Failure {
             Password => Self::Password("that password opens nothing".into()),
             Missing => Self::Missing("there is no such entry".into()),
             LastSlot => Self::LastSlot("the last way in cannot be taken away".into()),
+            Changed => Self::Changed(
+                "the vault file changed since it was unlocked; nothing was saved".into(),
+            ),
             Invalid(part) => Self::Invalid(format!("not allowed: {part:?}")),
             Vault(_) | Store(_) | Interrupted => {
                 Self::Failed("the vault could not be read or written".into())

@@ -164,10 +164,13 @@ fn a_file_that_is_too_big_is_not_read() {
     big.set_len(MAX_FILE as u64 + 1).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
     assert!(matches!(read(&file), Err(Error::TooBig)));
+    let other = path(&scratch.0, "other").unwrap();
+    let seen = create(&other, b"x").unwrap();
     assert!(matches!(
-        write(&file, &vec![0; MAX_FILE + 1]),
+        write_if_unchanged(&other, &vec![0; MAX_FILE + 1], &seen),
         Err(Error::TooBig)
     ));
+    assert_eq!(read(&other).unwrap().unwrap(), b"x");
 }
 
 #[test]
@@ -176,6 +179,9 @@ fn a_file_of_the_most_is_taken() {
     let file = path(&scratch.0, "main").unwrap();
     write(&file, &vec![1; MAX_FILE]).unwrap();
     assert_eq!(read(&file).unwrap().unwrap().len(), MAX_FILE);
+    let seen = read_stamped(&file).unwrap().unwrap().1;
+    write_if_unchanged(&file, &vec![2; MAX_FILE], &seen).unwrap();
+    assert_eq!(read(&file).unwrap().unwrap()[0], 2);
 }
 
 #[test]
@@ -183,5 +189,9 @@ fn an_error_that_is_not_a_missing_file_is_an_error() {
     let scratch = Scratch::new("notdir");
     let plain = scratch.0.join("plain");
     fs::write(&plain, b"x").unwrap();
-    assert!(read(&plain.join("inside.vault")).is_err());
+    // Not a link and not a missing file: it is what the system said, not "unsafe".
+    assert!(matches!(
+        read(&plain.join("inside.vault")),
+        Err(Error::Io(_))
+    ));
 }

@@ -8,7 +8,11 @@ use std::{
 };
 
 use sysdeck_vault::{
-    Kind, SlotKind, Vault, crypto::Params, entry::Invalid, store, vault::Error as VaultError,
+    Kind, SlotKind, Vault,
+    crypto::Params,
+    entry::Invalid,
+    store::{self, Stamp},
+    vault::Error as VaultError,
 };
 use zeroize::Zeroizing;
 
@@ -40,6 +44,9 @@ pub enum Error {
     Missing,
     /// The last slot of the vault cannot go: nothing would open it.
     LastSlot,
+    /// The file was written by another program since it was unlocked: nothing was saved. What was
+    /// changed stays in memory only, to be exported, until the vault is locked.
+    Changed,
     Invalid(Invalid),
     Vault(VaultError),
     Store(store::Error),
@@ -61,7 +68,10 @@ impl From<VaultError> for Error {
 
 impl From<store::Error> for Error {
     fn from(error: store::Error) -> Self {
-        Self::Store(error)
+        match error {
+            store::Error::Changed => Self::Changed,
+            other => Self::Store(other),
+        }
     }
 }
 
@@ -88,6 +98,8 @@ struct Open {
     vault: Vault,
     /// When something was last asked, for the time that locks it by itself.
     touched: Instant,
+    /// The file as it was when it was read or last written: a save is refused if it is not that.
+    stamp: Stamp,
 }
 
 impl State {
@@ -135,7 +147,7 @@ impl State {
         }
         let vault = Vault::create(slot, password, self.params)?;
         // Not a write: a vault that another program made since `exists` looked is not replaced.
-        store::create(&self.file, &vault.to_bytes()?).map_err(|error| match error {
+        let stamp = store::create(&self.file, &vault.to_bytes()?).map_err(|error| match error {
             store::Error::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists => {
                 Error::VaultExists
             }
@@ -144,16 +156,18 @@ impl State {
         self.open = Some(Open {
             vault,
             touched: now,
+            stamp,
         });
         Ok(())
     }
 
     pub fn unlock(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
-        let bytes = store::read(&self.file)?.ok_or(Error::NoVault)?;
+        let (bytes, stamp) = store::read_stamped(&self.file)?.ok_or(Error::NoVault)?;
         let (vault, _) = Vault::open(&bytes, password)?;
         self.open = Some(Open {
             vault,
             touched: now,
+            stamp,
         });
         self.adopt_login(now);
         Ok(())
@@ -247,14 +261,28 @@ impl State {
         Ok((totp.code(unix), totp.remaining(unix)))
     }
 
+    /// Writes `next` if the file is still the one this vault was read from, and only then does
+    /// it replace what is in memory. If the file changed, nothing is written, and `next` is kept
+    /// in memory so that it can still be exported: it is never saved over what is there.
     fn save(&mut self, next: Vault) -> Result<(), Error> {
-        store::write(&self.file, &next.to_bytes()?)?;
-        if let Some(open) = &mut self.open {
-            open.vault = next;
+        let open = self.open.as_mut().ok_or(Error::Locked)?;
+        match store::write_if_unchanged(&self.file, &next.to_bytes()?, &open.stamp) {
+            Ok(stamp) => {
+                open.stamp = stamp;
+                open.vault = next;
+                Ok(())
+            }
+            Err(error) => {
+                if matches!(error, store::Error::Changed) {
+                    open.vault = next;
+                }
+                Err(error.into())
+            }
         }
-        Ok(())
     }
 }
 
+#[cfg(test)]
+mod changed_tests;
 #[cfg(test)]
 mod tests;

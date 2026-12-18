@@ -118,6 +118,9 @@ pub enum Failure {
     Missing,
     /// The last way in of the vault cannot be taken away.
     LastSlot,
+    /// The file was written by another program since the keyring was unlocked: nothing was
+    /// saved.
+    Changed,
     Invalid,
     /// The file could not be read or is not one that is read, and why.
     Import(String),
@@ -174,6 +177,8 @@ pub async fn watch(connection: Connection, mut commands: mpsc::Receiver<Command>
     }
 }
 
+#[cfg(test)]
+mod changed_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]

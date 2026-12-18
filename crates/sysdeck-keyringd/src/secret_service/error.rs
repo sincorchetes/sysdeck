@@ -42,9 +42,8 @@ impl From<state::Error> for Failure {
             Locked => Self::IsLocked("the keyring is locked".into()),
             Missing => Self::NoSuchObject("there is no such item".into()),
             Invalid(_) => Self::InvalidArgs("the item is not allowed".into()),
-            NoVault | VaultExists | Password | LastSlot | Vault(_) | Store(_) | Interrupted => {
-                Self::Failed("the keyring could not be read or written".into())
-            }
+            NoVault | VaultExists | Password | LastSlot | Changed | Vault(_) | Store(_)
+            | Interrupted => Self::Failed("the keyring could not be read or written".into()),
         }
     }
 }

@@ -1,5 +1,6 @@
 //! The file of a vault on disk: a folder only the user enters, a file only the user reads, a read
-//! that is bounded and a write that never leaves half a file.
+//! that is bounded and a write that never leaves half a file, and never writes over what another
+//! program wrote since it was read.
 
 use std::{
     fs::{self, DirBuilder, File, OpenOptions},
@@ -10,6 +11,11 @@ use std::{
 
 use crate::limits::MAX_FILE;
 
+mod stamp;
+
+pub use stamp::Stamp;
+use stamp::{Turn, guarded};
+
 #[derive(Debug)]
 pub enum Error {
     Io(io::Error),
@@ -19,6 +25,8 @@ pub enum Error {
     Unsafe,
     /// The file is bigger than a vault may be.
     TooBig,
+    /// The file is not what it was when it was read: another program wrote it, or took it away.
+    Changed,
 }
 
 impl From<io::Error> for Error {
@@ -56,11 +64,21 @@ pub fn prepare(dir: &Path) -> Result<(), Error> {
 
 /// The bytes of the file, at most `MAX_FILE` of them; `None` if there is no file.
 pub fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    let meta = match fs::symlink_metadata(path) {
-        Ok(meta) => meta,
+    Ok(read_stamped(path)?.map(|(bytes, _)| bytes))
+}
+
+/// The bytes of the file and its [`Stamp`], all from the one descriptor that was opened and
+/// examined (a link is never followed); `None` if there is no file.
+pub fn read_stamped(path: &Path) -> Result<Option<(Vec<u8>, Stamp)>, Error> {
+    let file = match guarded().read(true).open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) => {
+            return Err(Error::Unsafe);
+        }
         Err(error) => return Err(error.into()),
     };
+    let meta = file.metadata()?;
     if !meta.is_file() || meta.mode() & 0o077 != 0 {
         return Err(Error::Unsafe);
     }
@@ -68,45 +86,64 @@ pub fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
         return Err(Error::TooBig);
     }
     let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_FILE as u64 + 1)
-        .read_to_end(&mut bytes)?;
+    file.take(MAX_FILE as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > MAX_FILE {
         return Err(Error::TooBig);
     }
-    Ok(Some(bytes))
+    let stamp = Stamp::of(&bytes, &meta);
+    Ok(Some((bytes, stamp)))
 }
 
-/// Writes `bytes` as the file, whole or not at all. What was there stays as `<file>.bak`.
-pub fn write(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+/// Writes `bytes` as the file, whole or not at all, **if the file is still `seen`**: the same
+/// file with the same content. Another program that took the same lock waits; one that did not
+/// is met by the comparison, made under the lock right before the rename, and the error is
+/// `Changed` with nothing written. What was there stays as `<file>.bak`. Gives the stamp of what
+/// was written.
+pub fn write_if_unchanged(path: &Path, bytes: &[u8], seen: &Stamp) -> Result<Stamp, Error> {
     if bytes.len() > MAX_FILE {
         return Err(Error::TooBig);
     }
+    let _turn = Turn::take(&sibling(path, "lock"))?;
+    match read_stamped(path)? {
+        Some((_, now)) if now == *seen => write(path, bytes),
+        _ => Err(Error::Changed),
+    }
+}
+
+fn write(path: &Path, bytes: &[u8]) -> Result<Stamp, Error> {
     let temp = sibling(path, "tmp");
-    let done = write_temp(&temp, bytes).and_then(|()| keep_and_replace(path, &temp));
+    let done = write_temp(&temp, bytes).and_then(|stamp| {
+        keep_and_replace(path, &temp)?;
+        Ok(stamp)
+    });
     if done.is_err() {
         let _ = fs::remove_file(&temp);
     }
-    done.map_err(Error::Io)?;
-    sync_folder(path)
+    let stamp = done?;
+    sync_folder(path)?;
+    Ok(stamp)
 }
 
 /// Writes `bytes` as a file that is not there yet, whole or not at all, and replaces nothing: if
 /// the file exists by the time it is put in place (another program made it since the caller
-/// looked), the error is `AlreadyExists` and what was there is untouched.
-pub fn create(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+/// looked), the error is `AlreadyExists` and what was there is untouched. Gives its stamp.
+pub fn create(path: &Path, bytes: &[u8]) -> Result<Stamp, Error> {
     if bytes.len() > MAX_FILE {
         return Err(Error::TooBig);
     }
     let temp = sibling(path, "tmp");
     // A hard link fails if the name is taken, which a rename would not.
-    let done = write_temp(&temp, bytes).and_then(|()| fs::hard_link(&temp, path));
+    let done = write_temp(&temp, bytes).and_then(|stamp| {
+        fs::hard_link(&temp, path)?;
+        Ok(stamp)
+    });
     let _ = fs::remove_file(&temp);
-    done.map_err(Error::Io)?;
-    sync_folder(path)
+    let stamp = done?;
+    sync_folder(path)?;
+    Ok(stamp)
 }
 
-fn write_temp(temp: &Path, bytes: &[u8]) -> io::Result<()> {
+fn write_temp(temp: &Path, bytes: &[u8]) -> io::Result<Stamp> {
     let _ = fs::remove_file(temp);
     let mut file = OpenOptions::new()
         .write(true)
@@ -114,7 +151,8 @@ fn write_temp(temp: &Path, bytes: &[u8]) -> io::Result<()> {
         .mode(0o600)
         .open(temp)?;
     file.write_all(bytes)?;
-    file.sync_all()
+    file.sync_all()?;
+    Ok(Stamp::of(bytes, &file.metadata()?))
 }
 
 fn keep_and_replace(path: &Path, temp: &Path) -> io::Result<()> {
@@ -139,5 +177,7 @@ fn sibling(path: &Path, extension: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+#[cfg(test)]
+mod changed_tests;
 #[cfg(test)]
 mod tests;

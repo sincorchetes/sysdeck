@@ -37,6 +37,7 @@ impl Failure {
             "Password" => Self::Password,
             "Missing" => Self::Missing,
             "LastSlot" => Self::LastSlot,
+            "Changed" => Self::Changed,
             "Invalid" => Self::Invalid,
             _ => Self::Other(name.to_owned()),
         }

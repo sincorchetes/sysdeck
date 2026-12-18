@@ -47,6 +47,8 @@ fail_locked: The keyring is locked.
 fail_password: That password does not open the keyring.
 fail_missing: There is no such entry, or it is not of that kind.
 fail_last_slot: "That is the only way in the keyring has: add another first."
+fail_changed: "The keyring file changed since you unlocked it (another keyring service or a program wrote it), so nothing was saved. What you changed is only in memory: E writes everything to a file as a copy, R reloads the file and drops it."
+key_reload: Read the file again (lock and unlock), dropping what could not be saved
 fail_invalid: "Not allowed: a name, a secret or a one-time code that is too long, empty or wrong."
 fail_other: "It could not be done: %{reason}"
 form_create_title: New keyring
