@@ -192,3 +192,12 @@ fn an_endless_attribute_stream_stops_at_the_bound() {
     ));
     assert_eq!(error, Error::Wire(WireError::TooLarge("attributes")));
 }
+
+#[test]
+fn every_call_opens_its_own_connection_so_no_state_survives_an_error() {
+    let fake = serve(vec![Reply::Raw(b"garbage".to_vec()), ok(vec![])]);
+    let client = fake.client();
+    assert!(client.get_printers().is_err());
+    assert!(client.get_printers().is_ok(), "the next call starts clean");
+    assert_eq!(fake.finish().len(), 2, "two connections, two requests");
+}

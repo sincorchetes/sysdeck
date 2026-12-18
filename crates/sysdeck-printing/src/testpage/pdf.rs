@@ -132,4 +132,6 @@ fn font(name: &str) -> Vec<u8> {
 }
 
 #[cfg(test)]
+mod structure_tests;
+#[cfg(test)]
 mod tests;
