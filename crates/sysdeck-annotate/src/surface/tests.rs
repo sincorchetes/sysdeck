@@ -136,3 +136,20 @@ fn a_line_that_is_too_long_is_not_drawn() {
     surface.line(Point::new(0, 0), Point::new(0, -40_000), 1, RED);
     assert!(pixels.iter().all(|byte| *byte == 0));
 }
+
+#[test]
+fn the_longest_line_is_drawn_and_one_more_step_is_not() {
+    let mut pixels = blank(2, 2);
+    let mut surface = Surface::new(&mut pixels, 2, 2).unwrap();
+    surface.line(Point::new(0, 0), Point::new(LONGEST_LINE as i32, 0), 1, RED);
+    assert_eq!(surface.pixel(0, 0), Some([0, 0, 255, 255]));
+    let mut pixels = blank(2, 2);
+    let mut surface = Surface::new(&mut pixels, 2, 2).unwrap();
+    surface.line(
+        Point::new(0, 0),
+        Point::new(LONGEST_LINE as i32 + 1, 0),
+        1,
+        RED,
+    );
+    assert_eq!(surface.pixel(0, 0), Some([0; 4]));
+}

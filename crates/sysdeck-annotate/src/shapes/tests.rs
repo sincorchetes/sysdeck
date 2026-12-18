@@ -135,6 +135,14 @@ fn an_ellipse_outline_is_a_line_wide_ring() {
     let shut = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(4), false));
     let filled = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(1), true));
     assert_eq!(shut, filled);
+    // A ring as wide as the reach of the ellipse has no hole either, across or down.
+    for (corner, width) in [((10, 10), 5), ((16, 6), 3)] {
+        let to = at(corner.0, corner.1);
+        let (w, h) = (corner.0 as u32 + 1, corner.1 as u32 + 1);
+        let ring = picture(w, h, |s| ellipse(s, at(0, 0), to, style(width), false));
+        let whole = picture(w, h, |s| ellipse(s, at(0, 0), to, style(1), true));
+        assert_eq!(ring, whole);
+    }
 }
 
 #[test]
@@ -216,6 +224,15 @@ fn the_wings_of_an_arrow_end_where_the_width_says() {
         .unwrap()
         + 17;
     assert_eq!(last, 25);
+}
+
+#[test]
+fn the_wings_of_a_slanted_arrow_go_back_along_it() {
+    let rows = picture(41, 41, |s| arrow(s, at(5, 5), at(30, 25), style(1)));
+    let on = |x: usize, y: usize| rows[y].as_bytes()[x] == b'#';
+    // The tips are 14 back at half a radian to each side of the way it points.
+    assert!(on(25, 12) && on(16, 23));
+    assert!(!on(35, 38) && !on(35, 32));
 }
 
 #[test]
