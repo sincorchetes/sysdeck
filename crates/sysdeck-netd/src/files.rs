@@ -3,7 +3,7 @@
 
 use std::{
     fs::{self, OpenOptions},
-    io::{self, Read, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
@@ -13,7 +13,7 @@ use rustix::fs::OFlags;
 use crate::yaml::File;
 
 const MAX_FILES: usize = 16;
-const MAX_FILE: u64 = 64 * 1024;
+const MAX_FILE: u64 = 65_536;
 /// Copies of a change that waits to be confirmed, and of the last one that was.
 const BEFORE: &str = "before";
 const ABSENT: &str = "absent";
@@ -50,8 +50,25 @@ fn read_bounded(path: &Path) -> io::Result<String> {
     Ok(text)
 }
 
+/// What a file must have held for a write to be made over it: the text the change was planned
+/// on, or that it was not there.
+fn changed_since() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::ResourceBusy,
+        "a file of netplan changed since it was read; nothing was written over it",
+    )
+}
+
+fn bounded(text: &str) -> io::Result<()> {
+    if text.len() as u64 > MAX_FILE {
+        return Err(io::Error::other("a file of netplan would be too large"));
+    }
+    Ok(())
+}
+
 /// Writes a file where it is, or makes it, readable by the service and root only.
 fn put(path: &Path, text: &str) -> io::Result<()> {
+    bounded(text)?;
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
@@ -59,6 +76,43 @@ fn put(path: &Path, text: &str) -> io::Result<()> {
         .mode(0o600)
         .custom_flags(OFlags::NOFOLLOW.bits() as i32)
         .open(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
+}
+
+/// Writes `text` over a file only if it holds `planned` (`None`: it must not be there). It is
+/// checked **on the descriptor that is then written**, so nothing can come between the check and
+/// the write: the sticky folder of netplan does not let the service replace a file of root's by a
+/// rename, so it is written in place, and the copy made beforehand is what puts it back.
+fn put_planned(path: &Path, planned: Option<&str>, text: &str) -> io::Result<()> {
+    bounded(text)?;
+    let mut options = OpenOptions::new();
+    options
+        .write(true)
+        .mode(0o600)
+        .custom_flags(OFlags::NOFOLLOW.bits() as i32);
+    let Some(planned) = planned else {
+        let mut file = options.create_new(true).open(path).map_err(|e| {
+            if e.kind() == io::ErrorKind::AlreadyExists {
+                changed_since()
+            } else {
+                e
+            }
+        })?;
+        file.write_all(text.as_bytes())?;
+        return file.sync_all();
+    };
+    let mut file = options.read(true).open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("not a regular file"));
+    }
+    let mut now = String::new();
+    (&mut file).take(MAX_FILE + 1).read_to_string(&mut now)?;
+    if now != planned {
+        return Err(changed_since());
+    }
+    file.set_len(0)?;
+    file.seek(SeekFrom::Start(0))?;
     file.write_all(text.as_bytes())?;
     file.sync_all()
 }
@@ -95,25 +149,70 @@ impl Disk {
         self.state.join(format!("{name}.{kind}"))
     }
 
-    /// Writes a change, keeping what was there so it can be put back.
-    pub fn write(&self, changed: &[File]) -> io::Result<()> {
+    /// Writes a change that was planned on the files `planned` (what `read` gave), keeping that
+    /// text so it can be put back. A file that is not what the plan was made on is refused, and
+    /// only what this change already wrote is put back: an edit made by someone else is never
+    /// written over, neither by the change nor by the undoing of it.
+    pub fn write(&self, planned: &[File], changed: &[File]) -> io::Result<()> {
+        let base = |name: &str| {
+            planned
+                .iter()
+                .find(|(planned, _)| planned == name)
+                .map(|(_, text)| text.as_str())
+        };
         for (name, _) in changed {
             if !plain_name(name) {
                 return Err(io::Error::other("not a file of netplan"));
             }
-            match read_bounded(&self.folder.join(name)) {
-                Ok(before) => put(&self.copy(name, BEFORE), &before)?,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    put(&self.copy(name, ABSENT), "")?;
-                }
-                Err(e) => return Err(e),
+            match base(name) {
+                Some(before) => put(&self.copy(name, BEFORE), before)?,
+                None => put(&self.copy(name, ABSENT), "")?,
             }
         }
-        for (name, text) in changed {
-            if let Err(error) = put(&self.folder.join(name), text) {
-                self.revert()?;
+        for (written, (name, text)) in changed.iter().enumerate() {
+            let done = put_planned(&self.folder.join(name), base(name), text);
+            if let Err(error) = done {
+                let _ = self.undo(&changed[..written]);
+                self.forget_copies(changed);
                 return Err(error);
             }
+        }
+        Ok(())
+    }
+
+    /// Puts back the files of `written`, which this change wrote, and nothing else.
+    fn undo(&self, written: &[File]) -> io::Result<()> {
+        for (name, _) in written {
+            let kind = if self.copy(name, ABSENT).exists() {
+                ABSENT
+            } else {
+                BEFORE
+            };
+            self.put_back(name, kind)?;
+        }
+        Ok(())
+    }
+
+    fn forget_copies(&self, changed: &[File]) {
+        for (name, _) in changed {
+            for kind in [BEFORE, ABSENT] {
+                let _ = fs::remove_file(self.copy(name, kind));
+            }
+        }
+    }
+
+    /// Puts back what a change replaced in one file, or takes away what it made.
+    fn put_back(&self, name: &str, kind: &str) -> io::Result<()> {
+        if kind == ABSENT {
+            match fs::remove_file(self.folder.join(name)) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        } else {
+            put(
+                &self.folder.join(name),
+                &read_bounded(&self.copy(name, kind))?,
+            )?;
         }
         Ok(())
     }
@@ -142,16 +241,8 @@ impl Disk {
     /// Puts back what a change replaced, and takes away what it made.
     pub fn revert(&self) -> io::Result<()> {
         for (name, kind) in self.pending_copies() {
-            let copy = self.copy(&name, kind);
-            if kind == ABSENT {
-                match fs::remove_file(self.folder.join(&name)) {
-                    Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-                    _ => {}
-                }
-            } else {
-                put(&self.folder.join(&name), &read_bounded(&copy)?)?;
-            }
-            fs::remove_file(copy)?;
+            self.put_back(&name, kind)?;
+            fs::remove_file(self.copy(&name, kind))?;
         }
         Ok(())
     }
@@ -169,3 +260,6 @@ impl Disk {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

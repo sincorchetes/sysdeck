@@ -142,7 +142,22 @@ pub fn apply(files: &[File], request: &Change) -> Result<Vec<File>, Refusal> {
             .map_err(|_| Refusal::Unreadable(file.name.clone()))?;
         written.push((file.name.clone(), text));
     }
+    read_back(&written, &parsed)?;
     Ok(written)
+}
+
+/// What is written must be read back as the same document that was changed: a text that is not
+/// is never put on disk.
+fn read_back(written: &[File], changed: &[Parsed]) -> Result<(), Refusal> {
+    for (read, (name, _)) in parse(written)?.iter().zip(written) {
+        let same = changed
+            .iter()
+            .any(|f| f.name == *name && f.root == read.root);
+        if !same {
+            return Err(Refusal::Unreadable(name.clone()));
+        }
+    }
+    Ok(())
 }
 
 /// Whether the text already says this, so the file is left with its comments.

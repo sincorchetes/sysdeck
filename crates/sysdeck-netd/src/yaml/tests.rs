@@ -155,3 +155,25 @@ fn what_would_break_the_network_is_refused() {
         Refusal::Unreadable("x.yaml".into())
     );
 }
+
+#[test]
+fn what_is_written_has_to_be_read_back_as_the_document_that_was_changed() {
+    let changed = parse(&[("a.yaml".to_owned(), "network: {version: 2}".to_owned())]).unwrap();
+    let same = [("a.yaml".to_owned(), "network:\n  version: 2\n".to_owned())];
+    assert_eq!(read_back(&same, &changed), Ok(()));
+    // Another document under the name.
+    let other = [("a.yaml".to_owned(), "network:\n  version: 3\n".to_owned())];
+    assert_eq!(
+        read_back(&other, &changed),
+        Err(Refusal::Unreadable("a.yaml".into()))
+    );
+    // The same document under another name is not the file that was changed.
+    let renamed = [("b.yaml".to_owned(), "network:\n  version: 2\n".to_owned())];
+    assert_eq!(
+        read_back(&renamed, &changed),
+        Err(Refusal::Unreadable("b.yaml".into()))
+    );
+    // Text that is not a document netplan reads.
+    let broken = [("a.yaml".to_owned(), "network: [".to_owned())];
+    assert!(read_back(&broken, &changed).is_err());
+}
