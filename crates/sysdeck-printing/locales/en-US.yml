@@ -1,6 +1,6 @@
 _version: 1
 title: Printing
-help: " j/k: select · Tab: printers/jobs/found · c: cancel · p: hold · u: release · t: test page · r: refresh · h: back"
+help: " j/k: select · Tab: printers/jobs/found · c: cancel · p: hold · u: release · t: test page · d: default · e: pause · a: accept · x: remove · r: refresh · h: back"
 keys_printing: Printers and print queue
 key_select: Select a printer or a job
 key_page: Move a page
@@ -47,6 +47,19 @@ not_installed: CUPS is not installed
 failed: That could not be done
 not_possible: The job is not in a state where that can be done
 key_test_page: Print a test page on the chosen printer
+key_default: Make the chosen printer the default of the system (needs authorization)
+key_pause: Pause or resume the chosen printer (needs authorization)
+key_accept: Accept or reject new jobs on the chosen printer (needs authorization)
+key_remove: Remove the chosen printer (asks first, needs authorization)
+confirm_remove: "Remove printer %{name}? %{queued} job(s) are waiting on it. y: yes · any other key: no"
+default_set: The printer is now the default of the system
+printer_resumed: Printer resumed
+printer_paused: Printer paused
+printer_accepting: The printer accepts jobs again
+printer_rejecting: The printer no longer accepts jobs
+printer_removed: Printer removed
+printer_changed: That printer changed or is gone; nothing was done
+helper_missing: Install cups-pk-helper to change printers
 test_sent: "Test page sent to %{printer} (job %{id})"
 test_not_accepting: That printer is not accepting jobs
 page_title: sysdeck test page

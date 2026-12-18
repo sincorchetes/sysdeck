@@ -65,7 +65,7 @@ fn message(panel: &PrintingPanel) -> Option<String> {
         Some(Failure::NotRunning) => "view_not_running",
         Some(Failure::NotInstalled) => "view_not_installed",
         Some(Failure::NeedsAuthorization) => "view_needs_authorization",
-        Some(Failure::Gone | Failure::Other) => "view_unavailable",
+        Some(Failure::Gone | Failure::HelperMissing | Failure::Other) => "view_unavailable",
         None if panel.printers.is_none() || panel.jobs.is_none() => "reading",
         None => return None,
     };
@@ -112,6 +112,10 @@ fn footer(panel: &PrintingPanel) -> Line<'static> {
             id = confirm.pin.id,
             name = crate::text::clean(&confirm.name, 80)
         );
+        return Line::styled(format!(" {words}"), Style::new().fg(palette::warn()));
+    }
+    if let Some(pin) = &panel.removal {
+        let words = t!("confirm_remove", name = pin.name, queued = pin.queued);
         return Line::styled(format!(" {words}"), Style::new().fg(palette::warn()));
     }
     match &panel.notice {

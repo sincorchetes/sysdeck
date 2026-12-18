@@ -11,10 +11,11 @@ use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
 use crate::{
     ID,
     backend::{Action, Failure, PrintBackend, Printers},
+    change::PrinterPin,
     discovery::{self, Discovery, Entry, Found},
     draw,
     job::{JOBS_EVERY, PRINTERS_EVERY, poll},
-    notice::{Notice, acted, printed},
+    notice::{Notice, acted, changed, failed, printed},
     work::{Pin, Reply, Request},
 };
 
@@ -54,6 +55,8 @@ pub struct PrintingPanel {
     pub(crate) found_cursor: usize,
     pub(crate) found_scroll: Scroll,
     pub(crate) confirm: Option<Confirm>,
+    /// A removal that waits for `y`: the printer as it was read when the user was asked.
+    pub(crate) removal: Option<PrinterPin>,
     pub(crate) notice: Option<Notice>,
     /// Seconds since the epoch, to say how long ago a job was made.
     pub(crate) clock: fn() -> i64,
@@ -75,6 +78,7 @@ impl PrintingPanel {
             found_cursor: 0,
             found_scroll: Scroll::default(),
             confirm: None,
+            removal: None,
             notice: None,
             clock,
         }
@@ -198,6 +202,10 @@ impl PanelView for PrintingPanel {
                 Shortcut::new("p", t!("key_hold")),
                 Shortcut::new("u", t!("key_release")),
                 Shortcut::new("t", t!("key_test_page")),
+                Shortcut::new("d", t!("key_default")),
+                Shortcut::new("e", t!("key_pause")),
+                Shortcut::new("a", t!("key_accept")),
+                Shortcut::new("x", t!("key_remove")),
                 Shortcut::new("r", t!("key_refresh")),
             ],
         )]
@@ -217,7 +225,7 @@ impl PanelView for PrintingPanel {
 
     /// While a cancel waits for its answer, every key is the answer: `q` and `Esc` too.
     fn captures_text(&self) -> bool {
-        self.confirm.is_some()
+        self.confirm.is_some() || self.removal.is_some()
     }
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
@@ -227,6 +235,9 @@ impl PanelView for PrintingPanel {
         self.notice = None;
         if self.confirm.is_some() {
             return self.answer_confirmation(code);
+        }
+        if self.removal.is_some() {
+            return self.answer_removal(code);
         }
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
@@ -241,6 +252,7 @@ impl PanelView for PrintingPanel {
             KeyCode::Char('p') => return self.on_job(Action::Hold),
             KeyCode::Char('u') => return self.on_job(Action::Release),
             KeyCode::Char('t') => return self.test_page(),
+            KeyCode::Char(key @ ('d' | 'e' | 'a' | 'x')) => return self.on_printer(key),
             _ => {}
         }
         vec![]
@@ -261,6 +273,12 @@ impl PanelView for PrintingPanel {
             Reply::Printed(printer, result) => {
                 self.notice = Some(printed(&printer, result));
             }
+            Reply::Changed(change, outcome, read) => {
+                self.notice = Some(changed(change, outcome));
+                self.printers = Some(read);
+            }
+            Reply::Prepared(Ok(pin)) => self.removal = Some(pin),
+            Reply::Prepared(Err(failure)) => self.notice = Some(failed(failure)),
         }
         self.clamp_cursors();
     }
@@ -270,6 +288,8 @@ impl PanelView for PrintingPanel {
     }
 }
 
+#[cfg(test)]
+mod change_tests;
 #[cfg(test)]
 mod test_page_tests;
 #[cfg(test)]

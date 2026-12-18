@@ -5,6 +5,7 @@ use sysdeck_ipp::{JobId, PrinterName};
 
 use crate::{
     backend::{Action, Failure},
+    change::Change,
     work::Outcome,
 };
 
@@ -37,6 +38,21 @@ pub fn acted(action: Action, outcome: Outcome) -> Notice {
     }
 }
 
+/// How a change of a printer ended.
+pub fn changed(change: Change, outcome: Outcome) -> Notice {
+    let said = match (outcome, change) {
+        (Outcome::Done, Change::Default) => t!("default_set"),
+        (Outcome::Done, Change::Enable(true)) => t!("printer_resumed"),
+        (Outcome::Done, Change::Enable(false)) => t!("printer_paused"),
+        (Outcome::Done, Change::Accept(true)) => t!("printer_accepting"),
+        (Outcome::Done, Change::Accept(false)) => t!("printer_rejecting"),
+        (Outcome::Done, Change::Remove) => t!("printer_removed"),
+        (Outcome::Changed, _) => return notice(t!("printer_changed"), false),
+        (Outcome::Refused(failure), _) => return failed(failure),
+    };
+    notice(said, true)
+}
+
 /// How the test page went: queued as a job, or why not.
 pub fn printed(printer: &PrinterName, result: Result<JobId, Failure>) -> Notice {
     match result {
@@ -50,11 +66,12 @@ pub fn not_accepting() -> Notice {
     notice(t!("test_not_accepting"), false)
 }
 
-fn failed(failure: Failure) -> Notice {
+pub fn failed(failure: Failure) -> Notice {
     match failure {
         Failure::NeedsAuthorization => notice(t!("needs_authorization"), false),
         Failure::NotRunning => notice(t!("not_running"), false),
         Failure::NotInstalled => notice(t!("not_installed"), false),
+        Failure::HelperMissing => notice(t!("helper_missing"), false),
         Failure::Gone | Failure::Other => notice(t!("failed"), false),
     }
 }
