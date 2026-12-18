@@ -91,6 +91,21 @@ pub fn write(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     sync_folder(path)
 }
 
+/// Writes `bytes` as a file that is not there yet, whole or not at all, and replaces nothing: if
+/// the file exists by the time it is put in place (another program made it since the caller
+/// looked), the error is `AlreadyExists` and what was there is untouched.
+pub fn create(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    if bytes.len() > MAX_FILE {
+        return Err(Error::TooBig);
+    }
+    let temp = sibling(path, "tmp");
+    // A hard link fails if the name is taken, which a rename would not.
+    let done = write_temp(&temp, bytes).and_then(|()| fs::hard_link(&temp, path));
+    let _ = fs::remove_file(&temp);
+    done.map_err(Error::Io)?;
+    sync_folder(path)
+}
+
 fn write_temp(temp: &Path, bytes: &[u8]) -> io::Result<()> {
     let _ = fs::remove_file(temp);
     let mut file = OpenOptions::new()
