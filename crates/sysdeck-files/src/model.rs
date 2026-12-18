@@ -3,6 +3,8 @@
 
 use std::{path::PathBuf, time::Duration};
 
+use crate::ops::Pin;
+
 /// Most entries kept of one folder. A folder can have millions, and each costs memory and a
 /// line on screen, so the rest are left out and the listing says so.
 pub const MAX_ENTRIES: usize = 5000;
@@ -53,6 +55,9 @@ pub struct Entry {
     pub exact: bool,
     /// Where it came from and when it was deleted, for what is in the trash.
     pub origin: Option<Origin>,
+    /// What it was when it was listed, so that what is confirmed is what is changed. A listing
+    /// that is not of a disk has none.
+    pub pin: Option<Pin>,
 }
 
 impl Entry {

@@ -31,6 +31,28 @@ fn files_folders_and_their_sizes_and_modes_are_listed() {
 }
 
 #[test]
+fn what_is_listed_is_pinned_and_a_swap_after_the_listing_is_refused_by_the_disk() {
+    let dir = Scratch::new();
+    fs::write(dir.path("a.txt"), "listed").unwrap();
+    let listing = listed(dir.root());
+    let chosen = |name: &str| ops::Pinned {
+        name: name.to_owned(),
+        pin: entry(&listing, name).pin,
+    };
+    assert!(entry(&listing, "a.txt").pin.is_some());
+    // The same name is another file by the time the user says yes.
+    fs::write(dir.path("swap"), "another").unwrap();
+    fs::rename(dir.path("swap"), dir.path("a.txt")).unwrap();
+    let operation = Operation::Remove {
+        folder: dir.root().to_path_buf(),
+        targets: vec![chosen("a.txt")],
+    };
+    let report = Disk::default().operate(&operation).unwrap();
+    assert_eq!((report.done, report.failed), (0, 1));
+    assert_eq!(fs::read_to_string(dir.path("a.txt")).unwrap(), "another");
+}
+
+#[test]
 fn a_link_says_where_it_leads_and_a_broken_one_says_so() {
     let dir = Scratch::new();
     fs::create_dir(dir.path("real")).unwrap();

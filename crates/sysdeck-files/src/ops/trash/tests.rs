@@ -2,14 +2,17 @@ use std::{fs, path::Path, time::Duration};
 
 use super::*;
 use crate::{
-    ops::{Operation, run, tests::places},
+    ops::{
+        Operation, run,
+        tests::{pinned, places},
+    },
     scratch::Scratch,
 };
 
 fn trash(scratch: &Scratch, folder: &str, names: &[&str]) -> crate::ops::Report {
     let operation = Operation::Trash {
         folder: scratch.path(folder),
-        names: names.iter().map(|n| (*n).to_owned()).collect(),
+        targets: pinned(&scratch.path(folder), names),
     };
     run(&places(scratch), &operation).unwrap()
 }

@@ -12,7 +12,7 @@ use std::{
 use crate::{
     fs::Filesystem,
     model::{Entry, Kind, Listing, Preview, Target},
-    ops::{Operation, Report},
+    ops::{Operation, Pin, Report},
 };
 
 #[derive(Default)]
@@ -36,6 +36,7 @@ pub fn entry(name: &str, kind: Kind, size: u64, age: u64) -> Entry {
         mode: 0o644,
         exact: true,
         origin: None,
+        pin: Some(Pin::unknown()),
     }
 }
 

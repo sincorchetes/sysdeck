@@ -7,8 +7,16 @@ pub(super) fn places(scratch: &Scratch) -> Places {
     Places::new(scratch.path("home"), scratch.path("home/.trash"))
 }
 
-fn names(list: &[&str]) -> Vec<String> {
-    list.iter().map(|n| (*n).to_owned()).collect()
+/// What these names are in `folder` now, as a listing made just before would have pinned them.
+pub(crate) fn pinned(folder: &std::path::Path, list: &[&str]) -> Vec<Pinned> {
+    list.iter()
+        .map(|name| Pinned {
+            name: (*name).to_owned(),
+            pin: fs::symlink_metadata(folder.join(name))
+                .ok()
+                .map(|m| Pin::of(&m)),
+        })
+        .collect()
 }
 
 #[test]
@@ -78,7 +86,7 @@ fn delete_for_good_takes_away_files_trees_and_links_but_not_what_a_link_leads_to
     scratch.file("plain", "z");
     let operation = Operation::Remove {
         folder: scratch.root().into(),
-        names: names(&["tree", "link", "plain"]),
+        targets: pinned(scratch.root(), &["tree", "link", "plain"]),
     };
     assert_eq!(run(&places(&scratch), &operation).unwrap().done, 3);
     assert!(!scratch.path("tree").exists() && !scratch.path("plain").exists());
@@ -91,11 +99,11 @@ fn the_home_folder_and_what_holds_it_cannot_be_deleted_or_trashed() {
     let scratch = Scratch::new();
     scratch.file("home/doc", "x");
     let places = places(&scratch);
-    let at = |folder: &std::path::Path, name: &str| (folder.to_path_buf(), names(&[name]));
-    for (folder, names) in [at(scratch.root(), "home"), at(&scratch.path("home"), "doc")] {
+    let at = |folder: &std::path::Path, name: &str| (folder.to_path_buf(), pinned(folder, &[name]));
+    for (folder, targets) in [at(scratch.root(), "home"), at(&scratch.path("home"), "doc")] {
         let remove = Operation::Remove {
             folder: folder.clone(),
-            names: names.clone(),
+            targets: targets.clone(),
         };
         let report = run(&places, &remove).unwrap();
         assert_eq!(report.done == 1, folder != scratch.root());
@@ -103,7 +111,7 @@ fn the_home_folder_and_what_holds_it_cannot_be_deleted_or_trashed() {
     assert!(scratch.path("home").is_dir(), "the home survives");
     let trash = Operation::Trash {
         folder: scratch.root().into(),
-        names: names(&["home"]),
+        targets: pinned(scratch.root(), &["home"]),
     };
     let report = run(&places, &trash).unwrap();
     assert_eq!((report.done, report.failed), (0, 1));
@@ -117,7 +125,10 @@ fn what_fails_is_counted_and_told_while_the_rest_is_done() {
     scratch.file("two", "2");
     let operation = Operation::Remove {
         folder: scratch.root().into(),
-        names: names(&["one", "ghost", "two", "phantom", "spirit", "wraith"]),
+        targets: pinned(
+            scratch.root(),
+            &["one", "ghost", "two", "phantom", "spirit", "wraith"],
+        ),
     };
     let report = run(&places(&scratch), &operation).unwrap();
     assert_eq!((report.done, report.failed), (2, 4));
@@ -128,10 +139,15 @@ fn what_fails_is_counted_and_told_while_the_rest_is_done() {
 #[test]
 fn an_operation_on_too_many_entries_is_refused_before_it_starts() {
     let scratch = Scratch::new();
-    let many: Vec<String> = (0..=MAX_TARGETS).map(|n| n.to_string()).collect();
+    let many = (0..=MAX_TARGETS)
+        .map(|n| Pinned {
+            name: n.to_string(),
+            pin: None,
+        })
+        .collect();
     let operation = Operation::Remove {
         folder: scratch.root().into(),
-        names: many,
+        targets: many,
     };
     assert!(
         run(&places(&scratch), &operation)
@@ -141,11 +157,28 @@ fn an_operation_on_too_many_entries_is_refused_before_it_starts() {
 }
 
 #[test]
+fn an_operation_on_the_most_entries_is_done_and_each_is_told_apart() {
+    let scratch = Scratch::new();
+    let exact = (0..MAX_TARGETS)
+        .map(|n| Pinned {
+            name: n.to_string(),
+            pin: None,
+        })
+        .collect();
+    let operation = Operation::Remove {
+        folder: scratch.root().into(),
+        targets: exact,
+    };
+    let report = run(&places(&scratch), &operation).unwrap();
+    assert_eq!((report.done, report.failed), (0, MAX_TARGETS));
+}
+
+#[test]
 fn a_name_in_a_list_is_checked_like_any_other() {
     let scratch = Scratch::new();
     let operation = Operation::Remove {
         folder: scratch.path("sub"),
-        names: names(&["../escape"]),
+        targets: pinned(&scratch.path("sub"), &["../escape"]),
     };
     let report = run(&places(&scratch), &operation).unwrap();
     assert_eq!(report.failed, 1);

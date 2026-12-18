@@ -16,7 +16,7 @@ use std::{
 
 use crate::{
     model::{Entry, Kind, Listing, MAX_ENTRIES, Preview, Target, clean},
-    ops::{self, Operation, Places, Report},
+    ops::{self, Operation, Pin, Places, Report},
     preview::{self, MAX_BYTES},
 };
 
@@ -131,6 +131,7 @@ impl Filesystem for Disk {
                 mode: metadata.permissions().mode() & 0o7777,
                 exact,
                 origin: None,
+                pin: Some(Pin::of(&metadata)),
             });
         }
         if in_trash {

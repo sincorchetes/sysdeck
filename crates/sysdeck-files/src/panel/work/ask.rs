@@ -7,7 +7,7 @@ use sysdeck_panel::LineForm;
 use super::{Confirm, FilesPanel, Typing};
 use crate::{
     model::Entry,
-    ops::{MAX_TARGETS, NameProblem, Operation, check_name},
+    ops::{MAX_TARGETS, NameProblem, Operation, Pinned, check_name},
 };
 
 impl FilesPanel {
@@ -42,7 +42,8 @@ impl FilesPanel {
             t!("trash_many", count = names.len()).into_owned()
         };
         let folder = self.folder.clone();
-        let operation = Operation::Trash { folder, names };
+        let targets = self.pinned(&names);
+        let operation = Operation::Trash { folder, targets };
         self.work.confirm = Some(Confirm {
             operation,
             question,
@@ -66,8 +67,9 @@ impl FilesPanel {
         };
         let folder = self.folder.clone();
         let form = LineForm::new(t!("delete_title"), question.clone());
+        let targets = self.pinned(&names);
         self.work.confirm = Some(Confirm {
-            operation: Operation::Remove { folder, names },
+            operation: Operation::Remove { folder, targets },
             question,
         });
         self.typing = Some((Typing::Delete, form));
@@ -138,6 +140,24 @@ impl FilesPanel {
                 None
             }
         }
+    }
+
+    /// The chosen names with what they are in the listing now, which is what the user is
+    /// looking at when saying yes: it is checked again when the operation runs.
+    fn pinned(&self, names: &[String]) -> Vec<Pinned> {
+        let listing = self.listing();
+        let pin_of = |name: &String| {
+            listing
+                .and_then(|l| l.entries.iter().find(|e| e.name == *name))
+                .and_then(|e| e.pin)
+        };
+        names
+            .iter()
+            .map(|name| Pinned {
+                name: name.clone(),
+                pin: pin_of(name),
+            })
+            .collect()
     }
 
     pub(in crate::panel) fn chosen(&self) -> Result<Vec<String>, &'static str> {

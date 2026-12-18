@@ -9,6 +9,7 @@ fn entry(name: &str, kind: Kind, size: u64, age: u64) -> Entry {
         mode: 0o644,
         exact: true,
         origin: None,
+        pin: None,
     }
 }
 
