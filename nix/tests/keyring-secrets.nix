@@ -122,7 +122,7 @@ pkgs.testers.runNixOSTest {
     # A program of the user that is not one of sysdeck's is refused by the keyring itself, with
     # the name of the error, and is given nothing; `Status` is open to it.
     code, out = alice_status(f"{STRANGER} List")
-    assert code != 0 and "NotOwner" in out, (code, out)
+    assert code != 0 and "is not a program of sysdeck" in out, (code, out)
     assert "true" in alice(f"{STRANGER} Status"), "Status is open"
 
     # Turned on, as the user does it: the drop-in of `packaging/user/`.
@@ -166,7 +166,7 @@ pkgs.testers.runNixOSTest {
     # Nor can a program that only speaks D-Bus take the secret by its id.
     entry = listing.split('"')[1]
     code, out = alice_status(f"{STRANGER} GetSecret s {entry}")
-    assert code != 0 and "NotOwner" in out and "s3cret-of-bank" not in out, (code, out)
+    assert code != 0 and "is not a program of sysdeck" in out and "s3cret-of-bank" not in out, (code, out)
     vault = "/home/alice/.local/state/sysdeck/keyring/main.vault"
     assert machine.succeed(f"grep -c s3cret-of-bank {vault} || true").strip() == "0"
 
