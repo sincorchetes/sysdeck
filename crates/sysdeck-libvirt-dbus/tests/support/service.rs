@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use sysdeck_libvirt::{Call, DomainUuid, World, XmlKind};
+use sysdeck_libvirt::{Action, Call, DomainUuid, World, XmlKind};
 use zbus::{ObjectServer, OwnedObjectPath, OwnedVariant, Variant};
 
 pub const DOMAIN_PREFIX: &str = "/org/libvirt/QEMU/domain/_";
@@ -94,6 +94,24 @@ impl FakeDomain {
     }
 }
 
+impl FakeDomain {
+    /// What libvirt does for `action`, recorded as the call that changes something.
+    fn change(&self, action: Action) -> Result<(), LibvirtError> {
+        let mut world = self.shared.world.lock().unwrap_or_else(|p| p.into_inner());
+        let domain = world.domains.get_mut(self.index).ok_or_else(no_domain)?;
+        if let Ok(uuid) = DomainUuid::parse(&domain.raw.uuid) {
+            self.shared.record(Call::Act(uuid, action));
+        }
+        if domain.perform(action) {
+            Ok(())
+        } else {
+            Err(LibvirtError::Error(
+                "Requested operation is not valid".into(),
+            ))
+        }
+    }
+}
+
 fn number(value: u64) -> OwnedVariant {
     OwnedVariant::try_from(Variant::U64(value)).expect("a number can be a variant")
 }
@@ -121,6 +139,42 @@ impl FakeDomain {
     #[zbus(property, name = "Persistent")]
     fn persistent(&self) -> bool {
         self.with(|d| d.raw.persistent).unwrap_or(false)
+    }
+
+    #[zbus(property, name = "Autostart")]
+    fn set_autostart(&mut self, on: bool) -> zbus::fdo::Result<()> {
+        self.change(Action::Autostart(on))
+            .map_err(|_| zbus::fdo::Error::Failed("Requested operation is not valid".into()))
+    }
+
+    #[zbus(name = "Create")]
+    fn create(&self, _flags: u32) -> Result<(), LibvirtError> {
+        self.change(Action::Start)
+    }
+
+    #[zbus(name = "Shutdown")]
+    fn shutdown(&self, _flags: u32) -> Result<(), LibvirtError> {
+        self.change(Action::Shutdown)
+    }
+
+    #[zbus(name = "Destroy")]
+    fn destroy(&self, _flags: u32) -> Result<(), LibvirtError> {
+        self.change(Action::ForceOff)
+    }
+
+    #[zbus(name = "Reboot")]
+    fn reboot(&self, _flags: u32) -> Result<(), LibvirtError> {
+        self.change(Action::Reboot)
+    }
+
+    #[zbus(name = "Suspend")]
+    fn suspend(&self) -> Result<(), LibvirtError> {
+        self.change(Action::Suspend)
+    }
+
+    #[zbus(name = "Resume")]
+    fn resume(&self) -> Result<(), LibvirtError> {
+        self.change(Action::Resume)
     }
 
     #[zbus(name = "GetState")]

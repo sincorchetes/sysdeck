@@ -14,6 +14,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod action;
 // Test support that other crates run against their transport: it may panic, like any test.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod contract;
@@ -22,6 +23,7 @@ mod fake;
 mod hypervisor;
 mod info;
 pub mod limits;
+mod pin;
 mod state;
 mod text;
 mod uuid;
@@ -29,10 +31,12 @@ pub mod wire;
 mod world;
 mod xml;
 
-pub use error::{HvError, Unavailable};
+pub use action::Action;
+pub use error::{HvError, Stale, Unavailable};
 pub use fake::FakeHypervisor;
 pub use hypervisor::{Call, Capabilities, Hypervisor};
 pub use info::{DomainInfo, DomainStats, Flags};
+pub use pin::{Pin, Verified, act, verify};
 pub use state::DomainState;
 pub use text::{SafeText, sanitize};
 pub use uuid::DomainUuid;

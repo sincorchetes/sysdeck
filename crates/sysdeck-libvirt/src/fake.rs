@@ -4,6 +4,7 @@
 use crate::error::{HvError, Unavailable};
 use crate::hypervisor::{Call, Capabilities, Hypervisor};
 use crate::info::{DomainInfo, DomainStats};
+use crate::pin::Verified;
 use crate::uuid::DomainUuid;
 use crate::wire;
 use crate::world::{World, WorldDomain};
@@ -55,6 +56,10 @@ impl FakeHypervisor {
     }
 }
 
+fn is(domain: &WorldDomain, uuid: DomainUuid) -> bool {
+    DomainUuid::parse(&domain.raw.uuid).is_ok_and(|u| u == uuid)
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
@@ -83,13 +88,41 @@ impl Hypervisor for FakeHypervisor {
         wire::domains(raw)
     }
 
+    fn domain(&self, uuid: DomainUuid) -> Result<DomainInfo, HvError> {
+        self.enter(Call::Domain(uuid))?;
+        let world = lock(&self.world);
+        world
+            .domains
+            .iter()
+            .find(|d| is(d, uuid))
+            .ok_or(HvError::NotFound)?
+            .raw
+            .clone()
+            .into_info()
+    }
+
+    fn apply(&self, verified: &Verified) -> Result<(), HvError> {
+        self.enter(Call::Act(verified.uuid(), verified.action()))?;
+        let mut world = lock(&self.world);
+        let domain = world
+            .domains
+            .iter_mut()
+            .find(|d| is(d, verified.uuid()))
+            .ok_or(HvError::NotFound)?;
+        if domain.perform(verified.action()) {
+            Ok(())
+        } else {
+            Err(HvError::failed("Requested operation is not valid"))
+        }
+    }
+
     fn domain_xml(&self, uuid: DomainUuid, kind: XmlKind) -> Result<DomainXml, HvError> {
         self.enter(Call::DomainXml(uuid, kind))?;
         let world = lock(&self.world);
         let domain = world
             .domains
             .iter()
-            .find(|d| DomainUuid::parse(&d.raw.uuid).is_ok_and(|u| u == uuid))
+            .find(|d| is(d, uuid))
             .ok_or(HvError::NotFound)?;
         match kind {
             XmlKind::Inactive => DomainXml::new(&domain.xml_inactive),

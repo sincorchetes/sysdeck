@@ -1,0 +1,93 @@
+//! The line under the panel that says how the last action ended.
+
+use crate::draw::problem;
+use rust_i18n::t;
+use sysdeck_libvirt::{Action, HvError};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    Good,
+    /// It worked, and the user should know what it means.
+    Warn,
+    Bad,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub level: Level,
+    pub text: String,
+}
+
+/// An action that does not make sense for the machine as the list shows it: nothing was asked.
+pub fn not_possible() -> Notice {
+    Notice {
+        level: Level::Bad,
+        text: t!("stale_not_allowed").into_owned(),
+    }
+}
+
+/// How an action ended.
+pub fn ended(action: Action, outcome: &Result<(), HvError>) -> Notice {
+    match outcome {
+        Ok(()) => done(action),
+        Err(error) => Notice {
+            level: Level::Bad,
+            text: failure(error),
+        },
+    }
+}
+
+fn done(action: Action) -> Notice {
+    let key = format!("done_{}", action.key());
+    // The machine will start by itself at every boot of the computer: said, not only done.
+    let level = if action == Action::Autostart(true) {
+        Level::Warn
+    } else {
+        Level::Good
+    };
+    Notice {
+        level,
+        text: t!(key.as_str()).into_owned(),
+    }
+}
+
+fn failure(error: &HvError) -> String {
+    match error {
+        HvError::Stale(stale) => t!(stale.key()).into_owned(),
+        HvError::Denied => t!("denied_action").into_owned(),
+        other => problem(other),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sysdeck_libvirt::Stale;
+
+    #[test]
+    fn a_done_action_says_so_and_autostart_warns() {
+        rust_i18n::set_locale("en-US");
+        let started = ended(Action::Start, &Ok(()));
+        assert_eq!(started.level, Level::Good);
+        assert_eq!(started.text, "Machine started");
+        let on = ended(Action::Autostart(true), &Ok(()));
+        assert_eq!(on.level, Level::Warn);
+        assert!(on.text.contains("every boot"), "{}", on.text);
+        assert_eq!(ended(Action::Autostart(false), &Ok(())).level, Level::Good);
+    }
+
+    #[test]
+    fn a_stale_pin_says_what_changed_and_other_errors_say_what_libvirt_said() {
+        rust_i18n::set_locale("en-US");
+        let state = ended(Action::Start, &Err(HvError::Stale(Stale::State)));
+        assert_eq!(state.level, Level::Bad);
+        assert!(state.text.contains("another state"), "{}", state.text);
+        let xml = ended(Action::Start, &Err(HvError::Stale(Stale::Xml)));
+        assert!(xml.text.contains("changed"), "{}", xml.text);
+        let gone = ended(Action::Start, &Err(HvError::NotFound));
+        assert!(gone.text.contains("does not exist"), "{}", gone.text);
+        let failed = ended(Action::Start, &Err(HvError::failed("no disk")));
+        assert!(failed.text.contains("no disk"), "{}", failed.text);
+        assert!(not_possible().text.contains("not possible"));
+    }
+}

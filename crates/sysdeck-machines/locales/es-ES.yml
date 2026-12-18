@@ -1,6 +1,26 @@
 _version: 1
 title: Máquinas
-help: " j/k: elegir · Enter: detalles · r: actualizar · h: volver"
+help: " j/k: elegir · Enter: detalles · s: iniciar · d: apagar · f: forzar apagado · b: reiniciar · p: pausar · u: reanudar · a: inicio automático · r: actualizar · h: volver"
+key_start: Iniciar la máquina
+key_shutdown: Apagar la máquina (pide al sistema invitado que se apague)
+key_force_off: Cortar la corriente de la máquina (pregunta antes)
+key_reboot: Reiniciar la máquina
+key_suspend: Pausar la máquina
+key_resume: Reanudar una máquina en pausa
+key_autostart: Activar o desactivar el inicio automático con el equipo
+confirm_force_off: "¿Cortar la corriente de \"%{name}\"? Lo que su sistema no hubiera escrito se pierde. y: sí · cualquier otra tecla: no"
+denied_action: No tienes permiso para hacer eso con esta máquina.
+stale_not_allowed: Eso no es posible en el estado en que está la máquina.
+stale_state: La máquina está en otro estado ahora. No se hizo nada; míralo de nuevo y reintenta.
+stale_xml: La máquina cambió después de mostrarse. No se hizo nada; léela de nuevo (r) y reintenta.
+done_start: Máquina iniciada
+done_shutdown: Apagado solicitado; el sistema invitado decide cuándo se apaga
+done_force_off: Máquina apagada
+done_reboot: Reinicio solicitado
+done_suspend: Máquina en pausa
+done_resume: Máquina reanudada
+done_autostart_on: "El inicio automático está activado: la máquina arranca con cada inicio de este equipo"
+done_autostart_off: Inicio automático desactivado
 keys_machines: Máquinas virtuales
 key_select: Elegir una máquina
 key_page: Mover una página

@@ -16,6 +16,7 @@ use sysdeck_panel::PanelView;
 mod detail;
 mod draw;
 mod job;
+mod notice;
 mod panel;
 mod text;
 mod work;

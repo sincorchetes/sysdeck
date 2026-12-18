@@ -2,13 +2,15 @@
 //! or read one machine. Nothing here changes a machine.
 
 use crate::detail::{self, Detail};
-use sysdeck_libvirt::{DomainInfo, DomainUuid, HvError, Hypervisor, XmlKind};
+use sysdeck_libvirt::{Action, DomainInfo, DomainUuid, HvError, Hypervisor, Pin, XmlKind, act};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     List,
     /// One machine, by uuid: never by a name taken from text.
     Detail(DomainUuid),
+    /// Changes one machine: the machine as the user saw it, and what to do to it.
+    Act(Pin, Action),
 }
 
 /// What the XML of a machine gave.
@@ -23,11 +25,22 @@ pub enum Read {
 pub enum Reply {
     List(Result<Vec<DomainInfo>, HvError>),
     Detail(DomainUuid, Result<Read, HvError>),
+    /// How the action ended (a pin that no longer holds is an error and nothing was sent), and the
+    /// list as it is after it.
+    Acted(
+        Action,
+        Result<(), HvError>,
+        Result<Vec<DomainInfo>, HvError>,
+    ),
 }
 
 pub fn run(hypervisor: &dyn Hypervisor, request: Request) -> Reply {
     match request {
         Request::List => Reply::List(hypervisor.list_domains()),
+        Request::Act(pin, action) => {
+            let outcome = act(hypervisor, &pin, action);
+            Reply::Acted(action, outcome, hypervisor.list_domains())
+        }
         Request::Detail(uuid) => Reply::Detail(uuid, read(hypervisor, uuid)),
     }
 }
@@ -41,7 +54,7 @@ fn read(hypervisor: &dyn Hypervisor, uuid: DomainUuid) -> Result<Read, HvError> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sysdeck_libvirt::{FakeHypervisor, Unavailable, World, WorldDomain};
+    use sysdeck_libvirt::{DomainState, FakeHypervisor, Unavailable, World, WorldDomain};
     use sysdeck_machine_spec::Connection;
 
     fn fake(world: World) -> FakeHypervisor {
@@ -50,6 +63,31 @@ mod tests {
 
     fn uuid(index: usize) -> DomainUuid {
         DomainUuid::parse(&WorldDomain::sample(index).raw.uuid).unwrap()
+    }
+
+    #[test]
+    fn an_act_request_acts_on_the_pinned_machine_and_reads_the_list_after() {
+        let hv = fake(World::sample(2));
+        let pin = Pin::new(uuid(0), DomainState::ShutOff, None);
+        let reply = run(&hv, Request::Act(pin, Action::Start));
+        let Reply::Acted(Action::Start, Ok(()), Ok(list)) = reply else {
+            panic!("{reply:?}");
+        };
+        let started = list.iter().find(|m| m.uuid() == uuid(0)).unwrap();
+        assert_eq!(started.state(), DomainState::Running);
+        assert_eq!(hv.calls().last(), Some(&sysdeck_libvirt::Call::ListDomains));
+    }
+
+    #[test]
+    fn an_act_on_a_machine_that_changed_sends_nothing_and_says_why() {
+        let hv = fake(World::sample(1));
+        let pin = Pin::new(uuid(0), DomainState::Running, None);
+        let reply = run(&hv, Request::Act(pin, Action::Shutdown));
+        assert!(matches!(
+            reply,
+            Reply::Acted(_, Err(HvError::Stale(_)), Ok(_))
+        ));
+        assert!(hv.calls().iter().all(|call| !call.changes()));
     }
 
     #[test]

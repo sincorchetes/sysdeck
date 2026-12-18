@@ -1,7 +1,7 @@
 //! Drawing the panel: the machines of the session connection, and under them the detail of the
 //! chosen one when it is open. When libvirt cannot be read there is one message and no table.
 
-use crate::{panel::MachinesPanel, text::clean};
+use crate::{notice::Level, panel::MachinesPanel, text::clean};
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -24,8 +24,14 @@ pub fn draw(panel: &mut MachinesPanel, frame: &mut Frame, area: Rect) {
         frame.render_widget(Paragraph::new(muted(&words)), area);
         return;
     }
-    let [head, rest] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
+    let [head, rest, foot] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .areas(area);
     frame.render_widget(Paragraph::new(title()), head);
+    frame.render_widget(Paragraph::new(footer(panel)), foot);
     if panel.open.is_none() {
         list::draw(panel, frame, rest);
         return;
@@ -59,6 +65,26 @@ pub fn problem(error: &HvError) -> String {
         HvError::NotFound => t!("view_gone").into_owned(),
         _ => t!("view_unavailable").into_owned(),
     }
+}
+
+/// The question a force off waits for, or how the last action ended.
+fn footer(panel: &MachinesPanel) -> Line<'static> {
+    if let Some(confirm) = &panel.confirm {
+        let words = t!("confirm_force_off", name = clean(&confirm.name, 60));
+        return Line::styled(format!(" {words}"), Style::new().fg(palette::warn()));
+    }
+    let Some(notice) = &panel.notice else {
+        return Line::raw("");
+    };
+    let color = match notice.level {
+        Level::Good => palette::good(),
+        Level::Warn => palette::warn(),
+        Level::Bad => palette::bad(),
+    };
+    Line::styled(
+        format!(" {}", clean(&notice.text, 200)),
+        Style::new().fg(color),
+    )
 }
 
 fn muted(text: &str) -> Line<'static> {
