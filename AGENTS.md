@@ -88,7 +88,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Audit of greetd, OpenSSH, login, GDM, SDDM, LightDM and the PAM crates: the evidence for our own manager and PAM binding | `docs/design/login-audit.md` |
 | The binding to PAM (`sysdeck-pam`): API, each `unsafe` with its reason, tests, open decisions | `docs/design/pam-binding.md` |
 | Window manager of our own (i3 concept; only its tree of windows is built) | `docs/design/compositor.md`, `compositor-protocols.md` |
-| Input devices (libinput) per device: panel `sysdeck-input`, `input.conf`, trial of risky changes (proposed) | `docs/design/input-devices.md` |
+| Input devices (libinput) per device: panel `sysdeck-input`, `input.conf`, trial of risky changes (decided) | `docs/design/input-devices.md` |
 | Lock screen of `sysdeck-wm` | `docs/design/lock.md` |
 | Bar of `sysdeck-wm` | `docs/design/bar.md` |
 | Indicators of the bar: Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording (proposed) | `docs/design/bar-indicators.md` |
