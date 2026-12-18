@@ -139,7 +139,7 @@ pkgs.testers.runNixOSTest {
     assert "NoNewPrivs:\t1" in machine.succeed(f"grep NoNewPrivs /proc/{kpid}/status")
     # No capability at all, and it holds itself to writing only its own folder (Landlock).
     assert "CapEff:\t0000000000000000" in machine.succeed(f"grep CapEff /proc/{kpid}/status")
-    machine.succeed("journalctl _UID=1000 --no-pager | grep -q 'it can write only in the folder of the vault'")    assert "Seccomp:\t2" in machine.succeed(f"grep -w Seccomp /proc/{kpid}/status")
+    machine.succeed("journalctl _UID=1000 --no-pager | grep -q 'it can write only in its own folder'")    assert "Seccomp:\t2" in machine.succeed(f"grep -w Seccomp /proc/{kpid}/status")
     machine.wait_until_succeeds(f'su alice -s {SH} -c "{ENV} busctl --user list --no-legend" | grep -q org.freedesktop.secrets', timeout=30)
     alice(f"{KEYRING} Unlock h 3 3< <(printf %s 'hunter2-of-alice')")
 

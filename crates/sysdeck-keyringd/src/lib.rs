@@ -13,7 +13,6 @@ pub mod grants;
 pub mod owners;
 pub mod peer;
 pub mod prompt;
-pub mod sandbox;
 pub mod secret_service;
 pub mod service;
 pub mod shared;

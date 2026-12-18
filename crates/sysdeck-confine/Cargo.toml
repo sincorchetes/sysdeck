@@ -1,0 +1,11 @@
+[package]
+name = "sysdeck-confine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A service confines itself with Landlock: it can write only where it says, or nowhere"
+
+[dependencies]
+# Landlock: MIT or Apache-2.0, by the project of the kernel feature; it depends only on libc,
+# thiserror and enumflags2.
+landlock = "0.4"

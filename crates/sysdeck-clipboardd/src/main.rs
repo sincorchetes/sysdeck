@@ -1,0 +1,52 @@
+//! `sysdeck-clipboardd`: the history of the clipboard of the session, in memory only. It follows
+//! what is copied, keeps it within limits, and tells it to the programs of sysdeck where the
+//! user acts and to nobody else. See `docs/design/clipboard.md`.
+
+use std::{
+    error::Error,
+    sync::{Arc, Mutex},
+    thread,
+};
+
+use sysdeck_clipboardd::{
+    history::{History, Limits},
+    owners::on_the_bus,
+    put::OnClipboard,
+    service::{NAME, PATH, Service},
+    watch,
+};
+use sysdeck_confine::{confine, say};
+use sysdeck_core::hardening::keep_memory_private;
+use zbus::Connection;
+
+/// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds
+/// back the thread that asks and the ones it makes afterwards, not those that already run. There
+/// is no place left to write: the history is nowhere but in memory.
+fn main() -> Result<(), Box<dyn Error>> {
+    keep_memory_private("sysdeck-clipboardd");
+    eprintln!("sysdeck-clipboardd: {}", say(&confine(None), false));
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(serve())
+}
+
+async fn serve() -> Result<(), Box<dyn Error>> {
+    let history = Arc::new(Mutex::new(History::new(Limits::default())));
+    let watched = history.clone();
+    thread::spawn(move || {
+        if let Err(error) = watch::follow(watched) {
+            eprintln!("sysdeck-clipboardd: the clipboard is no longer followed: {error}");
+        }
+    });
+    let session = Connection::session().await?;
+    let service = Service::new(
+        history,
+        Arc::new(on_the_bus(session.clone())),
+        Arc::new(OnClipboard),
+    );
+    session.object_server().at(PATH, service).await?;
+    session.request_name(NAME).await?;
+    std::future::pending::<()>().await;
+    Ok(())
+}

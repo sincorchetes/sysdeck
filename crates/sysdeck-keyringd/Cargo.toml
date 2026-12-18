@@ -6,11 +6,9 @@ license.workspace = true
 
 [dependencies]
 futures-util.workspace = true
-# Landlock: the service confines itself, so it can write nowhere but its own folder. MIT or
-# Apache-2.0, by the project of the kernel feature; it depends only on libc, thiserror, enumflags2.
-landlock = "0.4"
 sysdeck-core.workspace = true
 rustix = { workspace = true, features = ["process"] }
+sysdeck-confine.workspace = true
 sysdeck-owners.workspace = true
 sysdeck-vault.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
