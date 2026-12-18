@@ -79,6 +79,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | SSH keys of the user: `~/.ssh`, the agent, making and deleting keys | `docs/design/sshkeys.md` |
 | Keyring: the encrypted vault, one-time codes, unlocking with the login password, the passwords of NetworkManager, the modal window | `docs/design/keyring.md` |
 | Disks, USB, Firmware, Containers, Apps | `docs/design/storage-and-hardware.md` |
+| Printing: discovery, add with driver, test page, default, the user service `sysdeck-printingd`, the bar indicator and the jobs window; CUPS over IPP on its socket (reads), `cups-pk-helper` (admin) (proposed) | `docs/design/printing.md` |
 | Volumes: RAID, LVM and Btrfs over UDisks2 and its polkit actions, and ZFS over `sysdeck-zfsd` | `docs/design/volumes.md` |
 | Updates, Packages, repository service | `docs/design/packages.md` |
 | Window, desktop session, brightness, monitors | `docs/design/desktop.md` |
