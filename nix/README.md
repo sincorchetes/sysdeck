@@ -253,3 +253,8 @@ Test: `nix-build nix/tests/settings-eval.nix` (an evaluation, no virtual machine
 
 Tests that evaluate and build no program: `nix-build nix/tests/options-eval.nix` and
 `nix-build nix/tests/settings-eval.nix`.
+
+`nix-build nix/tests/printing-machines.nix` boots a virtual machine with printing, machines and the
+settings on (about 20 seconds of machine; it needs `/dev/kvm`). It was run once, on 2026-12-18, and passes.
+The other tests of `nix/tests/` need the programs of the workspace built and shared, and have not been run
+by the one who wrote them down in `docs/design/nixos-module-audit.md`.

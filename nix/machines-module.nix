@@ -33,6 +33,11 @@ in
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
       virtualisation.libvirtd.enable = true;
+      # The package names its user in the D-Bus policy and in the activation file, and dbus-broker
+      # refuses both when the user is not in the user database (a `DynamicUser` is not, found by
+      # the VM test): a static user of that name, which the unit then uses.
+      users.users.libvirtdbus = { isSystemUser = true; group = "libvirtdbus"; description = "libvirt-dbus"; };
+      users.groups.libvirtdbus = { };
       security.polkit.enable = true;
       # The package brings its unit, its D-Bus policy and activation file, and the polkit rule that
       # lets its own user manage libvirt (the user is then judged by the actions `org.libvirt.api.*`).

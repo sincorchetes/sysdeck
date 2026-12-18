@@ -116,3 +116,17 @@ Still open: the hardening of the older Nix services (power, fans, gpu, signals, 
 is written in Nix and is shorter than their templates (section 2, question 4); no VM test has been run
 on a real machine (the tests of `nix/tests/` need the virtual machine of the build host, and the two
 new ones, `settings-eval.nix` and `options-eval.nix`, are evaluations only).
+
+## 9. What the first VM test found (2026-12-18)
+
+`nix/tests/printing-machines.nix` is the first test of `nix/tests/` that was run (it needs no program of
+sysdeck, only the module), and it passes. Two things it found, both fixed or recorded:
+
+- **`libvirt-dbus` needs a user in the user database.** Its D-Bus policy and activation file name
+  `libvirtdbus`, which its unit makes with `DynamicUser=`; `dbus-broker` rejects both ("Invalid user-name")
+  and the service is not activatable. The module declares a static user of that name, which the unit then uses.
+- **The action ids of `cups-pk-helper` 0.2.6 are not the ones of `printing.md`** (written from memory there):
+  the policy has `printeraddremove`, `printer-local-edit`, `printer-remote-edit`, `printer-enable`,
+  `printer-set-default`, `class-edit`, `job-edit`, `job-not-owned-edit`, `server-settings`, `all-edit` and
+  `devices-get`, and no `printer-add`, `printer-edit` or `printer-remove`. `printing.md` should be corrected
+  before the panel asks polkit for them.
