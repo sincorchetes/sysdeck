@@ -27,6 +27,7 @@ let
     profile = "nord";
     disabled = [ "dns" ];
     clipboard = { entries = 100; images = false; text_limit_kib = 256; };
+    printing.show_titles = true;
     bar_indicators = { place = "left"; vpn = false; };
     notifications = { timeout = 10; sticky_timeout = 0; };
     wallpaper = { kind = "gradient"; colors = [ "base" "accent" ]; image = "/home/me/a.png"; };
@@ -84,6 +85,8 @@ pkgs.runCommand "sysdeck-settings-eval" { } ''
   grep -q '^vpn = false' ${good."sysdeck/config.toml".source}
   grep -q '^sticky_timeout = 0' ${good."sysdeck/config.toml".source}
   grep -qx '\[notifications\]' ${good."sysdeck/config.toml".source}
+  grep -qx '\[printing\]' ${good."sysdeck/config.toml".source}
+  grep -q '^show_titles = true' ${good."sysdeck/config.toml".source}
   grep -qx '\[wallpaper\]' ${good."sysdeck/config.toml".source}
   grep -q '^image = "/home/me/a.png"' ${good."sysdeck/config.toml".source}
   grep -qx 'bind mod+Return terminal' ${good."sysdeck/wm.conf".source}

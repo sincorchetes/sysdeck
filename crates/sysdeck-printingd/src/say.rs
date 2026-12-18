@@ -13,6 +13,7 @@ use zbus::{Connection, Proxy, Variant};
 
 use crate::{
     notices::Notices,
+    settings::Titles,
     state::{Change, State},
     words::text,
 };
@@ -57,7 +58,7 @@ pub async fn run(
     state: Arc<Mutex<State>>,
     mut changes: UnboundedReceiver<Change>,
     say: Arc<dyn Say>,
-    show_titles: bool,
+    titles: Titles,
 ) {
     let mut notices = Notices::default();
     while changes.recv().await.is_some() {
@@ -66,7 +67,7 @@ pub async fn run(
             (state.list_jobs(), state.list_printers(), state.status(0).0)
         };
         for notice in notices.observe(&jobs, &printers, reachable) {
-            let (summary, body) = text(&notice, show_titles);
+            let (summary, body) = text(&notice, titles.shown());
             say.say(&summary, &body).await;
         }
     }

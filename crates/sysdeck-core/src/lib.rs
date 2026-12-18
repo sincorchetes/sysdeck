@@ -37,6 +37,7 @@ pub mod pictures;
 pub mod power_profile;
 pub mod power_saving;
 pub mod printing_service;
+pub mod printing_settings;
 pub mod process_wire;
 pub mod rates;
 pub mod repository;

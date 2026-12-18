@@ -13,10 +13,11 @@ use zbus::{Connection, Proxy};
 use super::*;
 use crate::{
     follow::refresh,
+    settings::{Defaults, Settings, Titles},
     testing::{Fake, USER, job, printer},
 };
 
-struct Nobody;
+pub(super) struct Nobody;
 
 impl Owners for Nobody {
     fn check(&self, _: &str) -> BoxFuture<'_, Result<(), Denied>> {
@@ -24,15 +25,20 @@ impl Owners for Nobody {
     }
 }
 
-struct Rig {
+pub(super) struct Rig {
     _bus: PrivateBus,
     server: Connection,
     fake: Arc<Fake>,
     wake: Arc<Notify>,
-    client: Proxy<'static>,
+    pub(super) titles: Titles,
+    pub(super) client: Proxy<'static>,
 }
 
 async fn rig(owners: Arc<dyn Owners>) -> Rig {
+    rig_reading(owners, Arc::new(Defaults)).await
+}
+
+pub(super) async fn rig_reading(owners: Arc<dyn Owners>, settings: Arc<dyn Settings>) -> Rig {
     let bus = PrivateBus::start();
     let fake = Arc::new(Fake::with(
         vec![printer("Office", PrinterState::Idle, &[])],
@@ -47,6 +53,8 @@ async fn rig(owners: Arc<dyn Owners>) -> Rig {
     let wake = Arc::new(Notify::new());
     let server = bus.connect().await;
     let runtime = tokio::runtime::Handle::current();
+    let choices = Choices::new(settings);
+    let titles = choices.titles();
     let service = Service::new(
         state,
         owners,
@@ -54,6 +62,7 @@ async fn rig(owners: Arc<dyn Owners>) -> Rig {
         USER.into(),
         wake.clone(),
         runtime,
+        choices,
     );
     server.object_server().at(PATH, service).await.unwrap();
     server.request_name(NAME).await.unwrap();
@@ -65,11 +74,12 @@ async fn rig(owners: Arc<dyn Owners>) -> Rig {
         server,
         fake,
         wake,
+        titles,
         client,
     }
 }
 
-fn name(error: &zbus::Error) -> String {
+pub(super) fn name(error: &zbus::Error) -> String {
     match error {
         zbus::Error::MethodError(name, _, _) => name.to_string(),
         other => format!("{other:?}"),

@@ -15,6 +15,7 @@ pub mod owners;
 pub mod rows;
 pub mod say;
 pub mod service;
+pub mod settings;
 pub mod state;
 pub mod subscribe;
 pub mod words;
