@@ -16,6 +16,7 @@ toml = "0.8.23"
 jiff = "1.1.0"
 zbus.workspace = true
 zeroize = { version = "1", features = ["serde"] }
+serde_ignored = "0.1.14"
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

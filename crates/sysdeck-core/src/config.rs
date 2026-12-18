@@ -190,12 +190,16 @@ pub struct Loaded {
     pub base_problem: Option<String>,
 }
 
+mod check;
 mod file;
 mod merge;
 mod store;
 
+pub use check::check_file;
 pub use store::{SYSTEM_DEFAULT, Store};
 
+#[cfg(test)]
+mod check_tests;
 #[cfg(test)]
 mod merge_tests;
 #[cfg(test)]
