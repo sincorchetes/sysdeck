@@ -124,10 +124,9 @@ fn the_folders_that_are_trusted_are_the_one_named_and_those_above_it_and_no_othe
     assert_eq!(through(&inner), Ok(()));
     // Trusted only down to the folder above it, it is, and it is refused.
     assert_eq!(through(dir.path()), Err(Problem::Unsafe));
-    assert_eq!(
-        Pin::take(&file, &Trust::default()).map(|_| ()),
-        Err(Problem::Unsafe)
-    );
+    // Nothing trusted, and no account that says a group is private: the folder is refused.
+    let nothing = Trust::through(Path::new("/"));
+    assert_eq!(Pin::take(&file, &nothing).map(|_| ()), Err(Problem::Unsafe));
 }
 
 #[test]

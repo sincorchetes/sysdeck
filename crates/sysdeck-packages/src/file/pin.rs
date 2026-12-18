@@ -12,23 +12,27 @@ use std::{
 
 use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open, openat};
 use sha2::{Digest, Sha256};
+use sysdeck_core::group_file::private::{MAX_BYTES as MAX_ACCOUNT_BYTES, is_private_group_of};
 
 use super::{Problem, me};
 
 /// The biggest file that is hashed.
 const MAX_BYTES: u64 = 8 << 30;
 const BLOCK: usize = 65_536;
-/// Writable by the group or by everyone.
-const SHARED_WRITE: u32 = 0o022;
+const GROUP_WRITE: u32 = 0o020;
 const EVERYONE_WRITE: u32 = 0o002;
 
-/// Which folders on the way to a file are not examined. The default is that every one is, and
-/// only the tests, whose folders are in the shared temporary one, say otherwise.
+/// Which folders on the way to a file are not examined, and where the accounts are read from to
+/// tell a private group from a shared one. The default is that every folder is examined and that
+/// the accounts are the system's; only the tests, whose folders are in the shared temporary one,
+/// say otherwise.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trust {
     through: Option<PathBuf>,
     /// The most bytes of a file that are taken.
     most: u64,
+    passwd: PathBuf,
+    group: PathBuf,
 }
 
 impl Default for Trust {
@@ -36,18 +40,33 @@ impl Default for Trust {
         Self {
             through: None,
             most: MAX_BYTES,
+            passwd: PathBuf::from("/etc/passwd"),
+            group: PathBuf::from("/etc/group"),
         }
     }
 }
 
 impl Trust {
     /// The folders that are `path` or above it are taken as safe (the tests, which live in the
-    /// shared temporary folder).
+    /// shared temporary folder). No group is private here until the test says where the accounts
+    /// are (`with_accounts`), so what the tests say never depends on the machine they run on.
     #[cfg(test)]
     pub fn through(path: &Path) -> Self {
         Self {
             through: Some(path.to_owned()),
+            passwd: PathBuf::new(),
+            group: PathBuf::new(),
             ..Self::default()
+        }
+    }
+
+    /// The same, reading the accounts from these two files.
+    #[cfg(test)]
+    pub fn with_accounts(self, passwd: &Path, group: &Path) -> Self {
+        Self {
+            passwd: passwd.to_owned(),
+            group: group.to_owned(),
+            ..self
         }
     }
 
@@ -63,6 +82,38 @@ impl Trust {
     fn skips(&self, folder: &Path) -> bool {
         self.through.as_ref().is_some_and(|t| t.starts_with(folder))
     }
+
+    /// Whether `gid` is the private group of the user `owner`: their main group, with nobody else
+    /// in it. Only then is a folder that the group can write as closed as one it cannot. A file
+    /// that cannot be read, or is too big, or is not what it should be, says no.
+    fn is_private_group(&self, owner: u32, gid: u32) -> bool {
+        let (Some(passwd), Some(group)) = (read_bounded(&self.passwd), read_bounded(&self.group))
+        else {
+            return false;
+        };
+        is_private_group_of(&passwd, &group, owner, gid)
+    }
+
+    /// Whether only the user and root can write the folder: it is theirs, nobody can write it
+    /// but the owner and a group that is the owner's alone.
+    fn folder_is_closed(&self, stat: &Stat, me: u32) -> bool {
+        let theirs = stat.st_uid == 0 || stat.st_uid == me;
+        let group_ok =
+            stat.st_mode & GROUP_WRITE == 0 || self.is_private_group(stat.st_uid, stat.st_gid);
+        theirs && stat.st_mode & EVERYONE_WRITE == 0 && group_ok
+    }
+}
+
+/// A file of the system, read up to the bound that is kept for it; `None` if it cannot be read or
+/// is bigger.
+fn read_bounded(path: &Path) -> Option<String> {
+    let mut text = String::new();
+    File::open(path)
+        .ok()?
+        .take(MAX_ACCOUNT_BYTES as u64 + 1)
+        .read_to_string(&mut text)
+        .ok()?;
+    (text.len() <= MAX_ACCOUNT_BYTES).then_some(text)
 }
 
 /// What a file was when the user was shown it.
@@ -125,8 +176,9 @@ impl Pin {
     }
 }
 
-fn owned_and_closed(stat: &Stat, me: u32, writable: u32) -> bool {
-    (stat.st_uid == 0 || stat.st_uid == me) && stat.st_mode & writable == 0
+/// A file of the user's or root's that everyone cannot write.
+fn owned_and_not_world_writable(stat: &Stat, me: u32) -> bool {
+    (stat.st_uid == 0 || stat.st_uid == me) && stat.st_mode & EVERYONE_WRITE == 0
 }
 
 fn open_directory(from: Option<&OwnedFd>, name: &Path) -> Result<OwnedFd, Problem> {
@@ -160,7 +212,7 @@ fn open_examined(path: &Path, trust: &Trust) -> Result<(File, Stat), Problem> {
         }
         let next = open_directory(dir.as_ref(), name)?;
         let stat = fstat(&next).map_err(|_| Problem::Unsafe)?;
-        if !trust.skips(&walked) && !owned_and_closed(&stat, me, SHARED_WRITE) {
+        if !trust.skips(&walked) && !trust.folder_is_closed(&stat, me) {
             return Err(Problem::Unsafe);
         }
         dir = Some(next);
@@ -176,7 +228,7 @@ fn open_examined(path: &Path, trust: &Trust) -> Result<(File, Stat), Problem> {
     if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
         return Err(Problem::Missing);
     }
-    if !owned_and_closed(&stat, me, EVERYONE_WRITE) {
+    if !owned_and_not_world_writable(&stat, me) {
         return Err(Problem::Unsafe);
     }
     if stat.st_size.cast_unsigned() > trust.most {
@@ -202,5 +254,7 @@ fn hash(mut file: File, most: u64) -> Result<[u8; 32], Problem> {
     }
 }
 
+#[cfg(test)]
+mod private_tests;
 #[cfg(test)]
 mod tests;
