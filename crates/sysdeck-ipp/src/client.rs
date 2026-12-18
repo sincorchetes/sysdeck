@@ -90,6 +90,18 @@ impl Client {
         attributes: Vec<Attribute>,
         data: Vec<u8>,
     ) -> Result<Message, Error> {
+        self.call_with_groups(resource, operation, attributes, Vec::new(), data)
+    }
+
+    /// The same, with groups of attributes after the operation's: what a subscription asks for.
+    pub fn call_with_groups(
+        &self,
+        resource: &str,
+        operation: u16,
+        attributes: Vec<Attribute>,
+        more: Vec<Group>,
+        data: Vec<u8>,
+    ) -> Result<Message, Error> {
         let mut operation_attributes = vec![
             Attribute::string("attributes-charset", StringKind::Charset, "utf-8"),
             Attribute::string(
@@ -104,7 +116,11 @@ impl Client {
             version: (1, 1),
             code: operation,
             request_id,
-            groups: vec![Group::new(GroupKind::Operation, operation_attributes)],
+            groups: [
+                vec![Group::new(GroupKind::Operation, operation_attributes)],
+                more,
+            ]
+            .concat(),
             data,
         };
         let answer = wire::decode(&self.exchange(resource, &wire::encode(&request)?)?)?;
