@@ -26,9 +26,11 @@ Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 # I/O, reboot or swap in the system calls. What the namespace options gave (a read-only system
 # and home, a private /tmp) is given instead by the service itself with Landlock: it can write
 # nowhere but its own folder (docs/design/keyring.md, "Who may ask").
+# No CapabilityBoundingSet= or AmbientCapabilities=: the user manager has no CAP_SETPCAP, so systemd
+# cannot drop capabilities for a unit of it and the service would not start (status 218/CAPABILITIES,
+# found in a VM test with systemd 262). The process has no capability to begin with and
+# NoNewPrivileges= keeps it from getting one.
 NoNewPrivileges=true
-CapabilityBoundingSet=
-AmbientCapabilities=
 RestrictSUIDSGID=true
 UMask=0077
 LimitCORE=0

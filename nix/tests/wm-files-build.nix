@@ -22,6 +22,9 @@ let
             unbind = [ "mod+c" ];
             keyboard = { layout = "us,es"; options = "grp:alt_shift_toggle"; repeat = { rate = 30; delay = 400; }; };
             touchpad = { tap = true; accel-speed = -0.25; };
+            focusFollowsMouse = true;
+            primarySelection = false;
+            workspaceOutputs = { "3" = "DP-1"; "10" = "HDMI-A-1"; };
             rules = [ { title = "Data Grip"; actions = [ "float" ]; workspace = 2; } { app = "steam_app_*"; actions = [ "tearing" "fullscreen" ]; } ];
             policy.screenCapture = false;
           };
@@ -34,6 +37,8 @@ in
 pkgs.runCommand "sysdeck-wm-files-built" { } ''
   grep -qx 'bind mod+Return terminal' ${etc."sysdeck/wm.conf".source}
   grep -q 'workspace 2' ${etc."sysdeck/wm-rules.conf".source}
+  grep -qx 'workspace 3 output DP-1' ${etc."sysdeck/wm.conf".source}
+  grep -qx 'primary-selection off' ${etc."sysdeck/wm.conf".source}
   grep -qx 'screen-capture off' ${etc."sysdeck/wm-policy.conf".source}
   touch $out
 ''

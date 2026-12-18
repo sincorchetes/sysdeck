@@ -60,7 +60,7 @@ pkgs.testers.runNixOSTest {
             text = alice(f"systemctl --user cat {unit}.service")
             assert "/nix/store/" in text and f"/bin/{unit}" in text, text
             assert "@BINDIR@" not in text, text
-            for line in ("NoNewPrivileges=true", "CapabilityBoundingSet=", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true"):
+            for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true"):
                 assert line in text, (unit, line)
 
     def confined(unit):
@@ -70,7 +70,8 @@ pkgs.testers.runNixOSTest {
         fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
         assert fields["NoNewPrivs"].strip() == "1", status
         assert int(fields["CapEff"].strip(), 16) == 0, status
-        assert int(fields["CapBnd"].strip(), 16) == 0, status
+        for field in ("CapPrm", "CapAmb"):
+            assert int(fields[field].strip(), 16) == 0, (field, status)
         assert fields["Seccomp"].strip() == "2", status
         assert "0 0" in machine.succeed(f"awk '/Max core file size/ {{print $5, $6}}' /proc/{pid}/limits")
         # Only local sockets, enforced by the filter of system calls that was just seen.

@@ -177,3 +177,33 @@ built from the workspace by `nix-build`). **Failed, and they are findings:** `ke
 - **`keyring-secrets.nix` had a syntax error** (two statements on one line), so it could not have run; fixed.
 - `sysdeck-sysctld` and `sysdeck-logindd` say `for pid 0 (?)` in the journal line of each request: the process of
   the caller is not named. It is in the audit of the services, not in the module.
+
+## 11. Re-run against main (2026-12-18, third pass)
+
+The audit was run again over the workspace as it is now (every `[[bin]]` and `src/main.rs`, every feature of `crates/sysdeck`, every table of `Config`, every directive that `sysdeck-wm` parses, every file of `packaging/`).
+
+**Binaries: no gap.** The crates that appeared since section 1 (`sysdeck-export`, `sysdeck-clipboardd`, `sysdeck-clipboard-view`, `sysdeck-mime`, `sysdeck-mimeapps`, `sysdeck-printing`, `sysdeck-ipp`, `sysdeck-machine-spec`, `sysdeck-machine-xml`, `sysdeck-confine`, `sysdeck-owners`, `sysdeck-import`) are libraries or panels: none adds a binary. `sysdeck-clipboardd` is in `components.nix` behind `programs.sysdeck.clipboard.enable`. The 36 binaries of the workspace are all in a package of `nix/` or, by decision, not on NixOS (section 6).
+
+**Panels: no gap.** `programs.sysdeck.modules.<panel>` is read from `features.default` of `crates/sysdeck`, which now has 39 panels (`mime` and `printing` are new): the options followed without a change. The panel `printing` can be on while `programs.sysdeck.printing.enable` is off: the panel then says that CUPS is missing, as every panel does without its service.
+
+**Settings: two gaps, closed.**
+
+- `[notifications]` of `config.toml` (`timeout` 1 to 60, `sticky_timeout` 0 to 3600) had no option: `programs.sysdeck.settings.notifications.*`, with those bounds. The tables of `Config` are now all covered (`profile`, `ascii_icons`, `folded`, `disabled`, `auto_power`, `power_profiles`, `pinned_apps`, `favorite_apps`, `app_gpu`, `session_power`, `bar_tray`, `bar_indicators`, `terminal`, `clipboard`, `notifications`).
+- `wm.conf` had grown three directives that only `extraConfig` could write: `focus-follows-mouse`, `primary-selection` and `workspace N output NAME`: `programs.sysdeck.settings.wm.{focusFollowsMouse,primarySelection,workspaceOutputs}`. The list of actions of `bind` was compared with `wmconf/verb.rs` and is the same; the keys of `wm-policy.conf` with `policy.rs`, the same.
+- `touchpad` and `mouse` of `wm.conf` belong to the input devices module (`input-devices.md`), which brings its own `input.conf`: its options are the business of that module's Nix part, not done here.
+
+**User units: a finding that was open in section 10 is closed.** `packaging/user/sysdeck-keyringd.service.in` and `sysdeck-clipboardd.service.in` no longer set `CapabilityBoundingSet=` and `AmbientCapabilities=`: the user manager has no `CAP_SETPCAP`, so with them the units failed with `218/CAPABILITIES` (found by the VM test with systemd 262.2). What they gave is kept in practice: the process starts with no capability, `NoNewPrivileges=true` stops it from getting one, and `nix/tests/session-units.nix` now checks `CapEff`, `CapPrm` and `CapAmb` of the running process (not `CapBnd`, which the user manager leaves full). `keyring.md` says it.
+
+**Packages outside NixOS: a gap found and closed.** `packaging/Makefile` installs `sysdeck-zfsd` and its `sysdeck-zfs-run` (it is in `SERVICES`), but the build lines of `packaging/deb/make-deb.sh` and `packaging/arch/PKGBUILD` lacked `-p sysdeck-zfsd`, so `make install` would have stopped at a missing file. Added; the RPM already had it. **Not verified on a real machine:** neither package was built here (needs Debian/Ubuntu and Arch). The check: `packaging/deb/docker-deb.sh` and `packaging/arch/docker-arch.sh`, then `dpkg -c` / `pacman -Qlp` must list `/usr/libexec/sysdeck/sysdeck-zfsd` (deb) or `/usr/lib/sysdeck/sysdeck-zfsd` (Arch). What the packages leave out altogether is in `packaging.md`.
+
+**What the VM tests cover now.** Services: `services.nix` (eight services, their hardening read from `systemctl show`, sysctld and logindd written through polkit). Session units: `session-units.nix`. Not covered by a VM test: `sysdeck-zfsd` (only through `volumes.nix` for the panel; the six `zfs-run` classes need a ZFS kernel module that the test VM does not have), the login manager units beyond `login.nix`, and `programs.sysdeck.wm.policy` read by the real window manager (`wm-files-build.nix` only runs `--check`).
+
+**Not verified on a real machine** (each needs the hardware or a desktop; none is claimed):
+
+- `sysdeck-fand` and `sysdeck-gpud` writing to a real fan and GPU (`hardware-module.nix` udev rules give the group write access; the VM has no hwmon or card). Check: with `services.sysdeckd.fans.enable`, `ls -l /sys/class/hwmon/hwmon*/pwm1` shows group `sysdeck-fan` with `g+w`, then hold a fan from the panel and read `fan1_input`.
+- `sysdeck-powerd` on a laptop: same check with `scaling_governor` and `platform_profile` (group `sysdeck-power`).
+- `programs.sysdeck.wm.session.enable` on a real GPU: `wm-checks.md` is the list.
+- `sysdeck-entryd` as the login manager of a machine (`login-module.nix`): `login.nix` runs it in a VM without a real seat; the first real login must be done with another way in left open (a tty or ssh).
+- The changed user units on a real machine with another systemd than 262.2: `systemctl --user status sysdeck-keyringd` after a call to `busctl --user call org.sysdeck.Keyring1 ...` must say `active`.
+
+**Left open (work paused 2026-12-18 until the other modules are done):** `session-units.nix` was not re-run after the user units lost their capability lines, and `wm-files-build.nix` was not re-run with the new `wm.conf` options (only `settings-eval.nix` was); the Nix parts of printing, machines, input devices and the keyring are those modules' last steps and are to be audited after they merge; the user-session packages for RPM, deb and Arch (`packaging.md`) do not exist.

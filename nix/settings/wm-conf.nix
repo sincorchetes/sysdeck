@@ -61,6 +61,9 @@ let
     ++ lib.optional (kb.repeat != null) "keyboard repeat ${toString kb.repeat.rate} ${toString kb.repeat.delay}"
     ++ pointerLines "touchpad" cfg.wm.touchpad
     ++ pointerLines "mouse" cfg.wm.mouse
+    ++ lib.optional (cfg.wm.focusFollowsMouse != null) "focus-follows-mouse ${onOff cfg.wm.focusFollowsMouse}"
+    ++ lib.optional (cfg.wm.primarySelection != null) "primary-selection ${onOff cfg.wm.primarySelection}"
+    ++ lib.mapAttrsToList (n: screen: "workspace ${n} output ${screen}") cfg.wm.workspaceOutputs
     ++ map (argv: "exec ${line argv}") cfg.wm.exec
     ++ [ cfg.wm.extraConfig ]
   )) + "\n";
@@ -92,7 +95,8 @@ let
     else file;
 
   wmConfUsed = cfg.wm.bind != { } || cfg.wm.unbind != [ ] || cfg.wm.exec != [ ] || cfg.wm.extraConfig != ""
-    || lib.any (v: v != null) [ kb.layout kb.variant kb.options kb.repeat ]
+    || lib.any (v: v != null) [ kb.layout kb.variant kb.options kb.repeat cfg.wm.focusFollowsMouse cfg.wm.primarySelection ]
+    || cfg.wm.workspaceOutputs != { }
     || lib.any (p: lib.any (v: v != null) (lib.attrValues (lib.filterAttrs (n: _: n != "_module") p))) [ cfg.wm.touchpad cfg.wm.mouse ];
 in
 {
@@ -115,6 +119,16 @@ in
     };
     touchpad = mkOption { type = pointer; default = { }; description = "Settings of the touchpads (only on the bare screen)."; };
     mouse = mkOption { type = pointer; default = { }; description = "Settings of the mice (only on the bare screen)."; };
+    focusFollowsMouse = nullable types.bool "Whether the focus goes to the window the pointer moves onto, with no click (`focus-follows-mouse`).";
+    primarySelection = nullable types.bool "Whether what is selected is offered to the middle button; `false` refuses it (`primary-selection`).";
+    workspaceOutputs = mkOption {
+      type = types.addCheck
+        (types.attrsOf (types.strMatching "[A-Za-z0-9._:-]{1,32}"))
+        (w: lib.all (n: builtins.match "([1-9]|10)" n != null) (lib.attrNames w));
+      default = { };
+      example = { "3" = "DP-1"; "4" = "HDMI-A-1"; };
+      description = "The screen a workspace (1 to 10) is shown on, by the name of its connector (`workspace N output NAME`).";
+    };
     exec = mkOption {
       type = types.listOf (types.listOf types.str);
       default = [ ];

@@ -23,3 +23,19 @@ Decided 2026-12-18 (`nixos-module-audit.md` found the module behind the workspac
 - [ ] **A test:** a VM test in `nix/tests/` when it can be tried in a machine, or at least an evaluation of the option; say in the PR what was only evaluated.
 - [ ] **The audit:** the row in `nixos-module-audit.md`.
 - [ ] Every Nix file stays under 300 lines.
+
+## What the packages outside NixOS install and what they do not
+
+Read 2026-12-18 from `packaging/Makefile`, the spec, `make-deb.sh` and the PKGBUILD (not built by whoever wrote this; see `nixos-module-audit.md` section 11 for what was and was not verified).
+
+**Installed by `make install` (and so by the RPM, the deb and the Arch package):** `sysdeck`; the services `sysdeckd`, `signalsd`, `priorityd`, `powerd`, `fand`, `gpud`, `repod`, `groupd`, `ufwd` with `sysdeck-ufw-run`, `zfsd` with the six `sysdeck-zfs-run` classes, `sysctld`, `logindd`, `netd` and `selinuxd`, each with unit, bus policy, activation file and user; the udev rules and the five `*-permissions` scripts; the polkit actions and rules; the font. `install-window` adds `sysdeck-window` and the menu entries; `install-login` the login manager (`sysdeck-login`).
+
+**Not installed by any of them yet** (NixOS has them through the module): the user services of the session and their bus files (`sysdeck-keyringd`, `sysdeck-clipboardd`, `sysdeck-sessiond`, `org.sysdeck.Keyring1`, `org.sysdeck.KeyringPrompt1`, in `packaging/user/`); the windows of the keyring (`sysdeck-keyring-prompt`, `sysdeck-keyring-search`, `sysdeck-clipboard-search`); `sysdeck-wm`, the bar, lock, notifyd, polkit window, shot, record and the portal (`xdg-desktop-portal-sysdeck` with `data/portal`). Until a package for them exists, the desktop is NixOS only, and the panels of the keyring and the clipboard in the TUI say that their service is missing on the other distributions. When they are added, `packaging/user/*.service.in` are the units to install under `%{_userunitdir}` (`/usr/lib/systemd/user`) with `@BINDIR@` filled in, and the bus files under `share/dbus-1/services`; they take no capability line, see `nixos-module-audit.md` section 11.
+
+**Per package:**
+
+- **RPM** (`packaging/rpm/sysdeck.spec`): builds every service of the Makefile and the login manager; it is the reference, the others follow it. Scriptlets start nothing (D-Bus does). Tried on AlmaLinux.
+- **deb** (`packaging/deb/make-deb.sh`): the same build list as the RPM since 2026-12-18 (`sysdeck-zfsd` was missing and `make install` would have stopped). `Recommends` has `libpam-gnome-keyring` and `apparmor`. Not rebuilt after that change.
+- **Arch** (`packaging/arch/PKGBUILD`): the same, services in `/usr/lib/sysdeck`. Not tried on Arch at all.
+
+**The rule for a new unit, bus name or capability is the one above:** change the template in `packaging/` and every package follows; the NixOS module generates its units from the same templates.

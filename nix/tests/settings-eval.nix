@@ -33,6 +33,8 @@ let
       bind."mod+Return" = [ "terminal" ];
       touchpad.accel-speed = -0.25;
       rules = [ { title = "Data Grip"; actions = [ "float" ]; workspace = 2; } ];
+      focusFollowsMouse = true;
+      workspaceOutputs."3" = "DP-1";
       policy.screenCapture = false;
     };
   };
@@ -57,6 +59,8 @@ let
     { app_gpu."desktop:firefox.desktop" = "01:00.0"; }
     { wm.bind."mod+x" = [ "reboot" ]; }
     { wm.keyboard.repeat = { rate = 101; }; }
+    { wm.workspaceOutputs."11" = "DP-1"; }
+    { wm.workspaceOutputs."2" = "DP 1"; }
   ];
   isRefused = settings:
     !(builtins.tryEval (builtins.deepSeq
@@ -78,6 +82,8 @@ pkgs.runCommand "sysdeck-settings-eval" { } ''
   grep -qx '\[notifications\]' ${good."sysdeck/config.toml".source}
   grep -qx 'bind mod+Return terminal' ${good."sysdeck/wm.conf".source}
   grep -qx 'touchpad accel-speed -0.250' ${good."sysdeck/wm.conf".source}
+  grep -qx 'focus-follows-mouse on' ${good."sysdeck/wm.conf".source}
+  grep -qx 'workspace 3 output DP-1' ${good."sysdeck/wm.conf".source}
   grep -qx 'title="Data Grip" float workspace 2' ${good."sysdeck/wm-rules.conf".source}
   grep -qx 'screen-capture off' ${good."sysdeck/wm-policy.conf".source}
   test "${good."sysdeck/wm-policy.conf".mode}" = 0644

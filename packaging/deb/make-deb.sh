@@ -29,7 +29,7 @@ libc=$(dpkg-query -W -f '${Version}' libc6 | sed 's/-.*//')
 
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-sysctld -p sysdeck-logindd \
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd \
     -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window -p sysdeck-entryd \
     -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter
 
