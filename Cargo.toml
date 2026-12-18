@@ -26,6 +26,7 @@ tokio = "1.54.1"
 pulseaudio = "0.3.2"
 zbus = "6.5.0"
 
+sysdeck-annotate = { path = "crates/sysdeck-annotate" }
 sysdeck-audit = { path = "crates/sysdeck-audit" }
 sysdeck-auth = { path = "crates/sysdeck-auth" }
 sysdeck-canvas = { path = "crates/sysdeck-canvas" }
