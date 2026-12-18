@@ -16,12 +16,16 @@ pub mod args;
 mod bus;
 pub mod channel;
 mod probe;
+mod program_wire;
+pub mod programs;
 mod proven;
 pub mod serve;
 mod wire;
 
 pub use bus::OnTheBus;
+pub use bus::process_of;
 pub use probe::{PROGRAM, Probe};
+pub use programs::{Program, Unidentified};
 
 /// The user that must own an owner's file and its folder.
 pub const ROOT: u32 = 0;
@@ -95,6 +99,8 @@ pub fn reason(denied: &Denied) -> String {
     }
 }
 
+#[cfg(test)]
+mod probe_programs_tests;
 #[cfg(test)]
 mod probe_tests;
 #[cfg(test)]

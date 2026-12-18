@@ -53,7 +53,7 @@ impl Owners for OnTheBus {
 /// process while it is looked at. The bus gives the descriptor itself where it can (`ProcessFD`);
 /// where it cannot, the descriptor is opened here and the bus is asked again, and a connection
 /// whose process is not the same is not told.
-async fn process_of(connection: &Connection, sender: &str) -> Result<(u32, OwnedFd), Denied> {
+pub async fn process_of(connection: &Connection, sender: &str) -> Result<(u32, OwnedFd), Denied> {
     let name = BusName::try_from(sender).map_err(|_| Denied::Unknown)?;
     let bus = DBusProxy::new(connection)
         .await

@@ -10,9 +10,9 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Option<(u32, Vec<String
     let mut args = args.into_iter();
     let trusted = args.next()?.parse().ok()?;
     let names: Vec<String> = args.collect();
-    let fine = !names.is_empty()
-        && names.len() <= MOST_NAMES
-        && names.iter().all(|name| is_a_file_name(name));
+    // No names at all is the probe that tells programs apart and has no owner to tell: it refuses
+    // every question of the first kind.
+    let fine = names.len() <= MOST_NAMES && names.iter().all(|name| is_a_file_name(name));
     fine.then_some((trusted, names))
 }
 
@@ -40,9 +40,13 @@ mod tests {
     }
 
     #[test]
+    fn no_names_is_the_probe_of_programs() {
+        assert_eq!(parsed(&["0"]), Some((0, vec![])));
+    }
+
+    #[test]
     fn what_a_service_would_not_give_is_none() {
         assert_eq!(parsed(&[]), None);
-        assert_eq!(parsed(&["0"]), None);
         assert_eq!(parsed(&["root", "sysdeck"]), None);
         assert_eq!(parsed(&["-1", "sysdeck"]), None);
         assert_eq!(parsed(&["0", ""]), None);

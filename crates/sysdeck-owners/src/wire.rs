@@ -27,10 +27,27 @@ pub fn request(pid: u32) -> [u8; REQUEST_LEN] {
     frame
 }
 
-/// The pid of a request, or nothing if the bytes are not exactly a request.
-pub fn pid_of(frame: &[u8]) -> Option<u32> {
+/// What a request asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Whether the process is one of the owners.
+    Owner,
+    /// Which program the process runs, whoever it is.
+    Program,
+}
+
+/// The kind and the pid of a request, or nothing if the bytes are not exactly a request.
+pub fn kind_of(frame: &[u8]) -> Option<(Kind, u32)> {
     let frame: &[u8; REQUEST_LEN] = frame.try_into().ok()?;
-    (frame[..4] == MAGIC).then(|| u32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]))
+    let kind = if frame[..4] == MAGIC {
+        Kind::Owner
+    } else if frame[..4] == crate::program_wire::MAGIC {
+        Kind::Program
+    } else {
+        return None;
+    };
+    let pid = u32::from_le_bytes([frame[4], frame[5], frame[6], frame[7]]);
+    Some((kind, pid))
 }
 
 pub fn reply(verdict: &Result<(), Denied>) -> Vec<u8> {
@@ -76,6 +93,11 @@ fn cut(text: &str, most: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pid of a request of the first kind.
+    fn pid_of(frame: &[u8]) -> Option<u32> {
+        kind_of(frame).and_then(|(kind, pid)| (kind == Kind::Owner).then_some(pid))
+    }
 
     #[test]
     fn a_request_carries_its_pid_and_only_that() {

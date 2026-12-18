@@ -6297,6 +6297,7 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "rustix 1.1.6",
+ "sha2 0.11.3",
  "sysdeck-confine",
  "sysdeck-testutil",
  "tokio",
