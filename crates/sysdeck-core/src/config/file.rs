@@ -3,13 +3,15 @@
 //! settings, the power module), and one must never silently undo the other.
 
 use std::{
-    fs::{self, DirBuilder, File, OpenOptions},
+    fs::{self, DirBuilder, OpenOptions},
     io::{self, Read, Write},
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
-use rustix::fs::{FlockOperation, OFlags, flock};
+use rustix::fs::OFlags;
+use sysdeck_turn::Turn;
 use toml::Table;
 
 use super::{Config, MAX_BYTES};
@@ -61,30 +63,17 @@ pub(super) fn parse_table(seen: &Seen) -> Result<Table, String> {
     Ok(table)
 }
 
-/// Keeps the writers of one file one after the other for as long as it lives. Only programs that
-/// take it are held back; the ones that do not are met by [`write_if_unchanged`].
-pub(super) struct Turn {
-    /// The lock goes when the file is closed.
-    _held: File,
-}
-
-impl Turn {
-    pub(super) fn take(target: &Path) -> io::Result<Self> {
-        let folder = folder_of(target)?;
-        DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(folder)?;
-        let name = target.file_name().unwrap_or_default().to_string_lossy();
-        let file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(folder.join(format!(".{name}.lock")))?;
-        flock(&file, FlockOperation::LockExclusive).map_err(io::Error::from)?;
-        Ok(Self { _held: file })
-    }
+/// Keeps the writers of `target` one after the other for as long as the turn lives. Only programs
+/// that take it are held back; the ones that do not are met by [`write_if_unchanged`]. The wait
+/// has no end here, as it never had.
+pub(super) fn take_turn(target: &Path) -> io::Result<Turn> {
+    let folder = folder_of(target)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)?;
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    Turn::take_for(&folder.join(format!(".{name}.lock")), Duration::MAX)
 }
 
 fn folder_of(target: &Path) -> io::Result<&Path> {

@@ -13,10 +13,8 @@ use std::{
 };
 
 use rustix::fs::OFlags;
-use sysdeck_core::{
-    sysctl::{MAX_FILE, Parsed, Settings, builtin, is_name, parse, render},
-    turn::Turn,
-};
+use sysdeck_core::sysctl::{MAX_FILE, Parsed, Settings, builtin, is_name, parse, render};
+use sysdeck_turn::Turn;
 
 pub const MAX_PROFILES: usize = 64;
 

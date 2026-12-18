@@ -17,6 +17,7 @@ jiff = "1.1.0"
 zbus.workspace = true
 zeroize = { version = "1", features = ["serde"] }
 serde_ignored = "0.1.14"
+sysdeck-turn.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

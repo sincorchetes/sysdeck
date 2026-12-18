@@ -5749,6 +5749,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sysdeck-testutil",
+ "sysdeck-turn",
  "tokio",
  "toml 0.8.23",
  "zbus",
@@ -6223,6 +6224,7 @@ version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
  "sysdeck-testutil",
+ "sysdeck-turn",
 ]
 
 [[package]]
@@ -6685,6 +6687,7 @@ dependencies = [
  "sysdeck-core",
  "sysdeck-panel",
  "sysdeck-testutil",
+ "sysdeck-turn",
  "tokio",
  "zbus",
 ]
@@ -6782,6 +6785,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-turn"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-ufwd"
 version = "0.1.0"
 dependencies = [
@@ -6853,6 +6864,7 @@ dependencies = [
  "sha1",
  "sha2 0.11.3",
  "sysdeck-testutil",
+ "sysdeck-turn",
  "zeroize",
 ]
 

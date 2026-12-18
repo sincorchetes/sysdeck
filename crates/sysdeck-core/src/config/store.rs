@@ -92,7 +92,7 @@ impl Store {
         mut after_read: impl FnMut(usize),
     ) -> io::Result<()> {
         let target = self.write_target();
-        let _turn = file::Turn::take(&target)?;
+        let _turn = file::take_turn(&target)?;
         for attempt in 0..file::ATTEMPTS {
             let seen = file::bytes(&target);
             let user = Layer::of(&seen);

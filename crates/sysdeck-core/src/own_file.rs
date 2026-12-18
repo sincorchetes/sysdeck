@@ -16,7 +16,7 @@ use std::{
 
 use rustix::fs::OFlags;
 
-use crate::turn::Turn;
+use sysdeck_turn::Turn;
 
 /// How many times a change is made again on a file that changed under it.
 pub const ATTEMPTS: usize = 8;
