@@ -1,0 +1,139 @@
+//! What can go wrong with a call, the same in every transport. A refusal and a malformed reply
+//! look the same through libvirt-dbus and through the RPC client: that is the contract.
+
+use crate::text::SafeText;
+use std::fmt;
+
+/// Why there is no libvirt to talk to; the panel shows one translated message for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unavailable {
+    /// Nobody owns `org.libvirt` and the program is not there.
+    NotInstalled,
+    /// The service exists and does not answer.
+    NotRunning,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HvError {
+    Unavailable(Unavailable),
+    /// The uuid names no domain (it was undefined since it was listed).
+    NotFound,
+    /// polkit or libvirt's own access control said no.
+    Denied,
+    /// This transport does not offer the call; a capability, never a silent difference.
+    Unsupported(&'static str),
+    /// The reply is not what the contract allows. Never a panic.
+    Malformed(&'static str),
+    TooMany {
+        what: &'static str,
+        limit: usize,
+    },
+    TooLarge {
+        what: &'static str,
+        limit: usize,
+    },
+    /// libvirt refused or failed; its text is untrusted and sanitized.
+    Failed(SafeText),
+}
+
+impl HvError {
+    /// The key of the translated message of the panel.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::Unavailable(Unavailable::NotInstalled) => "not_installed",
+            Self::Unavailable(Unavailable::NotRunning) => "not_running",
+            Self::NotFound => "not_found",
+            Self::Denied => "denied",
+            Self::Unsupported(_) => "unsupported",
+            Self::Malformed(_) => "malformed",
+            Self::TooMany { .. } => "too_many",
+            Self::TooLarge { .. } => "too_large",
+            Self::Failed(_) => "failed",
+        }
+    }
+}
+
+impl fmt::Display for HvError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable(Unavailable::NotInstalled) => f.write_str("libvirt is not installed"),
+            Self::Unavailable(Unavailable::NotRunning) => f.write_str("libvirt is not running"),
+            Self::NotFound => f.write_str("the machine no longer exists"),
+            Self::Denied => f.write_str("not allowed"),
+            Self::Unsupported(what) => write!(f, "not available through this transport: {what}"),
+            Self::Malformed(what) => write!(f, "malformed reply: {what}"),
+            Self::TooMany { what, limit } => write!(f, "more than {limit} {what}"),
+            Self::TooLarge { what, limit } => write!(f, "{what} is larger than {limit} bytes"),
+            Self::Failed(text) => write!(f, "libvirt: {text}"),
+        }
+    }
+}
+
+impl std::error::Error for HvError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_error_has_its_own_key() {
+        let all = [
+            HvError::Unavailable(Unavailable::NotInstalled),
+            HvError::Unavailable(Unavailable::NotRunning),
+            HvError::NotFound,
+            HvError::Denied,
+            HvError::Unsupported("console"),
+            HvError::Malformed("x"),
+            HvError::TooMany {
+                what: "d",
+                limit: 1,
+            },
+            HvError::TooLarge {
+                what: "x",
+                limit: 1,
+            },
+            HvError::Failed(SafeText::new("boom", 8)),
+        ];
+        let mut keys: Vec<&str> = all.iter().map(HvError::key).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), all.len());
+    }
+
+    #[test]
+    fn messages_name_the_limit_and_the_reason() {
+        assert_eq!(
+            HvError::TooMany {
+                what: "domains",
+                limit: 500
+            }
+            .to_string(),
+            "more than 500 domains"
+        );
+        assert_eq!(
+            HvError::TooLarge {
+                what: "the XML",
+                limit: 7
+            }
+            .to_string(),
+            "the XML is larger than 7 bytes"
+        );
+        assert!(
+            HvError::Unsupported("console")
+                .to_string()
+                .contains("console")
+        );
+        assert!(HvError::Malformed("state").to_string().contains("state"));
+        assert!(
+            HvError::Failed(SafeText::new("boom", 8))
+                .to_string()
+                .contains("boom")
+        );
+        assert_ne!(
+            HvError::Unavailable(Unavailable::NotInstalled).to_string(),
+            HvError::Unavailable(Unavailable::NotRunning).to_string()
+        );
+        assert!(!HvError::NotFound.to_string().is_empty());
+        assert!(!HvError::Denied.to_string().is_empty());
+    }
+}

@@ -1,0 +1,88 @@
+//! The contract suite: one set of behaviors that **every** `Hypervisor` implementation must
+//! show, run against the in-memory fake, against `sysdeck-libvirt-dbus` (a fake `org.libvirt` on
+//! a private bus) and against `sysdeck-libvirt-rpc` (a fake RPC server on a private socket)
+//! (`docs/design/machines.md`, "The doubled transport risk"). A behavior is part of the contract
+//! or it is not allowed to differ.
+//!
+//! An implementation provides a [`Harness`]: a backend that serves a [`World`] and records what
+//! it was asked. Then `hypervisor_contract!(MyHarness);` makes one test for each case. The cases
+//! cover the rejection paths as much as the happy path.
+
+mod list;
+mod stats;
+mod xml;
+
+use crate::error::HvError;
+use crate::hypervisor::{Call, Hypervisor};
+use crate::world::World;
+use sysdeck_machine_spec::Connection;
+
+/// A backend the suite can start, change and question.
+pub trait Harness: Sized {
+    type Hv: Hypervisor;
+
+    /// A backend that serves `world` for `connection`, with a transport in front of it.
+    fn start(connection: Connection, world: World) -> Self;
+
+    /// A backend that is not there: no service on the bus, no socket.
+    fn absent(connection: Connection) -> Self;
+
+    fn hypervisor(&self) -> &Self::Hv;
+
+    /// What the backend received since it started, in order. For a backend that is absent, empty.
+    fn calls(&self) -> Vec<Call>;
+
+    /// Changes the machines behind the panel's back (somebody else edited or undefined one).
+    fn change_world(&self, world: World);
+}
+
+/// The uuid of a sample domain, as the typed value.
+pub(crate) fn uuid_of(domain: &crate::world::WorldDomain) -> crate::uuid::DomainUuid {
+    crate::uuid::DomainUuid::parse(&domain.raw.uuid).unwrap()
+}
+
+/// The error of a call that must have failed; the suite is test code, so it may panic.
+pub(crate) fn expect_err<T: std::fmt::Debug>(result: Result<T, HvError>) -> HvError {
+    match result {
+        Err(error) => error,
+        Ok(value) => panic!("an error was expected, got {value:?}"),
+    }
+}
+
+pub use list::*;
+pub use stats::*;
+pub use xml::*;
+
+/// One `#[test]` for each case of the contract, for the harness `$harness`.
+#[macro_export]
+macro_rules! hypervisor_contract {
+    ($harness:ty) => {
+        $crate::hypervisor_contract!(@cases $harness,
+            list_gives_every_domain,
+            list_is_sorted_by_uuid_and_stable,
+            list_of_none_is_empty,
+            list_sanitizes_hostile_names,
+            list_accepts_exactly_the_bound,
+            list_refuses_more_than_the_bound,
+            list_refuses_a_bad_reply,
+            list_reports_the_connection,
+            absent_service_is_unavailable,
+            xml_has_an_inactive_and_a_live_text,
+            xml_of_an_unknown_domain_is_not_found,
+            xml_of_an_undefined_domain_is_not_found,
+            xml_hash_follows_an_edit,
+            xml_refuses_the_oversized_and_the_malformed,
+            stats_are_per_domain,
+            stats_refuse_a_bad_reply,
+            reads_make_exactly_the_calls_asked
+        );
+    };
+    (@cases $harness:ty, $($case:ident),+ $(,)?) => {
+        $(
+            #[test]
+            fn $case() {
+                $crate::contract::$case::<$harness>();
+            }
+        )+
+    };
+}

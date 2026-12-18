@@ -1,0 +1,91 @@
+//! What a fake libvirt holds, as raw data. The fake of this crate, the fake `org.libvirt` on a
+//! private bus and the fake RPC server all serve the same `World`, so one contract suite can
+//! compare them.
+
+use crate::wire::{RawDomain, RawStats};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorldDomain {
+    pub raw: RawDomain,
+    pub xml_inactive: Vec<u8>,
+    pub xml_live: Vec<u8>,
+    pub stats: RawStats,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct World {
+    pub domains: Vec<WorldDomain>,
+}
+
+/// The `index`-th uuid of the samples: valid, never nil, in lower case.
+pub fn sample_uuid(index: usize) -> String {
+    format!("10000000-0000-0000-0000-{:012x}", index + 1)
+}
+
+impl WorldDomain {
+    /// A shut-off domain whose XML names itself; `index` makes the uuid and the name.
+    pub fn sample(index: usize) -> Self {
+        let uuid = sample_uuid(index);
+        let name = format!("vm{index}");
+        let xml_inactive =
+            format!("<domain type='kvm'><name>{name}</name><uuid>{uuid}</uuid></domain>");
+        let xml_live = format!(
+            "<domain type='kvm' id='{index}'><name>{name}</name><uuid>{uuid}</uuid></domain>"
+        );
+        Self {
+            raw: RawDomain {
+                uuid: uuid.clone(),
+                name,
+                state: 5,
+                vcpus: 2,
+                memory_kib: 2 * 1024 * 1024,
+                autostart: false,
+                persistent: true,
+            },
+            xml_inactive: xml_inactive.into_bytes(),
+            xml_live: xml_live.into_bytes(),
+            stats: RawStats {
+                uuid,
+                cpu_time_ns: 1_000_000 * (index as u64 + 1),
+                balloon_kib: Some(1024 * 1024),
+                disk_read_bytes: 4096 * (index as u64 + 1),
+                disk_write_bytes: 8192 * (index as u64 + 1),
+                net_rx_bytes: 100 * (index as u64 + 1),
+                net_tx_bytes: 200 * (index as u64 + 1),
+            },
+        }
+    }
+}
+
+impl World {
+    /// `count` sample domains.
+    pub fn sample(count: usize) -> Self {
+        Self {
+            domains: (0..count).map(WorldDomain::sample).collect(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn samples_are_distinct_and_valid() {
+        let world = World::sample(3);
+        assert_eq!(world.domains.len(), 3);
+        let uuids: Vec<&str> = world.domains.iter().map(|d| d.raw.uuid.as_str()).collect();
+        assert_ne!(uuids[0], uuids[1]);
+        for d in &world.domains {
+            assert!(d.raw.clone().into_info().is_ok());
+            assert!(d.stats.clone().into_stats().is_ok());
+            assert!(
+                String::from_utf8(d.xml_inactive.clone())
+                    .unwrap()
+                    .contains(&d.raw.uuid)
+            );
+            assert_ne!(d.xml_inactive, d.xml_live);
+        }
+        assert_eq!(World::sample(0), World::default());
+    }
+}
