@@ -60,8 +60,10 @@ fn what_was_refused_is_kept_apart_to_be_exported_and_is_not_what_is_served() {
     let (mut first, mut second, now) = two(&dir);
     assert!(!second.has_unsaved());
     first.add(Kind::Password, fields("mine"), 2, now).unwrap();
+    let mut yours_with_notes = fields("yours");
+    yours_with_notes.notes = Zeroizing::new("kept with the rest".into());
     assert!(matches!(
-        second.add(Kind::Password, fields("yours"), 3, now),
+        second.add(Kind::Password, yours_with_notes, 3, now),
         Err(Error::Changed)
     ));
     assert!(second.has_unsaved());
@@ -76,7 +78,10 @@ fn what_was_refused_is_kept_apart_to_be_exported_and_is_not_what_is_served() {
         second.secret_unsaved(&yours, now).unwrap().as_str(),
         "s3cret"
     );
-    assert_eq!(second.notes_unsaved(&yours, now).unwrap().as_str(), "");
+    assert_eq!(
+        second.notes_unsaved(&yours, now).unwrap().as_str(),
+        "kept with the rest"
+    );
     assert!(matches!(
         second.secret_unsaved("nope", now),
         Err(Error::Missing)

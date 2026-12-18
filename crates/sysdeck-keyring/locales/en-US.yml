@@ -48,6 +48,7 @@ fail_password: That password does not open the keyring.
 fail_missing: There is no such entry, or it is not of that kind.
 fail_last_slot: "That is the only way in the keyring has: add another first."
 fail_changed: "The keyring file changed since you unlocked it (another keyring service or a program wrote it), so nothing was saved. What you changed is kept apart in memory and is not in the list or given to other programs: E writes it, with the rest, to a file as a copy; R locks the keyring and, when you unlock it again, reads the file and drops it."
+confirm_discard: "What you changed is kept apart in memory, and R drops it. Press E first to write it to a file as a copy, then R again to read the file."
 key_reload: Read the file again (lock and unlock), dropping what could not be saved
 fail_invalid: "Not allowed: a name, a secret or a one-time code that is too long, empty or wrong."
 fail_other: "It could not be done: %{reason}"

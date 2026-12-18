@@ -1,6 +1,7 @@
 //! What the keys do, by what the keyring is in.
 
 use crossterm::event::KeyCode;
+use rust_i18n::t;
 
 use super::{
     KeyringPanel,
@@ -28,6 +29,8 @@ impl KeyringPanel {
     }
 
     fn act_unlocked(&mut self, code: KeyCode) {
+        // The second `R` is the one right after the first, and no other key between them.
+        let asked = std::mem::take(&mut self.discarding);
         match code {
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
@@ -43,7 +46,12 @@ impl KeyringPanel {
                 self.send(Command::Lock);
             }
             // The way out of a file that changed under the keyring: it is read again, and the
-            // password is asked for it.
+            // password is asked for it. Locking drops what was kept apart, and the file may be
+            // gone or unreadable by then, so with something kept apart it asks first.
+            KeyCode::Char('R') if self.kept_apart && !asked => {
+                self.discarding = true;
+                self.notice = Some(t!("confirm_discard").into_owned());
+            }
             KeyCode::Char('R') if self.send(Command::Lock) => self.form = Some(Form::unlock()),
             _ => {}
         }
