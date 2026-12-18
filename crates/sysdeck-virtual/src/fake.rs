@@ -132,7 +132,7 @@ fn connection(kind: &str, id: &str, interface: &str) -> Vec<(&'static str, zbus:
 }
 
 fn member(master: &str, interface: &str) -> Settings {
-    let mut section = connection("802-3-ethernet", "slave", interface);
+    let mut section = connection("802-3-ethernet", &format!("slave of {master}"), interface);
     section.push(("master", text(master)));
     section.push(("slave-type", text("bridge")));
     settings(vec![("connection", section)])

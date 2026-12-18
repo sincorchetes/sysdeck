@@ -14,7 +14,7 @@ mod hotspot;
 mod profiles;
 
 use access_point::AccessPoint;
-use profiles::{FakeProfile, FakeSettings, SETTINGS};
+use profiles::{FakeProfile, FakeSettings, HOTSPOT_PROFILE, SETTINGS};
 pub use profiles::{PROFILE, PROFILE_UUID};
 
 const ACTIVE: &str = "/org/freedesktop/NetworkManager/ActiveConnection/1";
@@ -245,7 +245,8 @@ impl Fake {
                     calls: calls.clone(),
                 },
             )
-            .serve_at(SETTINGS, FakeSettings)
+            .serve_at(SETTINGS, FakeSettings { sharing })
+            .serve_at(HOTSPOT_PROFILE, FakeProfile::hotspot(calls.clone()))
             .serve_at(PROFILE, FakeProfile::new(calls.clone()))
             .serve_at(HOME, access_point(b"home", 80, 0x100))
             .serve_at(HOME_WEAK, access_point(b"home", 30, 0x100))

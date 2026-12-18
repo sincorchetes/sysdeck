@@ -22,12 +22,19 @@ where
     Variant::from(value).try_to_owned().expect("an owned value")
 }
 
-pub struct FakeSettings;
+/// The profile of the hotspot of this machine, saved only when it is sharing.
+pub const HOTSPOT_PROFILE: &str = "/org/freedesktop/NetworkManager/Settings/2";
+
+pub struct FakeSettings {
+    /// Whether the hotspot of this machine has a profile saved.
+    pub sharing: bool,
+}
 
 #[interface(name = "org.freedesktop.NetworkManager.Settings")]
 impl FakeSettings {
     fn list_connections(&self) -> Vec<OwnedObjectPath> {
-        vec![path(PROFILE)]
+        let hotspot = self.sharing.then(|| path(HOTSPOT_PROFILE));
+        [path(PROFILE)].into_iter().chain(hotspot).collect()
     }
 }
 
@@ -39,6 +46,31 @@ pub struct FakeProfile {
 }
 
 impl FakeProfile {
+    /// The profile of the hotspot of this machine: an access point of its own, by its id.
+    pub fn hotspot(calls: Calls) -> Self {
+        let settings = HashMap::from([
+            (
+                "connection".to_owned(),
+                HashMap::from([
+                    ("type".to_owned(), owned("802-11-wireless".to_owned())),
+                    ("id".to_owned(), owned(crate::model::HOTSPOT_ID.to_owned())),
+                    ("uuid".to_owned(), owned("uuid-of-the-hotspot".to_owned())),
+                ]),
+            ),
+            (
+                "802-11-wireless".to_owned(),
+                HashMap::from([
+                    ("ssid".to_owned(), owned(b"lab".to_vec())),
+                    ("mode".to_owned(), owned("ap".to_owned())),
+                ]),
+            ),
+        ]);
+        Self {
+            settings: Mutex::new(settings),
+            calls,
+        }
+    }
+
     pub fn new(calls: Calls) -> Self {
         let settings = HashMap::from([
             (
@@ -106,8 +138,14 @@ impl FakeProfile {
         *self.settings.lock().unwrap() = settings;
     }
 
+    /// Logs `Delete`, and the id of the profile when it has one (the hotspot has).
     fn delete(&self) {
-        self.calls.lock().unwrap().push("Delete".into());
+        let settings = self.settings.lock().unwrap();
+        let id = settings
+            .get("connection")
+            .and_then(|section| section.get("id")?.downcast_ref::<&str>().ok());
+        let line = id.map_or_else(|| "Delete".to_owned(), |id| format!("Delete {id}"));
+        self.calls.lock().unwrap().push(line);
     }
 }
 

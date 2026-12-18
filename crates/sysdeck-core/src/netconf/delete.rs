@@ -55,21 +55,15 @@ fn from_client(error: ClientError) -> DeleteError {
 /// Whether the error says that the profile is no longer there: the object, or its
 /// interface, does not exist.
 fn is_missing(error: &zbus::Error) -> bool {
-    const GONE: [&str; 3] = [
-        "org.freedesktop.DBus.Error.UnknownObject",
-        "org.freedesktop.DBus.Error.UnknownMethod",
-        "org.freedesktop.DBus.Error.UnknownInterface",
-    ];
-    match error {
-        zbus::Error::MethodError(name, _, _) => GONE.contains(&name.as_str()),
-        zbus::Error::FDO(error) => matches!(
+    matches!(
+        error,
+        zbus::Error::FDO(error) if matches!(
             **error,
             fdo::Error::UnknownObject(_)
                 | fdo::Error::UnknownMethod(_)
                 | fdo::Error::UnknownInterface(_)
-        ),
-        _ => false,
-    }
+        )
+    )
 }
 
 #[cfg(test)]
@@ -102,6 +96,7 @@ mod tests {
         let fdo = |error| zbus::Error::FDO(Box::new(error));
         assert!(is_missing(&fdo(fdo::Error::UnknownMethod("x".into()))));
         assert!(is_missing(&fdo(fdo::Error::UnknownObject("x".into()))));
+        assert!(is_missing(&fdo(fdo::Error::UnknownInterface("x".into()))));
         assert!(!is_missing(&fdo(fdo::Error::AccessDenied("x".into()))));
         assert!(!is_missing(&zbus::Error::Failure("x".into())));
     }
