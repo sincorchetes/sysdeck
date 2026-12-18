@@ -88,7 +88,7 @@ pub fn fetch_remote_cab(cab_url: &str) -> Result<File, String> {
 }
 
 /// Opens a local `.cab` regular file without following symlinks, refusing world-writable, empty,
-/// or oversized files.
+/// or oversized files, and returns its bytes as a sealed `memfd`.
 pub fn open_local_cab(path: &str) -> Result<File, String> {
     if !valid_cab_path(path) {
         return Err("an absolute .cab file path is required".into());
@@ -112,7 +112,10 @@ pub fn open_local_cab(path: &str) -> Result<File, String> {
     if meta.len() > MAX_CAB as u64 {
         return Err("firmware archive exceeds 128 MiB limit".into());
     }
-    Ok(file)
+    // The file stays the user's and writable, so fwupd is not handed the file itself: what it
+    // verifies is what it applies, as with a download.
+    let bytes = read_bounded(file, MAX_CAB)?;
+    sealed_memfd(&bytes)
 }
 
 fn read_bounded(reader: impl Read, max_bytes: usize) -> Result<Vec<u8>, String> {
