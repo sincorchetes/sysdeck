@@ -3,17 +3,21 @@
 use crate::{
     ID, draw,
     job::{LIST_EVERY, ask, poll},
+    notice::{self, Notice},
     work::{Read, Reply, Request},
 };
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use std::{borrow::Cow, sync::Arc};
+use sysdeck_libvirt::Action;
 use sysdeck_libvirt::{DomainInfo, DomainUuid, HvError, Hypervisor};
 use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
 
 /// Rows a page key moves.
 const PAGE: usize = 10;
+
+pub use actions::Confirm;
 
 /// The detail of the machine that was asked about, and which one it is.
 pub struct Open {
@@ -23,13 +27,16 @@ pub struct Open {
 }
 
 pub struct MachinesPanel {
-    hypervisor: Arc<dyn Hypervisor>,
+    pub(crate) hypervisor: Arc<dyn Hypervisor>,
     /// `None` until the first answer.
     pub(crate) machines: Option<Result<Vec<DomainInfo>, HvError>>,
     /// The machine that is chosen, by uuid: the list can change under the cursor.
     pub(crate) chosen: Option<DomainUuid>,
     pub(crate) open: Option<Open>,
     pub(crate) scroll: Scroll,
+    /// A force off that waits for `y`.
+    pub(crate) confirm: Option<Confirm>,
+    pub(crate) notice: Option<Notice>,
 }
 
 impl MachinesPanel {
@@ -40,6 +47,8 @@ impl MachinesPanel {
             chosen: None,
             open: None,
             scroll: Scroll::default(),
+            confirm: None,
+            notice: None,
         }
     }
 
@@ -155,6 +164,13 @@ impl PanelView for MachinesPanel {
                 Shortcut::new("PgUp/PgDn", t!("key_page")),
                 Shortcut::new("Home/End", t!("key_ends")),
                 Shortcut::new("Enter", t!("key_detail")),
+                Shortcut::new("s", t!("key_start")),
+                Shortcut::new("d", t!("key_shutdown")),
+                Shortcut::new("f", t!("key_force_off")),
+                Shortcut::new("b", t!("key_reboot")),
+                Shortcut::new("p", t!("key_suspend")),
+                Shortcut::new("u", t!("key_resume")),
+                Shortcut::new("a", t!("key_autostart")),
                 Shortcut::new("r", t!("key_refresh")),
             ],
         )]
@@ -168,11 +184,27 @@ impl PanelView for MachinesPanel {
         )]
     }
 
+    /// While a force off waits for its answer, every key is the answer: `q` and `Esc` too.
+    fn captures_text(&self) -> bool {
+        self.confirm.is_some()
+    }
+
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
             return vec![];
         }
+        self.notice = None;
+        if self.confirm.is_some() {
+            return self.answer_confirmation(code);
+        }
         match code {
+            KeyCode::Char('s') => self.on_action(Action::Start),
+            KeyCode::Char('d') => self.on_action(Action::Shutdown),
+            KeyCode::Char('f') => self.on_action(Action::ForceOff),
+            KeyCode::Char('b') => self.on_action(Action::Reboot),
+            KeyCode::Char('p') => self.on_action(Action::Suspend),
+            KeyCode::Char('u') => self.on_action(Action::Resume),
+            KeyCode::Char('a') => self.toggle_autostart(),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::PageDown => self.step(PAGE as isize),
@@ -192,6 +224,10 @@ impl PanelView for MachinesPanel {
         match *reply {
             Reply::List(read) => self.take_list(read),
             Reply::Detail(uuid, read) => self.take_detail(uuid, read),
+            Reply::Acted(action, outcome, list) => {
+                self.notice = Some(notice::ended(action, &outcome));
+                self.take_list(list);
+            }
         }
     }
 
@@ -200,5 +236,8 @@ impl PanelView for MachinesPanel {
     }
 }
 
+mod actions;
+#[cfg(test)]
+mod actions_tests;
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,26 @@
 _version: 1
 title: Machines
-help: " j/k: select · Enter: details · r: refresh · h: back"
+help: " j/k: select · Enter: details · s: start · d: shut down · f: force off · b: reboot · p: pause · u: resume · a: autostart · r: refresh · h: back"
+key_start: Start the machine
+key_shutdown: Shut the machine down (asks the guest to power off)
+key_force_off: Cut the power of the machine (asks first)
+key_reboot: Reboot the machine
+key_suspend: Pause the machine
+key_resume: Resume a paused machine
+key_autostart: Turn the autostart at boot on or off
+confirm_force_off: "Cut the power of \"%{name}\"? Whatever its system had not written is lost. y: yes · any other key: no"
+denied_action: You are not allowed to do that to this machine.
+stale_not_allowed: That is not possible in the state the machine is in.
+stale_state: The machine is in another state now. Nothing was done; look again and retry.
+stale_xml: The machine was changed after it was shown. Nothing was done; read it again (r) and retry.
+done_start: Machine started
+done_shutdown: Shutdown requested; the guest decides when it powers off
+done_force_off: Machine powered off
+done_reboot: Reboot requested
+done_suspend: Machine paused
+done_resume: Machine resumed
+done_autostart_on: "Autostart is on: the machine starts at every boot of this computer"
+done_autostart_off: Autostart is off
 keys_machines: Virtual machines
 key_select: Select a machine
 key_page: Move a page

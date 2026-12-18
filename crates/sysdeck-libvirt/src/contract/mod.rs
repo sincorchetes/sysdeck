@@ -8,6 +8,7 @@
 //! it was asked. Then `hypervisor_contract!(MyHarness);` makes one test for each case. The cases
 //! cover the rejection paths as much as the happy path.
 
+mod act;
 mod list;
 mod stats;
 mod xml;
@@ -37,6 +38,8 @@ pub trait Harness: Sized {
     fn hypervisor(&self) -> &Self::Hv;
 
     /// What the backend received since it started, in order. For a backend that is absent, empty.
+    /// Every `Call::Act`, every `ListDomains`, `DomainXml` and `DomainStats` is there; a backend
+    /// that cannot tell `Call::Domain` from the reads it does inside a list need not record it.
     fn calls(&self) -> Vec<Call>;
 
     /// Changes the machines behind the panel's back (somebody else edited or undefined one).
@@ -56,6 +59,7 @@ pub(crate) fn expect_err<T: std::fmt::Debug>(result: Result<T, HvError>) -> HvEr
     }
 }
 
+pub use act::*;
 pub use list::*;
 pub use stats::*;
 pub use xml::*;
@@ -82,7 +86,18 @@ macro_rules! hypervisor_contract {
             stats_are_per_domain,
             stats_are_only_for_active_domains,
             stats_refuse_a_bad_reply,
-            reads_make_exactly_the_calls_asked
+            reads_make_exactly_the_calls_asked,
+            domain_gives_one_machine,
+            domain_refuses_a_bad_reply,
+            a_machine_goes_through_its_life,
+            autostart_is_switched_on_and_off,
+            an_action_only_touches_its_machine,
+            a_refused_action_never_reaches_the_backend,
+            an_action_on_a_machine_in_another_state_is_refused,
+            an_action_on_a_machine_that_was_edited_is_refused,
+            without_a_seen_definition_an_edit_does_not_stop_the_action,
+            an_action_on_an_undefined_machine_is_not_found,
+            an_action_on_an_absent_libvirt_is_unavailable
         );
     };
     (@cases $harness:ty, $($case:ident),+ $(,)?) => {

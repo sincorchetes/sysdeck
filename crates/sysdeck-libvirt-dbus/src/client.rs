@@ -9,14 +9,14 @@ use crate::errors::from_zbus;
 use std::sync::OnceLock;
 use sysdeck_libvirt::wire::{self, RawDomain, RawStats};
 use sysdeck_libvirt::{
-    Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor, Unavailable,
-    XmlKind,
+    Action, Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor,
+    Unavailable, Verified, XmlKind,
 };
 use sysdeck_machine_spec::Connection as Which;
 use zbus::connection::Builder;
 use zbus::export::serde::Serialize;
 use zbus::wire::DynamicDeserialize;
-use zbus::{Connection, DynamicType, OwnedObjectPath, OwnedVariant, Proxy, block_on};
+use zbus::{Connection, DynamicType, OwnedObjectPath, OwnedVariant, Proxy, Variant, block_on};
 
 const SERVICE: &str = "org.libvirt";
 const CONNECT_PATH: &str = "/org/libvirt/QEMU";
@@ -165,7 +165,8 @@ impl DbusHypervisor {
         wire::domains(raw)
     }
 
-    async fn xml(&self, uuid: DomainUuid, kind: XmlKind) -> Result<DomainXml, HvError> {
+    /// The object of a domain, by its uuid: never by a name.
+    async fn lookup(&self, uuid: DomainUuid) -> Result<String, HvError> {
         let found: OwnedObjectPath = self
             .call(
                 CONNECT_PATH,
@@ -174,14 +175,45 @@ impl DbusHypervisor {
                 &(uuid.to_string(),),
             )
             .await?;
+        domain_path(&found)
+    }
+
+    async fn one(&self, uuid: DomainUuid) -> Result<DomainInfo, HvError> {
+        let path = self.lookup(uuid).await?;
+        self.raw_domain(&path).await?.into_info()
+    }
+
+    async fn xml(&self, uuid: DomainUuid, kind: XmlKind) -> Result<DomainXml, HvError> {
         let flags = match kind {
             XmlKind::Inactive => XML_INACTIVE,
             XmlKind::Live => XML_LIVE,
         };
-        let xml: String = self
-            .call(&domain_path(&found)?, DOMAIN, "GetXMLDesc", &(flags,))
-            .await?;
+        let path = self.lookup(uuid).await?;
+        let xml: String = self.call(&path, DOMAIN, "GetXMLDesc", &(flags,)).await?;
         DomainXml::new(xml.as_bytes())
+    }
+
+    async fn change(&self, verified: &Verified) -> Result<(), HvError> {
+        let path = self.lookup(verified.uuid()).await?;
+        let (method, flags) = match verified.action() {
+            Action::Start => ("Create", true),
+            Action::Shutdown => ("Shutdown", true),
+            Action::ForceOff => ("Destroy", true),
+            Action::Reboot => ("Reboot", true),
+            Action::Suspend => ("Suspend", false),
+            Action::Resume => ("Resume", false),
+            Action::Autostart(on) => return self.set_autostart(&path, on).await,
+        };
+        if flags {
+            self.call::<_, ()>(&path, DOMAIN, method, &(0u32,)).await
+        } else {
+            self.call::<_, ()>(&path, DOMAIN, method, &()).await
+        }
+    }
+
+    async fn set_autostart(&self, path: &str, on: bool) -> Result<(), HvError> {
+        let body = (DOMAIN, "Autostart", Variant::Bool(on));
+        self.call::<_, ()>(path, PROPERTIES, "Set", &body).await
     }
 
     async fn all_stats(&self) -> Result<Vec<DomainStats>, HvError> {
@@ -220,6 +252,14 @@ impl Hypervisor for DbusHypervisor {
 
     fn list_domains(&self) -> Result<Vec<DomainInfo>, HvError> {
         block_on(self.all_domains())
+    }
+
+    fn domain(&self, uuid: DomainUuid) -> Result<DomainInfo, HvError> {
+        block_on(self.one(uuid))
+    }
+
+    fn apply(&self, verified: &Verified) -> Result<(), HvError> {
+        block_on(self.change(verified))
     }
 
     fn domain_xml(&self, uuid: DomainUuid, kind: XmlKind) -> Result<DomainXml, HvError> {

@@ -74,6 +74,40 @@ fn each_flag_is_on_the_row_that_has_it_and_only_there() {
 }
 
 #[test]
+fn the_line_under_the_panel_asks_the_question_and_tells_how_the_action_ended() {
+    let mut world = World::sample(1);
+    world.domains[0].raw.state = 1;
+    let (mut panel, hypervisor) = loaded(world);
+    panel.handle_key(crossterm::event::KeyCode::Char('f'), Focus::Work);
+    let text = screen(&mut panel, 8);
+    assert!(text.contains("Cut the power of \"vm0\"?"), "{text}");
+    assert!(text.contains("y: yes"), "{text}");
+    let jobs = panel.handle_key(crossterm::event::KeyCode::Char('y'), Focus::Work);
+    assert_eq!(jobs.len(), 1);
+    let pin = sysdeck_libvirt::Pin::new(
+        panel.chosen.unwrap(),
+        sysdeck_libvirt::DomainState::Running,
+        None,
+    );
+    let reply = crate::work::run(
+        hypervisor.as_ref(),
+        crate::work::Request::Act(pin, sysdeck_libvirt::Action::ForceOff),
+    );
+    panel.apply(Box::new(reply));
+    let text = screen(&mut panel, 8);
+    assert!(text.contains("Machine powered off"), "{text}");
+    assert!(!text.contains("Cut the power"), "{text}");
+}
+
+#[test]
+fn a_notice_that_failed_is_shown_too() {
+    let (mut panel, _) = loaded(World::sample(1));
+    panel.handle_key(crossterm::event::KeyCode::Char('d'), Focus::Work);
+    let text = screen(&mut panel, 8);
+    assert!(text.contains("not possible in the state"), "{text}");
+}
+
+#[test]
 fn only_the_chosen_row_has_the_highlight() {
     use ratatui::style::Modifier;
     let (mut panel, _) = loaded(World::sample(3));

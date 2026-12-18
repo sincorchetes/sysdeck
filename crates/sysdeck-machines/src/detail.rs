@@ -2,7 +2,7 @@
 //! entities), and kept as text that was sanitized. Nothing is written back; the XML stays libvirt's.
 
 use crate::text::clean;
-use sysdeck_libvirt::DomainXml;
+use sysdeck_libvirt::{DomainXml, XmlHash};
 use sysdeck_machine_xml::{ReadDomain, read_domain};
 
 /// The most characters of one value on screen.
@@ -16,6 +16,8 @@ pub struct Detail {
     pub locked: Vec<&'static str>,
     /// How many elements of the XML the panel does not show.
     pub unmapped: usize,
+    /// The hash of the XML that was read: what an action pins when the user had this on screen.
+    pub hash: XmlHash,
 }
 
 /// The enum names of the schema are hardware words (`q35`, `uefi`, `virtio`): shown as they are.
@@ -26,10 +28,10 @@ fn word(value: &impl std::fmt::Debug) -> String {
 pub fn of(xml: &DomainXml) -> Option<Detail> {
     read_domain(xml.as_bytes())
         .ok()
-        .map(|read| from_read(&read))
+        .map(|read| from_read(&read, xml.hash()))
 }
 
-fn from_read(read: &ReadDomain) -> Detail {
+fn from_read(read: &ReadDomain, hash: XmlHash) -> Detail {
     let p = &read.profile;
     let mut lines = vec![
         ("detail_machine", word(&p.machine)),
@@ -77,6 +79,7 @@ fn from_read(read: &ReadDomain) -> Detail {
             .collect(),
         locked: read.locked.iter().map(|reason| reason.code()).collect(),
         unmapped: read.unmapped_count(),
+        hash,
     }
 }
 
@@ -123,6 +126,12 @@ mod tests {
         assert!(get("detail_disk")[0].contains("virtio"));
         assert_eq!(get("detail_network").len(), 1);
         assert!(d.locked.is_empty());
+    }
+
+    #[test]
+    fn the_detail_carries_the_hash_of_the_xml_it_was_read_from() {
+        let xml = DomainXml::new(XML.as_bytes()).unwrap();
+        assert_eq!(of(&xml).unwrap().hash, xml.hash());
     }
 
     #[test]

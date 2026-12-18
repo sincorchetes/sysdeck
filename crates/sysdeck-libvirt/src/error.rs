@@ -34,6 +34,29 @@ pub enum HvError {
     },
     /// libvirt refused or failed; its text is untrusted and sanitized.
     Failed(SafeText),
+    /// The machine is not what the user saw when they chose the action: nothing was sent.
+    Stale(Stale),
+}
+
+/// How a pinned machine differs from what was confirmed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stale {
+    /// The action does not make sense in the state the user saw.
+    NotAllowed,
+    /// The machine is in another state now.
+    State,
+    /// Its definition was changed (by somebody else) after the user saw it.
+    Xml,
+}
+
+impl Stale {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::NotAllowed => "stale_not_allowed",
+            Self::State => "stale_state",
+            Self::Xml => "stale_xml",
+        }
+    }
 }
 
 impl HvError {
@@ -54,6 +77,7 @@ impl HvError {
             Self::TooMany { .. } => "too_many",
             Self::TooLarge { .. } => "too_large",
             Self::Failed(_) => "failed",
+            Self::Stale(stale) => stale.key(),
         }
     }
 }
@@ -70,6 +94,9 @@ impl fmt::Display for HvError {
             Self::TooMany { what, limit } => write!(f, "more than {limit} {what}"),
             Self::TooLarge { what, limit } => write!(f, "{what} is larger than {limit} bytes"),
             Self::Failed(text) => write!(f, "libvirt: {text}"),
+            Self::Stale(Stale::NotAllowed) => f.write_str("not possible in that state"),
+            Self::Stale(Stale::State) => f.write_str("the machine is in another state now"),
+            Self::Stale(Stale::Xml) => f.write_str("the machine was changed since it was shown"),
         }
     }
 }
@@ -98,6 +125,9 @@ mod tests {
                 limit: 1,
             },
             HvError::Failed(SafeText::new("boom", 8)),
+            HvError::Stale(Stale::NotAllowed),
+            HvError::Stale(Stale::State),
+            HvError::Stale(Stale::Xml),
         ];
         let mut keys: Vec<&str> = all.iter().map(HvError::key).collect();
         keys.sort_unstable();
@@ -150,6 +180,13 @@ mod tests {
         assert_ne!(
             HvError::Unavailable(Unavailable::NotInstalled).to_string(),
             HvError::Unavailable(Unavailable::NotRunning).to_string()
+        );
+        let stale: Vec<String> = [Stale::NotAllowed, Stale::State, Stale::Xml]
+            .map(|s| HvError::Stale(s).to_string())
+            .into();
+        assert_eq!(
+            stale.iter().collect::<std::collections::HashSet<_>>().len(),
+            3
         );
         assert!(!HvError::NotFound.to_string().is_empty());
         assert!(!HvError::Denied.to_string().is_empty());
