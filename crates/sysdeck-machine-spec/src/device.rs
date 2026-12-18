@@ -7,7 +7,7 @@ use crate::schema::choice;
 use crate::size::ByteSize;
 use serde::Deserialize;
 
-choice!(DiskBus { Virtio, Sata, Scsi, Nvme } "lowercase");
+choice!(DiskBus { Virtio, Sata, Scsi } "lowercase");
 choice!(
     /// `unsafe` and `writeback` are dangerous (`danger`).
     CacheMode { None, Writethrough, Writeback, Directsync, Unsafe } default None, "lowercase"

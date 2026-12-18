@@ -25,8 +25,6 @@ pub enum XmlError {
     Missing(&'static str),
     /// A value the profile cannot hold.
     Invalid(&'static str),
-    /// A valid profile that libvirt has no XML for.
-    Unsupported(&'static str),
     Spec(SpecError),
     /// The second check of the writer found something that must never be written.
     Forbidden(&'static str),
@@ -54,7 +52,6 @@ impl fmt::Display for XmlError {
             Self::NotADomain => f.write_str("the root element is not a domain"),
             Self::Missing(what) => write!(f, "the domain has no {what}"),
             Self::Invalid(what) => write!(f, "the {what} cannot be held by a profile"),
-            Self::Unsupported(what) => write!(f, "no libvirt XML for {what}"),
             Self::Spec(error) => write!(f, "{error}"),
             Self::Forbidden(what) => write!(f, "refused to write {what}"),
         }
@@ -94,10 +91,6 @@ mod tests {
             (
                 XmlError::Invalid("vcpu"),
                 "the vcpu cannot be held by a profile",
-            ),
-            (
-                XmlError::Unsupported("an nvme disk"),
-                "no libvirt XML for an nvme disk",
             ),
             (XmlError::Forbidden("a hook"), "refused to write a hook"),
         ];

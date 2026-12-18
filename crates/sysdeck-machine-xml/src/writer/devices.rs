@@ -16,7 +16,6 @@ pub fn write(out: &mut Out, p: &Profile<Never>, home: &HostPath) -> Result<(), X
         let target = match disk.bus {
             DiskBus::Virtio => letters("vd", &mut virtio),
             DiskBus::Sata | DiskBus::Scsi => letters("sd", &mut sata),
-            DiskBus::Nvme => return Err(XmlError::Unsupported("an nvme disk")),
         };
         write_disk(out, p, disk, &target, home)?;
     }
@@ -84,7 +83,6 @@ fn write_disk(
         DiskBus::Virtio => "virtio",
         DiskBus::Sata => "sata",
         DiskBus::Scsi => "scsi",
-        DiskBus::Nvme => return Err(XmlError::Unsupported("an nvme disk")),
     };
     out.empty("target", &[("dev", target), ("bus", bus)])?;
     if disk.cdrom {

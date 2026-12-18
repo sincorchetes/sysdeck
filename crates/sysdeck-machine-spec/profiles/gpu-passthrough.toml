@@ -18,7 +18,7 @@ size = "16GiB"
 
 [[disks]]
 id = "system"
-bus = "nvme"
+bus = "virtio"
 source = { new = { pool = "default", format = "qcow2", size = "120GiB" } }
 
 [[host_devices]]
