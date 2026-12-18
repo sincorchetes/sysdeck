@@ -25,6 +25,9 @@ use zbus::Connection;
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = sysdeck::check_config::requested(&arguments) {
+        std::process::exit(code);
+    }
     if let [flag, word] = arguments.as_slice() {
         sysdeck::i18n::init();
         match flag.as_str() {
@@ -46,7 +49,8 @@ async fn main() -> io::Result<()> {
         _ => {
             return Err(io::Error::other(
                 "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
-                 bluetooth | --brightness LIGHT-DIRECTION | --volume WHAT | --media WHAT]",
+                 bluetooth | --brightness LIGHT-DIRECTION | --volume WHAT | --media WHAT | \
+                 --check-config FILE]",
             ));
         }
     };

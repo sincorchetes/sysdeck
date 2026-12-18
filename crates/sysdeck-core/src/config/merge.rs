@@ -94,7 +94,7 @@ fn table_of(config: &Config) -> Result<Table, String> {
     Table::try_from(config).map_err(|e| e.to_string())
 }
 
-fn is_empty(value: &Value) -> bool {
+pub(super) fn is_empty(value: &Value) -> bool {
     match value {
         Value::Array(items) => items.is_empty(),
         Value::Table(table) => table.is_empty(),
