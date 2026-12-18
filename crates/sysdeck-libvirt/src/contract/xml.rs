@@ -88,6 +88,8 @@ pub fn xml_refuses_the_oversized_and_the_malformed<H: Harness>() {
     let mut world = World::sample(4);
     world.domains[0].xml_inactive = vec![b'a'; MAX_XML_BYTES];
     world.domains[1].xml_inactive = vec![b'a'; MAX_XML_BYTES + 1];
+    // A D-Bus string cannot hold a NUL or bad UTF-8 (the bus refuses the message), so only a
+    // transport that carries bytes is asked for those two.
     world.domains[2].xml_inactive = b"<domain>\0</domain>".to_vec();
     world.domains[3].xml_inactive = vec![0xff, 0xfe, b'<'];
     let harness: H = start(world.clone());
@@ -104,6 +106,8 @@ pub fn xml_refuses_the_oversized_and_the_malformed<H: Harness>() {
             ..
         }
     ));
-    assert!(matches!(expect_err(ask(2)), HvError::Malformed(_)));
-    assert!(matches!(expect_err(ask(3)), HvError::Malformed(_)));
+    if H::CARRIES_RAW_BYTES {
+        assert!(matches!(expect_err(ask(2)), HvError::Malformed(_)));
+        assert!(matches!(expect_err(ask(3)), HvError::Malformed(_)));
+    }
 }

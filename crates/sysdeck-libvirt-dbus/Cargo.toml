@@ -1,0 +1,16 @@
+[package]
+name = "sysdeck-libvirt-dbus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Hypervisor of the session connection of libvirt, over libvirt-dbus (org.libvirt on the session bus)"
+
+# zbus is MIT and is a dependency of the workspace; libvirt-dbus itself (LGPL-2.1-or-later) is a
+# separate process on the bus and is not linked (docs/design/machines.md).
+[dependencies]
+sysdeck-libvirt.workspace = true
+sysdeck-machine-spec.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

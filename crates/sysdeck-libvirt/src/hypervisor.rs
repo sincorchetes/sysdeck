@@ -34,7 +34,7 @@ pub trait Hypervisor: Send + Sync {
     /// The XML of a domain. `HvError::NotFound` if the uuid is no longer defined.
     fn domain_xml(&self, uuid: DomainUuid, kind: XmlKind) -> Result<DomainXml, HvError>;
 
-    /// The counters of every domain libvirt has some for (the running ones), sorted by uuid.
+    /// The counters of every active domain (one with a guest in memory), sorted by uuid.
     fn domain_stats(&self) -> Result<Vec<DomainStats>, HvError>;
 }
 

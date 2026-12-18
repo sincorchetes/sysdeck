@@ -8,8 +8,30 @@ use crate::world::World;
 use crate::xml::XmlKind;
 use sysdeck_machine_spec::Connection;
 
+fn running(mut world: World) -> World {
+    for domain in &mut world.domains {
+        domain.raw.state = 1;
+    }
+    world
+}
+
+pub fn stats_are_only_for_active_domains<H: Harness>() {
+    let mut world = World::sample(4);
+    world.domains[0].raw.state = 1;
+    world.domains[1].raw.state = 5;
+    world.domains[2].raw.state = 3;
+    world.domains[3].raw.state = 0;
+    let harness = H::start(Connection::Session, world.clone());
+    let stats = harness.hypervisor().domain_stats().unwrap();
+    let mut asked: Vec<_> = stats.iter().map(|s| s.uuid).collect();
+    asked.sort();
+    let mut active = vec![uuid_of(&world.domains[0]), uuid_of(&world.domains[2])];
+    active.sort();
+    assert_eq!(asked, active);
+}
+
 pub fn stats_are_per_domain<H: Harness>() {
-    let world = World::sample(3);
+    let world = running(World::sample(3));
     let harness = H::start(Connection::Session, world.clone());
     let stats = harness.hypervisor().domain_stats().unwrap();
     assert_eq!(stats.len(), 3);
@@ -26,14 +48,14 @@ pub fn stats_are_per_domain<H: Harness>() {
 }
 
 pub fn stats_refuse_a_bad_reply<H: Harness>() {
-    let mut world = World::sample(2);
-    world.domains[1].stats.uuid = "nope".into();
+    let mut world = running(World::sample(2));
+    world.domains[1].raw.uuid = "nope".into();
     let harness = H::start(Connection::Session, world);
     assert!(matches!(
         expect_err(harness.hypervisor().domain_stats()),
         HvError::Malformed(_)
     ));
-    let mut world = World::sample(2);
+    let mut world = running(World::sample(2));
     world.domains[1].stats.balloon_kib = Some(MAX_MEMORY_KIB + 1);
     let harness = H::start(Connection::Session, world);
     assert!(matches!(
@@ -43,7 +65,7 @@ pub fn stats_refuse_a_bad_reply<H: Harness>() {
 }
 
 pub fn reads_make_exactly_the_calls_asked<H: Harness>() {
-    let world = World::sample(1);
+    let world = running(World::sample(1));
     let uuid = uuid_of(&world.domains[0]);
     let harness = H::start(Connection::Session, world);
     assert_eq!(harness.calls(), Vec::<Call>::new());

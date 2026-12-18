@@ -6080,6 +6080,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-libvirt-dbus"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-libvirt",
+ "sysdeck-machine-spec",
+ "sysdeck-testutil",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-lock"
 version = "0.1.0"
 dependencies = [

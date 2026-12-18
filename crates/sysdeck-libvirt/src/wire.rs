@@ -21,6 +21,12 @@ pub struct RawDomain {
 }
 
 impl RawDomain {
+    /// Has a guest in memory (libvirt's "active" filter of a list). A state that is not one of
+    /// libvirt's is not active.
+    pub fn is_active(&self) -> bool {
+        DomainState::from_code(self.state).is_ok_and(DomainState::is_active)
+    }
+
     pub fn into_info(self) -> Result<DomainInfo, HvError> {
         DomainInfo::new(
             DomainUuid::parse(&self.uuid)?,
@@ -126,6 +132,23 @@ mod tests {
             memory_kib: 1024,
             autostart: false,
             persistent: true,
+        }
+    }
+
+    #[test]
+    fn only_a_known_state_with_a_guest_is_active() {
+        for (state, active) in [
+            (0, false),
+            (1, true),
+            (3, true),
+            (5, false),
+            (7, true),
+            (99, false),
+            (-1, false),
+        ] {
+            let mut d = raw(1);
+            d.state = state;
+            assert_eq!(d.is_active(), active, "{state}");
         }
     }
 

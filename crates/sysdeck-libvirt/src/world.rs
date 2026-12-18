@@ -23,6 +23,15 @@ pub fn sample_uuid(index: usize) -> String {
 }
 
 impl WorldDomain {
+    /// The counters, always under the uuid of the domain itself: a real libvirt cannot say
+    /// counters of one domain under another's uuid.
+    pub fn raw_stats(&self) -> RawStats {
+        RawStats {
+            uuid: self.raw.uuid.clone(),
+            ..self.stats.clone()
+        }
+    }
+
     /// A shut-off domain whose XML names itself; `index` makes the uuid and the name.
     pub fn sample(index: usize) -> Self {
         let uuid = sample_uuid(index);
