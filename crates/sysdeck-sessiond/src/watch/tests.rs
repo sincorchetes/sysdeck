@@ -131,3 +131,37 @@ fn a_low_charge_on_the_mains_is_not() {
 
     assert_eq!(after(&chosen(), charging(16), charging(15)).act, None);
 }
+
+#[test]
+fn a_lid_that_was_opened_again_no_longer_holds() {
+    let orders = after(&chosen(), on_battery(false, 50), on_battery(true, 50));
+
+    assert!(orders.still_holds(&on_battery(true, 50)));
+    assert!(!orders.still_holds(&on_battery(false, 50)));
+    let docked = Reading {
+        docked: true,
+        ..on_battery(true, 50)
+    };
+    assert!(!orders.still_holds(&docked));
+}
+
+#[test]
+fn a_charger_plugged_in_means_a_low_battery_no_longer_holds() {
+    let orders = after(&chosen(), on_battery(false, 16), on_battery(false, 15));
+    assert_eq!(orders.act, Some(Action::Hibernate));
+
+    assert!(orders.still_holds(&on_battery(false, 15)));
+    let mains = Reading {
+        supply: Supply::Mains,
+        ..on_battery(false, 15)
+    };
+    assert!(!orders.still_holds(&mains));
+}
+
+#[test]
+fn an_order_to_do_nothing_always_holds() {
+    let orders = after(&chosen(), on_battery(false, 50), on_battery(false, 50));
+
+    assert_eq!(orders.act, None);
+    assert!(orders.still_holds(&on_battery(true, 50)));
+}
