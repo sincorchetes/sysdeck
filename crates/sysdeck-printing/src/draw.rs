@@ -71,6 +71,7 @@ fn message(panel: &PrintingPanel) -> Option<String> {
         Some(Failure::NotRunning) => "view_not_running",
         Some(Failure::NotInstalled) => "view_not_installed",
         Some(Failure::NeedsAuthorization) => "view_needs_authorization",
+        Some(Failure::ServiceMissing) => "view_service_missing",
         Some(Failure::Gone | Failure::HelperMissing | Failure::Other) => "view_unavailable",
         None if panel.printers.is_none() || panel.jobs.is_none() => "reading",
         None => return None,

@@ -6,7 +6,7 @@ use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
 use crate::{
-    backend::{PrintBackend, Printers},
+    backend::{Failure, PrintBackend, Printers},
     fixtures::{Fake, job, printer},
     work::Reply,
 };
@@ -156,4 +156,34 @@ fn the_list_scrolls_to_keep_the_chosen_job_in_sight() {
     let text = screen(&mut panel, 10);
     assert!(text.contains("26"), "{text}");
     assert!(!text.contains(" 1 "), "{text}");
+}
+
+#[test]
+fn a_queue_without_its_service_is_said_in_the_queue_and_the_printers_stay() {
+    let mut panel = loaded(vec![printer("hp")], vec![]);
+    panel.apply(Box::new(Reply::Jobs(Err(Failure::ServiceMissing))));
+    let text = screen(&mut panel, 14);
+    assert!(text.contains("hp [default]"), "{text}");
+    assert!(
+        text.contains("printing service of sysdeck is not running"),
+        "{text}"
+    );
+    assert!(!text.contains("CUPS is not running"), "{text}");
+}
+
+#[test]
+fn cups_not_running_still_takes_the_whole_view_before_a_missing_service() {
+    let mut panel = loaded(vec![], vec![]);
+    panel.apply(Box::new(Reply::Printers(Err(Failure::NotRunning))));
+    panel.apply(Box::new(Reply::Jobs(Err(Failure::ServiceMissing))));
+    assert_eq!(panel.problem(), Some(Failure::NotRunning));
+    let text = screen(&mut panel, 14);
+    assert!(text.contains("CUPS is not running"), "{text}");
+}
+
+#[test]
+fn a_missing_service_alone_is_not_a_problem_of_the_whole_view() {
+    let mut panel = loaded(vec![printer("hp")], vec![]);
+    panel.apply(Box::new(Reply::Jobs(Err(Failure::ServiceMissing))));
+    assert_eq!(panel.problem(), None);
 }

@@ -7,6 +7,7 @@ use crate::{
     change::Change,
     helper::{Admin, AdminError, Helper, NewPrinter},
     presence::Presence,
+    queue::Queue,
 };
 use sysdeck_ipp::{
     Client, Error, Job, JobId, JobsQuery, MimeType, Ppd, PpdQuery, Printer, PrinterName,
@@ -24,6 +25,9 @@ pub enum Failure {
     NeedsAuthorization,
     /// cupsd does not know it (any more).
     Gone,
+    /// `sysdeck-printingd`, which tells the panel what the queue is, does not answer on the
+    /// session bus: not running, or not installed. The panel does not read the queue by itself.
+    ServiceMissing,
     /// `cups-pk-helper`, which does the writes of an administrator, is not on the bus.
     HelperMissing,
     Other,
@@ -67,7 +71,13 @@ pub trait PrintBackend: Send + Sync + 'static {
     /// The jobs of the user that are not completed.
     fn jobs(&self) -> Result<Vec<Job>, Failure>;
     fn job(&self, id: JobId) -> Result<Job, Failure>;
-    fn act(&self, action: Action, id: JobId) -> Result<(), Failure>;
+    /// Acts on `job`, as it was read right before: its id, printer and uuid are what is changed.
+    fn act(&self, action: Action, job: &Job) -> Result<(), Failure>;
+    /// Whether the queue is told by a service that pushes a signal when it changes, so that the
+    /// panel reads it then instead of by the clock.
+    fn follows_service(&self) -> bool {
+        false
+    }
     /// Attributes of one printer, as it sent them (untrusted).
     fn attributes(&self, name: &PrinterName, requested: &[&str])
     -> Result<Vec<Attribute>, Failure>;
@@ -111,6 +121,8 @@ pub struct Ipp {
     /// What is on disk, to tell "not installed" from "not running"; without it, never the first.
     presence: Option<Presence>,
     admin: Arc<dyn Admin>,
+    /// The service that tells what the queue is; without it the queue is read from cupsd.
+    queue: Option<Arc<dyn Queue>>,
 }
 
 impl Ipp {
@@ -123,12 +135,19 @@ impl Ipp {
             client,
             presence: None,
             admin: Arc::new(Helper::system()),
+            queue: None,
         }
     }
 
     #[cfg(test)]
     pub(crate) fn with_admin(mut self, admin: Arc<dyn Admin>) -> Self {
         self.admin = admin;
+        self
+    }
+
+    /// The queue is told by `queue` instead of being read from cupsd.
+    pub(crate) fn with_queue(mut self, queue: Arc<dyn Queue>) -> Self {
+        self.queue = Some(queue);
         self
     }
 
@@ -168,20 +187,43 @@ impl PrintBackend for Ipp {
         Ok(Printers { list, default })
     }
 
+    /// The queue comes from the service when there is one, and **only** from it: if it does not
+    /// answer, that is what the panel says, and cupsd is not asked in its place.
     fn jobs(&self) -> Result<Vec<Job>, Failure> {
-        self.run(|client| client.get_jobs(&JobsQuery::default()))
+        match &self.queue {
+            Some(queue) => queue.jobs().map_err(|failure| match failure {
+                Failure::NotRunning => self.failure(Error::NotRunning),
+                other => other,
+            }),
+            None => self.run(|client| client.get_jobs(&JobsQuery::default())),
+        }
     }
 
     fn job(&self, id: JobId) -> Result<Job, Failure> {
-        self.run(|client| client.get_job(id))
+        match &self.queue {
+            Some(_) => self
+                .jobs()?
+                .into_iter()
+                .find(|job| job.id == id)
+                .ok_or(Failure::Gone),
+            None => self.run(|client| client.get_job(id)),
+        }
     }
 
-    fn act(&self, action: Action, id: JobId) -> Result<(), Failure> {
+    fn act(&self, action: Action, job: &Job) -> Result<(), Failure> {
+        if let Some(queue) = &self.queue {
+            return queue.act(action, job);
+        }
+        let id = job.id;
         self.run(|client| match action {
             Action::Cancel => client.cancel_job(id),
             Action::Hold => client.hold_job(id),
             Action::Release => client.release_job(id),
         })
+    }
+
+    fn follows_service(&self) -> bool {
+        self.queue.is_some()
     }
 
     fn attributes(
@@ -232,5 +274,7 @@ impl PrintBackend for Ipp {
 
 #[cfg(test)]
 mod change_tests;
+#[cfg(test)]
+mod queue_tests;
 #[cfg(test)]
 mod tests;

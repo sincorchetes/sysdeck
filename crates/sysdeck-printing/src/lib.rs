@@ -1,7 +1,8 @@
-//! The panel of the printers and the print queue of the user, read-only plus the actions on the
-//! user's own jobs (cancel, hold, release). Everything comes from cupsd over IPP on its unix
-//! socket (`sysdeck-ipp`, `docs/design/printing.md`): the panel is unprivileged and sends nothing
-//! that needs an administrator. Reading goes on only while the panel is on screen.
+//! The panel of the printers and the print queue of the user: the queue (and cancel, hold and
+//! release on the user's own jobs) comes from `sysdeck-printingd`, and the printers, their
+//! administration and the test page from cupsd over IPP on its unix socket (`sysdeck-ipp`,
+//! `docs/design/printing.md`). The panel is unprivileged and sends nothing that needs an
+//! administrator. Reading goes on only while the panel is on screen.
 
 use std::{
     sync::Arc,
@@ -29,6 +30,7 @@ mod not_installed_tests;
 mod notice;
 mod panel;
 mod presence;
+mod queue;
 mod testpage;
 mod text;
 mod work;
@@ -39,7 +41,10 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "printing";
 
 pub fn panel() -> Box<dyn PanelView> {
-    let panel = panel::PrintingPanel::new(Arc::new(backend::Ipp::local()), epoch_seconds);
+    let panel = panel::PrintingPanel::new(
+        Arc::new(backend::Ipp::local().with_queue(Arc::new(queue::OnBus::new()))),
+        epoch_seconds,
+    );
     Box::new(panel.with_discovery(Arc::new(discovery::Local::system())))
 }
 

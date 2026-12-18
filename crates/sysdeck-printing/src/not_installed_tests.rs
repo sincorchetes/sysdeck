@@ -50,7 +50,11 @@ fn no_socket_and_no_cupsd_is_not_installed_for_every_call() {
     assert_eq!(ipp.jobs().unwrap_err(), Failure::NotInstalled);
     assert_eq!(ipp.job(id).unwrap_err(), Failure::NotInstalled);
     assert_eq!(
-        ipp.act(crate::backend::Action::Cancel, id).unwrap_err(),
+        ipp.act(
+            crate::backend::Action::Cancel,
+            &crate::fixtures::job(1, sysdeck_ipp::JobState::Pending)
+        )
+        .unwrap_err(),
         Failure::NotInstalled
     );
     let name = sysdeck_ipp::PrinterName::new("hp").unwrap();

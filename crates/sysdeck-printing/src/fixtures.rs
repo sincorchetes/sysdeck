@@ -135,8 +135,8 @@ impl PrintBackend for Fake {
             .ok_or(Failure::Gone)
     }
 
-    fn act(&self, action: Action, id: JobId) -> Result<(), Failure> {
-        self.acts.lock().unwrap().push((action, id.get()));
+    fn act(&self, action: Action, job: &Job) -> Result<(), Failure> {
+        self.acts.lock().unwrap().push((action, job.id.get()));
         self.act_result
     }
 

@@ -15,7 +15,7 @@ use crate::{
     change::PrinterPin,
     discovery::{self, Discovery, Entry, Found},
     draw,
-    job::{JOBS_EVERY, PRINTERS_EVERY, poll},
+    job::{JOBS_EVERY, PRINTERS_EVERY, follow, poll},
     notice::{Notice, acted, changed, failed, printed},
     work::{Pin, Reply, Request},
 };
@@ -123,7 +123,12 @@ impl PrintingPanel {
             self.printers.as_ref().and_then(|read| read.as_ref().err()),
             self.jobs.as_ref().and_then(|read| read.as_ref().err()),
         ];
-        let failures = failures.into_iter().flatten().copied();
+        // A queue that its service does not tell is said in the queue; the printers are still there.
+        let failures = failures
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|failure| *failure != Failure::ServiceMissing);
         failures
             .clone()
             .find(|failure| failure.is_unreachable())
@@ -171,13 +176,14 @@ impl PanelView for PrintingPanel {
     }
 
     fn on_open(&mut self) -> Vec<Job> {
-        let mut jobs: Vec<Job> = [
-            (Request::Printers, PRINTERS_EVERY),
-            (Request::Jobs, JOBS_EVERY),
-        ]
-        .into_iter()
-        .map(|(request, every)| poll(Arc::clone(&self.backend), request, every))
-        .collect();
+        let printers = poll(Arc::clone(&self.backend), Request::Printers, PRINTERS_EVERY);
+        // The queue comes by the signals of its service when it has one, by the clock otherwise.
+        let queue = if self.backend.follows_service() {
+            follow(Arc::clone(&self.backend))
+        } else {
+            poll(Arc::clone(&self.backend), Request::Jobs, JOBS_EVERY)
+        };
+        let mut jobs = vec![printers, queue];
         jobs.extend(self.discovery.iter().map(discovery::poll));
         jobs
     }

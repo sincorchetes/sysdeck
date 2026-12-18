@@ -83,3 +83,61 @@ async fn a_poll_stops_when_nobody_listens() {
         .await;
     assert_eq!(fake.reads(), 1);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_is_read_when_the_service_says_it_changed_and_not_by_the_clock() {
+    let bus = sysdeck_testutil::PrivateBus::start();
+    let server = bus.connect().await;
+    server
+        .request_name(sysdeck_core::printing_service::NAME)
+        .await
+        .unwrap();
+    let client = bus.connect().await;
+    let fake = fake();
+    let shown = Visibility::default();
+    shown.show_only(Some(ID));
+    let (tx, mut rx) = mpsc::channel(16);
+    let backend: Arc<dyn PrintBackend> = fake.clone();
+    tokio::spawn(follow_on(backend, async { Some(client) }).into_future_in(tx, &shown));
+
+    let wait = Duration::from_secs(5);
+    tokio::time::timeout(wait, rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(fake.reads(), 1, "it reads once to begin with");
+    // The reader has to be listening before the signal goes out.
+    sleep(Duration::from_millis(300)).await;
+    server
+        .emit_signal(
+            Option::<&str>::None,
+            sysdeck_core::printing_service::PATH,
+            "org.sysdeck.Printing1",
+            "JobsChanged",
+            &(),
+        )
+        .await
+        .unwrap();
+    tokio::time::timeout(wait, rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        fake.reads(),
+        2,
+        "a signal is one read, long before the safety net"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn without_a_bus_the_queue_is_read_by_the_safety_net_alone() {
+    assert_eq!(FOLLOW_EVERY, Duration::from_secs(30));
+    let fake = fake();
+    let (tx, mut rx) = mpsc::channel(16);
+    let backend: Arc<dyn PrintBackend> = fake.clone();
+    tokio::spawn(follow_on(backend, async { None }).into_future(tx));
+    rx.recv().await.unwrap();
+    let first = Instant::now();
+    rx.recv().await.unwrap();
+    assert_eq!(first.elapsed(), FOLLOW_EVERY);
+}
