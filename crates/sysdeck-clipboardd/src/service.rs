@@ -5,9 +5,16 @@
 
 use std::sync::{Arc, PoisonError};
 
+use tokio::sync::Notify;
+
 use zbus::{interface, message::Header, object_server::SignalEmitter};
 
-use crate::{failure::Failure, put::Put, watch::Shared};
+use crate::{
+    failure::Failure,
+    put::Put,
+    settings::{Defaults, Settings, limits_of},
+    watch::Shared,
+};
 pub use sysdeck_core::clipboard::{NAME, PATH};
 use sysdeck_owners::{Owners, reason};
 
@@ -18,6 +25,9 @@ pub struct Service {
     history: Shared,
     owners: Arc<dyn Owners>,
     put: Arc<dyn Put>,
+    settings: Arc<dyn Settings>,
+    /// Told when the history is turned off, so the service ends.
+    quit: Arc<Notify>,
 }
 
 impl Service {
@@ -26,7 +36,16 @@ impl Service {
             history,
             owners,
             put,
+            settings: Arc::new(Defaults),
+            quit: Arc::new(Notify::new()),
         }
+    }
+
+    /// Where `Reload` reads the choices from, and whom it tells when the history is turned off.
+    pub fn with_settings(mut self, settings: Arc<dyn Settings>, quit: Arc<Notify>) -> Self {
+        self.settings = settings;
+        self.quit = quit;
+        self
     }
 
     /// Lets the call through if its sender is an owner, and notes who did what. Never a content.
@@ -121,6 +140,33 @@ impl Service {
         Ok(self.history().is_paused())
     }
 
+    /// Reads the settings again (the user changed them) and applies them: the limits, whether
+    /// images are kept, and whether it is paused (this overrides what the menu paused). Turned
+    /// off, the history is cleared and the service ends.
+    async fn reload(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), Failure> {
+        self.enter(&header, "reloads the settings").await?;
+        let chosen = self.settings.current();
+        {
+            let mut history = self.history();
+            if chosen.enabled() {
+                history.set_limits(limits_of(&chosen));
+                history.set_paused(chosen.paused());
+            } else {
+                history.clear();
+            }
+        }
+        if chosen.enabled() {
+            Self::changed(&emitter).await.ok();
+        } else {
+            self.quit.notify_one();
+        }
+        Ok(())
+    }
+
     /// The history was cleared, an entry was deleted, or it was paused or resumed. A new copy is
     /// not told.
     #[zbus(signal)]
@@ -129,3 +175,6 @@ impl Service {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod reload_tests;

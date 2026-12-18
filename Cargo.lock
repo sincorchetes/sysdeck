@@ -6472,6 +6472,7 @@ dependencies = [
  "sysdeck-panel",
  "sysdeck-testutil",
  "tokio",
+ "zbus",
 ]
 
 [[package]]

@@ -12,7 +12,9 @@ use rust_i18n::t;
 use sysdeck_core::{bar_indicators::Indicator, bar_tray::TrayPosition};
 use sysdeck_panel::{palette, palette::Profile};
 
-use crate::panel::SettingsPanel;
+use crate::{model::ClipboardRow, panel::SettingsPanel};
+
+mod clipboard;
 
 pub fn draw(panel: &mut SettingsPanel, frame: &mut Frame, area: Rect) {
     let [head, body, foot] = Layout::vertical([
@@ -68,6 +70,12 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
     lines.extend(Indicator::ALL.into_iter().map(|which| {
         let on = panel.config.bar_indicators.is_on(which);
         choice(&indicator_label(which), &on_off(on))
+    }));
+    lines.extend(ClipboardRow::ALL.into_iter().map(|row| {
+        choice(
+            &clipboard::label(row),
+            &clipboard::value(row, &panel.config.clipboard),
+        )
     }));
     lines.push(Line::styled(
         format!(" {}", t!("modules_title")),

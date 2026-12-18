@@ -170,7 +170,15 @@ async fn an_entry_is_deleted_all_are_cleared_and_pausing_is_told() {
     assert!(rig.history.lock().unwrap().is_empty());
 }
 
-const METHODS: [&str; 6] = ["List", "Select", "Delete", "Clear", "SetPaused", "Paused"];
+const METHODS: [&str; 7] = [
+    "List",
+    "Select",
+    "Delete",
+    "Clear",
+    "SetPaused",
+    "Paused",
+    "Reload",
+];
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_method_is_for_owners_only_so_a_new_one_has_to_be_listed_here() {
@@ -216,6 +224,7 @@ async fn a_program_that_is_no_owner_gets_nothing_and_changes_nothing() {
         name(&c.call::<_, _, ()>("Clear", &()).await.unwrap_err()),
         name(&c.call::<_, _, ()>("SetPaused", &(true,)).await.unwrap_err()),
         name(&c.call::<_, _, bool>("Paused", &()).await.unwrap_err()),
+        name(&c.call::<_, _, ()>("Reload", &()).await.unwrap_err()),
     ];
     assert!(names.iter().all(|n| n.ends_with(".NotOwner")), "{names:?}");
     let history = rig.history.lock().unwrap();

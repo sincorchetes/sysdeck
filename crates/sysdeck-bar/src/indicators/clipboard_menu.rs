@@ -6,15 +6,17 @@
 
 use futures_lite::future::block_on;
 use rust_i18n::t;
-use sysdeck_core::clipboard::{ClipboardProxy, Row};
+use sysdeck_core::{
+    clipboard::{ClipboardProxy, Row},
+    clipboard_settings::DEFAULT_SHOWN,
+    config::Store,
+};
 use sysdeck_tray::Entry;
 use zbus::Connection;
 
 use super::entries::{entry, root_of, separator, short};
 use crate::menu::Pins;
 
-/// How many entries the menu lists: never fewer than ten.
-pub const SHOWN: u32 = 10;
 /// The first of the entries of the history, numbered in the order they were seen.
 const FIRST_ENTRY: i32 = 100;
 pub const PAUSE: i32 = 1;
@@ -49,15 +51,18 @@ pub fn build(rows: &[Row], paused: bool) -> (Entry, Pins) {
     (root_of(entries), Pins::Names(ids))
 }
 
-/// The menu as it is now, or `None` when the service does not answer.
+/// The menu as it is now, with as many entries as the user chose (ten if nothing was), or `None`
+/// when the service does not answer.
 pub fn read() -> Option<(Entry, Pins)> {
-    block_on(async { read_on(&Connection::session().await.ok()?).await })
+    let shown =
+        Store::of_user().map_or(DEFAULT_SHOWN, |store| store.load().config.clipboard.shown());
+    block_on(async { read_on(&Connection::session().await.ok()?, shown).await })
 }
 
-/// The menu as it is on `connection`.
-pub async fn read_on(connection: &Connection) -> Option<(Entry, Pins)> {
+/// The menu as it is on `connection`, listing the newest `shown` entries.
+pub async fn read_on(connection: &Connection, shown: usize) -> Option<(Entry, Pins)> {
     let proxy = ClipboardProxy::new(connection).await.ok()?;
-    let rows = proxy.list(SHOWN).await.ok()?;
+    let rows = proxy.list(u32::try_from(shown).ok()?).await.ok()?;
     let paused = proxy.paused().await.ok()?;
     Some(build(&rows, paused))
 }

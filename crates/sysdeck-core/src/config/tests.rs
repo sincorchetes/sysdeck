@@ -284,3 +284,17 @@ fn the_indicators_of_the_bar_are_kept_and_a_wrong_place_is_dropped() {
     assert!(loaded.bar_indicators.is_on(Indicator::Sound));
     assert_eq!(loaded.bar_indicators.place, None);
 }
+
+#[test]
+fn the_clipboard_choices_are_kept_and_a_wrong_number_is_dropped() {
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    store
+        .update(|config| {
+            config.clipboard.shown = Some(15);
+            config.clipboard.entries = Some(5000);
+        })
+        .unwrap();
+    let loaded = store.load().config.clipboard;
+    assert_eq!((loaded.shown(), loaded.entries), (15, None));
+}

@@ -7,6 +7,7 @@ pub mod battery_charge;
 pub mod behavior;
 pub mod boot;
 pub mod clipboard;
+pub mod clipboard_settings;
 pub mod config;
 pub mod daemon;
 pub mod dbus;

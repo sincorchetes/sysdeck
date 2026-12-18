@@ -24,6 +24,9 @@ pub trait Clipboard {
     fn clear(&self) -> zbus::Result<()>;
     fn set_paused(&self, paused: bool) -> zbus::Result<()>;
     fn paused(&self) -> zbus::Result<bool>;
+    /// Reads the settings again and applies them (the limits, images, pause). With the history
+    /// turned off, it clears what it has and the service ends.
+    fn reload(&self) -> zbus::Result<()>;
 
     /// The history was cleared, an entry was deleted, or it was paused or resumed. A new copy is
     /// not told: it would say what the user copies to whoever listens.

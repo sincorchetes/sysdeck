@@ -68,7 +68,7 @@ fn a_long_label_is_cut_and_an_image_is_listed_as_it_is() {
 
 #[test]
 fn at_least_ten_entries_are_shown() {
-    const { assert!(SHOWN >= 10) };
+    const { assert!(sysdeck_core::clipboard_settings::LEAST_SHOWN >= 10) };
 }
 
 #[test]
@@ -162,17 +162,17 @@ mod on_a_bus {
         for n in 0..12 {
             copy(&rig, &format!("copy {n}"));
         }
-        let (root, pins) = read_on(&rig.bus.connect().await).await.unwrap();
+        let (root, pins) = read_on(&rig.bus.connect().await, 10).await.unwrap();
         let entries = root.children.iter().filter(|e| e.id >= 100).count();
-        assert_eq!(entries, SHOWN as usize);
+        assert_eq!(entries, 10);
         assert_eq!(root.children[0].label, "copy 11");
-        assert!(matches!(pins, Pins::Names(ids) if ids.len() == SHOWN as usize));
+        assert!(matches!(pins, Pins::Names(ids) if ids.len() == 10));
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_service_that_is_not_there_has_no_menu() {
         let bus = PrivateBus::start();
-        assert!(read_on(&bus.connect().await).await.is_none());
+        assert!(read_on(&bus.connect().await, 10).await.is_none());
         assert!(!click_on(&bus.connect().await, PAUSE, &Pins::None).await);
     }
 
@@ -182,7 +182,7 @@ mod on_a_bus {
         copy(&rig, "first");
         copy(&rig, "second");
         let connection = rig.bus.connect().await;
-        let (_, pins) = read_on(&connection).await.unwrap();
+        let (_, pins) = read_on(&connection, 10).await.unwrap();
         assert!(click_on(&connection, 101, &pins).await);
         assert_eq!(
             rig.offered.0.lock().unwrap().as_slice(),

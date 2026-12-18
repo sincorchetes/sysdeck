@@ -9,14 +9,16 @@ use std::{
 };
 
 use sysdeck_clipboardd::{
-    history::{History, Limits},
+    history::History,
     owners::on_the_bus,
     put::OnClipboard,
     service::{NAME, PATH, Service},
+    settings::{OfUser, Settings, limits_of},
     watch,
 };
 use sysdeck_confine::{confine, say};
 use sysdeck_core::hardening::keep_memory_private;
+use tokio::sync::Notify;
 use zbus::Connection;
 
 /// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds
@@ -32,7 +34,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 async fn serve() -> Result<(), Box<dyn Error>> {
-    let history = Arc::new(Mutex::new(History::new(Limits::default())));
+    let chosen = OfUser.current();
+    if !chosen.enabled() {
+        eprintln!("sysdeck-clipboardd: the history is turned off in the settings");
+        return Ok(());
+    }
+    let mut start = History::new(limits_of(&chosen));
+    start.set_paused(chosen.paused());
+    let history = Arc::new(Mutex::new(start));
     let watched = history.clone();
     thread::spawn(move || {
         if let Err(error) = watch::follow(watched) {
@@ -40,13 +49,16 @@ async fn serve() -> Result<(), Box<dyn Error>> {
         }
     });
     let session = Connection::session().await?;
+    let quit = Arc::new(Notify::new());
     let service = Service::new(
         history,
         Arc::new(on_the_bus(session.clone())),
         Arc::new(OnClipboard),
-    );
+    )
+    .with_settings(Arc::new(OfUser), quit.clone());
     session.object_server().at(PATH, service).await?;
     session.request_name(NAME).await?;
-    std::future::pending::<()>().await;
+    quit.notified().await;
+    eprintln!("sysdeck-clipboardd: the history was turned off in the settings");
     Ok(())
 }
