@@ -1,0 +1,25 @@
+_version: 1
+title: Portapapeles
+help: " j/k: elegir · Enter: volver a poner · d: borrar · C: vaciar · p: pausa · r: actualizar · h: atrás"
+keys_clipboard: Historial del portapapeles
+key_select: Elegir una entrada
+key_page: Mover una página
+key_ends: Ir a la primera o a la última
+key_put: Volver a poner la entrada en el portapapeles
+key_delete: Borrar la entrada
+key_clear: Vaciar todo el historial
+key_pause: Pausar o reanudar lo que se guarda al copiar
+key_refresh: Leer el historial otra vez
+not_running: "El historial del portapapeles no está en marcha. Arranca con la sesión, salvo que esté apagado en Ajustes."
+empty: El historial está vacío
+state_running: Guardando lo que se copia
+state_paused: En pausa, no se guarda nada nuevo
+settings_line: "Guarda %{entries} entradas · el menú lista %{shown} · imágenes %{images} · texto hasta %{text} KiB · imágenes hasta %{image} MiB (se cambian en Ajustes)"
+images_on: se guardan
+images_off: no se guardan
+put_back: Vuelto a poner en el portapapeles
+deleted: Borrada
+cleared: Se vació el historial
+paused: En pausa
+resumed: Reanudado
+failed: No se pudo hacer (puede que la entrada ya no esté)
