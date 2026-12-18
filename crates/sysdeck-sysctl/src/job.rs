@@ -15,7 +15,7 @@ use zbus::Connection;
 use crate::{
     ID,
     machine::{self, Machine},
-    store::Store,
+    store::{Listed, Seen, Store},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,8 +24,9 @@ pub enum Request {
     /// No settings empties sysdeck's file.
     Apply(String, Settings),
     Create(String, Settings),
-    Save(String, Settings),
-    Delete(String),
+    /// Over the profile as it was listed.
+    Save(String, Settings, Option<Seen>),
+    Delete(String, Option<Seen>),
     Import(PathBuf),
 }
 
@@ -35,6 +36,8 @@ pub struct Profile {
     /// One that comes with sysdeck, which cannot be changed.
     pub builtin: bool,
     pub settings: Settings,
+    /// What the file held when it was read; none for one that comes with sysdeck.
+    pub seen: Option<Seen>,
 }
 
 #[derive(Debug, Default)]
@@ -51,15 +54,23 @@ pub fn profiles(store: Option<&Store>) -> Vec<Profile> {
             name: (*name).to_owned(),
             builtin: true,
             settings: builtin(name)?,
+            seen: None,
         })
     });
     let own = store.map(Store::list).unwrap_or_default();
     shipped
-        .chain(own.into_iter().map(|(name, settings)| Profile {
-            name,
-            builtin: false,
-            settings,
-        }))
+        .chain(own.into_iter().map(
+            |Listed {
+                 name,
+                 settings,
+                 seen,
+             }| Profile {
+                name,
+                builtin: false,
+                settings,
+                seen: Some(seen),
+            },
+        ))
         .collect()
 }
 
@@ -74,8 +85,8 @@ fn stored(store: Option<&Store>, request: &Request) -> Option<String> {
     };
     let result = match request {
         Request::Create(name, settings) => store.create(name, settings),
-        Request::Save(name, settings) => store.save(name, settings),
-        Request::Delete(name) => store.delete(name),
+        Request::Save(name, settings, seen) => store.save(name, settings, seen.as_ref()),
+        Request::Delete(name, seen) => store.delete(name, seen.as_ref()),
         Request::Import(path) => {
             return Some(match store.import(path) {
                 Ok((name, parsed)) if parsed.left_out.is_empty() => {

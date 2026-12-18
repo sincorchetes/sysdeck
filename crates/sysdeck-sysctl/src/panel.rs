@@ -135,12 +135,12 @@ impl SysctlPanel {
                 let mut settings = profile.settings.clone();
                 settings.remove(key);
                 let question = t!("ask_remove", key = key, name = profile.name);
-                let request = Request::Save(profile.name.clone(), settings);
+                let request = Request::Save(profile.name.clone(), settings, profile.seen.clone());
                 Modal::Confirm(question.into_owned(), request)
             }
             None => Modal::Confirm(
                 t!("ask_delete", name = profile.name).into_owned(),
-                Request::Delete(profile.name.clone()),
+                Request::Delete(profile.name.clone(), profile.seen.clone()),
             ),
         }
     }
@@ -186,7 +186,11 @@ impl SysctlPanel {
                 if !taken {
                     return Err(t!("bad_setting").into_owned());
                 }
-                Ok(Request::Save(profile.name.clone(), settings))
+                Ok(Request::Save(
+                    profile.name.clone(),
+                    settings,
+                    profile.seen.clone(),
+                ))
             }
         }
     }

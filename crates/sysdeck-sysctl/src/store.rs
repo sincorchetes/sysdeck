@@ -1,5 +1,9 @@
 //! The user's profiles: one `sysctl.d` file each in `~/.config/sysdeck/sysctl`, so a profile
 //! can be shared or imported as it is. The files are untrusted: only what is allowed is kept.
+//!
+//! A profile is changed or deleted only if it is still what the panel listed (`Seen`), checked
+//! under a turn with the other writers right before the file is renamed or removed, so a second
+//! panel, or a hand, is never written over (`docs/design/toctou-audit.md`, finding 10).
 
 use std::{
     fs::{self, DirBuilder, OpenOptions},
@@ -9,12 +13,34 @@ use std::{
 };
 
 use rustix::fs::OFlags;
-use sysdeck_core::sysctl::{MAX_FILE, Parsed, Settings, builtin, is_name, parse, render};
+use sysdeck_core::{
+    sysctl::{MAX_FILE, Parsed, Settings, builtin, is_name, parse, render},
+    turn::Turn,
+};
 
 pub const MAX_PROFILES: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Store(pub PathBuf);
+
+/// What the file of a profile held when it was read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen(String);
+
+impl Seen {
+    #[cfg(test)]
+    pub fn of(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+/// A profile of the user, as it was read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub name: String,
+    pub settings: Settings,
+    pub seen: Seen,
+}
 
 /// The text of a regular file of at most [`MAX_FILE`] bytes.
 pub fn read_text(path: &Path) -> io::Result<String> {
@@ -31,6 +57,13 @@ pub fn read_text(path: &Path) -> io::Result<String> {
         return Err(io::Error::other("the file is too large"));
     }
     Ok(text)
+}
+
+fn changed() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::ResourceBusy,
+        "the profile changed since it was listed (another panel or an edit): read again",
+    )
 }
 
 impl Store {
@@ -53,7 +86,7 @@ impl Store {
     }
 
     /// The profiles that can be read, by name.
-    pub fn list(&self) -> Vec<(String, Settings)> {
+    pub fn list(&self) -> Vec<Listed> {
         let Ok(entries) = fs::read_dir(&self.0) else {
             return vec![];
         };
@@ -67,10 +100,15 @@ impl Store {
             .take(MAX_PROFILES)
             .filter_map(|name| {
                 let text = read_text(&self.path(&name).ok()?).ok()?;
-                Some((name, parse(&text).settings))
+                let settings = parse(&text).settings;
+                Some(Listed {
+                    name,
+                    settings,
+                    seen: Seen(text),
+                })
             })
             .collect();
-        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found.sort_by(|a, b| a.name.cmp(&b.name));
         found
     }
 
@@ -84,18 +122,35 @@ impl Store {
         write_new(&path, &render(name, settings))
     }
 
-    /// Replaces a profile of the user, through a file renamed over it.
-    pub fn save(&self, name: &str, settings: &Settings) -> io::Result<()> {
+    /// Replaces a profile of the user, through a file renamed over it, if it is still `seen`.
+    pub fn save(&self, name: &str, settings: &Settings, seen: Option<&Seen>) -> io::Result<()> {
         let path = self.path(name)?;
+        let seen = seen.ok_or_else(unread)?;
         self.make_folder()?;
-        let next = path.with_extension("conf.new");
+        let _turn = self.turn(name)?;
+        check(&path, seen)?;
+        let next = self
+            .0
+            .join(format!(".{name}.conf.{}.new", std::process::id()));
         let _ = fs::remove_file(&next);
-        write_new(&next, &render(name, settings))?;
-        fs::rename(next, path)
+        let renamed = write_new(&next, &render(name, settings)).and_then(|()| {
+            fs::File::open(&next)?.sync_all()?;
+            fs::rename(&next, &path)
+        });
+        if renamed.is_err() {
+            let _ = fs::remove_file(&next);
+        }
+        renamed?;
+        fs::File::open(&self.0)?.sync_all()
     }
 
-    pub fn delete(&self, name: &str) -> io::Result<()> {
-        fs::remove_file(self.path(name)?)
+    /// Deletes a profile of the user, if it is still `seen`.
+    pub fn delete(&self, name: &str, seen: Option<&Seen>) -> io::Result<()> {
+        let path = self.path(name)?;
+        let seen = seen.ok_or_else(unread)?;
+        let _turn = self.turn(name)?;
+        check(&path, seen)?;
+        fs::remove_file(path)
     }
 
     /// Makes a profile from a file, named after it, keeping what is allowed.
@@ -118,6 +173,25 @@ impl Store {
             .mode(0o700)
             .create(&self.0)
     }
+
+    /// The turn with the other writers of this profile.
+    fn turn(&self, name: &str) -> io::Result<Turn> {
+        Turn::take(&self.0.join(format!(".{name}.lock")))
+    }
+}
+
+fn unread() -> io::Error {
+    io::Error::other("the profile was not read from a file: nothing was changed")
+}
+
+/// Whether the file holds what was listed; if it was taken away or changed, it is `changed`.
+fn check(path: &Path, seen: &Seen) -> io::Result<()> {
+    match read_text(path) {
+        Ok(now) if now == seen.0 => Ok(()),
+        Ok(_) => Err(changed()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(changed()),
+        Err(e) => Err(e),
+    }
 }
 
 fn write_new(path: &Path, text: &str) -> io::Result<()> {
@@ -130,43 +204,4 @@ fn write_new(path: &Path, text: &str) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn store(name: &str) -> Store {
-        let dir = std::env::temp_dir().join(format!("sysdeck-store-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        Store(dir)
-    }
-
-    #[test]
-    fn a_profile_is_made_changed_and_deleted_and_never_replaced_by_making_it() {
-        let store = store("crud");
-        let mut settings = builtin("laptop").unwrap();
-        store.create("mine", &settings).unwrap();
-        assert!(store.create("mine", &settings).is_err());
-        assert!(store.create("laptop", &settings).is_err());
-        assert!(store.create("../x", &settings).is_err());
-        settings.remove("vm.swappiness");
-        store.save("mine", &settings).unwrap();
-        assert_eq!(store.list(), [("mine".to_owned(), settings)]);
-        store.delete("mine").unwrap();
-        assert!(store.list().is_empty());
-    }
-
-    #[test]
-    fn importing_keeps_what_is_allowed_and_names_the_rest() {
-        let store = store("import");
-        fs::create_dir_all(&store.0).unwrap();
-        let source = store.0.join("db.txt");
-        fs::write(&source, "vm.swappiness=1\nkernel.modprobe=/x\n").unwrap();
-        let (name, parsed) = store.import(&source).unwrap();
-        assert_eq!(name, "db");
-        assert_eq!(parsed.left_out, ["kernel.modprobe"]);
-        assert_eq!(store.list()[0].1.len(), 1);
-        fs::write(&source, "kernel.modprobe=/x\n").unwrap();
-        assert!(store.import(&source).is_err());
-        fs::write(&source, "#".repeat(MAX_FILE + 1)).unwrap();
-        assert!(store.import(&source).is_err());
-    }
-}
+mod tests;
