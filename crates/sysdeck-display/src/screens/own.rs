@@ -5,7 +5,7 @@
 use std::{ffi::OsString, fs, io, path::Path};
 
 use rust_i18n::t;
-use sysdeck_monitors::{Entry, Folders, Wish, is_built_in, read, with, write};
+use sysdeck_monitors::{Entry, Folders, Wish, is_built_in, read, update, with};
 
 use super::model::{Compositor, Mode, Screen, Settings};
 
@@ -36,9 +36,8 @@ impl SysdeckWm {
             // A conversion from a float saturates; the file takes only what is offered.
             scale: settings.scale.map(|scale| (scale * 100.0).round() as u16),
         };
-        read(path)
-            .and_then(|entries| write(path, &with(entries, Entry::wanted(name, wish))))
-            .map_err(|e| e.to_string())
+        // One turn with `sysdeck-wm`, which changes the same file with its keys.
+        update(path, |entries| with(entries, Entry::wanted(name, wish))).map_err(|e| e.to_string())
     }
 }
 
