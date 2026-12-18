@@ -37,6 +37,45 @@ fn r_capital_reads_the_file_again_and_asks_for_the_password() {
 }
 
 #[test]
+fn r_capital_with_something_kept_apart_asks_first_and_only_a_second_one_goes_on() {
+    let mut panel = open_with_two();
+    panel.arrived(Message::Done(Err(Failure::Changed)));
+    assert!(panel.kept_apart);
+    press(&mut panel, KeyCode::Char('R'));
+    // Nothing was sent and nothing was dropped: it was asked, and the way to keep it was said.
+    assert!(sent(&mut panel).is_empty());
+    assert!(panel.form.is_none());
+    let asked = panel.notice.clone().unwrap();
+    assert!(asked.contains("E ") && asked.contains("R "), "{asked}");
+    press(&mut panel, KeyCode::Char('R'));
+    assert_eq!(sent(&mut panel), [Command::Lock]);
+    assert!(matches!(&panel.form, Some(Form::Unlock(_))));
+}
+
+#[test]
+fn any_other_key_between_the_two_r_takes_the_question_back() {
+    let mut panel = open_with_two();
+    panel.arrived(Message::Done(Err(Failure::Changed)));
+    press(&mut panel, KeyCode::Char('R'));
+    press(&mut panel, KeyCode::Char('j'));
+    press(&mut panel, KeyCode::Char('R'));
+    // The second one is the first of a new question, not a yes.
+    assert!(sent(&mut panel).is_empty());
+    assert!(panel.form.is_none());
+}
+
+#[test]
+fn locking_forgets_what_was_kept_apart_and_r_goes_on_at_once_again() {
+    let mut panel = open_with_two();
+    panel.arrived(Message::Done(Err(Failure::Changed)));
+    panel.arrived(Message::Done(Ok(Done::Locked)));
+    assert!(!panel.kept_apart);
+    let mut unlocked = open_with_two();
+    press(&mut unlocked, KeyCode::Char('R'));
+    assert_eq!(sent(&mut unlocked), [Command::Lock]);
+}
+
+#[test]
 fn the_nudge_that_says_someone_is_there_is_not_news() {
     let mut panel = open_with_two();
     panel.arrived(Message::Done(Ok(Done::Refreshed)));

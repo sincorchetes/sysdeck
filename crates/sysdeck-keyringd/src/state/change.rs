@@ -43,7 +43,7 @@ impl State {
         unix: u64,
         now: Instant,
     ) -> Result<(usize, usize), Error> {
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         let (mut added, mut replaced) = (0, 0);
         for Planned {
             replaces,
@@ -74,7 +74,7 @@ impl State {
         unix: u64,
         now: Instant,
     ) -> Result<String, Error> {
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         let id = next.add(fields.entry(kind), unix)?;
         self.save(next)?;
         Ok(id)
@@ -88,7 +88,7 @@ impl State {
         unix: u64,
         now: Instant,
     ) -> Result<(), Error> {
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         let kind = next.get(id).ok_or(Error::Missing)?.kind;
         let mut entry = fields.entry(kind);
         entry.id = id.to_owned();
@@ -97,7 +97,7 @@ impl State {
     }
 
     pub fn delete(&mut self, id: &str, now: Instant) -> Result<(), Error> {
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         next.remove(id)?;
         self.save(next)
     }
@@ -105,7 +105,7 @@ impl State {
     /// The password of the vault itself is now `password`.
     pub fn set_password(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
         let params = self.params;
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         next.set_slot(SlotKind::Own, password, params)?;
         self.save(next)
     }

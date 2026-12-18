@@ -72,7 +72,7 @@ impl State {
             return;
         }
         let Some(open) = &mut self.open else { return };
-        let mut next = open.vault.clone();
+        let mut next = open.working_copy();
         let done = next
             .set_slot(SlotKind::Login, login.password.as_bytes(), self.params)
             .map_err(Error::from)
@@ -85,14 +85,14 @@ impl State {
     /// Makes the vault open with `password` as the password of the login, or changes it.
     pub fn set_login_slot(&mut self, password: &[u8], now: Instant) -> Result<(), Error> {
         let params = self.params;
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         next.set_slot(SlotKind::Login, password, params)?;
         self.save(next)
     }
 
     /// Makes the vault stop opening with the password of the login. The last slot cannot go.
     pub fn remove_login_slot(&mut self, now: Instant) -> Result<(), Error> {
-        let mut next = self.vault(now)?.clone();
+        let mut next = self.editable(now)?;
         next.remove_slot(SlotKind::Login)?;
         self.save(next)
     }

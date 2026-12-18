@@ -11,7 +11,7 @@ use crate::{
 };
 
 mod support;
-
+pub mod unsaved;
 pub use crate::failure::Failure;
 use support::{Row, fields, give, kind, note, plan, slot_kind, slot_word, text};
 pub use support::{Service, announce, ask_to_lock};

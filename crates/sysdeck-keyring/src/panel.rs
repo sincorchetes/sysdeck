@@ -39,6 +39,11 @@ pub struct KeyringPanel {
     pub(crate) info: Option<String>,
     /// The entry waiting for a yes to be deleted.
     pub(crate) deleting: Option<Item>,
+    /// A save was refused because the file changed, and what was refused is kept apart in memory
+    /// until the keyring is locked: `R` would drop it, so it asks first.
+    pub(crate) kept_apart: bool,
+    /// `R` was pressed once with something kept apart and waits for a second one.
+    pub(crate) discarding: bool,
     form: Option<Form>,
     /// What the user asked to copy, until the shell takes it.
     clipboard: Option<String>,
@@ -64,6 +69,8 @@ impl KeyringPanel {
             notice: None,
             info: None,
             deleting: None,
+            kept_apart: false,
+            discarding: false,
             form: None,
             clipboard: None,
             touched: None,
@@ -164,6 +171,10 @@ impl KeyringPanel {
                         memory_mib,
                         lanes,
                     }) => self.form = Some(Form::import_heavy(path, memory_mib, lanes)),
+                    Err(job::Failure::Changed) => {
+                        self.kept_apart = true;
+                        self.notice = Some(messages::failure(&job::Failure::Changed));
+                    }
                     Err(failure) => self.notice = Some(messages::failure(&failure)),
                 }
             }
@@ -174,6 +185,10 @@ impl KeyringPanel {
         if let job::Done::Prepared(preview) = done {
             self.form = Some(Form::preview(*preview));
             return;
+        }
+        // Locking wipes what was kept apart.
+        if done == job::Done::Locked {
+            self.kept_apart = false;
         }
         // A touch is not something to tell the user about.
         if done != job::Done::Refreshed {

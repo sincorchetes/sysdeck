@@ -27,6 +27,7 @@ mod flow;
 mod gate;
 mod limits;
 mod unlock;
+mod unsaved;
 
 const LIGHT: Params = Params {
     memory_kib: 8,
@@ -107,7 +108,7 @@ pub(super) struct Rig {
     pub(super) ctx: Arc<Context>,
     pub(super) user: Arc<User>,
     pub(super) programs: Arc<Programs>,
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
 }
 
 impl Drop for Rig {

@@ -79,6 +79,23 @@ pub trait Keyring {
     fn unlocked(&self) -> zbus::Result<()>;
 }
 
+/// What the user tried to save after another program wrote the vault file: it was refused, and
+/// it is kept apart in memory of the service so that it is not lost. Only the export of the
+/// panel reads it. Nothing else of the service gives it: not `List`, not Secret Service.
+#[zbus::proxy(
+    interface = "org.sysdeck.Keyring1.Unsaved",
+    default_service = "org.sysdeck.Keyring1",
+    default_path = "/org/sysdeck/Keyring1"
+)]
+pub trait Unsaved {
+    /// Whether a save was refused and its entries are kept apart.
+    fn pending(&self) -> zbus::Result<bool>;
+    /// Id, kind, name and attributes of each entry of what was refused.
+    fn list(&self) -> zbus::Result<Vec<Row>>;
+    fn get_secret(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
+    fn get_notes(&self, id: &str) -> zbus::Result<zbus::OwnedFd>;
+}
+
 /// Whether the keyring is there and open, asked **without starting it**: a program that only
 /// wants to know must not make the service start (and make a folder) for a user who never
 /// made a keyring.
