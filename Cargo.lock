@@ -6455,6 +6455,8 @@ name = "sysdeck-printingd"
 version = "0.1.0"
 dependencies = [
  "futures-util",
+ "rust-i18n",
+ "sys-locale",
  "sysdeck-confine",
  "sysdeck-core",
  "sysdeck-ipp",

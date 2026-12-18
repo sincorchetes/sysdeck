@@ -11,13 +11,14 @@ use std::{
 };
 
 use sysdeck_confine::{confine, say};
-use sysdeck_core::hardening::keep_memory_private;
+use sysdeck_core::{hardening::keep_memory_private, locale::resolve_locale};
 use sysdeck_owners::Probe;
 use sysdeck_printingd::{
     cups::{Cups, OnCups},
-    follow::{self, Pace},
+    follow::{self, Pace, fan_out},
     notifier,
     owners::{on_the_bus, start_probe},
+    say::{self, OnBus},
     service::{NAME, PATH, Service, announce},
     state::State,
     subscribe::{self, Lease},
@@ -33,6 +34,7 @@ use zbus::Connection;
 /// is no place left to write: the state is nowhere but in memory.
 fn main() -> Result<(), Box<dyn Error>> {
     keep_memory_private("sysdeck-printingd");
+    rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
     let probe = start_probe();
     eprintln!("sysdeck-printingd: {}", say(&confine(None), false));
@@ -61,8 +63,18 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     session.object_server().at(PATH, service).await?;
     session.request_name(NAME).await?;
 
-    let (changes, told) = mpsc::unbounded_channel();
-    tokio::spawn(announce(session.clone(), told));
+    let (changes, followed) = mpsc::unbounded_channel();
+    let (to_the_bus, for_the_bus) = mpsc::unbounded_channel();
+    let (to_the_user, for_the_user) = mpsc::unbounded_channel();
+    tokio::spawn(fan_out(followed, vec![to_the_bus, to_the_user]));
+    tokio::spawn(announce(session.clone(), for_the_bus));
+    // The names of the documents are not on a screen the user did not choose to show them on.
+    tokio::spawn(say::run(
+        state.clone(),
+        for_the_user,
+        Arc::new(OnBus(session.clone())),
+        false,
+    ));
     let current = subscribe::Current::default();
     tokio::spawn(subscribe::keep(
         cups.clone(),
