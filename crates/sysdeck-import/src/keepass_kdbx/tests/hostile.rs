@@ -91,6 +91,13 @@ fn argon2_that_asks_for_too_much_is_refused_in_every_way() {
 }
 
 #[test]
+fn the_memory_that_the_derivation_takes_is_told_in_kib() {
+    assert_eq!(check(&v4(ARGON2D, 64 * MIB, 3, 2)).unwrap(), 65_536);
+    assert_eq!(check(&v4(ARGON2ID, 3 * MIB, 3, 2)).unwrap(), 3072);
+    assert_eq!(check(&header_with_rounds(5)).unwrap(), 0);
+}
+
+#[test]
 fn argon2_work_is_the_product_and_at_most_the_bound() {
     assert!(check(&v4(ARGON2D, 256 * MIB, 16, 1)).is_ok());
     assert!(check(&v4(ARGON2D, 64 * MIB, 64, 1)).is_ok());

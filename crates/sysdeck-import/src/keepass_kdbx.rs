@@ -5,6 +5,7 @@
 
 mod header;
 pub(crate) mod item;
+mod memory;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -32,10 +33,11 @@ pub(crate) fn read(
     if !looks_like(bytes) {
         return Err(Error::NotRecognised);
     }
-    header::check(bytes)?;
+    let memory_kib = header::check(bytes)?;
     if credentials.is_empty() {
         return Err(Error::NeedsPassword);
     }
+    memory::ensure(memory_kib, memory::available_kib())?;
     let key = key_of(credentials)?;
     let database = catch_unwind(AssertUnwindSafe(|| Database::parse(bytes, key)))
         .map_err(|_| Error::Malformed("the file could not be read".into()))?
