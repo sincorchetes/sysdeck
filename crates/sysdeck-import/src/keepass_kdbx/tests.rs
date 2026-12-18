@@ -85,6 +85,19 @@ fn a_file_written_by_keepassxc_opens_with_its_key_file_alone() {
     check_keepassxc_entries(&imported, false);
 }
 
+/// A KDBX 4 file (Argon2d) that `pykeepass` wrote, a program other than the one that reads it.
+#[test]
+fn a_kdbx_4_file_that_pykeepass_wrote_opens() {
+    let bytes = include_bytes!("../../tests/fixtures/pykeepass-v4.kdbx");
+    assert_eq!(bytes[8..12], [0, 0, 4, 0], "it is version 4");
+    let imported = open(bytes, &Credentials::with_password(PASSWORD)).unwrap();
+    check_keepassxc_entries(&imported, true);
+    assert_eq!(
+        open(bytes, &Credentials::with_password("not it")).unwrap_err(),
+        Error::WrongPassword
+    );
+}
+
 #[test]
 fn a_file_with_a_password_and_a_key_file_opens_with_both() {
     let imported = open(BOTH, &with_key_file(Some(BOTH_PASSWORD), KEY_FILE)).unwrap();

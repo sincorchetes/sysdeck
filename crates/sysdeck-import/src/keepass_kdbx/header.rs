@@ -88,8 +88,9 @@ struct Costs {
     rounds: Option<u64>,
 }
 
-/// Refuses a file whose header asks for more than the bounds above.
-pub(super) fn check(bytes: &[u8]) -> Result<(), Error> {
+/// Refuses a file whose header asks for more than the bounds above, and says how many KiB of
+/// memory its derivation will take (0 when it takes none worth the name).
+pub(super) fn check(bytes: &[u8]) -> Result<u64, Error> {
     let mut cursor = Cursor(bytes.get(MAGIC.len()..).ok_or_else(short)?);
     let _minor = cursor.u16()?;
     let major = cursor.u16()?;
@@ -98,6 +99,7 @@ pub(super) fn check(bytes: &[u8]) -> Result<(), Error> {
             "KDBX version {major} is not read"
         )));
     }
+    let mut memory_kib = 0;
     for _ in 0..MAX_ITEMS {
         let id = cursor.byte()?;
         let size = if major == 3 {
@@ -107,12 +109,14 @@ pub(super) fn check(bytes: &[u8]) -> Result<(), Error> {
         };
         let data = cursor.take(size)?;
         match (major, id) {
-            (_, 0) => return Ok(()),
-            (3, 6) => check_costs(&Costs {
-                rounds: Some(u64::from_le_bytes(data.try_into().map_err(|_| short())?)),
-                ..Costs::default()
-            })?,
-            (4, 11) => check_costs(&dictionary(data)?)?,
+            (_, 0) => return Ok(memory_kib),
+            (3, 6) => {
+                check_costs(&Costs {
+                    rounds: Some(u64::from_le_bytes(data.try_into().map_err(|_| short())?)),
+                    ..Costs::default()
+                })?;
+            }
+            (4, 11) => memory_kib = check_costs(&dictionary(data)?)?,
             _ => {}
         }
     }
@@ -162,21 +166,22 @@ fn number(value: &[u8]) -> Result<u64, Error> {
     }
 }
 
-fn check_costs(costs: &Costs) -> Result<(), Error> {
+/// The KiB of memory the derivation takes, after the bounds.
+fn check_costs(costs: &Costs) -> Result<u64, Error> {
     if costs.rounds.is_some_and(|rounds| rounds > MAX_AES_ROUNDS) {
         return Err(too_much("rounds"));
     }
     match costs.uuid.as_deref() {
         Some(uuid) if uuid == ARGON2D || uuid == ARGON2ID => check_argon2(costs),
-        Some(uuid) if uuid == AES_KDF_V4 || uuid == AES_KDF_V3 => Ok(()),
+        Some(uuid) if uuid == AES_KDF_V4 || uuid == AES_KDF_V3 => Ok(0),
         Some(_) => Err(Error::Malformed(
             "the key derivation is not one that is known".into(),
         )),
-        None => Ok(()),
+        None => Ok(0),
     }
 }
 
-fn check_argon2(costs: &Costs) -> Result<(), Error> {
+fn check_argon2(costs: &Costs) -> Result<u64, Error> {
     let memory_kib = costs.memory_bytes.ok_or_else(short)? / 1024;
     let (passes, lanes) = (
         costs.passes.ok_or_else(short)?,
@@ -194,5 +199,5 @@ fn check_argon2(costs: &Costs) -> Result<(), Error> {
     if memory_kib / 1024 * passes > MAX_WORK_MIB_PASSES {
         return Err(too_much("memory times passes"));
     }
-    Ok(())
+    Ok(memory_kib)
 }
