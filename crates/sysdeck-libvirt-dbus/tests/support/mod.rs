@@ -29,6 +29,11 @@ impl DbusHarness {
         self.shared.domains_read.load(Ordering::SeqCst)
     }
 
+    /// The address of the private bus, for a client that connects by itself.
+    pub fn address(&self) -> String {
+        self._bus.address().to_owned()
+    }
+
     pub fn raw_client(&self) -> &Connection {
         self.server.as_ref().expect("a service is running")
     }

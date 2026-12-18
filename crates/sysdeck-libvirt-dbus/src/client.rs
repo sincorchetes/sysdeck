@@ -6,11 +6,14 @@
 
 use crate::convert::{self, Dict};
 use crate::errors::from_zbus;
+use std::sync::OnceLock;
 use sysdeck_libvirt::wire::{self, RawDomain, RawStats};
 use sysdeck_libvirt::{
-    Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor, XmlKind,
+    Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor, Unavailable,
+    XmlKind,
 };
 use sysdeck_machine_spec::Connection as Which;
+use zbus::connection::Builder;
 use zbus::export::serde::Serialize;
 use zbus::wire::DynamicDeserialize;
 use zbus::{Connection, DynamicType, OwnedObjectPath, OwnedVariant, Proxy, block_on};
@@ -33,21 +36,58 @@ const XML_LIVE: u32 = 0;
 const STATS_SIZE: u32 = 12;
 const STATS_COUNTERS: u32 = 54;
 
+/// Which bus to connect to, on the first call.
+enum Target {
+    Session,
+    Address(String),
+}
+
 pub struct DbusHypervisor {
-    bus: Connection,
+    target: Target,
+    /// Connected by the first call, on the thread that makes it: building the panel never blocks.
+    bus: OnceLock<Connection>,
 }
 
 impl DbusHypervisor {
-    /// Talks to `org.libvirt` on the session bus. Whether it is there is learned by the first call.
-    pub fn session() -> Result<Self, HvError> {
-        block_on(Connection::session())
-            .map(Self::on)
-            .map_err(|e| from_zbus(&e))
+    /// Talks to `org.libvirt` on the session bus. Whether the bus and the service are there is
+    /// learned by the first call, which answers `Unavailable` if they are not.
+    pub fn session() -> Self {
+        Self {
+            target: Target::Session,
+            bus: OnceLock::new(),
+        }
     }
 
-    /// The same on a bus that is already connected (a private one, in the tests).
+    /// The same on the bus at `address` (a private one, in the tests).
+    pub fn at(address: &str) -> Self {
+        Self {
+            target: Target::Address(address.to_owned()),
+            bus: OnceLock::new(),
+        }
+    }
+
+    /// The same on a bus that is already connected.
     pub fn on(bus: Connection) -> Self {
-        Self { bus }
+        Self {
+            target: Target::Session,
+            bus: OnceLock::from(bus),
+        }
+    }
+
+    async fn bus(&self) -> Result<&Connection, HvError> {
+        if let Some(bus) = self.bus.get() {
+            return Ok(bus);
+        }
+        let builder = match &self.target {
+            Target::Session => Builder::session(),
+            Target::Address(address) => Builder::address(address.as_str()),
+        };
+        // Whatever stops the connection, there is no bus to talk to.
+        let bus = builder
+            .build()
+            .await
+            .map_err(|_| HvError::Unavailable(Unavailable::NotRunning))?;
+        Ok(self.bus.get_or_init(|| bus))
     }
 
     async fn call<B, R>(
@@ -61,9 +101,14 @@ impl DbusHypervisor {
         B: Serialize + DynamicType,
         R: for<'d> DynamicDeserialize<'d>,
     {
-        let proxy = Proxy::new(&self.bus, SERVICE, path.to_owned(), interface.to_owned())
-            .await
-            .map_err(|e| from_zbus(&e))?;
+        let proxy = Proxy::new(
+            self.bus().await?,
+            SERVICE,
+            path.to_owned(),
+            interface.to_owned(),
+        )
+        .await
+        .map_err(|e| from_zbus(&e))?;
         proxy.call(method, body).await.map_err(|e| from_zbus(&e))
     }
 

@@ -258,7 +258,7 @@ Order decided 2026-12-18 (see Decision 13): the transport of `qemu:///system` is
 3. `sysdeck-machine-xml`: the writer (takes `Applicable` only) with golden files, and the reader with the list of unmapped elements, the locked state and refusals; hostile-XML tests.
 4. Done: **`sysdeck-libvirt` first:** the `Hypervisor` trait, the bounded types, the fake and the **contract test-suite**. Nothing below is written before the contract exists.
 5. Done: `sysdeck-libvirt-dbus` against a fake `org.libvirt` on a private bus: read operations (list, XML, stats), **`qemu:///session` only** (libvirt-dbus is the transport of the session connection, where there is no polkit and the user bus is the identity).
-6. `sysdeck-machines` panel, read-only, session connection: list, state, detail, "not installed" screens, sanitizing.
+6. Done: `sysdeck-machines` panel, read-only, session connection: list, state, detail, "not installed" screens, sanitizing.
 7. Lifecycle actions with pinning (start, shut down, force off, reboot, pause, resume, autostart), session connection.
 8. **Dependencies of every create or import flow:** `sysdeck-machine-paths` (the storage guard, ISO verification) and **the import review screen** with the dangerous-option levels. **No create, import, clone or wizard flow is enabled before both exist**, on either connection.
 9. **`sysdeck-libvirt-rpc`, the transport of `qemu:///system`** (not a fallback). Sub-steps, each its own PR, each run against the same contract suite:

@@ -5427,6 +5427,7 @@ dependencies = [
  "sysdeck-firmware",
  "sysdeck-keyring",
  "sysdeck-logs",
+ "sysdeck-machines",
  "sysdeck-mime",
  "sysdeck-mobile",
  "sysdeck-networkd",
@@ -6166,6 +6167,22 @@ version = "0.1.0"
 dependencies = [
  "quick-xml 0.42.0",
  "sysdeck-machine-spec",
+]
+
+[[package]]
+name = "sysdeck-machines"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-libvirt",
+ "sysdeck-libvirt-dbus",
+ "sysdeck-machine-spec",
+ "sysdeck-machine-xml",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
