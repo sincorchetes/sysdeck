@@ -1,0 +1,29 @@
+schema = 1
+name = "gpu-vm"
+description = "A hand-edited profile with host devices: it loads as a Draft and cannot be applied"
+machine = "q35"
+autostart = true
+
+[firmware]
+type = "uefi"
+
+[cpu]
+mode = "host-passthrough"
+sockets = 1
+cores = 8
+threads = 2
+
+[memory]
+size = "16GiB"
+
+[[disks]]
+id = "system"
+bus = "nvme"
+source = { new = { pool = "default", format = "qcow2", size = "120GiB" } }
+
+[[host_devices]]
+pci = "0000:03:00.0"
+also = ["0000:03:00.1"]
+
+[[host_devices]]
+usb = "046d:c52b"

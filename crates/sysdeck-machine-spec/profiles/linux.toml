@@ -1,0 +1,45 @@
+schema = 1
+name = "debian-dev"
+description = "Debian for building things"
+template = "linux"
+boot = ["disk", "cdrom"]
+
+[firmware]
+type = "uefi"
+
+[cpu]
+mode = "host-model"
+sockets = 1
+cores = 2
+threads = 1
+
+[memory]
+size = "4GiB"
+
+[graphics]
+type = "spice"
+listen = "local"
+
+[channels]
+guest_agent = true
+
+[[disks]]
+id = "system"
+bus = "virtio"
+cache = "writeback"
+source = { new = { pool = "default", format = "qcow2", size = "40GiB" } }
+
+[[disks]]
+id = "install"
+cdrom = true
+bus = "sata"
+source = { file = { path = "~/isos/debian-13-netinst.iso" } }
+
+[[networks]]
+type = "nat"
+network = "default"
+mac = "52:54:00:12:34:56"
+
+[[shared_folders]]
+tag = "share"
+host_path = "~/vmshare"

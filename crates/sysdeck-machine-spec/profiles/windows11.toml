@@ -1,0 +1,63 @@
+schema = 1
+name = "win11-dev"
+description = "Windows 11 development machine"
+uuid = "5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11"
+connection = "session"
+machine = "q35"
+template = "windows11"
+boot = ["cdrom", "disk"]
+autostart = false
+video = "virtio"
+sound = "ich9"
+usb_redirect = 2
+
+[firmware]
+type = "uefi"
+secure_boot = true
+tpm = { model = "crb", version = "2.0" }
+
+[cpu]
+mode = "host-passthrough"
+sockets = 1
+cores = 4
+threads = 2
+
+[memory]
+size = "8GiB"
+balloon = true
+
+[graphics]
+type = "spice"
+listen = "socket"
+gl = false
+
+[channels]
+guest_agent = true
+clipboard = false
+
+[[disks]]
+id = "system"
+bus = "virtio"
+cache = "none"
+discard = "unmap"
+source = { new = { pool = "default", format = "qcow2", size = "80GiB" } }
+
+[[disks]]
+id = "install"
+cdrom = true
+bus = "sata"
+source = { volume = { pool = "isos", name = "Win11_24H2.iso" } }
+sha256 = "3d1f0c6a9b7e4f2a8c5d1e0b7a6f93c4d2e8b1a0c7f6e5d4b3a29180f7e6d5c4"
+
+[[disks]]
+id = "drivers"
+cdrom = true
+bus = "sata"
+source = { volume = { pool = "isos", name = "virtio-win.iso" } }
+sha256 = "A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90"
+
+[[networks]]
+type = "nat"
+network = "default"
+model = "virtio"
+mac = "auto"
