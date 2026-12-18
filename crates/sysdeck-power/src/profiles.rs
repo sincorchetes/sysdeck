@@ -239,7 +239,7 @@ pub fn save(replacing: Option<String>, profile: UserProfile) -> Result<(), Strin
     store
         .update(|config| {
             refused = config
-                .save_power_profile(replacing.as_deref(), profile)
+                .save_power_profile(replacing.as_deref(), profile.clone())
                 .err();
         })
         .map_err(|e| e.to_string())?;

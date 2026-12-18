@@ -232,7 +232,9 @@ impl Apps for SessionApps {
                         let mut err = None;
                         store
                             .update(|cfg| {
-                                err = cfg.save_favorite_app(replacing.as_deref(), app).err();
+                                err = cfg
+                                    .save_favorite_app(replacing.as_deref(), app.clone())
+                                    .err();
                             })
                             .map_err(|e| e.to_string())?;
                         match err {

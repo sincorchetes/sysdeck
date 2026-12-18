@@ -6,10 +6,10 @@ use std::{
 
 use super::*;
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let path = std::env::temp_dir().join(format!(
             "sysdeck-config-{}-{}",
@@ -20,7 +20,7 @@ impl Scratch {
         Self(path)
     }
 
-    fn store(&self) -> Store {
+    pub(super) fn store(&self) -> Store {
         Store::at(self.0.join("sysdeck/config.toml"))
     }
 }
