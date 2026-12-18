@@ -8,7 +8,7 @@ use zbus::{Connection, OwnedFd};
 
 use crate::{
     notify::{self, Urgency},
-    watch::{Reading, Watch},
+    watch::{Orders, Reading, Watch},
 };
 
 mod bus;
@@ -106,16 +106,29 @@ impl Session {
         } else if self.power_key_lock.is_none() {
             self.power_key_lock = Some(self.inhibit("handle-power-key", "block").await?);
         }
+        if !self.still_holds(&orders, power).await? {
+            return Ok(reading.supply);
+        }
         if let Some(percent) = orders.low_battery
             && let Some(action) = orders.act
         {
             let notice = notify::low_battery(percent, action);
             notify::show(&self.user, notice, Urgency::Critical).await;
         }
-        if let Some(action) = orders.act {
+        if let Some(action) = orders.act
+            && self.still_holds(&orders, power).await?
+        {
             self.act_and_tell(action).await?;
         }
         Ok(reading.supply)
+    }
+
+    /// Looks at the machine again, right before acting: the reason for the order may be gone.
+    async fn still_holds(&self, orders: &Orders, power: &SessionPower) -> zbus::Result<bool> {
+        if orders.act.is_none() {
+            return Ok(true);
+        }
+        Ok(orders.still_holds(&self.reading(power).await?))
     }
 
     /// The power button was pressed: does what was chosen for the supply in use. With nothing

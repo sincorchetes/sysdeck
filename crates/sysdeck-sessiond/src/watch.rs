@@ -23,6 +23,19 @@ pub struct Orders {
     pub low_battery: Option<u8>,
 }
 
+impl Orders {
+    /// Whether what caused the order is still so on a fresh reading. The machine is looked at
+    /// once and acted on a moment later; in between the lid may have been opened or the charger
+    /// plugged in, and a machine must not sleep or power off for a reason that is gone.
+    pub fn still_holds(&self, now: &Reading) -> bool {
+        match (self.act, self.low_battery) {
+            (None, _) => true,
+            (Some(_), Some(_)) => now.supply == Supply::Battery,
+            (Some(_), None) => now.lid_closed && !now.docked,
+        }
+    }
+}
+
 /// Remembers the last reading, so that only a change is acted on and never the state sysdeck
 /// finds when it starts.
 #[derive(Debug, Default)]

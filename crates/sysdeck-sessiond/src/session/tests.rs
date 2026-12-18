@@ -8,6 +8,8 @@ use zbus::{OwnedObjectPath, interface};
 
 use super::*;
 
+mod recheck;
+
 #[derive(Default)]
 struct Machine {
     on_battery: bool,
@@ -16,6 +18,7 @@ struct Machine {
     lock_result: &'static str,
     percentage: f64,
     charge_reads: usize,
+    plug_on_notice: bool,
     calls: Vec<String>,
 }
 
@@ -252,11 +255,12 @@ impl Notifications {
         _hints: std::collections::HashMap<String, zbus::OwnedVariant>,
         _timeout: i32,
     ) -> u32 {
-        self.0
-            .lock()
-            .unwrap()
-            .calls
-            .push(format!("Notify {summary} | {body}"));
+        let mut machine = self.0.lock().unwrap();
+        machine.calls.push(format!("Notify {summary} | {body}"));
+        // The charger is plugged in while the notice is on its way to the screen.
+        if machine.plug_on_notice {
+            machine.on_battery = false;
+        }
         1
     }
 }
