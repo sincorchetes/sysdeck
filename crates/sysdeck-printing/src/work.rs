@@ -104,7 +104,7 @@ fn test_page(
     when: i64,
 ) -> Result<JobId, Failure> {
     let extra = match backend.attributes(&printer.name, &testpage::ATTRIBUTES) {
-        Err(Failure::NotRunning) => return Err(Failure::NotRunning),
+        Err(failure) if failure.is_unreachable() => return Err(failure),
         other => other.unwrap_or_default(),
     };
     let facts = testpage::Facts {

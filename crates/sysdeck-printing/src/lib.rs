@@ -19,8 +19,11 @@ mod fixtures;
 #[cfg(test)]
 mod ipp_tests;
 mod job;
+#[cfg(test)]
+mod not_installed_tests;
 mod notice;
 mod panel;
+mod presence;
 mod testpage;
 mod text;
 mod work;

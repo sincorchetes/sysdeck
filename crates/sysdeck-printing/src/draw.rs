@@ -50,6 +50,7 @@ pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
 fn message(panel: &PrintingPanel) -> Option<String> {
     let key = match panel.problem() {
         Some(Failure::NotRunning) => "view_not_running",
+        Some(Failure::NotInstalled) => "view_not_installed",
         Some(Failure::NeedsAuthorization) => "view_needs_authorization",
         Some(Failure::Gone | Failure::Other) => "view_unavailable",
         None if panel.printers.is_none() || panel.jobs.is_none() => "reading",
