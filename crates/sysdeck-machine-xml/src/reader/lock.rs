@@ -2,6 +2,7 @@
 //! (`docs/design/machines.md`, "Source of truth"). The scan runs on the whole document before
 //! anything is consumed, so a locking element cannot hide inside what the mapper skips.
 
+use crate::metadata::{Found, find};
 use crate::tree::Node;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +25,9 @@ pub enum LockReason {
     HostCharDevice,
     /// Graphics that listen on something wider than the loopback or a unix socket.
     ExposedGraphics,
+    /// Something that names the namespace of sysdeck but is not exactly its one element:
+    /// duplicated, in another place, with another URI or prefix, or with more in it.
+    SysdeckMetadata,
 }
 
 impl LockReason {
@@ -40,6 +44,7 @@ impl LockReason {
             Self::EthernetCard => "machines.lock.ethernet_card",
             Self::HostCharDevice => "machines.lock.host_char_device",
             Self::ExposedGraphics => "machines.lock.exposed_graphics",
+            Self::SysdeckMetadata => "machines.lock.sysdeck_metadata",
         }
     }
 }
@@ -51,6 +56,9 @@ const LOOPBACK: [&str; 3] = ["127.0.0.1", "::1", "localhost"];
 pub fn scan(root: &Node) -> Vec<LockReason> {
     let mut found = Vec::new();
     visit(root, &mut found);
+    if find(root) == Found::Invalid {
+        found.push(LockReason::SysdeckMetadata);
+    }
     found
 }
 

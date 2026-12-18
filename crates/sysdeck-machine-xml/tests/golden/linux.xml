@@ -1,6 +1,9 @@
 <domain type="kvm">
   <name>debian-dev</name>
   <description>Debian for building things</description>
+  <metadata>
+    <sysdeck:machine xmlns:sysdeck="https://sysdeck.dev/ns/machine/1" template="linux"/>
+  </metadata>
   <memory unit="bytes">4294967296</memory>
   <currentMemory unit="bytes">4294967296</currentMemory>
   <memoryBacking>

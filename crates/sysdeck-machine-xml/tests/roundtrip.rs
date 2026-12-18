@@ -74,11 +74,3 @@ fn a_new_disk_comes_back_as_the_volume_libvirt_made() {
     assert_eq!(volume.pool.as_str(), "default");
     assert_eq!(read.profile.disks[0].id.as_str(), "vda");
 }
-
-#[test]
-fn the_clock_tells_the_windows_template_and_nothing_else_does() {
-    let windows = read_back(&to_xml(&applicable(WINDOWS11), &home()).expect("xml"));
-    let linux = read_back(&to_xml(&applicable(LINUX), &home()).expect("xml"));
-    assert!(windows.profile.template.is_some());
-    assert!(linux.profile.template.is_none());
-}

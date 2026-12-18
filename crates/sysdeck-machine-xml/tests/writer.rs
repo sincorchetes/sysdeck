@@ -23,7 +23,6 @@ fn no_example_writes_a_host_device_a_namespace_or_a_hook() {
             "hostdev",
             "qemu:",
             "commandline",
-            "xmlns",
             "<seclabel",
             "<script",
             "<hook",

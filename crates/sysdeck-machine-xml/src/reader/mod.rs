@@ -10,6 +10,7 @@ mod hardware;
 mod lock;
 mod report;
 mod storage;
+mod sysdeck;
 mod units;
 
 pub use lock::LockReason;
@@ -71,6 +72,7 @@ fn build(domain: &mut Node) -> Result<Profile<HostDevice>, XmlError> {
         .map(|text| MachineUuid::parse(&text))
         .transpose()?;
     let description = leaf(domain, "description").unwrap_or_default();
+    let template = sysdeck::take_template(domain);
     let hw = hardware::map(domain)?;
     let dev = devices::map(domain)?;
     Ok(Profile {
@@ -80,7 +82,7 @@ fn build(domain: &mut Node) -> Result<Profile<HostDevice>, XmlError> {
         uuid,
         connection: sysdeck_machine_spec::Connection::default(),
         machine: hw.machine,
-        template: hw.template,
+        template,
         boot: hw.boot,
         autostart: false,
         video: dev.video,

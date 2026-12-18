@@ -2,10 +2,12 @@
 //! bounded parser and must hold nothing the closed schema forbids, whatever the first part did.
 //!
 //! Refused: any `<hostdev>`, any namespace (so the whole `qemu` namespace and its
-//! `<qemu:commandline>`), hooks and scripts, `<seclabel>` (the default confinement stays on),
+//! `<qemu:commandline>`) and any `<metadata>`, except the one element of sysdeck, exactly as
+//! `crate::metadata` defines it and alone in its `<metadata>`, hooks and scripts, `<seclabel>` (the default confinement stays on),
 //! `<launchSecurity>`, `<sysinfo>`, `ethernet` cards and disks of type `block`.
 
 use crate::error::XmlError;
+use crate::metadata::{Found, find, is_only_element};
 use crate::tree::{Node, parse};
 
 const FORBIDDEN_ELEMENTS: [(&str, &str); 9] = [
@@ -22,7 +24,19 @@ const FORBIDDEN_ELEMENTS: [(&str, &str); 9] = [
 
 /// Reads the produced document back and refuses what must never be written.
 pub fn verify(xml: &str) -> Result<(), XmlError> {
-    scan(&parse(xml.as_bytes())?)
+    let mut root = parse(xml.as_bytes())?;
+    match find(&root) {
+        Found::Absent => {}
+        Found::Valid { slot, .. } if is_only_element(&root, slot) => {
+            root.children.remove(slot.0);
+        }
+        _ => {
+            return Err(XmlError::Forbidden(
+                "metadata that is not the one of sysdeck",
+            ));
+        }
+    }
+    scan(&root)
 }
 
 fn scan(node: &Node) -> Result<(), XmlError> {
@@ -90,6 +104,34 @@ mod tests {
         assert!(refused("<domain><source dev='/dev/sda'/></domain>"));
         assert_eq!(verify("<domain><source dev='eth0'/></domain>"), Ok(()));
         assert_eq!(verify("<domain><disk type='file'/></domain>"), Ok(()));
+    }
+
+    const NS: &str = "https://sysdeck.dev/ns/machine/1";
+
+    #[test]
+    fn only_the_one_element_of_sysdeck_may_stand_in_metadata() {
+        let one = format!("<sysdeck:machine xmlns:sysdeck='{NS}' template='linux'/>");
+        assert_eq!(
+            verify(&format!("<domain><metadata>{one}</metadata></domain>")),
+            Ok(())
+        );
+        for xml in [
+            format!("<domain><metadata>{one}{one}</metadata></domain>"),
+            format!("<domain><metadata>{one}</metadata><metadata>{one}</metadata></domain>"),
+            format!("<domain><metadata>{one}<x:a xmlns:x='urn:x'/></metadata></domain>"),
+            format!("<domain><metadata>{one}<b/></metadata></domain>"),
+            format!("<domain><metadata a='1'>{one}</metadata></domain>"),
+            format!("<domain><devices><metadata>{one}</metadata></devices></domain>"),
+            format!("<domain><metadata>{one}</metadata><x:a xmlns:x='urn:x'/></domain>"),
+            "<domain><metadata><x:a xmlns:x='urn:x'/></metadata></domain>".to_owned(),
+            "<domain><metadata/></domain>".to_owned(),
+            format!(
+                "<domain><metadata><sysdeck:machine xmlns:sysdeck='{NS}2'/></metadata></domain>"
+            ),
+            format!("<domain><metadata><a:machine xmlns:a='{NS}'/></metadata></domain>"),
+        ] {
+            assert!(refused(&xml), "{xml}");
+        }
     }
 
     #[test]
