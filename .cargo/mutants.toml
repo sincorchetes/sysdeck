@@ -85,6 +85,9 @@ exclude_re = [
     "sysdeck-clipboard/src/lib.rs:.*replace keep ->",
     "sysdeck-shot/src/main.rs:.*replace (main|run) ",
     "sysdeck-polkit/src/screen/events.rs:.*impl LayerShellHandler",
+    # The click on the pile of notifications takes a surface of a compositor and its seat; what
+    # decides what the click does (`opens_program`) is tested.
+    "sysdeck-notifyd/src/screen/activation.rs:.*replace Screen::click with",
     # Takes the output of the process and one variable of the environment; `adopt`, which does
     # the deciding, is tested.
     "sysdeck-capture/src/pixels.rs:.*replace PixelChannel::from_output ->",

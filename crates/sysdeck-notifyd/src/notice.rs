@@ -45,7 +45,12 @@ impl Timing {
     /// What the user chose, read again each time (a change is seen at once); the defaults if
     /// there is no file to read.
     pub fn of_user() -> Self {
-        Store::of_user().map_or_else(Self::default, |store| {
+        Self::from_store(Store::of_user().as_ref())
+    }
+
+    /// What a configuration says, or the defaults if there is none.
+    pub fn from_store(store: Option<&Store>) -> Self {
+        store.map_or_else(Self::default, |store| {
             Self::of(&store.load().config.notifications)
         })
     }

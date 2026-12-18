@@ -1,6 +1,22 @@
+use sysdeck_testutil::TempDir;
 use zbus::Variant;
 
 use super::*;
+
+#[test]
+fn the_file_of_the_user_sets_the_timing_and_no_file_is_the_defaults() {
+    let dir = TempDir::new("notifyd-timing");
+    let path = dir.path().join("config.toml");
+    std::fs::write(
+        &path,
+        "[notifications]\ntimeout = 20\nsticky_timeout = 100\n",
+    )
+    .unwrap();
+    let chosen = Timing::from_store(Some(&Store::at(path)));
+    assert_eq!(chosen.usual, Duration::from_secs(20));
+    assert_eq!(chosen.sticky, Some(Duration::from_secs(100)));
+    assert_eq!(Timing::from_store(None), Timing::default());
+}
 
 fn hints(pairs: &[(&str, Variant<'static>)]) -> HashMap<String, OwnedVariant> {
     pairs

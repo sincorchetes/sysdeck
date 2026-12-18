@@ -76,6 +76,14 @@ mod tests {
     }
 
     #[test]
+    fn it_is_set_as_soon_as_one_of_the_two_is_chosen() {
+        assert!(!with(Some(5), None).is_unset());
+        assert!(!with(None, Some(5)).is_unset());
+        assert!(!with(Some(5), Some(5)).is_unset());
+        assert!(with(None, None).is_unset());
+    }
+
+    #[test]
     fn the_bounds_are_what_the_design_says() {
         assert_eq!(
             (
