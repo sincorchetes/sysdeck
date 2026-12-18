@@ -1,0 +1,37 @@
+_version: 1
+title: MIME types
+help: " j/k: select · /: filter · Enter: default app · x: unset · a: add · d: remove · r: reload · h: back"
+keys_types: MIME types
+key_select: Select a type
+key_page: Move a page
+key_ends: Go to the first or the last one
+key_filter: Type a filter (type, description or application)
+key_default: Choose the default application of the type
+key_unset: Unset the default of the type
+key_add: Add an application that can open the type
+key_remove: Remove an application from the type
+key_reload: Read the files again
+keys_filter: While typing the filter
+key_apply: Apply the filter
+key_clear: Clear the filter
+keys_picker: While choosing an application
+key_choose: Select an application
+key_confirm: Choose it
+key_cancel: Cancel
+filter_hint: "Press / to filter"
+filter_on: "Filter: %{text} (/ then Esc clears it)"
+legend: "~ = the first candidate, not a choice"
+reading: Reading the MIME types…
+none: No type matches
+no_home: There is no home folder, so the files cannot be found
+unusable: "%{path} cannot be used: %{why}. Nothing is changed until it is fixed."
+pick_default: "Default application for %{mime}"
+pick_add: "Add an application to %{mime}"
+pick_remove: "Remove an application from %{mime}"
+no_apps: No application to choose from
+did_set: The default application was set
+did_unset: The default application was unset
+did_add: The application was added
+did_remove: The application was removed
+changed: The file was changed by someone else, so nothing was written. It was read again; try once more.
+failed: "That could not be done: %{why}"

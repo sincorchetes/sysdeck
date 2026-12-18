@@ -1,6 +1,6 @@
 # MIME types and default applications
 
-**Decided 2026-12-18 with the user. Step 1 (the library crate `sysdeck-mimeapps`) is built; the panel is step 2.** The rules in `AGENTS.md` apply.
+**Decided 2026-12-18 with the user. Steps 1 (the library crate `sysdeck-mimeapps`) and 2 (the panel `sysdeck-mime`) are built.** The rules in `AGENTS.md` apply.
 
 ## Scope
 
@@ -31,3 +31,14 @@ The user sees which MIME types exist, which applications can open each one, whic
 
 1. **`sysdeck-mimeapps`** (this crate): parse and write, the catalog of types and apps, the resolver, the operations. Unit tests, integration tests with temporary folders, mutation tests.
 2. The panel (`sysdeck-mime`) and its feature in `sysdeck`.
+
+## Built: step 2, the panel (`sysdeck-mime`)
+
+The panel "MIME types" is its own crate and an optional feature `mime` of `sysdeck`, after Apps. It runs no process: every read and write is a job on a blocking task over `sysdeck-mimeapps`, never on the thread that draws.
+
+- **List.** Every type grouped by category (the part before the `/`), with its English description and the application that opens it now. An application that is only the first candidate, nobody's choice, is marked with `~`. The path of the file that is written is shown above the list.
+- **Keys.** `j`/`k`, `PgUp`/`PgDn`, `Home`/`End` move; `/` types a filter (type, description or application, case does not matter; the panel takes the typed text with `captures_text`), `Enter` applies it and `Esc` clears it; `Enter` on a type opens the picker of the applications that open it to choose the new default (`set_default`); `x` unsets the user's default; `a` opens the picker of every application that says it opens the type, to add an association; `d` opens the picker of those that open it now, to remove one; `r` reads the files again. In the picker `j`/`k` move, `Enter` chooses and `Esc` cancels.
+- **Writes** go through `save_user(loaded, new)` with the file as it was on screen. If someone else wrote it meanwhile (`Error::Changed`) nothing is written, the panel reads the files again and says so. After every write the files are read again, so the screen always shows what is on disk. A user file that cannot be used (a NUL byte, not UTF-8, over a bound) is shown with its path and the reason, and nothing is written.
+- **Untrusted text.** Names, descriptions, application names and error texts are drawn with control characters replaced by spaces and cut to a length; the typed filter is at most 64 characters.
+- **Tried:** unit tests of the keys and the state, drawing on a `TestBackend`, jobs against temporary folders (set, unset, add, remove, a file changed meanwhile, a file that cannot be used, invalid names), the catalogs having the same keys, the registry list, and mutation testing of the crate (137 mutants: 119 caught, 18 unviable, none missed).
+- **Not tried:** a real session with a real `mimeapps.list` and the real MIME database of a distribution (thousands of types: the reading is done on a task, but its time was not measured), and the es-ES texts on a screen.

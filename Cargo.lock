@@ -5417,6 +5417,7 @@ dependencies = [
  "sysdeck-firmware",
  "sysdeck-keyring",
  "sysdeck-logs",
+ "sysdeck-mime",
  "sysdeck-mobile",
  "sysdeck-networkd",
  "sysdeck-packages",
@@ -6103,6 +6104,19 @@ version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
  "toml 0.8.23",
+]
+
+[[package]]
+name = "sysdeck-mime"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-mimeapps",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]

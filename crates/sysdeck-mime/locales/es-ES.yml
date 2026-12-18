@@ -1,0 +1,37 @@
+_version: 1
+title: Tipos MIME
+help: " j/k: elegir · /: filtrar · Enter: aplicación por defecto · x: quitar · a: añadir · d: eliminar · r: recargar · h: volver"
+keys_types: Tipos MIME
+key_select: Elegir un tipo
+key_page: Mover una página
+key_ends: Ir al primero o al último
+key_filter: Escribir un filtro (tipo, descripción o aplicación)
+key_default: Elegir la aplicación por defecto del tipo
+key_unset: Quitar la aplicación por defecto del tipo
+key_add: Añadir una aplicación que pueda abrir el tipo
+key_remove: Quitar una aplicación del tipo
+key_reload: Leer los archivos otra vez
+keys_filter: Al escribir el filtro
+key_apply: Aplicar el filtro
+key_clear: Borrar el filtro
+keys_picker: Al elegir una aplicación
+key_choose: Elegir una aplicación
+key_confirm: Escogerla
+key_cancel: Cancelar
+filter_hint: "Pulsa / para filtrar"
+filter_on: "Filtro: %{text} (/ y luego Esc lo borra)"
+legend: "~ = la primera candidata, no una elección"
+reading: Leyendo los tipos MIME…
+none: Ningún tipo coincide
+no_home: No hay carpeta personal, así que no se encuentran los archivos
+unusable: "%{path} no se puede usar: %{why}. No se cambia nada hasta que se arregle."
+pick_default: "Aplicación por defecto de %{mime}"
+pick_add: "Añadir una aplicación a %{mime}"
+pick_remove: "Quitar una aplicación de %{mime}"
+no_apps: No hay ninguna aplicación para elegir
+did_set: Se fijó la aplicación por defecto
+did_unset: Se quitó la aplicación por defecto
+did_add: Se añadió la aplicación
+did_remove: Se quitó la aplicación
+changed: Otra persona cambió el archivo, así que no se escribió nada. Se leyó otra vez; inténtalo de nuevo.
+failed: "No se pudo hacer: %{why}"

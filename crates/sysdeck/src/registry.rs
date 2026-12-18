@@ -76,6 +76,8 @@ pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
         sysdeck_containers::panel(),
         #[cfg(feature = "apps")]
         sysdeck_apps::panel(),
+        #[cfg(feature = "mime")]
+        sysdeck_mime::panel(),
         #[cfg(feature = "sysinfo")]
         sysdeck_sysinfo::panel(),
         #[cfg(feature = "updates")]
@@ -164,6 +166,7 @@ mod tests {
         feature = "firmware",
         feature = "containers",
         feature = "apps",
+        feature = "mime",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
@@ -207,6 +210,7 @@ mod tests {
                 "Firmware",
                 "Containers",
                 "Apps",
+                "MIME types",
                 "Sysinfo",
                 "Updates",
                 "Packages",
@@ -248,6 +252,7 @@ mod tests {
         feature = "firmware",
         feature = "containers",
         feature = "apps",
+        feature = "mime",
         feature = "sysinfo",
         feature = "updates",
         feature = "packages",
