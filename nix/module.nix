@@ -43,6 +43,7 @@ in
     ./keyring-module.nix
     ./hardware-module.nix
     ./modules-module.nix
+    ./settings
     ./zfs-module.nix
     ./login-module.nix
     ./wm-module.nix

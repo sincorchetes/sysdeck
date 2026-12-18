@@ -1,0 +1,69 @@
+{ pkgs ? import <nixpkgs> { } }:
+
+# Not a virtual machine: it evaluates the options of `nix/settings/` and looks at the files they
+# render, and checks that a value out of the bounds of `sysdeck_core::config` is refused.
+#   nix-build nix/tests/settings-eval.nix
+let
+  inherit (pkgs) lib;
+  nixosOf = settings: import (pkgs.path + "/nixos") {
+    configuration = { ... }: {
+      imports = [ ../module.nix ];
+      boot.loader.grub.enable = false;
+      fileSystems."/" = { device = "x"; fsType = "ext4"; };
+      system.stateVersion = "25.11";
+      programs.sysdeck.settings = { enable = true; } // settings;
+    };
+  };
+  etc = settings: (nixosOf settings).config.environment.etc;
+
+  good = etc {
+    profile = "nord";
+    disabled = [ "dns" ];
+    clipboard = { entries = 100; images = false; text_limit_kib = 256; };
+    bar_indicators = { place = "left"; vpn = false; };
+    wm = {
+      bind."mod+Return" = [ "terminal" ];
+      touchpad.accel-speed = -0.25;
+      rules = [ { title = "Data Grip"; actions = [ "float" ]; workspace = 2; } ];
+      policy.screenCapture = false;
+    };
+  };
+
+  # What has to be refused: each of these is outside what the program accepts.
+  refused = [
+    { clipboard.entries = 5; }
+    { clipboard.shown = 31; }
+    { clipboard.image_limit_mib = 65; }
+    { terminal.scrollback = 99; }
+    { bar_tray.overlay_percent = 19; }
+    { session_power.mains.lid = "reboot"; }
+    { disabled = [ "settings" ]; }
+    { profile = "Not An Id"; }
+    { power_profiles = [ { name = "empty"; } ]; }
+    { power_profiles = [ { name = "a"; charge = "full"; } { name = "a"; charge = "full"; } ]; }
+    { pinned_apps = [ "firefox" ]; }
+    { favorite_apps = [ { name = "x"; program = "../bin/x"; } ]; }
+    { app_gpu."desktop:firefox.desktop" = "01:00.0"; }
+    { wm.bind."mod+x" = [ "reboot" ]; }
+    { wm.keyboard.repeat = { rate = 101; }; }
+  ];
+  isRefused = settings:
+    !(builtins.tryEval (builtins.deepSeq
+      (builtins.mapAttrs (_: f: toString f.source) (etc settings))
+      (nixosOf settings).config.assertions)).success
+    || lib.any (a: !a.assertion) (nixosOf settings).config.assertions;
+  accepted = lib.filter (s: !(isRefused s)) refused;
+in
+assert lib.assertMsg (accepted == [ ]) "accepted although out of bounds: ${builtins.toJSON accepted}";
+pkgs.runCommand "sysdeck-settings-eval" { } ''
+  grep -q '^profile = "nord"' ${good."sysdeck/config.toml".source}
+  grep -q '^disabled = \["dns"\]' ${good."sysdeck/config.toml".source}
+  grep -q '^entries = 100' ${good."sysdeck/config.toml".source}
+  grep -q '^vpn = false' ${good."sysdeck/config.toml".source}
+  grep -qx 'bind mod+Return terminal' ${good."sysdeck/wm.conf".source}
+  grep -qx 'touchpad accel-speed -0.250' ${good."sysdeck/wm.conf".source}
+  grep -qx 'title="Data Grip" float workspace 2' ${good."sysdeck/wm-rules.conf".source}
+  grep -qx 'screen-capture off' ${good."sysdeck/wm-policy.conf".source}
+  test "${good."sysdeck/wm-policy.conf".mode}" = 0644
+  touch $out
+''
