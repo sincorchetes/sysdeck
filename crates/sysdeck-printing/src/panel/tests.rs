@@ -74,7 +74,50 @@ fn tab_gives_the_keys_to_the_other_list_and_back() {
     press(&mut panel, KeyCode::End);
     assert_eq!((panel.printer_cursor, panel.job_cursor), (0, 0));
     press(&mut panel, KeyCode::Tab);
+    assert_eq!(panel.section, Section::Found, "what was found is the third");
+    press(&mut panel, KeyCode::Tab);
     assert_eq!(panel.section, Section::Jobs);
+}
+
+#[test]
+fn the_keys_move_in_what_was_found_and_stay_inside_it() {
+    use crate::discovery::samples::{found, usb};
+    let mut panel = panel_with(&three_jobs());
+    let mut many = found();
+    many.usb = vec![usb(), usb()];
+    panel.apply(Box::new(Reply::Found(many)));
+    assert_eq!(panel.discovered().len(), 3);
+    panel.section = Section::Found;
+    press(&mut panel, KeyCode::Char('j'));
+    press(&mut panel, KeyCode::PageDown);
+    assert_eq!(panel.found_cursor, 2);
+    press(&mut panel, KeyCode::Home);
+    assert_eq!(panel.found_cursor, 0);
+    press(&mut panel, KeyCode::End);
+    assert_eq!(panel.found_cursor, 2);
+    assert_eq!((panel.printer_cursor, panel.job_cursor), (0, 0));
+    panel.apply(Box::new(Reply::Found(found())));
+    assert_eq!(
+        panel.found_cursor, 1,
+        "the cursor stays on a row that is there"
+    );
+    for key in ['c', 'p', 'u', 't'] {
+        assert!(press(&mut panel, KeyCode::Char(key)).is_empty());
+    }
+    assert!(panel.notice.is_none());
+}
+
+#[test]
+fn a_panel_with_discovery_starts_three_jobs_and_refreshes_three_and_without_it_two() {
+    use crate::discovery::samples::Fixed;
+    let fake = three_jobs();
+    let mut plain = panel_with(&fake);
+    assert_eq!(plain.on_open().len(), 2);
+    assert_eq!(press(&mut plain, KeyCode::Char('r')).len(), 2);
+    let discovery: Arc<dyn Discovery> = Arc::new(Fixed::new(Default::default()));
+    let mut looking = panel_with(&fake).with_discovery(discovery);
+    assert_eq!(looking.on_open().len(), 3);
+    assert_eq!(press(&mut looking, KeyCode::Char('r')).len(), 3);
 }
 
 #[test]

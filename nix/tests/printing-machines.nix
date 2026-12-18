@@ -33,6 +33,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("Avahi finds the printers of the network"):
         machine.wait_for_unit("avahi-daemon.service")
+        # The panel asks avahi over the system bus: the name must be there to be asked.
+        machine.succeed("busctl --system list | grep -q org.freedesktop.Avahi")
 
     with subtest("the generated test page is a PDF that real tools accept"):
         # The file is the one the writer of `sysdeck-printing` makes (a Rust test keeps it equal).

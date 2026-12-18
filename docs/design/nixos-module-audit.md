@@ -60,7 +60,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | ModemManager, UDisks2, PackageKit, fwupd, bluez, UPower, firewalld, systemd-networkd, resolved, logind | their panels | upower only (session) | documented, not forced: a panel without its service shows that it is missing |
 | `podman` / `docker` sockets | Containers | no | documented |
 | `ssh-agent` | SSH keys | no | documented |
-| CUPS, `cups-pk-helper`, avahi | printing (`printing.md`, `sysdeck-ipp`) | no | `programs.sysdeck.printing.enable` |
+| CUPS, `cups-pk-helper`, avahi | printing (`printing.md`, `sysdeck-ipp`; the discovery of network printers reads `org.freedesktop.Avahi` on the system bus, read-only, and never starts it) | no | `programs.sysdeck.printing.enable`; avahi by `printing.discovery.enable` (on). Without avahi the panel still lists USB printers and says that the network is not searched. USB needs only `/sys` and `/run/udev`, nothing to install |
 | libvirt, `libvirt-dbus`, `virt-viewer`, swtpm, OVMF, qemu | machines (`machines.md`, designed) | no | `programs.sysdeck.machines.enable`, off |
 | `zfs`, `zpool` | zfsd | `boot.supportedFilesystems` is the user's | documented in the option |
 | MIME (`mimeapps.list`) | `sysdeck-mime`, `sysdeck-mimeapps` | nothing needed (the user's own file) | only the panel feature |

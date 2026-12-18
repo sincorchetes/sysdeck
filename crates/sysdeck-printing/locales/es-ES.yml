@@ -1,11 +1,11 @@
 _version: 1
 title: Impresión
-help: " j/k: elegir · Tab: impresoras/trabajos · c: cancelar · p: retener · u: liberar · t: página de prueba · r: recargar · h: volver"
+help: " j/k: elegir · Tab: impresoras/trabajos/encontradas · c: cancelar · p: retener · u: liberar · t: página de prueba · r: recargar · h: volver"
 keys_printing: Impresoras y cola de impresión
 key_select: Elegir una impresora o un trabajo
 key_page: Mover una página
 key_ends: Ir al primero o al último
-key_section: Cambiar entre las impresoras y tus trabajos
+key_section: Cambiar entre las impresoras, tus trabajos y lo encontrado
 key_cancel: Cancelar el trabajo (pregunta antes)
 key_hold: Retener el trabajo
 key_release: Liberar un trabajo retenido
@@ -79,3 +79,15 @@ page_no: "no"
 page_not_reported: no informado
 page_driverless: sin controlador
 page_more: "y %{n} más"
+found_title: Descubiertas, sin añadir
+found_looking: Buscando impresoras...
+found_none: No se encontró nada nuevo
+found_no_avahi: Avahi no se está ejecutando, así que no se buscan impresoras de red
+found_usb: USB
+found_ipp: IPP
+found_ipps: IPPS
+found_lpd: LPD (no compatible)
+found_serial: "serie %{serial}"
+found_driverless: sin controlador
+found_color: color
+found_duplex: doble cara

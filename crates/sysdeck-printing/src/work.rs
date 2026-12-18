@@ -5,6 +5,7 @@ use sysdeck_ipp::{Job, JobId, JobState, Printer, PrinterName};
 
 use crate::{
     backend::{Action, Failure, PrintBackend, Printers},
+    discovery::Found,
     testpage,
 };
 
@@ -71,6 +72,8 @@ pub enum Outcome {
 pub enum Reply {
     Printers(Result<Printers, Failure>),
     Jobs(Result<Vec<Job>, Failure>),
+    /// What a look for printers found, USB and network.
+    Found(Found),
     /// How the action ended, and the queue as it is after it.
     Acted(Action, Outcome, Result<Vec<Job>, Failure>),
     /// The test page was queued as this job on this printer, or why not.

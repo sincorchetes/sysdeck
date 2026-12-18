@@ -16,6 +16,7 @@ use crate::{
     panel::{PrintingPanel, Section},
 };
 
+mod found;
 mod jobs;
 mod printers;
 
@@ -24,11 +25,22 @@ const MOST_PRINTER_ROWS: usize = 8;
 
 pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
     let rows = panel.printer_list().len().clamp(1, MOST_PRINTER_ROWS);
-    let [printers_head, printers_body, jobs_head, jobs_body, foot] = Layout::vertical([
+    let found_rows = found::rows(panel);
+    let [
+        printers_head,
+        printers_body,
+        jobs_head,
+        jobs_body,
+        found_head,
+        found_body,
+        foot,
+    ] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(u16::try_from(rows).unwrap_or(1)),
         Constraint::Length(1),
         Constraint::Min(0),
+        Constraint::Length(u16::from(found_rows > 0)),
+        Constraint::Length(found_rows.saturating_sub(1)),
         Constraint::Length(1),
     ])
     .areas(area);
@@ -44,6 +56,7 @@ pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
     printers::draw(panel, frame, printers_body);
     frame.render_widget(Paragraph::new(title(panel, Section::Jobs)), jobs_head);
     jobs::draw(panel, frame, jobs_body);
+    found::draw(panel, frame, found_head, found_body);
 }
 
 /// The one thing to say instead of the tables, if the tables cannot be shown.
@@ -67,6 +80,7 @@ fn title(panel: &PrintingPanel, section: Section) -> Line<'static> {
     let text = match section {
         Section::Printers => t!("printers_title"),
         Section::Jobs => t!("jobs_title"),
+        Section::Found => t!("found_title"),
     };
     let style = if panel.section == section {
         Style::new()

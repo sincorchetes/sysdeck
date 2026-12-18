@@ -1,11 +1,11 @@
 _version: 1
 title: Printing
-help: " j/k: select · Tab: printers/jobs · c: cancel · p: hold · u: release · t: test page · r: refresh · h: back"
+help: " j/k: select · Tab: printers/jobs/found · c: cancel · p: hold · u: release · t: test page · r: refresh · h: back"
 keys_printing: Printers and print queue
 key_select: Select a printer or a job
 key_page: Move a page
 key_ends: Go to the first or the last one
-key_section: Switch between the printers and your jobs
+key_section: Switch between the printers, your jobs and what was found
 key_cancel: Cancel the job (asks first)
 key_hold: Hold the job
 key_release: Release a held job
@@ -79,3 +79,15 @@ page_no: "no"
 page_not_reported: not reported
 page_driverless: driverless
 page_more: "and %{n} more"
+found_title: Discovered, not added
+found_looking: Looking for printers...
+found_none: Nothing new was found
+found_no_avahi: Avahi is not running, so network printers are not searched
+found_usb: USB
+found_ipp: IPP
+found_ipps: IPPS
+found_lpd: LPD (not supported)
+found_serial: "serial %{serial}"
+found_driverless: driverless
+found_color: color
+found_duplex: duplex

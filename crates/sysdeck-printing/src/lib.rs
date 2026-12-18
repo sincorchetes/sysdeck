@@ -11,6 +11,7 @@ use std::{
 use sysdeck_panel::PanelView;
 
 mod backend;
+mod discovery;
 mod draw;
 #[cfg(test)]
 mod fake_cupsd;
@@ -34,10 +35,8 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "printing";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(panel::PrintingPanel::new(
-        Arc::new(backend::Ipp::local()),
-        epoch_seconds,
-    ))
+    let panel = panel::PrintingPanel::new(Arc::new(backend::Ipp::local()), epoch_seconds);
+    Box::new(panel.with_discovery(Arc::new(discovery::Local::system())))
 }
 
 fn epoch_seconds() -> i64 {
