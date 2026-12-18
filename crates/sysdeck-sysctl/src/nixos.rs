@@ -28,6 +28,7 @@ mod tests {
             name: "laptop".into(),
             builtin: true,
             settings: builtin("laptop").unwrap(),
+            seen: None,
         };
         let text = lines(&profile).unwrap();
         assert!(

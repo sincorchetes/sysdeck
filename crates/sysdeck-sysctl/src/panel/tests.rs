@@ -2,7 +2,7 @@ use ratatui::{Terminal, backend::TestBackend};
 use sysdeck_core::sysctl::{builtin, profiles::BUILTIN};
 
 use super::*;
-use crate::machine::Machine;
+use crate::{machine::Machine, store::Seen};
 
 /// The shipped profiles and one of the user's, `mine`, last.
 fn loaded(declarative: bool) -> SysctlPanel {
@@ -15,6 +15,7 @@ fn loaded(declarative: bool) -> SysctlPanel {
         name: "mine".into(),
         builtin: false,
         settings: builtin("laptop").unwrap(),
+        seen: Some(Seen::of("listed")),
     });
     let mut machine = Machine::default();
     machine.values.insert("vm.swappiness".into(), "60".into());
@@ -105,12 +106,17 @@ fn a_setting_is_added_only_if_it_is_allowed() {
 fn removing_a_setting_and_deleting_a_profile_ask_first() {
     let mut panel = on_mine(false);
     press(&mut panel, "x");
-    assert_eq!(asked(&panel), &Request::Delete("mine".into()));
+    // What is asked carries the profile as it was listed, to be compared when it is done.
+    let listed = Some(Seen::of("listed"));
+    assert_eq!(
+        asked(&panel),
+        &Request::Delete("mine".into(), listed.clone())
+    );
     press(&mut panel, "n\nx");
-    let Request::Save(name, settings) = asked(&panel) else {
+    let Request::Save(name, settings, seen) = asked(&panel) else {
         panic!("not a save");
     };
-    assert_eq!(name, "mine");
+    assert_eq!((name.as_str(), seen), ("mine", &listed));
     assert_eq!(settings.len(), builtin("laptop").unwrap().len() - 1);
 }
 
