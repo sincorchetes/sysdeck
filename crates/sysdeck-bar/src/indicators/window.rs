@@ -14,6 +14,7 @@ pub const BLUETOOTH: &str = "bluetooth";
 
 const PROGRAM: &str = "sysdeck-window";
 const SEARCH: &str = "sysdeck-keyring-search";
+const CLIPBOARD_SEARCH: &str = "sysdeck-clipboard-search";
 const POWER_FLAG: &str = "--power";
 
 /// The program beside the bar if there is one, else the one on the path.
@@ -39,6 +40,12 @@ pub fn open_power() -> bool {
 /// Opens the box that finds a password and copies it. Says whether it started.
 pub fn open_search() -> bool {
     start(SEARCH, &[])
+}
+
+/// Opens the box that finds an entry of the clipboard history and puts it back. Says whether it
+/// started.
+pub fn open_clipboard_search() -> bool {
+    start(CLIPBOARD_SEARCH, &[])
 }
 
 fn start(name: &str, arguments: &[&str]) -> bool {
@@ -72,6 +79,16 @@ mod tests {
             sysdeck_window::mode::Mode::Power.arguments(),
             vec![POWER_FLAG.to_owned()]
         );
+    }
+
+    #[test]
+    fn the_clipboard_box_is_a_program_that_may_ask_the_history() {
+        assert!(sysdeck_clipboardd::owners::OWNERS.contains(&CLIPBOARD_SEARCH));
+    }
+
+    #[test]
+    fn a_program_that_is_not_there_does_not_start() {
+        assert!(!start("sysdeck-no-such-program-for-the-test", &[]));
     }
 
     #[test]

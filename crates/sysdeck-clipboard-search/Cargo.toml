@@ -1,0 +1,21 @@
+[package]
+name = "sysdeck-clipboard-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A box over the screen of sysdeck-wm to find an entry of the clipboard history and put it back"
+
+[dependencies]
+rust-i18n.workspace = true
+sys-locale = "0.3.2"
+sysdeck-core.workspace = true
+sysdeck-overlay.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+sysdeck-clipboardd.workspace = true
+sysdeck-owners.workspace = true
+zeroize = "1"
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }

@@ -1,0 +1,6 @@
+title: Clipboard
+search: "Search: "
+no_matches: Nothing found
+help: "Enter puts it back on the clipboard · Esc closes"
+help_closed: Esc closes
+not_running: The clipboard history is not running.
