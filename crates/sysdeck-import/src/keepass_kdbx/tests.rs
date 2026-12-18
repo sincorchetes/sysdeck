@@ -126,20 +126,22 @@ fn what_does_not_open_the_file_is_a_wrong_password_and_nothing_else() {
         (&both, with_key_file(Some("not it"), key)),
     ];
     for (n, (bytes, credentials)) in cases.iter().enumerate() {
-        assert_eq!(
-            open(bytes, credentials).unwrap_err(),
-            Error::WrongPassword,
-            "case {n}"
+        // The files are KDBX 3 (no MAC): the padding of noise is wrong 255 times in 256, and
+        // the check of the first bytes says the key is wrong the other time.
+        let error = open(bytes, credentials).unwrap_err();
+        assert!(
+            matches!(error, Error::WrongPassword | Error::DecryptOrPaddingFailure),
+            "case {n}: {error:?}"
         );
     }
 }
 
 #[test]
-fn the_real_file_with_a_wrong_password_is_a_wrong_password() {
+fn the_real_file_with_a_wrong_password_does_not_open() {
     let wrong = Credentials::with_password("not it");
     assert_eq!(
         open(PASSWORD_ONLY, &wrong).unwrap_err(),
-        Error::WrongPassword
+        Error::DecryptOrPaddingFailure
     );
 }
 
@@ -177,6 +179,21 @@ fn a_key_file_that_is_too_big_is_refused_before_it_is_used() {
     );
 }
 
+/// A KDBX 3 has no MAC: a cut in its encrypted part ends in a bad padding, which is not a wrong
+/// password and says so.
+#[test]
+fn a_bad_padding_of_a_kdbx_3_says_the_password_or_the_file() {
+    let whole = cheap(Some("pw"), None);
+    let result = open(&whole[..224], &Credentials::with_password("pw"));
+    let error = result.unwrap_err();
+    assert_eq!(error, Error::DecryptOrPaddingFailure);
+    let said = error.to_string();
+    assert!(
+        said.contains("password") && said.contains("damaged"),
+        "{said}"
+    );
+}
+
 #[test]
 fn a_file_cut_anywhere_is_an_error_and_never_a_panic() {
     let whole = cheap(Some("pw"), None);
@@ -189,7 +206,10 @@ fn a_file_cut_anywhere_is_an_error_and_never_a_panic() {
         assert!(
             matches!(
                 result,
-                Err(Error::NotRecognised | Error::Malformed(_) | Error::WrongPassword)
+                Err(Error::NotRecognised
+                    | Error::Malformed(_)
+                    | Error::WrongPassword
+                    | Error::DecryptOrPaddingFailure)
             ),
             "cut at {cut}: {result:?}"
         );

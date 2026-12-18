@@ -5,6 +5,7 @@
 
 mod header;
 pub(crate) mod item;
+pub use header::Derivation;
 mod memory;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -33,11 +34,11 @@ pub(crate) fn read(
     if !looks_like(bytes) {
         return Err(Error::NotRecognised);
     }
-    let memory_kib = header::check(bytes)?;
+    let derivation = header::check(bytes)?;
     if credentials.is_empty() {
         return Err(Error::NeedsPassword);
     }
-    memory::ensure(memory_kib, memory::available_kib())?;
+    memory::ensure(derivation.memory_kib, memory::available_kib())?;
     let key = key_of(credentials)?;
     let database = catch_unwind(AssertUnwindSafe(|| Database::parse(bytes, key)))
         .map_err(|_| Error::Malformed("the file could not be read".into()))?
@@ -70,15 +71,25 @@ fn key_of(credentials: &Credentials) -> Result<DatabaseKey, Error> {
     Ok(key)
 }
 
+/// What the key derivation of a KDBX file takes, read from its header with no password, so the
+/// caller can ask before it runs. A file that is not KDBX is `NotRecognised`, one that asks for
+/// more than the bounds is `Malformed`.
+pub fn derivation(bytes: &[u8]) -> Result<Derivation, Error> {
+    if !looks_like(bytes) {
+        return Err(Error::NotRecognised);
+    }
+    header::check(bytes)
+}
+
 /// KDBX 4 checks a MAC before it decrypts, so a wrong key is said. KDBX 3 has none: a wrong key
 /// decrypts to noise, whose padding is wrong 255 times in 256, before the check of the first
-/// bytes. KeePass says the same of both ("the key is wrong or the file is damaged"), and so does
-/// this: a padding that is wrong is a wrong password.
+/// bytes. The padding cannot tell a wrong key from a damaged file, so it is its own error and
+/// says both.
 fn open_error(error: DatabaseOpenError) -> Error {
     match error {
-        DatabaseOpenError::Key(DatabaseKeyError::IncorrectKey)
-        | DatabaseOpenError::Cryptography(CryptographyError::InvalidPadding(_)) => {
-            Error::WrongPassword
+        DatabaseOpenError::Key(DatabaseKeyError::IncorrectKey) => Error::WrongPassword,
+        DatabaseOpenError::Cryptography(CryptographyError::InvalidPadding(_)) => {
+            Error::DecryptOrPaddingFailure
         }
         other => Error::Malformed(format!("it cannot be opened ({other})")),
     }

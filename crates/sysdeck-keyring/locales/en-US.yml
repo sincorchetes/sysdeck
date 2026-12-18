@@ -105,6 +105,15 @@ form_import_protected_hint: "Enter: read it · Esc: cancel · A password, a key 
 form_import_password: Password
 form_import_key_file: Key file
 import_wrong_password: That does not open the file.
+import_wrong_or_damaged: That password does not open the file, or the file is damaged (this format cannot tell which).
+fail_heavy: The file asks for more memory or threads than the keyring does.
+heavy_title: The file asks for a lot of the machine
+heavy_hint: "Enter: choose · Esc: cancel · Opening it takes that much memory and several seconds. Say yes only if you made the file or trust where it came from."
+heavy_memory: Memory it needs
+heavy_lanes: Threads it uses
+heavy_answer: Read it anyway
+heavy_no: "No"
+heavy_yes: "Yes"
 key_export: Write every entry as a KDBX file (for KeePass, KeePassXC and others), protected by a password
 done_exported: "%{count} entries are written. The file is protected by the password you chose: keep it safe."
 fail_export: "The file could not be written: %{reason}"

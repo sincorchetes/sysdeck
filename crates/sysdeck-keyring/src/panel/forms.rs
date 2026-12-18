@@ -1,27 +1,27 @@
 //! The boxes where something is typed: the password of the vault, and an entry.
 
-use std::collections::BTreeMap;
-
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{OptionForm, OptionOutcome, OptionRow};
 
+mod entry;
 mod export;
 mod import;
 mod password;
 
+use entry::{EDIT_STRENGTH, NEW_STRENGTH, entry_rows, review_add, review_edit, strength};
 use export::{STRENGTH_ROW, export_form, review_export};
 use import::{
-    password_form, path_form, preview_form, review_password as review_import_password, review_path,
-    review_preview,
+    heavy_form, password_form, path_form, preview_form, review_heavy,
+    review_password as review_import_password, review_path, review_preview,
 };
 use password::{new_password, review_create, review_password};
 
 use crate::{
-    import::Preview,
-    job::{Command, Fields},
-    model::{Item, MAX_TEXT},
+    import::{Preview, Tried},
+    job::Command,
+    model::Item,
     secret::Secret,
 };
 
@@ -72,6 +72,13 @@ pub enum Form {
     /// What opens a protected file.
     ImportPassword {
         path: String,
+        /// The user has been told the file is heavy and said to go on.
+        confirmed: bool,
+        form: OptionForm,
+    },
+    /// The file asks more of the machine than the usual profile: asks before it is read.
+    ImportHeavy {
+        path: String,
         form: OptionForm,
     },
     /// What is in the file, and what to do with what is there already.
@@ -121,10 +128,18 @@ impl Form {
         Self::Import(path_form())
     }
 
-    pub fn import_password(path: String, wrong: bool) -> Self {
+    pub fn import_password(path: String, tried: Tried, confirmed: bool) -> Self {
         Self::ImportPassword {
             path,
-            form: password_form(wrong),
+            confirmed,
+            form: password_form(tried),
+        }
+    }
+
+    pub fn import_heavy(path: String, memory_mib: u64, lanes: u64) -> Self {
+        Self::ImportHeavy {
+            path,
+            form: heavy_form(memory_mib, lanes),
         }
     }
 
@@ -150,6 +165,7 @@ impl Form {
             | Self::Export(form)
             | Self::Import(form)
             | Self::ImportPassword { form, .. }
+            | Self::ImportHeavy { form, .. }
             | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
@@ -165,6 +181,7 @@ impl Form {
             | Self::Export(form)
             | Self::Import(form)
             | Self::ImportPassword { form, .. }
+            | Self::ImportHeavy { form, .. }
             | Self::Preview { form, .. }
             | Self::Edit { form, .. } => form,
         }
@@ -213,6 +230,7 @@ impl Form {
             | Self::LoginSlot(_)
             | Self::Import(_)
             | Self::ImportPassword { .. }
+            | Self::ImportHeavy { .. }
             | Self::Preview { .. } => {}
         }
     }
@@ -228,91 +246,16 @@ impl Form {
             Self::Add(form) => review_add(form),
             Self::Export(form) => review_export(form),
             Self::Import(form) => review_path(form),
-            Self::ImportPassword { path, form } => review_import_password(path, form),
+            Self::ImportPassword {
+                path,
+                confirmed,
+                form,
+            } => review_import_password(path, *confirmed, form),
+            Self::ImportHeavy { path, form } => review_heavy(path, form),
             Self::Preview { preview, form } => review_preview(preview, form),
             Self::Edit { item, form } => review_edit(item, form),
         }
     }
-}
-
-/// The rows of the box of an entry: name, user, address, secret, notes and the strength.
-fn entry_rows(name: &str, user: &str, url: &str) -> Vec<OptionRow> {
-    vec![
-        text(t!("form_name").into_owned(), name, MAX_TEXT),
-        text(t!("form_user").into_owned(), user, MAX_TEXT),
-        text(t!("form_url").into_owned(), url, MAX_TEXT),
-        secret(t!("form_secret").into_owned()),
-        text(t!("form_notes").into_owned(), "", MAX_NOTES),
-        OptionRow::fixed(t!("form_strength"), ""),
-    ]
-}
-
-/// Row of the strength in the box of a new entry (the kind is the first row) and of an old one.
-const NEW_STRENGTH: usize = 6;
-const EDIT_STRENGTH: usize = 5;
-
-/// How strong the secret in row `at` is, if what is kept is a password.
-fn strength(form: &OptionForm, at: usize, own: &[String], password: bool) -> String {
-    if !password || form.typed(at).is_empty() {
-        return String::new();
-    }
-    let own: Vec<&str> = own.iter().map(String::as_str).collect();
-    sysdeck_strength::describe(form.typed(at), &own)
-}
-
-/// The attributes typed in a box, over the ones the entry already has.
-fn attributes(old: &BTreeMap<String, String>, user: &str, url: &str) -> BTreeMap<String, String> {
-    let mut attributes = old.clone();
-    for (name, value) in [("user", user.trim()), ("url", url.trim())] {
-        if value.is_empty() {
-            attributes.remove(name);
-        } else {
-            attributes.insert(name.to_owned(), value.to_owned());
-        }
-    }
-    attributes
-}
-
-fn review_add(form: &mut OptionForm) -> Outcome {
-    let name = form.typed(1).trim().to_owned();
-    if name.is_empty() {
-        form.refuse(1, t!("form_name_empty"));
-        return Outcome::Open;
-    }
-    if form.typed(4).is_empty() {
-        form.refuse(4, t!("form_empty"));
-        return Outcome::Open;
-    }
-    let kind = KINDS
-        .get(form.chosen(0))
-        .map_or("password", |(kind, _)| kind);
-    Outcome::Send(Command::Add {
-        kind: (*kind).to_owned(),
-        fields: Fields {
-            name,
-            attributes: attributes(&BTreeMap::new(), form.typed(2), form.typed(3)),
-            secret: Some(Secret::new(form.typed(4))),
-            notes: Some(Secret::new(form.typed(5))),
-        },
-    })
-}
-
-fn review_edit(item: &Item, form: &mut OptionForm) -> Outcome {
-    let name = form.typed(0).trim().to_owned();
-    if name.is_empty() {
-        form.refuse(0, t!("form_name_empty"));
-        return Outcome::Open;
-    }
-    let keep = |typed: &str| (!typed.is_empty()).then(|| Secret::new(typed));
-    Outcome::Send(Command::Change {
-        id: item.id.clone(),
-        fields: Fields {
-            name,
-            attributes: attributes(&item.attributes, form.typed(1), form.typed(2)),
-            secret: keep(form.typed(3)),
-            notes: keep(form.typed(4)),
-        },
-    })
 }
 
 #[cfg(test)]

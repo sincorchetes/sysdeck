@@ -154,9 +154,16 @@ impl KeyringPanel {
                 self.pending = self.pending.saturating_sub(1);
                 match result {
                     Ok(done) => self.finished(done),
-                    Err(job::Failure::NeedsPassword { path, wrong }) => {
-                        self.form = Some(Form::import_password(path, wrong));
-                    }
+                    Err(job::Failure::NeedsPassword {
+                        path,
+                        tried,
+                        confirmed,
+                    }) => self.form = Some(Form::import_password(path, tried, confirmed)),
+                    Err(job::Failure::Heavy {
+                        path,
+                        memory_mib,
+                        lanes,
+                    }) => self.form = Some(Form::import_heavy(path, memory_mib, lanes)),
                     Err(failure) => self.notice = Some(messages::failure(&failure)),
                 }
             }
@@ -250,6 +257,8 @@ impl PanelView for KeyringPanel {
 
 #[cfg(test)]
 mod export_tests;
+#[cfg(test)]
+mod heavy_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]

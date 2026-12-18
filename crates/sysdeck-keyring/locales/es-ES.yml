@@ -105,6 +105,15 @@ form_import_protected_hint: "Enter: leerlo · Esc: cancelar · Una contraseña, 
 form_import_password: Contraseña
 form_import_key_file: Fichero de clave
 import_wrong_password: Eso no abre el fichero.
+import_wrong_or_damaged: Esa contraseña no abre el fichero, o el fichero está dañado (este formato no distingue cuál).
+fail_heavy: El fichero pide más memoria o hilos que el llavero.
+heavy_title: El fichero pide mucho a la máquina
+heavy_hint: "Enter: elegir · Esc: cancelar · Abrirlo necesita esa memoria y varios segundos. Di que sí solo si hiciste el fichero o confías en su origen."
+heavy_memory: Memoria que necesita
+heavy_lanes: Hilos que usa
+heavy_answer: Leerlo igualmente
+heavy_no: "No"
+heavy_yes: "Sí"
 key_export: Escribir todas las entradas como un fichero KDBX (para KeePass, KeePassXC y otros), protegido por una contraseña
 done_exported: "%{count} entradas escritas. El fichero está protegido por la contraseña que elegiste: guárdala."
 fail_export: "No se pudo escribir el fichero: %{reason}"

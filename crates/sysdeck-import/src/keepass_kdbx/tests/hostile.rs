@@ -92,9 +92,41 @@ fn argon2_that_asks_for_too_much_is_refused_in_every_way() {
 
 #[test]
 fn the_memory_that_the_derivation_takes_is_told_in_kib() {
-    assert_eq!(check(&v4(ARGON2D, 64 * MIB, 3, 2)).unwrap(), 65_536);
-    assert_eq!(check(&v4(ARGON2ID, 3 * MIB, 3, 2)).unwrap(), 3072);
-    assert_eq!(check(&header_with_rounds(5)).unwrap(), 0);
+    assert_eq!(
+        check(&v4(ARGON2D, 64 * MIB, 3, 2)).unwrap().memory_kib,
+        65_536
+    );
+    assert_eq!(
+        check(&v4(ARGON2ID, 3 * MIB, 3, 2)).unwrap().memory_kib,
+        3072
+    );
+    assert_eq!(
+        check(&header_with_rounds(5)).unwrap(),
+        Derivation::default()
+    );
+}
+
+#[test]
+fn the_lanes_are_told_and_a_heavy_file_is_one_above_the_usual_profile() {
+    let derivation = |memory, lanes| check(&v4(ARGON2ID, memory, 1, lanes)).unwrap();
+    assert_eq!(derivation(MIB, 5).lanes, 5);
+    assert!(!derivation(HEAVY_MEMORY_KIB * 1024, 8).is_heavy());
+    assert!(derivation(HEAVY_MEMORY_KIB * 1024 + 1024, 1).is_heavy());
+    assert!(derivation(MIB, 9).is_heavy());
+    assert!(!Derivation::default().is_heavy());
+    assert!(!derivation(128 * MIB, 1).is_heavy(), "128 MiB is the line");
+    assert!(derivation(129 * MIB, 1).is_heavy());
+    assert_eq!((HEAVY_MEMORY_KIB, HEAVY_LANES), (131_072, 8));
+}
+
+#[test]
+fn the_public_reader_of_the_header_needs_no_password() {
+    let cost = crate::kdbx_derivation(&v4(ARGON2D, 64 * MIB, 3, 2)).unwrap();
+    assert_eq!((cost.memory_kib, cost.lanes), (65_536, 2));
+    assert_eq!(
+        crate::kdbx_derivation(b"not a kdbx").unwrap_err(),
+        Error::NotRecognised
+    );
 }
 
 #[test]

@@ -73,8 +73,24 @@ pub enum Refused {
     NeedsPassword,
     /// What was given does not open it.
     WrongPassword,
+    /// A KDBX 3 has no MAC: a wrong password and a damaged file cannot be told apart.
+    WrongOrDamaged,
+    /// The file asks more of the machine than the usual profile of the vault, and the user was
+    /// not asked yet.
+    Heavy { memory_mib: u64, lanes: u64 },
     /// Anything else, in words.
     Other(String),
+}
+
+/// What was tried of a protected file when the box that asks for what opens it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tried {
+    /// Nothing yet.
+    Nothing,
+    /// What was given does not open it.
+    Wrong,
+    /// What was given does not open it, or the file is damaged (KDBX 3).
+    WrongOrDamaged,
 }
 
 impl From<String> for Refused {
@@ -131,19 +147,35 @@ fn is_weak(item: &batch::Item) -> bool {
         && sysdeck_strength::rate(&item.secret, &[&item.name, user]).strength == Strength::Weak
 }
 
+/// A file whose derivation asks for more than the usual profile, if the user has not said to go
+/// on: the header is read with no password, before anything is derived.
+fn heavy(bytes: &[u8], confirmed: bool) -> Result<(), Refused> {
+    match sysdeck_import::kdbx_derivation(bytes) {
+        Ok(derivation) if !confirmed && derivation.is_heavy() => Err(Refused::Heavy {
+            memory_mib: derivation.memory_kib / 1024,
+            lanes: derivation.lanes,
+        }),
+        _ => Ok(()),
+    }
+}
+
 /// Reads the file at `typed` and says what is in it. `held` is what the keyring has now;
-/// `password` and `key_file` (a path, or empty) open a protected file.
+/// `password` and `key_file` (a path, or empty) open a protected file; `confirmed` is the yes
+/// of the user to a file that asks more than the usual profile.
 pub fn prepare(
     typed: &str,
     held: &[Item],
     password: Option<&str>,
     key_file: &str,
+    confirmed: bool,
 ) -> Result<Preview, Refused> {
     let bytes = read_file(typed, sysdeck_import::MAX_FILE)?;
+    heavy(&bytes, confirmed)?;
     let credentials = credentials(password, key_file)?;
     let imported = sysdeck_import::read_with(&bytes, None, &credentials).map_err(|e| match e {
         sysdeck_import::Error::NeedsPassword => Refused::NeedsPassword,
         sysdeck_import::Error::WrongPassword => Refused::WrongPassword,
+        sysdeck_import::Error::DecryptOrPaddingFailure => Refused::WrongOrDamaged,
         other => Refused::Other(other.to_string()),
     })?;
     drop(bytes);
@@ -192,5 +224,7 @@ impl Preview {
     }
 }
 
+#[cfg(test)]
+mod heavy_tests;
 #[cfg(test)]
 mod tests;

@@ -256,7 +256,7 @@ fn a_kdbx_3_file_opens_with_a_password_a_key_file_or_both() {
         assert_eq!(get(&imported, "Inner").attributes["folder"], "Sub");
         assert_eq!(
             open(bytes, &Credentials::with_password("other")).unwrap_err(),
-            Error::WrongPassword
+            Error::DecryptOrPaddingFailure
         );
         assert_eq!(
             open(bytes, &Credentials::default()).unwrap_err(),

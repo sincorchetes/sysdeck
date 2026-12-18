@@ -6,7 +6,7 @@ use sysdeck_core::keyring::{KeyringProxy, batch, pipe};
 use zbus::{Connection, OwnedFd};
 
 use crate::{
-    import,
+    import::{self, Tried},
     job::{Command, Done, Failure},
     model::{Snapshot, Vault},
     secret::Secret,
@@ -149,28 +149,19 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             path,
             password,
             key_file,
+            confirmed,
         } => {
             let rows = keyring.list().await?;
             let held = Snapshot::from_rows(rows, HashMap::new(), false).items;
             let again = path.clone();
             let read = tokio::task::spawn_blocking(move || {
                 let typed = password.as_ref().map(Secret::as_str);
-                import::prepare(&path, &held, typed, &key_file)
+                import::prepare(&path, &held, typed, &key_file, confirmed)
             })
             .await
             .map_err(|e| Failure::Other(e.to_string()))?;
             read.map(|preview| Done::Prepared(Box::new(preview)))
-                .map_err(|refused| match refused {
-                    import::Refused::NeedsPassword => Failure::NeedsPassword {
-                        path: again,
-                        wrong: false,
-                    },
-                    import::Refused::WrongPassword => Failure::NeedsPassword {
-                        path: again,
-                        wrong: true,
-                    },
-                    import::Refused::Other(reason) => Failure::Import(reason),
-                })
+                .map_err(|refused| refusal(refused, again, confirmed))
         }
         Command::Export { path, password } => export(&keyring, path, password).await,
         Command::Import { items } => {
@@ -191,6 +182,26 @@ pub async fn run(connection: &Connection, command: Command) -> Result<Done, Fail
             };
             Ok(Done::Copied { name, text })
         }
+    }
+}
+
+/// What the panel is told when a file is not read.
+fn refusal(refused: import::Refused, path: String, confirmed: bool) -> Failure {
+    let asks = |tried| Failure::NeedsPassword {
+        path: path.clone(),
+        tried,
+        confirmed,
+    };
+    match refused {
+        import::Refused::NeedsPassword => asks(Tried::Nothing),
+        import::Refused::WrongPassword => asks(Tried::Wrong),
+        import::Refused::WrongOrDamaged => asks(Tried::WrongOrDamaged),
+        import::Refused::Heavy { memory_mib, lanes } => Failure::Heavy {
+            path,
+            memory_mib,
+            lanes,
+        },
+        import::Refused::Other(reason) => Failure::Import(reason),
     }
 }
 
