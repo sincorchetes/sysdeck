@@ -5634,6 +5634,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-clipboard-search"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-clipboardd",
+ "sysdeck-core",
+ "sysdeck-overlay",
+ "sysdeck-owners",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-clipboardd"
 version = "0.1.0"
 dependencies = [

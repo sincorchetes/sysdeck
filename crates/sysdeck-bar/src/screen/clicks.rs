@@ -47,6 +47,10 @@ impl Bar {
             }
             // The player is opened with the left button and its menu is the right one's.
             (State::Player(_), BTN_LEFT) => indicators::open_player(),
+            // The history is searched with the left button and its menu is the right one's.
+            (State::Clipboard(_), BTN_LEFT) => {
+                indicators::open_clipboard_search();
+            }
             (State::Player(_), BTN_RIGHT) | (State::Clipboard(_), BTN_RIGHT) | (_, BTN_LEFT) => {
                 self.ask_indicator_menu(state.indicator(), anchor.0, anchor.1);
             }

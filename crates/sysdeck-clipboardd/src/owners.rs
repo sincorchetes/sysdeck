@@ -4,8 +4,13 @@
 use zbus::Connection;
 
 /// The names of the executables that may ask: the TUI and the window, which hold the panel of the
-/// module, and the bar, which has the menu.
-pub const OWNERS: [&str; 3] = ["sysdeck", "sysdeck-window", "sysdeck-bar"];
+/// module, the bar, which has the menu, and the search box.
+pub const OWNERS: [&str; 4] = [
+    "sysdeck",
+    "sysdeck-window",
+    "sysdeck-bar",
+    "sysdeck-clipboard-search",
+];
 
 /// The daemon of the session bus, with the owners of the clipboard.
 pub fn on_the_bus(connection: Connection) -> sysdeck_owners::OnTheBus {
@@ -18,6 +23,14 @@ mod tests {
 
     #[test]
     fn the_owners_are_where_the_user_acts() {
-        assert_eq!(OWNERS, ["sysdeck", "sysdeck-window", "sysdeck-bar"]);
+        assert_eq!(
+            OWNERS,
+            [
+                "sysdeck",
+                "sysdeck-window",
+                "sysdeck-bar",
+                "sysdeck-clipboard-search"
+            ]
+        );
     }
 }
