@@ -80,7 +80,7 @@ impl PrintingPanel {
     }
 
     /// Why there is no table to show, if there is none: the first thing that failed, and
-    /// "not running" before anything else.
+    /// "CUPS is not there" before anything else.
     pub(crate) fn problem(&self) -> Option<Failure> {
         let failures = [
             self.printers.as_ref().and_then(|read| read.as_ref().err()),
@@ -89,7 +89,7 @@ impl PrintingPanel {
         let failures = failures.into_iter().flatten().copied();
         failures
             .clone()
-            .find(|failure| *failure == Failure::NotRunning)
+            .find(|failure| failure.is_unreachable())
             .or_else(|| failures.into_iter().next())
     }
 

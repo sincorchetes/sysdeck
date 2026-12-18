@@ -95,10 +95,7 @@ fn cupsd_that_does_not_run_gives_one_message_and_no_table() {
     panel.apply(Box::new(Reply::Printers(Err(Failure::NotRunning))));
     panel.apply(Box::new(Reply::Jobs(Err(Failure::NotRunning))));
     let text = screen(&mut panel, 8);
-    assert!(
-        text.contains("CUPS is not running, or it is not installed"),
-        "{text}"
-    );
+    assert!(text.contains("CUPS is not running."), "{text}");
     for table in ["Printers", "Your print queue", "No printer", "waiting"] {
         assert!(!text.contains(table), "{table} in\n{text}");
     }

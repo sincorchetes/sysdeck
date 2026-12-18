@@ -54,6 +54,7 @@ fn failed(failure: Failure) -> Notice {
     match failure {
         Failure::NeedsAuthorization => notice(t!("needs_authorization"), false),
         Failure::NotRunning => notice(t!("not_running"), false),
+        Failure::NotInstalled => notice(t!("not_installed"), false),
         Failure::Gone | Failure::Other => notice(t!("failed"), false),
     }
 }

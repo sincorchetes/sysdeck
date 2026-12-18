@@ -10,7 +10,8 @@ key_cancel: Cancel the job (asks first)
 key_hold: Hold the job
 key_release: Release a held job
 key_refresh: Read the printers and the jobs again
-view_not_running: "CUPS is not running, or it is not installed. Start cups.socket in Services, or install CUPS."
+view_not_running: "CUPS is not running. Start cups.socket in Services."
+view_not_installed: "CUPS is not installed. Install it (the cups package of your distribution) and its printers will show here."
 view_needs_authorization: CUPS says that reading this needs authorization.
 view_unavailable: CUPS gave an answer that could not be read.
 reading: Reading the printers and the jobs...
@@ -42,6 +43,7 @@ released: Job released
 changed: That job changed or is gone; nothing was done
 needs_authorization: CUPS says this needs authorization
 not_running: CUPS is not running
+not_installed: CUPS is not installed
 failed: That could not be done
 not_possible: The job is not in a state where that can be done
 key_test_page: Print a test page on the chosen printer
