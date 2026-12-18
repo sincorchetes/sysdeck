@@ -27,7 +27,7 @@ const LIGHT: Params = Params {
 pub(super) struct Rig {
     _bus: PrivateBus,
     _server: Connection,
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
     commands: mpsc::Sender<Command>,
     updates: mpsc::Receiver<Update>,
 }

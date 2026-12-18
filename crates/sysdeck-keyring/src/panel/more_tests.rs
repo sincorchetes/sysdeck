@@ -1,10 +1,10 @@
 //! What arrives from the job, what the panel says about it, and how often it nudges the service.
 
 use super::{
-    tests::{item, open_with_two, press, snapshot, type_in, with},
+    tests::{item, open_with_two, press, sent, snapshot, type_in, with},
     *,
 };
-use crate::job::{Done, Failure};
+use crate::job::{Command, Done, Failure};
 
 #[test]
 fn a_failure_is_said_and_what_was_done_is_said_and_the_pending_count_goes_down() {
@@ -17,6 +17,23 @@ fn a_failure_is_said_and_what_was_done_is_said_and_the_pending_count_goes_down()
     assert_eq!(panel.pending, 0);
     panel.arrived(Message::Done(Ok(Done::Refreshed)));
     assert_eq!(panel.pending, 0, "never below nothing");
+}
+
+#[test]
+fn a_file_that_changed_is_said_with_the_two_ways_out() {
+    let mut panel = open_with_two();
+    panel.arrived(Message::Done(Err(Failure::Changed)));
+    let said = panel.notice.unwrap();
+    assert!(said.contains("nothing was saved"), "{said}");
+    assert!(said.contains("E ") && said.contains("R "), "{said}");
+}
+
+#[test]
+fn r_capital_reads_the_file_again_and_asks_for_the_password() {
+    let mut panel = open_with_two();
+    press(&mut panel, KeyCode::Char('R'));
+    assert_eq!(sent(&mut panel), [Command::Lock]);
+    assert!(matches!(&panel.form, Some(Form::Unlock(_))));
 }
 
 #[test]

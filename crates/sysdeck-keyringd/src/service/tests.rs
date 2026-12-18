@@ -18,7 +18,7 @@ pub(super) const PASSWORD: &str = "correct horse";
 pub(super) struct Fixture {
     pub(super) _bus: PrivateBus,
     pub(super) _server: Connection,
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
     pub(super) shared: Arc<Shared>,
     pub(super) client: Proxy<'static>,
 }

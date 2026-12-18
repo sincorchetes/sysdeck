@@ -42,6 +42,9 @@ impl KeyringPanel {
             KeyCode::Char('L') => {
                 self.send(Command::Lock);
             }
+            // The way out of a file that changed under the keyring: it is read again, and the
+            // password is asked for it.
+            KeyCode::Char('R') if self.send(Command::Lock) => self.form = Some(Form::unlock()),
             _ => {}
         }
     }
