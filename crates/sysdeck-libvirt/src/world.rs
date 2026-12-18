@@ -36,11 +36,14 @@ impl WorldDomain {
     pub fn sample(index: usize) -> Self {
         let uuid = sample_uuid(index);
         let name = format!("vm{index}");
-        let xml_inactive =
-            format!("<domain type='kvm'><name>{name}</name><uuid>{uuid}</uuid></domain>");
-        let xml_live = format!(
-            "<domain type='kvm' id='{index}'><name>{name}</name><uuid>{uuid}</uuid></domain>"
+        // A small but complete domain, so that what reads it (the panel) has something to show.
+        let body = format!(
+            "<name>{name}</name><uuid>{uuid}</uuid><memory unit='KiB'>2097152</memory>\
+             <vcpu>2</vcpu><os><type arch='x86_64' machine='q35'>hvm</type></os>\
+             <devices><video><model type='virtio'/></video></devices>"
         );
+        let xml_inactive = format!("<domain type='kvm'>{body}</domain>");
+        let xml_live = format!("<domain type='kvm' id='{index}'>{body}</domain>");
         Self {
             raw: RawDomain {
                 uuid: uuid.clone(),

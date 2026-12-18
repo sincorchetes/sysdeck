@@ -1,0 +1,52 @@
+_version: 1
+title: Machines
+help: " j/k: select · Enter: details · r: refresh · h: back"
+keys_machines: Virtual machines
+key_select: Select a machine
+key_page: Move a page
+key_ends: Go to the first or the last one
+key_detail: Show or hide the details of the machine
+key_refresh: Read the machines again
+reading: Reading the machines...
+view_not_installed: "libvirt-dbus is not installed. Install it (the libvirt-dbus package of your distribution) to see your machines here."
+view_not_running: "libvirt is not running. Start it in Services (libvirtd or virtqemud)."
+view_denied: libvirt says that you are not allowed to read the machines.
+view_failed: "libvirt says: %{text}"
+view_gone: That machine does not exist any more.
+view_unavailable: libvirt gave an answer that could not be read.
+machines_title: Virtual machines (session connection)
+no_machines: No virtual machine is defined
+flag_autostart: autostart
+flag_transient: transient
+state_unknown: unknown
+state_running: running
+state_blocked: blocked
+state_paused: paused
+state_shutting_down: shutting down
+state_shut_off: shut off
+state_crashed: crashed
+state_pm_suspended: suspended
+detail_title: "%{name} · %{uuid} · %{memory}"
+detail_unreadable: The description of this machine could not be read.
+detail_unmapped: "%{count} elements of its description are not shown"
+detail_locked: "Locked:"
+detail_machine: Machine
+detail_firmware: Firmware
+detail_cpu: CPU
+detail_memory: Memory
+detail_boot: Boot order
+detail_video: Video
+detail_graphics: Graphics
+detail_disk: Disk
+detail_network: Network
+"machines.lock.qemu_namespace": Free QEMU arguments (it can run anything on this computer)
+"machines.lock.hostdev": A host device is given to the machine
+"machines.lock.block_disk": A disk is a device of this computer
+"machines.lock.seclabel_none": Its confinement is switched off
+"machines.lock.launch_security": It uses a launch security mode that is not managed here
+"machines.lock.locked_memory": Its memory is locked on the host
+"machines.lock.script": A card runs a program of the host
+"machines.lock.ethernet_card": A card is wired to a host script
+"machines.lock.host_char_device": A serial port or console is wired to the host
+"machines.lock.sysdeck_metadata": Its description carries a note of sysdeck that is not the one sysdeck writes
+"machines.lock.exposed_graphics": Its screen listens beyond this computer

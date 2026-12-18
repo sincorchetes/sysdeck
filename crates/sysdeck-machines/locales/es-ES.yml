@@ -1,0 +1,52 @@
+_version: 1
+title: Máquinas
+help: " j/k: elegir · Enter: detalles · r: actualizar · h: volver"
+keys_machines: Máquinas virtuales
+key_select: Elegir una máquina
+key_page: Mover una página
+key_ends: Ir a la primera o a la última
+key_detail: Mostrar u ocultar los detalles de la máquina
+key_refresh: Leer las máquinas de nuevo
+reading: Leyendo las máquinas...
+view_not_installed: "libvirt-dbus no está instalado. Instálalo (el paquete libvirt-dbus de tu distribución) para ver aquí tus máquinas."
+view_not_running: "libvirt no está en marcha. Arráncalo en Servicios (libvirtd o virtqemud)."
+view_denied: libvirt dice que no tienes permiso para leer las máquinas.
+view_failed: "libvirt dice: %{text}"
+view_gone: Esa máquina ya no existe.
+view_unavailable: libvirt dio una respuesta que no se pudo leer.
+machines_title: Máquinas virtuales (conexión de sesión)
+no_machines: No hay ninguna máquina virtual definida
+flag_autostart: inicio automático
+flag_transient: transitoria
+state_unknown: desconocido
+state_running: en marcha
+state_blocked: bloqueada
+state_paused: en pausa
+state_shutting_down: apagándose
+state_shut_off: apagada
+state_crashed: caída
+state_pm_suspended: suspendida
+detail_title: "%{name} · %{uuid} · %{memory}"
+detail_unreadable: No se pudo leer la descripción de esta máquina.
+detail_unmapped: "%{count} elementos de su descripción no se muestran"
+detail_locked: "Bloqueada:"
+detail_machine: Máquina
+detail_firmware: Firmware
+detail_cpu: CPU
+detail_memory: Memoria
+detail_boot: Orden de inicio
+detail_video: Vídeo
+detail_graphics: Gráficos
+detail_disk: Disco
+detail_network: Red
+"machines.lock.qemu_namespace": Argumentos libres de QEMU (pueden ejecutar cualquier cosa en este equipo)
+"machines.lock.hostdev": Se le da un dispositivo del equipo a la máquina
+"machines.lock.block_disk": Un disco es un dispositivo de este equipo
+"machines.lock.seclabel_none": Su confinamiento está desactivado
+"machines.lock.launch_security": Usa un modo de seguridad de arranque que no se gestiona aquí
+"machines.lock.locked_memory": Su memoria está bloqueada en el equipo
+"machines.lock.script": Una tarjeta ejecuta un programa del equipo
+"machines.lock.ethernet_card": Una tarjeta está conectada a un script del equipo
+"machines.lock.host_char_device": Un puerto serie o consola está conectado al equipo
+"machines.lock.sysdeck_metadata": Su descripción lleva una nota de sysdeck que no es la que escribe sysdeck
+"machines.lock.exposed_graphics": Su pantalla escucha más allá de este equipo

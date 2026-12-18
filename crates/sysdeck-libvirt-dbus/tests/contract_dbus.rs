@@ -6,7 +6,8 @@ mod support;
 use support::DbusHarness;
 use sysdeck_libvirt::contract::Harness;
 use sysdeck_libvirt::limits::MAX_DOMAINS;
-use sysdeck_libvirt::{HvError, Hypervisor, World, WorldDomain};
+use sysdeck_libvirt::{HvError, Hypervisor, Unavailable, World, WorldDomain};
+use sysdeck_libvirt_dbus::DbusHypervisor;
 use sysdeck_machine_spec::Connection;
 
 sysdeck_libvirt::hypervisor_contract!(DbusHarness);
@@ -17,6 +18,28 @@ fn it_is_the_session_connection_and_has_no_console() {
     let hv = harness.hypervisor();
     assert_eq!(hv.connection(), Connection::Session);
     assert!(!hv.capabilities().console);
+}
+
+#[test]
+fn the_connection_is_made_by_the_first_call() {
+    let harness = DbusHarness::start(Connection::Session, World::sample(2));
+    let hv = DbusHypervisor::at(&harness.address());
+    assert_eq!(hv.list_domains().unwrap().len(), 2);
+    assert_eq!(hv.list_domains().unwrap().len(), 2);
+}
+
+#[test]
+fn a_bus_that_is_not_there_is_not_running() {
+    let hv = DbusHypervisor::at("unix:path=/nonexistent/sysdeck-test-bus");
+    assert_eq!(
+        hv.list_domains(),
+        Err(HvError::Unavailable(Unavailable::NotRunning))
+    );
+    let hv = DbusHypervisor::at("this is not an address");
+    assert_eq!(
+        hv.list_domains(),
+        Err(HvError::Unavailable(Unavailable::NotRunning))
+    );
 }
 
 #[test]
