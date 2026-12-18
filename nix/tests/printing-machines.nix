@@ -52,6 +52,42 @@ pkgs.testers.runNixOSTest {
         machine.succeed("pkaction > /tmp/actions")
         machine.succeed("grep -q org.opensuse.cupspkhelper.mechanism.printeraddremove /tmp/actions")
 
+    with subtest("the methods the panel calls are the ones the helper has, with these signatures"):
+        machine.succeed("busctl --system introspect org.opensuse.CupsPkHelper.Mechanism / > /tmp/mechanism")
+        for method, arguments in [
+            ("PrinterAdd", "sssss"),
+            ("PrinterAddWithPpdFile", "sssss"),
+            ("PrinterDelete", "s"),
+            ("PrinterSetDefault", "s"),
+            ("PrinterSetEnabled", "sb"),
+            ("PrinterSetAcceptJobs", "sbs"),
+        ]:
+            machine.succeed(f"grep -Eq '^\\.{method}[[:space:]]+method[[:space:]]+{arguments}[[:space:]]+s[[:space:]]' /tmp/mechanism")
+
+    with subtest("add, make default, pause, stop accepting and remove a queue through the helper, as root"):
+        helper = "busctl --system call org.opensuse.CupsPkHelper.Mechanism / org.opensuse.CupsPkHelper.Mechanism"
+        # An installed PPD of CUPS itself and a socket that nobody listens on: the queue only has to exist.
+        machine.succeed(f"{helper} PrinterAdd sssss vm-queue socket://127.0.0.1:9100 drv:///sample.drv/generic.ppd \"\" \"\" | grep -qx 's \"\"'")
+        machine.succeed("lpstat -p vm-queue")
+        machine.succeed(f"{helper} PrinterSetDefault s vm-queue | grep -qx 's \"\"'")
+        machine.succeed("lpstat -d | grep -q vm-queue")
+        machine.succeed(f"{helper} PrinterSetEnabled sb vm-queue false | grep -qx 's \"\"'")
+        machine.succeed("lpstat -p vm-queue | grep -qi disabled")
+        machine.succeed(f"{helper} PrinterSetAcceptJobs sbs vm-queue false \"\" | grep -qx 's \"\"'")
+        machine.succeed("lpstat -a vm-queue | grep -qi 'not accepting'")
+        machine.succeed(f"{helper} PrinterDelete s vm-queue | grep -qx 's \"\"'")
+        machine.fail("lpstat -p vm-queue")
+
+    with subtest("the helper takes everywhere as the PPD of a driverless queue"):
+        helper = "busctl --system call org.opensuse.CupsPkHelper.Mechanism / org.opensuse.CupsPkHelper.Mechanism"
+        # A shared queue of this same cupsd is the IPP printer that is asked what it can print.
+        machine.succeed(f"{helper} PrinterAdd sssss vm-source socket://127.0.0.1:9100 drv:///sample.drv/generic.ppd \"\" \"\" | grep -qx 's \"\"'")
+        machine.succeed("lpadmin -p vm-source -o printer-is-shared=true")
+        # The helper answers with an empty text of error, and cupsd makes the queue with the URI
+        # it was given (it is paused until the source printer answers: what matters is the add).
+        machine.succeed(f"{helper} PrinterAdd sssss vm-every ipp://localhost/printers/vm-source everywhere \"\" \"\" | grep -qx 's \"\"'")
+        machine.succeed("lpstat -v vm-every | grep -q ipp://localhost/printers/vm-source")
+
     with subtest("libvirt and libvirt-dbus"):
         machine.wait_for_unit("libvirtd.service")
         machine.succeed("busctl --system list --activatable > /tmp/activatable")
