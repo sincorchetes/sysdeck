@@ -23,3 +23,7 @@ Decided 2026-12-18 (`nixos-module-audit.md` found the module behind the workspac
 - [ ] **A test:** a VM test in `nix/tests/` when it can be tried in a machine, or at least an evaluation of the option; say in the PR what was only evaluated.
 - [ ] **The audit:** the row in `nixos-module-audit.md`.
 - [ ] Every Nix file stays under 300 lines.
+
+## User units set no capability bounding (decided 2026-12-18)
+
+The units in `packaging/user/` (`sysdeck-keyringd`, `sysdeck-clipboardd`) do **not** set `CapabilityBoundingSet=` or `AmbientCapabilities=`. The user manager of systemd 262 is not root and has no `CAP_SETPCAP`, so it cannot apply either line, and the unit fails with `218/CAPABILITIES` (found by `nix/tests/session-units.nix`). They add nothing there: a process of an unprivileged user under `NoNewPrivileges=true` has no effective capability and cannot get one. Every other hardening key stays. The **system** units (`packaging/systemd/`), whose manager has the capability, keep their `CapabilityBoundingSet=` and `AmbientCapabilities=`.

@@ -2,7 +2,7 @@
 
 # The user units that the module installs for the keyring and the clipboard, built for real and run
 # in the session of a user: the keyring is activated by the session bus and answers; both run
-# confined by the unit of `packaging/user` (no capability, no new privileges, a closed list of system
+# confined by the unit of `packaging/user` (no effective capability, no new privileges, a closed list of system
 # calls, only local sockets), which is read from the running process and not only from the file. The
 # clipboard needs the compositor of sysdeck, which a machine without one does not have: it must end
 # by itself, with an error, and never because the filter of system calls killed it.
@@ -60,7 +60,7 @@ pkgs.testers.runNixOSTest {
             text = alice(f"systemctl --user cat {unit}.service")
             assert "/nix/store/" in text and f"/bin/{unit}" in text, text
             assert "@BINDIR@" not in text, text
-            for line in ("NoNewPrivileges=true", "CapabilityBoundingSet=", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true"):
+            for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true"):
                 assert line in text, (unit, line)
 
     def confined(unit):
@@ -70,7 +70,6 @@ pkgs.testers.runNixOSTest {
         fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
         assert fields["NoNewPrivs"].strip() == "1", status
         assert int(fields["CapEff"].strip(), 16) == 0, status
-        assert int(fields["CapBnd"].strip(), 16) == 0, status
         assert fields["Seccomp"].strip() == "2", status
         assert "0 0" in machine.succeed(f"awk '/Max core file size/ {{print $5, $6}}' /proc/{pid}/limits")
         # Only local sockets, enforced by the filter of system calls that was just seen.

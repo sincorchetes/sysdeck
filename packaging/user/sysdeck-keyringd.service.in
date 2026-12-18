@@ -21,14 +21,17 @@ Environment=SYSDECK_KEYRING_IDLE_MINUTES=15
 # service could not tell the programs of sysdeck from any other, which is what decides who may ask
 # for a secret (docs/design/keyring.md, "Who may ask"). What is left needs no namespace.
 #
-# What does not need a namespace is closed as far as it goes: no capability at all, no setuid or
+# What does not need a namespace is closed as far as it goes: no setuid or
 # setgid file, private files, only local sockets, no kernel module, clock, debugger, mount, raw
 # I/O, reboot or swap in the system calls. What the namespace options gave (a read-only system
 # and home, a private /tmp) is given instead by the service itself with Landlock: it can write
 # nowhere but its own folder (docs/design/keyring.md, "Who may ask").
+# No CapabilityBoundingSet= or AmbientCapabilities= here, on purpose: the user manager is not root and
+# has no CAP_SETPCAP, so systemd 262 cannot apply either line and the unit fails with 218/CAPABILITIES.
+# They add nothing to a process of an unprivileged user under NoNewPrivileges= (it has no effective
+# capability and cannot get one). The system units, whose manager has the capability, keep theirs
+# (docs/design/packaging.md).
 NoNewPrivileges=true
-CapabilityBoundingSet=
-AmbientCapabilities=
 RestrictSUIDSGID=true
 UMask=0077
 LimitCORE=0
