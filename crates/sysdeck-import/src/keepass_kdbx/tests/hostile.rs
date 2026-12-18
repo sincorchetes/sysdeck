@@ -114,6 +114,9 @@ fn the_lanes_are_told_and_a_heavy_file_is_one_above_the_usual_profile() {
     assert!(derivation(HEAVY_MEMORY_KIB * 1024 + 1024, 1).is_heavy());
     assert!(derivation(MIB, 9).is_heavy());
     assert!(!Derivation::default().is_heavy());
+    assert!(!derivation(128 * MIB, 1).is_heavy(), "128 MiB is the line");
+    assert!(derivation(129 * MIB, 1).is_heavy());
+    assert_eq!((HEAVY_MEMORY_KIB, HEAVY_LANES), (131_072, 8));
 }
 
 #[test]
