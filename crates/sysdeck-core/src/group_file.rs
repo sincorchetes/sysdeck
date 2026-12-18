@@ -13,6 +13,7 @@
 
 mod gshadow;
 mod policy;
+pub mod private;
 #[cfg(test)]
 mod tests;
 

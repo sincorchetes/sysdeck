@@ -1,7 +1,8 @@
 //! Whether a text names a package file that this machine can be asked to install. PackageKit
 //! reads the file as root, so it has to be one that nobody else can swap between being shown and
 //! being installed: a regular file of the user's or root's, not writable by everyone, in folders
-//! that only the user and root can write. Whatever passes is pinned (`pin`).
+//! that only the user and root can write (a folder that its group can write counts only when the
+//! group is the private group of its owner). Whatever passes is pinned (`pin`).
 
 use std::{
     fs,
