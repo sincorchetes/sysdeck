@@ -113,6 +113,7 @@ fn a_profile_that_exists_is_joined_as_it_is() {
     let net = Network {
         security: Security::Wpa2,
         saved: Some("/p/1".into()),
+        saved_uuid: None,
         ..network("cafe", 50, false)
     };
     let mut panel = unopened(Snapshot {

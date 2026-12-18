@@ -1,6 +1,8 @@
 //! Joining a network, with a saved profile or by saving a new one, and forgetting one.
 
-use super::{profiles::PROFILE, *};
+use sysdeck_core::netconf::DeleteError;
+
+use super::*;
 use crate::model::clean_name;
 
 pub(super) use super::security::Section;
@@ -77,9 +79,16 @@ impl NetworkManager {
             .map_err(|e| describe(&e))
     }
 
-    pub(super) async fn forget(&self, profile: &str) -> Result<(), String> {
+    /// Deletes the profile, but only if it is still the one the user confirmed: the path
+    /// can be handed out again, so the uuid is read again right before.
+    pub(super) async fn forget(&self, profile: &str, uuid: &str) -> Result<(), String> {
         object(profile)?;
-        self.call(profile, PROFILE, "Delete", None).await
+        sysdeck_core::netconf::delete(&self.connection, profile, uuid)
+            .await
+            .map_err(|error| match error {
+                DeleteError::Changed => rust_i18n::t!("profile_changed").into_owned(),
+                DeleteError::Bus(reason) => reason,
+            })
     }
 }
 

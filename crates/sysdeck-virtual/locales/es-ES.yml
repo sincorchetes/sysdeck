@@ -40,6 +40,7 @@ no_parents: No hay interfaces libres para hacer una VLAN.
 no_profile: Esta interfaz no tiene un perfil de NetworkManager que usar.
 no_profile_to_edit: Esta interfaz no tiene un perfil guardado que editar.
 not_found: "%{name} no tiene un perfil de NetworkManager."
+profile_changed: La conexión guardada cambió mientras se borraba, así que no se borró nada. Mira la lista otra vez.
 not_valid: Esos ajustes no son válidos.
 confirm_delete: "¿Borrar %{name} y su perfil? y: sí · otra tecla: cancelar"
 make_bad_name: "Un nombre tiene de 1 a 15 letras, dígitos, - _ o . solamente."

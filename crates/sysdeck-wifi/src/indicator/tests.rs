@@ -10,6 +10,7 @@ fn network(ssid: &str, security: Security, saved: Option<&str>, strength: u8) ->
         frequency_mhz: 2412,
         active: false,
         saved: saved.map(str::to_owned),
+        saved_uuid: None,
     }
 }
 

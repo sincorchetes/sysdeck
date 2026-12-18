@@ -173,6 +173,7 @@ fn a_saved_bond_with_no_device_is_connected_with_no_device() {
         path: "/p/bond0".into(),
         master: None,
         bond_mode: Some("802.3ad".into()),
+        uuid: None,
     };
     let saved = Link::saved_bond("bond0", &profile, vec!["eth1".into()]);
     let mut panel = unopened(vec![saved]);

@@ -68,6 +68,7 @@ settings_confirm: "¿Guardar y reconectar si está en uso? y: sí · otra tecla:
 settings_bad_priority: "La prioridad es un número de -999 a 999."
 settings_bad_address: "Una dirección son seis pares de dígitos hexadecimales, como aa:bb:cc:dd:ee:ff."
 settings_not_wifi: Este no es un perfil WiFi.
+profile_changed: La conexión guardada cambió mientras decidías, así que no se borró nada. Mira la lista otra vez.
 key_hotspot: Compartir la conexión de este equipo con un punto de acceso propio (o detenerlo)
 key_keyring: "Guardar las contraseñas nuevas en el llavero si está abierto, o en la conexión (alterna)"
 key_internet: Comprobar ahora si hay acceso a internet

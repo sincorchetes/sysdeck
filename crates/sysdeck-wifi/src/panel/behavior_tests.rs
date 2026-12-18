@@ -22,6 +22,7 @@ fn settings() -> WifiSettings {
 fn panel(saved: Option<&str>, active: bool) -> WifiPanel {
     let net = Network {
         saved: saved.map(str::to_owned),
+        saved_uuid: saved.map(|_| "uuid-of-cafe".to_owned()),
         ..network("cafe", 50, active)
     };
     unopened(snapshot(true, LinkState::Disconnected, vec![net]))

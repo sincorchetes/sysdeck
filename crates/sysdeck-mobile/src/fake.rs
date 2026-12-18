@@ -16,6 +16,7 @@ mod modem;
 mod profiles;
 
 use modem::{Modem, Sim, ThreeGpp};
+pub use profiles::uuid_of;
 use profiles::{FakeProfile, FakeSettings, Settings, section, text};
 
 pub const ROOT: &str = "/org/freedesktop/NetworkManager";

@@ -92,6 +92,33 @@ async fn starting_one_saves_its_profile_and_brings_it_up_with_no_access_point() 
 }
 
 #[tokio::test]
+async fn starting_one_takes_the_saved_profile_of_the_old_hotspot_away_first() {
+    let fake = Fake::sharing().await;
+    let nm = client(&fake).await;
+    let started = nm
+        .run(&start(Security::Wpa2, "lab", HotspotBand::Ghz24))
+        .await;
+    assert_eq!(started, Ok(Reply::Done));
+    let log = fake.log();
+    assert_eq!(log.len(), 2, "{log:?}");
+    assert_eq!(log[0], format!("Delete {HOTSPOT_ID}"));
+    assert!(log[1].starts_with("Add lab"), "{log:?}");
+}
+
+#[tokio::test]
+async fn a_profile_that_is_not_the_hotspot_is_never_taken_away_with_it() {
+    let fake = Fake::sharing().await;
+    let nm = client(&fake).await;
+    let _ = nm
+        .run(&start(Security::Wpa2, "lab", HotspotBand::Ghz24))
+        .await;
+    // The profile of `home` is the other one the fake has, and it is still there to be listed.
+    let networks = nm.snapshot().await.unwrap().networks;
+    assert_eq!(networks[0].saved.as_deref(), Some(crate::fake::PROFILE));
+    assert!(!fake.log().contains(&"Delete".to_owned()));
+}
+
+#[tokio::test]
 async fn a_hotspot_that_cannot_be_made_sends_nothing() {
     let fake = Fake::start().await;
     let nm = client(&fake).await;

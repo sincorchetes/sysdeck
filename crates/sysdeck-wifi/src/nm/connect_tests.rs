@@ -5,7 +5,7 @@ use super::{
     connect::{new_hidden_profile, new_profile},
     *,
 };
-use crate::fake::{Fake, HOME_WEAK, PROFILE, WLAN};
+use crate::fake::{Fake, HOME_WEAK, PROFILE, PROFILE_UUID, WLAN};
 
 async fn run(fake: &Fake, command: Command) -> Result<(), String> {
     NetworkManager::new(fake.bus.connect().await)
@@ -63,18 +63,35 @@ async fn a_wpa3_network_asks_for_sae() {
     assert!(fake.log()[0].contains("home sae 12345678"));
 }
 
+fn forget(uuid: &str) -> Command {
+    Command::Forget {
+        profile: PROFILE.into(),
+        uuid: uuid.into(),
+    }
+}
+
+#[tokio::test]
+async fn a_saved_network_carries_the_uuid_of_its_profile() {
+    let fake = Fake::start().await;
+    let nm = NetworkManager::new(fake.bus.connect().await);
+    let networks = nm.snapshot().await.unwrap().networks;
+    assert_eq!(networks[0].saved_uuid.as_deref(), Some(PROFILE_UUID));
+    assert_eq!(networks[1].saved_uuid, None);
+}
+
 #[tokio::test]
 async fn a_profile_is_deleted() {
     let fake = Fake::start().await;
-    run(
-        &fake,
-        Command::Forget {
-            profile: PROFILE.into(),
-        },
-    )
-    .await
-    .unwrap();
+    run(&fake, forget(PROFILE_UUID)).await.unwrap();
     assert_eq!(fake.log(), ["Delete"]);
+}
+
+#[tokio::test]
+async fn a_path_now_held_by_another_profile_deletes_nothing_and_says_so() {
+    let fake = Fake::start().await;
+    let error = run(&fake, forget("another-profile")).await.unwrap_err();
+    assert_eq!(error, rust_i18n::t!("profile_changed"));
+    assert!(fake.log().is_empty());
 }
 
 #[tokio::test]
@@ -106,6 +123,7 @@ async fn a_path_outside_networkmanager_is_never_called() {
         },
         Command::Forget {
             profile: outside.clone(),
+            uuid: PROFILE_UUID.into(),
         },
         Command::Join {
             interface: WLAN.into(),

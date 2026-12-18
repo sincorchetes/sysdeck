@@ -20,6 +20,7 @@ pub(crate) fn modem(name: &str, state: LinkState, lock: Lock) -> Modem {
 pub(crate) fn profile(name: &str) -> Profile {
     Profile {
         path: format!("/p/{name}"),
+        uuid: Some(format!("uuid-{name}")),
         gsm: GsmProfile {
             name: name.into(),
             apn: "internet".into(),
@@ -191,9 +192,21 @@ fn x_asks_first_and_only_a_yes_deletes_a_profile() {
     assert_eq!(
         sent(&mut panel),
         [Command::Delete {
-            path: "/p/alpha".into()
+            path: "/p/alpha".into(),
+            uuid: "uuid-alpha".into(),
         }]
     );
+}
+
+#[test]
+fn a_profile_without_a_uuid_cannot_be_asked_about() {
+    let mut nameless = profile("alpha");
+    nameless.uuid = None;
+    let modems = vec![modem("m0", LinkState::Disconnected, Lock::None)];
+    let mut panel = ready(modems, vec![nameless]);
+    press(&mut panel, &[KeyCode::Char('j'), KeyCode::Char('x')]);
+    assert!(panel.deleting.is_none());
+    assert!(sent(&mut panel).is_empty());
 }
 
 #[test]

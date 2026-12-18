@@ -48,8 +48,10 @@ impl NetworkManager {
             let Ok(settings) = self.settings_of(path.as_str()).await else {
                 continue;
             };
-            if parse::profile_id(&settings) == Some(HOTSPOT_ID) {
-                self.forget(path.as_str()).await?;
+            if parse::profile_id(&settings) == Some(HOTSPOT_ID)
+                && let Some(uuid) = parse::profile_uuid(&settings)
+            {
+                self.forget(path.as_str(), &uuid).await?;
             }
         }
         Ok(())

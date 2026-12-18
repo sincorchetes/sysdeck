@@ -10,6 +10,7 @@ use super::{
 fn saved(ssid: &str, active: bool) -> Network {
     Network {
         saved: Some(format!("/p/{ssid}")),
+        saved_uuid: None,
         ..network(ssid, 60, active)
     }
 }

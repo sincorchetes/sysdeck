@@ -1,6 +1,8 @@
 //! The profiles NetworkManager has saved: which bridges and VLANs exist even when they are
 //! not active, and which profiles make interfaces members of a bridge.
 
+use sysdeck_core::netconf::{self, DeleteError};
+
 use super::*;
 use crate::{
     model::{LinkState, MemberProfile, Profile},
@@ -124,6 +126,22 @@ impl NetworkManager {
         Ok(path.to_string())
     }
 
+    /// Deletes a profile that was just read, but only if it is still the one that was read:
+    /// the path can be handed out again, so the uuid is read again right before. A profile
+    /// with no uuid cannot be told from another one and is left alone.
+    pub(super) async fn delete_pinned(&self, path: &str, uuid: Option<&str>) -> Result<(), String> {
+        object(path)?;
+        let changed = || rust_i18n::t!("profile_changed").into_owned();
+        let uuid = uuid.ok_or_else(changed)?;
+        netconf::delete(&self.connection, path, uuid)
+            .await
+            .map_err(|error| match error {
+                DeleteError::Changed => changed(),
+                DeleteError::Bus(reason) => reason,
+            })
+    }
+
+    /// Deletes a profile that this process has just made, to undo a change that failed halfway.
     pub(super) async fn delete_profile(&self, path: &str) -> Result<(), String> {
         object(path)?;
         self.proxy(path, PROFILE)

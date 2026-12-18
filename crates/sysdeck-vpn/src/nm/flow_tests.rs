@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{
-    fake::{Fake, HOME, WORK, WORK_ACTIVE},
+    fake::{Fake, HOME, WORK, WORK_ACTIVE, uuid_of},
     model::{Kind, VpnState},
 };
 
@@ -89,11 +89,35 @@ async fn a_vpn_is_deleted() {
         &fake,
         Command::Delete {
             profile: HOME.into(),
+            uuid: uuid_of("home"),
         },
     )
     .await
     .unwrap();
     assert_eq!(fake.log(), ["Delete home"]);
+}
+
+#[tokio::test]
+async fn a_path_now_held_by_another_profile_deletes_nothing_and_says_so() {
+    let fake = Fake::start().await;
+    let command = Command::Delete {
+        profile: HOME.into(),
+        uuid: uuid_of("work"),
+    };
+    let error = run(&fake, command).await.unwrap_err();
+    assert_eq!(error, rust_i18n::t!("profile_changed"));
+    assert!(fake.log().is_empty());
+}
+
+#[tokio::test]
+async fn the_listed_vpns_carry_their_uuid() {
+    let fake = Fake::start().await;
+    let vpns = client(&fake).await.snapshot().await.unwrap().vpns;
+    let uuids: Vec<_> = vpns.iter().map(|v| v.uuid.as_deref().unwrap()).collect();
+    assert!(
+        uuids.contains(&"uuid-work") && uuids.contains(&"uuid-home"),
+        "{uuids:?}"
+    );
 }
 
 #[tokio::test]
@@ -109,6 +133,7 @@ async fn a_path_outside_networkmanager_is_never_called() {
         },
         Command::Delete {
             profile: outside.clone(),
+            uuid: uuid_of("home"),
         },
     ] {
         let error = run(&fake, command).await.unwrap_err();

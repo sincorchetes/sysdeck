@@ -8,6 +8,7 @@ pub(crate) fn vpn(name: &str, state: VpnState) -> Vpn {
         state,
         active: (state != VpnState::Inactive).then(|| format!("/a/{name}")),
         addresses: vec![],
+        uuid: Some(format!("uuid-{name}")),
     }
 }
 

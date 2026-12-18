@@ -4,7 +4,7 @@ use sysdeck_panel::{Focus, PanelView};
 
 use super::*;
 use crate::{
-    model::{Snapshot, tests::vpn},
+    model::{Pinned, Snapshot, tests::vpn},
     panel::tests::ready,
 };
 
@@ -124,7 +124,7 @@ fn a_plugin_that_names_nothing_is_called_other() {
 #[test]
 fn deleting_asks_in_yellow_below_the_list_before_any_notice() {
     let mut panel = panel();
-    panel.deleting = Some("/p/work".into());
+    panel.deleting = Pinned::of(&vpn("work", VpnState::Inactive));
     panel.notice = Some("ignored while asking".into());
     let buffer = render(&mut panel, 100, 8);
     let (x, y) = find(&buffer, "Delete work");

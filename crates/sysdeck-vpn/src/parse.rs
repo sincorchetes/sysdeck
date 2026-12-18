@@ -74,6 +74,7 @@ pub fn profile(path: &str, settings: &Settings) -> Option<Vpn> {
         state: VpnState::Inactive,
         active: None,
         addresses: vec![],
+        uuid: text(settings.get("connection")?, "uuid").map(str::to_owned),
     })
 }
 

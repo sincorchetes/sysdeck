@@ -185,6 +185,7 @@ pub fn profile(path: &str, settings: &Settings) -> Option<Profile> {
         user: read("username"),
         local: read("local"),
         remote: read("remote"),
+        uuid: uuid(connection),
     })
 }
 
@@ -198,7 +199,13 @@ pub fn member_profile(path: &str, settings: &Settings) -> Option<MemberProfile> 
         path: path.to_owned(),
         interface: text(connection, "interface-name").map(clean),
         master: master(settings)?,
+        uuid: uuid(connection),
     })
+}
+
+/// The uuid of a profile, which stays with it when its object path is handed out again.
+fn uuid(connection: &Properties) -> Option<String> {
+    text(connection, "uuid").map(str::to_owned)
 }
 
 /// The `master` a profile makes its interface a member of, if it has one.

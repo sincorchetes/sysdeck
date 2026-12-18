@@ -65,7 +65,7 @@ fn show(panel: &mut MobilePanel, frame: &mut Frame, area: Rect) {
     let deleting = panel
         .deleting
         .as_ref()
-        .map(|(_, name)| (t!("confirm_delete", name = name), palette::warn()));
+        .map(|asked| (t!("confirm_delete", name = asked.name), palette::warn()));
     let working = (panel.pending > 0).then(|| (t!("working"), palette::muted()));
     let failed = panel
         .notice

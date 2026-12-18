@@ -64,6 +64,7 @@ profile_default: default
 profile_unchanged: unchanged
 profile_confirm: "Save this profile? y: yes · other key: back"
 profile_not_gsm: This is not a mobile broadband profile.
+profile_changed: The saved connection changed while you were deciding, so nothing was deleted. Look at the list again.
 profile_bad_name: A profile needs a name of up to 64 characters.
 profile_bad_apn: "An APN is letters, digits, . - _ or : only, up to 100 characters."
 profile_bad_text: That text is too long or has control characters.

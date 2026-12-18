@@ -132,7 +132,7 @@ fn connection(kind: &str, id: &str, interface: &str) -> Vec<(&'static str, zbus:
 }
 
 fn member(master: &str, interface: &str) -> Settings {
-    let mut section = connection("802-3-ethernet", "slave", interface);
+    let mut section = connection("802-3-ethernet", &format!("slave of {master}"), interface);
     section.push(("master", text(master)));
     section.push(("slave-type", text("bridge")));
     settings(vec![("connection", section)])
@@ -277,6 +277,11 @@ impl Fake {
             calls,
             _server: server,
         }
+    }
+
+    /// From now on the profiles that were read once answer with another uuid.
+    pub fn reuse_the_paths(&self) {
+        self.calls.lock().unwrap().push(profiles::REUSED.into());
     }
 
     /// What it has been asked, so far.

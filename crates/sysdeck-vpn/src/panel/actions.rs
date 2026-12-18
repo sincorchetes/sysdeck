@@ -1,7 +1,10 @@
 //! What the keys that connect and delete do.
 
 use super::VpnPanel;
-use crate::{model::VpnState, nm::Command};
+use crate::{
+    model::{Pinned, VpnState},
+    nm::Command,
+};
 
 impl VpnPanel {
     /// Moves the cursor, and stops at the ends.
@@ -35,11 +38,14 @@ impl VpnPanel {
     }
 
     pub(super) fn ask_to_delete(&mut self) {
-        self.deleting = self.current().map(|v| v.profile.clone());
+        self.deleting = self.current().and_then(Pinned::of);
     }
 
-    pub(super) fn delete(&mut self, profile: String) {
-        self.send(Command::Delete { profile });
+    pub(super) fn delete(&mut self, pinned: Pinned) {
+        self.send(Command::Delete {
+            profile: pinned.profile,
+            uuid: pinned.uuid,
+        });
     }
 
     pub(super) fn finish(&mut self, result: Result<(), String>) {

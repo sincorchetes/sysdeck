@@ -10,6 +10,7 @@ fn with(security: Security, saved: Option<&str>, active: bool) -> WifiPanel {
     let net = Network {
         security,
         saved: saved.map(str::to_owned),
+        saved_uuid: saved.map(|_| "uuid-of-cafe".to_owned()),
         ..network("cafe", 50, active)
     };
     unopened(snapshot(true, LinkState::Disconnected, vec![net]))
@@ -161,8 +162,21 @@ fn x_asks_before_forgetting_and_only_y_confirms() {
     press(&mut again, &[KeyCode::Char('x'), KeyCode::Char('y')]);
     let command = Command::Forget {
         profile: "/p/1".into(),
+        uuid: "uuid-of-cafe".into(),
     };
     assert_eq!(sent(&mut again), [command]);
+}
+
+#[test]
+fn a_profile_that_cannot_be_pinned_by_uuid_is_never_deleted() {
+    let net = Network {
+        saved: Some("/p/1".into()),
+        saved_uuid: None,
+        ..network("cafe", 50, false)
+    };
+    let mut panel = unopened(snapshot(true, LinkState::Disconnected, vec![net]));
+    press(&mut panel, &[KeyCode::Char('x'), KeyCode::Char('y')]);
+    assert!(sent(&mut panel).is_empty());
 }
 
 #[test]

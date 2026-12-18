@@ -6,6 +6,7 @@
 //! Nothing here draws or asks the user anything: the panels do, in their own words.
 
 pub(crate) mod client;
+mod delete;
 mod family;
 mod model;
 mod text;
@@ -13,6 +14,7 @@ mod validate;
 mod wire;
 
 pub use client::{ClientError, read, save};
+pub use delete::{DeleteError, delete, uuid_of};
 pub use family::Family;
 pub use model::{
     Cidr, IpConfig, IpSettings, Ipv4Settings, Ipv6Settings, MAX_ADDRESSES, MAX_DNS, MAX_ROUTES,
