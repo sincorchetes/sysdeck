@@ -180,6 +180,7 @@ fn the_other_shortcuts() {
     let plain = [
         (Keysym::Return, Action::Terminal),
         (Keysym::d, Action::Launcher),
+        (Keysym::c, Action::Clipboard),
         (Keysym::f, Action::Fullscreen),
         (Keysym::space, Action::FocusMode),
         (Keysym::h, Action::Split(Axis::Horizontal)),

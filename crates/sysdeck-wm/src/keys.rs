@@ -17,6 +17,8 @@ pub enum Action {
     SendTo(WorkspaceNumber),
     Terminal,
     Launcher,
+    /// The box that finds an entry of the clipboard history and puts it back.
+    Clipboard,
     /// The menu to lock, log out, suspend, reboot and power off.
     Session,
     Float,
@@ -178,6 +180,7 @@ pub fn action(modifiers: &ModifiersState, key: Keysym) -> Option<Action> {
     match (key, shift) {
         (Keysym::Return, false) => Some(Action::Terminal),
         (Keysym::d, false) => Some(Action::Launcher),
+        (Keysym::c, false) => Some(Action::Clipboard),
         (Keysym::r, shift) => Some(Action::RecordWindow { sound: shift }),
         (Keysym::f, false) => Some(Action::Fullscreen),
         (Keysym::z, false) => Some(Action::ResizeMode(true)),
