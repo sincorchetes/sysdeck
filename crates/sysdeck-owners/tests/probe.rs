@@ -59,12 +59,20 @@ fn an_owner(scratch: &Scratch) -> (Running, u32) {
     let file = scratch.0.join(OWNER);
     fs::copy(std::env::current_exe().unwrap(), &file).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
-    let child = Command::new(&file)
-        .args(["idle_as_an_owner", "--exact", "--include-ignored"])
-        .env(IDLE, "1")
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
+    // Another test may fork while the copy is still open for writing: "text file busy".
+    let child = (0..50)
+        .find_map(|_| {
+            let started = Command::new(&file)
+                .args(["idle_as_an_owner", "--exact", "--include-ignored"])
+                .env(IDLE, "1")
+                .stdout(Stdio::null())
+                .spawn();
+            started.ok().or_else(|| {
+                std::thread::sleep(Duration::from_millis(20));
+                None
+            })
+        })
+        .expect("the owner program starts");
     let pid = child.id();
     (Running(child), pid)
 }
