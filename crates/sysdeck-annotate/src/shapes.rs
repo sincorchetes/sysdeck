@@ -7,8 +7,6 @@ use crate::surface::Surface;
 const WING_ANGLE: f64 = 0.5;
 const WING_BASE: u32 = 10;
 const WING_PER_WIDTH: u32 = 4;
-/// The fewest and most segments an ellipse is drawn with.
-const SEGMENTS: (f64, f64) = (16.0, 1440.0);
 
 /// The corners ordered: left and top first.
 fn ordered(from: Point, to: Point) -> ((i32, i32), (i32, i32)) {
@@ -28,14 +26,15 @@ pub fn arrow(surface: &mut Surface, from: Point, to: Point, style: Style) {
     }
     let wing = f64::from(WING_BASE + WING_PER_WIDTH * style.width).min(length);
     let heading = down.atan2(across);
-    for turn in [WING_ANGLE, -WING_ANGLE] {
-        let back = heading + std::f64::consts::PI + turn;
-        let tip = Point::new(
-            to.x.saturating_add((wing * back.cos()).round() as i32),
-            to.y.saturating_add((wing * back.sin()).round() as i32),
-        );
-        surface.line(to, tip, style.width, style.color);
-    }
+    // A wing goes back from the head, so against the way the arrow points.
+    let tip = |angle: f64| {
+        Point::new(
+            to.x.saturating_add((-wing * angle.cos()).round() as i32),
+            to.y.saturating_add((-wing * angle.sin()).round() as i32),
+        )
+    };
+    surface.line(to, tip(heading + WING_ANGLE), style.width, style.color);
+    surface.line(to, tip(heading - WING_ANGLE), style.width, style.color);
 }
 
 pub fn rectangle(surface: &mut Surface, from: Point, to: Point, style: Style, filled: bool) {
@@ -60,46 +59,52 @@ pub fn ellipse(surface: &mut Surface, from: Point, to: Point, style: Style, fill
     let reach = |first: i32, last: i32| (f64::from(last) - f64::from(first)) / 2.0;
     let (center_x, center_y) = (middle(left, right), middle(top, bottom));
     let (reach_x, reach_y) = (reach(left, right), reach(top, bottom));
-    if filled {
-        let last_row = i32::try_from(surface.height().saturating_sub(1)).unwrap_or(i32::MAX);
-        for y in top.max(0)..=bottom.min(last_row) {
-            let up = if reach_y == 0.0 {
-                0.0
-            } else {
-                (f64::from(y) - center_y) / reach_y
-            };
-            let half = reach_x * (1.0 - up * up).max(0.0).sqrt();
-            let (first, last) = ((center_x - half).round(), (center_x + half).round());
-            surface.fill((first as i32, y), (last as i32, y), style.color);
+    let (center, outer) = ((center_x, center_y), (reach_x, reach_y));
+    // The outline is what the ellipse has that a smaller one, a line's width in, has not.
+    let thick = f64::from(style.width);
+    let inner = (!filled)
+        .then_some((reach_x - thick, reach_y - thick))
+        .filter(|(across, down)| *across > 0.0 && *down > 0.0);
+    let last_row = i32::try_from(surface.height().saturating_sub(1)).unwrap_or(i32::MAX);
+    for y in top.max(0)..=bottom.min(last_row) {
+        let Some((first, last)) = row_span(center, outer, y) else {
+            continue;
+        };
+        match inner.and_then(|reach| row_span(center, reach, y)) {
+            Some((hole_first, hole_last)) => {
+                surface.fill((first, y), (hole_first - 1, y), style.color);
+                surface.fill((hole_last + 1, y), (last, y), style.color);
+            }
+            None => surface.fill((first, y), (last, y), style.color),
         }
-        return;
     }
-    let steps = (4.0 * (reach_x + reach_y)).clamp(SEGMENTS.0, SEGMENTS.1);
-    let at = |step: f64| {
-        let angle = step / steps * std::f64::consts::TAU;
-        Point::new(
-            (center_x + reach_x * angle.cos()).round() as i32,
-            (center_y + reach_y * angle.sin()).round() as i32,
-        )
+}
+
+/// The columns an ellipse takes on row `y`, `None` if the row is above or under it.
+fn row_span(center: (f64, f64), reach: (f64, f64), y: i32) -> Option<(i32, i32)> {
+    let up = if reach.1 == 0.0 {
+        0.0
+    } else {
+        (f64::from(y) - center.1) / reach.1
     };
-    let mut before = at(0.0);
-    for step in 1..=steps as u32 {
-        let next = at(f64::from(step));
-        surface.line(before, next, style.width, style.color);
-        before = next;
+    if up.abs() > 1.0 {
+        return None;
     }
+    let half = reach.0 * (1.0 - up * up).sqrt();
+    Some((
+        (center.0 - half).round() as i32,
+        (center.0 + half).round() as i32,
+    ))
 }
 
 /// The points one after the other; a single point is a dot.
 pub fn free(surface: &mut Surface, points: &[Point], style: Style) {
-    match points {
-        [] => {}
-        [only] => surface.dot(*only, style.width, style.color),
-        _ => {
-            for pair in points.windows(2) {
-                surface.line(pair[0], pair[1], style.width, style.color);
-            }
-        }
+    if let [only] = points {
+        surface.dot(*only, style.width, style.color);
+        return;
+    }
+    for pair in points.windows(2) {
+        surface.line(pair[0], pair[1], style.width, style.color);
     }
 }
 

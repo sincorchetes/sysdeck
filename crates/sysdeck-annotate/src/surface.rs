@@ -63,8 +63,8 @@ impl<'a> Surface<'a> {
     /// as much of them as there is of the picture.
     pub fn fill(&mut self, (left, top): (i32, i32), (right, bottom): (i32, i32), color: Rgb) {
         let value = [color[2], color[1], color[0], 0xff];
-        let last_x = i64::from(self.width) - 1;
-        let last_y = i64::from(self.height) - 1;
+        let last_x = i64::from(self.width.saturating_sub(1));
+        let last_y = i64::from(self.height.saturating_sub(1));
         let first_x = i64::from(left).max(0);
         let end_x = i64::from(right).min(last_x);
         for y in i64::from(top).max(0)..=i64::from(bottom).min(last_y) {
@@ -101,12 +101,10 @@ impl<'a> Surface<'a> {
             return;
         }
         let mut error = across + down;
-        loop {
+        // One step for each pixel of the longer side, and the first: the loop cannot go on.
+        for _ in 0..=across.max(-down) {
             // Both are between the two points, which are `i32`.
             self.dot(Point::new(x as i32, y as i32), width, color);
-            if (x, y) == (end_x, end_y) {
-                break;
-            }
             let twice = 2 * error;
             if twice >= down {
                 error += down;

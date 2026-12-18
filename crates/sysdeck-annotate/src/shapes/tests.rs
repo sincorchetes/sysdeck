@@ -102,6 +102,42 @@ fn an_ellipse_outline_leaves_the_middle_alone() {
 }
 
 #[test]
+fn an_ellipse_outline_is_a_line_wide_ring() {
+    let thin = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(1), false));
+    assert_eq!(
+        thin,
+        [
+            ".....#.....",
+            ".####.####.",
+            "##.......##",
+            "#.........#",
+            "##.......##",
+            ".####.####.",
+            ".....#....."
+        ]
+    );
+    let thick = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(2), false));
+    assert_eq!(
+        thick,
+        [
+            ".....#.....",
+            ".#########.",
+            "#####.#####",
+            "##.......##",
+            "#####.#####",
+            ".#########.",
+            ".....#....."
+        ]
+    );
+    let flat = picture(7, 3, |s| ellipse(s, at(0, 1), at(6, 1), style(1), false));
+    assert_eq!(flat, [".......", "#######", "......."]);
+    // Too thick to leave a hole.
+    let shut = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(4), false));
+    let filled = picture(11, 7, |s| ellipse(s, at(0, 0), at(10, 6), style(1), true));
+    assert_eq!(shut, filled);
+}
+
+#[test]
 fn an_ellipse_outside_the_picture_is_cut_not_looped() {
     let rows = picture(4, 4, |s| {
         ellipse(s, at(-1000, -1000), at(1000, 1000), style(1), true);

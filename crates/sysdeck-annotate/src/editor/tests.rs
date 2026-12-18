@@ -114,6 +114,8 @@ fn free_hand_follows_the_pointer_to_a_most() {
     for step in 1..=(MOST_POINTS as i32 + 50) {
         assert!(e.motion(at(step % 90, 1 + step / 90 % 70)));
     }
+    // The stroke itself is bounded, not only what is kept of it.
+    assert_eq!(e.stroke.as_ref().map(|s| s.points.len()), Some(MOST_POINTS));
     e.release(at(50, 50));
     let Some(Op::Free { points, .. }) = e.document().operations().last() else {
         panic!("not a stroke");
@@ -213,6 +215,9 @@ fn a_text_has_a_most_of_characters_and_an_empty_one_is_nothing() {
     for _ in 0..MOST_CHARACTERS + 20 {
         e.key(Key::Char('x'));
     }
+    // What is typed is bounded, not only what is kept of it.
+    let typed = e.typing.as_ref().map(|t| t.text.chars().count());
+    assert_eq!(typed, Some(MOST_CHARACTERS));
     e.key(Key::Enter);
     let Some(Op::Text(text)) = e.document().operations().last().cloned() else {
         panic!("no text");

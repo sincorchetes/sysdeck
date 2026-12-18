@@ -57,8 +57,8 @@ pub fn blur(surface: &mut Surface, from: Point, to: Point) {
     let Some(((left, right), (top, bottom))) = region(surface, from, to) else {
         return;
     };
-    let (wide, high) = ((right - left) as usize, (bottom - top) as usize);
-    let mut rows: Vec<[u8; 3]> = Vec::with_capacity(wide * high);
+    let wide = (right - left) as usize;
+    let mut rows: Vec<[u8; 3]> = Vec::new();
     for y in top..bottom {
         for x in left..right {
             let [blue, green, red, _] = surface.pixel(x as i32, y as i32).unwrap_or_default();
