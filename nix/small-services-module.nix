@@ -44,7 +44,8 @@ in
     users.users.${s.user} = {
       isSystemUser = true;
       group = s.user;
-      description = "sysdeck service: ${s.unit}";
+      # No colon: NixOS refuses one in the description of a user.
+      description = "sysdeck service ${s.unit}";
     };
     users.groups.${s.user} = { };
     systemd.packages = [ (filesOf s) ];

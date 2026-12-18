@@ -141,3 +141,39 @@ sysdeck, only the module), and it passes. Two things it found, both fixed or rec
   `printer-set-default`, `class-edit`, `job-edit`, `job-not-owned-edit`, `server-settings`, `all-edit` and
   `devices-get`, and no `printer-add`, `printer-edit` or `printer-remove`. `printing.md` should be corrected
   before the panel asks polkit for them.
+
+## 10. What the real builds and VM tests found (2026-12-18, second run)
+
+Run on this machine with KVM, built for real with `nix-build` (the package compiles in about 6 minutes
+for the services and the dashboard). **Passed:** `units-eval.nix`, `settings-eval.nix`, `options-eval.nix`
+(evaluations); `settings-build.nix` (the package builds, `sysdeck --check-config` says `ok` on the rendered
+file and refuses five bad ones); `wm-files-build.nix` (`sysdeck-wm` builds from the fork, `sysdeck-wm --check`
+says `fine` on the three rendered files); `machines-any-user.nix`; `services.nix` (eight services activated by
+the bus under the templates' hardening, sysctld and logindd written through polkit); and the old VM tests
+`printing-machines.nix`, `volumes.nix` (with freshly built programs), `wm.nix`, `wm-cards.nix`, `wm-idle.nix`,
+`wm-indicators.nix`, `wm-monitors.nix`, `wm-capture.nix`, `wm-session.nix`, `lock.nix` and `login.nix` (all
+built from the workspace by `nix-build`). **Failed, and they are findings:** `keyring.nix`, `keyring-prompt.nix`,
+`keyring-nm.nix`, `keyring-secrets.nix` (old) and `session-units.nix` (new), all for the same reason (first item).
+
+- **The user units of the keyring and the clipboard do not start with this systemd (262.2):**
+  `sysdeck-keyringd.service: Failed to drop capabilities: Operation not permitted`, status `218/CAPABILITIES`.
+  The user manager is not root and has no `CAP_SETPCAP`, so `CapabilityBoundingSet=` of `packaging/user/*.service.in`
+  cannot be applied. Putting `CapabilityBoundingSet=~` in a drop-in lets the unit start (the experiment that found
+  it), so the cause is that line, and `AmbientCapabilities=` with it. An unprivileged process has no effective
+  capability anyway and `NoNewPrivileges=` stops it from getting one, so removing both lines from the user units
+  costs nothing, but it is a change of hardening that is the user's to decide: **not done here.**
+- **`machines.anyUserMayCall` did not do what its description said.** libvirtd's access driver is `none` by default,
+  so with the bus open to every local user, `alice` defined a machine with no authorization at all. The module now sets
+  `access_drivers = [ "polkit" ]` with it, and the test shows reads allowed and changes refused. Second finding,
+  not fixable in the module: `libvirt-dbus` 1.4.1 does not pass the caller to libvirt, so polkit judges its service
+  account `libvirtdbus`: a rule for `alice` does nothing, and a rule for `libvirtdbus` lets every local user in.
+  "polkit decides who" (`machines.md`) is therefore not true through `libvirt-dbus` today; it needs a decision
+  (a user-level policy of our own in front of it, or the group `libvirtd` as the only gate).
+- **`services.sysdeckd.sysctl.enable` and `.logind.enable` made the system fail to evaluate** (a colon in the
+  description of their users, which NixOS refuses). `options-eval.nix` did not see it because it never looks at
+  the users; fixed.
+- **`clipboard.enable` could not be built:** `sysdeck-clipboardd` needs `pkg-config` and `libxkbcommon` and
+  `package.nix` had neither (the window package had them). Fixed.
+- **`keyring-secrets.nix` had a syntax error** (two statements on one line), so it could not have run; fixed.
+- `sysdeck-sysctld` and `sysdeck-logindd` say `for pid 0 (?)` in the journal line of each request: the process of
+  the caller is not named. It is in the audit of the services, not in the module.
