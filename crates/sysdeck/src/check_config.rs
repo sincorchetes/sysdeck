@@ -108,6 +108,7 @@ mod tests {
         let args = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
         assert_eq!(requested(&args(&[])), None);
         assert_eq!(requested(&args(&["--terminal"])), None);
+        assert_eq!(requested(&args(&["--panel", "wifi"])), None);
         assert_eq!(requested(&args(&["--check-config"])), Some(2));
         assert_eq!(
             requested(&args(&["--check-config", "/nonexistent/x"])),

@@ -156,3 +156,38 @@ fn a_problem_of_the_file_is_the_same_the_real_reader_acts_on() {
         assert_eq!(!problems.is_empty(), sanitized_away, "{text}");
     }
 }
+
+fn drops(read: &str, kept: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let table = |text: &str| text.parse::<toml::Table>().unwrap();
+    super::check::dropped(&table(read), &table(kept), "", &mut problems);
+    problems
+}
+
+#[test]
+fn a_value_that_would_change_is_told_with_both_values() {
+    assert_eq!(drops("a = 1\n", "a = 1\n"), Vec::<String>::new());
+    assert_eq!(
+        drops("a = 1\n", "a = 2\n"),
+        ["`a` is 1, which would become 2"]
+    );
+}
+
+#[test]
+fn what_is_empty_and_not_kept_is_nothing_lost() {
+    assert_eq!(drops("a = []\n[t]\n", ""), Vec::<String>::new());
+    assert_eq!(drops("a = [1]\n", "").len(), 1);
+}
+
+#[test]
+fn entries_that_are_changed_are_told_but_a_new_order_is_not() {
+    assert_eq!(drops("a = [1, 2]\n", "a = [2, 1]\n"), Vec::<String>::new());
+    assert_eq!(
+        drops("a = [1, 2]\n", "a = [1, 3]\n"),
+        ["`a`: an entry would be changed"]
+    );
+    assert_eq!(
+        drops("a = [1, 2]\n", "a = [1]\n"),
+        ["`a`: 1 of 2 entries would be dropped"]
+    );
+}

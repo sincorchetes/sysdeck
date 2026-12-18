@@ -43,7 +43,7 @@ pub fn check_file(path: &Path) -> Vec<String> {
 }
 
 /// Values that the checks of the program would drop or change: what is in `read` and not in `kept`.
-fn dropped(read: &Table, kept: &Table, at: &str, problems: &mut Vec<String>) {
+pub(super) fn dropped(read: &Table, kept: &Table, at: &str, problems: &mut Vec<String>) {
     for (key, value) in read {
         let name = join(at, key);
         match (value, kept.get(key)) {
