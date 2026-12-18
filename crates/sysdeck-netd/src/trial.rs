@@ -96,7 +96,7 @@ impl<A: Apply + Send + Sync + 'static> Trial<A> {
         }
         let files = self.0.disk.read().map_err(disk)?;
         let changed = yaml::apply(&files, change).map_err(Failure::Refused)?;
-        self.0.disk.write(&changed).map_err(disk)?;
+        self.0.disk.write(&files, &changed).map_err(disk)?;
         if let Err(reason) = self.0.applier.apply(change.name()).await {
             // Best effort: what matters is that the files are as they were.
             let _ = self.put_back(change.name()).await;
