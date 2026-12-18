@@ -46,6 +46,8 @@ exclude_globs = [
 # CAP_NET_ADMIN the kernel refuses before they matter, so mutants there cannot be told apart;
 # `tests/netlink_read.rs` exercises them for real when run with the capability.
 exclude_re = [
+    # `Connection::Session` is the default of the type, so a default is the same answer.
+    "sysdeck-libvirt-dbus/src/client.rs:.*connection -> Which with Default::default",
     # The sync of the folder after the rename only makes the write survive a power cut: no test
     # can see whether it was asked for.
     "sysdeck-mimeapps/src/store.rs:.*replace sync_folder",

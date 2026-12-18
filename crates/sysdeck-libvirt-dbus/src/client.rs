@@ -28,9 +28,10 @@ const LIST_ACTIVE: u32 = 1;
 /// `VIR_DOMAIN_XML_INACTIVE`. The `SECURE` flag (1) is never sent: it puts a password in the text.
 const XML_INACTIVE: u32 = 2;
 const XML_LIVE: u32 = 0;
-/// The groups of `GetStats`: vCPUs and balloon for the size, and the counters.
-const STATS_SIZE: u32 = 4 | 8;
-const STATS_COUNTERS: u32 = 2 | 4 | 16 | 32;
+/// The groups of `GetStats` (`VIR_DOMAIN_STATS_*`: cpu 2, balloon 4, vcpu 8, interface 16,
+/// block 32): vCPUs and balloon for the size, and the four of the counters.
+const STATS_SIZE: u32 = 12;
+const STATS_COUNTERS: u32 = 54;
 
 pub struct DbusHypervisor {
     bus: Connection,
