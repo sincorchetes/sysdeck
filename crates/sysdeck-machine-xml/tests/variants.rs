@@ -111,14 +111,6 @@ fn disk_letters_run_past_z() {
 }
 
 #[test]
-fn an_nvme_disk_has_no_xml_and_is_an_error_not_a_guess() {
-    let toml = KITCHEN_SINK
-        .replace("bus = \"scsi\"", "bus = \"nvme\"")
-        .replace("machine = \"pc\"", "machine = \"q35\"");
-    assert!(to_xml(&applicable(&toml), &home()).is_err());
-}
-
-#[test]
 fn every_cache_mode_and_video_model_comes_back_as_it_went() {
     for cache in ["none", "writethrough", "writeback", "directsync", "unsafe"] {
         let toml = KITCHEN_SINK.replace("cache = \"directsync\"", &format!("cache = \"{cache}\""));

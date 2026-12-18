@@ -1,6 +1,6 @@
 //! The checks that serde cannot do: counts, uniqueness, buses, firmware, paths, host devices.
 
-use crate::device::{Disk, DiskBus, DiskSource, NetKind};
+use crate::device::{Disk, DiskSource, NetKind};
 use crate::error::SpecError;
 use crate::hostdev::{HostDevice, HostDeviceKind};
 use crate::ids::{MacSetting, PciAddress, UsbId};
@@ -62,7 +62,7 @@ pub fn check(profile: Profile<HostDevice>, host: &HostContext) -> Result<Draft, 
     profile
         .disks
         .iter()
-        .try_for_each(|disk| check_disk(disk, &profile, host))?;
+        .try_for_each(|disk| check_disk(disk, host))?;
     profile.networks.iter().try_for_each(check_network)?;
     for share in &profile.shared_folders {
         check_share_source(&share.host_path, &host.home)?;
@@ -90,15 +90,8 @@ fn check_boot(profile: &Profile<HostDevice>) -> Result<(), SpecError> {
     Ok(())
 }
 
-fn check_disk(
-    disk: &Disk,
-    profile: &Profile<HostDevice>,
-    host: &HostContext,
-) -> Result<(), SpecError> {
+fn check_disk(disk: &Disk, host: &HostContext) -> Result<(), SpecError> {
     if disk.cdrom {
-        if disk.bus == DiskBus::Nvme {
-            return Err(SpecError::Conflict("a CD-ROM is on sata, scsi or virtio"));
-        }
         if matches!(disk.source, DiskSource::New(_)) {
             return Err(SpecError::Conflict(
                 "a CD-ROM has an image, it cannot be a new volume",
@@ -106,9 +99,6 @@ fn check_disk(
         }
     } else if disk.sha256.is_some() {
         return Err(SpecError::Conflict("`sha256` is for CD-ROM images"));
-    }
-    if disk.bus == DiskBus::Nvme && profile.machine != MachineType::Q35 {
-        return Err(SpecError::Conflict("an nvme disk needs the q35 machine"));
     }
     match &disk.source {
         DiskSource::New(new) if new.size.bytes() < MIN_DISK => {

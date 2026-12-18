@@ -174,7 +174,7 @@ clipboard = false                       # opt-in per machine, an explicit epheme
 
 [[disks]]
 id = "system"
-bus = "virtio"                          # virtio | sata | scsi | nvme
+bus = "virtio"                          # virtio | sata | scsi
 cache = "none"                          # none | writethrough | writeback | directsync | unsafe (confirm)
 discard = "unmap"
 source = { new = { pool = "default", format = "qcow2", size = "80GiB" } }
@@ -418,3 +418,7 @@ The crate `crates/sysdeck-libvirt-dbus` (`zbus` 6.5, MIT, a workspace dependency
 - **Tests.** Unit tests of the error map, the dictionary readers (each key, each type, the bound of keys, the sums) and the path check, the contract suite against the fake service, and two of this transport (the connection and the absence of a console; a list over the bound reads no domain).
 - **Mutation.** `cargo mutants -p sysdeck-libvirt-dbus --test-workspace false -j 1`: 63 mutants, 42 caught, 16 unviable, 5 missed at the first run: four `|` of disjoint bits of the `GetStats` groups (now written as the numbers 12 and 54, with the bits in a comment) and the default of `connection()`, which is `Session` (excluded, with the reason).
 - **Not done here.** The connection through `qemu:///system`, events (signals), any call that changes something, and the checks against a real libvirt-dbus (step 10).
+
+### Round 2 (built 2026-12-18)
+
+- **`nvme` refused (Decision 14).** `DiskBus` is `Virtio`, `Sata`, `Scsi`; a profile with `bus = "nvme"` fails to parse (`SpecError::Toml`, the message names `nvme` and the three allowed buses). The two `nvme` rules of `check` (q35, no CD-ROM) and `XmlError::Unsupported` went with it, and the `gpu-passthrough` example now uses `virtio`. Test: `the_nvme_bus_is_refused_and_the_error_names_it_and_the_allowed_buses`.

@@ -61,14 +61,6 @@ fn boot_names_only_what_exists() {
 
 #[test]
 fn buses_and_firmware_must_fit_the_machine() {
-    conflict(
-        &win("bus = \"virtio\"\ncache", "bus = \"nvme\"\ncache")
-            .replace("machine = \"q35\"", "machine = \"pc\""),
-    );
-    conflict(&win(
-        "id = \"install\"\ncdrom = true\nbus = \"sata\"",
-        "id = \"install\"\ncdrom = true\nbus = \"nvme\"",
-    ));
     conflict(&win(
         "source = { volume = { pool = \"isos\", name = \"Win11_24H2.iso\" } }",
         "source = { new = { pool = \"p\", format = \"raw\", size = \"1GiB\" } }",
@@ -231,17 +223,26 @@ fn a_disk_boot_entry_needs_a_real_disk_not_only_a_cdrom() {
 }
 
 #[test]
-fn nvme_needs_q35_and_other_buses_do_not() {
-    let pc = |text: String| {
-        text.replace(
+fn the_nvme_bus_is_refused_and_the_error_names_it_and_the_allowed_buses() {
+    for machine in ["q35", "pc"] {
+        let text = lin("bus = \"virtio\"", "bus = \"nvme\"").replace(
             "template = \"linux\"",
-            "template = \"linux\"\nmachine = \"pc\"",
-        )
-    };
-    let nvme = lin("bus = \"virtio\"", "bus = \"nvme\"");
-    assert!(run(&nvme).is_ok());
-    conflict(&pc(nvme));
-    assert!(run(&pc(lin("bus = \"virtio\"", "bus = \"sata\""))).is_ok());
+            &format!("template = \"linux\"\nmachine = \"{machine}\""),
+        );
+        let Err(SpecError::Toml(message)) = run(&text) else {
+            panic!("nvme must be refused on {machine}");
+        };
+        assert!(message.contains("nvme"), "{message}");
+        assert!(
+            ["virtio", "sata", "scsi"]
+                .iter()
+                .all(|bus| message.contains(bus))
+        );
+    }
+    for bus in ["virtio", "sata", "scsi"] {
+        let text = lin("bus = \"virtio\"", &format!("bus = \"{bus}\""));
+        assert!(run(&text).is_ok(), "{bus}");
+    }
 }
 
 #[test]
