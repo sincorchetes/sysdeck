@@ -52,6 +52,14 @@ mod tests {
         time::{Instant, sleep},
     };
 
+    /// The next message, or a failure: a job that goes silent must not hang the test.
+    async fn next<T>(rx: &mut mpsc::Receiver<T>) {
+        tokio::time::timeout(Duration::from_secs(30), rx.recv())
+            .await
+            .expect("a message within 30 seconds")
+            .expect("the job is still there");
+    }
+
     fn fake() -> Arc<FakeHypervisor> {
         Arc::new(FakeHypervisor::new(Connection::Session, World::sample(1)))
     }
@@ -100,13 +108,13 @@ mod tests {
         );
 
         shown.show_only(Some(ID));
-        rx.recv().await.unwrap();
+        next(&mut rx).await;
         let first = Instant::now();
         assert_eq!(fake.calls().len(), 1);
 
         sleep(Duration::from_millis(4900)).await;
         assert_eq!(fake.calls().len(), 1, "not before the interval");
-        rx.recv().await.unwrap();
+        next(&mut rx).await;
         assert_eq!(first.elapsed(), LIST_EVERY);
 
         shown.show_only(None);
@@ -118,7 +126,7 @@ mod tests {
         );
 
         shown.show_only(Some(ID));
-        rx.recv().await.unwrap();
+        next(&mut rx).await;
         assert_eq!(fake.calls().len(), 3);
     }
 }
