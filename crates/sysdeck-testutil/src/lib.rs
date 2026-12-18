@@ -15,10 +15,12 @@ use zbus::{Connection, connection::Builder};
 mod locale;
 mod packagekit;
 mod polkit;
+mod temp;
 
 pub use locale::{assert_same_keys, locale_keys};
 pub use packagekit::RealPackageKit;
 pub use polkit::{Asked, FakePolkit, serve_polkit};
+pub use temp::TempDir;
 
 const CAP_NET_ADMIN: u32 = 12;
 

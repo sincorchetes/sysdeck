@@ -3,8 +3,45 @@
 use sysdeck_packagekit::Change;
 use sysdeck_testutil::{PrivateBus, RealPackageKit};
 
+use sysdeck_packagekit::Options;
+use sysdeck_testutil::TempDir;
+
 use super::*;
-use crate::act::Act;
+use crate::{
+    act::{Act, PackageFile},
+    file::{Pin, Trust},
+};
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_that_changed_after_it_was_chosen_reaches_packagekit_neither_to_plan_nor_to_install()
+{
+    let bus = PrivateBus::start();
+    let Some(_daemon) = RealPackageKit::start(&bus).await else {
+        return;
+    };
+    let live = Live::on(bus.connect().await);
+    let dir = TempDir::new("source");
+    let file = dir.path().join("a.rpm");
+    std::fs::write(&file, "package").unwrap();
+    let path = file.to_str().unwrap().to_owned();
+    let pin = Pin::take(&file, &Trust::through(&std::env::temp_dir())).unwrap();
+    let details = sysdeck_packagekit::Details::default();
+    let act = Act::File(PackageFile::new(path, None, &details, pin));
+    assert!(
+        live.plan(act.clone()).await.is_ok(),
+        "as it was, it is read"
+    );
+    std::fs::write(&file, "pack4ge").unwrap();
+    let changed = t!("file_changed").into_owned();
+    let planned = live.plan(act.clone()).await.unwrap_err();
+    assert_eq!(planned.to_string(), changed);
+    let options = Options {
+        interactive: false,
+        ..Options::default()
+    };
+    let applied = live.apply(act, options).await.unwrap_err();
+    assert_eq!(applied.to_string(), changed);
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_list_a_search_and_what_a_package_is_about() {

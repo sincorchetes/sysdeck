@@ -19,7 +19,7 @@ use sysdeck_packagekit::{
 use tokio::sync::OnceCell;
 use zbus::Connection;
 
-use crate::{act::Act, fetch, unsigned, whole};
+use crate::{act::Act, fetch, file::still_the_same, unsigned, whole};
 
 /// Which packages the list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,6 +220,7 @@ impl Source for Live {
                 }
                 Act::File(file) => {
                     must_be_updated(client, &Change::Install(vec![])).await?;
+                    still_the_same(&file.path, &file.pin).await?;
                     client.plan_file(&file.path).await
                 }
                 Act::RemoveRepo(repo) => client.plan_repo_removal(&repo).await,
@@ -240,6 +241,7 @@ impl Source for Live {
             match act {
                 Act::File(file) => {
                     let client = self.client().await?;
+                    still_the_same(&file.path, &file.pin).await?;
                     let done = client
                         .install_file(&file.path, file.trusted, options)
                         .await?;

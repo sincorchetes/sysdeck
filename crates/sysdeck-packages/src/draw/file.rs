@@ -15,6 +15,7 @@ fn said(problem: Problem) -> String {
         Problem::Kind => t!("file_bad_kind"),
         Problem::Missing => t!("file_missing"),
         Problem::Unsafe => t!("file_unsafe"),
+        Problem::Changed => t!("file_changed"),
     }
     .into_owned()
 }

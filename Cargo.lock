@@ -6285,6 +6285,7 @@ dependencies = [
  "ratatui",
  "rust-i18n",
  "rustix 1.1.6",
+ "sha2 0.11.3",
  "sysdeck-core",
  "sysdeck-packagekit",
  "sysdeck-packagekit-view",
