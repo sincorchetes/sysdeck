@@ -93,6 +93,7 @@ impl SettingsPanel {
                 which,
                 on: !self.config.bar_indicators.is_on(which),
             },
+            Row::Clipboard(row) => Change::Clipboard(row.next(&self.config.clipboard)),
             Row::Module(at) => {
                 let id = self.modules[at].id.clone();
                 let on = !self.config.is_enabled(&id);

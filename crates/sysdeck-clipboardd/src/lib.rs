@@ -12,4 +12,5 @@ pub mod owners;
 pub mod put;
 pub mod read;
 pub mod service;
+pub mod settings;
 pub mod watch;

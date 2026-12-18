@@ -34,7 +34,7 @@ fn screen(panel: &mut SettingsPanel, height: u16) -> String {
 #[test]
 fn the_choices_and_the_modules_are_listed_with_their_state() {
     let mut panel = SettingsPanel::new(setup(None, None));
-    let text = screen(&mut panel, 22);
+    let text = screen(&mut panel, 30);
     assert!(
         text.contains("Color profile") && text.contains("Icons"),
         "{text}"
@@ -112,4 +112,25 @@ fn the_place_and_the_state_of_each_indicator_are_listed() {
         .find(|l| l.contains("Indicator: sound"))
         .unwrap();
     assert!(sound.contains("On"), "{sound}");
+}
+
+#[test]
+fn the_rows_of_the_clipboard_show_their_values() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    panel.config.clipboard.shown = Some(15);
+    panel.config.clipboard.images = Some(false);
+    let text = screen(&mut panel, 30);
+    let row = |label: &str| {
+        text.lines()
+            .find(|l| l.contains(label))
+            .unwrap_or("")
+            .to_owned()
+    };
+    assert!(row("Clipboard history").contains("On"), "{text}");
+    assert!(row("entries kept").contains("50"), "{text}");
+    assert!(row("entries in menu").contains("15"), "{text}");
+    assert!(row("keep images").contains("Off"), "{text}");
+    assert!(row("paused").contains("Off"), "{text}");
+    assert!(row("text limit").contains("1024 KiB"), "{text}");
+    assert!(row("image limit").contains("16 MiB"), "{text}");
 }

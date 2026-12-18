@@ -10,6 +10,7 @@ fn the_rows_are_the_choices_then_one_for_each_indicator_and_then_each_module() {
         Row::IndicatorsPlace,
     ];
     expected.extend(Indicator::ALL.map(Row::Indicator));
+    expected.extend(ClipboardRow::ALL.map(Row::Clipboard));
     assert_eq!(Row::all(0), expected);
     expected.extend([Row::Module(0), Row::Module(1)]);
     assert_eq!(Row::all(2), expected);

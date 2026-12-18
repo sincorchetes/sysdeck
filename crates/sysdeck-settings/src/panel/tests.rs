@@ -45,7 +45,7 @@ fn the_cursor_goes_through_the_choices_and_the_modules_and_stops_at_both_ends() 
     let mut panel = SettingsPanel::new(setup(None));
     press(&mut panel, KeyCode::Up);
     assert_eq!(panel.cursor, 0);
-    for _ in 0..20 {
+    for _ in 0..40 {
         press(&mut panel, KeyCode::Down);
     }
     let last = panel.rows().len() - 1;
@@ -168,7 +168,7 @@ async fn a_file_that_cannot_be_written_is_told() {
 #[test]
 fn a_click_on_a_module_line_changes_it_and_one_on_the_title_does_nothing() {
     let mut panel = SettingsPanel::new(setup(None));
-    panel.area = Rect::new(10, 5, 60, 20);
+    panel.area = Rect::new(10, 5, 60, 40);
     let click = |row: u16| MouseEvent {
         kind: MouseEventKind::Down(MouseButton::Left),
         column: 12,
@@ -182,7 +182,7 @@ fn a_click_on_a_module_line_changes_it_and_one_on_the_title_does_nothing() {
     panel.handle_mouse(line(first));
     assert!(!panel.config.is_enabled("wifi"));
     assert_eq!(panel.cursor, first - 1);
-    panel.handle_mouse(click(40));
+    panel.handle_mouse(click(60));
     assert_eq!(panel.cursor, first - 1, "outside the lines");
 }
 

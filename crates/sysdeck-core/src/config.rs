@@ -19,6 +19,7 @@ use crate::{
     app_gpu::AppGpu,
     bar_indicators::BarIndicators,
     bar_tray::BarTray,
+    clipboard_settings::ClipboardSettings,
     favorite_app::{self, FavoriteApp},
     session_power::SessionPower,
     terminal::TerminalSettings,
@@ -74,6 +75,9 @@ pub struct Config {
     /// How the Terminal panel behaves (see `terminal`).
     #[serde(skip_serializing_if = "TerminalSettings::is_unset")]
     pub terminal: TerminalSettings,
+    /// How the clipboard history behaves (see `clipboard_settings`).
+    #[serde(skip_serializing_if = "ClipboardSettings::is_unset")]
+    pub clipboard: ClipboardSettings,
 }
 
 impl Config {
@@ -97,6 +101,7 @@ impl Config {
         self.bar_tray = self.bar_tray.sanitized();
         self.bar_indicators = self.bar_indicators.sanitized();
         self.terminal = self.terminal.sanitized();
+        self.clipboard = self.clipboard.sanitized();
         self
     }
 
