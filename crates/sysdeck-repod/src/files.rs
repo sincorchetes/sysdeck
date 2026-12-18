@@ -107,9 +107,12 @@ impl Disk {
     }
 
     /// Writes a file that is there after keeping a copy; if writing fails, that is put back.
+    /// `old` is what the change was planned on: if the file says something else by now (the
+    /// package manager, or the user, wrote it since), nothing is written.
     fn save(&self, path: &Path, old: &str, new: &str) -> io::Result<()> {
+        let mut file = open_unchanged(path, old)?;
         self.back_up(path, old)?;
-        overwrite(path, new).inspect_err(|_| {
+        replace_content(&mut file, new).inspect_err(|_| {
             let _ = overwrite(path, old);
         })
     }
@@ -145,9 +148,39 @@ impl Disk {
 fn overwrite(path: &Path, text: &str) -> io::Result<()> {
     let mut file = fs::OpenOptions::new()
         .write(true)
-        .truncate(true)
         .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
         .open(path)?;
+    replace_content(&mut file, text)
+}
+
+/// The file opened for writing, if it still says exactly `expected`: the check is made on the
+/// descriptor that is then written, so the file cannot be swapped in between.
+fn open_unchanged(path: &Path, expected: &str) -> io::Result<fs::File> {
+    use io::Read;
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
+        .open(path)?;
+    let mut now = Vec::new();
+    // One byte more than expected is enough to tell that it grew.
+    (&mut file)
+        .take(expected.len() as u64 + 1)
+        .read_to_end(&mut now)?;
+    if now == expected.as_bytes() {
+        Ok(file)
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::ResourceBusy,
+            "the repository file changed while it was being edited; try again",
+        ))
+    }
+}
+
+fn replace_content(file: &mut fs::File, text: &str) -> io::Result<()> {
+    use io::Seek;
+    file.set_len(0)?;
+    file.rewind()?;
     file.write_all(text.as_bytes())?;
     file.sync_all()
 }
