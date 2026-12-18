@@ -147,6 +147,7 @@ fn indicator_label(indicator: Indicator) -> String {
         Indicator::Player => t!("indicator_player"),
         Indicator::Profile => t!("indicator_profile"),
         Indicator::Keyring => t!("indicator_keyring"),
+        Indicator::Clipboard => t!("indicator_clipboard"),
     }
     .into_owned()
 }

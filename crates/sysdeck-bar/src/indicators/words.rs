@@ -2,7 +2,7 @@
 
 use rust_i18n::t;
 use sysdeck_indicators::{
-    Bluetooth, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
+    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
 };
 
 use crate::tray::Words;
@@ -18,6 +18,7 @@ fn name(state: State) -> String {
         State::Player(_) => t!("bar.tip_player"),
         State::Profile(_) => t!("bar.tip_profile"),
         State::Keyring(_) => t!("bar.tip_keyring"),
+        State::Clipboard(_) => t!("bar.tip_clipboard"),
         State::Power => t!("bar.tip_power"),
     }
     .into_owned()
@@ -46,6 +47,8 @@ fn said(state: State) -> String {
         State::Profile(Mode::Saver) => t!("bar.power_saver"),
         State::Profile(Mode::Balanced) => t!("bar.power_balanced"),
         State::Profile(Mode::Performance) => t!("bar.power_performance"),
+        State::Clipboard(Clipboard::Keeping) => t!("bar.state_clipboard_keeping"),
+        State::Clipboard(Clipboard::Paused) => t!("bar.state_clipboard_paused"),
         State::Keyring(Keyring::Locked) => t!("bar.state_keyring_locked"),
         State::Keyring(Keyring::Unlocked) => t!("bar.state_keyring_open"),
         State::Power => t!("bar.state_power"),

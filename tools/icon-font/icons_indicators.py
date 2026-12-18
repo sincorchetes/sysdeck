@@ -1,7 +1,7 @@
 """Icons of the indicators of the bar: the dot of recording, the microphone, the muted speaker
 and the pause of the player."""
 
-from shapes import arc, circle, line, poly, rect, ring
+from shapes import arc, circle, frame, line, poly, rect, ring
 
 dot = circle(50, 50, 36)
 
@@ -31,7 +31,16 @@ leaf = poly([(12, 88), (14, 54), (34, 24), (66, 10), (90, 10), (90, 36), (76, 66
 )
 balance = ring(50, 50, 40, 26)
 
+clipboard = (
+    frame(16, 6, 84, 84, 8)
+    + rect(34, 76, 66, 96)
+    + rect(30, 52, 70, 59)
+    + rect(30, 36, 70, 43)
+    + rect(30, 20, 54, 27)
+)
+
 ICONS = {
+    0xF328: clipboard,
     0xF06C: leaf,
     0xF10C: balance,
     0xF026: volume_off,

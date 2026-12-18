@@ -20,7 +20,9 @@ sysdeck-power.workspace = true
 sysdeck-vpn.workspace = true
 
 [dev-dependencies]
+sysdeck-clipboardd.workspace = true
 sysdeck-keyringd.workspace = true
+sysdeck-owners.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread", "time"] }
 sysdeck-vault.workspace = true

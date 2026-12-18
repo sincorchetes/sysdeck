@@ -55,6 +55,13 @@ pub enum Keyring {
     Unlocked,
 }
 
+/// Whether the clipboard history keeps what is copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clipboard {
+    Keeping,
+    Paused,
+}
+
 /// How the machine is set to spend power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -77,6 +84,8 @@ pub enum State {
     Profile(Mode),
     /// The keyring of the session: there is none when no vault was ever made.
     Keyring(Keyring),
+    /// The history of the clipboard: there is none when the service is not running.
+    Clipboard(Clipboard),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -93,6 +102,7 @@ impl State {
             State::Player(_) => Indicator::Player,
             State::Profile(_) => Indicator::Profile,
             State::Keyring(_) => Indicator::Keyring,
+            State::Clipboard(_) => Indicator::Clipboard,
             State::Power => Indicator::Power,
         }
     }

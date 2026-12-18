@@ -6,6 +6,7 @@ pub mod bar_tray;
 pub mod battery_charge;
 pub mod behavior;
 pub mod boot;
+pub mod clipboard;
 pub mod config;
 pub mod daemon;
 pub mod dbus;
