@@ -8,7 +8,7 @@ use super::{
     *,
 };
 use crate::{
-    import::{Candidate, Preview},
+    import::{Candidate, Preview, Tried},
     job::{Done, Failure},
     secret::Secret,
 };
@@ -61,6 +61,7 @@ fn i_asks_for_the_file_and_sends_it_to_be_read() {
             path: "~/export.csv".into(),
             password: None,
             key_file: String::new(),
+            confirmed: false,
         }]
     );
     assert!(!panel.captures_text());
@@ -213,18 +214,19 @@ fn what_is_left_out_is_the_sum_of_the_kinds_and_of_what_does_not_fit() {
     assert!(line.contains(" 3 "), "{line}");
 }
 
-fn protected(panel: &mut KeyringPanel, wrong: bool) {
+fn protected(panel: &mut KeyringPanel, tried: Tried) {
     panel.pending = 1;
     panel.arrived(Message::Done(Err(Failure::NeedsPassword {
         path: "/x/vault.kdbx".into(),
-        wrong,
+        tried,
+        confirmed: false,
     })));
 }
 
 #[test]
 fn a_protected_file_asks_for_what_opens_it_and_reads_it_again_with_that() {
     let mut panel = open_with_two();
-    protected(&mut panel, false);
+    protected(&mut panel, Tried::Nothing);
     assert!(panel.captures_text());
     assert_eq!(panel.pending, 0);
     assert_eq!(panel.notice, None, "it is a question, not a failure");
@@ -240,6 +242,7 @@ fn a_protected_file_asks_for_what_opens_it_and_reads_it_again_with_that() {
             path: "/x/vault.kdbx".into(),
             password: Some(Secret::new("hunter2")),
             key_file: "/keys/key.keyx".into(),
+            confirmed: false,
         }]
     );
 }
@@ -247,7 +250,7 @@ fn a_protected_file_asks_for_what_opens_it_and_reads_it_again_with_that() {
 #[test]
 fn a_key_file_alone_is_enough_and_a_wrong_password_is_said() {
     let mut panel = open_with_two();
-    protected(&mut panel, true);
+    protected(&mut panel, Tried::Wrong);
     assert!(shown(&mut panel).contains("does not open the file"));
     press(&mut panel, KeyCode::Tab);
     type_in(&mut panel, "/keys/key.keyx");
@@ -267,7 +270,7 @@ fn a_key_file_alone_is_enough_and_a_wrong_password_is_said() {
 #[test]
 fn esc_leaves_the_protected_box_and_sends_nothing() {
     let mut panel = open_with_two();
-    protected(&mut panel, false);
+    protected(&mut panel, Tried::Nothing);
     press(&mut panel, KeyCode::Esc);
     assert!(!panel.captures_text() && sent(&mut panel).is_empty());
 }

@@ -10,7 +10,12 @@ use zbus::Connection;
 
 use sysdeck_core::keyring::batch;
 
-use crate::{ID, client, import::Preview, model::Snapshot, secret::Secret};
+use crate::{
+    ID, client,
+    import::{Preview, Tried},
+    model::Snapshot,
+    secret::Secret,
+};
 
 /// How often it looks when something has a code that runs out, and when nothing does.
 pub const FAST: Duration = Duration::from_secs(1);
@@ -61,6 +66,8 @@ pub enum Command {
         /// What opens a protected file; both empty for one that is not.
         password: Option<Secret>,
         key_file: String,
+        /// The user said to go on with a file that asks more than the usual profile.
+        confirmed: bool,
     },
     /// Writes every entry as a KDBX file protected by `password`, where `path` says.
     Export {
@@ -126,10 +133,18 @@ pub enum Failure {
     Import(String),
     /// The file could not be written, and why.
     Export(String),
-    /// The file is protected: the panel asks for what opens it. `wrong` if it was tried.
+    /// The file is protected: the panel asks for what opens it. `tried` says what was tried.
     NeedsPassword {
         path: String,
-        wrong: bool,
+        tried: Tried,
+        /// The user already said to go on with a heavy file.
+        confirmed: bool,
+    },
+    /// The file asks more of the machine than the usual profile: the panel asks first.
+    Heavy {
+        path: String,
+        memory_mib: u64,
+        lanes: u64,
     },
     Other(String),
 }

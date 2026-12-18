@@ -22,6 +22,12 @@ pub(super) const MAX_WORK_MIB_PASSES: u64 = 4096;
 /// Most lanes. The vault takes 4, but KeePassXC picks one per thread of the machine that wrote
 /// the file; a lane costs a thread and no memory.
 pub(super) const MAX_LANES: u64 = 32;
+/// More memory than this (128 MiB, what the export of the keyring uses) or more lanes than
+/// [`HEAVY_LANES`] is a file the user is asked about. It is below the bound of the vault
+/// (256 MiB), which no file can pass, so a larger line would never be reached.
+pub const HEAVY_MEMORY_KIB: u64 = 128 * 1024;
+/// More lanes than this (twice what the vault takes).
+pub const HEAVY_LANES: u64 = 8;
 /// Most fields of the header, and entries of a dictionary: a real file has about ten.
 const MAX_ITEMS: usize = 64;
 
@@ -88,9 +94,26 @@ struct Costs {
     rounds: Option<u64>,
 }
 
-/// Refuses a file whose header asks for more than the bounds above, and says how many KiB of
-/// memory its derivation will take (0 when it takes none worth the name).
-pub(super) fn check(bytes: &[u8]) -> Result<u64, Error> {
+/// What the key derivation of a file takes, as far as the user may want to know before it runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Derivation {
+    /// KiB of memory (0 when it takes none worth the name, as AES-KDF).
+    pub memory_kib: u64,
+    /// Lanes of Argon2 (0 for AES-KDF).
+    pub lanes: u64,
+}
+
+impl Derivation {
+    /// Above the usual profile of the vault: the file is still inside the bounds, but it asks for
+    /// more than the user is likely to expect, and is shown to them first.
+    pub fn is_heavy(&self) -> bool {
+        self.memory_kib > HEAVY_MEMORY_KIB || self.lanes > HEAVY_LANES
+    }
+}
+
+/// Refuses a file whose header asks for more than the bounds above, and says what its
+/// derivation will take.
+pub(super) fn check(bytes: &[u8]) -> Result<Derivation, Error> {
     let mut cursor = Cursor(bytes.get(MAGIC.len()..).ok_or_else(short)?);
     let _minor = cursor.u16()?;
     let major = cursor.u16()?;
@@ -99,7 +122,7 @@ pub(super) fn check(bytes: &[u8]) -> Result<u64, Error> {
             "KDBX version {major} is not read"
         )));
     }
-    let mut memory_kib = 0;
+    let mut derivation = Derivation::default();
     for _ in 0..MAX_ITEMS {
         let id = cursor.byte()?;
         let size = if major == 3 {
@@ -109,14 +132,14 @@ pub(super) fn check(bytes: &[u8]) -> Result<u64, Error> {
         };
         let data = cursor.take(size)?;
         match (major, id) {
-            (_, 0) => return Ok(memory_kib),
+            (_, 0) => return Ok(derivation),
             (3, 6) => {
                 check_costs(&Costs {
                     rounds: Some(u64::from_le_bytes(data.try_into().map_err(|_| short())?)),
                     ..Costs::default()
                 })?;
             }
-            (4, 11) => memory_kib = check_costs(&dictionary(data)?)?,
+            (4, 11) => derivation = check_costs(&dictionary(data)?)?,
             _ => {}
         }
     }
@@ -167,21 +190,21 @@ fn number(value: &[u8]) -> Result<u64, Error> {
 }
 
 /// The KiB of memory the derivation takes, after the bounds.
-fn check_costs(costs: &Costs) -> Result<u64, Error> {
+fn check_costs(costs: &Costs) -> Result<Derivation, Error> {
     if costs.rounds.is_some_and(|rounds| rounds > MAX_AES_ROUNDS) {
         return Err(too_much("rounds"));
     }
     match costs.uuid.as_deref() {
         Some(uuid) if uuid == ARGON2D || uuid == ARGON2ID => check_argon2(costs),
-        Some(uuid) if uuid == AES_KDF_V4 || uuid == AES_KDF_V3 => Ok(0),
+        Some(uuid) if uuid == AES_KDF_V4 || uuid == AES_KDF_V3 => Ok(Derivation::default()),
         Some(_) => Err(Error::Malformed(
             "the key derivation is not one that is known".into(),
         )),
-        None => Ok(0),
+        None => Ok(Derivation::default()),
     }
 }
 
-fn check_argon2(costs: &Costs) -> Result<u64, Error> {
+fn check_argon2(costs: &Costs) -> Result<Derivation, Error> {
     let memory_kib = costs.memory_bytes.ok_or_else(short)? / 1024;
     let (passes, lanes) = (
         costs.passes.ok_or_else(short)?,
@@ -199,5 +222,5 @@ fn check_argon2(costs: &Costs) -> Result<u64, Error> {
     if memory_kib / 1024 * passes > MAX_WORK_MIB_PASSES {
         return Err(too_much("memory times passes"));
     }
-    Ok(memory_kib)
+    Ok(Derivation { memory_kib, lanes })
 }

@@ -165,7 +165,7 @@ https://c.example,u,Zr7!kP2#mWq9vL4x,,,C,,0\n";
 
 /// `prepare` for a file that is not protected, with the reason of a refusal in words.
 fn prep(typed: &str, held: &[Item]) -> Result<Preview, String> {
-    prepare(typed, held, None, "").map_err(|refused| match refused {
+    prepare(typed, held, None, "", false).map_err(|refused| match refused {
         Refused::Other(reason) => reason,
         other => format!("{other:?}"),
     })

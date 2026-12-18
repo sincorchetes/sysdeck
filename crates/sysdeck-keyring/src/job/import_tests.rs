@@ -39,6 +39,7 @@ fn read_command(path: String) -> Command {
         path,
         password: None,
         key_file: String::new(),
+        confirmed: false,
     }
 }
 

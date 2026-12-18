@@ -38,6 +38,7 @@ pub fn failure(failure: &Failure) -> String {
         Failure::Changed => t!("fail_changed"),
         Failure::Invalid => t!("fail_invalid"),
         Failure::NeedsPassword { .. } => t!("fail_protected"),
+        Failure::Heavy { .. } => t!("fail_heavy"),
         Failure::Export(reason) => t!("fail_export", reason = reason),
         Failure::Import(reason) => t!("fail_import", reason = reason),
         Failure::Other(reason) => t!("fail_other", reason = reason),

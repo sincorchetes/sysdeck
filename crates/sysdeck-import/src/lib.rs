@@ -20,6 +20,7 @@ mod keepass_xml;
 mod onepassword;
 
 pub use credentials::{Credentials, MAX_KEY_FILE};
+pub use keepass_kdbx::{Derivation, derivation as kdbx_derivation};
 
 use sysdeck_vault::{Entry, limits::MAX_ENTRIES};
 
@@ -88,6 +89,9 @@ pub enum Error {
     NeedsPassword,
     /// The password (or key file) given does not open the file.
     WrongPassword,
+    /// A KDBX 3 file has no MAC: a wrong password and a damaged file both end in a bad padding,
+    /// and nothing tells which. Both causes are said.
+    DecryptOrPaddingFailure,
     /// It says what it is, and is not whole: the place and the reason.
     Malformed(String),
     /// More entries than a vault holds (the number is said, nothing is cut).
@@ -102,6 +106,9 @@ impl std::fmt::Display for Error {
             Self::Encrypted => f.write_str("the export is protected with a password"),
             Self::NeedsPassword => f.write_str("the file is protected: a password is needed"),
             Self::WrongPassword => f.write_str("that password does not open the file"),
+            Self::DecryptOrPaddingFailure => {
+                f.write_str("that password does not open the file, or the file is damaged")
+            }
             Self::Malformed(place) => write!(f, "the file is not whole: {place}"),
             Self::TooMany(count) => write!(
                 f,
