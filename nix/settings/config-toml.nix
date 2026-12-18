@@ -63,12 +63,23 @@ in
 {
   options.programs.sysdeck.settings = {
     enable = lib.mkEnableOption ''
-      rendering `config.toml` of sysdeck to `/etc/sysdeck/config.toml`. sysdeck reads only the
-      file of the user (`~/.config/sysdeck/config.toml`) and has no system-wide default, so each
-      user links it (`ln -s /etc/sysdeck/config.toml ~/.config/sysdeck/`); nothing is written
-      into a home. The Settings panel writes that file, so a link into the store is read-only for
-      it: copy the file instead of linking it where the panel is to change it
+      rendering `config.toml` of sysdeck to `/etc/sysdeck/config.toml`. sysdeck reads that file
+      as the system-wide default, read-only, under the file of the user
+      (`~/.config/sysdeck/config.toml`): for each top-level key the user's value wins when the
+      user's file has it, and the default's is used otherwise. Nothing is linked or written into a
+      home; the Settings panel writes only the user's file and never copies these values into it
     '';
+
+    check = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Whether the build runs `sysdeck --check-config` (the program's own reader) on the rendered
+        file, so a value that sysdeck would drop or ignore fails the build. It needs the `sysdeck`
+        program, so it applies only when `programs.sysdeck.enable`, `window.enable` or `wm.enable`
+        is on. Turn it off only to evaluate the options without building the program.
+      '';
+    };
 
     profile = nullableDoc id "The color profile, by key. Nothing: the one that suits the terminal.";
     ascii_icons = nullableDoc types.bool "Whether the icons are plain letters.";
@@ -147,9 +158,14 @@ in
         clipboard = table cfg.clipboard;
       });
       generated = (pkgs.formats.toml { }).generate "sysdeck-config.toml" value;
-      # sysdeck reads at most 16 KiB of it and uses nothing of a larger file.
+      tui = config.programs.sysdeck;
+      programIsThere = tui.enable || tui.window.enable || tui.wm.enable;
+      # sysdeck reads at most 16 KiB of it and uses nothing of a larger file, and its own reader
+      # (the same code as the real load) must keep every value and know every key.
       file = pkgs.runCommand "sysdeck-config.toml" { } ''
         [ "$(stat -c %s ${generated})" -le 16384 ] || { echo "config.toml is larger than the 16 KiB sysdeck reads" >&2; exit 1; }
+        cp ${generated} config.toml
+        ${lib.optionalString (cfg.check && programIsThere) "${tui.package}/bin/sysdeck --check-config ./config.toml"}
         cp ${generated} $out
       '';
     in

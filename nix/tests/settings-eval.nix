@@ -5,16 +5,23 @@
 #   nix-build nix/tests/settings-eval.nix
 let
   inherit (pkgs) lib;
-  nixosOf = settings: import (pkgs.path + "/nixos") {
+  nixosWith = extra: settings: import (pkgs.path + "/nixos") {
     configuration = { ... }: {
-      imports = [ ../module.nix ];
+      imports = [ ../module.nix extra ];
       boot.loader.grub.enable = false;
       fileSystems."/" = { device = "x"; fsType = "ext4"; };
       system.stateVersion = "25.11";
       programs.sysdeck.settings = { enable = true; } // settings;
     };
   };
+  nixosOf = nixosWith { };
   etc = settings: (nixosOf settings).config.environment.etc;
+
+  # With the program in the configuration, the rendered file is run through `sysdeck --check-config`
+  # while it is built (the program is not built here: only the build script is read).
+  scriptOf = extra: settings:
+    (((nixosWith extra settings).config.environment.etc)."sysdeck/config.toml".source).buildCommand;
+  withProgram = { programs.sysdeck.enable = true; };
 
   good = etc {
     profile = "nord";
@@ -54,6 +61,9 @@ let
     || lib.any (a: !a.assertion) (nixosOf settings).config.assertions;
   accepted = lib.filter (s: !(isRefused s)) refused;
 in
+assert lib.assertMsg (lib.hasInfix "--check-config ./config.toml" (scriptOf withProgram { })) "the rendered config.toml is not checked by sysdeck itself";
+assert lib.assertMsg (!(lib.hasInfix "--check-config" (scriptOf withProgram { check = false; }))) "check = false still checks";
+assert lib.assertMsg (!(lib.hasInfix "--check-config" (scriptOf { } { }))) "the program is checked although it is not in the configuration";
 assert lib.assertMsg (accepted == [ ]) "accepted although out of bounds: ${builtins.toJSON accepted}";
 pkgs.runCommand "sysdeck-settings-eval" { } ''
   grep -q '^profile = "nord"' ${good."sysdeck/config.toml".source}
