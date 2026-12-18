@@ -149,6 +149,7 @@ in
       text_limit_kib = nullableDoc (types.ints.between 1 4096) "The most a text may weigh, in KiB.";
       image_limit_mib = nullableDoc (types.ints.between 1 64) "The most an image may weigh, in MiB.";
     };
+    printing.show_titles = nullableDoc types.bool "Whether a notice about a print job says the name of the document (off: a name can be private, and the screen can be shared).";
     notifications = {
       timeout = nullableDoc (types.ints.between 1 60) "Seconds a notification stays when the program does not say.";
       sticky_timeout = nullableDoc (types.ints.between 0 3600) "Seconds after which a notification that would stay until it is clicked goes anyway; 0 is never.";
@@ -179,6 +180,7 @@ in
         terminal = table cfg.terminal;
         clipboard = table cfg.clipboard;
         notifications = table cfg.notifications;
+        printing = table cfg.printing;
       });
       generated = (pkgs.formats.toml { }).generate "sysdeck-config.toml" value;
       tui = config.programs.sysdeck;

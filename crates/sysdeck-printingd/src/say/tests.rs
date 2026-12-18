@@ -10,6 +10,8 @@ use crate::{
 };
 use sysdeck_ipp::{JobState, PrinterState};
 
+use crate::settings::Titles;
+
 #[derive(Default)]
 struct Told(Mutex<Vec<(String, String)>>);
 
@@ -44,7 +46,7 @@ async fn what_ends_after_the_start_is_told_and_what_was_there_is_not() {
     let state = Arc::new(Mutex::new(State::default()));
     let told = Arc::new(Told::default());
     let (send, receive) = mpsc::unbounded_channel();
-    tokio::spawn(run(state.clone(), receive, told.clone(), false));
+    tokio::spawn(run(state.clone(), receive, told.clone(), Titles::default()));
 
     let first = state
         .lock()
@@ -74,14 +76,40 @@ async fn the_title_is_told_when_the_user_asked_for_it() {
     rust_i18n::set_locale("en-US");
     let state = Arc::new(Mutex::new(State::default()));
     let told = Arc::new(Told::default());
+    let titles = Titles::default();
+    titles.set(true);
     let (send, receive) = mpsc::unbounded_channel();
-    tokio::spawn(run(state.clone(), receive, told.clone(), true));
+    tokio::spawn(run(state.clone(), receive, told.clone(), titles));
     let first = state
         .lock()
         .unwrap()
         .apply(Some(reading(JobState::Processing, &[])));
     send.send(first).unwrap();
     settle().await;
+    let ended = state
+        .lock()
+        .unwrap()
+        .apply(Some(reading(JobState::Completed, &[])));
+    send.send(ended).unwrap();
+    settle().await;
+    assert_eq!(told.0.lock().unwrap()[0].1, "Office · report.pdf");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_choice_made_while_it_runs_is_for_the_next_notice() {
+    rust_i18n::set_locale("en-US");
+    let state = Arc::new(Mutex::new(State::default()));
+    let told = Arc::new(Told::default());
+    let titles = Titles::default();
+    let (send, receive) = mpsc::unbounded_channel();
+    tokio::spawn(run(state.clone(), receive, told.clone(), titles.clone()));
+    let first = state
+        .lock()
+        .unwrap()
+        .apply(Some(reading(JobState::Processing, &[])));
+    send.send(first).unwrap();
+    settle().await;
+    titles.set(true);
     let ended = state
         .lock()
         .unwrap()

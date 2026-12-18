@@ -75,6 +75,8 @@ pub trait Printing {
     fn release(&self, printer: &str, id: u32, uuid: &str) -> zbus::Result<()>;
     /// Prints again a job that cupsd still holds; if the document is gone it says so.
     fn retry(&self, printer: &str, id: u32, uuid: &str) -> zbus::Result<()>;
+    /// The user changed `[printing]` in `config.toml`: read it again.
+    fn reload(&self) -> zbus::Result<()>;
 
     /// The jobs changed. It carries nothing: whoever listens asks `ListJobs`.
     #[zbus(signal)]

@@ -73,6 +73,9 @@ images = false
 pause = false
 text_limit_kib = 256
 image_limit_mib = 8
+
+[printing]
+show_titles = true
 "#;
 
 #[test]
@@ -126,6 +129,10 @@ fn each_value_that_the_checks_would_drop_is_named() {
 #[test]
 fn a_key_the_program_has_no_place_for_is_a_problem() {
     says("colour = \"red\"\n", "`colour` is not a key");
+    says(
+        "[printing]\nshow_title = true\n",
+        "`printing.show_title` is not a key",
+    );
     says(
         "[terminal]\nscrollbak = 1000\n",
         "`terminal.scrollbak` is not a key",

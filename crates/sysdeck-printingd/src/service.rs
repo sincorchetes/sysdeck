@@ -20,6 +20,7 @@ use crate::{
     act::{Pin, Refused, act},
     cups::{Action, Cups},
     failure::Failure,
+    settings::Choices,
     state::{Change, State},
 };
 
@@ -30,6 +31,8 @@ pub struct Service {
     user: String,
     /// The runtime of the service: zbus answers on a thread of its own, where there is none.
     runtime: Handle,
+    /// What the user chose, read again by `Reload`.
+    choices: Choices,
     /// Told after an action, so that the answer is read at once.
     wake: Arc<Notify>,
 }
@@ -42,6 +45,7 @@ impl Service {
         user: String,
         wake: Arc<Notify>,
         runtime: Handle,
+        choices: Choices,
     ) -> Self {
         Self {
             state,
@@ -49,6 +53,7 @@ impl Service {
             cups,
             user,
             runtime,
+            choices,
             wake,
         }
     }
@@ -172,6 +177,14 @@ impl Service {
             .await
     }
 
+    /// Reads the settings again (the user changed them): whether a notice says the name of a
+    /// document takes effect with the next notice.
+    async fn reload(&self, #[zbus(header)] header: Header<'_>) -> Result<(), Failure> {
+        self.enter(&header, "reloads the settings").await?;
+        self.choices.reload();
+        Ok(())
+    }
+
     /// The jobs changed. It carries nothing: whoever listens asks `ListJobs`.
     #[zbus(signal)]
     async fn jobs_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
@@ -198,3 +211,6 @@ pub async fn announce(connection: Connection, mut changes: UnboundedReceiver<Cha
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod reload_tests;

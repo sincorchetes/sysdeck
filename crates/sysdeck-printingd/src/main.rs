@@ -20,6 +20,7 @@ use sysdeck_printingd::{
     owners::{on_the_bus, start_probe},
     say::{self, OnBus},
     service::{NAME, PATH, Service, announce},
+    settings::{Choices, OfUser},
     state::State,
     subscribe::{self, Lease},
 };
@@ -49,6 +50,7 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
         .or_else(|_| env::var("LOGNAME"))
         .unwrap_or_default();
     let cups: Arc<dyn Cups> = Arc::new(OnCups::local());
+    let choices = Choices::new(Arc::new(OfUser));
     let state = Arc::new(Mutex::new(State::default()));
     let wake = Arc::new(Notify::new());
     let session = Connection::session().await?;
@@ -59,6 +61,7 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
         user.clone(),
         wake.clone(),
         tokio::runtime::Handle::current(),
+        choices.clone(),
     );
     session.object_server().at(PATH, service).await?;
     session.request_name(NAME).await?;
@@ -68,12 +71,11 @@ async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
     let (to_the_user, for_the_user) = mpsc::unbounded_channel();
     tokio::spawn(fan_out(followed, vec![to_the_bus, to_the_user]));
     tokio::spawn(announce(session.clone(), for_the_bus));
-    // The names of the documents are not on a screen the user did not choose to show them on.
     tokio::spawn(say::run(
         state.clone(),
         for_the_user,
         Arc::new(OnBus(session.clone())),
-        false,
+        choices.titles(),
     ));
     let current = subscribe::Current::default();
     tokio::spawn(subscribe::keep(
