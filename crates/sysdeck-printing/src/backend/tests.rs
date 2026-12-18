@@ -10,6 +10,25 @@ fn ipp(status: Status) -> Error {
 }
 
 #[test]
+fn only_not_found_and_an_answer_without_a_printer_mean_no_default() {
+    assert!(no_default(&ipp(Status::NOT_FOUND)));
+    assert!(no_default(&Error::Malformed("printer")));
+    for real in [
+        Error::NotRunning,
+        Error::Timeout,
+        Error::Io(std::io::ErrorKind::BrokenPipe),
+        Error::UntrustedPeer,
+        Error::Wire(WireError::Truncated),
+        Error::Http(HttpError::Status(500)),
+        Error::Invalid("x"),
+        ipp(Status::FORBIDDEN),
+        ipp(Status(0x0404)),
+    ] {
+        assert!(!no_default(&real), "{real:?}");
+    }
+}
+
+#[test]
 fn a_missing_or_silent_cupsd_is_not_running() {
     assert_eq!(Failure::from(Error::NotRunning), Failure::NotRunning);
     assert_eq!(Failure::from(Error::Timeout), Failure::NotRunning);

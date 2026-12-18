@@ -57,6 +57,16 @@ pub trait PrintBackend: Send + Sync + 'static {
     fn print(&self, name: &PrinterName, pdf: &[u8], job_name: &str) -> Result<JobId, Failure>;
 }
 
+/// Whether this is how cupsd says that no default printer is set: "not found", or an answer
+/// without a printer. Any other error is a real failure.
+fn no_default(error: &Error) -> bool {
+    match error {
+        Error::Ipp { status, .. } => *status == Status::NOT_FOUND,
+        Error::Malformed(_) => true,
+        _ => false,
+    }
+}
+
 /// CUPS over its unix socket.
 pub struct Ipp(Client);
 
@@ -73,8 +83,11 @@ impl Ipp {
 impl PrintBackend for Ipp {
     fn printers(&self) -> Result<Printers, Failure> {
         let list = self.0.get_printers()?;
-        // No default is not an error: cupsd answers "not found" when none is set.
-        let default = self.0.get_default().ok().map(|printer| printer.name);
+        let default = match self.0.get_default() {
+            Ok(printer) => Some(printer.name),
+            Err(error) if no_default(&error) => None,
+            Err(error) => return Err(error.into()),
+        };
         Ok(Printers { list, default })
     }
 

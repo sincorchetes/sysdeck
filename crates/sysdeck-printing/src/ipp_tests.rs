@@ -49,6 +49,25 @@ fn a_system_without_a_default_still_lists_its_printers() {
 }
 
 #[test]
+fn an_answer_without_a_printer_is_no_default_too() {
+    let fake = serve(vec![ok(vec![printer_group("hp")]), ok(vec![])]);
+    let printers = Ipp::new(fake.client()).printers().unwrap();
+    assert_eq!((printers.list.len(), printers.default), (1, None));
+}
+
+#[test]
+fn a_real_failure_when_asking_for_the_default_is_not_hidden() {
+    let fake = serve(vec![
+        ok(vec![printer_group("hp")]),
+        Answer(NOT_AUTHORIZED, vec![]),
+    ]);
+    assert_eq!(
+        Ipp::new(fake.client()).printers().unwrap_err(),
+        Failure::NeedsAuthorization
+    );
+}
+
+#[test]
 fn the_queue_is_the_jobs_of_the_user_that_are_not_completed() {
     let fake = serve(vec![ok(vec![job_group(5, 3, "urn:uuid:5")])]);
     let jobs = Ipp::new(fake.client()).jobs().unwrap();
