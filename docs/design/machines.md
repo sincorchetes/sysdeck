@@ -292,3 +292,55 @@ A disk with `cdrom = true` and a user-supplied ISO (and the virtio-win ISO) is a
 10. **Templates `windows11` and `linux`, with virtio-win;** the ISO is supplied by the user and **verified** (a hash the user provides, or a confirmed origin with the computed hash shown), never trusted by a blind path; nothing is downloaded.
 11. **Clipboard of a machine:** off by default; text copied by the guest **never enters `sysdeck-clipboardd`'s history**; when enabled for a machine it is an ephemeral, explicit bridge that triggers no automatic action.
 12. **No privileged broker of ours is built** (no `vm-control`, no `vm-session-broker`); the authorization contract verifies the polkit actions in tests.
+
+## Built / Verified
+
+### Step 1: checks (2026-12-18, docs only)
+
+Sources: the `libvirt-dbus` repository on GitLab (`master`, last commit 2026-11-09; `meson.build`, `data/org.libvirt.*.xml`, `data/system/*`, `src/connect.c`, `src/domain.c`, read through the GitLab API), libvirt's pages `acl.html`, `aclpolkit.html` and `dbus.html`, Repology (`/api/v1/project/libvirt-dbus`), nixpkgs (`pkgs/by-name/li/libvirt-dbus/package.nix`, `nixos/modules/virtualisation/libvirtd.nix`) and the crate manifests in the local registry. **Not verified:** nothing was run (`busctl introspect` needs a machine with libvirt-dbus; this was done from sources and package metadata); the polkit defaults of `org.libvirt.api.policy` were not read from an installed file; the packages were checked by version in Repology, not installed.
+
+#### Availability of libvirt-dbus
+
+| Distribution | Package | Version | Enabled by the distribution |
+| --- | --- | --- | --- |
+| NixOS (25.11, 26.05, 26.11, unstable) | `libvirt-dbus` | 1.4.1 | Yes: `virtualisation.libvirtd.dbus.enable` exists in nixpkgs (adds the `libvirtdbus` user and group and the package to `systemd.packages`). The record's "no known module" was wrong. |
+| Fedora 40 to 45, Rawhide | `libvirt-dbus` | 1.4.1 | Package; started by D-Bus activation |
+| AlmaLinux 9 (also CentOS Stream 9 and 10, Rocky 9) | `libvirt-dbus` (AppStream) | 1.4.1 | Package; AlmaLinux 8 has 1.3.0 |
+| Debian 12, 13, 14 | `libvirt-dbus` | 1.4.1 (Debian 11: 1.4.0) | Package |
+| Ubuntu 22.04 to 27.04 | `libvirt-dbus` (universe) | 1.4.1 (20.04: 1.3.0) | Package, in `universe`, not `main` |
+| Arch | `libvirt-dbus` (extra) | 1.4.1 | Package |
+
+**Exit condition** ("if two of five lack libvirt-dbus, the own RPC client becomes first choice"): **not met; none of the five lacks it.** libvirt-dbus stays the first choice for the session connection and the own client the second, as decided. Cautions: 1.4.1 is from 2021-06 and is still the last release (the repository is alive, releases are rare), and Ubuntu has it in `universe`. But see the polkit finding below, which is a stronger reason to use the own client for the system connection.
+
+#### Names against what the record assumed
+
+- **Confirmed.** `org.libvirt.Domain`: `Create`, `Shutdown`, `Destroy`, `Reboot`, `Suspend`, `Resume`, `Undefine`, `GetXMLDesc`, `AttachDevice`, `DetachDevice`, `UpdateDevice`, `SetVcpus`, `SetMemory`, `SnapshotCreateXML`, `ListDomainSnapshots`, `FSFreeze`, `FSThaw`, `GetStats`, `MemoryStats`, `GetState`, `ManagedSave`. `org.libvirt.Connect`: `DomainDefineXML`, `ListDomains`, **`GetAllDomainStats`** (the bulk stats call exists), `ListNetworks`, `ListStoragePools`, `GetCapabilities`, `GetDomainCapabilities`, `ListNodeDevices`. `StoragePool`: `StorageVolCreateXML`, `StorageVolCreateXMLFrom`, `ListStorageVolumes`, `Refresh`. `DomainSnapshot`: `Revert`, `Delete`, `ListChildren`, `GetParent`, `IsCurrent`. `Network`: `Create`, `Destroy`, `GetDHCPLeases`, `Update`.
+- **Different from the record.** (1) **There is no `OpenConsole`.** The only descriptor call is `OpenGraphicsFD`. The serial console cannot come through libvirt-dbus: `open_console` of the `Hypervisor` trait is implemented by the own client only, and libvirt-dbus answers "not available through this transport" (a capability of the trait, not an error). Step 10 must be planned with that. (2) **Autostart is a read-write property** (`Autostart`, `b`) of `Domain`, not a `SetAutostart` method. (3) `NodeDeviceReAttach` was **not** looked for in `org.libvirt.NodeDevice`; it matters only at step 12 and stays unverified.
+- **Bus names.** System connection: `org.libvirt` on the **system** bus (service `libvirt-dbus.service`, `DynamicUser=yes`); session connection: `org.libvirt` on the **session** bus, started by D-Bus activation. Same well-known name, different buses.
+
+#### polkit: the record's model does not hold for the system connection (needs the user)
+
+`src/connect.c` opens **one** libvirt connection (`virConnectOpenAuth`) as the service's own account and never passes the identity of the D-Bus caller to libvirt. The package installs a polkit rule that grants that account `org.libvirt.unix.manage` outright (`data/system/libvirt-dbus.rules.in`), so libvirt's ACL (`org.libvirt.api.<object>.<permission>`) would be evaluated for the **service account**, not for the person at the keyboard. Who may call is decided by the **D-Bus policy** `org.libvirt.conf`: only `root` and the **`libvirt` group** may send to `org.libvirt` on the system bus. Consequences:
+
+- per-action polkit asked of our agent (`domain.start`...) **does not exist through libvirt-dbus on the system bus**;
+- using it means putting the user in the `libvirt` group, which this record forbids ("the libvirt group is root");
+- the table of actions and the "agent denies, then allows" VM tests of step 12 would test nothing through that transport.
+
+libvirt's own pages confirm the naming (`org.libvirt.api.$object.$permission`, underscores become hyphens, for example `org.libvirt.api.storage-pool.search-storage-vols`; read-only operations are allowed by default, the rest denied) and that this polkit driver works on the **daemon's socket**, where `libvirtd` takes the identity from the socket peer. That is what the **own RPC client** has and libvirt-dbus lacks: it connects to `/run/libvirt/libvirt-sock` as the user and `libvirtd` asks polkit about the real user. **Proposed:** for `qemu:///system` the own client is the transport that keeps this record's security model; libvirt-dbus stays right for `qemu:///session` (no polkit, user bus). The session first PR (step 4) is unaffected; step 8 would move before step 12, and step 12 would use the own client. **Not decided here: the user decides.** The ids used by the record (`org.libvirt.api.domain.start`, `.stop`, `.getattr`, `.read`, `.write`, `.save`, `.snapshot`, `.delete`) exist in libvirt's ACL table (`getattr` and `read` are the anonymous, read-only ones); their defaults are to be read from the installed `org.libvirt.api.policy` in the step 12 VM tests.
+
+#### Licenses of the dependencies the record proposes
+
+All are GPL-3-compatible (manifests of the registry copies were read).
+
+| Dependency | License | In `Cargo.lock` already | Used by |
+| --- | --- | --- | --- |
+| `toml` 0.8.23 (the version `sysdeck-core` uses; 1.x is also in the tree) | MIT OR Apache-2.0 | yes | schema crate |
+| `serde`, `serde_derive` | MIT OR Apache-2.0 | yes | schema crate |
+| `quick-xml` 0.42 | MIT | yes | `sysdeck-machine-xml` |
+| `sha2` 0.11 | MIT OR Apache-2.0 | yes | `sysdeck-machine-xml`, paths |
+| `rustix` 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | yes (workspace dependency) | `sysdeck-machine-paths` |
+| `zbus` | MIT | yes (workspace dependency) | `sysdeck-libvirt-dbus` |
+| libvirt-dbus | LGPL-2.1-or-later | not linked: a separate process on the bus | runtime |
+| `virt` (libvirt FFI crate) | not re-checked: rejected by the decision | no | not used |
+
+Nothing new enters the lock file for steps 2 and 3. `toml`'s own dependencies (`winnow`, `toml_parser`, `toml_datetime`) are MIT or MIT OR Apache-2.0.
