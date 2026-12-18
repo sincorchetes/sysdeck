@@ -1,0 +1,65 @@
+//! The errors of a repository: a closed list with no free text.
+//!
+//! What a library or the disk says (paths included) is never kept: it could carry a name from
+//! the repository or a secret, and it is untrusted. Each failure becomes one of these.
+
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepoError {
+    /// An argument failed its check; the text says which rule, never the value.
+    InvalidInput(&'static str),
+    /// The password does not open any key of the repository.
+    WrongPassword,
+    /// The folder is not a repository (no config, an unknown format).
+    NotARepository,
+    /// `init` found a repository already there.
+    AlreadyExists,
+    /// The snapshot or the path inside it does not exist.
+    NotFound,
+    /// A bound of `limits` was passed: too many snapshots, entries or bytes.
+    TooMany,
+    /// The repository is damaged (a file is missing, truncated or does not decrypt).
+    Corrupt,
+    /// The destination cannot be reached (not mounted, unplugged, no permission).
+    Unavailable,
+    /// Another error of the disk.
+    Io,
+    /// The library failed in a way that has no case of its own.
+    Internal,
+}
+
+impl fmt::Display for RepoError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidInput(rule) => write!(f, "invalid input: {rule}"),
+            Self::WrongPassword => f.write_str("the password does not open the repository"),
+            Self::NotARepository => f.write_str("not a repository"),
+            Self::AlreadyExists => f.write_str("a repository already exists there"),
+            Self::NotFound => f.write_str("no such snapshot or path"),
+            Self::TooMany => f.write_str("a limit was passed"),
+            Self::Corrupt => f.write_str("the repository is damaged"),
+            Self::Unavailable => f.write_str("the destination is not available"),
+            Self::Io => f.write_str("the disk reported an error"),
+            Self::Internal => f.write_str("internal error"),
+        }
+    }
+}
+
+impl std::error::Error for RepoError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_never_carries_a_value() {
+        let text = RepoError::InvalidInput("path has a NUL").to_string();
+        assert_eq!(text, "invalid input: path has a NUL");
+        assert_eq!(
+            RepoError::WrongPassword.to_string(),
+            "the password does not open the repository"
+        );
+        assert_eq!(RepoError::TooMany.to_string(), "a limit was passed");
+    }
+}

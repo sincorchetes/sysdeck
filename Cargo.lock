@@ -5560,6 +5560,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-repo"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-testutil",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-bar"
 version = "0.1.0"
 dependencies = [

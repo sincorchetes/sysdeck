@@ -262,3 +262,18 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 2. **Remote repositories:** keep step 3 local only, and decide the `rest` backend (REST server, TLS via `aws-lc-sys`: +33 crates and a C build with `cmake`) at step 11, or never? A remote disk can also be an NFS or SSHFS mount of a local path.
 3. **Accept `option-ext` (MPL-2.0 only) as the one non-permissive crate?** (compatible with GPL-3, file-level copyleft, unmodified.)
 4. **Accept that the repository's password is unwiped inside the library**, with the process isolation above as the only mitigation (the alternative, a `restic` binary, has the same problem inside its own process).
+
+## Decided 2026-12-18 (the user, on the four questions of step 1)
+
+1. **Branch A**, exact pins `rustic_core =0.14.0` and `rustic_backend =0.8.0`, `default-features = false`.
+2. **Local backend only.** A remote repository is reached through a mounted path (NFS or SSHFS); the `rest` backend is postponed.
+3. **`option-ext` (MPL-2.0 only) is accepted** as the one non-permissive crate, a documented exception in `deny.toml`.
+4. **Accepted: the library does not wipe the repository password or the master key** (plain `String` and a plain struct inside `rustic_core`). The only mitigation is process isolation: a short-lived process alone in its unit, `LimitCORE=0`, no ptrace. Our side wipes what it holds (`Password` is `Zeroizing`).
+
+## Built, step 3 (2026-12-18)
+
+**Part 1: the trait and the fake** (`sysdeck-backup-repo`, no `rustic_core` yet). `Repository`: `pin`, `backup`, `snapshots`, `plan_retention`, `apply_retention`, `check`, `list_dir`, `read_file_at`, `add_key`. **There is no restore in the trait**: the read side is `list_dir` (at most 5,000 entries, names with control characters left out and counted) and `read_file_at` (at most 1 MiB a call); the writer of a restore is its own later step. Types refuse what is dangerous once: `RepoPath`, `SourceRoot`, `TreePath` (no NUL or control character, no `.`, `..`, empty or `\` component, at most 4096 bytes), `SnapshotId`, `RepoId` and `NodeId` (64 lowercase hex digits, never a prefix), `Pattern` (at most 512 bytes, 256 a backup, no leading `!`), `KeepPolicy` (counts at most 1,000, never "keep nothing"), `Password` (`Zeroizing`, `Debug` prints `<hidden>`, no `Clone`). Errors are a closed `RepoError` with no free text.
+
+**Retention is guarded and inspectable.** `plan_retention(policy, pin)` reads only and returns `Planned::Ready(plan)` (the snapshots to forget and how many stay) or `Planned::Skipped(Skip)`: wrong repository id, marker file missing, other device than the pinned one, a lock, a failed structural check, or a policy that would forget everything. `apply_retention(plan)` runs the guards and computes the plan again; if the snapshots to forget are not exactly the plan's it deletes nothing (`Skip::PlanChanged`). An offline or incomplete destination is therefore `Skipped`, never a delete. Whether the last run saw the destination offline (rule 4 of "Never prune or forget...") is the caller's state, not the repository's.
+
+`FakeRepository` is in memory (seeded folders; knobs to lose the marker, move the device, hold a lock, damage it) and `contract::run_all` is the suite the fake and every real implementation pass. The fake's calendar rules (`daily`, `weekly`...) use fixed periods of 1, 7, 30 and 365 days: a stand-in, not the real calendar.
