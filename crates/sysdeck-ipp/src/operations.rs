@@ -108,6 +108,19 @@ impl Client {
         )?))
     }
 
+    /// `CUPS-Get-Default`: the default destination of the system, or `Err` when there is none.
+    pub fn get_default(&self) -> Result<Printer, Error> {
+        let attributes = vec![Attribute::keywords(
+            "requested-attributes",
+            &PRINTER_ATTRIBUTES,
+        )];
+        let answer = self.call("/", operation::CUPS_GET_DEFAULT, attributes, Vec::new())?;
+        printer_groups(&answer)
+            .into_iter()
+            .next()
+            .ok_or(Error::Malformed("printer"))
+    }
+
     /// `Get-Printer-Attributes` for the attributes of [`Printer`].
     pub fn get_printer(&self, name: &PrinterName) -> Result<Printer, Error> {
         let answer = self.printer_answer(name, &PRINTER_ATTRIBUTES)?;

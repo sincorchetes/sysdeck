@@ -54,6 +54,25 @@ fn get_classes_uses_its_own_operation() {
 }
 
 #[test]
+fn get_default_uses_its_own_operation_and_reads_one_printer() {
+    let fake = serve(vec![ok(vec![printer_group("hp")])]);
+    assert_eq!(fake.client().get_default().unwrap().name.as_str(), "hp");
+    let seen = fake.finish();
+    assert!(seen[0].head.starts_with("POST / HTTP/1.1\r\n"));
+    assert_eq!(seen[0].message.code, 0x4001);
+    assert!(keywords(&seen[0], "requested-attributes").contains(&"printer-state".to_owned()));
+}
+
+#[test]
+fn an_answer_without_a_default_is_malformed() {
+    let fake = serve(vec![ok(vec![])]);
+    assert_eq!(
+        fake.client().get_default(),
+        Err(Error::Malformed("printer"))
+    );
+}
+
+#[test]
 fn only_so_many_printers_are_kept() {
     let groups = (0..600).map(|i| printer_group(&format!("p{i}"))).collect();
     let fake = serve(vec![ok(groups)]);
