@@ -102,6 +102,7 @@ impl SettingsPanel {
                 on: !self.config.bar_indicators.is_on(which),
             },
             Row::Clipboard(row) => Change::Clipboard(row.next(&self.config.clipboard)),
+            Row::PrintingTitles => Change::PrintingTitles(self.config.printing.next_show_titles()),
             Row::Wallpaper(WallpaperRow::Image) => return self.start_typing(),
             Row::Wallpaper(row) => match row.next(&self.config.wallpaper) {
                 Some(change) => Change::Wallpaper(change),

@@ -32,6 +32,8 @@ pub enum Row {
     Indicator(Indicator),
     /// A line of the clipboard history.
     Clipboard(ClipboardRow),
+    /// Whether a notice about a print job says the name of the document.
+    PrintingTitles,
     /// A line of the wallpaper.
     Wallpaper(WallpaperRow),
     /// The module at this place of the list.
@@ -50,6 +52,7 @@ fn choices() -> Vec<Row> {
     .into_iter()
     .chain(Indicator::ALL.into_iter().map(Row::Indicator))
     .chain(ClipboardRow::ALL.into_iter().map(Row::Clipboard))
+    .chain([Row::PrintingTitles])
     .chain(WallpaperRow::ALL.into_iter().map(Row::Wallpaper))
     .collect()
 }
@@ -96,6 +99,7 @@ pub enum Change {
     IndicatorsPlace(TrayPosition),
     Indicator { which: Indicator, on: bool },
     Clipboard(ClipboardChange),
+    PrintingTitles(bool),
     Wallpaper(WallpaperChange),
     Module { id: String, on: bool },
 }
@@ -114,6 +118,7 @@ impl Change {
             }
             Change::Indicator { which, on } => config.bar_indicators.set(*which, *on),
             Change::Clipboard(change) => change.apply(config),
+            Change::PrintingTitles(on) => config.printing.show_titles = Some(*on),
             Change::Wallpaper(change) => change.apply(config),
             Change::Module { id, on } => config.set_enabled(id, *on),
         }

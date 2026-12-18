@@ -81,6 +81,10 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
             &clipboard::value(row, &panel.config.clipboard),
         )
     }));
+    lines.push(choice(
+        &t!("row_printing_titles"),
+        &on_off(panel.config.printing.show_titles()),
+    ));
     let typing = panel.typing.as_ref().map(|line| line.text());
     lines.extend(WallpaperRow::ALL.into_iter().map(|row| {
         choice(
