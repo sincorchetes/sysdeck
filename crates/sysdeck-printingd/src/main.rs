@@ -1,0 +1,88 @@
+//! `sysdeck-printingd`: what is going on in CUPS for the user of the session, in memory only. It
+//! reads the printers and the jobs of the user over IPP, follows cupsd by its notifier and by
+//! the clock, and tells the programs of sysdeck where the user acts and nobody else. See
+//! `docs/design/printing.md`.
+
+use std::{
+    env,
+    error::Error,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use sysdeck_confine::{confine, say};
+use sysdeck_core::hardening::keep_memory_private;
+use sysdeck_owners::Probe;
+use sysdeck_printingd::{
+    cups::{Cups, OnCups},
+    follow::{self, Pace},
+    notifier,
+    owners::{on_the_bus, start_probe},
+    service::{NAME, PATH, Service, announce},
+    state::State,
+    subscribe::{self, Lease},
+};
+use tokio::{
+    signal::unix::{SignalKind, signal},
+    sync::{Notify, mpsc},
+};
+use zbus::Connection;
+
+/// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds
+/// back the thread that asks and the ones it makes afterwards, not those that already run. There
+/// is no place left to write: the state is nowhere but in memory.
+fn main() -> Result<(), Box<dyn Error>> {
+    keep_memory_private("sysdeck-printingd");
+    // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.
+    let probe = start_probe();
+    eprintln!("sysdeck-printingd: {}", say(&confine(None), false));
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(serve(probe))
+}
+
+async fn serve(probe: Arc<Probe>) -> Result<(), Box<dyn Error>> {
+    let user = env::var("USER")
+        .or_else(|_| env::var("LOGNAME"))
+        .unwrap_or_default();
+    let cups: Arc<dyn Cups> = Arc::new(OnCups::local());
+    let state = Arc::new(Mutex::new(State::default()));
+    let wake = Arc::new(Notify::new());
+    let session = Connection::session().await?;
+    let service = Service::new(
+        state.clone(),
+        Arc::new(on_the_bus(session.clone(), probe)),
+        cups.clone(),
+        user.clone(),
+        wake.clone(),
+        tokio::runtime::Handle::current(),
+    );
+    session.object_server().at(PATH, service).await?;
+    session.request_name(NAME).await?;
+
+    let (changes, told) = mpsc::unbounded_channel();
+    tokio::spawn(announce(session.clone(), told));
+    let current = subscribe::Current::default();
+    tokio::spawn(subscribe::keep(
+        cups.clone(),
+        Lease::default(),
+        current.clone(),
+    ));
+    let listening = wake.clone();
+    tokio::spawn(async move {
+        if let Err(error) = notifier::listen(listening).await {
+            eprintln!("sysdeck-printingd: the notifier of CUPS is not heard: {error}");
+        }
+    });
+    let following = follow::run(cups.clone(), user, state, wake, changes, Pace::default());
+    let mut terminate = signal(SignalKind::terminate())?;
+    tokio::select! {
+        () = following => {}
+        _ = terminate.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
+    // Without waiting for a cupsd that may be gone: the lease ends the subscription anyway.
+    let _ = tokio::time::timeout(Duration::from_secs(2), subscribe::cancel(cups, &current)).await;
+    Ok(())
+}
