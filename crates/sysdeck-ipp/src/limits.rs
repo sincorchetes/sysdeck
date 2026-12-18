@@ -21,6 +21,9 @@ pub const MAX_OCTETS_BYTES: usize = 1024;
 pub const MAX_NESTING: usize = 4;
 pub const MAX_PRINTERS: usize = 500;
 pub const MAX_JOBS: usize = 2000;
+/// Entries of `CUPS-Get-PPDs`. The record says 5,000, but one group is read per entry and
+/// `MAX_GROUPS` is 2,100, so the list is narrowed by make or device id instead.
+pub const MAX_PPDS: usize = 2000;
 /// The status line, the headers and the trailers of an HTTP message, together.
 pub const MAX_HEADER_BYTES: usize = 16 << 10;
 pub const MAX_HEADER_LINES: usize = 64;
