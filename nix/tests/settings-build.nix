@@ -25,6 +25,7 @@ let
           bar_indicators = { place = "center"; vpn = false; };
           terminal.scrollback = 2000;
           clipboard = { entries = 100; images = false; };
+          notifications = { timeout = 10; sticky_timeout = 0; };
         };
       };
     };
@@ -36,6 +37,7 @@ let
     ''colour = "red"''
     "[terminal]\nscrollback = 99"
     "[bar_tray]\noverlay_percent = 9000"
+    "[notifications]\ntimeout = 0"
     "not toml ["
   ];
 in

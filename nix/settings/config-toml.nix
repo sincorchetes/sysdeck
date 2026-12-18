@@ -2,7 +2,7 @@
 
 # `config.toml` of sysdeck itself, as typed options. The names, the keys and the bounds are those
 # of `sysdeck_core::config` and the modules it uses (`clipboard_settings`, `bar_indicators`,
-# `bar_tray`, `session_power`, `terminal`, `favorite_app`, `user_profile`, `app_gpu`): the Rust code
+# `bar_tray`, `session_power`, `terminal`, `notifications`, `favorite_app`, `user_profile`, `app_gpu`): the Rust code
 # silently drops what is out of bounds, and here it is an error when the configuration is built.
 let
   inherit (lib) mkOption types;
@@ -131,7 +131,10 @@ in
       text_limit_kib = nullableDoc (types.ints.between 1 4096) "The most a text may weigh, in KiB.";
       image_limit_mib = nullableDoc (types.ints.between 1 64) "The most an image may weigh, in MiB.";
     };
-
+    notifications = {
+      timeout = nullableDoc (types.ints.between 1 60) "Seconds a notification stays when the program does not say.";
+      sticky_timeout = nullableDoc (types.ints.between 0 3600) "Seconds after which a notification that would stay until it is clicked goes anyway; 0 is never.";
+    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -156,6 +159,7 @@ in
         bar_indicators = table cfg.bar_indicators;
         terminal = table cfg.terminal;
         clipboard = table cfg.clipboard;
+        notifications = table cfg.notifications;
       });
       generated = (pkgs.formats.toml { }).generate "sysdeck-config.toml" value;
       tui = config.programs.sysdeck;

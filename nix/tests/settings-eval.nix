@@ -28,6 +28,7 @@ let
     disabled = [ "dns" ];
     clipboard = { entries = 100; images = false; text_limit_kib = 256; };
     bar_indicators = { place = "left"; vpn = false; };
+    notifications = { timeout = 10; sticky_timeout = 0; };
     wm = {
       bind."mod+Return" = [ "terminal" ];
       touchpad.accel-speed = -0.25;
@@ -42,6 +43,9 @@ let
     { clipboard.shown = 31; }
     { clipboard.image_limit_mib = 65; }
     { terminal.scrollback = 99; }
+    { notifications.timeout = 0; }
+    { notifications.timeout = 61; }
+    { notifications.sticky_timeout = 3601; }
     { bar_tray.overlay_percent = 19; }
     { session_power.mains.lid = "reboot"; }
     { disabled = [ "settings" ]; }
@@ -70,6 +74,8 @@ pkgs.runCommand "sysdeck-settings-eval" { } ''
   grep -q '^disabled = \["dns"\]' ${good."sysdeck/config.toml".source}
   grep -q '^entries = 100' ${good."sysdeck/config.toml".source}
   grep -q '^vpn = false' ${good."sysdeck/config.toml".source}
+  grep -q '^sticky_timeout = 0' ${good."sysdeck/config.toml".source}
+  grep -qx '\[notifications\]' ${good."sysdeck/config.toml".source}
   grep -qx 'bind mod+Return terminal' ${good."sysdeck/wm.conf".source}
   grep -qx 'touchpad accel-speed -0.250' ${good."sysdeck/wm.conf".source}
   grep -qx 'title="Data Grip" float workspace 2' ${good."sysdeck/wm-rules.conf".source}
