@@ -8,9 +8,10 @@ use tokio::{
     runtime::Handle,
     sync::{mpsc, oneshot},
 };
-use zbus::interface;
+use zbus::{Connection, interface, message::Header};
 
 use crate::{
+    caller,
     connect::SystemHelper,
     identity::{self, Identity},
     line::Event,
@@ -97,8 +98,12 @@ impl Agent {
 
 #[interface(name = "org.freedesktop.PolicyKit1.AuthenticationAgent")]
 impl Agent {
+    // The arguments are the method of polkit's interface, plus the header and the connection.
+    #[allow(clippy::too_many_arguments)]
     async fn begin_authentication(
         &self,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
         action_id: String,
         message: String,
         _icon_name: String,
@@ -106,6 +111,9 @@ impl Agent {
         cookie: String,
         identities: Vec<Identity>,
     ) -> Result<(), AgentError> {
+        caller::require_polkit(connection, header.sender())
+            .await
+            .map_err(|caller::Refused(reason)| AgentError::Failed(reason))?;
         let users = identity::load_users(&self.passwd);
         let user = identity::choose(&identities, self.own_uid, &users)
             .ok_or_else(|| AgentError::Failed("no user to authenticate as".into()))?;

@@ -29,6 +29,9 @@ use zbus::{Connection, Variant};
 pub const UID: u32 = 4242;
 pub const USER: &str = "alice";
 
+/// The name polkit owns on the bus; the agent only serves the one that owns it.
+pub const POLKIT_NAME: &str = "org.freedesktop.PolicyKit1";
+
 /// The answer the fake helper accepts.
 pub const RIGHT_ANSWER: &str = "hunter2";
 
@@ -203,6 +206,7 @@ impl Rig {
             .await
             .unwrap();
         let polkit = bus.connect().await;
+        polkit.request_name(POLKIT_NAME).await.unwrap();
         let (log, task) = screen(asks, mode);
         Self {
             bus,
@@ -231,24 +235,28 @@ impl Rig {
 
     /// Polkit asking the agent to authenticate `uid`; the reply is what polkit hears.
     pub async fn begin(&self, cookie: &str, uid: u32) -> zbus::Result<()> {
+        self.begin_from(&self.polkit, cookie, uid).await
+    }
+
+    /// The same call, sent from any connection of the bus.
+    pub async fn begin_from(&self, from: &Connection, cookie: &str, uid: u32) -> zbus::Result<()> {
         let identities = vec![("unix-user", HashMap::from([("uid", Variant::from(uid))]))];
-        self.polkit
-            .call_method(
-                Some(self.agent.unique_name().unwrap().to_string()),
-                AGENT_PATH,
-                Some("org.freedesktop.PolicyKit1.AuthenticationAgent"),
-                "BeginAuthentication",
-                &(
-                    "org.example.act",
-                    "Authentication is needed",
-                    "",
-                    HashMap::<&str, &str>::new(),
-                    cookie,
-                    identities,
-                ),
-            )
-            .await
-            .map(|_| ())
+        from.call_method(
+            Some(self.agent.unique_name().unwrap().to_string()),
+            AGENT_PATH,
+            Some("org.freedesktop.PolicyKit1.AuthenticationAgent"),
+            "BeginAuthentication",
+            &(
+                "org.example.act",
+                "Authentication is needed",
+                "",
+                HashMap::<&str, &str>::new(),
+                cookie,
+                identities,
+            ),
+        )
+        .await
+        .map(|_| ())
     }
 
     pub async fn cancel(&self, cookie: &str) {
