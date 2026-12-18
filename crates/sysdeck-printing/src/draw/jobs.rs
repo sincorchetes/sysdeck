@@ -12,6 +12,7 @@ use sysdeck_ipp::{Job, JobState};
 use sysdeck_panel::palette;
 
 use super::{muted, row};
+use crate::backend::Failure;
 use crate::{
     panel::{PrintingPanel, Section},
     text::{age, clean, fit, size},
@@ -26,6 +27,11 @@ const NAME_WIDTH: usize = 32;
 const REASON: usize = 80;
 
 pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
+    if matches!(panel.jobs, Some(Err(Failure::ServiceMissing))) {
+        let text = t!("view_service_missing").into_owned();
+        frame.render_widget(Paragraph::new(muted(text)), area);
+        return;
+    }
     if panel.job_list().is_empty() {
         frame.render_widget(Paragraph::new(muted(t!("no_jobs").into_owned())), area);
         return;

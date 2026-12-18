@@ -1,0 +1,173 @@
+//! Where the queue of the user comes from: `sysdeck-printingd` (`org.sysdeck.Printing1` on the
+//! session bus), which reads cupsd once for everything that shows it. The panel asks the service
+//! and, when the service does not answer, **says so**: it does not read the queue from cupsd in
+//! its place. An action names the job as the panel just read it (id, printer and uuid), and the
+//! service reads it again right before acting.
+
+use std::sync::Mutex;
+
+use sysdeck_core::printing_service::{JobRow, PrintingProxy};
+use sysdeck_ipp::{Job, JobId, JobState, PrinterName, SafeText};
+use tokio::runtime::Handle;
+use zbus::Connection;
+
+use crate::backend::{Action, Failure};
+
+/// The width the texts of a row are cut to here; the service cut them already.
+const WIDTH: usize = 255;
+
+pub trait Queue: Send + Sync + 'static {
+    /// The jobs of the user, the newest first. `NotRunning` when the service says that CUPS is not
+    /// answering, and `ServiceMissing` when the service itself is not there.
+    fn jobs(&self) -> Result<Vec<Job>, Failure>;
+    fn act(&self, action: Action, job: &Job) -> Result<(), Failure>;
+}
+
+/// The service over the session bus. It blocks, so it is called where blocking is allowed.
+pub struct OnBus {
+    connection: Mutex<Option<Connection>>,
+}
+
+impl OnBus {
+    pub fn new() -> Self {
+        Self {
+            connection: Mutex::new(None),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn over(connection: Connection) -> Self {
+        Self {
+            connection: Mutex::new(Some(connection)),
+        }
+    }
+
+    async fn connection(&self) -> Result<Connection, Failure> {
+        let held = self
+            .connection
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if let Some(connection) = held {
+            return Ok(connection);
+        }
+        let connection = Connection::session()
+            .await
+            .map_err(|_| Failure::ServiceMissing)?;
+        *self
+            .connection
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(connection.clone());
+        Ok(connection)
+    }
+
+    fn run<T>(work: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+        Handle::try_current()
+            .map_err(|_| Failure::ServiceMissing)?
+            .block_on(work)
+    }
+}
+
+impl Default for OnBus {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Queue for OnBus {
+    fn jobs(&self) -> Result<Vec<Job>, Failure> {
+        Self::run(async {
+            let connection = self.connection().await?;
+            let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
+            if !proxy.status().await.map_err(failure)?.0 {
+                return Err(Failure::NotRunning);
+            }
+            let rows = proxy.list_jobs().await.map_err(failure)?;
+            Ok(rows.iter().filter_map(job_of).collect())
+        })
+    }
+
+    fn act(&self, action: Action, job: &Job) -> Result<(), Failure> {
+        // A job that cannot be named in full is one that cannot be told apart: nothing is done.
+        let (Some(printer), Some(uuid)) = (&job.printer, &job.uuid) else {
+            return Err(Failure::Gone);
+        };
+        let (printer, uuid, id) = (printer.to_string(), uuid.as_str().to_owned(), job.id.get());
+        let id = u32::try_from(id).map_err(|_| Failure::Gone)?;
+        Self::run(async {
+            let connection = self.connection().await?;
+            let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
+            match action {
+                Action::Cancel => proxy.cancel(&printer, id, &uuid).await,
+                Action::Hold => proxy.hold(&printer, id, &uuid).await,
+                Action::Release => proxy.release(&printer, id, &uuid).await,
+            }
+            .map_err(failure)
+        })
+    }
+}
+
+/// What a call that did not work says, in the words of the panel.
+fn failure(error: zbus::Error) -> Failure {
+    match error {
+        zbus::Error::MethodError(name, ..) => match name.as_str() {
+            "org.sysdeck.Printing1.Error.Missing" | "org.sysdeck.Printing1.Error.Changed" => {
+                Failure::Gone
+            }
+            _ => Failure::Other,
+        },
+        zbus::Error::FDO(error) => match *error {
+            zbus::fdo::Error::ServiceUnknown(_)
+            | zbus::fdo::Error::NameHasNoOwner(_)
+            | zbus::fdo::Error::NoReply(_) => Failure::ServiceMissing,
+            _ => Failure::Other,
+        },
+        zbus::Error::InputOutput(_) | zbus::Error::Address(_) => Failure::ServiceMissing,
+        _ => Failure::Other,
+    }
+}
+
+/// A row as a job; `None` for a row that is not one (an id that is not positive, a queue that has
+/// no valid name).
+fn job_of(row: &JobRow) -> Option<Job> {
+    let (id, uuid, printer, title, state, reason, kib, created, completed) = row;
+    Some(Job {
+        id: JobId::new(i32::try_from(*id).ok()?).ok()?,
+        printer: Some(PrinterName::new(printer).ok()?),
+        name: SafeText::new(title, WIDTH),
+        // The service holds the jobs of the user and nobody else's.
+        owner: SafeText::new("", WIDTH),
+        state: state_of(state),
+        state_reasons: if reason.is_empty() {
+            vec![]
+        } else {
+            vec![SafeText::new(reason, WIDTH)]
+        },
+        size_kib: i32::try_from(*kib).ok(),
+        created: seconds(*created),
+        completed: seconds(*completed),
+        uuid: (!uuid.is_empty()).then(|| SafeText::new(uuid, WIDTH)),
+        printer_state_message: SafeText::new("", WIDTH),
+    })
+}
+
+/// A time in seconds, with 0 for "it has not happened".
+fn seconds(at: u64) -> Option<i32> {
+    i32::try_from(at).ok().filter(|at| *at > 0)
+}
+
+fn state_of(state: &str) -> JobState {
+    match state {
+        "pending" => JobState::Pending,
+        "held" => JobState::Held,
+        "processing" => JobState::Processing,
+        "stopped" => JobState::Stopped,
+        "canceled" => JobState::Canceled,
+        "aborted" => JobState::Aborted,
+        "completed" => JobState::Completed,
+        _ => JobState::Unknown(0),
+    }
+}
+
+#[cfg(test)]
+mod tests;

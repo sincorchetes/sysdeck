@@ -181,12 +181,12 @@ fn test_page(
 
 /// Reads the job again right before acting, and acts only if it is still the pinned one.
 fn act(backend: &dyn PrintBackend, action: Action, pin: &Pin) -> Outcome {
-    match backend.job(pin.id) {
-        Ok(job) if pin.is(&job) && action.allowed(job.state) => {}
+    let job = match backend.job(pin.id) {
+        Ok(job) if pin.is(&job) && action.allowed(job.state) => job,
         Ok(_) | Err(Failure::Gone) => return Outcome::Changed,
         Err(failure) => return Outcome::Refused(failure),
-    }
-    match backend.act(action, pin.id) {
+    };
+    match backend.act(action, &job) {
         Ok(()) => Outcome::Done,
         Err(Failure::Gone) => Outcome::Changed,
         Err(failure) => Outcome::Refused(failure),

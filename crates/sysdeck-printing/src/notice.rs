@@ -90,6 +90,7 @@ pub fn failed(failure: Failure) -> Notice {
         Failure::NeedsAuthorization => notice(t!("needs_authorization"), false),
         Failure::NotRunning => notice(t!("not_running"), false),
         Failure::NotInstalled => notice(t!("not_installed"), false),
+        Failure::ServiceMissing => notice(t!("service_missing"), false),
         Failure::HelperMissing => notice(t!("helper_missing"), false),
         Failure::Gone | Failure::Other => notice(t!("failed"), false),
     }
@@ -117,6 +118,10 @@ mod tests {
                 "CUPS says this needs authorization",
             ),
             (Outcome::Refused(Failure::NotRunning), "CUPS is not running"),
+            (
+                Outcome::Refused(Failure::ServiceMissing),
+                "The printing service is not running",
+            ),
             (Outcome::Refused(Failure::Other), "That could not be done"),
             (Outcome::Refused(Failure::Gone), "That could not be done"),
         ];

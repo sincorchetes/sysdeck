@@ -12,6 +12,7 @@ key_release: Liberar un trabajo retenido
 key_refresh: Leer de nuevo las impresoras y los trabajos
 view_not_running: "CUPS no se está ejecutando. Inicia cups.socket en Servicios."
 view_not_installed: "CUPS no está instalado. Instálalo (el paquete cups de tu distribución) y sus impresoras aparecerán aquí."
+view_service_missing: "El servicio de impresión de sysdeck no está en marcha, así que no se puede mostrar la cola. Arranca con tu sesión gráfica: inicia sysdeck-printingd en Servicios."
 view_needs_authorization: CUPS dice que leer esto necesita autorización.
 view_unavailable: CUPS dio una respuesta que no se pudo leer.
 reading: Leyendo las impresoras y los trabajos...
@@ -44,6 +45,7 @@ changed: Ese trabajo cambió o ya no existe; no se hizo nada
 needs_authorization: CUPS dice que esto necesita autorización
 not_running: CUPS no se está ejecutando
 not_installed: CUPS no está instalado
+service_missing: El servicio de impresión no está en marcha
 failed: No se pudo hacer
 not_possible: El trabajo no está en un estado en que se pueda hacer eso
 key_test_page: Imprimir una página de prueba en la impresora elegida
