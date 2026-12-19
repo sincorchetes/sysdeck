@@ -15,6 +15,7 @@ pub const BLUETOOTH: &str = "bluetooth";
 const PROGRAM: &str = "sysdeck-window";
 const SEARCH: &str = "sysdeck-keyring-search";
 const CLIPBOARD_SEARCH: &str = "sysdeck-clipboard-search";
+const PRINTING_JOBS: &str = "sysdeck-printing-jobs";
 const POWER_FLAG: &str = "--power";
 
 /// The program beside the bar if there is one, else the one on the path.
@@ -46,6 +47,11 @@ pub fn open_search() -> bool {
 /// started.
 pub fn open_clipboard_search() -> bool {
     start(CLIPBOARD_SEARCH, &[])
+}
+
+/// Opens the box with the print jobs of the user. Says whether it started.
+pub fn open_printing_jobs() -> bool {
+    start(PRINTING_JOBS, &[])
 }
 
 fn start(name: &str, arguments: &[&str]) -> bool {
@@ -84,6 +90,11 @@ mod tests {
     #[test]
     fn the_clipboard_box_is_a_program_that_may_ask_the_history() {
         assert!(sysdeck_clipboardd::owners::OWNERS.contains(&CLIPBOARD_SEARCH));
+    }
+
+    #[test]
+    fn the_jobs_box_is_a_program_that_may_ask_the_printing_service() {
+        assert!(sysdeck_printingd::owners::OWNERS.contains(&PRINTING_JOBS));
     }
 
     #[test]

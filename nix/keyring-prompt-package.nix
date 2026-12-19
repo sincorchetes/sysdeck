@@ -2,7 +2,8 @@
 
 # `sysdeck-keyring-prompt`, the window in which the keyring asks for its password, and
 # `sysdeck-keyring-search`, the box that finds a password and copies it, and
-# `sysdeck-clipboard-search`, the one that finds an entry of the clipboard history.
+# `sysdeck-clipboard-search`, the one that finds an entry of the clipboard history, and
+# `sysdeck-printing-jobs`, the one that lists the print jobs of the user.
 rustPlatform.buildRustPackage {
   pname = "sysdeck-keyring-prompt";
   version = "0.1.0";
@@ -18,7 +19,7 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
-  cargoBuildFlags = [ "--package" "sysdeck-keyring-prompt" "--package" "sysdeck-keyring-search" "--package" "sysdeck-clipboard-search" ];
+  cargoBuildFlags = [ "--package" "sysdeck-keyring-prompt" "--package" "sysdeck-keyring-search" "--package" "sysdeck-clipboard-search" "--package" "sysdeck-printing-jobs" ];
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libxkbcommon ];
   doCheck = false;

@@ -1,0 +1,39 @@
+_version: 1
+title: Print jobs
+help: "c cancel · h hold · r release · p print again · Esc closes"
+help_closed: Esc closes
+no_jobs: No print jobs
+view_missing: The printing service of sysdeck is not running. It starts with your graphical session.
+view_cups_down: CUPS is not running or does not answer.
+group.queued: Waiting
+group.printing: Printing
+group.completed: Done
+group.error: Failed
+age.now: now
+age.minutes: "%{count} min ago"
+age.hours: "%{count} h ago"
+age.days: "%{count} d ago"
+said.done.cancel: Job canceled
+said.done.hold: Job held
+said.done.release: Job released
+said.done.retry: Job sent again
+said.changed: That job changed or is gone; nothing was done
+said.missing: The printing service is not running
+said.failed: That could not be done
+said.not_for_this: That does not apply to this job
+reason.media-empty: "out of paper"
+reason.media-needed: "paper needed"
+reason.media-jam: "paper jam"
+reason.toner-empty: "out of toner"
+reason.marker-supply-empty: "out of ink"
+reason.offline: "offline"
+reason.shutdown: "turned off"
+reason.connecting-to-device: "connecting to the printer"
+reason.cover-open: "cover open"
+reason.door-open: "door open"
+reason.input-tray-missing: "paper tray missing"
+reason.output-area-full: "output tray full"
+reason.job-canceled-at-device: "canceled at the printer"
+reason.job-aborted-by-system: "aborted by the system"
+reason.printer-stopped: "the printer is stopped"
+reason.document-format-error: "the document could not be printed"

@@ -5592,6 +5592,7 @@ dependencies = [
  "sysdeck-mpris",
  "sysdeck-owners",
  "sysdeck-power",
+ "sysdeck-printingd",
  "sysdeck-sound",
  "sysdeck-testutil",
  "sysdeck-tray",
@@ -6446,6 +6447,21 @@ dependencies = [
  "sysdeck-core",
  "sysdeck-ipp",
  "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "sysdeck-printing-jobs"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "rust-i18n",
+ "sys-locale",
+ "sysdeck-core",
+ "sysdeck-overlay",
+ "sysdeck-printingd",
  "sysdeck-testutil",
  "tokio",
  "zbus",

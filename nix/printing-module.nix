@@ -9,6 +9,8 @@
 let
   tui = config.programs.sysdeck;
   cfg = tui.printing;
+  # `sysdeck-printing-jobs` is in the package of the windows over the screen, which it shares.
+  boxes = pkgs.callPackage ./keyring-prompt-package.nix { };
 
   # The user service of the session: the unit of `packaging/user/` with the folder of the programs
   # filled in.
@@ -48,6 +50,7 @@ in
     # Any graphical session starts it, since it needs no compositor of sysdeck.
     {
       systemd.packages = [ unit ];
+      environment.systemPackages = [ boxes ];
       systemd.user.services.sysdeck-printingd.wantedBy = [ "graphical-session.target" ];
     }
     (lib.mkIf cfg.discovery.enable {

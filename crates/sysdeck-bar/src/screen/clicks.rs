@@ -47,6 +47,10 @@ impl Bar {
             }
             // The player is opened with the left button and its menu is the right one's.
             (State::Player(_), BTN_LEFT) => indicators::open_player(),
+            // The jobs are listed in a box of their own, with the left button.
+            (State::Printing(_), BTN_LEFT) => {
+                indicators::open_printing_jobs();
+            }
             // The history is searched with the left button and its menu is the right one's.
             (State::Clipboard(_), BTN_LEFT) => {
                 indicators::open_clipboard_search();

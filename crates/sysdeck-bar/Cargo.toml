@@ -38,6 +38,7 @@ sysdeck-vpn = { workspace = true, features = ["testing"] }
 sysdeck-wifi = { workspace = true, features = ["testing"] }
 sysdeck-window.workspace = true
 sysdeck-clipboardd.workspace = true
+sysdeck-printingd.workspace = true
 sysdeck-owners.workspace = true
 sysdeck-testutil.workspace = true
 zeroize = "1"

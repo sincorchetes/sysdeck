@@ -1,0 +1,39 @@
+_version: 1
+title: Trabajos de impresión
+help: "c cancelar · h retener · r liberar · p imprimir de nuevo · Esc cierra"
+help_closed: Esc cierra
+no_jobs: No hay trabajos de impresión
+view_missing: El servicio de impresión de sysdeck no está en marcha. Arranca con tu sesión gráfica.
+view_cups_down: CUPS no está en marcha o no responde.
+group.queued: En cola
+group.printing: Imprimiendo
+group.completed: Terminados
+group.error: Con error
+age.now: ahora
+age.minutes: "hace %{count} min"
+age.hours: "hace %{count} h"
+age.days: "hace %{count} d"
+said.done.cancel: Trabajo cancelado
+said.done.hold: Trabajo retenido
+said.done.release: Trabajo liberado
+said.done.retry: Trabajo enviado de nuevo
+said.changed: Ese trabajo cambió o ya no está; no se hizo nada
+said.missing: El servicio de impresión no está en marcha
+said.failed: No se pudo hacer
+said.not_for_this: Eso no se aplica a este trabajo
+reason.media-empty: "sin papel"
+reason.media-needed: "hace falta papel"
+reason.media-jam: "atasco de papel"
+reason.toner-empty: "sin tóner"
+reason.marker-supply-empty: "sin tinta"
+reason.offline: "sin conexión"
+reason.shutdown: "apagada"
+reason.connecting-to-device: "conectando con la impresora"
+reason.cover-open: "tapa abierta"
+reason.door-open: "puerta abierta"
+reason.input-tray-missing: "falta la bandeja de papel"
+reason.output-area-full: "bandeja de salida llena"
+reason.job-canceled-at-device: "cancelado en la impresora"
+reason.job-aborted-by-system: "abortado por el sistema"
+reason.printer-stopped: "la impresora está parada"
+reason.document-format-error: "no se pudo imprimir el documento"
