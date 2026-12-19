@@ -10,6 +10,7 @@ key_resume: Resume a paused machine
 key_autostart: Turn the autostart at boot on or off
 confirm_force_off: "Cut the power of \"%{name}\"? Whatever its system had not written is lost. y: yes · any other key: no"
 denied_action: You are not allowed to do that to this machine.
+action_timed_out: "libvirt did not answer in time. The machine may or may not have changed: look at it again (r) before you retry."
 stale_not_allowed: That is not possible in the state the machine is in.
 stale_state: The machine is in another state now. Nothing was done; look again and retry.
 stale_xml: The machine was changed after it was shown. Nothing was done; read it again (r) and retry.
@@ -30,6 +31,7 @@ key_refresh: Read the machines again
 reading: Reading the machines...
 view_not_installed: "libvirt-dbus is not installed. Install it (the libvirt-dbus package of your distribution) to see your machines here."
 view_not_running: "libvirt is not running. Start it in Services (libvirtd or virtqemud)."
+view_timed_out: "libvirt is running but did not answer in time. Wait a moment and read again (r)."
 view_denied: libvirt says that you are not allowed to read the machines.
 view_failed: "libvirt says: %{text}"
 view_gone: That machine does not exist any more.

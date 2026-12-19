@@ -10,6 +10,7 @@ key_resume: Reanudar una máquina en pausa
 key_autostart: Activar o desactivar el inicio automático con el equipo
 confirm_force_off: "¿Cortar la corriente de \"%{name}\"? Lo que su sistema no hubiera escrito se pierde. y: sí · cualquier otra tecla: no"
 denied_action: No tienes permiso para hacer eso con esta máquina.
+action_timed_out: "libvirt no respondió a tiempo. La máquina puede haber cambiado o no: mírala otra vez (r) antes de reintentar."
 stale_not_allowed: Eso no es posible en el estado en que está la máquina.
 stale_state: La máquina está en otro estado ahora. No se hizo nada; míralo de nuevo y reintenta.
 stale_xml: La máquina cambió después de mostrarse. No se hizo nada; léela de nuevo (r) y reintenta.
@@ -30,6 +31,7 @@ key_refresh: Leer las máquinas de nuevo
 reading: Leyendo las máquinas...
 view_not_installed: "libvirt-dbus no está instalado. Instálalo (el paquete libvirt-dbus de tu distribución) para ver aquí tus máquinas."
 view_not_running: "libvirt no está en marcha. Arráncalo en Servicios (libvirtd o virtqemud)."
+view_timed_out: "libvirt está en marcha pero no respondió a tiempo. Espera un momento y vuelve a leer (r)."
 view_denied: libvirt dice que no tienes permiso para leer las máquinas.
 view_failed: "libvirt dice: %{text}"
 view_gone: Esa máquina ya no existe.

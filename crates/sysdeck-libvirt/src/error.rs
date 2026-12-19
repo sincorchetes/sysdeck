@@ -20,6 +20,9 @@ pub enum HvError {
     NotFound,
     /// polkit or libvirt's own access control said no.
     Denied,
+    /// libvirt is there and did not answer in time: busy, not gone. A change that timed out may
+    /// or may not have happened, so it is never sent again by itself.
+    TimedOut,
     /// This transport does not offer the call; a capability, never a silent difference.
     Unsupported(&'static str),
     /// The reply is not what the contract allows. Never a panic.
@@ -72,6 +75,7 @@ impl HvError {
             Self::Unavailable(Unavailable::NotRunning) => "not_running",
             Self::NotFound => "not_found",
             Self::Denied => "denied",
+            Self::TimedOut => "timed_out",
             Self::Unsupported(_) => "unsupported",
             Self::Malformed(_) => "malformed",
             Self::TooMany { .. } => "too_many",
@@ -89,6 +93,7 @@ impl fmt::Display for HvError {
             Self::Unavailable(Unavailable::NotRunning) => f.write_str("libvirt is not running"),
             Self::NotFound => f.write_str("the machine no longer exists"),
             Self::Denied => f.write_str("not allowed"),
+            Self::TimedOut => f.write_str("libvirt did not answer in time"),
             Self::Unsupported(what) => write!(f, "not available through this transport: {what}"),
             Self::Malformed(what) => write!(f, "malformed reply: {what}"),
             Self::TooMany { what, limit } => write!(f, "more than {limit} {what}"),
@@ -114,6 +119,7 @@ mod tests {
             HvError::Unavailable(Unavailable::NotRunning),
             HvError::NotFound,
             HvError::Denied,
+            HvError::TimedOut,
             HvError::Unsupported("console"),
             HvError::Malformed("x"),
             HvError::TooMany {

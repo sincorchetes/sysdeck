@@ -511,3 +511,11 @@ The crate `crates/sysdeck-machines` (`pub fn panel()`, id `machines`, an optiona
 - **Who may open the socket is to be decided in step 12.** The socket is `0660` for the group of libvirt unless it is changed; the test opens it (`SocketMode=0666`) so that polkit alone decides, which is the model of this record. The module of step 12 must say which: the group (which is root-equivalent without polkit, and not what this record wants for any process of sysdeck) or an open socket with the polkit access driver on, and a rule for who may manage.
 - **Root is allowed everything** with no rule, and without being asked.
 - The probe retries the counters after a start because of the first finding; it is the only place where a try is repeated.
+
+## A timeout of its own: `HvError::TimedOut` (finding of step 10)
+
+- **The problem.** A call that libvirt did not answer in time was `Unavailable(NotRunning)`, and the panel said "libvirt is not running" to a user whose daemon was running and busy (the first `cpu-total` of a machine that has just started took 20 s in the VM of step 10).
+- **The word.** `HvError::TimedOut`, key `timed_out`: libvirt is there and did not answer in time. Both transports say it: the RPC client when the budget of a call (10 s) runs out, libvirt-dbus for the bus errors `NoReply` and `TimedOut`. A daemon that hangs up (`Disconnected`, `IOError`, a closed socket) is still `NotRunning`.
+- **What the panel says.** For a read: "libvirt is running but did not answer in time. Wait a moment and read again (r)." For an action, a different text, because a change that timed out **may or may not have happened** and is never sent again by itself: "libvirt did not answer in time. The machine may or may not have changed: look at it again (r) before you retry." The two are separate keys so that the second is never read as a hint to retry.
+- **Not done.** The counters are still a separate call, but the panel still waits for them in the same job as the list; a slow counter should not hold the list. That belongs to the panel's jobs, not to the error.
+- **Mutation** on the four files that changed (`error.rs` of `sysdeck-libvirt`, `hv_error.rs`, `errors.rs` of libvirt-dbus, `notice.rs` of the panel): 33 mutants, 24 caught, 9 unviable, 0 missed.

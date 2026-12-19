@@ -60,6 +60,7 @@ pub fn problem(error: &HvError) -> String {
     match error {
         HvError::Unavailable(Unavailable::NotInstalled) => t!("view_not_installed").into_owned(),
         HvError::Unavailable(Unavailable::NotRunning) => t!("view_not_running").into_owned(),
+        HvError::TimedOut => t!("view_timed_out").into_owned(),
         HvError::Denied => t!("view_denied").into_owned(),
         HvError::Failed(text) => t!("view_failed", text = clean(text.as_str(), 200)).into_owned(),
         HvError::NotFound => t!("view_gone").into_owned(),

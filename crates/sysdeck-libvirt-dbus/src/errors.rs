@@ -11,9 +11,8 @@ pub fn map(name: &str, message: &str) -> HvError {
     if let Some(kind) = name.strip_prefix(FDO) {
         return match kind {
             "ServiceUnknown" | "NameHasNoOwner" => HvError::Unavailable(Unavailable::NotInstalled),
-            "NoReply" | "Disconnected" | "TimedOut" | "IOError" => {
-                HvError::Unavailable(Unavailable::NotRunning)
-            }
+            "NoReply" | "TimedOut" => HvError::TimedOut,
+            "Disconnected" | "IOError" => HvError::Unavailable(Unavailable::NotRunning),
             "AccessDenied" | "AuthFailed" => HvError::Denied,
             other if other.starts_with("Spawn.") => HvError::Unavailable(Unavailable::NotRunning),
             _ => HvError::failed(&format!("{name}: {message}")),
@@ -67,18 +66,19 @@ mod tests {
 
     #[test]
     fn a_service_that_does_not_answer_is_not_running() {
-        for kind in [
-            "NoReply",
-            "Disconnected",
-            "TimedOut",
-            "IOError",
-            "Spawn.ChildExited",
-        ] {
+        for kind in ["Disconnected", "IOError", "Spawn.ChildExited"] {
             assert_eq!(
                 map(&fdo(kind), ""),
                 HvError::Unavailable(Unavailable::NotRunning),
                 "{kind}"
             );
+        }
+    }
+
+    #[test]
+    fn a_service_that_is_slow_is_timed_out_and_not_gone() {
+        for kind in ["NoReply", "TimedOut"] {
+            assert_eq!(map(&fdo(kind), ""), HvError::TimedOut, "{kind}");
         }
     }
 

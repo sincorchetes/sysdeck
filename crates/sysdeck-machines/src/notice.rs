@@ -55,6 +55,7 @@ fn failure(error: &HvError) -> String {
     match error {
         HvError::Stale(stale) => t!(stale.key()).into_owned(),
         HvError::Denied => t!("denied_action").into_owned(),
+        HvError::TimedOut => t!("action_timed_out").into_owned(),
         other => problem(other),
     }
 }
@@ -89,5 +90,18 @@ mod tests {
         let failed = ended(Action::Start, &Err(HvError::failed("no disk")));
         assert!(failed.text.contains("no disk"), "{}", failed.text);
         assert!(not_possible().text.contains("not possible"));
+    }
+
+    #[test]
+    fn an_action_that_timed_out_says_it_may_have_happened_and_is_not_a_reading_problem() {
+        rust_i18n::set_locale("en-US");
+        let slow = ended(Action::Start, &Err(HvError::TimedOut));
+        assert_eq!(slow.level, Level::Bad);
+        assert!(
+            slow.text.contains("may or may not have changed"),
+            "{}",
+            slow.text
+        );
+        assert!(!slow.text.contains("Wait a moment"), "{}", slow.text);
     }
 }

@@ -169,3 +169,24 @@ fn the_two_flags_of_a_domain_are_each_what_the_daemon_says() {
         );
     }
 }
+
+#[test]
+fn a_daemon_that_is_slow_is_timed_out_and_not_taken_for_gone() {
+    let dir = TempDir::new("rpc-slow");
+    let (path, daemon) = daemon(&dir, |mut stream| {
+        handshake(&mut stream);
+        let _ = Packet::read(&mut stream);
+        std::thread::sleep(Duration::from_millis(600));
+    });
+    let started = std::time::Instant::now();
+    let hv = RpcHypervisor::at(
+        &path,
+        mine(&dir),
+        Connection::System,
+        Duration::from_millis(200),
+    );
+    assert_eq!(hv.list_domains(), Err(HvError::TimedOut));
+    assert!(started.elapsed() < Duration::from_millis(550));
+    drop(hv);
+    daemon.join().unwrap();
+}

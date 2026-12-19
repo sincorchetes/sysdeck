@@ -42,6 +42,7 @@ fn unavailable(kind: ErrorKind) -> HvError {
     match kind {
         ErrorKind::NotFound => HvError::Unavailable(Unavailable::NotInstalled),
         ErrorKind::PermissionDenied => HvError::Denied,
+        ErrorKind::TimedOut => HvError::TimedOut,
         _ => HvError::Unavailable(Unavailable::NotRunning),
     }
 }
