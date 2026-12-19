@@ -679,3 +679,17 @@ A step that finds the repository held by a copy (`Busy`, or `Skip::Locked`) says
 **Module:** with a `repository` the unit is installed; **`retention`** (`last`, `daily`, `weekly`, `monthly`, `yearly`, `checkPercent`) writes the file with what is not zero, and with `null` there is none. Packaging: `make install` installs the program and the unit.
 
 **What the summary of a prune says** was corrected here: a retention run only marks the packs it frees, and the prune that follows deletes them at once, so the summary now counts the packs that were marked (it said 0 for them before, which the first real round showed).
+
+## The round of maintenance in a VM with a history, and the memory (step 11, PR 3, 2026-12-19)
+
+`nix/tests/backups-maintain.nix` (`nix-build`; kernel 6.18, `rustic_core` 0.14.0, `restic` as the reader). **Five of five pass.**
+
+1. **A history:** eight snapshots of a tree of 23 500 files in which a tenth of the files change and a fortieth are new between one and the next (made with `restic` as the user of the repository: 328 MiB).
+2. **A round** (`last=3`, `check_percent=100`) **forgets five, takes 9 packs and 63 MB, reads all the data and finds it whole** (`restic check --read-data` agrees), leaves 279 MiB, and **its process has `CapPrm`, `CapEff`, `CapBnd` and `CapAmb` all zero, `NoNewPrivs` 1 and a filter of system calls** (read from `/proc` while it ran).
+3. **A snapshot noted as incomplete** (a line in `sysdeck-incomplete`, as a copy that could not forget its own would leave it) is **forgotten before retention counts it**, and the list is gone with its last entry.
+4. **A round while something holds the repository** (a shared lock held by the user of the repository, which is what a copy holds while it writes): `retention: stopped by a guard: Locked`, prune and check not run, **nothing forgotten**, and the unit ends `Result=success`: the program ended 75 and systemd counts it so.
+5. **A copy killed in the middle** (`SIGKILL` of the run) **leaves one temporary pack** (`data/xx/<id>-tmp-`); the next round takes it (8 packs and 282 MB in that round, with what retention had marked), and the repository checks reading all the data. This closes the correction of the previous PR: the leftover is real, it was there, and the round is what takes it.
+
+**The memory, measured.** A round with a full read of that repository peaked at **268 to 299 MiB of the cgroup** (the cgroup counts the page cache, which the kernel gives back when it needs it); a copy peaked at 136 MiB of its own and 252 MiB of the cgroup (`nix/tests/backups-copy.nix`). **`MemoryMax=2G` in both units** now: about seven times what was measured, a guard against a runaway and not a tight limit, because **what was not measured is the growth with the size of the history** (the index is in memory and grows with the blobs): a repository ten or a hundred times bigger than this one should be measured the same way before the number is trusted, and `tests/maintain_unit.rs` keeps the two units at the same value and the comment that says where it comes from.
+
+**Found by the test, not by the code** (three times, all in the test): `pkill -f 'flock -s'` matches the shell that runs it and kills it before it kills what it was meant to (use `-x`); a child that inherits a lock keeps it when its parent is killed; and `systemctl is-active` is false while a unit of type `oneshot` is still `activating`.

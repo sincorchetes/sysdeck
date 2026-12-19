@@ -34,6 +34,12 @@ IPAddressDeny=any
 Nice=19
 IOSchedulingClass=idle
 CPUWeight=10
+# Measured (nix/tests/backups-copy.nix and backups-maintain.nix): a copy peaks at 136 MiB of its own
+# memory (252 MiB of the cgroup, which counts the cache the kernel gives back), and a round with a full
+# read of a repository of 23 500 files and eight snapshots at 268 to 299 MiB of the cgroup. This is a
+# guard against a runaway, about seven times what was measured, and not a tight limit: the index grows
+# with the blobs of the repository, which these did not.
+MemoryMax=2G
 
 # It writes the repository and nothing else. The parent of the mounts is bound, not each mount:
 # the snapshots are mounted after the unit starts and the bind of a parent sees them, while a bind
