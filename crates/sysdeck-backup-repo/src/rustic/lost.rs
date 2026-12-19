@@ -2,7 +2,7 @@
 //! forgotten again (alone, under the guards of retention), and if that cannot be done the id is
 //! noted on the repository value so that whoever runs maintenance knows which snapshot to remove.
 
-use super::{RusticRepository, backup, heard, repo_id, retention};
+use super::{RusticRepository, backup, heard, noted, repo_id, retention};
 use crate::{
     error::RepoError, info::SnapshotInfo, repository::Repository, retention::Forgotten,
     spec::BackupSpec,
@@ -31,6 +31,8 @@ pub(super) fn backup(
         Ok(Forgotten::Done)
     );
     if !forgotten {
+        // Best effort: the run fails either way, and the id is also kept on the value.
+        let _ = noted::note(&this.path, &saved.id);
         this.left = Some(saved.id);
     }
     Err(RepoError::Incomplete { forgotten })

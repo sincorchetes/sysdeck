@@ -16,9 +16,12 @@ mod backup;
 mod errors;
 mod guard;
 mod heard;
+mod leftovers;
 mod lost;
+mod noted;
 mod read;
 mod retention;
+mod settle;
 #[cfg(test)]
 mod tests;
 
@@ -26,6 +29,7 @@ use crate::{
     SnapshotId,
     error::RepoError,
     id::RepoId,
+    incomplete::{Pruned, Settled},
     info::{CheckReport, CheckScope, Listing, SnapshotInfo},
     password::Password,
     path::{RepoPath, TreePath},
@@ -180,6 +184,18 @@ impl Repository for RusticRepository {
 
     fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError> {
         retention::forget(self, id, pin)
+    }
+
+    fn incomplete(&self) -> Result<Vec<SnapshotId>, RepoError> {
+        noted::read(&self.path)
+    }
+
+    fn settle_incomplete(&mut self, pin: &RepoPin) -> Result<Settled, RepoError> {
+        settle::settle(self, pin)
+    }
+
+    fn prune(&mut self, pin: &RepoPin) -> Result<Pruned, RepoError> {
+        retention::prune(self, pin)
     }
 
     fn plan_retention(&self, policy: &KeepPolicy, pin: &RepoPin) -> Result<Planned, RepoError> {

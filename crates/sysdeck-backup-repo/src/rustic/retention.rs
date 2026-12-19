@@ -1,17 +1,18 @@
 //! Checking, forgetting and pruning, behind the guards of `docs/design/backups.md`.
 
-use super::{RusticRepository, errors, guard, hex, repo_id};
+use super::{RusticRepository, errors, guard, hex, leftovers, repo_id};
 use crate::{
     error::RepoError,
     id::SnapshotId,
+    incomplete::Pruned,
     info::{CheckReport, CheckScope},
     retention::{
         Forgotten, KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip,
     },
 };
 use rustic_core::{
-    CheckOptions, KeepOptions, OpenStatus, PruneOptions, ReadSubsetOption, Repository, jiff::Zoned,
-    repofile::SnapshotFile,
+    CheckOptions, KeepOptions, OpenStatus, PruneOptions, PruneStats, ReadSubsetOption, Repository,
+    jiff::Zoned, repofile::SnapshotFile,
 };
 use std::collections::BTreeMap;
 
@@ -205,4 +206,70 @@ pub(super) fn forget(
     repo.delete_snapshots(&[found.id])
         .map_err(errors::repository)?;
     Ok(Forgotten::Done)
+}
+
+/// Removes what no snapshot uses, **alone** and under the guards of retention (the structural
+/// check included: a prune over a damaged index could take data that a snapshot needs). It
+/// forgets nothing. The repository is held exclusively, so no copy is running and nothing that a
+/// copy wrote and has not yet indexed can be taken, which is why the packs are deleted at once and
+/// not marked for the next run.
+pub(super) fn prune(this: &RusticRepository, pin: &RepoPin) -> Result<Pruned, RepoError> {
+    let alone = match guard::Hold::take(&this.path, guard::Mode::Exclusive) {
+        Ok(alone) => alone,
+        Err(RepoError::Unavailable | RepoError::NotARepository) => {
+            return Ok(Pruned::Skipped(Skip::Unreachable));
+        }
+        Err(other) => return Err(other),
+    };
+    let Some(_alone) = alone else {
+        return Err(RepoError::Busy);
+    };
+    let repo = this.open_now()?;
+    if let Some(skip) = guard::first_failure(&this.path, &repo_id(&repo)?, pin)? {
+        return Ok(Pruned::Skipped(skip));
+    }
+    if !check(&repo, CheckScope::Structure)?.is_clean() {
+        return Ok(Pruned::Skipped(Skip::CheckFailed));
+    }
+    let options = PruneOptions::default().instant_delete(true);
+    let plan = repo.prune_plan(&options).map_err(errors::repository)?;
+    let mut summary = summary_of(&plan.stats);
+    repo.prune(&options, plan).map_err(errors::repository)?;
+    // What a copy that was cut left, which the library does not list.
+    let cut = leftovers::take(&this.path)?;
+    summary.packs_removed += cut.files;
+    summary.bytes_removed += cut.bytes;
+    Ok(Pruned::Done(summary))
+}
+
+/// What a prune plan says it removes: whole packs that no snapshot uses (or that an earlier run
+/// marked), the unused blobs of the packs that stay, and the packs that are in the folder and in
+/// no index.
+fn summary_of(stats: &PruneStats) -> PruneSummary {
+    PruneSummary {
+        packs_removed: stats.packs.unused + stats.packs_to_delete.remove + stats.packs_unref,
+        bytes_removed: stats.size.values().map(|s| s.remove).sum::<u64>()
+            + stats.size_to_delete.remove
+            + stats.size_unref,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_counter_of_the_plan_is_added_once() {
+        let mut stats = PruneStats::default();
+        stats.packs.unused = 1;
+        stats.packs_to_delete.remove = 2;
+        stats.packs_unref = 4;
+        for (blobs, removes) in stats.size.values_mut().zip([8, 16]) {
+            blobs.remove = removes;
+        }
+        stats.size_to_delete.remove = 32;
+        stats.size_unref = 64;
+        let summary = summary_of(&stats);
+        assert_eq!((summary.packs_removed, summary.bytes_removed), (7, 120));
+    }
 }
