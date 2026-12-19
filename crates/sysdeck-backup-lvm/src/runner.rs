@@ -21,12 +21,19 @@ pub struct LvmRunner {
     pub(crate) exec: Exec,
     mount_root: PathBuf,
     mountinfo: PathBuf,
+    dm_dir: PathBuf,
 }
 
+const DM_DIR: &str = "/dev/mapper";
+
 /// The device-mapper name of a volume: each part with its dashes doubled.
-pub fn dm_path(vg: &LvmName, lv: &LvmName) -> PathBuf {
+pub fn dm_name(vg: &LvmName, lv: &LvmName) -> String {
     let escape = |name: &LvmName| name.as_str().replace('-', "--");
-    PathBuf::from(format!("/dev/mapper/{}-{}", escape(vg), escape(lv)))
+    format!("{}-{}", escape(vg), escape(lv))
+}
+
+pub fn dm_path(vg: &LvmName, lv: &LvmName) -> PathBuf {
+    Path::new(DM_DIR).join(dm_name(vg, lv))
 }
 
 impl LvmRunner {
@@ -36,6 +43,7 @@ impl LvmRunner {
             exec,
             mount_root: mount_root.to_path_buf(),
             mountinfo: PathBuf::from(MOUNTINFO),
+            dm_dir: PathBuf::from(DM_DIR),
         }
     }
 
@@ -43,6 +51,12 @@ impl LvmRunner {
     /// commands, which cannot mount).
     pub fn with_mountinfo(mut self, path: &Path) -> Self {
         self.mountinfo = path.to_path_buf();
+        self
+    }
+
+    /// Looks for the device nodes of device-mapper here instead of `/dev/mapper` (the tests).
+    pub fn with_dm_dir(mut self, dir: &Path) -> Self {
+        self.dm_dir = dir.to_path_buf();
         self
     }
 
@@ -269,10 +283,18 @@ impl SnapshotRunner for LvmRunner {
             return Err(RunnerError::Busy);
         }
         let target = format!("{}/{}", snap.vg, snap.name);
-        if self.exec.run("lvremove", &["-f", &target])?.ok {
-            Ok(())
-        } else {
-            Err(RunnerError::Failed)
+        if !self.exec.run("lvremove", &["-f", &target])?.ok {
+            return Err(RunnerError::Failed);
         }
+        // The exit status is not enough. Without `CAP_SYS_ADMIN`, `lvremove` says "successfully
+        // removed" with status 0, takes the volume out of the metadata and leaves its
+        // device-mapper devices alive, which then hold the origin as a snapshot-origin (found by
+        // the VM test of the sandbox). So the volume must be gone from `lvs` **and** from the
+        // device nodes.
+        let listed = matches!(self.lookup(&row.vg, &row.lv)?, Some(left) if left.uuid == snap.uuid);
+        if listed || self.dm_dir.join(dm_name(&row.vg, &row.lv)).exists() {
+            return Err(RunnerError::Failed);
+        }
+        Ok(())
     }
 }

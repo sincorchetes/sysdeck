@@ -57,6 +57,7 @@ impl Bench {
         };
         fs::create_dir(bench.bin()).unwrap();
         fs::create_dir(bench.mount_root()).unwrap();
+        fs::create_dir(bench.dm_dir()).unwrap();
         fs::set_permissions(bench.mount_root(), fs::Permissions::from_mode(0o700)).unwrap();
         for program in [
             "lvs", "vgs", "lvcreate", "lvchange", "lvremove", "blkid", "mount", "umount", "cp",
@@ -72,6 +73,11 @@ impl Bench {
 
     pub fn mount_root(&self) -> PathBuf {
         self.dir.path().join("mnt")
+    }
+
+    /// The folder the runner looks in for the device nodes of device-mapper.
+    pub fn dm_dir(&self) -> PathBuf {
+        self.dir.path().join("dm")
     }
 
     pub fn log_file(&self) -> PathBuf {
@@ -104,6 +110,16 @@ impl Bench {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// `lvremove` that does what it says: the volume is gone from what `lvs` prints afterwards.
+    pub fn lvremove_removes(&self) {
+        let dir = self.dir.path().display();
+        let script =
+            format!("#!/bin/sh\necho \"lvremove $*\" >> {dir}/log\n: > {dir}/lvs.out\nexit 0\n");
+        let path = self.bin().join("lvremove");
+        fs::write(&path, script).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
     pub fn mountinfo(&self, text: &str) {
         fs::write(self.dir.path().join("mountinfo"), text).unwrap();
     }
@@ -127,6 +143,7 @@ impl Bench {
         }
         LvmRunner::new(Exec::new(&self.bin(), deadline), &self.mount_root())
             .with_mountinfo(&self.dir.path().join("mountinfo"))
+            .with_dm_dir(&self.dm_dir())
     }
 }
 
