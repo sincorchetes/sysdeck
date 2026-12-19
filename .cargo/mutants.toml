@@ -14,6 +14,8 @@ exclude_globs = [
     "crates/sysdeck-testutil/**",
     # The Wayland side of the lock screen: `nix/tests/lock.nix` runs it in a virtual machine.
     "crates/sysdeck-lock/src/main.rs",
+    # The probe of the runner of Backups, run by `nix/tests/backups-lvm.nix` in a virtual machine.
+    "crates/sysdeck-backup-lvm/src/bin/probe.rs",
     "crates/sysdeck-lock/src/screen.rs",
     # The startup of the recorder: arguments, the connection and the folder of the session.
     "crates/sysdeck-record/src/main.rs",
@@ -177,4 +179,10 @@ exclude_re = [
     # The count of times in a row that the screen changed its size, in the loop that follows the
     # compositor: it needs one, and the machine runs it (`nix/tests/wm-capture.nix`).
     "sysdeck-record/src/session.rs:.*in follow",
+    # The runner of Backups: the stand-in probe is run by `nix/tests/backups-lvm.nix`, not here.
+    # The instant of a deadline (`<` and `<=` are not told apart by any wait), and loops that never
+    # end when mutated, which the timeout of the run catches by hanging.
+    "sysdeck-backup-lvm/src/exec.rs:.*replace < with <= in Exec::run",
+    "sysdeck-backup-lvm/src/exec.rs:.*started.elapsed\\(\\) < self.deadline with true",
+    "sysdeck-backup-lvm/src/mountinfo.rs:.*(\\+= with -=|\\+= with \\*=) in unescape",
 ]
