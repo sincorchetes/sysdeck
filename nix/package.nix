@@ -1,4 +1,4 @@
-{ lib, rustPlatform, sqlite, pkg-config, libxkbcommon
+{ lib, rustPlatform, sqlite, pkg-config, libxkbcommon, zstd
 # The crates to build, and the panels of the dashboard (`null`: all of them). The module fills them
 # in from the options that are on (`components.nix`), so nothing that is off is compiled.
 , crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-owners" "sysdeck-zfsd" "sysdeck-clipboardd" "sysdeck-sysctld" "sysdeck-logindd" ]
@@ -40,7 +40,10 @@ rustPlatform.buildRustPackage {
 
   # The Sysinfo panel counts packages by reading the databases of rpm and Nix with SQLite, and
   # the linker asks for it (`-lsqlite3`): without it the build fails with "cannot find -lsqlite3".
-  buildInputs = [ sqlite libxkbcommon ];
+  # `zstd` is for `rustic_core` (the backups): `zstd-sys` asks pkg-config for `libzstd` and the build fails
+  # with "The system library `libzstd` required by crate `zstd-sys` was not found" (found by the VM battery
+  # of the capture class).
+  buildInputs = [ sqlite libxkbcommon zstd ];
 
   # The integration tests start their own dbus-daemon; CI and `t-int` run them.
   doCheck = false;

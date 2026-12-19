@@ -9,7 +9,7 @@ description = "The Repository trait of the Backups module: bounded types, an in-
 # The implementation on rustic_core. Off, the crate is the trait, the types, the fake and the
 # contract suite, which is all that the tests of a caller need.
 default = ["rustic"]
-rustic = ["dep:rustic_core", "dep:rustic_backend", "dep:sha2", "dep:rustix"]
+rustic = ["dep:rustic_core", "dep:rustic_backend", "dep:sha2", "dep:rustix", "dep:log"]
 
 [dependencies]
 zeroize = "1"
@@ -23,6 +23,15 @@ rustic_core = { version = "=0.14.0", optional = true }
 rustic_backend = { version = "=0.8.0", default-features = false, optional = true }
 # MIT OR Apache-2.0, already used by the workspace: the content id of a file of a snapshot.
 sha2 = { version = "0.11", optional = true }
+# MIT OR Apache-2.0, already in the tree through `rustic_core`: what the library says (it warns and goes on
+# when it cannot read a file) is heard through it. Only the probe of the capture battery uses it for now.
+log = { version = "0.4", optional = true }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+# A probe for the VM test of the capture class: it measures the library, and no unit runs it.
+[[bin]]
+name = "sysdeck-backup-repo-probe"
+path = "src/bin/probe.rs"
+required-features = ["rustic"]
