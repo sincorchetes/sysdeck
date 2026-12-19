@@ -658,3 +658,24 @@ The class writes to **one** repository: the one whose id is in `/etc/sysdeck/bac
 **Reporting.** `apply_retention` does not use `instant_delete`, so what it prunes is *marked* and deleted by a later prune after 23 hours; its summary still reads the counters of the packs already marked and says 0 most of the time. It is left as it was: maintenance runs the retention and then this prune, which also deletes what was marked.
 
 **Tests:** a forget then a prune frees what the forgotten snapshot owned and what stays is read whole and `check --read-data` is clean; every guard stops the prune with nothing deleted; **a child process that backs up and is killed after its first pack leaves the temporary file and the prune takes it** (and the snapshot that was whole is kept); the list is noted, read from another process, settled, kept under a lock and under a wrong pin, and dropped when the snapshot is gone; a damaged or oversized list is `Corrupt`.
+
+## The round of maintenance (step 11, PR 2, 2026-12-19)
+
+`sysdeck-backup-maintain`, a program of the crate `sysdeck-backup-capture` (it shares the way the repository is opened, the pin and the user), and its unit `sysdeck-backup-maintain.service`. **Started by root** (`systemctl start sysdeck-backup-maintain`): there is no timer yet, and nobody else may start it.
+
+**One round, in the order that is safe**, each step holding the repository alone and stopping at the guards of retention by itself:
+1. **`settle_incomplete`**: the snapshots of copies that lost something and could not be forgotten at the time are forgotten now, *before* retention, so that retention does not count them as backups.
+2. **Retention**: `plan_retention` and `apply_retention` with the policy; it forgets, and its prune only marks.
+3. **`prune`**: with `instant_delete`, which deletes what retention marked, what no snapshot uses and the temporary files of cut copies.
+4. **`check`**: the structure always and, if the policy says, a share of the data read and verified.
+A step that finds the repository held by a copy (`Busy`, or `Skip::Locked`) says so and **the rest of the round is not run**; a guard that fails stops it too. It ends **0** when all went well, **75** (`EX_TEMPFAIL`) when only a run that holds the repository stopped it (the unit counts that as success: `SuccessExitStatus=75`, the next round does it), and **1** when somebody should look: a guard (wrong device, no marker, a lock of another tool), a snapshot that still could not be forgotten, or a check that found errors. **2** is a policy or an option that is wrong, and then nothing was done. The program says counts and the name of each step, never a name from the repository.
+
+**It will not work on another repository than the one pinned**: it opens the repository and compares its id with the pin of root's before anything else, and builds the pin for the guards from that file (the device is the live one, as in the class that copies).
+
+**The policy** is `/etc/sysdeck/backup-retention`, root's, optional and strict (`policy.rs`): `last`, `daily`, `weekly`, `monthly`, `yearly` (plain digits, up to 1000) and `check_percent` (0 to 100), one `key=value` a line, `#` for comments; an unknown or repeated key, a value that is not plain digits (a sign, a space, a leading zero, a carriage return) and a set of counts that keeps nothing are refused and **nothing is done**. **No file means no retention**: nothing is ever forgotten by a round, which is the safe default; the rest of the round runs.
+
+**The unit** has the user of the repository and **no capability at all** (`CapabilityBoundingSet=` empty): it reads no snapshot and mounts nothing, so it does not have what the class that copies has, and it does not see the mounts. It writes only the repository, has no network, the same filter of system calls, `Nice=19` and idle I/O, and `RuntimeMaxSec=21600`. `MemoryMax=` is not set: it is set from the measure of the next PR, on a repository with a history. `tests/maintain_unit.rs` keeps all of that.
+
+**Module:** with a `repository` the unit is installed; **`retention`** (`last`, `daily`, `weekly`, `monthly`, `yearly`, `checkPercent`) writes the file with what is not zero, and with `null` there is none. Packaging: `make install` installs the program and the unit.
+
+**What the summary of a prune says** was corrected here: a retention run only marks the packs it frees, and the prune that follows deletes them at once, so the summary now counts the packs that were marked (it said 0 for them before, which the first real round showed).

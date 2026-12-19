@@ -242,14 +242,18 @@ pub(super) fn prune(this: &RusticRepository, pin: &RepoPin) -> Result<Pruned, Re
     Ok(Pruned::Done(summary))
 }
 
-/// What a prune plan says it removes: whole packs that no snapshot uses (or that an earlier run
-/// marked), the unused blobs of the packs that stay, and the packs that are in the folder and in
-/// no index.
+/// What a prune plan says it removes, for a prune that deletes at once: whole packs that no
+/// snapshot uses, those that an earlier run marked (a retention run marks, and does not wait the
+/// day that the library would for them to be deleted), the unused blobs of the packs that stay,
+/// and the packs that are in the folder and in no index.
 fn summary_of(stats: &PruneStats) -> PruneSummary {
+    let marked = &stats.packs_to_delete;
+    let marked_size = &stats.size_to_delete;
     PruneSummary {
-        packs_removed: stats.packs.unused + stats.packs_to_delete.remove + stats.packs_unref,
+        packs_removed: stats.packs.unused + marked.remove + marked.keep + stats.packs_unref,
         bytes_removed: stats.size.values().map(|s| s.remove).sum::<u64>()
-            + stats.size_to_delete.remove
+            + marked_size.remove
+            + marked_size.keep
             + stats.size_unref,
     }
 }
@@ -263,13 +267,17 @@ mod tests {
         let mut stats = PruneStats::default();
         stats.packs.unused = 1;
         stats.packs_to_delete.remove = 2;
-        stats.packs_unref = 4;
-        for (blobs, removes) in stats.size.values_mut().zip([8, 16]) {
+        stats.packs_to_delete.keep = 4;
+        stats.packs_to_delete.recover = 1000;
+        stats.packs_unref = 8;
+        for (blobs, removes) in stats.size.values_mut().zip([16, 32]) {
             blobs.remove = removes;
         }
-        stats.size_to_delete.remove = 32;
-        stats.size_unref = 64;
+        stats.size_to_delete.remove = 64;
+        stats.size_to_delete.keep = 128;
+        stats.size_to_delete.recover = 10_000;
+        stats.size_unref = 256;
         let summary = summary_of(&stats);
-        assert_eq!((summary.packs_removed, summary.bytes_removed), (7, 120));
+        assert_eq!((summary.packs_removed, summary.bytes_removed), (15, 496));
     }
 }

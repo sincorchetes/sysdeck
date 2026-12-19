@@ -143,6 +143,13 @@ let
         && c.users.users.sysdeck-backup-capture.isSystemUser
         && c.environment.etc."sysdeck/backup-repository".text == "/var/lib/sysdeck-backup-repository\n"
         && c.environment.etc."sysdeck/backup-repository".user == "root";
+    "backups: the round of maintenance is there with a repository, and its policy only says what is not zero"
+      = let c = backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { daily = 7; yearly = 1; }; }; }; in
+        !failed c && c.environment.etc."sysdeck/backup-retention".text == "daily=7\nyearly=1\n"
+        && !(backups.environment.etc ? "sysdeck/backup-retention");
+    "backups: a policy with no repository is refused, and all zeros is a file that forgets nothing" =
+      failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.retention = { last = 1; }; })
+      && (backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { }; }; }).environment.etc."sysdeck/backup-retention".text == "";
     "backups: a repository or a recorded path that is not plain is refused" =
       lib.all (r: failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.repository = r; })) [
         "relative" "/" "/a//b" "/a/../b" "/a/./b" "/a b" "/etc/repo" "/run/sysdeck-backup-mnt/x" "/a;b"

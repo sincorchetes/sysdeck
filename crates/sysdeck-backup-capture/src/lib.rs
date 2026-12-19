@@ -14,11 +14,15 @@
 )]
 
 mod copier;
+mod maintenance;
 mod owner;
 mod paths;
 mod pin;
+mod policy;
 
 pub use copier::{RepoCopier, is_mount_point};
+pub use maintenance::{Outcome, Report, Step, run as maintain};
 pub use owner::{Owner, give, of as owner_of};
 pub use paths::{Paths, Unready, open_repository};
 pub use pin::{ToolError, make_repository, pin_repository, read_pin};
+pub use policy::{Policy, PolicyError, load as load_policy, parse as parse_policy};
