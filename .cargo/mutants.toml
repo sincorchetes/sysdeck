@@ -185,4 +185,8 @@ exclude_re = [
     "sysdeck-backup-lvm/src/exec.rs:.*replace < with <= in Exec::run",
     "sysdeck-backup-lvm/src/exec.rs:.*started.elapsed\\(\\) < self.deadline with true",
     "sysdeck-backup-lvm/src/mountinfo.rs:.*(\\+= with -=|\\+= with \\*=) in unescape",
+    # The wire of the classes: the structural check of a field (a word as a key, a value that is
+    # not empty and has no second `=`) is repeated by every typed parser that reads the value
+    # (a name, an uuid, a number, a path), so a line that passes one passes the other.
+    "sysdeck-backup-wire/src/fields.rs:.*replace && with \\|\\| in Line<'a>::parse",
 ]

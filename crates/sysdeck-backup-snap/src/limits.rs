@@ -19,6 +19,11 @@ impl Tenths {
     pub fn percent(percent: u16) -> Self {
         Self(percent.saturating_mul(10).min(1000))
     }
+
+    /// The level in tenths of a percent, 0 to 1000.
+    pub fn get(self) -> u16 {
+        self.0
+    }
 }
 
 /// The two numbers of a thin pool, each on its own: metadata can fill with data fine.
