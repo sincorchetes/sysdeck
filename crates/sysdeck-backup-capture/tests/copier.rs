@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use sysdeck_backup_capture::{RepoCopier, is_mount_point};
-use sysdeck_backup_repo::{FakeRepository, Password, Repository, SourceRoot};
+use sysdeck_backup_repo::{FakeRepository, Password, RepoId, Repository, SourceRoot};
 use sysdeck_backup_snap::{CopyFailure, LvmName, RunId, VolumeList};
 use sysdeck_backup_wire::{CaptureRequest, Copier};
 use sysdeck_testutil::TempDir;
@@ -31,7 +31,8 @@ fn copier(mounted: fn(&Path) -> bool) -> RepoCopier<FakeRepository> {
     let at = SourceRoot::new(&format!("{MOUNTS}/00000000000000ab")).unwrap();
     repo.seed(&at, &[("a.txt", b"hello")]);
     let volumes = VolumeList::parse("vg0/home /home\nvg0/bare\n").unwrap();
-    RepoCopier::new(repo, volumes, PathBuf::from(MOUNTS), mounted)
+    let pinned = repo.pin().id;
+    RepoCopier::new(repo, pinned, volumes, PathBuf::from(MOUNTS), mounted)
 }
 
 #[test]
@@ -79,4 +80,16 @@ fn only_a_folder_on_another_device_than_its_parent_is_a_mount_point() {
     assert!(!is_mount_point(&dir.path().join("file")));
     assert!(!is_mount_point(&dir.path().join("absent")));
     assert!(!is_mount_point(&dir.path().join("absent/deeper")));
+}
+
+#[test]
+fn a_repository_that_is_not_the_pinned_one_is_never_written_to() {
+    let mut repo = FakeRepository::init(&Password::new("a test password".into()).unwrap());
+    let at = SourceRoot::new(&format!("{MOUNTS}/00000000000000ab")).unwrap();
+    repo.seed(&at, &[("a.txt", b"hello")]);
+    let volumes = VolumeList::parse("vg0/home /home\n").unwrap();
+    let other = RepoId::new(&"2".repeat(64)).unwrap();
+    let mut copier = RepoCopier::new(repo, other, volumes, PathBuf::from(MOUNTS), mounted);
+    assert_eq!(copier.copy(&request("home")), Err(CopyFailure::Refused));
+    assert!(copier.repository().snapshots().unwrap().is_empty());
 }

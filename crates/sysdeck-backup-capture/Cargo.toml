@@ -9,6 +9,10 @@ description = "The class of the backups that reads a mounted snapshot and writes
 name = "sysdeck-backup-capture"
 path = "src/main.rs"
 
+[[bin]]
+name = "sysdeck-backup-init"
+path = "src/bin/init.rs"
+
 [dependencies]
 sysdeck-backup-lvm.workspace = true
 sysdeck-backup-repo.workspace = true

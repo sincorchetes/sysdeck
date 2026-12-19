@@ -21,6 +21,7 @@ fn fixture() -> Fixture {
     RusticRepository::init(&folder, &Password::new(KEY.into()).unwrap()).unwrap();
     let paths = Paths {
         repository: dir.path().join("repository"),
+        pin: dir.path().join("pin"),
         key: dir.path().join("repokey"),
         volumes: dir.path().join("volumes"),
         mount_root: dir.path().join("mnt"),
@@ -67,6 +68,7 @@ fn a_file_that_is_missing_empty_or_too_long_is_told_apart() {
 fn the_system_paths_are_roots_files_and_the_credential_of_the_unit() {
     let paths = Paths::system(Path::new("/run/credentials/unit"));
     assert_eq!(paths.key, Path::new("/run/credentials/unit/repokey"));
+    assert_eq!(paths.pin, Path::new("/etc/sysdeck/backup-repository-pin"));
     assert_eq!(
         paths.repository,
         Path::new("/etc/sysdeck/backup-repository")

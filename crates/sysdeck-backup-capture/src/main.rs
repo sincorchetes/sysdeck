@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use sysdeck_backup_capture::{Paths, RepoCopier, is_mount_point, open_repository};
+use sysdeck_backup_capture::{Paths, RepoCopier, is_mount_point, open_repository, read_pin};
 use sysdeck_backup_lvm::load_volumes;
 use sysdeck_backup_wire::serve_capture;
 
@@ -25,6 +25,7 @@ fn options(args: &[String], mut paths: Paths) -> Result<Paths, &'static str> {
         match arg.as_str() {
             "--repository" => paths.repository = value.into(),
             "--key" => paths.key = value.into(),
+            "--pin" => paths.pin = value.into(),
             "--volumes" => paths.volumes = value.into(),
             "--mount-root" => paths.mount_root = value.into(),
             _ => return Err("an option of this program"),
@@ -56,7 +57,20 @@ fn serve(paths: &Paths) -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let mut copier = RepoCopier::new(repo, volumes, paths.mount_root.clone(), is_mount_point);
+    let pinned = match read_pin(paths) {
+        Ok(pinned) => pinned,
+        Err(why) => {
+            eprintln!("not ready: {why:?}");
+            return ExitCode::from(1);
+        }
+    };
+    let mut copier = RepoCopier::new(
+        repo,
+        pinned,
+        volumes,
+        paths.mount_root.clone(),
+        is_mount_point,
+    );
     // A copy that the driver gave up cannot be stopped in the library: the process ends.
     let served = serve_capture(&stream, &mut copier, || std::process::exit(CANCELLED));
     if let Some(left) = copier.repository().unforgotten_snapshot() {

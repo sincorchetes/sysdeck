@@ -4,12 +4,14 @@ use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use sysdeck_backup_repo::{BackupSpec, RepoError, Repository, SourceRoot};
+use sysdeck_backup_repo::{BackupSpec, RepoError, RepoId, Repository, SourceRoot};
 use sysdeck_backup_snap::{CopyFailure, Receipt, VolumeList};
 use sysdeck_backup_wire::{CaptureRequest, Copier};
 
 pub struct RepoCopier<R> {
     repo: R,
+    /// The only repository that may be written to.
+    pinned: RepoId,
     volumes: VolumeList,
     mount_root: PathBuf,
     mounted: fn(&Path) -> bool,
@@ -19,12 +21,14 @@ impl<R: Repository> RepoCopier<R> {
     /// `mounted` says whether a folder is a mount point; the system's is [`is_mount_point`].
     pub fn new(
         repo: R,
+        pinned: RepoId,
         volumes: VolumeList,
         mount_root: PathBuf,
         mounted: fn(&Path) -> bool,
     ) -> Self {
         Self {
             repo,
+            pinned,
             volumes,
             mount_root,
             mounted,
@@ -58,6 +62,9 @@ pub(crate) fn failure(error: RepoError) -> CopyFailure {
 
 impl<R: Repository> Copier for RepoCopier<R> {
     fn copy(&mut self, request: &CaptureRequest) -> Result<Receipt, CopyFailure> {
+        if self.repo.pin().id != self.pinned {
+            return Err(CopyFailure::Refused);
+        }
         let recorded = self
             .volumes
             .recorded(&request.vg, &request.lv)
