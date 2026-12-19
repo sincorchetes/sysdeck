@@ -86,3 +86,14 @@ fn it_is_one_round_that_ends_and_a_held_repository_is_not_a_failure() {
             .contains("sysdeck-backup-maintain $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain")
     );
 }
+
+#[test]
+fn the_two_units_that_open_the_repository_have_the_same_memory_guard_from_the_measure() {
+    for (name, unit) in [("round", MAINTAIN), ("copy", CAPTURE)] {
+        assert_eq!(lines_with(unit, "MemoryMax="), ["MemoryMax=2G"], "{name}");
+        assert!(
+            unit.contains("Measured"),
+            "{name}: the number says where it comes from"
+        );
+    }
+}
