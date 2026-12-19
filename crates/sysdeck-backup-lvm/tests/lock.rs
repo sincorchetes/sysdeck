@@ -20,6 +20,10 @@ fn a_run_is_alive_while_its_lock_is_held_and_not_after() {
     assert_eq!(live.holds(run(1)), Ok(false), "no such run");
     let lock = RunLock::take(dir.path(), run(1)).unwrap();
     assert_eq!(live.holds(run(1)), Ok(true));
+    assert!(
+        dir.path().join(format!("{}.lock", run(1))).exists(),
+        "the question does not take the file of a run that lives"
+    );
     assert_eq!(live.holds(run(2)), Ok(false), "another run is not this one");
     drop(lock);
     assert_eq!(
@@ -124,7 +128,28 @@ fn a_run_that_is_killed_is_no_longer_alive_because_the_kernel_lets_go() {
     child.wait().unwrap();
     assert_eq!(live.holds(run(7)), Ok(false), "dead with its process");
     assert!(
-        dir.path().join(format!("{}.lock", run(7))).exists(),
-        "the file stays, and holds nothing"
+        !dir.path().join(format!("{}.lock", run(7))).exists(),
+        "whoever finds the run dead takes its file away"
     );
+    assert_eq!(
+        live.holds(run(7)),
+        Ok(false),
+        "and a run with no file is not alive"
+    );
+}
+
+#[test]
+fn a_file_left_over_by_a_run_that_was_stopped_is_taken_away_by_the_first_who_asks() {
+    let dir = TempDir::new("lock");
+    fs::write(dir.path().join(format!("{}.lock", run(5))), "").unwrap();
+    let mut live = FlockLiveness::new(dir.path());
+    assert_eq!(live.holds(run(5)), Ok(false));
+    assert!(!dir.path().join(format!("{}.lock", run(5))).exists());
+    // Only what is not held: a run that lives keeps its file through any number of questions.
+    let held = RunLock::take(dir.path(), run(6)).unwrap();
+    for _ in 0..3 {
+        assert_eq!(live.holds(run(6)), Ok(true));
+    }
+    assert!(dir.path().join(format!("{}.lock", run(6))).exists());
+    drop(held);
 }

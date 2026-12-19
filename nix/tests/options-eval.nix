@@ -115,6 +115,10 @@ let
     "backups: the folders are the state of the user and the mounts of root" =
       lib.elem "d /run/sysdeck-backup 0700 sysdeck-backup sysdeck-backup -" backups.systemd.tmpfiles.rules
       && lib.elem "d /run/sysdeck-backup-mnt 0700 root root -" backups.systemd.tmpfiles.rules;
+    "backups: polkit is on and its actions are installed, with nothing else of sysdeck on" =
+      backups.security.polkit.enable
+      && lib.any (p: (p.name or "") == "org.sysdeck.policy") backups.environment.systemPackages
+      && !(lib.any (p: (p.name or "") == "org.sysdeck.policy") minimal.environment.systemPackages);
     "backups: nothing asserts" = !failed backups;
     "backups: no volumes is allowed, and said" = !failed backupsNone && backupsNone.warnings != [ ];
     "backups: no LVM is refused" = failed backupsNoLvm;
