@@ -23,6 +23,9 @@ pub enum RepoError {
     Corrupt,
     /// The destination cannot be reached (not mounted, unplugged, no permission).
     Unavailable,
+    /// Another run holds the repository (a retention run, which excludes everything else, or a
+    /// backup or a check, which exclude a retention run): try again later.
+    Busy,
     /// Another error of the disk.
     Io,
     /// The library failed in a way that has no case of its own.
@@ -40,6 +43,7 @@ impl fmt::Display for RepoError {
             Self::TooMany => f.write_str("a limit was passed"),
             Self::Corrupt => f.write_str("the repository is damaged"),
             Self::Unavailable => f.write_str("the destination is not available"),
+            Self::Busy => f.write_str("another run holds the repository"),
             Self::Io => f.write_str("the disk reported an error"),
             Self::Internal => f.write_str("internal error"),
         }
@@ -61,5 +65,9 @@ mod tests {
             "the password does not open the repository"
         );
         assert_eq!(RepoError::TooMany.to_string(), "a limit was passed");
+        assert_eq!(
+            RepoError::Busy.to_string(),
+            "another run holds the repository"
+        );
     }
 }

@@ -6404,6 +6404,7 @@ version = "0.1.0"
 dependencies = [
  "rustic_backend",
  "rustic_core",
+ "rustix 1.1.6",
  "sha2 0.11.3",
  "sysdeck-testutil",
  "zeroize",

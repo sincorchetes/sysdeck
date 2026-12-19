@@ -317,3 +317,24 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 - **Backing up from a read-only snapshot mount works** (`--as-path` keeps the original path in the snapshot).
 
 **Still not verified:** `fsfreeze` with a process that holds a **file open for writing** and the effect on the thaw deadline; thin pool **metadata** reaching its threshold; `--read-data-subset` as the library takes it; an interrupted `prune` followed by a clean `check`; the behavior of **`rustic_core` 0.14.0** (not the CLI) for locks and for a repository that is locked by another run; ZFS and Btrfs (their own batteries).
+
+## Serialization of the runs, measured on `rustic_core` 0.14.0 (2026-12-19)
+
+`tests/rustic_library.rs`, `tests/rustic_serialization.rs` and `tests/rustic_killed.rs` of `sysdeck-backup-repo`. They measure the **library**, not the program of the VM battery, and each fact is a test that fails if the library changes.
+
+**What the library does**
+
+- **It makes no lock, ever.** There is no `locks/` folder before, during or after a backup, a check or a prune (a thread watched the folder while a large backup ran). So the repository by itself keeps a backup and a prune apart no better than the program 0.11.4 did: **serialization is ours**.
+- **`check` without data reads only the structure.** With one data pack damaged in the middle, `Structure` reported **no errors**; `ReadData(100)` found it every time (3 of 3); `ReadData(50)` found it **some** of 40 runs and not all (the packs read are a random part, different each run). So a nightly subset check is a **sampling**: it covers the repository over many nights and says nothing certain about one night, and **only the full read is a statement about all the data**. The panel must say "checked N%" and never "verified" for a subset.
+- **`ReadData(0)` was accepted** and made the library read nothing and report a clean check: a false assurance. The wrapper now refuses 0 and anything over 100 (`InvalidInput`) before it asks the library.
+
+**What changed**
+
+- **One `flock` on `sysdeck-lock`, inside the repository.** A retention run (`apply_retention`) holds it **exclusively** from the plan that is made again to the end of the prune; a **backup, a check, a listing, a read of a file and the plan** hold it **shared**, so any number of them run together and **none runs while a prune deletes**. Nothing waits: a run that cannot have it says `RepoError::Busy` (the backup and the reads) or `Skip::Locked` (the retention), and the caller tries again later. A backup that is running makes a retention run **skip and delete nothing**, tested in one process and across two.
+- **A run that is killed leaves nothing behind.** The kernel lets go of a `flock` with the process, a `SIGKILL` included; the old lock, a file made exclusively and removed by its owner, **stayed for ever after a kill** and stopped every retention run. A file `sysdeck-lock` left in the folder holds nothing now (tested: a leftover does not block, a **killed** holder does not block). A `locks/` folder with files in it, made by restic or the program of rustic, still stops retention, as before.
+- **The destination that is not mounted is not written to.** The lock file is made only in a folder that has a repository `config`; in the empty folder that stands where a disk was not mounted, retention says `Unreachable` and **no file is created** (tested). Without this the lock would have written into the mount point.
+- **Not a lock of the file system's own.** `flock` on a network file system is emulated and may not exclude another host; the record already says that a repository on NFS or SSHFS is not tested, and this does not change.
+
+**A prune that is killed** (a child process of the test, killed with `SIGKILL` 0, 5, 20, 60, 150 and 400 ms after it said it was applying; it was still running at every one, so the kill landed inside the prune): in every case the repository was **whole right after the kill** (`check` with a full read: no errors, no warnings), every snapshot that was left could be listed, at least one was left, **the lock was free**, and the next retention run left exactly one snapshot and a clean full check. **Not covered:** a prune that is stopped by a power cut or a pulled link in the middle of a **write to the disk** (a kill of the process leaves the pages the kernel has; a power cut may not); that is for the VM battery with a real disk.
+
+**Concurrency, measured:** a backup loop and a retention loop at once on two values of the same repository (8 rounds each): the backups all ran (8 of 8, none busy: the retention loop kept being skipped, for the plan changing under it), the retention ran only when it could, no call failed with anything but `Busy` or a skip, and the repository was whole at the end (a full check, every snapshot listed); and once it was quiet, a retention run applied.

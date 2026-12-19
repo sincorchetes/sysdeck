@@ -114,15 +114,16 @@ fn the_marker_must_be_a_regular_file_with_the_id() {
 }
 
 #[test]
-fn another_writers_lock_or_a_leftover_of_ours_stops_retention() {
+fn a_lock_of_another_tool_stops_retention_and_a_leftover_file_of_ours_does_not() {
     let mut real = Real::new();
     two_snapshots(&mut real);
     let pin = real.repo.pin();
-    let ours = real.repo_dir().join("sysdeck-lock");
-    fs::write(&ours, b"").unwrap();
+    // The lock of ours is a `flock`: a file that is left behind (a run that was killed) holds
+    // nothing, since the kernel let go of it with the process.
+    fs::write(real.repo_dir().join("sysdeck-lock"), b"").unwrap();
     let planned = real.repo.plan_retention(&keep_one(), &pin).unwrap();
-    assert_eq!(planned, Planned::Skipped(Skip::Locked));
-    fs::remove_file(&ours).unwrap();
+    assert!(matches!(planned, Planned::Ready(_)), "{planned:?}");
+    // A file in `locks/` is what restic and the program of rustic leave while they write.
     fs::create_dir_all(real.repo_dir().join("locks")).unwrap();
     fs::write(real.repo_dir().join("locks").join("a-lock"), b"x").unwrap();
     let planned = real.repo.plan_retention(&keep_one(), &pin).unwrap();
@@ -139,17 +140,28 @@ fn a_lock_taken_after_the_plan_stops_the_apply_and_ours_is_released() {
         panic!("guards should pass");
     };
     let lock = real.repo_dir().join("sysdeck-lock");
-    fs::write(&lock, b"").unwrap();
+    let held = fs::File::options()
+        .create(true)
+        .append(true)
+        .open(&lock)
+        .unwrap();
+    held.lock().unwrap();
     let skipped = real.repo.apply_retention(&plan).unwrap();
     assert_eq!(
         skipped,
         sysdeck_backup_repo::Retention::Skipped(Skip::Locked)
     );
-    assert_eq!(real.repo.snapshots().unwrap().len(), 2);
-    fs::remove_file(&lock).unwrap();
+    assert_eq!(
+        real.repo.snapshots().unwrap_err(),
+        sysdeck_backup_repo::RepoError::Busy
+    );
+    drop(held);
     real.repo.apply_retention(&plan).unwrap();
-    assert!(!lock.exists(), "the lock of a finished run is removed");
-    assert_eq!(real.repo.snapshots().unwrap().len(), 1);
+    assert_eq!(
+        real.repo.snapshots().unwrap().len(),
+        1,
+        "and nothing holds it after the run"
+    );
 }
 
 #[test]

@@ -141,6 +141,14 @@ fn hex(id: &impl std::ops::Deref<Target = rustic_core::Id>) -> String {
     (**id).to_hex().as_str().to_owned()
 }
 
+impl RusticRepository {
+    /// Holds the repository shared for one operation: a backup, a check or a read does not stop
+    /// another of them, and none runs while a retention run deletes. Never waits: `Busy`.
+    fn shared(&self) -> Result<guard::Hold, RepoError> {
+        guard::Hold::take(&self.path, guard::Mode::Shared)?.ok_or(RepoError::Busy)
+    }
+}
+
 impl Repository for RusticRepository {
     fn pin(&self) -> RepoPin {
         // The device is read live; a folder that cannot be reached has the device 0, which
@@ -152,15 +160,17 @@ impl Repository for RusticRepository {
     }
 
     fn backup(&mut self, spec: &BackupSpec) -> Result<SnapshotInfo, RepoError> {
+        let _held = self.shared()?;
         backup::run(self.open_now()?, spec)
     }
 
     fn snapshots(&self) -> Result<Vec<SnapshotInfo>, RepoError> {
+        let _held = self.shared()?;
         backup::all(&self.open_now()?)
     }
 
     fn plan_retention(&self, policy: &KeepPolicy, pin: &RepoPin) -> Result<Planned, RepoError> {
-        retention::plan(self, policy, pin, false)
+        retention::plan(self, policy, pin)
     }
 
     fn apply_retention(&mut self, plan: &RetentionPlan) -> Result<Retention, RepoError> {
@@ -168,10 +178,12 @@ impl Repository for RusticRepository {
     }
 
     fn check(&self, scope: CheckScope) -> Result<CheckReport, RepoError> {
+        let _held = self.shared()?;
         retention::check(&self.open_now()?, scope)
     }
 
     fn list_dir(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<Listing, RepoError> {
+        let _held = self.shared()?;
         read::list_dir(self.open_now()?, snapshot, dir)
     }
 
@@ -182,10 +194,12 @@ impl Repository for RusticRepository {
         offset: u64,
         len: usize,
     ) -> Result<Vec<u8>, RepoError> {
+        let _held = self.shared()?;
         read::read_file_at(self.open_now()?, snapshot, file, offset, len)
     }
 
     fn add_key(&mut self, new: &Password) -> Result<(), RepoError> {
+        let _held = self.shared()?;
         self.open_now()?
             .add_key(new.expose(), &KeyOptions::default())
             .map(|_| ())

@@ -1,10 +1,12 @@
 //! What is checked about the folder of the repository before anything is deleted: the marker
-//! written at creation, the device it lives on, and the locks.
+//! written at creation, the device it lives on, and the locks (ours, which serializes the runs
+//! on a repository, and those of other tools).
 
 use super::errors;
 use crate::{error::RepoError, id::RepoId, path::RepoPath, retention::Skip};
+use rustix::fs::OFlags;
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File, OpenOptions, TryLockError},
     io::{Read, Write},
     os::unix::{fs::MetadataExt, fs::OpenOptionsExt},
     path::PathBuf,
@@ -13,7 +15,7 @@ use std::{
 /// The file, inside the repository, that says "this is the repository of sysdeck" and holds
 /// its id. An empty folder in the place of an unmounted disk does not have it.
 pub(super) const MARKER: &str = "sysdeck-marker";
-/// Created exclusively while a retention run holds the repository.
+/// The file whose `flock` serializes the runs on the repository; it is made once and stays.
 pub(super) const LOCK: &str = "sysdeck-lock";
 const HEX_LEN: usize = 64;
 
@@ -50,12 +52,11 @@ fn marker_matches(path: &RepoPath, id: &RepoId) -> bool {
     read && text == id.as_str()
 }
 
-/// Another writer's lock (`locks/` of restic and rustic holds a file per lock) or a lock of
-/// ours that was left over.
-fn locked(path: &RepoPath, own_lock_held: bool) -> bool {
-    let locks = fs::read_dir(file(path, "locks")).is_ok_and(|mut d| d.next().is_some());
-    let ours = file(path, LOCK).exists();
-    locks || (ours && !own_lock_held)
+/// Another writer's lock: `locks/` of restic and rustic holds a file per lock. `rustic_core`
+/// 0.14.0 never makes it (`tests/rustic_library.rs` pins that), so this is for a repository
+/// that restic or the program of rustic also writes to.
+fn locked_by_another_tool(path: &RepoPath) -> bool {
+    fs::read_dir(file(path, "locks")).is_ok_and(|mut d| d.next().is_some())
 }
 
 /// The first guard that fails, in the order of the record, or `None`.
@@ -63,7 +64,6 @@ pub(super) fn first_failure(
     path: &RepoPath,
     live: &RepoId,
     pin: &crate::retention::RepoPin,
-    own_lock_held: bool,
 ) -> Result<Option<Skip>, RepoError> {
     if &pin.id != live {
         return Ok(Some(Skip::WrongRepository));
@@ -74,31 +74,50 @@ pub(super) fn first_failure(
     if device(path)? != pin.device {
         return Ok(Some(Skip::WrongDevice));
     }
-    Ok(locked(path, own_lock_held).then_some(Skip::Locked))
+    Ok(locked_by_another_tool(path).then_some(Skip::Locked))
 }
 
-/// Holds the lock file until dropped.
-pub(super) struct LockGuard(PathBuf);
+/// How a run holds the repository.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mode {
+    /// Backups, checks and reads: any number at once, and none while a retention run holds it.
+    Shared,
+    /// A retention run: alone.
+    Exclusive,
+}
 
-impl LockGuard {
-    /// `None` if the lock is already there.
-    pub(super) fn take(path: &RepoPath) -> Result<Option<Self>, RepoError> {
-        let lock = file(path, LOCK);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&lock)
-        {
-            Ok(_) => Ok(Some(Self(lock))),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
-            Err(_) => Err(RepoError::Io),
+/// An advisory lock (`flock`) on `sysdeck-lock` in the repository, held until dropped. The kernel
+/// releases it when the process ends **however it ends**, a `SIGKILL` included, so a killed run
+/// leaves nothing to clean and no lock that nobody can take back.
+pub(super) struct Hold(#[allow(dead_code)] File);
+
+impl Hold {
+    /// `None` if another run holds it in a way that excludes this one. Never waits. The lock
+    /// file is made only inside a repository: in the empty folder that stands where a disk was
+    /// not mounted, nothing is written.
+    pub(super) fn take(path: &RepoPath, mode: Mode) -> Result<Option<Self>, RepoError> {
+        let folder = fs::metadata(path.as_path()).map_err(|_| RepoError::Unavailable)?;
+        if !folder.is_dir() || !file(path, "config").is_file() {
+            return Err(RepoError::NotARepository);
         }
-    }
-}
-
-impl Drop for LockGuard {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            // A link in the place of the lock file is not followed.
+            .custom_flags(OFlags::NOFOLLOW.bits().cast_signed())
+            .open(file(path, LOCK))
+            .map_err(errors::io)?;
+        let taken = match mode {
+            Mode::Shared => file.try_lock_shared(),
+            Mode::Exclusive => file.try_lock(),
+        };
+        match taken {
+            Ok(()) => Ok(Some(Self(file))),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(_)) => Err(RepoError::Io),
+        }
     }
 }

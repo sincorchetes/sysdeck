@@ -89,3 +89,15 @@ pub fn files_under(dir: &Path) -> Vec<PathBuf> {
     found.sort();
     found
 }
+
+pub fn keep_one() -> sysdeck_backup_repo::KeepPolicy {
+    sysdeck_backup_repo::KeepPolicy::new(1, 0, 0, 0, 0).unwrap()
+}
+
+/// Two snapshots that differ.
+pub fn two_snapshots(real: &mut Real) {
+    for n in 0..2u8 {
+        real.put(&[("f", &[n; 4096])]);
+        real.backup();
+    }
+}

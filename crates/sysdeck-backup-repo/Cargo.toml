@@ -9,10 +9,12 @@ description = "The Repository trait of the Backups module: bounded types, an in-
 # The implementation on rustic_core. Off, the crate is the trait, the types, the fake and the
 # contract suite, which is all that the tests of a caller need.
 default = ["rustic"]
-rustic = ["dep:rustic_core", "dep:rustic_backend", "dep:sha2"]
+rustic = ["dep:rustic_core", "dep:rustic_backend", "dep:sha2", "dep:rustix"]
 
 [dependencies]
 zeroize = "1"
+# Safe flags for the open of the lock file (`NOFOLLOW`); already in the workspace.
+rustix = { workspace = true, features = ["fs"], optional = true }
 # Exact pins, local backend only (docs/design/backups.md, "Built / Verified, step 1"). This is
 # the only crate that may name them. A new pin is its own PR, with `cargo deny` and the diff of
 # Cargo.lock listed. `default-features = false` keeps out `rest` (TLS, a C build), `opendal` and

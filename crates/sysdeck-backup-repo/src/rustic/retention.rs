@@ -20,6 +20,10 @@ pub(super) fn check(
     let options = match scope {
         CheckScope::Structure => CheckOptions::default(),
         CheckScope::ReadData(100) => CheckOptions::default().read_data(true),
+        // The library would take 0 as "read nothing" and report a clean check: never asked.
+        CheckScope::ReadData(0 | 101..) => {
+            return Err(RepoError::InvalidInput("percent is 1 to 100"));
+        }
         CheckScope::ReadData(percent) => CheckOptions::default()
             .read_data(true)
             .read_data_subset(ReadSubsetOption::Percentage(f64::from(percent))),
@@ -76,12 +80,28 @@ fn to_forget(
     Ok((forget, kept))
 }
 
-/// The guards, then the policy. `own_lock_held` is true while `apply` holds the lock file.
+/// The plan, with the repository held shared for as long as it takes to read: a backup does not
+/// stop it, and a retention run, which holds it exclusively, does (`Skip::Locked`).
 pub(super) fn plan(
     this: &RusticRepository,
     policy: &KeepPolicy,
     pin: &RepoPin,
-    own_lock_held: bool,
+) -> Result<Planned, RepoError> {
+    match guard::Hold::take(&this.path, guard::Mode::Shared) {
+        Ok(Some(_held)) => plan_held(this, policy, pin),
+        Ok(None) => Ok(Planned::Skipped(Skip::Locked)),
+        Err(RepoError::Unavailable | RepoError::NotARepository) => {
+            Ok(Planned::Skipped(Skip::Unreachable))
+        }
+        Err(other) => Err(other),
+    }
+}
+
+/// The guards, then the policy. The caller holds the repository.
+fn plan_held(
+    this: &RusticRepository,
+    policy: &KeepPolicy,
+    pin: &RepoPin,
 ) -> Result<Planned, RepoError> {
     let repo = match this.open_now() {
         Ok(repo) => repo,
@@ -90,7 +110,7 @@ pub(super) fn plan(
         }
         Err(other) => return Err(other),
     };
-    if let Some(skip) = guard::first_failure(&this.path, &repo_id(&repo)?, pin, own_lock_held)? {
+    if let Some(skip) = guard::first_failure(&this.path, &repo_id(&repo)?, pin)? {
         return Ok(Planned::Skipped(skip));
     }
     if !check(&repo, CheckScope::Structure)?.is_clean() {
@@ -110,14 +130,24 @@ pub(super) fn plan(
     )))
 }
 
+/// Forgets and prunes, **alone**: the repository is held exclusively from the plan that is made
+/// again to the end of the prune, so no backup, check or read runs on it meanwhile. A backup that
+/// is running makes this `Skip::Locked`, and nothing is deleted.
 pub(super) fn apply(
     this: &RusticRepository,
     plan_read: &RetentionPlan,
 ) -> Result<Retention, RepoError> {
-    let Some(_lock) = guard::LockGuard::take(&this.path)? else {
+    let alone = match guard::Hold::take(&this.path, guard::Mode::Exclusive) {
+        Ok(alone) => alone,
+        Err(RepoError::Unavailable | RepoError::NotARepository) => {
+            return Ok(Retention::Skipped(Skip::Unreachable));
+        }
+        Err(other) => return Err(other),
+    };
+    let Some(_alone) = alone else {
         return Ok(Retention::Skipped(Skip::Locked));
     };
-    let now = plan(this, plan_read.policy(), plan_read.pin(), true)?;
+    let now = plan_held(this, plan_read.policy(), plan_read.pin())?;
     if let Err(skip) = plan_read.confirm(now) {
         return Ok(Retention::Skipped(skip));
     }
