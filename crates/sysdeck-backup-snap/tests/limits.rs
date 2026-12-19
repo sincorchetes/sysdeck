@@ -109,3 +109,27 @@ fn a_level_is_between_0_and_100_percent() {
     assert_eq!(Tenths::percent(u16::MAX), Tenths::new(1000).unwrap());
     assert!(Tenths::percent(7) < Tenths::percent(8));
 }
+
+#[test]
+fn a_classic_snapshot_is_a_whole_number_of_sectors() {
+    let limits = Limits {
+        classic_floor: 8 * MIB,
+        ..Limits::default()
+    };
+    // 10% of 320 MiB is 33554430 bytes, which `lvcreate` refuses: it is 33554432.
+    assert_eq!(limits.classic_size(335_544_320), 33_554_432);
+    for origin in [335_544_320, 100 * GIB + 512, 7 * GIB, 96 * MIB] {
+        let size = limits.classic_size(origin);
+        assert_eq!(size % 512, 0, "{origin}");
+        assert!(size <= origin);
+    }
+    let limits = Limits {
+        classic_floor: 8 * MIB + 1,
+        ..limits
+    };
+    assert_eq!(
+        limits.classic_size(40 * MIB),
+        8 * MIB + 512,
+        "a floor that is not a sector is rounded up"
+    );
+}

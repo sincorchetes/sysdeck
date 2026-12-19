@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-backup-lvm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The real commands under the snapshot layer of Backups: LVM and mount behind SnapshotRunner and Inventory, the journal in a file, the lock of a run. Privileged when run; no unsafe, and each command bounded in time and in output"
+
+[[bin]]
+name = "sysdeck-backup-lvm-probe"
+path = "src/bin/probe.rs"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true
+# Safe flags for the open of our files (`NOFOLLOW`); already in the workspace.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

@@ -5,6 +5,7 @@
 use crate::volume::{Inspection, Layer};
 
 pub const GIB: u64 = 1 << 30;
+const SECTOR: u64 = 512;
 
 /// A use level in tenths of a percent, 0 to 1000.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -99,10 +100,13 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// `max(2 GiB, 10%)` of the origin, never more than the origin.
+    /// `max(2 GiB, 10%)` of the origin, never more than the origin, in whole sectors: `lvcreate`
+    /// refuses a size that is not a multiple of 512 (found in the VM test, where 10% of a 320 MiB
+    /// origin was 33554430 bytes).
     pub fn classic_size(&self, origin_bytes: u64) -> u64 {
         let share = origin_bytes / 100 * self.classic_percent;
-        share.max(self.classic_floor).min(origin_bytes)
+        let sectors = share.max(self.classic_floor).div_ceil(SECTOR);
+        sectors.saturating_mul(SECTOR).min(origin_bytes)
     }
 
     /// Before the snapshot: the size to make (`None` for thin), or why not.
