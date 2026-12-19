@@ -6,7 +6,7 @@
 //!   probe run    <vg> <lv> [options]  one whole run
 //!   probe sweep  [options]            one sweep
 //!
-//! Options: `--bin-dir D` (where lvm, mount and the rest are), `--state-dir D`, `--run-id HEX`,
+//! Options: `--bin-dir D` (where lvm, mount and the rest are), `--state-dir D`, `--mount-root D`, `--run-id HEX`,
 //! `--copy-to D` (what the stand-in copies the snapshot into), `--stall-ms N` (it then keeps the
 //! snapshot mounted and watched for N ms, saying `STALLED`), `--floor-mib N` (the smallest
 //! classic snapshot), `--verbose` (what the commands say on their error output).
@@ -26,6 +26,7 @@ use sysdeck_backup_snap::{
 struct Options {
     bin_dir: PathBuf,
     state_dir: PathBuf,
+    mount_root: Option<PathBuf>,
     run_id: Option<RunId>,
     copy_to: Option<PathBuf>,
     stall: Duration,
@@ -38,6 +39,7 @@ fn options(args: Vec<String>) -> Result<Options, String> {
     let mut options = Options {
         bin_dir: PathBuf::from("/run/current-system/sw/bin"),
         state_dir: PathBuf::from("/run/sysdeck-backup"),
+        mount_root: None,
         run_id: None,
         copy_to: None,
         stall: Duration::ZERO,
@@ -51,6 +53,7 @@ fn options(args: Vec<String>) -> Result<Options, String> {
         match arg.as_str() {
             "--bin-dir" => options.bin_dir = value("--bin-dir")?.into(),
             "--state-dir" => options.state_dir = value("--state-dir")?.into(),
+            "--mount-root" => options.mount_root = Some(value("--mount-root")?.into()),
             "--run-id" => {
                 options.run_id = Some(RunId::parse(&value("--run-id")?).map_err(|e| e.to_string())?)
             }
@@ -108,7 +111,7 @@ fn exec(options: &Options, deadline: u64) -> Exec {
 }
 
 fn config(options: &Options) -> Result<Config, String> {
-    let root = options.state_dir.join("mnt");
+    let root = mount_root(options);
     for dir in [&options.state_dir, &root] {
         match DirBuilder::new().mode(0o700).create(dir) {
             Ok(()) => {}
@@ -227,8 +230,18 @@ fn pin(options: Options) -> Result<bool, String> {
         LvmName::new(vg).map_err(|e| e.to_string())?,
         LvmName::new(lv).map_err(|e| e.to_string())?,
     );
-    let runner = LvmRunner::new(exec(&options, 60), &options.state_dir.join("mnt"));
+    let runner = LvmRunner::new(exec(&options, 60), &mount_root(&options));
     let at = runner.resolve(&vg, &lv).map_err(|e| e.to_string())?;
     println!("{}", at.uuid);
     Ok(true)
+}
+
+/// Where the snapshots are mounted: a folder only root may enter. It is not under the state
+/// folder when that one belongs to another user (the VM test of the sandbox found that a root
+/// with only `CAP_SYS_ADMIN` cannot enter a folder of another user with mode 0700).
+fn mount_root(options: &Options) -> PathBuf {
+    options
+        .mount_root
+        .clone()
+        .unwrap_or_else(|| options.state_dir.join("mnt"))
 }

@@ -207,11 +207,28 @@ fn a_mounted_snapshot_is_not_removed_and_a_free_one_is_removed_by_name_only() {
     assert_eq!(runner.remove(&snap(7)), Err(RunnerError::Busy));
     assert!(bench.log().iter().all(|l| !l.starts_with("lvremove")));
     bench.mountinfo("1 2 3:4 / /somewhere ro - xfs /dev/mapper/vg0-data ro\n");
+    // Said removed with status 0 and still there, as `lvremove` does without `CAP_SYS_ADMIN`.
+    assert_eq!(runner.remove(&snap(7)), Err(RunnerError::Failed));
+    // Gone from the metadata, and its device-mapper node still there: the same lie, another form.
+    bench.lvremove_removes();
+    let stale = bench
+        .dm_dir()
+        .join("vg0-sysdeck--bak--20270115T080000Z--00000000000000ab");
+    std::fs::write(&stale, "").unwrap();
+    assert_eq!(runner.remove(&snap(7)), Err(RunnerError::Failed));
+    bench.program("lvs", &snap_row(7, "sysdeck_backup"), 0);
+    std::fs::remove_file(&stale).unwrap();
+    bench.lvremove_removes();
     runner.remove(&snap(7)).unwrap();
     assert_eq!(
-        bench.log().last().unwrap(),
+        bench
+            .log()
+            .iter()
+            .rfind(|l| l.starts_with("lvremove"))
+            .unwrap(),
         &format!("lvremove -f vg0/{SNAP}")
     );
     bench.program("lvremove", "", 5);
+    bench.program("lvs", &snap_row(7, "sysdeck_backup"), 0);
     assert_eq!(runner.remove(&snap(7)), Err(RunnerError::Failed));
 }
