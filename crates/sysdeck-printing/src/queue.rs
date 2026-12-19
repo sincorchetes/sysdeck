@@ -6,12 +6,12 @@
 
 use std::sync::Mutex;
 
-use sysdeck_core::printing_service::{JobRow, PrintingProxy};
-use sysdeck_ipp::{Job, JobId, JobState, PrinterName, SafeText};
+use sysdeck_core::printing_service::{JobRow, PrinterDetail, PrintingProxy};
+use sysdeck_ipp::{Job, JobId, JobState, Printer, PrinterName, PrinterState, SafeText, Uri};
 use tokio::runtime::Handle;
 use zbus::Connection;
 
-use crate::backend::{Action, Failure};
+use crate::backend::{Action, Failure, Printers};
 
 /// The width the texts of a row are cut to here; the service cut them already.
 const WIDTH: usize = 255;
@@ -21,6 +21,9 @@ pub trait Queue: Send + Sync + 'static {
     /// answering, and `ServiceMissing` when the service itself is not there.
     fn jobs(&self) -> Result<Vec<Job>, Failure>;
     fn act(&self, action: Action, job: &Job) -> Result<(), Failure>;
+    /// The printers and the default, as the service has them: `NotRunning` and `ServiceMissing`
+    /// as for the jobs.
+    fn printers(&self) -> Result<Printers, Failure>;
 }
 
 /// The service over the session bus. It blocks, so it is called where blocking is allowed.
@@ -87,6 +90,23 @@ impl Queue for OnBus {
         })
     }
 
+    fn printers(&self) -> Result<Printers, Failure> {
+        Self::run(async {
+            let connection = self.connection().await?;
+            let proxy = PrintingProxy::new(&connection).await.map_err(failure)?;
+            if !proxy.status().await.map_err(failure)?.0 {
+                return Err(Failure::NotRunning);
+            }
+            let details = proxy.list_printer_details().await.map_err(failure)?;
+            let default = details
+                .iter()
+                .find(|detail| detail.3)
+                .and_then(|detail| PrinterName::new(&detail.0).ok());
+            let list = details.iter().filter_map(printer_of).collect();
+            Ok(Printers { list, default })
+        })
+    }
+
     fn act(&self, action: Action, job: &Job) -> Result<(), Failure> {
         // A job that cannot be named in full is one that cannot be told apart: nothing is done.
         let (Some(printer), Some(uuid)) = (&job.printer, &job.uuid) else {
@@ -148,6 +168,32 @@ fn job_of(row: &JobRow) -> Option<Job> {
         completed: seconds(*completed),
         uuid: (!uuid.is_empty()).then(|| SafeText::new(uuid, WIDTH)),
         printer_state_message: SafeText::new("", WIDTH),
+    })
+}
+
+/// A detail as a printer; `None` for one that is not (a name that is not a queue's). The address
+/// of the device is read again as an address, which keeps no `user:password@`.
+fn printer_of(detail: &PrinterDetail) -> Option<Printer> {
+    let (name, state, accepting, _default, shared, device, info, location, model, uuid, changed) =
+        detail;
+    Some(Printer {
+        name: PrinterName::new(name).ok()?,
+        state: match state.as_str() {
+            "idle" => PrinterState::Idle,
+            "processing" => PrinterState::Processing,
+            "stopped" => PrinterState::Stopped,
+            _ => PrinterState::Unknown(0),
+        },
+        // What needs the user is the service's to say; the panel does not show reasons.
+        state_reasons: vec![],
+        accepting_jobs: *accepting,
+        shared: *shared,
+        device_uri: Uri::new(device).ok(),
+        info: SafeText::new(info, WIDTH),
+        location: SafeText::new(location, WIDTH),
+        make_and_model: SafeText::new(model, WIDTH),
+        uuid: (!uuid.is_empty()).then(|| SafeText::new(uuid, WIDTH)),
+        state_change_time: (*changed != 0).then_some(*changed),
     })
 }
 

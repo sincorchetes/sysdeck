@@ -16,10 +16,31 @@ pub const MOST_JOBS: usize = 200;
 /// The longest title and reason in a row, in columns.
 pub const MOST_TITLE: usize = 80;
 pub const MOST_REASON: usize = 120;
+/// The longest text of a printer in a detail (its location, its model, its address), in columns.
+pub const MOST_DETAIL: usize = 255;
 
 /// A printer: name, state (`idle`, `processing` or `stopped`), whether it takes jobs, whether it
 /// is the default of the system, and the reason it needs attention (empty if it does not).
 pub type PrinterRow = (String, String, bool, bool, String);
+
+/// What the panel needs of a printer that a row does not say: name, state (as in a row), whether
+/// it takes jobs, whether it is the default, whether it is shared, the address of its device
+/// (**without** any `user:password@`), its description, its location, its make and model, its
+/// uuid (empty if it has none), and the seconds since the boot of cupsd at which its state last
+/// changed (0 if unknown). The panel pins an administrator's change to the uuid and that time.
+pub type PrinterDetail = (
+    String,
+    String,
+    bool,
+    bool,
+    bool,
+    String,
+    String,
+    String,
+    String,
+    String,
+    i32,
+);
 
 /// A job of the user: id, uuid, printer, title, state (`pending`, `held`, `processing`,
 /// `stopped`, `canceled`, `aborted` or `completed`), reason (empty if there is none), size in
@@ -65,6 +86,8 @@ pub trait Printing {
     fn status(&self) -> zbus::Result<Status>;
     /// The printers, the default first.
     fn list_printers(&self) -> zbus::Result<Vec<PrinterRow>>;
+    /// The same printers with what the panel shows and pins of them, the default first.
+    fn list_printer_details(&self) -> zbus::Result<Vec<PrinterDetail>>;
     /// The jobs of the user, the newest first.
     fn list_jobs(&self) -> zbus::Result<Vec<JobRow>>;
     /// Each action names the printer, the job id and the **uuid** that the user saw: the service
@@ -122,5 +145,6 @@ mod tests {
         assert_eq!(MOST_JOBS, 200);
         assert_eq!(MOST_TITLE, 80);
         assert_eq!(MOST_REASON, 120);
+        assert_eq!(MOST_DETAIL, 255);
     }
 }

@@ -11,6 +11,7 @@ use sysdeck_ipp::{Printer, PrinterState};
 use sysdeck_panel::palette;
 
 use super::{muted, row};
+use crate::backend::Failure;
 use crate::{
     panel::{PrintingPanel, Section},
     text::{clean, fit},
@@ -22,6 +23,11 @@ const ACCEPT_WIDTH: usize = 18;
 const REST: usize = 160;
 
 pub fn draw(panel: &mut PrintingPanel, frame: &mut Frame, area: Rect) {
+    if matches!(panel.printers, Some(Err(Failure::ServiceMissing))) {
+        let text = t!("view_service_missing").into_owned();
+        frame.render_widget(ratatui::widgets::Paragraph::new(muted(text)), area);
+        return;
+    }
     if panel.printer_list().is_empty() {
         frame.render_widget(
             ratatui::widgets::Paragraph::new(muted(t!("no_printers").into_owned())),

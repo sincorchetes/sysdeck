@@ -4,7 +4,7 @@ use tokio::sync::mpsc;
 
 use super::*;
 use crate::{
-    rows::{job_row, printer_row},
+    rows::{job_row, printer_detail, printer_row},
     state::Reading,
     testing::{job, printer},
 };
@@ -28,6 +28,10 @@ impl Say for Told {
 
 fn reading(state: JobState, why: &[&str]) -> Reading {
     Reading {
+        details: vec![printer_detail(
+            &printer("Office", PrinterState::Idle, why),
+            true,
+        )],
         printers: vec![printer_row(
             &printer("Office", PrinterState::Idle, why),
             true,

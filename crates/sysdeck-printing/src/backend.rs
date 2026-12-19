@@ -177,7 +177,14 @@ impl Ipp {
 }
 
 impl PrintBackend for Ipp {
+    /// The printers come from the service when there is one, and only from it, as the queue does.
     fn printers(&self) -> Result<Printers, Failure> {
+        if let Some(queue) = &self.queue {
+            return queue.printers().map_err(|failure| match failure {
+                Failure::NotRunning => self.failure(Error::NotRunning),
+                other => other,
+            });
+        }
         let list = self.run(Client::get_printers)?;
         let default = match self.client.get_default() {
             Ok(printer) => Some(printer.name),

@@ -3,8 +3,11 @@
 
 use std::{future::Future, sync::Arc, time::Duration};
 
-use futures_util::StreamExt;
-use sysdeck_core::printing_service::{JobsChangedStream, PrintingProxy};
+use futures_util::{
+    StreamExt,
+    future::{Either, select},
+};
+use sysdeck_core::printing_service::{JobsChangedStream, PrintersChangedStream, PrintingProxy};
 
 use sysdeck_panel::{Job, Outbox};
 use tokio::{task::spawn_blocking, time::timeout};
@@ -42,14 +45,25 @@ pub fn poll(backend: Arc<dyn PrintBackend>, request: Request, every: Duration) -
 /// what notices a service that started after the panel, and a signal that was missed.
 pub const FOLLOW_EVERY: Duration = Duration::from_secs(30);
 
-/// Reads the queue when the service says it changed (`JobsChanged` carries nothing, so each
-/// signal is one read), and at least every [`FOLLOW_EVERY`], only while the panel is on screen.
+/// Reads what the service says changed (`JobsChanged` and `PrintersChanged` carry nothing, so
+/// each signal is one read of what it is about), and both at least every [`FOLLOW_EVERY`], only
+/// while the panel is on screen.
 pub fn follow(backend: Arc<dyn PrintBackend>) -> Job {
     follow_on(backend, async { Connection::session().await.ok() })
 }
 
-/// The same on the connection that `connect` gives; without one there are no signals and the
-/// queue is read by the clock alone.
+/// What a wait for the service ended in.
+enum Heard {
+    Jobs,
+    Printers,
+    /// Nothing came in time: everything is read.
+    Quiet,
+    /// The signals ended.
+    Ended,
+}
+
+/// The same on the connection that `connect` gives; without one there are no signals and
+/// everything is read by the clock alone.
 pub(crate) fn follow_on(
     backend: Arc<dyn PrintBackend>,
     connect: impl Future<Output = Option<Connection>> + Send + 'static,
@@ -61,25 +75,54 @@ pub(crate) fn follow_on(
             Some(connection) => signals(connection).await,
             None => None,
         };
-        while read(&backend, Request::Jobs, &out).await {
-            match changes.as_mut() {
-                Some(changes) => {
-                    let _ = timeout(FOLLOW_EVERY, changes.next()).await;
-                    out.when_shown().await;
+        let mut wanted = vec![Request::Jobs, Request::Printers];
+        loop {
+            for request in wanted {
+                if !read(&backend, request, &out).await {
+                    return;
                 }
-                None => out.rest(FOLLOW_EVERY).await,
             }
+            wanted = match changes.as_mut() {
+                Some((jobs, printers)) => {
+                    let heard = listen(jobs, printers).await;
+                    out.when_shown().await;
+                    match heard {
+                        Heard::Jobs => vec![Request::Jobs],
+                        Heard::Printers => vec![Request::Printers],
+                        Heard::Quiet => vec![Request::Jobs, Request::Printers],
+                        Heard::Ended => {
+                            // A stream that ended would answer at once for ever: the clock it is.
+                            changes = None;
+                            vec![Request::Jobs, Request::Printers]
+                        }
+                    }
+                }
+                None => {
+                    out.rest(FOLLOW_EVERY).await;
+                    vec![Request::Jobs, Request::Printers]
+                }
+            };
         }
     })
 }
 
-async fn signals(connection: &Connection) -> Option<JobsChangedStream> {
-    PrintingProxy::new(connection)
-        .await
-        .ok()?
-        .receive_jobs_changed()
-        .await
-        .ok()
+/// Waits for a signal of the service, for at most [`FOLLOW_EVERY`].
+async fn listen(jobs: &mut JobsChangedStream, printers: &mut PrintersChangedStream) -> Heard {
+    let first = select(Box::pin(jobs.next()), Box::pin(printers.next()));
+    match timeout(FOLLOW_EVERY, first).await {
+        Ok(Either::Left((Some(_), _))) => Heard::Jobs,
+        Ok(Either::Right((Some(_), _))) => Heard::Printers,
+        Err(_) => Heard::Quiet,
+        Ok(_) => Heard::Ended,
+    }
+}
+
+async fn signals(connection: &Connection) -> Option<(JobsChangedStream, PrintersChangedStream)> {
+    let proxy = PrintingProxy::new(connection).await.ok()?;
+    Some((
+        proxy.receive_jobs_changed().await.ok()?,
+        proxy.receive_printers_changed().await.ok()?,
+    ))
 }
 
 /// Runs the request off the thread of the task. `false` when the panel is gone and the job
