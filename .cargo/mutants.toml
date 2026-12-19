@@ -203,5 +203,11 @@ exclude_re = [
     "sysdeck-backup-repo/src/rustic/retention.rs:.*(replace > with < in plan_held|replace > with >= in keep_options)",
     # The cap on the reply of the capture class is memory, not meaning: a good reply is under 100
     # bytes and one over the cap fails the decoder just the same, so no bound gives another answer.
+    # The key of the backups: a secret is never empty (`new` refuses it), so `is_empty` is always false;
+    # a byte of the recovery key is shifted left by eight into a number whose low eight bits are zero,
+    # so `|` and `^` give the same; and the instant of a deadline is not told apart by any wait.
+    "sysdeck-backup-key/src/secret.rs:.*replace Secret::is_empty -> bool with false",
+    "sysdeck-backup-key/src/recovery.rs:.*replace \\| with \\^ in RecoveryKey::from_bytes",
+    "sysdeck-backup-key/src/creds.rs:.*replace < with <= in SystemdCreds::run",
     "sysdeck-backup-wire/src/capture_client.rs:.*(replace > with (==|>=)|replace \\+ with (-|\\*)) in reply_line",
 ]
