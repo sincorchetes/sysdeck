@@ -1,0 +1,10 @@
+[Unit]
+Description=Socket of the class of the system backups that mounts and unmounts snapshots
+
+[Socket]
+ListenStream=/run/sysdeck-backup-mount.sock
+SocketUser=root
+SocketGroup=sysdeck-backup
+SocketMode=0660
+Accept=yes
+MaxConnections=4

@@ -16,6 +16,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod allowed;
 mod exec;
 mod files;
 mod inventory;
@@ -25,6 +26,7 @@ mod lvs;
 mod mountinfo;
 mod runner;
 
+pub use allowed::{Allowed, load as load_volumes};
 pub use exec::Exec;
 pub use journal::FileJournal;
 pub use lock::{FlockLiveness, RunLock};

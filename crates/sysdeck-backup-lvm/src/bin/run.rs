@@ -1,4 +1,4 @@
-//! `sysdeck-backup-run <class> [--bin-dir D] [--mount-root D]`: one class of the backups, serving
+//! `sysdeck-backup-run <class> [--bin-dir D] [--mount-root D] [--volumes F]`: one class of the backups, serving
 //! the one connection that systemd gives it as its standard input and output (`Accept=yes`), and
 //! then ending. `class` is `snapshot` or `mount`; each serves only the verbs of its job, whatever
 //! it is asked, so the unit of one cannot be made to do the other's work (see
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use sysdeck_backup_lvm::{Exec, LvmRunner};
+use sysdeck_backup_lvm::{Allowed, Exec, LvmRunner, load_volumes};
 use sysdeck_backup_wire::{Class, Served, serve};
 
 /// A client that does not finish its request in this time is let go.
@@ -23,6 +23,7 @@ struct Options {
     class: Class,
     bin_dir: PathBuf,
     mount_root: PathBuf,
+    volumes: Option<PathBuf>,
 }
 
 fn options(args: Vec<String>) -> Result<Options, &'static str> {
@@ -35,12 +36,14 @@ fn options(args: Vec<String>) -> Result<Options, &'static str> {
         class,
         bin_dir: PathBuf::from("/run/current-system/sw/bin"),
         mount_root: PathBuf::from("/run/sysdeck-backup-mnt"),
+        volumes: None,
     };
     while let Some(arg) = args.next() {
         let value = args.next().ok_or("an option needs a value")?;
         match arg.as_str() {
             "--bin-dir" => options.bin_dir = value.into(),
             "--mount-root" => options.mount_root = value.into(),
+            "--volumes" => options.volumes = Some(value.into()),
             _ => return Err("an option of this program"),
         }
     }
@@ -53,6 +56,32 @@ fn connection() -> std::io::Result<UnixStream> {
     stream.set_read_timeout(Some(REQUEST_WAIT))?;
     stream.set_write_timeout(Some(REQUEST_WAIT))?;
     Ok(stream)
+}
+
+/// The class, with the list of volumes held to if it makes snapshots. A class that cannot have
+/// what it needs serves nothing: the client sees the connection close.
+fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'static str> {
+    let runner = LvmRunner::new(
+        Exec::new(&options.bin_dir, COMMAND_WAIT),
+        &options.mount_root,
+    );
+    let served = match options.class {
+        Class::Mount => serve(Class::Mount, stream, stream, &mut { runner }),
+        Class::Snapshot => {
+            let path = options
+                .volumes
+                .as_ref()
+                .ok_or("the snapshot class needs --volumes")?;
+            let list = load_volumes(path).map_err(|_| "the list of volumes cannot be read")?;
+            serve(
+                Class::Snapshot,
+                stream,
+                stream,
+                &mut Allowed::new(runner, list),
+            )
+        }
+    };
+    served.map_err(|_| "the connection failed")
 }
 
 fn main() -> ExitCode {
@@ -73,12 +102,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let mut runner = LvmRunner::new(
-        Exec::new(&options.bin_dir, COMMAND_WAIT),
-        &options.mount_root,
-    );
     // What is said to the journal is the verb and the reason, never a value from the request.
-    match serve(options.class, &stream, &stream, &mut runner) {
+    match class_serving(&options, &stream) {
         Ok(Served::Done(verb)) => {
             eprintln!("served {verb}");
             ExitCode::SUCCESS
@@ -87,9 +112,9 @@ fn main() -> ExitCode {
             eprintln!("refused: {why}");
             ExitCode::from(1)
         }
-        Err(error) => {
-            eprintln!("the connection failed ({})", error.kind());
-            ExitCode::from(1)
+        Err(why) => {
+            eprintln!("sysdeck-backup-run: {why}");
+            ExitCode::from(2)
         }
     }
 }

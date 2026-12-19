@@ -1,0 +1,12 @@
+[Unit]
+Description=Socket of the runs of the system backups of sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-backup-cycle.sock
+# Only the service of the backups may start a run.
+SocketUser=root
+SocketGroup=sysdeck-backup
+SocketMode=0660
+# A connection is a run, and systemd starts one program for each.
+Accept=yes
+MaxConnections=2

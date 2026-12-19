@@ -61,9 +61,12 @@ sysdeck-machine-xml = { path = "crates/sysdeck-machine-xml" }
 sysdeck-libvirt = { path = "crates/sysdeck-libvirt" }
 sysdeck-libvirt-dbus = { path = "crates/sysdeck-libvirt-dbus" }
 sysdeck-libvirt-rpc = { path = "crates/sysdeck-libvirt-rpc" }
+sysdeck-backup-cycle = { path = "crates/sysdeck-backup-cycle" }
+sysdeck-backup-lvm = { path = "crates/sysdeck-backup-lvm" }
 sysdeck-backup-repo = { path = "crates/sysdeck-backup-repo" }
 sysdeck-backup-snap = { path = "crates/sysdeck-backup-snap" }
 sysdeck-backup-wire = { path = "crates/sysdeck-backup-wire" }
+sysdeck-backupd = { path = "crates/sysdeck-backupd" }
 sysdeck-machines = { path = "crates/sysdeck-machines" }
 sysdeck-confine = { path = "crates/sysdeck-confine" }
 sysdeck-clipboardd = { path = "crates/sysdeck-clipboardd" }

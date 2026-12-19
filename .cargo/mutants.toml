@@ -189,4 +189,7 @@ exclude_re = [
     # not empty and has no second `=`) is repeated by every typed parser that reads the value
     # (a name, an uuid, a number, a path), so a line that passes one passes the other.
     "sysdeck-backup-wire/src/fields.rs:.*replace && with \\|\\| in Line<'a>::parse",
+    # What the service reads back from a run is one line of `OK run=<16 hex>`, 24 bytes: any bound
+    # above that gives the same answers, and the one it has only limits what a stand-in could send.
+    "sysdeck-backupd/src/runs.rs:.*replace \\+ with (\\*|-) in begin",
 ]

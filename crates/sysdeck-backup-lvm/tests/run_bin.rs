@@ -22,6 +22,8 @@ fn run(bench: &Bench, args: &[&str], request: &[u8]) -> (Option<i32>, String, St
             bench.bin().to_str().unwrap(),
             "--mount-root",
             bench.mount_root().to_str().unwrap(),
+            "--volumes",
+            bench.volumes_file().to_str().unwrap(),
         ])
         .stdin(Stdio::from(std::os::fd::OwnedFd::from(
             server.try_clone().unwrap(),
@@ -150,5 +152,62 @@ fn no_class_a_bad_option_or_no_connection_is_an_error_of_the_program() {
         out.status.code(),
         Some(2),
         "a standard input that is not a socket"
+    );
+}
+
+#[test]
+fn the_snapshot_class_refuses_a_volume_that_is_not_on_the_list_and_runs_no_command() {
+    let bench = Bench::new();
+    bench.volumes("vg0/home\n");
+    let line = format!("inspect vg=vg0 lv=data uuid={}\n", uuid(1));
+    let (status, reply, said) = run(&bench, &["snapshot"], line.as_bytes());
+    assert_eq!(
+        (status, reply.as_str()),
+        (Some(0), "ERR failed\n"),
+        "{said}"
+    );
+    assert!(bench.log().is_empty(), "{:?}", bench.log());
+    bench.volumes("vg0/data\n");
+    bench.program("lvs", &row("data", 1, "owi-aos---", "", "", NO, ""), 0);
+    bench.program("vgs", "9\n", 0);
+    bench.program("blkid", "xfs\n", 0);
+    let (status, reply, said) = run(&bench, &["snapshot"], line.as_bytes());
+    assert_eq!(status, Some(0), "{said}");
+    assert!(reply.starts_with("OK vg=vg0 lv=data"), "{reply}");
+}
+
+#[test]
+fn a_snapshot_class_without_its_list_serves_nothing() {
+    let bench = Bench::new();
+    bench.volumes("vg0/data\nvg0/data\n");
+    let (status, reply, said) = run(&bench, &["snapshot"], b"list\n");
+    assert_eq!((status, reply.as_str()), (Some(2), ""), "{said}");
+    assert!(
+        said.contains("the list of volumes cannot be read"),
+        "{said}"
+    );
+    std::fs::remove_file(bench.volumes_file()).unwrap();
+    let (status, ..) = run(&bench, &["snapshot"], b"list\n");
+    assert_eq!(status, Some(2));
+    let out = Command::new(BIN)
+        .args(["snapshot", "--bin-dir", bench.bin().to_str().unwrap()])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "and without being told where it is"
+    );
+    // The mount class has no list and needs none.
+    let (status, reply, _) = run(
+        &bench,
+        &["mount"],
+        b"unmount at=/run/sysdeck-backup-mnt/x\n",
+    );
+    assert_eq!(status, Some(0));
+    assert_eq!(
+        reply, "ERR failed\n",
+        "refused by the runner, which only unmounts under its own root"
     );
 }

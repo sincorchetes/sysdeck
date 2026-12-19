@@ -1,0 +1,31 @@
+//! Where everything is. The units of the system use `Paths::system()`; a test or a trial on a
+//! machine of its own points them elsewhere.
+
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct Paths {
+    /// The journals and the locks of the runs: a folder of the user of the backups.
+    pub state_dir: PathBuf,
+    /// Where snapshots are mounted: a folder of root's that this user cannot enter.
+    pub mount_root: PathBuf,
+    pub snapshot_socket: PathBuf,
+    pub mount_socket: PathBuf,
+    /// In front of this program: what a run is asked on.
+    pub cycle_socket: PathBuf,
+    /// The volumes that may be backed up, a file of root's.
+    pub volumes: PathBuf,
+}
+
+impl Paths {
+    pub fn system() -> Self {
+        Self {
+            state_dir: "/run/sysdeck-backup".into(),
+            mount_root: "/run/sysdeck-backup-mnt".into(),
+            snapshot_socket: "/run/sysdeck-backup-snapshot.sock".into(),
+            mount_socket: "/run/sysdeck-backup-mount.sock".into(),
+            cycle_socket: "/run/sysdeck-backup-cycle.sock".into(),
+            volumes: "/etc/sysdeck/backup-volumes".into(),
+        }
+    }
+}

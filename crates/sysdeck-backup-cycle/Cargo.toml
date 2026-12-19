@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-backup-cycle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The driver of a backup run: the program that systemd starts for each connection to the cycle socket, with no capability. It makes a run through the sockets of the two privileged classes, and sweeps what a run left"
+
+[[bin]]
+name = "sysdeck-backup-cycle"
+path = "src/main.rs"
+
+[dependencies]
+sysdeck-backup-lvm.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

@@ -1,0 +1,130 @@
+//! What the service asks of the machine: the volumes that may be backed up, to begin a run, to
+//! sweep and how the runs stand. A trait, so that the service is tested without one.
+
+use std::future::Future;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use sysdeck_backup_cycle::Paths;
+use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    net::UnixStream,
+    runtime::Handle,
+    time::timeout,
+};
+
+/// The run is asked to begin and has this long to say so. A run that waits for a place (the
+/// socket takes a few at a time) says nothing until it has one.
+const BEGIN_WAIT: Duration = Duration::from_secs(20);
+
+/// Nothing came back: the socket is not there, or what answered was not a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unreachable;
+
+pub trait Runs {
+    /// The volumes of the list of root's, as `vg/lv`.
+    fn volumes(&self) -> impl Future<Output = Result<Vec<String>, Unreachable>> + Send;
+    fn start(
+        &self,
+        request: &CycleRequest,
+    ) -> impl Future<Output = Result<Beginning, Unreachable>> + Send;
+    /// What a sweep did, in one line of counts.
+    fn sweep(&self) -> impl Future<Output = Result<String, Unreachable>> + Send;
+    /// `run <id> alive|left|unknown`, for each journal there is.
+    fn runs(&self) -> impl Future<Output = Vec<String>> + Send;
+}
+
+/// zbus calls the service on its own executor, which has no Tokio reactor or clock, so the work
+/// is done on the runtime the service was made in.
+pub struct Local {
+    paths: Paths,
+    runtime: Handle,
+    begin_wait: Duration,
+}
+
+impl Local {
+    /// Must be called inside a Tokio runtime.
+    pub fn new(paths: Paths) -> Self {
+        Self {
+            paths,
+            runtime: Handle::current(),
+            begin_wait: BEGIN_WAIT,
+        }
+    }
+
+    /// How long a run has to say it began (the tests do not wait twenty seconds).
+    pub fn with_wait(mut self, wait: Duration) -> Self {
+        self.begin_wait = wait;
+        self
+    }
+
+    pub fn system() -> Self {
+        Self::new(Paths::system())
+    }
+
+    async fn blocking<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(Paths) -> T + Send + 'static,
+    ) -> Result<T, Unreachable> {
+        let paths = self.paths.clone();
+        self.runtime
+            .spawn_blocking(move || work(paths))
+            .await
+            .map_err(|_| Unreachable)
+    }
+}
+
+/// The first line of the run, and no more: the connection is the run's, and it is let go.
+async fn begin(socket: PathBuf, request: CycleRequest) -> Result<Beginning, Unreachable> {
+    let mut stream = UnixStream::connect(&socket)
+        .await
+        .map_err(|_| Unreachable)?;
+    stream
+        .write_all(request.encode().as_bytes())
+        .await
+        .map_err(|_| Unreachable)?;
+    let mut line = Vec::new();
+    BufReader::new((&mut stream).take(MAX_LINE as u64 + 2))
+        .read_until(b'\n', &mut line)
+        .await
+        .map_err(|_| Unreachable)?;
+    let text = String::from_utf8(line).map_err(|_| Unreachable)?;
+    let text = text.strip_suffix('\n').ok_or(Unreachable)?;
+    Beginning::decode(text).map_err(|_| Unreachable)
+}
+
+impl Runs for Local {
+    async fn volumes(&self) -> Result<Vec<String>, Unreachable> {
+        self.blocking(|paths| {
+            sysdeck_backup_lvm::load_volumes(&paths.volumes)
+                .map(|list| list.iter().map(|(vg, lv)| format!("{vg}/{lv}")).collect())
+        })
+        .await?
+        .map_err(|_| Unreachable)
+    }
+
+    async fn start(&self, request: &CycleRequest) -> Result<Beginning, Unreachable> {
+        let socket = self.paths.cycle_socket.clone();
+        let wait = self.begin_wait;
+        let request = request.clone();
+        let task = self.runtime.spawn(timeout(wait, begin(socket, request)));
+        task.await
+            .map_err(|_| Unreachable)?
+            .map_err(|_| Unreachable)?
+    }
+
+    async fn sweep(&self) -> Result<String, Unreachable> {
+        self.blocking(|paths| {
+            sysdeck_backup_cycle::sweep(&paths).map(|r| sysdeck_backup_cycle::summary(&r))
+        })
+        .await?
+        .map_err(|_| Unreachable)
+    }
+
+    async fn runs(&self) -> Vec<String> {
+        self.blocking(|paths| sysdeck_backup_cycle::status(&paths))
+            .await
+            .unwrap_or_default()
+    }
+}

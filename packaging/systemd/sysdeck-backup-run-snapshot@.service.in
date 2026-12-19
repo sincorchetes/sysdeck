@@ -1,0 +1,45 @@
+[Unit]
+Description=Run LVM for the system backups of sysdeck: snapshots, made and removed
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-run snapshot --bin-dir @TOOLDIR@ --volumes /etc/sysdeck/backup-volumes
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# A command of LVM has a minute; nothing here takes longer than two.
+RuntimeMaxSec=120
+TimeoutStopSec=10
+# Nothing of what it holds goes to a core file.
+LimitCORE=0
+
+User=root
+# What it needs of root is the control of device-mapper, and no other power: measured one
+# capability at a time in `nix/tests/backups-sandbox.nix`.
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+UMask=0077
+
+# A root process that could reach a network or another service could leave this sandbox. LVM
+# needs no socket family (measured).
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# Devices: the control node of device-mapper, every device-mapper device (the price of a closed
+# policy that still lets LVM work, decided 2026-12-19) and the disks that hold physical volumes.
+DevicePolicy=closed
+DeviceAllow=/dev/mapper/control rw
+DeviceAllow=block-device-mapper rw
+DeviceAllow=block-sd rw
+DeviceAllow=block-nvme rw
+DeviceAllow=block-virtblk rw
+DeviceAllow=block-md rw
+
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+ProtectClock=true
+ProtectHostname=true

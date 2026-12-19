@@ -1,0 +1,40 @@
+[Unit]
+Description=sysdeck service that starts the system backups
+Requires=sysdeck-backup-cycle.socket
+After=sysdeck-backup-cycle.socket sysdeck-backup-run-snapshot.socket sysdeck-backup-run-mount.socket
+
+[Service]
+Type=dbus
+BusName=org.sysdeck.Backups1
+ExecStart=@LIBEXECDIR@/sysdeck-backupd
+Restart=on-failure
+User=sysdeck-backup
+
+# No capability and no network: it only talks to the bus and to three sockets. It reads the list
+# of volumes of root's, and the journals of the runs, which it clears when it sweeps.
+CapabilityBoundingSet=
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/run/sysdeck-backup
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
