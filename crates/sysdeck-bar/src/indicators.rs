@@ -31,7 +31,7 @@ mod words;
 
 pub use menus::{adjust, click, quick, read as read_menu, scan, scans_on_open, slider};
 pub use player_menu::open_best as open_player;
-pub use window::{open_clipboard_search, open_power};
+pub use window::{open_clipboard_search, open_power, open_printing_jobs};
 pub use words::words;
 
 pub struct Indicators {

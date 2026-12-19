@@ -100,6 +100,7 @@ sysdeck-containers = { path = "crates/sysdeck-containers" }
 sysdeck-apps = { path = "crates/sysdeck-apps" }
 sysdeck-mime = { path = "crates/sysdeck-mime" }
 sysdeck-printing = { path = "crates/sysdeck-printing" }
+sysdeck-printingd = { path = "crates/sysdeck-printingd" }
 sysdeck-logs = { path = "crates/sysdeck-logs" }
 sysdeck-mobile = { path = "crates/sysdeck-mobile" }
 sysdeck-virtual = { path = "crates/sysdeck-virtual" }
