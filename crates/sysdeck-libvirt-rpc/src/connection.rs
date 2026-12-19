@@ -88,18 +88,34 @@ impl<C: Channel> Connection<C> {
 
     /// One call: the payload of the reply when the daemon answers it, `Remote` when it refuses.
     pub fn call(&mut self, procedure: i32, args: &[u8]) -> Result<Vec<u8>, ClientError> {
+        self.call_within(self.budget, procedure, args)
+    }
+
+    /// The same with its own time budget: the one call that waits for a person (the polkit
+    /// authentication of the connection) is given longer than the rest.
+    pub(super) fn call_within(
+        &mut self,
+        budget: Duration,
+        procedure: i32,
+        args: &[u8],
+    ) -> Result<Vec<u8>, ClientError> {
         if self.broken {
             return Err(ClientError::Closed);
         }
-        let outcome = self.exchange(procedure, args);
+        let outcome = self.exchange(budget, procedure, args);
         if matches!(&outcome, Err(error) if !matches!(error, ClientError::Remote(_))) {
             self.broken = true;
         }
         outcome
     }
 
-    fn exchange(&mut self, procedure: i32, args: &[u8]) -> Result<Vec<u8>, ClientError> {
-        self.channel.begin(self.budget)?;
+    fn exchange(
+        &mut self,
+        budget: Duration,
+        procedure: i32,
+        args: &[u8],
+    ) -> Result<Vec<u8>, ClientError> {
+        self.channel.begin(budget)?;
         self.serial = self.serial.wrapping_add(1);
         let header = Header {
             program: protocol::PROGRAM,
