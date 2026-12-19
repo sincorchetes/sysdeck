@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-backup-state"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the schedule of the system backups remembers and decides: the state of each volume (the last good copy, the last failure, the last attempt), the profile of the calendar, and the pure functions that say whether a copy is due and whether it is late. No D-Bus, no privileges, no unsafe"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true
+# Safe flags for the open of our files (`NOFOLLOW`); already in the workspace.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

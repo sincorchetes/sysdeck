@@ -1,0 +1,31 @@
+//! The schedule of the system backups (`docs/design/backups.md`, "Schedule, offline target, power").
+//!
+//! One timer per hour asks "is a copy due?", like anacron, so no unit is ever generated for a
+//! volume and a laptop that slept catches up when it wakes. What it asks is answered here, from two
+//! things: **the state** of the volume, which every run writes when it ends (a manual one as well as
+//! a scheduled one, so that a copy started by hand is not made again an hour later), and **the profile**
+//! of the calendar, a small file of root's. The decisions are pure functions of the time that they are
+//! given: a test owns the clock.
+//!
+//! A clock that is wrong must not stop the backups: a time in the future is not a reason to wait for
+//! it, so it counts as if it had not been written.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod due;
+mod error;
+mod outcome;
+mod profile;
+mod state;
+mod store;
+
+pub use due::{Due, Late, due, late};
+pub use error::StateError;
+pub use outcome::Outcome;
+pub use profile::Profile;
+pub use state::VolumeState;
+pub use store::{read, record, write};
