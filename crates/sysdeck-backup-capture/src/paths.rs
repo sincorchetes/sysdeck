@@ -13,6 +13,9 @@ const MAX_FILE: u64 = 4096;
 pub struct Paths {
     /// A file of root's with one line: the folder of the repository.
     pub repository: PathBuf,
+    /// The id of the repository that may be written to: one line of 64 hex digits, a file of
+    /// root's that the tool of the pin makes. A repository with another id is refused.
+    pub pin: PathBuf,
     /// The key of the repository: the credential of the unit, a file that only this unit sees.
     pub key: PathBuf,
     /// The volumes that may be copied, and the path each is recorded under.
@@ -26,6 +29,7 @@ impl Paths {
     pub fn system(credentials: &Path) -> Self {
         Self {
             repository: "/etc/sysdeck/backup-repository".into(),
+            pin: "/etc/sysdeck/backup-repository-pin".into(),
             key: credentials.join("repokey"),
             volumes: "/etc/sysdeck/backup-volumes".into(),
             mount_root: "/run/sysdeck-backup-mnt".into(),
@@ -38,6 +42,7 @@ impl Paths {
 pub enum Unready {
     Repository,
     Key,
+    Pin,
     Open,
 }
 
@@ -55,13 +60,17 @@ pub(crate) fn small_file(path: &Path) -> Option<String> {
     Some(text.strip_suffix('\n').map_or(text.clone(), str::to_owned))
 }
 
+pub(crate) fn repository_folder(paths: &Paths) -> Option<RepoPath> {
+    small_file(&paths.repository).and_then(|text| RepoPath::new(&text).ok())
+}
+
+pub(crate) fn key(paths: &Paths) -> Option<Password> {
+    small_file(&paths.key).and_then(|text| Password::new(text).ok())
+}
+
 pub fn open_repository(paths: &Paths) -> Result<RusticRepository, Unready> {
-    let folder = small_file(&paths.repository)
-        .and_then(|text| RepoPath::new(&text).ok())
-        .ok_or(Unready::Repository)?;
-    let key = small_file(&paths.key)
-        .and_then(|text| Password::new(text).ok())
-        .ok_or(Unready::Key)?;
+    let folder = repository_folder(paths).ok_or(Unready::Repository)?;
+    let key = key(paths).ok_or(Unready::Key)?;
     RusticRepository::open(&folder, &key).map_err(|_| Unready::Open)
 }
 

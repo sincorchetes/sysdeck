@@ -106,3 +106,20 @@ fn a_lock_of_another_tool_stops_a_forget() {
     );
     assert_eq!(real.repo.snapshots().unwrap().len(), 1);
 }
+
+#[test]
+fn a_repository_swapped_after_it_was_opened_is_not_written_to() {
+    let mut real = Real::new();
+    real.put(&[("a.txt", b"a")]);
+    let other = Real::new();
+    let (mine, theirs) = (real.repo_dir(), other.repo_dir());
+    fs::rename(&mine, real.dir.path().join("moved")).unwrap();
+    fs::rename(&theirs, &mine).unwrap();
+    let result = real.repo.backup(&BackupSpec::new(real.root()));
+    assert_eq!(result, Err(RepoError::NotARepository));
+    let written = fs::read_dir(mine.join("snapshots")).unwrap().count();
+    assert_eq!(
+        written, 0,
+        "nothing was written to the repository that stands there"
+    );
+}
