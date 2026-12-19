@@ -28,6 +28,8 @@ mod password;
 mod path;
 mod repository;
 mod retention;
+#[cfg(feature = "rustic")]
+mod rustic;
 mod spec;
 mod text;
 
@@ -39,5 +41,7 @@ pub use password::Password;
 pub use path::{RepoPath, SourceRoot, TreePath};
 pub use repository::Repository;
 pub use retention::{KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip};
+#[cfg(feature = "rustic")]
+pub use rustic::RusticRepository;
 pub use spec::{BackupSpec, Pattern};
 pub use text::sanitize;

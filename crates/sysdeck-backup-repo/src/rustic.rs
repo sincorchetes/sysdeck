@@ -1,0 +1,194 @@
+//! The [`Repository`] on `rustic_core`, for a repository in a local folder (a remote disk is
+//! reached through a mounted path). This is the only module that names the library.
+//!
+//! What it never does: read a config file or an environment variable (the library reads none),
+//! use the cache (`no_cache`), run a command (`password_command`, hooks and the like are never
+//! set), take the password from anywhere but memory, or call the library's own `restore`
+//! (`tests/no_restore.rs` pins that: its writer follows symlinks, makes device nodes and
+//! applies setuid modes, `docs/design/backups.md`, "Restore"). **Accepted limit:** the library
+//! keeps the password and the master key in plain memory and does not wipe them; the only
+//! mitigation is that the process holding them is short-lived and alone in its unit.
+//!
+//! Each operation opens the repository again (one key derivation), so that what it reads and
+//! checks is the live state and not what was true when this value was made.
+
+mod backup;
+mod errors;
+mod guard;
+mod read;
+mod retention;
+#[cfg(test)]
+mod tests;
+
+use crate::{
+    SnapshotId,
+    error::RepoError,
+    id::RepoId,
+    info::{CheckReport, CheckScope, Listing, SnapshotInfo},
+    password::Password,
+    path::{RepoPath, TreePath},
+    repository::Repository,
+    retention::{KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
+    spec::BackupSpec,
+};
+use rustic_backend::BackendOptions;
+use rustic_core::{
+    ConfigOptions, Credentials, KeyOptions, OpenStatus, Repository as Rustic, RepositoryOptions,
+};
+use std::{fs, os::unix::fs::DirBuilderExt};
+use zeroize::Zeroizing;
+
+pub struct RusticRepository {
+    path: RepoPath,
+    password: Zeroizing<String>,
+    id: RepoId,
+}
+
+impl RusticRepository {
+    /// Makes a repository in `path`: a folder that does not exist (its parent must) or is
+    /// empty, made `0700`. Writes the marker file that retention checks.
+    pub fn init(path: &RepoPath, password: &Password) -> Result<Self, RepoError> {
+        make_folder(path)?;
+        let backends = backends(path)?;
+        let opened = Rustic::new(&options(), &backends)
+            .map_err(errors::reaching)?
+            .init(
+                &credentials(password.expose()),
+                &KeyOptions::default(),
+                &ConfigOptions::default(),
+            )
+            .map_err(errors::reaching)?;
+        let id = repo_id(&opened)?;
+        guard::write_marker(path, &id)?;
+        Ok(Self::new(path, password, id))
+    }
+
+    /// Opens an existing repository; a wrong password is `WrongPassword`, a folder with no
+    /// config is `NotARepository`.
+    pub fn open(path: &RepoPath, password: &Password) -> Result<Self, RepoError> {
+        let opened = open_repository(path, password.expose())?;
+        Ok(Self::new(path, password, repo_id(&opened)?))
+    }
+
+    /// Writes the marker of a repository made by another tool (restic), so that retention may
+    /// run on it. The caller chooses to trust it; nothing is checked beyond opening it.
+    pub fn adopt(&self) -> Result<(), RepoError> {
+        guard::write_marker(&self.path, &self.id)
+    }
+
+    fn new(path: &RepoPath, password: &Password, id: RepoId) -> Self {
+        Self {
+            path: path.clone(),
+            password: Zeroizing::new(password.expose().to_owned()),
+            id,
+        }
+    }
+
+    fn open_now(&self) -> Result<Rustic<OpenStatus>, RepoError> {
+        open_repository(&self.path, &self.password)
+    }
+}
+
+/// The folder of a new repository: made `0700`, or already there and empty.
+fn make_folder(path: &RepoPath) -> Result<(), RepoError> {
+    match fs::read_dir(path.as_path()) {
+        Ok(mut entries) => match entries.next() {
+            None => Ok(()),
+            Some(_) => Err(RepoError::AlreadyExists),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => fs::DirBuilder::new()
+            .mode(0o700)
+            .create(path.as_path())
+            .map_err(errors::io),
+        Err(_) => Err(RepoError::Io),
+    }
+}
+
+fn options() -> RepositoryOptions {
+    RepositoryOptions::default().no_cache(true)
+}
+
+fn credentials(password: &str) -> Credentials {
+    Credentials::password(password)
+}
+
+fn backends(path: &RepoPath) -> Result<rustic_core::RepositoryBackends, RepoError> {
+    // `local:` so that a colon in the path is not taken for the name of a backend.
+    BackendOptions::default()
+        .repository(format!("local:{}", path.as_str()))
+        .to_backends()
+        .map_err(errors::reaching)
+}
+
+fn open_repository(path: &RepoPath, password: &str) -> Result<Rustic<OpenStatus>, RepoError> {
+    let folder = fs::metadata(path.as_path()).map_err(|_| RepoError::Unavailable)?;
+    if !folder.is_dir() || !guard::file(path, "config").is_file() {
+        return Err(RepoError::NotARepository);
+    }
+    Rustic::new(&options(), &backends(path)?)
+        .map_err(errors::reaching)?
+        .open(&credentials(password))
+        .map_err(errors::repository)
+}
+
+fn repo_id(opened: &Rustic<OpenStatus>) -> Result<RepoId, RepoError> {
+    RepoId::new(&hex(&opened.config().id))
+}
+
+/// The full hex of an id of the library. Its `Display` prints only the first 8 digits, which
+/// would pin nothing, so no id is ever turned into text with `to_string`.
+fn hex(id: &impl std::ops::Deref<Target = rustic_core::Id>) -> String {
+    (**id).to_hex().as_str().to_owned()
+}
+
+impl Repository for RusticRepository {
+    fn pin(&self) -> RepoPin {
+        // The device is read live; a folder that cannot be reached has the device 0, which
+        // is never the pinned one.
+        RepoPin {
+            id: self.id.clone(),
+            device: guard::device(&self.path).unwrap_or(0),
+        }
+    }
+
+    fn backup(&mut self, spec: &BackupSpec) -> Result<SnapshotInfo, RepoError> {
+        backup::run(self.open_now()?, spec)
+    }
+
+    fn snapshots(&self) -> Result<Vec<SnapshotInfo>, RepoError> {
+        backup::all(&self.open_now()?)
+    }
+
+    fn plan_retention(&self, policy: &KeepPolicy, pin: &RepoPin) -> Result<Planned, RepoError> {
+        retention::plan(self, policy, pin, false)
+    }
+
+    fn apply_retention(&mut self, plan: &RetentionPlan) -> Result<Retention, RepoError> {
+        retention::apply(self, plan)
+    }
+
+    fn check(&self, scope: CheckScope) -> Result<CheckReport, RepoError> {
+        retention::check(&self.open_now()?, scope)
+    }
+
+    fn list_dir(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<Listing, RepoError> {
+        read::list_dir(self.open_now()?, snapshot, dir)
+    }
+
+    fn read_file_at(
+        &self,
+        snapshot: &SnapshotId,
+        file: &TreePath,
+        offset: u64,
+        len: usize,
+    ) -> Result<Vec<u8>, RepoError> {
+        read::read_file_at(self.open_now()?, snapshot, file, offset, len)
+    }
+
+    fn add_key(&mut self, new: &Password) -> Result<(), RepoError> {
+        self.open_now()?
+            .add_key(new.expose(), &KeyOptions::default())
+            .map(|_| ())
+            .map_err(errors::repository)
+    }
+}

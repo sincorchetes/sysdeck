@@ -4,7 +4,7 @@
 
 mod keep;
 
-use keep::{fingerprint, hex64};
+use keep::{excluded, fingerprint, hex64};
 
 use crate::{
     error::RepoError,
@@ -16,7 +16,7 @@ use crate::{
     repository::Repository,
     retention::{KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip},
     spec::BackupSpec,
-    text::{is_plain, sanitize},
+    text::sanitize,
 };
 use std::collections::BTreeMap;
 
@@ -36,6 +36,7 @@ pub struct FakeRepository {
     device: u64,
     marker: bool,
     locked: bool,
+    offline: bool,
     damaged: bool,
     sources: BTreeMap<String, Files>,
     snapshots: Vec<Stored>,
@@ -50,6 +51,7 @@ impl FakeRepository {
             device: 1,
             marker: true,
             locked: false,
+            offline: false,
             damaged: false,
             sources: BTreeMap::new(),
             snapshots: Vec::new(),
@@ -89,6 +91,11 @@ impl FakeRepository {
         self.damaged = true;
     }
 
+    /// The folder is gone (a disk not mounted).
+    pub fn go_offline(&mut self) {
+        self.offline = true;
+    }
+
     fn snapshot(&self, id: &SnapshotId) -> Result<&Stored, RepoError> {
         self.snapshots
             .iter()
@@ -97,7 +104,9 @@ impl FakeRepository {
     }
 
     fn guards(&self, pin: &RepoPin) -> Option<Skip> {
-        if pin.id != self.id {
+        if self.offline {
+            Some(Skip::Unreachable)
+        } else if pin.id != self.id {
             Some(Skip::WrongRepository)
         } else if !self.marker {
             Some(Skip::MarkerMissing)
@@ -111,12 +120,6 @@ impl FakeRepository {
             None
         }
     }
-}
-
-fn excluded(spec: &BackupSpec, relative: &str) -> bool {
-    relative
-        .split('/')
-        .any(|name| spec.excludes().iter().any(|p| keep::glob(p.as_str(), name)))
 }
 
 impl Repository for FakeRepository {
@@ -248,7 +251,7 @@ impl Repository for FakeRepository {
         }
         let mut listing = Listing::default();
         for (name, (kind, size, node)) in found {
-            if !is_plain(name) {
+            if !TreePath::is_addressable(name) {
                 listing.hidden_names += 1;
             } else if listing.entries.len() == MAX_ENTRIES_PER_DIR {
                 listing.truncated = true;

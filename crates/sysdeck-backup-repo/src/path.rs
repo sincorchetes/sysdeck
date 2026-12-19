@@ -111,8 +111,8 @@ impl TreePath {
 
     /// This path and one more name (which must itself be a plain single component).
     pub fn join(&self, name: &str) -> Result<Self, RepoError> {
-        if name.contains('/') {
-            return Err(RepoError::InvalidInput("a name has a slash"));
+        if name.is_empty() || name.contains('/') {
+            return Err(RepoError::InvalidInput("a name is empty or has a slash"));
         }
         let joined = if self.0.is_empty() {
             name.to_owned()
@@ -120,6 +120,12 @@ impl TreePath {
             format!("{}/{name}", self.0)
         };
         Self::new(&joined)
+    }
+
+    /// Whether `name` can be the one name of an entry that this type could address again. The
+    /// listings leave out the others (a name with a control character, `\`, `/` or `..`).
+    pub fn is_addressable(name: &str) -> bool {
+        Self::root().join(name).is_ok()
     }
 
     /// The names of the path, from the top.
@@ -181,6 +187,23 @@ mod tests {
         assert_eq!(TreePath::new("").unwrap(), TreePath::root());
         for text in ["a/../b", "a//b", "a\nb", "a\0", "a/./b", "a\\b", "a/"] {
             assert!(TreePath::new(text).is_err(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn only_plain_single_names_are_addressable() {
+        assert!(TreePath::is_addressable("report ñ.txt"));
+        for name in [
+            "",
+            ".",
+            "..",
+            "a/b",
+            "a\nb",
+            "a\\nb",
+            "a\0b",
+            &"n".repeat(256),
+        ] {
+            assert!(!TreePath::is_addressable(name), "{name:?}");
         }
     }
 
