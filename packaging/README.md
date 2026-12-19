@@ -9,7 +9,7 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | --- | --- |
 | `sysdeck` (the dashboard) | `/usr/bin` |
 | the eight services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
-| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd`, `sysdeck-backupd` units (and the sockets of `sysdeck-ufw-run`, of the six classes of `sysdeck-zfs-run`, of the two classes of `sysdeck-backup-run` and of the runs of `sysdeck-backup-cycle`) | `/usr/lib/systemd/system/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd`, `sysdeck-backupd` units (and the sockets of `sysdeck-ufw-run`, of the six classes of `sysdeck-zfs-run`, of the two classes of `sysdeck-backup-run`, of the class that copies, `sysdeck-backup-capture`, and of the runs of `sysdeck-backup-cycle`) | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
 | write access of `sysdeck-repod` and `sysdeck-groupd` to the files they manage | `/usr/lib/tmpfiles.d/sysdeck.conf` |
@@ -24,7 +24,7 @@ decides, for every call, who may do what.
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
 sysdeck
@@ -101,3 +101,7 @@ udev rule gives away, the D-Bus names), except for `sysdeck-repod`, `sysdeck-gro
 NixOS leaves out because repositories and groups are declared in `configuration.nix`. A change to
 one has to be made to the other. The names of the buses and users also live in
 `sysdeck_core::wire`, which is what the code uses.
+
+### The class that copies a snapshot (backups)
+
+`sysdeck-backup-capture` has its own user (`sysdeck-backup-capture`) and one capability, `CAP_DAC_READ_SEARCH`. It writes only the folder of the repository (`make install REPOSITORY=<folder>`, default `/var/lib/sysdeck-backup-repository`) and reads, from root's files: `/etc/sysdeck/backup-repository` (one line, that folder), `/etc/sysdeck/backup-repository-key` (the key, given to the unit as a credential), `/etc/sysdeck/backup-repository-pin` (the id of the one repository it may write to) and `/etc/sysdeck/backup-volumes` (`vg/lv /path` for each volume: the path a volume is recorded under). Make the repository once with `sysdeck-backup-init init` (or pin an existing one with `sysdeck-backup-init pin`). A run copies only if it is installed with `make install CAPTURE='--capture /run/sysdeck-backup-capture.sock'`; without it a run is a trial that copies nothing.

@@ -14,9 +14,11 @@
 )]
 
 mod copier;
+mod owner;
 mod paths;
 mod pin;
 
 pub use copier::{RepoCopier, is_mount_point};
+pub use owner::{Owner, give, of as owner_of};
 pub use paths::{Paths, Unready, open_repository};
 pub use pin::{ToolError, make_repository, pin_repository, read_pin};

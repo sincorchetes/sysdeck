@@ -1,16 +1,20 @@
 { config, lib, pkgs, ... }:
 
 # The system backups of sysdeck (`docs/design/backups.md`, "The service and the unit of the run"):
-# `sysdeck-backupd` on the system bus, the three sockets (the runs, and the two classes that hold
-# `CAP_SYS_ADMIN`) and the units behind them. The units, the activation file and the policy are the
-# ones of `packaging/`, with the folder of the programs and the folder of the tools of LVM filled in,
-# so the hardening is written once. Until the class that reads a snapshot exists, a run is a trial:
-# it makes, mounts, checks and removes the snapshot, and copies nothing.
+# `sysdeck-backupd` on the system bus, the sockets (the runs, the two classes that hold
+# `CAP_SYS_ADMIN`, and the class that copies) and the units behind them. The units, the activation
+# file and the policy are the ones of `packaging/`, with the folder of the programs, the folder of
+# the tools of LVM and the folder of the repository filled in, so the hardening is written once.
+# With no `repository` a run is a trial: it makes, mounts, checks and removes the snapshot, and
+# copies nothing; with one, the class that copies is installed and a run goes through it.
 let
   tui = config.programs.sysdeck;
   cfg = config.services.sysdeckd.backups;
   bin = "${tui.package}/bin";
   user = "sysdeck-backup";
+  captureUser = "sysdeck-backup-capture";
+  captureSocket = "/run/sysdeck-backup-capture.sock";
+  copying = cfg.repository != null;
   inherit (import ./service-lib.nix { inherit pkgs; }) serviceOf;
 
   # The same rules as `LvmName` in `sysdeck-backup-snap`: a name of LVM is letters, digits and
@@ -19,6 +23,13 @@ let
     builtins.match "[A-Za-z0-9+_.][A-Za-z0-9+_.-]*" n != null
     && lib.stringLength n <= 128 && n != "." && n != "..";
   validVolume = v: let p = lib.splitString "/" v; in lib.length p == 2 && lib.all validName p;
+  # An absolute path with plain characters and no empty, `.` or `..` part: what the list of root's
+  # takes as the path a volume is recorded under, and a little less (no spaces).
+  validPath = p:
+    builtins.match "/([A-Za-z0-9+_.-]+(/[A-Za-z0-9+_.-]+)*)?" p != null
+    && !(lib.any (c: c == "." || c == "..") (lib.splitString "/" p))
+    && lib.stringLength p <= 4096;
+  volumeNames = lib.attrNames cfg.volumes;
 
   # The classes look for their programs in one folder and nowhere else, not in `PATH`: exactly
   # the programs they run, as links.
@@ -28,14 +39,19 @@ let
     for p in blkid mount umount; do ln -s ${lib.getBin pkgs.util-linux}/bin/$p $out/bin/$p; done
   '';
 
-  # The units of the run and of the two classes, from their templates; the service of the bus
-  # comes from `serviceOf`, as the other services do.
-  units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ];
-  sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ];
+  # The units of the run and of the classes, from their templates; the service of the bus comes
+  # from `serviceOf`, as the other services do. The class that copies is there only when there is
+  # a repository to copy to.
+  units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
+    ++ lib.optional copying "sysdeck-backup-run-capture@";
+  sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
+    ++ lib.optional copying "sysdeck-backup-run-capture";
+  captureFlag = lib.optionalString copying "--capture ${captureSocket}";
   files = pkgs.runCommand "sysdeck-backups-files" { } ''
     mkdir -p $out/lib/systemd/system
     for u in ${lib.concatStringsSep " " units}; do
       sed -e 's|@LIBEXECDIR@|${bin}|g' -e 's|@TOOLDIR@|${cfg.toolsPackage}/bin|g' \
+        -e 's|@REPOSITORY@|${toString cfg.repository}|g' -e 's|@CAPTURE@|${captureFlag}|g' \
         ${../packaging/systemd}/$u.service.in > $out/lib/systemd/system/$u.service
     done
     for s in ${lib.concatStringsSep " " sockets}; do
@@ -47,19 +63,36 @@ in
   options.services.sysdeckd.backups = {
     enable = lib.mkEnableOption ''
       the system backups: a service that starts a run on a volume, and the units that make the
-      snapshot, mount it, check it and remove it. Until the class that reads a snapshot exists, a run
-      is a trial and copies nothing. It needs LVM in the system (`services.lvm.enable`)
+      snapshot, mount it, check it and remove it. Without a `repository` a run is a trial and copies
+      nothing. It needs LVM in the system (`services.lvm.enable`)
     '';
 
     volumes = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      example = [ "vg0/data" "vg0/home" ];
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = { "vg0/data" = "/data"; "vg0/home" = "/home"; };
       description = ''
-        The logical volumes that may be backed up, as `vg/lv`. They are written to
-        `/etc/sysdeck/backup-volumes`, a file of root's that the class that makes snapshots reads and
-        enforces: a volume that is not in it is refused before any command is run, whoever asks.
-        The file is a copy and not a link, because the class does not follow a link.
+        The logical volumes that may be backed up, as `vg/lv`, each with the path it has on the
+        machine, which is the path the snapshot is recorded under. They are written to
+        `/etc/sysdeck/backup-volumes`, a file of root's that the class that makes snapshots and the
+        class that copies read and enforce: a volume that is not in it is refused before any command
+        is run, whoever asks. The file is a copy and not a link, because the classes do not follow a
+        link.
+      '';
+    };
+
+    repository = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/var/lib/sysdeck-backup-repository";
+      description = ''
+        The folder of the repository that the backups are written to, an absolute path with plain
+        characters. With it set, the class that copies is installed (its own user, one capability,
+        writing only this folder) and a run goes through it. The module does not make the repository:
+        root puts its key in `/etc/sysdeck/backup-repository-key` and runs
+        `sysdeck-backup-init init --owner <uid>:<gid>` (the ids of the user `${captureUser}`) once,
+        which makes it, gives it to that user and pins its id in
+        `/etc/sysdeck/backup-repository-pin`; the class writes to no other repository.
       '';
     };
 
@@ -84,23 +117,31 @@ in
     {
       assertions = [
         {
-          assertion = lib.all validVolume cfg.volumes;
-          message = "services.sysdeckd.backups.volumes: each volume is written vg/lv, with names of LVM (letters, digits and + _ . -, not starting with -). Wrong: ${toString (lib.filter (v: !validVolume v) cfg.volumes)}";
+          assertion = lib.all validVolume volumeNames;
+          message = "services.sysdeckd.backups.volumes: each volume is written vg/lv, with names of LVM (letters, digits and + _ . -, not starting with -). Wrong: ${toString (lib.filter (v: !validVolume v) volumeNames)}";
         }
         {
-          assertion = lib.length cfg.volumes == lib.length (lib.unique cfg.volumes);
-          message = "services.sysdeckd.backups.volumes: a volume is listed once";
+          assertion = lib.all validPath (lib.attrValues cfg.volumes);
+          message = "services.sysdeckd.backups.volumes: each path is absolute, with letters, digits and + _ . - only, and no empty, . or .. part. Wrong: ${toString (lib.filter (v: !validPath cfg.volumes.${v}) volumeNames)}";
         }
         {
-          assertion = lib.length cfg.volumes <= 256;
+          assertion = lib.length volumeNames <= 256;
           message = "services.sysdeckd.backups.volumes: at most 256 volumes";
+        }
+        {
+          assertion = !copying || validPath cfg.repository;
+          message = "services.sysdeckd.backups.repository: an absolute path with letters, digits and + _ . - only, and no empty, . or .. part";
+        }
+        {
+          assertion = !copying || !(lib.hasPrefix "/run/sysdeck-backup" cfg.repository || cfg.repository == "/" || lib.hasPrefix "/etc" cfg.repository);
+          message = "services.sysdeckd.backups.repository: not under /etc or /run/sysdeck-backup, which are the files of root's and the place of the runs";
         }
         {
           assertion = config.services.lvm.enable;
           message = "services.sysdeckd.backups needs LVM in the system: set services.lvm.enable = true";
         }
       ];
-      warnings = lib.optional (cfg.volumes == [ ])
+      warnings = lib.optional (cfg.volumes == { })
         "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes is empty: no run can be started";
 
       systemd.packages = [ files ];
@@ -116,7 +157,7 @@ in
       ];
 
       environment.etc."sysdeck/backup-volumes" = {
-        text = lib.concatMapStrings (v: "${v}\n") cfg.volumes;
+        text = lib.concatMapStrings (v: "${v} ${cfg.volumes.${v}}\n") volumeNames;
         # A mode other than `symlink` makes NixOS copy the file: the class opens it without
         # following a link.
         mode = "0644";
@@ -124,5 +165,21 @@ in
         group = "root";
       };
     }
+    (lib.mkIf copying {
+      # The user of the class that copies: its own, so that nothing else reads its memory.
+      users.users.${captureUser} = {
+        isSystemUser = true;
+        group = captureUser;
+        description = "sysdeck class that copies a snapshot of the system backups to the repository";
+      };
+      users.groups.${captureUser} = { };
+
+      environment.etc."sysdeck/backup-repository" = {
+        text = "${cfg.repository}\n";
+        mode = "0644";
+        user = "root";
+        group = "root";
+      };
+    })
   ]);
 }

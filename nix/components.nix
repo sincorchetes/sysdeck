@@ -26,6 +26,8 @@ let
     { crate = "sysdeck-backupd"; on = services.backups.enable; }
     { crate = "sysdeck-backup-cycle"; on = services.backups.enable; }
     { crate = "sysdeck-backup-lvm"; on = services.backups.enable; }
+    # The class that copies a snapshot to the repository, and the tool that makes the repository.
+    { crate = "sysdeck-backup-capture"; on = services.backups.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
     # `sysdeck-owners-probe`, which the keyring, the clipboard and the printing service start before
     # they confine themselves: it has to sit in the same folder as the program that starts it.

@@ -30,7 +30,7 @@ pkgs.testers.runNixOSTest {
     services.lvm.boot.thin.enable = true;
     services.sysdeckd.backups = {
       enable = true;
-      volumes = [ "vg0/data" "vg0/tdata" ];
+      volumes = { "vg0/data" = "/data"; "vg0/tdata" = "/tdata"; };
     };
     environment.systemPackages = with pkgs; [
       lvm2 thin-provisioning-tools xfsprogs e2fsprogs util-linux socat
@@ -140,7 +140,7 @@ pkgs.testers.runNixOSTest {
             assert (owner, mode) == want, f"{name}: {owner} {mode}, wanted {want}"
         assert sh("test -L /etc/sysdeck/backup-volumes")[0] != 0, "the list is a link: the class does not follow one"
         _, listed = sh("cat /etc/sysdeck/backup-volumes")
-        assert listed == "vg0/data\nvg0/tdata", listed
+        assert listed == "vg0/data /data\nvg0/tdata /tdata", listed
     attempt("1. the sockets, the folders and the list of volumes are as the module says", the_units_are_there)
 
     # --- 2. a whole run, classic and thin -------------------------------------------------------

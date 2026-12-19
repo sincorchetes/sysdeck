@@ -1,0 +1,62 @@
+[Unit]
+Description=Copy a mounted snapshot of the system backups of sysdeck to the repository
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-capture
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# The copy is the longest thing a run does. It ends before the run does (`RuntimeMaxSec` of
+# `sysdeck-backup-cycle@.service`, which is longer), so that the run hears how it ended and gives
+# the snapshot back; `tests/units.rs` keeps the order.
+RuntimeMaxSec=43200
+TimeoutStopSec=30
+LimitCORE=0
+
+# The only unit that reads files that somebody else wrote, so the one with the least say. Its own
+# user (a process of another user reads nothing of its memory, whatever `ptrace_scope` says: this
+# one holds the key), and one capability, to read what the files' modes keep from it, which it
+# needs for every file of the snapshot and for nothing else (measured, `nix/tests/backups-capture-battery.nix`).
+User=sysdeck-backup-capture
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+NoNewPrivileges=true
+UMask=0077
+# The key of the repository, a file of root's that only this unit sees.
+LoadCredential=repokey:/etc/sysdeck/backup-repository-key
+
+# It cannot reach anything but the folder of the socket it was given.
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# A copy is a background job: it gives way to everything else.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+
+# It writes the repository and nothing else. The parent of the mounts is bound, not each mount:
+# the snapshots are mounted after the unit starts and the bind of a parent sees them, while a bind
+# of one mount point would keep a copy of it and stop the snapshot from being removed (measured,
+# `nix/tests/backups-sandbox.nix`). Nothing is a temporary file: the library runs with no cache.
+ProtectSystem=strict
+ReadWritePaths=@REPOSITORY@
+BindReadOnlyPaths=/run/sysdeck-backup-mnt
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

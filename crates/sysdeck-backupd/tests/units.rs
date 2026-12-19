@@ -90,7 +90,8 @@ fn a_run_has_no_capability_sweeps_whenever_it_ends_and_has_a_time_to_end_in() {
     assert!(has(CYCLE, "CapabilityBoundingSet="));
     assert!(!CYCLE.contains("CAP_"));
     assert!(has(CYCLE, &format!("User={BACKUPS_USER}")));
-    assert!(has(CYCLE, "ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle"));
+    let start = "ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle @CAPTURE@";
+    assert!(has(CYCLE, start));
     assert!(has(
         CYCLE,
         "ExecStopPost=@LIBEXECDIR@/sysdeck-backup-cycle sweep"
@@ -98,10 +99,8 @@ fn a_run_has_no_capability_sweeps_whenever_it_ends_and_has_a_time_to_end_in() {
     assert!(has(CYCLE, "StandardInput=socket") && has(CYCLE, "StandardOutput=socket"));
     let limit = lines_with(CYCLE, "RuntimeMaxSec=");
     assert_eq!(limit.len(), 1);
-    let seconds: u64 = limit[0]
-        .trim_start_matches("RuntimeMaxSec=")
-        .parse()
-        .unwrap();
+    let (_, value) = limit[0].split_once('=').unwrap();
+    let seconds: u64 = value.parse().unwrap();
     assert!((60..=86_400).contains(&seconds), "{seconds}");
     assert_eq!(
         lines_with(CYCLE, "ReadWritePaths"),

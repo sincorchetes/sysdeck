@@ -54,7 +54,9 @@ let
 
   failed = c: lib.any (a: !a.assertion) c.assertions;
   # The system backups: on with two volumes, on with no volumes, and with names that are not.
-  backupsOn = vols: extra: eval (lib.recursiveUpdate { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes = vols; }; } extra);
+  # `vols` are names; each gets a path of its own. `extra` is merged over the options.
+  pathOf = v: "/v/${lib.replaceStrings [ "/" ] [ "-" ] v}";
+  backupsOn = vols: extra: eval (lib.recursiveUpdate { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes = lib.listToAttrs (map (v: { name = v; value = pathOf v; }) vols); }; } extra);
   backups = backupsOn [ "vg0/data" "vg0/home" ] { };
   backupsNone = backupsOn [ ] { };
   backupsNoLvm = backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; };
@@ -109,7 +111,7 @@ let
       && lib.all (s: backups.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
         [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ];
     "backups: the list of volumes is a copy that root owns, with one volume a line" =
-      backups.environment.etc."sysdeck/backup-volumes".text == "vg0/data\nvg0/home\n"
+      backups.environment.etc."sysdeck/backup-volumes".text == "vg0/data /v/vg0-data\nvg0/home /v/vg0-home\n"
       && backups.environment.etc."sysdeck/backup-volumes".mode == "0644"
       && backups.environment.etc."sysdeck/backup-volumes".user == "root";
     "backups: the folders are the state of the user and the mounts of root" =
@@ -126,11 +128,28 @@ let
       "vg0" "/data" "vg0/" "vg0//data" "vg0/a/b" "vg0/-data" "-vg0/data" "vg0/.." "./data" "vg0/da ta" "vg0/data;rm" "vg0/dé"
       "vg0/${lib.concatStrings (lib.genList (_: "a") 129)}"
     ];
-    "backups: names of LVM are accepted, a volume twice is not, and nor are too many" =
+    "backups: names of LVM are accepted, and too many are not" =
       !failed (backupsOn [ "vg-1/a.b_c+d" "vg0/.hidden" ] { })
-      && failed (backupsOn [ "vg0/data" "vg0/data" ] { })
       && !failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 256) { })
       && failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 257) { });
+
+    "backups: with no repository a run is a trial: no class that copies, no user for it, no flag"
+      = !(backups.systemd.sockets ? sysdeck-backup-run-capture)
+      && !(backups.users.users ? sysdeck-backup-capture)
+      && !(backups.environment.etc ? "sysdeck/backup-repository");
+    "backups: with a repository the class that copies has its socket, its user and the folder written"
+      = let c = backupsOn [ "vg0/data" ] { services.sysdeckd.backups.repository = "/var/lib/sysdeck-backup-repository"; }; in
+        !failed c && c.systemd.sockets.sysdeck-backup-run-capture.wantedBy == [ "sockets.target" ]
+        && c.users.users.sysdeck-backup-capture.isSystemUser
+        && c.environment.etc."sysdeck/backup-repository".text == "/var/lib/sysdeck-backup-repository\n"
+        && c.environment.etc."sysdeck/backup-repository".user == "root";
+    "backups: a repository or a recorded path that is not plain is refused" =
+      lib.all (r: failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.repository = r; })) [
+        "relative" "/" "/a//b" "/a/../b" "/a/./b" "/a b" "/etc/repo" "/run/sysdeck-backup-mnt/x" "/a;b"
+      ]
+      && lib.all (p: failed (eval { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes."vg0/data" = p; }; })) [
+        "data" "/a/" "/a//b" "/a/../b" "/a b" "/a\nb" ""
+      ];
 
     "keyring: secret service off by default" =
       !(minimal.systemd.user.services.sysdeck-keyringd.environment ? SYSDECK_KEYRING_SECRET_SERVICE);
