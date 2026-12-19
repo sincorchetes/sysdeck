@@ -69,6 +69,11 @@ impl<C: Channel> Connection<C> {
         Ok(Reader::new(&reply).finish()?)
     }
 
+    /// An earlier call left the connection unusable: it cannot be asked anything any more.
+    pub fn is_broken(&self) -> bool {
+        self.broken
+    }
+
     /// Says goodbye. The daemon closes the socket after answering, and a failure here changes
     /// nothing for the caller.
     pub fn close(mut self) {

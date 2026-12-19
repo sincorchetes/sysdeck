@@ -43,6 +43,10 @@ impl<'a> Reader<'a> {
         Ok(i64::from_be_bytes(self.array()?))
     }
 
+    pub fn f64(&mut self) -> Result<f64> {
+        Ok(f64::from_bits(self.u64()?))
+    }
+
     /// Only 0 and 1 are booleans.
     pub fn bool(&mut self) -> Result<bool> {
         match self.u32()? {

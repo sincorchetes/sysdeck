@@ -5,6 +5,8 @@ use std::{fmt, io};
 pub enum Error {
     /// The data ends before the value does.
     Truncated,
+    /// The peer closed the connection before it began a packet.
+    Closed,
     /// A length or a count is above what the caller allows.
     TooLong {
         what: &'static str,
@@ -22,6 +24,8 @@ pub enum Error {
     PacketTooLarge(u32),
     UnknownKind(i32),
     UnknownStatus(i32),
+    /// The type of a typed parameter is not one of libvirt's seven.
+    UnknownType(i32),
     /// Calls that pass file descriptors are not part of the subset.
     FileDescriptors,
     Io(io::ErrorKind),
@@ -31,6 +35,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Truncated => write!(f, "the data ends too soon"),
+            Self::Closed => write!(f, "the peer closed the connection"),
             Self::TooLong { what, len, max } => write!(f, "{what} of {len} is above {max}"),
             Self::BadBool(word) => write!(f, "{word} is not a boolean"),
             Self::BadPadding => write!(f, "the padding is not zero"),
@@ -41,6 +46,7 @@ impl fmt::Display for Error {
             Self::PacketTooLarge(len) => write!(f, "a packet of {len} bytes is too large"),
             Self::UnknownKind(kind) => write!(f, "packet type {kind} is unknown"),
             Self::UnknownStatus(status) => write!(f, "packet status {status} is unknown"),
+            Self::UnknownType(kind) => write!(f, "parameter type {kind} is unknown"),
             Self::FileDescriptors => write!(f, "file descriptors are not supported"),
             Self::Io(kind) => write!(f, "the socket failed: {kind}"),
         }

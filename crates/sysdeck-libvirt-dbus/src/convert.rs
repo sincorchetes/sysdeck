@@ -77,50 +77,15 @@ pub fn size(dict: &Dict) -> Result<(u32, u64), HvError> {
     Ok((vcpus, memory))
 }
 
-/// The counters of a domain, summed over its disks and cards.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Counters {
-    pub cpu_time_ns: u64,
-    pub balloon_kib: Option<u64>,
-    pub disk_read_bytes: u64,
-    pub disk_write_bytes: u64,
-    pub net_rx_bytes: u64,
-    pub net_tx_bytes: u64,
-}
+pub use sysdeck_libvirt::counters::Counters;
 
-/// `block.<n>.rd.bytes` and the like: the index is digits only.
-fn indexed(key: &str, family: &str, suffix: &str) -> bool {
-    key.strip_prefix(family)
-        .and_then(|rest| rest.strip_prefix('.'))
-        .and_then(|rest| rest.strip_suffix(suffix))
-        .and_then(|rest| rest.strip_suffix('.'))
-        .is_some_and(|index| !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()))
-}
-
+/// The counters of a domain, summed over its disks and cards by the rule every transport shares.
 pub fn counters(dict: &Dict) -> Result<Counters, HvError> {
     bounded(dict)?;
-    let mut sums = Counters::default();
-    for (key, value) in dict {
-        let key = key.as_str();
-        let slot = if key == "cpu.time" {
-            Some(&mut sums.cpu_time_ns)
-        } else if indexed(key, "block", "rd.bytes") {
-            Some(&mut sums.disk_read_bytes)
-        } else if indexed(key, "block", "wr.bytes") {
-            Some(&mut sums.disk_write_bytes)
-        } else if indexed(key, "net", "rx.bytes") {
-            Some(&mut sums.net_rx_bytes)
-        } else if indexed(key, "net", "tx.bytes") {
-            Some(&mut sums.net_tx_bytes)
-        } else {
-            None
-        };
-        if let Some(slot) = slot {
-            *slot = slot.saturating_add(number(value)?);
-        }
-    }
-    sums.balloon_kib = dict.get("balloon.current").map(number).transpose()?;
-    Ok(sums)
+    sysdeck_libvirt::counters::sum(
+        dict.iter().map(|(key, value)| (key.as_str(), value)),
+        number,
+    )
 }
 
 #[cfg(test)]

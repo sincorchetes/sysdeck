@@ -18,6 +18,7 @@ mod action;
 // Test support that other crates run against their transport: it may panic, like any test.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 pub mod contract;
+pub mod counters;
 mod error;
 mod fake;
 mod hypervisor;
