@@ -25,6 +25,7 @@ mod runner;
 mod state;
 mod sweep;
 mod volume;
+mod volumes;
 
 pub use cycle::{Config, Cycle, Request};
 pub use error::{RunnerError, SnapError};
@@ -38,3 +39,4 @@ pub use runner::{Capture, CopyFailure, Journal, Owned, SnapshotRunner};
 pub use state::{State, Walk};
 pub use sweep::{Kept, MAX_JOURNALS, MAX_SEEN, SweepError, SweepReport, Sweeper};
 pub use volume::{FsKind, Inspection, Layer, LvRef, LvUuid, Plan, SnapRef};
+pub use volumes::{MAX_VOLUMES, VolumeList};

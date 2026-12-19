@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -37,14 +37,22 @@ SERVICES = \
 	sysdeck-sysctld:org.sysdeck.Sysctl1:sysdeck-sysctl \
 	sysdeck-logindd:org.sysdeck.Logind1:sysdeck-logind \
 	sysdeck-netd:org.sysdeck.Network1:sysdeck-net \
-	sysdeck-selinuxd:org.sysdeck.Selinux1:sysdeck-selinux
+	sysdeck-selinuxd:org.sysdeck.Selinux1:sysdeck-selinux \
+	sysdeck-backupd:org.sysdeck.Backups1:sysdeck-backup
 
 PERMISSIONS = power saving charge fan gpu
 
 # The classes of request of ZFS, each served by a program of its own (see docs/design/volumes.md).
 ZFS_CLASSES = read dataset pool create destroy key
 
-SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g'
+# The two classes of the system backups that hold CAP_SYS_ADMIN (see docs/design/backups.md).
+BACKUP_CLASSES = snapshot mount
+# The one folder that has lvs, vgs, lvcreate, lvchange, lvremove, blkid, mount and umount: the
+# classes look for their programs there and nowhere else. Where `mount` is in another folder than
+# LVM (a system that has not merged /usr), make a folder of links and point this at it.
+TOOLDIR     ?= /usr/sbin
+
+SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g'
 
 .PHONY: install install-window install-login uninstall activate
 
@@ -107,6 +115,16 @@ install:
 		install -Dm0644 systemd/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket; \
 		$(SUBST) systemd/sysdeck-zfs-run-$$c@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; \
 	done
+	# The system backups: the program of each of the two classes, started by its own socket, and
+	# the program of a run, started by the socket in front of it.
+	install -Dm0755 $(TARGET)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run
+	install -Dm0755 $(TARGET)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle
+	for c in $(BACKUP_CLASSES); do \
+		install -Dm0644 systemd/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket; \
+		$(SUBST) systemd/sysdeck-backup-run-$$c@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; \
+	done
+	install -Dm0644 systemd/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket
+	$(SUBST) systemd/sysdeck-backup-cycle@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
@@ -135,6 +153,8 @@ uninstall:
 		if [ -f /etc/gshadow ]; then if getent group shadow >/dev/null 2>&1; then chgrp shadow /etc/gshadow && chmod 0640 /etc/gshadow; else chgrp root /etc/gshadow && chmod 0000 /etc/gshadow; fi; fi; fi
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
+	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.

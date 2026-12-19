@@ -1,0 +1,22 @@
+[package]
+name = "sysdeck-backupd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The D-Bus service of the system backups: it asks polkit, checks the volume against the list of root's and tells a run to begin. No capability, no network, and it reads no snapshot"
+
+[dependencies]
+sysdeck-audit.workspace = true
+sysdeck-authz.workspace = true
+sysdeck-backup-cycle.workspace = true
+sysdeck-backup-lvm.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
+sysdeck-core.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+zbus.workspace = true
+
+[dev-dependencies]
+sysdeck-authz = { workspace = true, features = ["testing"] }
+sysdeck-testutil.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

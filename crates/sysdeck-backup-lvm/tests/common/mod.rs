@@ -58,6 +58,7 @@ impl Bench {
         fs::create_dir(bench.bin()).unwrap();
         fs::create_dir(bench.mount_root()).unwrap();
         fs::create_dir(bench.dm_dir()).unwrap();
+        bench.volumes("vg0/data\n");
         fs::set_permissions(bench.mount_root(), fs::Permissions::from_mode(0o700)).unwrap();
         for program in [
             "lvs", "vgs", "lvcreate", "lvchange", "lvremove", "blkid", "mount", "umount", "cp",
@@ -118,6 +119,15 @@ impl Bench {
         let path = self.bin().join("lvremove");
         fs::write(&path, script).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// The list of volumes that may be backed up, where the class program is told to read it.
+    pub fn volumes_file(&self) -> PathBuf {
+        self.dir.path().join("volumes")
+    }
+
+    pub fn volumes(&self, text: &str) {
+        fs::write(self.volumes_file(), text).unwrap();
     }
 
     pub fn mountinfo(&self, text: &str) {

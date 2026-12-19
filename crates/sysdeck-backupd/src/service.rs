@@ -1,0 +1,148 @@
+//! The `org.sysdeck.Backups1` D-Bus object: three methods. Each is noted in the journal, and each
+//! asks polkit before it does anything the caller could not do by themselves.
+
+use sysdeck_audit::{Journal, note_request};
+use sysdeck_authz::{Authorizer, require};
+use sysdeck_backup_snap::LvmName;
+use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal};
+use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN};
+use zbus::{Connection, fdo, interface, message::Header};
+
+use crate::runs::Runs;
+
+pub struct BackupsService<R, A, J> {
+    runs: R,
+    authorizer: A,
+    journal: J,
+}
+
+impl<R, A, J> BackupsService<R, A, J> {
+    pub fn new(runs: R, authorizer: A, journal: J) -> Self {
+        Self {
+            runs,
+            authorizer,
+            journal,
+        }
+    }
+}
+
+/// `vg/lv`, and nothing else: it is what a name is before it is anything.
+fn volume(text: &str) -> Result<(LvmName, LvmName), fdo::Error> {
+    let bad = || fdo::Error::InvalidArgs("a volume is written vg/lv".to_owned());
+    let (vg, lv) = text.split_once('/').ok_or_else(bad)?;
+    Ok((
+        LvmName::new(vg).map_err(|_| bad())?,
+        LvmName::new(lv).map_err(|_| bad())?,
+    ))
+}
+
+#[interface(name = "org.sysdeck.Backups1")]
+impl<R, A, J> BackupsService<R, A, J>
+where
+    R: Runs + Send + Sync + 'static,
+    A: Authorizer + Send + Sync + 'static,
+    J: Journal + Send + Sync + 'static,
+{
+    /// The volumes that may be backed up (`volume vg/lv`) and the runs that left a journal
+    /// (`run <id> alive|left|unknown`).
+    async fn status(
+        &self,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<Vec<String>> {
+        let result = self.read(interactive, &header).await;
+        self.note(connection, &header, "backups status", &result)
+            .await;
+        result
+    }
+
+    /// Asks a run to begin on `volume` (`vg/lv`). Answers `started <run id>`; the run goes on by
+    /// itself, and what comes of it is in the journal of the system.
+    async fn run_now(
+        &self,
+        volume_name: String,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<String> {
+        let what = format!("backups run {volume_name}");
+        let result = self.run(&volume_name, interactive, &header).await;
+        self.note(connection, &header, &what, &result).await;
+        result
+    }
+
+    /// Takes what a run that was killed left. Answers the counts of what it did.
+    async fn sweep(
+        &self,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<String> {
+        let result = self.cleaning(interactive, &header).await;
+        self.note(connection, &header, "backups sweep", &result)
+            .await;
+        result
+    }
+}
+
+impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
+    async fn note<T>(
+        &self,
+        connection: &Connection,
+        header: &Header<'_>,
+        what: &str,
+        result: &fdo::Result<T>,
+    ) {
+        let outcome = result.as_ref().map(|_| ()).map_err(Clone::clone);
+        note_request(&self.journal, connection, header, what, 0, &outcome).await;
+    }
+
+    async fn read(&self, interactive: bool, header: &Header<'_>) -> fdo::Result<Vec<String>> {
+        require(&self.authorizer, header, ACTION_BACKUPS_READ, interactive).await?;
+        let volumes = self
+            .runs
+            .volumes()
+            .await
+            .map_err(|_| fdo::Error::Failed("the list of volumes cannot be read".into()))?;
+        let mut lines: Vec<String> = volumes.into_iter().map(|v| format!("volume {v}")).collect();
+        lines.extend(self.runs.runs().await);
+        Ok(lines)
+    }
+
+    /// What cannot be a volume is refused before polkit; then polkit; then the list of root's (so
+    /// that someone who may not ask learns nothing of it); then the run.
+    async fn run(&self, text: &str, interactive: bool, header: &Header<'_>) -> fdo::Result<String> {
+        let (vg, lv) = volume(text)?;
+        require(&self.authorizer, header, ACTION_BACKUPS_RUN, interactive).await?;
+        let listed = self
+            .runs
+            .volumes()
+            .await
+            .map_err(|_| fdo::Error::Failed("the list of volumes cannot be read".into()))?;
+        if !listed.iter().any(|v| *v == format!("{vg}/{lv}")) {
+            return Err(fdo::Error::Failed(
+                "that volume is not on the list of volumes to back up".into(),
+            ));
+        }
+        let began = self.runs.start(&CycleRequest { vg, lv }).await;
+        match began {
+            Ok(Beginning::Began(run)) => Ok(format!("started {run}")),
+            Ok(Beginning::Not(Refusal::Refused)) => {
+                Err(fdo::Error::Failed("the run refused it".into()))
+            }
+            Ok(Beginning::Not(Refusal::Busy)) => Err(fdo::Error::Failed("the run is busy".into())),
+            Ok(Beginning::Not(Refusal::Failed)) | Err(_) => {
+                Err(fdo::Error::Failed("the run did not begin".into()))
+            }
+        }
+    }
+
+    async fn cleaning(&self, interactive: bool, header: &Header<'_>) -> fdo::Result<String> {
+        require(&self.authorizer, header, ACTION_BACKUPS_RUN, interactive).await?;
+        self.runs
+            .sweep()
+            .await
+            .map_err(|_| fdo::Error::Failed("the sweep could not be made".into()))
+    }
+}

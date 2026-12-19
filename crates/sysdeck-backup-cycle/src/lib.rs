@@ -1,0 +1,22 @@
+//! The driver of a backup run (`docs/design/backups.md`, "The unit of the run"). It holds no
+//! capability: everything that needs one is asked of the two classes over their sockets, with the
+//! `Cycle` and the `Sweeper` of `sysdeck-backup-snap` written against the traits that the
+//! sockets implement. What is in this crate is the glue, in the order that matters: **the lock of
+//! the run first**, then the volume against the list of root's, then the pin, then the run.
+//!
+//! Until the class that reads a snapshot exists, a run is a trial: it makes the snapshot, mounts
+//! it, checks it, unmounts it and removes it, and copies nothing. Its last line says so.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod driver;
+mod paths;
+mod run;
+
+pub use driver::{classes, config, status, summary, sweep};
+pub use paths::Paths;
+pub use run::{Trial, run_cycle, succeeded};

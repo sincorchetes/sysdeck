@@ -6399,6 +6399,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-cycle"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-lvm",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-wire",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-lvm"
 version = "0.1.0"
 dependencies = [
@@ -6430,6 +6440,22 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-backup-snap",
  "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-backupd"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-audit",
+ "sysdeck-authz",
+ "sysdeck-backup-cycle",
+ "sysdeck-backup-lvm",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-wire",
+ "sysdeck-core",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]

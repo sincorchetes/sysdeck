@@ -1,0 +1,118 @@
+//! The line that starts a run, and what the run answers. It is the third socket of the backups:
+//! the one in front of `sysdeck-backup-cycle`, which systemd starts once for each connection. The
+//! front service connects, writes one line and reads one line; the run goes on by itself after
+//! that, and the connection is only how it says it began.
+//!
+//! `cycle vg=<name> lv=<name>` is answered by `OK run=<id>` or `ERR refused|busy|failed`, and, if
+//! the other end is still there when the run is over, by `END state=<end> copied=<0|1>`. The run
+//! makes its own id: nobody else has a say in it.
+
+use std::io::Read;
+
+use sysdeck_backup_snap::{LvmName, RunId, State};
+
+use crate::{
+    error::WireError,
+    fields::{self, Line, MAX_LINE},
+};
+
+/// What a run is asked to do: back up this volume (which the list of root's must allow).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CycleRequest {
+    pub vg: LvmName,
+    pub lv: LvmName,
+}
+
+impl CycleRequest {
+    pub fn encode(&self) -> String {
+        format!("cycle vg={} lv={}\n", self.vg, self.lv)
+    }
+
+    /// `text` has no end of line.
+    pub fn decode(text: &str) -> Result<Self, WireError> {
+        let mut line = Line::parse(text)?;
+        if line.verb != "cycle" {
+            return Err(WireError::Malformed("a verb of the protocol"));
+        }
+        let request = Self {
+            vg: fields::name(line.take("vg")?)?,
+            lv: fields::name(line.take("lv")?)?,
+        };
+        line.end()?;
+        Ok(request)
+    }
+}
+
+/// Why a run did not begin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// The volume is not on the list, or the line is not a request.
+    Refused,
+    /// Another run holds what this one needs.
+    Busy,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Beginning {
+    Began(RunId),
+    Not(Refusal),
+}
+
+impl Beginning {
+    pub fn encode(&self) -> String {
+        match self {
+            Self::Began(run) => format!("OK run={run}\n"),
+            Self::Not(Refusal::Refused) => "ERR refused\n".to_owned(),
+            Self::Not(Refusal::Busy) => "ERR busy\n".to_owned(),
+            Self::Not(Refusal::Failed) => "ERR failed\n".to_owned(),
+        }
+    }
+
+    /// `text` has no end of line.
+    pub fn decode(text: &str) -> Result<Self, WireError> {
+        match text {
+            "ERR refused" => return Ok(Self::Not(Refusal::Refused)),
+            "ERR busy" => return Ok(Self::Not(Refusal::Busy)),
+            "ERR failed" => return Ok(Self::Not(Refusal::Failed)),
+            _ => {}
+        }
+        let mut line = Line::parse(text)?;
+        if line.verb != "OK" {
+            return Err(WireError::Malformed("a reply is OK or ERR"));
+        }
+        let run = RunId::parse(line.take("run")?).map_err(|_| WireError::Malformed("a run id"))?;
+        line.end()?;
+        Ok(Self::Began(run))
+    }
+}
+
+/// The last line of a run. `copied` is whether the run copied anything: until the class that
+/// reads the snapshot exists, a run is a trial and never does.
+pub fn end_line(end: State, copied: bool) -> String {
+    let word = match end {
+        State::Done => "done",
+        State::Aborted => "aborted",
+        _ => "dirty",
+    };
+    format!("END state={word} copied={}\n", u8::from(copied))
+}
+
+/// One line from a connection that stays open: bytes are taken one at a time up to the end of
+/// the line and not past it, so nothing that the other end says next is read. At most
+/// `MAX_LINE` bytes before the end; a line with none or more is an error.
+pub fn read_line(mut input: impl Read) -> Result<String, WireError> {
+    let mut bytes = Vec::new();
+    let mut byte = [0u8; 1];
+    loop {
+        match input.read(&mut byte) {
+            Ok(1) if byte[0] == b'\n' => break,
+            Ok(1) if bytes.len() < MAX_LINE => bytes.push(byte[0]),
+            Ok(1) => return Err(WireError::TooLong),
+            Ok(_) => return Err(WireError::Trailing),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return Err(WireError::Malformed("the request could not be read")),
+        }
+    }
+    String::from_utf8(bytes).map_err(|_| WireError::Malformed("text"))
+}

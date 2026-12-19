@@ -310,4 +310,31 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-selinux</annotate>
   </action>
+
+  <!-- Backups. Reading says which volumes may be backed up and how the runs stand; starting a run
+       makes a snapshot, which loads the machine but destroys nothing, so the person at the machine
+       may do it by confirming who they are, and anyone else asks an administrator. Changing what is
+       backed up is not here: that is a file of root's, and the profile that will hold it comes
+       with its own action. The owner is the service that asks. -->
+  <action id="org.sysdeck.backups.read">
+    <description>Read how the backups stand</description>
+    <message>Authentication is required to read how the backups stand</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backup</annotate>
+  </action>
+
+  <action id="org.sysdeck.backups.run">
+    <description>Start a backup run, or clean up what one left</description>
+    <message>Authentication is required to start a backup run</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backup</annotate>
+  </action>
 </policyconfig>

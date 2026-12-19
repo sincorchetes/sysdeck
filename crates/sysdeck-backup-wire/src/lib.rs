@@ -18,6 +18,7 @@
 )]
 
 mod client;
+mod cycle;
 mod duplex;
 mod error;
 mod fields;
@@ -26,6 +27,7 @@ mod request;
 mod server;
 
 pub use client::SocketRunner;
+pub use cycle::{Beginning, CycleRequest, Refusal, end_line, read_line};
 pub use duplex::{Connect, Duplex, UnixConnect};
 pub use error::WireError;
 pub use fields::{MAX_LINE, plain_path};

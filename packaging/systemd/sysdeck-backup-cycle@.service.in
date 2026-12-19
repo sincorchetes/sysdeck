@@ -1,0 +1,48 @@
+[Unit]
+Description=A run of the system backups of sysdeck
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle
+# Whatever way the run ends (it is done, it fails, it is stopped, it is killed, it runs out of
+# time) what it left is taken. The unit has no capability, so the sweep asks the two classes
+# through their sockets, as the run does.
+ExecStopPost=@LIBEXECDIR@/sysdeck-backup-cycle sweep
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=21600
+TimeoutStopSec=60
+LimitCORE=0
+
+User=sysdeck-backup
+CapabilityBoundingSet=
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+
+# A run is a background job: it gives way to everything else.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/run/sysdeck-backup
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

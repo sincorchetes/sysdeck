@@ -1,0 +1,11 @@
+[Unit]
+Description=Socket of the class of the system backups that makes and removes snapshots
+
+[Socket]
+ListenStream=/run/sysdeck-backup-snapshot.sock
+# Only the service of the backups and its runs may connect.
+SocketUser=root
+SocketGroup=sysdeck-backup
+SocketMode=0660
+Accept=yes
+MaxConnections=4
