@@ -1,0 +1,60 @@
+[package]
+name = "sysdeck-libvirt-rpc-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+# Fuzz targets of the decoders of the client of libvirtd (`cargo fuzz`, see the README). Not part
+# of the workspace and never built by the package: it only runs when somebody asks. libfuzzer-sys
+# is MIT OR Apache-2.0 OR NCSA, which is compatible with the GPL-3-or-later of the repository.
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sysdeck-libvirt-rpc = { path = ".." }
+
+[workspace]
+
+[[bin]]
+name = "packet"
+path = "fuzz_targets/packet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xdr"
+path = "fuzz_targets/xdr.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "typed_params"
+path = "fuzz_targets/typed_params.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_error"
+path = "fuzz_targets/remote_error.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "replies"
+path = "fuzz_targets/replies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "console_stream"
+path = "fuzz_targets/console_stream.rs"
+test = false
+doc = false
+bench = false

@@ -11,7 +11,12 @@ rustPlatform.buildRustPackage {
       ../Cargo.toml
       ../Cargo.lock
       # Not the compositor: a workspace of its own, with a large `target/` where it was built.
-      (lib.fileset.difference ../crates (lib.fileset.maybeMissing ../crates/sysdeck-wm))
+      # Nor the fuzz targets of the client of libvirtd: outside the workspace, with a `target/` of
+      # their own where they were run.
+      (lib.fileset.difference ../crates (lib.fileset.unions [
+        (lib.fileset.maybeMissing ../crates/sysdeck-wm)
+        (lib.fileset.maybeMissing ../crates/sysdeck-libvirt-rpc/fuzz)
+      ]))
       ../vendor
       ../data/desktop
     ];
