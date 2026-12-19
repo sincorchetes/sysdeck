@@ -32,6 +32,7 @@ in
     ./printing-module.nix
     ./machines-module.nix
     ./zfs-module.nix
+    ./backups-module.nix
     ./login-module.nix
     ./wm-module.nix
     (lib.mkRemovedOptionModule [ "programs" "sysdeck" "desktop" "enable" ] ''

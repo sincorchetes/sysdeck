@@ -21,6 +21,11 @@ let
     { crate = "sysdeck-fand"; on = services.fans.enable; }
     { crate = "sysdeck-gpud"; on = services.gpu.enable; }
     { crate = "sysdeck-zfsd"; on = services.zfs.enable; }
+    # The service, the program of a run and the program of the two classes (`sysdeck-backup-run`,
+    # which comes with the commands of LVM).
+    { crate = "sysdeck-backupd"; on = services.backups.enable; }
+    { crate = "sysdeck-backup-cycle"; on = services.backups.enable; }
+    { crate = "sysdeck-backup-lvm"; on = services.backups.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
     # `sysdeck-owners-probe`, which the keyring, the clipboard and the printing service start before
     # they confine themselves: it has to sit in the same folder as the program that starts it.

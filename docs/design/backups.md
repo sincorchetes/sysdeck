@@ -507,3 +507,19 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 **Folders and users.** `/run/sysdeck-backup` (the journals and the locks) belongs to `sysdeck-backup`, mode `0700`; `/run/sysdeck-backup-mnt` (where snapshots are mounted) to root, `0700`, **and is not under the other** (root with only `CAP_SYS_ADMIN` cannot enter a folder of another user). The user `sysdeck-backup` is in `sysusers.conf`; the folders are in `tmpfiles.conf`. The programs of LVM are looked for in **one** folder (`@TOOLDIR@`, default `/usr/sbin` in the Makefile): a system whose `mount` is elsewhere makes a folder of links.
 
 **Not covered here:** the module for NixOS (2b), a real run through real units and the denials of polkit (PR 3), the class that reads a snapshot and the repository (`rustic_core`) behind it, the timer of a scheduled run, the profile and `configure`, and the `snapshot` class under the file-system sandbox (`ProtectSystem=` and the rest), which has to be measured with LVM before it is set.
+
+## The module for NixOS (step 9, PR 2b, 2026-12-19)
+
+`nix/backups-module.nix`, imported by `module.nix`. **Off by default**; with it off nothing is built, made or started (a test checks the crates, the user, the sockets, the file and the tmpfiles rules).
+
+**Options.** `services.sysdeckd.backups.enable`, `.volumes` (a list of `vg/lv`) and `.toolsPackage` (a package whose `bin` has exactly `lvs`, `vgs`, `lvcreate`, `lvchange`, `lvremove`, `blkid`, `mount` and `umount`; by default a folder of links made of `lvm2` and `util-linux`). They are under `services.sysdeckd`, with `zfs` and the other system services, and not under `programs.sysdeck.backups.system.*` as the first sketch of the record had: that is the system layer's service, and the options of the user layer will be under `programs.sysdeck.backups` when it exists.
+
+**What it does.** The user `sysdeck-backup` and the unit, bus policy and activation file of `sysdeck-backupd` (`serviceOf`, as the other services); the three sockets, started with `sockets.target`; the units of the run and of the two classes, **from the templates** of `packaging/systemd` with `@LIBEXECDIR@` and `@TOOLDIR@` filled in, so the hardening is written once; the two folders of `tmpfiles.conf`, written in Nix because that file also has the other services' lines; the three crates in the package (`components.nix`); the polkit actions already come with the others.
+
+**The list of volumes is a copy, not a link.** `environment.etc` makes links by default, and the class opens the file **without following a link** (a link in the place of a file of root's is not trusted). NixOS copies a file whose `mode` is not `symlink` (checked in the source of `etc.nix`), so the file has `mode = "0644"`, owner root. A test pins it.
+
+**Refused at evaluation.** A volume that is not a name of LVM (the rules of `LvmName`: letters, digits and `+ _ . -`, up to 128, not starting with `-`, not `.` or `..`, exactly `vg/lv`), a volume twice, more than 256 volumes, and no LVM in the system. **Said, not refused:** the option on with no volumes (no run can be started).
+
+**Tests.** `nix/tests/options-eval.nix` (what each option turns on, what it refuses, that off turns on nothing) and `nix/tests/backups-eval.nix` (the seven units as installed are the templates, line for line, with these folders; the bus policy and the activation file name the user and the bus of `sysdeck-core`; the tmpfiles rules are those of `packaging/tmpfiles.conf`; no unit of the backups is written again in Nix). Neither builds a program. A VM with the real units is the next PR.
+
+**Not covered:** the units running in a VM, with a real run, a real kill and the denials of polkit (PR 3); `services.lvm.boot.thin.enable` (thin volumes in the initrd) is the user's, as `boot.supportedFilesystems` is for ZFS; the disks of the volume groups other than `virtblk` in `DeviceAllow`.
