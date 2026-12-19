@@ -198,3 +198,60 @@ fn every_call_gets_the_whole_budget_again() {
     assert!(started.elapsed() > Duration::from_millis(700));
     daemon.join().unwrap();
 }
+
+/// A daemon that asks for the authentication of polkit and takes `think` to answer it, as one
+/// that waits for a person to type a password.
+fn polkit_daemon(dir: &TempDir, think: Duration) -> (PathBuf, JoinHandle<()>) {
+    daemon(dir, move |mut stream| {
+        let list = Packet::read(&mut stream).unwrap();
+        answer(&mut stream, &list, &[0, 0, 0, 1, 0, 0, 0, 2]);
+        let Ok(polkit) = Packet::read(&mut stream) else {
+            return;
+        };
+        thread::sleep(think);
+        // The client may be gone by now, which is what the slow case is about.
+        let reply = |stream: &mut UnixStream, call: &Packet, payload: &[u8]| {
+            let header = Header {
+                kind: Kind::Reply,
+                status: Status::Ok,
+                ..call.header
+            };
+            Packet::new(header, payload.to_vec()).write(stream).is_ok()
+        };
+        if reply(&mut stream, &polkit, &[0, 0, 0, 1])
+            && let Ok(open) = Packet::read(&mut stream)
+        {
+            reply(&mut stream, &open, &[]);
+            let _ = Packet::read(&mut stream);
+        }
+    })
+}
+
+#[test]
+fn the_authentication_of_polkit_may_wait_for_a_person_longer_than_a_call_may() {
+    let dir = TempDir::new("rpc-polkit-slow");
+    let (path, daemon) = polkit_daemon(&dir, Duration::from_millis(600));
+    // A budget of 100 ms for a call; the authentication is given twelve times that.
+    assert_eq!(
+        connect(&path, mine(&dir), Duration::from_millis(100)),
+        Ok(())
+    );
+    daemon.join().unwrap();
+}
+
+#[test]
+fn but_not_for_ever() {
+    let dir = TempDir::new("rpc-polkit-stuck");
+    let (path, daemon) = polkit_daemon(&dir, Duration::from_millis(2500));
+    let started = Instant::now();
+    assert_eq!(
+        connect(&path, mine(&dir), Duration::from_millis(100)),
+        Err(ClientError::Codec(Error::Io(std::io::ErrorKind::TimedOut)))
+    );
+    assert!(
+        started.elapsed() < Duration::from_millis(2000),
+        "{:?}",
+        started.elapsed()
+    );
+    daemon.join().unwrap();
+}
