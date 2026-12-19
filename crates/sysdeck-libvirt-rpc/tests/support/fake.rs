@@ -12,11 +12,11 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use super::{act, stats::params};
+use super::{act, console, stats::params};
 use sysdeck_libvirt::{Call, DomainUuid, World, WorldDomain, XmlKind};
 use sysdeck_libvirt_rpc::{
     DomainRef, Header, Kind, Packet, Status,
-    protocol::{error_code, flags, read},
+    protocol::{error_code, flags, read, write},
     xdr::{Reader, Writer},
 };
 use sysdeck_testutil::TempDir;
@@ -30,6 +30,8 @@ pub struct Shared {
     /// Refuse every change with this code, as polkit does when it says no.
     pub deny: Mutex<Option<i32>>,
     pub connections: Mutex<usize>,
+    /// What the client typed on the console of a machine.
+    pub console_in: Mutex<Vec<u8>>,
 }
 
 pub struct Fake {
@@ -102,7 +104,14 @@ fn serve(mut stream: UnixStream, shared: &Shared) {
             status,
             ..call.header
         };
-        if Packet::new(header, payload).write(&mut stream).is_err() || call.header.procedure == 2 {
+        let sent = Packet::new(header, payload).write(&mut stream);
+        if sent.is_err() || call.header.procedure == 2 {
+            return;
+        }
+        let opened = status == Status::Ok && call.header.procedure == write::DOMAIN_OPEN_CONSOLE;
+        if opened {
+            // The rest of this connection is the stream of the console.
+            console::stream(&mut stream, shared, &call);
             return;
         }
     }
@@ -200,6 +209,7 @@ fn handle(shared: &Shared, call: &Packet) -> Outcome {
             let domain = find(&world, DomainRef::read(&mut args).unwrap().uuid)?;
             out.bool(domain.raw.persistent);
         }
+        write::DOMAIN_OPEN_CONSOLE => return console::check(shared, &mut args),
         change if act::is_change(change) => return act::change(shared, change, &mut args),
         other => {
             return Err((
@@ -219,7 +229,7 @@ pub fn uuid_of(domain: &WorldDomain) -> [u8; 16] {
     DomainUuid::parse(&domain.raw.uuid).map_or([0; 16], DomainUuid::to_bytes)
 }
 
-fn find(world: &World, uuid: [u8; 16]) -> Result<&WorldDomain, (i32, String)> {
+pub fn find(world: &World, uuid: [u8; 16]) -> Result<&WorldDomain, (i32, String)> {
     world
         .domains
         .iter()

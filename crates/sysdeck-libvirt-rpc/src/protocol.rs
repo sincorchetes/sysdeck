@@ -26,7 +26,7 @@ procedures! {
         CONNECT_LIST_ALL_DOMAINS = 273 => ["connect:search_domains", "domain:getattr"];
         CONNECT_GET_ALL_DOMAIN_STATS = 344 => ["connect:search_domains", "domain:read"];
     }
-    /// What changes a machine. A shutdown and a reboot are `init_control`, not `stop`; with the
+    /// What changes a machine, or gives control of it (the console is `open_device`). A shutdown and a reboot are `init_control`, not `stop`; with the
     /// guest-agent flags they would also need `domain:write`, and the client never sends flags.
     write {
         DOMAIN_REBOOT = 27 => ["domain:init_control"];
@@ -36,6 +36,7 @@ procedures! {
         DOMAIN_CREATE_WITH_FLAGS = 196 => ["domain:start"];
         DOMAIN_DESTROY_FLAGS = 234 => ["domain:stop"];
         DOMAIN_SHUTDOWN_FLAGS = 258 => ["domain:init_control"];
+        DOMAIN_OPEN_CONSOLE = 201 => ["domain:open_device"];
     }
 }
 

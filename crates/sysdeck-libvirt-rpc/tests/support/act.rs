@@ -14,7 +14,9 @@ use super::fake::{Outcome, Shared, reference, uuid_of};
 const OPERATION_INVALID: i32 = 55;
 
 pub fn is_change(procedure: i32) -> bool {
-    write::ROWS.iter().any(|row| row.number == procedure)
+    write::ROWS
+        .iter()
+        .any(|row| row.number == procedure && procedure != write::DOMAIN_OPEN_CONSOLE)
 }
 
 pub fn change(shared: &Shared, procedure: i32, args: &mut Reader<'_>) -> Outcome {

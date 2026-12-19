@@ -1,6 +1,7 @@
 //! The trait the Machines panel is written against, and that every transport implements.
 
 use crate::action::Action;
+use crate::console::Console;
 use crate::error::HvError;
 use crate::info::{DomainInfo, DomainStats};
 use crate::pin::Verified;
@@ -47,6 +48,13 @@ pub trait Hypervisor: Send + Sync {
     /// the live machine by `crate::pin::verify` a moment ago, so what the user confirmed is
     /// what is changed. Call `crate::pin::act`, which does both.
     fn apply(&self, verified: &Verified) -> Result<(), HvError>;
+
+    /// The serial console of a machine that runs, as bytes. Only a transport that has the
+    /// capability (`Capabilities::console`) offers it; the others say `Unsupported`.
+    fn open_console(&self, uuid: DomainUuid) -> Result<Console, HvError> {
+        let _ = uuid;
+        Err(HvError::Unsupported("console"))
+    }
 }
 
 /// A call as a backend saw it. The fakes record these so that a suite can say what a refused or

@@ -30,14 +30,14 @@ fn no_number_and_no_name_is_there_twice() {
 
 #[test]
 fn every_row_says_which_group_it_was_written_in() {
-    for (group, count) in [("procedure", 4), ("read", 6), ("write", 7)] {
+    for (group, count) in [("procedure", 4), ("read", 6), ("write", 8)] {
         assert_eq!(
             table().filter(|row| row.group == group).count(),
             count,
             "{group}"
         );
     }
-    assert_eq!(table().count(), 17);
+    assert_eq!(table().count(), 18);
 }
 
 #[test]
@@ -70,6 +70,7 @@ fn what_each_change_asks_polkit() {
             "DOMAIN_SHUTDOWN_FLAGS",
             "org.libvirt.api.domain.init-control",
         ),
+        ("DOMAIN_OPEN_CONSOLE", "org.libvirt.api.domain.open-device"),
     ];
     assert_eq!(changes.len(), expected.len());
     for (name, action) in expected {

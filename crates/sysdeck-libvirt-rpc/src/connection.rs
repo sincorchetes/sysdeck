@@ -74,6 +74,12 @@ impl<C: Channel> Connection<C> {
         self.broken
     }
 
+    /// Gives up the connection after `open_console`: the channel, and the serial that the
+    /// packets of the stream carry. Nothing else is asked on it any more.
+    pub fn into_parts(self) -> (C, u32) {
+        (self.channel, self.serial)
+    }
+
     /// Says goodbye. The daemon closes the socket after answering, and a failure here changes
     /// nothing for the caller.
     pub fn close(mut self) {

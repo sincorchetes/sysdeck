@@ -34,7 +34,11 @@ let
         <uuid>${uuid}</uuid>
         <memory unit='KiB'>65536</memory>
         <vcpu>1</vcpu>
-        <os><type arch='x86_64' machine='pc'>hvm</type></os>
+        <os><type arch='x86_64' machine='pc'>hvm</type><bios useserial='yes'/></os>
+        <devices>
+          <serial type='pty'><target port='0'/></serial>
+          <console type='pty'><target type='serial' port='0'/></console>
+        </devices>
       </domain>
     '';
     virtualisation.memorySize = 2048;
@@ -62,6 +66,7 @@ pkgs.testers.runNixOSTest {
       "org.libvirt.unix.manage"
       "org.libvirt.api.domain.start"
       "org.libvirt.api.domain.stop"
+      "org.libvirt.api.domain.open-device"
     ];
   };
 
@@ -124,6 +129,31 @@ pkgs.testers.runNixOSTest {
         probe(allow, "alice", f"act {UUID} forceoff ok")
         assert "shut off" in allow.succeed("virsh domstate probe"), "it did not stop"
     attempt("alice: start and force off when polkit allows them", allowed)
+
+    # The serial console. The machine runs with `<bios useserial='yes'/>`, so its BIOS prints a
+    # banner on the console when it starts; the probe opens the console, says READY, and the test
+    # resets the machine so that the guest prints while the console is open.
+    def console(node, user, tag):
+        node.succeed("virsh start probe")
+        log = f"/tmp/console-{tag}.log"
+        node.succeed(f"({as_user(user, PROBE + ' console ' + UUID + ' ok')} > {log} &)")
+        node.wait_until_succeeds(f"grep -q READY {log}", timeout=30)
+        node.succeed("virsh reset probe")
+        node.wait_until_succeeds(f"grep -q 'PASS console: typing' {log}", timeout=90)
+        out = node.succeed(f"cat {log}")
+        print(out)
+        assert "FAIL" not in out and "the guest prints" in out, out
+        node.succeed("virsh destroy probe")
+
+    attempt("console: root opens it and the guest prints on it", lambda: console(deny, "root", "root"))
+
+    def console_refused():
+        deny.succeed("virsh start probe")
+        probe(deny, "alice", f"console {UUID} denied")
+        deny.succeed("virsh destroy probe")
+    attempt("console: refused by polkit to a user who may not open devices", console_refused)
+
+    attempt("console: opens for a user whom polkit allows", lambda: console(allow, "alice", "alice"))
 
     assert not failures, "FAILED: " + ", ".join(failures)
   '';

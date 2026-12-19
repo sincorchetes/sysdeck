@@ -9,6 +9,7 @@
 //! cover the rejection paths as much as the happy path.
 
 mod act;
+mod console;
 mod list;
 mod stats;
 mod xml;
@@ -26,6 +27,9 @@ pub trait Harness: Sized {
     /// string cannot, the bus itself refuses it.
     const CARRIES_RAW_BYTES: bool;
 
+    /// Does the transport have the serial console? Only the RPC client does.
+    const CONSOLE: bool = false;
+
     /// The connections the transport serves: libvirt-dbus the session one, the RPC client both.
     const CONNECTIONS: &'static [Connection];
 
@@ -41,6 +45,11 @@ pub trait Harness: Sized {
     /// Every `Call::Act`, every `ListDomains`, `DomainXml` and `DomainStats` is there; a backend
     /// that cannot tell `Call::Domain` from the reads it does inside a list need not record it.
     fn calls(&self) -> Vec<Call>;
+
+    /// What the guest received on its console since it started (a transport with `CONSOLE`).
+    fn console_received(&self) -> Vec<u8> {
+        Vec::new()
+    }
 
     /// Changes the machines behind the panel's back (somebody else edited or undefined one).
     fn change_world(&self, world: World);
@@ -60,6 +69,7 @@ pub(crate) fn expect_err<T: std::fmt::Debug>(result: Result<T, HvError>) -> HvEr
 }
 
 pub use act::*;
+pub use console::*;
 pub use list::*;
 pub use stats::*;
 pub use xml::*;
@@ -78,6 +88,11 @@ macro_rules! hypervisor_contract {
             list_refuses_a_bad_reply,
             list_reports_the_connection,
             absent_service_is_unavailable,
+            console_is_a_capability_of_the_transport,
+            console_gives_what_the_guest_prints,
+            console_sends_what_is_typed,
+            console_of_an_unknown_machine_is_not_found,
+            console_of_a_machine_that_is_off_is_refused,
             xml_has_an_inactive_and_a_live_text,
             xml_of_an_unknown_domain_is_not_found,
             xml_of_an_undefined_domain_is_not_found,

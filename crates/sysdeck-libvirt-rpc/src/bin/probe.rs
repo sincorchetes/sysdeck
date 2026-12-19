@@ -7,8 +7,17 @@
 //! `read UUID`               the reads, on the machine the test defined
 //! `act UUID ACTION ok|denied`  one change (`start` or `forceoff`) and what polkit said
 //! `lifecycle UUID`          the seven actions of a machine, one after another
+//! `console UUID ok|denied`  the serial console of a machine that runs: prints READY, then waits
+//!                           for the guest to print the banner of its BIOS
 
-use std::{env, process::ExitCode, thread, time::Duration, time::Instant};
+use std::{
+    env,
+    io::{Read, Write},
+    process::ExitCode,
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
 
 use sysdeck_libvirt::{Action, DomainState, DomainUuid, HvError, Hypervisor, Pin, XmlKind, act};
 use sysdeck_libvirt_rpc::{RpcHypervisor, protocol::table};
@@ -147,7 +156,7 @@ fn lifecycle(report: &mut Report, hv: &RpcHypervisor, uuid: DomainUuid) {
             // test (libvirt itself, `virsh domstats --cpu-total`, as slow), so a call that is
             // given up at 10 s is tried again: the daemon is busy with the first one.
             let stats = (0..4).find_map(|_| match hv.domain_stats() {
-                Err(HvError::Unavailable(_)) => None,
+                Err(HvError::Unavailable(_) | HvError::TimedOut) => None,
                 other => Some(other),
             });
             let stats = match stats {
@@ -172,6 +181,53 @@ fn lifecycle(report: &mut Report, hv: &RpcHypervisor, uuid: DomainUuid) {
             });
         report.check(&format!("lifecycle autostart {on}"), done);
     }
+}
+
+/// The console of a machine that runs. The test makes the guest print (it resets the machine once
+/// `READY` is said), and the banner of its BIOS, which `<bios useserial='yes'/>` sends to the
+/// serial port, is what is waited for.
+fn console(report: &mut Report, hv: &RpcHypervisor, uuid: DomainUuid, wanted: &str) {
+    let opened = hv.open_console(uuid);
+    if wanted == "denied" {
+        let answer = opened.map(|_| ());
+        report.check(
+            "console: refused by polkit",
+            expect(answer, Err(HvError::Denied), "answer"),
+        );
+        return;
+    }
+    let mut console = match opened {
+        Ok(console) => console,
+        Err(error) => return report.check("console: opens", Err(format!("{error:?}"))),
+    };
+    println!("READY");
+    let (printed, receive) = mpsc::channel();
+    let mut output = console.output;
+    thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while let Ok(count) = output.read(&mut buf) {
+            if count == 0 || printed.send(buf[..count].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+    let (mut seen, until) = (Vec::new(), Instant::now() + Duration::from_secs(60));
+    while !String::from_utf8_lossy(&seen).contains("SeaBIOS") && Instant::now() < until {
+        if let Ok(bytes) = receive.recv_timeout(Duration::from_millis(500)) {
+            seen.extend_from_slice(&bytes);
+        }
+    }
+    let said = String::from_utf8_lossy(&seen).contains("SeaBIOS");
+    report.check(
+        "console: the guest prints on it",
+        if said {
+            Ok(())
+        } else {
+            Err(format!("{} bytes, no banner", seen.len()))
+        },
+    );
+    let typed = console.input.write_all(b"\r").map_err(|e| e.to_string());
+    report.check("console: typing is accepted", typed);
 }
 
 fn main() -> ExitCode {
@@ -202,6 +258,7 @@ fn main() -> ExitCode {
         }
         ["read", uuid] => read(&mut report, &hv, uuid_of(uuid)),
         ["lifecycle", uuid] => lifecycle(&mut report, &hv, uuid_of(uuid)),
+        ["console", uuid, wanted] => console(&mut report, &hv, uuid_of(uuid), wanted),
         ["act", uuid, action, wanted] => {
             let action = if *action == "start" {
                 Action::Start

@@ -9,6 +9,7 @@ pub mod acl;
 pub mod calls;
 pub mod client_error;
 pub mod connection;
+pub mod console;
 mod describe;
 pub mod domain_ref;
 pub mod error;

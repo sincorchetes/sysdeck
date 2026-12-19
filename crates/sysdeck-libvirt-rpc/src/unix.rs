@@ -27,6 +27,12 @@ pub struct Timed {
 }
 
 impl Timed {
+    /// The socket itself, for what takes the connection over (the stream of a console), which
+    /// sets its own timeouts.
+    pub fn into_stream(self) -> UnixStream {
+        self.stream
+    }
+
     fn arm(&self) -> io::Result<()> {
         let left = self
             .until

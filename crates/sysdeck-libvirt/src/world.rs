@@ -12,6 +12,8 @@ pub struct WorldDomain {
     pub xml_inactive: Vec<u8>,
     pub xml_live: Vec<u8>,
     pub stats: RawStats,
+    /// What the guest prints on its serial console, then the console ends.
+    pub console: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -85,6 +87,7 @@ impl WorldDomain {
                 net_rx_bytes: 100 * (index as u64 + 1),
                 net_tx_bytes: 200 * (index as u64 + 1),
             },
+            console: Vec::new(),
         }
     }
 }

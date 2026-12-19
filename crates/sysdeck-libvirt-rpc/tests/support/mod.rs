@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod act;
+pub mod console;
 pub mod fake;
 pub mod stats;
 
