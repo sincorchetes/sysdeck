@@ -62,6 +62,7 @@ sysdeck-libvirt = { path = "crates/sysdeck-libvirt" }
 sysdeck-libvirt-dbus = { path = "crates/sysdeck-libvirt-dbus" }
 sysdeck-libvirt-rpc = { path = "crates/sysdeck-libvirt-rpc" }
 sysdeck-backup-capture = { path = "crates/sysdeck-backup-capture" }
+sysdeck-backup-custody = { path = "crates/sysdeck-backup-custody" }
 sysdeck-backup-cycle = { path = "crates/sysdeck-backup-cycle" }
 sysdeck-backup-key = { path = "crates/sysdeck-backup-key" }
 sysdeck-backup-lvm = { path = "crates/sysdeck-backup-lvm" }

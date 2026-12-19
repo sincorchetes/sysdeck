@@ -24,7 +24,8 @@ pub enum ToolError {
     Failed,
 }
 
-fn write_pin(paths: &Paths, id: &RepoId) -> Result<(), ToolError> {
+/// Writes the pin, which must not be there: nothing is overwritten.
+pub fn write_pin(paths: &Paths, id: &RepoId) -> Result<(), ToolError> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -49,12 +50,23 @@ fn password(paths: &Paths) -> Result<Password, ToolError> {
 /// Makes the repository in the folder of the file, with the key of the file, and pins it. A
 /// folder that has something in it, or a pin that exists, is `Exists`.
 pub fn make_repository(paths: &Paths, owner: Option<Owner>) -> Result<RepoId, ToolError> {
+    // The folder is asked for first, so that a missing file of the repository is told as that.
+    repository_folder(paths).ok_or(ToolError::Unready(Unready::Repository))?;
+    make_repository_with(paths, &password(paths)?, owner)
+}
+
+/// The same with the key in memory, which is how a key that was never a file is used.
+pub fn make_repository_with(
+    paths: &Paths,
+    key: &Password,
+    owner: Option<Owner>,
+) -> Result<RepoId, ToolError> {
     if paths.pin.exists() {
         return Err(ToolError::Exists);
     }
     let folder: RepoPath =
         repository_folder(paths).ok_or(ToolError::Unready(Unready::Repository))?;
-    let made = RusticRepository::init(&folder, &password(paths)?).map_err(|e| match e {
+    let made = RusticRepository::init(&folder, key).map_err(|e| match e {
         sysdeck_backup_repo::RepoError::AlreadyExists => ToolError::Exists,
         _ => ToolError::Failed,
     })?;

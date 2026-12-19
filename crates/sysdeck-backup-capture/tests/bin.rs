@@ -6,7 +6,8 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 
-use sysdeck_backup_repo::{Password, RepoPath, Repository, RusticRepository};
+use sysdeck_backup_key::Confirmation;
+use sysdeck_backup_repo::{Password, RepoId, RepoPath, Repository, RusticRepository};
 use sysdeck_testutil::TempDir;
 
 const BIN: &str = env!("CARGO_BIN_EXE_sysdeck-backup-capture");
@@ -23,6 +24,24 @@ fn serve_pinned(
     with_key: bool,
     pin: Option<&str>,
 ) -> (Option<i32>, String, String) {
+    serve_full(request, volumes, with_key, pin, Recovery::Confirmed)
+}
+
+/// What is in the record of the recovery key: the repository that the pin names, none, or another.
+#[derive(Clone, Copy)]
+enum Recovery {
+    Confirmed,
+    Missing,
+    OfAnother,
+}
+
+fn serve_full(
+    request: &[u8],
+    volumes: &str,
+    with_key: bool,
+    pin: Option<&str>,
+    recovery: Recovery,
+) -> (Option<i32>, String, String) {
     let dir = TempDir::new("capture-bin");
     let repo = dir.path().join("repo");
     let folder = RepoPath::new(repo.to_str().unwrap()).unwrap();
@@ -37,6 +56,20 @@ fn serve_pinned(
         Some("") => {}
         Some(other) => fs::write(at("pin"), other).unwrap(),
     }
+    let named = match (pin, recovery) {
+        (_, Recovery::OfAnother) => Some("3".repeat(64)),
+        (Some(text), _) if text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            Some(text.to_owned())
+        }
+        _ => Some(pinned.as_str().to_owned()),
+    };
+    if let (Some(id), false) = (named, matches!(recovery, Recovery::Missing)) {
+        let record = Confirmation {
+            repository: RepoId::new(&id).unwrap(),
+            at: 1,
+        };
+        fs::write(at("recovery"), record.encode()).unwrap();
+    }
     fs::write(at("repository"), repo.to_str().unwrap()).unwrap();
     if with_key {
         fs::write(at("key"), KEY).unwrap();
@@ -47,6 +80,7 @@ fn serve_pinned(
         .args(["--repository", at("repository").to_str().unwrap()])
         .args(["--key", at("key").to_str().unwrap()])
         .args(["--pin", at("pin").to_str().unwrap()])
+        .args(["--recovery", at("recovery").to_str().unwrap()])
         .args(["--volumes", at("volumes").to_str().unwrap()])
         .args(["--mount-root", at("mnt").to_str().unwrap()])
         .stdin(Stdio::from(OwnedFd::from(server.try_clone().unwrap())))
@@ -123,5 +157,15 @@ fn without_a_pin_or_with_one_that_is_not_an_id_the_class_serves_nothing() {
         let (status, said, err) = serve_pinned(request, "vg0/home /home\n", true, Some(pin));
         assert_eq!((status, said.as_str()), (Some(1), ""), "{pin:?}");
         assert!(err.contains("Pin"), "{err}");
+    }
+}
+
+#[test]
+fn without_a_confirmed_recovery_key_for_the_pinned_repository_the_class_serves_nothing() {
+    let request = b"capture run=00000000000000ab vg=vg0 lv=home\n";
+    for recovery in [Recovery::Missing, Recovery::OfAnother] {
+        let (status, said, err) = serve_full(request, "vg0/home /home\n", true, None, recovery);
+        assert_eq!((status, said.as_str()), (Some(1), ""), "{err}");
+        assert!(err.contains("Recovery"), "{err}");
     }
 }

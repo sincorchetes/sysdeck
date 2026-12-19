@@ -18,7 +18,9 @@ User=sysdeck-backup-capture
 CapabilityBoundingSet=
 NoNewPrivileges=true
 UMask=0077
-LoadCredential=repokey:/etc/sysdeck/backup-repository-key
+# The key is a credential that was sealed to this machine (`sysdeck-backup-custody`): systemd opens
+# it for this unit alone and hands it over as `$CREDENTIALS_DIRECTORY/repokey`.
+LoadCredentialEncrypted=repokey:/etc/sysdeck/backup-repository-key.cred
 
 PrivateNetwork=true
 RestrictAddressFamilies=AF_UNIX

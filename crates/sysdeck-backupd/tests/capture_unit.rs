@@ -83,10 +83,10 @@ fn it_reaches_nothing_but_its_socket_and_gets_its_key_as_a_credential() {
     assert!(has(CAPTURE, "IPAddressDeny=any"));
     let key = Paths::system()
         .volumes
-        .with_file_name("backup-repository-key");
+        .with_file_name("backup-repository-key.cred");
     assert_eq!(
-        lines_with(CAPTURE, "LoadCredential="),
-        [format!("LoadCredential=repokey:{}", key.display())],
+        lines_with(CAPTURE, "LoadCredentialEncrypted="),
+        [format!("LoadCredentialEncrypted=repokey:{}", key.display())],
         "the name that the program reads is `repokey`"
     );
     assert!(has(
@@ -129,7 +129,9 @@ fn the_makefile_installs_the_class_and_the_tool_and_a_run_copies_only_when_told_
     assert!(
         MAKEFILE.contains("sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture")
     );
-    assert!(MAKEFILE.contains("sysdeck-backup-init $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-init"));
+    assert!(
+        MAKEFILE.contains("sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody")
+    );
     assert!(
         MAKEFILE.lines().any(|l| l.trim() == "CAPTURE    ?="),
         "a trial by default"

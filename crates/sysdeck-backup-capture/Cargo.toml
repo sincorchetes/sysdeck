@@ -10,14 +10,11 @@ name = "sysdeck-backup-capture"
 path = "src/main.rs"
 
 [[bin]]
-name = "sysdeck-backup-init"
-path = "src/bin/init.rs"
-
-[[bin]]
 name = "sysdeck-backup-maintain"
 path = "src/bin/maintain.rs"
 
 [dependencies]
+sysdeck-backup-key.workspace = true
 sysdeck-backup-lvm.workspace = true
 sysdeck-backup-repo.workspace = true
 sysdeck-backup-snap.workspace = true

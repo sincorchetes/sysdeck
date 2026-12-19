@@ -1,7 +1,7 @@
 { pkgs ? import <nixpkgs> { } }:
 
 # The whole copy, for real (docs/design/backups.md, "The unit of the class that copies"): the module with a
-# repository, `sysdeck-backup-init` making and pinning it, a run through the real units on a real kernel
+# repository, `sysdeck-backup-custody` sealing the key and making and pinning it, a run through the real units on a real kernel
 # with real LVM (classic and thin), the class that copies with its own user and its one capability, and
 # `restic`, which has no code of ours, reading what was written.
 #
@@ -16,6 +16,36 @@
 #
 # Each experiment prints `FINDING <key>: <what was seen>`, which the record keeps.
 #   nix-build nix/tests/backups-copy.nix
+let
+  # The tool of the custody wants a terminal: `expect` gives it one, reads the recovery key off the
+  # screen as a person reads the paper, and types back the two groups that it is asked for. The key
+  # goes to /tmp/recovery and is kept out of the log.
+  setupExp = pkgs.writeText "setup.exp" ''
+    set timeout 240
+    log_user 0
+    spawn sysdeck-backup-custody setup --owner [lindex $argv 0]
+    set key ""
+    expect {
+      -re {([0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5})} {
+        set key $expect_out(1,string)
+        set f [open /tmp/recovery w]
+        puts -nonewline $f $key
+        close $f
+        exp_continue
+      }
+      -re {Type group ([0-9]) of the recovery key: } {
+        send "[lindex [split $key -] [expr {$expect_out(1,string) - 1}]]\r"
+        exp_continue
+      }
+      eof
+    }
+    set out $expect_out(buffer)
+    if {$key ne ""} { regsub -all $key $out "<recovery key>" out }
+    puts $out
+    catch wait result
+    exit [lindex $result 3]
+  '';
+in
 pkgs.testers.runNixOSTest {
   name = "sysdeck-backups-copy";
 
@@ -32,9 +62,9 @@ pkgs.testers.runNixOSTest {
       volumes = { "vg0/data" = "/data"; "vg0/tdata" = "/tdata"; };
       repository = "/var/lib/sysdeck-backup-repository";
     };
-    # `sysdeck-backup-init`, which root runs once, is among the programs of the package.
+    # `sysdeck-backup-custody`, which root runs once, is among the programs of the package.
     environment.systemPackages = [ config.programs.sysdeck.package ] ++ (with pkgs; [
-      lvm2 thin-provisioning-tools xfsprogs e2fsprogs util-linux socat restic
+      lvm2 thin-provisioning-tools xfsprogs e2fsprogs util-linux socat restic expect
     ]);
   };
 
@@ -43,7 +73,9 @@ pkgs.testers.runNixOSTest {
 
     failures = []
     REPO = "/var/lib/sysdeck-backup-repository"
-    KEY = "/etc/sysdeck/backup-repository-key"
+    CRED = "/etc/sysdeck/backup-repository-key.cred"
+    RECORD = "/etc/sysdeck/backup-recovery-confirmed"
+    KEY = "/tmp/k"  # the key as systemd gives it to a unit, read by restic
     PIN = "/etc/sysdeck/backup-repository-pin"
     RESTIC = f"restic --no-cache -r {REPO} --password-file {KEY}"
 
@@ -107,34 +139,46 @@ pkgs.testers.runNixOSTest {
         "ln -s /etc/shadow link-out && ln docs/note.txt docs/hard && mkfifo fifo && "
         "echo deep > deep/a/b/c/file && chown 1234:5678 docs/note.txt && sync")
     machine.succeed("cd /mnt/tdata && dd if=/dev/urandom of=f bs=1M count=3 2>/dev/null && sync")
-    machine.succeed("install -m 0600 /dev/stdin /etc/sysdeck/backup-repository-key <<< 'a key for the test, not a real one'")
 
-    # --- 1. the repository is made, given and pinned ---------------------------------------------------
-    def init():
+    # --- 1. the key is put in custody: sealed, the repository made with it, pinned, the recovery key confirmed --
+    def custody():
         uid = machine.succeed("id -u sysdeck-backup-capture").strip()
         gid = machine.succeed("id -g sysdeck-backup-capture").strip()
-        status, out = sh(f"sysdeck-backup-init init --owner {uid}:{gid}")
-        finding("init", out)
-        assert status == 0 and out.startswith("pinned "), out
-        pinned = out.split()[1]
-        assert machine.succeed(f"cat {PIN}").strip() == pinned
-        _, stat = sh(f"stat -c '%n %U:%G %a' {REPO} {REPO}/config {REPO}/sysdeck-marker {PIN} {KEY}")
+        # Before it, no program of the backups starts: there is no pin and no recovery key.
+        assert sh("systemctl start sysdeck-backup-maintain.service")[0] != 0
+        status, out = sh(f"expect -f ${setupExp} {uid}:{gid}")
+        finding("setup", out.replace("\n", " | ")[:400])
+        assert status == 0 and "recovery key: confirmed" in out, out
+        _, said = sh("sysdeck-backup-custody status")
+        finding("status", said.replace("\n", " | "))
+        assert sh("sysdeck-backup-custody status")[0] == 0, said
+        assert "sealed: host" in said or "sealed: tpm2" in said, said
+        pinned = machine.succeed(f"cat {PIN}").strip()
+        _, stat = sh(f"stat -c '%n %U:%G %a' {REPO} {REPO}/config {REPO}/sysdeck-marker {PIN} {CRED} {RECORD}")
         finding("owners", stat.replace("\n", " | "))
         want = {
             REPO: ("sysdeck-backup-capture:sysdeck-backup-capture", "700"),
             f"{REPO}/config": ("sysdeck-backup-capture:sysdeck-backup-capture", "644"),
             f"{REPO}/sysdeck-marker": ("sysdeck-backup-capture:sysdeck-backup-capture", "600"),
             PIN: ("root:root", "644"),
-            KEY: ("root:root", "600"),
+            CRED: ("root:root", "600"),
+            RECORD: ("root:root", "644"),
         }
         for line in stat.splitlines():
             name, owner, mode = line.split()
             assert (owner, mode) == want[name], f"{name}: {owner} {mode}"
-        status, out = sh("sysdeck-backup-init init")
-        assert status == 1 and "nothing was changed" in out, out
+        assert pinned in machine.succeed(f"cat {RECORD}")
+        assert sh("test -e /etc/sysdeck/backup-repository-key")[0] != 0, "no key was ever a file"
+        # The key, opened as systemd opens it for a unit; restic reads the repository with it, and with
+        # the recovery key as it was shown.
+        machine.succeed(f"systemd-creds decrypt --name=repokey {CRED} {KEY} && chmod 0400 {KEY}")
         assert sh(f"{RESTIC} cat config")[0] == 0, "restic opens the repository that the tool made"
+        status, out = sh(f"restic --no-cache -r {REPO} --password-file /tmp/recovery cat config")
+        assert status == 0, f"the recovery key opens it, as it was shown: {out}"
+        status, out = sh(f"expect -f ${setupExp} {uid}:{gid}")
+        assert status != 0 and "already there" in out, out
         machine.wait_for_unit("sysdeck-backup-run-capture.socket")
-    attempt("1. init makes the repository, gives it to the class, pins it and does not do it twice", init)
+    attempt("1. the key is put in custody, sealed, and the recovery key confirmed; nothing is done twice", custody)
 
     # --- 2. a whole copy, classic and thin, read by restic -----------------------------------------------
     def whole_copies():
@@ -202,9 +246,12 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"printf '%s' '{original}' > {PIN}")
         finding("run-with-another-pin", " | ".join(lines))
         assert lines[-1] == "END state=aborted copied=0", lines
-        # Refused by the class that copies, not for another reason (the run had its room and its mount).
+        # The class does not start: the recovery key was confirmed for the repository that was pinned, and the
+        # pin is another now. The run had its room and its mount; it is the class that said no.
         _, said = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-cycle@*.service'")
-        assert "cause Some(Copy(Refused))" in said, said
+        assert "cause Some(Copy(Failed))" in said, said
+        _, refused = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-capture@*.service'")
+        assert "not ready: Recovery" in refused, refused
         assert len(snapshots()) == before, "nothing was written to a repository that is not the pinned one"
         nothing_left()
     attempt("4. a repository that is not the pinned one is refused and nothing is written", not_the_pinned_one)
@@ -215,11 +262,11 @@ pkgs.testers.runNixOSTest {
         machine.succeed("cd /mnt/data && rm -f a b && dd if=/dev/urandom of=c bs=1M count=230 2>/dev/null && sync")
         machine.succeed("(printf 'cycle vg=vg0 lv=data\\n' | runuser -u sysdeck-backup -- socat -t 900 - "
                         "UNIX-CONNECT:/run/sysdeck-backup-cycle.sock > /tmp/killed.out 2>&1 &)")
-        machine.wait_until_succeeds("pgrep -f '/sysdeck-backup-capture$'", timeout=120)
-        machine.sleep(1)
+        # The run is killed the moment the copy has begun to write a pack, which is a temporary file until
+        # it is whole: in the same shell, so that no round trip of the test is in the way.
+        machine.wait_until_succeeds("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-cycle@*' | grep -q .", timeout=120)
         unit = machine.succeed("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-cycle@*' | awk '{print $1; exit}'").strip()
-        assert unit, "the run is going"
-        machine.succeed(f"systemctl kill -s KILL --kill-whom=main {unit}")
+        machine.succeed(f"timeout 180 sh -c 'until find {REPO}/data -name \"*-tmp-\" | grep -q .; do sleep 0.01; done; systemctl kill -s KILL --kill-whom=main {unit}'")
         # The leash is cut: the class ends by itself, and the unit of the run sweeps.
         machine.wait_until_succeeds("test -z \"$(pgrep -f '/sysdeck-backup-capture$')\"", timeout=60)
         machine.wait_until_succeeds("test -z \"$(lvs --noheadings -o lv_name @sysdeck_backup)\"", timeout=120)

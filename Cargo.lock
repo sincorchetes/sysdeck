@@ -6402,10 +6402,21 @@ dependencies = [
 name = "sysdeck-backup-capture"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-backup-key",
  "sysdeck-backup-lvm",
  "sysdeck-backup-repo",
  "sysdeck-backup-snap",
  "sysdeck-backup-wire",
+ "sysdeck-testutil",
+]
+
+[[package]]
+name = "sysdeck-backup-custody"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-capture",
+ "sysdeck-backup-key",
+ "sysdeck-backup-repo",
  "sysdeck-testutil",
 ]
 

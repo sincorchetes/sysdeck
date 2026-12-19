@@ -28,6 +28,8 @@ let
     { crate = "sysdeck-backup-lvm"; on = services.backups.enable; }
     # The class that copies a snapshot to the repository, and the tool that makes the repository.
     { crate = "sysdeck-backup-capture"; on = services.backups.enable; }
+    # The tool that root runs once to put the key in custody (`systemd-creds` comes with systemd).
+    { crate = "sysdeck-backup-custody"; on = services.backups.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
     # `sysdeck-owners-probe`, which the keyring, the clipboard and the printing service start before
     # they confine themselves: it has to sit in the same folder as the program that starts it.
