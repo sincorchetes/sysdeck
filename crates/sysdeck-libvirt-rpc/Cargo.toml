@@ -1,0 +1,10 @@
+[package]
+name = "sysdeck-libvirt-rpc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Our own client of the RPC socket of libvirtd: bounded packet framing and XDR codec, no unsafe"
+
+# No dependencies on purpose: everything the daemon sends is untrusted and the codec is small
+# (docs/design/machines.md, decision 13 and step 9a).
+[dependencies]
