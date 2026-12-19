@@ -4,7 +4,9 @@
 
 use std::collections::VecDeque;
 
-use sysdeck_core::printing_service::{Group, JobRow, MOST_JOBS, MOST_PRINTERS, PrinterRow, Status};
+use sysdeck_core::printing_service::{
+    Group, JobRow, MOST_JOBS, MOST_PRINTERS, PrinterDetail, PrinterRow, Status,
+};
 
 /// The jobs that ended and are kept after cupsd forgets them.
 pub const MOST_REMEMBERED: usize = 50;
@@ -12,8 +14,11 @@ pub const MOST_REMEMBERED: usize = 50;
 pub const RECENT_SECONDS: u64 = 86_400;
 
 /// One read of cupsd that worked.
+#[derive(Default)]
 pub struct Reading {
     pub printers: Vec<PrinterRow>,
+    /// The same printers, in the same order, with what the panel shows and pins of them.
+    pub details: Vec<PrinterDetail>,
     pub jobs: Vec<JobRow>,
 }
 
@@ -28,6 +33,7 @@ pub struct Change {
 pub struct State {
     reachable: bool,
     printers: Vec<PrinterRow>,
+    details: Vec<PrinterDetail>,
     jobs: Vec<JobRow>,
     remembered: VecDeque<JobRow>,
 }
@@ -36,23 +42,30 @@ impl State {
     /// Takes a read, or `None` if cupsd did not answer.
     pub fn apply(&mut self, reading: Option<Reading>) -> Change {
         let (was_reachable, before) = (self.reachable, self.list_jobs());
-        let before_printers = std::mem::take(&mut self.printers);
+        let before_printers = (
+            std::mem::take(&mut self.printers),
+            std::mem::take(&mut self.details),
+        );
         self.reachable = reading.is_some();
         if let Some(mut reading) = reading {
             reading.printers.truncate(MOST_PRINTERS);
+            reading.details.truncate(MOST_PRINTERS);
             reading.printers.sort_by_key(|printer| !printer.3);
+            reading.details.sort_by_key(|printer| !printer.3);
             // cupsd lists the oldest first: the newest are the ones to keep.
             reading.jobs.sort_by_key(newest_first);
             reading.jobs.truncate(MOST_JOBS);
             self.remember_the_ended(&reading.jobs);
             self.printers = reading.printers;
+            self.details = reading.details;
             self.jobs = reading.jobs;
         } else {
             self.jobs.clear();
         }
         Change {
             jobs: self.list_jobs() != before,
-            printers: self.reachable != was_reachable || self.printers != before_printers,
+            printers: self.reachable != was_reachable
+                || (self.printers.clone(), self.details.clone()) != before_printers,
         }
     }
 
@@ -63,6 +76,10 @@ impl State {
             }
         }
         self.remembered.truncate(MOST_REMEMBERED);
+    }
+
+    pub fn list_printer_details(&self) -> Vec<PrinterDetail> {
+        self.details.clone()
     }
 
     pub fn list_printers(&self) -> Vec<PrinterRow> {

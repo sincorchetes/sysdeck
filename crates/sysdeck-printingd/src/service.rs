@@ -7,7 +7,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use sysdeck_core::printing_service::{JobRow, PrinterRow, Status};
+use sysdeck_core::printing_service::{JobRow, PrinterDetail, PrinterRow, Status};
 pub use sysdeck_core::printing_service::{NAME, PATH};
 use sysdeck_owners::{Owners, reason};
 use tokio::{
@@ -126,6 +126,14 @@ impl Service {
     ) -> Result<Vec<PrinterRow>, Failure> {
         self.enter(&header, "lists the printers").await?;
         Ok(self.state().list_printers())
+    }
+
+    async fn list_printer_details(
+        &self,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Vec<PrinterDetail>, Failure> {
+        self.enter(&header, "lists the printers in detail").await?;
+        Ok(self.state().list_printer_details())
     }
 
     async fn list_jobs(&self, #[zbus(header)] header: Header<'_>) -> Result<Vec<JobRow>, Failure> {

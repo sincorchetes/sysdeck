@@ -187,3 +187,16 @@ fn a_missing_service_alone_is_not_a_problem_of_the_whole_view() {
     panel.apply(Box::new(Reply::Jobs(Err(Failure::ServiceMissing))));
     assert_eq!(panel.problem(), None);
 }
+
+#[test]
+fn printers_without_their_service_are_said_in_the_printers_and_the_queue_still_shows() {
+    let mut panel = loaded(vec![], vec![job(1, JobState::Pending)]);
+    panel.apply(Box::new(Reply::Printers(Err(Failure::ServiceMissing))));
+    let text = screen(&mut panel, 14);
+    assert!(
+        text.contains("printing service of sysdeck is not running"),
+        "{text}"
+    );
+    assert!(!text.contains("CUPS is not running"), "{text}");
+    assert!(!text.contains("No printer is set up"), "{text}");
+}

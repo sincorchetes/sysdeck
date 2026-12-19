@@ -108,6 +108,10 @@ pkgs.testers.runNixOSTest {
         # The answer comes from cupsd: Landlock, which writes nowhere, must not have shut the socket.
         printers = alice(f"{CALL} ListPrinters")
         assert '"vm"' in printers, printers
+        # What the panel shows and pins of a printer, read from the service and not from cupsd:
+        # the name, the default, the address of the device and the uuid cupsd gave it.
+        details = alice(f"{CALL} ListPrinterDetails")
+        assert '"vm"' in details and "file:///dev/null" in details and "urn:uuid:" in details, details
 
     def only_programs_of_sysdeck_may_ask():
         out = alice_status("busctl --user call org.sysdeck.Printing1 /org/sysdeck/Printing1 org.sysdeck.Printing1 Status")

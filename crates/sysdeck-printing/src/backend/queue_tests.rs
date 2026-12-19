@@ -2,13 +2,14 @@
 
 use std::sync::Mutex;
 
-use sysdeck_ipp::{Client, JobState};
+use sysdeck_ipp::{Client, JobState, PrinterName};
 
 use super::*;
-use crate::fixtures::{id, job};
+use crate::fixtures::{id, job, printer};
 
 struct Stub {
     read: Result<Vec<Job>, Failure>,
+    printers: Result<Printers, Failure>,
     acts: Mutex<Vec<(Action, i32)>>,
 }
 
@@ -21,12 +22,20 @@ impl Queue for Stub {
         self.acts.lock().unwrap().push((action, job.id.get()));
         Ok(())
     }
+
+    fn printers(&self) -> Result<Printers, Failure> {
+        self.printers.clone()
+    }
 }
 
 /// A backend whose cupsd is not there at all: whatever is answered did not come from it.
 fn backend(read: Result<Vec<Job>, Failure>) -> (Ipp, Arc<Stub>) {
     let stub = Arc::new(Stub {
         read,
+        printers: Ok(Printers {
+            list: vec![printer("Office")],
+            default: PrinterName::new("Office").ok(),
+        }),
         acts: Mutex::new(Vec::new()),
     });
     let ipp = Ipp::new(Client::at("/nonexistent/sysdeck/cups.sock")).with_queue(stub.clone());
@@ -66,4 +75,35 @@ fn an_action_goes_to_the_service_with_the_job_that_was_read() {
     let (ipp, stub) = backend(Ok(vec![]));
     ipp.act(Action::Hold, &job(6, JobState::Pending)).unwrap();
     assert_eq!(*stub.acts.lock().unwrap(), vec![(Action::Hold, 6)]);
+}
+
+#[test]
+fn the_printers_are_what_the_service_says_and_not_what_cupsd_says() {
+    // The cupsd of this backend is not there: an answer is the service's.
+    let (ipp, _) = backend(Ok(vec![]));
+    let printers = ipp.printers().unwrap();
+    assert_eq!(printers.list.len(), 1);
+    assert_eq!(printers.default, PrinterName::new("Office").ok());
+}
+
+#[test]
+fn the_printers_without_their_service_are_told_so_and_cupsd_is_not_asked() {
+    let (mut ipp, _) = backend(Ok(vec![]));
+    ipp.queue = Some(Arc::new(Stub {
+        read: Ok(vec![]),
+        printers: Err(Failure::ServiceMissing),
+        acts: Mutex::new(Vec::new()),
+    }));
+    assert_eq!(ipp.printers().unwrap_err(), Failure::ServiceMissing);
+}
+
+#[test]
+fn cups_that_the_service_cannot_reach_is_cups_not_running_for_the_printers_too() {
+    let (mut ipp, _) = backend(Ok(vec![]));
+    ipp.queue = Some(Arc::new(Stub {
+        read: Ok(vec![]),
+        printers: Err(Failure::NotRunning),
+        acts: Mutex::new(Vec::new()),
+    }));
+    assert_eq!(ipp.printers().unwrap_err(), Failure::NotRunning);
 }

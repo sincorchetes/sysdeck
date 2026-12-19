@@ -101,30 +101,44 @@ async fn the_queue_is_read_when_the_service_says_it_changed_and_not_by_the_clock
     tokio::spawn(follow_on(backend, async { Some(client) }).into_future_in(tx, &shown));
 
     let wait = Duration::from_secs(5);
-    tokio::time::timeout(wait, rx.recv())
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(fake.reads(), 1, "it reads once to begin with");
+    let mut next = async || {
+        let update = tokio::time::timeout(wait, rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        *update.message.downcast::<Reply>().unwrap()
+    };
+    assert!(matches!(next().await, Reply::Jobs(_)));
+    assert!(matches!(next().await, Reply::Printers(_)));
+    assert_eq!(fake.reads(), 2, "it reads both to begin with");
     // The reader has to be listening before the signal goes out.
     sleep(Duration::from_millis(300)).await;
-    server
-        .emit_signal(
-            Option::<&str>::None,
-            sysdeck_core::printing_service::PATH,
-            "org.sysdeck.Printing1",
-            "JobsChanged",
-            &(),
-        )
-        .await
-        .unwrap();
-    tokio::time::timeout(wait, rx.recv())
-        .await
-        .unwrap()
-        .unwrap();
+    let tell = async |member: &str| {
+        server
+            .emit_signal(
+                Option::<&str>::None,
+                sysdeck_core::printing_service::PATH,
+                "org.sysdeck.Printing1",
+                member,
+                &(),
+            )
+            .await
+            .unwrap();
+    };
+    tell("JobsChanged").await;
+    assert!(
+        matches!(next().await, Reply::Jobs(_)),
+        "the jobs, and only them"
+    );
+    assert_eq!(fake.reads(), 3);
+    tell("PrintersChanged").await;
+    assert!(
+        matches!(next().await, Reply::Printers(_)),
+        "the printers, and only them"
+    );
     assert_eq!(
         fake.reads(),
-        2,
+        4,
         "a signal is one read, long before the safety net"
     );
 }
@@ -136,8 +150,12 @@ async fn without_a_bus_the_queue_is_read_by_the_safety_net_alone() {
     let (tx, mut rx) = mpsc::channel(16);
     let backend: Arc<dyn PrintBackend> = fake.clone();
     tokio::spawn(follow_on(backend, async { None }).into_future(tx));
+    // Both are read to begin with, and again together after the safety net.
+    rx.recv().await.unwrap();
     rx.recv().await.unwrap();
     let first = Instant::now();
     rx.recv().await.unwrap();
+    rx.recv().await.unwrap();
     assert_eq!(first.elapsed(), FOLLOW_EVERY);
+    assert_eq!(fake.reads(), 4);
 }

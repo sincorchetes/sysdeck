@@ -2,12 +2,18 @@ use sysdeck_ipp::{JobState, PrinterState};
 
 use super::*;
 use crate::{
-    rows::{job_row, printer_row},
+    rows::{job_row, printer_detail, printer_row},
     testing::{job, printer},
 };
 
 fn reading(printers: &[(&str, bool)], jobs: &[(i32, &str, JobState)]) -> Option<Reading> {
     Some(Reading {
+        details: printers
+            .iter()
+            .map(|(name, default)| {
+                printer_detail(&printer(name, PrinterState::Idle, &[]), *default)
+            })
+            .collect(),
         printers: printers
             .iter()
             .map(|(name, default)| printer_row(&printer(name, PrinterState::Idle, &[]), *default))
@@ -185,6 +191,7 @@ fn the_status_counts_what_the_icon_shows() {
     let mut stopped = printer_row(&printer("Q", PrinterState::Stopped, &["offline"]), false);
     stopped.4 = "offline".into();
     state.apply(Some(Reading {
+        details: vec![],
         printers: vec![
             printer_row(&printer("P", PrinterState::Idle, &[]), true),
             stopped,
@@ -211,6 +218,7 @@ fn the_age_of_a_failure_is_counted_from_its_end_or_else_from_its_creation() {
     never_ended.7 = 1;
     never_ended.8 = 0;
     state.apply(Some(Reading {
+        details: vec![],
         printers: vec![],
         jobs: vec![ended, never_ended],
     }));
@@ -236,8 +244,41 @@ fn a_user_cancel_is_not_a_failure_but_a_system_cancel_is() {
         &["job-canceled-at-device"],
     ));
     state.apply(Some(Reading {
+        details: vec![],
         printers: vec![],
         jobs: vec![by_user, by_system],
     }));
     assert_eq!(state.status(1_003).4, 1);
+}
+
+#[test]
+fn the_details_come_with_the_rows_default_first_and_a_change_of_only_a_detail_is_told() {
+    let mut state = State::default();
+    state.apply(reading(&[("A", false), ("B", true)], &[]));
+    let names: Vec<String> = state
+        .list_printer_details()
+        .into_iter()
+        .map(|p| p.0)
+        .collect();
+    assert_eq!(names, ["B", "A"]);
+    let rows: Vec<String> = state.list_printers().into_iter().map(|p| p.0).collect();
+    assert_eq!(rows, names, "the same printers in the same order");
+
+    // Only the place of a printer changed: the rows are the same, the detail is not.
+    let mut moved = reading(&[("A", false), ("B", true)], &[]).unwrap();
+    moved.details[0].7 = "Floor 3".into();
+    let told = state.apply(Some(moved));
+    assert!(told.printers);
+    assert_eq!(state.list_printer_details()[1].7, "Floor 3");
+}
+
+#[test]
+fn no_more_details_are_kept_than_printers_and_none_while_cups_does_not_answer() {
+    let mut state = State::default();
+    let many: Vec<(String, bool)> = (0..80).map(|n| (format!("P{n}"), false)).collect();
+    let many: Vec<(&str, bool)> = many.iter().map(|(name, d)| (name.as_str(), *d)).collect();
+    state.apply(reading(&many, &[]));
+    assert_eq!(state.list_printer_details().len(), MOST_PRINTERS);
+    state.apply(None);
+    assert!(state.list_printer_details().is_empty());
 }

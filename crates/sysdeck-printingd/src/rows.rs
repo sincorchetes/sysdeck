@@ -1,7 +1,9 @@
 //! A printer and a job as the contract tells them: bounded rows of plain texts, cut again here
 //! although `sysdeck-ipp` sanitized them where it read them.
 
-use sysdeck_core::printing_service::{JobRow, MOST_REASON, MOST_TITLE, PrinterRow};
+use sysdeck_core::printing_service::{
+    JobRow, MOST_DETAIL, MOST_REASON, MOST_TITLE, PrinterDetail, PrinterRow,
+};
 use sysdeck_ipp::{Job, JobState, Printer, PrinterState, SafeText, sanitize};
 
 const NONE: &str = "none";
@@ -15,6 +17,29 @@ pub fn printer_row(printer: &Printer, default: bool) -> PrinterRow {
         printer.accepting_jobs,
         default,
         attention(&printer.state_reasons),
+    )
+}
+
+/// What the panel shows and pins of a printer. The address of its device is the one `sysdeck-ipp`
+/// kept without any `user:password@`, and every text is cut again here.
+pub fn printer_detail(printer: &Printer, default: bool) -> PrinterDetail {
+    let text = |text: &SafeText| sanitize(text.as_str(), MOST_DETAIL);
+    (
+        printer.name.as_str().to_owned(),
+        printer_state(printer.state).to_owned(),
+        printer.accepting_jobs,
+        default,
+        printer.shared,
+        printer
+            .device_uri
+            .as_ref()
+            .map(|uri| sanitize(&uri.to_string(), MOST_DETAIL))
+            .unwrap_or_default(),
+        text(&printer.info),
+        text(&printer.location),
+        text(&printer.make_and_model),
+        printer.uuid.as_ref().map(text).unwrap_or_default(),
+        printer.state_change_time.unwrap_or(0),
     )
 }
 

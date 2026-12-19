@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use sysdeck_core::printing_service::{JobRow, NAME, PATH};
+use sysdeck_core::printing_service::{JobRow, NAME, PATH, PrinterDetail};
 use sysdeck_testutil::PrivateBus;
 use tokio::task::spawn_blocking;
 use zbus::{DBusError, interface};
@@ -11,6 +11,7 @@ use super::*;
 struct Told {
     reachable: bool,
     rows: Vec<JobRow>,
+    details: Vec<PrinterDetail>,
     refuse: Option<&'static str>,
     acts: Mutex<Vec<(String, String, u32, String)>>,
 }
@@ -47,6 +48,9 @@ impl Fake {
 impl Fake {
     async fn status(&self) -> (bool, u32, u32, u32, u32, bool) {
         (self.0.reachable, 1, 1, 0, 0, false)
+    }
+    async fn list_printer_details(&self) -> Vec<PrinterDetail> {
+        self.0.details.clone()
     }
     async fn list_jobs(&self) -> Vec<JobRow> {
         self.0.rows.clone()
@@ -254,4 +258,98 @@ fn a_bus_that_cannot_be_reached_is_a_missing_service() {
         Failure::ServiceMissing
     );
     assert_eq!(failure(zbus::Error::InvalidReply), Failure::Other);
+}
+
+fn detail(name: &str, default: bool) -> PrinterDetail {
+    (
+        name.into(),
+        "stopped".into(),
+        false,
+        default,
+        true,
+        "ipps://office.lan/ipp/print".into(),
+        "By the door".into(),
+        "Floor 2".into(),
+        "Acme LaserJet".into(),
+        "urn:uuid:p".into(),
+        77,
+    )
+}
+
+async fn printers(queue: &Arc<OnBus>) -> Result<Printers, Failure> {
+    let queue = queue.clone();
+    spawn_blocking(move || queue.printers()).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_details_of_the_service_are_the_printers_of_the_panel_with_the_default() {
+    let told = Arc::new(Told {
+        reachable: true,
+        details: vec![detail("Office", true), detail("Lab", false)],
+        ..Told::default()
+    });
+    let (_bus, queue, _server) = with_service(told).await;
+    let read = printers(&queue).await.unwrap();
+    assert_eq!(read.default, PrinterName::new("Office").ok());
+    let office = &read.list[0];
+    assert_eq!(office.name.as_str(), "Office");
+    assert_eq!(office.state, PrinterState::Stopped);
+    assert!(!office.accepting_jobs && office.shared);
+    assert_eq!(
+        office.device_uri.as_ref().unwrap().as_str(),
+        "ipps://office.lan/ipp/print"
+    );
+    assert_eq!(office.location.as_str(), "Floor 2");
+    assert_eq!(office.make_and_model.as_str(), "Acme LaserJet");
+    assert_eq!(office.info.as_str(), "By the door");
+    assert_eq!(office.uuid.as_ref().unwrap().as_str(), "urn:uuid:p");
+    assert_eq!(office.state_change_time, Some(77));
+    assert_eq!(read.list.len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_default_printer_is_none_and_cups_down_or_no_service_are_told() {
+    let told = Arc::new(Told {
+        reachable: true,
+        details: vec![detail("Office", false)],
+        ..Told::default()
+    });
+    let (_bus, queue, _server) = with_service(told).await;
+    assert_eq!(printers(&queue).await.unwrap().default, None);
+
+    let (_bus, queue, _server) = with_service(Arc::new(Told::default())).await;
+    assert_eq!(printers(&queue).await.unwrap_err(), Failure::NotRunning);
+
+    let bus = PrivateBus::start();
+    let queue = Arc::new(OnBus::over(bus.connect().await));
+    assert_eq!(printers(&queue).await.unwrap_err(), Failure::ServiceMissing);
+}
+
+#[test]
+fn a_detail_that_is_not_a_printer_is_left_out_and_what_it_lacks_is_none() {
+    let mut bad = detail("not a / queue", false);
+    assert!(printer_of(&bad).is_none());
+    bad = detail("Office", false);
+    bad.5 = "not an address".into();
+    bad.9 = String::new();
+    bad.10 = 0;
+    bad.1 = "something".into();
+    let printer = printer_of(&bad).unwrap();
+    assert!(printer.device_uri.is_none());
+    assert!(printer.uuid.is_none());
+    assert_eq!(printer.state_change_time, None);
+    assert_eq!(printer.state, PrinterState::Unknown(0));
+}
+
+#[test]
+fn each_state_of_a_printer_is_a_state_of_the_panel() {
+    for (word, state) in [
+        ("idle", PrinterState::Idle),
+        ("processing", PrinterState::Processing),
+        ("stopped", PrinterState::Stopped),
+    ] {
+        let mut one = detail("Office", false);
+        one.1 = word.into();
+        assert_eq!(printer_of(&one).unwrap().state, state, "{word}");
+    }
 }

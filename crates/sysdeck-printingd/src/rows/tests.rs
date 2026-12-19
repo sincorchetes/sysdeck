@@ -1,4 +1,4 @@
-use sysdeck_ipp::{JobState, PrinterState};
+use sysdeck_ipp::{JobState, PrinterState, SafeText};
 
 use super::*;
 use crate::testing::{job, printer};
@@ -118,4 +118,43 @@ fn what_cannot_be_a_number_of_the_row_is_zero() {
         (row.1.as_str(), row.2.as_str(), row.6, row.7, row.8),
         ("", "", 0, 0, 2000)
     );
+}
+
+#[test]
+fn a_printer_in_detail_says_what_the_panel_shows_and_pins_without_a_password() {
+    let mut office = printer("Office", PrinterState::Stopped, &[]);
+    office.accepting_jobs = false;
+    office.shared = true;
+    office.device_uri =
+        Some(sysdeck_ipp::Uri::new("ipps://carol:pw@office.lan/ipp/print").unwrap());
+    office.info = SafeText::new("The one by the door", 255);
+    office.location = SafeText::new("Floor 2", 255);
+    office.make_and_model = SafeText::new("Acme LaserJet", 255);
+    office.uuid = Some(SafeText::new("urn:uuid:p", 255));
+    office.state_change_time = Some(77);
+    assert_eq!(
+        printer_detail(&office, true),
+        (
+            "Office".into(),
+            "stopped".into(),
+            false,
+            true,
+            true,
+            "ipps://office.lan/ipp/print".into(),
+            "The one by the door".into(),
+            "Floor 2".into(),
+            "Acme LaserJet".into(),
+            "urn:uuid:p".into(),
+            77,
+        )
+    );
+}
+
+#[test]
+fn what_a_printer_does_not_say_is_empty_or_zero_and_every_text_is_cut() {
+    let mut bare = printer("P", PrinterState::Idle, &[]);
+    let detail = printer_detail(&bare, false);
+    assert_eq!((&detail.5[..], &detail.9[..], detail.10), ("", "", 0));
+    bare.location = SafeText::new(&"x".repeat(1000), 1000);
+    assert_eq!(printer_detail(&bare, false).7.chars().count(), MOST_DETAIL);
 }

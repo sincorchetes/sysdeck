@@ -92,6 +92,9 @@ async fn the_owners_read_the_status_the_printers_and_the_jobs() {
     let status: Status = rig.client.call("Status", &()).await.unwrap();
     assert_eq!(status, (true, 1, 1, 0, 0, false));
     let printers: Vec<PrinterRow> = rig.client.call("ListPrinters", &()).await.unwrap();
+    let details: Vec<PrinterDetail> = rig.client.call("ListPrinterDetails", &()).await.unwrap();
+    assert_eq!(details.len(), 1);
+    assert_eq!(details[0].0, "Office");
     assert_eq!(printers[0].0, "Office");
     let jobs: Vec<JobRow> = rig.client.call("ListJobs", &()).await.unwrap();
     assert_eq!(jobs.iter().map(|row| row.0).collect::<Vec<_>>(), [3, 2, 1]);
@@ -100,7 +103,7 @@ async fn the_owners_read_the_status_the_printers_and_the_jobs() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_program_that_is_not_an_owner_is_answered_not_owner_to_every_method() {
     let rig = rig(Arc::new(Nobody)).await;
-    for method in ["Status", "ListPrinters", "ListJobs"] {
+    for method in ["Status", "ListPrinters", "ListPrinterDetails", "ListJobs"] {
         let error = rig.client.call::<_, _, ()>(method, &()).await.unwrap_err();
         assert_eq!(
             name(&error),

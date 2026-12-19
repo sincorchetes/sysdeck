@@ -176,14 +176,16 @@ impl PanelView for PrintingPanel {
     }
 
     fn on_open(&mut self) -> Vec<Job> {
-        let printers = poll(Arc::clone(&self.backend), Request::Printers, PRINTERS_EVERY);
-        // The queue comes by the signals of its service when it has one, by the clock otherwise.
-        let queue = if self.backend.follows_service() {
-            follow(Arc::clone(&self.backend))
+        // The printers and the queue come by the signals of the service when there is one, by
+        // the clock otherwise.
+        let mut jobs = if self.backend.follows_service() {
+            vec![follow(Arc::clone(&self.backend))]
         } else {
-            poll(Arc::clone(&self.backend), Request::Jobs, JOBS_EVERY)
+            vec![
+                poll(Arc::clone(&self.backend), Request::Printers, PRINTERS_EVERY),
+                poll(Arc::clone(&self.backend), Request::Jobs, JOBS_EVERY),
+            ]
         };
-        let mut jobs = vec![printers, queue];
         jobs.extend(self.discovery.iter().map(discovery::poll));
         jobs
     }
@@ -266,6 +268,8 @@ impl PanelView for PrintingPanel {
 mod change_tests;
 #[cfg(test)]
 mod dialog_tests;
+#[cfg(test)]
+mod open_tests;
 #[cfg(test)]
 mod test_page_tests;
 #[cfg(test)]

@@ -16,7 +16,7 @@ use tokio::sync::{
 
 use crate::{
     cups::Cups,
-    rows::{job_row, printer_row},
+    rows::{job_row, printer_detail, printer_row},
     state::{Change, Reading, State},
 };
 
@@ -46,10 +46,15 @@ pub fn read(cups: &dyn Cups, user: &str) -> Option<Reading> {
     let printers = cups.printers().ok()?;
     let jobs = cups.jobs().ok()?;
     let default = cups.default_name();
+    let is_default = |name: &str| default.as_deref() == Some(name);
     Some(Reading {
+        details: printers
+            .iter()
+            .map(|printer| printer_detail(printer, is_default(printer.name.as_str())))
+            .collect(),
         printers: printers
             .iter()
-            .map(|printer| printer_row(printer, default.as_deref() == Some(printer.name.as_str())))
+            .map(|printer| printer_row(printer, is_default(printer.name.as_str())))
             .collect(),
         jobs: jobs
             .iter()
