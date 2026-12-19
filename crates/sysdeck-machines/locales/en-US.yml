@@ -1,6 +1,6 @@
 _version: 1
 title: Machines
-help: " j/k: select · Enter: details · s: start · d: shut down · f: force off · b: reboot · p: pause · u: resume · a: autostart · r: refresh · h: back"
+help: " j/k: select · Enter: details · s: start · d: shut down · f: force off · b: reboot · p: pause · u: resume · a: autostart · r: refresh · c: connection · h: back"
 key_start: Start the machine
 key_shutdown: Shut the machine down (asks the guest to power off)
 key_force_off: Cut the power of the machine (asks first)
@@ -10,6 +10,7 @@ key_resume: Resume a paused machine
 key_autostart: Turn the autostart at boot on or off
 confirm_force_off: "Cut the power of \"%{name}\"? Whatever its system had not written is lost. y: yes · any other key: no"
 denied_action: You are not allowed to do that to this machine.
+denied_action_system: "polkit does not allow you to do that to this machine. It needs a rule for it (see machines.md): nothing was done."
 action_timed_out: "libvirt did not answer in time. The machine may or may not have changed: look at it again (r) before you retry."
 stale_not_allowed: That is not possible in the state the machine is in.
 stale_state: The machine is in another state now. Nothing was done; look again and retry.
@@ -33,10 +34,14 @@ view_not_installed: "libvirt-dbus is not installed. Install it (the libvirt-dbus
 view_not_running: "libvirt is not running. Start it in Services (libvirtd or virtqemud)."
 view_timed_out: "libvirt is running but did not answer in time. Wait a moment and read again (r)."
 view_denied: libvirt says that you are not allowed to read the machines.
+view_denied_system: "polkit does not let you manage libvirt (org.libvirt.unix.manage): ask an administrator, or be one and type the password when it is asked."
+view_not_installed_system: "libvirt is not installed or its socket is not there (/run/libvirt/libvirt-sock). On NixOS: programs.sysdeck.machines.systemConnection.enable."
 view_failed: "libvirt says: %{text}"
 view_gone: That machine does not exist any more.
 view_unavailable: libvirt gave an answer that could not be read.
-machines_title: Virtual machines (session connection)
+machines_title_session: "Virtual machines (session connection · c: system)"
+machines_title_system: "Virtual machines (system connection · c: session)"
+key_connection: Switch between the session and the system connection
 no_machines: No virtual machine is defined
 flag_autostart: autostart
 flag_transient: transient

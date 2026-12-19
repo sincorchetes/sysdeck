@@ -3,6 +3,7 @@
 
 use crate::detail::{self, Detail};
 use sysdeck_libvirt::{Action, DomainInfo, DomainUuid, HvError, Hypervisor, Pin, XmlKind, act};
+use sysdeck_machine_spec::Connection;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
@@ -32,6 +33,14 @@ pub enum Reply {
         Result<(), HvError>,
         Result<Vec<DomainInfo>, HvError>,
     ),
+}
+
+/// An answer, and the connection that was asked: what comes back to the panel names it, so that a
+/// slow answer of one connection never lands in the other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tagged {
+    pub connection: Connection,
+    pub reply: Reply,
 }
 
 pub fn run(hypervisor: &dyn Hypervisor, request: Request) -> Reply {

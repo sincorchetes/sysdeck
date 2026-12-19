@@ -9,7 +9,13 @@ use crate::{
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use std::{borrow::Cow, sync::Arc};
+use std::{
+    borrow::Cow,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 use sysdeck_libvirt::Action;
 use sysdeck_libvirt::{DomainInfo, DomainUuid, HvError, Hypervisor};
 use sysdeck_panel::{Focus, Job, PanelView, Scroll, Shortcut, ShortcutGroup};
@@ -37,6 +43,8 @@ pub struct MachinesPanel {
     /// A force off that waits for `y`.
     pub(crate) confirm: Option<Confirm>,
     pub(crate) notice: Option<Notice>,
+    /// Down while another connection is the one on screen: the poll of this one ends.
+    live: Arc<AtomicBool>,
 }
 
 impl MachinesPanel {
@@ -49,7 +57,19 @@ impl MachinesPanel {
             scroll: Scroll::default(),
             confirm: None,
             notice: None,
+            live: Arc::new(AtomicBool::new(true)),
         }
+    }
+
+    /// Whether this connection is the one shown: it is read only while it is.
+    pub(crate) fn set_live(&mut self, shown: bool) {
+        self.live.store(shown, Ordering::SeqCst);
+    }
+
+    /// Whether this connection is the one that is read now.
+    #[cfg(test)]
+    pub(crate) fn is_live(&self) -> bool {
+        self.live.load(Ordering::SeqCst)
     }
 
     pub(crate) fn list(&self) -> &[DomainInfo] {
@@ -181,6 +201,7 @@ impl PanelView for MachinesPanel {
             Arc::clone(&self.hypervisor),
             Request::List,
             LIST_EVERY,
+            Arc::clone(&self.live),
         )]
     }
 
@@ -225,7 +246,8 @@ impl PanelView for MachinesPanel {
             Reply::List(read) => self.take_list(read),
             Reply::Detail(uuid, read) => self.take_detail(uuid, read),
             Reply::Acted(action, outcome, list) => {
-                self.notice = Some(notice::ended(action, &outcome));
+                let connection = self.hypervisor.connection();
+                self.notice = Some(notice::ended(action, &outcome, connection));
                 self.take_list(list);
             }
         }

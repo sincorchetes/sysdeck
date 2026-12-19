@@ -1,7 +1,9 @@
-//! The panel of the virtual machines of libvirt: the list with their states and a detail read from
-//! the XML of each, for the session connection (`docs/design/machines.md`, step 6). It is
-//! read-only and unprivileged: it asks libvirt-dbus on the session bus through the `Hypervisor`
-//! trait and changes nothing. Reading goes on only while the panel is on screen.
+//! The panel of the virtual machines of libvirt: the list with their states, a detail read from the
+//! XML of each, and the actions on one machine, for the two connections of libvirt
+//! (`docs/design/machines.md`, steps 6, 7 and 12). The session connection goes through libvirt-dbus
+//! and the system one through our own client of the socket of libvirtd, where polkit decides for
+//! the user who asks. They are never mixed: one is on screen, and a key (`c`) changes it. Reading
+//! goes on only while the panel is on screen, and only the connection that is shown.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -11,8 +13,10 @@
 
 use std::sync::Arc;
 use sysdeck_libvirt_dbus::DbusHypervisor;
+use sysdeck_libvirt_rpc::RpcHypervisor;
 use sysdeck_panel::PanelView;
 
+mod connections;
 mod detail;
 mod draw;
 mod job;
@@ -27,9 +31,10 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "machines";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(panel::MachinesPanel::new(Arc::new(
-        DbusHypervisor::session(),
-    )))
+    Box::new(connections::Machines::new(
+        Arc::new(DbusHypervisor::session()),
+        Arc::new(RpcHypervisor::system()),
+    ))
 }
 
 #[cfg(test)]

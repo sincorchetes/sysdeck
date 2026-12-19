@@ -3,9 +3,15 @@
 
 use crate::{
     ID,
-    work::{Reply, Request, run},
+    work::{Request, Tagged, run},
 };
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use sysdeck_libvirt::Hypervisor;
 use sysdeck_panel::{Job, Outbox};
 use tokio::task::spawn_blocking;
@@ -21,29 +27,38 @@ pub fn ask(hypervisor: Arc<dyn Hypervisor>, request: Request) -> Job {
     })
 }
 
-/// The same request again and again, only while the panel is on screen (`Outbox::rest`).
-pub fn poll(hypervisor: Arc<dyn Hypervisor>, request: Request, every: Duration) -> Job {
+/// The same request again and again, only while the panel is on screen (`Outbox::rest`) and while
+/// this connection is the one that is shown: when `live` goes down the job ends, and a new one is
+/// made when the connection is shown again.
+pub fn poll(
+    hypervisor: Arc<dyn Hypervisor>,
+    request: Request,
+    every: Duration,
+    live: Arc<AtomicBool>,
+) -> Job {
     Job::new(ID, move |out| async move {
         out.when_shown().await;
-        while read(&hypervisor, request.clone(), &out).await {
+        while live.load(Ordering::SeqCst) && read(&hypervisor, request.clone(), &out).await {
             out.rest(every).await;
         }
     })
 }
 
-/// Runs the request off the thread of the task. `false` when the panel is gone and the job
-/// should stop.
+/// Runs the request off the thread of the task, and answers tagged with the connection it was
+/// asked of. `false` when the panel is gone and the job should stop.
 async fn read(hypervisor: &Arc<dyn Hypervisor>, request: Request, out: &Outbox) -> bool {
     let hypervisor = Arc::clone(hypervisor);
+    let connection = hypervisor.connection();
     let Ok(reply) = spawn_blocking(move || run(hypervisor.as_ref(), request)).await else {
         return false;
     };
-    out.send::<Reply>(reply).await
+    out.send::<Tagged>(Tagged { connection, reply }).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::work::Reply;
     use sysdeck_libvirt::{Call, FakeHypervisor, World};
     use sysdeck_machine_spec::Connection;
     use sysdeck_panel::Visibility;
@@ -60,6 +75,45 @@ mod tests {
             .expect("the job is still there");
     }
 
+    fn live() -> Arc<AtomicBool> {
+        Arc::new(AtomicBool::new(true))
+    }
+
+    #[tokio::test]
+    async fn an_answer_names_the_connection_that_was_asked() {
+        let system: Arc<dyn Hypervisor> =
+            Arc::new(FakeHypervisor::new(Connection::System, World::sample(1)));
+        let (tx, mut rx) = mpsc::channel(4);
+        ask(system, Request::List).into_future(tx).await;
+        let tagged = rx
+            .recv()
+            .await
+            .unwrap()
+            .message
+            .downcast::<Tagged>()
+            .unwrap();
+        assert_eq!(tagged.connection, Connection::System);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_poll_of_a_connection_that_is_not_shown_any_more_ends() {
+        let shown = Visibility::default();
+        shown.show_only(Some(ID));
+        let flag = live();
+        let (tx, mut rx) = mpsc::channel(16);
+        let hypervisor: Arc<dyn Hypervisor> = fake();
+        let job = poll(hypervisor, Request::List, LIST_EVERY, flag.clone());
+        let task = tokio::spawn(job.into_future_in(tx, &shown));
+        next(&mut rx).await;
+        flag.store(false, Ordering::SeqCst);
+        assert!(
+            tokio::time::timeout(Duration::from_secs(600), task)
+                .await
+                .is_ok(),
+            "the poll went on reading a connection that is not on screen"
+        );
+    }
+
     fn fake() -> Arc<FakeHypervisor> {
         Arc::new(FakeHypervisor::new(Connection::Session, World::sample(1)))
     }
@@ -71,8 +125,9 @@ mod tests {
         ask(fake.clone(), Request::List).into_future(tx).await;
         let update = rx.recv().await.unwrap();
         assert_eq!(update.panel, ID);
-        let reply = update.message.downcast::<Reply>().unwrap();
-        assert!(matches!(*reply, Reply::List(Ok(list)) if list.len() == 1));
+        let tagged = update.message.downcast::<Tagged>().unwrap();
+        assert_eq!(tagged.connection, Connection::Session);
+        assert!(matches!(tagged.reply, Reply::List(Ok(list)) if list.len() == 1));
         assert_eq!(fake.calls(), [Call::ListDomains]);
         assert!(rx.recv().await.is_none());
     }
@@ -84,7 +139,7 @@ mod tests {
         let (tx, rx) = mpsc::channel(1);
         drop(rx);
         let hypervisor: Arc<dyn Hypervisor> = fake();
-        let job = poll(hypervisor, Request::List, LIST_EVERY).into_future_in(tx, &shown);
+        let job = poll(hypervisor, Request::List, LIST_EVERY, live()).into_future_in(tx, &shown);
         assert!(
             tokio::time::timeout(Duration::from_secs(600), job)
                 .await
@@ -99,7 +154,9 @@ mod tests {
         let shown = Visibility::default();
         let (tx, mut rx) = mpsc::channel(16);
         let hypervisor: Arc<dyn Hypervisor> = fake.clone();
-        tokio::spawn(poll(hypervisor, Request::List, LIST_EVERY).into_future_in(tx, &shown));
+        tokio::spawn(
+            poll(hypervisor, Request::List, LIST_EVERY, live()).into_future_in(tx, &shown),
+        );
 
         sleep(Duration::from_secs(60)).await;
         assert!(
