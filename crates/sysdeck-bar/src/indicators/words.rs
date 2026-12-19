@@ -2,7 +2,8 @@
 
 use rust_i18n::t;
 use sysdeck_indicators::{
-    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
+    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound, State, Vpn,
+    Wifi,
 };
 
 use crate::tray::Words;
@@ -19,6 +20,7 @@ fn name(state: State) -> String {
         State::Profile(_) => t!("bar.tip_profile"),
         State::Keyring(_) => t!("bar.tip_keyring"),
         State::Clipboard(_) => t!("bar.tip_clipboard"),
+        State::Printing(_) => t!("bar.tip_printing"),
         State::Power => t!("bar.tip_power"),
     }
     .into_owned()
@@ -51,6 +53,10 @@ fn said(state: State) -> String {
         State::Clipboard(Clipboard::Paused) => t!("bar.state_clipboard_paused"),
         State::Keyring(Keyring::Locked) => t!("bar.state_keyring_locked"),
         State::Keyring(Keyring::Unlocked) => t!("bar.state_keyring_open"),
+        State::Printing(Printing::Queued(jobs)) => t!("bar.state_printing_queued", count = jobs),
+        State::Printing(Printing::Printing(jobs)) => t!("bar.state_printing_now", count = jobs),
+        State::Printing(Printing::Attention) => t!("bar.state_printing_attention"),
+        State::Printing(Printing::Failed(jobs)) => t!("bar.state_printing_failed", count = jobs),
         State::Power => t!("bar.state_power"),
     }
     .into_owned()

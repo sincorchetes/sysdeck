@@ -64,7 +64,7 @@ let
     && !(lib.elem ".." (lib.splitString "/" s)) && builtins.match ".*[[:cntrl:]].*" s == null)
     // { description = "an absolute path without `..`"; };
 
-  indicators = [ "record" "vpn" "ethernet" "wifi" "bluetooth" "player" "sound" "profile" "keyring" "clipboard" "power" ];
+  indicators = [ "record" "vpn" "ethernet" "wifi" "bluetooth" "player" "sound" "profile" "keyring" "clipboard" "printing" "power" ];
   place = types.enum [ "left" "center" "right" ];
 in
 {

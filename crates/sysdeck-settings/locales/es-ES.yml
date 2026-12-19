@@ -43,6 +43,7 @@ save_failed: "No se pudo guardar: %{error}"
 restart_needed: Guardado; la lista de módulos cambia la próxima vez que arranque sysdeck
 indicator_keyring: "Indicador: llavero"
 indicator_clipboard: "Indicador: portapapeles"
+indicator_printing: "Indicador: impresión"
 clipboard_enabled: "Historial del portapapeles"
 clipboard_entries: "Portapapeles: entradas guardadas"
 clipboard_shown: "Portapapeles: entradas en el menú"
