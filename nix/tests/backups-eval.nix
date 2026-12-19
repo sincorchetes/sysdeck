@@ -1,0 +1,103 @@
+{ pkgs ? import <nixpkgs> { } }:
+
+# Not a virtual machine: what NixOS installs for the system backups is what `packaging/` says.
+#   - each unit and socket is the template with the folder of the programs and the folder of the
+#     tools of LVM filled in, line for line, so the hardening is written once (and the unit that
+#     mounts keeps the lack of a mount namespace that `crates/sysdeck-backupd/tests/units.rs` pins);
+#   - the bus name, the user and the folders are the ones of the code (`sysdeck-core`) and of
+#     `packaging/tmpfiles.conf`;
+#   - no unit of the backups is written again in Nix, and the file of the volumes is a copy.
+#   nix-build nix/tests/backups-eval.nix
+let
+  inherit (pkgs) lib;
+  notBuilt = pkgs.runCommand "sysdeck-not-built" { } "mkdir -p $out/bin";
+  tools = pkgs.runCommand "sysdeck-not-built-tools" { } "mkdir -p $out/bin";
+
+  config = (import (pkgs.path + "/nixos") {
+    configuration = { ... }: {
+      imports = [ ../module.nix ];
+      boot.loader.grub.enable = false;
+      fileSystems."/" = { device = "x"; fsType = "ext4"; };
+      system.stateVersion = "25.11";
+      # Not built: the test reads only where the units point.
+      programs.sysdeck.package = notBuilt;
+      services.sysdeckd.package = notBuilt;
+      services.lvm.enable = true;
+      services.sysdeckd.backups = {
+        enable = true;
+        volumes = [ "vg0/data" "vg0/home" ];
+        toolsPackage = tools;
+      };
+    };
+  }).config;
+
+  # A constant of `crates/sysdeck-core/src/backups.rs`, read from the source.
+  rustConstant = name:
+    let
+      line = lib.findFirst (l: lib.hasPrefix "pub const ${name}:" l) null
+        (lib.splitString "\n" (builtins.readFile ../../crates/sysdeck-core/src/backups.rs));
+      value = builtins.match ".*= \"([^\"]*)\";.*" line;
+    in
+    if value == null then throw "${name} is not in sysdeck-core" else builtins.head value;
+  busName = rustConstant "BACKUPS_NAME";
+  userName = rustConstant "BACKUPS_USER";
+
+  # The lines of `packaging/tmpfiles.conf` about the backups, with the spaces made one.
+  squash = l: lib.concatStringsSep " " (lib.filter (w: w != "") (lib.splitString " " l));
+  packagedTmpfiles = map squash (lib.filter (l: lib.hasPrefix "d /run/sysdeck-backup" l)
+    (lib.splitString "\n" (builtins.readFile ../../packaging/tmpfiles.conf)));
+
+  bin = "${config.programs.sysdeck.package}/bin";
+  packages = map toString config.systemd.packages;
+  dbusPackages = map toString config.services.dbus.packages;
+  written = lib.filter (n: lib.hasPrefix "sysdeck-backup" n) (lib.attrNames config.systemd.services);
+  etc = config.environment.etc."sysdeck/backup-volumes";
+in
+assert lib.assertMsg (written == [ ]) "units written again in Nix: ${toString written}";
+assert lib.assertMsg (busName == "org.sysdeck.Backups1") "the bus name of the code is ${busName}";
+assert lib.assertMsg (config.users.users.${userName}.isSystemUser) "no system user ${userName}";
+assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix "d /run/sysdeck-backup") (map squash config.systemd.tmpfiles.rules))
+  == builtins.sort builtins.lessThan packagedTmpfiles)
+  "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
+assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data\nvg0/home\n")
+  "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
+assert lib.assertMsg (lib.all (s: config.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
+  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ])
+  "a socket is not started with the others";
+pkgs.runCommand "sysdeck-backups-eval" { } ''
+  fail=0
+  check() { # name of the unit as installed, template
+    found=
+    for package in ${toString packages}; do
+      [ -e "$package/lib/systemd/system/$1" ] && found="$package/lib/systemd/system/$1"
+    done
+    if [ -z "$found" ]; then echo "$1: no unit comes from a package" >&2; fail=1; return; fi
+    sed -e 's|@LIBEXECDIR@|${bin}|g' -e 's|@TOOLDIR@|${tools}/bin|g' ${../../packaging/systemd}/$2 > expected
+    if ! diff -u expected "$found"; then echo "$1: differs from its template" >&2; fail=1; fi
+  }
+  check sysdeck-backupd.service sysdeck-backupd.service.in
+  check sysdeck-backup-cycle@.service sysdeck-backup-cycle@.service.in
+  check sysdeck-backup-run-snapshot@.service sysdeck-backup-run-snapshot@.service.in
+  check sysdeck-backup-run-mount@.service sysdeck-backup-run-mount@.service.in
+  check sysdeck-backup-cycle.socket sysdeck-backup-cycle.socket
+  check sysdeck-backup-run-snapshot.socket sysdeck-backup-run-snapshot.socket
+  check sysdeck-backup-run-mount.socket sysdeck-backup-run-mount.socket
+
+  # The programs the units run are in the folder they were told, and the tools in theirs.
+  grep -q "ExecStart=${bin}/sysdeck-backup-run mount --bin-dir ${tools}/bin" \
+    $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-mount@.service; done) 2>/dev/null \
+    || { echo "the unit that mounts does not run the program of this package with these tools" >&2; fail=1; }
+
+  # The bus: its policy names the user of the code, and the activation file starts the service.
+  conf=
+  svc=
+  for package in ${toString dbusPackages}; do
+    [ -e "$package/share/dbus-1/system.d/${busName}.conf" ] && conf="$package/share/dbus-1/system.d/${busName}.conf"
+    [ -e "$package/share/dbus-1/system-services/${busName}.service" ] && svc="$package/share/dbus-1/system-services/${busName}.service"
+  done
+  [ -n "$conf" ] && grep -q 'policy user="${userName}"' "$conf" || { echo "no bus policy for ${userName}" >&2; fail=1; }
+  [ -n "$svc" ] && grep -q '^User=${userName}$' "$svc" && grep -q '^SystemdService=sysdeck-backupd.service$' "$svc" \
+    || { echo "no activation file that starts sysdeck-backupd as ${userName}" >&2; fail=1; }
+  [ $fail = 0 ]
+  touch $out
+''

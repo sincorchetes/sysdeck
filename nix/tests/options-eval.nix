@@ -53,6 +53,11 @@ let
   count = needle: text: lib.length (lib.filter (l: lib.hasInfix needle l) (lib.splitString "\n" text));
 
   failed = c: lib.any (a: !a.assertion) c.assertions;
+  # The system backups: on with two volumes, on with no volumes, and with names that are not.
+  backupsOn = vols: extra: eval (lib.recursiveUpdate { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes = vols; }; } extra);
+  backups = backupsOn [ "vg0/data" "vg0/home" ] { };
+  backupsNone = backupsOn [ ] { };
+  backupsNoLvm = backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; };
 
   checks = {
     "minimal: no printing" = !minimal.services.printing.enable;
@@ -91,6 +96,37 @@ let
       !(everything.systemd.sockets.libvirtd.socketConfig ? SocketMode)
       && count "access_drivers" everything.virtualisation.libvirtd.extraConfig == 0;
     "system connection: refused without the machines" = failed orphan;
+
+    "backups: off by default, nothing is built, made or started" =
+      !(lib.elem "sysdeck-backupd" (crates minimal)) && !(lib.elem "sysdeck-backup-lvm" (crates everything))
+      && !(minimal.users.users ? sysdeck-backup) && !(minimal.environment.etc ? "sysdeck/backup-volumes")
+      && !(minimal.systemd.sockets ? sysdeck-backup-cycle)
+      && !(lib.any (lib.hasPrefix "d /run/sysdeck-backup") minimal.systemd.tmpfiles.rules);
+    "backups: the three programs are built" =
+      lib.all (c: lib.elem c (crates backups)) [ "sysdeck-backupd" "sysdeck-backup-cycle" "sysdeck-backup-lvm" ];
+    "backups: a user of their own and the three sockets, started with the others" =
+      backups.users.users.sysdeck-backup.isSystemUser
+      && lib.all (s: backups.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
+        [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ];
+    "backups: the list of volumes is a copy that root owns, with one volume a line" =
+      backups.environment.etc."sysdeck/backup-volumes".text == "vg0/data\nvg0/home\n"
+      && backups.environment.etc."sysdeck/backup-volumes".mode == "0644"
+      && backups.environment.etc."sysdeck/backup-volumes".user == "root";
+    "backups: the folders are the state of the user and the mounts of root" =
+      lib.elem "d /run/sysdeck-backup 0700 sysdeck-backup sysdeck-backup -" backups.systemd.tmpfiles.rules
+      && lib.elem "d /run/sysdeck-backup-mnt 0700 root root -" backups.systemd.tmpfiles.rules;
+    "backups: nothing asserts" = !failed backups;
+    "backups: no volumes is allowed, and said" = !failed backupsNone && backupsNone.warnings != [ ];
+    "backups: no LVM is refused" = failed backupsNoLvm;
+    "backups: names that are not volumes of LVM are refused" = lib.all (v: failed (backupsOn [ v ] { })) [
+      "vg0" "/data" "vg0/" "vg0//data" "vg0/a/b" "vg0/-data" "-vg0/data" "vg0/.." "./data" "vg0/da ta" "vg0/data;rm" "vg0/dé"
+      "vg0/${lib.concatStrings (lib.genList (_: "a") 129)}"
+    ];
+    "backups: names of LVM are accepted, a volume twice is not, and nor are too many" =
+      !failed (backupsOn [ "vg-1/a.b_c+d" "vg0/.hidden" ] { })
+      && failed (backupsOn [ "vg0/data" "vg0/data" ] { })
+      && !failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 256) { })
+      && failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 257) { });
 
     "keyring: secret service off by default" =
       !(minimal.systemd.user.services.sysdeck-keyringd.environment ? SYSDECK_KEYRING_SECRET_SERVICE);

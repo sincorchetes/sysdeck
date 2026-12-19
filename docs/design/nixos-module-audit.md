@@ -11,6 +11,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | `sysdeck` | `package.nix` | `programs.sysdeck.enable` | one feature per panel cannot be left out of the build | modules |
 | `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud` | `package.nix` | `services.sysdeckd.*.enable` | always built even when off | modules |
 | `sysdeck-zfsd`, `sysdeck-zfs-run` | `package.nix` | `services.sysdeckd.zfs.enable` | always built even when off | modules |
+| `sysdeck-backupd`, `sysdeck-backup-cycle`, `sysdeck-backup-run` (and the probe of the VM test, which no unit runs) | `package.nix` | `services.sysdeckd.backups.enable`, built only when on (`components.nix`) | none | backups |
 | `sysdeck-sysctld` | no | no | package, unit, bus files, user, tmpfiles | services |
 | `sysdeck-logindd` | no | no | package, unit, bus files, user, tmpfiles | services |
 | `sysdeck-ufwd`, `sysdeck-ufw-run` | no | no | n/a on NixOS (no ufw module in nixpkgs, firewall is `networking.firewall`) | not on NixOS |
@@ -33,6 +34,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | --- | --- | --- | --- |
 | System units of `sysdeckd`, signals, priority, power, fan, gpu | `packaging/systemd/*.in` | yes, **written again in Nix** in `module.nix`, not generated from the templates | drift risk: the hardening lists differ (the Nix `sandbox` has no `ProtectKernelLogs`, `ProtectClock`, `ProtectHostname`, `ProtectProc`, `RestrictSUIDSGID`, `SystemCallFilter`; the templates do) |
 | System units of zfsd and the six `zfs-run` classes | `packaging/systemd` | yes, generated from the templates (`zfs-module.nix`) | none |
+| System units of `sysdeck-backupd`, of a run and of the two classes of the system backups, and their three sockets | `packaging/systemd` | yes, generated from the templates (`backups-module.nix`), checked line for line by `nix/tests/backups-eval.nix`; the list of volumes is **copied** to `/etc/sysdeck/backup-volumes` (the class does not follow a link) | none |
 | `sysdeck-sysctld`, `sysdeck-logindd` units | `packaging/systemd` | no | services PR |
 | D-Bus policy and activation file of the services | `packaging/dbus/*.in` | yes for those above | sysctld, logindd |
 | System users (`sysusers.conf`) | `packaging/sysusers.conf` | yes (`users.users`) for those above | sysctld, logindd |
@@ -65,6 +67,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | CUPS, `cups-pk-helper`, avahi | printing (`printing.md`, `sysdeck-ipp`; the discovery of network printers reads `org.freedesktop.Avahi` on the system bus, read-only, and never starts it) | no | `programs.sysdeck.printing.enable`; avahi by `printing.discovery.enable` (on). Without avahi the panel still lists USB printers and says that the network is not searched. USB needs only `/sys` and `/run/udev`, nothing to install |
 | libvirt, `libvirt-dbus`, `virt-viewer`, swtpm, OVMF, qemu | machines (`machines.md`, designed) | no | `programs.sysdeck.machines.enable`, off; `machines.systemConnection.enable` (polkit access driver, open socket for the client of `qemu:///system`), off |
 | `zfs`, `zpool` | zfsd | `boot.supportedFilesystems` is the user's | documented in the option |
+| `lvs`, `vgs`, `lvcreate`, `lvchange`, `lvremove`, `blkid`, `mount`, `umount` | the two classes of the system backups (`backups.md`) | yes: `services.sysdeckd.backups.toolsPackage`, a folder of links to exactly those programs (the classes look in one folder, never in `PATH`) | none |
 | MIME (`mimeapps.list`) | `sysdeck-mime`, `sysdeck-mimeapps` | nothing needed (the user's own file) | only the panel feature |
 
 ## 4. Configuration
