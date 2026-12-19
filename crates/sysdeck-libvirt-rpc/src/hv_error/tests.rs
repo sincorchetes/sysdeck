@@ -49,11 +49,7 @@ fn a_socket_that_is_not_there_or_that_does_not_answer() {
         HvError::Unavailable(Unavailable::NotInstalled)
     );
     assert_eq!(io(ErrorKind::PermissionDenied), HvError::Denied);
-    for kind in [
-        ErrorKind::ConnectionRefused,
-        ErrorKind::TimedOut,
-        ErrorKind::BrokenPipe,
-    ] {
+    for kind in [ErrorKind::ConnectionRefused, ErrorKind::BrokenPipe] {
         assert_eq!(
             io(kind),
             HvError::Unavailable(Unavailable::NotRunning),
@@ -122,4 +118,10 @@ fn what_the_daemon_should_not_say_is_malformed_and_the_rest_is_refused() {
         }),
         HvError::Failed(_)
     ));
+}
+
+#[test]
+fn a_daemon_that_is_there_and_does_not_answer_in_time_is_timed_out_and_not_gone() {
+    let timed_out = map(ClientError::Codec(Error::Io(ErrorKind::TimedOut)));
+    assert_eq!(timed_out, HvError::TimedOut);
 }

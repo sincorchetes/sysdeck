@@ -179,6 +179,7 @@ fn each_way_libvirt_can_be_missing_has_its_own_message_and_no_table() {
             HvError::Unavailable(Unavailable::NotRunning),
             "libvirt is not running",
         ),
+        (HvError::TimedOut, "running but did not answer in time"),
         (HvError::Denied, "not allowed to read"),
         (HvError::NotFound, "does not exist any more"),
         (HvError::Malformed("x"), "could not be read"),
