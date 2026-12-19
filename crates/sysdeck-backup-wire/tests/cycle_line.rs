@@ -80,15 +80,27 @@ fn the_beginning_of_a_run_is_its_id_or_the_reason_it_did_not() {
 
 #[test]
 fn the_last_line_says_how_the_run_ended_and_whether_it_copied() {
-    assert_eq!(end_line(State::Done, false), "END state=done copied=0\n");
-    assert_eq!(end_line(State::Done, true), "END state=done copied=1\n");
+    let id = "ab".repeat(32);
+    let receipt = Copied::Snapshot(Receipt::new(&id).unwrap());
+    let nothing = Copied::Nothing;
+    assert_eq!(end_line(State::Done, &nothing), "END state=done copied=0\n");
     assert_eq!(
-        end_line(State::Aborted, false),
-        "END state=aborted copied=0\n"
+        end_line(State::Done, &receipt),
+        format!("END state=done copied=1 snapshot={id}\n")
     );
-    assert_eq!(end_line(State::Dirty, false), "END state=dirty copied=0\n");
+    for (end, word) in [(State::Aborted, "aborted"), (State::Dirty, "dirty")] {
+        assert_eq!(
+            end_line(end, &nothing),
+            format!("END state={word} copied=0\n")
+        );
+        assert_eq!(
+            end_line(end, &receipt),
+            format!("END state={word} copied=0\n"),
+            "a run that did not end well never says it copied"
+        );
+    }
     assert_eq!(
-        end_line(State::Copying, false),
+        end_line(State::Copying, &receipt),
         "END state=dirty copied=0\n",
         "a run that did not end is not done"
     );

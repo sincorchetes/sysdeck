@@ -13,7 +13,11 @@ use rustic_core::{
     BackupOptions, Excludes, LocalSourceFilterOptions, OpenStatus, PathList, Repository,
     SnapshotOptions, repofile::SnapshotFile,
 };
-use std::{fs, io::Read, path::PathBuf};
+use std::{
+    fs,
+    io::{ErrorKind, Read},
+    path::PathBuf,
+};
 
 /// What the snapshot records as the command that made it (the library would write our argv).
 const COMMAND: &str = "sysdeck-backup";
@@ -22,7 +26,10 @@ pub(super) fn run(
     repo: Repository<OpenStatus>,
     spec: &BackupSpec,
 ) -> Result<SnapshotInfo, RepoError> {
-    let root = fs::metadata(spec.root().as_path()).map_err(|_| RepoError::NotFound)?;
+    let root = fs::metadata(spec.root().as_path()).map_err(|e| match e.kind() {
+        ErrorKind::PermissionDenied => RepoError::Denied,
+        _ => RepoError::NotFound,
+    })?;
     if !root.is_dir() {
         return Err(RepoError::InvalidInput("the source is not a folder"));
     }

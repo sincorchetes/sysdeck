@@ -8,6 +8,7 @@ use crate::{
     error::RunnerError,
     limits::Usage,
     name::{LvmName, RunId, SnapshotName},
+    receipt::Copied,
     volume::{Inspection, LvRef, Plan, SnapRef},
 };
 
@@ -31,13 +32,24 @@ pub trait SnapshotRunner {
 
 /// The copy of the mounted snapshot: the other unit, the one that reads untrusted files.
 pub trait Capture {
-    /// Copies `from`. `go_on` is asked as the copy goes: `false` means stop now.
-    fn copy(&mut self, from: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), CopyFailure>;
+    /// Copies `from`. `go_on` is asked as the copy goes: `false` means stop now. `Ok` is the
+    /// receipt of what was written, or `Copied::Nothing` when a trial writes nothing.
+    fn copy(&mut self, from: &Path, go_on: &mut dyn FnMut() -> bool)
+    -> Result<Copied, CopyFailure>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyFailure {
     Failed,
+    /// The copy finished but lost something (a file it could not read): its snapshot is not a
+    /// copy of the volume, and it was forgotten or is told apart.
+    Incomplete,
+    /// The copy could not read the volume at all: it has no permission.
+    Unreadable,
+    /// The repository is held by another run.
+    Busy,
+    /// The copy would not begin: what it was asked is not what its own files say.
+    Refused,
     /// `go_on` said stop.
     Stopped,
 }

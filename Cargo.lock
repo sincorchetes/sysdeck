@@ -6399,6 +6399,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-capture"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-lvm",
+ "sysdeck-backup-repo",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-wire",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-cycle"
 version = "0.1.0"
 dependencies = [

@@ -199,3 +199,30 @@ fn a_copy_that_cannot_be_watched_is_stopped() {
     assert_eq!(report.cause, Some(Cause::Space(Space::Unwatched)));
     world.assert_honest(&report);
 }
+
+#[test]
+fn the_receipt_of_the_copy_reaches_the_report_and_a_failed_copy_has_none() {
+    let id = Receipt::new(&"ab".repeat(32)).unwrap();
+    let mut world = World::new(Layer::Classic);
+    world.capture.end = Ok(Copied::Snapshot(id.clone()));
+    let report = world.run();
+    assert_eq!(
+        (report.end, report.copied),
+        (State::Done, Copied::Snapshot(id))
+    );
+
+    for failure in [
+        CopyFailure::Incomplete,
+        CopyFailure::Unreadable,
+        CopyFailure::Busy,
+        CopyFailure::Refused,
+    ] {
+        let mut world = World::new(Layer::Classic);
+        world.capture.end = Err(failure);
+        let report = world.run();
+        assert_eq!(report.cause, Some(Cause::Copy(failure)));
+        assert_eq!(report.copied, Copied::Nothing);
+        assert_eq!(report.end, State::Aborted);
+        world.assert_honest(&report);
+    }
+}

@@ -2,6 +2,7 @@
 //! disk: a test seeds the folders it wants to back up and breaks the repository on purpose
 //! (marker, device, lock, damage). It passes the same contract suite as the real one.
 
+mod forget;
 mod keep;
 
 use keep::{excluded, fingerprint, hex64};
@@ -14,7 +15,9 @@ use crate::{
     password::Password,
     path::{SourceRoot, TreePath},
     repository::Repository,
-    retention::{KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip},
+    retention::{
+        Forgotten, KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip,
+    },
     spec::BackupSpec,
     text::sanitize,
 };
@@ -101,24 +104,6 @@ impl FakeRepository {
             .iter()
             .find(|s| &s.info.id == id)
             .ok_or(RepoError::NotFound)
-    }
-
-    fn guards(&self, pin: &RepoPin) -> Option<Skip> {
-        if self.offline {
-            Some(Skip::Unreachable)
-        } else if pin.id != self.id {
-            Some(Skip::WrongRepository)
-        } else if !self.marker {
-            Some(Skip::MarkerMissing)
-        } else if pin.device != self.device {
-            Some(Skip::WrongDevice)
-        } else if self.locked {
-            Some(Skip::Locked)
-        } else if self.damaged {
-            Some(Skip::CheckFailed)
-        } else {
-            None
-        }
     }
 }
 
@@ -216,6 +201,10 @@ impl Repository for FakeRepository {
             forgotten: plan.forget().to_vec(),
             pruned: PruneSummary::default(),
         })
+    }
+
+    fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError> {
+        self.forget_one(id, pin)
     }
 
     fn check(&self, _scope: CheckScope) -> Result<CheckReport, RepoError> {

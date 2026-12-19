@@ -5,6 +5,7 @@ use crate::{
     error::RunnerError,
     inventory::Liveness,
     name::RunId,
+    receipt::Copied,
     runner::{Capture, CopyFailure, Journal, Owned},
 };
 
@@ -75,7 +76,7 @@ impl Liveness for FakeLive {
 /// A copy that asks `go_on` `ticks` times, then ends with `end`.
 pub struct FakeCapture {
     pub ticks: u32,
-    pub end: Result<(), CopyFailure>,
+    pub end: Result<Copied, CopyFailure>,
     /// What it was asked to copy.
     pub seen: Option<PathBuf>,
 }
@@ -84,20 +85,24 @@ impl FakeCapture {
     pub fn new(ticks: u32) -> Self {
         Self {
             ticks,
-            end: Ok(()),
+            end: Ok(Copied::Nothing),
             seen: None,
         }
     }
 }
 
 impl Capture for FakeCapture {
-    fn copy(&mut self, from: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), CopyFailure> {
+    fn copy(
+        &mut self,
+        from: &Path,
+        go_on: &mut dyn FnMut() -> bool,
+    ) -> Result<Copied, CopyFailure> {
         self.seen = Some(from.to_path_buf());
         for _ in 0..self.ticks {
             if !go_on() {
                 return Err(CopyFailure::Stopped);
             }
         }
-        self.end
+        self.end.clone()
     }
 }

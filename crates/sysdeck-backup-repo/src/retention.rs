@@ -95,6 +95,14 @@ pub enum Skip {
     WouldForgetAll,
 }
 
+/// What `forget` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Forgotten {
+    Done,
+    /// A guard failed; nothing was deleted.
+    Skipped(Skip),
+}
+
 /// The result of reading what a policy would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Planned {

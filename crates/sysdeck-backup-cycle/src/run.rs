@@ -5,7 +5,7 @@ use std::path::Path;
 
 use sysdeck_backup_lvm::{RunLock, load_volumes};
 use sysdeck_backup_snap::{
-    Capture, CopyFailure, Cycle, Inventory, LvRef, Report, RunId, RunnerError, State,
+    Capture, Copied, CopyFailure, Cycle, Inventory, LvRef, Report, RunId, RunnerError, State,
 };
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal, end_line};
 
@@ -16,9 +16,13 @@ use crate::{Paths, driver};
 pub struct Trial;
 
 impl Capture for Trial {
-    fn copy(&mut self, _from: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), CopyFailure> {
+    fn copy(
+        &mut self,
+        _from: &Path,
+        go_on: &mut dyn FnMut() -> bool,
+    ) -> Result<Copied, CopyFailure> {
         if go_on() {
-            Ok(())
+            Ok(Copied::Nothing)
         } else {
             Err(CopyFailure::Stopped)
         }
@@ -38,6 +42,7 @@ pub fn run_cycle(
     run: RunId,
     now: u64,
     mut reply: impl Write,
+    capture: &mut impl Capture,
 ) -> Option<Report> {
     let mut say = |text: String| {
         let _ = reply.write_all(text.as_bytes());
@@ -70,11 +75,11 @@ pub fn run_cycle(
         config: &config,
         runner: &mut runner,
         journal: &mut journal,
-        capture: &mut Trial,
+        capture,
     }
     .run(&sysdeck_backup_snap::Request { pin, run, now });
     lock.release();
-    say(end_line(report.end, false));
+    say(end_line(report.end, &report.copied));
     Some(report)
 }
 

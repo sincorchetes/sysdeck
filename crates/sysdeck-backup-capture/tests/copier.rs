@@ -1,0 +1,82 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::path::{Path, PathBuf};
+
+use sysdeck_backup_capture::{RepoCopier, is_mount_point};
+use sysdeck_backup_repo::{FakeRepository, Password, Repository, SourceRoot};
+use sysdeck_backup_snap::{CopyFailure, LvmName, RunId, VolumeList};
+use sysdeck_backup_wire::{CaptureRequest, Copier};
+use sysdeck_testutil::TempDir;
+
+const MOUNTS: &str = "/run/sysdeck-backup-mnt";
+
+fn request(lv: &str) -> CaptureRequest {
+    CaptureRequest {
+        run: RunId::new(0xab),
+        vg: LvmName::new("vg0").unwrap(),
+        lv: LvmName::new(lv).unwrap(),
+    }
+}
+
+fn mounted(_: &Path) -> bool {
+    true
+}
+
+fn not_mounted(_: &Path) -> bool {
+    false
+}
+
+fn copier(mounted: fn(&Path) -> bool) -> RepoCopier<FakeRepository> {
+    let mut repo = FakeRepository::init(&Password::new("a test password".into()).unwrap());
+    let at = SourceRoot::new(&format!("{MOUNTS}/00000000000000ab")).unwrap();
+    repo.seed(&at, &[("a.txt", b"hello")]);
+    let volumes = VolumeList::parse("vg0/home /home\nvg0/bare\n").unwrap();
+    RepoCopier::new(repo, volumes, PathBuf::from(MOUNTS), mounted)
+}
+
+#[test]
+fn the_snapshot_of_the_run_is_copied_under_the_path_the_list_of_root_gives() {
+    let mut copier = copier(mounted);
+    let receipt = copier.copy(&request("home")).unwrap();
+    let snapshots = copier.repository().snapshots().unwrap();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].id.as_str(), receipt.as_str());
+    assert_eq!(snapshots[0].paths, ["/home"]);
+}
+
+#[test]
+fn what_is_not_on_the_list_or_has_no_path_or_is_not_mounted_is_refused_and_copies_nothing() {
+    for (lv, mount) in [
+        ("other", mounted as fn(&Path) -> bool),
+        ("bare", mounted),
+        ("home", not_mounted),
+    ] {
+        let mut copier = copier(mount);
+        assert_eq!(copier.copy(&request(lv)), Err(CopyFailure::Refused), "{lv}");
+        assert!(copier.repository().snapshots().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn a_run_whose_snapshot_is_not_there_is_refused() {
+    let mut copier = copier(mounted);
+    let other = CaptureRequest {
+        run: RunId::new(0xcd),
+        ..request("home")
+    };
+    assert_eq!(copier.copy(&other), Err(CopyFailure::Refused));
+}
+
+#[test]
+fn only_a_folder_on_another_device_than_its_parent_is_a_mount_point() {
+    assert!(is_mount_point(Path::new("/proc")));
+    assert!(!is_mount_point(Path::new("/")), "the root has no parent");
+    let dir = TempDir::new("capture-mount");
+    let inside = dir.path().join("inside");
+    std::fs::create_dir(&inside).unwrap();
+    std::fs::write(dir.path().join("file"), b"x").unwrap();
+    assert!(!is_mount_point(&inside));
+    assert!(!is_mount_point(&dir.path().join("file")));
+    assert!(!is_mount_point(&dir.path().join("absent")));
+    assert!(!is_mount_point(&dir.path().join("absent/deeper")));
+}

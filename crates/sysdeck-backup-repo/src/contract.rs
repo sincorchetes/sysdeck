@@ -2,9 +2,9 @@
 //! cannot drift. Test support: it panics on a failed case, like any test.
 
 use crate::{
-    EntryKind, Pattern, Planned, RepoError, RepoId, RepoPin, Repository, Retention, Skip,
-    SnapshotId, SourceRoot, TreePath, info::CheckScope, limits::MAX_READ_BYTES, password::Password,
-    retention::KeepPolicy, spec::BackupSpec,
+    EntryKind, Forgotten, Pattern, Planned, RepoError, RepoId, RepoPin, Repository, Retention,
+    Skip, SnapshotId, SourceRoot, TreePath, info::CheckScope, limits::MAX_READ_BYTES,
+    password::Password, retention::KeepPolicy, spec::BackupSpec,
 };
 
 /// A repository, a folder to back up, and the means to break the repository on purpose.
@@ -25,6 +25,7 @@ pub fn run_all<H: Harness>(mut make: impl FnMut() -> H) {
     excludes_and_missing_root(&mut make());
     forget_and_prune(&mut make());
     retention_guards(&mut make());
+    forget_one_snapshot(&mut make());
     a_stale_plan_deletes_nothing(&mut make());
     check_and_keys(&mut make());
 }
@@ -191,4 +192,38 @@ fn check_and_keys<H: Harness>(h: &mut H) {
     h.repo()
         .add_key(&Password::new("a recovery password".into()).unwrap())
         .unwrap();
+}
+
+fn forget_one_snapshot<H: Harness>(h: &mut H) {
+    let ids = three_snapshots(h);
+    let pin = h.repo().pin();
+    let other_repo = RepoPin {
+        id: RepoId::new(&"2".repeat(64)).unwrap(),
+        device: pin.device,
+    };
+    assert_eq!(
+        h.repo().forget(&ids[1], &other_repo),
+        Ok(Forgotten::Skipped(Skip::WrongRepository))
+    );
+    assert_eq!(h.repo().snapshots().unwrap().len(), 3);
+
+    let absent = SnapshotId::new(&"1".repeat(64)).unwrap();
+    assert_eq!(h.repo().forget(&absent, &pin), Err(RepoError::NotFound));
+
+    assert_eq!(h.repo().forget(&ids[1], &pin), Ok(Forgotten::Done));
+    let left: Vec<_> = h
+        .repo()
+        .snapshots()
+        .unwrap()
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(left, [ids[0].clone(), ids[2].clone()]);
+
+    h.lose_marker();
+    assert_eq!(
+        h.repo().forget(&ids[0], &pin),
+        Ok(Forgotten::Skipped(Skip::MarkerMissing))
+    );
+    assert_eq!(h.repo().snapshots().unwrap().len(), 2);
 }

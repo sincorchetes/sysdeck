@@ -5,7 +5,9 @@ use crate::{
     error::RepoError,
     id::SnapshotId,
     info::{CheckReport, CheckScope},
-    retention::{KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip},
+    retention::{
+        Forgotten, KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip,
+    },
 };
 use rustic_core::{
     CheckOptions, KeepOptions, OpenStatus, PruneOptions, ReadSubsetOption, Repository, jiff::Zoned,
@@ -172,4 +174,35 @@ pub(super) fn apply(
         forgotten: plan_read.forget().to_vec(),
         pruned,
     })
+}
+
+/// Forgets one snapshot, **alone** and under the guards that need no policy; no prune.
+pub(super) fn forget(
+    this: &RusticRepository,
+    id: &SnapshotId,
+    pin: &RepoPin,
+) -> Result<Forgotten, RepoError> {
+    let alone = match guard::Hold::take(&this.path, guard::Mode::Exclusive) {
+        Ok(alone) => alone,
+        Err(RepoError::Unavailable | RepoError::NotARepository) => {
+            return Ok(Forgotten::Skipped(Skip::Unreachable));
+        }
+        Err(other) => return Err(other),
+    };
+    let Some(_alone) = alone else {
+        return Err(RepoError::Busy);
+    };
+    let repo = this.open_now()?;
+    if let Some(skip) = guard::first_failure(&this.path, &repo_id(&repo)?, pin)? {
+        return Ok(Forgotten::Skipped(skip));
+    }
+    let found = repo
+        .get_all_snapshots()
+        .map_err(errors::repository)?
+        .into_iter()
+        .find(|s| hex(&s.id) == id.as_str())
+        .ok_or(RepoError::NotFound)?;
+    repo.delete_snapshots(&[found.id])
+        .map_err(errors::repository)?;
+    Ok(Forgotten::Done)
 }

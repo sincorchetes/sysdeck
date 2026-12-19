@@ -40,7 +40,9 @@ pub use info::{CheckReport, CheckScope, EntryKind, Listing, SnapshotInfo, TreeEn
 pub use password::Password;
 pub use path::{RepoPath, SourceRoot, TreePath};
 pub use repository::Repository;
-pub use retention::{KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip};
+pub use retention::{
+    Forgotten, KeepPolicy, Planned, PruneSummary, RepoPin, Retention, RetentionPlan, Skip,
+};
 #[cfg(feature = "rustic")]
 pub use rustic::RusticRepository;
 pub use spec::{BackupSpec, Pattern};

@@ -17,6 +17,9 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod capture;
+mod capture_client;
+mod capture_server;
 mod client;
 mod cycle;
 mod duplex;
@@ -26,6 +29,9 @@ pub mod reply;
 mod request;
 mod server;
 
+pub use capture::{CaptureReply, CaptureRequest};
+pub use capture_client::{Dial, SocketCapture, UnixDial};
+pub use capture_server::{Copier, serve_capture};
 pub use client::SocketRunner;
 pub use cycle::{Beginning, CycleRequest, Refusal, end_line, read_line};
 pub use duplex::{Connect, Duplex, UnixConnect};

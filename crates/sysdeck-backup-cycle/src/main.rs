@@ -7,17 +7,26 @@ use std::fs::File;
 use std::io::Read;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sysdeck_backup_cycle::{Paths, run_cycle, succeeded, summary, sweep};
+use sysdeck_backup_cycle::{Paths, Trial, run_cycle, succeeded, summary, sweep};
 use sysdeck_backup_snap::RunId;
-use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal, read_line};
+use sysdeck_backup_wire::{
+    Beginning, CaptureRequest, CycleRequest, Refusal, SocketCapture, UnixDial, read_line,
+};
 
 /// The other end has this long to say what it wants.
 const REQUEST_WAIT: Duration = Duration::from_secs(30);
+/// How often the run asks the space of the snapshot while the copy goes on.
+const COPY_TURN: Duration = Duration::from_secs(1);
+/// The copy is given up after this; the unit of the copy ends it a little before.
+const COPY_LIMIT: Duration = Duration::from_secs(12 * 3600 + 1800);
 
-fn options(args: &[String], mut paths: Paths) -> Result<Paths, &'static str> {
+/// The paths, and the socket of the class that copies: without it a run is a trial.
+fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>), &'static str> {
+    let mut capture = None;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let value = args.next().ok_or("an option needs a value")?;
@@ -27,10 +36,11 @@ fn options(args: &[String], mut paths: Paths) -> Result<Paths, &'static str> {
             "--snapshot-socket" => paths.snapshot_socket = value.into(),
             "--mount-socket" => paths.mount_socket = value.into(),
             "--volumes" => paths.volumes = value.into(),
+            "--capture" => capture = Some(PathBuf::from(value)),
             _ => return Err("an option of this program"),
         }
     }
-    Ok(paths)
+    Ok((paths, capture))
 }
 
 /// The id of a run: eight bytes from the system, so that nobody has a say in it.
@@ -49,7 +59,7 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-fn serve(paths: &Paths) -> ExitCode {
+fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
     let Ok(owned) = std::io::stdin().as_fd().try_clone_to_owned() else {
         return ExitCode::from(2);
     };
@@ -78,7 +88,18 @@ fn serve(paths: &Paths) -> ExitCode {
     };
     // The run is long and the other end may be gone: it has no deadline to answer.
     let _ = stream.set_read_timeout(None);
-    let report = run_cycle(paths, &request, run, now(), &stream);
+    let report = match capture {
+        Some(socket) => {
+            let ask = CaptureRequest {
+                run,
+                vg: request.vg.clone(),
+                lv: request.lv.clone(),
+            };
+            let mut copy = SocketCapture::new(UnixDial::new(socket), ask, COPY_TURN, COPY_LIMIT);
+            run_cycle(paths, &request, run, now(), &stream, &mut copy)
+        }
+        None => run_cycle(paths, &request, run, now(), &stream, &mut Trial),
+    };
     match &report {
         Some(report) => eprintln!(
             "run {run} ended {:?}, cause {:?}, left {}",
@@ -118,8 +139,8 @@ fn main() -> ExitCode {
         Some("sweep") => (true, &args[1..]),
         _ => (false, &args[..]),
     };
-    let paths = match options(rest, Paths::system()) {
-        Ok(paths) => paths,
+    let (paths, capture) = match options(rest, Paths::system()) {
+        Ok(chosen) => chosen,
         Err(why) => {
             eprintln!("sysdeck-backup-cycle: {why}");
             return ExitCode::from(2);
@@ -128,6 +149,6 @@ fn main() -> ExitCode {
     if sweeping_it {
         sweeping(&paths)
     } else {
-        serve(&paths)
+        serve(&paths, capture.as_deref())
     }
 }
