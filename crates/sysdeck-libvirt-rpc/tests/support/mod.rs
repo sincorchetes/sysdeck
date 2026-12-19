@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+pub mod act;
 pub mod fake;
 pub mod stats;
 
@@ -29,7 +30,8 @@ pub fn daemon(
 ) -> (PathBuf, JoinHandle<()>) {
     let path = dir.path().join("sock");
     let listener = UnixListener::bind(&path).unwrap();
-    let handle = thread::spawn(move || script(listener.accept().unwrap().0));
+    listener.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || script(accept(&listener)));
     (path, handle)
 }
 
@@ -66,4 +68,17 @@ pub fn handshake(stream: &mut UnixStream) {
     answer(stream, &list, &[0, 0, 0, 1, 0, 0, 0, 0]);
     let open = Packet::read(stream).unwrap();
     answer(stream, &open, &[]);
+}
+
+/// The first client, or a failure if none comes: a test whose client never connected must not
+/// wait for ever for the daemon to end.
+fn accept(listener: &UnixListener) -> UnixStream {
+    for _ in 0..300 {
+        if let Ok((stream, _)) = listener.accept() {
+            stream.set_nonblocking(false).unwrap();
+            return stream;
+        }
+        thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("no client came to the fake daemon");
 }

@@ -2,15 +2,41 @@
 //! Checked on 2026-12-19 against `remote_protocol.x`, `virnetprotocol.x`, `libvirt-domain.h` and
 //! `virterror.h` from the sources of libvirt; step 10 checks them against a real libvirtd.
 
+use crate::acl::procedures;
+
 /// The program every call of the daemon belongs to.
 pub const PROGRAM: u32 = 0x2000_8086;
 pub const VERSION: u32 = 1;
 
-pub mod procedure {
-    pub const CONNECT_OPEN: i32 = 1;
-    pub const CONNECT_CLOSE: i32 = 2;
-    pub const AUTH_LIST: i32 = 66;
-    pub const AUTH_POLKIT: i32 = 70;
+procedures! {
+    /// The calls of the connection itself.
+    procedure {
+        CONNECT_OPEN = 1 => ["connect:getattr"];
+        CONNECT_CLOSE = 2 => [];
+        AUTH_LIST = 66 => [];
+        AUTH_POLKIT = 70 => [];
+    }
+    /// The reads. `GET_XML_DESC` also needs `domain:read_secure` when the secure flag is sent,
+    /// which the client never does.
+    read {
+        DOMAIN_GET_XML_DESC = 14 => ["domain:read"];
+        DOMAIN_GET_AUTOSTART = 15 => ["domain:read"];
+        DOMAIN_LOOKUP_BY_UUID = 24 => ["domain:getattr"];
+        DOMAIN_IS_PERSISTENT = 151 => ["domain:read"];
+        CONNECT_LIST_ALL_DOMAINS = 273 => ["connect:search_domains", "domain:getattr"];
+        CONNECT_GET_ALL_DOMAIN_STATS = 344 => ["connect:search_domains", "domain:read"];
+    }
+    /// What changes a machine. A shutdown and a reboot are `init_control`, not `stop`; with the
+    /// guest-agent flags they would also need `domain:write`, and the client never sends flags.
+    write {
+        DOMAIN_REBOOT = 27 => ["domain:init_control"];
+        DOMAIN_RESUME = 28 => ["domain:suspend"];
+        DOMAIN_SET_AUTOSTART = 29 => ["domain:write"];
+        DOMAIN_SUSPEND = 34 => ["domain:suspend"];
+        DOMAIN_CREATE_WITH_FLAGS = 196 => ["domain:start"];
+        DOMAIN_DESTROY_FLAGS = 234 => ["domain:stop"];
+        DOMAIN_SHUTDOWN_FLAGS = 258 => ["domain:init_control"];
+    }
 }
 
 /// `virConnectOpen` flag: the connection may not change anything.
@@ -25,16 +51,6 @@ pub const MAX_ERROR_TEXT_BYTES: usize = 4096;
 pub const SYSTEM_URI: &str = "qemu:///system";
 pub const SYSTEM_SOCKET: &str = "/run/libvirt/libvirt-sock";
 pub const SYSTEM_SOCKET_READ_ONLY: &str = "/run/libvirt/libvirt-sock-ro";
-
-/// The procedures of the reads of step 9c-1, with the numbers of `remote_protocol.x`.
-pub mod read {
-    pub const DOMAIN_GET_XML_DESC: i32 = 14;
-    pub const DOMAIN_GET_AUTOSTART: i32 = 15;
-    pub const DOMAIN_LOOKUP_BY_UUID: i32 = 24;
-    pub const DOMAIN_IS_PERSISTENT: i32 = 151;
-    pub const CONNECT_LIST_ALL_DOMAINS: i32 = 273;
-    pub const CONNECT_GET_ALL_DOMAIN_STATS: i32 = 344;
-}
 
 /// The flags of `libvirt-domain.h` that those procedures take.
 pub mod flags {

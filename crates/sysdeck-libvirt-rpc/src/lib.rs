@@ -5,6 +5,7 @@
 //! socket is untrusted: sizes and counts are checked before anything is allocated, and a
 //! malformed packet is an `Err`, never a panic. No `unsafe`.
 
+pub mod acl;
 pub mod calls;
 pub mod client_error;
 pub mod connection;

@@ -9,8 +9,8 @@ use std::{
 };
 
 use sysdeck_libvirt::{
-    Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor, Unavailable,
-    Verified, XmlKind,
+    Action, Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor,
+    Unavailable, Verified, XmlKind,
     limits::{MAX_DOMAINS, MAX_XML_BYTES},
     wire,
 };
@@ -190,9 +190,21 @@ impl Hypervisor for RpcHypervisor {
         })
     }
 
-    fn apply(&self, _verified: &Verified) -> Result<(), HvError> {
-        Err(HvError::Unsupported(
-            "actions are not built in this transport yet",
-        ))
+    /// The domain is looked up again by the uuid that was verified, and what is done is done to
+    /// the one that came back for it. A refusal of polkit is `Denied`; nothing is retried.
+    fn apply(&self, verified: &Verified) -> Result<(), HvError> {
+        self.with(|c| {
+            let domain = c.lookup_domain(verified.uuid().to_bytes()).map_err(map)?;
+            match verified.action() {
+                Action::Start => c.start_domain(&domain),
+                Action::Shutdown => c.shutdown_domain(&domain),
+                Action::ForceOff => c.destroy_domain(&domain),
+                Action::Reboot => c.reboot_domain(&domain),
+                Action::Suspend => c.suspend_domain(&domain),
+                Action::Resume => c.resume_domain(&domain),
+                Action::Autostart(on) => c.set_autostart(&domain, on),
+            }
+            .map_err(map)
+        })
     }
 }
