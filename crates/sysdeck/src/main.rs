@@ -201,7 +201,7 @@ async fn run(terminal: &mut ratatui::DefaultTerminal, start: Start) -> io::Resul
                 Event::Paste(text) => app.paste(&text),
                 _ => {}
             },
-            Some(update) = rx.recv() => app.apply(update),
+            Some(update) = rx.recv() => spawn_all(app.apply(update), &tx, &visibility),
             Some(ask) = next_ask(&mut agent) => app.apply_ask(ask),
             // Nothing to do but draw again: the clock changed.
             () = tokio::time::sleep(clock::until_next_minute()) => {}

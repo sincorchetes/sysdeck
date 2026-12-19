@@ -1,6 +1,6 @@
 _version: 1
 title: Máquinas
-help: " j/k: elegir · Enter: detalles · s: iniciar · d: apagar · f: forzar apagado · b: reiniciar · p: pausar · u: reanudar · a: inicio automático · r: actualizar · c: conexión · h: volver"
+help: " j/k: elegir · Enter: detalles · s: iniciar · d: apagar · f: forzar apagado · b: reiniciar · p: pausar · u: reanudar · a: inicio automático · r: actualizar · c: conexión · o: consola · h: volver"
 key_start: Iniciar la máquina
 key_shutdown: Apagar la máquina (pide al sistema invitado que se apague)
 key_force_off: Cortar la corriente de la máquina (pregunta antes)
@@ -38,10 +38,14 @@ view_denied_system: "polkit no te deja gestionar libvirt (org.libvirt.unix.manag
 view_not_installed_system: "libvirt no está instalado o su socket no está (/run/libvirt/libvirt-sock). En NixOS: programs.sysdeck.machines.systemConnection.enable."
 view_failed: "libvirt dice: %{text}"
 view_gone: Esa máquina ya no existe.
+view_unsupported: "Esta conexión no tiene consola serie: solo la del sistema la tiene (c cambia)."
+console_not_running: "Esa máquina no está en marcha: aún no tiene consola. Arráncala (s) primero."
+denied_console: "polkit no te permite abrir la consola de esta máquina (org.libvirt.api.domain.open-device). Hace falta una regla para ello: no se hizo nada."
 view_unavailable: libvirt dio una respuesta que no se pudo leer.
 machines_title_session: "Máquinas virtuales (conexión de sesión · c: sistema)"
 machines_title_system: "Máquinas virtuales (conexión del sistema · c: sesión)"
 key_connection: Cambiar entre la conexión de sesión y la del sistema
+key_console: Abrir la consola serie en una pestaña del Terminal
 no_machines: No hay ninguna máquina virtual definida
 flag_autostart: inicio automático
 flag_transient: transitoria

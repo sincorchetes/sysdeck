@@ -261,5 +261,6 @@ impl PanelView for MachinesPanel {
 mod actions;
 #[cfg(test)]
 mod actions_tests;
+mod console;
 #[cfg(test)]
 mod tests;

@@ -27,6 +27,35 @@ pub fn not_possible() -> Notice {
     }
 }
 
+/// The connection that is shown has no serial console (libvirt-dbus has none).
+pub fn no_console_here() -> Notice {
+    Notice {
+        level: Level::Bad,
+        text: t!("view_unsupported").into_owned(),
+    }
+}
+
+/// A machine that is not running has no console yet.
+pub fn not_running() -> Notice {
+    Notice {
+        level: Level::Bad,
+        text: t!("console_not_running").into_owned(),
+    }
+}
+
+/// Why the console could not be opened: what a failed read says, and for a refusal of polkit that
+/// a rule for `domain:open_device` is what is missing.
+pub fn console_failed(error: &HvError, connection: Connection) -> Notice {
+    let text = match error {
+        HvError::Denied => t!("denied_console").into_owned(),
+        other => failure(other, connection),
+    };
+    Notice {
+        level: Level::Bad,
+        text,
+    }
+}
+
 /// How an action ended.
 pub fn ended(action: Action, outcome: &Result<(), HvError>, connection: Connection) -> Notice {
     match outcome {

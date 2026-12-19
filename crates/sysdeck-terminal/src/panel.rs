@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
-use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Attach, Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
 use crate::{
     ID,
@@ -251,19 +251,15 @@ impl PanelView for Terminal {
     }
 
     /// In a tab of its own, so it is never typed into a program that is running, and only once
-    /// its shell has finished starting. Nothing that could run it (a line break or any other
-    /// control character) is written.
+    /// its shell has finished starting. Nothing that could run it is written.
     fn type_command(&mut self, command: &str) -> Option<Vec<Job>> {
-        if command.chars().any(char::is_control) {
-            return None;
-        }
-        let tabs = self.workspace.tab_count();
-        let mut jobs = self.workspace.new_tab();
-        if self.workspace.tab_count() == tabs {
-            return None;
-        }
-        jobs.push(self.workspace.type_when_ready(command.as_bytes())?);
-        Some(jobs)
+        self.workspace.type_in_new_tab(command)
+    }
+
+    /// The console of a machine, in a tab of its own: read like any program, so what reaches
+    /// outside the panel is dropped.
+    fn open_stream(&mut self, attach: Attach) -> Result<Vec<Job>, Attach> {
+        crate::attach::open(&mut self.workspace, attach)
     }
 
     fn apply(&mut self, message: Message) {
@@ -279,6 +275,8 @@ impl PanelView for Terminal {
     }
 }
 
+#[cfg(test)]
+mod attach_tests;
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]

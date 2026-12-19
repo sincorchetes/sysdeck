@@ -152,12 +152,18 @@ impl App {
     /// A panel may answer a message by asking to give the focus back (a terminal whose
     /// program ended). The request is always taken, so it cannot linger and fire on a
     /// later key; it only moves the focus when the panel is the one on screen.
-    pub fn apply(&mut self, update: Update) {
+    ///
+    /// A message may also bring a stream for the terminal (the console of a machine that a job
+    /// opened): it is handed over here, since nobody pressed a key for it, and the jobs that
+    /// showing it needs come back for the caller to start.
+    pub fn apply(&mut self, update: Update) -> Vec<Job> {
         let on_screen = self.panels.get(self.selected).map(|p| p.id());
         let mut launched = false;
+        let mut stream = None;
         if let Some(panel) = self.panels.iter_mut().find(|p| p.owns(update.panel)) {
             panel.apply_to(update.panel, update.message);
             launched = panel.take_launched();
+            stream = panel.take_stream();
             if panel.take_focus_release() && Some(panel.id()) == on_screen {
                 self.released();
             }
@@ -166,6 +172,7 @@ impl App {
         if launched && self.in_launcher() {
             self.quit();
         }
+        stream.map_or_else(Vec::new, |stream| self.show_stream(stream))
     }
 
     pub fn prompt(&self) -> &Prompt {

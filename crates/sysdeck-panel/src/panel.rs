@@ -5,6 +5,7 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 
 use crate::{
+    attach::Attach,
     job::{Job, Message},
     shortcuts::ShortcutGroup,
 };
@@ -168,6 +169,17 @@ pub trait PanelView {
     /// Shows the log of a unit, if this panel shows the journal: `None` otherwise.
     fn open_unit_log(&mut self, _unit: &str) -> Option<Vec<Job>> {
         None
+    }
+
+    /// A stream to show in the Terminal (the console of a machine), once; the shell takes it there.
+    fn take_stream(&mut self) -> Option<Attach> {
+        None
+    }
+
+    /// Shows a stream in a tab of its own, if this panel is a terminal and has room; otherwise
+    /// the stream is given back.
+    fn open_stream(&mut self, attach: Attach) -> Result<Vec<Job>, Attach> {
+        Err(attach)
     }
 
     /// A message from one of this panel's jobs.

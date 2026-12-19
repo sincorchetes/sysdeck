@@ -7,6 +7,7 @@
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 mod ask_box;
+mod attach;
 mod backdrop;
 mod behavior_rows;
 pub mod click;
@@ -35,6 +36,7 @@ mod tabbed;
 mod visibility;
 
 pub use ask_box::{ask_box, ask_box_titled, ask_box_with};
+pub use attach::Attach;
 pub use backdrop::Backdrop;
 pub use behavior_rows::{
     BEHAVIOR_ROWS, Behavior, MAC_ROW, PRIORITY_ROW, automatic, behavior_rows, read_behavior,
