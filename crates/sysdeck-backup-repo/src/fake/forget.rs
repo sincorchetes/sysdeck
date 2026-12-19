@@ -4,7 +4,8 @@ use super::FakeRepository;
 use crate::{
     error::RepoError,
     id::SnapshotId,
-    retention::{Forgotten, RepoPin, Skip},
+    incomplete::{Pruned, Settled},
+    retention::{Forgotten, PruneSummary, RepoPin, Skip},
 };
 
 impl FakeRepository {
@@ -42,5 +43,57 @@ impl FakeRepository {
             return Err(RepoError::NotFound);
         }
         Ok(Forgotten::Done)
+    }
+}
+
+impl FakeRepository {
+    /// A test puts a snapshot on the list of incomplete ones, as a backup that could not forget
+    /// its own would.
+    pub fn note_incomplete(&mut self, id: SnapshotId) {
+        if !self.noted.contains(&id) {
+            self.noted.push(id);
+        }
+    }
+
+    /// A test says that this much data is used by no snapshot, for `prune` to take.
+    pub fn leave_unused(&mut self, bytes: u64) {
+        self.unused = bytes;
+    }
+
+    pub(super) fn noted(&self) -> Vec<SnapshotId> {
+        self.noted.clone()
+    }
+
+    pub(super) fn settle_noted(&mut self, pin: &RepoPin) -> Settled {
+        let mut settled = Settled::default();
+        for id in self.noted.clone() {
+            match self.forget_one(&id, pin) {
+                Ok(Forgotten::Done) => settled.forgotten.push(id),
+                Err(RepoError::NotFound) => settled.gone.push(id),
+                _ => settled.kept.push(id),
+            }
+        }
+        self.noted.retain(|id| settled.kept.contains(id));
+        settled
+    }
+
+    pub(super) fn prune_unused(&mut self, pin: &RepoPin) -> Pruned {
+        if let Some(skip) = self.guards(pin) {
+            return Pruned::Skipped(skip);
+        }
+        let bytes_removed = std::mem::take(&mut self.unused);
+        Pruned::Done(PruneSummary {
+            packs_removed: u64::from(bytes_removed > 0),
+            bytes_removed,
+        })
+    }
+}
+
+impl FakeRepository {
+    pub(super) fn snapshot(&self, id: &SnapshotId) -> Result<&super::Stored, RepoError> {
+        self.snapshots
+            .iter()
+            .find(|s| &s.info.id == id)
+            .ok_or(RepoError::NotFound)
     }
 }

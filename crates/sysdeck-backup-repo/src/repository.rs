@@ -3,6 +3,7 @@
 use crate::{
     error::RepoError,
     id::SnapshotId,
+    incomplete::{Pruned, Settled},
     info::{CheckReport, CheckScope, Listing, SnapshotInfo},
     password::Password,
     path::TreePath,
@@ -47,6 +48,19 @@ pub trait Repository {
     /// holds the repository alone, so a run that holds it is `Busy`; an id that is not there is
     /// `NotFound`.
     fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError>;
+
+    /// The snapshots of backups that lost something and could not be forgotten when they ended:
+    /// they are noted in the repository, and they are not backups.
+    fn incomplete(&self) -> Result<Vec<SnapshotId>, RepoError>;
+
+    /// Forgets each of those, one at a time, under the guards of [`forget`](Self::forget). An
+    /// entry leaves the list only when its snapshot was forgotten or is no longer there.
+    fn settle_incomplete(&mut self, pin: &RepoPin) -> Result<Settled, RepoError>;
+
+    /// Removes the data that no snapshot uses (what a backup that was cut leaves, and what a
+    /// forget leaves), holding the repository alone and under the guards of retention, the
+    /// structural check included. It forgets nothing. `Busy` if a run holds the repository.
+    fn prune(&mut self, pin: &RepoPin) -> Result<Pruned, RepoError>;
 
     /// Checks the structure and, for `CheckScope::ReadData`, a random subset of the data. A
     /// damaged repository is a report with `errors`; `Err` means the check could not run.

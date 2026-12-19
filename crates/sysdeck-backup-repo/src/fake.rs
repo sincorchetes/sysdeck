@@ -10,6 +10,7 @@ use keep::{excluded, fingerprint, hex64};
 use crate::{
     error::RepoError,
     id::{NodeId, RepoId, SnapshotId},
+    incomplete::{Pruned, Settled},
     info::{CheckReport, CheckScope, EntryKind, Listing, SnapshotInfo, TreeEntry},
     limits::{MAX_ENTRIES_PER_DIR, MAX_READ_BYTES, MAX_SNAPSHOTS},
     password::Password,
@@ -44,6 +45,8 @@ pub struct FakeRepository {
     sources: BTreeMap<String, Files>,
     snapshots: Vec<Stored>,
     clock: i64,
+    noted: Vec<SnapshotId>,
+    unused: u64,
 }
 
 impl FakeRepository {
@@ -59,6 +62,8 @@ impl FakeRepository {
             sources: BTreeMap::new(),
             snapshots: Vec::new(),
             clock: 1_000_000,
+            noted: Vec::new(),
+            unused: 0,
         }
     }
 
@@ -97,13 +102,6 @@ impl FakeRepository {
     /// The folder is gone (a disk not mounted).
     pub fn go_offline(&mut self) {
         self.offline = true;
-    }
-
-    fn snapshot(&self, id: &SnapshotId) -> Result<&Stored, RepoError> {
-        self.snapshots
-            .iter()
-            .find(|s| &s.info.id == id)
-            .ok_or(RepoError::NotFound)
     }
 }
 
@@ -205,6 +203,18 @@ impl Repository for FakeRepository {
 
     fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError> {
         self.forget_one(id, pin)
+    }
+
+    fn incomplete(&self) -> Result<Vec<SnapshotId>, RepoError> {
+        Ok(self.noted())
+    }
+
+    fn settle_incomplete(&mut self, pin: &RepoPin) -> Result<Settled, RepoError> {
+        Ok(self.settle_noted(pin))
+    }
+
+    fn prune(&mut self, pin: &RepoPin) -> Result<Pruned, RepoError> {
+        Ok(self.prune_unused(pin))
     }
 
     fn check(&self, _scope: CheckScope) -> Result<CheckReport, RepoError> {

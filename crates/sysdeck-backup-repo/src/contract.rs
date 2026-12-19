@@ -2,9 +2,9 @@
 //! cannot drift. Test support: it panics on a failed case, like any test.
 
 use crate::{
-    EntryKind, Forgotten, Pattern, Planned, RepoError, RepoId, RepoPin, Repository, Retention,
-    Skip, SnapshotId, SourceRoot, TreePath, info::CheckScope, limits::MAX_READ_BYTES,
-    password::Password, retention::KeepPolicy, spec::BackupSpec,
+    EntryKind, Forgotten, Pattern, Planned, PruneSummary, Pruned, RepoError, RepoId, RepoPin,
+    Repository, Retention, Settled, Skip, SnapshotId, SourceRoot, TreePath, info::CheckScope,
+    limits::MAX_READ_BYTES, password::Password, retention::KeepPolicy, spec::BackupSpec,
 };
 
 /// A repository, a folder to back up, and the means to break the repository on purpose.
@@ -26,6 +26,7 @@ pub fn run_all<H: Harness>(mut make: impl FnMut() -> H) {
     forget_and_prune(&mut make());
     retention_guards(&mut make());
     forget_one_snapshot(&mut make());
+    maintenance_with_nothing_to_do(&mut make());
     a_stale_plan_deletes_nothing(&mut make());
     check_and_keys(&mut make());
 }
@@ -226,4 +227,36 @@ fn forget_one_snapshot<H: Harness>(h: &mut H) {
         Ok(Forgotten::Skipped(Skip::MarkerMissing))
     );
     assert_eq!(h.repo().snapshots().unwrap().len(), 2);
+}
+
+fn maintenance_with_nothing_to_do<H: Harness>(h: &mut H) {
+    three_snapshots(h);
+    let pin = h.repo().pin();
+    assert_eq!(h.repo().incomplete().unwrap(), []);
+    assert_eq!(
+        h.repo().settle_incomplete(&pin).unwrap(),
+        Settled::default()
+    );
+    assert_eq!(
+        h.repo().prune(&pin).unwrap(),
+        Pruned::Done(PruneSummary::default())
+    );
+    let other_repo = RepoPin {
+        id: RepoId::new(&"2".repeat(64)).unwrap(),
+        device: pin.device,
+    };
+    assert_eq!(
+        h.repo().prune(&other_repo).unwrap(),
+        Pruned::Skipped(Skip::WrongRepository)
+    );
+    h.lose_marker();
+    assert_eq!(
+        h.repo().prune(&pin).unwrap(),
+        Pruned::Skipped(Skip::MarkerMissing)
+    );
+    assert_eq!(
+        h.repo().snapshots().unwrap().len(),
+        3,
+        "nothing was forgotten"
+    );
 }

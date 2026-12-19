@@ -197,6 +197,10 @@ exclude_re = [
     # The level of the log is raised to warnings when it is lower; at exactly warnings, setting it
     # again changes nothing.
     "sysdeck-backup-repo/src/rustic/heard.rs:.*replace < with <= in listen",
+    # Retention planning, older than maintenance: `total > 0` only tells an empty repository from one
+    # whose every snapshot would go, and no policy can forget the newest (`<` gives the same answers);
+    # a count of 0 is filtered by `n > 0` and `>=` hands the library the same "none".
+    "sysdeck-backup-repo/src/rustic/retention.rs:.*(replace > with < in plan_held|replace > with >= in keep_options)",
     # The cap on the reply of the capture class is memory, not meaning: a good reply is under 100
     # bytes and one over the cap fails the decoder just the same, so no bound gives another answer.
     "sysdeck-backup-wire/src/capture_client.rs:.*(replace > with (==|>=)|replace \\+ with (-|\\*)) in reply_line",
