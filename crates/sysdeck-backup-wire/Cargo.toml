@@ -1,0 +1,12 @@
+[package]
+name = "sysdeck-backup-wire"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "How the unprivileged driver of a backup run talks to the privileged classes: one request line, one reply, bounded and strict. A client that is a SnapshotRunner and an Inventory, and the loop a class serves it with. No privileges and no commands"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

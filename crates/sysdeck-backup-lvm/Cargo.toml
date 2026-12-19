@@ -9,8 +9,13 @@ description = "The real commands under the snapshot layer of Backups: LVM and mo
 name = "sysdeck-backup-lvm-probe"
 path = "src/bin/probe.rs"
 
+[[bin]]
+name = "sysdeck-backup-run"
+path = "src/bin/run.rs"
+
 [dependencies]
 sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
 # Safe flags for the open of our files (`NOFOLLOW`); already in the workspace.
 rustix = { workspace = true, features = ["fs"] }
 

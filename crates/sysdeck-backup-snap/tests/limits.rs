@@ -133,3 +133,11 @@ fn a_classic_snapshot_is_a_whole_number_of_sectors() {
         "a floor that is not a sector is rounded up"
     );
 }
+
+#[test]
+fn a_level_reads_back_in_tenths() {
+    assert_eq!(Tenths::new(454).unwrap().get(), 454);
+    assert_eq!(Tenths::percent(7).get(), 70);
+    assert_eq!(Tenths::percent(100).get(), 1000);
+    assert_eq!(Tenths::new(0).unwrap().get(), 0);
+}

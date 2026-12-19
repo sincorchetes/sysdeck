@@ -63,6 +63,7 @@ sysdeck-libvirt-dbus = { path = "crates/sysdeck-libvirt-dbus" }
 sysdeck-libvirt-rpc = { path = "crates/sysdeck-libvirt-rpc" }
 sysdeck-backup-repo = { path = "crates/sysdeck-backup-repo" }
 sysdeck-backup-snap = { path = "crates/sysdeck-backup-snap" }
+sysdeck-backup-wire = { path = "crates/sysdeck-backup-wire" }
 sysdeck-machines = { path = "crates/sysdeck-machines" }
 sysdeck-confine = { path = "crates/sysdeck-confine" }
 sysdeck-clipboardd = { path = "crates/sysdeck-clipboardd" }
