@@ -6190,6 +6190,7 @@ dependencies = [
  "rust-i18n",
  "sysdeck-libvirt",
  "sysdeck-libvirt-dbus",
+ "sysdeck-libvirt-rpc",
  "sysdeck-machine-spec",
  "sysdeck-machine-xml",
  "sysdeck-panel",

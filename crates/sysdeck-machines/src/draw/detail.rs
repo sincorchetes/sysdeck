@@ -29,7 +29,7 @@ pub fn draw(panel: &MachinesPanel, frame: &mut Frame, area: Rect) {
     let mut lines = vec![heading(machine)];
     match &open.read {
         None => lines.push(muted(&t!("reading"))),
-        Some(Err(error)) => lines.push(muted(&problem(error))),
+        Some(Err(error)) => lines.push(muted(&problem(error, panel.hypervisor.connection()))),
         Some(Ok(Read::Unreadable)) => lines.push(muted(&t!("detail_unreadable"))),
         Some(Ok(Read::Shown(detail))) => {
             lines.extend(detail.lines.iter().map(|(key, value)| field(key, value)));

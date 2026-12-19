@@ -3,7 +3,7 @@ name = "sysdeck-machines"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The panel of the virtual machines of libvirt (the session connection), read-only for now"
+description = "The panel of the virtual machines of libvirt: the session connection (libvirt-dbus) and the system one (our own client of libvirtd)"
 
 [dependencies]
 crossterm.workspace = true
@@ -11,6 +11,7 @@ ratatui.workspace = true
 rust-i18n.workspace = true
 sysdeck-libvirt.workspace = true
 sysdeck-libvirt-dbus.workspace = true
+sysdeck-libvirt-rpc.workspace = true
 sysdeck-machine-spec.workspace = true
 sysdeck-machine-xml.workspace = true
 sysdeck-panel.workspace = true

@@ -1,6 +1,6 @@
 _version: 1
 title: Máquinas
-help: " j/k: elegir · Enter: detalles · s: iniciar · d: apagar · f: forzar apagado · b: reiniciar · p: pausar · u: reanudar · a: inicio automático · r: actualizar · h: volver"
+help: " j/k: elegir · Enter: detalles · s: iniciar · d: apagar · f: forzar apagado · b: reiniciar · p: pausar · u: reanudar · a: inicio automático · r: actualizar · c: conexión · h: volver"
 key_start: Iniciar la máquina
 key_shutdown: Apagar la máquina (pide al sistema invitado que se apague)
 key_force_off: Cortar la corriente de la máquina (pregunta antes)
@@ -10,6 +10,7 @@ key_resume: Reanudar una máquina en pausa
 key_autostart: Activar o desactivar el inicio automático con el equipo
 confirm_force_off: "¿Cortar la corriente de \"%{name}\"? Lo que su sistema no hubiera escrito se pierde. y: sí · cualquier otra tecla: no"
 denied_action: No tienes permiso para hacer eso con esta máquina.
+denied_action_system: "polkit no te permite hacer eso con esta máquina. Hace falta una regla para ello (mira machines.md): no se hizo nada."
 action_timed_out: "libvirt no respondió a tiempo. La máquina puede haber cambiado o no: mírala otra vez (r) antes de reintentar."
 stale_not_allowed: Eso no es posible en el estado en que está la máquina.
 stale_state: La máquina está en otro estado ahora. No se hizo nada; míralo de nuevo y reintenta.
@@ -33,10 +34,14 @@ view_not_installed: "libvirt-dbus no está instalado. Instálalo (el paquete lib
 view_not_running: "libvirt no está en marcha. Arráncalo en Servicios (libvirtd o virtqemud)."
 view_timed_out: "libvirt está en marcha pero no respondió a tiempo. Espera un momento y vuelve a leer (r)."
 view_denied: libvirt dice que no tienes permiso para leer las máquinas.
+view_denied_system: "polkit no te deja gestionar libvirt (org.libvirt.unix.manage): pídeselo a un administrador, o sé uno y escribe la contraseña cuando te la pidan."
+view_not_installed_system: "libvirt no está instalado o su socket no está (/run/libvirt/libvirt-sock). En NixOS: programs.sysdeck.machines.systemConnection.enable."
 view_failed: "libvirt dice: %{text}"
 view_gone: Esa máquina ya no existe.
 view_unavailable: libvirt dio una respuesta que no se pudo leer.
-machines_title: Máquinas virtuales (conexión de sesión)
+machines_title_session: "Máquinas virtuales (conexión de sesión · c: sistema)"
+machines_title_system: "Máquinas virtuales (conexión del sistema · c: sesión)"
+key_connection: Cambiar entre la conexión de sesión y la del sistema
 no_machines: No hay ninguna máquina virtual definida
 flag_autostart: inicio automático
 flag_transient: transitoria

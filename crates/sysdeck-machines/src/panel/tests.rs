@@ -27,7 +27,13 @@ async fn replies(jobs: Vec<Job>) -> Vec<Reply> {
     drop(tx);
     let mut replies = Vec::new();
     while let Some(update) = rx.recv().await {
-        replies.push(*update.message.downcast::<Reply>().unwrap());
+        replies.push(
+            update
+                .message
+                .downcast::<crate::work::Tagged>()
+                .unwrap()
+                .reply,
+        );
     }
     replies
 }

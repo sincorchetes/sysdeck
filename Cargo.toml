@@ -60,6 +60,7 @@ sysdeck-machine-spec = { path = "crates/sysdeck-machine-spec" }
 sysdeck-machine-xml = { path = "crates/sysdeck-machine-xml" }
 sysdeck-libvirt = { path = "crates/sysdeck-libvirt" }
 sysdeck-libvirt-dbus = { path = "crates/sysdeck-libvirt-dbus" }
+sysdeck-libvirt-rpc = { path = "crates/sysdeck-libvirt-rpc" }
 sysdeck-backup-repo = { path = "crates/sysdeck-backup-repo" }
 sysdeck-machines = { path = "crates/sysdeck-machines" }
 sysdeck-confine = { path = "crates/sysdeck-confine" }

@@ -40,7 +40,7 @@ fn the_list_shows_name_state_cpus_memory_and_flags() {
     let (mut panel, _) = loaded(world);
     let text = screen(&mut panel, 10);
     assert!(
-        text.contains("Virtual machines (session connection)"),
+        text.contains("Virtual machines (session connection · c: system)"),
         "{text}"
     );
     for expected in [
@@ -265,6 +265,32 @@ fn a_locked_machine_says_why_and_what_is_not_shown() {
     );
     assert!(
         text.contains("elements of its description are not shown"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_system_connection_is_named_and_its_failures_say_polkit_and_the_socket() {
+    let cases = [
+        (
+            HvError::Unavailable(Unavailable::NotInstalled),
+            "/run/libvirt/libvirt-sock",
+        ),
+        (HvError::Denied, "org.libvirt.unix.manage"),
+    ];
+    for (error, words) in cases {
+        let hypervisor = Arc::new(FakeHypervisor::new(Connection::System, World::sample(1)));
+        let mut panel = MachinesPanel::new(hypervisor);
+        panel.apply(Box::new(Reply::List(Err(error))));
+        let text = screen(&mut panel, 6);
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    let hypervisor = Arc::new(FakeHypervisor::new(Connection::System, World::sample(1)));
+    let mut panel = MachinesPanel::new(hypervisor.clone());
+    panel.apply(Box::new(Reply::List(hypervisor.list_domains())));
+    let text = screen(&mut panel, 6);
+    assert!(
+        text.contains("Virtual machines (system connection · c: session)"),
         "{text}"
     );
 }

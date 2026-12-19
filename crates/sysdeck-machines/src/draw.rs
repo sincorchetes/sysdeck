@@ -11,6 +11,7 @@ use ratatui::{
 };
 use rust_i18n::t;
 use sysdeck_libvirt::{HvError, Unavailable};
+use sysdeck_machine_spec::Connection;
 use sysdeck_panel::palette;
 
 mod detail;
@@ -30,7 +31,7 @@ pub fn draw(panel: &mut MachinesPanel, frame: &mut Frame, area: Rect) {
         Constraint::Length(1),
     ])
     .areas(area);
-    frame.render_widget(Paragraph::new(title()), head);
+    frame.render_widget(Paragraph::new(title(panel.hypervisor.connection())), head);
     frame.render_widget(Paragraph::new(footer(panel)), foot);
     if panel.open.is_none() {
         list::draw(panel, frame, rest);
@@ -51,17 +52,25 @@ fn message(panel: &MachinesPanel) -> Option<String> {
     match &panel.machines {
         None => Some(t!("reading").into_owned()),
         Some(Ok(_)) => None,
-        Some(Err(error)) => Some(problem(error)),
+        Some(Err(error)) => Some(problem(error, panel.hypervisor.connection())),
     }
 }
 
 /// What a failed read says to the user; the text libvirt gave is sanitized and cut again.
-pub fn problem(error: &HvError) -> String {
+pub fn problem(error: &HvError, connection: Connection) -> String {
     match error {
-        HvError::Unavailable(Unavailable::NotInstalled) => t!("view_not_installed").into_owned(),
+        HvError::Unavailable(Unavailable::NotInstalled) => match connection {
+            Connection::Session => t!("view_not_installed"),
+            Connection::System => t!("view_not_installed_system"),
+        }
+        .into_owned(),
         HvError::Unavailable(Unavailable::NotRunning) => t!("view_not_running").into_owned(),
         HvError::TimedOut => t!("view_timed_out").into_owned(),
-        HvError::Denied => t!("view_denied").into_owned(),
+        HvError::Denied => match connection {
+            Connection::Session => t!("view_denied"),
+            Connection::System => t!("view_denied_system"),
+        }
+        .into_owned(),
         HvError::Failed(text) => t!("view_failed", text = clean(text.as_str(), 200)).into_owned(),
         HvError::NotFound => t!("view_gone").into_owned(),
         _ => t!("view_unavailable").into_owned(),
@@ -92,9 +101,13 @@ fn muted(text: &str) -> Line<'static> {
     Line::styled(format!(" {text}"), Style::new().fg(palette::muted()))
 }
 
-fn title() -> Line<'static> {
+fn title(connection: Connection) -> Line<'static> {
+    let words = match connection {
+        Connection::Session => t!("machines_title_session"),
+        Connection::System => t!("machines_title_system"),
+    };
     Line::styled(
-        format!(" {}", t!("machines_title")),
+        format!(" {words}"),
         Style::new()
             .fg(palette::accent())
             .add_modifier(Modifier::BOLD),

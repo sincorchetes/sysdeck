@@ -23,7 +23,8 @@ async fn run(panel: &mut MachinesPanel, jobs: Vec<Job>) {
     }
     drop(tx);
     while let Some(update) = rx.recv().await {
-        panel.apply(update.message);
+        let tagged = update.message.downcast::<crate::work::Tagged>().unwrap();
+        panel.apply(Box::new(tagged.reply));
     }
 }
 

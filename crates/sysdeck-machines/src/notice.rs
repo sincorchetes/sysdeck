@@ -3,6 +3,7 @@
 use crate::draw::problem;
 use rust_i18n::t;
 use sysdeck_libvirt::{Action, HvError};
+use sysdeck_machine_spec::Connection;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -27,12 +28,12 @@ pub fn not_possible() -> Notice {
 }
 
 /// How an action ended.
-pub fn ended(action: Action, outcome: &Result<(), HvError>) -> Notice {
+pub fn ended(action: Action, outcome: &Result<(), HvError>, connection: Connection) -> Notice {
     match outcome {
         Ok(()) => done(action),
         Err(error) => Notice {
             level: Level::Bad,
-            text: failure(error),
+            text: failure(error, connection),
         },
     }
 }
@@ -51,12 +52,16 @@ fn done(action: Action) -> Notice {
     }
 }
 
-fn failure(error: &HvError) -> String {
+fn failure(error: &HvError, connection: Connection) -> String {
     match error {
         HvError::Stale(stale) => t!(stale.key()).into_owned(),
-        HvError::Denied => t!("denied_action").into_owned(),
+        HvError::Denied => match connection {
+            Connection::Session => t!("denied_action"),
+            Connection::System => t!("denied_action_system"),
+        }
+        .into_owned(),
         HvError::TimedOut => t!("action_timed_out").into_owned(),
-        other => problem(other),
+        other => problem(other, connection),
     }
 }
 
@@ -65,29 +70,34 @@ mod tests {
     use super::*;
     use sysdeck_libvirt::Stale;
 
+    const SESSION: Connection = Connection::Session;
+
     #[test]
     fn a_done_action_says_so_and_autostart_warns() {
         rust_i18n::set_locale("en-US");
-        let started = ended(Action::Start, &Ok(()));
+        let started = ended(Action::Start, &Ok(()), SESSION);
         assert_eq!(started.level, Level::Good);
         assert_eq!(started.text, "Machine started");
-        let on = ended(Action::Autostart(true), &Ok(()));
+        let on = ended(Action::Autostart(true), &Ok(()), SESSION);
         assert_eq!(on.level, Level::Warn);
         assert!(on.text.contains("every boot"), "{}", on.text);
-        assert_eq!(ended(Action::Autostart(false), &Ok(())).level, Level::Good);
+        assert_eq!(
+            ended(Action::Autostart(false), &Ok(()), SESSION).level,
+            Level::Good
+        );
     }
 
     #[test]
     fn a_stale_pin_says_what_changed_and_other_errors_say_what_libvirt_said() {
         rust_i18n::set_locale("en-US");
-        let state = ended(Action::Start, &Err(HvError::Stale(Stale::State)));
+        let state = ended(Action::Start, &Err(HvError::Stale(Stale::State)), SESSION);
         assert_eq!(state.level, Level::Bad);
         assert!(state.text.contains("another state"), "{}", state.text);
-        let xml = ended(Action::Start, &Err(HvError::Stale(Stale::Xml)));
+        let xml = ended(Action::Start, &Err(HvError::Stale(Stale::Xml)), SESSION);
         assert!(xml.text.contains("changed"), "{}", xml.text);
-        let gone = ended(Action::Start, &Err(HvError::NotFound));
+        let gone = ended(Action::Start, &Err(HvError::NotFound), SESSION);
         assert!(gone.text.contains("does not exist"), "{}", gone.text);
-        let failed = ended(Action::Start, &Err(HvError::failed("no disk")));
+        let failed = ended(Action::Start, &Err(HvError::failed("no disk")), SESSION);
         assert!(failed.text.contains("no disk"), "{}", failed.text);
         assert!(not_possible().text.contains("not possible"));
     }
@@ -95,7 +105,7 @@ mod tests {
     #[test]
     fn an_action_that_timed_out_says_it_may_have_happened_and_is_not_a_reading_problem() {
         rust_i18n::set_locale("en-US");
-        let slow = ended(Action::Start, &Err(HvError::TimedOut));
+        let slow = ended(Action::Start, &Err(HvError::TimedOut), SESSION);
         assert_eq!(slow.level, Level::Bad);
         assert!(
             slow.text.contains("may or may not have changed"),
@@ -103,5 +113,15 @@ mod tests {
             slow.text
         );
         assert!(!slow.text.contains("Wait a moment"), "{}", slow.text);
+    }
+
+    #[test]
+    fn a_refusal_of_polkit_on_the_system_connection_says_a_rule_is_needed() {
+        rust_i18n::set_locale("en-US");
+        let system = ended(Action::Start, &Err(HvError::Denied), Connection::System);
+        assert!(system.text.contains("needs a rule"), "{}", system.text);
+        assert!(system.text.contains("nothing was done"), "{}", system.text);
+        let session = ended(Action::Start, &Err(HvError::Denied), Connection::Session);
+        assert!(!session.text.contains("polkit"), "{}", session.text);
     }
 }
