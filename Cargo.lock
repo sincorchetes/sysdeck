@@ -6420,6 +6420,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-key"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-repo",
+ "sysdeck-testutil",
+ "zeroize",
+]
+
+[[package]]
 name = "sysdeck-backup-lvm"
 version = "0.1.0"
 dependencies = [

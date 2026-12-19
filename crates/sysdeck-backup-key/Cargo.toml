@@ -1,0 +1,14 @@
+[package]
+name = "sysdeck-backup-key"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The custody of the key of the system backups: a key made from the system's random bytes, sealed with systemd-creds (TPM2, or the key of the host as a fallback, never a plain file), the recovery key (8 groups of 5 base32 characters, shown once) and the record that it was confirmed. No D-Bus, no privileges of its own, no unsafe"
+
+[dependencies]
+# Only the types of the repository (its id); not the library that opens one.
+sysdeck-backup-repo = { workspace = true, default-features = false }
+zeroize = "1"
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
