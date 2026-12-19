@@ -2,7 +2,8 @@
 
 # `sysdeck-libvirt-rpc` against a real libvirtd (step 10 of docs/design/machines.md): what the fake
 # daemon of the unit tests cannot say. It runs the client of the probe (`sysdeck-libvirt-rpc-probe`)
-# as root and as normal users on `/run/libvirt/libvirt-sock`, where libvirtd takes the identity from
+# as root and as normal users on `/run/libvirt/libvirt-sock` (set up by `systemConnection.enable` of
+# the module, which is part of what is tried), where libvirtd takes the identity from
 # the peer of the socket and asks polkit for each call:
 #   - the handshake, the list, the XML, the counters and the seven actions, in their real numbers;
 #   - every polkit action of the table of the client exists in the installed policy, and every change
@@ -13,18 +14,11 @@
 let
   probe = pkgs.callPackage ../package.nix { crates = [ "sysdeck-libvirt-rpc" ]; };
   uuid = "11111111-2222-3333-4444-555555555555";
-  common = { lib, ... }: {
-    virtualisation.libvirtd = {
-      enable = true;
-      # What the design asks (machines.md, decision 13): libvirtd judges each call by polkit, for the
-      # user at the other end of the socket.
-      extraConfig = ''
-        access_drivers = [ "polkit" ]
-      '';
-    };
-    # The socket is open to everybody; libvirtd (auth_unix_rw = "polkit" in the module) then asks
-    # polkit about `org.libvirt.unix.manage` for the connection and about each call.
-    systemd.sockets.libvirtd.socketConfig.SocketMode = lib.mkForce "0666";
+  common = { ... }: {
+    imports = [ ../module.nix ];
+    # What the module of sysdeck sets for the system connection: libvirtd judges each call by polkit,
+    # for the user at the other end of an open socket (machines.md, decisions 13 and the step 12).
+    programs.sysdeck.machines = { enable = true; systemConnection.enable = true; };
     users.users.alice = { isNormalUser = true; uid = 1000; };
     users.users.bob = { isNormalUser = true; uid = 1001; };
     environment.systemPackages = [ probe pkgs.polkit ];
