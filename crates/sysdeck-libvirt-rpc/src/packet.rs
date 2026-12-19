@@ -54,7 +54,16 @@ impl Packet {
     /// as it arrives, so a length that lies makes us read what is sent and no more.
     pub fn read(stream: &mut impl Read) -> Result<Self> {
         let mut word = [0u8; LENGTH_BYTES];
-        stream.read_exact(&mut word)?;
+        let first = loop {
+            match stream.read(&mut word) {
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                other => break other?,
+            }
+        };
+        if first == 0 {
+            return Err(Error::Closed);
+        }
+        stream.read_exact(word.get_mut(first..).ok_or(Error::Truncated)?)?;
         let total = check_length(u32::from_be_bytes(word))?;
         let wanted = total - LENGTH_BYTES;
         let mut body = Vec::new();

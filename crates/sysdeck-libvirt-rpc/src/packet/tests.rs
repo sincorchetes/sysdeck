@@ -101,7 +101,7 @@ fn a_stream_that_ends_inside_a_packet_is_truncated() {
         Err(Error::Truncated)
     );
     assert_eq!(Packet::read(&mut &bytes[..2]), Err(Error::Truncated));
-    assert_eq!(Packet::read(&mut io::empty()), Err(Error::Truncated));
+    assert_eq!(Packet::read(&mut io::empty()), Err(Error::Closed));
 }
 
 #[test]
@@ -145,4 +145,27 @@ fn a_failing_socket_is_an_io_error() {
         packet(&[]).write(&mut Broken),
         Err(Error::Io(io::ErrorKind::BrokenPipe))
     );
+}
+
+#[test]
+fn a_read_that_is_interrupted_is_tried_again() {
+    struct Interrupts<'a> {
+        rest: &'a [u8],
+        told: bool,
+    }
+    impl io::Read for Interrupts<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if !std::mem::replace(&mut self.told, true) {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            io::Read::read(&mut self.rest, buf)
+        }
+    }
+    let sent = packet(&[1, 2, 3, 4]);
+    let bytes = sent.encode().unwrap();
+    let mut stream = Interrupts {
+        rest: &bytes,
+        told: false,
+    };
+    assert_eq!(Packet::read(&mut stream), Ok(sent));
 }

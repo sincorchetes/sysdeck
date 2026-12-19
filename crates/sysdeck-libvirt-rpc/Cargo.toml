@@ -3,13 +3,16 @@ name = "sysdeck-libvirt-rpc"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Our own client of the RPC socket of libvirtd: bounded packet framing and XDR codec, connect and handshake, no unsafe"
+description = "Our own client of the RPC socket of libvirtd: bounded packet framing and XDR codec, connect and handshake, and the Hypervisor over it, no unsafe"
 
 # The codec has no dependencies on purpose: everything the daemon sends is untrusted and it is
 # small (docs/design/machines.md, decision 13 and step 9). rustix, which the workspace already
 # uses, is only here to read who owns the other end of the socket (SO_PEERCRED) without unsafe.
+# The two sysdeck crates are the trait it implements and the kind of connection it reports.
 [dependencies]
 rustix = { workspace = true, features = ["net"] }
+sysdeck-libvirt.workspace = true
+sysdeck-machine-spec.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

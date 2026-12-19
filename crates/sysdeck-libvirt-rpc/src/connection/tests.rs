@@ -233,7 +233,7 @@ fn another_program_or_version_is_not_ours() {
 #[test]
 fn a_daemon_that_hangs_up_is_an_error_and_not_a_loop() {
     let mut c = connection(vec![]);
-    assert_eq!(c.call(5, &[]), Err(ClientError::Codec(Error::Truncated)));
+    assert_eq!(c.call(5, &[]), Err(ClientError::Codec(Error::Closed)));
     assert_eq!(c.call(5, &[]), Err(ClientError::Closed));
     let half = reply(1, 5, &[0; 8]);
     let mut c = connection(vec![half[..half.len() - 3].to_vec()]);

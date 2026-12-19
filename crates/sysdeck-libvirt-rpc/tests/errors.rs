@@ -6,6 +6,8 @@ use sysdeck_libvirt_rpc::Error;
 fn every_error_says_what_happened() {
     let cases = [
         (Error::Truncated, "the data ends too soon"),
+        (Error::Closed, "the peer closed the connection"),
+        (Error::UnknownType(9), "parameter type 9 is unknown"),
         (
             Error::TooLong {
                 what: "name",

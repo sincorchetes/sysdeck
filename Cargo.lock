@@ -6109,6 +6109,8 @@ name = "sysdeck-libvirt-rpc"
 version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
+ "sysdeck-libvirt",
+ "sysdeck-machine-spec",
  "sysdeck-testutil",
 ]
 
