@@ -22,6 +22,7 @@ pub struct RpcHarness {
 impl Harness for RpcHarness {
     type Hv = RpcHypervisor;
     const CARRIES_RAW_BYTES: bool = true;
+    const CONSOLE: bool = true;
     const CONNECTIONS: &'static [Connection] = &[Connection::Session, Connection::System];
 
     fn start(connection: Connection, world: World) -> Self {
@@ -56,6 +57,13 @@ impl Harness for RpcHarness {
 
     fn calls(&self) -> Vec<Call> {
         self.fake.as_ref().map(Fake::calls).unwrap_or_default()
+    }
+
+    fn console_received(&self) -> Vec<u8> {
+        self.fake
+            .as_ref()
+            .map(|fake| fake.shared.console_in.lock().unwrap().clone())
+            .unwrap_or_default()
     }
 
     fn change_world(&self, world: World) {

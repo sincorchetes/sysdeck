@@ -9,8 +9,8 @@ use std::{
 };
 
 use sysdeck_libvirt::{
-    Action, Capabilities, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError, Hypervisor,
-    Unavailable, Verified, XmlKind,
+    Action, Capabilities, Console, DomainInfo, DomainStats, DomainUuid, DomainXml, HvError,
+    Hypervisor, Unavailable, Verified, XmlKind,
     limits::{MAX_DOMAINS, MAX_XML_BYTES},
     wire,
 };
@@ -18,6 +18,7 @@ use sysdeck_machine_spec::Connection as Which;
 
 use crate::{
     connection::{Connection, Mode},
+    console,
     describe::{raw_domain, raw_stats},
     hv_error::map,
     protocol::{SYSTEM_SOCKET, flags},
@@ -111,7 +112,7 @@ impl Hypervisor for RpcHypervisor {
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
-            console: false,
+            console: true,
             bulk_stats: true,
         }
     }
@@ -205,6 +206,23 @@ impl Hypervisor for RpcHypervisor {
                 Action::Autostart(on) => c.set_autostart(&domain, on),
             }
             .map_err(map)
+        })
+    }
+
+    /// The console goes over a connection of its own, made for it: the stream would otherwise
+    /// share the one call in flight of the main one. The machine is looked up by the uuid and the
+    /// console asked for (polkit: `domain:open_device`); the connection is then given to the
+    /// stream, which closes it when the console is dropped.
+    fn open_console(&self, uuid: DomainUuid) -> Result<Console, HvError> {
+        let mut own = self.connect()?;
+        let domain = own.lookup_domain(uuid.to_bytes()).map_err(map)?;
+        own.open_console(&domain).map_err(map)?;
+        let (channel, serial) = own.into_parts();
+        let (input, output) = console::split(channel.into_stream(), serial)
+            .map_err(|error| HvError::failed(&error.to_string()))?;
+        Ok(Console {
+            input: Box::new(input),
+            output: Box::new(output),
         })
     }
 }

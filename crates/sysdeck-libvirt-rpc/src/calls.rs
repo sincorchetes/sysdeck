@@ -2,6 +2,7 @@
 //! writer, makes one call and reads the reply with the bounded reader, so what the daemon says is
 //! checked here once and the caller gets values, not bytes.
 
+mod console;
 mod lifecycle;
 
 use std::collections::HashSet;

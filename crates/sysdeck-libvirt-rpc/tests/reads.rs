@@ -124,12 +124,12 @@ fn what_the_daemon_refuses_is_told_in_the_terms_of_the_contract() {
 }
 
 #[test]
-fn the_system_connection_offers_stats_in_bulk_and_no_console_yet() {
+fn the_system_connection_offers_stats_in_bulk_and_the_console() {
     let hv = RpcHypervisor::system();
     assert_eq!(hv.connection(), Connection::System);
     let capabilities = hv.capabilities();
     assert!(capabilities.bulk_stats);
-    assert!(!capabilities.console);
+    assert!(capabilities.console);
 }
 
 #[test]
