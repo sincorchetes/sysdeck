@@ -131,3 +131,29 @@ fn a_program_that_fails_leaves_no_credential_and_no_staging_file() {
     );
     assert!(!to.exists() && !stub.dir.path().join("repokey.cred.new").exists());
 }
+
+#[test]
+fn a_tpm_that_the_firmware_does_not_declare_is_still_one_to_seal_to_and_a_missing_piece_is_not() {
+    let stub = Stub::new();
+    let mut sealer = stub.sealer(5000);
+    stub.mark("partial-tpm");
+    assert!(
+        sealer.tpm2_available(),
+        "the driver and the libraries are there: partial is enough to seal"
+    );
+    std::fs::remove_file(stub.dir.path().join("partial-tpm")).unwrap();
+    stub.mark("no-libraries");
+    assert!(
+        !sealer.tpm2_available(),
+        "a driver with no libraries cannot be used"
+    );
+    std::fs::remove_file(stub.dir.path().join("no-libraries")).unwrap();
+    stub.mark("no-tpm");
+    assert!(!sealer.tpm2_available());
+    std::fs::remove_file(stub.dir.path().join("no-tpm")).unwrap();
+    stub.mark("tpm");
+    assert!(
+        sealer.tpm2_available(),
+        "exit 0 is a TPM whatever it printed"
+    );
+}

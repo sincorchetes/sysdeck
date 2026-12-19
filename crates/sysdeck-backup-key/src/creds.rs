@@ -104,9 +104,17 @@ impl SystemdCreds {
 }
 
 impl Sealer for SystemdCreds {
+    /// `systemd-creds has-tpm2` ends 0 only when everything is there, firmware included; it ends
+    /// otherwise with `partial` and a list of what is (`+driver`) and is not (`-firmware`). Sealing
+    /// needs the driver and the libraries and nothing of the firmware, so that is what is asked: a
+    /// machine whose firmware does not say it has a TPM2 (a virtual one) can still seal to it.
     fn tpm2_available(&mut self) -> bool {
-        self.run(&["has-tpm2".to_owned()], None)
-            .is_ok_and(|ran| ran.ok)
+        let Ok(ran) = self.run(&["has-tpm2".to_owned()], None) else {
+            return false;
+        };
+        let said = String::from_utf8_lossy(&ran.stdout);
+        let has = |what: &str| said.lines().any(|line| line.trim() == what);
+        ran.ok || (has("+driver") && has("+libraries"))
     }
 
     fn seal(

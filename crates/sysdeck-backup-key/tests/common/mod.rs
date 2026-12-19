@@ -22,7 +22,11 @@ if [ -e "$d/exact" ]; then i=0; while [ $i -lt 4096 ]; do printf a; i=$((i+1)); 
 if [ -e "$d/over" ]; then i=0; while [ $i -lt 4097 ]; do printf a; i=$((i+1)); done; exit 0; fi
 if [ -e "$d/flood" ]; then i=0; while [ $i -lt 600 ]; do printf 'aaaaaaaaaa'; i=$((i+1)); done; exit 0; fi
 case "$1" in
-  has-tpm2) [ -e "$d/tpm" ]; exit $? ;;
+  has-tpm2)
+    if [ -e "$d/partial-tpm" ]; then printf "partial\n-firmware\n+driver\n+system\n+subsystem\n+libraries\n  +libtss2-esys.so.0\n"; exit 1; fi
+    if [ -e "$d/no-libraries" ]; then printf "partial\n+firmware\n+driver\n-libraries\n"; exit 1; fi
+    if [ -e "$d/no-tpm" ]; then printf "no\n-firmware\n-driver\n-libraries\n"; exit 1; fi
+    [ -e "$d/tpm" ]; exit $? ;;
   encrypt)
     for last; do :; done
     [ -e "$d/nofile" ] && exit 0
