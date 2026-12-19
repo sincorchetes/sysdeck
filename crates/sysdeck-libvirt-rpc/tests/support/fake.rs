@@ -12,7 +12,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use super::stats::params;
+use super::{act, stats::params};
 use sysdeck_libvirt::{Call, DomainUuid, World, WorldDomain, XmlKind};
 use sysdeck_libvirt_rpc::{
     DomainRef, Header, Kind, Packet, Status,
@@ -27,6 +27,8 @@ pub struct Shared {
     pub calls: Mutex<Vec<Call>>,
     /// Hang up on the next call, without answering.
     pub hang_up: AtomicBool,
+    /// Refuse every change with this code, as polkit does when it says no.
+    pub deny: Mutex<Option<i32>>,
     pub connections: Mutex<usize>,
 }
 
@@ -118,7 +120,7 @@ fn failure(code: i32, text: &str) -> Vec<u8> {
     out.into_bytes()
 }
 
-type Outcome = Result<Vec<u8>, (i32, String)>;
+pub type Outcome = Result<Vec<u8>, (i32, String)>;
 
 fn handle(shared: &Shared, call: &Packet) -> Outcome {
     let mut args = Reader::new(&call.payload);
@@ -198,6 +200,7 @@ fn handle(shared: &Shared, call: &Packet) -> Outcome {
             let domain = find(&world, DomainRef::read(&mut args).unwrap().uuid)?;
             out.bool(domain.raw.persistent);
         }
+        change if act::is_change(change) => return act::change(shared, change, &mut args),
         other => {
             return Err((
                 error_code::NO_SUPPORT,
@@ -212,7 +215,7 @@ fn handle(shared: &Shared, call: &Packet) -> Outcome {
 const INACTIVE: u32 = 1 << 1;
 
 /// A uuid that is not one is sent as the nil uuid, which the client must refuse.
-fn uuid_of(domain: &WorldDomain) -> [u8; 16] {
+pub fn uuid_of(domain: &WorldDomain) -> [u8; 16] {
     DomainUuid::parse(&domain.raw.uuid).map_or([0; 16], DomainUuid::to_bytes)
 }
 
@@ -229,7 +232,7 @@ fn find(world: &World, uuid: [u8; 16]) -> Result<&WorldDomain, (i32, String)> {
         })
 }
 
-fn reference(domain: &WorldDomain) -> DomainRef {
+pub fn reference(domain: &WorldDomain) -> DomainRef {
     let id = if domain.raw.is_active() { 7 } else { -1 };
     DomainRef {
         name: domain.raw.name.clone(),

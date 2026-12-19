@@ -2,6 +2,8 @@
 //! writer, makes one call and reads the reply with the bounded reader, so what the daemon says is
 //! checked here once and the caller gets values, not bytes.
 
+mod lifecycle;
+
 use std::collections::HashSet;
 
 use crate::{
@@ -54,6 +56,10 @@ impl<C: Channel> Connection<C> {
         let mut reader = Reader::new(&reply);
         let domain = DomainRef::read(&mut reader)?;
         reader.finish()?;
+        // An answer about another domain must never be acted on.
+        if domain.uuid != uuid {
+            return Err(ClientError::Unexpected("a domain with another uuid"));
+        }
         Ok(domain)
     }
 
