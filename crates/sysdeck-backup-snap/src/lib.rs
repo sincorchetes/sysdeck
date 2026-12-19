@@ -16,21 +16,25 @@
 mod cycle;
 mod error;
 mod fake;
+mod inventory;
 mod limits;
 mod mount;
 mod name;
 mod report;
 mod runner;
 mod state;
+mod sweep;
 mod volume;
 
 pub use cycle::{Config, Cycle, Request};
 pub use error::{RunnerError, SnapError};
-pub use fake::{FakeCapture, FakeRunner, MemoryJournal};
+pub use fake::{FakeCapture, FakeLive, FakeRunner, MemoryJournal};
+pub use inventory::{Inventory, Liveness, Seen};
 pub use limits::{GIB, Limits, PoolUse, Refusal, Space, Tenths, Usage, Verdict};
 pub use mount::options as mount_options;
 pub use name::{LvmName, PREFIX, RunId, SnapshotName, TAG};
 pub use report::{Cause, Leftover, Report, Resource, Step};
 pub use runner::{Capture, CopyFailure, Journal, Owned, SnapshotRunner};
 pub use state::{State, Walk};
+pub use sweep::{Kept, MAX_JOURNALS, MAX_SEEN, SweepError, SweepReport, Sweeper};
 pub use volume::{FsKind, Inspection, Layer, LvRef, LvUuid, Plan, SnapRef};

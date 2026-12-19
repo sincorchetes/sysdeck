@@ -56,4 +56,7 @@ pub struct Owned {
 pub trait Journal {
     fn record(&mut self, run: RunId, owned: &Owned) -> Result<(), RunnerError>;
     fn clear(&mut self, run: RunId) -> Result<(), RunnerError>;
+    /// The entries there are, for the housekeeping of the sweep: bounded by the implementation,
+    /// and what they name is never a reason to act on a volume.
+    fn list(&mut self) -> Result<Vec<(RunId, Owned)>, RunnerError>;
 }

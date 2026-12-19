@@ -368,5 +368,27 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 
 ### Next PRs
 
-1. **The sweep.** At start and before every run: read the journals and the live volumes, and remove a snapshot only if it has the exact name **and** the tag **and** the uuid read live, is not mounted, and no live run holds it. After a reboot the journals are gone and it goes by name and tag only. Tested with the fake and with a run killed in the middle.
+1. **Done, see "The sweep" below.** At start and before every run: read the journals and the live volumes, and remove a snapshot only if it has the exact name **and** the tag **and** the uuid read live, is not mounted, and no live run holds it. After a reboot the journals are gone and it goes by name and tag only. Tested with the fake and with a run killed in the middle.
 2. **The real runner on LVM in a NixOS VM** (the units, `tests/units.rs`): the whole run, a kill in the middle, a classic snapshot that overflows, a thin pool driven to the abort threshold with the other volumes still writing, and the power cut as far as a VM can show it.
+
+## The sweep (step 8, part 2, 2026-12-19)
+
+`Sweeper` in `sysdeck-backup-snap`: what a run killed in the middle, or a cleanup that failed (`Dirty`), left behind. Still the model: it runs against two more traits, `Inventory` (list the snapshots; read one volume again) and `Liveness` (is this run alive), and the fakes. The real ones come with the units.
+
+**It goes by the live system, not by the journal.** The inventory is the source; the journal is housekeeping. So after a reboot, when `/run` is empty, the sweep works exactly the same: it finds the snapshots by name and tag.
+
+**What it removes, and only that.** A snapshot goes only if **all** hold: its name has the exact shape **and** it carries the tag; its run is **not alive**; it is **not mounted**, except where a run of ours mounts it (`<run dir>/<run id>`, built from the snapshot's own run id), where it is unmounted first; and **read again right before the removal** it is still the same volume (same uuid, still tagged, not mounted), with the liveness asked once more. The removal itself is the runner's, which checks name, tag and uuid a third time. Anything else is `Kept` with the reason (`Live`, `Unknown`, `MountedElsewhere`, `Changed`) and shown, never forced. A run that cannot be asked about is left alone: **it fails closed**.
+
+**Lookalikes are shown and never touched:** our prefix without the tag, our tag on another name, or our name without the tag (a user who tags their own snapshot, a restore somebody mounted by hand). They go in `lookalikes`, so the panel can say "this is not ours, here it is".
+
+**The run lock (the rule the real units must keep).** `Liveness` is a lock per run: the driver of a run takes `flock` on `<run dir>/<run id>.lock` **before anything else, before the journal and before the first `lvcreate`**, and holds it until the run ends. The kernel lets go of it when the process dies (measured in `rustic` in #181: a killed holder leaves no lock), so a killed run reads as not alive, and a run that is going is never swept. Run ids are never reused, so a sweep cannot remove what a **new** run makes: the new run has a new name.
+
+**What the journal can and cannot do** (the question of the review: could `sysdeck-backup`, which owns it, abuse it?):
+- It **cannot make the sweep touch a volume**: the sweep never reads a name from it. A journal pointing at `data`, at `/`, or at nothing that exists changes nothing (tested).
+- It **cannot keep the system `Dirty` for ever or stop the boot sweep**: the sweep lists first and acts on what it sees; a journal that cannot be read, or cannot be cleared, is not a failure of the sweep (tested). An entry whose run is gone and has nothing of ours behind it is cleared.
+- It **cannot make the sweep slow**: at most `MAX_JOURNALS` (1024) entries are looked at per sweep, the rest are counted in `journals_ignored` and wait; and a listing of more than `MAX_SEEN` (4096) volumes is refused whole, before anything is touched.
+- The worst a compromised `sysdeck-backup` can do with it is leave names for the sweep to look at, which costs one read of each.
+
+**A failed step never widens the sweep.** Unmount, re-read and removal each fail on their own, with the reason, and the sweep goes on to the next snapshot; what is left stays named in the journal and in `failed`. If the volumes cannot be listed at all, **nothing is touched**.
+
+**Not covered here:** a mount folder under `<run dir>` with nothing mounted and no volume (only an empty folder: harmless, and the unit's `RuntimeDirectory` clears it); the real `lvs` parsing and its bounds, the real lock and the `reconcile` unit, which are the next PR and its VM test, where the sweep also gets its test with a **real kill in the middle of a real run**.

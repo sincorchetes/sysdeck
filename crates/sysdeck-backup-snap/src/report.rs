@@ -20,6 +20,8 @@ pub enum Step {
     Copy,
     Usage,
     Unmount,
+    List,
+    Find,
     Remove,
     Journal,
 }
