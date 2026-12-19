@@ -1513,7 +1513,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-compositor"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=cefa0ca51e8f4084a4719b5aa6c51e36d29ed45e#cefa0ca51e8f4084a4719b5aa6c51e36d29ed45e"
+source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=1a021257357b8731ac1c01608e6b55e7f77ed1ac#1a021257357b8731ac1c01608e6b55e7f77ed1ac"
 dependencies = [
  "aliasable",
  "appendlist",
@@ -1568,11 +1568,19 @@ name = "sysdeck-monitors"
 version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
+ "sysdeck-turn",
 ]
 
 [[package]]
 name = "sysdeck-pixels"
 version = "0.1.0"
+
+[[package]]
+name = "sysdeck-turn"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+]
 
 [[package]]
 name = "sysdeck-wm"
