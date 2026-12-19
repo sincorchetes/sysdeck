@@ -22,6 +22,7 @@ fn fixture() -> Fixture {
     let paths = Paths {
         repository: dir.path().join("repository"),
         pin: dir.path().join("pin"),
+        recovery: dir.path().join("recovery"),
         key: dir.path().join("repokey"),
         volumes: dir.path().join("volumes"),
         mount_root: dir.path().join("mnt"),
@@ -69,6 +70,10 @@ fn the_system_paths_are_roots_files_and_the_credential_of_the_unit() {
     let paths = Paths::system(Path::new("/run/credentials/unit"));
     assert_eq!(paths.key, Path::new("/run/credentials/unit/repokey"));
     assert_eq!(paths.pin, Path::new("/etc/sysdeck/backup-repository-pin"));
+    assert_eq!(
+        paths.recovery,
+        Path::new("/etc/sysdeck/backup-recovery-confirmed")
+    );
     assert_eq!(
         paths.repository,
         Path::new("/etc/sysdeck/backup-repository")

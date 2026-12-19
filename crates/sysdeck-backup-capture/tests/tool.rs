@@ -10,7 +10,6 @@ use sysdeck_backup_capture::{
 use sysdeck_backup_repo::{Password, RepoPath, Repository, RusticRepository};
 use sysdeck_testutil::TempDir;
 
-const BIN: &str = env!("CARGO_BIN_EXE_sysdeck-backup-init");
 const KEY: &str = "a key for the tests, not a real one";
 
 fn paths(dir: &TempDir) -> Paths {
@@ -20,6 +19,7 @@ fn paths(dir: &TempDir) -> Paths {
     Paths {
         repository: at("repository"),
         pin: at("pin"),
+        recovery: at("recovery"),
         key: at("key"),
         volumes: at("volumes"),
         mount_root: at("mnt"),
@@ -101,46 +101,6 @@ fn what_is_missing_is_told_and_no_pin_is_written() {
     assert_eq!(read_pin(&paths).err(), Some(Unready::Pin));
     fs::write(&paths.pin, "not an id").unwrap();
     assert_eq!(read_pin(&paths).err(), Some(Unready::Pin));
-}
-
-fn tool(dir: &TempDir, args: &[&str]) -> (Option<i32>, String, String) {
-    let at = |name: &str| dir.path().join(name).display().to_string();
-    let out = Command::new(BIN)
-        .args(args)
-        .args(["--repository", &at("repository")])
-        .args(["--key", &at("key")])
-        .args(["--pin", &at("pin")])
-        .output()
-        .unwrap();
-    (
-        out.status.code(),
-        String::from_utf8(out.stdout).unwrap(),
-        String::from_utf8(out.stderr).unwrap(),
-    )
-}
-
-#[test]
-fn the_tool_says_the_id_it_pinned_and_refuses_to_do_it_twice() {
-    let dir = TempDir::new("capture-tool-bin");
-    let paths = paths(&dir);
-    let (status, said, err) = tool(&dir, &["init"]);
-    assert_eq!(status, Some(0), "{err}");
-    assert_eq!(said, format!("pinned {}\n", live_id(&paths)));
-    let (status, said, err) = tool(&dir, &["init"]);
-    assert_eq!((status, said.as_str()), (Some(1), ""));
-    assert!(err.contains("nothing was changed"), "{err}");
-    let (status, _, _) = tool(&dir, &["pin"]);
-    assert_eq!(status, Some(1));
-}
-
-#[test]
-fn a_bad_verb_or_option_is_an_error_of_the_program() {
-    let dir = TempDir::new("capture-tool-args");
-    let _ = paths(&dir);
-    assert_eq!(tool(&dir, &["nothing"]).0, Some(2));
-    assert_eq!(tool(&dir, &["--bogus"]).0, Some(2));
-    let none = Command::new(BIN).output().unwrap();
-    assert_eq!(none.status.code(), Some(2));
 }
 
 /// A group of this user other than its own, to see an owner change without being root.

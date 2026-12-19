@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -126,7 +126,7 @@ install:
 	install -Dm0755 $(TARGET)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run
 	install -Dm0755 $(TARGET)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle
 	install -Dm0755 $(TARGET)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture
-	install -Dm0755 $(TARGET)/sysdeck-backup-init $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-init
+	install -Dm0755 $(TARGET)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody
 	install -Dm0755 $(TARGET)/sysdeck-backup-maintain $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain
 	$(SUBST) systemd/sysdeck-backup-maintain.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	for c in $(BACKUP_CLASSES); do \
@@ -164,7 +164,7 @@ uninstall:
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
 	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
-	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-init $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.

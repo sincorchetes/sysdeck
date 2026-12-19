@@ -18,6 +18,9 @@ pub struct Paths {
     pub pin: PathBuf,
     /// The key of the repository: the credential of the unit, a file that only this unit sees.
     pub key: PathBuf,
+    /// The record that the recovery key of this repository was confirmed (`sysdeck-backup-key`):
+    /// the programs that open the repository refuse to start without it.
+    pub recovery: PathBuf,
     /// The volumes that may be copied, and the path each is recorded under.
     pub volumes: PathBuf,
     /// Where the snapshots are mounted, `<mount root>/<run>`.
@@ -31,6 +34,7 @@ impl Paths {
             repository: "/etc/sysdeck/backup-repository".into(),
             pin: "/etc/sysdeck/backup-repository-pin".into(),
             key: credentials.join("repokey"),
+            recovery: "/etc/sysdeck/backup-recovery-confirmed".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
             mount_root: "/run/sysdeck-backup-mnt".into(),
         }
@@ -43,6 +47,8 @@ pub enum Unready {
     Repository,
     Key,
     Pin,
+    /// The recovery key is not confirmed for the pinned repository.
+    Recovery,
     Open,
 }
 
@@ -60,11 +66,11 @@ pub(crate) fn small_file(path: &Path) -> Option<String> {
     Some(text.strip_suffix('\n').map_or(text.clone(), str::to_owned))
 }
 
-pub(crate) fn repository_folder(paths: &Paths) -> Option<RepoPath> {
+pub fn repository_folder(paths: &Paths) -> Option<RepoPath> {
     small_file(&paths.repository).and_then(|text| RepoPath::new(&text).ok())
 }
 
-pub(crate) fn key(paths: &Paths) -> Option<Password> {
+pub fn key(paths: &Paths) -> Option<Password> {
     small_file(&paths.key).and_then(|text| Password::new(text).ok())
 }
 

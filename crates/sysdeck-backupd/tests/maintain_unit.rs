@@ -57,7 +57,13 @@ fn it_writes_the_repository_sees_no_mounts_and_has_no_network() {
     ] {
         assert!(has(MAINTAIN, line), "{line}");
     }
-    let key = "LoadCredential=repokey:/etc/sysdeck/backup-repository-key";
+    let key = "LoadCredentialEncrypted=repokey:/etc/sysdeck/backup-repository-key.cred";
+    for (name, unit) in [("round", MAINTAIN), ("copy", CAPTURE)] {
+        assert!(
+            lines_with(unit, "LoadCredential=").is_empty(),
+            "{name}: a key in a plain file is never given"
+        );
+    }
     assert!(
         has(MAINTAIN, key) && has(CAPTURE, key),
         "the same credential, the same name"

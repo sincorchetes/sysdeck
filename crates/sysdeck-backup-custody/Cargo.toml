@@ -1,0 +1,18 @@
+[package]
+name = "sysdeck-backup-custody"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The tool that root runs once to put the key of the system backups in custody: it makes the key, seals it with systemd-creds, makes the repository with it, adds the recovery key, shows it once and asks for two of its groups back. It also moves a repository that has its key in a file into custody, and says where things stand"
+
+[[bin]]
+name = "sysdeck-backup-custody"
+path = "src/main.rs"
+
+[dependencies]
+sysdeck-backup-capture.workspace = true
+sysdeck-backup-key.workspace = true
+sysdeck-backup-repo.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

@@ -24,7 +24,7 @@ decides, for every call, who may do what.
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
 sysdeck
@@ -104,7 +104,7 @@ one has to be made to the other. The names of the buses and users also live in
 
 ### The class that copies a snapshot (backups)
 
-`sysdeck-backup-capture` has its own user (`sysdeck-backup-capture`) and one capability, `CAP_DAC_READ_SEARCH`. It writes only the folder of the repository (`make install REPOSITORY=<folder>`, default `/var/lib/sysdeck-backup-repository`) and reads, from root's files: `/etc/sysdeck/backup-repository` (one line, that folder), `/etc/sysdeck/backup-repository-key` (the key, given to the unit as a credential), `/etc/sysdeck/backup-repository-pin` (the id of the one repository it may write to) and `/etc/sysdeck/backup-volumes` (`vg/lv /path` for each volume: the path a volume is recorded under). Make the repository once with `sysdeck-backup-init init` (or pin an existing one with `sysdeck-backup-init pin`). A run copies only if it is installed with `make install CAPTURE='--capture /run/sysdeck-backup-capture.sock'`; without it a run is a trial that copies nothing.
+`sysdeck-backup-capture` has its own user (`sysdeck-backup-capture`) and one capability, `CAP_DAC_READ_SEARCH`. It writes only the folder of the repository (`make install REPOSITORY=<folder>`, default `/var/lib/sysdeck-backup-repository`) and reads, from root's files: `/etc/sysdeck/backup-repository` (one line, that folder), `/etc/sysdeck/backup-repository-key.cred` (the key, **sealed** to this machine with `systemd-creds` and loaded with `LoadCredentialEncrypted=`), `/etc/sysdeck/backup-repository-pin` (the id of the one repository it may write to) and `/etc/sysdeck/backup-recovery-confirmed` (the record that the recovery key was confirmed for that repository: **without it neither the class nor the round starts**) and `/etc/sysdeck/backup-volumes` (`vg/lv /path` for each volume: the path a volume is recorded under). **Put the key in custody once, as root, at a terminal: `sysdeck-backup-custody setup`** makes the key, seals it (to the TPM2 on PCR 7 if there is one, to the key of the host if not), makes and pins the repository, and shows the recovery key once and asks for two of its groups; for a repository that has its key in a file, `sysdeck-backup-custody seal`, which removes the file last; `sysdeck-backup-custody status` says where it stands. A run copies only if it is installed with `make install CAPTURE='--capture /run/sysdeck-backup-capture.sock'`; without it a run is a trial that copies nothing.
 
 ### Maintenance of the repository (backups)
 

@@ -88,11 +88,13 @@ in
       description = ''
         The folder of the repository that the backups are written to, an absolute path with plain
         characters. With it set, the class that copies is installed (its own user, one capability,
-        writing only this folder) and a run goes through it. The module does not make the repository:
-        root puts its key in `/etc/sysdeck/backup-repository-key` and runs
-        `sysdeck-backup-init init --owner <uid>:<gid>` (the ids of the user `${captureUser}`) once,
-        which makes it, gives it to that user and pins its id in
-        `/etc/sysdeck/backup-repository-pin`; the class writes to no other repository.
+        writing only this folder) and a run goes through it. The module does not make the repository or
+        hold its key. Root runs, once and at a terminal, `sysdeck-backup-custody setup --owner <uid>:<gid>`
+        (the ids of the user `${captureUser}`): it makes the key, seals it to the TPM2 of the machine (or to
+        the key of the host, with no TPM2) into `/etc/sysdeck/backup-repository-key.cred`, makes the
+        repository with it, gives it to that user, pins its id in `/etc/sysdeck/backup-repository-pin`, and
+        shows the **recovery key once**, asking for two of its groups back. Until that is confirmed the
+        class and the round of maintenance do not start; the class writes to no other repository.
       '';
     };
 

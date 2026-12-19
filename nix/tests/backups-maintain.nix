@@ -33,6 +33,34 @@ let
         for n in range(count + seed * 1000, count + seed * 1000 + count // 40):
             put(n)
   '';
+  # The tool of the custody wants a terminal: `expect` gives it one, reads the recovery key off the
+  # screen as a person reads the paper, and types back the two groups that it is asked for. The key
+  # goes to /tmp/recovery and is kept out of the log.
+  setupExp = pkgs.writeText "setup.exp" ''
+    set timeout 240
+    log_user 0
+    spawn sysdeck-backup-custody setup --owner [lindex $argv 0]
+    set key ""
+    expect {
+      -re {([0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5}-[0-9A-Z]{5})} {
+        set key $expect_out(1,string)
+        set f [open /tmp/recovery w]
+        puts -nonewline $f $key
+        close $f
+        exp_continue
+      }
+      -re {Type group ([0-9]) of the recovery key: } {
+        send "[lindex [split $key -] [expr {$expect_out(1,string) - 1}]]\r"
+        exp_continue
+      }
+      eof
+    }
+    set out $expect_out(buffer)
+    if {$key ne ""} { regsub -all $key $out "<recovery key>" out }
+    puts $out
+    catch wait result
+    exit [lindex $result 3]
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "sysdeck-backups-maintain";
@@ -51,7 +79,7 @@ pkgs.testers.runNixOSTest {
       retention = { last = 3; checkPercent = 100; };
     };
     environment.systemPackages = [ config.programs.sysdeck.package ] ++ (with pkgs; [
-      lvm2 xfsprogs util-linux socat restic python3 procps
+      lvm2 xfsprogs util-linux socat restic python3 procps expect
     ]);
   };
 
@@ -60,7 +88,6 @@ pkgs.testers.runNixOSTest {
 
     failures = []
     REPO = "/var/lib/sysdeck-backup-repository"
-    KEY = "/etc/sysdeck/backup-repository-key"
     AS = "runuser -u sysdeck-backup-capture --"
     RESTIC = f"{AS} restic --no-cache -r {REPO} --password-file /tmp/k"
 
@@ -116,14 +143,14 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     machine.succeed("pvcreate -ff -y /dev/vdb && vgcreate vg0 /dev/vdb && lvcreate -L 440M -n data vg0 && mkfs.xfs -q /dev/vg0/data")
     machine.succeed("mkdir -p /mnt/data && mount /dev/vg0/data /mnt/data")
-    machine.succeed("install -m 0600 /dev/stdin /etc/sysdeck/backup-repository-key <<< 'a key for the test, not a real one'")
-    machine.succeed(f"install -m 0400 -o sysdeck-backup-capture {KEY} /tmp/k")
 
     # --- 1. the repository, and a history of eight snapshots of a tree that changes ------------------------
     def history():
         uid = machine.succeed("id -u sysdeck-backup-capture").strip()
         gid = machine.succeed("id -g sysdeck-backup-capture").strip()
-        machine.succeed(f"sysdeck-backup-init init --owner {uid}:{gid}")
+        machine.succeed(f"expect -f ${setupExp} {uid}:{gid}")
+        # The key as systemd opens it for a unit, for restic (as the user of the repository) to read.
+        machine.succeed("systemd-creds decrypt --name=repokey /etc/sysdeck/backup-repository-key.cred /tmp/k && chown sysdeck-backup-capture /tmp/k && chmod 0400 /tmp/k")
         machine.succeed("mkdir -p /srv/tree && python3 ${gen} /srv/tree 20000 1 first && chown -R sysdeck-backup-capture /srv/tree")
         for n in range(8):
             if n:
@@ -202,11 +229,11 @@ pkgs.testers.runNixOSTest {
         assert status == 0, out
         machine.succeed("(printf 'cycle vg=vg0 lv=data\\n' | runuser -u sysdeck-backup -- socat -t 900 - "
                         "UNIX-CONNECT:/run/sysdeck-backup-cycle.sock > /tmp/long.out 2>&1 &)")
-        # The first pack that the copy writes is a temporary file until it is whole.
-        machine.wait_until_succeeds(f"test $(find {REPO}/data -name '*-tmp-' | wc -l) -ge 1", timeout=180)
+        # The run is killed the moment the copy has begun to write a pack, which is a temporary file until
+        # it is whole: in the same shell, so that no round trip of the test is in the way.
+        machine.wait_until_succeeds("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-cycle@*' | grep -q .", timeout=120)
         unit = machine.succeed("systemctl list-units --plain --no-legend --state=running 'sysdeck-backup-cycle@*' | awk '{print $1; exit}'").strip()
-        assert unit, "the run is going"
-        machine.succeed(f"systemctl kill -s KILL --kill-whom=main {unit}")
+        machine.succeed(f"timeout 180 sh -c 'until find {REPO}/data -name \"*-tmp-\" | grep -q .; do sleep 0.01; done; systemctl kill -s KILL --kill-whom=main {unit}'")
         machine.wait_until_succeeds("test -z \"$(pgrep -f '/sysdeck-backup-capture$')\"", timeout=60)
         machine.wait_until_succeeds("test -z \"$(lvs --noheadings -o lv_name @sysdeck_backup)\"", timeout=120)
         cut = leftovers()

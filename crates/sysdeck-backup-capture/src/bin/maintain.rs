@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use sysdeck_backup_capture::{
-    Outcome, Paths, Report, Step, load_policy, maintain, open_repository, read_pin,
+    Outcome, Paths, Report, Step, check_recovery, load_policy, maintain, open_repository, read_pin,
 };
 use sysdeck_backup_repo::{RepoPin, Repository};
 
@@ -26,6 +26,7 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, PathBuf), &'stat
             "--repository" => paths.repository = value.into(),
             "--key" => paths.key = value.into(),
             "--pin" => paths.pin = value.into(),
+            "--recovery" => paths.recovery = value.into(),
             "--policy" => policy = value.into(),
             _ => return Err("an option of this program"),
         }
@@ -75,6 +76,9 @@ fn round(paths: &Paths, policy: &Path) -> ExitCode {
     if live.id != pinned {
         eprintln!("this is not the pinned repository: nothing was done");
         return ExitCode::from(1);
+    }
+    if let Err(why) = check_recovery(paths) {
+        return not_ready(&format!("{why:?}"));
     }
     let pin = RepoPin {
         id: pinned,

@@ -3,6 +3,7 @@
 use std::fs;
 use std::process::Command;
 
+use sysdeck_backup_key::Confirmation;
 use sysdeck_backup_repo::{
     BackupSpec, Password, RepoPath, Repository, RusticRepository, SourceRoot,
 };
@@ -38,6 +39,11 @@ impl World {
         fs::write(dir.path().join("repository"), folder.to_str().unwrap()).unwrap();
         fs::write(dir.path().join("key"), KEY).unwrap();
         fs::write(dir.path().join("pin"), repo.pin().id.as_str()).unwrap();
+        let record = Confirmation {
+            repository: repo.pin().id,
+            at: 1,
+        };
+        fs::write(dir.path().join("recovery"), record.encode()).unwrap();
         Self { dir, repo }
     }
 
@@ -53,6 +59,7 @@ impl World {
             .args(["--repository", &self.at("repository")])
             .args(["--key", &self.at("key")])
             .args(["--pin", &self.at("pin")])
+            .args(["--recovery", &self.at("recovery")])
             .args(["--policy", &self.at("policy")])
             .output()
             .unwrap();
@@ -145,4 +152,29 @@ fn a_bad_option_is_an_error_of_the_program() {
     assert_eq!(out.status.code(), Some(2));
     let out = Command::new(BIN).arg("--policy").output().unwrap();
     assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn without_a_confirmed_recovery_key_the_round_does_nothing() {
+    let world = World::new(2);
+    fs::remove_file(world.at("recovery")).unwrap();
+    let (status, said) = world.run(Some("last=1\n"));
+    assert_eq!(status, Some(1), "{said}");
+    assert!(said.contains("Recovery"), "{said}");
+    assert_eq!(
+        world.repo.snapshots().unwrap().len(),
+        2,
+        "nothing was forgotten"
+    );
+    let other = Confirmation {
+        repository: sysdeck_backup_repo::RepoId::new(&"3".repeat(64)).unwrap(),
+        at: 1,
+    };
+    fs::write(world.at("recovery"), other.encode()).unwrap();
+    assert_eq!(
+        world.run(Some("last=1\n")).0,
+        Some(1),
+        "the confirmation of another repository"
+    );
+    assert_eq!(world.repo.snapshots().unwrap().len(), 2);
 }

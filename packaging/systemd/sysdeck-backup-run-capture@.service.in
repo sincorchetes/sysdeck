@@ -23,7 +23,9 @@ AmbientCapabilities=CAP_DAC_READ_SEARCH
 NoNewPrivileges=true
 UMask=0077
 # The key of the repository, a file of root's that only this unit sees.
-LoadCredential=repokey:/etc/sysdeck/backup-repository-key
+# The key is a credential that was sealed to this machine (`sysdeck-backup-custody`): systemd opens
+# it for this unit alone and hands it over as `$CREDENTIALS_DIRECTORY/repokey`.
+LoadCredentialEncrypted=repokey:/etc/sysdeck/backup-repository-key.cred
 
 # It cannot reach anything but the folder of the socket it was given.
 PrivateNetwork=true
