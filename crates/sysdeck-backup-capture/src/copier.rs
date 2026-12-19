@@ -1,0 +1,108 @@
+//! What the class does with one request.
+
+use std::fs;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
+use sysdeck_backup_repo::{BackupSpec, RepoError, Repository, SourceRoot};
+use sysdeck_backup_snap::{CopyFailure, Receipt, VolumeList};
+use sysdeck_backup_wire::{CaptureRequest, Copier};
+
+pub struct RepoCopier<R> {
+    repo: R,
+    volumes: VolumeList,
+    mount_root: PathBuf,
+    mounted: fn(&Path) -> bool,
+}
+
+impl<R: Repository> RepoCopier<R> {
+    /// `mounted` says whether a folder is a mount point; the system's is [`is_mount_point`].
+    pub fn new(
+        repo: R,
+        volumes: VolumeList,
+        mount_root: PathBuf,
+        mounted: fn(&Path) -> bool,
+    ) -> Self {
+        Self {
+            repo,
+            volumes,
+            mount_root,
+            mounted,
+        }
+    }
+
+    pub fn repository(&self) -> &R {
+        &self.repo
+    }
+}
+
+/// A folder on another device than its parent: something is mounted there. A folder that was
+/// only made, which is what a run that has not mounted yet leaves, is not read.
+pub fn is_mount_point(path: &Path) -> bool {
+    let device = |p: &Path| fs::metadata(p).ok().map(|m| (m.is_dir(), m.dev()));
+    match (device(path), path.parent().and_then(device)) {
+        (Some((true, inside)), Some((true, outside))) => inside != outside,
+        _ => false,
+    }
+}
+
+pub(crate) fn failure(error: RepoError) -> CopyFailure {
+    match error {
+        RepoError::Incomplete { .. } => CopyFailure::Incomplete,
+        RepoError::Denied => CopyFailure::Unreadable,
+        RepoError::Busy => CopyFailure::Busy,
+        RepoError::InvalidInput(_) | RepoError::NotFound => CopyFailure::Refused,
+        _ => CopyFailure::Failed,
+    }
+}
+
+impl<R: Repository> Copier for RepoCopier<R> {
+    fn copy(&mut self, request: &CaptureRequest) -> Result<Receipt, CopyFailure> {
+        let recorded = self
+            .volumes
+            .recorded(&request.vg, &request.lv)
+            .ok_or(CopyFailure::Refused)?;
+        let at = self.mount_root.join(request.run.to_string());
+        if !(self.mounted)(&at) {
+            return Err(CopyFailure::Refused);
+        }
+        let root = SourceRoot::new(at.to_str().ok_or(CopyFailure::Refused)?)
+            .map_err(|_| CopyFailure::Refused)?;
+        let stored = SourceRoot::new(recorded).map_err(|_| CopyFailure::Refused)?;
+        let saved = self
+            .repo
+            .backup(&BackupSpec::new(root).stored_as(stored))
+            .map_err(failure)?;
+        Receipt::new(saved.id.as_str()).map_err(|_| CopyFailure::Failed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_error_of_the_repository_is_a_failure_of_the_copy_that_says_why() {
+        for (error, wanted) in [
+            (
+                RepoError::Incomplete { forgotten: true },
+                CopyFailure::Incomplete,
+            ),
+            (
+                RepoError::Incomplete { forgotten: false },
+                CopyFailure::Incomplete,
+            ),
+            (RepoError::Denied, CopyFailure::Unreadable),
+            (RepoError::Busy, CopyFailure::Busy),
+            (RepoError::InvalidInput("x"), CopyFailure::Refused),
+            (RepoError::NotFound, CopyFailure::Refused),
+            (RepoError::Io, CopyFailure::Failed),
+            (RepoError::Corrupt, CopyFailure::Failed),
+            (RepoError::Unavailable, CopyFailure::Failed),
+            (RepoError::Internal, CopyFailure::Failed),
+            (RepoError::WrongPassword, CopyFailure::Failed),
+        ] {
+            assert_eq!(failure(error), wanted, "{error:?}");
+        }
+    }
+}

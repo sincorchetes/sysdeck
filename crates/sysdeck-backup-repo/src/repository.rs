@@ -6,7 +6,7 @@ use crate::{
     info::{CheckReport, CheckScope, Listing, SnapshotInfo},
     password::Password,
     path::TreePath,
-    retention::{KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
+    retention::{Forgotten, KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
     spec::BackupSpec,
 };
 
@@ -22,7 +22,10 @@ pub trait Repository {
     /// stores it when the repository is made and passes it back to retention.
     fn pin(&self) -> RepoPin;
 
-    /// Reads `spec.root()` and writes a snapshot. A failed backup writes no snapshot.
+    /// Reads `spec.root()` and writes a snapshot. A failed backup writes no snapshot. A backup
+    /// that the library finished while it lost something (it skips a file it cannot read and
+    /// says so only in its log) is `Incomplete`: its snapshot is forgotten again, or, if that
+    /// could not be done, left and told.
     fn backup(&mut self, spec: &BackupSpec) -> Result<SnapshotInfo, RepoError>;
 
     /// Every snapshot, oldest first; more than `MAX_SNAPSHOTS` is `TooMany`.
@@ -38,6 +41,12 @@ pub trait Repository {
     /// and the plan is computed again first; if the snapshots to forget are not exactly the
     /// plan's, nothing is deleted (`Skip::PlanChanged`).
     fn apply_retention(&mut self, plan: &RetentionPlan) -> Result<Retention, RepoError>;
+
+    /// Forgets one snapshot and nothing else (no prune), under the guards of retention that do
+    /// not depend on a policy: the pinned id, the marker, the device and no foreign lock. It
+    /// holds the repository alone, so a run that holds it is `Busy`; an id that is not there is
+    /// `NotFound`.
+    fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError>;
 
     /// Checks the structure and, for `CheckScope::ReadData`, a random subset of the data. A
     /// damaged repository is a report with `errors`; `Err` means the check could not run.

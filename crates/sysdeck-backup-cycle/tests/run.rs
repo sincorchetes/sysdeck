@@ -19,7 +19,14 @@ fn request() -> CycleRequest {
 
 fn run(world: &World, id: u64) -> (Option<Report>, String) {
     let mut out = Vec::new();
-    let report = run_cycle(&world.paths, &request(), RunId::new(id), NOW, &mut out);
+    let report = run_cycle(
+        &world.paths,
+        &request(),
+        RunId::new(id),
+        NOW,
+        &mut out,
+        &mut Trial,
+    );
     (report, String::from_utf8(out).unwrap())
 }
 
@@ -70,7 +77,14 @@ fn a_volume_that_does_not_exist_is_refused_and_its_lock_is_given_back() {
         lv: name("ghost"),
     };
     let mut out = Vec::new();
-    let report = run_cycle(&world.paths, &ghost, RunId::new(2), NOW, &mut out);
+    let report = run_cycle(
+        &world.paths,
+        &ghost,
+        RunId::new(2),
+        NOW,
+        &mut out,
+        &mut Trial,
+    );
     assert_eq!(
         (String::from_utf8(out).unwrap().as_str(), report.is_none()),
         ("ERR refused\n", true)
@@ -150,7 +164,14 @@ fn the_other_end_going_away_does_not_stop_a_run() {
         }
     }
     let world = World::new("vg0/data\n");
-    let report = run_cycle(&world.paths, &request(), RunId::new(9), NOW, Gone);
+    let report = run_cycle(
+        &world.paths,
+        &request(),
+        RunId::new(9),
+        NOW,
+        Gone,
+        &mut Trial,
+    );
     assert!(succeeded(&report));
     assert_eq!(world.leftovers(), (vec![], vec![]));
 }
@@ -209,14 +230,14 @@ fn the_status_says_which_runs_are_going_and_which_left_something() {
 
 #[test]
 fn a_trial_copies_nothing_and_asks_once_whether_to_go_on() {
-    use sysdeck_backup_snap::{Capture, CopyFailure};
+    use sysdeck_backup_snap::{Capture, Copied, CopyFailure};
     let mut asked = 0;
     assert_eq!(
         Trial.copy(std::path::Path::new("/x"), &mut || {
             asked += 1;
             true
         }),
-        Ok(())
+        Ok(Copied::Nothing)
     );
     assert_eq!(asked, 1);
     assert_eq!(

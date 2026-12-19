@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_lvm::{Exec, FileJournal, FlockLiveness, LvmRunner, RunLock};
 use sysdeck_backup_snap::{
-    Capture, Config, CopyFailure, Cycle, Limits, LvmName, RunId, State, Sweeper,
+    Capture, Config, Copied, CopyFailure, Cycle, Limits, LvmName, RunId, State, Sweeper,
 };
 
 struct Options {
@@ -80,7 +80,11 @@ struct ProbeCapture {
 }
 
 impl Capture for ProbeCapture {
-    fn copy(&mut self, from: &Path, go_on: &mut dyn FnMut() -> bool) -> Result<(), CopyFailure> {
+    fn copy(
+        &mut self,
+        from: &Path,
+        go_on: &mut dyn FnMut() -> bool,
+    ) -> Result<Copied, CopyFailure> {
         println!("MOUNTED {}", from.display());
         if let Some(to) = &self.copy_to {
             let source = format!("{}/.", from.display());
@@ -97,7 +101,7 @@ impl Capture for ProbeCapture {
             }
             thread::sleep(Duration::from_millis(100));
         }
-        Ok(())
+        Ok(Copied::Nothing)
     }
 }
 

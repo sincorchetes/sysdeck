@@ -7,6 +7,7 @@ use crate::{
     error::RunnerError,
     limits::{Refusal, Space},
     name::SnapshotName,
+    receipt::Copied,
     runner::CopyFailure,
     state::State,
 };
@@ -65,4 +66,6 @@ pub struct Report {
     pub left: Vec<Leftover>,
     /// The highest warning seen while the copy ran, if any.
     pub warned: Option<Space>,
+    /// What the copy wrote. Only a run that is `Done` may be said to have copied it.
+    pub copied: Copied,
 }

@@ -23,6 +23,14 @@ pub enum RepoError {
     Corrupt,
     /// The destination cannot be reached (not mounted, unplugged, no permission).
     Unavailable,
+    /// The folder to back up cannot be read by the user that runs: a permission, not a folder
+    /// that is not there.
+    Denied,
+    /// The library lost something while it backed up (a file it could not read, which it skips
+    /// and goes on). The snapshot is not to be trusted: `forgotten` says it was removed; if
+    /// not, it is still in the repository and `RusticRepository::unforgotten_snapshot` has
+    /// its id.
+    Incomplete { forgotten: bool },
     /// Another run holds the repository (a retention run, which excludes everything else, or a
     /// backup or a check, which exclude a retention run): try again later.
     Busy,
@@ -43,6 +51,13 @@ impl fmt::Display for RepoError {
             Self::TooMany => f.write_str("a limit was passed"),
             Self::Corrupt => f.write_str("the repository is damaged"),
             Self::Unavailable => f.write_str("the destination is not available"),
+            Self::Denied => f.write_str("the folder cannot be read"),
+            Self::Incomplete { forgotten: true } => {
+                f.write_str("the backup lost something; its snapshot was forgotten")
+            }
+            Self::Incomplete { forgotten: false } => {
+                f.write_str("the backup lost something; its snapshot is still there")
+            }
             Self::Busy => f.write_str("another run holds the repository"),
             Self::Io => f.write_str("the disk reported an error"),
             Self::Internal => f.write_str("internal error"),

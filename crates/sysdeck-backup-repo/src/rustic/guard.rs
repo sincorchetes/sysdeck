@@ -2,7 +2,7 @@
 //! written at creation, the device it lives on, and the locks (ours, which serializes the runs
 //! on a repository, and those of other tools).
 
-use super::errors;
+use super::{errors, heard};
 use crate::{error::RepoError, id::RepoId, path::RepoPath, retention::Skip};
 use rustix::fs::OFlags;
 use std::{
@@ -10,6 +10,7 @@ use std::{
     io::{Read, Write},
     os::unix::{fs::MetadataExt, fs::OpenOptionsExt},
     path::PathBuf,
+    sync::MutexGuard,
 };
 
 /// The file, inside the repository, that says "this is the repository of sysdeck" and holds
@@ -89,13 +90,18 @@ pub(super) enum Mode {
 /// An advisory lock (`flock`) on `sysdeck-lock` in the repository, held until dropped. The kernel
 /// releases it when the process ends **however it ends**, a `SIGKILL` included, so a killed run
 /// leaves nothing to clean and no lock that nobody can take back.
-pub(super) struct Hold(#[allow(dead_code)] File);
+pub(super) struct Hold {
+    _file: File,
+    _turn: MutexGuard<'static, ()>,
+}
 
 impl Hold {
-    /// `None` if another run holds it in a way that excludes this one. Never waits. The lock
+    /// `None` if another run holds it in a way that excludes this one. Never waits for another
+    /// process (it waits for the turn of this one, `heard.rs`). The lock
     /// file is made only inside a repository: in the empty folder that stands where a disk was
     /// not mounted, nothing is written.
     pub(super) fn take(path: &RepoPath, mode: Mode) -> Result<Option<Self>, RepoError> {
+        let turn = heard::turn();
         let folder = fs::metadata(path.as_path()).map_err(|_| RepoError::Unavailable)?;
         if !folder.is_dir() || !file(path, "config").is_file() {
             return Err(RepoError::NotARepository);
@@ -115,7 +121,10 @@ impl Hold {
             Mode::Exclusive => file.try_lock(),
         };
         match taken {
-            Ok(()) => Ok(Some(Self(file))),
+            Ok(()) => Ok(Some(Self {
+                _file: file,
+                _turn: turn,
+            })),
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(_)) => Err(RepoError::Io),
         }

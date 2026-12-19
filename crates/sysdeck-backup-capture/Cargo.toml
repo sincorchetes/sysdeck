@@ -1,0 +1,19 @@
+[package]
+name = "sysdeck-backup-capture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The class of the backups that reads a mounted snapshot and writes it to the repository: the program that systemd starts for each connection to its socket, with one capability to read and its own user. What is copied and where it goes come from files of root's; the request names only the run and the volume"
+
+[[bin]]
+name = "sysdeck-backup-capture"
+path = "src/main.rs"
+
+[dependencies]
+sysdeck-backup-lvm.workspace = true
+sysdeck-backup-repo.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

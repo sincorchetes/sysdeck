@@ -15,6 +15,8 @@
 mod backup;
 mod errors;
 mod guard;
+mod heard;
+mod lost;
 mod read;
 mod retention;
 #[cfg(test)]
@@ -28,7 +30,7 @@ use crate::{
     password::Password,
     path::{RepoPath, TreePath},
     repository::Repository,
-    retention::{KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
+    retention::{Forgotten, KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
     spec::BackupSpec,
 };
 use rustic_backend::BackendOptions;
@@ -42,6 +44,7 @@ pub struct RusticRepository {
     path: RepoPath,
     password: Zeroizing<String>,
     id: RepoId,
+    left: Option<SnapshotId>,
 }
 
 impl RusticRepository {
@@ -81,7 +84,14 @@ impl RusticRepository {
             path: path.clone(),
             password: Zeroizing::new(password.expose().to_owned()),
             id,
+            left: None,
         }
+    }
+
+    /// The snapshot of a backup that lost something and could not be forgotten (it is still in
+    /// the repository), for the maintenance that removes it.
+    pub fn unforgotten_snapshot(&self) -> Option<&SnapshotId> {
+        self.left.as_ref()
     }
 
     fn open_now(&self) -> Result<Rustic<OpenStatus>, RepoError> {
@@ -160,13 +170,16 @@ impl Repository for RusticRepository {
     }
 
     fn backup(&mut self, spec: &BackupSpec) -> Result<SnapshotInfo, RepoError> {
-        let _held = self.shared()?;
-        backup::run(self.open_now()?, spec)
+        lost::backup(self, spec)
     }
 
     fn snapshots(&self) -> Result<Vec<SnapshotInfo>, RepoError> {
         let _held = self.shared()?;
         backup::all(&self.open_now()?)
+    }
+
+    fn forget(&mut self, id: &SnapshotId, pin: &RepoPin) -> Result<Forgotten, RepoError> {
+        retention::forget(self, id, pin)
     }
 
     fn plan_retention(&self, policy: &KeepPolicy, pin: &RepoPin) -> Result<Planned, RepoError> {

@@ -1,0 +1,33 @@
+//! A backup that the library finished while it lost something is not kept: its snapshot is
+//! forgotten again (alone, under the guards of retention), and if that cannot be done the id is
+//! noted on the repository value so that whoever runs maintenance knows which snapshot to remove.
+
+use super::{RusticRepository, backup, heard, retention};
+use crate::{
+    error::RepoError, info::SnapshotInfo, repository::Repository, retention::Forgotten,
+    spec::BackupSpec,
+};
+
+pub(super) fn backup(
+    this: &mut RusticRepository,
+    spec: &BackupSpec,
+) -> Result<SnapshotInfo, RepoError> {
+    let (saved, problems) = {
+        let _held = this.shared()?;
+        heard::listen()?;
+        let saved = backup::run(this.open_now()?, spec)?;
+        (saved, heard::problems())
+    };
+    if problems == 0 {
+        return Ok(saved);
+    }
+    // The shared hold is gone, so that the forget may take the repository alone.
+    let forgotten = matches!(
+        retention::forget(this, &saved.id, &this.pin()),
+        Ok(Forgotten::Done)
+    );
+    if !forgotten {
+        this.left = Some(saved.id);
+    }
+    Err(RepoError::Incomplete { forgotten })
+}

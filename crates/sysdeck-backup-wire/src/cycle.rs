@@ -4,12 +4,12 @@
 //! that, and the connection is only how it says it began.
 //!
 //! `cycle vg=<name> lv=<name>` is answered by `OK run=<id>` or `ERR refused|busy|failed`, and, if
-//! the other end is still there when the run is over, by `END state=<end> copied=<0|1>`. The run
+//! the other end is still there when the run is over, by `END state=<end> copied=0` or `END state=done copied=1 snapshot=<id>`. The run
 //! makes its own id: nobody else has a say in it.
 
 use std::io::Read;
 
-use sysdeck_backup_snap::{LvmName, RunId, State};
+use sysdeck_backup_snap::{Copied, LvmName, RunId, State};
 
 use crate::{
     error::WireError,
@@ -87,15 +87,22 @@ impl Beginning {
     }
 }
 
-/// The last line of a run. `copied` is whether the run copied anything: until the class that
-/// reads the snapshot exists, a run is a trial and never does.
-pub fn end_line(end: State, copied: bool) -> String {
+/// The last line of a run: `END state=<end> copied=0`, or, only when the run is `Done` **and** the
+/// copy gave a receipt, `END state=done copied=1 snapshot=<id>`. A run that did not end well never
+/// says it copied, whatever its copy said: a snapshot of the repository that no run vouches for is
+/// not a backup.
+pub fn end_line(end: State, copied: &Copied) -> String {
     let word = match end {
         State::Done => "done",
         State::Aborted => "aborted",
         _ => "dirty",
     };
-    format!("END state={word} copied={}\n", u8::from(copied))
+    match (end, copied) {
+        (State::Done, Copied::Snapshot(receipt)) => {
+            format!("END state={word} copied=1 snapshot={receipt}\n")
+        }
+        _ => format!("END state={word} copied=0\n"),
+    }
 }
 
 /// One line from a connection that stays open: bytes are taken one at a time up to the end of

@@ -1,0 +1,20 @@
+//! The class that copies (`docs/design/backups.md`, "The capture class"). It is the only program
+//! of the backups that reads files that somebody else wrote, so it is the one with the least say:
+//! the request names a run and a volume and nothing else. The repository, its key, the volumes
+//! that may be copied and the path each is recorded under come from files of root's; the mounted
+//! snapshot is `<mount root>/<run>`, which must be a mount point, and only then is it read.
+//!
+//! The library lives in `sysdeck-backup-repo`, the only crate that names it. A copy that the
+//! library finished while it lost a file is `Incomplete`, never a receipt.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod copier;
+mod paths;
+
+pub use copier::{RepoCopier, is_mount_point};
+pub use paths::{Paths, Unready, open_repository};

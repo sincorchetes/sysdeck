@@ -9,6 +9,7 @@ use crate::{
     limits::{Limits, Verdict},
     mount,
     name::{RunId, SnapshotName},
+    receipt::Copied,
     report::{Cause, Leftover, Report, Resource, Step},
     runner::{Capture, Journal, Owned, SnapshotRunner},
     state::{State, Walk},
@@ -35,6 +36,7 @@ struct Held {
     snap: Option<SnapRef>,
     mount: Option<PathBuf>,
     warned: Option<crate::limits::Space>,
+    copied: Copied,
 }
 
 pub struct Cycle<'a, R, J, C> {
@@ -137,7 +139,7 @@ impl<R: SnapshotRunner, J: Journal, C: Capture> Cycle<'_, R, J, C> {
         if let Some(space) = stopped {
             return Err(Cause::Space(space));
         }
-        ended.map_err(Cause::Copy)?;
+        held.copied = ended.map_err(Cause::Copy)?;
         let usage = self.runner.usage(snap).map_err(at(Step::Usage))?;
         match limits.judge(&usage) {
             Verdict::Abort(space) => Err(Cause::Space(space)),
@@ -186,6 +188,7 @@ impl<R: SnapshotRunner, J: Journal, C: Capture> Cycle<'_, R, J, C> {
             cause,
             left,
             warned: held.warned,
+            copied: held.copied,
         }
     }
 

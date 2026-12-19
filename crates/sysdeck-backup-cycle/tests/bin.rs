@@ -28,9 +28,14 @@ fn options(world: &World) -> Vec<String> {
 
 /// The program with one end of a socket as its standard input and output, as systemd does.
 fn serve(world: &World, request: &[u8]) -> (Option<i32>, String, String) {
+    serve_with(world, request, &[])
+}
+
+fn serve_with(world: &World, request: &[u8], extra: &[String]) -> (Option<i32>, String, String) {
     let (mut client, server) = UnixStream::pair().unwrap();
     let mut child = Command::new(BIN)
         .args(options(world))
+        .args(extra)
         .stdin(Stdio::from(OwnedFd::from(server.try_clone().unwrap())))
         .stdout(Stdio::from(OwnedFd::from(server)))
         .stderr(Stdio::piped())
@@ -181,4 +186,54 @@ fn the_snapshot_is_named_with_the_time_of_the_run_and_not_with_a_made_up_one() {
         "000000",
         "nor of the midnight of its day: {stamp}"
     );
+}
+
+#[test]
+fn with_a_capture_socket_the_copy_is_asked_of_that_class_and_its_receipt_ends_the_run() {
+    use std::os::unix::net::UnixListener;
+    let world = World::new("vg0/data\n");
+    let dir = sysdeck_testutil::TempDir::new("cycle-capture");
+    let socket = dir.path().join("capture.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let id = "cd".repeat(32);
+    let class = std::thread::spawn({
+        let id = id.clone();
+        move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let line = sysdeck_backup_wire::read_line(&stream).unwrap();
+            stream
+                .write_all(format!("OK snapshot={id}\n").as_bytes())
+                .unwrap();
+            line
+        }
+    });
+    let extra = ["--capture".to_owned(), socket.display().to_string()];
+    let (status, reply, said) = serve_with(&world, b"cycle vg=vg0 lv=data\n", &extra);
+    let lines: Vec<&str> = reply.lines().collect();
+    assert_eq!(status, Some(0), "{said}");
+    let run = lines[0].strip_prefix("OK run=").unwrap();
+    assert_eq!(
+        lines[1],
+        format!("END state=done copied=1 snapshot={id}"),
+        "{said}"
+    );
+    assert_eq!(
+        class.join().unwrap(),
+        format!("capture run={run} vg=vg0 lv=data")
+    );
+    assert_eq!(world.leftovers(), (vec![], vec![]));
+}
+
+#[test]
+fn a_capture_class_that_is_not_there_makes_the_run_fail_and_give_everything_back() {
+    let world = World::new("vg0/data\n");
+    let dir = sysdeck_testutil::TempDir::new("cycle-nocapture");
+    let extra = [
+        "--capture".to_owned(),
+        dir.path().join("none.sock").display().to_string(),
+    ];
+    let (status, reply, said) = serve_with(&world, b"cycle vg=vg0 lv=data\n", &extra);
+    assert_eq!(status, Some(1), "{said}");
+    assert!(reply.ends_with("END state=aborted copied=0\n"), "{reply}");
+    assert_eq!(world.leftovers(), (vec![], vec![]));
 }

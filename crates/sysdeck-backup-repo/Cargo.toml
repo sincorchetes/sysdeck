@@ -29,6 +29,7 @@ log = { version = "0.4", optional = true }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+log = "0.4"
 
 # A probe for the VM test of the capture class: it measures the library, and no unit runs it.
 [[bin]]
