@@ -16,6 +16,10 @@ fn every_state() -> Vec<State> {
         State::Sound(Sound::Level(40)),
         State::Record(Record::Idle),
         State::Record(Record::Recording),
+        State::Printing(Printing::Queued(2)),
+        State::Printing(Printing::Printing(1)),
+        State::Printing(Printing::Attention),
+        State::Printing(Printing::Failed(3)),
     ]
 }
 
@@ -69,4 +73,26 @@ fn each_indicator_has_its_own_name() {
 fn the_volume_says_its_level() {
     assert!(words(State::Sound(Sound::Level(40))).text.contains("40"));
     assert!(words(State::Sound(Sound::Level(255))).text.contains("255"));
+}
+
+#[test]
+fn printing_says_how_many_jobs_and_in_which_state() {
+    rust_i18n::set_locale("en-US");
+    assert_eq!(
+        words(State::Printing(Printing::Queued(2))).text,
+        "2 waiting"
+    );
+    assert_eq!(
+        words(State::Printing(Printing::Printing(1))).text,
+        "1 printing"
+    );
+    assert_eq!(words(State::Printing(Printing::Failed(3))).text, "3 failed");
+    assert_eq!(
+        words(State::Printing(Printing::Attention)).text,
+        "A printer needs attention"
+    );
+    assert_eq!(
+        words(State::Printing(Printing::Attention)).title,
+        "Printing"
+    );
 }

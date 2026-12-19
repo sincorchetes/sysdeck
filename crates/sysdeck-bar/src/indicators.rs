@@ -9,7 +9,7 @@ use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
     BLUEZ, Bank, CLIPBOARD, COMPOSITOR, ETHERNET, Icon, KEYRING, MPRIS, Make, NETWORK_MANAGER,
-    PIPEWIRE, POWER_DAEMON, Power, Server, Source, State, VPN, Watcher,
+    PIPEWIRE, POWER_DAEMON, PRINTING, Power, Server, Source, State, VPN, Watcher,
 };
 
 use crate::screen::Bar;
@@ -64,6 +64,7 @@ impl Indicators {
                 Indicator::Profile => POWER_DAEMON,
                 Indicator::Keyring => KEYRING,
                 Indicator::Clipboard => CLIPBOARD,
+                Indicator::Printing => PRINTING,
             };
             let changed = changed.clone();
             Some(Box::new(Watcher::start(indicator, server, move || {

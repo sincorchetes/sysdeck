@@ -19,11 +19,12 @@ pub enum Indicator {
     Profile,
     Keyring,
     Clipboard,
+    Printing,
     Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
@@ -34,6 +35,7 @@ impl Indicator {
         Self::Profile,
         Self::Keyring,
         Self::Clipboard,
+        Self::Printing,
         Self::Power,
     ];
 
@@ -50,6 +52,7 @@ impl Indicator {
             Self::Profile => "profile",
             Self::Keyring => "keyring",
             Self::Clipboard => "clipboard",
+            Self::Printing => "printing",
             Self::Power => "power",
         }
     }
@@ -83,6 +86,8 @@ pub struct BarIndicators {
     pub keyring: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clipboard: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub printing: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<bool>,
 }
@@ -121,6 +126,7 @@ impl BarIndicators {
             Indicator::Profile => self.profile,
             Indicator::Keyring => self.keyring,
             Indicator::Clipboard => self.clipboard,
+            Indicator::Printing => self.printing,
             Indicator::Power => self.power,
         };
         chosen.unwrap_or(true)
@@ -138,6 +144,7 @@ impl BarIndicators {
             Indicator::Profile => &mut self.profile,
             Indicator::Keyring => &mut self.keyring,
             Indicator::Clipboard => &mut self.clipboard,
+            Indicator::Printing => &mut self.printing,
             Indicator::Power => &mut self.power,
         };
         *slot = Some(on);
@@ -193,6 +200,16 @@ mod tests {
         assert_eq!(loaded, chosen);
         assert!(!loaded.is_on(Indicator::Power));
         assert!(loaded.is_on(Indicator::Record));
+    }
+
+    #[test]
+    fn printing_is_on_by_default_and_is_turned_off_by_its_own_key() {
+        let mut chosen = BarIndicators::default();
+        assert!(chosen.is_on(Indicator::Printing));
+        chosen.set(Indicator::Printing, false);
+        assert_eq!(toml::to_string(&chosen).unwrap().trim(), "printing = false");
+        assert!(!chosen.is_on(Indicator::Printing));
+        assert!(chosen.is_on(Indicator::Clipboard));
     }
 
     #[test]

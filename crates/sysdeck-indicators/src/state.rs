@@ -62,6 +62,17 @@ pub enum Clipboard {
     Paused,
 }
 
+/// What the printers of the user are doing that is worth a glance: there is no such state while
+/// all is quiet. Failed jobs are those of the last day; the numbers are the jobs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Printing {
+    Queued(u32),
+    Printing(u32),
+    /// A printer needs someone (paper, ink, a cover).
+    Attention,
+    Failed(u32),
+}
+
 /// How the machine is set to spend power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -86,6 +97,8 @@ pub enum State {
     Keyring(Keyring),
     /// The history of the clipboard: there is none when the service is not running.
     Clipboard(Clipboard),
+    /// The printers of the user: there is none while nothing is going on.
+    Printing(Printing),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -103,6 +116,7 @@ impl State {
             State::Profile(_) => Indicator::Profile,
             State::Keyring(_) => Indicator::Keyring,
             State::Clipboard(_) => Indicator::Clipboard,
+            State::Printing(_) => Indicator::Printing,
             State::Power => Indicator::Power,
         }
     }

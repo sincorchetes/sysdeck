@@ -43,6 +43,7 @@ save_failed: "It could not be saved: %{error}"
 restart_needed: Saved; the module list changes the next time sysdeck starts
 indicator_keyring: "Indicator: keyring"
 indicator_clipboard: "Indicator: clipboard"
+indicator_printing: "Indicator: printing"
 clipboard_enabled: "Clipboard history"
 clipboard_entries: "Clipboard: entries kept"
 clipboard_shown: "Clipboard: entries in menu"

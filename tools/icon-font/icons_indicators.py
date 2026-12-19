@@ -39,7 +39,16 @@ clipboard = (
     + rect(30, 20, 54, 27)
 )
 
+# The printer: its body as an outline, the sheet that waits above and the one that comes out.
+printer = (
+    frame(6, 30, 94, 66, 9)
+    + rect(22, 66, 78, 94)
+    + rect(22, 6, 78, 36)
+    + rect(74, 46, 84, 54)
+)
+
 ICONS = {
+    0xF02F: printer,
     0xF328: clipboard,
     0xF06C: leaf,
     0xF10C: balance,

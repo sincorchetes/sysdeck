@@ -3,7 +3,8 @@
 //! the profile the user chose.
 
 use crate::state::{
-    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Record, Sound, State, Vpn, Wifi,
+    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound, State, Vpn,
+    Wifi,
 };
 
 /// Which color of the profile an icon is drawn in.
@@ -44,6 +45,8 @@ pub mod glyph {
     /// The lock and the key of the keyring.
     pub const LOCK: char = '\u{f023}';
     pub const KEY: char = '\u{f084}';
+    /// The printer.
+    pub const PRINTER: char = '\u{f02f}';
     /// The clipboard.
     pub const CLIPBOARD: char = '\u{f328}';
     /// The same glyph the Session menu draws for power off.
@@ -76,6 +79,11 @@ impl State {
             State::Keyring(Keyring::Locked) => (glyph::LOCK, Tone::Muted),
             State::Clipboard(Clipboard::Keeping) => (glyph::CLIPBOARD, Tone::Text),
             State::Clipboard(Clipboard::Paused) => (glyph::CLIPBOARD, Tone::Muted),
+            State::Printing(Printing::Failed(_) | Printing::Attention) => {
+                (glyph::PRINTER, Tone::Bad)
+            }
+            State::Printing(Printing::Printing(_)) => (glyph::PRINTER, Tone::Accent),
+            State::Printing(Printing::Queued(_)) => (glyph::PRINTER, Tone::Text),
             State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }
