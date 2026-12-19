@@ -1,0 +1,12 @@
+[Unit]
+Description=Socket of the class of the system backups that copies a mounted snapshot to the repository
+
+[Socket]
+ListenStream=/run/sysdeck-backup-capture.sock
+# Only the runs of the backups may connect.
+SocketUser=root
+SocketGroup=sysdeck-backup
+SocketMode=0660
+Accept=yes
+# A copy takes hours, and the repository has one writer at a time: a second one is refused.
+MaxConnections=2

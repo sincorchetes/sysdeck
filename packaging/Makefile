@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -46,13 +46,19 @@ PERMISSIONS = power saving charge fan gpu
 ZFS_CLASSES = read dataset pool create destroy key
 
 # The two classes of the system backups that hold CAP_SYS_ADMIN (see docs/design/backups.md).
-BACKUP_CLASSES = snapshot mount
+BACKUP_CLASSES = snapshot mount capture
 # The one folder that has lvs, vgs, lvcreate, lvchange, lvremove, blkid, mount and umount: the
 # classes look for their programs there and nowhere else. Where `mount` is in another folder than
 # LVM (a system that has not merged /usr), make a folder of links and point this at it.
 TOOLDIR     ?= /usr/sbin
 
-SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g'
+# The folder of the repository of the backups, which the unit that copies may write, and the
+# option of the driver of a run that makes it copy: empty, a run is a trial and copies nothing.
+# For a real copy: make install CAPTURE='--capture /run/sysdeck-backup-capture.sock'
+REPOSITORY ?= /var/lib/sysdeck-backup-repository
+CAPTURE    ?=
+
+SUBST = sed -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' -e 's|@TOOLDIR@|$(TOOLDIR)|g' -e 's|@REPOSITORY@|$(REPOSITORY)|g' -e 's|@CAPTURE@|$(CAPTURE)|g'
 
 .PHONY: install install-window install-login uninstall activate
 
@@ -119,6 +125,8 @@ install:
 	# the program of a run, started by the socket in front of it.
 	install -Dm0755 $(TARGET)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run
 	install -Dm0755 $(TARGET)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle
+	install -Dm0755 $(TARGET)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture
+	install -Dm0755 $(TARGET)/sysdeck-backup-init $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-init
 	for c in $(BACKUP_CLASSES); do \
 		install -Dm0644 systemd/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket; \
 		$(SUBST) systemd/sysdeck-backup-run-$$c@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; \

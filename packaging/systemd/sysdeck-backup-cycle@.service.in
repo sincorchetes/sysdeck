@@ -2,7 +2,9 @@
 Description=A run of the system backups of sysdeck
 
 [Service]
-ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle
+# `@CAPTURE@` is `--capture <socket of the class that copies>`, or nothing: then a run is a trial,
+# which makes, mounts, checks and removes the snapshot and copies nothing.
+ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle @CAPTURE@
 # Whatever way the run ends (it is done, it fails, it is stopped, it is killed, it runs out of
 # time) what it left is taken. The unit has no capability, so the sweep asks the two classes
 # through their sockets, as the run does.
@@ -10,7 +12,8 @@ ExecStopPost=@LIBEXECDIR@/sysdeck-backup-cycle sweep
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-RuntimeMaxSec=21600
+# Longer than the copy, which has 12 hours (`sysdeck-backup-run-capture@.service`).
+RuntimeMaxSec=46800
 TimeoutStopSec=60
 LimitCORE=0
 

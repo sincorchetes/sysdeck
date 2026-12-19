@@ -9,7 +9,10 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use sysdeck_backup_repo::{Password, RepoId, RepoPath, Repository, RusticRepository};
 
-use crate::paths::{Paths, Unready, key, open_repository, repository_folder};
+use crate::{
+    owner::{Owner, give},
+    paths::{Paths, Unready, key, open_repository, repository_folder},
+};
 
 /// Why the tool did nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +48,7 @@ fn password(paths: &Paths) -> Result<Password, ToolError> {
 
 /// Makes the repository in the folder of the file, with the key of the file, and pins it. A
 /// folder that has something in it, or a pin that exists, is `Exists`.
-pub fn make_repository(paths: &Paths) -> Result<RepoId, ToolError> {
+pub fn make_repository(paths: &Paths, owner: Option<Owner>) -> Result<RepoId, ToolError> {
     if paths.pin.exists() {
         return Err(ToolError::Exists);
     }
@@ -56,6 +59,9 @@ pub fn make_repository(paths: &Paths) -> Result<RepoId, ToolError> {
         _ => ToolError::Failed,
     })?;
     let id = made.pin().id;
+    if let Some(owner) = owner {
+        give(&folder.to_path_buf(), owner).map_err(|_| ToolError::Failed)?;
+    }
     write_pin(paths, &id)?;
     Ok(id)
 }

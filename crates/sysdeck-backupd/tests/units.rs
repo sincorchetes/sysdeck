@@ -90,7 +90,10 @@ fn a_run_has_no_capability_sweeps_whenever_it_ends_and_has_a_time_to_end_in() {
     assert!(has(CYCLE, "CapabilityBoundingSet="));
     assert!(!CYCLE.contains("CAP_"));
     assert!(has(CYCLE, &format!("User={BACKUPS_USER}")));
-    assert!(has(CYCLE, "ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle"));
+    assert!(has(
+        CYCLE,
+        "ExecStart=@LIBEXECDIR@/sysdeck-backup-cycle @CAPTURE@"
+    ));
     assert!(has(
         CYCLE,
         "ExecStopPost=@LIBEXECDIR@/sysdeck-backup-cycle sweep"
