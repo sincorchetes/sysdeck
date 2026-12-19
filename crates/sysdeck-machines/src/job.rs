@@ -3,7 +3,7 @@
 
 use crate::{
     ID,
-    work::{Request, Tagged, run},
+    work::{Opened, Request, Tagged, run},
 };
 use std::{
     sync::{
@@ -12,7 +12,7 @@ use std::{
     },
     time::Duration,
 };
-use sysdeck_libvirt::Hypervisor;
+use sysdeck_libvirt::{DomainUuid, Hypervisor};
 use sysdeck_panel::{Job, Outbox};
 use tokio::task::spawn_blocking;
 
@@ -41,6 +41,23 @@ pub fn poll(
         while live.load(Ordering::SeqCst) && read(&hypervisor, request.clone(), &out).await {
             out.rest(every).await;
         }
+    })
+}
+
+/// Opens the console of a machine, off the thread of the task: the connection that carries it is
+/// made for it, and polkit may ask the person for a password while it is.
+pub fn open_console(hypervisor: Arc<dyn Hypervisor>, uuid: DomainUuid, name: String) -> Job {
+    Job::new(ID, move |out| async move {
+        let connection = hypervisor.connection();
+        let Ok(result) = spawn_blocking(move || hypervisor.open_console(uuid)).await else {
+            return;
+        };
+        out.send::<Opened>(Opened {
+            connection,
+            name,
+            result,
+        })
+        .await;
     })
 }
 

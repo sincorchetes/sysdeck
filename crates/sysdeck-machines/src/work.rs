@@ -2,7 +2,9 @@
 //! or read one machine. Nothing here changes a machine.
 
 use crate::detail::{self, Detail};
-use sysdeck_libvirt::{Action, DomainInfo, DomainUuid, HvError, Hypervisor, Pin, XmlKind, act};
+use sysdeck_libvirt::{
+    Action, Console, DomainInfo, DomainUuid, HvError, Hypervisor, Pin, XmlKind, act,
+};
 use sysdeck_machine_spec::Connection;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,16 @@ pub enum Reply {
 pub struct Tagged {
     pub connection: Connection,
     pub reply: Reply,
+}
+
+/// The console that a job opened, or why it could not: not a `Reply`, because a console is a pair
+/// of running streams that are neither cloned nor compared.
+#[derive(Debug)]
+pub struct Opened {
+    pub connection: Connection,
+    /// What the tab will be called.
+    pub name: String,
+    pub result: Result<Console, HvError>,
 }
 
 pub fn run(hypervisor: &dyn Hypervisor, request: Request) -> Reply {

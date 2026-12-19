@@ -1,8 +1,8 @@
 //! What one panel hands to another: a command for the terminal, a package file for the
-//! panel that installs packages, or a unit for the panel that shows the journal. The shell
-//! takes the user there.
+//! panel that installs packages, a unit for the panel that shows the journal, or a running stream
+//! (the console of a machine) for the terminal. The shell takes the user there.
 
-use sysdeck_panel::{Focus, Job, PanelView};
+use sysdeck_panel::{Attach, Focus, Job, PanelView};
 
 use super::App;
 
@@ -19,9 +19,27 @@ impl App {
             self.go_to(|panel| panel.open_package_file(&path))
         } else if let Some(unit) = panel.take_log_unit() {
             self.go_to(|panel| panel.open_unit_log(&unit))
+        } else if let Some(stream) = panel.take_stream() {
+            self.show_stream(stream)
         } else {
             vec![]
         }
+    }
+
+    /// Gives the stream to the first panel that can show it, which is the terminal. A stream that
+    /// nobody takes is dropped, which ends it.
+    pub(super) fn show_stream(&mut self, stream: Attach) -> Vec<Job> {
+        let mut pending = Some(stream);
+        self.go_to(|panel| {
+            let stream = pending.take()?;
+            match panel.open_stream(stream) {
+                Ok(jobs) => Some(jobs),
+                Err(back) => {
+                    pending = Some(back);
+                    None
+                }
+            }
+        })
     }
 
     /// Selects the first panel that takes it.

@@ -70,3 +70,63 @@ fn with_no_journal_panel_the_user_stays_where_they_are() {
     press(&mut app, KeyCode::Char('l'));
     assert_eq!(app.selected(), 0);
 }
+
+fn a_console() -> sysdeck_panel::Attach {
+    sysdeck_panel::Attach {
+        title: "console: vm0".into(),
+        input: Box::new(std::io::sink()),
+        output: Box::new(std::io::empty()),
+    }
+}
+
+#[test]
+fn a_stream_that_a_job_brought_takes_the_user_to_the_terminal_without_a_key() {
+    let (machines, asked) = fake("machines");
+    let (terminal, term) = fake("terminal");
+    term.borrow_mut().terminal = true;
+    let mut app = App::with_panels(vec![machines, terminal]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().stream = Some(a_console());
+    let jobs = app.apply(sysdeck_panel::Update {
+        panel: "machines",
+        message: Box::new(()),
+    });
+    assert!(
+        jobs.len() <= 1,
+        "the jobs of the terminal come back to be started"
+    );
+    assert_eq!(term.borrow().streams, ["console: vm0"]);
+    assert_eq!((app.selected(), app.focus()), (1, Focus::Work));
+    assert!(asked.borrow().stream.is_none(), "taken once");
+}
+
+#[test]
+fn a_stream_nobody_can_show_is_dropped_and_the_user_stays() {
+    let (machines, asked) = fake("machines");
+    let mut app = App::with_panels(vec![machines]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().stream = Some(a_console());
+    let jobs = app.apply(sysdeck_panel::Update {
+        panel: "machines",
+        message: Box::new(()),
+    });
+    assert!(jobs.is_empty());
+    assert_eq!(app.selected(), 0);
+    assert!(
+        asked.borrow().stream.is_none(),
+        "it does not linger to fire on a later message"
+    );
+}
+
+#[test]
+fn a_stream_asked_for_with_a_key_gets_there_too() {
+    let (machines, asked) = fake("machines");
+    let (terminal, term) = fake("terminal");
+    term.borrow_mut().terminal = true;
+    let mut app = App::with_panels(vec![machines, terminal]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().stream = Some(a_console());
+    press(&mut app, KeyCode::Char('o'));
+    assert_eq!(term.borrow().streams, ["console: vm0"]);
+    assert_eq!(app.selected(), 1);
+}

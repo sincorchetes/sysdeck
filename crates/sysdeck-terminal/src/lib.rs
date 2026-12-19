@@ -6,6 +6,7 @@
 
 use sysdeck_panel::PanelView;
 
+mod attach;
 mod clicks;
 mod draw;
 mod keys;

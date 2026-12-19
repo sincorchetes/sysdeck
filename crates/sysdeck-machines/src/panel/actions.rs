@@ -21,7 +21,7 @@ pub struct Confirm {
 }
 
 impl MachinesPanel {
-    fn chosen_machine(&self) -> Option<&DomainInfo> {
+    pub(super) fn chosen_machine(&self) -> Option<&DomainInfo> {
         let chosen = self.chosen?;
         self.list().iter().find(|m| m.uuid() == chosen)
     }

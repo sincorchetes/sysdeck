@@ -16,7 +16,7 @@ use crate::{
     screen::Screen,
     search::Search,
     selection::Selection,
-    session::{Session, Size, Spawner},
+    session::{Session, Size, Spawned, Spawner},
 };
 
 mod mouse;
@@ -105,23 +105,29 @@ impl Pane {
         id: PaneId,
         directory: Option<&Path>,
     ) -> Vec<Job> {
-        self.generation += 1;
-        self.waiting = None;
         match spawner.spawn(self.size, directory) {
-            Ok(spawned) => {
-                self.state = State::Live(Box::new(Live {
-                    session: spawned.session,
-                    screen: Screen::with_scrollback(self.size, self.scrollback),
-                    selection: None,
-                    search: None,
-                }));
-                vec![pump::job(spawned.output, id, self.generation)]
-            }
+            Ok(spawned) => self.attach(spawned, id),
             Err(error) => {
+                self.generation += 1;
+                self.waiting = None;
                 self.state = State::Failed(error.to_string());
                 vec![]
             }
         }
+    }
+
+    /// Runs a program that was already started: what the pane shows of it is read as it is for
+    /// any other, so the same rules drop what must not reach outside.
+    pub fn attach(&mut self, spawned: Spawned, id: PaneId) -> Vec<Job> {
+        self.generation += 1;
+        self.waiting = None;
+        self.state = State::Live(Box::new(Live {
+            session: spawned.session,
+            screen: Screen::with_scrollback(self.size, self.scrollback),
+            selection: None,
+            search: None,
+        }));
+        vec![pump::job(spawned.output, id, self.generation)]
     }
 
     /// Output or the end of the program. What comes from an earlier start is stale.

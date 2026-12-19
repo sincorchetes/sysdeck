@@ -4,7 +4,7 @@ use std::{borrow::Cow, cell::RefCell, rc::Rc};
 
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
-use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Attach, Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
 #[derive(Debug, Default)]
 pub struct Log {
@@ -38,6 +38,10 @@ pub struct Log {
     pub log_unit: Option<String>,
     pub journal: bool,
     pub shown_logs: Vec<String>,
+    /// A stream handed over once (the console of a machine), whether this panel is a terminal
+    /// that shows them, and the titles of those it showed.
+    pub stream: Option<Attach>,
+    pub streams: Vec<String>,
     /// What the panel hands over, once, to `take_clipboard`.
     pub clipboard: Option<String>,
     /// What the panel answers, once, to `take_sidebar_toggle`.
@@ -177,6 +181,19 @@ impl PanelView for Fake {
             log.shown_logs.push(unit.to_owned());
             vec![]
         })
+    }
+
+    fn take_stream(&mut self) -> Option<Attach> {
+        self.log.borrow_mut().stream.take()
+    }
+
+    fn open_stream(&mut self, attach: Attach) -> Result<Vec<Job>, Attach> {
+        let mut log = self.log.borrow_mut();
+        if !log.terminal {
+            return Err(attach);
+        }
+        log.streams.push(attach.title);
+        Ok(vec![])
     }
 
     fn nixos(&self) -> Option<String> {

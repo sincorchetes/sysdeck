@@ -2,20 +2,26 @@
 //! list, the cursor, the detail and the question of a force off belong to one connection, and a
 //! key (`c`) changes which one is on screen (`docs/design/machines.md`, "Session first").
 
-use crate::{ID, panel::MachinesPanel, work::Tagged};
+use crate::{
+    ID, notice,
+    panel::MachinesPanel,
+    work::{Opened, Tagged},
+};
 use crossterm::event::KeyCode;
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use std::{borrow::Cow, sync::Arc};
 use sysdeck_libvirt::Hypervisor;
 use sysdeck_machine_spec::Connection;
-use sysdeck_panel::{Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
+use sysdeck_panel::{Attach, Focus, Job, Message, PanelView, Shortcut, ShortcutGroup};
 
 pub struct Machines {
     session: MachinesPanel,
     system: MachinesPanel,
     /// Which of the two is on screen: the session one first, as the record says.
     shown: Connection,
+    /// A console that was opened, until the shell takes it to the Terminal.
+    console: Option<Attach>,
 }
 
 impl Machines {
@@ -24,6 +30,7 @@ impl Machines {
             session: MachinesPanel::new(session),
             system: MachinesPanel::new(system),
             shown: Connection::Session,
+            console: None,
         };
         machines.system.set_live(false);
         machines
@@ -40,6 +47,32 @@ impl Machines {
         match self.shown {
             Connection::Session => &mut self.session,
             Connection::System => &mut self.system,
+        }
+    }
+
+    /// A console that a job opened: kept for the shell, or the reason it was not, on the line of
+    /// the connection that was asked.
+    fn opened(&mut self, opened: Opened) {
+        let Opened {
+            connection,
+            name,
+            result,
+        } = opened;
+        match result {
+            Ok(console) => {
+                self.console = Some(Attach {
+                    title: format!("console: {name}"),
+                    input: console.input,
+                    output: console.output,
+                });
+            }
+            Err(error) => {
+                let panel = match connection {
+                    Connection::Session => &mut self.session,
+                    Connection::System => &mut self.system,
+                };
+                panel.notice = Some(notice::console_failed(&error, connection));
+            }
         }
     }
 
@@ -79,6 +112,7 @@ impl PanelView for Machines {
             group
                 .shortcuts
                 .push(Shortcut::new("c", t!("key_connection")));
+            group.shortcuts.push(Shortcut::new("o", t!("key_console")));
         }
         groups
     }
@@ -93,15 +127,31 @@ impl PanelView for Machines {
 
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         let asking = self.active().captures_text();
-        if focus == Focus::Work && !asking && code == KeyCode::Char('c') {
-            return self.switch();
+        if focus == Focus::Work && !asking {
+            match code {
+                KeyCode::Char('c') => return self.switch(),
+                KeyCode::Char('o') => {
+                    self.active_mut().notice = None;
+                    return self.active_mut().request_console();
+                }
+                _ => {}
+            }
         }
         self.active_mut().handle_key(code, focus)
+    }
+
+    /// The console that was opened, once, for the shell to take to the Terminal.
+    fn take_stream(&mut self) -> Option<Attach> {
+        self.console.take()
     }
 
     /// An answer goes to the connection it was asked of, whichever is on screen now: a slow
     /// answer of the one that was left must not end up in the other.
     fn apply(&mut self, message: Message) {
+        let message = match message.downcast::<Opened>() {
+            Ok(opened) => return self.opened(*opened),
+            Err(other) => other,
+        };
         let Ok(tagged) = message.downcast::<Tagged>() else {
             return;
         };
@@ -118,5 +168,7 @@ impl PanelView for Machines {
     }
 }
 
+#[cfg(test)]
+mod console_tests;
 #[cfg(test)]
 mod tests;

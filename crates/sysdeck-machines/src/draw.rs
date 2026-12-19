@@ -73,6 +73,7 @@ pub fn problem(error: &HvError, connection: Connection) -> String {
         .into_owned(),
         HvError::Failed(text) => t!("view_failed", text = clean(text.as_str(), 200)).into_owned(),
         HvError::NotFound => t!("view_gone").into_owned(),
+        HvError::Unsupported(_) => t!("view_unsupported").into_owned(),
         _ => t!("view_unavailable").into_owned(),
     }
 }
