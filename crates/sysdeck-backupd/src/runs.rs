@@ -108,7 +108,11 @@ impl Runs for Local {
         let socket = self.paths.cycle_socket.clone();
         let wait = self.begin_wait;
         let request = request.clone();
-        let task = self.runtime.spawn(timeout(wait, begin(socket, request)));
+        // The timer is made inside the task, on the runtime: here, on the executor of zbus, there is
+        // no clock to make one with.
+        let task = self
+            .runtime
+            .spawn(async move { timeout(wait, begin(socket, request)).await });
         task.await
             .map_err(|_| Unreachable)?
             .map_err(|_| Unreachable)?

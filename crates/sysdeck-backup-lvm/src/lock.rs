@@ -61,7 +61,13 @@ impl Liveness for FlockLiveness {
             Err(_) => return Err(RunnerError::Failed),
         };
         match file.try_lock_shared() {
-            Ok(()) => Ok(false),
+            // Nobody holds it: the run is dead, and its file is of no use to anyone. The id of a run
+            // is never used again and the run takes its lock before it makes anything, so a run
+            // that is not alive and has left something is not about to start.
+            Ok(()) => {
+                let _ = std::fs::remove_file(&path);
+                Ok(false)
+            }
             Err(TryLockError::WouldBlock) => Ok(true),
             Err(TryLockError::Error(_)) => Err(RunnerError::Failed),
         }

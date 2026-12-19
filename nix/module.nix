@@ -129,6 +129,7 @@ in
     })
 
     (lib.mkIf (cfg.enable || signals.enable || priority.enable || power.enable || fans.enable || gpu.enable || config.services.sysdeckd.zfs.enable
+      || config.services.sysdeckd.backups.enable
       || cfg.sysctl.enable || cfg.logind.enable) {
       security.polkit.enable = true;
       environment.systemPackages = [ polkitActions ];

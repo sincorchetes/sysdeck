@@ -228,3 +228,60 @@ async fn a_sweep_goes_through_the_classes_and_says_counts_and_without_them_it_is
     assert!(fake.lock().unwrap().snapshots().is_empty());
     let _ = &place.dir;
 }
+
+/// zbus calls the service on an executor that has no Tokio reactor or clock, and `backupd` ran into
+/// "there is no reactor running" in the first VM test: the futures of `Local` are driven here by a
+/// plain thread that knows nothing of Tokio, with the `Local` made inside the runtime as in `main`.
+fn block_on_without_tokio<T: Send + 'static>(
+    future: impl std::future::Future<Output = T> + Send + 'static,
+) -> T {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    struct Unpark(std::thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    std::thread::spawn(move || {
+        let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+        let mut context = Context::from_waker(&waker);
+        let mut future = Box::pin(future);
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(value) => return value,
+                Poll::Pending => std::thread::park_timeout(Duration::from_secs(10)),
+            }
+        }
+    })
+    .join()
+    .expect("the executor without Tokio did not panic")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_futures_work_on_an_executor_that_has_no_tokio_reactor() {
+    let place = place("vg0/data\n");
+    let server = stand_in(
+        place.paths.cycle_socket.clone(),
+        b"OK run=00000000000000ab\n".to_vec(),
+        true,
+    )
+    .await;
+    let local = Local::new(place.paths.clone());
+    let began = block_on_without_tokio(async move { local.start(&request()).await });
+    assert_eq!(began, Ok(Beginning::Began(RunId::new(0xab))));
+    server.abort();
+    let local = Local::new(place.paths.clone());
+    let listed = block_on_without_tokio(async move { local.volumes().await });
+    assert_eq!(listed, Ok(vec!["vg0/data".to_owned()]));
+    let local = Local::new(place.paths.clone());
+    assert_eq!(
+        block_on_without_tokio(async move { local.runs().await }),
+        Vec::<String>::new()
+    );
+    let local = Local::new(place.paths.clone());
+    assert_eq!(
+        block_on_without_tokio(async move { local.sweep().await }),
+        Err(Unreachable)
+    );
+}
