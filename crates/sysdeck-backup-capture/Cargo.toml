@@ -3,7 +3,7 @@ name = "sysdeck-backup-capture"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The class of the backups that reads a mounted snapshot and writes it to the repository: the program that systemd starts for each connection to its socket, with one capability to read and its own user. What is copied and where it goes come from files of root's; the request names only the run and the volume"
+description = "The class of the backups that reads a mounted snapshot and writes it to the repository, the tool that makes and pins the repository, and the round of maintenance that settles, forgets, prunes and checks it: programs of the user of the repository, started by systemd or by root. What is copied and where it goes come from files of root's; the request names only the run and the volume"
 
 [[bin]]
 name = "sysdeck-backup-capture"
@@ -12,6 +12,10 @@ path = "src/main.rs"
 [[bin]]
 name = "sysdeck-backup-init"
 path = "src/bin/init.rs"
+
+[[bin]]
+name = "sysdeck-backup-maintain"
+path = "src/bin/maintain.rs"
 
 [dependencies]
 sysdeck-backup-lvm.workspace = true

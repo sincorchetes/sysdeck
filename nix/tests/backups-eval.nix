@@ -27,6 +27,7 @@ let
         enable = true;
         volumes = { "vg0/data" = "/data"; "vg0/home" = "/home"; };
         repository = "/var/lib/sysdeck-backup-repository";
+        retention = { last = 3; weekly = 4; checkPercent = 5; };
         toolsPackage = tools;
       };
     };
@@ -62,6 +63,8 @@ assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix
   "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
 assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data /data\nvg0/home /home\n")
   "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
+assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\n")
+  "the file of the policy has what is not zero, a line each, in the order the program reads";
 assert lib.assertMsg (lib.all (s: config.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
   [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" ])
   "a socket is not started with the others";
@@ -83,6 +86,7 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-snapshot@.service sysdeck-backup-run-snapshot@.service.in
   check sysdeck-backup-run-mount@.service sysdeck-backup-run-mount@.service.in
   check sysdeck-backup-run-capture@.service sysdeck-backup-run-capture@.service.in
+  check sysdeck-backup-maintain.service sysdeck-backup-maintain.service.in
   check sysdeck-backup-cycle.socket sysdeck-backup-cycle.socket
   check sysdeck-backup-run-snapshot.socket sysdeck-backup-run-snapshot.socket
   check sysdeck-backup-run-mount.socket sysdeck-backup-run-mount.socket

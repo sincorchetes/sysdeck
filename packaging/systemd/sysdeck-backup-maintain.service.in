@@ -1,0 +1,51 @@
+[Unit]
+Description=Maintenance of the repository of the system backups of sysdeck: settle, forget, prune and check
+
+[Service]
+Type=oneshot
+ExecStart=@LIBEXECDIR@/sysdeck-backup-maintain
+# 75 (EX_TEMPFAIL) is a round that found the repository held by a copy and did nothing: the next
+# round does it, and it is not a failure of the unit. Any other code is.
+SuccessExitStatus=75
+# The longest of the steps is a check that reads data.
+RuntimeMaxSec=21600
+TimeoutStopSec=30
+LimitCORE=0
+
+# The user of the repository and no capability at all: it reads no snapshot and mounts nothing, so
+# it has none of what the class that copies has, and it does not see the mounts.
+User=sysdeck-backup-capture
+CapabilityBoundingSet=
+NoNewPrivileges=true
+UMask=0077
+LoadCredential=repokey:/etc/sysdeck/backup-repository-key
+
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# A round is a background job: it gives way to everything else.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+
+ProtectSystem=strict
+ReadWritePaths=@REPOSITORY@
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

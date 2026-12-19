@@ -43,7 +43,7 @@ let
   # from `serviceOf`, as the other services do. The class that copies is there only when there is
   # a repository to copy to.
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
-    ++ lib.optional copying "sysdeck-backup-run-capture@";
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-maintain" ];
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
     ++ lib.optional copying "sysdeck-backup-run-capture";
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
@@ -96,6 +96,32 @@ in
       '';
     };
 
+    retention = lib.mkOption {
+      type = lib.types.nullOr (lib.types.submodule {
+        options = {
+          last = lib.mkOption { type = lib.types.ints.between 0 1000; default = 0; description = "Keep the newest this many snapshots."; };
+          daily = lib.mkOption { type = lib.types.ints.between 0 1000; default = 0; description = "Keep the newest of each of the last this many days."; };
+          weekly = lib.mkOption { type = lib.types.ints.between 0 1000; default = 0; description = "Keep the newest of each of the last this many weeks."; };
+          monthly = lib.mkOption { type = lib.types.ints.between 0 1000; default = 0; description = "Keep the newest of each of the last this many months."; };
+          yearly = lib.mkOption { type = lib.types.ints.between 0 1000; default = 0; description = "Keep the newest of each of the last this many years."; };
+          checkPercent = lib.mkOption {
+            type = lib.types.ints.between 0 100;
+            default = 0;
+            description = "The share of the data that the check of a round reads and verifies; 0 checks the structure only.";
+          };
+        };
+      });
+      default = null;
+      example = { last = 3; daily = 7; weekly = 4; monthly = 6; checkPercent = 5; };
+      description = ''
+        What a round of maintenance (`systemctl start sysdeck-backup-maintain`, which is there when
+        `repository` is set) keeps, written to `/etc/sysdeck/backup-retention`. Counts that are zero are
+        not written; with all of them zero, and with `null` (which has no file), **nothing is ever
+        forgotten**, which is the safe default. The round still settles the snapshots of copies that lost
+        something, prunes what no snapshot uses and checks.
+      '';
+    };
+
     toolsPackage = lib.mkOption {
       type = lib.types.package;
       default = tools;
@@ -137,6 +163,10 @@ in
           message = "services.sysdeckd.backups.repository: not under /etc or /run/sysdeck-backup, which are the files of root's and the place of the runs";
         }
         {
+          assertion = cfg.retention == null || copying;
+          message = "services.sysdeckd.backups.retention needs services.sysdeckd.backups.repository: there is nothing to maintain without one";
+        }
+        {
           assertion = config.services.lvm.enable;
           message = "services.sysdeckd.backups needs LVM in the system: set services.lvm.enable = true";
         }
@@ -176,6 +206,20 @@ in
 
       environment.etc."sysdeck/backup-repository" = {
         text = "${cfg.repository}\n";
+        mode = "0644";
+        user = "root";
+        group = "root";
+      };
+    })
+    (lib.mkIf (copying && cfg.retention != null) {
+      # What `sysdeck-backup-maintain` reads: only what is not zero, a line each.
+      environment.etc."sysdeck/backup-retention" = {
+        text = lib.concatStrings (
+          lib.concatMap
+            (k: lib.optional (cfg.retention.${k} > 0) "${k}=${toString cfg.retention.${k}}\n")
+            [ "last" "daily" "weekly" "monthly" "yearly" ]
+          ++ lib.optional (cfg.retention.checkPercent > 0) "check_percent=${toString cfg.retention.checkPercent}\n"
+        );
         mode = "0644";
         user = "root";
         group = "root";
