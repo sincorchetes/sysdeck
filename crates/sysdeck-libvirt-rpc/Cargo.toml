@@ -16,3 +16,9 @@ sysdeck-machine-spec.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+# A tool of the VM tests of step 10 (`nix/tests/libvirt-rpc.nix`): it runs this client against a
+# real libvirtd and says what it saw. It is not installed by the module.
+[[bin]]
+name = "sysdeck-libvirt-rpc-probe"
+path = "src/bin/probe.rs"
