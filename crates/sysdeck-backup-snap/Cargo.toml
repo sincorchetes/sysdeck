@@ -1,0 +1,8 @@
+[package]
+name = "sysdeck-backup-snap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The snapshot layer of the Backups module for LVM: the run as a state machine with an unconditional cleanup, the sizing and space rules, and a fake runner. No privileges and no commands: the real runner is a later step"
+
+[dependencies]

@@ -1,0 +1,36 @@
+//! The snapshot layer of the Backups module, for LVM (`docs/design/backups.md`, "Snapshot runs").
+//!
+//! This crate is the **model**: the run as a state machine whose cleanup is unconditional, the
+//! sizing and space rules, the names that mark a snapshot as ours, and fakes for the tests of
+//! its callers. It has no privileges, runs no command and opens no file: the commands of LVM and
+//! mount, the journal in `/run` and the copy are traits ([`SnapshotRunner`], [`Journal`],
+//! [`Capture`]) that later steps implement, each in its own unit. Everything that comes from
+//! outside is checked before it is kept and a failure is a closed error, never a panic.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod cycle;
+mod error;
+mod fake;
+mod limits;
+mod mount;
+mod name;
+mod report;
+mod runner;
+mod state;
+mod volume;
+
+pub use cycle::{Config, Cycle, Request};
+pub use error::{RunnerError, SnapError};
+pub use fake::{FakeCapture, FakeRunner, MemoryJournal};
+pub use limits::{GIB, Limits, PoolUse, Refusal, Space, Tenths, Usage, Verdict};
+pub use mount::options as mount_options;
+pub use name::{LvmName, PREFIX, RunId, SnapshotName, TAG};
+pub use report::{Cause, Leftover, Report, Resource, Step};
+pub use runner::{Capture, CopyFailure, Journal, Owned, SnapshotRunner};
+pub use state::{State, Walk};
+pub use volume::{FsKind, Inspection, Layer, LvRef, LvUuid, Plan, SnapRef};

@@ -6411,6 +6411,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-snap"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-bar"
 version = "0.1.0"
 dependencies = [
