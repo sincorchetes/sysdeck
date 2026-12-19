@@ -41,6 +41,17 @@ let
   # The only panel is turned off.
   none = eval { programs.sysdeck = { enable = true; modules = lib.genAttrs panels (_: false); }; };
 
+  # The system connection of the Machines panel, with the option that also needs polkit's access
+  # driver: the line must be there once. And on its own, without the machines.
+  system = eval {
+    programs.sysdeck = {
+      enable = true;
+      machines = { enable = true; systemConnection.enable = true; anyUserMayCall = true; };
+    };
+  };
+  orphan = eval { programs.sysdeck = { enable = true; machines.systemConnection.enable = true; }; };
+  count = needle: text: lib.length (lib.filter (l: lib.hasInfix needle l) (lib.splitString "\n" text));
+
   failed = c: lib.any (a: !a.assertion) c.assertions;
 
   checks = {
@@ -71,6 +82,15 @@ let
     "everything: the services are built" =
       lib.all (c: lib.elem c (crates everything)) [ "sysdeckd" "sysdeck-sysctld" "sysdeck-logindd" ];
     "everything: nothing asserts" = !failed everything;
+
+    "system connection: the socket is open and polkit decides, with the line written once" =
+      system.systemd.sockets.libvirtd.socketConfig.SocketMode == "0666"
+      && count "access_drivers" system.virtualisation.libvirtd.extraConfig == 1
+      && !failed system;
+    "system connection: off by default, nothing changes" =
+      !(everything.systemd.sockets.libvirtd.socketConfig ? SocketMode)
+      && count "access_drivers" everything.virtualisation.libvirtd.extraConfig == 0;
+    "system connection: refused without the machines" = failed orphan;
 
     "keyring: secret service off by default" =
       !(minimal.systemd.user.services.sysdeck-keyringd.environment ? SYSDECK_KEYRING_SECRET_SERVICE);
