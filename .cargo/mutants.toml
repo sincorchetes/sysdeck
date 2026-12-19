@@ -209,6 +209,9 @@ exclude_re = [
     # The size of the record of the recovery key is a guard: a record of 512 bytes or more is not one line
     # that `decode` takes, so no bound of the read gives another answer.
     "sysdeck-backup-capture/src/ready.rs:.*replace \\+ with (-|\\*) in check_recovery",
+    # The state of a volume is one line of about eighty bytes: a record of 512 bytes is no record
+    # whether it is read whole or cut at 511, so the bound of the read gives the same answers.
+    "sysdeck-backup-state/src/store.rs:.*(replace > with (==|>=)|replace \\+ with (-|\\*)) in read",
     "sysdeck-backup-key/src/secret.rs:.*replace Secret::is_empty -> bool with false",
     "sysdeck-backup-key/src/recovery.rs:.*replace \\| with \\^ in RecoveryKey::from_bytes",
     "sysdeck-backup-key/src/creds.rs:.*replace < with <= in SystemdCreds::run",

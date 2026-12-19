@@ -6467,6 +6467,15 @@ name = "sysdeck-backup-snap"
 version = "0.1.0"
 
 [[package]]
+name = "sysdeck-backup-state"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-backup-snap",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-wire"
 version = "0.1.0"
 dependencies = [
