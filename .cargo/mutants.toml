@@ -14,6 +14,8 @@ exclude_globs = [
     "crates/sysdeck-testutil/**",
     # The Wayland side of the lock screen: `nix/tests/lock.nix` runs it in a virtual machine.
     "crates/sysdeck-lock/src/main.rs",
+    # The probe of the capture battery, run by `nix/tests/backups-capture-battery.nix` in a VM.
+    "crates/sysdeck-backup-repo/src/bin/probe.rs",
     # The probe of the runner of Backups, run by `nix/tests/backups-lvm.nix` in a virtual machine.
     "crates/sysdeck-backup-lvm/src/bin/probe.rs",
     "crates/sysdeck-lock/src/screen.rs",

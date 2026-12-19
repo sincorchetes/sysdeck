@@ -6422,6 +6422,7 @@ dependencies = [
 name = "sysdeck-backup-repo"
 version = "0.1.0"
 dependencies = [
+ "log",
  "rustic_backend",
  "rustic_core",
  "rustix 1.1.6",
