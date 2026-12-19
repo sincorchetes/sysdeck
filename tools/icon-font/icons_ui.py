@@ -61,6 +61,9 @@ file_outline = page(
     poly([(26, 14), (74, 14), (74, 56), (44, 56), (44, 86), (26, 86)], hole=True)
 )
 
+# The file of the types of files (the MIME panel): a page with the badge of its type.
+file_type = page(circle(46, 46, 16, hole=True))
+
 file_text = page(
     rect(28, 22, 72, 28, hole=True)
     + rect(28, 36, 72, 42, hole=True)
@@ -107,6 +110,6 @@ ICONS = {
     0xF002: search, 0xF013: cog(50, 50, 28, 11), 0xF019: download, 0xF023: lock,
     0xF028: volume, 0xF046: check_square, 0xF04B: play, 0xF05A: info,
     0xF07B: folder, 0xF085: cogs, 0xF0AC: globe, 0xF0F6: file_outline,
-    0xF135: rocket, 0xF15C: file_text, 0xF185: sun, 0xF1B2: cube_one,
+    0xF135: rocket, 0xF15B: file_type, 0xF15C: file_text, 0xF185: sun, 0xF1B2: cube_one,
     0xF1B3: cubes, 0xF1DE: sliders, 0xF489: terminal,
 }

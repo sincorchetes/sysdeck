@@ -5,7 +5,9 @@ use std::{collections::BTreeSet, fs, path::Path};
 use cosmic_text::{FontSystem, fontdb};
 
 const FONT: &[u8] = include_bytes!("../../../data/fonts/sysdeck-icons.ttf");
-const PRIVATE_USE: std::ops::RangeInclusive<u32> = 0xE000..=0xF8FF;
+/// The private-use area, without its last code point: tests of the sanitizer of `sysdeck-ipp` write
+/// `U+F8FF` on purpose, as the edge of what is not text, and it is no icon.
+const PRIVATE_USE: std::ops::RangeInclusive<u32> = 0xE000..=0xF8FE;
 
 fn rust_files(folder: &Path, found: &mut Vec<std::path::PathBuf>) {
     for entry in fs::read_dir(folder).unwrap().flatten() {
