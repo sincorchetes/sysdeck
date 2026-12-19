@@ -6107,6 +6107,10 @@ dependencies = [
 [[package]]
 name = "sysdeck-libvirt-rpc"
 version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-testutil",
+]
 
 [[package]]
 name = "sysdeck-lock"

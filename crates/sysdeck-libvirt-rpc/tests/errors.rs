@@ -48,3 +48,44 @@ fn an_end_of_file_is_a_truncated_value_and_other_failures_keep_their_kind() {
         Error::Io(io::ErrorKind::TimedOut)
     );
 }
+
+#[test]
+fn every_client_error_says_what_happened() {
+    use sysdeck_libvirt_rpc::{ClientError, RemoteError};
+    let cases = [
+        (
+            ClientError::Codec(Error::Truncated),
+            "the data ends too soon",
+        ),
+        (
+            ClientError::Remote(RemoteError {
+                code: 1,
+                domain: 2,
+                message: "no access".into(),
+            }),
+            "libvirt says: no access",
+        ),
+        (
+            ClientError::Unexpected("an event"),
+            "unexpected packet: an event",
+        ),
+        (
+            ClientError::UnsupportedAuth(vec![1]),
+            "authentication [1] is not supported",
+        ),
+        (
+            ClientError::WrongPeer {
+                expected: 0,
+                found: 7,
+            },
+            "the socket belongs to user 7, not 0",
+        ),
+        (
+            ClientError::Closed,
+            "the connection was broken by an earlier call",
+        ),
+    ];
+    for (error, text) in cases {
+        assert_eq!(error.to_string(), text);
+    }
+}
