@@ -23,6 +23,8 @@ mod pin;
 mod policy;
 mod reach;
 mod ready;
+mod restorer;
+mod restorer_lazy;
 
 pub use copier::{RepoCopier, is_mount_point};
 pub use exclude::{
@@ -38,3 +40,5 @@ pub use pin::{
 pub use policy::{Policy, PolicyError, load as load_policy, parse as parse_policy};
 pub use reach::reach;
 pub use ready::check_recovery;
+pub use restorer::{People, RepoRestorer};
+pub use restorer_lazy::LazyRestorer;

@@ -6406,6 +6406,7 @@ dependencies = [
  "sysdeck-backup-key",
  "sysdeck-backup-lvm",
  "sysdeck-backup-repo",
+ "sysdeck-backup-restore",
  "sysdeck-backup-snap",
  "sysdeck-backup-wire",
  "sysdeck-testutil",
