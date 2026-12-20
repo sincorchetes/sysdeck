@@ -34,6 +34,8 @@ fn place(volumes: &str) -> Place {
         mount_root: at("mnt"),
         snapshot_socket: at("snapshot.sock"),
         mount_socket: at("mount.sock"),
+        zfs_snapshot_socket: at("zfs-snapshot.sock"),
+        zfs_mount_socket: at("zfs-mount.sock"),
         cycle_socket: at("cycle.sock"),
         history: at("history"),
         volumes: at("volumes"),

@@ -1,0 +1,56 @@
+[Unit]
+Description=Run ZFS for the system backups of sysdeck: snapshots, held, read and destroyed
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-run-zfs zfs-snapshot --bin-dir @TOOLDIR@ --volumes /etc/sysdeck/backup-volumes
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# A command has 30 s to read and mark, and two minutes to destroy; a process that does not die
+# when its time is over (one in the uninterruptible state of a stuck pool) must not keep the unit
+# for ever, so the unit ends above the longest of them.
+RuntimeMaxSec=180
+TimeoutStopSec=10
+# Nothing of what it holds goes to a core file.
+LimitCORE=0
+
+User=root
+# What it needs of root is the control of ZFS, and no other power: measured one capability at a
+# time in `nix/tests/backups-zfs.nix`.
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+UMask=0077
+
+# A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets
+# (the connection it serves is handed to it already open), no network, and nothing of them to be
+# seen. Netlink is how libzfs hears from udev.
+RestrictAddressFamilies=AF_NETLINK
+InaccessiblePaths=-/run/systemd -/run/dbus
+IPAddressDeny=any
+
+# It writes nothing of its own: ZFS keeps its state in the pool. Of all the devices, the control
+# node of ZFS and no disk: it never opens a block device (only the class that makes pools does).
+ProtectSystem=strict
+PrivateDevices=false
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Being root, it could signal other processes of root; it never needs to.
+SystemCallFilter=~kill pidfd_send_signal
+SystemCallErrorNumber=EPERM

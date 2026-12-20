@@ -1,0 +1,41 @@
+[Unit]
+Description=Mount and unmount the ZFS snapshots of the system backups of sysdeck
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-run-zfs zfs-mount --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Two minutes to mount or unmount; the unit ends above that (see the unit that makes snapshots).
+RuntimeMaxSec=180
+TimeoutStopSec=10
+LimitCORE=0
+
+User=root
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+UMask=0077
+
+# NO file-system sandbox, on purpose and measured for the same reason as the unit that mounts LVM
+# snapshots: a mount made by a unit that has a mount namespace (ProtectSystem, ProtectHome,
+# PrivateTmp, PrivateDevices, ProtectKernel*, ProtectProc, ReadOnlyPaths, InaccessiblePaths...)
+# does not reach the host, it vanishes with the unit, and the unit that reads the snapshot sees
+# nothing. What holds this unit is the one capability, the system calls, no network, no device but
+# the control node of ZFS, a mount place that is only a folder directly under its own root and a
+# snapshot that is read again to be ours before it is mounted. `tests/units_zfs.rs` keeps the
+# namespace options out.
+RestrictAddressFamilies=AF_NETLINK
+IPAddressDeny=any
+SystemCallFilter=@system-service @mount
+SystemCallErrorNumber=EPERM
+
+DevicePolicy=closed
+DeviceAllow=/dev/zfs rw
+
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+ProtectClock=true
+ProtectHostname=true

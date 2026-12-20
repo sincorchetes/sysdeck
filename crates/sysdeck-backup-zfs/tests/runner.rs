@@ -115,6 +115,7 @@ fn a_snapshot_that_was_made_and_is_not_there_when_read_is_a_failure() {
 fn a_snapshot_is_held_mounted_and_unmounted_with_the_commands_of_the_grammar() {
     let exec = FakeExec::new()
         .expect(Call::hold(&snapshot()), Ok(Output::ok("")))
+        .expect(Call::ours(&dataset()), Ok(Output::ok(&listing(1))))
         .expect(
             Call::mount(&snapshot(), Path::new(AT)).unwrap(),
             Ok(Output::ok("")),
@@ -127,6 +128,19 @@ fn a_snapshot_is_held_mounted_and_unmounted_with_the_commands_of_the_grammar() {
     assert_eq!(runner.unmount(Path::new(AT)), Ok(()));
     assert_eq!(runner.hold(&snap(1)), Err(RunnerError::Failed));
     done(runner);
+}
+
+#[test]
+fn a_snapshot_is_mounted_only_after_it_is_read_again_and_is_the_same() {
+    let at = Path::new(AT);
+    let exec = FakeExec::new().expect(Call::ours(&dataset()), Ok(Output::ok("")));
+    let mut runner = CommandRunner::new(exec);
+    assert_eq!(runner.mount(&snap(1), at), Err(RunnerError::Gone));
+    assert_eq!(runner.into_exec().seen.len(), 1, "no mount was asked");
+    let exec = FakeExec::new().expect(Call::ours(&dataset()), Ok(Output::ok(&listing(2))));
+    let mut runner = CommandRunner::new(exec);
+    assert_eq!(runner.mount(&snap(1), at), Err(RunnerError::Failed));
+    assert_eq!(runner.into_exec().seen.len(), 1, "no mount was asked");
 }
 
 #[test]
