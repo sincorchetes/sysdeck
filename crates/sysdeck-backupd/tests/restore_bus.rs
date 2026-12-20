@@ -12,10 +12,7 @@ use std::sync::atomic::Ordering;
 use restore_rig::{ID, Machine, SNAP, WANTED, asked, error_name, restore, rig, rig_that_counts};
 use sysdeck_authz::AuthError;
 use sysdeck_backupd::restore_parts::{EntryRow, People, SnapshotRow};
-use sysdeck_core::backups::{
-    ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_NAME, BACKUPS_PATH,
-    BACKUPS_RESTORE_INTERFACE, BACKUPS_RESTORE_ROOT,
-};
+use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_lists_are_read_with_the_right_to_read_and_say_when_they_are_cut() {

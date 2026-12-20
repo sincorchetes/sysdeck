@@ -86,7 +86,7 @@ async fn the_progress_is_heard_in_order_and_the_reply_ends_it() {
     });
     let (told, log) = heard();
     let counts = LocalRestores::at(&socket)
-        .restore(&request(), told)
+        .restore(&request(), told, Arc::default())
         .await
         .unwrap()
         .unwrap();
@@ -105,7 +105,9 @@ async fn a_class_that_says_no_progress_is_heard_as_before() {
             .unwrap();
     });
     let (told, log) = heard();
-    let answer = LocalRestores::at(&socket).restore(&request(), told).await;
+    let answer = LocalRestores::at(&socket)
+        .restore(&request(), told, Arc::default())
+        .await;
     assert!(answer.unwrap().is_ok());
     assert!(log.lock().unwrap().is_empty());
 }
@@ -122,7 +124,7 @@ async fn progress_that_is_not_progress_is_not_the_class() {
         let (told, log) = heard();
         let local = LocalRestores::at(&socket);
         assert_eq!(
-            local.restore(&request(), told).await,
+            local.restore(&request(), told, Arc::default()).await,
             Err(Unreachable),
             "{bad:?}"
         );
@@ -143,7 +145,10 @@ async fn a_class_that_never_stops_telling_is_not_believed_for_ever() {
     });
     let (told, log) = heard();
     let local = LocalRestores::at(&socket);
-    assert_eq!(local.restore(&request(), told).await, Err(Unreachable));
+    assert_eq!(
+        local.restore(&request(), told, Arc::default()).await,
+        Err(Unreachable)
+    );
     assert_eq!(local.last_cause(), Some(Cause::TooLong));
     assert_eq!(
         log.lock().unwrap().len(),
@@ -159,7 +164,10 @@ async fn a_line_longer_than_a_line_may_be_is_too_long() {
     });
     let (told, _log) = heard();
     let local = LocalRestores::at(&socket);
-    assert_eq!(local.restore(&request(), told).await, Err(Unreachable));
+    assert_eq!(
+        local.restore(&request(), told, Arc::default()).await,
+        Err(Unreachable)
+    );
     assert_eq!(local.last_cause(), Some(Cause::TooLong));
 }
 
@@ -177,7 +185,10 @@ async fn the_time_is_for_the_whole_restore_and_not_for_each_line() {
     let local =
         LocalRestores::at(&socket).with_waits(Duration::from_secs(5), Duration::from_millis(400));
     let began = Instant::now();
-    assert_eq!(local.restore(&request(), told).await, Err(Unreachable));
+    assert_eq!(
+        local.restore(&request(), told, Arc::default()).await,
+        Err(Unreachable)
+    );
     assert_eq!(local.last_cause(), Some(Cause::TooSlow));
     assert!(
         began.elapsed() < Duration::from_millis(1500),
@@ -193,7 +204,10 @@ async fn a_class_that_closes_after_some_progress_is_closed() {
     });
     let (told, log) = heard();
     let local = LocalRestores::at(&socket);
-    assert_eq!(local.restore(&request(), told).await, Err(Unreachable));
+    assert_eq!(
+        local.restore(&request(), told, Arc::default()).await,
+        Err(Unreachable)
+    );
     assert_eq!(local.last_cause(), Some(Cause::Closed));
     assert_eq!(log.lock().unwrap().len(), 1);
 }

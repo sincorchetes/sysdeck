@@ -11,6 +11,8 @@
 #   - a restore that was not confirmed (another id) and a request that cannot be one come back as errors with
 #     their own names, `Changed` and `Refused`;
 #   - a second restore of the same person while one is going is `Busy`, and says so at once;
+#   - a restore that is begun (`StartRestore`) and asked about (`RestoreStatus`) until it is done, with its folder;
+#     one that is stopped (`CancelRestore`): the class is gone, one line says so and the place is free again;
 #   - the journal of the service says who asked and what it came to, and never a path.
 #
 # Each experiment prints `FINDING <key>: <what was seen>`, which the record keeps.
@@ -76,7 +78,7 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
-    import json, shlex
+    import json, re, shlex, time
 
     failures = []
     REPO = "/var/lib/sysdeck-backup-repository"
@@ -206,6 +208,73 @@ pkgs.testers.runNixOSTest {
         assert "backups restore" in noted and "refused" in noted, noted
         assert "/mnt/data" not in noted and "/top" not in noted, "no path in the journal"
     attempt("5. the journal says what each request came to, and never a path", journal)
+
+    # --- 6. a restore that is begun and asked about ---------------------------------------------------------------
+    def job_call(user, method, signature, *args):
+        words = " ".join(shlex.quote(a) for a in args)
+        status, out = sh(f"runuser -u {user} -- busctl --system --json=short call org.sysdeck.Backups1 /org/sysdeck/Backups1 "
+                         f"org.sysdeck.Backups1.Restore {method} {signature} {words}")
+        return status, (json.loads(out)["data"] if status == 0 else out)
+
+    def start_job(user="alice"):
+        status, data = job_call(user, "StartRestore", "sssb", state["snapshot"], "/", state["tree"], "false")
+        assert status == 0, data
+        return data[0]
+
+    def job_state(job, user="alice"):
+        status, data = job_call(user, "RestoreStatus", "s", job)
+        assert status == 0, data
+        return data
+
+    def wait_state(job, wanted, timeout=300):
+        for _ in range(timeout * 4):
+            now = job_state(job)
+            if now[0] == wanted:
+                return now
+            time.sleep(0.25)
+        raise Exception(f"the job never said {wanted}: {now[0]}")
+
+    def jobs():
+        machine.succeed("rm -rf " + ROOT + "/$(id -u alice)")
+        job = start_job()
+        finding("job", job)
+        assert re.fullmatch(r"[0-9a-f]{16}", job), job
+        done = wait_state(job, "done")
+        finding("job done", f"files {done[1]} bytes {done[2]} folder {done[4]}")
+        uid = machine.succeed("id -u alice").strip()
+        assert done[4] == f"{ROOT}/{uid}/{job}", done
+        assert sh(f"stat -c %U {done[4]}")[1] == "alice"
+        # Nobody else sees it, and a name that is not a job is refused.
+        status, out = job_call("bob", "RestoreStatus", "s", job)
+        assert status != 0 and "no such restore" in out, out
+        status, out = job_call("alice", "RestoreStatus", "s", "../etc")
+        assert status != 0 and "16 lowercase hex" in out, out
+        # Stopping what has ended does nothing.
+        status, data = job_call("alice", "CancelRestore", "s", job)
+        assert status == 0 and data[0] == "done", data
+    attempt("6. a restore is begun, asked about until it is done, its folder is alice's and bob does not see it", jobs)
+
+    def stopped():
+        before = int(sh("journalctl -b -o cat --no-pager -u sysdeck-backupd.service | grep -c ' ended: '")[1].split()[-1])
+        job = start_job()
+        machine.wait_until_succeeds("pgrep -f '/sysdeck-backup-restorer$'", timeout=120)
+        status, data = job_call("alice", "CancelRestore", "s", job)
+        assert status == 0 and data[0] == "cancelling", data
+        status, again = job_call("alice", "CancelRestore", "s", job)
+        assert status == 0 and again[0] in ("cancelling", "cancelled"), again
+        wait_state(job, "cancelled")
+        assert sh("pgrep -f '/sysdeck-backup-restorer$'")[0] != 0, "the class is gone when the job says cancelled"
+        _, noted = sh("journalctl -b -o cat --no-pager -u sysdeck-backupd.service")
+        ended = [l for l in noted.splitlines() if " ended: " in l]
+        finding("journal ended lines", " | ".join(ended[-2:]))
+        assert len(ended) == before + 1 and "cancelled" in ended[-1], ended
+        assert "/mnt/data" not in noted
+        # The place is free again, and the repository still checks.
+        job2 = start_job()
+        wait_state(job2, "done")
+        status, out = sh(f"{RESTIC} check")
+        assert status == 0 and "no errors were found" in out, out
+    attempt("7. a restore is stopped, the class is gone, one line says so and the place is free again", stopped)
 
     assert not failures, f"failed: {failures}"
   '';

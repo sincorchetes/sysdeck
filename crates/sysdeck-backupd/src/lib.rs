@@ -10,10 +10,13 @@
 )]
 
 pub mod calendar;
+pub mod jobs;
 pub mod places;
 pub mod restore_error;
+pub mod restore_jobs;
 pub mod restore_parts;
 pub mod restore_service;
+pub mod restore_work;
 pub mod restores;
 pub mod runs;
 pub mod service;
