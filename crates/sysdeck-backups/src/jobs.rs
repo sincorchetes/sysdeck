@@ -75,7 +75,9 @@ pub fn run(client: Arc<dyn BackupsClient>, command: Command, live: Arc<AtomicBoo
 }
 
 /// A question that does not wait for ever.
-async fn limited<T>(question: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+pub(crate) async fn limited<T>(
+    question: impl Future<Output = Result<T, Failure>>,
+) -> Result<T, Failure> {
     timeout(ASK_WAIT, question)
         .await
         .unwrap_or(Err(Failure::TimedOut))

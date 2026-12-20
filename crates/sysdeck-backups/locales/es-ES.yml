@@ -46,3 +46,54 @@ stop_not_confirmed: "Se pidió parar \"%{name}\" y la restauración no dijo a ti
 lost: "El servicio ya no conoce la restauración de \"%{name}\" (puede que se haya reiniciado). Mira en tu carpeta de restauraciones antes de reintentar."
 hint_starting: La restauración está empezando; párala en un momento.
 key_stop: Parar la restauración en marcha
+tab_restore: Restaurar
+tab_status: Estado
+status_help: " j/k: elegir · F5: leer de nuevo · [ ]: pestaña · h: volver"
+keys_status: Estado de las copias
+key_status_reload: Leer el estado de nuevo
+status_title: Cómo van las copias
+status_read_at: "· leído a las %{at}"
+status_reading: Leyendo cómo van las copias…
+status_failed: "No se pudo leer el estado. %{why}"
+status_no_volumes: Ningún volumen está en la lista de volúmenes de los que hacer copia.
+col_volume: VOLUMEN
+col_state: ESTADO
+col_late: ATRASO
+col_good: ÚLTIMA BUENA
+col_next: PRÓXIMA
+state_not_said: sin decir
+state_new: nuevo
+state_current: al día
+state_offline: fuera
+state_busy: ocupado
+state_failing: fallando
+state_pin_error: repo ajeno
+state_unreadable: ilegible
+state_unknown: desconocido
+next_now: toca ya
+next_in: "en %{span}"
+span_seconds: "%{n} s"
+span_minutes: "%{n} min"
+span_hours: "%{n} h"
+span_days: "%{n} d"
+ago: "hace %{span}"
+in_the_future: en el futuro
+never: nunca
+story_not_said: el calendario no dice cómo va este volumen.
+hint_new: nunca se ha copiado.
+hint_current: la última copia terminó bien.
+hint_offline: el disco del repositorio está fuera. Conéctalo.
+hint_busy: otra ejecución tenía el repositorio la última vez. Lo intentará de nuevo.
+hint_failing: la última ejecución falló. Lo intenta de nuevo pasado un rato; mira el journal del sistema.
+hint_pin_error: algo que no es el repositorio fijado está donde debería estar. Alguien tiene que mirarlo antes de que se copie nada.
+hint_unreadable: no se puede leer el registro de este volumen.
+hint_unknown: el servicio dijo un estado que este panel no conoce.
+story_good: "Última copia buena: %{when}."
+story_last: "Último intento: %{when}."
+story_failed: "Último fallo: %{when}."
+story_not_late: Sin atraso.
+story_late: "Con atraso de %{span}."
+warn_profile: El perfil del calendario no se puede usar, así que no se programa nada.
+warn_truncated: "Llegaron más de %{n} líneas; solo se muestran esas."
+warn_ignored: "%{n} líneas del estado no se entendieron."
+runs: "Ejecuciones: %{alive} en marcha, %{left} dejadas por una caída, %{unknown} sin saber."

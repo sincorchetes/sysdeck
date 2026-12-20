@@ -19,6 +19,8 @@ pub struct Fake {
     /// What the job says each time it is asked, in order; the last one is said for ever after.
     pub statuses: Mutex<VecDeque<Result<Status, Failure>>>,
     pub cancel: Mutex<Result<(), Failure>>,
+    /// The lines of `Status`.
+    pub report: Mutex<Result<Vec<String>, Failure>>,
     pub calls: Mutex<Vec<String>>,
     pub started: Mutex<Vec<Pin>>,
 }
@@ -31,6 +33,7 @@ impl Fake {
             start: Mutex::new(Ok("00000000000000ab".into())),
             statuses: Mutex::new(VecDeque::from([Ok(running(0, 0))])),
             cancel: Mutex::new(Ok(())),
+            report: Mutex::new(Ok(Vec::new())),
             calls: Mutex::new(Vec::new()),
             started: Mutex::new(Vec::new()),
         }
@@ -111,6 +114,12 @@ impl BackupsClient for Fake {
     fn cancel(&self, job: &str) -> Answer<'_, ()> {
         self.note(format!("cancel {job}"));
         let answer = *self.cancel.lock().unwrap();
+        Box::pin(async move { answer })
+    }
+
+    fn report(&self) -> Answer<'_, Vec<String>> {
+        self.note("report".into());
+        let answer = self.report.lock().unwrap().clone();
         Box::pin(async move { answer })
     }
 }

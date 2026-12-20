@@ -122,7 +122,7 @@ async fn nothing_is_said_left_out_when_nothing_is() {
 #[tokio::test(start_paused = true)]
 async fn the_panel_has_its_name_its_icon_its_help_and_its_keys() {
     let panel = BackupsPanel::new(fake());
-    assert_eq!(panel.title(), "Backups");
+    assert_eq!(panel.title(), "Restore");
     assert_eq!(panel.icon(), "\u{f187}");
     assert!(panel.help().contains("r: restore"));
     let keys = panel.shortcuts();

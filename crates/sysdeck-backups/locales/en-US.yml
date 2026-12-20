@@ -46,3 +46,54 @@ stop_not_confirmed: "A stop of \"%{name}\" was asked, and the restore did not sa
 lost: "The service does not know the restore of \"%{name}\" any more (it may have been restarted). Look in your restore folder before you try again."
 hint_starting: The restore is just beginning; stop it in a moment.
 key_stop: Stop the restore that goes
+tab_restore: Restore
+tab_status: Status
+status_help: " j/k: select · F5: read again · [ ]: tab · h: back"
+keys_status: Status of the copies
+key_status_reload: Read the status again
+status_title: How the copies stand
+status_read_at: "· read at %{at}"
+status_reading: Reading how the copies stand…
+status_failed: "The status could not be read. %{why}"
+status_no_volumes: No volume is on the list of volumes to back up.
+col_volume: VOLUME
+col_state: STATE
+col_late: LATE
+col_good: LAST GOOD
+col_next: NEXT
+state_not_said: not said
+state_new: new
+state_current: current
+state_offline: offline
+state_busy: busy
+state_failing: failing
+state_pin_error: wrong repo
+state_unreadable: unreadable
+state_unknown: unknown
+next_now: due now
+next_in: "in %{span}"
+span_seconds: "%{n} s"
+span_minutes: "%{n} min"
+span_hours: "%{n} h"
+span_days: "%{n} d"
+ago: "%{span} ago"
+in_the_future: in the future
+never: never
+story_not_said: the calendar does not say how this volume stands.
+hint_new: has never been copied.
+hint_current: the last copy ended well.
+hint_offline: the disk of the repository is away. Plug it in.
+hint_busy: another run held the repository the last time. It will try again.
+hint_failing: the last run failed. It tries again after a while; look at the journal of the system.
+hint_pin_error: something that is not the repository that was pinned is where it should be. Somebody has to look at it before anything is copied.
+hint_unreadable: the record of this volume cannot be read.
+hint_unknown: the service said a state that this panel does not know.
+story_good: "Last good copy: %{when}."
+story_last: "Last attempt: %{when}."
+story_failed: "Last failure: %{when}."
+story_not_late: Not late.
+story_late: "Late for %{span}."
+warn_profile: The profile of the calendar cannot be used, so nothing is scheduled.
+warn_truncated: "More than %{n} lines came; only those are shown."
+warn_ignored: "%{n} lines of the status were not understood."
+runs: "Runs: %{alive} going, %{left} left by a crash, %{unknown} not known."
