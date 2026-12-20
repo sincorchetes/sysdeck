@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use sysdeck_backup_repo::{BackupSpec, RepoError, RepoId, Repository, SourceRoot};
 use sysdeck_backup_snap::{CopyFailure, Receipt, VolumeList};
-use sysdeck_backup_wire::{CaptureRequest, Copier};
+use sysdeck_backup_wire::{CaptureRequest, Copier, Reach};
 
 pub struct RepoCopier<R> {
     repo: R,
@@ -61,6 +61,15 @@ pub(crate) fn failure(error: RepoError) -> CopyFailure {
 }
 
 impl<R: Repository> Copier for RepoCopier<R> {
+    /// The repository is open, so what is asked is whether it is the pinned one.
+    fn probe(&mut self) -> Result<Reach, CopyFailure> {
+        Ok(if self.repo.pin().id == self.pinned {
+            Reach::Reachable
+        } else {
+            Reach::Wrong
+        })
+    }
+
     fn copy(&mut self, request: &CaptureRequest) -> Result<Receipt, CopyFailure> {
         if self.repo.pin().id != self.pinned {
             return Err(CopyFailure::Refused);

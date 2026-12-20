@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use sysdeck_backup_capture::{RepoCopier, is_mount_point};
 use sysdeck_backup_repo::{FakeRepository, Password, RepoId, Repository, SourceRoot};
 use sysdeck_backup_snap::{CopyFailure, LvmName, RunId, VolumeList};
-use sysdeck_backup_wire::{CaptureRequest, Copier};
+use sysdeck_backup_wire::{CaptureRequest, Copier, Reach};
 use sysdeck_testutil::TempDir;
 
 const MOUNTS: &str = "/run/sysdeck-backup-mnt";
@@ -92,4 +92,14 @@ fn a_repository_that_is_not_the_pinned_one_is_never_written_to() {
     let mut copier = RepoCopier::new(repo, other, volumes, PathBuf::from(MOUNTS), mounted);
     assert_eq!(copier.copy(&request("home")), Err(CopyFailure::Refused));
     assert!(copier.repository().snapshots().unwrap().is_empty());
+}
+
+#[test]
+fn the_probe_tells_the_pinned_repository_from_another_one() {
+    assert_eq!(copier(mounted).probe(), Ok(Reach::Reachable));
+    let repo = FakeRepository::init(&Password::new("a test password".into()).unwrap());
+    let other = RepoId::new(&"2".repeat(64)).unwrap();
+    let volumes = VolumeList::parse("vg0/home /home\n").unwrap();
+    let mut wrong = RepoCopier::new(repo, other, volumes, PathBuf::from(MOUNTS), mounted);
+    assert_eq!(wrong.probe(), Ok(Reach::Wrong));
 }

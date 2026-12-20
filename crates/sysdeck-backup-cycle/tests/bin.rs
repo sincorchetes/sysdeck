@@ -19,6 +19,7 @@ fn options(world: &World) -> Vec<String> {
         ("--mount-root", &p.mount_root),
         ("--snapshot-socket", &p.snapshot_socket),
         ("--mount-socket", &p.mount_socket),
+        ("--history", &p.history),
         ("--volumes", &p.volumes),
     ]
     .into_iter()
@@ -222,6 +223,11 @@ fn with_a_capture_socket_the_copy_is_asked_of_that_class_and_its_receipt_ends_th
         format!("capture run={run} vg=vg0 lv=data")
     );
     assert_eq!(world.leftovers(), (vec![], vec![]));
+    let record = sysdeck_backup_state::read(&world.paths.history, &name("vg0"), &name("data"));
+    assert!(
+        record.unwrap().is_some_and(|s| s.ok.is_some()),
+        "the run left its record"
+    );
 }
 
 #[test]

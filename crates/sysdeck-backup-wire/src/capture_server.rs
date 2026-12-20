@@ -17,12 +17,16 @@ use sysdeck_backup_snap::{CopyFailure, Receipt};
 use crate::{
     capture::{CaptureReply, CaptureRequest},
     cycle::read_line,
+    probe::{PROBE, Reach},
     server::Served,
 };
 
 /// What the class does with a request that passed the wire.
 pub trait Copier {
     fn copy(&mut self, request: &CaptureRequest) -> Result<Receipt, CopyFailure>;
+
+    /// Whether the destination is there, for the schedule to ask before a snapshot is made.
+    fn probe(&mut self) -> Result<Reach, CopyFailure>;
 }
 
 fn say(mut stream: &UnixStream, reply: &CaptureReply) -> io::Result<()> {
@@ -36,8 +40,13 @@ pub fn serve_capture(
     copier: &mut impl Copier,
     on_hangup: impl FnOnce() + Send + 'static,
 ) -> io::Result<Served> {
-    let request = read_line(stream).and_then(|line| CaptureRequest::decode(&line));
-    let request = match request {
+    let line = read_line(stream);
+    if line.as_deref() == Ok(PROBE) {
+        let answer = copier.probe();
+        (&*stream).write_all(Reach::encode(&answer).as_bytes())?;
+        return Ok(Served::Done("probe"));
+    }
+    let request = match line.and_then(|line| CaptureRequest::decode(&line)) {
         Ok(request) => request,
         Err(why) => {
             say(stream, &CaptureReply::Failed(CopyFailure::Refused))?;

@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use sysdeck_backup_snap::{CopyFailure, LvmName, Receipt, RunId};
-use sysdeck_backup_wire::{CaptureRequest, Copier, Served, serve_capture};
+use sysdeck_backup_wire::{CaptureRequest, Copier, Reach, Served, serve_capture};
 
 fn id() -> String {
     "0123456789abcdef".repeat(4)
@@ -34,6 +34,10 @@ impl Copier for Recording {
             let _ = wait.recv();
         }
         self.answer.clone()
+    }
+
+    fn probe(&mut self) -> Result<Reach, CopyFailure> {
+        Err(CopyFailure::Failed)
     }
 }
 

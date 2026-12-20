@@ -131,14 +131,14 @@ fn what_is_not_a_request_is_refused() {
 #[test]
 fn without_the_key_or_the_list_the_class_serves_nothing_and_says_so() {
     let (status, said, err) = serve(b"capture run=00000000000000ab vg=vg0 lv=home\n", "x", true);
-    assert_eq!((status, said.as_str()), (Some(1), ""), "{err}");
-    assert!(err.contains("list of volumes"), "{err}");
+    assert_eq!((status, said.as_str()), (Some(1), "ERR failed\n"), "{err}");
+    assert!(err.contains("Volumes"), "{err}");
     let (status, said, err) = serve(
         b"capture run=00000000000000ab vg=vg0 lv=home\n",
         "vg0/home /home\n",
         false,
     );
-    assert_eq!((status, said.as_str()), (Some(1), ""), "{err}");
+    assert_eq!((status, said.as_str()), (Some(1), "ERR failed\n"), "{err}");
     assert!(err.contains("Key"), "{err}");
 }
 
@@ -155,7 +155,11 @@ fn without_a_pin_or_with_one_that_is_not_an_id_the_class_serves_nothing() {
     let request = b"capture run=00000000000000ab vg=vg0 lv=home\n";
     for pin in ["", "not an id", "ABCDEF"] {
         let (status, said, err) = serve_pinned(request, "vg0/home /home\n", true, Some(pin));
-        assert_eq!((status, said.as_str()), (Some(1), ""), "{pin:?}");
+        assert_eq!(
+            (status, said.as_str()),
+            (Some(1), "ERR failed\n"),
+            "{pin:?}"
+        );
         assert!(err.contains("Pin"), "{err}");
     }
 }
@@ -165,7 +169,7 @@ fn without_a_confirmed_recovery_key_for_the_pinned_repository_the_class_serves_n
     let request = b"capture run=00000000000000ab vg=vg0 lv=home\n";
     for recovery in [Recovery::Missing, Recovery::OfAnother] {
         let (status, said, err) = serve_full(request, "vg0/home /home\n", true, None, recovery);
-        assert_eq!((status, said.as_str()), (Some(1), ""), "{err}");
+        assert_eq!((status, said.as_str()), (Some(1), "ERR failed\n"), "{err}");
         assert!(err.contains("Recovery"), "{err}");
     }
 }

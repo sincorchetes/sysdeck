@@ -14,6 +14,7 @@ use crate::{
     capture::{CaptureReply, CaptureRequest},
     duplex::Duplex,
     fields::MAX_LINE,
+    probe::{PROBE, Reach},
 };
 
 /// How the client reaches the class: one connection for each copy.
@@ -113,5 +114,21 @@ impl<D: Dial> Capture for SocketCapture<D> {
             Some(Ok(CaptureReply::Failed(why))) => Err(why),
             _ => Err(CopyFailure::Failed),
         }
+    }
+}
+
+/// Asks the class whether the destination is there. One short question and one short answer, so the
+/// whole of `wait` is for both; the answer is checked as strictly as everything that crosses.
+pub fn probe(dial: &mut impl Dial, wait: Duration) -> Result<Reach, CopyFailure> {
+    let mut stream = dial.open().map_err(|_| CopyFailure::Failed)?;
+    stream.limit_time(wait).map_err(|_| CopyFailure::Failed)?;
+    stream
+        .write_all(format!("{PROBE}\n").as_bytes())
+        .map_err(|_| CopyFailure::Failed)?;
+    let line = reply_line(&mut stream, wait, wait, &mut || true)?;
+    let text = line.strip_suffix('\n').filter(|t| !t.contains('\n'));
+    match text.map(Reach::decode) {
+        Some(Ok(answer)) => answer,
+        _ => Err(CopyFailure::Failed),
     }
 }

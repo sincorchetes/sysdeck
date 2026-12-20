@@ -35,10 +35,12 @@ fn place(volumes: &str) -> Place {
         snapshot_socket: at("snapshot.sock"),
         mount_socket: at("mount.sock"),
         cycle_socket: at("cycle.sock"),
+        history: at("history"),
         volumes: at("volumes"),
     };
     std::fs::create_dir(&paths.state_dir).unwrap();
     std::fs::create_dir(&paths.mount_root).unwrap();
+    std::fs::create_dir(&paths.history).unwrap();
     std::fs::write(&paths.volumes, volumes).unwrap();
     Place { dir, paths }
 }
