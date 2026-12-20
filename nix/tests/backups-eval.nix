@@ -13,7 +13,8 @@ let
   notBuilt = pkgs.runCommand "sysdeck-not-built" { } "mkdir -p $out/bin";
   tools = pkgs.runCommand "sysdeck-not-built-tools" { } "mkdir -p $out/bin";
 
-  config = (import (pkgs.path + "/nixos") {
+  # The machine as the test reads it, and the same machine with more said about the backups.
+  evaluate = extra: (import (pkgs.path + "/nixos") {
     configuration = { ... }: {
       imports = [ ../module.nix ];
       boot.loader.grub.enable = false;
@@ -29,10 +30,16 @@ let
         repository = "/var/lib/sysdeck-backup-repository";
         retention = { last = 3; weekly = 4; checkPercent = 5; };
         schedule = { intervalHours = 12; retryHours = 3; };
+        exclude = [ "*.swp" ];
+        excludeFor."vg0/home" = [ "/downloads" ];
         toolsPackage = tools;
-      };
+      } // extra;
     };
   }).config;
+  config = evaluate { };
+
+  # What the assertions of the module say about a list of exclusions that the program would refuse.
+  refused = extra: lib.any (a: !a.assertion) (evaluate extra).assertions;
 
   # A constant of `crates/sysdeck-core/src/backups.rs`, read from the source.
   rustConstant = name:
@@ -66,6 +73,26 @@ assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "v
   "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
 assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\n")
   "the file of the policy has what is not zero, a line each, in the order the program reads";
+assert lib.assertMsg (config.environment.etc."sysdeck/backup-exclude".text == "*: *.swp\nvg0/home: /downloads\n")
+  "the file of exclusions has the lines for every volume and for one, a line each";
+assert lib.assertMsg (!(refused { }) && !(refused { exclude = [ "*.swp" "a b" "/a/b" "**/cache" "a: b" ]; }))
+  "good patterns are refused";
+assert lib.assertMsg (lib.all refused [
+  { exclude = [ "!keep" ]; }
+  { exclude = [ "*" ]; }
+  { exclude = [ "/" ]; }
+  { exclude = [ "/**" ]; }
+  { exclude = [ "" ]; }
+  { exclude = [ " a" ]; }
+  { exclude = [ "a " ]; }
+  { exclude = [ "a\nb" ]; }
+  { exclude = [ "a\tb" ]; }
+  { exclude = [ (lib.concatStrings (lib.genList (_: "x") 513)) ]; }
+  { exclude = [ "*.swp" "*.swp" ]; }
+  { exclude = lib.genList (n: "p${toString n}") 129; }
+  { excludeFor."vg0/none" = [ "a" ]; }
+])
+  "a list that the program would refuse is accepted by the module";
 assert lib.assertMsg (config.environment.etc."sysdeck/backup-schedule".text == "interval_hours=12\nretry_hours=3\n")
   "the file of the profile has what was given, a line each, and not the defaults";
 assert lib.assertMsg (lib.all (t: config.systemd.timers.${t}.wantedBy == [ "timers.target" ])

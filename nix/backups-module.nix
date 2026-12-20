@@ -40,6 +40,23 @@ let
   scheduleGiven = sched.intervalHours != null || sched.maxAgeHours != null || sched.retryHours != null;
   timers = [ "sysdeck-backup-scheduled" "sysdeck-backup-maintain" ];
 
+  # What a copy leaves out besides the fixed list (`crates/sysdeck-backup-capture/src/exclude.rs`,
+  # which reads the file strictly and stops the copy if it is wrong): the same rules are checked here
+  # so that a wrong list is found when the system is built and not at the first copy.
+  excludeLines =
+    map (p: { scope = "*"; pattern = p; }) cfg.exclude
+    ++ lib.concatLists (lib.mapAttrsToList
+      (v: ps: map (p: { scope = v; pattern = p; }) ps) cfg.excludeFor);
+  excludeGiven = excludeLines != [ ];
+  validPattern = p:
+    builtins.stringLength p >= 1 && builtins.stringLength p <= 512
+    && builtins.match "[^[:cntrl:]]*" p != null           # no control character
+    && builtins.match "( .*|.* )" p == null               # no space at its ends
+    && !(lib.hasPrefix "!" p)                             # it would turn an exclusion into an inclusion
+    && builtins.match "[*/]+" p == null;                  # `*`, `/`, `/**`...: it leaves out everything
+  lineText = l: "${l.scope}: ${l.pattern}\n";
+  excludeUnique = lib.length (lib.unique (map lineText excludeLines)) == lib.length excludeLines;
+
   # The classes look for their programs in one folder and nowhere else, not in `PATH`: exactly
   # the programs they run, as links.
   tools = pkgs.runCommand "sysdeck-backup-tools" { } ''
@@ -134,6 +151,32 @@ in
       '';
     };
 
+    exclude = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "*.swp" "node_modules" ];
+      description = ''
+        What a copy leaves out of **every** volume, besides what is always left out (`/nix/store`,
+        `/var/cache`, `/tmp` and `/var/tmp` of the root of the volume, which nothing removes). A pattern
+        that starts with `/` is the root of the volume (`/downloads` is the `downloads` of the root and
+        not the one inside another folder); any other is matched against every name (`*.swp`). Written to
+        `/etc/sysdeck/backup-exclude`, which the class that copies reads strictly: **a list that is wrong
+        stops the copy**, and so does one that leaves out everything (`*`, `/`, `/**`). At most 128
+        patterns in all, of 512 bytes, with no control character and no space at their ends, none that
+        starts with `!`, and none twice.
+      '';
+    };
+
+    excludeFor = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = { "vg0/home" = [ "/downloads" ]; };
+      description = ''
+        What a copy leaves out of one volume (`vg/lv`, which must be in `volumes`), in addition to `exclude`
+        and to what is always left out. The same rules as `exclude`.
+      '';
+    };
+
     schedule = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -207,6 +250,22 @@ in
           message = "services.sysdeckd.backups.retention needs services.sysdeckd.backups.repository: there is nothing to maintain without one";
         }
         {
+          assertion = !excludeGiven || copying;
+          message = "services.sysdeckd.backups.exclude needs services.sysdeckd.backups.repository: there is nothing to copy without one";
+        }
+        {
+          assertion = lib.all (v: lib.elem v volumeNames) (lib.attrNames cfg.excludeFor);
+          message = "services.sysdeckd.backups.excludeFor: each name is a volume of services.sysdeckd.backups.volumes. Wrong: ${toString (lib.filter (v: !(lib.elem v volumeNames)) (lib.attrNames cfg.excludeFor))}";
+        }
+        {
+          assertion = lib.all (l: validPattern l.pattern) excludeLines;
+          message = "services.sysdeckd.backups.exclude: a pattern is 1 to 512 bytes with no control character and no space at its ends, does not start with !, and is not made only of * and / (it would leave out everything). Wrong: ${builtins.toJSON (map (l: l.pattern) (lib.filter (l: !validPattern l.pattern) excludeLines))}";
+        }
+        {
+          assertion = excludeUnique && lib.length excludeLines <= 128;
+          message = "services.sysdeckd.backups.exclude: at most 128 patterns in all, and none twice for the same volumes";
+        }
+        {
           assertion = !scheduleGiven || copying;
           message = "services.sysdeckd.backups.schedule needs services.sysdeckd.backups.repository: there is nothing to schedule without one";
         }
@@ -268,6 +327,15 @@ in
             [ "last" "daily" "weekly" "monthly" "yearly" ]
           ++ lib.optional (cfg.retention.checkPercent > 0) "check_percent=${toString cfg.retention.checkPercent}\n"
         );
+        mode = "0644";
+        user = "root";
+        group = "root";
+      };
+    })
+    (lib.mkIf (copying && excludeGiven) {
+      # What `sysdeck-backup-capture` reads, a line each: `*` is every volume.
+      environment.etc."sysdeck/backup-exclude" = {
+        text = lib.concatMapStrings lineText excludeLines;
         mode = "0644";
         user = "root";
         group = "root";

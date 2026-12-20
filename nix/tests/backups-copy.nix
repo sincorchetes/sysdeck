@@ -13,6 +13,8 @@
 #     pinned one is refused with nothing written;
 #   - a run killed in the middle of a copy: the class ends by itself, no snapshot appears, the sweep leaves
 #     nothing, and the repository still checks.
+#   - what a copy leaves out: the fixed list at the root of the volume and what the module says, with the same
+#     names below the root kept; a list that is wrong stops the copy, says one word and writes nothing.
 #
 # Each experiment prints `FINDING <key>: <what was seen>`, which the record keeps.
 #   nix-build nix/tests/backups-copy.nix
@@ -61,6 +63,8 @@ pkgs.testers.runNixOSTest {
       enable = true;
       volumes = { "vg0/data" = "/data"; "vg0/tdata" = "/tdata"; };
       repository = "/var/lib/sysdeck-backup-repository";
+      exclude = [ "*.swp" ];
+      excludeFor."vg0/data" = [ "/skip" ];
     };
     # `sysdeck-backup-custody`, which root runs once, is among the programs of the package.
     environment.systemPackages = [ config.programs.sysdeck.package ] ++ (with pkgs; [
@@ -277,6 +281,54 @@ pkgs.testers.runNixOSTest {
         finding("restic-check-after-the-kill", out.splitlines()[-1] if out else "")
         assert status == 0, out
     attempt("5. a run killed in the middle of the copy: the class ends, no snapshot, nothing left, the repository checks", killed_in_the_copy)
+
+    # --- 6. what a copy leaves out ---------------------------------------------------------------------------------
+    EXCLUDE = "/etc/sysdeck/backup-exclude"
+
+    def excluded_paths():
+        machine.succeed("cd /mnt/data && rm -f c && mkdir -p nix/store tmp var/cache var/tmp sub/tmp sub/var/cache skip sub/skip && "
+                        "for f in nix/store/n tmp/t var/cache/c var/tmp/v sub/tmp/kept sub/var/cache/kept2 notes.swp skip/s "
+                        "sub/skip/kept3 sub/y.swp keep.txt; do echo x > $f; done && sync")
+        assert machine.succeed(f"cat {EXCLUDE}") == "*: *.swp\nvg0/data: /skip\n"
+        before = len(snapshots())
+        lines = run_cycle("data")
+        finding("run-with-exclusions", " | ".join(lines))
+        assert lines[-1].startswith("END state=done copied=1"), lines
+        snap = lines[-1].split("snapshot=")[1]
+        _, listing = sh(f"{RESTIC} ls {snap}")
+        seen = set(listing.splitlines())
+        gone = ["/data/nix/store/n", "/data/tmp/t", "/data/var/cache/c", "/data/var/tmp/v",
+                "/data/notes.swp", "/data/sub/y.swp", "/data/skip/s"]
+        kept = ["/data/sub/tmp/kept", "/data/sub/var/cache/kept2", "/data/sub/skip/kept3", "/data/keep.txt"]
+        finding("left-out", ", ".join(p for p in gone if p not in seen))
+        finding("kept", ", ".join(p for p in kept if p in seen))
+        assert not [p for p in gone if p in seen], [p for p in gone if p in seen]
+        assert all(p in seen for p in kept), [p for p in kept if p not in seen]
+        assert len(snapshots()) == before + 1
+        _, said = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-capture@*.service' | grep '^excluded:' | tail -n 1")
+        assert said == "excluded: 4 built-in, 2 listed", said
+        nothing_left()
+    attempt("6. a copy leaves out the fixed list and what the module says, and keeps the same names below the root", excluded_paths)
+
+    # --- 7. a list that is wrong stops the copy ----------------------------------------------------------------------
+    def a_wrong_list():
+        original = machine.succeed(f"cat {EXCLUDE}")
+        machine.succeed(f"cp {EXCLUDE} /tmp/exclude.good && printf 'a secret name\\n' > {EXCLUDE}")
+        before = len(snapshots())
+        lines = run_cycle("data")
+        machine.succeed(f"cp /tmp/exclude.good {EXCLUDE}")
+        finding("run-with-a-wrong-list", " | ".join(lines))
+        assert lines[-1] == "END state=aborted copied=0", lines
+        _, refused = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-capture@*.service'")
+        assert "not ready: Exclude" in refused, refused
+        _, everywhere = sh("journalctl -b -o cat --no-pager")
+        assert "a secret name" not in everywhere, "what the list says is not repeated"
+        assert len(snapshots()) == before, "nothing was written"
+        nothing_left()
+        lines = run_cycle("data")
+        assert lines[-1].startswith("END state=done copied=1"), lines
+        assert machine.succeed(f"cat {EXCLUDE}") == original
+    attempt("7. a list that is wrong stops the copy, says one word and writes nothing; the right one copies again", a_wrong_list)
 
     # --- the end ---------------------------------------------------------------------------------------------------------
     nothing_left()
