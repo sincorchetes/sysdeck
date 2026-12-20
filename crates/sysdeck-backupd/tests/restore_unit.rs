@@ -161,3 +161,14 @@ fn the_package_installs_the_class_with_the_others() {
         "installed and taken away"
     );
 }
+
+#[test]
+fn the_service_waits_for_a_restore_as_long_as_the_unit_lets_it_and_five_minutes_more() {
+    use sysdeck_backupd::restores::{LIST_WAIT, RESTORE_WAIT};
+    let unit: u64 = lines_with(RESTORE, "RuntimeMaxSec=")[0]
+        .trim_start_matches("RuntimeMaxSec=")
+        .parse()
+        .unwrap();
+    assert_eq!(RESTORE_WAIT.as_secs(), unit + 300);
+    assert_eq!(LIST_WAIT.as_secs(), 30);
+}

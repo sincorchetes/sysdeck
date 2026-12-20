@@ -66,7 +66,7 @@ fn anything_that_is_not_exactly_a_request_is_refused() {
         with("path=/home/alice/docs", "path=/home/alice/docs/"),
         with(
             "path=/home/alice/docs",
-            &format!("path=/{}", "d".repeat(260)),
+            &format!("path=/{}", "d".repeat(1100)),
         ),
         format!("{good} extra=1"),
         good.replace(" uid=1000 gid=100", " gid=100 uid=1000"),
@@ -238,4 +238,64 @@ fn the_end_of_the_connection_in_the_middle_of_a_restore_is_the_other_end_giving_
         !hangups(false),
         "the other end closed after the answer: nobody is told"
     );
+}
+
+#[test]
+fn a_path_with_spaces_and_other_characters_travels_escaped_and_is_read_back() {
+    let odd = RestoreRequest {
+        path: "/my docs/a=b/ñ".to_owned(),
+        ..request()
+    };
+    let text = odd.encode();
+    assert!(
+        text.trim_end().ends_with("path=/my%20docs/a%3Db/%C3%B1"),
+        "{text}"
+    );
+    assert_eq!(RestoreRequest::decode(text.trim_end()).unwrap(), odd);
+    let good = line(&request());
+    for bad in [
+        "path=/a%2fb",
+        "path=/a%0Ab",
+        "path=/%C3",
+        "path=/a/%2E%2E/b",
+        "path=/a%20",
+    ] {
+        let text = good.replacen("path=/home/alice/docs", bad, 1);
+        let outcome = RestoreRequest::decode(&text);
+        if bad == "path=/a%20" {
+            assert!(outcome.is_ok(), "a name that ends with a space is a name");
+        } else {
+            assert!(outcome.is_err(), "{bad}");
+        }
+    }
+}
+
+/// A class that only restores: it says nothing of the repository, and is asked to.
+struct OnlyRestores;
+
+impl Restorer for OnlyRestores {
+    fn restore(&mut self, _: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+        Ok(RestoreCounts::default())
+    }
+}
+
+#[test]
+fn a_class_that_does_not_list_refuses_to_and_does_not_make_up_an_empty_list() {
+    for (line, said) in [
+        ("snapshots\n".to_owned(), "ERR refused\n"),
+        (
+            format!("tree snapshot={} path=/\n", "a".repeat(64)),
+            "ERR refused\n",
+        ),
+    ] {
+        let (mut near, far) = UnixStream::pair().unwrap();
+        near.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .unwrap();
+        let class = thread::spawn(move || serve_restore(&far, &mut OnlyRestores, || {}).unwrap());
+        near.write_all(line.as_bytes()).unwrap();
+        let mut got = String::new();
+        std::io::BufRead::read_line(&mut std::io::BufReader::new(&near), &mut got).unwrap();
+        class.join().unwrap();
+        assert_eq!(got, said, "{line:?}");
+    }
 }

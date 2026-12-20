@@ -58,11 +58,23 @@ impl FakeRepository {
                 break;
             };
             match rest.split_once('/') {
-                Some((name, _)) => found.insert(name, (EntryKind::Folder, 0, None)),
+                Some((name, _)) => {
+                    let below = format!("{prefix}{name}/");
+                    let id = tree_id(stored, &format!("{prefix}{name}"), &below);
+                    found.insert(name, (EntryKind::Folder, 0, Some(id)))
+                }
                 None => {
                     let file = record.kind == EntryKind::File;
                     let size = if file { record.size() } else { 0 };
-                    let id = file.then(|| fingerprint(&record.data));
+                    let id = match record.kind {
+                        EntryKind::File => Some(fingerprint(&record.data)),
+                        EntryKind::Folder => Some(tree_id(
+                            stored,
+                            &format!("{prefix}{rest}"),
+                            &format!("{prefix}{rest}/"),
+                        )),
+                        _ => None,
+                    };
                     found.insert(rest, (record.kind, size, id))
                 }
             };

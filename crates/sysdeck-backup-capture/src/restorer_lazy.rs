@@ -2,7 +2,9 @@
 //! restore needs, in order, is the repository, its pin and the recovery key confirmed for it.
 
 use sysdeck_backup_repo::RusticRepository;
-use sysdeck_backup_wire::{RestoreCounts, RestoreFailure, RestoreRequest, Restorer};
+use sysdeck_backup_wire::{
+    RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots, Tree, TreeRequest,
+};
 
 use crate::{
     paths::{Paths, Unready, open_repository},
@@ -42,8 +44,9 @@ impl LazyRestorer {
     }
 }
 
-impl Restorer for LazyRestorer {
-    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+impl LazyRestorer {
+    /// The class made ready, or why it is not, said once in the journal.
+    fn ready(&mut self) -> Result<&mut RepoRestorer<RusticRepository>, RestoreFailure> {
         if self.ready.is_none() {
             match self.prepare() {
                 Ok(restorer) => self.ready = Some(restorer),
@@ -54,9 +57,20 @@ impl Restorer for LazyRestorer {
                 }
             }
         }
-        match self.ready.as_mut() {
-            Some(restorer) => restorer.restore(request),
-            None => Err(RestoreFailure::Failed),
-        }
+        self.ready.as_mut().ok_or(RestoreFailure::Failed)
+    }
+}
+
+impl Restorer for LazyRestorer {
+    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+        self.ready()?.restore(request)
+    }
+
+    fn snapshots(&mut self) -> Result<Snapshots, RestoreFailure> {
+        self.ready()?.snapshots()
+    }
+
+    fn tree(&mut self, request: &TreeRequest) -> Result<Tree, RestoreFailure> {
+        self.ready()?.tree(request)
     }
 }

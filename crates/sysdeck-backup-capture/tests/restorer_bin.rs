@@ -164,3 +164,94 @@ fn the_key_is_the_credential_of_the_unit_when_no_file_is_named() {
         "the repository opened with the key of the credential, and uid 0 is not a person"
     );
 }
+
+impl World {
+    /// The whole reply to a request that is answered at once and then closed: a list.
+    fn list(&self, line: &str) -> (Option<i32>, String) {
+        let at = |name: &str| self.dir.path().join(name).display().to_string();
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let mut child = Command::new(BIN)
+            .args(["--repository", &at("repository"), "--key", &at("key")])
+            .args(["--pin", &at("pin"), "--recovery", &at("recovery")])
+            .args(["--restore-root", &at("restore-not-there")])
+            .stdin(Stdio::from(OwnedFd::from(server.try_clone().unwrap())))
+            .stdout(Stdio::from(OwnedFd::from(server)))
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        client.write_all(line.as_bytes()).unwrap();
+        let mut said = String::new();
+        client.read_to_string(&mut said).unwrap();
+        (child.wait().unwrap().code(), said)
+    }
+
+    fn back_up(&self) -> String {
+        let source = self.dir.path().join("src/top");
+        fs::create_dir_all(&source).unwrap();
+        fs::write(source.join("a file.txt"), b"hello").unwrap();
+        let folder = RepoPath::new(self.dir.path().join("repo").to_str().unwrap()).unwrap();
+        let mut repo =
+            RusticRepository::open(&folder, &Password::new(KEY.into()).unwrap()).unwrap();
+        let root =
+            sysdeck_backup_repo::SourceRoot::new(self.dir.path().join("src").to_str().unwrap())
+                .unwrap();
+        repo.backup(&sysdeck_backup_repo::BackupSpec::new(root))
+            .unwrap()
+            .id
+            .as_str()
+            .to_owned()
+    }
+}
+
+#[test]
+fn the_program_lists_the_snapshots_and_a_folder_as_systemd_starts_it_and_makes_nothing() {
+    let w = World::new(true);
+    let (status, said) = w.list("snapshots\n");
+    assert_eq!(
+        (status, said.as_str()),
+        (Some(0), "OK count=0 truncated=0\n")
+    );
+    let id = w.back_up();
+    let (_, said) = w.list("snapshots\n");
+    let rows = sysdeck_backup_wire::decode_snapshots(&said)
+        .unwrap()
+        .unwrap()
+        .rows;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id, id);
+    let path = format!(
+        "/{}/top",
+        w.dir
+            .path()
+            .join("src")
+            .to_str()
+            .unwrap()
+            .trim_start_matches('/')
+    );
+    let line = format!(
+        "tree snapshot={id} path={}\n",
+        sysdeck_backup_wire::encode_text(&path, true)
+    );
+    let tree = sysdeck_backup_wire::decode_tree(&w.list(&line).1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(tree.rows.len(), 1);
+    assert_eq!(
+        (tree.rows[0].name.as_str(), tree.rows[0].size),
+        ("a file.txt", 5)
+    );
+    assert!(tree.rows[0].id.is_some());
+    let missing = format!("tree snapshot={id} path=/nothing\n");
+    assert_eq!(w.list(&missing).1, "ERR missing\n");
+    assert_eq!(w.list("snapshots now\n").1, "ERR refused\n");
+    assert!(
+        !w.dir.path().join("restore-not-there").exists(),
+        "a list makes nothing"
+    );
+}
+
+#[test]
+fn without_the_key_a_list_is_as_much_a_failure_as_a_restore() {
+    let w = World::new(false);
+    assert_eq!(w.list("snapshots\n"), (Some(1), "ERR failed\n".to_owned()));
+}

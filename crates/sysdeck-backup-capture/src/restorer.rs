@@ -23,7 +23,11 @@ use sysdeck_backup_repo::{NodeId, RepoError, RepoId, Repository, SnapshotId, Tre
 use sysdeck_backup_restore::{
     Dir, Limits, Report, Request, RestoreError, hand_over, remove_all, restore,
 };
-use sysdeck_backup_wire::{RestoreCounts, RestoreFailure, RestoreRequest, Restorer};
+use sysdeck_backup_wire::{
+    RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots, Tree, TreeRequest,
+};
+
+use crate::lister;
 
 /// The work that is not done yet, and what a killed restore left.
 const WORK: &str = ".work";
@@ -79,11 +83,21 @@ impl<R: Repository> RepoRestorer<R> {
         self.limits = limits;
         self
     }
+
+    /// What every request asks first: that this is the repository that root pinned.
+    fn only_if_pinned(&self) -> Result<(), RestoreFailure> {
+        if self.repo.pin().id == self.pinned {
+            Ok(())
+        } else {
+            Err(RestoreFailure::Refused)
+        }
+    }
 }
 
 fn failure(error: RestoreError) -> RestoreFailure {
     match error {
-        RestoreError::Changed | RestoreError::NotFound => RestoreFailure::Changed,
+        RestoreError::Changed => RestoreFailure::Changed,
+        RestoreError::NotFound => RestoreFailure::Missing,
         RestoreError::TooMany | RestoreError::TooDeep => RestoreFailure::Limit,
         RestoreError::NoSpace => RestoreFailure::NoSpace,
         RestoreError::Source(RepoError::Busy) => RestoreFailure::Busy,
@@ -151,8 +165,17 @@ fn abandoned(work: &Dir) -> Result<(), RestoreError> {
 }
 
 impl<R: Repository> Restorer for RepoRestorer<R> {
+    fn snapshots(&mut self) -> Result<Snapshots, RestoreFailure> {
+        self.only_if_pinned()?;
+        lister::snapshots(&self.repo)
+    }
+
+    fn tree(&mut self, request: &TreeRequest) -> Result<Tree, RestoreFailure> {
+        self.only_if_pinned()?;
+        lister::tree(&self.repo, request)
+    }
     fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
-        if !self.people.accepts(request.uid, request.gid) || self.repo.pin().id != self.pinned {
+        if !self.people.accepts(request.uid, request.gid) || self.only_if_pinned().is_err() {
             return Err(RestoreFailure::Refused);
         }
         let refused = |_| RestoreFailure::Refused;
@@ -226,7 +249,7 @@ mod tests {
     fn each_way_a_restore_can_stop_is_a_word_of_the_wire() {
         for (error, word) in [
             (RestoreError::Changed, RestoreFailure::Changed),
-            (RestoreError::NotFound, RestoreFailure::Changed),
+            (RestoreError::NotFound, RestoreFailure::Missing),
             (RestoreError::TooMany, RestoreFailure::Limit),
             (RestoreError::TooDeep, RestoreFailure::Limit),
             (RestoreError::NoSpace, RestoreFailure::NoSpace),

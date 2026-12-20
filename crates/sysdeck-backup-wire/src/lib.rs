@@ -25,6 +25,8 @@ mod cycle;
 mod duplex;
 mod error;
 mod fields;
+mod listing;
+mod pct;
 mod probe;
 pub mod reply;
 mod request;
@@ -40,11 +42,19 @@ pub use cycle::{Beginning, CycleRequest, Refusal, end_line, read_line};
 pub use duplex::{Connect, Duplex, UnixConnect};
 pub use error::WireError;
 pub use fields::{MAX_LINE, plain_path};
+pub use listing::{
+    Head, Kind, MAX_ENTRIES, MAX_ENTRY_ROW, MAX_NAME, MAX_SNAPSHOT_ROW, MAX_SNAPSHOTS,
+    MAX_SNAPSHOTS_REPLY, MAX_TREE_REPLY, SnapshotRow, Snapshots, Tree, TreeRow, decode_entry,
+    decode_snapshot, decode_snapshots, decode_tree, encode_entry, encode_snapshot,
+    encode_snapshots, encode_tree,
+};
+pub use pct::{decode as decode_text, encode as encode_text};
 pub use probe::Reach;
 pub use reply::{MAX_REPLY, MAX_ROW};
 pub use request::Request;
 pub use restore::{
-    RESTORE_SOCKET, RestoreCounts, RestoreFailure, RestoreRequest, decode_reply, encode_reply,
+    Asked, RESTORE_SOCKET, RestoreCounts, RestoreFailure, RestoreRequest, SNAPSHOTS, TreeRequest,
+    decode_failure, decode_reply, encode_failure, encode_reply,
 };
 pub use restore_server::{Restorer, serve_restore};
 pub use server::{Class, Served, serve};
