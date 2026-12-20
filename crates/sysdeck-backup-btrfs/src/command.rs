@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use sysdeck_backup_snap::{FsUuid, RunId, RunnerError, SnapError, SnapshotName, SubvolumePath};
 
 use crate::{
-    SnapRef,
+    Pin, SnapRef,
     argv::{Call, DIR, inside, ours},
     exec::{Exec, ExecError, Host, Output},
     parse::{self, Flags, Listed, mounts},
@@ -145,7 +145,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
         top: &Path,
         fs: &FsUuid,
         subvolume: &SubvolumePath,
-        source: &Inspection,
+        source: &Pin,
         name: &SnapshotName,
     ) -> Result<SnapRef, RunnerError> {
         let folder = top.join(DIR);

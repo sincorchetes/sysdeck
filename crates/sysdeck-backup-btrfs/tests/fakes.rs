@@ -53,7 +53,7 @@ fn a_subvolume_is_read_through_a_top_level_that_is_mounted_and_is_gone_if_it_is_
 fn a_snapshot_has_the_parent_that_the_subvolume_has_and_a_name_is_made_once() {
     let mut btrfs = mounted();
     let made = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &name())
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &name())
         .unwrap();
     assert_eq!(
         (&made.parent, &made.name, &made.fs),
@@ -61,14 +61,14 @@ fn a_snapshot_has_the_parent_that_the_subvolume_has_and_a_name_is_made_once() {
     );
     assert_ne!(made.uuid, uuid(HOME));
     assert_eq!(
-        btrfs.create(&top(), &fs(), &path("@home"), &plain(), &name()),
+        btrfs.create(&top(), &fs(), &path("@home"), &plain().pin(), &name()),
         Err(RunnerError::Busy)
     );
     let second =
         sysdeck_backup_snap::SnapshotName::new(NOW + 1, sysdeck_backup_snap::RunId::new(2))
             .unwrap();
     let again = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &second)
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &second)
         .unwrap();
     assert_ne!((again.id, &again.uuid), (made.id, &made.uuid));
 }
@@ -79,16 +79,16 @@ fn a_snapshot_is_made_of_the_subvolume_that_was_seen_and_no_other() {
     let mut stale = plain();
     stale.uuid = uuid(NESTED);
     assert_eq!(
-        btrfs.create(&top(), &fs(), &path("@home"), &stale, &name()),
+        btrfs.create(&top(), &fs(), &path("@home"), &stale.pin(), &name()),
         Err(RunnerError::Failed)
     );
     assert_eq!(
-        btrfs.create(&top(), &fs(), &path("nope"), &plain(), &name()),
+        btrfs.create(&top(), &fs(), &path("nope"), &plain().pin(), &name()),
         Err(RunnerError::Failed)
     );
     let other = FsUuid::new("11111111-2222-3333-4444-555555555555").unwrap();
     assert_eq!(
-        btrfs.create(&top(), &other, &path("@home"), &plain(), &name()),
+        btrfs.create(&top(), &other, &path("@home"), &plain().pin(), &name()),
         Err(RunnerError::Failed)
     );
     assert_eq!(
@@ -96,7 +96,7 @@ fn a_snapshot_is_made_of_the_subvolume_that_was_seen_and_no_other() {
             Path::new("/not/mounted"),
             &fs(),
             &path("@home"),
-            &plain(),
+            &plain().pin(),
             &name()
         ),
         Err(RunnerError::Failed)
@@ -108,7 +108,7 @@ fn a_snapshot_is_made_of_the_subvolume_that_was_seen_and_no_other() {
 fn a_snapshot_is_destroyed_by_its_identity_and_not_while_it_is_mounted() {
     let mut btrfs = mounted();
     let made = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &name())
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &name())
         .unwrap();
     let at = PathBuf::from(format!("{RUN_DIR}/00000000000000ab"));
     btrfs.mount_snapshot(&top(), &made, &at).unwrap();
@@ -145,7 +145,7 @@ fn only_a_snapshot_that_is_there_is_mounted_and_only_through_a_top_level() {
         Err(RunnerError::Failed)
     );
     let made = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &name())
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &name())
         .unwrap();
     assert_eq!(
         btrfs.mount_snapshot(Path::new("/x"), &made, &at),
@@ -260,7 +260,7 @@ fn the_script_of_commands_answers_in_order_and_says_what_it_was_not_told() {
 fn what_the_fake_makes_has_the_numbers_it_says_and_a_uuid_is_text_that_reads_back() {
     let mut btrfs = mounted();
     let first = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &name())
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &name())
         .unwrap();
     assert_eq!(
         (first.id, first.uuid.as_str()),
@@ -274,7 +274,7 @@ fn what_the_fake_makes_has_the_numbers_it_says_and_a_uuid_is_text_that_reads_bac
         sysdeck_backup_snap::SnapshotName::new(NOW + 1, sysdeck_backup_snap::RunId::new(2))
             .unwrap();
     let second = btrfs
-        .create(&top(), &fs(), &path("@home"), &plain(), &second_name)
+        .create(&top(), &fs(), &path("@home"), &plain().pin(), &second_name)
         .unwrap();
     assert_eq!(
         (second.id, second.uuid.as_str()),
@@ -283,4 +283,20 @@ fn what_the_fake_makes_has_the_numbers_it_says_and_a_uuid_is_text_that_reads_bac
     assert_eq!(uuid(HOME).as_str(), HOME);
     assert_eq!(uuid(HOME).to_string(), HOME);
     assert!(sysdeck_backup_btrfs::SubvolUuid::new(&HOME.to_uppercase()).is_err());
+}
+
+#[test]
+fn what_a_subvolume_is_told_apart_by_is_its_id_and_its_uuid_and_nothing_else() {
+    let pin = plain().pin();
+    assert_eq!((pin.id, &pin.uuid), (256, &uuid(HOME)));
+    let mut changed = plain();
+    changed.free = 1;
+    changed.nested = 4;
+    assert_eq!(
+        changed.pin(),
+        pin,
+        "the room and the rest are not the identity"
+    );
+    changed.uuid = uuid(NESTED);
+    assert_ne!(changed.pin(), pin);
 }

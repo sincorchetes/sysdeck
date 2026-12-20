@@ -118,7 +118,7 @@ fn layer_name(layer: Layer) -> &'static str {
 
 mod decode;
 
+pub(crate) use decode::{Reply, open, without_body};
 pub use decode::{
     decode_found, decode_inspection, decode_list, decode_snap, decode_unit, decode_usage,
 };
-pub(crate) use decode::{open, without_body};

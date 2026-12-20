@@ -81,7 +81,7 @@ fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'sta
                 &mut Allowed::new(runner, datasets),
             )
         }
-        _ => return Err("the classes of LVM are served by another program"),
+        _ => return Err("the classes of LVM and of Btrfs are served by other programs"),
     };
     served.map_err(|_| "the connection failed")
 }
@@ -133,7 +133,15 @@ mod tests {
     fn this_program_serves_the_two_classes_of_zfs_and_not_the_ones_of_lvm() {
         assert!(options(args(&["zfs-snapshot"])).is_ok());
         assert!(options(args(&["zfs-mount"])).is_ok());
-        for other in ["snapshot", "mount", "capture", "", "zfs"] {
+        for other in [
+            "snapshot",
+            "mount",
+            "capture",
+            "btrfs-snapshot",
+            "btrfs-mount",
+            "",
+            "zfs",
+        ] {
             assert!(options(args(&[other])).is_err(), "{other:?}");
         }
         assert!(options(Vec::new()).is_err());

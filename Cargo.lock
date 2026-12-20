@@ -6514,6 +6514,7 @@ dependencies = [
 name = "sysdeck-backup-wire"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-backup-btrfs",
  "sysdeck-backup-snap",
  "sysdeck-backup-zfs",
  "sysdeck-testutil",

@@ -33,11 +33,13 @@ pub trait Connect {
     fn open(&mut self, class: Class) -> io::Result<Self::Stream>;
 }
 
-/// The sockets of the classes: the two of LVM, and, if they are given, the two of ZFS.
+/// The sockets of the classes: the two of LVM, and, if they are given, the two of ZFS and the two of
+/// Btrfs.
 pub struct UnixConnect {
     snapshot: PathBuf,
     mount: PathBuf,
     zfs: Option<(PathBuf, PathBuf)>,
+    btrfs: Option<(PathBuf, PathBuf)>,
 }
 
 impl UnixConnect {
@@ -46,6 +48,7 @@ impl UnixConnect {
             snapshot: snapshot.into(),
             mount: mount.into(),
             zfs: None,
+            btrfs: None,
         }
     }
 
@@ -55,22 +58,32 @@ impl UnixConnect {
         self.zfs = Some((snapshot.into(), mount.into()));
         self
     }
+
+    /// The sockets of the classes of Btrfs.
+    #[must_use]
+    pub fn with_btrfs(mut self, snapshot: impl Into<PathBuf>, mount: impl Into<PathBuf>) -> Self {
+        self.btrfs = Some((snapshot.into(), mount.into()));
+        self
+    }
 }
 
 impl Connect for UnixConnect {
     type Stream = UnixStream;
 
     fn open(&mut self, class: Class) -> io::Result<UnixStream> {
-        let path = match (class, &self.zfs) {
-            (Class::Snapshot, _) => &self.snapshot,
-            (Class::Mount, _) => &self.mount,
-            (Class::ZfsSnapshot, Some((snapshot, _))) => snapshot,
-            (Class::ZfsMount, Some((_, mount))) => mount,
-            (Class::ZfsSnapshot | Class::ZfsMount, None) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::NotFound,
-                    "the sockets of ZFS are not given",
-                ));
+        let missing = |what: &'static str| io::Error::new(io::ErrorKind::NotFound, what);
+        let path = match (class, &self.zfs, &self.btrfs) {
+            (Class::Snapshot, ..) => &self.snapshot,
+            (Class::Mount, ..) => &self.mount,
+            (Class::ZfsSnapshot, Some((snapshot, _)), _) => snapshot,
+            (Class::ZfsMount, Some((_, mount)), _) => mount,
+            (Class::BtrfsSnapshot, _, Some((snapshot, _))) => snapshot,
+            (Class::BtrfsMount, _, Some((_, mount))) => mount,
+            (Class::ZfsSnapshot | Class::ZfsMount, None, _) => {
+                return Err(missing("the sockets of ZFS are not given"));
+            }
+            (Class::BtrfsSnapshot | Class::BtrfsMount, _, None) => {
+                return Err(missing("the sockets of Btrfs are not given"));
             }
         };
         UnixStream::connect(path)
