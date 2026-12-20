@@ -1,20 +1,14 @@
 //! The work behind the methods of `org.sysdeck.Backups1.Restore`: who is asking, the lists, and the
 //! blocking restore. The methods themselves are in `restore_service`, which is thin.
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{RestoreRequest, TreeRequest};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
-use tokio::sync::Notify;
 use zbus::{Connection, fdo, message::Header, names::BusName};
 
-use crate::restore_parts::{
-    EntryRow, Person, SnapshotRow, counts_map, denied, hex64, kind_word, shaped,
-};
+use crate::restore_parts::{EntryRow, Person, SnapshotRow, denied, hex64, kind_word, shaped};
 use crate::{
     places::Place,
     restore_error::{RestoreError, unavailable},
@@ -167,28 +161,6 @@ where
             (self.run)().ok_or_else(|| RestoreError::Failed("no run could be made".into()))?;
         request.run = RunId::new(run);
         Ok((request, place, run))
-    }
-
-    /// The restore that waits for the end of it (it ends with P2c, when the panel asks by the jobs).
-    pub(crate) async fn restoring(
-        &self,
-        snapshot: &str,
-        path: String,
-        id: String,
-        interactive: bool,
-        header: &Header<'_>,
-        connection: &Connection,
-    ) -> Result<(HashMap<String, u64>, String), RestoreError> {
-        let (request, _place, _) = self
-            .admitted(snapshot, path, id, interactive, header, connection)
-            .await?;
-        let counts = self
-            .restores
-            .restore(&request, Arc::new(|_| {}), Arc::new(Notify::new()))
-            .await
-            .map_err(|_| unavailable())?
-            .map_err(RestoreError::from)?;
-        Ok((counts_map(&counts), folder_of(&request)))
     }
 }
 

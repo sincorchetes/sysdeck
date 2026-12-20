@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn snapshot(id: &str) -> Snapshot {
+pub(super) fn snapshot(id: &str) -> Snapshot {
     Snapshot {
         id: id.into(),
         time: 1_700_000_000,
@@ -10,7 +10,7 @@ pub fn snapshot(id: &str) -> Snapshot {
     }
 }
 
-pub fn entry(kind: Kind, name: &str, id: &str) -> Entry {
+pub(super) fn entry(kind: Kind, name: &str, id: &str) -> Entry {
     Entry {
         kind,
         size: 10,
@@ -19,7 +19,7 @@ pub fn entry(kind: Kind, name: &str, id: &str) -> Entry {
     }
 }
 
-fn list<T>(rows: Vec<T>) -> Listing<T> {
+pub(super) fn list<T>(rows: Vec<T>) -> Listing<T> {
     Listing {
         rows,
         truncated: false,
@@ -28,7 +28,7 @@ fn list<T>(rows: Vec<T>) -> Listing<T> {
 }
 
 /// Two snapshots read, the second one open at its top with a folder, a file and a pipe.
-fn inside() -> Browser {
+pub(super) fn inside() -> Browser {
     let mut browser = Browser::default();
     browser.load_snapshots();
     browser.took_snapshots(Ok(list(vec![snapshot("s1"), snapshot("s2")])));
@@ -206,82 +206,6 @@ fn what_cannot_be_restored_says_why_and_asks_nothing() {
         loading.confirm.is_none(),
         "there is no entry while it reads"
     );
-}
-
-#[test]
-fn what_was_pinned_is_what_is_sent_whatever_is_read_meanwhile() {
-    let mut browser = inside();
-    browser.step(1);
-    browser.ask_restore();
-    let pinned = browser.confirm.clone().unwrap();
-    let command = browser.reload();
-    assert!(matches!(command, Command::Tree { .. }));
-    browser.took_tree(
-        "s2",
-        "/",
-        Ok(list(vec![entry(Kind::File, "a b", "CHANGED")])),
-    );
-    browser.took_snapshots(Ok(list(vec![snapshot("s9")])));
-    assert_eq!(
-        browser.confirm.as_ref(),
-        Some(&pinned),
-        "nothing touched it"
-    );
-    assert_eq!(browser.answer(true), Some(Command::Restore(pinned.clone())));
-    assert_eq!(browser.running, Some(pinned));
-    assert!(browser.confirm.is_none());
-}
-
-#[test]
-fn no_is_no_and_there_is_one_restore_at_a_time() {
-    let mut browser = inside();
-    browser.step(1);
-    browser.ask_restore();
-    assert_eq!(browser.answer(false), None);
-    assert!(browser.confirm.is_none() && browser.running.is_none());
-    assert_eq!(browser.answer(true), None, "there was nothing to answer");
-    browser.ask_restore();
-    browser.answer(true);
-    browser.ask_restore();
-    assert_eq!(browser.outcome, Some(Outcome::Hint(Hint::RestoreGoing)));
-    assert!(browser.confirm.is_none());
-}
-
-#[test]
-fn the_end_of_a_restore_says_what_came_of_it_and_frees_the_panel() {
-    let mut browser = inside();
-    browser.step(1);
-    browser.ask_restore();
-    let pin = browser.confirm.clone().unwrap();
-    browser.answer(true);
-    let other = Pin {
-        id: "else".into(),
-        ..pin.clone()
-    };
-    browser.restored(&other, Ok(Delivered::default()));
-    assert!(
-        browser.running.is_some(),
-        "it was not the answer to this one"
-    );
-    let delivered = Delivered {
-        files: 1,
-        folder: "/x".into(),
-        ..Delivered::default()
-    };
-    browser.restored(&pin, Ok(delivered.clone()));
-    assert_eq!(
-        browser.outcome,
-        Some(Outcome::Done {
-            name: "a b".into(),
-            delivered
-        })
-    );
-    assert!(browser.running.is_none());
-    browser.ask_restore();
-    browser.answer(true);
-    browser.restored(&pin, Err(Failure::Busy));
-    assert_eq!(browser.outcome, Some(Outcome::Failed(Failure::Busy)));
-    assert!(browser.running.is_none());
 }
 
 #[test]

@@ -1,19 +1,26 @@
 //! A client of the tests: it answers what it was told to and writes down what it was asked.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Mutex,
+};
 
 use crate::{
     client::{Answer, BackupsClient},
-    model::{Delivered, Entry, Failure, Listing, Pin, Snapshot},
+    model::{Entry, Failure, JobState, Listing, Pin, Snapshot, Status},
 };
 
 pub struct Fake {
     pub snapshots: Mutex<Result<Listing<Snapshot>, Failure>>,
     /// The folders, by path.
     pub trees: Mutex<HashMap<String, Result<Listing<Entry>, Failure>>>,
-    pub restore: Mutex<Result<Delivered, Failure>>,
+    /// What beginning a restore says.
+    pub start: Mutex<Result<String, Failure>>,
+    /// What the job says each time it is asked, in order; the last one is said for ever after.
+    pub statuses: Mutex<VecDeque<Result<Status, Failure>>>,
+    pub cancel: Mutex<Result<(), Failure>>,
     pub calls: Mutex<Vec<String>>,
-    pub restored: Mutex<Vec<Pin>>,
+    pub started: Mutex<Vec<Pin>>,
 }
 
 impl Fake {
@@ -21,14 +28,21 @@ impl Fake {
         Self {
             snapshots: Mutex::new(Ok(listing(vec![]))),
             trees: Mutex::new(HashMap::new()),
-            restore: Mutex::new(Ok(Delivered::default())),
+            start: Mutex::new(Ok("00000000000000ab".into())),
+            statuses: Mutex::new(VecDeque::from([Ok(running(0, 0))])),
+            cancel: Mutex::new(Ok(())),
             calls: Mutex::new(Vec::new()),
-            restored: Mutex::new(Vec::new()),
+            started: Mutex::new(Vec::new()),
         }
     }
 
     fn note(&self, call: String) {
         self.calls.lock().unwrap().push(call);
+    }
+
+    /// Says these, one for each time that the job is asked about.
+    pub fn say(&self, statuses: Vec<Result<Status, Failure>>) {
+        *self.statuses.lock().unwrap() = statuses.into();
     }
 }
 
@@ -37,6 +51,22 @@ pub fn listing<T>(rows: Vec<T>) -> Listing<T> {
         rows,
         truncated: false,
         hidden: 0,
+    }
+}
+
+pub fn running(files: u64, bytes: u64) -> Status {
+    Status {
+        state: JobState::Running,
+        files,
+        bytes,
+    }
+}
+
+pub fn ended(state: JobState) -> Status {
+    Status {
+        state,
+        files: 0,
+        bytes: 0,
     }
 }
 
@@ -59,10 +89,28 @@ impl BackupsClient for Fake {
         Box::pin(async move { answer })
     }
 
-    fn restore(&self, pin: &Pin) -> Answer<'_, Delivered> {
-        self.note(format!("restore {}", pin.path));
-        self.restored.lock().unwrap().push(pin.clone());
-        let answer = self.restore.lock().unwrap().clone();
+    fn start(&self, pin: &Pin) -> Answer<'_, String> {
+        self.note(format!("start {}", pin.path));
+        self.started.lock().unwrap().push(pin.clone());
+        let answer = self.start.lock().unwrap().clone();
+        Box::pin(async move { answer })
+    }
+
+    fn status(&self, job: &str) -> Answer<'_, Status> {
+        self.note(format!("status {job}"));
+        let mut statuses = self.statuses.lock().unwrap();
+        let answer = if statuses.len() > 1 {
+            statuses.pop_front()
+        } else {
+            statuses.front().cloned()
+        }
+        .unwrap_or(Err(Failure::Missing));
+        Box::pin(async move { answer })
+    }
+
+    fn cancel(&self, job: &str) -> Answer<'_, ()> {
+        self.note(format!("cancel {job}"));
+        let answer = *self.cancel.lock().unwrap();
         Box::pin(async move { answer })
     }
 }

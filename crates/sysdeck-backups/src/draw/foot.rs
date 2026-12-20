@@ -16,15 +16,21 @@ pub fn lines(panel: &BackupsPanel) -> Vec<Line<'static>> {
     let browser = &panel.browser;
     let first = if let Some(hint @ Outcome::Hint(_)) = &browser.outcome {
         outcome_line(hint)
-    } else if let Some(pin) = &browser.running {
+    } else if let Some(running) = &browser.running {
         let seconds = panel.since.map_or(0, |since| since.elapsed().as_secs());
-        Line::styled(
-            format!(
-                " {}",
-                t!("running", name = clean(&pin.name, 60), seconds = seconds)
-            ),
-            Style::new().fg(palette::warn()),
-        )
+        let key = if running.cancelling {
+            "stopping"
+        } else {
+            "running"
+        };
+        let words = t!(
+            key,
+            name = clean(&running.pin.name, 60),
+            seconds = seconds,
+            files = running.files,
+            bytes = bytes(running.bytes)
+        );
+        Line::styled(format!(" {words}"), Style::new().fg(palette::warn()))
     } else if let Some(done) = &browser.outcome {
         outcome_line(done)
     } else {
@@ -55,6 +61,18 @@ pub fn outcome_line(outcome: &Outcome) -> Line<'static> {
         ),
         Outcome::Hint(why) => {
             Line::styled(format!(" {}", hint(*why)), Style::new().fg(palette::warn()))
+        }
+        Outcome::Stopped { name } => {
+            let words = t!("stopped", name = clean(name, 60));
+            Line::styled(format!(" {words}"), Style::new().fg(palette::good()))
+        }
+        Outcome::StopNotConfirmed { name } => {
+            let words = t!("stop_not_confirmed", name = clean(name, 60));
+            Line::styled(format!(" {words}"), Style::new().fg(palette::bad()))
+        }
+        Outcome::Lost { name } => {
+            let words = t!("lost", name = clean(name, 60));
+            Line::styled(format!(" {words}"), Style::new().fg(palette::warn()))
         }
     }
 }

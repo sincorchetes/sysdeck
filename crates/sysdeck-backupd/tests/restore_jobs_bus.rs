@@ -6,47 +6,19 @@
 #[macro_use]
 mod restore_rig;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use restore_rig::{ID, Machine, Rig, SNAP, error_name, rig};
+use restore_rig::{ID, Machine, Rig, SNAP, cancel, error_name, rig, status, until};
 use sysdeck_authz::AuthError;
 use sysdeck_backup_wire::{Progress, RestoreFailure};
 use sysdeck_core::backups::BACKUPS_RESTORE_ROOT;
 use tokio::sync::Notify;
 
-type Status = (String, u64, u64, HashMap<String, u64>, String, String);
-
+/// Begins the restore of the whole snapshot.
 async fn start(rig: &Rig) -> Result<String, String> {
-    call!(rig, "StartRestore", (SNAP, "/", ID, false))
-        .map(|reply| reply.body().deserialize::<String>().unwrap())
-        .map_err(|error| error_name(Err(error)))
-}
-
-async fn status(rig: &Rig, job: &str) -> Result<Status, String> {
-    call!(rig, "RestoreStatus", (job,))
-        .map(|reply| reply.body().deserialize::<Status>().unwrap())
-        .map_err(|error| error_name(Err(error)))
-}
-
-async fn cancel(rig: &Rig, job: &str) -> Result<String, String> {
-    call!(rig, "CancelRestore", (job,))
-        .map(|reply| reply.body().deserialize::<String>().unwrap())
-        .map_err(|error| error_name(Err(error)))
-}
-
-/// Waits until the job says `state`.
-async fn until(rig: &Rig, job: &str, state: &str) -> Status {
-    for _ in 0..500 {
-        let now = status(rig, job).await.unwrap();
-        if now.0 == state {
-            return now;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("the job never said {state}");
+    restore_rig::start(rig, SNAP, "/", ID).await
 }
 
 fn held() -> (Machine, Arc<Notify>, Arc<Notify>) {
@@ -280,4 +252,19 @@ async fn a_task_that_breaks_still_ends_its_job_and_gives_the_place_back() {
     assert_eq!(failed.5, "failed");
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(start(&rig).await.is_ok(), "the place was given back");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_class_that_does_not_confirm_that_it_is_gone_is_a_failure_and_not_a_cancel() {
+    let (mut machine, begun, _release) = held();
+    machine.unconfirmed = true;
+    let rig = rig(machine, Ok(()), None).await;
+    let job = start(&rig).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), begun.notified())
+        .await
+        .unwrap();
+    assert_eq!(cancel(&rig, &job).await.unwrap(), "cancelling");
+    let failed = until(&rig, &job, "failed").await;
+    assert_eq!(failed.5, "failed");
+    assert!(ends(&rig)[0].contains("failed"), "{:?}", ends(&rig));
 }

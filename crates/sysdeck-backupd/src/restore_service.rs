@@ -114,32 +114,6 @@ where
         result
     }
 
-    /// Puts what `id` confirms, at `path` of `snapshot`, into a folder of the caller: the counts, and
-    /// the folder (the one above it is not listable by the person).
-    async fn restore(
-        &self,
-        snapshot: String,
-        path: String,
-        id: String,
-        interactive: bool,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> Result<(HashMap<String, u64>, String), RestoreError> {
-        let result = self
-            .restoring(&snapshot, path, id, interactive, &header, connection)
-            .await;
-        let what = match &result {
-            Ok((counts, _)) => format!(
-                "backups restore {snapshot} -> files {} bytes {}",
-                counts["files"], counts["bytes"]
-            ),
-            Err(error) => format!("backups restore {snapshot} -> {}", error.word()),
-        };
-        let outcome = result.as_ref().map(|_| ());
-        self.note(connection, &header, &what, &outcome).await;
-        result
-    }
-
     /// Begins a restore and gives back the job that follows it, once polkit has said yes and there is
     /// a place. The restore goes on whatever the caller does; it is asked about and stopped by the
     /// job.

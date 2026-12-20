@@ -1,14 +1,20 @@
 //! What the panel asks of the backups, as a trait: the real one is the bus (`dbus`), and the tests
 //! have a fake. Every call is made as the person, with the right to ask them for a password.
+//!
+//! A restore is **begun** and then **asked about**: no call lasts as long as a restore does.
 
 use futures_util::future::BoxFuture;
 
-use crate::model::{Delivered, Entry, Failure, Listing, Pin, Snapshot};
+use crate::model::{Entry, Failure, Listing, Pin, Snapshot, Status};
 
 pub type Answer<'a, T> = BoxFuture<'a, Result<T, Failure>>;
 
 pub trait BackupsClient: Send + Sync {
     fn snapshots(&self) -> Answer<'_, Listing<Snapshot>>;
     fn tree(&self, snapshot: &str, path: &str) -> Answer<'_, Listing<Entry>>;
-    fn restore(&self, pin: &Pin) -> Answer<'_, Delivered>;
+    /// Begins the restore of what `pin` says and gives its job.
+    fn start(&self, pin: &Pin) -> Answer<'_, String>;
+    fn status(&self, job: &str) -> Answer<'_, Status>;
+    /// Tells the job to stop; what comes of it is in its status.
+    fn cancel(&self, job: &str) -> Answer<'_, ()>;
 }

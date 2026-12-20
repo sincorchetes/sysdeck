@@ -1,6 +1,6 @@
 _version: 1
 title: Copias
-help: " j/k: elegir · Enter: abrir · Retroceso: subir · r: restaurar · F5: leer de nuevo · h: volver"
+help: " j/k: elegir · Enter: abrir · Retroceso: subir · r: restaurar · x: parar · F5: leer de nuevo · h: volver"
 keys_backups: Copias de seguridad
 key_select: Elegir una fila
 key_page: Página arriba o abajo
@@ -23,7 +23,7 @@ hidden_entries: "%{n} entradas no se listan: su nombre no es sencillo."
 confirm_question: "¿Restaurar \"%{name}\" de la instantánea del %{when}?"
 confirm_where: Se pone en una carpeta nueva tuya. No se reemplaza ni se sobrescribe nada.
 confirm_answers: "y: restaurar · cualquier otra tecla: no"
-running: "Restaurando \"%{name}\"… %{seconds} s. Puede tardar; mientras tanto puedes mirar."
+running: "Restaurando \"%{name}\"… %{seconds} s, %{files} archivos, %{bytes} escritos. Puede tardar; mientras tanto puedes mirar. x: parar"
 done: "Restaurado \"%{name}\": %{files} archivos, %{folders} carpetas, %{bytes}. Está en %{folder}"
 done_adjusted: "%{n} elementos se dejaron fuera o se hicieron más seguros: enlaces que salen, archivos especiales, bits especiales, atributos."
 hint_nothing: Aquí no hay nada que restaurar (un dispositivo, una tubería, un socket o una entrada sin id).
@@ -38,5 +38,11 @@ failure_busy: Hay otra restauración en marcha, tuya o de otra persona. Inténta
 failure_failed: La restauración falló. No quedó nada utilizable.
 failure_unavailable: El servicio de copias no está disponible. Pulsa F5 para intentarlo de nuevo.
 failure_denied: Sin autorización, o se cerró la pregunta de la contraseña. No se hizo nada.
-failure_timed_out: "El bus del sistema dejó de esperar. La restauración puede seguir en marcha: mira en tu carpeta antes de reintentar."
+failure_timed_out: "El bus del sistema dejó de esperar la respuesta. Pulsa F5 para intentarlo de nuevo."
 read_failed: "No se pudieron leer las copias. %{why}"
+stopping: "Parando \"%{name}\"… %{seconds} s. Esperando a que acabe; no se entrega nada."
+stopped: "Parada la restauración de \"%{name}\". No se entregó nada."
+stop_not_confirmed: "Se pidió parar \"%{name}\" y la restauración no dijo a tiempo que había acabado. Este panel no entregó nada; mira en tu carpeta de restauraciones antes de reintentar."
+lost: "El servicio ya no conoce la restauración de \"%{name}\" (puede que se haya reiniciado). Mira en tu carpeta de restauraciones antes de reintentar."
+hint_starting: La restauración está empezando; párala en un momento.
+key_stop: Parar la restauración en marcha

@@ -6,7 +6,6 @@
 #[macro_use]
 mod restore_rig;
 
-use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use restore_rig::{ID, Machine, SNAP, WANTED, asked, error_name, restore, rig, rig_that_counts};
@@ -45,8 +44,7 @@ async fn the_lists_are_read_with_the_right_to_read_and_say_when_they_are_cut() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restore_is_for_the_caller_as_the_bus_says_and_the_counts_come_back() {
     let rig = rig(Machine::new(), Ok(()), None).await;
-    let reply = restore(&rig, SNAP, "/my docs/a b", ID).await.unwrap();
-    let (counts, folder): (HashMap<String, u64>, String) = reply.body().deserialize().unwrap();
+    let (counts, folder) = restore(&rig, SNAP, "/my docs/a b", ID).await.unwrap();
     assert_eq!((counts["files"], counts["bytes"], counts.len()), (3, 9, 10));
     assert_eq!(asked(&rig), [(ACTION_BACKUPS_RESTORE.to_owned(), false)]);
     let seen = rig.machine.seen.lock().unwrap().clone();
@@ -79,7 +77,7 @@ async fn whoever_is_not_a_person_is_refused_before_polkit_and_before_the_class()
     };
     let rig = rig(Machine::new(), Ok(()), Some(nobody)).await;
     assert_eq!(
-        error_name(restore(&rig, SNAP, "/", ID).await),
+        restore(&rig, SNAP, "/", ID).await.unwrap_err(),
         "org.sysdeck.Backups1.Error.Refused"
     );
     assert!(asked(&rig).is_empty(), "polkit was not asked");
@@ -90,7 +88,7 @@ async fn whoever_is_not_a_person_is_refused_before_polkit_and_before_the_class()
     };
     let rig = self::rig(Machine::new(), Ok(()), Some(no_group)).await;
     assert_eq!(
-        error_name(restore(&rig, SNAP, "/", ID).await),
+        restore(&rig, SNAP, "/", ID).await.unwrap_err(),
         "org.sysdeck.Backups1.Error.Refused"
     );
     assert!(asked(&rig).is_empty() && rig.machine.seen.lock().unwrap().is_empty());
@@ -104,7 +102,7 @@ async fn what_polkit_refuses_never_reaches_the_class_and_makes_no_run() {
         AuthError::Failed("x".into()),
     ] {
         let rig = rig_that_counts(Machine::new(), Err(refusal), None).await;
-        let name = error_name(restore(&rig, SNAP, "/", ID).await);
+        let name = restore(&rig, SNAP, "/", ID).await.unwrap_err();
         assert!(
             name.contains("AccessDenied")
                 || name.contains("AuthFailed")
@@ -135,7 +133,7 @@ async fn what_is_not_a_request_that_fits_is_refused_before_anybody_is_asked() {
         (SNAP, "/a\nb", ID),
         (&"A".repeat(64), "/", ID),
     ] {
-        let name = error_name(restore(&rig, snapshot, path, id).await);
+        let name = restore(&rig, snapshot, path, id).await.unwrap_err();
         assert_eq!(
             name, "org.sysdeck.Backups1.Error.Refused",
             "{snapshot:?} {path:?} {id:?}"

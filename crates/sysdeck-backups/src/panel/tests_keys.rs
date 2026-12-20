@@ -4,11 +4,11 @@ use sysdeck_panel::{PanelView, palette};
 
 use super::{
     BackupsPanel,
-    tests::{entry, fake, key, opened, screen, snapshot},
+    tests::{begin, entry, fake, key, opened, pump, screen, snapshot},
 };
 use crate::{
-    fake::listing,
-    model::{Delivered, Kind},
+    fake::{ended, listing},
+    model::{Delivered, JobState, Kind},
 };
 
 async fn in_a_long_folder() -> BackupsPanel {
@@ -25,7 +25,7 @@ async fn in_a_long_folder() -> BackupsPanel {
     panel
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_cursor_moves_by_one_by_a_page_and_to_the_ends() {
     let mut panel = in_a_long_folder().await;
     for (code, row) in [
@@ -44,7 +44,7 @@ async fn the_cursor_moves_by_one_by_a_page_and_to_the_ends() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_row_under_the_cursor_is_the_marked_one() {
     let mut panel = in_a_long_folder().await;
     key(&mut panel, KeyCode::Down).await;
@@ -57,7 +57,7 @@ async fn the_row_under_the_cursor_is_the_marked_one() {
     assert!(!marked(1) && marked(2) && !marked(3));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn an_empty_list_and_an_empty_folder_say_so() {
     let fake = fake();
     let mut panel = opened(&fake).await;
@@ -74,7 +74,7 @@ async fn an_empty_list_and_an_empty_folder_say_so() {
     assert!(screen(&mut panel).contains("This folder is empty"));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_snapshot_counts_its_folders_and_only_a_file_shows_a_size() {
     let fake = fake();
     let mut two = snapshot();
@@ -101,7 +101,7 @@ async fn a_snapshot_counts_its_folders_and_only_a_file_shows_a_size() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn nothing_is_said_left_out_when_nothing_is() {
     let fake = fake();
     let mut panel = opened(&fake).await;
@@ -110,15 +110,16 @@ async fn nothing_is_said_left_out_when_nothing_is() {
     assert!(!screen(&mut panel).contains("not listed"));
     key(&mut panel, KeyCode::Down).await;
     key(&mut panel, KeyCode::Char('r')).await;
-    *fake.restore.lock().unwrap() = Ok(Delivered::default());
-    key(&mut panel, KeyCode::Char('y')).await;
+    fake.say(vec![Ok(ended(JobState::Done(Delivered::default())))]);
+    let mut rx = begin(&mut panel);
+    pump(&mut panel, &mut rx, 2).await;
     assert!(
         !screen(&mut panel).contains("left out"),
         "nothing was adjusted"
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_panel_has_its_name_its_icon_its_help_and_its_keys() {
     let panel = BackupsPanel::new(fake());
     assert_eq!(panel.title(), "Backups");

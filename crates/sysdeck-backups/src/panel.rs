@@ -19,7 +19,7 @@ use crate::{
     ID,
     client::BackupsClient,
     draw,
-    jobs::{Reply, run, tick},
+    jobs::{Reply, run},
     state::{Browser, Command},
 };
 
@@ -49,14 +49,15 @@ impl BackupsPanel {
         let Some(command) = command else {
             return vec![];
         };
-        let restoring = matches!(command, Command::Restore(_));
-        let mut jobs = vec![run(Arc::clone(&self.client), command)];
-        if restoring {
+        if matches!(command, Command::Restore(_)) {
             self.since = Some(Instant::now());
             self.live.store(true, Ordering::SeqCst);
-            jobs.push(tick(Arc::clone(&self.live)));
         }
-        jobs
+        vec![run(
+            Arc::clone(&self.client),
+            command,
+            Arc::clone(&self.live),
+        )]
     }
 
     fn answer(&mut self, code: KeyCode) -> Vec<Job> {
@@ -74,6 +75,10 @@ impl BackupsPanel {
             KeyCode::End => self.browser.move_to(usize::MAX),
             KeyCode::Backspace => self.browser.up(),
             KeyCode::Char('r') => self.browser.ask_restore(),
+            KeyCode::Char('x') => {
+                let command = self.browser.ask_stop();
+                return self.jobs(command);
+            }
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
                 let command = self.browser.enter();
                 return self.jobs(command);
@@ -115,6 +120,7 @@ impl PanelView for BackupsPanel {
                 Shortcut::new("Enter", t!("key_open")),
                 Shortcut::new("Backspace", t!("key_up")),
                 Shortcut::new("r", t!("key_restore")),
+                Shortcut::new("x", t!("key_stop")),
                 Shortcut::new("F5", t!("key_reload")),
             ],
         )]
@@ -153,14 +159,13 @@ impl PanelView for BackupsPanel {
                 path,
                 read,
             } => self.browser.took_tree(&snapshot, &path, read),
-            Reply::Restored { pin, read } => {
-                self.browser.restored(&pin, read);
-                if self.browser.running.is_none() {
-                    self.live.store(false, Ordering::SeqCst);
-                    self.since = None;
-                }
-            }
-            Reply::Tick => {}
+            Reply::Started { pin, read } => self.browser.started(&pin, read),
+            Reply::Polled { job, read } => self.browser.polled(&job, read),
+            Reply::Stopped { job, read } => self.browser.stopped(&job, read),
+        }
+        if self.browser.running.is_none() {
+            self.live.store(false, Ordering::SeqCst);
+            self.since = None;
         }
     }
 

@@ -11,7 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sysdeck_backup_snap::RunId;
-use sysdeck_backup_wire::{RestoreCounts, RestoreRequest, encode_reply};
+use sysdeck_backup_wire::{RestoreCounts, RestoreFailure, RestoreRequest, encode_reply};
 use sysdeck_backupd::restores::{Cancel, Cause, LocalRestores, Restores, Told};
 use sysdeck_backupd::runs::Unreachable;
 use sysdeck_testutil::TempDir;
@@ -120,7 +120,8 @@ async fn a_class_that_does_not_go_is_waited_for_only_so_long() {
     let began = Instant::now();
     assert_eq!(
         local.restore(&request(), quiet(), cancel).await,
-        Err(Unreachable)
+        Ok(Err(RestoreFailure::Failed)),
+        "not a cancel that was confirmed"
     );
     assert!(
         began.elapsed() < Duration::from_secs(2),

@@ -188,7 +188,7 @@ impl Jobs {
         let job = table.get_mut(&run).filter(|job| !job.state.ended())?;
         job.state = match result {
             Ok((counts, folder)) => State::Done { counts, folder },
-            Err(_) if job.state == State::Cancelling => State::Cancelled,
+            Err("unavailable") if job.state == State::Cancelling => State::Cancelled,
             Err(word) => State::Failed(word),
         };
         job.ended_at = Some(Instant::now());

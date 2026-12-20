@@ -1,6 +1,6 @@
 _version: 1
 title: Backups
-help: " j/k: select · Enter: open · Backspace: up · r: restore · F5: read again · h: back"
+help: " j/k: select · Enter: open · Backspace: up · r: restore · x: stop · F5: read again · h: back"
 keys_backups: Backups
 key_select: Select a row
 key_page: Page up or down
@@ -23,7 +23,7 @@ hidden_entries: "%{n} entries are not listed: their names are not plain."
 confirm_question: "Restore \"%{name}\" from the snapshot of %{when}?"
 confirm_where: It is put in a new folder of yours. Nothing is replaced or overwritten.
 confirm_answers: "y: restore · any other key: no"
-running: "Restoring \"%{name}\"… %{seconds} s. It can take long; you may look around meanwhile."
+running: "Restoring \"%{name}\"… %{seconds} s, %{files} files, %{bytes} written. It can take long; you may look around meanwhile. x: stop"
 done: "Restored \"%{name}\": %{files} files, %{folders} folders, %{bytes}. It is in %{folder}"
 done_adjusted: "%{n} items were left out or made safer: links that leave, special files, special bits, attributes."
 hint_nothing: There is nothing to restore here (a device, a pipe, a socket or an entry with no id).
@@ -38,5 +38,11 @@ failure_busy: Another restore is going, yours or somebody else's. Try again when
 failure_failed: The restore failed. Nothing usable was left.
 failure_unavailable: The backup service is not available. Press F5 to try again.
 failure_denied: Not authorized, or the password question was closed. Nothing was done.
-failure_timed_out: "The system bus stopped waiting. The restore may still be going: look in your folder before you try again."
+failure_timed_out: "The system bus stopped waiting for an answer. Press F5 to try again."
 read_failed: "The backups could not be read. %{why}"
+stopping: "Stopping \"%{name}\"… %{seconds} s. Waiting for it to end; nothing is delivered."
+stopped: "Stopped \"%{name}\". Nothing was delivered."
+stop_not_confirmed: "A stop of \"%{name}\" was asked, and the restore did not say in time that it had ended. Nothing was delivered by this panel; look in your restore folder before you try again."
+lost: "The service does not know the restore of \"%{name}\" any more (it may have been restarted). Look in your restore folder before you try again."
+hint_starting: The restore is just beginning; stop it in a moment.
+key_stop: Stop the restore that goes

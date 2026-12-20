@@ -175,6 +175,7 @@ pub(crate) fn hint(hint: Hint) -> String {
         Hint::NothingToRestore => "hint_nothing",
         Hint::OpenASnapshot => "hint_open",
         Hint::RestoreGoing => "hint_going",
+        Hint::Starting => "hint_starting",
     };
     t!(key).into_owned()
 }
