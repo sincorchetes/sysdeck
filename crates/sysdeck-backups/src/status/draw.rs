@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Paragraph, Wrap},
 };
 use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
@@ -17,18 +17,23 @@ use super::{
 use crate::text::{clean, failure, fit, when};
 
 const NAME_WIDTH: usize = 26;
-/// The longest name of a source (a dataset, 255 characters, with `zfs:`): the question shows it whole.
+/// The longest name of a source (a dataset, 255 characters, with `zfs:`; a subvolume has 243 with
+/// `btrfs:`): the question shows it whole.
 const MOST_NAME: usize = 260;
 const STATE_WIDTH: usize = 12;
 const LATE_WIDTH: usize = 10;
 const GOOD_WIDTH: usize = 14;
+/// Rows of the foot: two lines, and while a question or its answer is there, room for a name of 260
+/// characters to wrap on a narrow screen and still be whole.
+const FOOT_ROWS: u16 = 2;
+const FOOT_ROWS_WITH_NAME: u16 = 6;
 
 pub fn draw(panel: &mut StatusPanel, frame: &mut Frame, area: Rect) {
     let [head, table, detail, foot] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(2),
         Constraint::Length(5),
-        Constraint::Length(2),
+        Constraint::Length(foot_rows(panel)),
     ])
     .areas(area);
     frame.render_widget(Paragraph::new(heading(panel)), head);
@@ -57,7 +62,16 @@ pub fn draw(panel: &mut StatusPanel, frame: &mut Frame, area: Rect) {
     let mut lines = said(panel);
     lines.extend(warnings(&report));
     lines.truncate(2);
-    frame.render_widget(Paragraph::new(lines), foot);
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), foot);
+}
+
+/// The foot is tall while it says a name, so that a long one wraps and is not cut.
+fn foot_rows(panel: &StatusPanel) -> u16 {
+    if panel.ask.is_some() || panel.outcome.is_some() {
+        FOOT_ROWS_WITH_NAME
+    } else {
+        FOOT_ROWS
+    }
 }
 
 /// The question that waits, or what came of the copy that was asked for.

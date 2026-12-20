@@ -61,6 +61,7 @@ let
   backupsNone = backupsOn [ ] { };
   # ZFS in the system, as the module that asks for it needs.
   backupsZfs = { boot.supportedFilesystems = [ "zfs" ]; networking.hostId = "8425e349"; services.sysdeckd.backups.zfs.enable = true; };
+  backupsBtrfs = { boot.supportedFilesystems = [ "btrfs" ]; services.sysdeckd.backups.btrfs.enable = true; };
   backupsNoLvm = backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; };
 
   checks = {
@@ -194,6 +195,53 @@ let
         && failed (backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; boot.supportedFilesystems = [ "btrfs" ]; services.sysdeckd.backups.btrfs.enable = true; });
     "backups btrfs: without Btrfs in the system it is refused"
       = failed (backupsOn [ "vg0/data" ] { boot.supportedFilesystems = lib.mkForce [ ]; services.sysdeckd.backups.btrfs.enable = true; });
+    "backups btrfs: the subvolumes are written to the list of root's after the datasets, as btrfs: lines"
+      = let
+          fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+          c = backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs (lib.recursiveUpdate backupsBtrfs {
+            services.sysdeckd.backups.zfs = { enable = true; datasets."tank/home" = "/h"; };
+            boot.supportedFilesystems = [ "zfs" "btrfs" ];
+            services.sysdeckd.backups.btrfs.subvolumes = { "${fs}/@home" = "/home"; "${fs}/@/var/lib" = "/var/lib"; };
+          }));
+        in
+        !failed c && c.environment.etc."sysdeck/backup-volumes".text
+          == "vg0/data /v/vg0-data\nzfs:tank/home /h\nbtrfs:${fs}/@/var/lib /var/lib\nbtrfs:${fs}/@home /home\n";
+    "backups btrfs: subvolumes that are not subvolumes, or whose path is not plain, are refused"
+      = let
+          fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+          one = s: p: backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsBtrfs { services.sysdeckd.backups.btrfs.subvolumes.${s} = p; });
+          level = lib.concatStrings (lib.genList (_: "a") 11);
+        in
+        !failed (one "${fs}/@home" "/x")
+        && !failed (one "${fs}/a_b.c@d+e-f/_x" "/x")
+        && !failed (one "${fs}/${lib.concatStringsSep "/" (lib.genList (_: "a") 16)}" "/x")
+        && !failed (one "${fs}/${lib.concatStrings (lib.genList (_: "a") 200)}" "/x")
+        && lib.all (s: failed (one s "/x")) [
+          fs                                     # no subvolume
+          "${fs}/"                               # the top level
+          "${fs}/../x" "${fs}/./x" "${fs}/a/../b" "${fs}//x" "${fs}/a/" "${fs}/.sysdeck-backup" "${fs}/a/.b"
+          "${fs}/-x" "${fs}/+x" "${fs}/a~b" "${fs}/a=b" "${fs}/a:b" "${fs}/a b" "${fs}/a;rm" "${fs}/dé"
+          "${fs}/a\nb"
+          (lib.toUpper "${fs}/@home")
+          "D850E6F5-459F-44DA-B3BE-9A0168FD2C10/@home"
+          "d850e6f5-459f-44da-b3be-9a0168fd2c1/@home" "d850e6f5-459f-44da-b3be-9a0168fd2c100/@home"
+          "d850e6f5459f44dab3be9a0168fd2c10/@home" "nope/@home" "/@home" "@home"
+          "${fs}/${lib.concatStringsSep "/" (lib.genList (_: "a") 17)}"
+          "${fs}/${lib.concatStrings (lib.genList (_: "a") 201)}"
+        ]
+        && lib.all (p: failed (one "${fs}/@home" p)) [ "x" "/a/" "/a//b" "/a/../b" "/a b" "" ];
+    "backups btrfs: subvolumes without the classes of Btrfs are refused, and so is a list over 256"
+      = let fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10"; in
+        failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.btrfs.subvolumes."${fs}/@home" = "/x"; })
+        && !failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 255) (lib.recursiveUpdate backupsBtrfs { services.sysdeckd.backups.btrfs.subvolumes."${fs}/@home" = "/x"; }))
+        && failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 256) (lib.recursiveUpdate backupsBtrfs { services.sysdeckd.backups.btrfs.subvolumes."${fs}/@home" = "/x"; }));
+    "backups btrfs: exclusions can name a subvolume, and only one that is listed"
+      = let
+          fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+          ok = backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsBtrfs { services.sysdeckd.backups = { repository = "/var/lib/r"; btrfs.subvolumes."${fs}/@home" = "/home"; excludeFor."btrfs:${fs}/@home" = [ "/cache" ]; }; });
+        in
+        !failed ok && ok.environment.etc."sysdeck/backup-exclude".text == "btrfs:${fs}/@home: /cache\n"
+        && failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsBtrfs { services.sysdeckd.backups = { repository = "/var/lib/r"; excludeFor."btrfs:${fs}/@other" = [ "/cache" ]; }; }));
     "backups zfs: without ZFS in the system it is refused" =
       failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.enable = true; });
     "backups zfs: the datasets are written to the list of root's after the volumes, as zfs: lines"

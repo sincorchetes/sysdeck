@@ -36,10 +36,12 @@ fn volume(text: &str) -> Result<(LvmName, LvmName), fdo::Error> {
     ))
 }
 
-/// `vg/lv` or `zfs:pool/dataset`: the one reading of a source that every part of the backups has.
+/// `vg/lv`, `zfs:pool/dataset` or `btrfs:<uuid>/<subvolume>`: the one reading of a source that every part of the backups has.
 fn source(text: &str) -> Result<Source, fdo::Error> {
     Source::parse(text).map_err(|_| {
-        fdo::Error::InvalidArgs("a source is written vg/lv or zfs:pool/dataset".to_owned())
+        fdo::Error::InvalidArgs(
+            "a source is written vg/lv, zfs:pool/dataset or btrfs:<uuid>/<subvolume>".to_owned(),
+        )
     })
 }
 
@@ -83,7 +85,7 @@ where
         result
     }
 
-    /// The same for any source: `vg/lv` or `zfs:pool/dataset`. `RunNow` stays for the volumes while
+    /// The same for any source: `vg/lv`, `zfs:pool/dataset` or `btrfs:<uuid>/<subvolume>`. `RunNow` stays for the volumes while
     /// the clients move; both go through the same checks, the same polkit action and the same
     /// note in the journal.
     async fn run_source_now(

@@ -16,6 +16,7 @@
 mod btrfs_run;
 mod driver;
 mod history;
+mod id;
 mod paths;
 mod ran;
 mod run;
@@ -28,6 +29,7 @@ pub use btrfs_run::{
 pub use driver::{
     classes, config, status, summary, sweep, sweep_zfs, zfs_classes, zfs_config, zfs_summary,
 };
+pub use id::fresh_run;
 pub use paths::Paths;
 pub use ran::Ran;
 pub use run::{Trial, run_cycle, succeeded};

@@ -85,8 +85,12 @@ pub type SweepBtrfs = sysdeck_backup_btrfs::SweepReport;
 /// What a run on a subvolume that was killed left, taken by the live system and by the file systems
 /// that root listed. **A machine with no subvolume in the list asks nothing of the classes of
 /// Btrfs**, so one that has no Btrfs is not told off for it. The sweep mounts each top level at the
-/// place of the run `guard`, whose lock it holds meanwhile, so that no other sweep takes that mount.
-pub fn sweep_btrfs(paths: &Paths, guard: RunId) -> Result<Option<SweepBtrfs>, RunnerError> {
+/// place of a run of its own (`new_guard` gives the id, and is asked only if there is something to
+/// sweep), whose lock it holds meanwhile, so that no other sweep takes that mount.
+pub fn sweep_btrfs(
+    paths: &Paths,
+    new_guard: impl FnOnce() -> Option<RunId>,
+) -> Result<Option<SweepBtrfs>, RunnerError> {
     let list = load_volumes(&paths.volumes)?;
     let mut filesystems: Vec<FsUuid> = Vec::new();
     for source in list.sources() {
@@ -99,6 +103,7 @@ pub fn sweep_btrfs(paths: &Paths, guard: RunId) -> Result<Option<SweepBtrfs>, Ru
     if filesystems.is_empty() {
         return Ok(None);
     }
+    let guard = new_guard().ok_or(RunnerError::Failed)?;
     let lock = RunLock::take(&paths.state_dir, guard)?;
     let (mut runner, mut live) = (classes(paths), FlockLiveness::new(&paths.state_dir));
     let report = Sweeper {

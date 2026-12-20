@@ -84,13 +84,19 @@ async fn the_status_asks_polkit_and_says_when_it_is_refused() {
     assert_eq!(client.report().await.unwrap_err(), Failure::Denied);
 }
 
+const FS: &str = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+
 /// The runs that begin: they say which request they were given.
 #[derive(Clone, Default)]
 struct Begins(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
 
 impl sysdeck_backupd::runs::Runs for Begins {
     async fn volumes(&self) -> Result<Vec<String>, Unreachable> {
-        Ok(vec!["vg0/data".into(), "zfs:tank/home".into()])
+        Ok(vec![
+            "vg0/data".into(),
+            "zfs:tank/home".into(),
+            format!("btrfs:{FS}/@home"),
+        ])
     }
     async fn start(
         &self,
@@ -142,8 +148,16 @@ async fn a_copy_of_a_volume_and_of_a_dataset_is_asked_with_the_one_method_of_the
         "started 00000000000000ab"
     );
     assert_eq!(
+        client.run_now(&format!("btrfs:{FS}/@home")).await.unwrap(),
+        "started 00000000000000ab"
+    );
+    assert_eq!(
         *begins.0.lock().unwrap(),
-        ["cycle vg=vg0 lv=data\n", "cycle source=zfs:tank/home\n"]
+        [
+            "cycle vg=vg0 lv=data\n".to_owned(),
+            "cycle source=zfs:tank/home\n".to_owned(),
+            format!("cycle source=btrfs:{FS}/@home\n"),
+        ]
     );
 }
 
@@ -155,7 +169,8 @@ async fn what_the_service_refuses_is_said_and_no_run_is_asked() {
         Failure::Denied
     );
     let (_bus, _server, client, begins_ok) = run_world(Ok(())).await;
-    for not_listed in ["zfs:tank/other", "vg0/other"] {
+    let other = format!("btrfs:{FS}/@other");
+    for not_listed in ["zfs:tank/other", "vg0/other", other.as_str()] {
         assert!(client.run_now(not_listed).await.is_err(), "{not_listed}");
     }
     assert!(client.run_now("not a source").await.is_err());

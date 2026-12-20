@@ -45,8 +45,21 @@ let
     && (let p = lib.splitString "/" d; in
       lib.length p <= 32 && lib.all (l: builtins.match "[A-Za-z0-9][A-Za-z0-9_.:-]*" l != null) p);
   datasetNames = lib.attrNames cfg.zfs.datasets;
+  # The same rules as `FsUuid` and `SubvolumePath` in `sysdeck-backup-snap`, written `<uuid>/<path>`:
+  # the UUID of the file system in lower case (8-4-4-4-12), and a path of 1 to 200 characters in at
+  # most 16 levels, each beginning with a letter, a digit, `@` or `_` and made of letters, digits and
+  # `_ . @ + -` (so no `.` or `..`, no hidden folder, no `~` or `=`, and never the top level).
+  validSubvolume = s:
+    let
+      m = builtins.match "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/(.*)" s;
+      path = lib.elemAt m 1;
+      levels = lib.splitString "/" path;
+    in
+    m != null && path != "" && lib.stringLength path <= 200 && lib.length levels <= 16
+    && lib.all (l: builtins.match "[A-Za-z0-9@_][A-Za-z0-9_.@+-]*" l != null) levels;
+  subvolumeNames = lib.attrNames cfg.btrfs.subvolumes;
   # Everything that is backed up, as the list of root's and the exclusions write it.
-  sourceNames = volumeNames ++ map (d: "zfs:${d}") datasetNames;
+  sourceNames = volumeNames ++ map (d: "zfs:${d}") datasetNames ++ map (s: "btrfs:${s}") subvolumeNames;
 
   # The profile of the calendar as the program reads it (`sysdeck-backup-state`): what is not given
   # is the default of the program, which is computed here only to check the three fit together.
@@ -251,9 +264,29 @@ in
       snapshots of subvolumes and one that mounts the top level of a file system and the snapshots
       read-only, each with `CAP_SYS_ADMIN` and `/dev/btrfs-control` and no other unit of the backups
       has it. Off by default. It needs Btrfs in the system (`boot.supportedFilesystems = [ "btrfs" ]`).
-      The subvolumes that are backed up are chosen in a later step: until then these classes serve
-      nothing, because the list of root's has no subvolume for them
+      The subvolumes that are backed up are `btrfs.subvolumes`
     '';
+
+    btrfs.subvolumes = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = {
+        "d850e6f5-459f-44da-b3be-9a0168fd2c10/@home" = "/home";
+        "d850e6f5-459f-44da-b3be-9a0168fd2c10/@/var/lib" = "/var/lib";
+      };
+      description = ''
+        The Btrfs subvolumes that may be backed up, as `<file system uuid>/<subvolume>`, each with
+        the path it has on the machine, which is the path its snapshot is recorded under. The file
+        system is named by its UUID (`blkid`, in lower case) and not by a device or a mount point,
+        which change; the subvolume is its path from the top level of the file system (`@home`,
+        `@/var/lib`), never the top level itself, and its levels begin with a letter, a digit, `@`
+        or `_` and hold letters, digits and `_ . @ + -` only. They are written to
+        `/etc/sysdeck/backup-volumes` as `btrfs:<uuid>/<subvolume> /path`, next to the logical
+        volumes, and the class that makes snapshots refuses any subvolume that is not there,
+        whoever asks. A subvolume that has others inside it, or another file system mounted inside
+        it, is refused when a run begins, not here.
+      '';
+    };
 
     zfs.datasets = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
@@ -299,7 +332,7 @@ in
         }
         {
           assertion = lib.length sourceNames <= 256;
-          message = "services.sysdeckd.backups: at most 256 volumes and datasets in all";
+          message = "services.sysdeckd.backups: at most 256 volumes, datasets and subvolumes in all";
         }
         {
           assertion = lib.all validDataset datasetNames;
@@ -312,6 +345,18 @@ in
         {
           assertion = datasetNames == [ ] || zfsOn;
           message = "services.sysdeckd.backups.zfs.datasets needs services.sysdeckd.backups.zfs.enable: the classes that work on ZFS are not installed without it";
+        }
+        {
+          assertion = lib.all validSubvolume subvolumeNames;
+          message = "services.sysdeckd.backups.btrfs.subvolumes: each subvolume is written <file system uuid>/<subvolume>: the UUID in lower case (8-4-4-4-12), then a path of 1 to 200 characters in at most 16 levels that begin with a letter, a digit, @ or _ and hold letters, digits and _ . @ + - only (never the top level). Wrong: ${builtins.toJSON (lib.filter (s: !validSubvolume s) subvolumeNames)}";
+        }
+        {
+          assertion = lib.all validPath (lib.attrValues cfg.btrfs.subvolumes);
+          message = "services.sysdeckd.backups.btrfs.subvolumes: each path is absolute, with letters, digits and + _ . - only, and no empty, . or .. part. Wrong: ${builtins.toJSON (lib.filter (s: !validPath cfg.btrfs.subvolumes.${s}) subvolumeNames)}";
+        }
+        {
+          assertion = subvolumeNames == [ ] || btrfsOn;
+          message = "services.sysdeckd.backups.btrfs.subvolumes needs services.sysdeckd.backups.btrfs.enable: the classes that work on Btrfs are not installed without it";
         }
         {
           assertion = !copying || validPath cfg.repository;
@@ -331,7 +376,7 @@ in
         }
         {
           assertion = lib.all (v: lib.elem v sourceNames) (lib.attrNames cfg.excludeFor);
-          message = "services.sysdeckd.backups.excludeFor: each name is a volume of services.sysdeckd.backups.volumes or `zfs:pool/dataset` of services.sysdeckd.backups.zfs.datasets. Wrong: ${toString (lib.filter (v: !(lib.elem v sourceNames)) (lib.attrNames cfg.excludeFor))}";
+          message = "services.sysdeckd.backups.excludeFor: each name is a volume of services.sysdeckd.backups.volumes, `zfs:pool/dataset` of services.sysdeckd.backups.zfs.datasets or `btrfs:<uuid>/<subvolume>` of services.sysdeckd.backups.btrfs.subvolumes. Wrong: ${toString (lib.filter (v: !(lib.elem v sourceNames)) (lib.attrNames cfg.excludeFor))}";
         }
         {
           assertion = lib.all (l: validPattern l.pattern) excludeLines;
@@ -363,7 +408,7 @@ in
         }
       ];
       warnings = lib.optional (sourceNames == [ ])
-        "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes and services.sysdeckd.backups.zfs.datasets are empty: no run can be started";
+        "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes, services.sysdeckd.backups.zfs.datasets and services.sysdeckd.backups.btrfs.subvolumes are empty: no run can be started";
 
       systemd.packages = [ files ];
       # A unit of a package is not enabled by itself on NixOS; the service is started by the bus
@@ -379,7 +424,8 @@ in
 
       environment.etc."sysdeck/backup-volumes" = {
         text = lib.concatMapStrings (v: "${v} ${cfg.volumes.${v}}\n") volumeNames
-          + lib.concatMapStrings (d: "zfs:${d} ${cfg.zfs.datasets.${d}}\n") datasetNames;
+          + lib.concatMapStrings (d: "zfs:${d} ${cfg.zfs.datasets.${d}}\n") datasetNames
+          + lib.concatMapStrings (s: "btrfs:${s} ${cfg.btrfs.subvolumes.${s}}\n") subvolumeNames;
         # A mode other than `symlink` makes NixOS copy the file: the class opens it without
         # following a link.
         mode = "0644";

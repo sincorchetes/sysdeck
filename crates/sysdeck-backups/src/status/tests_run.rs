@@ -129,3 +129,30 @@ async fn the_key_is_listed_and_a_key_in_another_focus_does_nothing() {
     let jobs = panel.handle_key(KeyCode::Char('b'), Focus::Sidebar);
     assert!(jobs.is_empty() && !panel.captures_text());
 }
+
+#[tokio::test]
+async fn a_subvolume_is_asked_about_with_its_whole_name_and_asked_for_as_written() {
+    let name = format!(
+        "btrfs:d850e6f5-459f-44da-b3be-9a0168fd2c10/{}",
+        ["a1b2c3d4e5f"; 16].join("/")
+    );
+    let fake = fake(&[
+        format!("volume {name}"),
+        calendar(&name, "new", "no", "-", "-", "now"),
+    ]);
+    let mut panel = opened(&fake).await;
+    key(&mut panel, KeyCode::Char('b')).await;
+    // The name is longer than a line of the screen, so it wraps: it is whole when the rows are read
+    // one after the other.
+    let squash = |text: &str| -> String {
+        text.chars()
+            .filter(|c| !c.is_whitespace() && *c != '"')
+            .collect()
+    };
+    let asked = squash(&screen(&mut panel));
+    assert!(asked.contains(&squash(&format!("Back up \"{name}\" now?"))));
+    key(&mut panel, KeyCode::Char('y')).await;
+    assert_eq!(runs(&fake), [format!("run {name}")]);
+    let said = squash(&screen(&mut panel));
+    assert!(said.contains(&squash(&format!("A copy of \"{name}\" was asked for"))));
+}

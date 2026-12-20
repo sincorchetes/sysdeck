@@ -4,7 +4,7 @@
 //! with it, and a word that is not known is `Unknown`, never one of the known ones.
 //!
 //! ```text
-//! volume <vg>/<lv>   or   volume zfs:<pool>/<dataset>
+//! volume <vg>/<lv>   or   volume zfs:<pool>/<dataset>   or   volume btrfs:<uuid>/<subvolume>
 //! calendar <source> state=<word> late=<no|seconds> ok=<time|-> failed=<time|-> last=<time|-> next=<now|seconds>
 //! calendar <source> state=unreadable
 //! calendar unavailable profile
@@ -239,3 +239,6 @@ pub fn parse(lines: &[String]) -> Report {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_btrfs;

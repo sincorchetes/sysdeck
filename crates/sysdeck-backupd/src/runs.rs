@@ -24,7 +24,7 @@ const BEGIN_WAIT: Duration = Duration::from_secs(20);
 pub struct Unreachable;
 
 pub trait Runs {
-    /// The sources of the list of root's, as `vg/lv` or `zfs:pool/dataset`.
+    /// The sources of the list of root's, as `vg/lv`, `zfs:pool/dataset` or `btrfs:<uuid>/<subvolume>`.
     fn volumes(&self) -> impl Future<Output = Result<Vec<String>, Unreachable>> + Send;
     fn start(
         &self,
@@ -134,13 +134,22 @@ impl Runs for Local {
             let volumes = sysdeck_backup_cycle::sweep(&paths)
                 .map(|r| sysdeck_backup_cycle::summary(&r))
                 .map_err(|_| Unreachable)?;
-            // The datasets are swept too, and a machine with none says nothing more.
-            match sysdeck_backup_cycle::sweep_zfs(&paths).map_err(|_| Unreachable)? {
+            // The datasets and the subvolumes are swept too, and a machine with none says nothing
+            // more of them.
+            let mut said = volumes;
+            if let Some(report) =
+                sysdeck_backup_cycle::sweep_zfs(&paths).map_err(|_| Unreachable)?
+            {
+                said = format!("{said} {}", sysdeck_backup_cycle::zfs_summary(&report));
+            }
+            match sysdeck_backup_cycle::sweep_btrfs(&paths, sysdeck_backup_cycle::fresh_run)
+                .map_err(|_| Unreachable)?
+            {
                 Some(report) => Ok(format!(
-                    "{volumes} {}",
-                    sysdeck_backup_cycle::zfs_summary(&report)
+                    "{said} {}",
+                    sysdeck_backup_cycle::btrfs_summary(&report)
                 )),
-                None => Ok(volumes),
+                None => Ok(said),
             }
         })
         .await?

@@ -222,3 +222,22 @@ fn a_scope_that_is_neither_a_volume_nor_a_dataset_stops_the_copy() {
         );
     }
 }
+
+#[test]
+fn what_is_left_out_of_a_subvolume_is_asked_by_its_own_scope() {
+    use sysdeck_backup_snap::Source;
+    let fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+    let list = parse_exclusions(&format!("btrfs:{fs}/@home: /cache\n*: *.swp\n")).unwrap();
+    let patterns = |text: &str| -> Vec<String> {
+        list.for_source(&Source::parse(text).unwrap())
+            .patterns
+            .iter()
+            .skip(BUILT_IN.len())
+            .map(|p| p.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(patterns(&format!("btrfs:{fs}/@home")), ["/cache", "*.swp"]);
+    assert_eq!(patterns(&format!("btrfs:{fs}/@other")), ["*.swp"]);
+    assert_eq!(patterns("vg0/home"), ["*.swp"]);
+    assert!(parse_exclusions(&format!("btrfs:{fs}/../x: /a\n")).is_err());
+}

@@ -4,8 +4,6 @@
 //! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--zfs-snapshot-socket`,
 //! `--zfs-mount-socket`, `--btrfs-snapshot-socket`, `--btrfs-mount-socket`, `--history`, `--volumes`.
 
-use std::fs::File;
-use std::io::Read;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -13,10 +11,9 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::{
-    Paths, Trial, btrfs_summary, run_cycle, succeeded, summary, sweep, sweep_btrfs, sweep_zfs,
-    zfs_summary,
+    Paths, Trial, btrfs_summary, fresh_run, run_cycle, succeeded, summary, sweep, sweep_btrfs,
+    sweep_zfs, zfs_summary,
 };
-use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{
     Beginning, CaptureRequest, CycleRequest, Refusal, SocketCapture, UnixDial, read_line,
 };
@@ -52,16 +49,6 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>)
     Ok((paths, capture))
 }
 
-/// The id of a run: eight bytes from the system, so that nobody has a say in it.
-fn new_run() -> Option<RunId> {
-    let mut bytes = [0u8; 8];
-    File::open("/dev/urandom")
-        .ok()?
-        .read_exact(&mut bytes)
-        .ok()?;
-    Some(RunId::new(u64::from_le_bytes(bytes)))
-}
-
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -77,7 +64,7 @@ fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
         return ExitCode::from(2);
     }
     let request = read_line(&stream).and_then(|line| CycleRequest::decode(&line));
-    let (request, run) = match (request, new_run()) {
+    let (request, run) = match (request, fresh_run()) {
         (Ok(request), Some(run)) => (request, run),
         (Err(_), _) => {
             let _ = std::io::Write::write_all(
@@ -145,19 +132,15 @@ fn sweeping(paths: &Paths) -> ExitCode {
             false
         }
     };
-    // And the subvolumes, the same way. The sweep needs an id of its own for its lock.
-    let btrfs = match new_run().map(|guard| sweep_btrfs(paths, guard)) {
-        Some(Ok(Some(report))) => {
+    // And the subvolumes, the same way. The sweep has an id of its own for its lock.
+    let btrfs = match sweep_btrfs(paths, fresh_run) {
+        Ok(Some(report)) => {
             eprintln!("sweep: {}", btrfs_summary(&report));
             report.is_clean()
         }
-        Some(Ok(None)) => true,
-        Some(Err(why)) => {
+        Ok(None) => true,
+        Err(why) => {
             eprintln!("sweep: no subvolume was read ({why:?})");
-            false
-        }
-        None => {
-            eprintln!("sweep: no id for the sweep of the subvolumes");
             false
         }
     };
