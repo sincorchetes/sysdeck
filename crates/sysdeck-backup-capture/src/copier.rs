@@ -8,6 +8,8 @@ use sysdeck_backup_repo::{BackupSpec, RepoError, RepoId, Repository, SourceRoot}
 use sysdeck_backup_snap::{CopyFailure, Receipt, VolumeList};
 use sysdeck_backup_wire::{CaptureRequest, Copier, Reach};
 
+use crate::exclude::Exclusions;
+
 pub struct RepoCopier<R> {
     repo: R,
     /// The only repository that may be written to.
@@ -15,6 +17,7 @@ pub struct RepoCopier<R> {
     volumes: VolumeList,
     mount_root: PathBuf,
     mounted: fn(&Path) -> bool,
+    exclusions: Exclusions,
 }
 
 impl<R: Repository> RepoCopier<R> {
@@ -32,7 +35,14 @@ impl<R: Repository> RepoCopier<R> {
             volumes,
             mount_root,
             mounted,
+            exclusions: Exclusions::default(),
         }
+    }
+
+    /// What a copy leaves out besides the fixed list, which is always left out.
+    pub fn with_exclusions(mut self, exclusions: Exclusions) -> Self {
+        self.exclusions = exclusions;
+        self
     }
 
     pub fn repository(&self) -> &R {
@@ -85,10 +95,19 @@ impl<R: Repository> Copier for RepoCopier<R> {
         let root = SourceRoot::new(at.to_str().ok_or(CopyFailure::Refused)?)
             .map_err(|_| CopyFailure::Refused)?;
         let stored = SourceRoot::new(recorded).map_err(|_| CopyFailure::Refused)?;
-        let saved = self
-            .repo
-            .backup(&BackupSpec::new(root).stored_as(stored))
-            .map_err(failure)?;
+        let left_out = self.exclusions.for_volume(&request.vg, &request.lv);
+        let spec = left_out
+            .patterns
+            .iter()
+            .try_fold(BackupSpec::new(root).stored_as(stored), |spec, pattern| {
+                spec.exclude(pattern.clone())
+            })
+            .map_err(|_| CopyFailure::Refused)?;
+        eprintln!(
+            "excluded: {} built-in, {} listed",
+            left_out.built_in, left_out.listed
+        );
+        let saved = self.repo.backup(&spec).map_err(failure)?;
         Receipt::new(saved.id.as_str()).map_err(|_| CopyFailure::Failed)
     }
 }

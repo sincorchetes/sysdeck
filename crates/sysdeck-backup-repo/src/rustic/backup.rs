@@ -53,14 +53,33 @@ pub(super) fn run(
 }
 
 /// The patterns as the library wants them: the library's globs are inclusions, `!` makes one
-/// an exclusion.
+/// an exclusion. The library matches a glob against the whole path of the file, so a pattern that
+/// starts with `/` (anchored at the root of the source, `/tmp` is the `tmp` of the root) is put
+/// after the root, whose own characters are escaped so that they are never a glob.
 fn excludes(spec: &BackupSpec) -> Excludes {
+    let root = escaped(spec.root().as_str().trim_end_matches('/'));
     let globs: Vec<String> = spec
         .excludes()
         .iter()
-        .map(|p| format!("!{}", p.as_str()))
+        .map(|p| {
+            let text = p.as_str();
+            if text.starts_with('/') {
+                format!("!{root}{text}")
+            } else {
+                format!("!{text}")
+            }
+        })
         .collect();
     Excludes::default().globs(globs)
+}
+
+fn escaped(path: &str) -> String {
+    path.chars()
+        .flat_map(|c| {
+            let special = matches!(c, '\\' | '*' | '?' | '[' | ']' | '{' | '}');
+            special.then_some('\\').into_iter().chain(Some(c))
+        })
+        .collect()
 }
 
 /// The name of the machine, read from the kernel: bounded and cleaned.

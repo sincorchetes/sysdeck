@@ -25,6 +25,7 @@ fn fixture() -> Fixture {
         recovery: dir.path().join("recovery"),
         key: dir.path().join("repokey"),
         volumes: dir.path().join("volumes"),
+        exclude: dir.path().join("exclude"),
         mount_root: dir.path().join("mnt"),
     };
     fs::write(&paths.repository, format!("{}\n", repo.display())).unwrap();
