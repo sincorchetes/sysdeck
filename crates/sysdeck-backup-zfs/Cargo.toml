@@ -1,0 +1,9 @@
+[package]
+name = "sysdeck-backup-zfs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The snapshot layer of the Backups module for ZFS: the commands of zfs and mount as a closed grammar, bounded and strict parsers of what they print, a run with an unconditional cleanup and a sweep that touches only what is ours. No privileges and no process: the command layer is a trait and the real one is a later step"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true

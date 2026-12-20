@@ -6511,6 +6511,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-zfs"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-snap",
+]
+
+[[package]]
 name = "sysdeck-backupd"
 version = "0.1.0"
 dependencies = [
