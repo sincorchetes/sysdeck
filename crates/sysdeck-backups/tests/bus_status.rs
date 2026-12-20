@@ -83,3 +83,81 @@ async fn the_status_asks_polkit_and_says_when_it_is_refused() {
     let (_bus, _server, client) = status_world(Err(AuthError::NotAuthorized)).await;
     assert_eq!(client.report().await.unwrap_err(), Failure::Denied);
 }
+
+/// The runs that begin: they say which request they were given.
+#[derive(Clone, Default)]
+struct Begins(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl sysdeck_backupd::runs::Runs for Begins {
+    async fn volumes(&self) -> Result<Vec<String>, Unreachable> {
+        Ok(vec!["vg0/data".into(), "zfs:tank/home".into()])
+    }
+    async fn start(
+        &self,
+        request: &sysdeck_backup_wire::CycleRequest,
+    ) -> Result<sysdeck_backup_wire::Beginning, Unreachable> {
+        self.0.lock().unwrap().push(request.encode());
+        Ok(sysdeck_backup_wire::Beginning::Began(
+            sysdeck_backup_snap::RunId::new(0xab),
+        ))
+    }
+    async fn sweep(&self) -> Result<String, Unreachable> {
+        Err(Unreachable)
+    }
+    async fn calendar(&self) -> Vec<String> {
+        vec![]
+    }
+    async fn runs(&self) -> Vec<String> {
+        vec![]
+    }
+}
+
+async fn run_world(
+    polkit: Result<(), AuthError>,
+) -> (PrivateBus, zbus::Connection, DbusClient, Begins) {
+    let begins = Begins::default();
+    let service =
+        sysdeck_backupd::service::BackupsService::new(begins.clone(), Scripted::new(polkit), Quiet);
+    let bus = PrivateBus::start();
+    let server = bus
+        .builder()
+        .name(BACKUPS_NAME)
+        .serve_at(BACKUPS_PATH, service)
+        .build()
+        .await
+        .unwrap();
+    let connection = bus.connect().await;
+    (bus, server, DbusClient::over(connection), begins)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_of_a_volume_and_of_a_dataset_is_asked_with_the_one_method_of_the_service() {
+    let (_bus, _server, client, begins) = run_world(Ok(())).await;
+    assert_eq!(
+        client.run_now("vg0/data").await.unwrap(),
+        "started 00000000000000ab"
+    );
+    assert_eq!(
+        client.run_now("zfs:tank/home").await.unwrap(),
+        "started 00000000000000ab"
+    );
+    assert_eq!(
+        *begins.0.lock().unwrap(),
+        ["cycle vg=vg0 lv=data\n", "cycle source=zfs:tank/home\n"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_service_refuses_is_said_and_no_run_is_asked() {
+    let (_bus, _server, client, begins) = run_world(Err(AuthError::NotAuthorized)).await;
+    assert_eq!(
+        client.run_now("vg0/data").await.unwrap_err(),
+        Failure::Denied
+    );
+    let (_bus, _server, client, begins_ok) = run_world(Ok(())).await;
+    for not_listed in ["zfs:tank/other", "vg0/other"] {
+        assert!(client.run_now(not_listed).await.is_err(), "{not_listed}");
+    }
+    assert!(client.run_now("not a source").await.is_err());
+    assert!(begins.0.lock().unwrap().is_empty() && begins_ok.0.lock().unwrap().is_empty());
+}

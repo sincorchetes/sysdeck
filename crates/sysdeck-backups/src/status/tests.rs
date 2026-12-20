@@ -8,28 +8,35 @@ use tokio::sync::mpsc;
 use super::*;
 use crate::fake::Fake;
 
-const READ: u64 = 1_700_100_000;
+pub(super) const READ: u64 = 1_700_100_000;
 
-fn calendar(name: &str, state: &str, late: &str, ok: &str, failed: &str, next: &str) -> String {
+pub(super) fn calendar(
+    name: &str,
+    state: &str,
+    late: &str,
+    ok: &str,
+    failed: &str,
+    next: &str,
+) -> String {
     format!(
         "calendar {name} state={state} late={late} ok={ok} failed={failed} last={ok} next={next}"
     )
 }
 
-fn fake(lines: &[String]) -> Arc<Fake> {
+pub(super) fn fake(lines: &[String]) -> Arc<Fake> {
     let fake = Arc::new(Fake::new());
     *fake.report.lock().unwrap() = Ok(lines.to_vec());
     fake
 }
 
-fn screen(panel: &mut StatusPanel) -> String {
+pub(super) fn screen(panel: &mut StatusPanel) -> String {
     rust_i18n::set_locale("en-US");
     let mut terminal = Terminal::new(TestBackend::new(120, 16)).unwrap();
     terminal.draw(|f| panel.draw(f, f.area())).unwrap();
     terminal.backend().to_string()
 }
 
-async fn settle(panel: &mut StatusPanel, jobs: Vec<Job>) {
+pub(super) async fn settle(panel: &mut StatusPanel, jobs: Vec<Job>) {
     for job in jobs {
         let (tx, mut rx) = mpsc::channel(4);
         job.into_future(tx).await;
@@ -39,7 +46,7 @@ async fn settle(panel: &mut StatusPanel, jobs: Vec<Job>) {
     }
 }
 
-async fn opened(fake: &Arc<Fake>) -> StatusPanel {
+pub(super) async fn opened(fake: &Arc<Fake>) -> StatusPanel {
     let mut panel = StatusPanel::new(fake.clone());
     let jobs = panel.on_open();
     settle(&mut panel, jobs).await;
@@ -48,7 +55,7 @@ async fn opened(fake: &Arc<Fake>) -> StatusPanel {
     panel
 }
 
-async fn key(panel: &mut StatusPanel, code: KeyCode) {
+pub(super) async fn key(panel: &mut StatusPanel, code: KeyCode) {
     let jobs = panel.handle_key(code, Focus::Work);
     settle(panel, jobs).await;
     panel.read_at = Some(READ);

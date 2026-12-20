@@ -20,4 +20,7 @@ pub trait BackupsClient: Send + Sync {
     /// The lines of `Status` of the service: the volumes, how each stands in the calendar and the runs
     /// that a crash left (`sysdeck_backupd::calendar`).
     fn report(&self) -> Answer<'_, Vec<String>>;
+    /// Asks for a run of the source now: `vg/lv` or `zfs:pool/dataset`, as the status says it. Answers
+    /// when the run has begun, not when it ends.
+    fn run_now(&self, source: &str) -> Answer<'_, String>;
 }

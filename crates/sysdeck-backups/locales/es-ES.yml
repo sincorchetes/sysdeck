@@ -48,14 +48,19 @@ hint_starting: La restauración está empezando; párala en un momento.
 key_stop: Parar la restauración en marcha
 tab_restore: Restaurar
 tab_status: Estado
-status_help: " j/k: elegir · F5: leer de nuevo · [ ]: pestaña · h: volver"
+status_help: " j/k: elegir · b: copiar ahora · F5: leer de nuevo · [ ]: pestaña · h: volver"
 keys_status: Estado de las copias
 key_status_reload: Leer el estado de nuevo
+key_status_run: Hacer la copia de la fuente ahora
 status_title: Cómo van las copias
 status_read_at: "· leído a las %{at}"
 status_reading: Leyendo cómo van las copias…
 status_failed: "No se pudo leer el estado. %{why}"
 status_no_volumes: Ningún volumen está en la lista de volúmenes de los que hacer copia.
+run_question: "¿Hacer ahora la copia de \"%{name}\"?"
+run_answers: "y: hacer la copia · cualquier otra tecla: no"
+run_started: "Se pidió la copia de \"%{name}\" y ha empezado. Lee el estado de nuevo (F5) para seguirla."
+run_not_started: "La copia de \"%{name}\" no empezó. %{why}"
 col_volume: VOLUMEN
 col_state: ESTADO
 col_late: ATRASO

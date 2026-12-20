@@ -11,12 +11,14 @@ use rust_i18n::t;
 use sysdeck_panel::{Load, palette};
 
 use super::{
-    StatusPanel,
+    Outcome, StatusPanel,
     report::{Calendar, Next, Report, Row, Standing},
 };
 use crate::text::{clean, failure, fit, when};
 
 const NAME_WIDTH: usize = 26;
+/// The longest name of a source (a dataset, 255 characters, with `zfs:`): the question shows it whole.
+const MOST_NAME: usize = 260;
 const STATE_WIDTH: usize = 12;
 const LATE_WIDTH: usize = 10;
 const GOOD_WIDTH: usize = 14;
@@ -52,7 +54,47 @@ pub fn draw(panel: &mut StatusPanel, frame: &mut Frame, area: Rect) {
         let read = panel.read_at.unwrap_or(0);
         frame.render_widget(Paragraph::new(story(chosen, read)), detail);
     }
-    frame.render_widget(Paragraph::new(warnings(&report)), foot);
+    let mut lines = said(panel);
+    lines.extend(warnings(&report));
+    lines.truncate(2);
+    frame.render_widget(Paragraph::new(lines), foot);
+}
+
+/// The question that waits, or what came of the copy that was asked for.
+fn said(panel: &StatusPanel) -> Vec<Line<'static>> {
+    if let Some(name) = &panel.ask {
+        let name = clean(name, MOST_NAME);
+        return vec![
+            Line::styled(
+                format!(" {}", t!("run_question", name = name)),
+                Style::new()
+                    .fg(palette::warn())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Line::styled(
+                format!(" {}", t!("run_answers")),
+                Style::new().fg(palette::muted()),
+            ),
+        ];
+    }
+    match &panel.outcome {
+        None => vec![],
+        Some(Outcome::Started(name)) => vec![Line::styled(
+            format!(" {}", t!("run_started", name = clean(name, MOST_NAME))),
+            Style::new().fg(palette::good()),
+        )],
+        Some(Outcome::NotStarted(name, why)) => vec![Line::styled(
+            format!(
+                " {}",
+                t!(
+                    "run_not_started",
+                    name = clean(name, MOST_NAME),
+                    why = failure(*why)
+                )
+            ),
+            Style::new().fg(palette::bad()),
+        )],
+    }
 }
 
 fn say(frame: &mut Frame, area: Rect, text: &str) {

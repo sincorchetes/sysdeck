@@ -48,14 +48,19 @@ hint_starting: The restore is just beginning; stop it in a moment.
 key_stop: Stop the restore that goes
 tab_restore: Restore
 tab_status: Status
-status_help: " j/k: select · F5: read again · [ ]: tab · h: back"
+status_help: " j/k: select · b: back up now · F5: read again · [ ]: tab · h: back"
 keys_status: Status of the copies
 key_status_reload: Read the status again
+key_status_run: Back up the source now
 status_title: How the copies stand
 status_read_at: "· read at %{at}"
 status_reading: Reading how the copies stand…
 status_failed: "The status could not be read. %{why}"
 status_no_volumes: No volume is on the list of volumes to back up.
+run_question: "Back up \"%{name}\" now?"
+run_answers: "y: back up · any other key: no"
+run_started: "A copy of \"%{name}\" was asked for and has begun. Read the status again (F5) to follow it."
+run_not_started: "The copy of \"%{name}\" did not begin. %{why}"
 col_volume: VOLUME
 col_state: STATE
 col_late: LATE

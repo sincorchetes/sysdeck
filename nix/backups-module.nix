@@ -332,8 +332,8 @@ in
           message = "services.sysdeckd.backups.zfs.enable needs ZFS in the system: add \"zfs\" to boot.supportedFilesystems";
         }
         {
-          assertion = config.services.lvm.enable;
-          message = "services.sysdeckd.backups needs LVM in the system: set services.lvm.enable = true";
+          assertion = config.services.lvm.enable || (volumeNames == [ ] && zfsOn);
+          message = "services.sysdeckd.backups needs LVM in the system for its volumes: set services.lvm.enable = true (a machine with only ZFS datasets and no volumes does not need it)";
         }
       ];
       warnings = lib.optional (sourceNames == [ ])
