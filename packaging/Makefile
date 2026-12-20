@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -46,7 +46,7 @@ PERMISSIONS = power saving charge fan gpu
 ZFS_CLASSES = read dataset pool create destroy key
 
 # The two classes of the system backups that hold CAP_SYS_ADMIN (see docs/design/backups.md).
-BACKUP_CLASSES = snapshot mount capture restore
+BACKUP_CLASSES = snapshot mount capture restore zfs-snapshot zfs-mount
 # The one folder that has lvs, vgs, lvcreate, lvchange, lvremove, blkid, mount and umount: the
 # classes look for their programs there and nowhere else. Where `mount` is in another folder than
 # LVM (a system that has not merged /usr), make a folder of links and point this at it.
@@ -124,6 +124,7 @@ install:
 	# The system backups: the program of each of the two classes, started by its own socket, and
 	# the program of a run, started by the socket in front of it.
 	install -Dm0755 $(TARGET)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run
+	install -Dm0755 $(TARGET)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs
 	install -Dm0755 $(TARGET)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle
 	install -Dm0755 $(TARGET)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture
 	install -Dm0755 $(TARGET)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer
@@ -168,7 +169,7 @@ uninstall:
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
 	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
-	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules
 	# What sysdeck set in the kernel does not outlive it.

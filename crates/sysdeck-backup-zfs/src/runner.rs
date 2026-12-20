@@ -70,6 +70,17 @@ impl<E: Exec> CommandRunner<E> {
             .map_err(|_| RunnerError::Failed)
     }
 
+    /// The snapshot as it is now, before it is mounted or destroyed: `Gone` if it is not there,
+    /// `Failed` if somebody made another with the same name (another guid).
+    fn confirm(&mut self, snap: &SnapRef) -> Result<(), RunnerError> {
+        let live = self.listing(snap.snapshot.dataset())?;
+        match live.iter().find(|found| found.snapshot == snap.snapshot) {
+            None => Err(RunnerError::Gone),
+            Some(found) if found.guid != snap.guid => Err(RunnerError::Failed),
+            Some(_) => Ok(()),
+        }
+    }
+
     /// Whether our hold is on the snapshot; `None` when the command cannot say (it is not there).
     fn held(&mut self, snapshot: &Snapshot) -> Option<bool> {
         let output = self
@@ -102,6 +113,7 @@ impl<E: Exec> ZfsRunner for CommandRunner<E> {
 
     fn mount(&mut self, snap: &SnapRef, at: &Path) -> Result<(), RunnerError> {
         let call = Call::mount(&snap.snapshot, at).map_err(|_| RunnerError::Failed)?;
+        self.confirm(snap)?;
         self.must(&call).map(drop)
     }
 
@@ -121,13 +133,7 @@ impl<E: Exec> ZfsRunner for CommandRunner<E> {
     }
 
     fn destroy(&mut self, snap: &SnapRef) -> Result<(), RunnerError> {
-        let dataset = snap.snapshot.dataset();
-        let live = self.listing(dataset)?;
-        match live.iter().find(|found| found.snapshot == snap.snapshot) {
-            None => return Err(RunnerError::Gone),
-            Some(found) if found.guid != snap.guid => return Err(RunnerError::Failed),
-            Some(_) => {}
-        }
+        self.confirm(snap)?;
         if self.run(&Call::destroy(&snap.snapshot))?.success {
             return Ok(());
         }

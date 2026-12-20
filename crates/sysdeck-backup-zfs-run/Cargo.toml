@@ -1,0 +1,20 @@
+[package]
+name = "sysdeck-backup-zfs-run"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The real commands under the ZFS layer of Backups: zfs, mount and umount as processes, each bounded in time and in output, and the class program that serves zfs-snapshot and zfs-mount. Privileged when run; no unsafe"
+
+[[bin]]
+name = "sysdeck-backup-run-zfs"
+path = "src/bin/run.rs"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
+sysdeck-backup-zfs.workspace = true
+# Safe flags for the open of the list (`NOFOLLOW`); already in the workspace.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

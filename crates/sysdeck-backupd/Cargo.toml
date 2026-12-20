@@ -18,6 +18,7 @@ tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-th
 zbus.workspace = true
 
 [dev-dependencies]
+sysdeck-backup-zfs-run.workspace = true
 sysdeck-backup-capture.workspace = true
 sysdeck-backup-schedule.workspace = true
 sysdeck-authz = { workspace = true, features = ["testing"] }

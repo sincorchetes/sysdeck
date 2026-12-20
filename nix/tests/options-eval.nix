@@ -59,6 +59,8 @@ let
   backupsOn = vols: extra: eval (lib.recursiveUpdate { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes = lib.listToAttrs (map (v: { name = v; value = pathOf v; }) vols); }; } extra);
   backups = backupsOn [ "vg0/data" "vg0/home" ] { };
   backupsNone = backupsOn [ ] { };
+  # ZFS in the system, as the module that asks for it needs.
+  backupsZfs = { boot.supportedFilesystems = [ "zfs" ]; networking.hostId = "8425e349"; services.sysdeckd.backups.zfs.enable = true; };
   backupsNoLvm = backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; };
 
   checks = {
@@ -157,6 +159,20 @@ let
       && lib.all (p: failed (eval { services.lvm.enable = true; services.sysdeckd.backups = { enable = true; volumes."vg0/data" = p; }; })) [
         "data" "/a/" "/a//b" "/a/../b" "/a b" "/a\nb" ""
       ];
+
+    "backups zfs: off by default, no unit, no socket and no program of ZFS" =
+      !(backups.systemd.sockets ? sysdeck-backup-run-zfs-snapshot)
+      && !(backups.systemd.sockets ? sysdeck-backup-run-zfs-mount)
+      && !(lib.elem "sysdeck-backup-zfs-run" (crates backups))
+      && !(lib.any (p: lib.hasInfix "zfs" (p.name or "")) backups.systemd.packages);
+    "backups zfs: on, the two classes have their sockets, started with the others, and the program is built"
+      = let c = backupsOn [ "vg0/data" ] backupsZfs; in
+        !failed c
+        && lib.all (s: c.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
+          [ "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ]
+        && lib.elem "sysdeck-backup-zfs-run" (crates c);
+    "backups zfs: without ZFS in the system it is refused" =
+      failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.enable = true; });
 
     "keyring: secret service off by default" =
       !(minimal.systemd.user.services.sysdeck-keyringd.environment ? SYSDECK_KEYRING_SECRET_SERVICE);

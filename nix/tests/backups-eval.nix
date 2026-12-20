@@ -24,6 +24,8 @@ let
       programs.sysdeck.package = notBuilt;
       services.sysdeckd.package = notBuilt;
       services.lvm.enable = true;
+      boot.supportedFilesystems = [ "zfs" ];
+      networking.hostId = "8425e349";
       services.sysdeckd.backups = {
         enable = true;
         volumes = { "vg0/data" = "/data"; "vg0/home" = "/home"; };
@@ -33,6 +35,7 @@ let
         exclude = [ "*.swp" ];
         excludeFor."vg0/home" = [ "/downloads" ];
         toolsPackage = tools;
+        zfs.enable = true;
       } // extra;
     };
   }).config;
@@ -99,7 +102,7 @@ assert lib.assertMsg (lib.all (t: config.systemd.timers.${t}.wantedBy == [ "time
   [ "sysdeck-backup-scheduled" "sysdeck-backup-maintain" ])
   "the timers of the calendar and of the maintenance are not started with the others";
 assert lib.assertMsg (lib.all (s: config.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
-  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ])
+  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ])
   "a socket is not started with the others";
 pkgs.runCommand "sysdeck-backups-eval" { } ''
   fail=0
@@ -129,11 +132,31 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-mount.socket sysdeck-backup-run-mount.socket
   check sysdeck-backup-run-capture.socket sysdeck-backup-run-capture.socket
   check sysdeck-backup-run-restore.socket sysdeck-backup-run-restore.socket
+  check sysdeck-backup-run-zfs-snapshot@.service sysdeck-backup-run-zfs-snapshot@.service.in
+  check sysdeck-backup-run-zfs-mount@.service sysdeck-backup-run-zfs-mount@.service.in
+  check sysdeck-backup-run-zfs-snapshot.socket sysdeck-backup-run-zfs-snapshot.socket
+  check sysdeck-backup-run-zfs-mount.socket sysdeck-backup-run-zfs-mount.socket
 
   # The programs the units run are in the folder they were told, and the tools in theirs.
   grep -q "ExecStart=${bin}/sysdeck-backup-run mount --bin-dir ${tools}/bin" \
     $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-mount@.service; done) 2>/dev/null \
     || { echo "the unit that mounts does not run the program of this package with these tools" >&2; fail=1; }
+
+  for class in snapshot mount; do
+    grep -q "ExecStart=${bin}/sysdeck-backup-run-zfs zfs-$class --bin-dir ${tools}/bin" \
+      $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-zfs-$class@.service; done) 2>/dev/null \
+      || { echo "the unit of ZFS $class does not run the program of this package with these tools" >&2; fail=1; }
+  done
+  # Only the two units of ZFS have the device of ZFS.
+  for p in ${toString packages}; do
+    for f in $p/lib/systemd/system/sysdeck-backup-*@.service; do
+      [ -e "$f" ] || continue
+      case "$f" in
+        *run-zfs-*) grep -q '^DeviceAllow=/dev/zfs rw$' "$f" || { echo "$f has no /dev/zfs" >&2; fail=1; } ;;
+        *) ! grep -q 'zfs' "$f" || { echo "$f has to do with ZFS" >&2; fail=1; } ;;
+      esac
+    done
+  done
 
   # The bus: its policy names the user of the code, and the activation file starts the service.
   conf=

@@ -15,6 +15,7 @@ let
   captureUser = "sysdeck-backup-capture";
   captureSocket = "/run/sysdeck-backup-capture.sock";
   copying = cfg.repository != null;
+  zfsOn = cfg.zfs.enable;
   inherit (import ./service-lib.nix { inherit pkgs; }) serviceOf;
 
   # The same rules as `LvmName` in `sysdeck-backup-snap`: a name of LVM is letters, digits and
@@ -63,15 +64,23 @@ let
     mkdir -p $out/bin
     for p in lvs vgs lvcreate lvchange lvremove; do ln -s ${lib.getBin pkgs.lvm2}/bin/$p $out/bin/$p; done
     for p in blkid mount umount; do ln -s ${lib.getBin pkgs.util-linux}/bin/$p $out/bin/$p; done
+    ${lib.optionalString zfsOn ''
+      # The two classes of ZFS run exactly these, and `mount -t zfs` hands over to its helper.
+      for p in zfs mount.zfs; do ln -s ${lib.getBin config.boot.zfs.package}/bin/$p $out/bin/$p; done
+    ''}
   '';
 
   # The units of the run and of the classes, from their templates; the service of the bus comes
   # from `serviceOf`, as the other services do. The class that copies is there only when there is
   # a repository to copy to.
+  # The two classes of ZFS are the only units with `/dev/zfs`, and they are there only if asked for.
+  zfsClasses = [ "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ];
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
-    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ];
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ]
+    ++ lib.optionals zfsOn (map (c: "${c}@") zfsClasses);
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
-    ++ lib.optionals copying [ "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ];
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ]
+    ++ lib.optionals zfsOn zfsClasses;
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
   files = pkgs.runCommand "sysdeck-backups-files" { } ''
     mkdir -p $out/lib/systemd/system
@@ -205,6 +214,14 @@ in
       };
     };
 
+    zfs.enable = lib.mkEnableOption ''
+      the two classes of the backups that work on ZFS: one that makes, holds and destroys snapshots
+      and one that mounts them read-only, each with `CAP_SYS_ADMIN` and `/dev/zfs` and no other
+      unit of the backups has either. Off by default. It needs ZFS in the system
+      (`boot.supportedFilesystems = [ "zfs" ]`). The datasets are not chosen here yet: the run
+      does not use these classes until a later step
+    '';
+
     toolsPackage = lib.mkOption {
       type = lib.types.package;
       default = tools;
@@ -272,6 +289,10 @@ in
         {
           assertion = interval <= maxAge && retry <= interval;
           message = "services.sysdeckd.backups.schedule: the age is not less than the interval (${toString interval} hours) and the retry is not more than it (given: age ${toString maxAge}, retry ${toString retry})";
+        }
+        {
+          assertion = !zfsOn || config.boot.zfs.enabled;
+          message = "services.sysdeckd.backups.zfs.enable needs ZFS in the system: add \"zfs\" to boot.supportedFilesystems";
         }
         {
           assertion = config.services.lvm.enable;
