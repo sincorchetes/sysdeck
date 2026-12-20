@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use super::{FakeRepository, records::Record};
+use super::{FakeRepository, Stored, records::Record};
 use crate::{
     error::RepoError,
     id::{NodeId, SnapshotId},
-    info::{EntryKind, Listing, NodeInfo, TreeEntry},
+    info::{EntryKind, Listing, NodeInfo, NodeListing, TreeEntry},
     limits::{MAX_ENTRIES_PER_DIR, MAX_READ_BYTES},
     path::TreePath,
 };
@@ -33,7 +33,7 @@ fn describe(record: &Record) -> NodeInfo {
     let file = record.kind == EntryKind::File;
     NodeInfo {
         kind: record.kind,
-        size: if file { record.data.len() as u64 } else { 0 },
+        size: if file { record.size() } else { 0 },
         mode: record.mode & 0o7777,
         uid: record.uid,
         gid: record.gid,
@@ -61,19 +61,22 @@ impl FakeRepository {
                 Some((name, _)) => found.insert(name, (EntryKind::Folder, 0, None)),
                 None => {
                     let file = record.kind == EntryKind::File;
-                    let size = if file { record.data.len() as u64 } else { 0 };
+                    let size = if file { record.size() } else { 0 };
                     let id = file.then(|| fingerprint(&record.data));
                     found.insert(rest, (record.kind, size, id))
                 }
             };
         }
-        let exists = !found.is_empty() || dir.as_str().is_empty();
+        let record = stored.files.get(dir.as_str());
+        let exists = !found.is_empty()
+            || dir.as_str().is_empty()
+            || record.is_some_and(|r| r.kind == EntryKind::Folder);
         if !exists {
             return Err(RepoError::NotFound);
         }
         let mut listing = Listing::default();
         for (name, (kind, size, node)) in found {
-            if !TreePath::is_addressable(name) {
+            if !self.unfiltered && !TreePath::is_addressable(name) {
                 listing.hidden_names += 1;
             } else if listing.entries.len() == MAX_ENTRIES_PER_DIR {
                 listing.truncated = true;
@@ -116,22 +119,27 @@ impl FakeRepository {
         snapshot: &SnapshotId,
         path: &TreePath,
     ) -> Result<NodeInfo, RepoError> {
-        let stored = self.snapshot(snapshot)?;
-        if let Some(record) = stored.files.get(path.as_str()) {
-            return Ok(describe(record));
-        }
-        let below = format!("{}/", path.as_str());
-        let is_folder = path.as_str().is_empty()
+        Self::record_at(self.snapshot(snapshot)?, path.as_str())
+    }
+
+    /// The record at a path that is written as text, which need not be one that can be asked for.
+    fn record_at(stored: &Stored, path: &str) -> Result<NodeInfo, RepoError> {
+        let below = format!("{path}/");
+        let is_folder = path.is_empty()
             || stored
                 .files
                 .range(below.clone()..)
                 .next()
                 .is_some_and(|(p, _)| p.starts_with(&below));
-        if is_folder {
-            Ok(folder())
-        } else {
-            Err(RepoError::NotFound)
+        let mut info = match stored.files.get(path) {
+            Some(record) => describe(record),
+            None if is_folder => folder(),
+            None => return Err(RepoError::NotFound),
+        };
+        if info.kind == EntryKind::Folder {
+            info.id = Some(tree_id(stored, path, &below));
         }
+        Ok(info)
     }
 
     pub(super) fn copy_out(
@@ -148,12 +156,52 @@ impl FakeRepository {
             .get(file.as_str())
             .filter(|r| r.kind == EntryKind::File)
             .ok_or(RepoError::NotFound)?;
-        if record.data.len() as u64 != size || fingerprint(&record.data) != *content {
+        if record.size() != size || fingerprint(&record.data) != *content {
             return Err(RepoError::Changed);
+        }
+        if record.data.len() as u64 != size {
+            return Err(RepoError::Corrupt);
         }
         for piece in record.data.chunks(MAX_READ_BYTES) {
             out.write_all(piece).map_err(|_| RepoError::Io)?;
         }
         Ok(size)
     }
+}
+
+impl FakeRepository {
+    pub(super) fn nodes(
+        &self,
+        snapshot: &SnapshotId,
+        dir: &TreePath,
+    ) -> Result<NodeListing, RepoError> {
+        let listing = self.list(snapshot, dir)?;
+        let mut out = NodeListing {
+            truncated: listing.truncated,
+            hidden_names: listing.hidden_names,
+            ..NodeListing::default()
+        };
+        for entry in listing.entries {
+            let path = match dir.as_str() {
+                "" => entry.name.clone(),
+                base => format!("{base}/{}", entry.name),
+            };
+            let node = Self::record_at(self.snapshot(snapshot)?, &path)?;
+            out.entries.push((entry.name, node));
+        }
+        Ok(out)
+    }
+}
+
+/// What stands for the id of the tree of a folder: a fingerprint of everything below it, so that it
+/// changes when anything below it does, as the id of a tree does.
+fn tree_id(stored: &Stored, path: &str, below: &str) -> NodeId {
+    let mut seen = format!("{path}\0").into_bytes();
+    let all = path.is_empty();
+    for (name, record) in &stored.files {
+        if all || name.starts_with(below) {
+            seen.extend(format!("{name}\0{record:?}\0").bytes());
+        }
+    }
+    fingerprint(&seen)
 }

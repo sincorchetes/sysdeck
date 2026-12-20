@@ -14,6 +14,9 @@ pub struct Record {
     pub link: Option<String>,
     pub xattrs: u32,
     pub data: Vec<u8>,
+    /// A size that the record says and that is not the one of the content: what a hostile
+    /// repository could claim, to see that the room is asked for by what is said.
+    pub claimed: Option<u64>,
 }
 
 impl Record {
@@ -28,6 +31,7 @@ impl Record {
             link: None,
             xattrs: 0,
             data: data.to_vec(),
+            claimed: None,
         }
     }
 
@@ -75,5 +79,19 @@ impl Record {
     pub fn xattrs(mut self, count: u32) -> Self {
         self.xattrs = count;
         self
+    }
+}
+
+impl Record {
+    /// The record says its size is `size`, whatever the content is.
+    #[must_use]
+    pub fn claiming(mut self, size: u64) -> Self {
+        self.claimed = Some(size);
+        self
+    }
+
+    /// The size that the record says.
+    pub(super) fn size(&self) -> u64 {
+        self.claimed.unwrap_or(self.data.len() as u64)
     }
 }

@@ -6465,6 +6465,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-restore"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-backup-repo",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-schedule"
 version = "0.1.0"
 dependencies = [

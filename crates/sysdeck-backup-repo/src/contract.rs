@@ -27,6 +27,7 @@ pub fn run_all<H: Harness>(mut make: impl FnMut() -> H) {
     excludes_and_missing_root(&mut make());
     read_side::anchored_excludes(&mut make());
     read_side::node_and_copy(&mut make());
+    read_side::nodes_listing(&mut make());
     forget_and_prune(&mut make());
     retention_guards(&mut make());
     forget_one_snapshot(&mut make());

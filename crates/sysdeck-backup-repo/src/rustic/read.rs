@@ -5,7 +5,7 @@ use super::{errors, hex};
 use crate::{
     error::RepoError,
     id::{NodeId, SnapshotId},
-    info::{EntryKind, Listing, NodeInfo, TreeEntry},
+    info::{EntryKind, Listing, NodeInfo, NodeListing, TreeEntry},
     limits::{MAX_ENTRIES_PER_DIR, MAX_PATH_BYTES, MAX_READ_BYTES},
     path::TreePath,
 };
@@ -172,10 +172,15 @@ fn describe(node: &Node) -> Result<NodeInfo, RepoError> {
         } if linktarget.len() <= MAX_PATH_BYTES => Some(linktarget.clone()),
         _ => None,
     };
-    let (size, id) = if kind.kind == EntryKind::File {
-        (node.meta.size, kind.node)
+    // The id of the content of a file and of the tree of a folder; a link and a special file have none.
+    let size = if kind.kind == EntryKind::File {
+        node.meta.size
     } else {
-        (0, None)
+        0
+    };
+    let id = match kind.kind {
+        EntryKind::File | EntryKind::Folder => kind.node,
+        EntryKind::Symlink | EntryKind::Special => None,
     };
     Ok(NodeInfo {
         kind: kind.kind,
@@ -241,4 +246,29 @@ fn posix_mode(go: u32) -> u32 {
     let special = |bit: u32, posix: u32| if go & bit != 0 { posix } else { 0 };
     // The four fields do not share a bit: a sum is the union, and says it can be read as one.
     (go & 0o777) + special(SETUID, 0o4000) + special(SETGID, 0o2000) + special(STICKY, 0o1000)
+}
+
+/// `list_dir` with the record of each entry: the same cut, the same hidden names.
+pub(super) fn list_nodes(
+    repo: Repository<OpenStatus>,
+    snapshot: &SnapshotId,
+    dir: &TreePath,
+) -> Result<NodeListing, RepoError> {
+    let root = root_of(&repo, snapshot)?;
+    let repo = repo.to_indexed().map_err(errors::repository)?;
+    let Found::Folder(tree, _) = find(&repo, root, dir)? else {
+        return Err(RepoError::NotFound);
+    };
+    let nodes = repo.get_tree(&tree).map_err(errors::repository)?.nodes;
+    let mut listing = NodeListing::default();
+    for node in nodes {
+        if !TreePath::is_addressable(&node.name) {
+            listing.hidden_names += 1;
+        } else if listing.entries.len() == MAX_ENTRIES_PER_DIR {
+            listing.truncated = true;
+        } else {
+            listing.entries.push((node.name.clone(), describe(&node)?));
+        }
+    }
+    Ok(listing)
 }
