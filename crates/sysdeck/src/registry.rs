@@ -74,6 +74,8 @@ pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
         sysdeck_printing::panel(),
         #[cfg(feature = "machines")]
         sysdeck_machines::panel(),
+        #[cfg(feature = "backups")]
+        sysdeck_backups::panel(),
         #[cfg(feature = "firmware")]
         sysdeck_firmware::panel(),
         #[cfg(feature = "containers")]
@@ -169,6 +171,7 @@ mod tests {
         feature = "usb",
         feature = "printing",
         feature = "machines",
+        feature = "backups",
         feature = "firmware",
         feature = "containers",
         feature = "apps",
@@ -215,6 +218,7 @@ mod tests {
                 "USB",
                 "Printing",
                 "Machines",
+                "Backups",
                 "Firmware",
                 "Containers",
                 "Apps",
@@ -259,6 +263,7 @@ mod tests {
         feature = "usb",
         feature = "printing",
         feature = "machines",
+        feature = "backups",
         feature = "firmware",
         feature = "containers",
         feature = "apps",

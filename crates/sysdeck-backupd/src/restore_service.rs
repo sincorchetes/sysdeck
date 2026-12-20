@@ -23,7 +23,7 @@ use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{RestoreRequest, TreeRequest};
-use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE};
+use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RESTORE, BACKUPS_RESTORE_ROOT};
 use zbus::{Connection, fdo, interface, message::Header, names::BusName};
 
 use crate::restore_parts::{
@@ -113,7 +113,8 @@ where
         result
     }
 
-    /// Puts what `id` confirms, at `path` of `snapshot`, into a folder of the caller. The counts.
+    /// Puts what `id` confirms, at `path` of `snapshot`, into a folder of the caller: the counts, and
+    /// the folder (the one above it is not listable by the person).
     async fn restore(
         &self,
         snapshot: String,
@@ -122,12 +123,12 @@ where
         interactive: bool,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> Result<HashMap<String, u64>, RestoreError> {
+    ) -> Result<(HashMap<String, u64>, String), RestoreError> {
         let result = self
             .restoring(&snapshot, path, id, interactive, &header, connection)
             .await;
         let what = match &result {
-            Ok(counts) => format!(
+            Ok((counts, _)) => format!(
                 "backups restore {snapshot} -> files {} bytes {}",
                 counts["files"], counts["bytes"]
             ),
@@ -251,7 +252,7 @@ where
         interactive: bool,
         header: &Header<'_>,
         connection: &Connection,
-    ) -> Result<HashMap<String, u64>, RestoreError> {
+    ) -> Result<(HashMap<String, u64>, String), RestoreError> {
         hex64(snapshot)?;
         hex64(&id)?;
         let person = self.who(connection, header).await?;
@@ -285,6 +286,7 @@ where
             .await
             .map_err(|_| unavailable())?
             .map_err(RestoreError::from)?;
-        Ok(counts_map(&counts))
+        let folder = format!("{BACKUPS_RESTORE_ROOT}/{}/{run:016x}", person.uid);
+        Ok((counts_map(&counts), folder))
     }
 }

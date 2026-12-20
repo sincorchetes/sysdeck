@@ -17,6 +17,9 @@ pub const ACTION_BACKUPS_RUN: &str = "org.sysdeck.backups.run";
 /// The interface of the restore, beside the one of the runs on the same object: what is on the
 /// system backups is listed and put back by it, for the person who asks.
 pub const BACKUPS_RESTORE_INTERFACE: &str = "org.sysdeck.Backups1.Restore";
+/// Where the restores are delivered, as `<root>/<uid>/<run>`. The person cannot list the folder of
+/// their uid, so the reply of a restore says which one is theirs.
+pub const BACKUPS_RESTORE_ROOT: &str = "/var/lib/sysdeck-backup-restore";
 /// The names of the errors of the restore, which a client reads and does not parse: each is one word
 /// of the closed list of the protocol (`Refused`, `Changed`, `Missing`, `Limit`, `NoSpace`, `Busy`,
 /// `Failed`), and `Unavailable` for a class that could not be reached, whatever the cause (it is in
