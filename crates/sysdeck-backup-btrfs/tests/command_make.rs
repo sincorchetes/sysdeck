@@ -25,7 +25,7 @@ fn creating(before: &str, made: Result<Output, ExecError>, shown: Option<String>
 }
 
 fn create(r: &mut Runner) -> Result<SnapRef, RunnerError> {
-    r.create(&top(), &fs(), &path("@home"), &plain(), &name())
+    r.create(&top(), &fs(), &path("@home"), &plain().pin(), &name())
 }
 
 #[test]

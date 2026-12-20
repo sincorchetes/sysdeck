@@ -7,6 +7,7 @@ description = "How the unprivileged driver of a backup run talks to the privileg
 
 [dependencies]
 sysdeck-backup-snap.workspace = true
+sysdeck-backup-btrfs.workspace = true
 sysdeck-backup-zfs.workspace = true
 
 [dev-dependencies]

@@ -95,7 +95,7 @@ impl<R: BtrfsRunner, C: Capture> Cycle<'_, R, C> {
         let found = self.inspect(req, &top)?;
         let snap = self
             .runner
-            .create(&top, &req.fs, &req.subvolume, &found, &name)
+            .create(&top, &req.fs, &req.subvolume, &found.pin(), &name)
             .map_err(|_| Cause::Create)?;
         held.snap = Some(snap.clone());
         // What came to be inside while the snapshot was made may or may not be in it: the run is

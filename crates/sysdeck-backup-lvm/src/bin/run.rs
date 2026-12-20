@@ -68,8 +68,8 @@ fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'sta
     );
     let served = match options.class {
         Class::Mount => serve(Class::Mount, stream, stream, &mut { runner }),
-        Class::ZfsSnapshot | Class::ZfsMount => {
-            return Err("the classes of ZFS are served by another program");
+        Class::ZfsSnapshot | Class::ZfsMount | Class::BtrfsSnapshot | Class::BtrfsMount => {
+            return Err("the classes of ZFS and of Btrfs are served by other programs");
         }
         Class::Snapshot => {
             let path = options
@@ -132,10 +132,18 @@ mod tests {
     }
 
     #[test]
-    fn this_program_serves_the_two_classes_of_lvm_and_not_the_ones_of_zfs() {
+    fn this_program_serves_the_two_classes_of_lvm_and_not_the_ones_of_zfs_or_btrfs() {
         assert!(options(args(&["snapshot"])).is_ok());
         assert!(options(args(&["mount"])).is_ok());
-        for other in ["zfs-snapshot", "zfs-mount", "", "zfs"] {
+        for other in [
+            "zfs-snapshot",
+            "zfs-mount",
+            "btrfs-snapshot",
+            "btrfs-mount",
+            "",
+            "zfs",
+            "btrfs",
+        ] {
             assert!(options(args(&[other])).is_err(), "{other:?}");
         }
         assert!(options(Vec::new()).is_err());

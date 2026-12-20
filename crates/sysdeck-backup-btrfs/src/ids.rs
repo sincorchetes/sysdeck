@@ -46,3 +46,11 @@ impl SubvolUuid {
         Self(format!("00000000-0000-0000-0000-{n:012x}"))
     }
 }
+
+/// What a subvolume is told apart by: the `id` and the `uuid` that were seen, which is what the
+/// snapshot is made of and what the class that makes it is given (nothing else of what was read).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Pin {
+    pub id: u64,
+    pub uuid: SubvolUuid,
+}

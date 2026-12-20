@@ -17,6 +17,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod btrfs;
 mod capture;
 mod capture_client;
 mod capture_server;
@@ -37,6 +38,9 @@ mod server;
 mod source;
 mod zfs;
 
+pub use btrfs::{
+    BtrfsRequest, MAX_BTRFS_OURS, MAX_BTRFS_REPLY, MAX_MOUNTED, SocketBtrfs, serve_btrfs,
+};
 pub use capture::{CaptureReply, CaptureRequest};
 pub use capture_client::{Dial, SocketCapture, UnixDial, probe};
 pub use capture_server::{Copier, serve_capture};

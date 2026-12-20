@@ -6,7 +6,7 @@ use std::path::Path;
 
 use sysdeck_backup_snap::{FsUuid, RunnerError, SnapshotName, SubvolumePath};
 
-use crate::{SnapRef, SubvolUuid};
+use crate::{Pin, SnapRef, SubvolUuid};
 
 /// What a subvolume and its file system are, as one live read shows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub trait BtrfsRunner {
         top: &Path,
         fs: &FsUuid,
         subvolume: &SubvolumePath,
-        source: &Inspection,
+        source: &Pin,
         name: &SnapshotName,
     ) -> Result<SnapRef, RunnerError>;
     /// Read-only, where `at` is, after reading the snapshot again through the top level.
@@ -66,4 +66,14 @@ pub struct Mounted {
     pub run: sysdeck_backup_snap::RunId,
     pub top: bool,
     pub at: std::path::PathBuf,
+}
+
+impl Inspection {
+    /// The identity of the subvolume that was read.
+    pub fn pin(&self) -> Pin {
+        Pin {
+            id: self.id,
+            uuid: self.uuid.clone(),
+        }
+    }
 }

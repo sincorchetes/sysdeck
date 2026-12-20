@@ -5,7 +5,7 @@ use std::path::Path;
 use sysdeck_backup_snap::{FsUuid, RunId, RunnerError, SnapshotName, SubvolumePath};
 
 use crate::{
-    SnapRef,
+    Pin, SnapRef,
     fake::{FakeBtrfs, Mount},
     runner::{BtrfsRunner, Inspection, Mounted},
 };
@@ -41,7 +41,7 @@ impl BtrfsRunner for FakeBtrfs {
         top: &Path,
         fs: &FsUuid,
         subvolume: &SubvolumePath,
-        source: &Inspection,
+        source: &Pin,
         name: &SnapshotName,
     ) -> Result<SnapRef, RunnerError> {
         self.step(

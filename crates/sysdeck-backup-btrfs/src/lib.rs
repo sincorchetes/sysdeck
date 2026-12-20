@@ -34,7 +34,7 @@ pub use command::CommandRunner;
 pub use cycle::{Config, Cycle, Limits, Request};
 pub use exec::{Exec, ExecError, FakeExec, FakeHost, Host, HostError, Output};
 pub use fake::{Change, FakeBtrfs};
-pub use ids::{SnapRef, SubvolUuid};
+pub use ids::{Pin, SnapRef, SubvolUuid};
 pub use parse::{
     Flags, Listed, MOST_LINES, MOST_OUTPUT, ParseError, Show, Usage, listing, mounts_inside, show,
     usage,

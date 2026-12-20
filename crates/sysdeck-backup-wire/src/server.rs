@@ -8,7 +8,7 @@ use sysdeck_backup_snap::{Inventory, SnapshotRunner, mount_options};
 
 use crate::{error::WireError, fields::MAX_LINE, reply, request::Request};
 
-/// The classes that hold `CAP_SYS_ADMIN`; each is its own unit. The two of ZFS are apart from the two
+/// The classes that hold `CAP_SYS_ADMIN`; each is its own unit. The two of ZFS and the two of Btrfs are apart from the two
 /// of LVM: the units of ZFS have the device `/dev/zfs` and the units of LVM never do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
@@ -20,6 +20,10 @@ pub enum Class {
     ZfsSnapshot,
     /// Mounts a snapshot of ZFS and unmounts it.
     ZfsMount,
+    /// The snapshots of Btrfs: reads a subvolume, makes, lists and removes them.
+    BtrfsSnapshot,
+    /// Mounts the top level of a Btrfs and a snapshot, unmounts them and lists the mounts of runs.
+    BtrfsMount,
 }
 
 impl Class {
@@ -29,6 +33,8 @@ impl Class {
             "mount" => Some(Self::Mount),
             "zfs-snapshot" => Some(Self::ZfsSnapshot),
             "zfs-mount" => Some(Self::ZfsMount),
+            "btrfs-snapshot" => Some(Self::BtrfsSnapshot),
+            "btrfs-mount" => Some(Self::BtrfsMount),
             _ => None,
         }
     }
