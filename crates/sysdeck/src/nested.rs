@@ -20,7 +20,13 @@ pub fn leave_out_the_terminal(startup: &mut Startup) {
 
 /// What `sysdeck --terminal` says when it is started inside a Terminal panel.
 pub fn refusal() -> String {
-    t!("nested_refusal").into_owned()
+    refusal_in(&rust_i18n::locale())
+}
+
+/// The same in a language that is given, so that nothing has to change the language of the whole
+/// program to see it (the tests share one, and run together).
+fn refusal_in(locale: &str) -> String {
+    t!("nested_refusal", locale = locale).into_owned()
 }
 
 #[cfg(test)]
@@ -47,11 +53,19 @@ mod tests {
     }
 
     #[test]
+    fn the_refusal_of_the_program_is_not_empty_and_is_about_sysdeck() {
+        let said = refusal();
+        assert!(
+            said.contains("sysdeck") && !said.contains("nested_refusal"),
+            "{said}"
+        );
+    }
+
+    #[test]
     fn the_refusal_says_why_in_the_language_of_the_user() {
-        rust_i18n::set_locale("en-US");
-        assert!(refusal().contains("another sysdeck"), "{}", refusal());
-        rust_i18n::set_locale("es-ES");
-        assert!(refusal().contains("otro sysdeck"), "{}", refusal());
-        rust_i18n::set_locale("en-US");
+        let english = refusal_in("en-US");
+        assert!(english.contains("another sysdeck"), "{english}");
+        let spanish = refusal_in("es-ES");
+        assert!(spanish.contains("otro sysdeck"), "{spanish}");
     }
 }

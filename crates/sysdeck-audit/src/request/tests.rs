@@ -42,3 +42,22 @@ fn control_characters_are_dropped_from_a_name() {
     assert_eq!(clean("sh\nd\u{7}\tx\r"), "shdx");
     assert_eq!(clean("plain name"), "plain name");
 }
+
+#[test]
+fn a_request_that_is_not_about_a_process_names_none() {
+    let line = record(Some(1000), "set net.ipv4.ip_forward", 0, "", &Ok(()));
+    assert_eq!(line, "uid 1000 asked \"set net.ipv4.ip_forward\": done");
+    assert!(!line.contains("pid"), "{line}");
+    let refusal = Err(fdo::Error::AccessDenied("not authorized".into()));
+    let line = record(None, "set", 0, "", &refusal);
+    assert!(
+        line.starts_with("uid unknown asked \"set\": refused: "),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_request_about_a_process_still_names_it() {
+    let line = record(Some(1000), "SIGTERM", 1, "init", &Ok(()));
+    assert_eq!(line, "uid 1000 asked \"SIGTERM\" for pid 1 (init): done");
+}
