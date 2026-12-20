@@ -3,20 +3,22 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use sysdeck_audit::Journal;
 use sysdeck_authz::{AuthError, testing::Scripted};
 use sysdeck_backup_wire::{
-    Kind, RestoreCounts, RestoreRequest, SnapshotRow, Snapshots, Tree, TreeRequest, TreeRow,
+    Kind, Progress, RestoreCounts, RestoreRequest, SnapshotRow, Snapshots, Tree, TreeRequest,
+    TreeRow,
 };
 use sysdeck_backupd::{
     restore_parts::People,
     restore_service::RestoreService,
-    restores::{Answer, Restores, Told},
+    restores::{Answer, Cancel, Restores, Told},
+    runs::Unreachable,
 };
-use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH, BACKUPS_RESTORE_INTERFACE};
+use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH};
 use sysdeck_testutil::PrivateBus;
 use tokio::sync::Notify;
 use zbus::Connection;
@@ -38,6 +40,14 @@ pub struct Machine {
     pub asked_for_lists: Arc<Mutex<Vec<String>>>,
     /// If it is there, a restore waits for it, and says that it has begun.
     pub hold: Option<(Arc<Notify>, Arc<Notify>)>,
+    /// What it says it has written before it ends.
+    pub progress: Vec<Progress>,
+    /// How many restores were told to stop while they were held.
+    pub cancelled: Arc<AtomicUsize>,
+    /// How long the class takes to be gone after it was told to stop.
+    pub linger: std::time::Duration,
+    /// A class that breaks the task that asks it.
+    pub explode: bool,
 }
 
 impl Machine {
@@ -51,6 +61,10 @@ impl Machine {
             seen: Arc::default(),
             asked_for_lists: Arc::default(),
             hold: None,
+            progress: Vec::new(),
+            cancelled: Arc::default(),
+            linger: std::time::Duration::ZERO,
+            explode: false,
         }
     }
 }
@@ -90,11 +104,27 @@ impl Restores for Machine {
         }))
     }
 
-    async fn restore(&self, request: &RestoreRequest, _: Told) -> Answer<RestoreCounts> {
+    async fn restore(
+        &self,
+        request: &RestoreRequest,
+        told: Told,
+        cancel: Cancel,
+    ) -> Answer<RestoreCounts> {
         self.seen.lock().unwrap().push(request.clone());
+        assert!(!self.explode, "the class breaks the task");
+        for so_far in &self.progress {
+            told(*so_far);
+        }
         if let Some((begun, release)) = &self.hold {
             begun.notify_one();
-            release.notified().await;
+            tokio::select! {
+                () = release.notified() => {}
+                () = cancel.notified() => {
+                    self.cancelled.fetch_add(1, Ordering::SeqCst);
+                    tokio::time::sleep(self.linger).await;
+                    return Err(Unreachable);
+                }
+            }
         }
         self.restore
     }
@@ -193,9 +223,9 @@ macro_rules! call {
     ($rig:expr, $method:expr, $body:expr) => {
         $rig.client
             .call_method(
-                Some(BACKUPS_NAME),
-                BACKUPS_PATH,
-                Some(BACKUPS_RESTORE_INTERFACE),
+                Some(::sysdeck_core::backups::BACKUPS_NAME),
+                ::sysdeck_core::backups::BACKUPS_PATH,
+                Some(::sysdeck_core::backups::BACKUPS_RESTORE_INTERFACE),
                 $method,
                 &$body,
             )

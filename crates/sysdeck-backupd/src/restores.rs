@@ -14,15 +14,17 @@ use std::time::Duration;
 
 use sysdeck_backup_wire::{
     MAX_SNAPSHOTS_REPLY, MAX_TREE_REPLY, Progress, RESTORE_SOCKET, RestoreCounts, RestoreFailure,
-    RestoreRequest, Snapshots, Tree, TreeRequest, decode_progress, decode_reply, decode_snapshots,
-    decode_tree,
+    RestoreRequest, Snapshots, Tree, TreeRequest, decode_snapshots, decode_tree,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncReadExt, AsyncWriteExt},
     net::UnixStream,
     runtime::Handle,
-    time::{Instant, timeout, timeout_at},
+    sync::Notify,
+    time::timeout,
 };
+
+mod reading;
 
 use crate::runs::Unreachable;
 
@@ -32,16 +34,24 @@ pub type Answer<T> = Result<Result<T, RestoreFailure>, Unreachable>;
 pub trait Restores {
     fn snapshots(&self) -> impl Future<Output = Answer<Snapshots>> + Send;
     fn tree(&self, request: &TreeRequest) -> impl Future<Output = Answer<Tree>> + Send;
-    /// `told` hears what the class says it has written, as it says it, before the end.
+    /// `told` hears what the class says it has written, as it says it, before the end. If `cancel` is
+    /// notified the class is told to stop, and the call ends when it is gone.
     fn restore(
         &self,
         request: &RestoreRequest,
         told: Told,
+        cancel: Cancel,
     ) -> impl Future<Output = Answer<RestoreCounts>> + Send;
 }
 
 /// Who is told how a restore goes.
 pub type Told = Arc<dyn Fn(Progress) + Send + Sync>;
+
+/// Said once to stop a restore that goes; one that was never notified is never stopped.
+pub type Cancel = Arc<Notify>;
+
+/// How long a restore that was told to stop is waited for: its class is gone when it closes its end.
+const CANCEL_WAIT: Duration = Duration::from_secs(10);
 
 /// A restore says its progress once a second, at most, and lasts at most the time of the unit: this
 /// many lines are far more than a class that behaves sends, and a class that sends more is not one.
@@ -62,6 +72,7 @@ struct Call {
     socket: PathBuf,
     list_wait: Duration,
     restore_wait: Duration,
+    cancel_wait: Duration,
     /// The most bytes of a list that is believed; the longest reply that a list may be, which a test makes smaller.
     list_most: Option<usize>,
     last: std::sync::Arc<std::sync::Mutex<Option<Cause>>>,
@@ -77,6 +88,7 @@ impl Call {
             socket: socket.into(),
             list_wait: LIST_WAIT,
             restore_wait: RESTORE_WAIT,
+            cancel_wait: CANCEL_WAIT,
             list_most: None,
             last: std::sync::Arc::default(),
         }
@@ -197,35 +209,13 @@ impl Restores for Call {
         decode_tree(&said).map_err(|_| self.lost(Cause::NotProtocol))
     }
 
-    /// The lines of progress that come before the reply are told as they arrive and not kept: each is
-    /// bounded, and so is how many are read.
-    async fn restore(&self, request: &RestoreRequest, told: Told) -> Answer<RestoreCounts> {
-        let stream = self.connect(&request.encode()).await?;
-        let mut reader = BufReader::new(stream);
-        let deadline = Instant::now() + self.restore_wait;
-        for _ in 0..MOST_LINES {
-            let mut line = Vec::new();
-            let read = timeout_at(
-                deadline,
-                (&mut reader).take(REPLY_LINE).read_until(b'\n', &mut line),
-            )
-            .await;
-            read.map_err(|_| self.lost(Cause::TooSlow))?
-                .map_err(|_| self.lost(Cause::Broken))?;
-            if line.len() as u64 >= REPLY_LINE && line.last() != Some(&b'\n') {
-                return Err(self.lost(Cause::TooLong));
-            }
-            let text = String::from_utf8(line).map_err(|_| self.lost(Cause::NotProtocol))?;
-            let text = text
-                .strip_suffix('\n')
-                .ok_or_else(|| self.lost(Cause::Closed))?;
-            match decode_progress(text) {
-                Some(Ok(so_far)) => told(so_far),
-                Some(Err(_)) => return Err(self.lost(Cause::NotProtocol)),
-                None => return decode_reply(text).map_err(|_| self.lost(Cause::NotProtocol)),
-            }
-        }
-        Err(self.lost(Cause::TooLong))
+    async fn restore(
+        &self,
+        request: &RestoreRequest,
+        told: Told,
+        cancel: Cancel,
+    ) -> Answer<RestoreCounts> {
+        self.read_restore(request, told, cancel).await
     }
 }
 
@@ -290,9 +280,14 @@ impl Restores for LocalRestores {
             .await
     }
 
-    async fn restore(&self, request: &RestoreRequest, told: Told) -> Answer<RestoreCounts> {
+    async fn restore(
+        &self,
+        request: &RestoreRequest,
+        told: Told,
+        cancel: Cancel,
+    ) -> Answer<RestoreCounts> {
         let (call, request) = (self.call.clone(), request.clone());
-        self.on_the_runtime(async move { call.restore(&request, told).await })
+        self.on_the_runtime(async move { call.restore(&request, told, cancel).await })
             .await
     }
 }
