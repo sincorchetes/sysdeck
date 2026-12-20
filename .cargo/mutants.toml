@@ -7,6 +7,8 @@ test_workspace = true
 exclude_globs = [
     "crates/sysdeck/src/main.rs",
     "crates/sysdeckd/src/main.rs",
+    # Startup of the service of the backups: the VM tests of `nix/tests/backups-units.nix` and `backups-restore-bus.nix` run it.
+    "crates/sysdeck-backupd/src/main.rs",
     "crates/sysdeck-signalsd/src/main.rs",
     "crates/sysdeck-entry-worker/src/main.rs",
     "crates/sysdeck-entryd/src/main.rs",

@@ -8,5 +8,6 @@ SocketUser=root
 SocketGroup=sysdeck-backup
 SocketMode=0660
 Accept=yes
-# A restore takes as long as it takes, and the repository is read by two at most.
-MaxConnections=2
+# A restore takes as long as it takes, and the service lets two go at once: the other two connections
+# are for the lists, which are short and which a restore must not keep waiting.
+MaxConnections=4

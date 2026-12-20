@@ -24,7 +24,8 @@ use sysdeck_backup_restore::{
     Dir, Limits, Report, Request, RestoreError, hand_over, remove_all, restore,
 };
 use sysdeck_backup_wire::{
-    RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots, Tree, TreeRequest,
+    PEOPLE_GIDS, PEOPLE_UIDS, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots,
+    Tree, TreeRequest,
 };
 
 use crate::lister;
@@ -48,8 +49,8 @@ impl People {
     /// groups from `100`, which is `users`; never the user that runs this.
     pub fn of_the_system() -> Self {
         Self {
-            uids: 1000..60_000,
-            gids: 100..60_000,
+            uids: PEOPLE_UIDS,
+            gids: PEOPLE_GIDS,
             except: vec![rustix::process::getuid().as_raw()],
         }
     }

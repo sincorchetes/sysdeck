@@ -13,3 +13,15 @@ pub const BACKUPS_USER: &str = "sysdeck-backup";
 pub const ACTION_BACKUPS_READ: &str = "org.sysdeck.backups.read";
 /// Starting a run, or cleaning up what one left.
 pub const ACTION_BACKUPS_RUN: &str = "org.sysdeck.backups.run";
+
+/// The interface of the restore, beside the one of the runs on the same object: what is on the
+/// system backups is listed and put back by it, for the person who asks.
+pub const BACKUPS_RESTORE_INTERFACE: &str = "org.sysdeck.Backups1.Restore";
+/// The names of the errors of the restore, which a client reads and does not parse: each is one word
+/// of the closed list of the protocol (`Refused`, `Changed`, `Missing`, `Limit`, `NoSpace`, `Busy`,
+/// `Failed`), and `Unavailable` for a class that could not be reached, whatever the cause (it is in
+/// the journal).
+pub const BACKUPS_ERROR_PREFIX: &str = "org.sysdeck.Backups1.Error";
+/// Putting what a snapshot holds into a folder of the person who asks, which reveals what was
+/// backed up: an administrator confirms who they are, every time the confirmation has not been kept.
+pub const ACTION_BACKUPS_RESTORE: &str = "org.sysdeck.backups.restore";

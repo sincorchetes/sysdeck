@@ -315,3 +315,22 @@ fn every_cause_has_its_own_words() {
     words.dedup();
     assert_eq!(words.len(), all.len());
 }
+
+/// The methods of the bus run on the executor of zbus, which has no reactor of tokio: the client has to
+/// work from there (a service that panicked on its first call showed it in a VM).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_client_works_from_an_executor_that_is_not_tokios() {
+    let class = class(Duration::ZERO, Ok(()), 3);
+    let local = LocalRestores::at(&class.socket);
+    let (list, counts) = std::thread::spawn(move || {
+        zbus::block_on(async {
+            (
+                local.snapshots().await.unwrap().unwrap().rows.len(),
+                local.restore(&request()).await.unwrap().unwrap().files,
+            )
+        })
+    })
+    .join()
+    .unwrap();
+    assert_eq!((list, counts), (1, 3));
+}
