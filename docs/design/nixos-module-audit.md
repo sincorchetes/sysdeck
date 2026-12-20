@@ -180,7 +180,7 @@ built from the workspace by `nix-build`). **Failed, and they are findings:** `ke
 - **`clipboard.enable` could not be built:** `sysdeck-clipboardd` needs `pkg-config` and `libxkbcommon` and
   `package.nix` had neither (the window package had them). Fixed.
 - **`keyring-secrets.nix` had a syntax error** (two statements on one line), so it could not have run; fixed.
-- `sysdeck-sysctld` and `sysdeck-logindd` say `for pid 0 (?)` in the journal line of each request: the process of
+- (fixed 2026-12-20, see `backups.md`, "Clean-up of the debt") `sysdeck-sysctld` and `sysdeck-logindd` said `for pid 0 (?)` in the journal line of each request: the process of
   the caller is not named. It is in the audit of the services, not in the module.
 
 ### Decisions of the user (2026-12-18), on the findings of the VM tests

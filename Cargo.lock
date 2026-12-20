@@ -6348,6 +6348,8 @@ dependencies = [
 name = "sysdeck-audit"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-testutil",
+ "tokio",
  "zbus",
 ]
 

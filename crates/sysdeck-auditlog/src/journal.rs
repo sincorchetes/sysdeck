@@ -99,14 +99,34 @@ fn record_of(raw: &EntryRef) -> Option<Record> {
     Some(Record {
         time: raw.realtime_usec(),
         unit: unit.trim_end_matches(".service").to_owned(),
-        refused: message.contains("): refused"),
+        refused: is_refused(&message),
         message,
     })
 }
 
-/// The shape `sysdeck_audit` writes: `uid 1000 asked "..." for pid 0 (comm): done`.
+/// The shape `sysdeck_audit` writes: `uid 1000 asked "..." for pid 7 (comm): done`, or without the
+/// process when the request is not about one: `uid 1000 asked "...": done`.
 pub fn is_request(message: &str) -> bool {
     message.starts_with("uid ") && message.contains(" asked ")
+}
+
+/// Whether the request was refused. What it asked is in quotes (and may say anything), so it is
+/// looked for after them: the rest is ` for pid 7 (comm): refused…` or `: refused…`.
+pub fn is_refused(message: &str) -> bool {
+    let Some(start) = message.find(" asked \"").map(|at| at + " asked \"".len()) else {
+        return false;
+    };
+    let mut escaped = false;
+    let end = message[start..].char_indices().find(|(_, c)| {
+        let closes = !escaped && *c == '"';
+        escaped = !escaped && *c == '\\';
+        closes
+    });
+    let Some((at, _)) = end else {
+        return false;
+    };
+    let rest = &message[start + at + 1..];
+    rest.starts_with(": refused") || rest.contains("): refused")
 }
 
 /// Text from the journal, safe to draw: control characters (escape sequences among them)
@@ -125,9 +145,26 @@ mod tests {
 
     #[test]
     fn only_the_lines_of_a_request_count() {
-        assert!(is_request("uid 1000 asked \"set\" for pid 0 (x): done"));
+        assert!(is_request("uid 1000 asked \"set\" for pid 7 (x): done"));
+        assert!(is_request("uid 1000 asked \"set\": done"));
         assert!(!is_request("Started sysdeck service."));
         assert!(!is_request("asked uid 1"));
+    }
+    #[test]
+    fn a_request_is_refused_by_what_follows_what_it_asked_in_either_shape() {
+        assert!(is_refused("uid 1 asked \"set\" for pid 7 (x): refused: no"));
+        assert!(is_refused("uid 1 asked \"set\": refused: no"));
+        assert!(!is_refused("uid 1 asked \"set\" for pid 7 (x): done"));
+        assert!(!is_refused("uid 1 asked \"set\": done"));
+    }
+
+    #[test]
+    fn what_was_asked_cannot_make_a_done_request_look_refused_or_the_other_way() {
+        assert!(!is_refused("uid 1 asked \"a\\\": refused\": done"));
+        assert!(!is_refused("uid 1 asked \"x): refused\": done"));
+        assert!(is_refused("uid 1 asked \"q\\\"\": refused: no"));
+        assert!(!is_refused("uid 1 asked \"never closed: refused"));
+        assert!(!is_refused("not a request: refused"));
     }
 
     #[test]

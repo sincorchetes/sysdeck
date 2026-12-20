@@ -2,7 +2,7 @@
 
 use std::{
     fs,
-    os::unix::fs::DirBuilderExt,
+    os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -42,7 +42,26 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
+        open_folders(&self.path);
         let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+/// Gives the owner every right on each folder under `path` (links are not followed), so that what a
+/// test shut on purpose, or a process that was killed left shut, can be removed: otherwise it stays
+/// in the temporary folder for ever.
+fn open_folders(path: &Path) {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if !meta.is_dir() {
+        return;
+    }
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            open_folders(&entry.path());
+        }
     }
 }
 
@@ -59,5 +78,38 @@ mod tests {
         let gone = first.path().to_owned();
         drop(first);
         assert!(!gone.exists() && second.path().exists());
+    }
+
+    #[test]
+    fn what_was_shut_inside_is_removed_with_the_folder() {
+        let dir = TempDir::new("shut");
+        let deep = dir.path().join("a/b/c");
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("file"), b"x").unwrap();
+        for shut in ["a/b/c", "a/b", "a"] {
+            fs::set_permissions(dir.path().join(shut), fs::Permissions::from_mode(0o000)).unwrap();
+        }
+        let gone = dir.path().to_owned();
+        drop(dir);
+        assert!(
+            !gone.exists(),
+            "a shut folder is not left in the temporary one"
+        );
+    }
+
+    #[test]
+    fn a_link_is_not_followed_when_the_folders_are_opened() {
+        let outside = TempDir::new("outside");
+        fs::set_permissions(outside.path(), fs::Permissions::from_mode(0o500)).unwrap();
+        let dir = TempDir::new("linked");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
+        drop(dir);
+        let mode = std::os::unix::fs::MetadataExt::mode(&fs::metadata(outside.path()).unwrap());
+        assert_eq!(
+            mode & 0o777,
+            0o500,
+            "what the link points to was not touched"
+        );
+        fs::set_permissions(outside.path(), fs::Permissions::from_mode(0o700)).unwrap();
     }
 }

@@ -52,7 +52,7 @@ pub(crate) mod tests {
             time,
             unit: unit.into(),
             message: message.into(),
-            refused: message.contains("): refused"),
+            refused: crate::journal::is_refused(message),
         }
     }
 

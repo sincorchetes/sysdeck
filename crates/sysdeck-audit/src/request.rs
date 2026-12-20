@@ -6,8 +6,9 @@ use zbus::{Connection, fdo, message::Header, names::BusName};
 
 use crate::Journal;
 
-/// Writes down that the caller of the current method asked for `what` on the process
-/// `pid`, and how it went. `what` comes from the caller, so it is quoted and escaped
+/// Writes down that the caller of the current method asked for `what`, on the process
+/// `pid` if the request is about one (`0` is not: no process is named in the line), and how it
+/// went. `what` comes from the caller, so it is quoted and escaped
 /// in the line.
 pub async fn note_request(
     journal: &impl Journal,
@@ -18,7 +19,12 @@ pub async fn note_request(
     result: &fdo::Result<()>,
 ) {
     let uid = caller_uid(connection, header).await;
-    journal.note(&record(uid, what, pid, &comm_of(pid), result));
+    let comm = if pid == 0 {
+        String::new()
+    } else {
+        comm_of(pid)
+    };
+    journal.note(&record(uid, what, pid, &comm, result));
 }
 
 /// The user id of whoever called, if the bus can tell.
@@ -38,7 +44,12 @@ fn record(uid: Option<u32>, what: &str, pid: u32, comm: &str, result: &fdo::Resu
         Ok(()) => "done".to_owned(),
         Err(error) => format!("refused: {error}"),
     };
-    format!("uid {who} asked {what:?} for pid {pid} ({comm}): {outcome}")
+    let process = if pid == 0 {
+        String::new()
+    } else {
+        format!(" for pid {pid} ({comm})")
+    };
+    format!("uid {who} asked {what:?}{process}: {outcome}")
 }
 
 /// The name of the process, for the journal; `?` if it cannot be read.
