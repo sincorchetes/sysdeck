@@ -108,7 +108,7 @@ let
   # a repository to copy to.
   # The two classes of ZFS are the only units with `/dev/zfs`, and they are there only if asked for.
   zfsClasses = [ "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ];
-  # The two of Btrfs are the only ones with `/dev/btrfs-control`, and are there only if asked for too.
+  # The two of Btrfs have no `/dev/btrfs-control` (measured: they do not need it), and are there only if asked for too.
   btrfsClasses = [ "sysdeck-backup-run-btrfs-snapshot" "sysdeck-backup-run-btrfs-mount" ];
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
     ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ]
@@ -261,9 +261,11 @@ in
 
     btrfs.enable = lib.mkEnableOption ''
       the two classes of the backups that work on Btrfs: one that makes, lists and deletes
-      snapshots of subvolumes and one that mounts the top level of a file system and the snapshots
-      read-only, each with `CAP_SYS_ADMIN` and `/dev/btrfs-control` and no other unit of the backups
-      has it. Off by default. It needs Btrfs in the system (`boot.supportedFilesystems = [ "btrfs" ]`).
+      snapshots of subvolumes (no device at all, and a network namespace with nothing in it) and one
+      that mounts the top level of a file system and the snapshots read-only (the disks it opens and
+      no other device), each with `CAP_SYS_ADMIN` and no other. Off by default. It needs Btrfs in the
+      system (`boot.supportedFilesystems = [ "btrfs" ]`).
+
       The subvolumes that are backed up are `btrfs.subvolumes`
     '';
 

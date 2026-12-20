@@ -159,13 +159,13 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
       $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-btrfs-$class@.service; done) 2>/dev/null \
       || { echo "the unit of Btrfs $class does not run the program of this package with these tools" >&2; fail=1; }
   done
-  # Only the two units of ZFS have the device of ZFS, and only the two of Btrfs have the one of Btrfs.
+  # Only the two units of ZFS have the device of ZFS, and no unit has the control device of Btrfs.
   for p in ${toString packages}; do
     for f in $p/lib/systemd/system/sysdeck-backup-*@.service; do
       [ -e "$f" ] || continue
       case "$f" in
         *run-zfs-*) grep -q '^DeviceAllow=/dev/zfs rw$' "$f" && ! grep -q btrfs "$f" || { echo "$f has no /dev/zfs or has to do with Btrfs" >&2; fail=1; } ;;
-        *run-btrfs-*) grep -q '^DeviceAllow=/dev/btrfs-control rw$' "$f" && ! grep -q "/dev/zfs" "$f" || { echo "$f has no /dev/btrfs-control or has /dev/zfs" >&2; fail=1; } ;;
+        *run-btrfs-*) ! grep -q "^DeviceAllow=/dev/btrfs-control" "$f" && ! grep -q "^DeviceAllow=/dev/zfs" "$f" || { echo "$f has /dev/btrfs-control or /dev/zfs" >&2; fail=1; } ;;
         *) ! grep -qiE 'zfs|btrfs' "$f" || { echo "$f has to do with ZFS or Btrfs" >&2; fail=1; } ;;
       esac
     done

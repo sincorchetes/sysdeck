@@ -68,7 +68,7 @@ fn what_is_not_a_subvolume_is_gone_and_a_read_that_does_not_agree_is_a_failure()
     // `show` says another UUID or another id than the listing: it is not read as either.
     for text in [
         SHOW_HOME.replace(HOME, NESTED),
-        SHOW_HOME.replace("Subvolume ID:           256", "Subvolume ID:           999"),
+        SHOW_HOME.replace("Subvolume ID:\t\t256", "Subvolume ID:\t\t999"),
         "not a show".to_owned(),
     ] {
         let exec = with_fs()

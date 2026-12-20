@@ -170,7 +170,7 @@ fn the_most_lines_are_read_and_one_more_is_not_in_every_reader() {
         Err(ParseError::TooMuch)
     );
     let rest = SHOW_HOME.lines().count() - 1;
-    let fits = format!("{SHOW_HOME}{}", "        x: y\n".repeat(MOST_LINES - rest));
+    let fits = format!("{SHOW_HOME}{}", "\tx: y\n".repeat(MOST_LINES - rest));
     assert!(show(&fits).is_ok());
     let over = format!("{fits}        x: y\n");
     assert_eq!(show(&over), Err(ParseError::TooMuch));

@@ -29,10 +29,11 @@ IPAddressDeny=any
 SystemCallFilter=@system-service @mount
 SystemCallErrorNumber=EPERM
 
-# The control node of Btrfs, and the disks that a file system may be made of: `mount` of a UUID opens
-# them. To be narrowed by what the machine shows in X4.
+# The disks that a file system may be made of: `mount` of a UUID opens them (measured: without any block
+# class it cannot, and **without /dev/btrfs-control it can**, also a file system of two disks, which the
+# system registered when it came up). The unit has no network namespace either, for the same reason as the
+# rest: `PrivateNetwork=` gives it a private `/sys`, which is a mount namespace, and the mount vanishes.
 DevicePolicy=closed
-DeviceAllow=/dev/btrfs-control rw
 DeviceAllow=block-device-mapper rw
 DeviceAllow=block-sd rw
 DeviceAllow=block-nvme rw

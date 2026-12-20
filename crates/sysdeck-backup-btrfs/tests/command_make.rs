@@ -83,8 +83,8 @@ fn what_was_made_is_checked_and_what_is_not_what_was_asked_for_is_a_failure() {
         show_snapshot("-", "readonly", 259, SNAP),
         show_snapshot(HOME, "readonly", 259, HOME),
         show_snapshot(HOME, "readonly", 259, SNAP).replace(
-            &format!(".sysdeck-backup/{NAME}\n        Name"),
-            &format!(".sysdeck-backup/{NAME}/@home\n        Name"),
+            &format!(".sysdeck-backup/{NAME}\n\tName"),
+            &format!(".sysdeck-backup/{NAME}/@home\n\tName"),
         ),
         "nothing".to_owned(),
     ];

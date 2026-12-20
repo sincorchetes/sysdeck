@@ -65,6 +65,14 @@ impl Call {
         btrfs(&["filesystem", "show"], top)
     }
 
+    /// The disks of the file system `fs`, mounted or not: `filesystem show <uuid>`.
+    pub fn fs_devices(fs: &FsUuid) -> Self {
+        Self {
+            tool: Tool::Btrfs,
+            args: vec!["filesystem".into(), "show".into(), fs.to_string()],
+        }
+    }
+
     pub fn usage(top: &Path) -> Result<Self, SnapError> {
         btrfs(&["filesystem", "usage", "-b"], top)
     }

@@ -135,3 +135,12 @@ fn the_file_system_of_a_top_level_is_asked_with_show() {
     );
     assert!(Call::fs_show(Path::new("t")).is_err());
 }
+
+#[test]
+fn the_disks_of_a_file_system_are_asked_with_its_uuid_and_nothing_else() {
+    let call = Call::fs_devices(&fs());
+    assert_eq!(
+        (call.tool, args(&call)),
+        (Tool::Btrfs, vec!["filesystem", "show", FS])
+    );
+}

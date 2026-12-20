@@ -31,9 +31,17 @@ impl Bench {
         fs::write(dir.path().join("volumes"), volumes).unwrap();
         let bench = Self { dir };
         let log = bench.path("log");
-        for name in ["btrfs", "mount", "umount"] {
+        for name in ["mount", "umount"] {
             bench.tool(name, &format!("echo \"{name} $*\" >> {}", log.display()));
         }
+        // What `btrfs filesystem show <uuid>` says of the disks, which the mount class asks before it mounts.
+        let log_line = format!("echo \"btrfs $*\" >> {}", log.display());
+        let disks =
+            format!("printf 'Label: none  uuid: {FS}\\n\\tdevid 1 size 1 used 1 path /dev/vdb\\n'");
+        bench.tool(
+            "btrfs",
+            &format!("{log_line}\nif [ \"$1 $2\" = \"filesystem show\" ]; then {disks}; fi"),
+        );
         bench
     }
 
@@ -103,10 +111,13 @@ fn the_mount_class_mounts_the_top_level_with_the_options_of_the_class_in_a_folde
     assert_eq!(said.trim(), "served bmounttop");
     assert_eq!(
         bench.log(),
-        [format!(
-            "mount -t btrfs -o subvolid=5,nosuid,nodev,noexec UUID={FS} {}",
-            top.display()
-        )]
+        [
+            format!("btrfs filesystem show {FS}"),
+            format!(
+                "mount -t btrfs -o subvolid=5,nosuid,nodev,noexec UUID={FS} {}",
+                top.display()
+            )
+        ]
     );
     assert!(top.is_dir(), "the folder of the mount is made");
     assert_eq!(

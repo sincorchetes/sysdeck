@@ -16,24 +16,31 @@ LimitCORE=0
 
 User=root
 # What it needs of root is the control of Btrfs through a file system that another unit mounted, and
-# no other power: to be measured one capability at a time in `nix/tests/backups-btrfs.nix`.
+# no other power (measured in `nix/tests/backups-btrfs-edge.nix`: with this one capability it makes, reads and
+# deletes snapshots of a file system of one disk and of two).
 CapabilityBoundingSet=CAP_SYS_ADMIN
 NoNewPrivileges=true
 UMask=0077
 
 # A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets (the
-# connection it serves is handed to it already open), no network, and nothing of them to be seen.
+# connection it serves is handed to it already open), no network, and nothing of them to be seen. Measured:
+# `btrfs` needs no socket and no network at all, so the unit has a network namespace of its own with
+# nothing in it, which no abstract socket of the host crosses.
+PrivateNetwork=true
 RestrictAddressFamilies=AF_UNIX
 InaccessiblePaths=-/run/systemd -/run/dbus
 IPAddressDeny=any
 
 # It writes nothing of its own, and through the top levels that the other unit mounts, which are under
-# the folder of the runs and only there. Of all the devices, the control node of Btrfs and no disk.
+# the folder of the runs and only there. **No device at all** (measured: not even the control node of Btrfs, and no
+# disk; the control of a file system is done through the path that the other unit mounted). The devices are
+# closed by policy and **not** hidden with `PrivateDevices=`: with no device node `btrfs` counts the disks of
+# the file system as missing and every run is refused for it (found in the VM); a disk that it may not open
+# is only a disk it does not open.
 ProtectSystem=strict
 ReadWritePaths=/run/sysdeck-backup-mnt
 PrivateDevices=false
 DevicePolicy=closed
-DeviceAllow=/dev/btrfs-control rw
 
 ProtectHome=true
 PrivateTmp=true
