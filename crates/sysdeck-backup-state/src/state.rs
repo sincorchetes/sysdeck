@@ -36,7 +36,7 @@ fn parse_time(text: &str) -> Result<Option<u64>, StateError> {
 
 impl VolumeState {
     /// What an attempt that ended `outcome` at `now` leaves: a copy that ended well is the last good
-    /// one, a failure is remembered apart (it holds the retry back), and a skip only says that it was
+    /// one, a failure, and a destination that is another repository, are remembered apart (they hold the retry back), and a skip only says that it was
     /// tried. **The first time is when the volume is first seen.**
     pub fn after(self, now: u64, outcome: Outcome) -> Self {
         Self {
@@ -45,7 +45,7 @@ impl VolumeState {
             } else {
                 self.ok
             },
-            failed: if outcome == Outcome::Failed {
+            failed: if matches!(outcome, Outcome::Failed | Outcome::Wrong) {
                 Some(now)
             } else {
                 self.failed

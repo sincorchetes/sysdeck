@@ -30,6 +30,7 @@ struct Machine {
     began: Result<Beginning, Unreachable>,
     sweep: Result<String, Unreachable>,
     runs: Vec<String>,
+    calendar: Vec<String>,
     started: Arc<Mutex<Vec<CycleRequest>>>,
     list_reads: Arc<Mutex<u32>>,
 }
@@ -41,6 +42,9 @@ impl Machine {
             began: Ok(Beginning::Began(RunId::new(0xab))),
             sweep: Ok("removed=1 unmounted=1 kept=0 failed=0 lookalikes=0 journals=1".into()),
             runs: vec!["run 00000000000000ab alive".into()],
+            calendar: vec![
+                "calendar vg0/data state=new late=no ok=- failed=- last=- next=now".into(),
+            ],
             started: Arc::default(),
             list_reads: Arc::default(),
         }
@@ -61,6 +65,9 @@ impl Runs for Machine {
     }
     fn sweep(&self) -> impl Future<Output = Result<String, Unreachable>> + Send {
         std::future::ready(self.sweep.clone())
+    }
+    fn calendar(&self) -> impl Future<Output = Vec<String>> + Send {
+        std::future::ready(self.calendar.clone())
     }
     fn runs(&self) -> impl Future<Output = Vec<String>> + Send {
         std::future::ready(self.runs.clone())
@@ -262,6 +269,7 @@ async fn the_status_is_the_volumes_and_the_runs_for_who_may_read() {
         [
             "volume vg0/data",
             "volume vg0/home",
+            "calendar vg0/data state=new late=no ok=- failed=- last=- next=now",
             "run 00000000000000ab alive"
         ]
     );

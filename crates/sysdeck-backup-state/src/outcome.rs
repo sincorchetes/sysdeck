@@ -11,6 +11,9 @@ pub enum Outcome {
     /// The destination is not there (a disk that is not plugged in): the copy was skipped, which is
     /// not a failure, and nothing is made again before it is due.
     Offline,
+    /// The destination is there and it is **not the pinned repository**: another one, another key,
+    /// something foreign. Held back like a failure, and told apart from it.
+    Wrong,
     /// Another run holds what this one needs.
     Busy,
 }
@@ -21,6 +24,7 @@ impl Outcome {
             Self::Done => "done",
             Self::Failed => "failed",
             Self::Offline => "offline",
+            Self::Wrong => "wrong",
             Self::Busy => "busy",
         }
     }
@@ -30,6 +34,7 @@ impl Outcome {
             "done" => Ok(Self::Done),
             "failed" => Ok(Self::Failed),
             "offline" => Ok(Self::Offline),
+            "wrong" => Ok(Self::Wrong),
             "busy" => Ok(Self::Busy),
             _ => Err(StateError::Malformed("an outcome of the list")),
         }

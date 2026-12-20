@@ -35,3 +35,16 @@ fn the_run_keeps_its_records_in_the_folder_that_its_unit_makes_for_it_and_no_oth
         );
     }
 }
+
+#[test]
+fn the_service_of_the_bus_reads_the_records_and_cannot_write_them() {
+    let service = include_str!("../../../packaging/systemd/sysdeck-backupd.service.in");
+    assert!(lines_with(service, "ProtectSystem=strict").len() == 1);
+    assert!(lines_with(service, "StateDirectory=").is_empty());
+    assert!(
+        lines_with(service, "ReadWritePaths")
+            .iter()
+            .all(|l| !l.contains("/var/lib")),
+        "a folder it reads is read-only to it"
+    );
+}

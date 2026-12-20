@@ -58,7 +58,12 @@ pub fn pass(
                 note(history, vg, lv, now(), Outcome::Offline);
                 continue;
             }
-            Ok(Reach::Wrong) | Err(_) => {
+            Ok(Reach::Wrong) => {
+                summary.failed += 1;
+                note(history, vg, lv, now(), Outcome::Wrong);
+                continue;
+            }
+            Err(_) => {
                 summary.failed += 1;
                 note(history, vg, lv, now(), Outcome::Failed);
                 continue;

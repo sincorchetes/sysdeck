@@ -6506,6 +6506,7 @@ dependencies = [
  "sysdeck-backup-lvm",
  "sysdeck-backup-schedule",
  "sysdeck-backup-snap",
+ "sysdeck-backup-state",
  "sysdeck-backup-wire",
  "sysdeck-core",
  "sysdeck-testutil",

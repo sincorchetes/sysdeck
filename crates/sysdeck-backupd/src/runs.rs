@@ -3,9 +3,10 @@
 
 use std::future::Future;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::Paths;
+use sysdeck_backup_state::PROFILE_FILE;
 use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -31,6 +32,8 @@ pub trait Runs {
     ) -> impl Future<Output = Result<Beginning, Unreachable>> + Send;
     /// What a sweep did, in one line of counts.
     fn sweep(&self) -> impl Future<Output = Result<String, Unreachable>> + Send;
+    /// How each volume of the list stands (`calendar vg/lv state=...`, see `calendar`).
+    fn calendar(&self) -> impl Future<Output = Vec<String>> + Send;
     /// `run <id> alive|left|unknown`, for each journal there is.
     fn runs(&self) -> impl Future<Output = Vec<String>> + Send;
 }
@@ -41,6 +44,7 @@ pub struct Local {
     paths: Paths,
     runtime: Handle,
     begin_wait: Duration,
+    profile: PathBuf,
 }
 
 impl Local {
@@ -50,7 +54,14 @@ impl Local {
             paths,
             runtime: Handle::current(),
             begin_wait: BEGIN_WAIT,
+            profile: PROFILE_FILE.into(),
         }
+    }
+
+    /// Where the profile of the calendar is (the tests keep their own).
+    pub fn with_profile(mut self, profile: impl Into<PathBuf>) -> Self {
+        self.profile = profile.into();
+        self
     }
 
     /// How long a run has to say it began (the tests do not wait twenty seconds).
@@ -124,6 +135,21 @@ impl Runs for Local {
         })
         .await?
         .map_err(|_| Unreachable)
+    }
+
+    async fn calendar(&self) -> Vec<String> {
+        let profile = self.profile.clone();
+        self.blocking(move |paths| {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            match sysdeck_backup_lvm::load_volumes(&paths.volumes) {
+                Ok(volumes) => crate::calendar::lines(&volumes, &paths.history, &profile, now),
+                Err(_) => Vec::new(),
+            }
+        })
+        .await
+        .unwrap_or_default()
     }
 
     async fn runs(&self) -> Vec<String> {
