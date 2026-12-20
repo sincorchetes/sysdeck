@@ -144,3 +144,61 @@ fn now() -> u64 {
         .unwrap()
         .as_secs()
 }
+
+mod datasets {
+    use super::*;
+    use sysdeck_backup_snap::Source;
+    use sysdeck_backup_state::record_of;
+    use sysdeck_backupd::calendar::line_of;
+
+    #[test]
+    fn a_dataset_is_said_with_its_prefix_and_the_same_words_as_a_volume() {
+        let source = Source::parse("zfs:tank/home").unwrap();
+        let state = after(2 * H, Outcome::Done);
+        let said = line_of(&source, &state, &Profile::default(), NOW);
+        assert_eq!(
+            said,
+            format!(
+                "calendar zfs:tank/home state=current late=no ok={0} failed=- last={0} next={1}",
+                NOW - 2 * H,
+                22 * H
+            )
+        );
+        let volume = line_of(
+            &Source::parse("vg0/data").unwrap(),
+            &state,
+            &Profile::default(),
+            NOW,
+        );
+        assert_eq!(
+            volume,
+            super::said(&state),
+            "a volume is said as it always was"
+        );
+    }
+
+    #[test]
+    fn the_calendar_of_a_list_with_datasets_has_a_line_for_each_in_order() {
+        let history = TempDir::new("calendar-zfs");
+        let list = VolumeList::parse_sources("vg0/data\nzfs:tank/home /home\nzfs:tank\n").unwrap();
+        record_of(
+            history.path(),
+            &Source::parse("zfs:tank/home").unwrap(),
+            NOW - H,
+            Outcome::Done,
+        )
+        .unwrap();
+        std::fs::write(history.path().join("zfs=tank"), "garbage").unwrap();
+        let said = lines(&list, history.path(), &history.path().join("profile"), NOW);
+        assert_eq!(said.len(), 3);
+        assert!(
+            said[0].starts_with("calendar vg0/data state=new"),
+            "{said:?}"
+        );
+        assert!(
+            said[1].starts_with("calendar zfs:tank/home state=current"),
+            "{said:?}"
+        );
+        assert_eq!(said[2], "calendar zfs:tank state=unreadable");
+    }
+}

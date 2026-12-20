@@ -7,8 +7,10 @@
 
 use std::fs;
 
-use sysdeck_backup_snap::{LvmName, VolumeList};
-use sysdeck_backup_state::{Due, Late, Outcome, Profile, VolumeState, due, late, standing, write};
+use sysdeck_backup_snap::{LvmName, Source, VolumeList};
+use sysdeck_backup_state::{
+    Due, Late, Outcome, Profile, VolumeState, due, late, standing, write, write_of,
+};
 use sysdeck_backupd::calendar::lines;
 use sysdeck_backups::{Next, Standing, parse_status};
 use sysdeck_testutil::TempDir;
@@ -183,4 +185,35 @@ fn a_profile_that_cannot_be_used_arrives_as_that() {
     assert_eq!(report.rows.len(), 1);
     assert_eq!(report.rows[0].calendar, None);
     assert_eq!(report.ignored, 0);
+}
+
+#[test]
+fn the_panel_reads_a_list_with_volumes_and_datasets_as_the_calendar_says_it() {
+    let history = TempDir::new("history-zfs");
+    let none = history.path().join("no-profile");
+    let tank = Source::parse("zfs:tank/home").unwrap();
+    write_of(
+        history.path(),
+        &tank,
+        &state(
+            Some(NOW - 60 * HOUR),
+            None,
+            Some((NOW - HOUR, Outcome::Offline)),
+        ),
+    )
+    .unwrap();
+    let list = VolumeList::parse_sources("vg0/a\nzfs:tank/home /home\nzfs:tank\n").unwrap();
+    let mut said: Vec<String> = list.sources().map(|s| format!("volume {s}")).collect();
+    said.extend(lines(&list, history.path(), &none, NOW));
+    let report = parse_status(&said);
+    assert_eq!((report.ignored, report.rows.len()), (0, 3), "{said:?}");
+    let names: Vec<&str> = report.rows.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["vg0/a", "zfs:tank/home", "zfs:tank"]);
+    let home = report.rows[1].calendar.unwrap();
+    assert_eq!(home.standing, Standing::Offline);
+    assert!(
+        home.late.is_some(),
+        "away for days and late at once, as a volume is"
+    );
+    assert_eq!(report.rows[2].calendar.unwrap().standing, Standing::New);
 }

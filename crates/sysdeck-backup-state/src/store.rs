@@ -1,5 +1,6 @@
 //! The state of each volume, in a folder of the user of the backups: one small file for each, whose
-//! name is `<vg>~<lv>` (a `~` is never part of a name of LVM, so two volumes never share one), made
+//! name is `<vg>~<lv>` for a logical volume (a `~` is never part of a name of LVM) and `zfs=<pool>~<a>~<b>` for a
+//! dataset (`Source::file_name`: the `=` and the `~` are in no name, so two sources never share one), made
 //! `0600`, written beside and renamed over, and synced, so that a run that is killed leaves the file
 //! as it was or as it will be and never half of it. A link in the place of the file is not followed.
 
@@ -9,15 +10,15 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::OFlags;
-use sysdeck_backup_snap::LvmName;
+use sysdeck_backup_snap::{LvmName, Source};
 
 use crate::{error::StateError, outcome::Outcome, state::VolumeState};
 
 /// A record is one short line.
 const MAX_FILE: u64 = 512;
 
-fn file_of(dir: &Path, vg: &LvmName, lv: &LvmName) -> PathBuf {
-    dir.join(format!("{vg}~{lv}"))
+fn file_of(dir: &Path, source: &Source) -> PathBuf {
+    dir.join(source.file_name())
 }
 
 fn open(path: &Path) -> std::io::Result<File> {
@@ -29,8 +30,13 @@ fn open(path: &Path) -> std::io::Result<File> {
 
 /// `None` when nothing was ever written for the volume.
 pub fn read(dir: &Path, vg: &LvmName, lv: &LvmName) -> Result<Option<VolumeState>, StateError> {
+    read_of(dir, &Source::lvm(vg, lv))
+}
+
+/// The same for any source: a logical volume or a ZFS dataset.
+pub fn read_of(dir: &Path, source: &Source) -> Result<Option<VolumeState>, StateError> {
     let mut text = String::new();
-    match open(&file_of(dir, vg, lv)) {
+    match open(&file_of(dir, source)) {
         Ok(file) => {
             file.take(MAX_FILE + 1)
                 .read_to_string(&mut text)
@@ -53,7 +59,12 @@ pub fn write(
     lv: &LvmName,
     state: &VolumeState,
 ) -> Result<(), StateError> {
-    let target = file_of(dir, vg, lv);
+    write_of(dir, &Source::lvm(vg, lv), state)
+}
+
+/// The same for any source.
+pub fn write_of(dir: &Path, source: &Source, state: &VolumeState) -> Result<(), StateError> {
+    let target = file_of(dir, source);
     let mut staged = target.as_os_str().to_owned();
     staged.push(".new");
     let staged = PathBuf::from(staged);
@@ -83,8 +94,18 @@ pub fn record(
     now: u64,
     outcome: Outcome,
 ) -> Result<VolumeState, StateError> {
-    let before = read(dir, vg, lv).ok().flatten().unwrap_or_default();
+    record_of(dir, &Source::lvm(vg, lv), now, outcome)
+}
+
+/// The same for any source.
+pub fn record_of(
+    dir: &Path,
+    source: &Source,
+    now: u64,
+    outcome: Outcome,
+) -> Result<VolumeState, StateError> {
+    let before = read_of(dir, source).ok().flatten().unwrap_or_default();
     let after = before.after(now, outcome);
-    write(dir, vg, lv, &after)?;
+    write_of(dir, source, &after)?;
     Ok(after)
 }

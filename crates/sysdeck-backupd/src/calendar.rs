@@ -1,8 +1,8 @@
-//! What `Status` says of the calendar: one line for each volume of the list, from the records that
+//! What `Status` says of the calendar: one line for each source of the list (a volume, `vg/lv`, or a ZFS dataset, `zfs:pool/dataset`), from the records that
 //! the runs and the calendar leave, with the **same** `due` and `late` that `sysdeck-backup-schedule`
 //! decides by, so that what is shown is what will be done.
 //!
-//! `calendar <vg>/<lv> state=<word> late=<no|seconds> ok=<time|-> failed=<time|-> last=<time|-> next=<now|seconds>`
+//! `calendar <source> state=<word> late=<no|seconds> ok=<time|-> failed=<time|-> last=<time|-> next=<now|seconds>`
 //!
 //! `state` is how the **last attempt** ended (`new`, `current`, `offline`, `busy`, `failing`,
 //! `pin-error`): a disk that is away is `offline` and a repository that is not the pinned one is
@@ -11,9 +11,9 @@
 
 use std::path::Path;
 
-use sysdeck_backup_snap::{LvmName, VolumeList};
+use sysdeck_backup_snap::{LvmName, Source, VolumeList};
 use sysdeck_backup_state::{
-    Due, Late, Profile, VolumeState, due, late, load_profile, read, standing,
+    Due, Late, Profile, VolumeState, due, late, load_profile, read_of, standing,
 };
 
 fn time(value: Option<u64>) -> String {
@@ -27,6 +27,11 @@ pub fn line(
     profile: &Profile,
     now: u64,
 ) -> String {
+    line_of(&Source::lvm(vg, lv), state, profile, now)
+}
+
+/// The line of any source: `vg/lv` or `zfs:pool/dataset`.
+pub fn line_of(source: &Source, state: &VolumeState, profile: &Profile, now: u64) -> String {
     let late = match late(now, state, profile) {
         Late::No => "no".to_owned(),
         Late::Yes { for_seconds } => for_seconds.to_string(),
@@ -36,7 +41,7 @@ pub fn line(
         Due::NotYet { in_seconds } => in_seconds.to_string(),
     };
     format!(
-        "calendar {vg}/{lv} state={} late={late} ok={} failed={} last={} next={next}",
+        "calendar {source} state={} late={late} ok={} failed={} last={} next={next}",
         standing(state).word(),
         time(state.ok),
         time(state.failed),
@@ -51,10 +56,10 @@ pub fn lines(volumes: &VolumeList, history: &Path, profile: &Path, now: u64) -> 
         return vec!["calendar unavailable profile".to_owned()];
     };
     volumes
-        .iter()
-        .map(|(vg, lv)| match read(history, vg, lv) {
-            Ok(state) => line(vg, lv, &state.unwrap_or_default(), &profile, now),
-            Err(_) => format!("calendar {vg}/{lv} state=unreadable"),
+        .sources()
+        .map(|source| match read_of(history, source) {
+            Ok(state) => line_of(source, &state.unwrap_or_default(), &profile, now),
+            Err(_) => format!("calendar {source} state=unreadable"),
         })
         .collect()
 }

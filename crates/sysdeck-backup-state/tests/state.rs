@@ -176,3 +176,54 @@ fn a_link_is_not_followed_and_a_folder_that_is_not_there_is_an_error() {
     );
     assert_eq!(read(&dir.path().join("none"), &vg, &lv), Ok(None));
 }
+
+mod sources {
+    use sysdeck_backup_snap::Source;
+    use sysdeck_backup_state::{Outcome, VolumeState, read_of, record_of, write_of};
+    use sysdeck_testutil::TempDir;
+
+    fn source(text: &str) -> Source {
+        Source::parse(text).unwrap()
+    }
+
+    #[test]
+    fn a_dataset_has_its_record_and_a_volume_the_one_it_always_had() {
+        let dir = TempDir::new("sources");
+        let (data, tank) = (source("vg0/data"), source("zfs:tank/data"));
+        assert_eq!(read_of(dir.path(), &tank).unwrap(), None);
+        record_of(dir.path(), &tank, 100, Outcome::Done).unwrap();
+        record_of(dir.path(), &data, 200, Outcome::Failed).unwrap();
+        assert_eq!(read_of(dir.path(), &tank).unwrap().unwrap().ok, Some(100));
+        assert_eq!(read_of(dir.path(), &data).unwrap().unwrap().ok, None);
+        let mut files: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(files, ["vg0~data", "zfs=tank~data"]);
+    }
+
+    #[test]
+    fn two_sources_with_names_that_look_alike_never_share_a_record() {
+        let dir = TempDir::new("alike");
+        let all = [
+            "vg0/zfs",
+            "zfs/tank",
+            "zfs:tank",
+            "zfs:tank/a",
+            "zfs:tank/a/b",
+            "vg0/a",
+        ];
+        for (n, text) in all.iter().enumerate() {
+            let state = VolumeState {
+                ok: Some(n as u64 + 1),
+                ..VolumeState::default()
+            };
+            write_of(dir.path(), &source(text), &state).unwrap();
+        }
+        for (n, text) in all.iter().enumerate() {
+            let seen = read_of(dir.path(), &source(text)).unwrap().unwrap();
+            assert_eq!(seen.ok, Some(n as u64 + 1), "{text}");
+        }
+    }
+}

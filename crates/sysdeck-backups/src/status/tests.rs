@@ -427,3 +427,28 @@ async fn the_row_under_the_cursor_is_always_on_screen_as_it_goes_down() {
         key(&mut panel, KeyCode::Down).await;
     }
 }
+
+#[tokio::test]
+async fn a_dataset_is_a_row_with_its_prefix_and_its_story() {
+    let fake = fake(&[
+        "volume zfs:tank/home".into(),
+        calendar(
+            "zfs:tank/home",
+            "offline",
+            "7200",
+            &(READ - 90_000).to_string(),
+            "-",
+            "now",
+        ),
+    ]);
+    let mut panel = opened(&fake).await;
+    let seen = screen(&mut panel);
+    assert!(
+        seen.contains("zfs:tank/home") && seen.contains("offline"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("zfs:tank/home: the disk of the repository is away"),
+        "{seen}"
+    );
+}
