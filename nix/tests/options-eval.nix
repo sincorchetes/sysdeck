@@ -171,6 +171,11 @@ let
         && lib.all (s: c.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
           [ "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ]
         && lib.elem "sysdeck-backup-zfs-run" (crates c);
+    "backups zfs: a machine with only datasets does not need LVM, and one with a volume or with nothing still does"
+      = let noLvm = extra: backupsOn [ ] (lib.recursiveUpdate { services.lvm.enable = lib.mkForce false; } extra); in
+        !failed (noLvm (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/data" = "/data"; }))
+        && failed (noLvm { })
+        && failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.lvm.enable = lib.mkForce false; services.sysdeckd.backups.zfs.datasets."tank/data" = "/data"; }));
     "backups zfs: without ZFS in the system it is refused" =
       failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.enable = true; });
     "backups zfs: the datasets are written to the list of root's after the volumes, as zfs: lines"

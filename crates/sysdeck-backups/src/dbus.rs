@@ -11,7 +11,7 @@ use crate::{
     model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status},
 };
 
-/// The interface of the runs, of which the panel reads only `Status`.
+/// The interface of the runs, of which the panel reads `Status` and asks `RunSourceNow`.
 #[zbus::proxy(
     interface = "org.sysdeck.Backups1",
     default_service = "org.sysdeck.Backups1",
@@ -19,6 +19,7 @@ use crate::{
 )]
 trait Runs {
     fn status(&self, interactive: bool) -> zbus::Result<Vec<String>>;
+    fn run_source_now(&self, source: &str, interactive: bool) -> zbus::Result<String>;
 }
 
 #[zbus::proxy(
@@ -182,6 +183,23 @@ impl BackupsClient for DbusClient {
                 .await
                 .map_err(failure_of)?
                 .status(true)
+                .await
+                .map_err(failure_of)
+        })
+    }
+
+    fn run_now(&self, source: &str) -> Answer<'_, String> {
+        let source = source.to_owned();
+        Box::pin(async move {
+            let connection = self
+                .connection
+                .get_or_try_init(|| async { Connection::system().await })
+                .await
+                .map_err(failure_of)?;
+            RunsProxy::new(connection)
+                .await
+                .map_err(failure_of)?
+                .run_source_now(&source, true)
                 .await
                 .map_err(failure_of)
         })

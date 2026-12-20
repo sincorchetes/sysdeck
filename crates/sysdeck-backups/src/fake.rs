@@ -21,6 +21,8 @@ pub struct Fake {
     pub cancel: Mutex<Result<(), Failure>>,
     /// The lines of `Status`.
     pub report: Mutex<Result<Vec<String>, Failure>>,
+    /// What asking for a run says.
+    pub ran: Mutex<Result<String, Failure>>,
     pub calls: Mutex<Vec<String>>,
     pub started: Mutex<Vec<Pin>>,
 }
@@ -34,6 +36,7 @@ impl Fake {
             statuses: Mutex::new(VecDeque::from([Ok(running(0, 0))])),
             cancel: Mutex::new(Ok(())),
             report: Mutex::new(Ok(Vec::new())),
+            ran: Mutex::new(Ok("started 00000000000000ab".into())),
             calls: Mutex::new(Vec::new()),
             started: Mutex::new(Vec::new()),
         }
@@ -120,6 +123,12 @@ impl BackupsClient for Fake {
     fn report(&self) -> Answer<'_, Vec<String>> {
         self.note("report".into());
         let answer = self.report.lock().unwrap().clone();
+        Box::pin(async move { answer })
+    }
+
+    fn run_now(&self, source: &str) -> Answer<'_, String> {
+        self.note(format!("run {source}"));
+        let answer = self.ran.lock().unwrap().clone();
         Box::pin(async move { answer })
     }
 }

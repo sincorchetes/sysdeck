@@ -18,9 +18,12 @@ use sysdeck_panel::{Focus, Job, Load, Message, PAGE, PanelView, Scroll, Shortcut
 
 use crate::{client::BackupsClient, jobs::limited, model::Failure};
 use report::{Report, parse};
+pub use run::Outcome;
+use run::Ran;
 
 mod draw;
 pub mod report;
+mod run;
 
 /// Id that routes messages to this tab.
 pub const ID: &str = "backups-status";
@@ -39,6 +42,10 @@ pub struct StatusPanel {
     pub(crate) scroll: Scroll,
     /// When what is on screen was read.
     pub(crate) read_at: Option<u64>,
+    /// The source that a copy is being asked for, until the person answers.
+    pub(crate) ask: Option<String>,
+    /// What came of the last copy that was asked for.
+    pub(crate) outcome: Option<Outcome>,
 }
 
 fn now() -> u64 {
@@ -55,6 +62,8 @@ impl StatusPanel {
             cursor: 0,
             scroll: Scroll::default(),
             read_at: None,
+            ask: None,
+            outcome: None,
         }
     }
 
@@ -62,6 +71,14 @@ impl StatusPanel {
         match &self.report {
             Load::Ready(report) => report.rows.len(),
             _ => 0,
+        }
+    }
+
+    /// The name of the source the cursor is on, as the status says it.
+    fn name_at_cursor(&self) -> Option<String> {
+        match &self.report {
+            Load::Ready(report) => report.rows.get(self.cursor).map(|row| row.name.clone()),
+            _ => None,
         }
     }
 
@@ -105,6 +122,7 @@ impl PanelView for StatusPanel {
                 Shortcut::new("j/k", t!("key_select")),
                 Shortcut::new("PgUp/PgDn", t!("key_page")),
                 Shortcut::new("Home/End", t!("key_ends")),
+                Shortcut::new("b", t!("key_status_run")),
                 Shortcut::new("F5", t!("key_status_reload")),
             ],
         )]
@@ -114,11 +132,21 @@ impl PanelView for StatusPanel {
         self.reading()
     }
 
+    /// While the question waits, every key is the answer: `q` and `Esc` too.
+    fn captures_text(&self) -> bool {
+        self.ask.is_some()
+    }
+
     fn handle_key(&mut self, code: KeyCode, focus: Focus) -> Vec<Job> {
         if focus != Focus::Work {
             return vec![];
         }
+        if self.ask.is_some() {
+            return self.answer_run(code == KeyCode::Char('y'));
+        }
+        self.outcome = None;
         match code {
+            KeyCode::Char('b') => self.ask_run(),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::PageDown => self.step(PAGE as isize),
@@ -132,6 +160,10 @@ impl PanelView for StatusPanel {
     }
 
     fn apply(&mut self, message: Message) {
+        let message = match message.downcast::<Ran>() {
+            Ok(ran) => return self.ran(*ran),
+            Err(message) => message,
+        };
         let Ok(read) = message.downcast::<Read>() else {
             return;
         };
@@ -150,3 +182,5 @@ impl PanelView for StatusPanel {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_run;

@@ -74,6 +74,10 @@ pub fn run(client: Arc<dyn BackupsClient>, command: Command, live: Arc<AtomicBoo
     })
 }
 
+/// A request for a run may have to wait for the person to type a password to polkit: it has this long
+/// (the service itself waits 20 seconds for the run to say that it began).
+const RUN_WAIT: Duration = Duration::from_secs(120);
+
 /// A question that does not wait for ever.
 pub(crate) async fn limited<T>(
     question: impl Future<Output = Result<T, Failure>>,
@@ -117,3 +121,12 @@ async fn follow(client: &dyn BackupsClient, pin: Pin, live: &AtomicBool, out: &O
 
 #[cfg(test)]
 mod tests;
+
+/// A request for a run, with the time that a password takes.
+pub(crate) async fn limited_run(
+    question: impl Future<Output = Result<String, Failure>>,
+) -> Result<String, Failure> {
+    timeout(RUN_WAIT, question)
+        .await
+        .unwrap_or(Err(Failure::TimedOut))
+}
