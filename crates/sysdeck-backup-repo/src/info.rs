@@ -33,6 +33,31 @@ pub struct TreeEntry {
     pub node: Option<NodeId>,
 }
 
+/// What the record of one entry of a snapshot says, for the program that writes it back. **The
+/// repository chose every value here**, so none of it is to be trusted: the mode may carry setuid, the
+/// owner may be root, the link may point anywhere, and what an entry is called is not here at all (a name
+/// that is not plain is hidden by the listing). Nothing in it is cleaned, because the writer applies its
+/// own rules to the exact values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeInfo {
+    pub kind: EntryKind,
+    /// Bytes of a file; 0 for anything else.
+    pub size: u64,
+    /// The permission bits and setuid, setgid and sticky (`0o7777`), as recorded; 0 if it has none.
+    pub mode: u32,
+    pub uid: u32,
+    pub gid: u32,
+    /// Seconds since the Unix epoch, if the record has one.
+    pub mtime: Option<i64>,
+    /// Where a symbolic link points, as recorded; `None` for a link whose target is not text (it
+    /// cannot be restored) and for anything that is not a link. At most `MAX_PATH_BYTES`.
+    pub link: Option<String>,
+    /// The id of the content of a file, or of the tree of a folder: what the confirmation pins.
+    pub id: Option<NodeId>,
+    /// How many extended attributes the record has. They are never read back, only counted.
+    pub xattrs: u32,
+}
+
 /// One folder of a snapshot, cut at `MAX_ENTRIES_PER_DIR`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Listing {

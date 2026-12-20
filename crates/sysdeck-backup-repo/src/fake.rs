@@ -4,15 +4,19 @@
 
 mod forget;
 mod keep;
+mod read;
+mod records;
 
-use keep::{excluded, fingerprint, hex64};
+pub use records::Record;
+
+use keep::{excluded, hex64};
 
 use crate::{
     error::RepoError,
     id::{NodeId, RepoId, SnapshotId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, EntryKind, Listing, SnapshotInfo, TreeEntry},
-    limits::{MAX_ENTRIES_PER_DIR, MAX_READ_BYTES, MAX_SNAPSHOTS},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
+    limits::MAX_SNAPSHOTS,
     password::Password,
     path::{SourceRoot, TreePath},
     repository::Repository,
@@ -23,8 +27,9 @@ use crate::{
     text::sanitize,
 };
 use std::collections::BTreeMap;
+use std::io::Write;
 
-type Files = BTreeMap<String, Vec<u8>>;
+type Files = BTreeMap<String, Record>;
 
 #[derive(Clone)]
 struct Stored {
@@ -80,7 +85,19 @@ impl FakeRepository {
     pub fn seed(&mut self, root: &SourceRoot, files: &[(&str, &[u8])]) {
         let entry = self.sources.entry(root.as_str().to_owned()).or_default();
         entry.clear();
-        entry.extend(files.iter().map(|(p, d)| ((*p).to_owned(), d.to_vec())));
+        entry.extend(
+            files
+                .iter()
+                .map(|(p, d)| ((*p).to_owned(), Record::file(d))),
+        );
+    }
+
+    /// What a folder holds, as `(relative path, record)`: for what a plain file cannot say, a record
+    /// with its mode, owner, link or kind, which is what a hostile repository would hold.
+    pub fn seed_records(&mut self, root: &SourceRoot, records: &[(&str, Record)]) {
+        let entry = self.sources.entry(root.as_str().to_owned()).or_default();
+        entry.clear();
+        entry.extend(records.iter().map(|(p, r)| ((*p).to_owned(), r.clone())));
     }
 
     pub fn lose_marker(&mut self) {
@@ -122,12 +139,12 @@ impl Repository for FakeRepository {
         let files: Files = source
             .iter()
             .filter(|(path, _)| !excluded(spec, path))
-            .map(|(path, data)| {
+            .map(|(path, record)| {
                 let full = match prefix.as_str() {
                     "" => path.clone(),
                     base => format!("{base}/{path}"),
                 };
-                (full, data.clone())
+                (full, record.clone())
             })
             .collect();
         self.clock += 60;
@@ -225,45 +242,7 @@ impl Repository for FakeRepository {
     }
 
     fn list_dir(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<Listing, RepoError> {
-        let stored = self.snapshot(snapshot)?;
-        let prefix = if dir.as_str().is_empty() {
-            String::new()
-        } else {
-            format!("{}/", dir.as_str())
-        };
-        let mut found: BTreeMap<&str, (EntryKind, u64, Option<NodeId>)> = BTreeMap::new();
-        for (path, data) in stored.files.range(prefix.clone()..) {
-            let Some(rest) = path.strip_prefix(&prefix) else {
-                break;
-            };
-            match rest.split_once('/') {
-                Some((name, _)) => found.insert(name, (EntryKind::Folder, 0, None)),
-                None => found.insert(
-                    rest,
-                    (EntryKind::File, data.len() as u64, Some(fingerprint(data))),
-                ),
-            };
-        }
-        let exists = !found.is_empty() || dir.as_str().is_empty();
-        if !exists {
-            return Err(RepoError::NotFound);
-        }
-        let mut listing = Listing::default();
-        for (name, (kind, size, node)) in found {
-            if !TreePath::is_addressable(name) {
-                listing.hidden_names += 1;
-            } else if listing.entries.len() == MAX_ENTRIES_PER_DIR {
-                listing.truncated = true;
-            } else {
-                listing.entries.push(TreeEntry {
-                    name: name.to_owned(),
-                    kind,
-                    size,
-                    node,
-                });
-            }
-        }
-        Ok(listing)
+        self.list(snapshot, dir)
     }
 
     fn read_file_at(
@@ -273,18 +252,22 @@ impl Repository for FakeRepository {
         offset: u64,
         len: usize,
     ) -> Result<Vec<u8>, RepoError> {
-        if len > MAX_READ_BYTES {
-            return Err(RepoError::TooMany);
-        }
-        let data = self
-            .snapshot(snapshot)?
-            .files
-            .get(file.as_str())
-            .ok_or(RepoError::NotFound)?;
-        let start = usize::try_from(offset)
-            .unwrap_or(usize::MAX)
-            .min(data.len());
-        Ok(data[start..].iter().take(len).copied().collect())
+        self.bytes_at(snapshot, file, offset, len)
+    }
+
+    fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError> {
+        self.entry_at(snapshot, path)
+    }
+
+    fn copy_file(
+        &self,
+        snapshot: &SnapshotId,
+        file: &TreePath,
+        content: &NodeId,
+        size: u64,
+        out: &mut dyn Write,
+    ) -> Result<u64, RepoError> {
+        self.copy_out(snapshot, file, content, size, out)
     }
 
     fn add_key(&mut self, new: &Password) -> Result<(), RepoError> {

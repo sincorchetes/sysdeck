@@ -35,10 +35,10 @@ mod spec;
 mod text;
 
 pub use error::RepoError;
-pub use fake::FakeRepository;
+pub use fake::{FakeRepository, Record};
 pub use id::{NodeId, RepoId, SnapshotId};
 pub use incomplete::{Pruned, Settled};
-pub use info::{CheckReport, CheckScope, EntryKind, Listing, SnapshotInfo, TreeEntry};
+pub use info::{CheckReport, CheckScope, EntryKind, Listing, NodeInfo, SnapshotInfo, TreeEntry};
 pub use password::Password;
 pub use path::{RepoPath, SourceRoot, TreePath};
 pub use repository::Repository;
