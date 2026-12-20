@@ -19,6 +19,7 @@ zbus.workspace = true
 
 [dev-dependencies]
 sysdeck-backup-zfs.workspace = true
+sysdeck-backup-btrfs-run.workspace = true
 sysdeck-backup-zfs-run.workspace = true
 sysdeck-backup-capture.workspace = true
 sysdeck-backup-schedule.workspace = true

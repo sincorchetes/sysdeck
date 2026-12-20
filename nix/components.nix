@@ -28,6 +28,8 @@ let
     { crate = "sysdeck-backup-lvm"; on = services.backups.enable; }
     # The program of the two classes of ZFS (`sysdeck-backup-run-zfs`), only if they are asked for.
     { crate = "sysdeck-backup-zfs-run"; on = services.backups.enable && services.backups.zfs.enable; }
+    # The program of the two classes of Btrfs (`sysdeck-backup-run-btrfs`), only if they are asked for.
+    { crate = "sysdeck-backup-btrfs-run"; on = services.backups.enable && services.backups.btrfs.enable; }
     # The class that copies a snapshot to the repository, and the tool that makes the repository.
     { crate = "sysdeck-backup-capture"; on = services.backups.enable; }
     # The tool that root runs once to put the key in custody (`systemd-creds` comes with systemd).

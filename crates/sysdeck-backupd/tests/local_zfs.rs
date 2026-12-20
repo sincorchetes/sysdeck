@@ -25,6 +25,8 @@ fn place(volumes: &str) -> (TempDir, Paths) {
         mount_socket: at("mount.sock"),
         zfs_snapshot_socket: at("zfs-snapshot.sock"),
         zfs_mount_socket: at("zfs-mount.sock"),
+        btrfs_snapshot_socket: at("btrfs-snapshot.sock"),
+        btrfs_mount_socket: at("btrfs-mount.sock"),
         cycle_socket: at("cycle.sock"),
         history: at("history"),
         volumes: at("volumes"),

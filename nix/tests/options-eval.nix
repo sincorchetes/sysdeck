@@ -176,6 +176,24 @@ let
         !failed (noLvm (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/data" = "/data"; }))
         && failed (noLvm { })
         && failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.lvm.enable = lib.mkForce false; services.sysdeckd.backups.zfs.datasets."tank/data" = "/data"; }));
+    "backups btrfs: off by default, no unit, no socket and no program of Btrfs" =
+      !(backups.systemd.sockets ? sysdeck-backup-run-btrfs-snapshot)
+      && !(backups.systemd.sockets ? sysdeck-backup-run-btrfs-mount)
+      && !(lib.elem "sysdeck-backup-btrfs-run" (crates backups));
+    "backups btrfs: on, the two classes have their sockets, started with the others, and the program is built"
+      = let c = backupsOn [ "vg0/data" ] { boot.supportedFilesystems = [ "btrfs" ]; services.sysdeckd.backups.btrfs.enable = true; }; in
+        !failed c
+        && lib.all (s: c.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
+          [ "sysdeck-backup-run-btrfs-snapshot" "sysdeck-backup-run-btrfs-mount" ]
+        && lib.elem "sysdeck-backup-btrfs-run" (crates c)
+        && !(c.systemd.sockets ? sysdeck-backup-run-zfs-snapshot);
+    "backups btrfs: a machine with only Btrfs does not need LVM, and one with a volume or with nothing still does"
+      = let noLvm = extra: backupsOn [ ] (lib.recursiveUpdate { services.lvm.enable = lib.mkForce false; boot.supportedFilesystems = [ "btrfs" ]; } extra); in
+        !failed (noLvm { services.sysdeckd.backups.btrfs.enable = true; })
+        && failed (noLvm { })
+        && failed (backupsOn [ "vg0/data" ] { services.lvm.enable = lib.mkForce false; boot.supportedFilesystems = [ "btrfs" ]; services.sysdeckd.backups.btrfs.enable = true; });
+    "backups btrfs: without Btrfs in the system it is refused"
+      = failed (backupsOn [ "vg0/data" ] { boot.supportedFilesystems = lib.mkForce [ ]; services.sysdeckd.backups.btrfs.enable = true; });
     "backups zfs: without ZFS in the system it is refused" =
       failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.enable = true; });
     "backups zfs: the datasets are written to the list of root's after the volumes, as zfs: lines"

@@ -6564,6 +6564,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-backup-btrfs-run",
  "sysdeck-backup-capture",
  "sysdeck-backup-cycle",
  "sysdeck-backup-lvm",
