@@ -1,7 +1,7 @@
 //! `sysdeck-backup-cycle [options]` serves one run on the connection that systemd gives it as its
 //! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
 //! ends, which is what `ExecStopPost=` of the unit does. Options, for a trial on a machine of its
-//! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--volumes`.
+//! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--history`, `--volumes`.
 
 use std::fs::File;
 use std::io::Read;
@@ -35,6 +35,7 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>)
             "--mount-root" => paths.mount_root = value.into(),
             "--snapshot-socket" => paths.snapshot_socket = value.into(),
             "--mount-socket" => paths.mount_socket = value.into(),
+            "--history" => paths.history = value.into(),
             "--volumes" => paths.volumes = value.into(),
             "--capture" => capture = Some(PathBuf::from(value)),
             _ => return Err("an option of this program"),

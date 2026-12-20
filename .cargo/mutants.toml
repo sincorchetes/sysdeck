@@ -55,6 +55,9 @@ exclude_globs = [
 exclude_re = [
     # `TreePath::root()` is `Default`, so `Default::default()` is the same value; and a folder
     # that cannot be listed fails the same way (`Io`) whether or not it is then made.
+    # The id of a snapshot that lost something and could not be forgotten is only a line of the
+    # journal after the class has answered; no test can make the repository leave one behind.
+    "sysdeck-backup-capture/src/lazy.rs:.*replace Lazy::unforgotten",
     "sysdeck-backup-repo/src/path.rs:.*replace TreePath::root",
     "sysdeck-backup-repo/src/rustic.rs:.*replace match guard .* in make_folder",
     # A kernel that names no host: the name is empty or "unknown", no machine here has none.

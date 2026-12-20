@@ -47,6 +47,8 @@ pub enum Unready {
     Repository,
     Key,
     Pin,
+    /// The list of volumes cannot be read.
+    Volumes,
     /// The recovery key is not confirmed for the pinned repository.
     Recovery,
     Open,

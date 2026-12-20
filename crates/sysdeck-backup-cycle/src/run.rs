@@ -79,6 +79,7 @@ pub fn run_cycle(
     }
     .run(&sysdeck_backup_snap::Request { pin, run, now });
     lock.release();
+    crate::history::remember(paths, request, now, &report);
     say(end_line(report.end, &report.copied));
     Some(report)
 }

@@ -1,5 +1,6 @@
-//! `sysdeck-backup-capture [--repository F] [--key F] [--volumes F] [--mount-root D]` serves one
-//! copy on the connection that systemd gives it as its standard input and output (`Accept=yes`).
+//! `sysdeck-backup-capture [--repository F] [--key F] [--pin F] [--recovery F] [--volumes F] [--mount-root D]` serves one
+//! copy, or the question whether the destination is there, on the connection that systemd gives it as
+//! its standard input and output (`Accept=yes`).
 //! The key is the credential `repokey` of the unit. The options are for a trial on a machine of
 //! its own; the unit gives none.
 
@@ -9,10 +10,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use sysdeck_backup_capture::{
-    Paths, RepoCopier, check_recovery, is_mount_point, open_repository, read_pin,
-};
-use sysdeck_backup_lvm::load_volumes;
+use sysdeck_backup_capture::{Lazy, Paths};
 use sysdeck_backup_wire::serve_capture;
 
 /// The driver has this long to say what it wants.
@@ -49,46 +47,19 @@ fn serve(paths: &Paths) -> ExitCode {
     if stream.set_read_timeout(Some(REQUEST_WAIT)).is_err() {
         return ExitCode::from(2);
     }
-    let Ok(volumes) = load_volumes(&paths.volumes) else {
-        eprintln!("the list of volumes cannot be read");
-        return ExitCode::from(1);
-    };
-    let repo = match open_repository(paths) {
-        Ok(repo) => repo,
-        Err(why) => {
-            eprintln!("not ready: {why:?}");
-            return ExitCode::from(1);
-        }
-    };
-    let pinned = match read_pin(paths) {
-        Ok(pinned) => pinned,
-        Err(why) => {
-            eprintln!("not ready: {why:?}");
-            return ExitCode::from(1);
-        }
-    };
-    if let Err(why) = check_recovery(paths) {
-        eprintln!("not ready: {why:?}");
-        return ExitCode::from(1);
-    }
-    let mut copier = RepoCopier::new(
-        repo,
-        pinned,
-        volumes,
-        paths.mount_root.clone(),
-        is_mount_point,
-    );
+    // Ready when it is asked and not before: the schedule asks whether the destination is there.
+    let mut class = Lazy::new(paths.clone());
     // A copy that the driver gave up cannot be stopped in the library: the process ends.
-    let served = serve_capture(&stream, &mut copier, || std::process::exit(CANCELLED));
-    if let Some(left) = copier.repository().unforgotten_snapshot() {
+    let served = serve_capture(&stream, &mut class, || std::process::exit(CANCELLED));
+    if let Some(left) = class.unforgotten() {
         eprintln!("snapshot {left} lost something and could not be forgotten: remove it");
     }
     match served {
-        Ok(served) => {
+        Ok(served) if class.unready.is_none() => {
             eprintln!("served: {served:?}");
             ExitCode::SUCCESS
         }
-        Err(_) => ExitCode::from(1),
+        _ => ExitCode::from(1),
     }
 }
 

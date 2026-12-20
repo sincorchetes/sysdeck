@@ -13,6 +13,8 @@ pub struct Paths {
     pub mount_socket: PathBuf,
     /// In front of this program: what a run is asked on.
     pub cycle_socket: PathBuf,
+    /// What each run leaves for the schedule: when a volume was last copied or tried.
+    pub history: PathBuf,
     /// The volumes that may be backed up, a file of root's.
     pub volumes: PathBuf,
 }
@@ -25,6 +27,7 @@ impl Paths {
             snapshot_socket: "/run/sysdeck-backup-snapshot.sock".into(),
             mount_socket: "/run/sysdeck-backup-mount.sock".into(),
             cycle_socket: "/run/sysdeck-backup-cycle.sock".into(),
+            history: "/var/lib/sysdeck-backup".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
         }
     }

@@ -31,6 +31,9 @@ CPUWeight=10
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/run/sysdeck-backup
+# What each run leaves for the schedule: when a volume was last copied or tried. `/var/lib/sysdeck-backup`,
+# the folder of the user of the backups, which the unit makes and owns.
+StateDirectory=sysdeck-backup
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true

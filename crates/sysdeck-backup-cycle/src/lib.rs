@@ -14,9 +14,11 @@
 )]
 
 mod driver;
+mod history;
 mod paths;
 mod run;
 
 pub use driver::{classes, config, status, summary, sweep};
+pub use history::outcome_of;
 pub use paths::Paths;
 pub use run::{Trial, run_cycle, succeeded};
