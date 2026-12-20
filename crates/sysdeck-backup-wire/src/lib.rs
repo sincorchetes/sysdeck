@@ -28,6 +28,8 @@ mod fields;
 mod probe;
 pub mod reply;
 mod request;
+mod restore;
+mod restore_server;
 mod server;
 
 pub use capture::{CaptureReply, CaptureRequest};
@@ -41,4 +43,6 @@ pub use fields::{MAX_LINE, plain_path};
 pub use probe::Reach;
 pub use reply::{MAX_REPLY, MAX_ROW};
 pub use request::Request;
+pub use restore::{RestoreCounts, RestoreFailure, RestoreRequest, decode_reply, encode_reply};
+pub use restore_server::{Restorer, serve_restore};
 pub use server::{Class, Served, serve};

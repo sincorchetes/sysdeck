@@ -17,9 +17,9 @@ use rustix::time::Timespec;
 use crate::{error::RestoreError, room::Room};
 
 /// A folder, open.
-pub struct Dir(OwnedFd);
+pub struct Dir(pub(crate) OwnedFd);
 
-fn io(_: Errno) -> RestoreError {
+pub(crate) fn io(_: Errno) -> RestoreError {
     RestoreError::Io
 }
 
@@ -41,12 +41,12 @@ fn file_flags() -> OFlags {
         .union(OFlags::CLOEXEC)
 }
 
-fn beneath() -> ResolveFlags {
+pub(crate) fn beneath() -> ResolveFlags {
     ResolveFlags::BENEATH.union(ResolveFlags::NO_SYMLINKS)
 }
 
 /// One name: not empty, not `.` or `..`, no `/` and no NUL.
-fn single(name: &str) -> Result<(), RestoreError> {
+pub(crate) fn single(name: &str) -> Result<(), RestoreError> {
     let plain = !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\0']);
     plain.then_some(()).ok_or(RestoreError::Io)
 }

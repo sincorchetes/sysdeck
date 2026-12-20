@@ -13,12 +13,17 @@ path = "src/main.rs"
 name = "sysdeck-backup-maintain"
 path = "src/bin/maintain.rs"
 
+[[bin]]
+name = "sysdeck-backup-restorer"
+path = "src/bin/restorer.rs"
+
 [dependencies]
 # Safe flags for the open of the file of exclusions (`NOFOLLOW`); already in the workspace.
 rustix = { workspace = true, features = ["fs"] }
 sysdeck-backup-key.workspace = true
 sysdeck-backup-lvm.workspace = true
 sysdeck-backup-repo.workspace = true
+sysdeck-backup-restore.workspace = true
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-wire.workspace = true
 

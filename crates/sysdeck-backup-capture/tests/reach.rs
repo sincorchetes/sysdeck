@@ -28,6 +28,7 @@ impl World {
             key: at("key"),
             volumes: at("volumes"),
             exclude: at("exclude"),
+            restore_root: at("restore"),
             mount_root: at("mnt"),
         };
         Self { dir, paths }

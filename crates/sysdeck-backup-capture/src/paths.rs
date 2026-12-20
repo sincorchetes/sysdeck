@@ -25,6 +25,8 @@ pub struct Paths {
     pub volumes: PathBuf,
     /// What a copy leaves out besides the fixed list: a file of root's, optional (`exclude.rs`).
     pub exclude: PathBuf,
+    /// Where a restore is done and where it is left for the person: `.work/<run>` and `<uid>/<run>`.
+    pub restore_root: PathBuf,
     /// Where the snapshots are mounted, `<mount root>/<run>`.
     pub mount_root: PathBuf,
 }
@@ -39,6 +41,7 @@ impl Paths {
             recovery: "/etc/sysdeck/backup-recovery-confirmed".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
             exclude: "/etc/sysdeck/backup-exclude".into(),
+            restore_root: "/var/lib/sysdeck-backup/restore".into(),
             mount_root: "/run/sysdeck-backup-mnt".into(),
         }
     }
