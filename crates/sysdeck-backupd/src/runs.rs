@@ -24,7 +24,7 @@ const BEGIN_WAIT: Duration = Duration::from_secs(20);
 pub struct Unreachable;
 
 pub trait Runs {
-    /// The volumes of the list of root's, as `vg/lv`.
+    /// The sources of the list of root's, as `vg/lv` or `zfs:pool/dataset`.
     fn volumes(&self) -> impl Future<Output = Result<Vec<String>, Unreachable>> + Send;
     fn start(
         &self,
@@ -109,7 +109,7 @@ impl Runs for Local {
     async fn volumes(&self) -> Result<Vec<String>, Unreachable> {
         self.blocking(|paths| {
             sysdeck_backup_lvm::load_volumes(&paths.volumes)
-                .map(|list| list.iter().map(|(vg, lv)| format!("{vg}/{lv}")).collect())
+                .map(|list| list.sources().map(ToString::to_string).collect())
         })
         .await?
         .map_err(|_| Unreachable)
@@ -131,10 +131,19 @@ impl Runs for Local {
 
     async fn sweep(&self) -> Result<String, Unreachable> {
         self.blocking(|paths| {
-            sysdeck_backup_cycle::sweep(&paths).map(|r| sysdeck_backup_cycle::summary(&r))
+            let volumes = sysdeck_backup_cycle::sweep(&paths)
+                .map(|r| sysdeck_backup_cycle::summary(&r))
+                .map_err(|_| Unreachable)?;
+            // The datasets are swept too, and a machine with none says nothing more.
+            match sysdeck_backup_cycle::sweep_zfs(&paths).map_err(|_| Unreachable)? {
+                Some(report) => Ok(format!(
+                    "{volumes} {}",
+                    sysdeck_backup_cycle::zfs_summary(&report)
+                )),
+                None => Ok(volumes),
+            }
         })
         .await?
-        .map_err(|_| Unreachable)
     }
 
     async fn calendar(&self) -> Vec<String> {

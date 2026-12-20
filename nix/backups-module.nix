@@ -32,6 +32,17 @@ let
     && lib.stringLength p <= 4096;
   volumeNames = lib.attrNames cfg.volumes;
 
+  # The same rules as `ZfsName` in `sysdeck-backup-snap`: 1 to 255 characters, at most 32 levels
+  # split by `/`, each level starting with a letter or a digit and made of letters, digits and
+  # `_ . : -`. A snapshot (`@`) or a bookmark (`#`) is not a dataset.
+  validDataset = d:
+    lib.stringLength d <= 255
+    && (let p = lib.splitString "/" d; in
+      lib.length p <= 32 && lib.all (l: builtins.match "[A-Za-z0-9][A-Za-z0-9_.:-]*" l != null) p);
+  datasetNames = lib.attrNames cfg.zfs.datasets;
+  # Everything that is backed up, as the list of root's and the exclusions write it.
+  sourceNames = volumeNames ++ map (d: "zfs:${d}") datasetNames;
+
   # The profile of the calendar as the program reads it (`sysdeck-backup-state`): what is not given
   # is the default of the program, which is computed here only to check the three fit together.
   sched = cfg.schedule;
@@ -218,9 +229,23 @@ in
       the two classes of the backups that work on ZFS: one that makes, holds and destroys snapshots
       and one that mounts them read-only, each with `CAP_SYS_ADMIN` and `/dev/zfs` and no other
       unit of the backups has either. Off by default. It needs ZFS in the system
-      (`boot.supportedFilesystems = [ "zfs" ]`). The datasets are not chosen here yet: the run
-      does not use these classes until a later step
+      (`boot.supportedFilesystems = [ "zfs" ]`). The datasets that are backed up are
+      `zfs.datasets`
     '';
+
+    zfs.datasets = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = { "tank/home" = "/home"; "tank/srv/data" = "/srv/data"; };
+      description = ''
+        The ZFS datasets that may be backed up, as `pool/dataset`, each with the path it has on
+        the machine, which is the path its snapshot is recorded under. They are written to
+        `/etc/sysdeck/backup-volumes` as `zfs:pool/dataset /path`, next to the logical volumes, and
+        the class that makes snapshots refuses any dataset that is not there, whoever asks. A
+        dataset is a file system: a volume (`zvol`), a dataset with `canmount=off` and one that is
+        encrypted with its key not loaded are refused when a run begins, not here.
+      '';
+    };
 
     toolsPackage = lib.mkOption {
       type = lib.types.package;
@@ -251,8 +276,20 @@ in
           message = "services.sysdeckd.backups.volumes: each path is absolute, with letters, digits and + _ . - only, and no empty, . or .. part. Wrong: ${toString (lib.filter (v: !validPath cfg.volumes.${v}) volumeNames)}";
         }
         {
-          assertion = lib.length volumeNames <= 256;
-          message = "services.sysdeckd.backups.volumes: at most 256 volumes";
+          assertion = lib.length sourceNames <= 256;
+          message = "services.sysdeckd.backups: at most 256 volumes and datasets in all";
+        }
+        {
+          assertion = lib.all validDataset datasetNames;
+          message = "services.sysdeckd.backups.zfs.datasets: each dataset is written pool/dataset, with levels that begin with a letter or digit and hold letters, digits and _ . : - only, at most 32 levels and 255 characters. Wrong: ${toString (lib.filter (d: !validDataset d) datasetNames)}";
+        }
+        {
+          assertion = lib.all validPath (lib.attrValues cfg.zfs.datasets);
+          message = "services.sysdeckd.backups.zfs.datasets: each path is absolute, with letters, digits and + _ . - only, and no empty, . or .. part. Wrong: ${toString (lib.filter (d: !validPath cfg.zfs.datasets.${d}) datasetNames)}";
+        }
+        {
+          assertion = datasetNames == [ ] || zfsOn;
+          message = "services.sysdeckd.backups.zfs.datasets needs services.sysdeckd.backups.zfs.enable: the classes that work on ZFS are not installed without it";
         }
         {
           assertion = !copying || validPath cfg.repository;
@@ -271,8 +308,8 @@ in
           message = "services.sysdeckd.backups.exclude needs services.sysdeckd.backups.repository: there is nothing to copy without one";
         }
         {
-          assertion = lib.all (v: lib.elem v volumeNames) (lib.attrNames cfg.excludeFor);
-          message = "services.sysdeckd.backups.excludeFor: each name is a volume of services.sysdeckd.backups.volumes. Wrong: ${toString (lib.filter (v: !(lib.elem v volumeNames)) (lib.attrNames cfg.excludeFor))}";
+          assertion = lib.all (v: lib.elem v sourceNames) (lib.attrNames cfg.excludeFor);
+          message = "services.sysdeckd.backups.excludeFor: each name is a volume of services.sysdeckd.backups.volumes or `zfs:pool/dataset` of services.sysdeckd.backups.zfs.datasets. Wrong: ${toString (lib.filter (v: !(lib.elem v sourceNames)) (lib.attrNames cfg.excludeFor))}";
         }
         {
           assertion = lib.all (l: validPattern l.pattern) excludeLines;
@@ -299,8 +336,8 @@ in
           message = "services.sysdeckd.backups needs LVM in the system: set services.lvm.enable = true";
         }
       ];
-      warnings = lib.optional (cfg.volumes == { })
-        "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes is empty: no run can be started";
+      warnings = lib.optional (sourceNames == [ ])
+        "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes and services.sysdeckd.backups.zfs.datasets are empty: no run can be started";
 
       systemd.packages = [ files ];
       # A unit of a package is not enabled by itself on NixOS; the service is started by the bus
@@ -315,7 +352,8 @@ in
       ];
 
       environment.etc."sysdeck/backup-volumes" = {
-        text = lib.concatMapStrings (v: "${v} ${cfg.volumes.${v}}\n") volumeNames;
+        text = lib.concatMapStrings (v: "${v} ${cfg.volumes.${v}}\n") volumeNames
+          + lib.concatMapStrings (d: "zfs:${d} ${cfg.zfs.datasets.${d}}\n") datasetNames;
         # A mode other than `symlink` makes NixOS copy the file: the class opens it without
         # following a link.
         mode = "0644";

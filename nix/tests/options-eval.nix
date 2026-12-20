@@ -173,6 +173,27 @@ let
         && lib.elem "sysdeck-backup-zfs-run" (crates c);
     "backups zfs: without ZFS in the system it is refused" =
       failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.enable = true; });
+    "backups zfs: the datasets are written to the list of root's after the volumes, as zfs: lines"
+      = let c = backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets = { "tank/home" = "/home"; "tank/a/b" = "/srv/b"; }; }); in
+        !failed c && c.environment.etc."sysdeck/backup-volumes".text == "vg0/data /v/vg0-data\nzfs:tank/a/b /srv/b\nzfs:tank/home /home\n";
+    "backups zfs: datasets that are not datasets, or whose path is not plain, are refused"
+      = lib.all (d: failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets.${d} = "/x"; }))) [
+        "tank/../x" "-tank/x" "tank//x" "tank/" "/tank" "tank/a@snap" "tank/a#mark" "tank/a b" "tank/a;rm" "tank/dé"
+        (lib.concatStringsSep "/" (lib.genList (_: "a") 33))
+        (lib.concatStrings (lib.genList (_: "a") 256))
+      ] && lib.all (p: failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/x" = p; }))) [
+        "x" "/a/" "/a//b" "/a/../b" "/a b" ""
+      ];
+    "backups zfs: names with : . _ - are datasets, and datasets without the classes of ZFS are refused"
+      = !failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/a:b_c.d-e" = "/x"; }))
+      && failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.zfs.datasets."tank/x" = "/x"; });
+    "backups zfs: volumes and datasets are at most 256 in all"
+      = !failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 255) (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/x" = "/x"; }))
+      && failed (backupsOn (lib.genList (i: "vg0/v${toString i}") 256) (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups.zfs.datasets."tank/x" = "/x"; }));
+    "backups zfs: exclusions can name a dataset, and only one that is listed"
+      = let ok = backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups = { repository = "/var/lib/r"; zfs.datasets."tank/home" = "/home"; excludeFor."zfs:tank/home" = [ "/cache" ]; }; }); in
+        !failed ok && ok.environment.etc."sysdeck/backup-exclude".text == "zfs:tank/home: /cache\n"
+        && failed (backupsOn [ "vg0/data" ] (lib.recursiveUpdate backupsZfs { services.sysdeckd.backups = { repository = "/var/lib/r"; excludeFor."zfs:tank/other" = [ "/cache" ]; }; }));
 
     "keyring: secret service off by default" =
       !(minimal.systemd.user.services.sysdeck-keyringd.environment ? SYSDECK_KEYRING_SECRET_SERVICE);
