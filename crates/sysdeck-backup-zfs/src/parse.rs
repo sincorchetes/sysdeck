@@ -88,10 +88,12 @@ pub fn inspection(text: &str) -> Result<Inspection, ParseError> {
         filesystem: kind == "filesystem",
         guid: number(guid)?,
         available: number(available)?,
-        canmount: match canmount {
-            "on" => CanMount::On,
-            "noauto" => CanMount::Noauto,
-            "off" => CanMount::Off,
+        // A volume has no `canmount` (`-`): it is refused as not a file system before that matters.
+        canmount: match (canmount, kind == "filesystem") {
+            ("on", _) => CanMount::On,
+            ("noauto", _) => CanMount::Noauto,
+            ("off", _) => CanMount::Off,
+            ("-", false) => CanMount::Off,
             _ => return Err(ParseError::Malformed),
         },
         encrypted,
