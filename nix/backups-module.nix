@@ -16,6 +16,11 @@ let
   captureSocket = "/run/sysdeck-backup-capture.sock";
   copying = cfg.repository != null;
   zfsOn = cfg.zfs.enable;
+  btrfsOn = cfg.btrfs.enable;
+  # Whether the system has a file system in `boot.supportedFilesystems`, as a list or as a set.
+  supports = name:
+    let s = config.boot.supportedFilesystems; in
+    if builtins.isAttrs s then (s.${name} or false) else builtins.elem name s;
   inherit (import ./service-lib.nix { inherit pkgs; }) serviceOf;
 
   # The same rules as `LvmName` in `sysdeck-backup-snap`: a name of LVM is letters, digits and
@@ -79,6 +84,10 @@ let
       # The two classes of ZFS run exactly these, and `mount -t zfs` hands over to its helper.
       for p in zfs mount.zfs; do ln -s ${lib.getBin config.boot.zfs.package}/bin/$p $out/bin/$p; done
     ''}
+    ${lib.optionalString btrfsOn ''
+      # The two classes of Btrfs run exactly this: the tool, besides `mount` and `umount`.
+      ln -s ${lib.getBin pkgs.btrfs-progs}/bin/btrfs $out/bin/btrfs
+    ''}
   '';
 
   # The units of the run and of the classes, from their templates; the service of the bus comes
@@ -86,12 +95,16 @@ let
   # a repository to copy to.
   # The two classes of ZFS are the only units with `/dev/zfs`, and they are there only if asked for.
   zfsClasses = [ "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ];
+  # The two of Btrfs are the only ones with `/dev/btrfs-control`, and are there only if asked for too.
+  btrfsClasses = [ "sysdeck-backup-run-btrfs-snapshot" "sysdeck-backup-run-btrfs-mount" ];
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
     ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ]
-    ++ lib.optionals zfsOn (map (c: "${c}@") zfsClasses);
+    ++ lib.optionals zfsOn (map (c: "${c}@") zfsClasses)
+    ++ lib.optionals btrfsOn (map (c: "${c}@") btrfsClasses);
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
     ++ lib.optionals copying [ "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ]
-    ++ lib.optionals zfsOn zfsClasses;
+    ++ lib.optionals zfsOn zfsClasses
+    ++ lib.optionals btrfsOn btrfsClasses;
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
   files = pkgs.runCommand "sysdeck-backups-files" { } ''
     mkdir -p $out/lib/systemd/system
@@ -233,6 +246,15 @@ in
       `zfs.datasets`
     '';
 
+    btrfs.enable = lib.mkEnableOption ''
+      the two classes of the backups that work on Btrfs: one that makes, lists and deletes
+      snapshots of subvolumes and one that mounts the top level of a file system and the snapshots
+      read-only, each with `CAP_SYS_ADMIN` and `/dev/btrfs-control` and no other unit of the backups
+      has it. Off by default. It needs Btrfs in the system (`boot.supportedFilesystems = [ "btrfs" ]`).
+      The subvolumes that are backed up are chosen in a later step: until then these classes serve
+      nothing, because the list of root's has no subvolume for them
+    '';
+
     zfs.datasets = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -332,8 +354,12 @@ in
           message = "services.sysdeckd.backups.zfs.enable needs ZFS in the system: add \"zfs\" to boot.supportedFilesystems";
         }
         {
-          assertion = config.services.lvm.enable || (volumeNames == [ ] && zfsOn);
-          message = "services.sysdeckd.backups needs LVM in the system for its volumes: set services.lvm.enable = true (a machine with only ZFS datasets and no volumes does not need it)";
+          assertion = !btrfsOn || supports "btrfs";
+          message = "services.sysdeckd.backups.btrfs.enable needs Btrfs in the system: add \"btrfs\" to boot.supportedFilesystems";
+        }
+        {
+          assertion = config.services.lvm.enable || (volumeNames == [ ] && (zfsOn || btrfsOn));
+          message = "services.sysdeckd.backups needs LVM in the system for its volumes: set services.lvm.enable = true (a machine with only ZFS datasets or Btrfs subvolumes and no volumes does not need it)";
         }
       ];
       warnings = lib.optional (sourceNames == [ ])

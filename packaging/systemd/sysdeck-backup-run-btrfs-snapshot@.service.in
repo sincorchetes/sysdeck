@@ -1,0 +1,56 @@
+[Unit]
+Description=Run Btrfs for the system backups of sysdeck: snapshots of subvolumes, made, listed and deleted
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-run-btrfs btrfs-snapshot --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt --volumes /etc/sysdeck/backup-volumes
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# A command has 30 s to read and make a snapshot, and two minutes to delete one; a process that does
+# not die when its time is over (one in the uninterruptible state of a stuck file system) must not
+# keep the unit for ever, so the unit ends above the longest of them.
+RuntimeMaxSec=180
+TimeoutStopSec=10
+# Nothing of what it holds goes to a core file.
+LimitCORE=0
+
+User=root
+# What it needs of root is the control of Btrfs through a file system that another unit mounted, and
+# no other power: to be measured one capability at a time in `nix/tests/backups-btrfs.nix`.
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+UMask=0077
+
+# A root process that could talk to systemd or D-Bus could leave this sandbox: no Unix sockets (the
+# connection it serves is handed to it already open), no network, and nothing of them to be seen.
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=-/run/systemd -/run/dbus
+IPAddressDeny=any
+
+# It writes nothing of its own, and through the top levels that the other unit mounts, which are under
+# the folder of the runs and only there. Of all the devices, the control node of Btrfs and no disk.
+ProtectSystem=strict
+ReadWritePaths=/run/sysdeck-backup-mnt
+PrivateDevices=false
+DevicePolicy=closed
+DeviceAllow=/dev/btrfs-control rw
+
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Being root, it could signal other processes of root; it never needs to.
+SystemCallFilter=~kill pidfd_send_signal
+SystemCallErrorNumber=EPERM

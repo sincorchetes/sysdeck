@@ -15,7 +15,7 @@ const MOUNT_SOCKET: &str =
     include_str!("../../../packaging/systemd/sysdeck-backup-run-zfs-mount.socket");
 
 /// Every other unit of the backups.
-const OTHERS: [(&str, &str); 6] = [
+const OTHERS: [(&str, &str); 8] = [
     (
         "service",
         include_str!("../../../packaging/systemd/sysdeck-backupd.service.in"),
@@ -40,6 +40,14 @@ const OTHERS: [(&str, &str); 6] = [
         "restore",
         include_str!("../../../packaging/systemd/sysdeck-backup-run-restore@.service.in"),
     ),
+    (
+        "btrfs snapshot",
+        include_str!("../../../packaging/systemd/sysdeck-backup-run-btrfs-snapshot@.service.in"),
+    ),
+    (
+        "btrfs mount",
+        include_str!("../../../packaging/systemd/sysdeck-backup-run-btrfs-mount@.service.in"),
+    ),
 ];
 
 fn has(unit: &str, line: &str) -> bool {
@@ -54,7 +62,7 @@ fn lines_with<'a>(unit: &'a str, start: &str) -> Vec<&'a str> {
 fn only_the_two_units_of_zfs_have_the_device_of_zfs_and_no_other_unit_of_the_backups_does() {
     for (name, unit) in OTHERS {
         assert!(
-            !unit.contains("/dev/zfs") && !unit.contains("zfs"),
+            !directives(unit).contains("zfs"),
             "{name} has to do with ZFS"
         );
     }
@@ -252,4 +260,12 @@ fn each_socket_listens_where_the_code_connects_and_only_the_group_of_the_backups
             .iter()
             .all(|lvm| *lvm != &p.zfs_snapshot_socket && *lvm != &p.zfs_mount_socket)
     );
+}
+
+/// What a unit says, and not its comments: a comment may name what the unit is not.
+fn directives(unit: &str) -> String {
+    unit.lines()
+        .filter(|l| !l.starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
 }

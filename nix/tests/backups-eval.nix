@@ -24,7 +24,7 @@ let
       programs.sysdeck.package = notBuilt;
       services.sysdeckd.package = notBuilt;
       services.lvm.enable = true;
-      boot.supportedFilesystems = [ "zfs" ];
+      boot.supportedFilesystems = [ "zfs" "btrfs" ];
       networking.hostId = "8425e349";
       services.sysdeckd.backups = {
         enable = true;
@@ -37,6 +37,7 @@ let
         excludeFor."zfs:tank/home" = [ "/cache" ];
         toolsPackage = tools;
         zfs = { enable = true; datasets."tank/home" = "/home"; };
+        btrfs.enable = true;
       } // extra;
     };
   }).config;
@@ -103,7 +104,7 @@ assert lib.assertMsg (lib.all (t: config.systemd.timers.${t}.wantedBy == [ "time
   [ "sysdeck-backup-scheduled" "sysdeck-backup-maintain" ])
   "the timers of the calendar and of the maintenance are not started with the others";
 assert lib.assertMsg (lib.all (s: config.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
-  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" ])
+  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" "sysdeck-backup-run-zfs-snapshot" "sysdeck-backup-run-zfs-mount" "sysdeck-backup-run-btrfs-snapshot" "sysdeck-backup-run-btrfs-mount" ])
   "a socket is not started with the others";
 pkgs.runCommand "sysdeck-backups-eval" { } ''
   fail=0
@@ -137,6 +138,10 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-zfs-mount@.service sysdeck-backup-run-zfs-mount@.service.in
   check sysdeck-backup-run-zfs-snapshot.socket sysdeck-backup-run-zfs-snapshot.socket
   check sysdeck-backup-run-zfs-mount.socket sysdeck-backup-run-zfs-mount.socket
+  check sysdeck-backup-run-btrfs-snapshot@.service sysdeck-backup-run-btrfs-snapshot@.service.in
+  check sysdeck-backup-run-btrfs-mount@.service sysdeck-backup-run-btrfs-mount@.service.in
+  check sysdeck-backup-run-btrfs-snapshot.socket sysdeck-backup-run-btrfs-snapshot.socket
+  check sysdeck-backup-run-btrfs-mount.socket sysdeck-backup-run-btrfs-mount.socket
 
   # The programs the units run are in the folder they were told, and the tools in theirs.
   grep -q "ExecStart=${bin}/sysdeck-backup-run mount --bin-dir ${tools}/bin" \
@@ -148,13 +153,19 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
       $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-zfs-$class@.service; done) 2>/dev/null \
       || { echo "the unit of ZFS $class does not run the program of this package with these tools" >&2; fail=1; }
   done
-  # Only the two units of ZFS have the device of ZFS.
+  for class in snapshot mount; do
+    grep -q "ExecStart=${bin}/sysdeck-backup-run-btrfs btrfs-$class --bin-dir ${tools}/bin" \
+      $(for p in ${toString packages}; do echo $p/lib/systemd/system/sysdeck-backup-run-btrfs-$class@.service; done) 2>/dev/null \
+      || { echo "the unit of Btrfs $class does not run the program of this package with these tools" >&2; fail=1; }
+  done
+  # Only the two units of ZFS have the device of ZFS, and only the two of Btrfs have the one of Btrfs.
   for p in ${toString packages}; do
     for f in $p/lib/systemd/system/sysdeck-backup-*@.service; do
       [ -e "$f" ] || continue
       case "$f" in
-        *run-zfs-*) grep -q '^DeviceAllow=/dev/zfs rw$' "$f" || { echo "$f has no /dev/zfs" >&2; fail=1; } ;;
-        *) ! grep -q 'zfs' "$f" || { echo "$f has to do with ZFS" >&2; fail=1; } ;;
+        *run-zfs-*) grep -q '^DeviceAllow=/dev/zfs rw$' "$f" && ! grep -q btrfs "$f" || { echo "$f has no /dev/zfs or has to do with Btrfs" >&2; fail=1; } ;;
+        *run-btrfs-*) grep -q '^DeviceAllow=/dev/btrfs-control rw$' "$f" && ! grep -q "/dev/zfs" "$f" || { echo "$f has no /dev/btrfs-control or has /dev/zfs" >&2; fail=1; } ;;
+        *) ! grep -qiE 'zfs|btrfs' "$f" || { echo "$f has to do with ZFS or Btrfs" >&2; fail=1; } ;;
       esac
     done
   done

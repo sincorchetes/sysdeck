@@ -14,6 +14,9 @@ pub struct Paths {
     /// The classes of ZFS, which the run reaches when its source is a dataset.
     pub zfs_snapshot_socket: PathBuf,
     pub zfs_mount_socket: PathBuf,
+    /// The classes of Btrfs, which the run reaches when its source is a subvolume.
+    pub btrfs_snapshot_socket: PathBuf,
+    pub btrfs_mount_socket: PathBuf,
     /// In front of this program: what a run is asked on.
     pub cycle_socket: PathBuf,
     /// What each run leaves for the schedule: when a volume was last copied or tried.
@@ -31,6 +34,8 @@ impl Paths {
             mount_socket: "/run/sysdeck-backup-mount.sock".into(),
             zfs_snapshot_socket: "/run/sysdeck-backup-zfs-snapshot.sock".into(),
             zfs_mount_socket: "/run/sysdeck-backup-zfs-mount.sock".into(),
+            btrfs_snapshot_socket: "/run/sysdeck-backup-btrfs-snapshot.sock".into(),
+            btrfs_mount_socket: "/run/sysdeck-backup-btrfs-mount.sock".into(),
             cycle_socket: "/run/sysdeck-backup-cycle.sock".into(),
             history: "/var/lib/sysdeck-backup".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
