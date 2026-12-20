@@ -182,3 +182,19 @@ fn the_limit_of_what_is_read_is_exact() {
     assert_eq!(over.len(), MOST_OUTPUT + 1);
     assert_eq!(holds(&over), Err(ParseError::TooMuch));
 }
+
+#[test]
+fn a_volume_has_no_canmount_and_a_file_system_that_has_none_is_not_read() {
+    // As `zfs get` printed it in the machine: a volume has `-` for `canmount`.
+    let volume = inspection(&dataset(["volume", "5", "7", "-", "off", "-"])).unwrap();
+    assert!(!volume.filesystem);
+    assert_eq!((volume.guid, volume.available), (5, 7));
+    for kind in ["filesystem", "snapshot"] {
+        let found = inspection(&dataset([kind, "5", "7", "-", "off", "-"]));
+        assert_eq!(
+            found.is_ok(),
+            kind != "filesystem",
+            "{kind}: only what is not a file system may have no canmount"
+        );
+    }
+}
