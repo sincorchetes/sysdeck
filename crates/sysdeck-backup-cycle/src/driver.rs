@@ -100,7 +100,7 @@ pub fn sweep_zfs(paths: &Paths) -> Result<Option<SweepZfs>, RunnerError> {
         .sources()
         .filter_map(|source| match source {
             Source::Zfs(name) => Some(name.clone()),
-            Source::Lvm { .. } => None,
+            Source::Lvm { .. } | Source::Btrfs { .. } => None,
         })
         .collect();
     if datasets.is_empty() {

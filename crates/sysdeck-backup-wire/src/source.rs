@@ -29,6 +29,6 @@ pub fn take(line: &mut Line<'_>) -> Result<Source, WireError> {
 pub fn text(source: &Source) -> String {
     match source {
         Source::Lvm { vg, lv } => format!("vg={vg} lv={lv}"),
-        Source::Zfs(_) => format!("source={source}"),
+        Source::Zfs(_) | Source::Btrfs { .. } => format!("source={source}"),
     }
 }

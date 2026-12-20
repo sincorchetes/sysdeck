@@ -97,3 +97,15 @@ fn a_dataset_that_is_not_one_is_refused_in_the_request_that_names_it() {
     assert!(CycleRequest::decode("cycle source=zfs:tank/home\u{e9}").is_err());
     assert!(CycleRequest::decode("cycle source=zfs:tank/home extra=1").is_err());
 }
+
+#[test]
+fn a_subvolume_is_not_a_source_of_the_requests_until_its_layer_is_on() {
+    let uuid = "3b2c7e0a-91d4-4f6b-8a15-0c9e7d2f4b61";
+    let line = format!("cycle source=btrfs:{uuid}/@home");
+    assert!(
+        matches!(CycleRequest::decode(&line), Err(WireError::Malformed(_))),
+        "{line}"
+    );
+    let capture = format!("capture run=00000000000000ab source=btrfs:{uuid}/@home");
+    assert!(CaptureRequest::decode(&capture).is_err());
+}

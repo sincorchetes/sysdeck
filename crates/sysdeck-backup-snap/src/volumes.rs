@@ -6,6 +6,7 @@
 //! asks, and the copy takes the recorded path from here and from nobody else.
 
 use crate::{
+    btrfs_name::BTRFS_PREFIX,
     error::SnapError,
     name::LvmName,
     source::{Source, ZFS_PREFIX},
@@ -30,15 +31,39 @@ impl VolumeList {
     /// volume is there once. **A ZFS dataset is refused here**: the layer of ZFS is not on, and a
     /// list that has one is not read as if it had none.
     pub fn parse(text: &str) -> Result<Self, SnapError> {
-        Self::read(text, false)
+        Self::read(
+            text,
+            Kinds {
+                zfs: false,
+                btrfs: false,
+            },
+        )
     }
 
-    /// The same, with ZFS datasets (`zfs:pool/dataset`) allowed.
+    /// The same, with ZFS datasets (`zfs:pool/dataset`) allowed. **A Btrfs subvolume is refused**: the
+    /// layer of Btrfs is not on, and a list that has one is not read as if it had none.
     pub fn parse_sources(text: &str) -> Result<Self, SnapError> {
-        Self::read(text, true)
+        Self::read(
+            text,
+            Kinds {
+                zfs: true,
+                btrfs: false,
+            },
+        )
     }
 
-    fn read(text: &str, zfs: bool) -> Result<Self, SnapError> {
+    /// The same, with Btrfs subvolumes (`btrfs:<uuid>/<subvolume>`) allowed too.
+    pub fn parse_all(text: &str) -> Result<Self, SnapError> {
+        Self::read(
+            text,
+            Kinds {
+                zfs: true,
+                btrfs: true,
+            },
+        )
+    }
+
+    fn read(text: &str, kinds: Kinds) -> Result<Self, SnapError> {
         let mut list = Self::default();
         // Split on the end of line and nothing else: a carriage return is part of a name that is
         // then refused, not a second way to end a line.
@@ -50,8 +75,11 @@ impl VolumeList {
                 Some((volume, path)) => (volume, Some(recorded_path(path)?)),
                 None => (line, None),
             };
-            if !zfs && volume.starts_with(ZFS_PREFIX) {
+            if !kinds.zfs && volume.starts_with(ZFS_PREFIX) {
                 return Err(SnapError::Invalid("the layer of ZFS is not on"));
+            }
+            if !kinds.btrfs && volume.starts_with(BTRFS_PREFIX) {
+                return Err(SnapError::Invalid("the layer of Btrfs is not on"));
             }
             let source = Source::parse(volume)?;
             if list.sources.contains(&source) {
@@ -123,4 +151,11 @@ fn recorded_path(text: &str) -> Result<String, SnapError> {
     } else {
         Err(SnapError::Invalid("a recorded path is absolute and plain"))
     }
+}
+
+/// Which kinds of source a list may have: what is not on is refused, not skipped.
+#[derive(Clone, Copy)]
+struct Kinds {
+    zfs: bool,
+    btrfs: bool,
 }

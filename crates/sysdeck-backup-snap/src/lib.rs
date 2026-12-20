@@ -13,6 +13,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod btrfs_name;
 mod cycle;
 mod error;
 mod fake;
@@ -29,6 +30,7 @@ mod sweep;
 mod volume;
 mod volumes;
 
+pub use btrfs_name::{BTRFS_PREFIX, FsUuid, SubvolumePath};
 pub use cycle::{Config, Cycle, Request};
 pub use error::{RunnerError, SnapError};
 pub use fake::{FakeCapture, FakeLive, FakeRunner, MemoryJournal};

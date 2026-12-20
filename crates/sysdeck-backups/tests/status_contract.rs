@@ -217,3 +217,36 @@ fn the_panel_reads_a_list_with_volumes_and_datasets_as_the_calendar_says_it() {
     );
     assert_eq!(report.rows[2].calendar.unwrap().standing, Standing::New);
 }
+
+#[test]
+fn the_panel_reads_a_subvolume_as_a_row_with_the_calendar_of_its_own() {
+    let history = TempDir::new("history-btrfs");
+    let none = history.path().join("no-profile");
+    let uuid = "3b2c7e0a-91d4-4f6b-8a15-0c9e7d2f4b61";
+    let home = Source::parse(&format!("btrfs:{uuid}/@home")).unwrap();
+    write_of(
+        history.path(),
+        &home,
+        &state(Some(NOW - HOUR), None, Some((NOW - HOUR, Outcome::Done))),
+    )
+    .unwrap();
+    let list = VolumeList::parse_all(&format!(
+        "vg0/a\nbtrfs:{uuid}/@home /home\nbtrfs:{uuid}/@/var\n"
+    ))
+    .unwrap();
+    let mut said: Vec<String> = list.sources().map(|s| format!("volume {s}")).collect();
+    said.extend(lines(&list, history.path(), &none, NOW));
+    let report = parse_status(&said);
+    assert_eq!((report.ignored, report.rows.len()), (0, 3), "{said:?}");
+    let names: Vec<&str> = report.rows.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "vg0/a".to_owned(),
+            format!("btrfs:{uuid}/@home"),
+            format!("btrfs:{uuid}/@/var")
+        ]
+    );
+    assert_eq!(report.rows[1].calendar.unwrap().standing, Standing::Current);
+    assert_eq!(report.rows[2].calendar.unwrap().standing, Standing::New);
+}

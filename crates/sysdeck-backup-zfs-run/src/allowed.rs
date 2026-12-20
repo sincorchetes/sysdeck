@@ -36,7 +36,7 @@ pub fn load_datasets(path: &Path) -> Result<Vec<ZfsName>, RunnerError> {
         .sources()
         .filter_map(|source| match source {
             Source::Zfs(name) => Some(name.clone()),
-            Source::Lvm { .. } => None,
+            Source::Lvm { .. } | Source::Btrfs { .. } => None,
         })
         .collect())
 }
