@@ -1,9 +1,9 @@
-//! One pass over the list of volumes.
+//! One pass over the list of sources.
 
 use std::path::Path;
 
-use sysdeck_backup_snap::{LvmName, VolumeList};
-use sysdeck_backup_state::{Due, Outcome, Profile, due, read, record};
+use sysdeck_backup_snap::{Source, VolumeList};
+use sysdeck_backup_state::{Due, Outcome, Profile, due, read_of, record_of};
 use sysdeck_backup_wire::Reach;
 
 use crate::world::{Cycles, Destination, Ran};
@@ -27,13 +27,13 @@ impl Summary {
     }
 }
 
-fn note(history: &Path, vg: &LvmName, lv: &LvmName, now: u64, outcome: Outcome) {
-    if let Err(why) = record(history, vg, lv, now, outcome) {
+fn note(history: &Path, source: &Source, now: u64, outcome: Outcome) {
+    if let Err(why) = record_of(history, source, now, outcome) {
         eprintln!("the record of an attempt could not be written ({why:?})");
     }
 }
 
-/// For each volume, in the order of the list and **one at a time**: is a copy due? then is the
+/// For each source (a volume or a dataset), in the order of the list and **one at a time**: is a copy due? then is the
 /// destination there? then a run. The destination is asked again for each volume, because the
 /// run before it may have taken hours. `now` is read each time, for the same reason.
 pub fn pass(
@@ -45,8 +45,8 @@ pub fn pass(
     cycles: &mut impl Cycles,
 ) -> Summary {
     let mut summary = Summary::default();
-    for (vg, lv) in volumes.iter() {
-        let state = read(history, vg, lv).ok().flatten().unwrap_or_default();
+    for source in volumes.sources() {
+        let state = read_of(history, source).ok().flatten().unwrap_or_default();
         if matches!(due(now(), &state, profile), Due::NotYet { .. }) {
             summary.not_due += 1;
             continue;
@@ -55,30 +55,30 @@ pub fn pass(
             Ok(Reach::Reachable) => {}
             Ok(Reach::Offline) => {
                 summary.offline += 1;
-                note(history, vg, lv, now(), Outcome::Offline);
+                note(history, source, now(), Outcome::Offline);
                 continue;
             }
             Ok(Reach::Wrong) => {
                 summary.failed += 1;
-                note(history, vg, lv, now(), Outcome::Wrong);
+                note(history, source, now(), Outcome::Wrong);
                 continue;
             }
             Err(_) => {
                 summary.failed += 1;
-                note(history, vg, lv, now(), Outcome::Failed);
+                note(history, source, now(), Outcome::Failed);
                 continue;
             }
         }
-        match cycles.run(vg, lv) {
+        match cycles.run(source) {
             Ran::Done => summary.done += 1,
             Ran::Failed => summary.failed += 1,
             Ran::Lost | Ran::NotBegun => {
                 summary.failed += 1;
-                note(history, vg, lv, now(), Outcome::Failed);
+                note(history, source, now(), Outcome::Failed);
             }
             Ran::Busy => {
                 summary.busy += 1;
-                note(history, vg, lv, now(), Outcome::Busy);
+                note(history, source, now(), Outcome::Busy);
             }
         }
     }

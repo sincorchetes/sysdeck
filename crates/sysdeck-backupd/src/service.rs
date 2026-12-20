@@ -1,9 +1,9 @@
-//! The `org.sysdeck.Backups1` D-Bus object: three methods. Each is noted in the journal, and each
+//! The `org.sysdeck.Backups1` D-Bus object: four methods. Each is noted in the journal, and each
 //! asks polkit before it does anything the caller could not do by themselves.
 
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
-use sysdeck_backup_snap::LvmName;
+use sysdeck_backup_snap::{LvmName, Source};
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN};
 use zbus::{Connection, fdo, interface, message::Header};
@@ -34,6 +34,13 @@ fn volume(text: &str) -> Result<(LvmName, LvmName), fdo::Error> {
         LvmName::new(vg).map_err(|_| bad())?,
         LvmName::new(lv).map_err(|_| bad())?,
     ))
+}
+
+/// `vg/lv` or `zfs:pool/dataset`: the one reading of a source that every part of the backups has.
+fn source(text: &str) -> Result<Source, fdo::Error> {
+    Source::parse(text).map_err(|_| {
+        fdo::Error::InvalidArgs("a source is written vg/lv or zfs:pool/dataset".to_owned())
+    })
 }
 
 #[interface(name = "org.sysdeck.Backups1")]
@@ -68,7 +75,29 @@ where
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<String> {
         let what = format!("backups run {volume_name}");
-        let result = self.run(&volume_name, interactive, &header).await;
+        let result = match volume(&volume_name) {
+            Ok((vg, lv)) => self.run(Source::lvm(&vg, &lv), interactive, &header).await,
+            Err(error) => Err(error),
+        };
+        self.note(connection, &header, &what, &result).await;
+        result
+    }
+
+    /// The same for any source: `vg/lv` or `zfs:pool/dataset`. `RunNow` stays for the volumes while
+    /// the clients move; both go through the same checks, the same polkit action and the same
+    /// note in the journal.
+    async fn run_source_now(
+        &self,
+        source_name: String,
+        interactive: bool,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<String> {
+        let what = format!("backups run {source_name}");
+        let result = match source(&source_name) {
+            Ok(chosen) => self.run(chosen, interactive, &header).await,
+            Err(error) => Err(error),
+        };
         self.note(connection, &header, &what, &result).await;
         result
     }
@@ -114,20 +143,24 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
 
     /// What cannot be a volume is refused before polkit; then polkit; then the list of root's (so
     /// that someone who may not ask learns nothing of it); then the run.
-    async fn run(&self, text: &str, interactive: bool, header: &Header<'_>) -> fdo::Result<String> {
-        let (vg, lv) = volume(text)?;
+    async fn run(
+        &self,
+        chosen: Source,
+        interactive: bool,
+        header: &Header<'_>,
+    ) -> fdo::Result<String> {
         require(&self.authorizer, header, ACTION_BACKUPS_RUN, interactive).await?;
         let listed = self
             .runs
             .volumes()
             .await
             .map_err(|_| fdo::Error::Failed("the list of volumes cannot be read".into()))?;
-        if !listed.iter().any(|v| *v == format!("{vg}/{lv}")) {
+        if !listed.iter().any(|v| *v == chosen.to_string()) {
             return Err(fdo::Error::Failed(
                 "that volume is not on the list of volumes to back up".into(),
             ));
         }
-        let began = self.runs.start(&CycleRequest::lvm(&vg, &lv)).await;
+        let began = self.runs.start(&CycleRequest { source: chosen }).await;
         match began {
             Ok(Beginning::Began(run)) => Ok(format!("started {run}")),
             Ok(Beginning::Not(Refusal::Refused)) => {

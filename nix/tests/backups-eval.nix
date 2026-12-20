@@ -34,8 +34,9 @@ let
         schedule = { intervalHours = 12; retryHours = 3; };
         exclude = [ "*.swp" ];
         excludeFor."vg0/home" = [ "/downloads" ];
+        excludeFor."zfs:tank/home" = [ "/cache" ];
         toolsPackage = tools;
-        zfs.enable = true;
+        zfs = { enable = true; datasets."tank/home" = "/home"; };
       } // extra;
     };
   }).config;
@@ -72,11 +73,11 @@ assert lib.assertMsg (config.users.users.${userName}.isSystemUser) "no system us
 assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix "d /run/sysdeck-backup") (map squash config.systemd.tmpfiles.rules))
   == builtins.sort builtins.lessThan packagedTmpfiles)
   "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
-assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data /data\nvg0/home /home\n")
+assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data /data\nvg0/home /home\nzfs:tank/home /home\n")
   "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
 assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\n")
   "the file of the policy has what is not zero, a line each, in the order the program reads";
-assert lib.assertMsg (config.environment.etc."sysdeck/backup-exclude".text == "*: *.swp\nvg0/home: /downloads\n")
+assert lib.assertMsg (config.environment.etc."sysdeck/backup-exclude".text == "*: *.swp\nvg0/home: /downloads\nzfs:tank/home: /cache\n")
   "the file of exclusions has the lines for every volume and for one, a line each";
 assert lib.assertMsg (!(refused { }) && !(refused { exclude = [ "*.swp" "a b" "/a/b" "**/cache" "a: b" ]; }))
   "good patterns are refused";

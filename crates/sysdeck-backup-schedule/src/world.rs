@@ -1,6 +1,6 @@
 //! What the calendar asks of the machine, as traits, so that it is tested without one.
 
-use sysdeck_backup_snap::{CopyFailure, LvmName};
+use sysdeck_backup_snap::{CopyFailure, Source};
 use sysdeck_backup_wire::Reach;
 
 /// How a request for a run came out.
@@ -25,6 +25,6 @@ pub trait Destination {
 }
 
 pub trait Cycles {
-    /// Asks for a run of the volume and **waits for its end**.
-    fn run(&mut self, vg: &LvmName, lv: &LvmName) -> Ran;
+    /// Asks for a run of the source (a volume or a dataset) and **waits for its end**.
+    fn run(&mut self, source: &Source) -> Ran;
 }

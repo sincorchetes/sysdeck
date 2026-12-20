@@ -6,7 +6,7 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use sysdeck_backup_snap::{CopyFailure, LvmName};
+use sysdeck_backup_snap::{CopyFailure, Source};
 use sysdeck_backup_wire::{Beginning, CycleRequest, Reach, UnixDial, probe, read_line};
 
 use crate::world::{Cycles, Destination, Ran};
@@ -53,11 +53,13 @@ pub fn end_of_run(line: &str) -> Option<Ran> {
 }
 
 impl Cycles for CycleSocket {
-    fn run(&mut self, vg: &LvmName, lv: &LvmName) -> Ran {
+    fn run(&mut self, source: &Source) -> Ran {
         let Ok(mut stream) = UnixStream::connect(&self.0) else {
             return Ran::NotBegun;
         };
-        let request = CycleRequest::lvm(vg, lv);
+        let request = CycleRequest {
+            source: source.clone(),
+        };
         if stream.set_read_timeout(Some(BEGIN_WAIT)).is_err() {
             return Ran::NotBegun;
         }

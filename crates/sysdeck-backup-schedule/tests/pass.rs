@@ -5,7 +5,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use sysdeck_backup_schedule::{Cycles, Destination, Ran, Summary, pass};
-use sysdeck_backup_snap::{CopyFailure, LvmName, VolumeList};
+use sysdeck_backup_snap::{CopyFailure, LvmName, Source, VolumeList};
 use sysdeck_backup_state::{Outcome, Profile, VolumeState, read, record};
 use sysdeck_backup_wire::Reach;
 use sysdeck_testutil::TempDir;
@@ -33,8 +33,8 @@ struct Runs {
 }
 
 impl Cycles for Runs {
-    fn run(&mut self, vg: &LvmName, lv: &LvmName) -> Ran {
-        self.log.borrow_mut().push(format!("run {vg}/{lv}"));
+    fn run(&mut self, source: &Source) -> Ran {
+        self.log.borrow_mut().push(format!("run {source}"));
         self.ends.remove(0)
     }
 }
@@ -45,6 +45,16 @@ fn name(text: &str) -> LvmName {
 
 /// One pass at `at` over `vg0/a` and `vg0/b`; the clock moves a second at each reading.
 fn go(
+    dir: &Path,
+    at: u64,
+    reach: Result<Reach, CopyFailure>,
+    ends: Vec<Ran>,
+) -> (Summary, Vec<String>) {
+    go_over("vg0/a /a\nvg0/b /b\n", dir, at, reach, ends)
+}
+
+fn go_over(
+    list: &str,
     dir: &Path,
     at: u64,
     reach: Result<Reach, CopyFailure>,
@@ -66,7 +76,7 @@ fn go(
         clock += 1;
         clock
     };
-    let volumes = VolumeList::parse("vg0/a /a\nvg0/b /b\n").unwrap();
+    let volumes = VolumeList::parse_sources(list).unwrap();
     let summary = pass(
         &volumes,
         &Profile::default(),
@@ -236,4 +246,40 @@ fn the_time_of_a_record_is_the_time_it_is_written_and_not_that_of_the_start() {
         state(dir.path(), "b").unwrap(),
     );
     assert!(a.last.unwrap().0 > T0 && b.last.unwrap().0 > a.last.unwrap().0);
+}
+
+#[test]
+fn a_dataset_is_one_more_source_in_the_pass_with_its_own_record_and_its_own_calendar() {
+    let dir = TempDir::new("pass-zfs");
+    let list = "vg0/a /a\nzfs:tank/home /home\n";
+    let (summary, seen) = go_over(
+        list,
+        dir.path(),
+        T0,
+        Ok(Reach::Reachable),
+        vec![Ran::Done, Ran::Lost],
+    );
+    assert_eq!(
+        seen,
+        ["probe", "run vg0/a", "probe", "run zfs:tank/home"],
+        "one at a time, in the order of the list"
+    );
+    assert_eq!(counts(summary), [0, 1, 0, 0, 1]);
+    let dataset = Source::parse("zfs:tank/home").unwrap();
+    let record = sysdeck_backup_state::read_of(dir.path(), &dataset)
+        .unwrap()
+        .unwrap();
+    assert_eq!(record.last.map(|(_, o)| o), Some(Outcome::Failed));
+    assert_eq!(state(dir.path(), "a"), None);
+    // A failure is tried again after the retry time and not before: the record of the dataset is
+    // what says so, as the record of a volume does.
+    let (summary, seen) = go_over(
+        list,
+        dir.path(),
+        T0 + 2 * HOUR,
+        Ok(Reach::Reachable),
+        vec![Ran::Done],
+    );
+    assert_eq!(seen, ["probe", "run vg0/a"]);
+    assert_eq!(counts(summary), [1, 1, 0, 0, 0]);
 }
