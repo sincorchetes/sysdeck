@@ -1,0 +1,9 @@
+[package]
+name = "sysdeck-backup-btrfs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The snapshot layer of the Backups module for Btrfs: the commands of btrfs and mount as a closed grammar, strict and bounded parsers of what they print (measured on btrfs-progs 7.3), a run with an unconditional cleanup that refuses a subvolume with others inside it, and a sweep that touches only what is ours. No privileges and no process: the command layer is a trait"
+
+[dependencies]
+sysdeck-backup-snap.workspace = true

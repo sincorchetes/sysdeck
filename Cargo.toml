@@ -70,6 +70,7 @@ sysdeck-backup-repo = { path = "crates/sysdeck-backup-repo" }
 sysdeck-backup-restore = { path = "crates/sysdeck-backup-restore" }
 sysdeck-backup-schedule = { path = "crates/sysdeck-backup-schedule" }
 sysdeck-backup-snap = { path = "crates/sysdeck-backup-snap" }
+sysdeck-backup-btrfs = { path = "crates/sysdeck-backup-btrfs" }
 sysdeck-backup-zfs = { path = "crates/sysdeck-backup-zfs" }
 sysdeck-backup-zfs-run = { path = "crates/sysdeck-backup-zfs-run" }
 sysdeck-backup-state = { path = "crates/sysdeck-backup-state" }

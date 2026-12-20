@@ -6402,6 +6402,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-btrfs"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-snap",
+]
+
+[[package]]
 name = "sysdeck-backup-capture"
 version = "0.1.0"
 dependencies = [
