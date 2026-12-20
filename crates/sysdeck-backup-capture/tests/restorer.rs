@@ -216,12 +216,12 @@ fn a_repository_that_is_not_the_pinned_one_and_what_is_not_confirmed_are_refused
         snapshot: "f".repeat(64),
         ..w.request(4)
     };
-    assert_eq!(w.restorer.restore(&missing), Err(RestoreFailure::Changed));
+    assert_eq!(w.restorer.restore(&missing), Err(RestoreFailure::Missing));
     let nothing = RestoreRequest {
         path: "/nothing".to_owned(),
         ..w.request(5)
     };
-    assert_eq!(w.restorer.restore(&nothing), Err(RestoreFailure::Changed));
+    assert_eq!(w.restorer.restore(&nothing), Err(RestoreFailure::Missing));
     for text in ["not hex", "ABC"] {
         let bad = RestoreRequest {
             snapshot: text.to_owned(),

@@ -1,8 +1,9 @@
-//! The class's side of the restore socket: read the one request, restore, say how it went. While it
-//! restores, a second thread watches the connection, as the one of the capture does: the other end
-//! never sends anything after its request, so anything that arrives, or the end of the connection,
-//! is it giving up, and `on_hangup` runs (the program ends, which is the only way to stop the writer
-//! in the middle; what a killed restore leaves is taken by the next one).
+//! The class's side of the restore socket: read the one request, do it, say how it went. A restore is
+//! long, and while it goes a second thread watches the connection, as the one of the capture does: the
+//! other end never sends anything after its request, so anything that arrives, or the end of the
+//! connection, is it giving up, and `on_hangup` runs (the program ends, which is the only way to stop
+//! the writer in the middle; what a killed restore leaves is taken by the next one). A list is short,
+//! is answered at once and has nobody to give up.
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -14,44 +15,68 @@ use std::thread;
 
 use crate::{
     cycle::read_line,
-    restore::{RestoreCounts, RestoreFailure, RestoreRequest, encode_reply},
+    listing::{Snapshots, Tree, encode_snapshots, encode_tree},
+    restore::{
+        Asked, RestoreCounts, RestoreFailure, RestoreRequest, TreeRequest, encode_failure,
+        encode_reply,
+    },
     server::Served,
 };
 
-/// What the class does with a request that passed the wire.
+/// What the class does with a request that passed the wire. A class that does not list refuses.
 pub trait Restorer {
     fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure>;
+
+    fn snapshots(&mut self) -> Result<Snapshots, RestoreFailure> {
+        Err(RestoreFailure::Refused)
+    }
+
+    fn tree(&mut self, _request: &TreeRequest) -> Result<Tree, RestoreFailure> {
+        Err(RestoreFailure::Refused)
+    }
 }
 
-fn say(mut stream: &UnixStream, reply: &Result<RestoreCounts, RestoreFailure>) -> io::Result<()> {
-    stream.write_all(encode_reply(reply).as_bytes())
+fn say(mut stream: &UnixStream, text: &str) -> io::Result<()> {
+    stream.write_all(text.as_bytes())
 }
 
-/// One connection. The caller has set the time that the request has to arrive in; it is cleared here,
-/// because a restore is long and the other end says nothing while it waits.
+/// One connection. The caller has set the time that the request has to arrive in; it is cleared when
+/// a restore begins, because it is long and the other end says nothing while it waits.
 pub fn serve_restore(
     stream: &UnixStream,
     restorer: &mut impl Restorer,
     on_hangup: impl FnOnce() + Send + 'static,
 ) -> io::Result<Served> {
-    let request = match read_line(stream).and_then(|line| RestoreRequest::decode(&line)) {
-        Ok(request) => request,
+    let asked = match read_line(stream).and_then(|line| Asked::decode(&line)) {
+        Ok(asked) => asked,
         Err(why) => {
-            say(stream, &Err(RestoreFailure::Refused))?;
+            say(stream, &encode_failure(RestoreFailure::Refused))?;
             return Ok(Served::Refused(why));
         }
     };
-    stream.set_read_timeout(None)?;
-    let finished = Arc::new(AtomicBool::new(false));
-    let (mut watched, seen) = (stream.try_clone()?, Arc::clone(&finished));
-    thread::spawn(move || {
-        let _ = watched.read(&mut [0u8; 1]);
-        if !seen.load(Ordering::SeqCst) {
-            on_hangup();
+    match asked {
+        Asked::Snapshots => {
+            say(stream, &encode_snapshots(&restorer.snapshots()))?;
+            Ok(Served::Done("snapshots"))
         }
-    });
-    let reply = restorer.restore(&request);
-    finished.store(true, Ordering::SeqCst);
-    say(stream, &reply)?;
-    Ok(Served::Done("restore"))
+        Asked::Tree(request) => {
+            say(stream, &encode_tree(&restorer.tree(&request)))?;
+            Ok(Served::Done("tree"))
+        }
+        Asked::Restore(request) => {
+            stream.set_read_timeout(None)?;
+            let finished = Arc::new(AtomicBool::new(false));
+            let (mut watched, seen) = (stream.try_clone()?, Arc::clone(&finished));
+            thread::spawn(move || {
+                let _ = watched.read(&mut [0u8; 1]);
+                if !seen.load(Ordering::SeqCst) {
+                    on_hangup();
+                }
+            });
+            let reply = restorer.restore(&request);
+            finished.store(true, Ordering::SeqCst);
+            say(stream, &encode_reply(&reply))?;
+            Ok(Served::Done("restore"))
+        }
+    }
 }

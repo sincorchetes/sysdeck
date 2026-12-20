@@ -10,5 +10,6 @@
 )]
 
 pub mod calendar;
+pub mod restores;
 pub mod runs;
 pub mod service;

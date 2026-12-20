@@ -166,6 +166,11 @@ pub(super) fn nodes_listing<H: Harness>(h: &mut H) {
     for (name, info) in &nodes.entries {
         let alone = h.repo().node(&id, &top.join(name).unwrap()).unwrap();
         assert_eq!(*info, alone, "{name}: the record is the same read alone");
+        let entry = listed.entries.iter().find(|e| &e.name == name).unwrap();
+        assert_eq!(
+            entry.node, info.id,
+            "{name}: the listing and the record say the same id"
+        );
     }
     assert_eq!(
         h.repo().list_nodes(&id, &top.join("missing").unwrap()),

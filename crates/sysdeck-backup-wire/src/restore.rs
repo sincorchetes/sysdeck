@@ -1,21 +1,34 @@
-//! The fifth socket of the backups: the one of the class that puts what a snapshot holds into a
-//! folder that is handed to a person. Like the capture it is **long** (a restore of a large tree takes
-//! as long as it takes) and the connection is the leash.
+//! The fifth socket of the backups: the one of the class that puts what a snapshot holds into a folder
+//! that is handed to a person, and that says what the repository holds so that a person can choose.
+//! Like the capture it is **long** (a restore of a large tree takes as long as it takes) and the
+//! connection is the leash; the lists are short and nobody needs to cancel them.
 //!
-//! `restore run=<id> snapshot=<64 hex> id=<64 hex> uid=<n> gid=<n> path=<plain path>` is answered by
-//! `OK <counts>` or `ERR <word>`. **Who the files are given to is a number that the service took from
-//! the bus and from polkit**, never from the person's own words, and the class checks it again; what is
-//! restored is **what was confirmed**: the snapshot, the path inside it and the id of what was seen
-//! there. The reply has counts and no name from the repository.
-
-/// Where the class listens: the unit of the socket says the same (`packaging/systemd`).
-pub const RESTORE_SOCKET: &str = "/run/sysdeck-backup-restore.sock";
+//! - `restore run=<id> snapshot=<64 hex> id=<64 hex> uid=<n> gid=<n> path=<path>` is answered by
+//!   `OK <counts>` or `ERR <word>`. **Who the files are given to is a number that the service took from
+//!   the bus and from polkit**, never from the person's own words, and the class checks it again; what
+//!   is restored is **what was confirmed**: the snapshot, the path inside it and the id of what was seen
+//!   there, which the class reads again right before it writes.
+//! - `snapshots` and `tree snapshot=<64 hex> path=<path>`: the lists (`listing.rs`).
+//!
+//! A path is written `pct` (`pct.rs`): its names come from the volume and may hold anything. The replies
+//! have counts and rows and no free text of a program.
 
 use crate::{
     error::WireError,
     fields::{self, Line},
+    listing::MAX_NAME,
+    pct,
 };
 use sysdeck_backup_snap::RunId;
+
+/// Where the class listens: the unit of the socket says the same (`packaging/systemd`).
+pub const RESTORE_SOCKET: &str = "/run/sysdeck-backup-restore.sock";
+
+/// The verb that asks for the snapshots.
+pub const SNAPSHOTS: &str = "snapshots";
+
+/// Bytes of a path inside a snapshot, once decoded (the limit of the repository layer).
+const MAX_PATH: usize = 4_096;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoreRequest {
@@ -26,8 +39,23 @@ pub struct RestoreRequest {
     pub id: String,
     pub uid: u32,
     pub gid: u32,
-    /// Inside the snapshot, as `/a/b`; `/` is the top. Plain characters only.
+    /// Inside the snapshot, as `/a/b`; `/` is the top.
     pub path: String,
+}
+
+/// Which folder of which snapshot to list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeRequest {
+    pub snapshot: String,
+    pub path: String,
+}
+
+/// What a line of the socket asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asked {
+    Restore(RestoreRequest),
+    Snapshots,
+    Tree(TreeRequest),
 }
 
 fn hex64(value: &str) -> Result<String, WireError> {
@@ -44,11 +72,33 @@ fn id(value: &str) -> Result<u32, WireError> {
     u32::try_from(fields::number(value)?).map_err(|_| WireError::Malformed("a user or group id"))
 }
 
+/// A path inside a snapshot: `/`, or `/` and names, none empty, `.` or `..`, none with a control
+/// character, at most 4096 bytes in all.
+fn path(field: &str) -> Result<String, WireError> {
+    let text = pct::decode(field, true, MAX_PATH)?;
+    let bad = WireError::Malformed("a path inside a snapshot");
+    let names = text.strip_prefix('/').ok_or(bad)?;
+    let fine = names.is_empty()
+        || names.split('/').all(|n| {
+            !n.is_empty()
+                && n != "."
+                && n != ".."
+                && n.len() <= MAX_NAME
+                && !n.contains(char::is_control)
+        });
+    fine.then_some(text).ok_or(bad)
+}
+
 impl RestoreRequest {
     pub fn encode(&self) -> String {
         format!(
             "restore run={} snapshot={} id={} uid={} gid={} path={}\n",
-            self.run, self.snapshot, self.id, self.uid, self.gid, self.path
+            self.run,
+            self.snapshot,
+            self.id,
+            self.uid,
+            self.gid,
+            pct::encode(&self.path, true)
         )
     }
 
@@ -62,16 +112,8 @@ impl RestoreRequest {
         let snapshot = hex64(line.take("snapshot")?)?;
         let confirmed = hex64(line.take("id")?)?;
         let (uid, gid) = (id(line.take("uid")?)?, id(line.take("gid")?)?);
-        let path = line.take("path")?;
+        let path = path(line.take("path")?)?;
         line.end()?;
-        let path = if path == "/" {
-            path.to_owned()
-        } else {
-            fields::plain_path(path)?
-                .to_str()
-                .ok_or(WireError::Malformed("a plain absolute path"))?
-                .to_owned()
-        };
         Ok(Self {
             run,
             snapshot,
@@ -80,6 +122,42 @@ impl RestoreRequest {
             gid,
             path,
         })
+    }
+}
+
+impl TreeRequest {
+    pub fn encode(&self) -> String {
+        format!(
+            "tree snapshot={} path={}\n",
+            self.snapshot,
+            pct::encode(&self.path, true)
+        )
+    }
+
+    /// `text` has no end of line.
+    pub fn decode(text: &str) -> Result<Self, WireError> {
+        let mut line = Line::parse(text)?;
+        if line.verb != "tree" {
+            return Err(WireError::Malformed("a verb of the protocol"));
+        }
+        let snapshot = hex64(line.take("snapshot")?)?;
+        let path = path(line.take("path")?)?;
+        line.end()?;
+        Ok(Self { snapshot, path })
+    }
+}
+
+impl Asked {
+    /// `text` has no end of line.
+    pub fn decode(text: &str) -> Result<Self, WireError> {
+        if text == SNAPSHOTS {
+            return Ok(Self::Snapshots);
+        }
+        match text.split(' ').next() {
+            Some("restore") => RestoreRequest::decode(text).map(Self::Restore),
+            Some("tree") => TreeRequest::decode(text).map(Self::Tree),
+            _ => Err(WireError::NotForThisClass),
+        }
     }
 }
 
@@ -98,13 +176,15 @@ pub struct RestoreCounts {
     pub names_refused: u64,
 }
 
-/// Why a restore did not end well. A word, and nothing of what the repository holds.
+/// Why a request did not end well. A word, and nothing of what the repository holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RestoreFailure {
     /// The request is not one that this class serves: a person that is not one, a repository that is not the pinned one.
     Refused,
     /// What was confirmed is not what the snapshot holds now.
     Changed,
+    /// The snapshot or the path is not there.
+    Missing,
     /// More entries or levels than a restore may have.
     Limit,
     /// There is no room for it.
@@ -114,9 +194,10 @@ pub enum RestoreFailure {
     Failed,
 }
 
-const WORDS: [(&str, RestoreFailure); 6] = [
+const WORDS: [(&str, RestoreFailure); 7] = [
     ("refused", RestoreFailure::Refused),
     ("changed", RestoreFailure::Changed),
+    ("missing", RestoreFailure::Missing),
     ("limit", RestoreFailure::Limit),
     ("nospace", RestoreFailure::NoSpace),
     ("busy", RestoreFailure::Busy),
@@ -154,7 +235,28 @@ impl RestoreCounts {
     }
 }
 
-/// The reply of the class: the counts, or why not.
+/// `ERR <word>` and its line break.
+pub fn encode_failure(why: RestoreFailure) -> String {
+    let word = WORDS
+        .iter()
+        .find_map(|(word, known)| (*known == why).then_some(*word));
+    format!("ERR {}\n", word.unwrap_or("failed"))
+}
+
+/// A line that is `ERR <word>`: the word, or an error if it is not one of the list; `None` for a line
+/// that is not an `ERR` at all.
+pub fn decode_failure(text: &str) -> Option<Result<RestoreFailure, WireError>> {
+    let word = text.strip_prefix("ERR ")?;
+    Some(
+        WORDS
+            .iter()
+            .find(|(known, _)| *known == word)
+            .map(|(_, failure)| *failure)
+            .ok_or(WireError::Malformed("a reason of the list")),
+    )
+}
+
+/// The reply of the class to a restore: the counts, or why not.
 pub fn encode_reply(reply: &Result<RestoreCounts, RestoreFailure>) -> String {
     match reply {
         Ok(counts) => {
@@ -165,24 +267,14 @@ pub fn encode_reply(reply: &Result<RestoreCounts, RestoreFailure>) -> String {
                 .collect();
             format!("OK {}\n", fields.join(" "))
         }
-        Err(why) => {
-            let word = WORDS
-                .iter()
-                .find_map(|(word, known)| (known == why).then_some(*word));
-            format!("ERR {}\n", word.unwrap_or("failed"))
-        }
+        Err(why) => encode_failure(*why),
     }
 }
 
 /// `text` has no end of line.
 pub fn decode_reply(text: &str) -> Result<Result<RestoreCounts, RestoreFailure>, WireError> {
-    if let Some(word) = text.strip_prefix("ERR ") {
-        let failure = WORDS
-            .iter()
-            .find(|(known, _)| *known == word)
-            .map(|(_, failure)| *failure)
-            .ok_or(WireError::Malformed("a reason of the list"))?;
-        return Ok(Err(failure));
+    if let Some(failure) = decode_failure(text) {
+        return failure.map(Err);
     }
     let mut line = Line::parse(text)?;
     if line.verb != "OK" {

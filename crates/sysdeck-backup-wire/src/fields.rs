@@ -29,13 +29,18 @@ fn word(text: &str) -> bool {
 impl<'a> Line<'a> {
     /// `text` has no end of line.
     pub fn parse(text: &'a str) -> Result<Self, WireError> {
-        if text.len() > MAX_LINE {
+        Self::parse_with(text, MAX_LINE)
+    }
+
+    /// The same, for a line that may be as long as `most` bytes: the rows of a list.
+    pub fn parse_with(text: &'a str, most: usize) -> Result<Self, WireError> {
+        if text.len() > most {
             return Err(WireError::TooLong);
         }
         let mut tokens = text.split(' ');
         let verb = tokens
             .next()
-            .filter(|verb| word(verb) || *verb == "OK" || *verb == "SEEN")
+            .filter(|verb| word(verb) || ["OK", "SEEN", "SNAP", "ENT"].contains(verb))
             .ok_or(WireError::Malformed("a line starts with a verb"))?;
         let mut pairs = Vec::new();
         for token in tokens {

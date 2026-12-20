@@ -16,6 +16,7 @@
 mod copier;
 mod exclude;
 mod lazy;
+mod lister;
 mod maintenance;
 mod owner;
 mod paths;
