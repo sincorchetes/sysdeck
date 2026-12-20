@@ -8,7 +8,7 @@ use zbus::Connection;
 
 use crate::{
     client::{Answer, BackupsClient},
-    model::{Delivered, Entry, Failure, Kind, Listing, Pin, Snapshot},
+    model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status},
 };
 
 #[zbus::proxy(
@@ -27,14 +27,19 @@ trait Restore {
         path: &str,
         interactive: bool,
     ) -> zbus::Result<(Vec<(String, u64, String, String)>, bool, u32)>;
-    fn restore(
+    fn start_restore(
         &self,
         snapshot: &str,
         path: &str,
         id: &str,
         interactive: bool,
-    ) -> zbus::Result<(HashMap<String, u64>, String)>;
+    ) -> zbus::Result<String>;
+    fn restore_status(&self, job: &str) -> zbus::Result<RawStatus>;
+    fn cancel_restore(&self, job: &str) -> zbus::Result<String>;
 }
+
+/// What `RestoreStatus` says: state, files, bytes, counts, folder and the word of a failure.
+type RawStatus = (String, u64, u64, HashMap<String, u64>, String, String);
 
 /// The names of the errors of the service (`sysdeck_core::backups::BACKUPS_ERROR_PREFIX`).
 const ERROR_PREFIX: &str = "org.sysdeck.Backups1.Error.";
@@ -120,17 +125,57 @@ impl BackupsClient for DbusClient {
         })
     }
 
-    fn restore(&self, pin: &Pin) -> Answer<'_, Delivered> {
+    fn start(&self, pin: &Pin) -> Answer<'_, String> {
         let pin = pin.clone();
         Box::pin(async move {
-            let (counts, folder) = self
+            self.proxy()
+                .await?
+                .start_restore(&pin.snapshot, &pin.path, &pin.id, true)
+                .await
+                .map_err(failure_of)
+        })
+    }
+
+    fn status(&self, job: &str) -> Answer<'_, Status> {
+        let job = job.to_owned();
+        Box::pin(async move {
+            let read = self
                 .proxy()
                 .await?
-                .restore(&pin.snapshot, &pin.path, &pin.id, true)
+                .restore_status(&job)
                 .await
                 .map_err(failure_of)?;
-            Ok(delivered(&counts, folder))
+            Ok(status_of(read))
         })
+    }
+
+    fn cancel(&self, job: &str) -> Answer<'_, ()> {
+        let job = job.to_owned();
+        Box::pin(async move {
+            self.proxy()
+                .await?
+                .cancel_restore(&job)
+                .await
+                .map_err(failure_of)
+                .map(drop)
+        })
+    }
+}
+
+/// What the service says of a job, as the panel knows it. A word that is not one of the five is a
+/// service that says what this does not know: it is a failure, not a restore that goes.
+fn status_of((word, files, bytes, counts, folder, failure): RawStatus) -> Status {
+    let state = match word.as_str() {
+        "running" => JobState::Running,
+        "cancelling" => JobState::Cancelling,
+        "done" => JobState::Done(delivered(&counts, folder)),
+        "cancelled" => JobState::Cancelled,
+        _ => JobState::Failed(Failure::from_word(&failure)),
+    };
+    Status {
+        state,
+        files,
+        bytes,
     }
 }
 

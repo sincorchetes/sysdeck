@@ -97,11 +97,51 @@ pub enum Failure {
     Unavailable,
     /// Polkit said no, or the person closed its question.
     Denied,
-    /// The bus stopped waiting; the restore may still be going.
+    /// The bus stopped waiting for the answer.
     TimedOut,
 }
 
+/// How a restore that was begun goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JobState {
+    Running,
+    /// Told to stop; the class is being waited for.
+    Cancelling,
+    Done(Delivered),
+    Failed(Failure),
+    Cancelled,
+}
+
+/// What the service says of a job: its state and what is written so far.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    pub state: JobState,
+    pub files: u64,
+    pub bytes: u64,
+}
+
+impl Status {
+    /// Nothing more will come of the job.
+    pub fn ended(&self) -> bool {
+        !matches!(self.state, JobState::Running | JobState::Cancelling)
+    }
+}
+
 impl Failure {
+    /// The word that the service gives for a restore that failed.
+    pub fn from_word(word: &str) -> Self {
+        match word {
+            "refused" => Self::Refused,
+            "changed" => Self::Changed,
+            "missing" => Self::Missing,
+            "limit" => Self::Limit,
+            "nospace" => Self::NoSpace,
+            "busy" => Self::Busy,
+            "unavailable" => Self::Unavailable,
+            _ => Self::Failed,
+        }
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Self::Refused => "refused",

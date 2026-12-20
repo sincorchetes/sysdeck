@@ -8,12 +8,21 @@ use sysdeck_panel::Load;
 
 use crate::model::{Delivered, Entry, Failure, Kind, Listing, Pin, Snapshot};
 
+mod restoring;
+pub use restoring::{MOST_MISSES, Running, ends};
+
 /// What the panel has to ask of the backups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Snapshots,
-    Tree { snapshot: String, path: String },
+    Tree {
+        snapshot: String,
+        path: String,
+    },
+    /// Begins the restore of what was pinned, and follows it until it ends.
     Restore(Pin),
+    /// Tells the restore that goes (its job) to stop.
+    Stop(String),
 }
 
 /// A folder that was left on the way in, as it was.
@@ -43,12 +52,29 @@ pub enum Hint {
     NothingToRestore,
     OpenASnapshot,
     RestoreGoing,
+    /// A stop was asked before the service said which job it is.
+    Starting,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    Done { name: String, delivered: Delivered },
+    Done {
+        name: String,
+        delivered: Delivered,
+    },
     Failed(Failure),
+    /// Stopped when it was asked to: nothing was delivered.
+    Stopped {
+        name: String,
+    },
+    /// Told to stop, and the class did not say that it was gone in time: what is left is not known.
+    StopNotConfirmed {
+        name: String,
+    },
+    /// The service does not know the restore any more (it was restarted): its folder may be there.
+    Lost {
+        name: String,
+    },
     Hint(Hint),
 }
 
@@ -58,7 +84,7 @@ pub struct Browser {
     pub place: Option<Place>,
     pub cursor: usize,
     pub confirm: Option<Pin>,
-    pub running: Option<Pin>,
+    pub running: Option<Running>,
     pub outcome: Option<Outcome>,
 }
 
@@ -184,40 +210,6 @@ impl Browser {
         }
     }
 
-    /// `r`: pins the entry under the cursor and waits for the answer to the question.
-    pub fn ask_restore(&mut self) {
-        self.outcome = None;
-        if self.running.is_some() {
-            self.outcome = Some(Outcome::Hint(Hint::RestoreGoing));
-            return;
-        }
-        let Some(place) = self.place.as_ref() else {
-            self.outcome = Some(Outcome::Hint(Hint::OpenASnapshot));
-            return;
-        };
-        let Some(entry) = self.entry().filter(|entry| entry.restorable()) else {
-            self.outcome = Some(Outcome::Hint(Hint::NothingToRestore));
-            return;
-        };
-        self.confirm = Some(Pin {
-            snapshot: place.snapshot.id.clone(),
-            path: join(&place.path, &entry.name),
-            id: entry.id.clone(),
-            name: entry.name.clone(),
-        });
-    }
-
-    /// The answer to the question: `yes` sends what was pinned, anything else drops it.
-    pub fn answer(&mut self, yes: bool) -> Option<Command> {
-        let pin = self.confirm.take()?;
-        if !yes {
-            return None;
-        }
-        self.outcome = None;
-        self.running = Some(pin.clone());
-        Some(Command::Restore(pin))
-    }
-
     pub fn took_snapshots(&mut self, read: Result<Listing<Snapshot>, Failure>) {
         self.snapshots = match read {
             Ok(list) => Load::Ready(list),
@@ -241,21 +233,6 @@ impl Browser {
             Err(failure) => Load::Failed(failure),
         };
         self.move_to(self.cursor);
-    }
-
-    /// The end of the restore that goes; the answer of any other is not this panel's.
-    pub fn restored(&mut self, pin: &Pin, read: Result<Delivered, Failure>) {
-        if self.running.as_ref() != Some(pin) {
-            return;
-        }
-        self.running = None;
-        self.outcome = Some(match read {
-            Ok(delivered) => Outcome::Done {
-                name: pin.name.clone(),
-                delivered,
-            },
-            Err(failure) => Outcome::Failed(failure),
-        });
     }
 }
 

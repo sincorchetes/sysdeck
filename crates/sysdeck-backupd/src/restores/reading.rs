@@ -2,7 +2,9 @@
 //! arrive and not kept; a person's cancel closes the way in which the class is spoken to, which the
 //! class takes for the other end giving up, and waits (a little) for it to be gone.
 
-use sysdeck_backup_wire::{RestoreCounts, RestoreRequest, decode_progress, decode_reply};
+use sysdeck_backup_wire::{
+    RestoreCounts, RestoreFailure, RestoreRequest, decode_progress, decode_reply,
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     time::{Instant, timeout_at},
@@ -50,8 +52,16 @@ impl Call {
                     Step::Read(read) => break read,
                 }
             };
-            read.map_err(|_| self.lost(Cause::TooSlow))?
-                .map_err(|_| self.lost(Cause::Broken))?;
+            let read = match read {
+                Ok(read) => read,
+                // Told to stop and not gone in time: not a cancel that was confirmed.
+                Err(_) if cancelled => {
+                    self.lost(Cause::TooSlow);
+                    return Ok(Err(RestoreFailure::Failed));
+                }
+                Err(_) => return Err(self.lost(Cause::TooSlow)),
+            };
+            read.map_err(|_| self.lost(Cause::Broken))?;
             if line.len() as u64 >= REPLY_LINE && line.last() != Some(&b'\n') {
                 return Err(self.lost(Cause::TooLong));
             }

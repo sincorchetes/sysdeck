@@ -110,8 +110,45 @@ pkgs.testers.runNixOSTest {
         return sh(f"runuser -u {user} -- busctl --system call org.sysdeck.Backups1 /org/sysdeck/Backups1 "
                   f"org.sysdeck.Backups1.Restore {method} {signature} {words}")
 
+    def job_call(user, method, signature, *args):
+        words = " ".join(shlex.quote(a) for a in args)
+        status, out = sh(f"runuser -u {user} -- busctl --system --json=short call org.sysdeck.Backups1 /org/sysdeck/Backups1 "
+                         f"org.sysdeck.Backups1.Restore {method} {signature} {words}")
+        return status, (json.loads(out)["data"] if status == 0 else out)
+
+    def start_job(user="alice"):
+        status, data = job_call(user, "StartRestore", "sssb", state["snapshot"], "/", state["tree"], "false")
+        assert status == 0, data
+        return data[0]
+
+    def job_state(job, user="alice"):
+        status, data = job_call(user, "RestoreStatus", "s", job)
+        assert status == 0, data
+        return data
+
+    def wait_state(job, wanted, timeout=300):
+        for _ in range(timeout * 4):
+            now = job_state(job)
+            if now[0] == wanted:
+                return now
+            time.sleep(0.25)
+        raise Exception(f"the job never said {wanted}: {now[0]}")
+
     def restore(user, snapshot=None, ident=None, path="/"):
-        return bus(user, "Restore", "sssb", snapshot or state["snapshot"], path, ident or state["tree"], "false")
+        """A restore as the panel asks it: begun, and asked about until it ends. The status and the text:
+        what refused it, or how it ended."""
+        status, data = job_call(user, "StartRestore", "sssb", snapshot or state["snapshot"], path, ident or state["tree"], "false")
+        if status != 0:
+            return status, data
+        for _ in range(1200):
+            status, now = job_call(user, "RestoreStatus", "s", data[0])
+            assert status == 0, now
+            if now[0] in ("done", "failed", "cancelled"):
+                break
+            time.sleep(0.25)
+        if now[0] == "done":
+            return 0, json.dumps(now)
+        return 1, f"the job ended {now[0]}: {now[5]}"
 
     machine.start()
     machine.wait_for_unit("multi-user.target")
@@ -164,7 +201,7 @@ pkgs.testers.runNixOSTest {
         uid = machine.succeed("id -u bob").strip()
         for method, signature, args in [("ListSnapshots", "b", ["false"]),
                                         ("ListTree", "ssb", [state["snapshot"], "/", "false"]),
-                                        ("Restore", "sssb", [state["snapshot"], "/", state["tree"], "false"])]:
+                                        ("StartRestore", "sssb", [state["snapshot"], "/", state["tree"], "false"])]:
             status, out = bus("bob", method, signature, *args)
             finding(f"bob {method}", out[:200])
             assert status != 0 and ("ccess denied" in out or "uthoriz" in out or "uthentication is required" in out), out
@@ -178,7 +215,7 @@ pkgs.testers.runNixOSTest {
         assert status != 0 and "a restore is for a person" in out, out
         status, out = restore("alice", ident="0" * 64)
         finding("an id that was not confirmed", out[:200])
-        assert status != 0 and "not what was confirmed" in out, out
+        assert status != 0 and "the job ended failed: changed" in out, out
         status, out = restore("alice", path="relative")
         finding("a path that cannot be one", out[:200])
         assert status != 0 and "that is not a request that fits" in out, out
@@ -189,14 +226,12 @@ pkgs.testers.runNixOSTest {
     # --- 4. one restore at a time for a person -----------------------------------------------------------------------
     def busy():
         machine.succeed("rm -rf " + ROOT + "/$(id -u alice)")
-        machine.succeed(f"(runuser -u alice -- busctl --system call org.sysdeck.Backups1 /org/sysdeck/Backups1 "
-                        f"org.sysdeck.Backups1.Restore Restore sssb {state['snapshot']} / {state['tree']} false "
-                        "> /tmp/first 2>&1 &)")
+        first = start_job()
         machine.wait_until_succeeds("pgrep -f '/sysdeck-backup-restorer$'", timeout=120)
         status, out = restore("alice")
         finding("a second restore of alice", out[:200])
         assert status != 0 and "no place for one more" in out, out
-        machine.wait_until_succeeds("grep -q 'files' /tmp/first", timeout=300)
+        wait_state(first, "done")
         status, out = restore("alice")
         assert status == 0, "the place was given back: " + out
     attempt("4. a second restore of the same person while one goes is Busy, and the place comes back", busy)
@@ -210,30 +245,6 @@ pkgs.testers.runNixOSTest {
     attempt("5. the journal says what each request came to, and never a path", journal)
 
     # --- 6. a restore that is begun and asked about ---------------------------------------------------------------
-    def job_call(user, method, signature, *args):
-        words = " ".join(shlex.quote(a) for a in args)
-        status, out = sh(f"runuser -u {user} -- busctl --system --json=short call org.sysdeck.Backups1 /org/sysdeck/Backups1 "
-                         f"org.sysdeck.Backups1.Restore {method} {signature} {words}")
-        return status, (json.loads(out)["data"] if status == 0 else out)
-
-    def start_job(user="alice"):
-        status, data = job_call(user, "StartRestore", "sssb", state["snapshot"], "/", state["tree"], "false")
-        assert status == 0, data
-        return data[0]
-
-    def job_state(job, user="alice"):
-        status, data = job_call(user, "RestoreStatus", "s", job)
-        assert status == 0, data
-        return data
-
-    def wait_state(job, wanted, timeout=300):
-        for _ in range(timeout * 4):
-            now = job_state(job)
-            if now[0] == wanted:
-                return now
-            time.sleep(0.25)
-        raise Exception(f"the job never said {wanted}: {now[0]}")
-
     def jobs():
         machine.succeed("rm -rf " + ROOT + "/$(id -u alice)")
         job = start_job()

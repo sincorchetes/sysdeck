@@ -48,6 +48,8 @@ pub struct Machine {
     pub linger: std::time::Duration,
     /// A class that breaks the task that asks it.
     pub explode: bool,
+    /// A class that was told to stop and does not say that it is gone.
+    pub unconfirmed: bool,
 }
 
 impl Machine {
@@ -65,6 +67,7 @@ impl Machine {
             cancelled: Arc::default(),
             linger: std::time::Duration::ZERO,
             explode: false,
+            unconfirmed: false,
         }
     }
 }
@@ -122,6 +125,9 @@ impl Restores for Machine {
                 () = cancel.notified() => {
                     self.cancelled.fetch_add(1, Ordering::SeqCst);
                     tokio::time::sleep(self.linger).await;
+                    if self.unconfirmed {
+                        return Ok(Err(sysdeck_backup_wire::RestoreFailure::Failed));
+                    }
                     return Err(Unreachable);
                 }
             }
@@ -242,15 +248,6 @@ pub fn error_name(called: zbus::Result<zbus::Message>) -> String {
     }
 }
 
-pub async fn restore(
-    rig: &Rig,
-    snapshot: &str,
-    path: &str,
-    id: &str,
-) -> zbus::Result<zbus::Message> {
-    call!(rig, "Restore", (snapshot, path, id, false))
-}
-
 pub fn asked(rig: &Rig) -> Vec<(String, bool)> {
     rig.questions
         .lock()
@@ -262,3 +259,7 @@ pub fn asked(rig: &Rig) -> Vec<(String, bool)> {
 
 pub const SNAP: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub const ID: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+mod followed;
+#[allow(unused_imports)]
+pub use followed::{Status, cancel, restore, start, status, until};

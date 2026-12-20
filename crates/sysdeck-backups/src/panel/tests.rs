@@ -1,14 +1,15 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use crossterm::event::KeyCode;
 use ratatui::{Terminal, backend::TestBackend};
-use sysdeck_panel::{Focus, Job, PanelView};
+use sysdeck_panel::{Focus, Job, PanelView, Update};
 use tokio::sync::mpsc;
 
 use super::BackupsPanel;
 use crate::{
-    fake::{Fake, listing},
-    model::{Delivered, Entry, Kind, Snapshot},
+    fake::{Fake, ended, listing, running},
+    model::{Delivered, Entry, JobState, Kind, Snapshot},
 };
 
 pub(super) const SNAP: &str = "aaaa";
@@ -80,7 +81,40 @@ pub(super) async fn opened(fake: &Arc<Fake>) -> BackupsPanel {
     panel
 }
 
-#[tokio::test]
+/// Presses `y` and lets the restore go on in a task of its own, as it does in the program: what it
+/// says comes to the panel when `pump` is called.
+pub(super) fn begin(panel: &mut BackupsPanel) -> mpsc::Receiver<Update> {
+    let mut jobs = panel.handle_key(KeyCode::Char('y'), Focus::Work);
+    assert_eq!(jobs.len(), 1, "one task for the whole restore");
+    let (tx, rx) = mpsc::channel(64);
+    tokio::spawn(jobs.remove(0).into_future(tx));
+    rx
+}
+
+/// Lets `seconds` go by and gives the panel what the restore said in them.
+pub(super) async fn pump(panel: &mut BackupsPanel, rx: &mut mpsc::Receiver<Update>, seconds: u64) {
+    for _ in 0..seconds {
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        while let Ok(update) = rx.try_recv() {
+            panel.apply(update.message);
+        }
+    }
+    tokio::task::yield_now().await;
+    while let Ok(update) = rx.try_recv() {
+        panel.apply(update.message);
+    }
+}
+
+/// A panel inside the snapshot, on the second row (a file), asked to restore it.
+pub(super) async fn asking(fake: &Arc<Fake>) -> BackupsPanel {
+    let mut panel = opened(fake).await;
+    key(&mut panel, KeyCode::Enter).await;
+    key(&mut panel, KeyCode::Down).await;
+    key(&mut panel, KeyCode::Char('r')).await;
+    panel
+}
+
+#[tokio::test(start_paused = true)]
 async fn opening_reads_the_snapshots_and_shows_them() {
     let fake = fake();
     let mut panel = opened(&fake).await;
@@ -89,7 +123,7 @@ async fn opening_reads_the_snapshots_and_shows_them() {
     assert_eq!(*fake.calls.lock().unwrap(), ["snapshots"]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn it_goes_into_a_snapshot_and_a_folder_and_back() {
     let fake = fake();
     fake.trees.lock().unwrap().insert(
@@ -117,24 +151,21 @@ async fn it_goes_into_a_snapshot_and_a_folder_and_back() {
     assert_eq!(fake.calls.lock().unwrap().len(), 3);
 }
 
-#[tokio::test]
-async fn a_restore_is_asked_pinned_and_says_where_it_went() {
+#[tokio::test(start_paused = true)]
+async fn a_restore_is_asked_pinned_then_followed_and_says_where_it_went() {
     let fake = fake();
-    *fake.restore.lock().unwrap() = Ok(Delivered {
-        folders: 1,
-        files: 2,
-        bytes: 4096,
-        adjusted: 3,
-        folder: "/var/lib/sysdeck-backup-restore/1000/00000000000000ab".into(),
-    });
-    let mut panel = opened(&fake).await;
-    key(&mut panel, KeyCode::Enter).await;
-    key(&mut panel, KeyCode::Down).await;
-    assert_eq!(
-        key(&mut panel, KeyCode::Char('r')).await,
-        0,
-        "asking sends nothing"
-    );
+    fake.say(vec![
+        Ok(running(1, 2048)),
+        Ok(running(2, 4096)),
+        Ok(ended(JobState::Done(Delivered {
+            folders: 1,
+            files: 2,
+            bytes: 4096,
+            adjusted: 3,
+            folder: "/var/lib/sysdeck-backup-restore/1000/00000000000000ab".into(),
+        }))),
+    ]);
+    let mut panel = asking(&fake).await;
     assert!(
         panel.captures_text(),
         "every key is the answer while it waits"
@@ -144,18 +175,22 @@ async fn a_restore_is_asked_pinned_and_says_where_it_went() {
         question.contains("Restore \"my notes.txt\"") && question.contains("Nothing is replaced"),
         "{question}"
     );
-    assert_eq!(
-        key(&mut panel, KeyCode::Char('y')).await,
-        2,
-        "the restore and the seconds"
+    let mut rx = begin(&mut panel);
+    assert!(!panel.captures_text());
+    pump(&mut panel, &mut rx, 1).await;
+    let going = screen(&mut panel);
+    assert!(
+        going.contains("Restoring \"my notes.txt\"") && going.contains("1 files"),
+        "{going}"
     );
+    pump(&mut panel, &mut rx, 3).await;
     let done = screen(&mut panel);
     assert!(
         done.contains("Restored \"my notes.txt\"") && done.contains("00000000000000ab"),
         "{done}"
     );
     assert!(done.contains("3 items were left out"), "{done}");
-    let pins = fake.restored.lock().unwrap().clone();
+    let pins = fake.started.lock().unwrap().clone();
     assert_eq!(pins.len(), 1);
     assert_eq!(
         (
@@ -165,10 +200,10 @@ async fn a_restore_is_asked_pinned_and_says_where_it_went() {
         ),
         (SNAP, "/my notes.txt", "f1")
     );
-    assert!(!panel.captures_text());
+    assert!(panel.browser.running.is_none());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn any_other_key_is_no_and_nothing_is_sent() {
     let fake = fake();
     let mut panel = opened(&fake).await;
@@ -183,22 +218,20 @@ async fn any_other_key_is_no_and_nothing_is_sent() {
         key(&mut panel, KeyCode::Char('r')).await;
         assert_eq!(key(&mut panel, answer).await, 0);
     }
-    assert!(fake.restored.lock().unwrap().is_empty());
+    assert!(fake.started.lock().unwrap().is_empty());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn what_is_read_while_the_question_waits_does_not_change_what_is_sent() {
     let fake = fake();
-    let mut panel = opened(&fake).await;
-    key(&mut panel, KeyCode::Enter).await;
-    key(&mut panel, KeyCode::Down).await;
-    key(&mut panel, KeyCode::Char('r')).await;
+    let mut panel = asking(&fake).await;
     let late = crate::jobs::Reply::Tree {
         snapshot: SNAP.into(),
         path: "/".into(),
         read: Ok(listing(vec![entry(Kind::File, "my notes.txt", "OTHER")])),
     };
     panel.apply(Box::new(late));
-    key(&mut panel, KeyCode::Char('y')).await;
-    assert_eq!(fake.restored.lock().unwrap()[0].id, "f1");
+    let mut rx = begin(&mut panel);
+    pump(&mut panel, &mut rx, 1).await;
+    assert_eq!(fake.started.lock().unwrap()[0].id, "f1");
 }

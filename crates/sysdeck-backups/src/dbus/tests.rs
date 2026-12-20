@@ -110,3 +110,50 @@ fn the_errors_that_the_bus_knows_come_as_variants_and_mean_the_same() {
     assert_eq!(say(Error::ServiceUnknown("x".into())), Failure::Unavailable);
     assert_eq!(say(Error::NameHasNoOwner("x".into())), Failure::Unavailable);
 }
+
+#[test]
+fn each_state_of_a_job_is_what_the_service_said() {
+    let said = |state: &str, failure: &str| {
+        status_of((
+            state.to_owned(),
+            7,
+            70,
+            HashMap::from([("files".to_owned(), 7)]),
+            "/f".to_owned(),
+            failure.to_owned(),
+        ))
+    };
+    assert_eq!(said("running", "").state, JobState::Running);
+    assert_eq!(said("cancelling", "").state, JobState::Cancelling);
+    assert_eq!(said("cancelled", "").state, JobState::Cancelled);
+    let done = said("done", "");
+    assert!(matches!(&done.state, JobState::Done(d) if d.folder == "/f" && d.files == 7));
+    assert_eq!((done.files, done.bytes), (7, 70));
+    assert_eq!(
+        said("failed", "nospace").state,
+        JobState::Failed(Failure::NoSpace)
+    );
+    assert_eq!(said("failed", "").state, JobState::Failed(Failure::Failed));
+    assert_eq!(
+        said("something new", "").state,
+        JobState::Failed(Failure::Failed),
+        "what is not known is not a restore that goes"
+    );
+}
+
+#[test]
+fn each_word_of_a_failure_is_its_failure() {
+    for (word, failure) in [
+        ("refused", Failure::Refused),
+        ("changed", Failure::Changed),
+        ("missing", Failure::Missing),
+        ("limit", Failure::Limit),
+        ("nospace", Failure::NoSpace),
+        ("busy", Failure::Busy),
+        ("failed", Failure::Failed),
+        ("unavailable", Failure::Unavailable),
+        ("anything", Failure::Failed),
+    ] {
+        assert_eq!(Failure::from_word(word), failure, "{word}");
+    }
+}

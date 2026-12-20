@@ -8,7 +8,7 @@ mod restore_rig;
 use std::sync::Arc;
 use std::time::Duration;
 
-use restore_rig::{ID, Machine, SNAP, error_name, restore, rig};
+use restore_rig::{ID, Machine, SNAP, restore, rig};
 use sysdeck_backup_wire::RestoreFailure;
 use sysdeck_backupd::runs::Unreachable;
 use tokio::sync::Notify;
@@ -29,7 +29,7 @@ async fn each_word_of_the_class_is_the_name_of_an_error_and_a_class_that_is_not_
         let mut machine = Machine::new();
         machine.restore = answer;
         let rig = rig(machine, Ok(()), None).await;
-        let got = error_name(restore(&rig, SNAP, "/", ID).await);
+        let got = restore(&rig, SNAP, "/", ID).await.unwrap_err();
         assert_eq!(got, format!("org.sysdeck.Backups1.Error.{name}"));
         let line = rig.lines.0.lock().unwrap().join("\n");
         assert!(line.contains(&name.to_lowercase()), "{name}: {line}");
@@ -51,7 +51,7 @@ async fn one_restore_for_each_person_is_busy_at_once_and_the_place_is_given_back
         .unwrap();
     let began = std::time::Instant::now();
     assert_eq!(
-        error_name(restore(&rig, SNAP, "/other", ID).await),
+        restore(&rig, SNAP, "/other", ID).await.unwrap_err(),
         "org.sysdeck.Backups1.Error.Busy"
     );
     assert!(
@@ -81,7 +81,7 @@ async fn a_restore_that_fails_gives_its_place_back_too() {
     let rig = rig(machine, Ok(()), None).await;
     for _ in 0..3 {
         assert_eq!(
-            error_name(restore(&rig, SNAP, "/", ID).await),
+            restore(&rig, SNAP, "/", ID).await.unwrap_err(),
             "org.sysdeck.Backups1.Error.Changed"
         );
     }

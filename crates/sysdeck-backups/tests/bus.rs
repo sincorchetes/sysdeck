@@ -1,24 +1,28 @@
 //! The client against the real service of the restore on a private bus, with the class as a machine
-//! of the test: what the panel reads and sends is what the service takes and gives back.
+//! of the test: what the panel reads and sends is what the service takes and gives back, and a restore
+//! is begun, asked about and stopped.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use sysdeck_audit::Journal;
 use sysdeck_authz::{AuthError, testing::Scripted};
 use sysdeck_backup_wire::{
-    Kind as WireKind, RestoreCounts, RestoreFailure, RestoreRequest, SnapshotRow, Snapshots, Tree,
-    TreeRequest, TreeRow,
+    Kind as WireKind, Progress, RestoreCounts, RestoreFailure, RestoreRequest, SnapshotRow,
+    Snapshots, Tree, TreeRequest, TreeRow,
 };
 use sysdeck_backupd::{
     restore_parts::People,
     restore_service::RestoreService,
     restores::{Answer, Cancel, Restores, Told},
+    runs::Unreachable,
 };
-use sysdeck_backups::{BackupsClient, DbusClient, Failure, Kind, Pin};
+use sysdeck_backups::{BackupsClient, DbusClient, Failure, JobState, Kind, Pin, Status};
 use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH, BACKUPS_RESTORE_ROOT};
 use sysdeck_testutil::PrivateBus;
+use tokio::sync::Notify;
 
 struct Quiet;
 
@@ -30,6 +34,8 @@ impl Journal for Quiet {
 struct Machine {
     restore: Answer<RestoreCounts>,
     seen: Arc<Mutex<Vec<RestoreRequest>>>,
+    /// If it is there, a restore waits for it, or for a stop, and says that it has begun.
+    hold: Option<(Arc<Notify>, Arc<Notify>)>,
 }
 
 impl Restores for Machine {
@@ -67,8 +73,24 @@ impl Restores for Machine {
         }))
     }
 
-    async fn restore(&self, request: &RestoreRequest, _: Told, _: Cancel) -> Answer<RestoreCounts> {
+    async fn restore(
+        &self,
+        request: &RestoreRequest,
+        told: Told,
+        cancel: Cancel,
+    ) -> Answer<RestoreCounts> {
         self.seen.lock().unwrap().push(request.clone());
+        told(Progress {
+            files: 2,
+            bytes: 20,
+        });
+        if let Some((begun, release)) = &self.hold {
+            begun.notify_one();
+            tokio::select! {
+                () = release.notified() => {}
+                () = cancel.notified() => return Err(Unreachable),
+            }
+        }
         self.restore
     }
 }
@@ -87,13 +109,17 @@ fn next_run() -> Option<u64> {
     Some(0xab)
 }
 
-async fn client(
+type World = (PrivateBus, zbus::Connection, DbusClient, Machine);
+
+async fn world(
     restore: Answer<RestoreCounts>,
     polkit: Result<(), AuthError>,
-) -> (PrivateBus, zbus::Connection, DbusClient, Machine) {
+    hold: Option<(Arc<Notify>, Arc<Notify>)>,
+) -> World {
     let machine = Machine {
         restore,
         seen: Arc::default(),
+        hold,
     };
     let people = People {
         uids: uid()..uid() + 1,
@@ -112,6 +138,10 @@ async fn client(
         .unwrap();
     let connection = bus.connect().await;
     (bus, server, DbusClient::over(connection), machine)
+}
+
+async fn client(restore: Answer<RestoreCounts>, polkit: Result<(), AuthError>) -> World {
+    world(restore, polkit, None).await
 }
 
 fn pin() -> Pin {
@@ -134,6 +164,18 @@ fn counts() -> RestoreCounts {
     }
 }
 
+/// Asks about the job until it has ended.
+async fn until_ended(client: &DbusClient, job: &str) -> Status {
+    for _ in 0..500 {
+        let status = client.status(job).await.unwrap();
+        if status.ended() {
+            return status;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the job did not end");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_lists_and_the_restore_come_through_the_real_service() {
     let (_bus, _server, client, machine) = client(Ok(Ok(counts())), Ok(())).await;
@@ -152,7 +194,11 @@ async fn the_lists_and_the_restore_come_through_the_real_service() {
     );
     assert!(tree.rows[0].restorable() && !tree.rows[1].restorable());
     assert_eq!(tree.hidden, 3);
-    let delivered = client.restore(&pin()).await.unwrap();
+    let job = client.start(&pin()).await.unwrap();
+    assert_eq!(job, format!("{:016x}", 0xab));
+    let JobState::Done(delivered) = until_ended(&client, &job).await.state else {
+        panic!("it was not done");
+    };
     assert_eq!(
         (delivered.folders, delivered.files, delivered.bytes),
         (2, 5, 77)
@@ -160,7 +206,7 @@ async fn the_lists_and_the_restore_come_through_the_real_service() {
     assert_eq!(delivered.adjusted, 3);
     assert_eq!(
         delivered.folder,
-        format!("{BACKUPS_RESTORE_ROOT}/{}/{:016x}", uid(), 0xab)
+        format!("{BACKUPS_RESTORE_ROOT}/{}/{job}", uid())
     );
     let seen = machine.seen.lock().unwrap().clone();
     assert_eq!(
@@ -170,7 +216,7 @@ async fn the_lists_and_the_restore_come_through_the_real_service() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn each_word_of_the_class_arrives_as_its_failure() {
+async fn each_word_of_the_class_arrives_as_the_failure_of_the_job() {
     for (word, failure) in [
         (RestoreFailure::Changed, Failure::Changed),
         (RestoreFailure::Missing, Failure::Missing),
@@ -181,17 +227,22 @@ async fn each_word_of_the_class_arrives_as_its_failure() {
         (RestoreFailure::Refused, Failure::Refused),
     ] {
         let (_bus, _server, client, _machine) = client(Ok(Err(word)), Ok(())).await;
-        assert_eq!(client.restore(&pin()).await.unwrap_err(), failure);
+        let job = client.start(&pin()).await.unwrap();
+        assert_eq!(
+            until_ended(&client, &job).await.state,
+            JobState::Failed(failure),
+            "{word:?}"
+        );
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_class_that_is_not_there_is_unavailable() {
-    let unreachable = Err(sysdeck_backupd::runs::Unreachable);
-    let (_bus, _server, client, _machine) = client(unreachable, Ok(())).await;
+async fn a_class_that_is_not_there_is_unavailable_in_the_job() {
+    let (_bus, _server, client, _machine) = client(Err(Unreachable), Ok(())).await;
+    let job = client.start(&pin()).await.unwrap();
     assert_eq!(
-        client.restore(&pin()).await.unwrap_err(),
-        Failure::Unavailable
+        until_ended(&client, &job).await.state,
+        JobState::Failed(Failure::Unavailable)
     );
 }
 
@@ -200,23 +251,64 @@ async fn what_polkit_refuses_is_denied_and_a_request_that_does_not_fit_is_refuse
     let (_bus, _server, client, machine) =
         client(Ok(Ok(counts())), Err(AuthError::NotAuthorized)).await;
     assert_eq!(client.snapshots().await.unwrap_err(), Failure::Denied);
-    assert_eq!(client.restore(&pin()).await.unwrap_err(), Failure::Denied);
+    assert_eq!(client.start(&pin()).await.unwrap_err(), Failure::Denied);
     assert!(machine.seen.lock().unwrap().is_empty());
     let (_bus, _server, client, _machine) = client_ok().await;
     let bad = Pin {
         path: "relative".into(),
         ..pin()
     };
-    assert_eq!(client.restore(&bad).await.unwrap_err(), Failure::Refused);
+    assert_eq!(client.start(&bad).await.unwrap_err(), Failure::Refused);
 }
 
-async fn client_ok() -> (PrivateBus, zbus::Connection, DbusClient, Machine) {
+async fn client_ok() -> World {
     client(Ok(Ok(counts())), Ok(())).await
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn nobody_on_the_bus_is_unavailable() {
+async fn a_restore_that_goes_says_what_is_written_is_busy_to_a_second_and_is_stopped() {
+    let (begun, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let (_bus, _server, client, _machine) = world(
+        Ok(Ok(counts())),
+        Ok(()),
+        Some((Arc::clone(&begun), release)),
+    )
+    .await;
+    let job = client.start(&pin()).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), begun.notified())
+        .await
+        .unwrap();
+    let going = client.status(&job).await.unwrap();
+    assert_eq!(
+        (going.state, going.files, going.bytes),
+        (JobState::Running, 2, 20)
+    );
+    assert_eq!(
+        client.start(&pin()).await.unwrap_err(),
+        Failure::Busy,
+        "one restore for each person"
+    );
+    client.cancel(&job).await.unwrap();
+    assert_eq!(until_ended(&client, &job).await.state, JobState::Cancelled);
+    client.cancel(&job).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_that_is_not_there_is_missing_and_nobody_on_the_bus_is_unavailable() {
+    let (_bus, _server, client, _machine) = client_ok().await;
+    assert_eq!(
+        client.status("00000000000000ff").await.unwrap_err(),
+        Failure::Missing
+    );
+    assert_eq!(
+        client.cancel("00000000000000ff").await.unwrap_err(),
+        Failure::Missing
+    );
+    assert_eq!(
+        client.status("nonsense").await.unwrap_err(),
+        Failure::Refused
+    );
     let bus = PrivateBus::start();
-    let client = DbusClient::over(bus.connect().await);
-    assert_eq!(client.snapshots().await.unwrap_err(), Failure::Unavailable);
+    let alone = DbusClient::over(bus.connect().await);
+    assert_eq!(alone.snapshots().await.unwrap_err(), Failure::Unavailable);
 }

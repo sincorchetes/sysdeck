@@ -118,7 +118,7 @@ fn a_stop_is_one_move_and_a_second_does_nothing() {
 }
 
 #[test]
-fn what_is_cut_after_a_stop_is_cancelled_and_what_was_whole_is_whole() {
+fn what_is_gone_after_a_stop_is_cancelled_and_what_was_whole_is_whole() {
     let jobs = Jobs::default();
     jobs.begin(1, ME);
     jobs.stop(1, ME);
@@ -130,6 +130,13 @@ fn what_is_cut_after_a_stop_is_cancelled_and_what_was_whole_is_whole() {
         jobs.end(2, Ok(counts())),
         Some(State::Done { .. })
     ));
+    jobs.begin(4, ME);
+    jobs.stop(4, ME);
+    assert_eq!(
+        jobs.end(4, Err("failed")),
+        Some(State::Failed("failed")),
+        "the class did not confirm that it was gone: that is not a cancel"
+    );
     jobs.begin(3, ME);
     assert_eq!(
         jobs.end(3, Err("busy")),

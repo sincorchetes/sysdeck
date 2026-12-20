@@ -26,7 +26,7 @@ mod text;
 
 pub use client::{Answer, BackupsClient};
 pub use dbus::{DbusClient, failure_of};
-pub use model::{Delivered, Entry, Failure, Kind, Listing, Pin, Snapshot};
+pub use model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
