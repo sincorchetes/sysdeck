@@ -6433,6 +6433,7 @@ dependencies = [
  "sysdeck-backup-snap",
  "sysdeck-backup-state",
  "sysdeck-backup-wire",
+ "sysdeck-backup-zfs",
  "sysdeck-testutil",
 ]
 

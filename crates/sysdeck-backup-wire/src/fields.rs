@@ -56,6 +56,11 @@ impl<'a> Line<'a> {
         })
     }
 
+    /// The key of the next field, without taking it.
+    pub fn next_key(&self) -> Option<&'a str> {
+        self.pairs.clone().next().map(|(key, _)| key)
+    }
+
     /// The next field must be `key`.
     pub fn take(&mut self, key: &str) -> Result<&'a str, WireError> {
         match self.pairs.next() {

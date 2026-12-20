@@ -16,9 +16,13 @@
 mod driver;
 mod history;
 mod paths;
+mod ran;
 mod run;
+mod zfs_run;
 
-pub use driver::{classes, config, status, summary, sweep};
-pub use history::outcome_of;
+pub use driver::{
+    classes, config, status, summary, sweep, sweep_zfs, zfs_classes, zfs_config, zfs_summary,
+};
 pub use paths::Paths;
+pub use ran::Ran;
 pub use run::{Trial, run_cycle, succeeded};

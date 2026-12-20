@@ -3,27 +3,23 @@
 //! when the copy ends, hours later, and meanwhile the connection is the leash. The driver closes
 //! it to cancel, and the class ends the copy when it sees the connection closed.
 //!
-//! `capture run=<id> vg=<name> lv=<name>` is answered by `OK snapshot=<id>` or `ERR <word>`. The
+//! `capture run=<id> vg=<name> lv=<name>` (or `source=zfs:<dataset>` for a dataset) is answered by `OK snapshot=<id>` or `ERR <word>`. The
 //! request carries no path, no repository and no pattern: the class takes what is copied and
 //! where it goes from files that root owns, and only the run and the volume come from the driver.
 
-use sysdeck_backup_snap::{CopyFailure, LvmName, Receipt, RunId};
+use sysdeck_backup_snap::{CopyFailure, Receipt, RunId, Source};
 
-use crate::{
-    error::WireError,
-    fields::{self, Line},
-};
+use crate::{error::WireError, fields::Line, source};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureRequest {
     pub run: RunId,
-    pub vg: LvmName,
-    pub lv: LvmName,
+    pub source: Source,
 }
 
 impl CaptureRequest {
     pub fn encode(&self) -> String {
-        format!("capture run={} vg={} lv={}\n", self.run, self.vg, self.lv)
+        format!("capture run={} {}\n", self.run, source::text(&self.source))
     }
 
     /// `text` has no end of line.
@@ -34,8 +30,7 @@ impl CaptureRequest {
         }
         let request = Self {
             run: RunId::parse(line.take("run")?).map_err(|_| WireError::Malformed("a run id"))?,
-            vg: fields::name(line.take("vg")?)?,
-            lv: fields::name(line.take("lv")?)?,
+            source: source::take(&mut line)?,
         };
         line.end()?;
         Ok(request)

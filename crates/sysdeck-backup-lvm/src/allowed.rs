@@ -31,7 +31,7 @@ pub fn load(path: &Path) -> Result<VolumeList, RunnerError> {
     if text.len() as u64 > MAX_FILE {
         return Err(RunnerError::Failed);
     }
-    VolumeList::parse(&text).map_err(|_| RunnerError::Failed)
+    VolumeList::parse_sources(&text).map_err(|_| RunnerError::Failed)
 }
 
 pub struct Allowed<R> {

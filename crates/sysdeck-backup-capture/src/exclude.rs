@@ -3,9 +3,10 @@
 //! adds to it:
 //!
 //! ```text
-//! # <vg/lv or *>: <pattern>
+//! # <vg/lv, zfs:pool/dataset or *>: <pattern>
 //! *: *.swp
 //! vg0/home: /downloads
+//! zfs:tank/home: /cache
 //! ```
 //!
 //! It is read as strictly as the other files of root's, and **a file that is there and is wrong
@@ -22,7 +23,7 @@ use std::path::Path;
 
 use rustix::fs::OFlags;
 use sysdeck_backup_repo::Pattern;
-use sysdeck_backup_snap::LvmName;
+use sysdeck_backup_snap::{LvmName, Source};
 
 /// Left out of every volume, whatever the file says: rebuilt from the configuration, or made to be
 /// thrown away. Anchored at the root of the snapshot, so a `tmp` inside a tree of data is kept.
@@ -42,7 +43,7 @@ pub enum ExcludeError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Scope {
     All,
-    Volume(LvmName, LvmName),
+    Source(Source),
 }
 
 /// The lines of the file.
@@ -71,11 +72,9 @@ fn line(text: &str) -> Result<(Scope, Pattern), ExcludeError> {
         .ok_or(bad("a line is <vg/lv or *>: <pattern>"))?;
     let scope = match scope {
         "*" => Scope::All,
-        other => {
-            let (vg, lv) = other.split_once('/').ok_or(bad("a scope is * or vg/lv"))?;
-            let name = |t| LvmName::new(t).map_err(|_| bad("a name of LVM"));
-            Scope::Volume(name(vg)?, name(lv)?)
-        }
+        other => Scope::Source(
+            Source::parse(other).map_err(|_| bad("a scope is *, vg/lv or zfs:pool/dataset"))?,
+        ),
     };
     if pattern.trim() != pattern {
         return Err(bad("a pattern has no space at its ends"));
@@ -132,6 +131,11 @@ pub fn load(path: &Path) -> Result<Exclusions, ExcludeError> {
 impl Exclusions {
     /// The fixed list, then what is for every volume, then what is for this one.
     pub fn for_volume(&self, vg: &LvmName, lv: &LvmName) -> Applied {
+        self.for_source(&Source::lvm(vg, lv))
+    }
+
+    /// The same for any source: a volume or a dataset.
+    pub fn for_source(&self, source: &Source) -> Applied {
         let mut patterns: Vec<Pattern> = BUILT_IN
             .iter()
             .filter_map(|p| Pattern::new(p).ok())
@@ -139,7 +143,7 @@ impl Exclusions {
         let built_in = patterns.len();
         let mine = |scope: &Scope| match scope {
             Scope::All => true,
-            Scope::Volume(v, l) => v == vg && l == lv,
+            Scope::Source(listed) => listed == source,
         };
         patterns.extend(
             self.listed

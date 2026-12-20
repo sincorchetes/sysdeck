@@ -127,7 +127,7 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
                 "that volume is not on the list of volumes to back up".into(),
             ));
         }
-        let began = self.runs.start(&CycleRequest { vg, lv }).await;
+        let began = self.runs.start(&CycleRequest::lvm(&vg, &lv)).await;
         match began {
             Ok(Beginning::Began(run)) => Ok(format!("started {run}")),
             Ok(Beginning::Not(Refusal::Refused)) => {

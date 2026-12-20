@@ -4,8 +4,11 @@
 use std::time::Duration;
 
 use sysdeck_backup_lvm::{FileJournal, FlockLiveness};
-use sysdeck_backup_snap::{Config, Journal, Limits, Liveness, SweepError, SweepReport, Sweeper};
-use sysdeck_backup_wire::{SocketRunner, UnixConnect};
+use sysdeck_backup_snap::{
+    Config, Journal, Limits, Liveness, RunnerError, Source, SweepError, SweepReport, Sweeper,
+    ZfsName,
+};
+use sysdeck_backup_wire::{SocketRunner, SocketZfs, UnixConnect};
 
 use crate::Paths;
 
@@ -70,4 +73,58 @@ pub fn status(paths: &Paths) -> Vec<String> {
             Err(_) => format!("run {run} unknown"),
         })
         .collect()
+}
+
+/// A `ZfsRunner` that is the two classes of ZFS.
+pub fn zfs_classes(paths: &Paths) -> SocketZfs<UnixConnect> {
+    SocketZfs::new(
+        UnixConnect::new(&paths.snapshot_socket, &paths.mount_socket)
+            .with_zfs(&paths.zfs_snapshot_socket, &paths.zfs_mount_socket),
+        CLASS_WAIT,
+    )
+}
+
+pub fn zfs_config(paths: &Paths) -> sysdeck_backup_zfs::Config {
+    sysdeck_backup_zfs::Config {
+        run_dir: paths.mount_root.clone(),
+        limits: sysdeck_backup_zfs::Limits::default(),
+    }
+}
+
+/// What a run on a dataset that was killed left, taken by the live system and by the datasets that
+/// root listed. **A machine with no dataset in the list asks nothing of the classes of ZFS**, so one
+/// that has no ZFS is not told off for it. The list that cannot be read is an error.
+pub fn sweep_zfs(paths: &Paths) -> Result<Option<SweepZfs>, RunnerError> {
+    let list = sysdeck_backup_lvm::load_volumes(&paths.volumes)?;
+    let datasets: Vec<ZfsName> = list
+        .sources()
+        .filter_map(|source| match source {
+            Source::Zfs(name) => Some(name.clone()),
+            Source::Lvm { .. } => None,
+        })
+        .collect();
+    if datasets.is_empty() {
+        return Ok(None);
+    }
+    let (mut runner, mut live) = (zfs_classes(paths), FlockLiveness::new(&paths.state_dir));
+    Ok(Some(
+        sysdeck_backup_zfs::Sweeper {
+            runner: &mut runner,
+            liveness: &mut live,
+            run_dir: paths.mount_root.clone(),
+        }
+        .sweep(&datasets),
+    ))
+}
+
+pub type SweepZfs = sysdeck_backup_zfs::SweepReport;
+
+/// Counts only, never a name from the system.
+pub fn zfs_summary(report: &SweepZfs) -> String {
+    format!(
+        "zfs removed={} kept={} unread={}",
+        report.removed,
+        report.kept.len(),
+        report.unread
+    )
 }

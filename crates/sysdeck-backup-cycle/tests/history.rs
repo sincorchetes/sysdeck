@@ -5,7 +5,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use sysdeck_backup_cycle::{Trial, run_cycle};
+use sysdeck_backup_cycle::{Ran, Trial, run_cycle};
 use sysdeck_backup_snap::*;
 use sysdeck_backup_state::{Outcome, VolumeState, read};
 use sysdeck_backup_wire::CycleRequest;
@@ -22,11 +22,8 @@ fn receipt() -> Copied {
     Copied::Snapshot(Receipt::new(&"a".repeat(64)).unwrap())
 }
 
-fn go(world: &World, id: u64, at: u64, capture: &mut impl Capture) -> Option<Report> {
-    let request = CycleRequest {
-        vg: name("vg0"),
-        lv: name("data"),
-    };
+fn go(world: &World, id: u64, at: u64, capture: &mut impl Capture) -> Option<Ran> {
+    let request = CycleRequest::lvm(&name("vg0"), &name("data"));
     run_cycle(
         &world.paths,
         &request,

@@ -48,10 +48,7 @@ fn place(volumes: &str) -> Place {
 }
 
 fn request() -> CycleRequest {
-    CycleRequest {
-        vg: name("vg0"),
-        lv: name("data"),
-    }
+    CycleRequest::lvm(&name("vg0"), &name("data"))
 }
 
 /// A stand-in for the run: it answers what it is told to, after reading the request line.

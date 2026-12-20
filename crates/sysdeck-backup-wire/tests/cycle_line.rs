@@ -9,10 +9,7 @@ use sysdeck_backup_snap::*;
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal, WireError, end_line, read_line};
 
 fn request() -> CycleRequest {
-    CycleRequest {
-        vg: name("vg0"),
-        lv: name("data"),
-    }
+    CycleRequest::lvm(&name("vg0"), &name("data"))
 }
 
 #[test]

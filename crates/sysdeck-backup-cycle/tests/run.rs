@@ -5,19 +5,16 @@ mod common;
 use std::io::{self, Write};
 
 use common::*;
-use sysdeck_backup_cycle::{Trial, run_cycle, status, succeeded, summary, sweep};
+use sysdeck_backup_cycle::{Ran, Trial, run_cycle, status, succeeded, summary, sweep};
 use sysdeck_backup_lvm::{FileJournal, RunLock};
 use sysdeck_backup_snap::*;
 use sysdeck_backup_wire::CycleRequest;
 
 fn request() -> CycleRequest {
-    CycleRequest {
-        vg: name("vg0"),
-        lv: name("data"),
-    }
+    CycleRequest::lvm(&name("vg0"), &name("data"))
 }
 
-fn run(world: &World, id: u64) -> (Option<Report>, String) {
+fn run(world: &World, id: u64) -> (Option<Ran>, String) {
     let mut out = Vec::new();
     let report = run_cycle(
         &world.paths,
@@ -72,10 +69,7 @@ fn a_list_that_cannot_be_read_is_a_failure_and_not_a_permission() {
 #[test]
 fn a_volume_that_does_not_exist_is_refused_and_its_lock_is_given_back() {
     let world = World::new("vg0/data\nvg0/ghost\n");
-    let ghost = CycleRequest {
-        vg: name("vg0"),
-        lv: name("ghost"),
-    };
+    let ghost = CycleRequest::lvm(&name("vg0"), &name("ghost"));
     let mut out = Vec::new();
     let report = run_cycle(
         &world.paths,

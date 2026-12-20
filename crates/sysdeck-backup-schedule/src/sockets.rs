@@ -57,10 +57,7 @@ impl Cycles for CycleSocket {
         let Ok(mut stream) = UnixStream::connect(&self.0) else {
             return Ran::NotBegun;
         };
-        let request = CycleRequest {
-            vg: vg.clone(),
-            lv: lv.clone(),
-        };
+        let request = CycleRequest::lvm(vg, lv);
         if stream.set_read_timeout(Some(BEGIN_WAIT)).is_err() {
             return Ran::NotBegun;
         }

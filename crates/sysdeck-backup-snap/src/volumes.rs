@@ -69,6 +69,11 @@ impl VolumeList {
         Ok(list)
     }
 
+    /// Whether the list has this source, of whatever kind.
+    pub fn contains_source(&self, source: &Source) -> bool {
+        self.sources.contains(source)
+    }
+
     pub fn contains(&self, vg: &LvmName, lv: &LvmName) -> bool {
         self.lvm.iter().any(|(v, l)| v == vg && l == lv)
     }

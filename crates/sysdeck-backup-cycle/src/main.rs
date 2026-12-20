@@ -1,7 +1,8 @@
 //! `sysdeck-backup-cycle [options]` serves one run on the connection that systemd gives it as its
 //! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
 //! ends, which is what `ExecStopPost=` of the unit does. Options, for a trial on a machine of its
-//! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--history`, `--volumes`.
+//! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--zfs-snapshot-socket`,
+//! `--zfs-mount-socket`, `--history`, `--volumes`.
 
 use std::fs::File;
 use std::io::Read;
@@ -11,7 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sysdeck_backup_cycle::{Paths, Trial, run_cycle, succeeded, summary, sweep};
+use sysdeck_backup_cycle::{
+    Paths, Trial, run_cycle, succeeded, summary, sweep, sweep_zfs, zfs_summary,
+};
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{
     Beginning, CaptureRequest, CycleRequest, Refusal, SocketCapture, UnixDial, read_line,
@@ -35,6 +38,8 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>)
             "--mount-root" => paths.mount_root = value.into(),
             "--snapshot-socket" => paths.snapshot_socket = value.into(),
             "--mount-socket" => paths.mount_socket = value.into(),
+            "--zfs-snapshot-socket" => paths.zfs_snapshot_socket = value.into(),
+            "--zfs-mount-socket" => paths.zfs_mount_socket = value.into(),
             "--history" => paths.history = value.into(),
             "--volumes" => paths.volumes = value.into(),
             "--capture" => capture = Some(PathBuf::from(value)),
@@ -93,8 +98,7 @@ fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
         Some(socket) => {
             let ask = CaptureRequest {
                 run,
-                vg: request.vg.clone(),
-                lv: request.lv.clone(),
+                source: request.source.clone(),
             };
             let mut copy = SocketCapture::new(UnixDial::new(socket), ask, COPY_TURN, COPY_LIMIT);
             run_cycle(paths, &request, run, now(), &stream, &mut copy)
@@ -104,9 +108,7 @@ fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
     match &report {
         Some(report) => eprintln!(
             "run {run} ended {:?}, cause {:?}, left {}",
-            report.end,
-            report.cause,
-            report.left.len()
+            report.end, report.cause, report.left
         ),
         None => eprintln!("run {run} did not begin"),
     }
@@ -118,19 +120,32 @@ fn serve(paths: &Paths, capture: Option<&Path>) -> ExitCode {
 }
 
 fn sweeping(paths: &Paths) -> ExitCode {
-    match sweep(paths) {
+    let lvm = match sweep(paths) {
         Ok(report) => {
             eprintln!("sweep: {}", summary(&report));
-            if report.is_clean() {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::from(1)
-            }
+            report.is_clean()
         }
         Err(why) => {
             eprintln!("sweep: nothing was touched ({why:?})");
-            ExitCode::from(1)
+            false
         }
+    };
+    // The datasets are swept whether or not the volumes were: they are different things.
+    let zfs = match sweep_zfs(paths) {
+        Ok(Some(report)) => {
+            eprintln!("sweep: {}", zfs_summary(&report));
+            report.is_clean()
+        }
+        Ok(None) => true,
+        Err(why) => {
+            eprintln!("sweep: no dataset was read ({why:?})");
+            false
+        }
+    };
+    if lvm && zfs {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
     }
 }
 

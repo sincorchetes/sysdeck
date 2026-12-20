@@ -10,7 +10,7 @@ use sysdeck_backup_capture::{RepoCopier, parse_exclusions};
 use sysdeck_backup_repo::{
     EntryKind, Password, RepoPath, Repository, RusticRepository, SnapshotId, SourceRoot, TreePath,
 };
-use sysdeck_backup_snap::{LvmName, RunId, VolumeList};
+use sysdeck_backup_snap::{LvmName, RunId, Source, VolumeList};
 use sysdeck_backup_wire::{CaptureRequest, Copier};
 use sysdeck_testutil::TempDir;
 
@@ -73,8 +73,7 @@ fn files_of(list: &str, lv: &str) -> Vec<String> {
     let receipt = copier
         .copy(&CaptureRequest {
             run: RunId::new(0xab),
-            vg: LvmName::new("vg0").unwrap(),
-            lv: LvmName::new(lv).unwrap(),
+            source: Source::lvm(&LvmName::new("vg0").unwrap(), &LvmName::new(lv).unwrap()),
         })
         .unwrap();
     let id = SnapshotId::new(receipt.as_str()).unwrap();
