@@ -6448,6 +6448,7 @@ dependencies = [
 name = "sysdeck-backup-cycle"
 version = "0.1.0"
 dependencies = [
+ "sysdeck-backup-btrfs",
  "sysdeck-backup-lvm",
  "sysdeck-backup-snap",
  "sysdeck-backup-state",

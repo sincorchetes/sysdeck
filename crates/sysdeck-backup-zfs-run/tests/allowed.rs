@@ -85,6 +85,15 @@ fn the_list_gives_its_datasets_and_leaves_the_volumes_of_lvm_to_the_other_class(
 }
 
 #[test]
+fn a_list_with_subvolumes_is_read_and_they_are_left_to_the_classes_of_btrfs() {
+    let uuid = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+    let (_dir, path) = file(&format!(
+        "vg/data\nbtrfs:{uuid}/@home /home\nzfs:tank/home\n"
+    ));
+    assert_eq!(load_datasets(&path).unwrap(), vec![name("tank/home")]);
+}
+
+#[test]
 fn a_list_that_is_not_one_is_not_read() {
     for text in ["zfs:tank/../x\n", "zfs:-x/y\n", "nonsense\n"] {
         let (_dir, path) = file(text);

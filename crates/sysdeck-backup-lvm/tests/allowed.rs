@@ -93,6 +93,25 @@ fn what_a_snapshot_does_afterwards_does_not_ask_the_list_so_it_can_still_be_clea
 }
 
 #[test]
+fn a_list_of_the_three_kinds_is_read_and_a_subvolume_is_not_a_volume() {
+    let bench = Bench::new();
+    let file = bench.volumes_file();
+    let uuid = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+    bench.volumes(&format!(
+        "vg0/data\nzfs:tank/home\nbtrfs:{uuid}/@home /home\n"
+    ));
+    let list = load_volumes(&file).unwrap();
+    assert_eq!(list.len(), 3);
+    assert_eq!(
+        list.iter().count(),
+        1,
+        "only the volume is the business of LVM"
+    );
+    bench.volumes(&format!("btrfs:{uuid}/../x\n"));
+    assert_eq!(load_volumes(&file), Err(RunnerError::Failed));
+}
+
+#[test]
 fn the_file_is_read_with_a_bound_and_never_through_a_link() {
     let bench = Bench::new();
     let file = bench.volumes_file();

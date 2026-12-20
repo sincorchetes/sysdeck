@@ -31,7 +31,7 @@ pub fn load_datasets(path: &Path) -> Result<Vec<ZfsName>, RunnerError> {
     if text.len() as u64 > MAX_FILE {
         return Err(RunnerError::Failed);
     }
-    let list = VolumeList::parse_sources(&text).map_err(|_| RunnerError::Failed)?;
+    let list = VolumeList::parse_all(&text).map_err(|_| RunnerError::Failed)?;
     Ok(list
         .sources()
         .filter_map(|source| match source {

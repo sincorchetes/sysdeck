@@ -98,14 +98,44 @@ fn a_dataset_that_is_not_one_is_refused_in_the_request_that_names_it() {
     assert!(CycleRequest::decode("cycle source=zfs:tank/home extra=1").is_err());
 }
 
+const FS: &str = "3b2c7e0a-91d4-4f6b-8a15-0c9e7d2f4b61";
+
+fn btrfs() -> Source {
+    Source::parse(&format!("btrfs:{FS}/@home")).unwrap()
+}
+
 #[test]
-fn a_subvolume_is_not_a_source_of_the_requests_until_its_layer_is_on() {
-    let uuid = "3b2c7e0a-91d4-4f6b-8a15-0c9e7d2f4b61";
-    let line = format!("cycle source=btrfs:{uuid}/@home");
-    assert!(
-        matches!(CycleRequest::decode(&line), Err(WireError::Malformed(_))),
-        "{line}"
+fn a_subvolume_is_asked_with_source_like_a_dataset() {
+    let cycle = CycleRequest { source: btrfs() };
+    assert_eq!(cycle.encode(), format!("cycle source=btrfs:{FS}/@home\n"));
+    assert_eq!(CycleRequest::decode(cycle.encode().trim_end()), Ok(cycle));
+    let capture = CaptureRequest {
+        run: RunId::new(0xab),
+        source: btrfs(),
+    };
+    let line = capture.encode();
+    assert_eq!(
+        line,
+        format!("capture run=00000000000000ab source=btrfs:{FS}/@home\n")
     );
-    let capture = format!("capture run=00000000000000ab source=btrfs:{uuid}/@home");
-    assert!(CaptureRequest::decode(&capture).is_err());
+    assert_eq!(CaptureRequest::decode(line.trim_end()), Ok(capture));
+}
+
+#[test]
+fn a_subvolume_that_is_not_one_or_is_in_two_forms_is_refused() {
+    for fields in [
+        format!("source=btrfs:{FS}"),
+        format!("source=btrfs:{FS}/"),
+        format!("source=btrfs:{FS}/../x"),
+        format!("source=btrfs:{}/@home", FS.to_uppercase()),
+        "source=btrfs:nope/@home".to_owned(),
+        format!("source=btrfs:{FS}/@home vg=vg0 lv=data"),
+        format!("vg=vg0 lv=data source=btrfs:{FS}/@home"),
+        format!("source=btrfs:{FS}/@home extra=1"),
+    ] {
+        let line = format!("cycle {fields}");
+        assert!(CycleRequest::decode(&line).is_err(), "{line}");
+        let capture = format!("capture run=00000000000000ab {fields}");
+        assert!(CaptureRequest::decode(&capture).is_err(), "{capture}");
+    }
 }

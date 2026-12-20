@@ -2,7 +2,7 @@
 //! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
 //! ends, which is what `ExecStopPost=` of the unit does. Options, for a trial on a machine of its
 //! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--zfs-snapshot-socket`,
-//! `--zfs-mount-socket`, `--history`, `--volumes`.
+//! `--zfs-mount-socket`, `--btrfs-snapshot-socket`, `--btrfs-mount-socket`, `--history`, `--volumes`.
 
 use std::fs::File;
 use std::io::Read;
@@ -13,7 +13,8 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::{
-    Paths, Trial, run_cycle, succeeded, summary, sweep, sweep_zfs, zfs_summary,
+    Paths, Trial, btrfs_summary, run_cycle, succeeded, summary, sweep, sweep_btrfs, sweep_zfs,
+    zfs_summary,
 };
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{
@@ -40,6 +41,8 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>)
             "--mount-socket" => paths.mount_socket = value.into(),
             "--zfs-snapshot-socket" => paths.zfs_snapshot_socket = value.into(),
             "--zfs-mount-socket" => paths.zfs_mount_socket = value.into(),
+            "--btrfs-snapshot-socket" => paths.btrfs_snapshot_socket = value.into(),
+            "--btrfs-mount-socket" => paths.btrfs_mount_socket = value.into(),
             "--history" => paths.history = value.into(),
             "--volumes" => paths.volumes = value.into(),
             "--capture" => capture = Some(PathBuf::from(value)),
@@ -142,7 +145,23 @@ fn sweeping(paths: &Paths) -> ExitCode {
             false
         }
     };
-    if lvm && zfs {
+    // And the subvolumes, the same way. The sweep needs an id of its own for its lock.
+    let btrfs = match new_run().map(|guard| sweep_btrfs(paths, guard)) {
+        Some(Ok(Some(report))) => {
+            eprintln!("sweep: {}", btrfs_summary(&report));
+            report.is_clean()
+        }
+        Some(Ok(None)) => true,
+        Some(Err(why)) => {
+            eprintln!("sweep: no subvolume was read ({why:?})");
+            false
+        }
+        None => {
+            eprintln!("sweep: no id for the sweep of the subvolumes");
+            false
+        }
+    };
+    if lvm && zfs && btrfs {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
