@@ -3,7 +3,7 @@
 //! adds to it:
 //!
 //! ```text
-//! # <vg/lv, zfs:pool/dataset or *>: <pattern>
+//! # <vg/lv, zfs:pool/dataset, btrfs:<uuid>/<subvolume> or *>: <pattern>
 //! *: *.swp
 //! vg0/home: /downloads
 //! zfs:tank/home: /cache
@@ -72,9 +72,9 @@ fn line(text: &str) -> Result<(Scope, Pattern), ExcludeError> {
         .ok_or(bad("a line is <vg/lv or *>: <pattern>"))?;
     let scope = match scope {
         "*" => Scope::All,
-        other => Scope::Source(
-            Source::parse(other).map_err(|_| bad("a scope is *, vg/lv or zfs:pool/dataset"))?,
-        ),
+        other => Scope::Source(Source::parse(other).map_err(|_| {
+            bad("a scope is *, vg/lv, zfs:pool/dataset or btrfs:<uuid>/<subvolume>")
+        })?),
     };
     if pattern.trim() != pattern {
         return Err(bad("a pattern has no space at its ends"));

@@ -6,7 +6,7 @@
 mod btrfs_machine;
 mod common;
 
-use btrfs_machine::{FS, HOME, Machine, fs};
+use btrfs_machine::{FS, HOME, Machine, fs, guard};
 use common::NOW;
 use sysdeck_backup_btrfs::{SnapRef, SubvolUuid};
 use sysdeck_backup_cycle::sweep_btrfs;
@@ -32,17 +32,13 @@ fn the_sweep_leaves_a_snapshot_of_a_run_that_is_alive_and_one_that_is_not_ours()
     }
     let lock =
         sysdeck_backup_lvm::RunLock::take(&machine.paths.state_dir, RunId::new(0xcd)).unwrap();
-    let alive = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let alive = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!(
         (alive.removed, alive.kept.len(), alive.is_clean()),
         (0, 1, false)
     );
     lock.release();
-    let dead = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let dead = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!((dead.removed, dead.is_clean()), (1, true));
     let btrfs = machine.btrfs.lock().unwrap();
     assert!(btrfs.foreign().contains("@home-daily"));
@@ -61,9 +57,7 @@ fn the_sweep_asks_each_file_system_once_however_many_subvolumes_are_listed() {
     let machine = Machine::new(&format!(
         "btrfs:{FS}/@home\nbtrfs:{FS}/@var\nbtrfs:{other}/@home\n"
     ));
-    sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     let tops = machine
         .log()
         .iter()
@@ -80,9 +74,7 @@ fn a_file_system_that_cannot_be_read_is_unread_and_the_sweep_is_not_clean() {
         .lock()
         .unwrap()
         .fail("ours", sysdeck_backup_snap::RunnerError::Failed);
-    let report = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let report = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!((report.unread, report.is_clean()), (1, false));
     assert_eq!(machine.leftovers(), (0, 0), "the top is given back anyway");
 }
@@ -90,14 +82,24 @@ fn a_file_system_that_cannot_be_read_is_unread_and_the_sweep_is_not_clean() {
 #[test]
 fn a_machine_with_no_subvolume_asks_nothing_of_the_classes_of_btrfs_when_it_sweeps() {
     let machine = Machine::new("vg0/data\nzfs:tank/home\n");
-    assert_eq!(sweep_btrfs(&machine.paths, RunId::new(0xee)), Ok(None));
+    // No id is asked for when there is nothing to sweep.
+    assert_eq!(sweep_btrfs(&machine.paths, || None), Ok(None));
+    assert_eq!(sweep_btrfs(&machine.paths, guard), Ok(None));
     assert_eq!(machine.steps(), 0);
     assert_eq!(machine.state_files(), 0, "not even a lock was made");
     std::fs::remove_file(&machine.paths.volumes).unwrap();
     assert!(
-        sweep_btrfs(&machine.paths, RunId::new(0xee)).is_err(),
+        sweep_btrfs(&machine.paths, guard).is_err(),
         "a list that is not there is an error"
     );
+}
+
+#[test]
+fn a_sweep_with_no_id_for_its_lock_does_nothing() {
+    let machine = Machine::new(&format!("btrfs:{FS}/@home\n"));
+    assert!(sweep_btrfs(&machine.paths, || None).is_err());
+    assert_eq!(machine.steps(), 0);
+    assert_eq!(machine.state_files(), 0);
 }
 
 #[test]
@@ -105,7 +107,7 @@ fn the_sweep_that_cannot_have_its_lock_does_nothing() {
     let machine = Machine::new(&format!("btrfs:{FS}/@home\n"));
     let held =
         sysdeck_backup_lvm::RunLock::take(&machine.paths.state_dir, RunId::new(0xee)).unwrap();
-    assert!(sweep_btrfs(&machine.paths, RunId::new(0xee)).is_err());
+    assert!(sweep_btrfs(&machine.paths, guard).is_err());
     assert_eq!(machine.steps(), 0);
     held.release();
 }

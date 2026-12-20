@@ -6,11 +6,11 @@
 mod btrfs_machine;
 mod common;
 
-use btrfs_machine::{FS, HOME, Machine, on_subvolume, subvolume};
+use btrfs_machine::{FS, HOME, Machine, guard, on_subvolume, subvolume};
 use common::{NOW, name};
 use sysdeck_backup_btrfs::Change;
 use sysdeck_backup_cycle::{btrfs_summary, succeeded, sweep_btrfs};
-use sysdeck_backup_snap::{CopyFailure, RunId, RunnerError, Source, State};
+use sysdeck_backup_snap::{CopyFailure, RunnerError, Source, State};
 use sysdeck_backup_wire::CycleRequest;
 
 fn listed() -> String {
@@ -114,9 +114,7 @@ fn a_top_level_that_cannot_be_mounted_or_let_go_after_the_pin_is_a_failure_befor
     assert!(!machine.log().iter().any(|l| l.starts_with("create ")));
     assert_eq!(machine.leftovers(), (0, 1), "the sweep takes the top");
     machine.btrfs.lock().unwrap().heal("unmount");
-    let report = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let report = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!((report.unmounted, report.is_clean()), (1, true));
     assert_eq!(machine.leftovers(), (0, 0));
 }
@@ -195,9 +193,7 @@ fn a_run_that_cannot_give_something_back_is_dirty_and_the_sweep_takes_it() {
     assert_eq!(ran.unwrap().end, State::Dirty);
     assert_eq!(machine.leftovers().0, 1, "the snapshot is still there");
     machine.btrfs.lock().unwrap().heal("destroy");
-    let report = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let report = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!((report.removed, report.is_clean()), (1, true));
     assert_eq!(machine.leftovers(), (0, 0));
     assert_eq!(
@@ -283,9 +279,7 @@ fn the_summary_of_the_sweep_is_counts_and_nothing_from_the_system() {
         .unwrap()
         .fail("destroy", RunnerError::Busy);
     machine.run(&on_subvolume(), 0xab);
-    let report = sweep_btrfs(&machine.paths, RunId::new(0xee))
-        .unwrap()
-        .unwrap();
+    let report = sweep_btrfs(&machine.paths, guard).unwrap().unwrap();
     assert_eq!(
         btrfs_summary(&report),
         "btrfs removed=0 unmounted=0 kept=1 unread=0"

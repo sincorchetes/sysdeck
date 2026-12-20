@@ -76,7 +76,7 @@ fn go_over(
         clock += 1;
         clock
     };
-    let volumes = VolumeList::parse_sources(list).unwrap();
+    let volumes = VolumeList::parse_all(list).unwrap();
     let summary = pass(
         &volumes,
         &Profile::default(),
@@ -282,4 +282,17 @@ fn a_dataset_is_one_more_source_in_the_pass_with_its_own_record_and_its_own_cale
     );
     assert_eq!(seen, ["probe", "run vg0/a"]);
     assert_eq!(counts(summary), [1, 1, 0, 0, 0]);
+}
+
+#[test]
+fn a_subvolume_is_one_more_source_with_a_record_under_its_own_file() {
+    let dir = TempDir::new("pass-btrfs");
+    let source = "btrfs:d850e6f5-459f-44da-b3be-9a0168fd2c10/@home";
+    let list = format!("vg0/a /a\n{source} /home\n");
+    let reach = Ok(Reach::Reachable);
+    let (summary, seen) = go_over(&list, dir.path(), T0, reach, vec![Ran::Done, Ran::Lost]);
+    assert_eq!(seen[3], format!("run {source}"));
+    assert_eq!(counts(summary), [0, 1, 0, 0, 1]);
+    let found = sysdeck_backup_state::read_of(dir.path(), &Source::parse(source).unwrap());
+    assert_eq!(found.unwrap().unwrap().last.unwrap().1, Outcome::Failed);
 }

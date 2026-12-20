@@ -131,3 +131,29 @@ fn a_dataset_is_copied_under_its_own_path_and_one_that_is_not_listed_is_not() {
         ["/srv/data"]
     );
 }
+
+#[test]
+fn a_subvolume_is_copied_under_its_own_path_and_only_the_one_that_is_listed() {
+    let fs = "d850e6f5-459f-44da-b3be-9a0168fd2c10";
+    let mut repo = FakeRepository::init(&Password::new("a test password".into()).unwrap());
+    let at = SourceRoot::new(&format!("{MOUNTS}/00000000000000ab")).unwrap();
+    repo.seed(&at, &[("a.txt", b"hello")]);
+    let volumes =
+        VolumeList::parse_all(&format!("btrfs:{fs}/@home /home\nbtrfs:{fs}/@bare\n")).unwrap();
+    let pinned = repo.pin().id;
+    let mut copier = RepoCopier::new(repo, pinned, volumes, PathBuf::from(MOUNTS), mounted);
+    let ask = |subvolume: &str| CaptureRequest {
+        run: RunId::new(0xab),
+        source: Source::parse(&format!("btrfs:{fs}/{subvolume}")).unwrap(),
+    };
+    for refused in ["@other", "@bare"] {
+        assert_eq!(
+            copier.copy(&ask(refused)),
+            Err(CopyFailure::Refused),
+            "{refused}"
+        );
+    }
+    assert!(copier.repository().snapshots().unwrap().is_empty());
+    copier.copy(&ask("@home")).unwrap();
+    assert_eq!(copier.repository().snapshots().unwrap()[0].paths, ["/home"]);
+}

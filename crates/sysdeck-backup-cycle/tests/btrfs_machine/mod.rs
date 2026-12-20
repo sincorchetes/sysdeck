@@ -150,3 +150,8 @@ impl Capture for Copies {
         ))
     }
 }
+
+/// The id of a sweep, as the system would give it.
+pub fn guard() -> Option<RunId> {
+    Some(RunId::new(0xee))
+}
