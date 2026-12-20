@@ -1,11 +1,15 @@
-//! What is backed up, and under which name: a logical volume (`vg/lv`) or a ZFS dataset
-//! (`zfs:pool/dataset`). The two can never be mistaken for each other: the prefix `zfs:` has a `:`
-//! that no LVM name can hold, and a ZFS dataset is written with it everywhere (the list of root's, the
+//! What is backed up, and under which name: a logical volume (`vg/lv`), a ZFS dataset
+//! (`zfs:pool/dataset`) or a Btrfs subvolume (`btrfs:<uuid>/<subvolume>`). They can never be mistaken for each other: the prefixes have a `:`
+//! that no LVM name can hold, and each is written with its prefix everywhere (the list of root's, the
 //! lines of `Status`, the file of the calendar).
 
 use std::fmt;
 
-use crate::{error::SnapError, name::LvmName};
+use crate::{
+    btrfs_name::{self, BTRFS_PREFIX, FsUuid, SubvolumePath},
+    error::SnapError,
+    name::LvmName,
+};
 
 /// The longest name of a dataset (`MAXNAMELEN` is 256 with its end).
 const MAX_ZFS_NAME: usize = 255;
@@ -65,18 +69,30 @@ impl fmt::Display for ZfsName {
 /// One thing that is backed up.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Source {
-    Lvm { vg: LvmName, lv: LvmName },
+    Lvm {
+        vg: LvmName,
+        lv: LvmName,
+    },
     Zfs(ZfsName),
+    /// A subvolume of a Btrfs file system, by the UUID of the file system and its path in it.
+    Btrfs {
+        fs: FsUuid,
+        subvolume: SubvolumePath,
+    },
 }
 
 impl Source {
-    /// `vg/lv` or `zfs:pool/dataset`, and nothing else around it.
+    /// `vg/lv`, `zfs:pool/dataset` or `btrfs:<uuid>/<subvolume>`, and nothing else around it.
     pub fn parse(text: &str) -> Result<Self, SnapError> {
+        if let Some(rest) = text.strip_prefix(BTRFS_PREFIX) {
+            let (fs, subvolume) = btrfs_name::split(rest)?;
+            return Ok(Self::Btrfs { fs, subvolume });
+        }
         if let Some(dataset) = text.strip_prefix(ZFS_PREFIX) {
             return ZfsName::new(dataset).map(Self::Zfs);
         }
         let (vg, lv) = text.split_once('/').ok_or(SnapError::Invalid(
-            "a source is written vg/lv or zfs:pool/dataset",
+            "a source is written vg/lv, zfs:pool/dataset or btrfs:<uuid>/<subvolume>",
         ))?;
         Ok(Self::Lvm {
             vg: LvmName::new(vg)?,
@@ -99,6 +115,9 @@ impl Source {
         match self {
             Self::Lvm { vg, lv } => format!("{vg}~{lv}"),
             Self::Zfs(name) => format!("zfs={}", name.as_str().replace('/', "~")),
+            Self::Btrfs { fs, subvolume } => {
+                format!("btrfs={fs}~{}", subvolume.as_str().replace('/', "~"))
+            }
         }
     }
 }
@@ -108,6 +127,7 @@ impl fmt::Display for Source {
         match self {
             Self::Lvm { vg, lv } => write!(f, "{vg}/{lv}"),
             Self::Zfs(name) => write!(f, "{ZFS_PREFIX}{name}"),
+            Self::Btrfs { fs, subvolume } => write!(f, "{BTRFS_PREFIX}{fs}/{subvolume}"),
         }
     }
 }

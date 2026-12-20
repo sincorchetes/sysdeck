@@ -63,6 +63,9 @@ pub fn run_cycle(
     let ran = match &request.source {
         Source::Lvm { vg, lv } => run_lvm(paths, (vg, lv), run, now, &mut say, capture),
         Source::Zfs(dataset) => zfs_run::run_zfs(paths, dataset, run, now, &mut say, capture),
+        // The layer of Btrfs is not on: the lists that the services read refuse such a source, so this
+        // is a request that was never on the list, and it is refused all the same.
+        Source::Btrfs { .. } => Err(Refusal::Refused),
     };
     lock.release();
     match ran {

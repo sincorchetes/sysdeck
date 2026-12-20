@@ -204,6 +204,32 @@ mod sources {
     }
 
     #[test]
+    fn a_subvolume_has_its_own_record_besides_a_volume_and_a_dataset() {
+        let dir = TempDir::new("sources-btrfs");
+        let uuid = "3b2c7e0a-91d4-4f6b-8a15-0c9e7d2f4b61";
+        let home = source(&format!("btrfs:{uuid}/@home"));
+        let var = source(&format!("btrfs:{uuid}/@/var"));
+        for (one, at) in [(&home, 1), (&var, 2), (&source("vg0/data"), 3)] {
+            record_of(dir.path(), one, at, Outcome::Done).unwrap();
+        }
+        assert_eq!(read_of(dir.path(), &home).unwrap().unwrap().ok, Some(1));
+        assert_eq!(read_of(dir.path(), &var).unwrap().unwrap().ok, Some(2));
+        let mut files: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                format!("btrfs={uuid}~@home"),
+                format!("btrfs={uuid}~@~var"),
+                "vg0~data".to_owned()
+            ]
+        );
+    }
+
+    #[test]
     fn two_sources_with_names_that_look_alike_never_share_a_record() {
         let dir = TempDir::new("alike");
         let all = [
