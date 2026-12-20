@@ -8,8 +8,9 @@ description = "The writer of a restore of the system backups: what a snapshot ho
 [dependencies]
 # The trait and the types of the repository; this crate never names the library behind them.
 sysdeck-backup-repo.workspace = true
-# Safe system calls: `openat2` with `RESOLVE_BENEATH`, `renameat2` with `NOREPLACE`, `futimens`, `fstatvfs`.
-rustix = { workspace = true, features = ["fs"] }
+# Safe system calls: `openat` with `O_NOFOLLOW`, `renameat2` with `NOREPLACE`, `futimens`, `fstatvfs`, `flock`
+# and `fchownat`; `process` for the `umask` that a test sets.
+rustix = { workspace = true, features = ["fs", "process"] }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true

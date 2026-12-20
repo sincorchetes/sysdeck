@@ -1,0 +1,67 @@
+[Unit]
+Description=Put what a snapshot of the system backups of sysdeck holds in a folder of a person
+
+[Service]
+ExecStart=@LIBEXECDIR@/sysdeck-backup-restorer
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# A restore of a large tree takes as long as it takes, and it is not a part of a run.
+RuntimeMaxSec=43200
+TimeoutStopSec=30
+LimitCORE=0
+
+# The user of the repository (it holds the key, and no other process reads its memory) and **one
+# capability, to give what it wrote to the person it is for**. It holds no other: it cannot read what
+# the modes keep from it (that is the other class's capability), it cannot write where it does not own,
+# and it never opens what it has given, which is why a folder is given only after everything in it.
+User=sysdeck-backup-capture
+CapabilityBoundingSet=CAP_CHOWN
+AmbientCapabilities=CAP_CHOWN
+NoNewPrivileges=true
+UMask=0077
+# The key is a credential that was sealed to this machine (`sysdeck-backup-custody`): systemd opens
+# it for this unit alone and hands it over as `$CREDENTIALS_DIRECTORY/repokey`.
+LoadCredentialEncrypted=repokey:/etc/sysdeck/backup-repository-key.cred
+
+# It cannot reach anything but the socket it was given.
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# A restore is a background job: it gives way to everything else.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=2G
+
+# Where it writes: the folder of the restores, which this unit makes and owns (`0711`: a person enters
+# their own folder through it and cannot list it), and the repository, which it opens **to read** but
+# where the library keeps the lock that says a restore is reading (`sysdeck-lock`, made if it is not
+# there), so that a prune cannot take what is being read. It is not a folder of the other units: a
+# parent that two users make is chowned by whoever starts second.
+StateDirectory=sysdeck-backup-restore
+StateDirectoryMode=0711
+ProtectSystem=strict
+ReadWritePaths=@REPOSITORY@
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# The calls that give a file to somebody are in the group that was just taken away, and they are what
+# this class is for; the lines are read in order, so this one gives them back and no more.
+SystemCallFilter=@chown

@@ -3,7 +3,7 @@
 //! owner, link and attribute. What is written is therefore decided here and never by the record:
 //!
 //! - **no path is followed**: the folder to write into is one open descriptor, every name is one
-//!   component taken relative to a descriptor with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`;
+//!   component taken relative to a descriptor and opened with `O_NOFOLLOW`;
 //! - **nothing is replaced**: a file is written under a temporary name and moved with
 //!   `RENAME_NOREPLACE`, a folder or a link that is there is an error;
 //! - **no special bit**: setuid, setgid and sticky are never given, nor is write for everybody;

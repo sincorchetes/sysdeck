@@ -8,6 +8,9 @@
 //! restored is **what was confirmed**: the snapshot, the path inside it and the id of what was seen
 //! there. The reply has counts and no name from the repository.
 
+/// Where the class listens: the unit of the socket says the same (`packaging/systemd`).
+pub const RESTORE_SOCKET: &str = "/run/sysdeck-backup-restore.sock";
+
 use crate::{
     error::WireError,
     fields::{self, Line},

@@ -69,9 +69,9 @@ let
   # from `serviceOf`, as the other services do. The class that copies is there only when there is
   # a repository to copy to.
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
-    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ];
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ];
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
-    ++ lib.optional copying "sysdeck-backup-run-capture";
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ];
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
   files = pkgs.runCommand "sysdeck-backups-files" { } ''
     mkdir -p $out/lib/systemd/system

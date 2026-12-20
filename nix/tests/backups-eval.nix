@@ -99,7 +99,7 @@ assert lib.assertMsg (lib.all (t: config.systemd.timers.${t}.wantedBy == [ "time
   [ "sysdeck-backup-scheduled" "sysdeck-backup-maintain" ])
   "the timers of the calendar and of the maintenance are not started with the others";
 assert lib.assertMsg (lib.all (s: config.systemd.sockets.${s}.wantedBy == [ "sockets.target" ])
-  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" ])
+  [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ])
   "a socket is not started with the others";
 pkgs.runCommand "sysdeck-backups-eval" { } ''
   fail=0
@@ -119,6 +119,7 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-snapshot@.service sysdeck-backup-run-snapshot@.service.in
   check sysdeck-backup-run-mount@.service sysdeck-backup-run-mount@.service.in
   check sysdeck-backup-run-capture@.service sysdeck-backup-run-capture@.service.in
+  check sysdeck-backup-run-restore@.service sysdeck-backup-run-restore@.service.in
   check sysdeck-backup-maintain.service sysdeck-backup-maintain.service.in
   check sysdeck-backup-scheduled.service sysdeck-backup-scheduled.service.in
   check sysdeck-backup-scheduled.timer sysdeck-backup-scheduled.timer
@@ -127,6 +128,7 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-snapshot.socket sysdeck-backup-run-snapshot.socket
   check sysdeck-backup-run-mount.socket sysdeck-backup-run-mount.socket
   check sysdeck-backup-run-capture.socket sysdeck-backup-run-capture.socket
+  check sysdeck-backup-run-restore.socket sysdeck-backup-run-restore.socket
 
   # The programs the units run are in the folder they were told, and the tools in theirs.
   grep -q "ExecStart=${bin}/sysdeck-backup-run mount --bin-dir ${tools}/bin" \

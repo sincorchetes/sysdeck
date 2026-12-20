@@ -1,0 +1,12 @@
+[Unit]
+Description=Socket of the class of the system backups that puts a snapshot in a folder of a person
+
+[Socket]
+ListenStream=/run/sysdeck-backup-restore.sock
+# Only the service of the backups may connect: it is the one that says who a restore is for.
+SocketUser=root
+SocketGroup=sysdeck-backup
+SocketMode=0660
+Accept=yes
+# A restore takes as long as it takes, and the repository is read by two at most.
+MaxConnections=2

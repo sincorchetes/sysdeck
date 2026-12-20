@@ -1,18 +1,19 @@
 //! A folder held as an open descriptor, and the only operations that the writer does on a disk. Every
 //! one takes **one name** (never a path) relative to the descriptor, and opens with
-//! `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`, so that nothing is followed: not a link that was there,
-//! not one that was made earlier in the same restore.
+//! `O_NOFOLLOW`, so that nothing is followed: not a link that was there, not one that was made earlier
+//! in the same restore. A name is one component and is checked to be (`single`), which is all that the
+//! flags of `openat2` would add: that call is not among the system calls that a unit may keep with
+//! `@system-service`, which the machine of `nix/tests/backups-restore.nix` showed by answering `ENOSYS`.
 
 use std::fs::File;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 
 use rustix::fs::{
-    AtFlags, FileType, Mode, OFlags, RenameFlags, ResolveFlags, Timestamps, fchmod, fstatvfs,
-    futimens, mkdirat, openat2, renameat_with, symlinkat, unlinkat,
+    AtFlags, FileType, Mode, OFlags, RenameFlags, Timespec, Timestamps, fchmod, fstatvfs, futimens,
+    mkdirat, openat, renameat_with, symlinkat, unlinkat,
 };
 use rustix::io::Errno;
-use rustix::time::Timespec;
 
 use crate::{error::RestoreError, room::Room};
 
@@ -41,10 +42,6 @@ fn file_flags() -> OFlags {
         .union(OFlags::CLOEXEC)
 }
 
-pub(crate) fn beneath() -> ResolveFlags {
-    ResolveFlags::BENEATH.union(ResolveFlags::NO_SYMLINKS)
-}
-
 /// One name: not empty, not `.` or `..`, no `/` and no NUL.
 pub(crate) fn single(name: &str) -> Result<(), RestoreError> {
     let plain = !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\0']);
@@ -66,7 +63,7 @@ impl Dir {
     pub fn child(&self, name: &str) -> Result<Self, RestoreError> {
         single(name)?;
         let flags = folder_flags();
-        openat2(&self.0, name, flags, Mode::empty(), beneath())
+        openat(&self.0, name, flags, Mode::empty())
             .map(Self)
             .map_err(io)
     }
@@ -85,7 +82,7 @@ impl Dir {
     pub fn create_file(&self, name: &str) -> Result<File, RestoreError> {
         single(name)?;
         let flags = file_flags();
-        match openat2(&self.0, name, flags, Mode::from_raw_mode(0o600), beneath()) {
+        match openat(&self.0, name, flags, Mode::from_raw_mode(0o600)) {
             Ok(fd) => Ok(File::from(fd)),
             Err(Errno::EXIST) => Err(RestoreError::Duplicate),
             Err(_) => Err(RestoreError::Io),

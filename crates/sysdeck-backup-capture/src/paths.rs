@@ -41,7 +41,7 @@ impl Paths {
             recovery: "/etc/sysdeck/backup-recovery-confirmed".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
             exclude: "/etc/sysdeck/backup-exclude".into(),
-            restore_root: "/var/lib/sysdeck-backup/restore".into(),
+            restore_root: "/var/lib/sysdeck-backup-restore".into(),
             mount_root: "/run/sysdeck-backup-mnt".into(),
         }
     }
