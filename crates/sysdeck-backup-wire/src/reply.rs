@@ -121,3 +121,4 @@ mod decode;
 pub use decode::{
     decode_found, decode_inspection, decode_list, decode_snap, decode_unit, decode_usage,
 };
+pub(crate) use decode::{open, without_body};

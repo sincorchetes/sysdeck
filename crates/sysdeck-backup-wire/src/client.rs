@@ -25,7 +25,7 @@ pub struct SocketRunner<C> {
     wait: Duration,
 }
 
-fn io_error(error: &std::io::Error) -> RunnerError {
+pub(crate) fn io_error(error: &std::io::Error) -> RunnerError {
     match error.kind() {
         ErrorKind::TimedOut | ErrorKind::WouldBlock => RunnerError::TimedOut,
         _ => RunnerError::Failed,
@@ -33,7 +33,11 @@ fn io_error(error: &std::io::Error) -> RunnerError {
 }
 
 /// All of the reply, up to the cap, before the deadline.
-fn read_reply(stream: &mut impl Duplex, wait: Duration) -> Result<String, RunnerError> {
+pub(crate) fn read_reply(
+    stream: &mut impl Duplex,
+    wait: Duration,
+    most: usize,
+) -> Result<String, RunnerError> {
     let (started, mut bytes, mut chunk) = (Instant::now(), Vec::new(), [0u8; 8192]);
     loop {
         if started.elapsed() >= wait {
@@ -45,7 +49,7 @@ fn read_reply(stream: &mut impl Duplex, wait: Duration) -> Result<String, Runner
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(error) => return Err(io_error(&error)),
         }
-        if bytes.len() > MAX_REPLY {
+        if bytes.len() > most {
             return Err(RunnerError::Failed);
         }
     }
@@ -73,7 +77,7 @@ impl<C: Connect> SocketRunner<C> {
             .write_all(line.as_bytes())
             .map_err(|e| io_error(&e))?;
         stream.finish_writing().map_err(|e| io_error(&e))?;
-        let text = read_reply(&mut stream, self.wait)?;
+        let text = read_reply(&mut stream, self.wait, MAX_REPLY)?;
         decode(&text).map_err(|_| RunnerError::Failed)?
     }
 }
