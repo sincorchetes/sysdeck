@@ -6464,6 +6464,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-schedule"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-cycle",
+ "sysdeck-backup-lvm",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-state",
+ "sysdeck-backup-wire",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-snap"
 version = "0.1.0"
 
@@ -6492,6 +6504,7 @@ dependencies = [
  "sysdeck-authz",
  "sysdeck-backup-cycle",
  "sysdeck-backup-lvm",
+ "sysdeck-backup-schedule",
  "sysdeck-backup-snap",
  "sysdeck-backup-wire",
  "sysdeck-core",
