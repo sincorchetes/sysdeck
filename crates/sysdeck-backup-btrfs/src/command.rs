@@ -65,6 +65,17 @@ impl<E: Exec, H: Host> CommandRunner<E, H> {
         Some(all.iter().any(|m| m.at == at))
     }
 
+    /// The top level at `top` is the file system `fs`: what is acted on is what the caller says it
+    /// is, and the list of root's is held to by the name of the file system, so that one that is
+    /// not on it cannot be reached by saying another name.
+    fn check_top(&mut self, top: &Path, fs: &FsUuid) -> Result<(), RunnerError> {
+        let text = self.must(Call::fs_show(top))?;
+        match parse::fs_uuid(&text) {
+            Ok(found) if found == *fs => Ok(()),
+            _ => Err(RunnerError::Failed),
+        }
+    }
+
     /// The snapshot as it is now, in our folder: `Gone` if it is not there, `Failed` if it is
     /// another one with the same name.
     fn confirm(&mut self, top: &Path, snap: &SnapRef) -> Result<(), RunnerError> {
@@ -97,8 +108,10 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
     fn inspect(
         &mut self,
         top: &Path,
+        fs: &FsUuid,
         subvolume: &SubvolumePath,
     ) -> Result<Inspection, RunnerError> {
+        self.check_top(top, fs)?;
         let table = self.table()?;
         let top_text = top.to_str().ok_or(RunnerError::Failed)?;
         let here = mounts(&table).map_err(|_| RunnerError::Failed)?;
@@ -148,6 +161,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
         source: &Pin,
         name: &SnapshotName,
     ) -> Result<SnapRef, RunnerError> {
+        self.check_top(top, fs)?;
         let folder = top.join(DIR);
         let dest = ours(top, name);
         self.host
@@ -184,6 +198,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
 
     fn mount_snapshot(&mut self, top: &Path, snap: &SnapRef, at: &Path) -> Result<(), RunnerError> {
         let call = Call::mount_snapshot(&snap.fs, snap.id, at).map_err(|_| RunnerError::Failed)?;
+        self.check_top(top, &snap.fs)?;
         self.confirm(top, snap)?;
         self.must(Ok(call))?;
         // What is mounted is what was asked for: the snapshot, read-only. Otherwise it is let go.
@@ -221,6 +236,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
     }
 
     fn destroy(&mut self, top: &Path, snap: &SnapRef) -> Result<(), RunnerError> {
+        self.check_top(top, &snap.fs)?;
         self.confirm(top, snap)?;
         let path = ours(top, &snap.name);
         let shown = self.must(Call::show(&path))?;
@@ -243,6 +259,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
     }
 
     fn ours(&mut self, top: &Path, fs: &FsUuid) -> Result<Vec<SnapRef>, RunnerError> {
+        self.check_top(top, fs)?;
         let prefix = format!("{DIR}/");
         let mut found = Vec::new();
         for l in self.all(top)? {

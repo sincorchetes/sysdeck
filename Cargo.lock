@@ -6409,6 +6409,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-btrfs-run"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-backup-btrfs",
+ "sysdeck-backup-proc",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-wire",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-capture"
 version = "0.1.0"
 dependencies = [

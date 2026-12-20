@@ -60,6 +60,11 @@ impl Call {
         btrfs(&["subvolume", "show"], path)
     }
 
+    /// Which file system is mounted at `top`: `Label: … uuid: …`.
+    pub fn fs_show(top: &Path) -> Result<Self, SnapError> {
+        btrfs(&["filesystem", "show"], top)
+    }
+
     pub fn usage(top: &Path) -> Result<Self, SnapError> {
         btrfs(&["filesystem", "usage", "-b"], top)
     }

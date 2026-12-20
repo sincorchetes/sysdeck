@@ -23,7 +23,7 @@ fn mounted_snapshot_table() -> String {
 #[test]
 fn a_snapshot_is_mounted_by_its_id_after_it_is_read_again_and_what_is_mounted_is_checked() {
     let at = PathBuf::from(format!("{RUN_DIR}/00000000000000ab"));
-    let exec = FakeExec::new()
+    let exec = with_fs()
         .expect(
             Call::list(&top()).unwrap(),
             ok(&list_with_snapshot(HOME, 259, SNAP)),
@@ -45,7 +45,7 @@ fn a_snapshot_that_is_not_the_one_that_was_seen_is_not_mounted() {
         (list_with_snapshot("-", 259, SNAP), RunnerError::Failed),
     ];
     for (listing, why) in cases {
-        let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(&listing));
+        let exec = with_fs().expect(Call::list(&top()).unwrap(), ok(&listing));
         let mut r = runner(exec, &mounted_snapshot_table());
         assert_eq!(
             r.mount_snapshot(&top(), &snap(259), &at),
@@ -66,7 +66,7 @@ fn a_mount_that_is_not_the_snapshot_read_only_is_let_go_and_is_a_failure() {
         mounted_snapshot_table().replace("- btrfs", "- ext4"),
     ];
     for text in wrong {
-        let exec = FakeExec::new()
+        let exec = with_fs()
             .expect(
                 Call::list(&top()).unwrap(),
                 ok(&list_with_snapshot(HOME, 259, SNAP)),
@@ -151,7 +151,7 @@ fn destroying(
     deleted: Option<Result<Output, ExecError>>,
     table_text: &str,
 ) -> Runner {
-    let mut exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(listing));
+    let mut exec = with_fs().expect(Call::list(&top()).unwrap(), ok(listing));
     if let Some(text) = shown {
         exec = exec.expect(Call::show(&snap_path()).unwrap(), ok(&text));
     }

@@ -170,3 +170,33 @@ fn a_subvolume_without_a_path_or_a_name_is_not_read() {
         "the top level has the path /"
     );
 }
+
+#[test]
+fn the_file_system_is_read_from_the_first_line_and_a_label_cannot_say_another() {
+    use sysdeck_backup_btrfs::fs_uuid;
+    let shown = "Label: none  uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10\n\tTotal devices 2 FS bytes used 224.00KiB\n";
+    assert_eq!(fs_uuid(shown).unwrap().as_str(), FS);
+    let named = format!("Label: 'uuid: {NESTED}  uuid: {NESTED}'  uuid: {FS}\n");
+    assert_eq!(
+        fs_uuid(&named).unwrap().as_str(),
+        FS,
+        "the last one, at the end of the line"
+    );
+    for bad in [
+        "",
+        "\n",
+        "uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10\n",
+        "Label: none uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10\n",
+        "Label: none  uuid: D850E6F5-459F-44DA-B3BE-9A0168FD2C10\n",
+        "Label: none  uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10 extra\n",
+        "Label: none  uuid: \n",
+        "\tLabel: none  uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10\n",
+        "Total devices 2\nLabel: none  uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10\n",
+    ] {
+        assert_eq!(fs_uuid(bad), Err(ParseError::Malformed), "{bad:?}");
+    }
+    assert_eq!(
+        fs_uuid(&" ".repeat(MOST_OUTPUT + 1)),
+        Err(ParseError::TooMuch)
+    );
+}

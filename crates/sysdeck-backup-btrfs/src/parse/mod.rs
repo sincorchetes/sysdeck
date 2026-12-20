@@ -4,11 +4,13 @@
 //! lines of `mountinfo`. A number is digits; a UUID has one spelling; a line that is not in the form
 //! asked is an error and never a guess, because what is read decides what is destroyed.
 
+mod fs;
 mod list;
 mod mounts;
 mod show;
 mod usage;
 
+pub use fs::fs_uuid;
 pub use list::{Listed, listing};
 pub(crate) use mounts::mounts;
 pub use mounts::mounts_inside;

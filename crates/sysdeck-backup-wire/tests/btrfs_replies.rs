@@ -159,7 +159,7 @@ fn an_inspection_is_read_back_field_by_field_and_a_flag_or_a_number_that_is_not_
         )
     };
     let found = says(&reply("0", "5"))
-        .inspect(&top(), &subvolume())
+        .inspect(&top(), &fs(), &subvolume())
         .unwrap();
     assert_eq!(
         (
@@ -177,7 +177,7 @@ fn an_inspection_is_read_back_field_by_field_and_a_flag_or_a_number_that_is_not_
     );
     assert!(
         says(&reply("1", "0"))
-            .inspect(&top(), &subvolume())
+            .inspect(&top(), &fs(), &subvolume())
             .unwrap()
             .writable
     );
@@ -188,24 +188,27 @@ fn an_inspection_is_read_back_field_by_field_and_a_flag_or_a_number_that_is_not_
         reply("1", "01"),
     ] {
         assert_eq!(
-            says(&bad).inspect(&top(), &subvolume()),
+            says(&bad).inspect(&top(), &fs(), &subvolume()),
             Err(RunnerError::Failed),
             "{bad}"
         );
     }
     let huge = reply("1", "0").replace("nested=2", "nested=4294967296");
     assert_eq!(
-        says(&huge).inspect(&top(), &subvolume()),
+        says(&huge).inspect(&top(), &fs(), &subvolume()),
         Err(RunnerError::Failed)
     );
     let huge = reply("1", "0").replace("inside=3", "inside=4294967296");
     assert_eq!(
-        says(&huge).inspect(&top(), &subvolume()),
+        says(&huge).inspect(&top(), &fs(), &subvolume()),
         Err(RunnerError::Failed)
     );
     let max = reply("1", "0").replace("nested=2", "nested=4294967295");
     assert_eq!(
-        says(&max).inspect(&top(), &subvolume()).unwrap().nested,
+        says(&max)
+            .inspect(&top(), &fs(), &subvolume())
+            .unwrap()
+            .nested,
         u32::MAX
     );
 }

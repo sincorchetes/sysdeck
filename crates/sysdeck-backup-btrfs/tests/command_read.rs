@@ -14,13 +14,13 @@ use sysdeck_backup_snap::RunnerError;
 
 #[test]
 fn a_subvolume_is_read_with_its_room_what_is_inside_it_and_the_state_of_its_file_system() {
-    let exec = FakeExec::new()
+    let exec = with_fs()
         .expect(Call::list(&top()).unwrap(), ok(&list_home()))
         .expect(Call::show(&on_top("@home")).unwrap(), ok(SHOW_HOME))
         .expect(Call::usage(&top()).unwrap(), ok(USAGE));
     let sub = "61 60 0:56 /@home/docker /home/docker rw - btrfs /dev/vdb rw\n";
     let mut runner = runner(exec, &table(sub));
-    let found = runner.inspect(&top(), &path("@home")).unwrap();
+    let found = runner.inspect(&top(), &fs(), &path("@home")).unwrap();
     assert_eq!((found.id, &found.uuid), (256, &uuid(HOME)));
     assert!(found.writable);
     assert_eq!(
@@ -38,7 +38,7 @@ fn a_subvolume_is_read_with_its_room_what_is_inside_it_and_the_state_of_its_file
 
 #[test]
 fn a_file_system_mounted_read_only_is_said_not_to_be_writable() {
-    let exec = FakeExec::new()
+    let exec = with_fs()
         .expect(Call::list(&top()).unwrap(), ok(&list_home()))
         .expect(Call::show(&on_top("@home")).unwrap(), ok(SHOW_HOME))
         .expect(Call::usage(&top()).unwrap(), ok(USAGE));
@@ -47,15 +47,23 @@ fn a_file_system_mounted_read_only_is_said_not_to_be_writable() {
         "0:54 / /run/sysdeck-backup-mnt/00000000000000ab-top ro,",
     );
     let mut runner = runner(exec, &ro);
-    assert!(!runner.inspect(&top(), &path("@home")).unwrap().writable);
+    assert!(
+        !runner
+            .inspect(&top(), &fs(), &path("@home"))
+            .unwrap()
+            .writable
+    );
     done(runner);
 }
 
 #[test]
 fn what_is_not_a_subvolume_is_gone_and_a_read_that_does_not_agree_is_a_failure() {
-    let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(&list_home()));
+    let exec = with_fs().expect(Call::list(&top()).unwrap(), ok(&list_home()));
     let mut r = runner(exec, &table(""));
-    assert_eq!(r.inspect(&top(), &path("plain")), Err(RunnerError::Gone));
+    assert_eq!(
+        r.inspect(&top(), &fs(), &path("plain")),
+        Err(RunnerError::Gone)
+    );
     done(r);
     // `show` says another UUID or another id than the listing: it is not read as either.
     for text in [
@@ -63,32 +71,45 @@ fn what_is_not_a_subvolume_is_gone_and_a_read_that_does_not_agree_is_a_failure()
         SHOW_HOME.replace("Subvolume ID:           256", "Subvolume ID:           999"),
         "not a show".to_owned(),
     ] {
-        let exec = FakeExec::new()
+        let exec = with_fs()
             .expect(Call::list(&top()).unwrap(), ok(&list_home()))
             .expect(Call::show(&on_top("@home")).unwrap(), ok(&text));
         let mut r = runner(exec, &table(""));
-        assert_eq!(r.inspect(&top(), &path("@home")), Err(RunnerError::Failed));
+        assert_eq!(
+            r.inspect(&top(), &fs(), &path("@home")),
+            Err(RunnerError::Failed)
+        );
         done(r);
     }
 }
 
 #[test]
-fn a_top_level_that_is_not_mounted_or_a_table_that_cannot_be_read_stops_before_any_command() {
-    let mut r = runner(FakeExec::new(), "");
-    assert_eq!(r.inspect(&top(), &path("@home")), Err(RunnerError::Failed));
+fn a_top_level_that_is_not_mounted_or_a_table_that_cannot_be_read_stops_before_the_listing() {
+    let mut r = runner(with_fs(), "");
+    assert_eq!(
+        r.inspect(&top(), &fs(), &path("@home")),
+        Err(RunnerError::Failed)
+    );
+    let (exec, _) = r.into_parts();
+    assert_eq!(
+        exec.seen,
+        [Call::fs_show(&top()).unwrap()],
+        "only the file system was asked"
+    );
     let mut unreadable = CommandRunner::new(
-        FakeExec::new(),
+        with_fs(),
         FakeHost {
             unreadable: true,
             ..FakeHost::default()
         },
     );
     assert_eq!(
-        unreadable.inspect(&top(), &path("@home")),
+        unreadable.inspect(&top(), &fs(), &path("@home")),
         Err(RunnerError::Failed)
     );
     let (exec, _) = unreadable.into_parts();
-    assert!(exec.seen.is_empty() && exec.unexpected.is_empty());
+    assert_eq!(exec.seen.len(), 1, "nothing was listed");
+    assert!(exec.unexpected.is_empty());
 }
 
 #[test]
@@ -99,9 +120,9 @@ fn a_command_that_fails_or_takes_too_long_is_said() {
         (Err(ExecError::Spawn), RunnerError::Failed),
         (Err(ExecError::TooMuch), RunnerError::Failed),
     ] {
-        let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), answer);
+        let exec = with_fs().expect(Call::list(&top()).unwrap(), answer);
         let mut r = runner(exec, &table(""));
-        assert_eq!(r.inspect(&top(), &path("@home")), Err(why));
+        assert_eq!(r.inspect(&top(), &fs(), &path("@home")), Err(why));
         done(r);
     }
 }
@@ -131,7 +152,7 @@ fn the_snapshots_of_ours_are_those_in_our_folder_with_our_name_and_a_parent() {
             ".sysdeck-backup/sysdeck-bak-20270115T080000Z-00000000000000ce"
         ),
     );
-    let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(&listing));
+    let exec = with_fs().expect(Call::list(&top()).unwrap(), ok(&listing));
     let mut r = runner(exec, &table(""));
     let found = r.ours(&top(), &fs()).unwrap();
     let ids: Vec<u64> = found.iter().map(|s| s.id).collect();
@@ -185,8 +206,11 @@ fn the_mounts_of_runs_are_the_ones_of_btrfs_directly_under_the_folder_with_the_n
 #[test]
 fn a_mount_at_the_place_that_is_not_btrfs_is_not_the_top_level() {
     let ext4 = table("").replace("shared:253 - btrfs", "shared:253 - ext4");
-    let mut r = runner(FakeExec::new(), &ext4);
-    assert_eq!(r.inspect(&top(), &path("@home")), Err(RunnerError::Failed));
+    let mut r = runner(with_fs(), &ext4);
+    assert_eq!(
+        r.inspect(&top(), &fs(), &path("@home")),
+        Err(RunnerError::Failed)
+    );
     let (exec, _) = r.into_parts();
-    assert!(exec.seen.is_empty());
+    assert_eq!(exec.seen.len(), 1, "nothing was listed");
 }

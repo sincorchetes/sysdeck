@@ -29,7 +29,7 @@ fn a_class_serves_the_verbs_of_its_job_with_the_runner_and_says_the_reply() {
     assert_eq!((said.as_str(), done), ("OK\n", Served::Done("bmounttop")));
     let (said, done) = served(
         Class::BtrfsSnapshot,
-        &format!("binspect top={TOP} subvolume=@home\n"),
+        &format!("binspect top={TOP} fs={FS} subvolume=@home\n"),
         &mut btrfs,
     );
     assert_eq!(
@@ -111,7 +111,7 @@ fn a_class_serves_the_verbs_of_its_job_with_the_runner_and_says_the_reply() {
 fn a_class_refuses_what_is_not_its_job_and_what_is_not_a_request_and_does_not_call_the_runner() {
     let mut btrfs = world();
     let mount = format!("bmounttop fs={FS} at={TOP}\n");
-    let inspect = format!("binspect top={TOP} subvolume=@home\n");
+    let inspect = format!("binspect top={TOP} fs={FS} subvolume=@home\n");
     for (class, line) in [
         (Class::BtrfsSnapshot, mount.as_str()),
         (Class::BtrfsMount, inspect.as_str()),
@@ -122,7 +122,7 @@ fn a_class_refuses_what_is_not_its_job_and_what_is_not_a_request_and_does_not_ca
         (Class::BtrfsSnapshot, inspect.trim_end()),
         (
             Class::BtrfsSnapshot,
-            "binspect top=/a subvolume=@home\nbours top=/a fs=x\n",
+            "binspect top=/a fs=x subvolume=@home\nbours top=/a fs=x\n",
         ),
         (Class::BtrfsSnapshot, "nonsense\n"),
         (Class::BtrfsSnapshot, ""),
@@ -144,7 +144,7 @@ fn the_classes_of_lvm_and_zfs_do_not_serve_the_verbs_of_btrfs_and_the_other_way_
     let mut out = Vec::new();
     let done = sysdeck_backup_wire::serve_zfs(
         Class::ZfsSnapshot,
-        format!("binspect top={TOP} subvolume=@home\n").as_bytes(),
+        format!("binspect top={TOP} fs={FS} subvolume=@home\n").as_bytes(),
         &mut out,
         &mut zfs,
     )

@@ -26,10 +26,14 @@ impl BtrfsRunner for FakeBtrfs {
     fn inspect(
         &mut self,
         top: &Path,
+        fs: &FsUuid,
         subvolume: &SubvolumePath,
     ) -> Result<Inspection, RunnerError> {
         self.step("inspect", subvolume.as_str())?;
-        let fs = self.top_of(top)?.clone();
+        if self.top_of(top)? != fs {
+            return Err(RunnerError::Failed);
+        }
+        let fs = fs.clone();
         self.subvolumes
             .get(&(fs, subvolume.clone()))
             .cloned()
