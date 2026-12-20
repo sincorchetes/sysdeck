@@ -28,6 +28,7 @@ mod fields;
 mod listing;
 mod pct;
 mod probe;
+mod progress;
 pub mod reply;
 mod request;
 mod restore;
@@ -50,11 +51,12 @@ pub use listing::{
 };
 pub use pct::{decode as decode_text, encode as encode_text};
 pub use probe::Reach;
+pub use progress::{Progress, decode_progress, encode_progress};
 pub use reply::{MAX_REPLY, MAX_ROW};
 pub use request::Request;
 pub use restore::{
     Asked, PEOPLE_GIDS, PEOPLE_UIDS, RESTORE_SOCKET, RestoreCounts, RestoreFailure, RestoreRequest,
     SNAPSHOTS, TreeRequest, decode_failure, decode_reply, encode_failure, encode_reply,
 };
-pub use restore_server::{Restorer, serve_restore};
+pub use restore_server::{PROGRESS_EVERY, Restorer, serve_restore, serve_restore_telling};
 pub use server::{Class, Served, serve};

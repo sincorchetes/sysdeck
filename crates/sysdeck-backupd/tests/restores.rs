@@ -11,10 +11,10 @@ use std::time::Duration;
 
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{
-    Kind, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, SnapshotRow, Snapshots, Tree,
-    TreeRequest, TreeRow, serve_restore,
+    Kind, Progress, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, SnapshotRow,
+    Snapshots, Tree, TreeRequest, TreeRow, serve_restore,
 };
-use sysdeck_backupd::restores::{LocalRestores, Restores};
+use sysdeck_backupd::restores::{LocalRestores, Restores, Told};
 use sysdeck_backupd::runs::Unreachable;
 use sysdeck_testutil::TempDir;
 
@@ -25,7 +25,11 @@ struct Fake {
 }
 
 impl Restorer for Fake {
-    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        request: &RestoreRequest,
+        _: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         self.seen
             .lock()
             .unwrap()
@@ -110,6 +114,11 @@ fn class(delay: Duration, answer: Result<(), RestoreFailure>, connections: usize
     }
 }
 
+/// Nobody listens to the progress.
+fn quiet() -> Told {
+    Arc::new(|_| {})
+}
+
 fn request() -> RestoreRequest {
     RestoreRequest {
         run: RunId::new(7),
@@ -139,7 +148,7 @@ async fn the_lists_and_the_restore_are_what_the_class_says() {
     );
     let tree = local.tree(&tree_request()).await.unwrap().unwrap();
     assert_eq!(tree.rows[0].name, "a b");
-    let counts = local.restore(&request()).await.unwrap().unwrap();
+    let counts = local.restore(&request(), quiet()).await.unwrap().unwrap();
     assert_eq!((counts.files, counts.bytes), (3, 9));
     assert_eq!(
         *class.seen.lock().unwrap(),
@@ -157,20 +166,20 @@ async fn what_the_class_refuses_comes_as_its_word_and_is_not_a_class_that_is_not
         Ok(Err(RestoreFailure::Busy))
     );
     assert_eq!(
-        local.restore(&request()).await,
+        local.restore(&request(), quiet()).await,
         Ok(Err(RestoreFailure::Busy))
     );
     let nobody = TempDir::new("restores-none");
     let absent = LocalRestores::at(nobody.path().join("no.sock"));
     assert_eq!(absent.snapshots().await, Err(Unreachable));
-    assert_eq!(absent.restore(&request()).await, Err(Unreachable));
+    assert_eq!(absent.restore(&request(), quiet()).await, Err(Unreachable));
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_connection_is_not_closed_on_this_side_while_the_class_works() {
     let class = class(Duration::from_millis(400), Ok(()), 1);
     let local = LocalRestores::at(&class.socket);
-    assert!(local.restore(&request()).await.unwrap().is_ok());
+    assert!(local.restore(&request(), quiet()).await.unwrap().is_ok());
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         !class.gave_up.load(Ordering::SeqCst),
@@ -184,7 +193,7 @@ async fn a_class_that_does_not_answer_in_time_is_unreachable_and_not_waited_for_
     let local = LocalRestores::at(&class.socket)
         .with_waits(Duration::from_millis(200), Duration::from_millis(200));
     let began = std::time::Instant::now();
-    assert_eq!(local.restore(&request()).await, Err(Unreachable));
+    assert_eq!(local.restore(&request(), quiet()).await, Err(Unreachable));
     assert!(began.elapsed() < Duration::from_secs(2));
 }
 
@@ -217,7 +226,7 @@ async fn what_is_not_what_was_asked_or_is_too_long_is_not_an_answer() {
         "more than a reply may be"
     );
     assert_eq!(
-        local.restore(&request()).await,
+        local.restore(&request(), quiet()).await,
         Err(Unreachable),
         "no end of line"
     );
@@ -291,9 +300,9 @@ async fn each_way_the_class_can_fail_to_answer_is_told_apart_in_the_journal() {
     assert_eq!(local.last_cause(), Some(Cause::NotProtocol));
     assert_eq!(local.snapshots().await, Err(Unreachable));
     assert_eq!(local.last_cause(), Some(Cause::TooLong));
-    assert_eq!(local.restore(&request()).await, Err(Unreachable));
+    assert_eq!(local.restore(&request(), quiet()).await, Err(Unreachable));
     assert_eq!(local.last_cause(), Some(Cause::Closed));
-    assert_eq!(local.restore(&request()).await, Err(Unreachable));
+    assert_eq!(local.restore(&request(), quiet()).await, Err(Unreachable));
     assert_eq!(local.last_cause(), Some(Cause::TooSlow));
 }
 
@@ -326,7 +335,12 @@ async fn the_client_works_from_an_executor_that_is_not_tokios() {
         zbus::block_on(async {
             (
                 local.snapshots().await.unwrap().unwrap().rows.len(),
-                local.restore(&request()).await.unwrap().unwrap().files,
+                local
+                    .restore(&request(), quiet())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .files,
             )
         })
     })

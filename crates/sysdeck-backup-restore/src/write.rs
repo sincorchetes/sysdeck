@@ -155,6 +155,7 @@ impl<R: Repository> Writer<'_, R> {
         self.report.files += 1;
         self.report.bytes += node.info.size;
         self.observer.at(Step::Renamed);
+        self.observer.progress(&self.report);
         Ok(())
     }
 

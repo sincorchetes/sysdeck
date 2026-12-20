@@ -14,7 +14,7 @@ use sysdeck_backup_wire::{
 use sysdeck_backupd::{
     restore_parts::People,
     restore_service::RestoreService,
-    restores::{Answer, Restores},
+    restores::{Answer, Restores, Told},
 };
 use sysdeck_backups::{BackupsClient, DbusClient, Failure, Kind, Pin};
 use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH, BACKUPS_RESTORE_ROOT};
@@ -67,7 +67,7 @@ impl Restores for Machine {
         }))
     }
 
-    async fn restore(&self, request: &RestoreRequest) -> Answer<RestoreCounts> {
+    async fn restore(&self, request: &RestoreRequest, _: Told) -> Answer<RestoreCounts> {
         self.seen.lock().unwrap().push(request.clone());
         self.restore
     }

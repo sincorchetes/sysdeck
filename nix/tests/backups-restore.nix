@@ -108,7 +108,7 @@ pkgs.testers.runNixOSTest {
         line = (f"restore run={run:016x} snapshot={snapshot or state['snapshot']} id={ident or state['tree']} "
                 f"uid={uid} gid={gid} path={path}")
         _, out = sh(f"printf '%s\\n' '{line}' | runuser -u sysdeck-backup -- socat -t 900 -,ignoreeof UNIX-CONNECT:{SOCKET}")
-        return out
+        return out.splitlines()[-1] if out else out
 
     def ids(user):
         uid = machine.succeed(f"id -u {user}").strip()
@@ -157,7 +157,12 @@ pkgs.testers.runNixOSTest {
                 if caught:
                     break
         machine.wait_until_succeeds("grep -qE '^(OK|ERR) ' /tmp/reply", timeout=300)
-        reply = machine.succeed("cat /tmp/reply").strip()
+        said = machine.succeed("cat /tmp/reply").strip().splitlines()
+        reply, progress = said[-1], said[:-1]
+        last = progress[-1] if progress else "(none: it took less than a second)"
+        finding("progress", f"{len(progress)} lines, the last: {last}")
+        counted = [tuple(int(n) for n in re.findall(r"=(\d+)", l)) for l in progress]
+        assert all(l.startswith("PROGRESS files=") for l in progress) and counted == sorted(counted), progress
         _, said = sh("journalctl -b -o cat --no-pager -u 'sysdeck-backup-run-restore@*.service' | tail -n 8")
         finding("class log", said.replace("\n", " | "))
         finding("reply", reply)
@@ -216,9 +221,9 @@ pkgs.testers.runNixOSTest {
         finding("an id that was not confirmed", reply)
         assert reply == "ERR changed", reply
         reply = ask(0x31, uid, gid, snapshot="f" * 64)
-        assert reply == "ERR changed", reply
+        assert reply == "ERR missing", reply
         assert sh(f"find {ROOT} | sort")[1] == before, "and nothing is left, not even a folder of work"
-    attempt("3. an id that was not confirmed, and a snapshot that is not there, are refused and leave nothing", not_confirmed)
+    attempt("3. an id that was not confirmed is Changed, a snapshot that is not there is Missing, and both leave nothing", not_confirmed)
 
     # --- 4. a restore killed in the middle: the next one takes what it left, and the repository checks ---------
     def killed():
