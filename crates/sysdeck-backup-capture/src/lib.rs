@@ -14,6 +14,7 @@
 )]
 
 mod copier;
+mod exclude;
 mod lazy;
 mod maintenance;
 mod owner;
@@ -24,6 +25,9 @@ mod reach;
 mod ready;
 
 pub use copier::{RepoCopier, is_mount_point};
+pub use exclude::{
+    Applied, BUILT_IN, ExcludeError, Exclusions, load as load_exclusions, parse as parse_exclusions,
+};
 pub use lazy::Lazy;
 pub use maintenance::{Outcome, Report, Step, run as maintain};
 pub use owner::{Owner, give, of as owner_of};

@@ -20,6 +20,7 @@ fn paths(dir: &TempDir) -> Paths {
         recovery: at("recovery"),
         key: at("key"),
         volumes: at("volumes"),
+        exclude: at("exclude"),
         mount_root: at("mnt"),
     }
 }

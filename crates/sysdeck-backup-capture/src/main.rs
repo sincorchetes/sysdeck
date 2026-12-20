@@ -1,4 +1,4 @@
-//! `sysdeck-backup-capture [--repository F] [--key F] [--pin F] [--recovery F] [--volumes F] [--mount-root D]` serves one
+//! `sysdeck-backup-capture [--repository F] [--key F] [--pin F] [--recovery F] [--volumes F] [--exclude F] [--mount-root D]` serves one
 //! copy, or the question whether the destination is there, on the connection that systemd gives it as
 //! its standard input and output (`Accept=yes`).
 //! The key is the credential `repokey` of the unit. The options are for a trial on a machine of
@@ -28,6 +28,7 @@ fn options(args: &[String], mut paths: Paths) -> Result<Paths, &'static str> {
             "--pin" => paths.pin = value.into(),
             "--recovery" => paths.recovery = value.into(),
             "--volumes" => paths.volumes = value.into(),
+            "--exclude" => paths.exclude = value.into(),
             "--mount-root" => paths.mount_root = value.into(),
             _ => return Err("an option of this program"),
         }

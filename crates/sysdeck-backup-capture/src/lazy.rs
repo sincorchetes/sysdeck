@@ -9,6 +9,7 @@ use sysdeck_backup_wire::{CaptureRequest, Copier, Reach};
 
 use crate::{
     copier::{RepoCopier, is_mount_point},
+    exclude::load as load_exclusions,
     paths::{Paths, Unready, open_repository},
     pin::read_pin,
     reach::reach,
@@ -34,6 +35,7 @@ impl Lazy {
     fn prepare(&self) -> Result<RepoCopier<RusticRepository>, Unready> {
         let volumes = load_volumes(&self.paths.volumes).map_err(|_| Unready::Volumes)?;
         let repo = open_repository(&self.paths)?;
+        let exclusions = load_exclusions(&self.paths.exclude).map_err(|_| Unready::Exclude)?;
         let pinned = read_pin(&self.paths)?;
         check_recovery(&self.paths)?;
         Ok(RepoCopier::new(
@@ -42,7 +44,8 @@ impl Lazy {
             volumes,
             self.paths.mount_root.clone(),
             is_mount_point,
-        ))
+        )
+        .with_exclusions(exclusions))
     }
 
     /// The id of a snapshot that lost something and could not be forgotten, for the journal.

@@ -32,11 +32,21 @@ pub(super) fn kept(times: &[i64], policy: &KeepPolicy) -> Vec<usize> {
     keep
 }
 
-/// Whether any name of the path matches a pattern of the backup.
+/// Whether the path matches a pattern of the backup. A pattern that starts with `/` is anchored at
+/// the root of the source (`/tmp` is the `tmp` of the root and not every `tmp` below it); any other
+/// is matched against each name of the path.
 pub(super) fn excluded(spec: &BackupSpec, relative: &str) -> bool {
-    relative
-        .split('/')
-        .any(|name| spec.excludes().iter().any(|p| glob(p.as_str(), name)))
+    let names: Vec<&str> = relative.split('/').collect();
+    spec.excludes()
+        .iter()
+        .any(|pattern| match pattern.as_str().strip_prefix('/') {
+            Some(anchored) => {
+                let parts: Vec<&str> = anchored.split('/').collect();
+                names.len() >= parts.len()
+                    && parts.iter().zip(&names).all(|(p, name)| glob(p, name))
+            }
+            None => names.iter().any(|name| glob(pattern.as_str(), name)),
+        })
 }
 
 /// A 64-digit hex id made of a number, for the ids of the fake.

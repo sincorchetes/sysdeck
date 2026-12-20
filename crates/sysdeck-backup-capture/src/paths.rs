@@ -23,6 +23,8 @@ pub struct Paths {
     pub recovery: PathBuf,
     /// The volumes that may be copied, and the path each is recorded under.
     pub volumes: PathBuf,
+    /// What a copy leaves out besides the fixed list: a file of root's, optional (`exclude.rs`).
+    pub exclude: PathBuf,
     /// Where the snapshots are mounted, `<mount root>/<run>`.
     pub mount_root: PathBuf,
 }
@@ -36,6 +38,7 @@ impl Paths {
             key: credentials.join("repokey"),
             recovery: "/etc/sysdeck/backup-recovery-confirmed".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
+            exclude: "/etc/sysdeck/backup-exclude".into(),
             mount_root: "/run/sysdeck-backup-mnt".into(),
         }
     }
@@ -49,6 +52,8 @@ pub enum Unready {
     Pin,
     /// The list of volumes cannot be read.
     Volumes,
+    /// The file of exclusions is there and is not what it must be.
+    Exclude,
     /// The recovery key is not confirmed for the pinned repository.
     Recovery,
     Open,
