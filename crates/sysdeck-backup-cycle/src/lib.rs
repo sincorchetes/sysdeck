@@ -13,6 +13,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod btrfs_run;
 mod driver;
 mod history;
 mod paths;
@@ -20,6 +21,10 @@ mod ran;
 mod run;
 mod zfs_run;
 
+pub use btrfs_run::{
+    SweepBtrfs, classes as btrfs_classes, config as btrfs_config, summary as btrfs_summary,
+    sweep_btrfs,
+};
 pub use driver::{
     classes, config, status, summary, sweep, sweep_zfs, zfs_classes, zfs_config, zfs_summary,
 };

@@ -1,0 +1,124 @@
+//! The run on a Btrfs subvolume, once the lock is held: read the subvolume to pin its UUID, say that
+//! the run began, and go through the two classes of Btrfs. What it reads, makes and gives back is the
+//! model of `sysdeck-backup-btrfs`; here there is only the order, and the sockets.
+
+use std::time::Duration;
+
+use sysdeck_backup_btrfs::{BtrfsRunner, Config, Cycle, Limits, Request, SubvolUuid, Sweeper};
+use sysdeck_backup_lvm::{FlockLiveness, RunLock, load_volumes};
+use sysdeck_backup_snap::{Capture, FsUuid, RunId, RunnerError, Source, SubvolumePath};
+use sysdeck_backup_wire::{Beginning, Refusal, SocketBtrfs, UnixConnect};
+
+use crate::{Paths, Ran};
+
+/// One call to a class has this long, a delete with quotas included.
+const CLASS_WAIT: Duration = Duration::from_secs(120);
+
+/// A `BtrfsRunner` that is the two classes of Btrfs.
+pub fn classes(paths: &Paths) -> SocketBtrfs<UnixConnect> {
+    SocketBtrfs::new(
+        UnixConnect::new(&paths.snapshot_socket, &paths.mount_socket)
+            .with_btrfs(&paths.btrfs_snapshot_socket, &paths.btrfs_mount_socket),
+        CLASS_WAIT,
+    )
+}
+
+pub fn config(paths: &Paths) -> Config {
+    Config {
+        run_dir: paths.mount_root.clone(),
+        limits: Limits::default(),
+    }
+}
+
+/// The UUID of the subvolume as it is now: the run acts on this one and on no other that is made at
+/// the same path later. A subvolume has to be seen through the top level of its file system, so the
+/// top level is mounted for the reading and given back; the run mounts it again and checks, each
+/// time it reads the subvolume, that it is still this one.
+fn pin(
+    runner: &mut impl BtrfsRunner,
+    config: &Config,
+    run: RunId,
+    (fs, subvolume): (&FsUuid, &SubvolumePath),
+) -> Result<SubvolUuid, Refusal> {
+    let top = config.top_of(run);
+    runner.mount_top(fs, &top).map_err(|_| Refusal::Failed)?;
+    let seen = runner.inspect(&top, fs, subvolume);
+    let given_back = runner.unmount(&top);
+    let seen = match seen {
+        Ok(seen) => seen,
+        Err(RunnerError::Gone) => return Err(Refusal::Refused),
+        Err(_) => return Err(Refusal::Failed),
+    };
+    given_back.map_err(|_| Refusal::Failed)?;
+    Ok(seen.uuid)
+}
+
+pub fn run_btrfs(
+    paths: &Paths,
+    (fs, subvolume): (&FsUuid, &SubvolumePath),
+    run: RunId,
+    now: u64,
+    say: &mut impl FnMut(String),
+    capture: &mut impl Capture,
+) -> Result<Ran, Refusal> {
+    let mut runner = classes(paths);
+    let config = config(paths);
+    let pinned = pin(&mut runner, &config, run, (fs, subvolume))?;
+    say(Beginning::Began(run).encode());
+    let report = Cycle {
+        config: &config,
+        runner: &mut runner,
+        capture,
+    }
+    .run(&Request {
+        fs: fs.clone(),
+        subvolume: subvolume.clone(),
+        pin: pinned,
+        run,
+        now,
+    });
+    Ok(Ran::of_btrfs(&report))
+}
+
+pub type SweepBtrfs = sysdeck_backup_btrfs::SweepReport;
+
+/// What a run on a subvolume that was killed left, taken by the live system and by the file systems
+/// that root listed. **A machine with no subvolume in the list asks nothing of the classes of
+/// Btrfs**, so one that has no Btrfs is not told off for it. The sweep mounts each top level at the
+/// place of the run `guard`, whose lock it holds meanwhile, so that no other sweep takes that mount.
+pub fn sweep_btrfs(paths: &Paths, guard: RunId) -> Result<Option<SweepBtrfs>, RunnerError> {
+    let list = load_volumes(&paths.volumes)?;
+    let mut filesystems: Vec<FsUuid> = Vec::new();
+    for source in list.sources() {
+        if let Source::Btrfs { fs, .. } = source
+            && !filesystems.contains(fs)
+        {
+            filesystems.push(fs.clone());
+        }
+    }
+    if filesystems.is_empty() {
+        return Ok(None);
+    }
+    let lock = RunLock::take(&paths.state_dir, guard)?;
+    let (mut runner, mut live) = (classes(paths), FlockLiveness::new(&paths.state_dir));
+    let report = Sweeper {
+        runner: &mut runner,
+        liveness: &mut live,
+        run_dir: paths.mount_root.clone(),
+        guard,
+    }
+    .sweep(&filesystems);
+    lock.release();
+    Ok(Some(report))
+}
+
+/// Counts only, never a name from the system.
+pub fn summary(report: &SweepBtrfs) -> String {
+    format!(
+        "btrfs removed={} unmounted={} kept={} unread={}",
+        report.removed,
+        report.unmounted,
+        report.kept.len(),
+        report.unread
+    )
+}

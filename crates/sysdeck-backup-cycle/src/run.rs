@@ -10,7 +10,7 @@ use sysdeck_backup_snap::{
 };
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal, end_line};
 
-use crate::{Paths, Ran, driver, zfs_run};
+use crate::{Paths, Ran, btrfs_run, driver, zfs_run};
 
 /// The copy of a trial: nothing is copied. It asks once whether to go on, so that the space of
 /// the snapshot is read, and says it is done.
@@ -37,7 +37,8 @@ impl Capture for Trial {
 /// nothing else is asked of anyone. Then **the lock of the run, before anything is made**, so that
 /// no sweep can take what the run makes while it lives. Then the pin of the source, as it is now.
 /// Only then does the run begin and the other end hear of it. The layer is the one the source
-/// says: a volume goes through the two classes of LVM, a dataset through the two of ZFS.
+/// says: a volume goes through the two classes of LVM, a dataset through the two of ZFS and a
+/// subvolume through the two of Btrfs.
 pub fn run_cycle(
     paths: &Paths,
     request: &CycleRequest,
@@ -63,9 +64,9 @@ pub fn run_cycle(
     let ran = match &request.source {
         Source::Lvm { vg, lv } => run_lvm(paths, (vg, lv), run, now, &mut say, capture),
         Source::Zfs(dataset) => zfs_run::run_zfs(paths, dataset, run, now, &mut say, capture),
-        // The layer of Btrfs is not on: the lists that the services read refuse such a source, so this
-        // is a request that was never on the list, and it is refused all the same.
-        Source::Btrfs { .. } => Err(Refusal::Refused),
+        Source::Btrfs { fs, subvolume } => {
+            btrfs_run::run_btrfs(paths, (fs, subvolume), run, now, &mut say, capture)
+        }
     };
     lock.release();
     match ran {

@@ -2,6 +2,7 @@
 //! other end hears (`END state=...`) and what the calendar is told. The two layers keep their own
 //! reports, which say more; this is what leaves the driver.
 
+use sysdeck_backup_btrfs::Cause as BtrfsCause;
 use sysdeck_backup_snap::{Copied, CopyFailure, Report, State};
 use sysdeck_backup_state::Outcome;
 use sysdeck_backup_zfs::Cause as ZfsCause;
@@ -44,22 +45,51 @@ impl Ran {
     /// `Done` when it made what it was asked and left nothing; `Aborted` when it failed and gave
     /// everything back; `Dirty` when something it made is still there, which the sweep takes.
     pub fn of_zfs(report: &sysdeck_backup_zfs::Report) -> Self {
-        let end = match (&report.outcome, report.left.is_empty()) {
+        let result = match &report.outcome {
+            Ok(copied) => Ok(copied.clone()),
+            Err(cause) => Err(Failure {
+                word: format!("{cause:?}"),
+                busy: *cause == ZfsCause::Copy(CopyFailure::Busy),
+            }),
+        };
+        Self::settled(result, report.left.len())
+    }
+
+    /// The same words for a run on a subvolume.
+    pub fn of_btrfs(report: &sysdeck_backup_btrfs::Report) -> Self {
+        let result = match &report.outcome {
+            Ok(copied) => Ok(copied.clone()),
+            Err(cause) => Err(Failure {
+                word: format!("{cause:?}"),
+                busy: *cause == BtrfsCause::Copy(CopyFailure::Busy),
+            }),
+        };
+        Self::settled(result, report.left.len())
+    }
+
+    fn settled(result: Result<Copied, Failure>, left: usize) -> Self {
+        let end = match (&result, left == 0) {
             (Ok(_), true) => State::Done,
             (Err(_), true) => State::Aborted,
             (_, false) => State::Dirty,
         };
-        let copied = match (&report.outcome, end) {
+        let copied = match (&result, end) {
             (Ok(copied), State::Done) => copied.clone(),
             _ => Copied::Nothing,
         };
-        let busy = report.outcome == Err(ZfsCause::Copy(CopyFailure::Busy));
+        let busy = matches!(&result, Err(Failure { busy: true, .. }));
         Self {
             end,
             outcome: outcome(end, &copied, busy),
             copied,
-            cause: report.outcome.as_ref().err().map(|c| format!("{c:?}")),
-            left: report.left.len(),
+            cause: result.err().map(|failure| failure.word),
+            left,
         }
     }
+}
+
+/// Why a run on a dataset or a subvolume did not make its copy, as a word of the code.
+struct Failure {
+    word: String,
+    busy: bool,
 }
