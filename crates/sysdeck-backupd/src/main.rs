@@ -1,6 +1,8 @@
 use sysdeck_audit::WriterJournal;
 use sysdeck_authz::PolkitAuthorizer;
-use sysdeck_backupd::{runs::Local, service::BackupsService};
+use sysdeck_backupd::{
+    restore_service::RestoreService, restores::LocalRestores, runs::Local, service::BackupsService,
+};
 use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH};
 use tokio::signal::unix::{SignalKind, signal};
 use zbus::{Connection, connection::Builder};
@@ -8,10 +10,12 @@ use zbus::{Connection, connection::Builder};
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
-    let service = BackupsService::new(Local::system(), polkit, WriterJournal::stderr());
+    let runs = BackupsService::new(Local::system(), polkit.clone(), WriterJournal::stderr());
+    let restore = RestoreService::new(LocalRestores::system(), polkit, WriterJournal::stderr());
     let _conn = Builder::system()
         .name(BACKUPS_NAME)
-        .serve_at(BACKUPS_PATH, service)
+        .serve_at(BACKUPS_PATH, runs)
+        .serve_at(BACKUPS_PATH, restore)
         .build()
         .await?;
     signal(SignalKind::terminate())?.recv().await;

@@ -18,6 +18,7 @@ use sysdeck_backup_wire::{
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::UnixStream,
+    runtime::Handle,
     time::timeout,
 };
 
@@ -45,47 +46,48 @@ const REPLY_LINE: u64 = 2_048;
 /// The class that does not even accept the connection is not there.
 const CONNECT_WAIT: Duration = Duration::from_secs(10);
 
-pub struct LocalRestores {
+#[derive(Clone)]
+struct Call {
     socket: PathBuf,
     list_wait: Duration,
     restore_wait: Duration,
     /// The most bytes of a list that is believed; the longest reply that a list may be, which a test makes smaller.
     list_most: Option<usize>,
-    last: std::sync::Mutex<Option<Cause>>,
+    last: std::sync::Arc<std::sync::Mutex<Option<Cause>>>,
 }
 
-impl LocalRestores {
-    pub fn system() -> Self {
+impl Call {
+    fn system() -> Self {
         Self::at(RESTORE_SOCKET)
     }
 
-    pub fn at(socket: impl Into<PathBuf>) -> Self {
+    fn at(socket: impl Into<PathBuf>) -> Self {
         Self {
             socket: socket.into(),
             list_wait: LIST_WAIT,
             restore_wait: RESTORE_WAIT,
             list_most: None,
-            last: std::sync::Mutex::new(None),
+            last: std::sync::Arc::default(),
         }
     }
 
     /// How long a call waits for the answer (the tests do not wait for half a minute).
     #[must_use]
-    pub fn with_waits(mut self, list: Duration, restore: Duration) -> Self {
+    fn with_waits(mut self, list: Duration, restore: Duration) -> Self {
         (self.list_wait, self.restore_wait) = (list, restore);
         self
     }
 
     /// The most bytes of a list that are taken (the tests make it small, to see the edge).
     #[must_use]
-    pub fn with_list_most(mut self, most: usize) -> Self {
+    fn with_list_most(mut self, most: usize) -> Self {
         self.list_most = Some(most);
         self
     }
 
     /// What was the last thing that kept the class from answering (a test looks at it; the journal has
     /// it too).
-    pub fn last_cause(&self) -> Option<Cause> {
+    fn last_cause(&self) -> Option<Cause> {
         *self
             .last
             .lock()
@@ -169,7 +171,7 @@ impl Cause {
     }
 }
 
-impl Restores for LocalRestores {
+impl Restores for Call {
     async fn snapshots(&self) -> Answer<Snapshots> {
         let said = self
             .whole("snapshots\n", self.list_most.unwrap_or(MAX_SNAPSHOTS_REPLY))
@@ -199,5 +201,73 @@ impl Restores for LocalRestores {
             .strip_suffix('\n')
             .ok_or_else(|| self.lost(Cause::Closed))?;
         decode_reply(text).map_err(|_| self.lost(Cause::NotProtocol))
+    }
+}
+
+/// The client of the class as the service uses it. The methods of the bus run on the executor of
+/// zbus, which has no reactor and no clock of tokio: every call is made in a task of the runtime.
+pub struct LocalRestores {
+    runtime: Handle,
+    call: Call,
+}
+
+impl LocalRestores {
+    pub fn system() -> Self {
+        Self::of(Call::system())
+    }
+
+    pub fn at(socket: impl Into<PathBuf>) -> Self {
+        Self::of(Call::at(socket))
+    }
+
+    fn of(call: Call) -> Self {
+        Self {
+            runtime: Handle::current(),
+            call,
+        }
+    }
+
+    /// How long a call waits for the answer (the tests do not wait for half a minute).
+    #[must_use]
+    pub fn with_waits(self, list: Duration, restore: Duration) -> Self {
+        Self::of(self.call.with_waits(list, restore))
+    }
+
+    /// The most bytes of a list that are taken (the tests make it small, to see the edge).
+    #[must_use]
+    pub fn with_list_most(self, most: usize) -> Self {
+        Self::of(self.call.with_list_most(most))
+    }
+
+    /// What was the last thing that kept the class from answering.
+    pub fn last_cause(&self) -> Option<Cause> {
+        self.call.last_cause()
+    }
+
+    async fn on_the_runtime<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Answer<T>> + Send + 'static,
+    ) -> Answer<T> {
+        self.runtime.spawn(work).await.map_err(|_| Unreachable)?
+    }
+}
+
+impl Restores for LocalRestores {
+    async fn snapshots(&self) -> Answer<Snapshots> {
+        let call = self.call.clone();
+        self.on_the_runtime(async move { call.snapshots().await })
+            .await
+    }
+
+    async fn tree(&self, request: &TreeRequest) -> Answer<Tree> {
+        let (call, request) = (self.call.clone(), request.clone());
+        self.on_the_runtime(async move { call.tree(&request).await })
+            .await
+    }
+
+    async fn restore(&self, request: &RestoreRequest) -> Answer<RestoreCounts> {
+        let (call, request) = (self.call.clone(), request.clone());
+        self.on_the_runtime(async move { call.restore(&request).await })
+            .await
     }
 }

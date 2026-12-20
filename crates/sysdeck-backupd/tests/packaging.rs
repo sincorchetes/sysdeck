@@ -93,3 +93,16 @@ fn the_folders_the_users_and_the_makefile_say_what_the_code_and_the_units_say() 
     assert!(MAKEFILE.contains("sysdeck-backup-run") && MAKEFILE.contains("sysdeck-backup-cycle"));
     assert_eq!(p.volumes.to_str(), Some("/etc/sysdeck/backup-volumes"));
 }
+
+#[test]
+fn restoring_asks_an_administrator_whoever_is_at_the_machine() {
+    use sysdeck_core::backups::ACTION_BACKUPS_RESTORE;
+    let restore = declared(ACTION_BACKUPS_RESTORE);
+    assert!(restore.contains(&format!("unix-user:{BACKUPS_USER}")));
+    for who in ["allow_any", "allow_inactive", "allow_active"] {
+        assert!(
+            restore.contains(&format!("<{who}>auth_admin_keep</{who}>")),
+            "restore: {who}: what a backup holds is what an administrator may see"
+        );
+    }
+}

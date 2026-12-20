@@ -337,4 +337,15 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backup</annotate>
   </action>
+
+  <action id="org.sysdeck.backups.restore">
+    <description>Put what a backup holds into a folder of yours</description>
+    <message>Authentication is required to restore from the system backups</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:sysdeck-backup</annotate>
+  </action>
 </policyconfig>

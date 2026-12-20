@@ -24,6 +24,11 @@ use sysdeck_backup_snap::RunId;
 /// Where the class listens: the unit of the socket says the same (`packaging/systemd`).
 pub const RESTORE_SOCKET: &str = "/run/sysdeck-backup-restore.sock";
 
+/// The numbers of the people of a machine: users from `1000` up to the dynamic users of systemd, groups
+/// from `100` (`users`), which is where the groups of the system end. A restore is given only to them.
+pub const PEOPLE_UIDS: std::ops::Range<u32> = 1000..60_000;
+pub const PEOPLE_GIDS: std::ops::Range<u32> = 100..60_000;
+
 /// The verb that asks for the snapshots.
 pub const SNAPSHOTS: &str = "snapshots";
 

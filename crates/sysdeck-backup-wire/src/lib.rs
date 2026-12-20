@@ -53,8 +53,8 @@ pub use probe::Reach;
 pub use reply::{MAX_REPLY, MAX_ROW};
 pub use request::Request;
 pub use restore::{
-    Asked, RESTORE_SOCKET, RestoreCounts, RestoreFailure, RestoreRequest, SNAPSHOTS, TreeRequest,
-    decode_failure, decode_reply, encode_failure, encode_reply,
+    Asked, PEOPLE_GIDS, PEOPLE_UIDS, RESTORE_SOCKET, RestoreCounts, RestoreFailure, RestoreRequest,
+    SNAPSHOTS, TreeRequest, decode_failure, decode_reply, encode_failure, encode_reply,
 };
 pub use restore_server::{Restorer, serve_restore};
 pub use server::{Class, Served, serve};
