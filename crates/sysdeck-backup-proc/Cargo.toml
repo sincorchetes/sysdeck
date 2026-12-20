@@ -1,0 +1,9 @@
+[package]
+name = "sysdeck-backup-proc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "One command as a process, bounded: the program by absolute path, arguments one by one, no shell, a clean environment, a deadline after which it is killed and not waited for, and a cap on what it may print. The part of the real command layers of the backups that is the same for every file system. No privileges, no unsafe, no dependencies"
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
