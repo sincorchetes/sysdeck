@@ -125,7 +125,7 @@ fn another_repository_in_its_place_ends_the_program_with_one() {
     let (status, said) = world.run();
     assert_eq!(
         (status, world.last("b")),
-        (Some(1), Some(Outcome::Failed)),
+        (Some(1), Some(Outcome::Wrong)),
         "{said}"
     );
 }

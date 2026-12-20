@@ -18,12 +18,11 @@ mod pass;
 mod sockets;
 mod world;
 
-/// Root's optional file of the calendar, and the socket of the class that copies: where the
-/// units of `packaging/` say they are (`crates/sysdeck-backupd/tests/schedule_units.rs` keeps them
-/// together).
-pub const PROFILE_FILE: &str = "/etc/sysdeck/backup-schedule";
+/// The socket of the class that copies: where its unit in `packaging/` says it is
+/// (`crates/sysdeck-backupd/tests/schedule_units.rs` keeps them together).
 pub const CAPTURE_SOCKET: &str = "/run/sysdeck-backup-capture.sock";
 
 pub use pass::{Summary, pass};
 pub use sockets::{CaptureSocket, CycleSocket, end_of_run};
+pub use sysdeck_backup_state::PROFILE_FILE;
 pub use world::{Cycles, Destination, Ran};

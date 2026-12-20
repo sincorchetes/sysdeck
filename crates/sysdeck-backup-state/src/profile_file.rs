@@ -11,6 +11,9 @@ use rustix::fs::OFlags;
 
 use crate::{error::StateError, profile::Profile};
 
+/// Root's optional file of the calendar.
+pub const PROFILE_FILE: &str = "/etc/sysdeck/backup-schedule";
+
 /// Three keys of a few digits each fit in a tenth of this, even with comments.
 const MAX_FILE: u64 = 4096;
 

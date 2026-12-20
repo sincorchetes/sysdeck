@@ -9,5 +9,6 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+pub mod calendar;
 pub mod runs;
 pub mod service;

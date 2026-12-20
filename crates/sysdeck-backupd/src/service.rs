@@ -43,7 +43,8 @@ where
     A: Authorizer + Send + Sync + 'static,
     J: Journal + Send + Sync + 'static,
 {
-    /// The volumes that may be backed up (`volume vg/lv`) and the runs that left a journal
+    /// The volumes that may be backed up (`volume vg/lv`), how each stands in the calendar
+    /// (`calendar vg/lv state=...`, see `calendar.rs`) and the runs that left a journal
     /// (`run <id> alive|left|unknown`).
     async fn status(
         &self,
@@ -106,6 +107,7 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
             .await
             .map_err(|_| fdo::Error::Failed("the list of volumes cannot be read".into()))?;
         let mut lines: Vec<String> = volumes.into_iter().map(|v| format!("volume {v}")).collect();
+        lines.extend(self.runs.calendar().await);
         lines.extend(self.runs.runs().await);
         Ok(lines)
     }

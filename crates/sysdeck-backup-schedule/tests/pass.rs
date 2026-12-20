@@ -164,7 +164,12 @@ fn another_repository_and_a_class_that_cannot_tell_are_failures_that_hold_the_re
         assert_eq!(seen, ["probe", "probe"]);
         assert_eq!(counts(summary), [0, 0, 0, 0, 2]);
         assert!(!summary.is_clean());
-        assert_eq!(last(dir.path(), "b"), Some(Outcome::Failed));
+        let expected = if reach == Ok(Reach::Wrong) {
+            Outcome::Wrong
+        } else {
+            Outcome::Failed
+        };
+        assert_eq!(last(dir.path(), "b"), Some(expected), "{reach:?}");
         let (summary, seen) = go(dir.path(), T0 + HOUR, reach, vec![]);
         assert_eq!(
             (counts(summary), seen.len()),
