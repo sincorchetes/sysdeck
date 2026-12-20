@@ -67,6 +67,7 @@ sysdeck-backup-cycle = { path = "crates/sysdeck-backup-cycle" }
 sysdeck-backup-key = { path = "crates/sysdeck-backup-key" }
 sysdeck-backup-lvm = { path = "crates/sysdeck-backup-lvm" }
 sysdeck-backup-repo = { path = "crates/sysdeck-backup-repo" }
+sysdeck-backup-schedule = { path = "crates/sysdeck-backup-schedule" }
 sysdeck-backup-snap = { path = "crates/sysdeck-backup-snap" }
 sysdeck-backup-state = { path = "crates/sysdeck-backup-state" }
 sysdeck-backup-wire = { path = "crates/sysdeck-backup-wire" }

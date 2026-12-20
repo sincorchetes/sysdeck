@@ -31,6 +31,15 @@ let
     && lib.stringLength p <= 4096;
   volumeNames = lib.attrNames cfg.volumes;
 
+  # The profile of the calendar as the program reads it (`sysdeck-backup-state`): what is not given
+  # is the default of the program, which is computed here only to check the three fit together.
+  sched = cfg.schedule;
+  interval = if sched.intervalHours == null then 24 else sched.intervalHours;
+  maxAge = if sched.maxAgeHours == null then lib.max (2 * interval) 48 else sched.maxAgeHours;
+  retry = if sched.retryHours == null then lib.min 6 interval else sched.retryHours;
+  scheduleGiven = sched.intervalHours != null || sched.maxAgeHours != null || sched.retryHours != null;
+  timers = [ "sysdeck-backup-scheduled" "sysdeck-backup-maintain" ];
+
   # The classes look for their programs in one folder and nowhere else, not in `PATH`: exactly
   # the programs they run, as links.
   tools = pkgs.runCommand "sysdeck-backup-tools" { } ''
@@ -43,7 +52,7 @@ let
   # from `serviceOf`, as the other services do. The class that copies is there only when there is
   # a repository to copy to.
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
-    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-maintain" ];
+    ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ];
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
     ++ lib.optional copying "sysdeck-backup-run-capture";
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
@@ -54,6 +63,7 @@ let
         -e 's|@REPOSITORY@|${toString cfg.repository}|g' -e 's|@CAPTURE@|${captureFlag}|g' \
         ${../packaging/systemd}/$u.service.in > $out/lib/systemd/system/$u.service
     done
+    ${lib.optionalString copying "for t in ${lib.concatStringsSep " " timers}; do cp ${../packaging/systemd}/$t.timer $out/lib/systemd/system/$t.timer; done"}
     for s in ${lib.concatStringsSep " " sockets}; do
       cp ${../packaging/systemd}/$s.socket $out/lib/systemd/system/$s.socket
     done
@@ -124,6 +134,34 @@ in
       '';
     };
 
+    schedule = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Start the backups by themselves, when `repository` is set: `sysdeck-backup-scheduled.timer`
+          looks every hour for the volumes whose copy is due (on AC power only) and
+          `sysdeck-backup-maintain.timer` makes a round of maintenance every week. With it off the units
+          are installed and nothing starts them: a run is asked for by hand.
+        '';
+      };
+      intervalHours = lib.mkOption {
+        type = lib.types.nullOr (lib.types.ints.between 1 744);
+        default = null;
+        description = "How long after a good copy another is due. Default (null): 24.";
+      };
+      maxAgeHours = lib.mkOption {
+        type = lib.types.nullOr (lib.types.ints.between 1 8760);
+        default = null;
+        description = "How old the last good copy may be before the volume is late: from the interval up to a year. Default (null): twice the interval, and not less than 48.";
+      };
+      retryHours = lib.mkOption {
+        type = lib.types.nullOr (lib.types.ints.between 1 168);
+        default = null;
+        description = "How long after a failure the next try waits, not more than the interval. Default (null): 6, or the interval if that is shorter.";
+      };
+    };
+
     toolsPackage = lib.mkOption {
       type = lib.types.package;
       default = tools;
@@ -167,6 +205,14 @@ in
         {
           assertion = cfg.retention == null || copying;
           message = "services.sysdeckd.backups.retention needs services.sysdeckd.backups.repository: there is nothing to maintain without one";
+        }
+        {
+          assertion = !scheduleGiven || copying;
+          message = "services.sysdeckd.backups.schedule needs services.sysdeckd.backups.repository: there is nothing to schedule without one";
+        }
+        {
+          assertion = interval <= maxAge && retry <= interval;
+          message = "services.sysdeckd.backups.schedule: the age is not less than the interval (${toString interval} hours) and the retry is not more than it (given: age ${toString maxAge}, retry ${toString retry})";
         }
         {
           assertion = config.services.lvm.enable;
@@ -221,6 +267,24 @@ in
             (k: lib.optional (cfg.retention.${k} > 0) "${k}=${toString cfg.retention.${k}}\n")
             [ "last" "daily" "weekly" "monthly" "yearly" ]
           ++ lib.optional (cfg.retention.checkPercent > 0) "check_percent=${toString cfg.retention.checkPercent}\n"
+        );
+        mode = "0644";
+        user = "root";
+        group = "root";
+      };
+    })
+    (lib.mkIf (copying && cfg.schedule.enable) {
+      # A unit of a package is not enabled by itself: the timers are, and they start the services.
+      systemd.timers = lib.genAttrs timers (_: { wantedBy = [ "timers.target" ]; });
+    })
+    (lib.mkIf (copying && scheduleGiven) {
+      # What `sysdeck-backup-schedule` reads: only what was given, a line each; the program
+      # refuses a file that does not fit together, and then schedules nothing.
+      environment.etc."sysdeck/backup-schedule" = {
+        text = lib.concatStrings (
+          lib.optional (sched.intervalHours != null) "interval_hours=${toString sched.intervalHours}\n"
+          ++ lib.optional (sched.maxAgeHours != null) "max_age_hours=${toString sched.maxAgeHours}\n"
+          ++ lib.optional (sched.retryHours != null) "retry_hours=${toString sched.retryHours}\n"
         );
         mode = "0644";
         user = "root";

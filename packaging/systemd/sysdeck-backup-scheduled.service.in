@@ -1,0 +1,55 @@
+[Unit]
+Description=Calendar of the system backups of sysdeck: copies what is due, one volume at a time
+# On battery nothing is started; a copy that began on AC is not stopped when the cable is pulled.
+ConditionACPower=true
+Wants=sysdeck-backup-cycle.socket sysdeck-backup-run-capture.socket
+After=sysdeck-backup-cycle.socket sysdeck-backup-run-capture.socket
+
+[Service]
+# One pass: for each volume that is due, is the destination there (the class that copies answers,
+# this user cannot read the repository) and then a run, asked of the driver and waited for. It ends
+# 0 when nothing failed (a disk that is away is not a failure), 1 when something did, and 2 when the
+# list of volumes or the profile cannot be used.
+Type=oneshot
+ExecStart=@LIBEXECDIR@/sysdeck-backup-schedule
+# The runs of a pass are one after the other, and each takes up to 13 hours.
+TimeoutStartSec=2d
+LimitCORE=0
+
+# The user of the driver of the runs, and no capability: it only asks of the two sockets.
+User=sysdeck-backup
+CapabilityBoundingSet=
+NoNewPrivileges=true
+UMask=0077
+# What each attempt leaves for the calendar: `/var/lib/sysdeck-backup`, owned by this user.
+StateDirectory=sysdeck-backup
+
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# It waits for the runs and does nothing else.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=128M
+
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

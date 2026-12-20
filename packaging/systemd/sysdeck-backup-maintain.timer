@@ -1,0 +1,12 @@
+[Unit]
+Description=Every week, the maintenance of the repository of the system backups of sysdeck
+
+[Timer]
+# No "is it due": a round that finds the repository held by a copy ends 75, which is a success, and
+# the next week does it.
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

@@ -20,6 +20,7 @@ mod due;
 mod error;
 mod outcome;
 mod profile;
+mod profile_file;
 mod state;
 mod store;
 
@@ -27,5 +28,6 @@ pub use due::{Due, Late, due, late};
 pub use error::StateError;
 pub use outcome::Outcome;
 pub use profile::Profile;
+pub use profile_file::load_profile;
 pub use state::VolumeState;
 pub use store::{read, record, write};

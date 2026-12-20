@@ -1,0 +1,20 @@
+[package]
+name = "sysdeck-backup-schedule"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The calendar of the system backups: the program that a timer starts every hour. For each volume that is due it asks the class that copies whether the destination is there, and only then asks for a run, one at a time. No capability, no unsafe"
+
+[[bin]]
+name = "sysdeck-backup-schedule"
+path = "src/main.rs"
+
+[dependencies]
+sysdeck-backup-cycle.workspace = true
+sysdeck-backup-lvm.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-state.workspace = true
+sysdeck-backup-wire.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

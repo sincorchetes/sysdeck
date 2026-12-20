@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -128,6 +128,9 @@ install:
 	install -Dm0755 $(TARGET)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture
 	install -Dm0755 $(TARGET)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody
 	install -Dm0755 $(TARGET)/sysdeck-backup-maintain $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain
+	install -Dm0755 $(TARGET)/sysdeck-backup-schedule $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-schedule
+	$(SUBST) systemd/sysdeck-backup-scheduled.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-scheduled.service
+	install -Dm0644 systemd/sysdeck-backup-scheduled.timer systemd/sysdeck-backup-maintain.timer -t $(DESTDIR)$(UNITDIR)
 	$(SUBST) systemd/sysdeck-backup-maintain.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	for c in $(BACKUP_CLASSES); do \
 		install -Dm0644 systemd/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket; \

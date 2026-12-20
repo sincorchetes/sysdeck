@@ -1,0 +1,11 @@
+[Unit]
+Description=Every hour, the calendar of the system backups of sysdeck looks for what is due
+
+[Timer]
+OnCalendar=hourly
+# A machine that was off or asleep when the hour came is looked at when it is on.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
