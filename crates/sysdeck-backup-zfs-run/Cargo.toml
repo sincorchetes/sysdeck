@@ -10,6 +10,7 @@ name = "sysdeck-backup-run-zfs"
 path = "src/bin/run.rs"
 
 [dependencies]
+sysdeck-backup-proc.workspace = true
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-wire.workspace = true
 sysdeck-backup-zfs.workspace = true

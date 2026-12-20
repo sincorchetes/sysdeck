@@ -6464,6 +6464,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-proc"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-repo"
 version = "0.1.0"
 dependencies = [
@@ -6532,6 +6539,7 @@ name = "sysdeck-backup-zfs-run"
 version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
+ "sysdeck-backup-proc",
  "sysdeck-backup-snap",
  "sysdeck-backup-wire",
  "sysdeck-backup-zfs",
