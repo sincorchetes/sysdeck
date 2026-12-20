@@ -91,6 +91,13 @@ fn failure(error: RestoreError) -> RestoreFailure {
     }
 }
 
+/// What stopped a restore, said once in the journal in the words of the closed list and then told to the
+/// other end as a word of the wire: never a name from the repository.
+fn stop(error: RestoreError) -> RestoreFailure {
+    eprintln!("restore stopped: {error}");
+    failure(error)
+}
+
 fn counts(report: &Report) -> RestoreCounts {
     RestoreCounts {
         folders: report.folders,
@@ -158,19 +165,19 @@ impl<R: Repository> Restorer for RepoRestorer<R> {
         let run = request.run.to_string();
         let number = u64::from_str_radix(&run, 16).map_err(|_| RestoreFailure::Refused)?;
 
-        let root = Dir::open(&self.root).map_err(failure)?;
-        let work = folder(&root, WORK, 0o700).map_err(failure)?;
-        sweep_abandoned(&work).map_err(failure)?;
+        let root = Dir::open(&self.root).map_err(stop)?;
+        let work = folder(&root, WORK, 0o700).map_err(stop)?;
+        sweep_abandoned(&work).map_err(stop)?;
         // While the folder of this run is made and marked, `.work` is shared, which keeps a sweep out.
-        work.hold_shared().map_err(failure)?;
+        work.hold_shared().map_err(stop)?;
         let mine = work
             .make_dir_with(&run, 0o700)
             .map_err(|error| match error {
                 RestoreError::Duplicate => RestoreFailure::Refused,
-                other => failure(other),
+                other => stop(other),
             })?;
-        mine.take_alone().map_err(failure)?;
-        work.let_go().map_err(failure)?;
+        mine.take_alone().map_err(stop)?;
+        work.let_go().map_err(stop)?;
 
         let asked = Request {
             snapshot,
@@ -183,7 +190,7 @@ impl<R: Repository> Restorer for RepoRestorer<R> {
             Ok(report) => report,
             Err(error) => {
                 let _ = work.remove_dir(&run);
-                return Err(failure(error));
+                return Err(stop(error));
             }
         };
         match deliver(&root, &work, &mine, &run, request) {
@@ -191,7 +198,7 @@ impl<R: Repository> Restorer for RepoRestorer<R> {
             Err(error) => {
                 let _ = remove_all(&mine);
                 let _ = work.remove_dir(&run);
-                Err(failure(error))
+                Err(stop(error))
             }
         }
     }

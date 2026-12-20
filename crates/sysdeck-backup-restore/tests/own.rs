@@ -176,3 +176,22 @@ fn the_deepest_tree_that_a_restore_can_make_is_given_and_one_level_more_is_not()
         "257"
     );
 }
+
+#[test]
+fn the_mode_that_is_asked_for_is_the_mode_whatever_the_umask_of_the_process() {
+    let dir = TempDir::new("own-umask");
+    let d = Dir::open(dir.path()).unwrap();
+    let before = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+    let made = d.make_dir_with("open", 0o711).map(drop);
+    rustix::process::umask(before);
+    made.unwrap();
+    let mode = fs::metadata(dir.path().join("open"))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o7777;
+    assert_eq!(
+        mode, 0o711,
+        "a unit that runs with `UMask=0077` still makes the folder of a person enterable"
+    );
+}

@@ -17,11 +17,17 @@ use crate::{
 const DEEPEST: usize = 256;
 
 impl Dir {
-    /// Makes the folder `name` with `mode` and opens it; one that is there is `Duplicate`.
+    /// Makes the folder `name` with exactly `mode` and opens it; one that is there is `Duplicate`. The
+    /// mode is set once the folder is made, so that the `umask` of the process (which a unit sets to
+    /// `0077`) does not take from it what it was asked to have.
     pub fn make_dir_with(&self, name: &str, mode: u32) -> Result<Self, RestoreError> {
         single(name)?;
-        match mkdirat(&self.0, name, Mode::from_raw_mode(mode & 0o777)) {
-            Ok(()) => self.child(name),
+        match mkdirat(&self.0, name, Mode::from_raw_mode(0o700)) {
+            Ok(()) => {
+                let made = self.child(name)?;
+                made.set_mode(mode)?;
+                Ok(made)
+            }
             Err(Errno::EXIST) => Err(RestoreError::Duplicate),
             Err(_) => Err(RestoreError::Io),
         }
