@@ -1,0 +1,42 @@
+_version: 1
+title: Copias
+help: " j/k: elegir · Enter: abrir · Retroceso: subir · r: restaurar · F5: leer de nuevo · h: volver"
+keys_backups: Copias de seguridad
+key_select: Elegir una fila
+key_page: Página arriba o abajo
+key_ends: Primera o última fila
+key_open: Abrir la instantánea o la carpeta
+key_up: Subir una carpeta, o salir de la instantánea
+key_restore: Restaurar la entrada bajo el cursor en una carpeta nueva tuya
+key_reload: Leer de nuevo lo que hay en pantalla
+reading: Leyendo las copias…
+reading_folder: Leyendo la carpeta…
+crumb_snapshots: Instantáneas
+no_snapshots: Aún no hay instantáneas en el repositorio.
+empty_folder: Esta carpeta está vacía.
+snapshot_row: "%{when}  %{host}  %{source}  (%{paths})"
+snapshot_row_one: carpeta
+snapshot_row_many: carpetas
+truncated_snapshots: "Solo se listan las %{n} instantáneas más nuevas."
+truncated_folder: "Esta carpeta tiene más entradas que las %{n} listadas."
+hidden_entries: "%{n} entradas no se listan: su nombre no es sencillo."
+confirm_question: "¿Restaurar \"%{name}\" de la instantánea del %{when}?"
+confirm_where: Se pone en una carpeta nueva tuya. No se reemplaza ni se sobrescribe nada.
+confirm_answers: "y: restaurar · cualquier otra tecla: no"
+running: "Restaurando \"%{name}\"… %{seconds} s. Puede tardar; mientras tanto puedes mirar."
+done: "Restaurado \"%{name}\": %{files} archivos, %{folders} carpetas, %{bytes}. Está en %{folder}"
+done_adjusted: "%{n} elementos se dejaron fuera o se hicieron más seguros: enlaces que salen, archivos especiales, bits especiales, atributos."
+hint_nothing: Aquí no hay nada que restaurar (un dispositivo, una tubería, un socket o una entrada sin id).
+hint_open: Abre antes una instantánea (Enter) y elige un archivo o una carpeta.
+hint_going: Hay una restauración en marcha; espera a que acabe.
+failure_refused: El servicio rechazó esa petición. No se hizo nada.
+failure_changed: Lo que elegiste no es lo que la instantánea tiene ahora. No se hizo nada; lee de nuevo (F5) y reintenta.
+failure_missing: Eso ya no está en la instantánea. No se hizo nada.
+failure_limit: Es más de lo que una restauración puede traer (demasiadas entradas, demasiado profundo o un nombre demasiado largo). No se hizo nada.
+failure_nospace: No hay sitio suficiente. No se hizo nada.
+failure_busy: Hay otra restauración en marcha, tuya o de otra persona. Inténtalo cuando acabe.
+failure_failed: La restauración falló. No quedó nada utilizable.
+failure_unavailable: El servicio de copias no está disponible. Pulsa F5 para intentarlo de nuevo.
+failure_denied: Sin autorización, o se cerró la pregunta de la contraseña. No se hizo nada.
+failure_timed_out: "El bus del sistema dejó de esperar. La restauración puede seguir en marcha: mira en tu carpeta antes de reintentar."
+read_failed: "No se pudieron leer las copias. %{why}"

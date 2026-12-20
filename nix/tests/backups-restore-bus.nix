@@ -147,7 +147,9 @@ pkgs.testers.runNixOSTest {
         finding("alice Restore", out[:400])
         assert status == 0 and "files" in out and "bytes" in out, out
         uid = machine.succeed("id -u alice").strip()
-        _, stat = sh(f"stat -c '%U:%G %a' {ROOT}/{uid}/*")
+        folder = sh(f"ls -d {ROOT}/{uid}/*")[1]
+        assert f"\"{folder}\"" in out, f"the reply says where the folder is: {out} / {folder}"
+        _, stat = sh(f"stat -c '%U:%G %a' {folder}")
         finding("what alice was given", stat)
         assert stat == "alice:users 700", f"the person and the group that the bus said: {stat}"
         assert sh(f"find {ROOT}/{uid}/* -not -user alice")[1] == "", "everything inside is hers"

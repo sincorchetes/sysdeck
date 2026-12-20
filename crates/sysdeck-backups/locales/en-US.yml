@@ -1,0 +1,42 @@
+_version: 1
+title: Backups
+help: " j/k: select · Enter: open · Backspace: up · r: restore · F5: read again · h: back"
+keys_backups: Backups
+key_select: Select a row
+key_page: Page up or down
+key_ends: First or last row
+key_open: Open the snapshot or the folder
+key_up: Go up one folder, or out of the snapshot
+key_restore: Restore the entry under the cursor into a new folder of yours
+key_reload: Read what is on screen again
+reading: Reading the backups…
+reading_folder: Reading the folder…
+crumb_snapshots: Snapshots
+no_snapshots: There are no snapshots in the repository yet.
+empty_folder: This folder is empty.
+snapshot_row: "%{when}  %{host}  %{source}  (%{paths})"
+snapshot_row_one: folder
+snapshot_row_many: folders
+truncated_snapshots: "Only the newest %{n} snapshots are listed."
+truncated_folder: "This folder has more entries than the %{n} listed."
+hidden_entries: "%{n} entries are not listed: their names are not plain."
+confirm_question: "Restore \"%{name}\" from the snapshot of %{when}?"
+confirm_where: It is put in a new folder of yours. Nothing is replaced or overwritten.
+confirm_answers: "y: restore · any other key: no"
+running: "Restoring \"%{name}\"… %{seconds} s. It can take long; you may look around meanwhile."
+done: "Restored \"%{name}\": %{files} files, %{folders} folders, %{bytes}. It is in %{folder}"
+done_adjusted: "%{n} items were left out or made safer: links that leave, special files, special bits, attributes."
+hint_nothing: There is nothing to restore here (a device, a pipe, a socket or an entry with no id).
+hint_open: Open a snapshot first (Enter), then choose a file or a folder.
+hint_going: A restore is going; wait for it to end.
+failure_refused: The service refused that request. Nothing was done.
+failure_changed: What you chose is not what the snapshot holds now. Nothing was done; read again (F5) and retry.
+failure_missing: That is not in the snapshot any more. Nothing was done.
+failure_limit: That is more than a restore may bring (too many entries, too deep or too long a name). Nothing was done.
+failure_nospace: There is not enough room for it. Nothing was done.
+failure_busy: Another restore is going, yours or somebody else's. Try again when it ends.
+failure_failed: The restore failed. Nothing usable was left.
+failure_unavailable: The backup service is not available. Press F5 to try again.
+failure_denied: Not authorized, or the password question was closed. Nothing was done.
+failure_timed_out: "The system bus stopped waiting. The restore may still be going: look in your folder before you try again."
+read_failed: "The backups could not be read. %{why}"

@@ -25,6 +25,8 @@ impl World {
             key: at("unused-key"),
             volumes: at("volumes"),
             mount_root: at("mnt"),
+            exclude: at("exclude"),
+            restore_root: at("restores"),
         };
         let layout = Layout {
             paths,
