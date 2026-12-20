@@ -17,4 +17,7 @@ pub trait BackupsClient: Send + Sync {
     fn status(&self, job: &str) -> Answer<'_, Status>;
     /// Tells the job to stop; what comes of it is in its status.
     fn cancel(&self, job: &str) -> Answer<'_, ()>;
+    /// The lines of `Status` of the service: the volumes, how each stands in the calendar and the runs
+    /// that a crash left (`sysdeck_backupd::calendar`).
+    fn report(&self) -> Answer<'_, Vec<String>>;
 }

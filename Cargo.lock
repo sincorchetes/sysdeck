@@ -6538,6 +6538,8 @@ dependencies = [
  "rust-i18n",
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-backup-snap",
+ "sysdeck-backup-state",
  "sysdeck-backup-wire",
  "sysdeck-backupd",
  "sysdeck-core",

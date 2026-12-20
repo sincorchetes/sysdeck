@@ -99,7 +99,7 @@ impl PanelView for BackupsPanel {
     }
 
     fn title(&self) -> Cow<'static, str> {
-        t!("title")
+        t!("tab_restore")
     }
 
     fn icon(&self) -> &'static str {

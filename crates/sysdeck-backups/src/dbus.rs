@@ -11,6 +11,16 @@ use crate::{
     model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status},
 };
 
+/// The interface of the runs, of which the panel reads only `Status`.
+#[zbus::proxy(
+    interface = "org.sysdeck.Backups1",
+    default_service = "org.sysdeck.Backups1",
+    default_path = "/org/sysdeck/Backups1"
+)]
+trait Runs {
+    fn status(&self, interactive: bool) -> zbus::Result<Vec<String>>;
+}
+
 #[zbus::proxy(
     interface = "org.sysdeck.Backups1.Restore",
     default_service = "org.sysdeck.Backups1",
@@ -158,6 +168,22 @@ impl BackupsClient for DbusClient {
                 .await
                 .map_err(failure_of)
                 .map(drop)
+        })
+    }
+
+    fn report(&self) -> Answer<'_, Vec<String>> {
+        Box::pin(async move {
+            let connection = self
+                .connection
+                .get_or_try_init(|| async { Connection::system().await })
+                .await
+                .map_err(failure_of)?;
+            RunsProxy::new(connection)
+                .await
+                .map_err(failure_of)?
+                .status(true)
+                .await
+                .map_err(failure_of)
         })
     }
 }

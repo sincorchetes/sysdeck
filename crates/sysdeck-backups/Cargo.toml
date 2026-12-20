@@ -19,6 +19,8 @@ zbus.workspace = true
 [dev-dependencies]
 sysdeck-audit.workspace = true
 sysdeck-authz = { workspace = true, features = ["testing"] }
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
 sysdeck-backupd.workspace = true
 sysdeck-testutil.workspace = true

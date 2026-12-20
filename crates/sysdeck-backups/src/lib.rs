@@ -11,7 +11,8 @@
 
 use std::sync::Arc;
 
-use sysdeck_panel::PanelView;
+use rust_i18n::t;
+use sysdeck_panel::{PanelView, Tabbed};
 
 mod client;
 mod dbus;
@@ -22,11 +23,15 @@ mod jobs;
 mod model;
 mod panel;
 mod state;
+mod status;
 mod text;
 
 pub use client::{Answer, BackupsClient};
 pub use dbus::{DbusClient, failure_of};
 pub use model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status};
+pub use status::report::{
+    Calendar, MOST_LINES, Next, Report, Row, Runs, Standing, parse as parse_status,
+};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
@@ -34,7 +39,12 @@ rust_i18n::i18n!("locales", fallback = "en-US");
 pub const ID: &str = "backups";
 
 pub fn panel() -> Box<dyn PanelView> {
-    Box::new(panel::BackupsPanel::new(Arc::new(DbusClient::system())))
+    let client: Arc<dyn BackupsClient> = Arc::new(DbusClient::system());
+    let tabs: Vec<Box<dyn PanelView>> = vec![
+        Box::new(panel::BackupsPanel::new(Arc::clone(&client))),
+        Box::new(status::StatusPanel::new(client)),
+    ];
+    Box::new(Tabbed::new(ID, || t!("title"), "\u{f187}", tabs))
 }
 
 #[cfg(test)]
