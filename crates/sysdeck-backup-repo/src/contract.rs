@@ -1,6 +1,8 @@
 //! The suite every [`Repository`] must pass, the fake and the real one alike, so that they
 //! cannot drift. Test support: it panics on a failed case, like any test.
 
+mod read_side;
+
 use crate::{
     EntryKind, Forgotten, Pattern, Planned, PruneSummary, Pruned, RepoError, RepoId, RepoPin,
     Repository, Retention, Settled, Skip, SnapshotId, SourceRoot, TreePath, info::CheckScope,
@@ -23,7 +25,8 @@ pub trait Harness {
 pub fn run_all<H: Harness>(mut make: impl FnMut() -> H) {
     backup_list_and_read(&mut make());
     excludes_and_missing_root(&mut make());
-    anchored_excludes(&mut make());
+    read_side::anchored_excludes(&mut make());
+    read_side::node_and_copy(&mut make());
     forget_and_prune(&mut make());
     retention_guards(&mut make());
     forget_one_snapshot(&mut make());
@@ -105,49 +108,6 @@ fn excludes_and_missing_root<H: Harness>(h: &mut H) {
     let gone = SourceRoot::new("/nonexistent/sysdeck-backup-repo-test").unwrap();
     assert_eq!(h.repo().backup(&spec(&gone)), Err(RepoError::NotFound));
     assert_eq!(h.repo().snapshots().unwrap().len(), 1);
-}
-
-/// A pattern that starts with `/` is the root of the source and nothing below it: `/tmp` leaves out
-/// the `tmp` of the root, not the `tmp` that a tree of data has inside. Without it, it is any name.
-fn anchored_excludes<H: Harness>(h: &mut H) {
-    let root = h.root();
-    h.put(&[
-        ("tmp/a", b"a"),
-        ("data/tmp/b", b"b"),
-        ("var/cache/c", b"c"),
-        ("data/var/cache/d", b"d"),
-        ("x.swp", b"x"),
-        ("data/y.swp", b"y"),
-    ]);
-    let wanted = ["/tmp", "/var/cache", "*.swp"]
-        .iter()
-        .fold(spec(&root), |s, p| {
-            s.exclude(Pattern::new(p).unwrap()).unwrap()
-        });
-    let info = h.repo().backup(&wanted).unwrap();
-    let mut seen = Vec::new();
-    let mut folders = vec![root.in_snapshot()];
-    while let Some(dir) = folders.pop() {
-        for entry in h.repo().list_dir(&info.id, &dir).unwrap().entries {
-            let path = dir.join(&entry.name).unwrap();
-            if entry.kind == EntryKind::Folder {
-                folders.push(path);
-            } else {
-                seen.push(path.as_str().to_owned());
-            }
-        }
-    }
-    seen.sort();
-    let prefix = root.in_snapshot();
-    let relative: Vec<&str> = seen
-        .iter()
-        .map(|p| {
-            p.strip_prefix(prefix.as_str())
-                .unwrap_or(p)
-                .trim_start_matches('/')
-        })
-        .collect();
-    assert_eq!(relative, ["data/tmp/b", "data/var/cache/d"]);
 }
 
 fn three_snapshots<H: Harness>(h: &mut H) -> Vec<SnapshotId> {

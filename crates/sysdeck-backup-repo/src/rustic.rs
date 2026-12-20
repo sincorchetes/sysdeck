@@ -28,9 +28,9 @@ mod tests;
 use crate::{
     SnapshotId,
     error::RepoError,
-    id::RepoId,
+    id::{NodeId, RepoId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, Listing, SnapshotInfo},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
     password::Password,
     path::{RepoPath, TreePath},
     repository::Repository,
@@ -41,7 +41,7 @@ use rustic_backend::BackendOptions;
 use rustic_core::{
     ConfigOptions, Credentials, KeyOptions, OpenStatus, Repository as Rustic, RepositoryOptions,
 };
-use std::{fs, os::unix::fs::DirBuilderExt};
+use std::{fs, io::Write, os::unix::fs::DirBuilderExt};
 use zeroize::Zeroizing;
 
 pub struct RusticRepository {
@@ -225,6 +225,24 @@ impl Repository for RusticRepository {
     ) -> Result<Vec<u8>, RepoError> {
         let _held = self.shared()?;
         read::read_file_at(self.open_now()?, snapshot, file, offset, len)
+    }
+
+    fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError> {
+        let _held = self.shared()?;
+        read::node(self.open_now()?, snapshot, path)
+    }
+
+    fn copy_file(
+        &self,
+        snapshot: &SnapshotId,
+        file: &TreePath,
+        content: &NodeId,
+        size: u64,
+        out: &mut dyn Write,
+    ) -> Result<u64, RepoError> {
+        // Shared for the whole file: no prune takes what is being read.
+        let _held = self.shared()?;
+        read::copy_file(self.open_now()?, snapshot, file, content, size, out)
     }
 
     fn add_key(&mut self, new: &Password) -> Result<(), RepoError> {

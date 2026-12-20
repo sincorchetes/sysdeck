@@ -5,8 +5,8 @@ use super::{errors, hex};
 use crate::{
     error::RepoError,
     id::{NodeId, SnapshotId},
-    info::{EntryKind, Listing, TreeEntry},
-    limits::{MAX_ENTRIES_PER_DIR, MAX_READ_BYTES},
+    info::{EntryKind, Listing, NodeInfo, TreeEntry},
+    limits::{MAX_ENTRIES_PER_DIR, MAX_PATH_BYTES, MAX_READ_BYTES},
     path::TreePath,
 };
 use rustic_core::{
@@ -14,10 +14,12 @@ use rustic_core::{
     repofile::{Node, NodeType},
 };
 use sha2::{Digest, Sha256};
-use std::fmt::Write;
+use std::fmt::Write as _;
+use std::io::Write;
 
 enum Found {
-    Folder(TreeId),
+    /// A folder: its tree, and its own record (the top of the snapshot has none).
+    Folder(TreeId, Option<Box<Node>>),
     Entry(Box<Node>),
 }
 
@@ -28,9 +30,9 @@ fn find(
     tree: TreeId,
     path: &TreePath,
 ) -> Result<Found, RepoError> {
-    let mut current = Found::Folder(tree);
+    let mut current = Found::Folder(tree, None);
     for name in path.components() {
-        let Found::Folder(id) = current else {
+        let Found::Folder(id, _) = current else {
             return Err(RepoError::NotFound);
         };
         let nodes = repo.get_tree(&id).map_err(errors::repository)?.nodes;
@@ -39,7 +41,9 @@ fn find(
             .find(|n| n.name == name)
             .ok_or(RepoError::NotFound)?;
         current = match node.subtree {
-            Some(sub) if matches!(node.node_type, NodeType::Dir) => Found::Folder(sub),
+            Some(sub) if matches!(node.node_type, NodeType::Dir) => {
+                Found::Folder(sub, Some(Box::new(node)))
+            }
             _ => Found::Entry(Box::new(node)),
         };
     }
@@ -59,7 +63,7 @@ pub(super) fn list_dir(
 ) -> Result<Listing, RepoError> {
     let root = root_of(&repo, snapshot)?;
     let repo = repo.to_indexed().map_err(errors::repository)?;
-    let Found::Folder(tree) = find(&repo, root, dir)? else {
+    let Found::Folder(tree, _) = find(&repo, root, dir)? else {
         return Err(RepoError::NotFound);
     };
     let nodes = repo.get_tree(&tree).map_err(errors::repository)?.nodes;
@@ -127,4 +131,114 @@ fn content_id(node: &Node) -> String {
         let _ = write!(hex, "{byte:02x}");
         hex
     })
+}
+
+/// What the record of the entry at `path` says: nothing of it is cleaned (see `NodeInfo`).
+pub(super) fn node(
+    repo: Repository<OpenStatus>,
+    snapshot: &SnapshotId,
+    path: &TreePath,
+) -> Result<NodeInfo, RepoError> {
+    let root = root_of(&repo, snapshot)?;
+    let repo = repo.to_indexed().map_err(errors::repository)?;
+    match find(&repo, root, path)? {
+        Found::Folder(tree, Some(node)) => {
+            let mut info = describe(&node)?;
+            info.id = Some(NodeId::new(&hex(&tree))?);
+            Ok(info)
+        }
+        // The top of a snapshot has no record of its own.
+        Found::Folder(tree, None) => Ok(NodeInfo {
+            kind: EntryKind::Folder,
+            size: 0,
+            mode: 0o700,
+            uid: 0,
+            gid: 0,
+            mtime: None,
+            link: None,
+            id: Some(NodeId::new(&hex(&tree))?),
+            xattrs: 0,
+        }),
+        Found::Entry(node) => describe(&node),
+    }
+}
+
+fn describe(node: &Node) -> Result<NodeInfo, RepoError> {
+    let kind = entry(node)?;
+    let link = match &node.node_type {
+        NodeType::Symlink {
+            linktarget,
+            linktarget_raw: None,
+        } if linktarget.len() <= MAX_PATH_BYTES => Some(linktarget.clone()),
+        _ => None,
+    };
+    let (size, id) = if kind.kind == EntryKind::File {
+        (node.meta.size, kind.node)
+    } else {
+        (0, None)
+    };
+    Ok(NodeInfo {
+        kind: kind.kind,
+        size,
+        mode: posix_mode(node.meta.mode.unwrap_or(0)),
+        uid: node.meta.uid.unwrap_or(0),
+        gid: node.meta.gid.unwrap_or(0),
+        mtime: node.meta.mtime.map(|t| t.as_second()),
+        link,
+        id,
+        xattrs: u32::try_from(node.meta.extended_attributes.len()).unwrap_or(u32::MAX),
+    })
+}
+
+/// The whole content of a file into `out`, one piece at a time, after checking that it is what was
+/// confirmed. The repository is opened once for the whole file.
+pub(super) fn copy_file(
+    repo: Repository<OpenStatus>,
+    snapshot: &SnapshotId,
+    file: &TreePath,
+    content: &NodeId,
+    size: u64,
+    out: &mut dyn Write,
+) -> Result<u64, RepoError> {
+    let root = root_of(&repo, snapshot)?;
+    let repo = repo.to_indexed().map_err(errors::repository)?;
+    let Found::Entry(node) = find(&repo, root, file)? else {
+        return Err(RepoError::NotFound);
+    };
+    if !matches!(node.node_type, NodeType::File) {
+        return Err(RepoError::NotFound);
+    }
+    if node.meta.size != size || content_id(&node) != content.as_str() {
+        return Err(RepoError::Changed);
+    }
+    let open = repo.open_file(&node).map_err(errors::repository)?;
+    let mut done: u64 = 0;
+    while done < size {
+        let want =
+            usize::try_from((size - done).min(MAX_READ_BYTES as u64)).unwrap_or(MAX_READ_BYTES);
+        let offset = usize::try_from(done).map_err(|_| RepoError::TooMany)?;
+        let piece = repo
+            .read_file_at(&open, offset, want)
+            .map_err(errors::repository)?;
+        if piece.len() != want {
+            return Err(RepoError::Corrupt);
+        }
+        out.write_all(&piece).map_err(|_| RepoError::Io)?;
+        done += want as u64;
+    }
+    Ok(done)
+}
+
+/// The mode of a record as the permission bits and the three special ones of POSIX. The library
+/// (like restic, whose format it keeps) records the mode **as Go does**: the permissions in the low
+/// nine bits and setuid, setgid and sticky as bits of their own far above them, so that masking the
+/// value would lose them. Any other bit of the record (the type, a bit that Go does not use) is
+/// dropped: what is written back is decided by the writer, and the type is the one of the entry.
+fn posix_mode(go: u32) -> u32 {
+    const SETUID: u32 = 1 << 23;
+    const SETGID: u32 = 1 << 22;
+    const STICKY: u32 = 1 << 20;
+    let special = |bit: u32, posix: u32| if go & bit != 0 { posix } else { 0 };
+    // The four fields do not share a bit: a sum is the union, and says it can be read as one.
+    (go & 0o777) + special(SETUID, 0o4000) + special(SETGID, 0o2000) + special(STICKY, 0o1000)
 }

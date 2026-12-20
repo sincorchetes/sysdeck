@@ -47,6 +47,7 @@ exclude_globs = [
     # The same for the contract suite of the Repository trait (docs/design/backups.md, step 3):
     # it is judged by mutating the fake and the rustic implementation against it.
     "crates/sysdeck-backup-repo/src/contract.rs",
+    "crates/sysdeck-backup-repo/src/contract/**",
 ]
 # i18n::init writes global rust-i18n state; testing it would make other tests flaky.
 # `impl Backend for Kernel` and `dump_rules` are one-line delegations to rustables' netlink dumps. Without
@@ -62,6 +63,11 @@ exclude_re = [
     "sysdeck-backup-repo/src/rustic.rs:.*replace match guard .* in make_folder",
     # A kernel that names no host: the name is empty or "unknown", no machine here has none.
     "sysdeck-backup-repo/src/rustic/backup.rs:.*replace match guard .* in host",
+    # Two guards against a record that only a hostile repository holds: a file that has a subtree and a
+    # link of more than 4096 bytes (Linux does not make one). The real file system cannot make either, and
+    # the library has no way to write a tree by hand, so the guard cannot be seen from a test.
+    "sysdeck-backup-repo/src/rustic/read.rs:.*replace match guard matches.*NodeType::Dir.* with true in find",
+    "sysdeck-backup-repo/src/rustic/read.rs:.*replace match guard linktarget.len.*MAX_PATH_BYTES with true in describe",
     # `Connection::Session` is the default of the type, so a default is the same answer.
     "sysdeck-libvirt-dbus/src/client.rs:.*connection -> Which with Default::default",
     # The sync of the folder after the rename only makes the write survive a power cut: no test

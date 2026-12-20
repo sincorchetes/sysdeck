@@ -34,6 +34,9 @@ pub enum RepoError {
     /// Another run holds the repository (a retention run, which excludes everything else, or a
     /// backup or a check, which exclude a retention run): try again later.
     Busy,
+    /// What was confirmed is not what the snapshot holds now (the file changed, or its size): a
+    /// restore stops, and what the person saw is not what would be written.
+    Changed,
     /// Another error of the disk.
     Io,
     /// The library failed in a way that has no case of its own.
@@ -59,6 +62,7 @@ impl fmt::Display for RepoError {
                 f.write_str("the backup lost something; its snapshot is still there")
             }
             Self::Busy => f.write_str("another run holds the repository"),
+            Self::Changed => f.write_str("the snapshot no longer holds what was confirmed"),
             Self::Io => f.write_str("the disk reported an error"),
             Self::Internal => f.write_str("internal error"),
         }

@@ -1,10 +1,12 @@
 //! The one trait the rest of the Backups module is written against.
 
+use std::io::Write;
+
 use crate::{
     error::RepoError,
-    id::SnapshotId,
+    id::{NodeId, SnapshotId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, Listing, SnapshotInfo},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
     password::Password,
     path::TreePath,
     retention::{Forgotten, KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
@@ -16,8 +18,8 @@ use crate::{
 ///
 /// **There is no restore.** A restore writes untrusted names, modes and owners to a disk and is
 /// its own hardened code in its own step (`docs/design/backups.md`, "Restore"); this trait only
-/// reads what is in a snapshot, through [`list_dir`](Self::list_dir) and
-/// [`read_file_at`](Self::read_file_at).
+/// reads what is in a snapshot, through [`list_dir`](Self::list_dir), [`node`](Self::node) and
+/// [`copy_file`](Self::copy_file) (and [`read_file_at`](Self::read_file_at) for a piece).
 pub trait Repository {
     /// The pin of this repository as it is now: its id and the device of its folder. The caller
     /// stores it when the repository is made and passes it back to retention.
@@ -78,6 +80,24 @@ pub trait Repository {
         offset: u64,
         len: usize,
     ) -> Result<Vec<u8>, RepoError>;
+
+    /// What the record of one entry says (`TreePath::root()` is the top folder), for the program that
+    /// writes it back. A path that is not in the snapshot is `NotFound`.
+    fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError>;
+
+    /// Writes the whole content of a file into `out`, in pieces of at most `MAX_READ_BYTES`, every
+    /// blob verified against its hash as it is read. **What was confirmed is checked as it is
+    /// read**: if the id of the content or the size is not `content` and `size`, nothing is written and
+    /// the answer is `Changed`; if what is read is not exactly `size` bytes, `Corrupt`. Returns
+    /// the bytes written. A failure of `out` is `Io`.
+    fn copy_file(
+        &self,
+        snapshot: &SnapshotId,
+        file: &TreePath,
+        content: &NodeId,
+        size: u64,
+        out: &mut dyn Write,
+    ) -> Result<u64, RepoError>;
 
     /// Adds a second key, for the recovery password.
     fn add_key(&mut self, new: &Password) -> Result<(), RepoError>;
