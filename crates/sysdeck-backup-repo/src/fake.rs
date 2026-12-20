@@ -15,7 +15,7 @@ use crate::{
     error::RepoError,
     id::{NodeId, RepoId, SnapshotId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, NodeListing, SnapshotInfo},
     limits::MAX_SNAPSHOTS,
     password::Password,
     path::{SourceRoot, TreePath},
@@ -46,6 +46,7 @@ pub struct FakeRepository {
     marker: bool,
     locked: bool,
     offline: bool,
+    unfiltered: bool,
     damaged: bool,
     sources: BTreeMap<String, Files>,
     snapshots: Vec<Stored>,
@@ -63,6 +64,7 @@ impl FakeRepository {
             marker: true,
             locked: false,
             offline: false,
+            unfiltered: false,
             damaged: false,
             sources: BTreeMap::new(),
             snapshots: Vec::new(),
@@ -114,6 +116,13 @@ impl FakeRepository {
 
     pub fn damage(&mut self) {
         self.damaged = true;
+    }
+
+    /// **For tests only**, like the rest of this fake. A repository whose listing does not keep out the
+    /// names that are not plain: what a layer that
+    /// forgot to would hand over, so that the program that writes can be seen to keep them out too.
+    pub fn let_every_name_through(&mut self) {
+        self.unfiltered = true;
     }
 
     /// The folder is gone (a disk not mounted).
@@ -253,6 +262,10 @@ impl Repository for FakeRepository {
         len: usize,
     ) -> Result<Vec<u8>, RepoError> {
         self.bytes_at(snapshot, file, offset, len)
+    }
+
+    fn list_nodes(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<NodeListing, RepoError> {
+        self.nodes(snapshot, dir)
     }
 
     fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError> {

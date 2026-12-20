@@ -58,6 +58,17 @@ pub struct NodeInfo {
     pub xattrs: u32,
 }
 
+/// The entries of a folder with the whole record of each, in one read: what the writer of a restore
+/// walks, so that the repository is not opened once for each entry.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NodeListing {
+    pub entries: Vec<(String, NodeInfo)>,
+    /// There were more entries than the limit; the rest is not shown.
+    pub truncated: bool,
+    /// Entries left out because their name is not plain.
+    pub hidden_names: u32,
+}
+
 /// One folder of a snapshot, cut at `MAX_ENTRIES_PER_DIR`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Listing {

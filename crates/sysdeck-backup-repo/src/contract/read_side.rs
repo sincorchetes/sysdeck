@@ -147,3 +147,32 @@ pub(super) fn node_and_copy<H: Harness>(h: &mut H) {
         Err(RepoError::Io)
     );
 }
+
+/// `list_nodes` says what `list_dir` and `node` say, entry by entry, in the same order.
+pub(super) fn nodes_listing<H: Harness>(h: &mut H) {
+    let root = h.root();
+    h.put(&[("a.txt", b"one"), ("b/c.txt", b"two"), ("z", b"")]);
+    let id = h.repo().backup(&spec(&root)).unwrap().id;
+    let top = root.in_snapshot();
+    let listed = h.repo().list_dir(&id, &top).unwrap();
+    let nodes = h.repo().list_nodes(&id, &top).unwrap();
+    assert_eq!(
+        (nodes.truncated, nodes.hidden_names),
+        (listed.truncated, listed.hidden_names)
+    );
+    let names: Vec<&str> = nodes.entries.iter().map(|(n, _)| n.as_str()).collect();
+    let wanted: Vec<&str> = listed.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, wanted);
+    for (name, info) in &nodes.entries {
+        let alone = h.repo().node(&id, &top.join(name).unwrap()).unwrap();
+        assert_eq!(*info, alone, "{name}: the record is the same read alone");
+    }
+    assert_eq!(
+        h.repo().list_nodes(&id, &top.join("missing").unwrap()),
+        Err(RepoError::NotFound)
+    );
+    assert_eq!(
+        h.repo().list_nodes(&id, &top.join("a.txt").unwrap()),
+        Err(RepoError::NotFound)
+    );
+}

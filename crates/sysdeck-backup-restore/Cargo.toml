@@ -1,0 +1,15 @@
+[package]
+name = "sysdeck-backup-restore"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The writer of a restore of the system backups: what a snapshot holds is written into a folder of its own with no path followed, nothing replaced, no setuid, no owner, no extended attribute and no special file, and a restore that is cut leaves nothing that is usable. No D-Bus, no unsafe, and it does not name the library of the repository"
+
+[dependencies]
+# The trait and the types of the repository; this crate never names the library behind them.
+sysdeck-backup-repo.workspace = true
+# Safe system calls: `openat2` with `RESOLVE_BENEATH`, `renameat2` with `NOREPLACE`, `futimens`, `fstatvfs`.
+rustix = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

@@ -101,3 +101,23 @@ mod on_a_real_tree {
         assert_eq!((count("tagged"), count("bare")), (1, 0));
     }
 }
+
+#[cfg(unix)]
+mod names {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::common::Real;
+    use sysdeck_backup_repo::{Repository, contract::Harness};
+
+    #[test]
+    fn a_name_that_is_not_plain_is_hidden_and_counted_in_both_listings() {
+        let mut real = Real::new();
+        real.put(&[("ok", b"1"), ("line\nbreak", b"2"), ("tab\tname", b"3")]);
+        let id = real.backup().id;
+        let top = real.root().in_snapshot();
+        let listed = real.repo.list_dir(&id, &top).unwrap();
+        let nodes = real.repo.list_nodes(&id, &top).unwrap();
+        assert_eq!((listed.entries.len(), listed.hidden_names), (1, 2));
+        assert_eq!((nodes.entries.len(), nodes.hidden_names), (1, 2));
+    }
+}

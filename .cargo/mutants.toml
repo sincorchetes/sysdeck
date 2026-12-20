@@ -68,6 +68,11 @@ exclude_re = [
     # the library has no way to write a tree by hand, so the guard cannot be seen from a test.
     "sysdeck-backup-repo/src/rustic/read.rs:.*replace match guard matches.*NodeType::Dir.* with true in find",
     "sysdeck-backup-repo/src/rustic/read.rs:.*replace match guard linktarget.len.*MAX_PATH_BYTES with true in describe",
+    # The room of a file system that counts its inodes: `>` and `>=` differ only for 0 files, which is a
+    # file system with no fixed number of inodes and cannot be made here. The flags of `openat2` are
+    # the same as `O_NOFOLLOW` and a single name that `single` has checked already: belt and braces.
+    "sysdeck-backup-restore/src/dir.rs:.*replace > with >= in Dir::room",
+    "sysdeck-backup-restore/src/dir.rs:.*replace beneath -> ResolveFlags with Default::default",
     # `Connection::Session` is the default of the type, so a default is the same answer.
     "sysdeck-libvirt-dbus/src/client.rs:.*connection -> Which with Default::default",
     # The sync of the folder after the rename only makes the write survive a power cut: no test

@@ -30,7 +30,7 @@ use crate::{
     error::RepoError,
     id::{NodeId, RepoId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, NodeListing, SnapshotInfo},
     password::Password,
     path::{RepoPath, TreePath},
     repository::Repository,
@@ -230,6 +230,11 @@ impl Repository for RusticRepository {
     fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError> {
         let _held = self.shared()?;
         read::node(self.open_now()?, snapshot, path)
+    }
+
+    fn list_nodes(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<NodeListing, RepoError> {
+        let _held = self.shared()?;
+        read::list_nodes(self.open_now()?, snapshot, dir)
     }
 
     fn copy_file(

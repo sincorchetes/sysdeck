@@ -6,7 +6,7 @@ use crate::{
     error::RepoError,
     id::{NodeId, SnapshotId},
     incomplete::{Pruned, Settled},
-    info::{CheckReport, CheckScope, Listing, NodeInfo, SnapshotInfo},
+    info::{CheckReport, CheckScope, Listing, NodeInfo, NodeListing, SnapshotInfo},
     password::Password,
     path::TreePath,
     retention::{Forgotten, KeepPolicy, Planned, RepoPin, Retention, RetentionPlan},
@@ -84,6 +84,10 @@ pub trait Repository {
     /// What the record of one entry says (`TreePath::root()` is the top folder), for the program that
     /// writes it back. A path that is not in the snapshot is `NotFound`.
     fn node(&self, snapshot: &SnapshotId, path: &TreePath) -> Result<NodeInfo, RepoError>;
+
+    /// The entries of a folder with the whole record of each (`node` for all of them at once), cut at
+    /// `MAX_ENTRIES_PER_DIR` like `list_dir`, with the names that are not plain hidden and counted.
+    fn list_nodes(&self, snapshot: &SnapshotId, dir: &TreePath) -> Result<NodeListing, RepoError>;
 
     /// Writes the whole content of a file into `out`, in pieces of at most `MAX_READ_BYTES`, every
     /// blob verified against its hash as it is read. **What was confirmed is checked as it is

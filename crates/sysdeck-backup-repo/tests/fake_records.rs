@@ -115,3 +115,80 @@ fn a_record_that_says_no_more_has_the_mode_of_what_it_is() {
         (EntryKind::Folder, EntryKind::Symlink, EntryKind::Special)
     );
 }
+
+#[test]
+fn the_listing_with_records_says_what_the_listing_says_of_names_and_of_the_cut() {
+    let (repo, id) = world(&[
+        ("ok", Record::file(b"a")),
+        ("../up", Record::file(b"b")),
+        ("a\nb", Record::file(b"c")),
+    ]);
+    let nodes = repo.list_nodes(&id, &TreePath::root()).unwrap();
+    let names: Vec<&str> = nodes.entries.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        (names, nodes.hidden_names, nodes.truncated),
+        (vec!["ok"], 2, false)
+    );
+}
+
+#[test]
+fn a_folder_with_more_than_the_limit_is_cut_and_says_so_in_both_listings() {
+    let names: Vec<String> = (0..5_001).map(|n| format!("f{n:05}")).collect();
+    let records: Vec<(&str, Record)> = names
+        .iter()
+        .map(|n| (n.as_str(), Record::file(b"x")))
+        .collect();
+    let (repo, id) = world(&records);
+    let listed = repo.list_dir(&id, &TreePath::root()).unwrap();
+    let nodes = repo.list_nodes(&id, &TreePath::root()).unwrap();
+    assert_eq!((listed.entries.len(), listed.truncated), (5_000, true));
+    assert_eq!((nodes.entries.len(), nodes.truncated), (5_000, true));
+}
+
+#[test]
+fn a_repository_that_lets_every_name_through_does_not_hide_the_bad_ones() {
+    let mut repo = FakeRepository::init(&Password::new("pw".into()).unwrap());
+    let root = SourceRoot::new("/work/data").unwrap();
+    repo.seed_records(
+        &root,
+        &[("ok", Record::file(b"a")), ("a\nb", Record::file(b"c"))],
+    );
+    let spec = BackupSpec::new(root).stored_as(SourceRoot::new("/").unwrap());
+    let id = repo.backup(&spec).unwrap().id;
+    assert_eq!(
+        repo.list_dir(&id, &TreePath::root()).unwrap().hidden_names,
+        1
+    );
+    repo.let_every_name_through();
+    let listed = repo.list_dir(&id, &TreePath::root()).unwrap();
+    assert_eq!((listed.entries.len(), listed.hidden_names), (2, 0));
+    assert_eq!(
+        repo.list_nodes(&id, &TreePath::root())
+            .unwrap()
+            .entries
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn the_id_of_a_folder_changes_with_what_is_below_it_and_with_nothing_else() {
+    let root_id = |records: &[(&str, Record)]| {
+        let (repo, id) = world(records);
+        let top = repo.node(&id, &TreePath::root()).unwrap().id.unwrap();
+        let sub = repo.node(&id, &at("sub")).unwrap().id.unwrap();
+        (top, sub)
+    };
+    let base = root_id(&[("sub/a", Record::file(b"1")), ("other", Record::file(b"x"))]);
+    let same = root_id(&[("sub/a", Record::file(b"1")), ("other", Record::file(b"x"))]);
+    let below = root_id(&[("sub/a", Record::file(b"2")), ("other", Record::file(b"x"))]);
+    let outside = root_id(&[("sub/a", Record::file(b"1")), ("other", Record::file(b"y"))]);
+    assert_eq!(base, same, "the same tree has the same id");
+    assert_ne!(base.0, below.0, "the top changes with what is below it");
+    assert_ne!(base.1, below.1, "and so does the folder");
+    assert_ne!(
+        base.0, outside.0,
+        "the top changes with what is beside the folder"
+    );
+    assert_eq!(base.1, outside.1, "the folder does not");
+}
