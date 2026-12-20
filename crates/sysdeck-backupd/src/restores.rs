@@ -9,17 +9,19 @@
 
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use sysdeck_backup_wire::{
-    MAX_SNAPSHOTS_REPLY, MAX_TREE_REPLY, RESTORE_SOCKET, RestoreCounts, RestoreFailure,
-    RestoreRequest, Snapshots, Tree, TreeRequest, decode_reply, decode_snapshots, decode_tree,
+    MAX_SNAPSHOTS_REPLY, MAX_TREE_REPLY, Progress, RESTORE_SOCKET, RestoreCounts, RestoreFailure,
+    RestoreRequest, Snapshots, Tree, TreeRequest, decode_progress, decode_reply, decode_snapshots,
+    decode_tree,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::UnixStream,
     runtime::Handle,
-    time::timeout,
+    time::{Instant, timeout, timeout_at},
 };
 
 use crate::runs::Unreachable;
@@ -30,11 +32,20 @@ pub type Answer<T> = Result<Result<T, RestoreFailure>, Unreachable>;
 pub trait Restores {
     fn snapshots(&self) -> impl Future<Output = Answer<Snapshots>> + Send;
     fn tree(&self, request: &TreeRequest) -> impl Future<Output = Answer<Tree>> + Send;
+    /// `told` hears what the class says it has written, as it says it, before the end.
     fn restore(
         &self,
         request: &RestoreRequest,
+        told: Told,
     ) -> impl Future<Output = Answer<RestoreCounts>> + Send;
 }
+
+/// Who is told how a restore goes.
+pub type Told = Arc<dyn Fn(Progress) + Send + Sync>;
+
+/// A restore says its progress once a second, at most, and lasts at most the time of the unit: this
+/// many lines are far more than a class that behaves sends, and a class that sends more is not one.
+const MOST_LINES: usize = 100_000;
 
 /// A list is short: the class opens the repository and reads a folder. 30 seconds.
 pub const LIST_WAIT: Duration = Duration::from_secs(30);
@@ -186,21 +197,35 @@ impl Restores for Call {
         decode_tree(&said).map_err(|_| self.lost(Cause::NotProtocol))
     }
 
-    async fn restore(&self, request: &RestoreRequest) -> Answer<RestoreCounts> {
+    /// The lines of progress that come before the reply are told as they arrive and not kept: each is
+    /// bounded, and so is how many are read.
+    async fn restore(&self, request: &RestoreRequest, told: Told) -> Answer<RestoreCounts> {
         let stream = self.connect(&request.encode()).await?;
-        let mut line = Vec::new();
-        let read = timeout(
-            self.restore_wait,
-            BufReader::new(stream.take(REPLY_LINE)).read_until(b'\n', &mut line),
-        )
-        .await;
-        read.map_err(|_| self.lost(Cause::TooSlow))?
-            .map_err(|_| self.lost(Cause::Broken))?;
-        let text = String::from_utf8(line).map_err(|_| self.lost(Cause::NotProtocol))?;
-        let text = text
-            .strip_suffix('\n')
-            .ok_or_else(|| self.lost(Cause::Closed))?;
-        decode_reply(text).map_err(|_| self.lost(Cause::NotProtocol))
+        let mut reader = BufReader::new(stream);
+        let deadline = Instant::now() + self.restore_wait;
+        for _ in 0..MOST_LINES {
+            let mut line = Vec::new();
+            let read = timeout_at(
+                deadline,
+                (&mut reader).take(REPLY_LINE).read_until(b'\n', &mut line),
+            )
+            .await;
+            read.map_err(|_| self.lost(Cause::TooSlow))?
+                .map_err(|_| self.lost(Cause::Broken))?;
+            if line.len() as u64 >= REPLY_LINE && line.last() != Some(&b'\n') {
+                return Err(self.lost(Cause::TooLong));
+            }
+            let text = String::from_utf8(line).map_err(|_| self.lost(Cause::NotProtocol))?;
+            let text = text
+                .strip_suffix('\n')
+                .ok_or_else(|| self.lost(Cause::Closed))?;
+            match decode_progress(text) {
+                Some(Ok(so_far)) => told(so_far),
+                Some(Err(_)) => return Err(self.lost(Cause::NotProtocol)),
+                None => return decode_reply(text).map_err(|_| self.lost(Cause::NotProtocol)),
+            }
+        }
+        Err(self.lost(Cause::TooLong))
     }
 }
 
@@ -265,9 +290,9 @@ impl Restores for LocalRestores {
             .await
     }
 
-    async fn restore(&self, request: &RestoreRequest) -> Answer<RestoreCounts> {
+    async fn restore(&self, request: &RestoreRequest, told: Told) -> Answer<RestoreCounts> {
         let (call, request) = (self.call.clone(), request.clone());
-        self.on_the_runtime(async move { call.restore(&request).await })
+        self.on_the_runtime(async move { call.restore(&request, told).await })
             .await
     }
 }

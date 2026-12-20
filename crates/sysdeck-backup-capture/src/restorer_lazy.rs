@@ -3,7 +3,7 @@
 
 use sysdeck_backup_repo::RusticRepository;
 use sysdeck_backup_wire::{
-    RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots, Tree, TreeRequest,
+    Progress, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots, Tree, TreeRequest,
 };
 
 use crate::{
@@ -62,8 +62,12 @@ impl LazyRestorer {
 }
 
 impl Restorer for LazyRestorer {
-    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
-        self.ready()?.restore(request)
+    fn restore(
+        &mut self,
+        request: &RestoreRequest,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
+        self.ready()?.restore(request, progress)
     }
 
     fn snapshots(&mut self) -> Result<Snapshots, RestoreFailure> {

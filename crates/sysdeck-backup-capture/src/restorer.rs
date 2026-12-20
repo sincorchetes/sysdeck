@@ -21,11 +21,11 @@ use std::path::Path;
 
 use sysdeck_backup_repo::{NodeId, RepoError, RepoId, Repository, SnapshotId, TreePath};
 use sysdeck_backup_restore::{
-    Dir, Limits, Report, Request, RestoreError, hand_over, remove_all, restore,
+    Dir, Limits, Observer, Report, Request, RestoreError, Step, hand_over, remove_all, restore,
 };
 use sysdeck_backup_wire::{
-    PEOPLE_GIDS, PEOPLE_UIDS, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Snapshots,
-    Tree, TreeRequest,
+    PEOPLE_GIDS, PEOPLE_UIDS, Progress, RestoreCounts, RestoreFailure, RestoreRequest, Restorer,
+    Snapshots, Tree, TreeRequest,
 };
 
 use crate::lister;
@@ -113,6 +113,20 @@ fn stop(error: RestoreError) -> RestoreFailure {
     failure(error)
 }
 
+/// What the writer says as it goes, given to whoever is listening on the wire.
+struct Tell<'a>(&'a mut dyn FnMut(Progress));
+
+impl Observer for Tell<'_> {
+    fn at(&mut self, _: Step) {}
+
+    fn progress(&mut self, so_far: &Report) {
+        (self.0)(Progress {
+            files: so_far.files,
+            bytes: so_far.bytes,
+        });
+    }
+}
+
 fn counts(report: &Report) -> RestoreCounts {
     RestoreCounts {
         folders: report.folders,
@@ -175,7 +189,11 @@ impl<R: Repository> Restorer for RepoRestorer<R> {
         self.only_if_pinned()?;
         lister::tree(&self.repo, request)
     }
-    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        request: &RestoreRequest,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         if !self.people.accepts(request.uid, request.gid) || self.only_if_pinned().is_err() {
             return Err(RestoreFailure::Refused);
         }
@@ -210,7 +228,7 @@ impl<R: Repository> Restorer for RepoRestorer<R> {
             run: number,
             limits: self.limits,
         };
-        let report = match restore(&self.repo, &asked, &mine, &mut ()) {
+        let report = match restore(&self.repo, &asked, &mine, &mut Tell(progress)) {
             Ok(report) => report,
             Err(error) => {
                 let _ = work.remove_dir(&run);

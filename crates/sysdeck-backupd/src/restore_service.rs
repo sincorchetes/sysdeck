@@ -18,6 +18,7 @@
 //!   in the journal.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
@@ -282,7 +283,7 @@ where
         request.run = RunId::new(run);
         let counts = self
             .restores
-            .restore(&request)
+            .restore(&request, Arc::new(|_| {}))
             .await
             .map_err(|_| unavailable())?
             .map_err(RestoreError::from)?;

@@ -40,7 +40,7 @@ impl<'a> Line<'a> {
         let mut tokens = text.split(' ');
         let verb = tokens
             .next()
-            .filter(|verb| word(verb) || ["OK", "SEEN", "SNAP", "ENT"].contains(verb))
+            .filter(|verb| word(verb) || ["OK", "SEEN", "SNAP", "ENT", "PROGRESS"].contains(verb))
             .ok_or(WireError::Malformed("a line starts with a verb"))?;
         let mut pairs = Vec::new();
         for token in tokens {

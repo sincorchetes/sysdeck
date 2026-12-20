@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use sysdeck_backup_wire::{
-    Asked, Kind, MAX_ENTRIES, MAX_NAME, MAX_SNAPSHOTS, RestoreCounts, RestoreFailure,
+    Asked, Kind, MAX_ENTRIES, MAX_NAME, MAX_SNAPSHOTS, Progress, RestoreCounts, RestoreFailure,
     RestoreRequest, Restorer, SNAPSHOTS, SnapshotRow, Snapshots, Tree, TreeRequest, TreeRow,
     decode_snapshots, decode_text, decode_tree, encode_snapshots, encode_text, encode_tree,
     serve_restore,
@@ -222,7 +222,11 @@ fn a_request_for_a_list_has_one_reading() {
 struct Listing;
 
 impl Restorer for Listing {
-    fn restore(&mut self, _: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        _: &RestoreRequest,
+        _: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         Ok(RestoreCounts::default())
     }
     fn snapshots(&mut self) -> Result<Snapshots, RestoreFailure> {

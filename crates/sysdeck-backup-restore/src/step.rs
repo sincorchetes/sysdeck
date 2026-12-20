@@ -1,6 +1,8 @@
 //! The moments of a restore at which something has just become true on the disk. A test stops the
 //! process at each of them to see what a kill would leave.
 
+use crate::report::Report;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// Everything is checked and the room is there; nothing is written yet.
@@ -23,6 +25,9 @@ pub enum Step {
 
 pub trait Observer {
     fn at(&mut self, step: Step);
+
+    /// What has been written so far, told after each file is whole and has its name.
+    fn progress(&mut self, _so_far: &Report) {}
 }
 
 /// Nobody is watching.

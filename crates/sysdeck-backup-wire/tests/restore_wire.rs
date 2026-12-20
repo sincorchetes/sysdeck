@@ -7,8 +7,8 @@ use std::thread;
 
 use sysdeck_backup_snap::RunId;
 use sysdeck_backup_wire::{
-    RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Served, decode_reply, encode_reply,
-    serve_restore,
+    Progress, RestoreCounts, RestoreFailure, RestoreRequest, Restorer, Served, decode_reply,
+    encode_reply, serve_restore,
 };
 
 fn request() -> RestoreRequest {
@@ -126,7 +126,11 @@ struct Recording(
 );
 
 impl Restorer for Recording {
-    fn restore(&mut self, request: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        request: &RestoreRequest,
+        _: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         self.0.lock().unwrap().push(request.clone());
         self.1
     }
@@ -183,7 +187,11 @@ fn the_class_restores_what_was_asked_and_says_the_counts_and_refuses_the_rest_wi
 struct Waiting(std::sync::mpsc::Receiver<()>);
 
 impl Restorer for Waiting {
-    fn restore(&mut self, _: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        _: &RestoreRequest,
+        _: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         let _ = self.0.recv();
         Ok(RestoreCounts::default())
     }
@@ -274,7 +282,11 @@ fn a_path_with_spaces_and_other_characters_travels_escaped_and_is_read_back() {
 struct OnlyRestores;
 
 impl Restorer for OnlyRestores {
-    fn restore(&mut self, _: &RestoreRequest) -> Result<RestoreCounts, RestoreFailure> {
+    fn restore(
+        &mut self,
+        _: &RestoreRequest,
+        _: &mut dyn FnMut(Progress),
+    ) -> Result<RestoreCounts, RestoreFailure> {
         Ok(RestoreCounts::default())
     }
 }
