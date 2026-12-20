@@ -123,45 +123,45 @@ pub fn steps(btrfs: &FakeBtrfs) -> Vec<String> {
 // --- what `btrfs` printed -----------------------------------------------------------------------
 
 pub const SHOW_HOME: &str = "@home
-        Name:                   @home
-        UUID:                   1aa71392-2c05-d64a-a03f-37245336b958
-        Parent UUID:            -
-        Received UUID:          -
-        Creation time:          2026-12-20 20:24:09 +0000
-        Subvolume ID:           256
-        Generation:             9
-        Gen at creation:        9
-        Parent ID:              5
-        Top level ID:           5
-        Flags:                  -
-        Send transid:           0
-        Send time:              -
-        Receive transid:        0
-        Receive time:           -
-        Snapshot(s):
-        Quota group:            n/a
+\tName:\t\t@home
+\tUUID:\t\t1aa71392-2c05-d64a-a03f-37245336b958
+\tParent UUID:\t\t-
+\tReceived UUID:\t\t-
+\tCreation time:\t\t2026-12-20 20:24:09 +0000
+\tSubvolume ID:\t\t256
+\tGeneration:\t\t9
+\tGen at creation:\t\t9
+\tParent ID:\t\t5
+\tTop level ID:\t\t5
+\tFlags:\t\t-
+\tSend transid:\t\t0
+\tSend time:\t\t-
+\tReceive transid:\t\t0
+\tReceive time:\t\t-
+\tSnapshot(s):
+\tQuota group:\t\tn/a
 ";
 
 pub fn show_snapshot(parent: &str, flags: &str, id: u64, uuid: &str) -> String {
     format!(
         ".sysdeck-backup/{NAME}
-        Name:                   {NAME}
-        UUID:                   {uuid}
-        Parent UUID:            {parent}
-        Received UUID:          -
-        Creation time:          2026-12-20 20:24:09 +0000
-        Subvolume ID:           {id}
-        Generation:             10
-        Gen at creation:        10
-        Parent ID:              5
-        Top level ID:           5
-        Flags:                  {flags}
-        Send transid:           0
-        Send time:              -
-        Receive transid:        0
-        Receive time:           -
-        Snapshot(s):
-        Quota group:            n/a
+\tName:\t\t{NAME}
+\tUUID:\t\t{uuid}
+\tParent UUID:\t\t{parent}
+\tReceived UUID:\t\t-
+\tCreation time:\t\t2026-12-20 20:24:09 +0000
+\tSubvolume ID:\t\t{id}
+\tGeneration:\t\t10
+\tGen at creation:\t\t10
+\tParent ID:\t\t5
+\tTop level ID:\t\t5
+\tFlags:\t\t{flags}
+\tSend transid:\t\t0
+\tSend time:\t\t-
+\tReceive transid:\t\t0
+\tReceive time:\t\t-
+\tSnapshot(s):
+\tQuota group:\t\tn/a
 "
     )
 }

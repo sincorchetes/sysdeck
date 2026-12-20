@@ -1,7 +1,9 @@
-//! The two units of Btrfs and what makes them different from the others: they are the **only** ones with
-//! `/dev/btrfs-control`, and no unit of LVM or of ZFS has it, nor do the units of Btrfs have anything of
-//! ZFS or of LVM. What these tests keep is what was decided; `nix/tests/backups-btrfs.nix` measures the
-//! rest.
+//! The two units of Btrfs and what makes them different from the others. **Neither has `/dev/btrfs-control`**
+//! (measured in `nix/tests/backups-btrfs-edge.nix`: `btrfs` and `mount` do not open it for what the classes
+//! do, and a file system of two disks is mounted without it): the unit that makes snapshots has no device
+//! at all and a network namespace of its own, the one that mounts has the disks it opens and no namespace,
+//! and nothing of Btrfs is in a unit of LVM or of ZFS nor the other way round. What these tests keep is
+//! what was decided; the VM measures the rest.
 
 use sysdeck_backup_cycle::Paths;
 use sysdeck_core::backups::BACKUPS_USER;
@@ -60,7 +62,7 @@ fn lines_with<'a>(unit: &'a str, start: &str) -> Vec<&'a str> {
 }
 
 #[test]
-fn only_the_two_units_of_btrfs_have_its_control_device_and_nothing_of_it_is_in_another_unit() {
+fn no_unit_has_the_control_device_of_btrfs_and_nothing_of_btrfs_is_in_a_unit_of_another_layer() {
     for (name, unit) in OTHERS {
         assert!(
             !directives(unit).to_lowercase().contains("btrfs"),
@@ -68,31 +70,33 @@ fn only_the_two_units_of_btrfs_have_its_control_device_and_nothing_of_it_is_in_a
         );
     }
     for (name, unit) in [("snapshot", SNAPSHOT), ("mount", MOUNT)] {
-        assert!(has(unit, "DeviceAllow=/dev/btrfs-control rw"), "{name}");
-        assert!(has(unit, "DevicePolicy=closed"), "{name}");
+        assert!(
+            !directives(unit).contains("btrfs-control"),
+            "{name} has the control device, which no command of the classes opens"
+        );
         assert!(
             !directives(unit).to_lowercase().contains("zfs") && !unit.contains("/dev/mapper"),
             "{name} has to do with ZFS or LVM"
         );
     }
+    assert!(has(MOUNT, "DevicePolicy=closed"));
 }
 
 #[test]
-fn the_class_that_makes_snapshots_has_no_disk_and_the_one_that_mounts_has_the_disks_it_opens() {
-    assert_eq!(
-        lines_with(SNAPSHOT, "DeviceAllow="),
-        ["DeviceAllow=/dev/btrfs-control rw"],
-        "the control node and no disk: the other unit mounts"
+fn the_class_that_makes_snapshots_has_no_device_and_the_one_that_mounts_has_the_disks_it_opens() {
+    assert!(has(SNAPSHOT, "DevicePolicy=closed") && has(SNAPSHOT, "PrivateDevices=false"));
+    assert!(
+        lines_with(SNAPSHOT, "DeviceAllow=").is_empty(),
+        "no device at all, closed and not hidden: with no node `btrfs` counts the disks as missing"
     );
     let mounting = lines_with(MOUNT, "DeviceAllow=");
-    assert!(mounting.contains(&"DeviceAllow=/dev/btrfs-control rw"));
     assert!(
-        mounting
-            .iter()
-            .all(|l| l.ends_with(" rw") && !l.contains('*') && !l.starts_with("DeviceAllow=char")),
+        !mounting.is_empty()
+            && mounting.iter().all(|l| l.starts_with("DeviceAllow=block-")
+                && l.ends_with(" rw")
+                && !l.contains('*')),
         "{mounting:?}"
     );
-    assert!(mounting.iter().any(|l| l.contains("block-")));
 }
 
 #[test]
@@ -199,6 +203,7 @@ fn the_class_that_makes_snapshots_is_sandboxed_and_writes_only_where_the_runs_mo
         "ProtectSystem=strict",
         "ProtectHome=true",
         "PrivateTmp=true",
+        "PrivateNetwork=true",
         "InaccessiblePaths=-/run/systemd -/run/dbus",
         "RestrictNamespaces=true",
         "ProtectProc=invisible",

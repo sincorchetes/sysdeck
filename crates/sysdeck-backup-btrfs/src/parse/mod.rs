@@ -10,7 +10,7 @@ mod mounts;
 mod show;
 mod usage;
 
-pub use fs::fs_uuid;
+pub use fs::{devices, fs_uuid};
 pub use list::{Listed, listing};
 pub(crate) use mounts::mounts;
 pub use mounts::mounts_inside;

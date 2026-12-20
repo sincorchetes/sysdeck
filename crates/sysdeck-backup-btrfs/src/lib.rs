@@ -25,6 +25,7 @@ mod fake;
 mod fake_runner;
 mod ids;
 mod parse;
+mod read_only;
 mod report;
 mod runner;
 mod sweep;
@@ -36,7 +37,7 @@ pub use exec::{Exec, ExecError, FakeExec, FakeHost, Host, HostError, Output};
 pub use fake::{Change, FakeBtrfs};
 pub use ids::{Pin, SnapRef, SubvolUuid};
 pub use parse::{
-    Flags, Listed, MOST_LINES, MOST_OUTPUT, ParseError, Show, Usage, fs_uuid, listing,
+    Flags, Listed, MOST_LINES, MOST_OUTPUT, ParseError, Show, Usage, devices, fs_uuid, listing,
     mounts_inside, show, usage,
 };
 pub use report::{Cause, Leftover, Refusal, Report, Resource};

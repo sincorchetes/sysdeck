@@ -39,11 +39,13 @@ pub fn show(text: &str) -> Result<Show, ParseError> {
         if n >= MOST_LINES {
             return Err(ParseError::TooMuch);
         }
-        // A key is indented by eight spaces; what is under `Snapshot(s):` (the paths of other
-        // subvolumes, which are anybody's text) and the limits of a quota group are indented by more.
+        // A key is indented by **one tab** (a terminal shows it as eight spaces, which is not what
+        // `btrfs` prints: found on the machine, `docs/design/backups.md`, "Btrfs, X4"); what is under
+        // `Snapshot(s):` (the paths of other subvolumes, which are anybody's text) and the limits of a
+        // quota group are indented by more.
         let Some(key_line) = line
-            .strip_prefix("        ")
-            .filter(|l| !l.starts_with(' '))
+            .strip_prefix('\t')
+            .filter(|l| !l.starts_with([' ', '\t']))
         else {
             continue;
         };

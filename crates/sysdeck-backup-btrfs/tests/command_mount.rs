@@ -85,7 +85,9 @@ fn a_mount_that_is_not_the_snapshot_read_only_is_let_go_and_is_a_failure() {
 #[test]
 fn the_top_level_is_mounted_where_nothing_is_and_a_mount_that_fails_is_a_failure() {
     let at = top();
-    let exec = FakeExec::new().expect(Call::mount_top(&fs(), &at).unwrap(), ok(""));
+    let exec = FakeExec::new()
+        .expect(Call::fs_devices(&fs()), ok(FS_SHOW))
+        .expect(Call::mount_top(&fs(), &at).unwrap(), ok(""));
     let mut r = runner(exec, "36 29 0:30 / /run rw - tmpfs tmpfs rw\n");
     assert_eq!(r.mount_top(&fs(), &at), Ok(()));
     done(r);
@@ -99,7 +101,9 @@ fn the_top_level_is_mounted_where_nothing_is_and_a_mount_that_fails_is_a_failure
         },
     );
     assert_eq!(unreadable.mount_top(&fs(), &at), Err(RunnerError::Failed));
-    let exec = FakeExec::new().expect(Call::mount_top(&fs(), &at).unwrap(), failed());
+    let exec = FakeExec::new()
+        .expect(Call::fs_devices(&fs()), ok(FS_SHOW))
+        .expect(Call::mount_top(&fs(), &at).unwrap(), failed());
     let mut r = runner(exec, "36 29 0:30 / /run rw - tmpfs tmpfs rw\n");
     assert_eq!(r.mount_top(&fs(), &at), Err(RunnerError::Failed));
     done(r);
@@ -234,4 +238,68 @@ fn a_delete_that_fails_is_busy_only_when_the_snapshot_is_mounted_somewhere() {
         &table(""),
     );
     assert_eq!(slow.destroy(&top(), &snap(259)), Err(RunnerError::TimedOut));
+}
+
+// --- a file system that somebody has mounted read-only ----------------------------------------------
+
+/// The mounts of one file system share its superblock: a read-write mount of the top level would make it
+/// read-write for the one that mounted it read-only (found on a machine, "Btrfs, X4").
+#[test]
+fn a_file_system_that_is_mounted_read_only_is_not_mounted_and_nothing_is_run_to_mount_it() {
+    let at = top();
+    let elsewhere = |source: &str, fs_type: &str, options: &str| {
+        format!("40 29 0:61 / /mnt/x ro,relatime - {fs_type} {source} {options}\n")
+    };
+    for (text, why) in [
+        (
+            elsewhere("/dev/vdb", "btrfs", "ro,discard=async,subvolid=5"),
+            "a disk of the file system",
+        ),
+        (
+            elsewhere("/dev/vdc", "btrfs", "ro,subvolid=5"),
+            "the other disk of the two",
+        ),
+    ] {
+        let exec = FakeExec::new().expect(Call::fs_devices(&fs()), ok(FS_SHOW));
+        let mut r = runner(exec, &text);
+        assert_eq!(r.mount_top(&fs(), &at), Err(RunnerError::Failed), "{why}");
+        done(r);
+    }
+}
+
+#[test]
+fn what_is_mounted_read_only_and_is_not_this_file_system_does_not_stop_the_mount() {
+    let at = top();
+    for text in [
+        "40 29 0:61 / /mnt/x ro - btrfs /dev/vdz ro,subvolid=5\n",
+        "40 29 0:61 / /mnt/x ro - ext4 /dev/vdb ro,errors=remount-ro\n",
+        "40 29 0:61 / /mnt/x ro - btrfs /dev/vdb rw,subvolid=5\n",
+        "40 29 0:61 / /mnt/x ro - btrfs /dev/vdb rw,ro_thing=1\n",
+        "40 29 0:61 / /mnt/x ro - btrfs /dev/vdb\n",
+    ] {
+        let exec = FakeExec::new()
+            .expect(Call::fs_devices(&fs()), ok(FS_SHOW))
+            .expect(Call::mount_top(&fs(), &at).unwrap(), ok(""));
+        let mut r = runner(exec, text);
+        assert_eq!(r.mount_top(&fs(), &at), Ok(()), "{text}");
+        done(r);
+    }
+}
+
+#[test]
+fn a_file_system_whose_disks_cannot_be_read_is_not_mounted() {
+    let at = top();
+    for answer in [
+        failed(),
+        ok("nonsense"),
+        ok("Label: none  uuid: x\n"),
+        Err(ExecError::TimedOut),
+    ] {
+        let mut r = runner(
+            FakeExec::new().expect(Call::fs_devices(&fs()), answer),
+            "36 29 0:30 / /run rw - tmpfs tmpfs rw\n",
+        );
+        assert!(r.mount_top(&fs(), &at).is_err());
+        done(r);
+    }
 }

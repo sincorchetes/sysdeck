@@ -12,6 +12,8 @@ pub(crate) struct Mount<'a> {
     pub(crate) options: String,
     pub(crate) fs_type: &'a str,
     pub(crate) source: &'a str,
+    /// The file system itself is mounted read-only (the first of its own options), whatever this mount says.
+    pub(crate) read_only: bool,
 }
 
 /// `\040` and the like: how the table writes a space, a tab, a new line and a backslash.
@@ -56,6 +58,9 @@ pub(crate) fn mounts(table: &str) -> Result<Vec<Mount<'_>>, ParseError> {
             at: unescape(at),
             fs_type,
             source,
+            read_only: tail
+                .get(2)
+                .is_some_and(|o| o.split(',').next() == Some("ro")),
         });
     }
     Ok(found)

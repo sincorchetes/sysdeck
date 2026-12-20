@@ -39,7 +39,7 @@ impl<E: Exec, H: Host> CommandRunner<E, H> {
     }
 
     /// The output of a command that has to end well.
-    fn must(&mut self, call: Result<Call, SnapError>) -> Result<String, RunnerError> {
+    pub(crate) fn must(&mut self, call: Result<Call, SnapError>) -> Result<String, RunnerError> {
         let output = self.run(call)?;
         if output.success {
             Ok(output.stdout)
@@ -48,7 +48,7 @@ impl<E: Exec, H: Host> CommandRunner<E, H> {
         }
     }
 
-    fn table(&mut self) -> Result<String, RunnerError> {
+    pub(crate) fn table(&mut self) -> Result<String, RunnerError> {
         self.host.mountinfo().map_err(|_| RunnerError::Failed)
     }
 
@@ -102,6 +102,7 @@ impl<E: Exec, H: Host> BtrfsRunner for CommandRunner<E, H> {
             Some(true) => return Err(RunnerError::Busy),
             None => return Err(RunnerError::Failed),
         }
+        self.refuse_if_mounted_read_only(fs)?;
         self.must(Call::mount_top(fs, at)).map(drop)
     }
 
