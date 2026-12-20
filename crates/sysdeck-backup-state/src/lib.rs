@@ -32,4 +32,4 @@ pub use profile::Profile;
 pub use profile_file::{PROFILE_FILE, load_profile};
 pub use standing::{Standing, standing};
 pub use state::VolumeState;
-pub use store::{read, record, write};
+pub use store::{read, read_of, record, record_of, write, write_of};

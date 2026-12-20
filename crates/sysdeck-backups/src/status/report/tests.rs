@@ -249,3 +249,37 @@ fn a_line_is_read_to_512_bytes_and_not_one_more() {
     assert_eq!(parse(&[padded(MOST_LINE + 1)]).ignored, 1, "513 is not");
     assert_eq!(parse(&[padded(MOST_LINE + 90)]).ignored, 1);
 }
+
+#[test]
+fn a_dataset_is_a_row_like_a_volume_with_its_prefix() {
+    let report = parse(&lines(&[
+        "volume vg0/data",
+        "volume zfs:tank/home",
+        "calendar zfs:tank/home state=offline late=7200 ok=1 failed=- last=2 next=now",
+        CALENDAR,
+    ]));
+    assert_eq!(report.rows.len(), 2);
+    assert_eq!(report.rows[1].name, "zfs:tank/home");
+    let zfs = report.rows[1].calendar.unwrap();
+    assert_eq!((zfs.standing, zfs.late), (Standing::Offline, Some(7200)));
+    assert_eq!(report.rows[0].calendar.unwrap().standing, Standing::Current);
+    assert_eq!(report.ignored, 0);
+}
+
+#[test]
+fn what_is_not_a_dataset_is_not_a_row_whatever_the_line_says() {
+    for bad in [
+        "volume zfs:",
+        "volume zfs:tank/da ta",
+        "volume zfs:tank@snap",
+        "volume zfs:tank#mark",
+        "volume zfs:-tank",
+        "volume zfs:tank//a",
+        "volume ZFS:tank",
+        "calendar zfs:tank/a@b state=current late=no ok=- failed=- last=- next=now",
+        "calendar zfs: state=unreadable",
+    ] {
+        let report = parse(&lines(&[bad]));
+        assert_eq!((report.rows.len(), report.ignored), (0, 1), "{bad:?}");
+    }
+}

@@ -4,12 +4,14 @@
 //! with it, and a word that is not known is `Unknown`, never one of the known ones.
 //!
 //! ```text
-//! volume <vg>/<lv>
-//! calendar <vg>/<lv> state=<word> late=<no|seconds> ok=<time|-> failed=<time|-> last=<time|-> next=<now|seconds>
-//! calendar <vg>/<lv> state=unreadable
+//! volume <vg>/<lv>   or   volume zfs:<pool>/<dataset>
+//! calendar <source> state=<word> late=<no|seconds> ok=<time|-> failed=<time|-> last=<time|-> next=<now|seconds>
+//! calendar <source> state=unreadable
 //! calendar unavailable profile
 //! run <id> alive|left|unknown
 //! ```
+
+use sysdeck_backup_snap::Source;
 
 /// The most lines that are read; what is over is counted.
 pub const MOST_LINES: usize = 256;
@@ -108,21 +110,10 @@ pub struct Report {
     pub truncated: bool,
 }
 
-/// `vg/lv`: two names as the service makes them (`LvmName`): 1 to 128 letters, digits and `+_.-`, not
-/// starting with `-` and not `.` or `..`.
+/// A source as the service writes it, by the rules of the service itself (`Source::parse`: `vg/lv`, or
+/// `zfs:pool/dataset`), so that the panel and the service cannot disagree on what a name is.
 fn volume(text: &str) -> Option<&str> {
-    let name = |part: &str| {
-        !part.is_empty()
-            && part.len() <= 128
-            && !part.starts_with('-')
-            && part != "."
-            && part != ".."
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "+_.-".contains(c))
-    };
-    let (vg, lv) = text.split_once('/')?;
-    (name(vg) && name(lv)).then_some(text)
+    Source::parse(text).ok().map(|_| text)
 }
 
 fn field<'a>(token: Option<&'a str>, key: &str) -> Option<&'a str> {

@@ -1,11 +1,15 @@
 //! The volumes that may be backed up: `vg/lv`, one per line, in a file that root owns, and
-//! optionally, after one space, the path the volume has on the machine (`vg0/home /home`). It is
-//! the authority on **what** is copied and under which name it is recorded, and it is held by the
-//! privileged side, not by the driver of a run: the class that makes snapshots refuses any volume
-//! that is not in it, whoever asks, and the copy takes the recorded path from here and from nobody
-//! else.
+//! optionally, after one space, the path the volume has on the machine (`vg0/home /home`). A ZFS
+//! dataset is written `zfs:pool/dataset` (see [`Source`]). It is the authority on **what** is
+//! copied and under which name it is recorded, and it is held by the privileged side, not by the
+//! driver of a run: the class that makes snapshots refuses any volume that is not in it, whoever
+//! asks, and the copy takes the recorded path from here and from nobody else.
 
-use crate::{error::SnapError, name::LvmName};
+use crate::{
+    error::SnapError,
+    name::LvmName,
+    source::{Source, ZFS_PREFIX},
+};
 
 /// More than this is not a list somebody wrote for backups.
 pub const MAX_VOLUMES: usize = 256;
@@ -13,16 +17,28 @@ const MAX_RECORDED: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VolumeList {
-    entries: Vec<(LvmName, LvmName)>,
-    /// The path of each entry, in the same order; `None` when the line has none.
+    sources: Vec<Source>,
+    /// The logical volumes among them, as pairs: what the layer of LVM goes through.
+    lvm: Vec<(LvmName, LvmName)>,
+    /// The path of each source, in the same order; `None` when the line has none.
     recorded: Vec<Option<String>>,
 }
 
 impl VolumeList {
     /// Blank lines and lines that start with `#` are skipped; every other line is exactly
     /// `vg/lv`, or `vg/lv` and a space and an absolute path, with nothing around it, and each
-    /// volume is there once.
+    /// volume is there once. **A ZFS dataset is refused here**: the layer of ZFS is not on, and a
+    /// list that has one is not read as if it had none.
     pub fn parse(text: &str) -> Result<Self, SnapError> {
+        Self::read(text, false)
+    }
+
+    /// The same, with ZFS datasets (`zfs:pool/dataset`) allowed.
+    pub fn parse_sources(text: &str) -> Result<Self, SnapError> {
+        Self::read(text, true)
+    }
+
+    fn read(text: &str, zfs: bool) -> Result<Self, SnapError> {
         let mut list = Self::default();
         // Split on the end of line and nothing else: a carriage return is part of a name that is
         // then refused, not a second way to end a line.
@@ -34,42 +50,56 @@ impl VolumeList {
                 Some((volume, path)) => (volume, Some(recorded_path(path)?)),
                 None => (line, None),
             };
-            let (vg, lv) = volume
-                .split_once('/')
-                .ok_or(SnapError::Invalid("a volume is written vg/lv"))?;
-            let entry = (LvmName::new(vg)?, LvmName::new(lv)?);
-            if list.entries.contains(&entry) {
+            if !zfs && volume.starts_with(ZFS_PREFIX) {
+                return Err(SnapError::Invalid("the layer of ZFS is not on"));
+            }
+            let source = Source::parse(volume)?;
+            if list.sources.contains(&source) {
                 return Err(SnapError::Invalid("a volume is listed once"));
             }
-            if list.entries.len() == MAX_VOLUMES {
+            if list.sources.len() == MAX_VOLUMES {
                 return Err(SnapError::Invalid("too many volumes"));
             }
-            list.entries.push(entry);
+            if let Source::Lvm { vg, lv } = &source {
+                list.lvm.push((vg.clone(), lv.clone()));
+            }
+            list.sources.push(source);
             list.recorded.push(path);
         }
         Ok(list)
     }
 
     pub fn contains(&self, vg: &LvmName, lv: &LvmName) -> bool {
-        self.entries.iter().any(|(v, l)| v == vg && l == lv)
+        self.lvm.iter().any(|(v, l)| v == vg && l == lv)
     }
 
     /// The path the volume is recorded under, if its line has one.
     pub fn recorded(&self, vg: &LvmName, lv: &LvmName) -> Option<&str> {
-        let at = self.entries.iter().position(|(v, l)| v == vg && l == lv)?;
+        self.recorded_of(&Source::lvm(vg, lv))
+    }
+
+    /// The path a source is recorded under, if its line has one.
+    pub fn recorded_of(&self, source: &Source) -> Option<&str> {
+        let at = self.sources.iter().position(|s| s == source)?;
         self.recorded[at].as_deref()
     }
 
+    /// The logical volumes, which are what the layer of LVM makes snapshots of.
     pub fn iter(&self) -> impl Iterator<Item = &(LvmName, LvmName)> {
-        self.entries.iter()
+        self.lvm.iter()
+    }
+
+    /// Everything that is backed up, of every kind, in the order of the list.
+    pub fn sources(&self) -> impl Iterator<Item = &Source> {
+        self.sources.iter()
     }
 
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.sources.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.sources.is_empty()
     }
 }
 

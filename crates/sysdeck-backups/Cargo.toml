@@ -11,6 +11,7 @@ futures-util.workspace = true
 jiff = "1.1.0"
 ratatui.workspace = true
 rust-i18n.workspace = true
+sysdeck-backup-snap.workspace = true
 sysdeck-core.workspace = true
 sysdeck-panel.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
@@ -19,7 +20,6 @@ zbus.workspace = true
 [dev-dependencies]
 sysdeck-audit.workspace = true
 sysdeck-authz = { workspace = true, features = ["testing"] }
-sysdeck-backup-snap.workspace = true
 sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
 sysdeck-backupd.workspace = true
