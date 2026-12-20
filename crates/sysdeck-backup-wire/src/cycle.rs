@@ -3,29 +3,36 @@
 //! front service connects, writes one line and reads one line; the run goes on by itself after
 //! that, and the connection is only how it says it began.
 //!
-//! `cycle vg=<name> lv=<name>` is answered by `OK run=<id>` or `ERR refused|busy|failed`, and, if
+//! `cycle vg=<name> lv=<name>` (or `cycle source=zfs:<dataset>`; both forms in one line are refused) is answered by `OK run=<id>` or `ERR refused|busy|failed`, and, if
 //! the other end is still there when the run is over, by `END state=<end> copied=0` or `END state=done copied=1 snapshot=<id>`. The run
 //! makes its own id: nobody else has a say in it.
 
 use std::io::Read;
 
-use sysdeck_backup_snap::{Copied, LvmName, RunId, State};
+use sysdeck_backup_snap::{Copied, LvmName, RunId, Source, State};
 
 use crate::{
     error::WireError,
-    fields::{self, Line, MAX_LINE},
+    fields::{Line, MAX_LINE},
+    source,
 };
 
-/// What a run is asked to do: back up this volume (which the list of root's must allow).
+/// What a run is asked to do: back up this source (which the list of root's must allow).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CycleRequest {
-    pub vg: LvmName,
-    pub lv: LvmName,
+    pub source: Source,
 }
 
 impl CycleRequest {
+    pub fn lvm(vg: &LvmName, lv: &LvmName) -> Self {
+        Self {
+            source: Source::lvm(vg, lv),
+        }
+    }
+
+    /// `cycle vg=<name> lv=<name>` for a volume, `cycle source=zfs:<dataset>` for a dataset.
     pub fn encode(&self) -> String {
-        format!("cycle vg={} lv={}\n", self.vg, self.lv)
+        format!("cycle {}\n", source::text(&self.source))
     }
 
     /// `text` has no end of line.
@@ -35,8 +42,7 @@ impl CycleRequest {
             return Err(WireError::Malformed("a verb of the protocol"));
         }
         let request = Self {
-            vg: fields::name(line.take("vg")?)?,
-            lv: fields::name(line.take("lv")?)?,
+            source: source::take(&mut line)?,
         };
         line.end()?;
         Ok(request)

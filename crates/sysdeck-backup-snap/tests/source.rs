@@ -161,3 +161,14 @@ fn a_colon_is_a_part_of_a_dataset_and_a_second_prefix_is_not_a_second_kind() {
     assert_eq!(source.to_string(), "zfs:zfs:tank");
     assert!(matches!(source, Source::Zfs(ref name) if name.as_str() == "zfs:tank"));
 }
+
+#[test]
+fn the_list_says_whether_it_has_a_source_of_either_kind() {
+    let list = VolumeList::parse_sources("vg0/data /d\nzfs:tank/home /h\n").unwrap();
+    let lvm = Source::parse("vg0/data").unwrap();
+    let zfs = Source::parse("zfs:tank/home").unwrap();
+    assert!(list.contains_source(&lvm) && list.contains_source(&zfs));
+    assert!(!list.contains_source(&Source::parse("vg0/other").unwrap()));
+    assert!(!list.contains_source(&Source::parse("zfs:tank/other").unwrap()));
+    assert!(!list.contains_source(&Source::parse("zfs:vg0/data").unwrap()));
+}

@@ -69,3 +69,10 @@ impl<R: ZfsRunner, L: Liveness> Sweeper<'_, R, L> {
         report
     }
 }
+
+impl SweepReport {
+    /// Nothing is left that the sweep could not deal with, and every dataset was read.
+    pub fn is_clean(&self) -> bool {
+        self.kept.is_empty() && self.unread == 0
+    }
+}

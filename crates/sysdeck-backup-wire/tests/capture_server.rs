@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use sysdeck_backup_snap::{CopyFailure, LvmName, Receipt, RunId};
+use sysdeck_backup_snap::{CopyFailure, LvmName, Receipt, RunId, Source};
 use sysdeck_backup_wire::{CaptureRequest, Copier, Reach, Served, serve_capture};
 
 fn id() -> String {
@@ -16,8 +16,10 @@ fn id() -> String {
 fn request() -> CaptureRequest {
     CaptureRequest {
         run: RunId::new(0xab),
-        vg: LvmName::new("vg0").unwrap(),
-        lv: LvmName::new("home").unwrap(),
+        source: Source::lvm(
+            &LvmName::new("vg0").unwrap(),
+            &LvmName::new("home").unwrap(),
+        ),
     }
 }
 

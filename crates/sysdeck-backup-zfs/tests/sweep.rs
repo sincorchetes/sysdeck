@@ -186,3 +186,19 @@ fn a_run_that_starts_while_the_sweep_goes_is_not_swept_from_under_it() {
     assert_eq!(report.kept[0].0.run(), RunId::new(0xac));
     assert_eq!(zfs.mounts(), [&at(0xac)]);
 }
+
+#[test]
+fn a_sweep_is_clean_only_when_nothing_is_kept_and_every_dataset_was_read() {
+    let mut zfs = world();
+    zfs.plant(&ours("tank/home", 0xab, 7), false, None);
+    let clean = sweep(&mut zfs, &mut FakeLive::default(), &["tank/home"]);
+    assert!(clean.is_clean(), "{clean:?}");
+    zfs.plant(&ours("tank/home", 0xcd, 8), false, None);
+    zfs.fail("destroy", RunnerError::Busy);
+    let kept = sweep(&mut zfs, &mut FakeLive::default(), &["tank/home"]);
+    assert!(!kept.is_clean() && kept.unread == 0, "{kept:?}");
+    zfs.heal("destroy");
+    zfs.fail("ours", RunnerError::Failed);
+    let unread = sweep(&mut zfs, &mut FakeLive::default(), &["tank/home"]);
+    assert!(!unread.is_clean() && unread.kept.is_empty(), "{unread:?}");
+}

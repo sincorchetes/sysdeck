@@ -174,3 +174,51 @@ fn a_link_a_folder_and_a_file_that_is_too_long_are_not_the_list() {
         "exactly the limit is still a list"
     );
 }
+
+#[test]
+fn what_is_left_out_of_a_dataset_is_asked_by_its_own_scope_and_never_by_a_volume_that_looks_like_it()
+ {
+    use sysdeck_backup_snap::Source;
+    let list = parse_exclusions("*: *.swp\nzfs:tank/home: /cache\nvg0/home: /downloads\n").unwrap();
+    let zfs = |text: &str| Source::parse(&format!("zfs:{text}")).unwrap();
+    let patterns = |source: &Source| -> Vec<String> {
+        list.for_source(source)
+            .patterns
+            .iter()
+            .skip(BUILT_IN.len())
+            .map(|p| p.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(patterns(&zfs("tank/home")), ["*.swp", "/cache"]);
+    assert_eq!(patterns(&zfs("tank/other")), ["*.swp"]);
+    assert_eq!(
+        patterns(&zfs("vg0/home")),
+        ["*.swp"],
+        "a dataset is not a volume"
+    );
+    assert_eq!(
+        patterns(&Source::parse("tank/home").unwrap()),
+        ["*.swp"],
+        "a volume is not a dataset"
+    );
+    assert_eq!(
+        patterns(&Source::parse("vg0/home").unwrap()),
+        ["*.swp", "/downloads"]
+    );
+}
+
+#[test]
+fn a_scope_that_is_neither_a_volume_nor_a_dataset_stops_the_copy() {
+    for line in [
+        "zfs:: /a",
+        "zfs:-x/y: /a",
+        "zfs:tank/../x: /a",
+        "tank: /a",
+        "ZFS:tank/home: /a",
+    ] {
+        assert!(
+            matches!(parse_exclusions(line), Err(ExcludeError::Malformed(_))),
+            "{line}"
+        );
+    }
+}

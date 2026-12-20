@@ -156,3 +156,17 @@ fn a_snapshot_is_activated_and_mounted_whatever_its_origin_when_it_is_ours() {
         bench.log()
     );
 }
+
+#[test]
+fn a_list_with_datasets_is_read_and_the_class_of_lvm_ignores_them() {
+    let dir = sysdeck_testutil::TempDir::new("lvm-list-zfs");
+    let path = dir.path().join("volumes");
+    std::fs::write(&path, "vg0/data /d\nzfs:tank/home /h\n").unwrap();
+    let list = sysdeck_backup_lvm::load_volumes(&path).unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list.contains(
+        &LvmName::new("vg0").unwrap(),
+        &LvmName::new("data").unwrap()
+    ));
+    assert_eq!(list.iter().count(), 1, "only the volume is a volume of LVM");
+}

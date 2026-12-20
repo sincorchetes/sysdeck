@@ -86,7 +86,7 @@ impl<R: Repository> Copier for RepoCopier<R> {
         }
         let recorded = self
             .volumes
-            .recorded(&request.vg, &request.lv)
+            .recorded_of(&request.source)
             .ok_or(CopyFailure::Refused)?;
         let at = self.mount_root.join(request.run.to_string());
         if !(self.mounted)(&at) {
@@ -95,7 +95,7 @@ impl<R: Repository> Copier for RepoCopier<R> {
         let root = SourceRoot::new(at.to_str().ok_or(CopyFailure::Refused)?)
             .map_err(|_| CopyFailure::Refused)?;
         let stored = SourceRoot::new(recorded).map_err(|_| CopyFailure::Refused)?;
-        let left_out = self.exclusions.for_volume(&request.vg, &request.lv);
+        let left_out = self.exclusions.for_source(&request.source);
         let spec = left_out
             .patterns
             .iter()

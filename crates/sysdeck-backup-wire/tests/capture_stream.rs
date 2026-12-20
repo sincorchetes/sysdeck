@@ -8,7 +8,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
-use sysdeck_backup_snap::{Capture, Copied, CopyFailure, LvmName, Receipt, RunId};
+use sysdeck_backup_snap::{Capture, Copied, CopyFailure, LvmName, Receipt, RunId, Source};
 use sysdeck_backup_wire::{CaptureRequest, Dial, Duplex, SocketCapture};
 
 struct Script(VecDeque<io::Result<Vec<u8>>>);
@@ -72,8 +72,10 @@ fn copy(
 ) -> (Result<Copied, CopyFailure>, usize) {
     let request = CaptureRequest {
         run: RunId::new(1),
-        vg: LvmName::new("vg0").unwrap(),
-        lv: LvmName::new("home").unwrap(),
+        source: Source::lvm(
+            &LvmName::new("vg0").unwrap(),
+            &LvmName::new("home").unwrap(),
+        ),
     };
     let mut capture = SocketCapture::new(
         Lend(Some(Script(script.into()))),

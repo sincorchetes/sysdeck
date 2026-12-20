@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use sysdeck_backup_capture::{RepoCopier, is_mount_point};
 use sysdeck_backup_repo::{FakeRepository, Password, RepoId, Repository, SourceRoot};
-use sysdeck_backup_snap::{CopyFailure, LvmName, RunId, VolumeList};
+use sysdeck_backup_snap::{CopyFailure, LvmName, RunId, Source, VolumeList};
 use sysdeck_backup_wire::{CaptureRequest, Copier, Reach};
 use sysdeck_testutil::TempDir;
 
@@ -13,8 +13,7 @@ const MOUNTS: &str = "/run/sysdeck-backup-mnt";
 fn request(lv: &str) -> CaptureRequest {
     CaptureRequest {
         run: RunId::new(0xab),
-        vg: LvmName::new("vg0").unwrap(),
-        lv: LvmName::new(lv).unwrap(),
+        source: Source::lvm(&LvmName::new("vg0").unwrap(), &LvmName::new(lv).unwrap()),
     }
 }
 
@@ -102,4 +101,33 @@ fn the_probe_tells_the_pinned_repository_from_another_one() {
     let volumes = VolumeList::parse("vg0/home /home\n").unwrap();
     let mut wrong = RepoCopier::new(repo, other, volumes, PathBuf::from(MOUNTS), mounted);
     assert_eq!(wrong.probe(), Ok(Reach::Wrong));
+}
+
+#[test]
+fn a_dataset_is_copied_under_its_own_path_and_one_that_is_not_listed_is_not() {
+    let mut repo = FakeRepository::init(&Password::new("a test password".into()).unwrap());
+    let at = SourceRoot::new(&format!("{MOUNTS}/00000000000000ab")).unwrap();
+    repo.seed(&at, &[("a.txt", b"hello")]);
+    let volumes =
+        VolumeList::parse_sources("vg0/home /home\nzfs:tank/data /srv/data\nzfs:tank/bare\n")
+            .unwrap();
+    let pinned = repo.pin().id;
+    let mut copier = RepoCopier::new(repo, pinned, volumes, PathBuf::from(MOUNTS), mounted);
+    let ask = |dataset: &str| CaptureRequest {
+        run: RunId::new(0xab),
+        source: Source::parse(&format!("zfs:{dataset}")).unwrap(),
+    };
+    for refused in ["tank/other", "tank/bare", "vg0/home"] {
+        assert_eq!(
+            copier.copy(&ask(refused)),
+            Err(CopyFailure::Refused),
+            "{refused}"
+        );
+    }
+    assert!(copier.repository().snapshots().unwrap().is_empty());
+    copier.copy(&ask("tank/data")).unwrap();
+    assert_eq!(
+        copier.repository().snapshots().unwrap()[0].paths,
+        ["/srv/data"]
+    );
 }

@@ -34,6 +34,7 @@ mod request;
 mod restore;
 mod restore_server;
 mod server;
+mod source;
 mod zfs;
 
 pub use capture::{CaptureReply, CaptureRequest};
