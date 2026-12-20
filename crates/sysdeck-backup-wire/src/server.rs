@@ -8,13 +8,18 @@ use sysdeck_backup_snap::{Inventory, SnapshotRunner, mount_options};
 
 use crate::{error::WireError, fields::MAX_LINE, reply, request::Request};
 
-/// The two classes that hold `CAP_SYS_ADMIN`; each is its own unit.
+/// The classes that hold `CAP_SYS_ADMIN`; each is its own unit. The two of ZFS are apart from the two
+/// of LVM: the units of ZFS have the device `/dev/zfs` and the units of LVM never do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
     /// Reads and makes and removes the snapshots.
     Snapshot,
     /// Mounts them and unmounts them.
     Mount,
+    /// The snapshots of ZFS: reads, makes, holds and removes them.
+    ZfsSnapshot,
+    /// Mounts a snapshot of ZFS and unmounts it.
+    ZfsMount,
 }
 
 impl Class {
@@ -22,6 +27,8 @@ impl Class {
         match name {
             "snapshot" => Some(Self::Snapshot),
             "mount" => Some(Self::Mount),
+            "zfs-snapshot" => Some(Self::ZfsSnapshot),
+            "zfs-mount" => Some(Self::ZfsMount),
             _ => None,
         }
     }
@@ -47,7 +54,7 @@ pub enum Served {
 }
 
 /// The whole request: one line, with its end, and nothing after it.
-fn read_request(input: impl Read) -> Result<String, WireError> {
+pub(crate) fn read_request(input: impl Read) -> Result<String, WireError> {
     let mut bytes = Vec::new();
     input
         .take(MAX_LINE as u64 + 2)

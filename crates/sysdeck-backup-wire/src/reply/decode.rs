@@ -13,13 +13,13 @@ use crate::{
 };
 
 /// The lines of a reply, the first one as fields.
-struct Reply<'a> {
-    head: Line<'a>,
-    body: Vec<&'a str>,
+pub(crate) struct Reply<'a> {
+    pub(crate) head: Line<'a>,
+    pub(crate) body: Vec<&'a str>,
 }
 
 /// `Err(kind)` for `ERR`; the lines for `OK`.
-fn open(text: &str) -> Result<Outcome<Reply<'_>>, WireError> {
+pub(crate) fn open(text: &str) -> Result<Outcome<Reply<'_>>, WireError> {
     let body = text.strip_suffix('\n').ok_or(WireError::Trailing)?;
     let mut lines = body.split('\n');
     let first = lines.next().unwrap_or_default();
@@ -45,7 +45,7 @@ fn open(text: &str) -> Result<Outcome<Reply<'_>>, WireError> {
     }))
 }
 
-fn without_body(reply: Reply<'_>) -> Result<Line<'_>, WireError> {
+pub(crate) fn without_body(reply: Reply<'_>) -> Result<Line<'_>, WireError> {
     if reply.body.is_empty() {
         Ok(reply.head)
     } else {

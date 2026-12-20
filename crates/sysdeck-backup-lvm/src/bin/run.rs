@@ -31,6 +31,7 @@ fn options(args: Vec<String>) -> Result<Options, &'static str> {
     let class = args
         .next()
         .and_then(|name| Class::parse(&name))
+        .filter(|class| matches!(class, Class::Snapshot | Class::Mount))
         .ok_or("the class is snapshot or mount")?;
     let mut options = Options {
         class,
@@ -67,6 +68,9 @@ fn class_serving(options: &Options, stream: &UnixStream) -> Result<Served, &'sta
     );
     let served = match options.class {
         Class::Mount => serve(Class::Mount, stream, stream, &mut { runner }),
+        Class::ZfsSnapshot | Class::ZfsMount => {
+            return Err("the classes of ZFS are served by another program");
+        }
         Class::Snapshot => {
             let path = options
                 .volumes
@@ -116,5 +120,24 @@ fn main() -> ExitCode {
             eprintln!("sysdeck-backup-run: {why}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|a| (*a).to_owned()).collect()
+    }
+
+    #[test]
+    fn this_program_serves_the_two_classes_of_lvm_and_not_the_ones_of_zfs() {
+        assert!(options(args(&["snapshot"])).is_ok());
+        assert!(options(args(&["mount"])).is_ok());
+        for other in ["zfs-snapshot", "zfs-mount", "", "zfs"] {
+            assert!(options(args(&[other])).is_err(), "{other:?}");
+        }
+        assert!(options(Vec::new()).is_err());
     }
 }
