@@ -21,9 +21,9 @@ fn answer<R: BtrfsRunner>(runner: &mut R, request: &BtrfsRequest) -> String {
     let unit = |result: Result<(), RunnerError>| result.map(|()| lines::unit());
     let outcome = |result: Result<String, RunnerError>| result.unwrap_or_else(lines::error);
     match request {
-        BtrfsRequest::Inspect { top, subvolume } => outcome(
+        BtrfsRequest::Inspect { top, fs, subvolume } => outcome(
             runner
-                .inspect(top, subvolume)
+                .inspect(top, fs, subvolume)
                 .map(|found| reply::inspection(&found)),
         ),
         BtrfsRequest::Create {

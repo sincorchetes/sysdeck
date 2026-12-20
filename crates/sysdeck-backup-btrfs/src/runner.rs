@@ -32,9 +32,14 @@ pub struct Inspection {
 pub trait BtrfsRunner {
     /// Mounts the top level of the file system at `at`.
     fn mount_top(&mut self, fs: &FsUuid, at: &Path) -> Result<(), RunnerError>;
-    /// A live read of the subvolume. `Gone` when what is there is not a subvolume.
-    fn inspect(&mut self, top: &Path, subvolume: &SubvolumePath)
-    -> Result<Inspection, RunnerError>;
+    /// A live read of the subvolume of the file system whose top level is at `top`; the top level is
+    /// read again to be that file system. `Gone` when what is there is not a subvolume.
+    fn inspect(
+        &mut self,
+        top: &Path,
+        fs: &FsUuid,
+        subvolume: &SubvolumePath,
+    ) -> Result<Inspection, RunnerError>;
     /// One read-only snapshot of the subvolume, in our folder, read again afterwards: the `parent` it
     /// has is the `uuid` that was seen, it is read-only and it is where it was made.
     fn create(

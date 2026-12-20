@@ -18,6 +18,7 @@ use crate::{
 pub enum BtrfsRequest {
     Inspect {
         top: PathBuf,
+        fs: FsUuid,
         subvolume: SubvolumePath,
     },
     Create {
@@ -118,9 +119,10 @@ impl BtrfsRequest {
     /// The line, with its end of line.
     pub fn encode(&self) -> Result<String, WireError> {
         let text = match self {
-            Self::Inspect { top, subvolume } => {
-                format!("binspect top={} subvolume={subvolume}", path_text(top)?)
-            }
+            Self::Inspect { top, fs, subvolume } => format!(
+                "binspect top={} fs={fs} subvolume={subvolume}",
+                path_text(top)?
+            ),
             Self::Create {
                 top,
                 fs,
@@ -157,6 +159,7 @@ impl BtrfsRequest {
         let request = match line.verb {
             "binspect" => Self::Inspect {
                 top: fields::plain_path(line.take("top")?)?,
+                fs: fs_uuid(line.take("fs")?)?,
                 subvolume: subvolume(line.take("subvolume")?)?,
             },
             "bcreate" => Self::Create {

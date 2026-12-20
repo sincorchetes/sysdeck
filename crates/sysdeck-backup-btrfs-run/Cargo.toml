@@ -1,0 +1,21 @@
+[package]
+name = "sysdeck-backup-btrfs-run"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The real commands under the Btrfs layer of Backups: btrfs, mount and umount as processes (each bounded in time and in output), the table of mounts and the folder of our snapshots, the list of subvolumes of root's, the one folder the mounts are held to, and the class program that serves btrfs-snapshot and btrfs-mount. Privileged when run; no unsafe"
+
+[[bin]]
+name = "sysdeck-backup-run-btrfs"
+path = "src/bin/run.rs"
+
+[dependencies]
+sysdeck-backup-btrfs.workspace = true
+sysdeck-backup-proc.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-backup-wire.workspace = true
+# Safe flags for the open of the list (`NOFOLLOW`) and the id of the user that runs; already in the workspace.
+rustix = { workspace = true, features = ["fs", "process"] }
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true

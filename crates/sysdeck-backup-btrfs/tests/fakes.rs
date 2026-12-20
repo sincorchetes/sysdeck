@@ -35,14 +35,14 @@ fn the_top_level_is_mounted_once_and_only_of_a_file_system_that_is_there() {
 fn a_subvolume_is_read_through_a_top_level_that_is_mounted_and_is_gone_if_it_is_not_there() {
     let mut btrfs = btrfs();
     assert_eq!(
-        btrfs.inspect(&top(), &path("@home")),
+        btrfs.inspect(&top(), &fs(), &path("@home")),
         Err(RunnerError::Failed),
         "no top level"
     );
     btrfs.mount_top(&fs(), &top()).unwrap();
-    assert_eq!(btrfs.inspect(&top(), &path("@home")), Ok(plain()));
+    assert_eq!(btrfs.inspect(&top(), &fs(), &path("@home")), Ok(plain()));
     assert_eq!(
-        btrfs.inspect(&top(), &path("other")),
+        btrfs.inspect(&top(), &fs(), &path("other")),
         Err(RunnerError::Gone)
     );
     assert_eq!(btrfs.subvolume(&fs(), &path("@home")), Some(&plain()));
@@ -197,18 +197,18 @@ fn somebody_changes_a_subvolume_at_the_step_that_is_said_and_only_then() {
         let mut btrfs = mounted();
         btrfs.change_at("inspect", 2, &fs(), &path("@home"), change);
         assert_eq!(
-            btrfs.inspect(&top(), &path("@home")),
+            btrfs.inspect(&top(), &fs(), &path("@home")),
             Ok(plain()),
             "not yet"
         );
-        let changed = btrfs.inspect(&top(), &path("@home")).unwrap();
+        let changed = btrfs.inspect(&top(), &fs(), &path("@home")).unwrap();
         match check {
             0 => assert_ne!(changed.uuid, uuid(HOME)),
             1 => assert_eq!(changed.nested, 1),
             _ => assert_eq!(changed.mounted_inside, 1),
         }
         assert_eq!(
-            btrfs.inspect(&top(), &path("@home")).unwrap(),
+            btrfs.inspect(&top(), &fs(), &path("@home")).unwrap(),
             changed,
             "it stays changed"
         );
@@ -220,11 +220,11 @@ fn a_step_that_is_made_to_fail_fails_until_it_is_healed_and_is_logged() {
     let mut btrfs = mounted();
     btrfs.fail("inspect", RunnerError::TimedOut);
     assert_eq!(
-        btrfs.inspect(&top(), &path("@home")),
+        btrfs.inspect(&top(), &fs(), &path("@home")),
         Err(RunnerError::TimedOut)
     );
     btrfs.heal("inspect");
-    assert!(btrfs.inspect(&top(), &path("@home")).is_ok());
+    assert!(btrfs.inspect(&top(), &fs(), &path("@home")).is_ok());
     assert_eq!(steps(&btrfs), ["mount_top", "inspect", "inspect"]);
     btrfs.plant_foreign("x/y");
     assert!(btrfs.foreign().contains("x/y"));
@@ -299,4 +299,15 @@ fn what_a_subvolume_is_told_apart_by_is_its_id_and_its_uuid_and_nothing_else() {
     );
     changed.uuid = uuid(NESTED);
     assert_ne!(changed.pin(), pin);
+}
+
+#[test]
+fn a_subvolume_is_read_only_through_the_top_level_of_the_file_system_that_was_said() {
+    let mut btrfs = mounted();
+    let other = FsUuid::new("11111111-2222-3333-4444-555555555555").unwrap();
+    assert_eq!(
+        btrfs.inspect(&top(), &other, &path("@home")),
+        Err(RunnerError::Failed)
+    );
+    assert!(btrfs.inspect(&top(), &fs(), &path("@home")).is_ok());
 }

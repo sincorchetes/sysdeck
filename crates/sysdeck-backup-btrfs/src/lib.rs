@@ -36,8 +36,8 @@ pub use exec::{Exec, ExecError, FakeExec, FakeHost, Host, HostError, Output};
 pub use fake::{Change, FakeBtrfs};
 pub use ids::{Pin, SnapRef, SubvolUuid};
 pub use parse::{
-    Flags, Listed, MOST_LINES, MOST_OUTPUT, ParseError, Show, Usage, listing, mounts_inside, show,
-    usage,
+    Flags, Listed, MOST_LINES, MOST_OUTPUT, ParseError, Show, Usage, fs_uuid, listing,
+    mounts_inside, show, usage,
 };
 pub use report::{Cause, Leftover, Refusal, Report, Resource};
 pub use runner::{BtrfsRunner, Inspection, Mounted};

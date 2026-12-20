@@ -74,3 +74,19 @@ pub fn list_with_snapshot(parent: &str, id: u64, uuid: &str) -> String {
 pub fn snap(id: u64) -> SnapRef {
     snap_ref(RUN, id)
 }
+
+/// What `btrfs filesystem show` printed of the top level.
+pub const FS_SHOW: &str = "Label: none  uuid: d850e6f5-459f-44da-b3be-9a0168fd2c10
+\tTotal devices 2 FS bytes used 224.00KiB
+\tdevid    1 size 512.00MiB used 123.19MiB path /dev/vdb
+\tdevid    2 size 512.00MiB used 123.19MiB path /dev/vdc
+
+";
+
+/// A script that begins by being asked which file system the top level is.
+pub fn with_fs() -> FakeExec {
+    FakeExec::new().expect(
+        sysdeck_backup_btrfs::Call::fs_show(&top()).unwrap(),
+        Ok(Output::ok(FS_SHOW)),
+    )
+}

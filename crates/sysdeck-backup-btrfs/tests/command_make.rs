@@ -13,7 +13,7 @@ use sysdeck_backup_snap::RunnerError;
 // --- create ---------------------------------------------------------------------------------------
 
 fn creating(before: &str, made: Result<Output, ExecError>, shown: Option<String>) -> Runner {
-    let mut exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(before));
+    let mut exec = with_fs().expect(Call::list(&top()).unwrap(), ok(before));
     exec = exec.expect(
         Call::snapshot(&on_top("@home"), &snap_path()).unwrap(),
         made,
@@ -54,7 +54,7 @@ fn a_name_that_is_there_is_never_made_over_because_btrfs_would_make_it_inside() 
         listed(256, "-", HOME, "@home"),
         listed(259, HOME, SNAP, &format!(".sysdeck-backup/{NAME}"))
     );
-    let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(&before));
+    let exec = with_fs().expect(Call::list(&top()).unwrap(), ok(&before));
     let mut r = runner(exec, &table(""));
     assert_eq!(create(&mut r), Err(RunnerError::Busy));
     done(r);
@@ -67,7 +67,7 @@ fn a_subvolume_that_is_not_the_one_that_was_seen_is_not_made_a_snapshot_of() {
         listed(999, "-", HOME, "@home"),
         listed(256, "-", HOME, "@other"),
     ] {
-        let exec = FakeExec::new().expect(Call::list(&top()).unwrap(), ok(&before));
+        let exec = with_fs().expect(Call::list(&top()).unwrap(), ok(&before));
         let mut r = runner(exec, &table(""));
         assert_eq!(create(&mut r), Err(RunnerError::Failed), "{before}");
         done(r);
@@ -99,9 +99,9 @@ fn what_was_made_is_checked_and_what_is_not_what_was_asked_for_is_a_failure() {
 }
 
 #[test]
-fn a_folder_that_is_not_as_it_has_to_be_stops_the_snapshot_before_any_command() {
+fn a_folder_that_is_not_as_it_has_to_be_stops_the_snapshot_before_the_listing() {
     let mut r = CommandRunner::new(
-        FakeExec::new(),
+        with_fs(),
         FakeHost {
             refuses_folder: true,
             ..FakeHost::default()
@@ -109,5 +109,35 @@ fn a_folder_that_is_not_as_it_has_to_be_stops_the_snapshot_before_any_command() 
     );
     assert_eq!(create(&mut r), Err(RunnerError::Failed));
     let (exec, _) = r.into_parts();
-    assert!(exec.seen.is_empty());
+    assert_eq!(
+        exec.seen,
+        [Call::fs_show(&top()).unwrap()],
+        "only the file system was asked"
+    );
+    assert!(exec.unexpected.is_empty() && exec.left() == 0);
+}
+
+#[test]
+fn a_top_level_that_is_another_file_system_than_the_one_said_is_never_acted_on() {
+    // The list of root's is held to by the name of the file system: a top level that is not that
+    // one cannot be reached by saying its name.
+    let other = FS_SHOW.replace(
+        "d850e6f5-459f-44da-b3be-9a0168fd2c10",
+        "11111111-2222-3333-4444-555555555555",
+    );
+    for text in [
+        other,
+        "garbage".to_owned(),
+        String::new(),
+        FS_SHOW.replace("Label: none  uuid:", "Label: none uuid:"),
+    ] {
+        let exec = FakeExec::new().expect(Call::fs_show(&top()).unwrap(), ok(&text));
+        let mut r = runner(exec, &table(""));
+        assert_eq!(create(&mut r), Err(RunnerError::Failed), "{text:?}");
+        done(r);
+    }
+    let exec = FakeExec::new().expect(Call::fs_show(&top()).unwrap(), failed());
+    let mut r = runner(exec, &table(""));
+    assert_eq!(create(&mut r), Err(RunnerError::Failed));
+    done(r);
 }

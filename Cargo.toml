@@ -71,6 +71,7 @@ sysdeck-backup-restore = { path = "crates/sysdeck-backup-restore" }
 sysdeck-backup-schedule = { path = "crates/sysdeck-backup-schedule" }
 sysdeck-backup-snap = { path = "crates/sysdeck-backup-snap" }
 sysdeck-backup-btrfs = { path = "crates/sysdeck-backup-btrfs" }
+sysdeck-backup-btrfs-run = { path = "crates/sysdeck-backup-btrfs-run" }
 sysdeck-backup-proc = { path = "crates/sysdeck-backup-proc" }
 sysdeck-backup-zfs = { path = "crates/sysdeck-backup-zfs" }
 sysdeck-backup-zfs-run = { path = "crates/sysdeck-backup-zfs-run" }

@@ -116,7 +116,7 @@ impl<R: BtrfsRunner, C: Capture> Cycle<'_, R, C> {
 
     /// A live read of the subvolume, and that it is the one that was pinned.
     fn inspect(&mut self, req: &Request, top: &std::path::Path) -> Result<Inspection, Cause> {
-        let found = match self.runner.inspect(top, &req.subvolume) {
+        let found = match self.runner.inspect(top, &req.fs, &req.subvolume) {
             Ok(found) => found,
             Err(RunnerError::Gone) => return Err(Cause::Refused(Refusal::NotASubvolume)),
             Err(_) => return Err(Cause::Inspect),

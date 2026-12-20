@@ -65,10 +65,12 @@ impl<C: Connect> BtrfsRunner for SocketBtrfs<C> {
     fn inspect(
         &mut self,
         top: &Path,
+        fs: &FsUuid,
         subvolume: &SubvolumePath,
     ) -> Result<Inspection, RunnerError> {
         let request = BtrfsRequest::Inspect {
             top: top.to_path_buf(),
+            fs: fs.clone(),
             subvolume: subvolume.clone(),
         };
         self.call(&request, reply::decode_inspection)

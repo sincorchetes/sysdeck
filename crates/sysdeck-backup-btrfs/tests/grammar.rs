@@ -125,3 +125,13 @@ fn a_place_that_is_not_an_absolute_plain_path_is_never_an_argument() {
     // keeps `.sysdeck-backup` from being a source.
     assert!(Call::list(Path::new("/a/.b/c")).is_ok());
 }
+
+#[test]
+fn the_file_system_of_a_top_level_is_asked_with_show() {
+    let call = Call::fs_show(Path::new("/run/m/t")).unwrap();
+    assert_eq!(
+        (call.tool, args(&call)),
+        (Tool::Btrfs, vec!["filesystem", "show", "/run/m/t"])
+    );
+    assert!(Call::fs_show(Path::new("t")).is_err());
+}
