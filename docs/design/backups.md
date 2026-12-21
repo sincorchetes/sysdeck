@@ -1151,3 +1151,15 @@ The second half of X3c. With it a machine can **name its subvolumes in its confi
 - **A refused request ends its unit with 1** (as in ZFS), so a machine that is asked for what it refuses has failed units until `systemctl reset-failed`.
 
 **Mutation:** the diff of the crate has no mutant left (18: 15 caught, 3 unviable). **Not here:** the copy of a real snapshot into a repository and the batch of the quota cleaner while the next run begins (X4b).
+
+## Btrfs, X4b: a real copy of a subvolume (step 17, X4b, 2026-12-21)
+
+`nix/tests/backups-btrfs-copy.nix` is `backups-zfs-copy.nix` for Btrfs, with no LVM in the machine: the key in custody (`sysdeck-backup-custody setup`), the repository made and pinned, a run on `btrfs:<uuid>/@data` through the real units and the class that copies, and `restic`, which has no code of ours, reading what was written. It passed the first time, and what it looks at is:
+
+- **A run ends `done copied=1 snapshot=<id>`**, `restic snapshots` has that snapshot with the path the list of root's records (`/data`), and `restic check --read-data` finds no errors.
+- **What is restored is the subvolume**: the modes, owners, links, kinds and contents of a tree with a hard link, a link out of the tree, a fifo, a file of mode 0000 that only the capability of the class reads, one owned by another user, a folder of mode 0700, a deep path, **a file that shares its extents with another (`cp --reflink`) and one that is sparse** (the restored one has its size and reads equal). What the exclusions of the subvolume leave out (`excludeFor."btrfs:<uuid>/@data"`, and `*.swp` for all) is not in the copy.
+- **It is the snapshot that is copied**: a file written before a run is in its copy.
+- **Each subvolume is its own snapshot of the repository** (`/second` is another, with its own path), a subvolume that has another inside ends `aborted copied=0` and the repository does not grow, and one that is not on the list is `ERR refused` before anything is asked of the classes.
+- **Nothing is left** after each run: no snapshot in our folder, no mount, no lock, no folder of the mounts.
+
+That closes the series of Btrfs (X1 to X4): the identity of a subvolume, the model and the real commands, the wire, the two classes with their units, the sweep and the pin in the driver, the schedule and the panel, the option of Nix, and three VM tests that run all of it on a real kernel. What stays open is not of Btrfs: the bar indicator and the notices for a copy that is late or failed.
