@@ -8,5 +8,7 @@ notice.late.one.old: "A backup is late: the oldest good copy is %{hours} hours o
 notice.late.one.never: "A backup is late and has no good copy yet."
 notice.late.many.old: "%{count} backups are late: the oldest good copy is %{hours} hours old."
 notice.late.many.never: "%{count} backups are late and have no good copy yet."
+notice.integrity.title: "Backup check problem"
+notice.integrity.body: "A check or a test restore of the system backups found a problem: the copies may not be restorable. Open the Backups panel to see more."
 notice.finished.title: "Backup finished"
 notice.finished.body: "The system backups ended well."

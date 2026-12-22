@@ -6,7 +6,7 @@
 use sysdeck_backup_snap::{Source, VolumeList};
 use sysdeck_backup_state::{Outcome, record_of};
 use sysdeck_backupd::summary::{summarize, unreadable};
-use sysdeck_core::backups::summary::{Health, Summary};
+use sysdeck_core::backups::summary::{Health, Maintenance, Summary};
 use sysdeck_testutil::TempDir;
 
 const H: u64 = 3600;
@@ -41,6 +41,7 @@ impl Place {
             &self.list,
             self.dir.path(),
             &self.dir.path().join("profile"),
+            &self.dir.path().join("maintained"),
             NOW,
             running,
         )
@@ -175,6 +176,7 @@ fn what_is_worse_wins_and_the_counts_are_each_their_own() {
             failing: 1,
             offline: 1,
             never: 3,
+            maintenance: Maintenance::None,
         }
     );
 }

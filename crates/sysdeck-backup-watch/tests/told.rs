@@ -36,14 +36,17 @@ fn what_is_written_is_read_back_and_nothing_else_is_read() {
         Told {
             failing: Some(5),
             late: None,
+            integrity: None,
         },
         Told {
             failing: None,
             late: Some(7),
+            integrity: None,
         },
         Told {
             failing: Some(5),
             late: Some(u64::MAX),
+            integrity: None,
         },
     ] {
         assert_eq!(Told::parse(&told.render()), Some(told), "{told:?}");
@@ -51,7 +54,8 @@ fn what_is_written_is_read_back_and_nothing_else_is_read() {
     assert_eq!(
         Told {
             failing: Some(5),
-            late: Some(7)
+            late: Some(7),
+            integrity: None,
         }
         .render(),
         "failing 5\nlate 7\n"
@@ -84,6 +88,7 @@ fn the_file_is_kept_private_replaced_whole_and_read_back() {
     let told = Told {
         failing: Some(NOW),
         late: Some(NOW - 5),
+        integrity: None,
     };
     store.save(&told).unwrap();
     assert_eq!(store.load(), told);
@@ -99,6 +104,7 @@ fn the_file_is_kept_private_replaced_whole_and_read_back() {
     let later = Told {
         failing: Some(NOW + 1),
         late: None,
+        integrity: None,
     };
     store.save(&later).unwrap();
     assert_eq!(store.load(), later);
@@ -135,7 +141,8 @@ fn a_link_in_the_place_of_the_file_is_not_followed_to_read_or_to_write() {
         store
             .save(&Told {
                 failing: Some(9),
-                late: None
+                late: None,
+                integrity: None,
             })
             .is_err()
     );
@@ -158,8 +165,9 @@ fn a_day_is_a_day_and_the_longest_file_that_can_be_valid_is_read_whole() {
     let longest = Told {
         failing: Some(u64::MAX),
         late: Some(u64::MAX),
+        integrity: None,
     };
-    assert!(longest.render().len() <= 64, "{}", longest.render().len());
+    assert!(longest.render().len() <= 96, "{}", longest.render().len());
     store.save(&longest).unwrap();
     assert_eq!(store.load(), longest);
 }
@@ -191,4 +199,58 @@ fn the_folder_of_the_state_is_the_absolute_one_of_the_user_or_the_default_one() 
     );
     assert_eq!(state_folder(None, None), None);
     assert_eq!(state_folder(os("relative"), None), None);
+}
+
+#[test]
+fn the_check_of_the_repository_has_its_own_day_in_the_file_and_an_older_file_still_reads() {
+    let all = Told {
+        failing: Some(5),
+        late: Some(7),
+        integrity: Some(9),
+    };
+    assert_eq!(all.render(), "failing 5\nlate 7\nintegrity 9\n");
+    assert_eq!(Told::parse(&all.render()), Some(all));
+    let only = Told {
+        integrity: Some(9),
+        ..Told::default()
+    };
+    assert_eq!(only.render(), "integrity 9\n");
+    assert_eq!(Told::parse("integrity 9\n"), Some(only));
+    // A file of the version before this one has two kinds and is the same file.
+    assert_eq!(
+        Told::parse("failing 5\nlate 7\n"),
+        Some(Told {
+            failing: Some(5),
+            late: Some(7),
+            integrity: None
+        })
+    );
+    for bad in [
+        "integrity 9\nlate 7\n",
+        "late 7\nintegrity 9\nfailing 5\n",
+        "integrity 9\nintegrity 9\n",
+        "integrity\n",
+        "integrity 09\n",
+        "integrity 9",
+    ] {
+        assert_eq!(Told::parse(bad), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn the_longest_file_with_three_kinds_is_read_whole_and_one_byte_over_is_not() {
+    let dir = TempDir::new("told-three");
+    let store = Store::in_folder(dir.path());
+    let longest = Told {
+        failing: Some(u64::MAX),
+        late: Some(u64::MAX),
+        integrity: Some(u64::MAX),
+    };
+    let text = longest.render();
+    assert_eq!(text.len(), 29 + 26 + 31);
+    store.save(&longest).unwrap();
+    assert_eq!(store.load(), longest);
+    // The reading is cut at 96 bytes: what is longer than any valid file is refused, never taken.
+    std::fs::write(dir.path().join("told"), format!("{text}{}", "x".repeat(11))).unwrap();
+    assert_eq!(store.load(), Told::default());
 }

@@ -88,8 +88,10 @@ impl State {
             }
             State::Printing(Printing::Printing(_)) => (glyph::PRINTER, Tone::Accent),
             State::Printing(Printing::Queued(_)) => (glyph::PRINTER, Tone::Text),
-            State::Backups(Backups::Failing(_)) => (glyph::BACKUP, Tone::Bad),
-            State::Backups(Backups::Late(_) | Backups::Away(_)) => (glyph::BACKUP, Tone::Warn),
+            State::Backups(Backups::Failing(_) | Backups::Integrity) => (glyph::BACKUP, Tone::Bad),
+            State::Backups(Backups::Late(_) | Backups::Away(_) | Backups::Interrupted) => {
+                (glyph::BACKUP, Tone::Warn)
+            }
             State::Backups(Backups::Running) => (glyph::BACKUP, Tone::Accent),
             State::Backups(Backups::Fine(_) | Backups::Unknown) => (glyph::BACKUP, Tone::Muted),
             State::Power => (glyph::POWER, Tone::Text),

@@ -65,7 +65,7 @@ async fn an_owner_is_told_whether_the_service_answered_and_the_summary() {
     let rig = rig(Arc::new(Everyone)).await;
     let said: (bool, sysdeck_core::backups::summary::Wire) =
         rig.client.call("Status", &()).await.unwrap();
-    assert_eq!(said, (true, (2, false, true, 90, 2, 1, 0, 0, 0)));
+    assert_eq!(said, (true, (2, false, true, 90, 2, 1, 0, 0, 0, 0)));
     rig.published.lock().unwrap().reachable = false;
     let said: (bool, sysdeck_core::backups::summary::Wire) =
         rig.client.call("Status", &()).await.unwrap();

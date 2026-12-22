@@ -11,7 +11,7 @@ use futures_lite::{
 };
 use sysdeck_core::{
     backup_watch::{BackupWatchProxy, NAME, Status},
-    backups::summary::{Health, Summary},
+    backups::summary::{Health, Maintenance, Summary},
 };
 use tokio::sync::mpsc;
 use zbus::{Connection, fdo::DBusProxy, names::BusName};
@@ -21,7 +21,8 @@ use crate::{
     watcher::Server,
 };
 
-/// What the bar shows for what the service says: the worst first. Nothing when nothing is backed
+/// What the bar shows for what the service says: the worst first (a source that fails, the data found bad
+/// by the maintenance, late, a disk away, a maintenance that was cut, a run that goes, fine). Nothing when nothing is backed
 /// up, when the service said what it would never say, or when there is no service.
 pub fn state_of(status: Option<Status>) -> Option<State> {
     let (reachable, wire) = status?;
@@ -32,9 +33,19 @@ pub fn state_of(status: Option<Status>) -> Option<State> {
     let shown = if !reachable {
         Backups::Unknown
     } else if summary.health == Health::Error {
-        Backups::Failing(summary.failing)
+        // A source that fails is shown first, with its number; what only the maintenance says (the data
+        // found bad by a check or a restore test) is shown as that, and the notice tells it too.
+        if summary.failing == 0 && summary.maintenance == Maintenance::Failed {
+            Backups::Integrity
+        } else {
+            Backups::Failing(summary.failing)
+        }
     } else if summary.late > 0 {
         Backups::Late(summary.late)
+    } else if summary.offline > 0 {
+        Backups::Away(summary.offline)
+    } else if summary.maintenance == Maintenance::Interrupted {
+        Backups::Interrupted
     } else if summary.health == Health::Warn {
         Backups::Away(summary.offline)
     } else if summary.running {

@@ -14,11 +14,10 @@ use sysdeck_backup_capture::{
     open_repository, read_pin,
 };
 use sysdeck_backup_repo::{RepoError, RepoPin, Repository};
-use sysdeck_backup_state::{How, Maintained, Verdict, write_maintained};
+use sysdeck_backup_state::{How, MAINTAINED_FILE, Maintained, Verdict, write_maintained};
 
 const POLICY: &str = "/etc/sysdeck/backup-retention";
-/// What the round leaves for the service of the backups: the folder is the unit's own (`StateDirectory=`).
-const RECORD: &str = "/var/lib/sysdeck-backup-maintain/last";
+
 /// `EX_TEMPFAIL`: the repository was held, and the next round will do it.
 const LATER: u8 = 75;
 
@@ -26,7 +25,7 @@ type Options = (Paths, PathBuf, PathBuf);
 
 fn options(args: &[String], mut paths: Paths) -> Result<Options, &'static str> {
     let mut policy = PathBuf::from(POLICY);
-    let mut record = PathBuf::from(RECORD);
+    let mut record = PathBuf::from(MAINTAINED_FILE);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let value = args.next().ok_or("an option needs a value")?;
@@ -134,7 +133,11 @@ fn round(paths: &Paths, policy: &Path, record: &Path) -> ExitCode {
     match maintain(&mut repo, &pin, &policy) {
         Ok(done) => {
             report(&done);
-            leave(record, &done.record(now()));
+            // A round that a copy held back learned nothing about the data, so it leaves the word of the
+            // last round that did: an alarm must not be wiped out by a round that looked at nothing.
+            if done.outcome() != Outcome::Later {
+                leave(record, &done.record(now()));
+            }
             match done.outcome() {
                 Outcome::Well => ExitCode::SUCCESS,
                 Outcome::Later => ExitCode::from(LATER),
