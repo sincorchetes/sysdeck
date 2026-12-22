@@ -114,6 +114,8 @@ impl Hypervisor for RpcHypervisor {
         Capabilities {
             console: true,
             bulk_stats: true,
+            // Not yet: the procedures come with the transport (step 11, PR 2).
+            guest_freeze: false,
         }
     }
 

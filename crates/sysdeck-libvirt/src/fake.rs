@@ -47,6 +47,18 @@ impl FakeHypervisor {
         *lock(&self.world) = world;
     }
 
+    /// The domains whose file systems are frozen now, sorted.
+    pub fn frozen(&self) -> Vec<DomainUuid> {
+        let mut frozen: Vec<DomainUuid> = lock(&self.world)
+            .domains
+            .iter()
+            .filter(|d| d.frozen)
+            .filter_map(|d| DomainUuid::parse(&d.raw.uuid).ok())
+            .collect();
+        frozen.sort();
+        frozen
+    }
+
     fn enter(&self, call: Call) -> Result<(), HvError> {
         if let Some(reason) = self.absent {
             return Err(HvError::Unavailable(reason));
@@ -75,6 +87,7 @@ impl Hypervisor for FakeHypervisor {
         Capabilities {
             console: false,
             bulk_stats: true,
+            guest_freeze: true,
         }
     }
 
@@ -139,6 +152,26 @@ impl Hypervisor for FakeHypervisor {
             .map(WorldDomain::raw_stats)
             .collect::<Vec<_>>();
         wire::stats(raw)
+    }
+
+    fn freeze_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        self.enter(Call::FreezeGuest(uuid))?;
+        lock(&self.world)
+            .domains
+            .iter_mut()
+            .find(|d| is(d, uuid))
+            .ok_or(HvError::NotFound)?
+            .freeze()
+    }
+
+    fn thaw_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        self.enter(Call::ThawGuest(uuid))?;
+        lock(&self.world)
+            .domains
+            .iter_mut()
+            .find(|d| is(d, uuid))
+            .ok_or(HvError::NotFound)?
+            .thaw()
     }
 }
 

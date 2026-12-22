@@ -9,6 +9,7 @@ impl Harness for FakeHarness {
     type Hv = FakeHypervisor;
     const CARRIES_RAW_BYTES: bool = true;
     const CONNECTIONS: &'static [Connection] = &[Connection::Session, Connection::System];
+    const GUEST_FREEZE: bool = true;
 
     fn start(connection: Connection, world: World) -> Self {
         Self(FakeHypervisor::new(connection, world))
@@ -27,6 +28,10 @@ impl Harness for FakeHarness {
 
     fn calls(&self) -> Vec<Call> {
         self.0.calls()
+    }
+
+    fn frozen(&self) -> Vec<sysdeck_libvirt::DomainUuid> {
+        self.0.frozen()
     }
 
     fn change_world(&self, world: World) {

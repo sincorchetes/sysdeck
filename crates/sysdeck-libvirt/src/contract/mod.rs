@@ -10,6 +10,7 @@
 
 mod act;
 mod console;
+mod guest;
 mod list;
 mod stats;
 mod xml;
@@ -29,6 +30,9 @@ pub trait Harness: Sized {
 
     /// Does the transport have the serial console? Only the RPC client does.
     const CONSOLE: bool = false;
+
+    /// Does the transport freeze guests? Only the RPC client of the system connection will.
+    const GUEST_FREEZE: bool = false;
 
     /// The connections the transport serves: libvirt-dbus the session one, the RPC client both.
     const CONNECTIONS: &'static [Connection];
@@ -53,6 +57,11 @@ pub trait Harness: Sized {
 
     /// Changes the machines behind the panel's back (somebody else edited or undefined one).
     fn change_world(&self, world: World);
+
+    /// The guests whose file systems are frozen now (a transport with `GUEST_FREEZE`), sorted.
+    fn frozen(&self) -> Vec<crate::uuid::DomainUuid> {
+        Vec::new()
+    }
 }
 
 /// The uuid of a sample domain, as the typed value.
@@ -70,6 +79,7 @@ pub(crate) fn expect_err<T: std::fmt::Debug>(result: Result<T, HvError>) -> HvEr
 
 pub use act::*;
 pub use console::*;
+pub use guest::*;
 pub use list::*;
 pub use stats::*;
 pub use xml::*;
@@ -112,7 +122,18 @@ macro_rules! hypervisor_contract {
             an_action_on_a_machine_that_was_edited_is_refused,
             without_a_seen_definition_an_edit_does_not_stop_the_action,
             an_action_on_an_undefined_machine_is_not_found,
-            an_action_on_an_absent_libvirt_is_unavailable
+            an_action_on_an_absent_libvirt_is_unavailable,
+            guest_freeze_is_a_capability_of_the_transport,
+            a_running_guest_is_frozen_and_thawed,
+            freezing_twice_is_not_an_error_and_one_thaw_thaws,
+            thawing_what_is_not_frozen_is_not_an_error,
+            a_freeze_only_touches_its_machine,
+            a_machine_that_is_off_is_not_frozen,
+            a_guest_with_no_agent_is_not_frozen,
+            a_thaw_that_cannot_reach_the_agent_says_so_and_leaves_it_frozen,
+            a_guest_that_went_away_while_frozen_has_nothing_frozen,
+            freezing_an_unknown_machine_is_not_found,
+            freezing_on_an_absent_libvirt_is_unavailable
         );
     };
     (@cases $harness:ty, $($case:ident),+ $(,)?) => {

@@ -17,6 +17,8 @@ pub struct Capabilities {
     pub console: bool,
     /// All domains' counters in one call.
     pub bulk_stats: bool,
+    /// `FSFreeze` and `FSThaw` through the guest agent (the RPC client of the system connection).
+    pub guest_freeze: bool,
 }
 
 /// One connection of libvirt (`qemu:///session` or `qemu:///system`), never both: the panel
@@ -55,6 +57,27 @@ pub trait Hypervisor: Send + Sync {
         let _ = uuid;
         Err(HvError::Unsupported("console"))
     }
+
+    /// Asks the agent inside the guest to freeze its file systems, so that a snapshot of the volume
+    /// that holds its disks is consistent for the guest. Gives the number of file systems frozen.
+    ///
+    /// Only a transport with `Capabilities::guest_freeze` offers it. It is **not** an action of the
+    /// user (no pin, no confirmation): whoever calls it pins what it needs and **must thaw**, also
+    /// after an error. Freezing a guest that is frozen already is not an error.
+    /// `HvError::Guest(NotRunning)` if no guest is in memory, `Guest(AgentUnavailable)` if its agent
+    /// does not answer; nothing is frozen then.
+    fn freeze_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        let _ = uuid;
+        Err(HvError::Unsupported("guest_freeze"))
+    }
+
+    /// Thaws what [`Hypervisor::freeze_guest`] froze; gives the number of file systems thawed.
+    /// Thawing a guest that is not frozen is not an error. `Guest(AgentUnavailable)` if the agent
+    /// does not answer: the guest may **still be frozen**, which the caller must not forget.
+    fn thaw_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        let _ = uuid;
+        Err(HvError::Unsupported("guest_freeze"))
+    }
 }
 
 /// A call as a backend saw it. The fakes record these so that a suite can say what a refused or
@@ -66,12 +89,17 @@ pub enum Call {
     DomainXml(DomainUuid, XmlKind),
     DomainStats,
     Act(DomainUuid, Action),
+    FreezeGuest(DomainUuid),
+    ThawGuest(DomainUuid),
 }
 
 impl Call {
     /// Does it change anything on the host?
     pub fn changes(&self) -> bool {
-        matches!(self, Self::Act(..))
+        matches!(
+            self,
+            Self::Act(..) | Self::FreezeGuest(_) | Self::ThawGuest(_)
+        )
     }
 }
 
@@ -79,8 +107,52 @@ impl Call {
 mod tests {
     use super::*;
 
+    /// A transport that offers only what the trait requires.
+    struct Bare;
+
+    impl Hypervisor for Bare {
+        fn connection(&self) -> Connection {
+            Connection::System
+        }
+        fn capabilities(&self) -> Capabilities {
+            Capabilities {
+                console: false,
+                bulk_stats: false,
+                guest_freeze: false,
+            }
+        }
+        fn list_domains(&self) -> Result<Vec<crate::info::DomainInfo>, HvError> {
+            Err(HvError::NotFound)
+        }
+        fn domain(&self, _: DomainUuid) -> Result<crate::info::DomainInfo, HvError> {
+            Err(HvError::NotFound)
+        }
+        fn domain_xml(&self, _: DomainUuid, _: XmlKind) -> Result<DomainXml, HvError> {
+            Err(HvError::NotFound)
+        }
+        fn domain_stats(&self) -> Result<Vec<crate::info::DomainStats>, HvError> {
+            Err(HvError::NotFound)
+        }
+        fn apply(&self, _: &Verified) -> Result<(), HvError> {
+            Err(HvError::NotFound)
+        }
+    }
+
     #[test]
-    fn only_an_act_changes_something() {
+    fn a_transport_that_does_not_say_otherwise_cannot_freeze_a_guest() {
+        let uuid = DomainUuid::from_bytes([1; 16]).unwrap();
+        assert_eq!(
+            Bare.freeze_guest(uuid),
+            Err(HvError::Unsupported("guest_freeze"))
+        );
+        assert_eq!(
+            Bare.thaw_guest(uuid),
+            Err(HvError::Unsupported("guest_freeze"))
+        );
+    }
+
+    #[test]
+    fn only_an_act_or_a_freeze_changes_something() {
         let uuid = DomainUuid::from_bytes([1; 16]).unwrap();
         for call in [
             Call::ListDomains,
@@ -91,5 +163,7 @@ mod tests {
             assert!(!call.changes(), "{call:?}");
         }
         assert!(Call::Act(uuid, Action::Start).changes());
+        assert!(Call::FreezeGuest(uuid).changes());
+        assert!(Call::ThawGuest(uuid).changes());
     }
 }

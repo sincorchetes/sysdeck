@@ -247,6 +247,8 @@ impl Hypervisor for DbusHypervisor {
             // libvirt-dbus has no OpenConsole; only the RPC client reaches the serial console.
             console: false,
             bulk_stats: false,
+            // libvirt-dbus is the session connection: the freeze of backups is of the system one.
+            guest_freeze: false,
         }
     }
 
