@@ -191,6 +191,16 @@ in
             default = 0;
             description = "The share of the data that the check of a round reads and verifies; 0 checks the structure only.";
           };
+          restoreFiles = lib.mkOption {
+            type = lib.types.ints.between 0 10;
+            default = 3;
+            description = ''
+              How many random files of the latest snapshot each round reads back whole and checks against
+              what the snapshot says of them (the restore test: a backup that cannot be restored is not a
+              backup). At most 64 MiB each and 256 MiB in all; 0 does not run it. A file that does not read
+              back makes the round end in error, and the service of the backups says so.
+            '';
+          };
         };
       });
       default = null;
@@ -482,6 +492,7 @@ in
             (k: lib.optional (cfg.retention.${k} > 0) "${k}=${toString cfg.retention.${k}}\n")
             [ "last" "daily" "weekly" "monthly" "yearly" ]
           ++ lib.optional (cfg.retention.checkPercent > 0) "check_percent=${toString cfg.retention.checkPercent}\n"
+          ++ lib.optional (cfg.retention.restoreFiles > 0) "restore_files=${toString cfg.retention.restoreFiles}\n"
         );
         mode = "0644";
         user = "root";

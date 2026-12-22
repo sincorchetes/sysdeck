@@ -11,7 +11,7 @@ use std::path::Path;
 
 use sysdeck_backup_repo::{KeepPolicy, limits::MAX_KEEP};
 
-use crate::paths::small_file;
+use crate::{integrity::MAX_FILES, paths::small_file};
 
 /// What maintenance is told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -20,6 +20,9 @@ pub struct Policy {
     pub keep: Option<KeepPolicy>,
     /// The share of the packs that a check reads and verifies, 0 to 100; 0 checks the structure only.
     pub check_percent: u8,
+    /// How many random files of the latest snapshot the restore test reads back, 0 to `MAX_FILES`;
+    /// 0 does not run it.
+    pub restore_files: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +55,7 @@ fn number(value: &str, most: u32) -> Result<u32, PolicyError> {
 pub fn parse(text: &str) -> Result<Policy, PolicyError> {
     let mut counts = [None::<u32>; 5];
     let mut check = None;
+    let mut restore = None;
     // Split on the end of line and nothing else: a carriage return is part of a value, which is refused.
     for line in text
         .split('\n')
@@ -67,19 +71,15 @@ pub fn parse(text: &str) -> Result<Policy, PolicyError> {
             "monthly" => &mut counts[3],
             "yearly" => &mut counts[4],
             "check_percent" => &mut check,
+            "restore_files" => &mut restore,
             _ => return Err(PolicyError::Malformed("a key of the policy")),
         };
-        if slot
-            .replace(number(
-                value,
-                if key == "check_percent" {
-                    100
-                } else {
-                    MAX_KEEP
-                },
-            )?)
-            .is_some()
-        {
+        let most = match key {
+            "check_percent" => 100,
+            "restore_files" => u32::from(MAX_FILES),
+            _ => MAX_KEEP,
+        };
+        if slot.replace(number(value, most)?).is_some() {
             return Err(PolicyError::Malformed("a key is given once"));
         }
     }
@@ -102,5 +102,6 @@ pub fn parse(text: &str) -> Result<Policy, PolicyError> {
     Ok(Policy {
         keep,
         check_percent: u8::try_from(check.unwrap_or(0)).unwrap_or(0),
+        restore_files: u8::try_from(restore.unwrap_or(0)).unwrap_or(0),
     })
 }

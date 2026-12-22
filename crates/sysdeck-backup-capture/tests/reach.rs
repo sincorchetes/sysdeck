@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use sysdeck_backup_capture::{Paths, Unready, reach};
+use sysdeck_backup_capture::{Paths, Unready, destination_failing, reach};
 use sysdeck_backup_repo::{Password, RepoPath, Repository, RusticRepository};
 use sysdeck_backup_wire::Reach;
 use sysdeck_testutil::TempDir;
@@ -119,4 +119,51 @@ fn a_folder_that_is_a_file_cannot_be_looked_at_and_is_not_a_disk_that_is_away() 
     let world = World::new();
     fs::write(world.dir.path().join("repo"), b"a file").unwrap();
     assert_eq!(reach(&world.paths), Err(Unready::Open));
+}
+
+#[test]
+fn a_destination_that_answers_is_not_failing_and_one_that_does_not_is() {
+    let world = World::new();
+    assert!(
+        destination_failing(&world.paths),
+        "a folder that is not there is a destination that went away"
+    );
+    fs::create_dir(world.dir.path().join("repo")).unwrap();
+    assert!(
+        destination_failing(&world.paths),
+        "the mount point of a disk that is not plugged in"
+    );
+    let repo = world.make("repo-made", KEY);
+    world.pin(&repo);
+    assert!(
+        destination_failing(&world.paths),
+        "the pinned one is elsewhere"
+    );
+    fs::remove_dir_all(world.dir.path().join("repo")).unwrap();
+    fs::rename(
+        world.dir.path().join("repo-made"),
+        world.dir.path().join("repo"),
+    )
+    .unwrap();
+    assert!(
+        !destination_failing(&world.paths),
+        "the pinned repository, there and answering to a sync"
+    );
+    fs::remove_file(&world.paths.repository).unwrap();
+    assert!(
+        destination_failing(&world.paths),
+        "nothing says where the repository is"
+    );
+}
+
+#[test]
+fn another_repository_in_the_place_is_failing_too() {
+    let world = World::new();
+    let ours = world.make("repo-made", KEY);
+    world.pin(&ours);
+    let _theirs = world.make("repo", KEY);
+    assert!(
+        destination_failing(&world.paths),
+        "it is not the pinned one"
+    );
 }

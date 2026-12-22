@@ -40,9 +40,11 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import re
 
     failures = []
     REPO = "/var/lib/sysdeck-backup-repository"
+    RECORD = "/var/lib/sysdeck-backup-maintain/last"
     AS = "runuser -u sysdeck-backup-capture --"
     RESTIC = f"{AS} restic --no-cache -r {REPO} --password-file /tmp/k"
 
@@ -62,6 +64,10 @@ pkgs.testers.runNixOSTest {
             _, log = sh("journalctl -b -o short-monotonic --no-pager -u 'sysdeck-backup*' | tail -n 60")
             print("DIAGNOSTIC " + log.replace("\n", " | "))
             failures.append(name)
+
+    def record():
+        """What the last round left for the service of the backups, without the time."""
+        return re.sub(r" at=[0-9]+", "", machine.succeed(f"cat {RECORD}").strip())
 
     def snapshots():
         return json.loads(machine.succeed(f"{RESTIC} snapshots --json 2>/dev/null") or "[]")
@@ -84,7 +90,7 @@ pkgs.testers.runNixOSTest {
             status = 0 if result == "success" else status or 1
         else:
             status, _ = sh("systemctl start sysdeck-backup-maintain.service")
-        _, said = sh("journalctl -b -o cat --no-pager -u sysdeck-backup-maintain.service | grep -E '^(incomplete|retention|prune|check):|not ready|failed:|policy|pinned' ")
+        _, said = sh("journalctl -b -o cat --no-pager -u sysdeck-backup-maintain.service | grep -E '^(incomplete|retention|prune|check|restore):|not ready|failed:|policy|pinned' ")
         lines = said.splitlines()
         starts = [i for i, l in enumerate(lines) if l.startswith("incomplete:")]
         mine = lines[starts[-1]:] if starts else lines
@@ -96,6 +102,9 @@ pkgs.testers.runNixOSTest {
 
     machine.start()
     machine.wait_for_unit("multi-user.target")
+    # The timers would make snapshots and rounds of their own in the middle of these (a copy of the small
+    # volume made by the schedule was the latest snapshot, and a restore test of it has nothing to read).
+    machine.succeed("systemctl stop sysdeck-backup-scheduled.timer sysdeck-backup-maintain.timer")
     machine.succeed("pvcreate -ff -y /dev/vdb && vgcreate vg0 /dev/vdb && lvcreate -L 440M -n data vg0 && mkfs.xfs -q /dev/vg0/data")
     machine.succeed("mkdir -p /mnt/data && mount /dev/vg0/data /mnt/data")
 
@@ -125,6 +134,13 @@ pkgs.testers.runNixOSTest {
         finding("round", said.replace("\n", " | "))
         assert status == 0, (status, said)
         assert "retention: forgotten=5" in said and "check: errors=0 warnings=0" in said, said
+        # The restore test (three files by default): random files of the latest snapshot read back whole.
+        tested = re.search(r"restore: files=3 bytes=[0-9]+ failed=0", said)
+        assert tested, said
+        finding("restore-test", tested.group(0))
+        assert record() == "maintained how=well check=ok restore=ok", record()
+        finding("record-of-the-round", sh(f"stat -c '%a %U %s bytes' {RECORD}; cat {RECORD}")[1].replace("\n", " | "))
+        assert sh(f"stat -c '%a %U' {RECORD}")[1] == "644 sysdeck-backup-capture"
         after = int(machine.succeed(f"du -sm {REPO} | cut -f1").strip())
         finding("space", f"{before} MiB before, {after} MiB after")
         assert after < before, (before, after)
@@ -167,6 +183,7 @@ pkgs.testers.runNixOSTest {
         finding("round-while-the-repository-is-held", said.replace("\n", " | "))
         assert status == 0, "75 is not a failure of the unit"
         assert "retention: stopped by a guard: Locked" in said and "prune: not run" in said, said
+        assert record() == "maintained how=later check=- restore=-", "a round held back by a copy is not a problem: " + record()
         assert len(snapshots()) == before, "nothing was forgotten while a run held the repository"
         _, result = sh("systemctl show -p Result --value sysdeck-backup-maintain.service")
         finding("result-of-the-unit-after-a-round-that-found-it-held", result)
@@ -202,6 +219,28 @@ pkgs.testers.runNixOSTest {
         status, out = sh(f"{RESTIC} check --read-data")
         assert status == 0 and "no errors were found" in out, out
     attempt("5. a copy killed in the middle leaves a temporary pack that the next round takes", cut)
+
+    # --- 6. a repository whose data went bad: the check and the restore test both say it ----------------------------------------
+    def spoiled():
+        # The latest snapshot is the tree of 23 500 files, whose data is in the big packs.
+        machine.succeed(f"{RESTIC} backup /srv/tree >/dev/null 2>&1")
+        # The data of every big pack but its last 70 KB (the header, which the structure reads) is overwritten:
+        # a disk that went bad under the data. The packs of trees are the small ones and the structure reads
+        # them, so they are left alone: the structure says all is well; reading says it is not.
+        finding("packs-by-size", sh(f"find {REPO}/data -type f -printf '%s\\n' | sort -n | tr '\\n' ' '")[1])
+        machine.succeed(
+            f"find {REPO}/data -type f -size +12M | while read f; do size=$(stat -c %s \"$f\"); "
+            "head -c $((size - 70000)) /dev/zero | dd of=\"$f\" conv=notrunc 2>/dev/null; done"
+        )
+        status, said, _ = round_()
+        finding("round-on-spoiled-data", said.replace("\n", " | "))
+        assert status != 0, "a round that finds the data bad does not end well"
+        _, result = sh("systemctl show -p Result --value sysdeck-backup-maintain.service")
+        assert result == "exit-code", result
+        assert re.search(r"restore: files=3 bytes=[0-9]+ failed=3", said), said
+        assert "check: errors=0" not in said and "check: errors=" in said, said
+        assert record() == "maintained how=attention check=failed restore=failed", record()
+    attempt("6. data gone bad: the check and the restore test both say it, and the record is for somebody to look at", spoiled)
 
     # --- the end -------------------------------------------------------------------------------------------------------------
     assert not failures, f"failed: {failures}"

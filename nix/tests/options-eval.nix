@@ -162,11 +162,18 @@ let
         && c.environment.etc."sysdeck/backup-repository".user == "root";
     "backups: the round of maintenance is there with a repository, and its policy only says what is not zero"
       = let c = backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { daily = 7; yearly = 1; }; }; }; in
-        !failed c && c.environment.etc."sysdeck/backup-retention".text == "daily=7\nyearly=1\n"
+        !failed c && c.environment.etc."sysdeck/backup-retention".text == "daily=7\nyearly=1\nrestore_files=3\n"
         && !(backups.environment.etc ? "sysdeck/backup-retention");
+    "backups: the restore test is on by default with three files, is off with 0 and is at most ten" =
+      let
+        text = n: (backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { last = 1; restoreFiles = n; }; }; }).environment.etc."sysdeck/backup-retention".text;
+        # A value out of its range is a type error, which shows when the text is asked for.
+        refused = n: !(builtins.tryEval (text n)).success;
+      in
+      text 0 == "last=1\n" && text 10 == "last=1\nrestore_files=10\n" && refused 11 && refused (-1);
     "backups: a policy with no repository is refused, and all zeros is a file that forgets nothing" =
       failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.retention = { last = 1; }; })
-      && (backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { }; }; }).environment.etc."sysdeck/backup-retention".text == "";
+      && (backupsOn [ "vg0/data" ] { services.sysdeckd.backups = { repository = "/var/lib/r"; retention = { restoreFiles = 0; }; }; }).environment.etc."sysdeck/backup-retention".text == "";
     "backups: a repository or a recorded path that is not plain is refused" =
       lib.all (r: failed (backupsOn [ "vg0/data" ] { services.sysdeckd.backups.repository = r; })) [
         "relative" "/" "/a//b" "/a/../b" "/a/./b" "/a b" "/etc/repo" "/run/sysdeck-backup-mnt/x" "/a;b"

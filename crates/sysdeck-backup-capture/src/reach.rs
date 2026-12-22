@@ -8,7 +8,7 @@
 //! disk of somebody else's, a repository whose key is not ours): that is not a disk that is away. A
 //! folder with the pinned repository is **reachable**.
 
-use std::fs;
+use std::fs::{self, File};
 
 use sysdeck_backup_wire::Reach;
 
@@ -40,4 +40,18 @@ pub fn reach(paths: &Paths) -> Result<Reach, Unready> {
         Err(Unready::Open) => Ok(Reach::Wrong),
         Err(other) => Err(other),
     }
+}
+
+/// Whether the destination is no longer there or no longer answers, asked after a round that failed in
+/// the middle. What is in the cache of the kernel still reads after a cable is pulled (the file system
+/// turns read-only and goes on serving what it has), so `reach` alone says it is there; the question is
+/// also asked of the disk: a sync of the folder of the repository fails with an I/O error when the disk
+/// under it does. Only asked on the way out of a failure, so it costs nothing on the way of a good round.
+pub fn destination_failing(paths: &Paths) -> bool {
+    let synced = repository_folder(paths).is_some_and(|folder| {
+        File::open(folder.as_path())
+            .and_then(|f| f.sync_all())
+            .is_ok()
+    });
+    !synced || !matches!(reach(paths), Ok(Reach::Reachable))
 }

@@ -25,6 +25,7 @@ sysdeck-backup-lvm.workspace = true
 sysdeck-backup-repo.workspace = true
 sysdeck-backup-restore.workspace = true
 sysdeck-backup-snap.workspace = true
+sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
 
 [dev-dependencies]

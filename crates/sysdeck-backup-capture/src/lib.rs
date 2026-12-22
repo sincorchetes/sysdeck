@@ -15,6 +15,7 @@
 
 mod copier;
 mod exclude;
+mod integrity;
 mod lazy;
 mod lister;
 mod maintenance;
@@ -31,6 +32,10 @@ pub use copier::{RepoCopier, is_mount_point};
 pub use exclude::{
     Applied, BUILT_IN, ExcludeError, Exclusions, load as load_exclusions, parse as parse_exclusions,
 };
+pub use integrity::{
+    Bounds, MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, Tested, restore_test, restore_test_within,
+    unpredictable,
+};
 pub use lazy::Lazy;
 pub use maintenance::{Outcome, Report, Step, run as maintain};
 pub use owner::{Owner, give, of as owner_of};
@@ -39,7 +44,7 @@ pub use pin::{
     ToolError, make_repository, make_repository_with, pin_repository, read_pin, write_pin,
 };
 pub use policy::{Policy, PolicyError, load as load_policy, parse as parse_policy};
-pub use reach::reach;
+pub use reach::{destination_failing, reach};
 pub use ready::check_recovery;
 pub use restorer::{People, RepoRestorer};
 pub use restorer_lazy::LazyRestorer;

@@ -13,6 +13,7 @@ fn keep_last(n: u32) -> Policy {
     Policy {
         keep: Some(KeepPolicy::new(n, 0, 0, 0, 0).unwrap()),
         check_percent: 0,
+        restore_files: 0,
     }
 }
 
@@ -112,6 +113,7 @@ fn the_share_of_a_check_is_asked_of_the_repository() {
     let policy = Policy {
         keep: None,
         check_percent: 50,
+        restore_files: 0,
     };
     let report = maintain(&mut repo, &pin, &policy).unwrap();
     assert!(matches!(report.checked, Step::Done(_)));
@@ -150,6 +152,7 @@ fn on_a_real_repository_the_round_frees_what_it_forgets_and_leaves_it_whole() {
     let policy = Policy {
         keep: Some(KeepPolicy::new(1, 0, 0, 0, 0).unwrap()),
         check_percent: 100,
+        restore_files: 0,
     };
     let report = maintain(&mut repo, &pin, &policy).unwrap();
     assert_eq!(report.retention, Step::Done(2));
@@ -203,6 +206,7 @@ fn quiet() -> Report {
         retention: Step::Done(0),
         pruned: Step::Done(Default::default()),
         checked: Step::Done(CheckReport::default()),
+        restored: Step::NotRun,
     }
 }
 

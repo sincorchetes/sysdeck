@@ -39,6 +39,11 @@ MemoryMax=2G
 
 ProtectSystem=strict
 ReadWritePaths=@REPOSITORY@
+# What the round leaves for the service of the backups to read: when it ended, how, and what its check and
+# its restore test said (`sysdeck_backup_state::Maintained`, a line with a time and four words, `0644`). The
+# folder is the only other thing it writes, and it is readable by the others, never writable.
+StateDirectory=sysdeck-backup-maintain
+StateDirectoryMode=0755
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
