@@ -3,8 +3,14 @@ name = "sysdeck-backup-guest"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "What to freeze before a snapshot of a volume: the pure plan of the libvirt guests of a backup run (which to freeze, which to skip, which to run crash-consistent, which stop the run). No D-Bus, no IO, no unsafe"
+description = "What to freeze before a snapshot of a volume: the pure plan of the libvirt guests of a backup run (which to freeze, which to skip, which to run crash-consistent, which stop the run), and the text of its profile, its journal and its record. No D-Bus, no IO, no unsafe"
 
+# sha2 is MIT OR Apache-2.0 and is already used by the workspace (sysdeck-libvirt).
 [dependencies]
+sha2 = "0.11"
 sysdeck-backup-snap.workspace = true
 sysdeck-libvirt.workspace = true
+sysdeck-machine-xml.workspace = true
+
+[dev-dependencies]
+sysdeck-machine-spec.workspace = true

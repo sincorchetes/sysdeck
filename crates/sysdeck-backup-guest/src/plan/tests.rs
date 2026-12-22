@@ -1,82 +1,80 @@
 #![allow(clippy::unwrap_used)]
 
+use crate::pin::DiskPin;
 use sysdeck_backup_snap::{LvmName, Source};
-use sysdeck_libvirt::{DomainXml, XmlHash};
 
 use super::*;
 
-fn uuid(n: u8) -> DomainUuid {
+pub(super) fn uuid(n: u8) -> DomainUuid {
     DomainUuid::from_bytes([n; 16]).unwrap()
 }
 
-fn hash(n: u8) -> XmlHash {
-    DomainXml::new(format!("<domain><name>vm{n}</name></domain>").as_bytes())
-        .unwrap()
-        .hash()
+pub(super) fn hash(n: u8) -> DiskPin {
+    DiskPin::from_bytes([n; 32])
 }
 
-fn volume() -> Source {
+pub(super) fn volume() -> Source {
     Source::Lvm {
         vg: LvmName::new("vg0").unwrap(),
         lv: LvmName::new("vms").unwrap(),
     }
 }
 
-fn on_run() -> Disk {
+pub(super) fn on_run() -> Disk {
     Disk {
         placement: Placement::OnRun(volume()),
         writable: true,
     }
 }
 
-fn outside() -> Disk {
+pub(super) fn outside() -> Disk {
     Disk {
         placement: Placement::OutsideRun,
         writable: true,
     }
 }
 
-fn unplaced() -> Disk {
+pub(super) fn unplaced() -> Disk {
     Disk {
         placement: Placement::Unplaced,
         writable: true,
     }
 }
 
-fn read_only(disk: Disk) -> Disk {
+pub(super) fn read_only(disk: Disk) -> Disk {
     Disk {
         writable: false,
         ..disk
     }
 }
 
-fn wanted(policy: OnAgentFailure, accept: bool) -> Wanted {
+pub(super) fn wanted(policy: OnAgentFailure, accept: bool) -> Wanted {
     Wanted {
         uuid: uuid(1),
-        xml_pin: hash(1),
+        pin: hash(1),
         on_agent_failure: policy,
         accept_inconsistent: accept,
     }
 }
 
-fn seen(running: bool, xml: u8, disks: Vec<Disk>) -> Seen {
+pub(super) fn seen(running: bool, xml: u8, disks: Vec<Disk>) -> Seen {
     Seen {
         uuid: uuid(1),
         running,
-        xml_now: hash(xml),
+        pin_now: hash(xml),
         disks,
     }
 }
 
 /// The action for one machine pinned with `wanted`, seen as `seen`.
-fn action(wanted: Wanted, seen: Option<Seen>) -> Action {
+pub(super) fn action(wanted: Wanted, seen: Option<Seen>) -> Action {
     let plan = plan(&[wanted], &seen.into_iter().collect::<Vec<_>>()).unwrap();
     assert_eq!(plan.items().len(), 1);
     plan.items()[0].action
 }
 
-const CONTINUE: OnAgentFailure = OnAgentFailure::Continue;
-const ABORT: OnAgentFailure = OnAgentFailure::Abort;
+pub(super) const CONTINUE: OnAgentFailure = OnAgentFailure::Continue;
+pub(super) const ABORT: OnAgentFailure = OnAgentFailure::Abort;
 
 #[test]
 fn everything_on_the_run_is_frozen() {
@@ -203,7 +201,7 @@ fn there_is_one_item_for_each_machine_in_the_order_of_the_profile() {
         .into_iter()
         .map(|n| Wanted {
             uuid: uuid(n),
-            xml_pin: hash(n),
+            pin: hash(n),
             ..wanted(CONTINUE, false)
         })
         .collect();
@@ -211,13 +209,13 @@ fn there_is_one_item_for_each_machine_in_the_order_of_the_profile() {
         Seen {
             uuid: uuid(2),
             running: true,
-            xml_now: hash(2),
+            pin_now: hash(2),
             disks: vec![on_run()],
         },
         Seen {
             uuid: uuid(9),
             running: true,
-            xml_now: hash(9),
+            pin_now: hash(9),
             disks: vec![outside()],
         },
     ];
@@ -242,113 +240,17 @@ fn one_machine_that_stops_the_run_names_itself() {
         },
         Wanted {
             uuid: uuid(2),
-            xml_pin: hash(2),
+            pin: hash(2),
             ..wanted(CONTINUE, false)
         },
     ];
     let seen = [Seen {
         uuid: uuid(2),
         running: true,
-        xml_now: hash(2),
+        pin_now: hash(2),
         disks: vec![on_run(), outside()],
     }];
     let plan = plan(&wanted, &seen).unwrap();
     assert_eq!(plan.aborts(), [(uuid(2), Cause::Partial)]);
     assert!(!plan.may_go_on());
-}
-
-#[test]
-fn an_input_that_is_not_one_is_an_error() {
-    let one = wanted(CONTINUE, false);
-    assert_eq!(
-        plan(&[one.clone(), one.clone()], &[]),
-        Err(PlanError::DuplicateWanted(uuid(1)))
-    );
-    let read = seen(true, 1, vec![]);
-    assert_eq!(
-        plan(std::slice::from_ref(&one), &[read.clone(), read]),
-        Err(PlanError::DuplicateSeen(uuid(1)))
-    );
-    let many: Vec<Wanted> = (1..=u8::try_from(MAX_DOMAINS + 1).unwrap())
-        .map(|n| Wanted {
-            uuid: uuid(n),
-            ..one.clone()
-        })
-        .collect();
-    assert_eq!(plan(&many, &[]), Err(PlanError::TooManyDomains));
-    let heavy = seen(true, 1, vec![on_run(); MAX_DISKS + 1]);
-    assert_eq!(
-        plan(&[one], &[heavy]),
-        Err(PlanError::TooManyDisks(uuid(1)))
-    );
-}
-
-#[test]
-fn the_bounds_are_exact() {
-    let one = wanted(CONTINUE, false);
-    let at: Vec<Wanted> = (1..=u8::try_from(MAX_DOMAINS).unwrap())
-        .map(|n| Wanted {
-            uuid: uuid(n),
-            ..one.clone()
-        })
-        .collect();
-    assert_eq!(plan(&at, &[]).unwrap().items().len(), MAX_DOMAINS);
-    let full = seen(true, 1, vec![on_run(); MAX_DISKS]);
-    assert!(plan(&[one], &[full]).is_ok());
-}
-
-/// Every combination of up to three disks, of every placement and writability, under every policy:
-/// what must never happen does not.
-#[test]
-fn nothing_is_frozen_by_mistake_for_any_set_of_disks() {
-    let kinds = [on_run(), outside(), unplaced()]
-        .into_iter()
-        .flat_map(|disk| [disk.clone(), read_only(disk)])
-        .collect::<Vec<_>>();
-    let mut sets: Vec<Vec<Disk>> = vec![vec![]];
-    for _ in 0..3 {
-        let longer: Vec<Vec<Disk>> = sets
-            .iter()
-            .flat_map(|set| {
-                kinds.iter().map(move |disk| {
-                    let mut more = set.clone();
-                    more.push(disk.clone());
-                    more
-                })
-            })
-            .collect();
-        sets.extend(longer);
-    }
-    for disks in sets {
-        for (policy, accept) in [
-            (CONTINUE, false),
-            (CONTINUE, true),
-            (ABORT, false),
-            (ABORT, true),
-        ] {
-            let got = action(wanted(policy, accept), Some(seen(true, 1, disks.clone())));
-            let written: Vec<&Disk> = disks.iter().filter(|d| d.writable).collect();
-            let all_on_run = !written.is_empty()
-                && written
-                    .iter()
-                    .all(|d| matches!(d.placement, Placement::OnRun(_)));
-            match got {
-                Action::Freeze { partial: false } => assert!(all_on_run, "{disks:?}"),
-                Action::Freeze { partial: true } => {
-                    assert!(accept && !all_on_run, "{disks:?}");
-                    assert!(
-                        written
-                            .iter()
-                            .any(|d| matches!(d.placement, Placement::OnRun(_)))
-                    );
-                }
-                Action::Skip(Skipped::NothingOnTheRun) => assert!(
-                    written.iter().all(|d| d.placement == Placement::OutsideRun),
-                    "{disks:?}"
-                ),
-                Action::Skip(Skipped::NotRunning) => panic!("it runs: {disks:?}"),
-                Action::CrashConsistent(_) | Action::Abort(_) => assert!(!all_on_run, "{disks:?}"),
-            }
-        }
-    }
 }

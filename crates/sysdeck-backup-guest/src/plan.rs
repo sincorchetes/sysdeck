@@ -24,7 +24,7 @@ pub enum Skipped {
 pub enum Cause {
     /// The profile names it and libvirt has no such machine now.
     Missing,
-    /// Its XML is not the one that was pinned.
+    /// Its disks are not the ones that were pinned.
     Changed,
     /// It writes somewhere that is not known, and nothing that is known to be on the run.
     Unplaced,
@@ -137,7 +137,7 @@ fn decide(wanted: &Wanted, seen: Option<&Seen>) -> Action {
     if !seen.running {
         return Action::Skip(Skipped::NotRunning);
     }
-    if seen.xml_now != wanted.xml_pin {
+    if seen.pin_now != wanted.pin {
         return degrade(Cause::Changed, wanted.on_agent_failure);
     }
     let written: Vec<&Disk> = seen.disks.iter().filter(|disk| disk.writable).collect();
@@ -170,3 +170,6 @@ fn degrade(cause: Cause, policy: OnAgentFailure) -> Action {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_input;
