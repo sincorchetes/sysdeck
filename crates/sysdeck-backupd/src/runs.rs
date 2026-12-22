@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sysdeck_backup_cycle::Paths;
 use sysdeck_backup_state::PROFILE_FILE;
 use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
+use sysdeck_core::backups::summary::Summary;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::UnixStream,
@@ -34,6 +35,8 @@ pub trait Runs {
     fn sweep(&self) -> impl Future<Output = Result<String, Unreachable>> + Send;
     /// How each volume of the list stands (`calendar vg/lv state=...`, see `calendar`).
     fn calendar(&self) -> impl Future<Output = Vec<String>> + Send;
+    /// How the backups stand as a whole: numbers and nothing else (`summary`).
+    fn summary(&self) -> impl Future<Output = Summary> + Send;
     /// `run <id> alive|left|unknown`, for each journal there is.
     fn runs(&self) -> impl Future<Output = Vec<String>> + Send;
 }
@@ -158,9 +161,7 @@ impl Runs for Local {
     async fn calendar(&self) -> Vec<String> {
         let profile = self.profile.clone();
         self.blocking(move |paths| {
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs());
+            let now = unix_now();
             match sysdeck_backup_lvm::load_volumes(&paths.volumes) {
                 Ok(volumes) => crate::calendar::lines(&volumes, &paths.history, &profile, now),
                 Err(_) => Vec::new(),
@@ -170,9 +171,36 @@ impl Runs for Local {
         .unwrap_or_default()
     }
 
+    async fn summary(&self) -> Summary {
+        let profile = self.profile.clone();
+        self.blocking(move |paths| {
+            let running = sysdeck_backup_cycle::status(&paths)
+                .iter()
+                .any(|run| run.ends_with(" alive"));
+            match sysdeck_backup_lvm::load_volumes(&paths.volumes) {
+                Ok(volumes) => crate::summary::summarize(
+                    &volumes,
+                    &paths.history,
+                    &profile,
+                    unix_now(),
+                    running,
+                ),
+                Err(_) => crate::summary::unreadable(running),
+            }
+        })
+        .await
+        .unwrap_or_else(|_| crate::summary::unreadable(false))
+    }
+
     async fn runs(&self) -> Vec<String> {
         self.blocking(|paths| sysdeck_backup_cycle::status(&paths))
             .await
             .unwrap_or_default()
     }
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }

@@ -1,19 +1,31 @@
-//! The `org.sysdeck.Backups1` D-Bus object: four methods. Each is noted in the journal, and each
-//! asks polkit before it does anything the caller could not do by themselves.
+//! The `org.sysdeck.Backups1` D-Bus object: four methods that are noted in the journal, and each
+//! asks polkit before it does anything the caller could not do by themselves; and `Summary`, which
+//! asks nobody and is not noted, because it says numbers and no name (`summary`) and is asked every
+//! minute by each session.
 
+use std::time::{Duration, Instant};
 use sysdeck_audit::{Journal, note_request};
 use sysdeck_authz::{Authorizer, require};
 use sysdeck_backup_snap::{LvmName, Source};
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal};
+
+use sysdeck_core::backups::summary::{Summary, Wire};
 use sysdeck_core::backups::{ACTION_BACKUPS_READ, ACTION_BACKUPS_RUN};
+use tokio::sync::Mutex;
 use zbus::{Connection, fdo, interface, message::Header};
 
 use crate::runs::Runs;
+
+/// How long a summary is kept: whoever may call it may call it as often as they like, and what it
+/// costs (the records of every source) is paid once in this time and not once for each caller.
+const SUMMARY_KEPT: Duration = Duration::from_secs(5);
 
 pub struct BackupsService<R, A, J> {
     runs: R,
     authorizer: A,
     journal: J,
+    summary: Mutex<Option<(Instant, Summary)>>,
+    summary_kept: Duration,
 }
 
 impl<R, A, J> BackupsService<R, A, J> {
@@ -22,7 +34,16 @@ impl<R, A, J> BackupsService<R, A, J> {
             runs,
             authorizer,
             journal,
+            summary: Mutex::new(None),
+            summary_kept: SUMMARY_KEPT,
         }
+    }
+
+    /// How long a summary is kept (the tests do not wait five seconds, or want it kept for long).
+    #[must_use]
+    pub fn with_summary_kept(mut self, kept: Duration) -> Self {
+        self.summary_kept = kept;
+        self
     }
 }
 
@@ -104,6 +125,15 @@ where
         result
     }
 
+    /// How the backups stand as a whole, as `sysdeck_core::backups::summary::Wire`: a state of a closed
+    /// list, whether a run is going, how long ago the oldest last good copy was, and counts of
+    /// sources, late, failing, away and never copied. **No polkit and no note in the journal**: it
+    /// says no name, no path and no text, and a session asks it every minute; what a person may not
+    /// know is not in it.
+    async fn summary(&self) -> Wire {
+        self.summarized().await.to_wire()
+    }
+
     /// Takes what a run that was killed left. Answers the counts of what it did.
     async fn sweep(
         &self,
@@ -128,6 +158,20 @@ impl<R: Runs, A: Authorizer, J: Journal> BackupsService<R, A, J> {
     ) {
         let outcome = result.as_ref().map(|_| ()).map_err(Clone::clone);
         note_request(&self.journal, connection, header, what, 0, &outcome).await;
+    }
+
+    /// The summary of a moment ago if there is one, else a new one. The lock is held while it is made,
+    /// so callers that come together share one reading.
+    async fn summarized(&self) -> Summary {
+        let mut kept = self.summary.lock().await;
+        if let Some((at, summary)) = *kept
+            && at.elapsed() < self.summary_kept
+        {
+            return summary;
+        }
+        let summary = self.runs.summary().await;
+        *kept = Some((Instant::now(), summary));
+        summary
     }
 
     async fn read(&self, interactive: bool, header: &Header<'_>) -> fdo::Result<Vec<String>> {

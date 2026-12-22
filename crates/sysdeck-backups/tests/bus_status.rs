@@ -40,6 +40,9 @@ impl sysdeck_backupd::runs::Runs for Said {
                 .into(),
         ]
     }
+    async fn summary(&self) -> sysdeck_core::backups::summary::Summary {
+        sysdeck_core::backups::summary::Summary::default()
+    }
     async fn runs(&self) -> Vec<String> {
         vec!["run 00000000000000ab left".into()]
     }
@@ -112,6 +115,9 @@ impl sysdeck_backupd::runs::Runs for Begins {
     }
     async fn calendar(&self) -> Vec<String> {
         vec![]
+    }
+    async fn summary(&self) -> sysdeck_core::backups::summary::Summary {
+        sysdeck_core::backups::summary::Summary::default()
     }
     async fn runs(&self) -> Vec<String> {
         vec![]
