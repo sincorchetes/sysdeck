@@ -5,6 +5,7 @@
 pub mod act;
 pub mod console;
 pub mod fake;
+pub mod guest;
 pub mod stats;
 
 use std::{

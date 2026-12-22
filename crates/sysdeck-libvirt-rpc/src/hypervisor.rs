@@ -20,7 +20,7 @@ use crate::{
     connection::{Connection, Mode},
     console,
     describe::{raw_domain, raw_stats},
-    hv_error::map,
+    hv_error::{map, map_guest},
     protocol::{SYSTEM_SOCKET, flags},
     unix::{DEFAULT_BUDGET, Timed, connect_at},
 };
@@ -114,8 +114,7 @@ impl Hypervisor for RpcHypervisor {
         Capabilities {
             console: true,
             bulk_stats: true,
-            // Not yet: the procedures come with the transport (step 11, PR 2).
-            guest_freeze: false,
+            guest_freeze: true,
         }
     }
 
@@ -208,6 +207,23 @@ impl Hypervisor for RpcHypervisor {
                 Action::Autostart(on) => c.set_autostart(&domain, on),
             }
             .map_err(map)
+        })
+    }
+
+    /// Looks the machine up by its uuid and freezes it: the permission is `domain:fs_freeze`, and
+    /// the client sends no mount points and no flags. An error that is not `NotRunning`, `NotFound`
+    /// or a refusal may still have frozen the guest (`TimedOut` above all): the caller thaws.
+    fn freeze_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        self.with(|c| {
+            let domain = c.lookup_domain(uuid.to_bytes()).map_err(map_guest)?;
+            c.freeze_domain(&domain).map_err(map_guest)
+        })
+    }
+
+    fn thaw_guest(&self, uuid: DomainUuid) -> Result<u32, HvError> {
+        self.with(|c| {
+            let domain = c.lookup_domain(uuid.to_bytes()).map_err(map_guest)?;
+            c.thaw_domain(&domain).map_err(map_guest)
         })
     }
 

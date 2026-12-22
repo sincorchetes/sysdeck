@@ -66,7 +66,7 @@ impl<C: Channel> Connection<C> {
         Ok(Reader::new(&reply).finish()?)
     }
 
-    fn change(
+    pub(super) fn change(
         &mut self,
         procedure: i32,
         domain: &DomainRef,

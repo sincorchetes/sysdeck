@@ -129,6 +129,7 @@ macro_rules! hypervisor_contract {
             thawing_what_is_not_frozen_is_not_an_error,
             a_freeze_only_touches_its_machine,
             a_machine_that_is_off_is_not_frozen,
+            a_paused_guest_is_not_frozen,
             a_guest_with_no_agent_is_not_frozen,
             a_thaw_that_cannot_reach_the_agent_says_so_and_leaves_it_frozen,
             a_guest_that_went_away_while_frozen_has_nothing_frozen,

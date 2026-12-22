@@ -50,10 +50,10 @@ impl WorldDomain {
         true
     }
 
-    /// Whether a guest is there for the agent to answer: **assumed** to be a running one (a paused
-    /// guest does not run its agent); the VM test of step 11 says what libvirt does.
+    /// Whether a guest is there for the agent to answer: only a running one (libvirt 12.8.0,
+    /// `qemuDomainAgentAvailable`: paused and the rest answer "domain is not running").
     fn has_guest(&self) -> bool {
-        matches!(self.raw.state, 1 | 2)
+        self.raw.state == 1
     }
 
     /// What `FSFreeze` does: the number of file systems frozen (one here), 0 if it was frozen already.
@@ -192,6 +192,19 @@ mod tests {
         d.frozen = true;
         assert_eq!(d.thaw(), Err(HvError::Guest(GuestFault::AgentUnavailable)));
         assert!(d.frozen, "the guest may still be frozen");
+    }
+
+    #[test]
+    fn only_a_running_guest_has_an_agent_to_ask() {
+        for state in [0, 2, 3, 4, 5, 6, 7] {
+            let mut d = WorldDomain::sample(0);
+            d.raw.state = state;
+            assert_eq!(
+                d.freeze(),
+                Err(HvError::Guest(GuestFault::NotRunning)),
+                "{state}"
+            );
+        }
     }
 
     #[test]
