@@ -7,18 +7,26 @@
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_capture::{
-    Outcome, Paths, Report, Step, check_recovery, load_policy, maintain, open_repository, read_pin,
+    Outcome, Paths, Report, Step, check_recovery, destination_failing, load_policy, maintain,
+    open_repository, read_pin,
 };
-use sysdeck_backup_repo::{RepoPin, Repository};
+use sysdeck_backup_repo::{RepoError, RepoPin, Repository};
+use sysdeck_backup_state::{How, Maintained, Verdict, write_maintained};
 
 const POLICY: &str = "/etc/sysdeck/backup-retention";
+/// What the round leaves for the service of the backups: the folder is the unit's own (`StateDirectory=`).
+const RECORD: &str = "/var/lib/sysdeck-backup-maintain/last";
 /// `EX_TEMPFAIL`: the repository was held, and the next round will do it.
 const LATER: u8 = 75;
 
-fn options(args: &[String], mut paths: Paths) -> Result<(Paths, PathBuf), &'static str> {
+type Options = (Paths, PathBuf, PathBuf);
+
+fn options(args: &[String], mut paths: Paths) -> Result<Options, &'static str> {
     let mut policy = PathBuf::from(POLICY);
+    let mut record = PathBuf::from(RECORD);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let value = args.next().ok_or("an option needs a value")?;
@@ -28,10 +36,11 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, PathBuf), &'stat
             "--pin" => paths.pin = value.into(),
             "--recovery" => paths.recovery = value.into(),
             "--policy" => policy = value.into(),
+            "--record" => record = value.into(),
             _ => return Err("an option of this program"),
         }
     }
-    Ok((paths, policy))
+    Ok((paths, policy, record))
 }
 
 fn say<T>(name: &str, step: &Step<T>, done: impl Fn(&T) -> String) {
@@ -60,9 +69,47 @@ fn report(report: &Report) {
     say("check", &report.checked, |c| {
         format!("errors={} warnings={}", c.errors, c.warnings)
     });
+    say("restore", &report.restored, |t| {
+        format!("files={} bytes={} failed={}", t.files, t.bytes, t.failed)
+    });
 }
 
-fn round(paths: &Paths, policy: &Path) -> ExitCode {
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Leaves what the round did where the service of the backups reads it. A record that cannot be written
+/// is said and nothing else: the round's own result stands.
+fn leave(path: &Path, record: &Maintained) {
+    if write_maintained(path, record).is_err() {
+        eprintln!("record: not written");
+    }
+}
+
+/// The round did not end: the disk or the destination failed in the middle. Said as what it was when the
+/// destination is no longer there, which the library cannot tell (it calls any failure of an open
+/// repository damage).
+fn interrupted(paths: &Paths, why: &RepoError, record: &Path) -> ExitCode {
+    if destination_failing(paths) {
+        eprintln!("failed: the destination went away in the middle of the round");
+    } else {
+        eprintln!("failed: {why}");
+    }
+    leave(
+        record,
+        &Maintained {
+            at: now(),
+            how: How::Interrupted,
+            check: Verdict::NotRun,
+            restore: Verdict::NotRun,
+        },
+    );
+    ExitCode::from(1)
+}
+
+fn round(paths: &Paths, policy: &Path, record: &Path) -> ExitCode {
     let Ok(policy) = load_policy(policy) else {
         eprintln!("the policy is wrong: nothing was done");
         return ExitCode::from(2);
@@ -87,16 +134,14 @@ fn round(paths: &Paths, policy: &Path) -> ExitCode {
     match maintain(&mut repo, &pin, &policy) {
         Ok(done) => {
             report(&done);
+            leave(record, &done.record(now()));
             match done.outcome() {
                 Outcome::Well => ExitCode::SUCCESS,
                 Outcome::Later => ExitCode::from(LATER),
                 Outcome::Attention => ExitCode::from(1),
             }
         }
-        Err(why) => {
-            eprintln!("failed: {why}");
-            ExitCode::from(1)
-        }
+        Err(why) => interrupted(paths, &why, record),
     }
 }
 
@@ -112,7 +157,7 @@ fn credentials() -> PathBuf {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match options(&args, Paths::system(&credentials())) {
-        Ok((paths, policy)) => round(&paths, &policy),
+        Ok((paths, policy, record)) => round(&paths, &policy, &record),
         Err(why) => {
             eprintln!("sysdeck-backup-maintain: {why}");
             ExitCode::from(2)

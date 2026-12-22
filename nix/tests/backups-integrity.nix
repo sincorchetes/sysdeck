@@ -145,6 +145,14 @@ pkgs.testers.runNixOSTest {
         _, result = sh("systemctl show -p Result,ExecMainStatus sysdeck-backup-maintain.service | tr '\\n' ' '")
         finding("round-with-the-cable-pulled", result + " | " + said_by_the_round().replace("\n", " | "))
         assert "Result=success" not in result, result
+        # It says what it was (the destination went away), not "the repository is damaged", and it leaves
+        # the round as cut in the middle, which is for somebody to look at and not a round held back.
+        last_failure = sh("journalctl -b -o cat --no-pager -u sysdeck-backup-maintain.service | grep -E '^failed:' | tail -n 1")[1]
+        finding("what-the-round-said", last_failure)
+        assert last_failure == "failed: the destination went away in the middle of the round", last_failure
+        recorded = machine.succeed("cat /var/lib/sysdeck-backup-maintain/last").strip()
+        finding("record-after-the-pull", recorded)
+        assert recorded.endswith("how=interrupted check=- restore=-"), recorded
         # The cable back: the file system is put right as after a real cut, and the device runs again.
         sh("umount -l /mnt/disk")
         device(PLAIN)

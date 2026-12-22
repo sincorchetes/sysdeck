@@ -18,6 +18,7 @@
 
 mod due;
 mod error;
+mod maintained;
 mod outcome;
 mod profile;
 mod profile_file;
@@ -27,6 +28,7 @@ mod store;
 
 pub use due::{Due, Late, due, late};
 pub use error::StateError;
+pub use maintained::{How, Maintained, Verdict, read_maintained, write_maintained};
 pub use outcome::Outcome;
 pub use profile::Profile;
 pub use profile_file::{PROFILE_FILE, load_profile};

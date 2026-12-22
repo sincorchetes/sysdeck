@@ -39,6 +39,17 @@ fn it_writes_the_repository_sees_no_mounts_and_has_no_network() {
         lines_with(MAINTAIN, "BindReadOnlyPaths=").is_empty(),
         "it reads no snapshot"
     );
+    // The one other place it writes: the record that the service of the backups reads, in a folder of
+    // its own that the others can read and not write.
+    assert_eq!(
+        lines_with(MAINTAIN, "StateDirectory="),
+        ["StateDirectory=sysdeck-backup-maintain"]
+    );
+    assert_eq!(
+        lines_with(MAINTAIN, "StateDirectoryMode="),
+        ["StateDirectoryMode=0755"]
+    );
+    assert!(lines_with(CAPTURE, "StateDirectory=").is_empty());
     assert!(!MAINTAIN.contains(&Paths::system().mount_root.display().to_string()));
     for line in [
         "ProtectSystem=strict",

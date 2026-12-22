@@ -77,8 +77,8 @@ assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix
   "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
 assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data /data\nvg0/home /home\nzfs:tank/home /home\nbtrfs:d850e6f5-459f-44da-b3be-9a0168fd2c10/@home /srv/home\n")
   "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
-assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\n")
-  "the file of the policy has what is not zero, a line each, in the order the program reads";
+assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\nrestore_files=3\n")
+  "the file of the policy has what is not zero, a line each, in the order the program reads (the restore test is on by default, with three files)";
 assert lib.assertMsg (config.environment.etc."sysdeck/backup-exclude".text == "*: *.swp\nbtrfs:d850e6f5-459f-44da-b3be-9a0168fd2c10/@home: /.cache\nvg0/home: /downloads\nzfs:tank/home: /cache\n")
   "the file of exclusions has the lines for every volume and for one, a line each";
 assert lib.assertMsg (!(refused { }) && !(refused { exclude = [ "*.swp" "a b" "/a/b" "**/cache" "a: b" ]; }))

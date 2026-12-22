@@ -18,7 +18,8 @@ fn a_policy_is_a_few_counts_and_the_share_of_a_check() {
         parse_policy(text).unwrap(),
         Policy {
             keep: keep(3, 7, 4, 12, 2),
-            check_percent: 5
+            check_percent: 5,
+            restore_files: 0
         }
     );
     assert_eq!(parse_policy("daily=7\n").unwrap().keep, keep(0, 7, 0, 0, 0));
@@ -30,7 +31,8 @@ fn a_policy_is_a_few_counts_and_the_share_of_a_check() {
         parse_policy("check_percent=100").unwrap(),
         Policy {
             keep: None,
-            check_percent: 100
+            check_percent: 100,
+            restore_files: 0
         },
         "a policy with no counts forgets nothing"
     );
@@ -90,4 +92,37 @@ fn no_file_is_no_retention_and_a_file_that_is_wrong_is_an_error() {
     fs::remove_file(&at).unwrap();
     fs::create_dir(&at).unwrap();
     assert_eq!(load_policy(&at), Err(PolicyError::Unreadable));
+}
+
+#[test]
+fn the_restore_test_is_a_count_of_files_up_to_ten_and_nothing_else() {
+    assert_eq!(parse_policy("restore_files=0").unwrap().restore_files, 0);
+    assert_eq!(parse_policy("restore_files=3").unwrap().restore_files, 3);
+    assert_eq!(parse_policy("restore_files=10").unwrap().restore_files, 10);
+    assert_eq!(parse_policy("").unwrap().restore_files, 0, "not asked for");
+    let with_keep = parse_policy("last=2\nrestore_files=4\ncheck_percent=7\n").unwrap();
+    assert_eq!(
+        (
+            with_keep.keep,
+            with_keep.check_percent,
+            with_keep.restore_files
+        ),
+        (keep(2, 0, 0, 0, 0), 7, 4)
+    );
+    assert!(
+        parse_policy("restore_files=4").unwrap().keep.is_none(),
+        "it keeps no snapshot by itself"
+    );
+    for bad in [
+        "restore_files=11",
+        "restore_files=-1",
+        "restore_files=03",
+        "restore_files=",
+        "restore_files=2\nrestore_files=3",
+        "restore_files=2.5",
+        "restore_files = 2",
+        "restore_file=2",
+    ] {
+        assert!(parse_policy(bad).is_err(), "{bad:?}");
+    }
 }
