@@ -6462,8 +6462,11 @@ dependencies = [
 name = "sysdeck-backup-guest"
 version = "0.1.0"
 dependencies = [
+ "sha2 0.11.3",
  "sysdeck-backup-snap",
  "sysdeck-libvirt",
+ "sysdeck-machine-spec",
+ "sysdeck-machine-xml",
 ]
 
 [[package]]

@@ -1,6 +1,8 @@
 //! What the profile says about a machine.
 
-use sysdeck_libvirt::{DomainUuid, XmlHash};
+use sysdeck_libvirt::DomainUuid;
+
+use crate::pin::DiskPin;
 
 /// The machines of a profile: more is not a list somebody wrote for backups.
 pub const MAX_DOMAINS: usize = 64;
@@ -20,9 +22,9 @@ pub enum OnAgentFailure {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
     pub uuid: DomainUuid,
-    /// The hash of its inactive XML then: if it differs right before the freeze, the machine is
-    /// not what the administrator saw.
-    pub xml_pin: XmlHash,
+    /// The pin of its disks then: if it differs right before the freeze, the machine is not
+    /// what the administrator saw (an edit of memory or of a network card does not change it).
+    pub pin: DiskPin,
     pub on_agent_failure: OnAgentFailure,
     /// Freeze it even when some of its disks are not on a volume of the run: what is on the run is
     /// consistent in itself, and the run says so.

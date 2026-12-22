@@ -1,7 +1,9 @@
 //! What the runner saw of a machine, right before the freeze.
 
 use sysdeck_backup_snap::Source;
-use sysdeck_libvirt::{DomainUuid, XmlHash};
+use sysdeck_libvirt::DomainUuid;
+
+use crate::pin::DiskPin;
 
 /// The disks of one machine: more is an error and not a short list (`guest_disks` has the same bound).
 pub const MAX_DISKS: usize = 64;
@@ -31,7 +33,7 @@ pub struct Seen {
     pub uuid: DomainUuid,
     /// Its state is `Running`: only then there is an agent to ask (a paused guest has none).
     pub running: bool,
-    /// The hash of its inactive XML, read now.
-    pub xml_now: XmlHash,
+    /// The pin of its disks, read now.
+    pub pin_now: DiskPin,
     pub disks: Vec<Disk>,
 }

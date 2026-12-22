@@ -58,6 +58,14 @@ let
     m != null && path != "" && lib.stringLength path <= 200 && lib.length levels <= 16
     && lib.all (l: builtins.match "[A-Za-z0-9@_][A-Za-z0-9_.@+-]*" l != null) levels;
   subvolumeNames = lib.attrNames cfg.btrfs.subvolumes;
+
+  # The same rules as `parse_profile` in `sysdeck-backup-guest`: the uuid of the machine as libvirt
+  # writes it (lower case, never the nil one) and the pin of its disks (64 digits in lower case).
+  validGuestUuid = u:
+    builtins.match "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" u != null
+    && u != "00000000-0000-0000-0000-000000000000";
+  validPin = p: builtins.match "[0-9a-f]{64}" p != null;
+  guestNames = lib.attrNames cfg.quiesce.domains;
   # Everything that is backed up, as the list of root's and the exclusions write it.
   sourceNames = volumeNames ++ map (d: "zfs:${d}") datasetNames ++ map (s: "btrfs:${s}") subvolumeNames;
 
@@ -333,6 +341,57 @@ in
       '';
     };
 
+    quiesce.domains = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          pin = lib.mkOption {
+            type = lib.types.str;
+            example = "9fcfb10087aa59c0444eec59996379dd1c010fbbc866343e08ed2a78e02f1f83";
+            description = ''
+              The pin of the disks of the machine: 64 digits in lower case, which the program that
+              freezes prints for a machine (`sysdeck-backup-guest-run pin <uuid>`). It is the SHA-256
+              of the sorted list of its disks (what each is, where it is and whether it is writable), so
+              that editing memory, vCPUs or a network card does not change it, and a disk added, moved
+              or made writable does.
+            '';
+          };
+          onAgentFailure = lib.mkOption {
+            type = lib.types.enum [ "continue" "abort" ];
+            default = "continue";
+            description = ''
+              What to do when the machine cannot be frozen because its agent is missing or does not
+              answer, or because it is no longer the machine that was pinned: `continue` makes the copy
+              anyway and records the machine as crash-consistent; `abort` stops the run.
+            '';
+          };
+          acceptPartial = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = ''
+              A machine with disks on a volume that is not in the run is refused, and the run with
+              it, unless this is true: then what is on the run is frozen and the record says that it
+              is partial.
+            '';
+          };
+        };
+      });
+      default = { };
+      example = {
+        "5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11" = {
+          pin = "9fcfb10087aa59c0444eec59996379dd1c010fbbc866343e08ed2a78e02f1f83";
+          onAgentFailure = "abort";
+        };
+      };
+      description = ''
+        The virtual machines (by libvirt uuid, in lower case) whose file systems are frozen through
+        their agent right before the snapshot of a volume that holds their disks, and thawed right
+        after it. The list is closed: at most 64 machines, each with its pin. It is written to
+        `/etc/sysdeck/backup-guests`, a file of root's that the unit that freezes reads strictly (a
+        line that is not exactly four words makes the whole file an error, and nothing is frozen).
+        Without an entry a machine is backed up as it is: crash-consistent, like a power cut.
+      '';
+    };
+
     toolsPackage = lib.mkOption {
       type = lib.types.package;
       default = tools;
@@ -364,6 +423,14 @@ in
         {
           assertion = lib.length sourceNames <= 256;
           message = "services.sysdeckd.backups: at most 256 volumes, datasets and subvolumes in all";
+        }
+        {
+          assertion = lib.all validGuestUuid guestNames && lib.length guestNames <= 64;
+          message = "services.sysdeckd.backups.quiesce.domains: each machine is written with its libvirt uuid, 8-4-4-4-12 digits in lower case and not the nil one, and there are at most 64. Wrong: ${builtins.toJSON (lib.filter (u: !validGuestUuid u) guestNames)}";
+        }
+        {
+          assertion = lib.all (u: validPin cfg.quiesce.domains.${u}.pin) guestNames;
+          message = "services.sysdeckd.backups.quiesce.domains: each pin is 64 digits in lower case. Wrong for: ${builtins.toJSON (lib.filter (u: !validPin cfg.quiesce.domains.${u}.pin) guestNames)}";
         }
         {
           assertion = lib.all validDataset datasetNames;
@@ -463,6 +530,17 @@ in
           + lib.concatMapStrings (s: "btrfs:${s} ${cfg.btrfs.subvolumes.${s}}\n") subvolumeNames;
         # A mode other than `symlink` makes NixOS copy the file: the class opens it without
         # following a link.
+        mode = "0644";
+        user = "root";
+        group = "root";
+      };
+
+      # What the unit that freezes guests reads, as `parse_profile` of `sysdeck-backup-guest` takes it:
+      # `<uuid> <pin> <continue|abort> <refuse|accept>`, one line for each machine.
+      environment.etc."sysdeck/backup-guests" = {
+        text = lib.concatMapStrings (u:
+          let d = cfg.quiesce.domains.${u}; in
+          "${u} ${d.pin} ${d.onAgentFailure} ${if d.acceptPartial then "accept" else "refuse"}\n") guestNames;
         mode = "0644";
         user = "root";
         group = "root";
