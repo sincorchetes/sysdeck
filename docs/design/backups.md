@@ -183,10 +183,10 @@ Cloud backends and `rclone` (a spawned program: an exception not asked for); wha
 1. **Done 2026-12-18 (result: branch A, see "Built / Verified, step 1").** This record accepted, then a **throwaway spike outside the workspace**: `cargo tree`, `cargo deny` (licenses), a search of `unsafe` in the tree, MSRV against our toolchain, build time, binary size, and the API for key add, check subset and restore. Write the results here and decide library or spawn.
 2. `sysdeck-backup-spec` (profile, newtypes) and the contract in `sysdeck-core`.
 3. **Done 2026-12-18 (see "Built, step 3"; without the restore, which is its own later step with the hardened writer).** `sysdeck-backup-repo`: the trait, a fake, the `rustic_core` implementation for a local repository (init, back up, read, check, forget and prune).
-4. `sysdeck-backup-userd` with keyring custody (a new keyring entry kind) and the "is a run due" logic, user unit and timer.
-5. Panel, user layer only: overview, snapshots, tree, restore beside, verification of the result.
-6. Notifications and the bar indicator (`bar-indicators.md` row).
-7. Retention and the integrity runs (`check`, subset, restore test).
+4. **Parked, 2026-12-22 (see "The user layer, parked").** `sysdeck-backup-userd` with keyring custody (a new keyring entry kind) and the "is a run due" logic, user unit and timer.
+5. **Parked with 4.** Panel, user layer only: overview, snapshots, tree, restore beside, verification of the result.
+6. **Done 2026-12-22 for the system layer** ("State and alarms", the four steps). Notifications and the bar indicator (`bar-indicators.md` row).
+7. **Done 2026-12-22** ("Integrity, step 7", B1 and B2). Retention and the integrity runs (`check`, subset, restore test).
 8. `sysdeck-backup-snap`: the three layers over fake command layers, sizing and monitoring rules, quiesce kinds 1 and 4.
 9. `sysdeck-backupd` and `sysdeck-backup-run` (`snapshot`, `capture`, `maintain`, `restore`), polkit, audit, the units and `tests/units.rs`.
 10. System custody: sealed credential, recovery key flow; the panel's system tabs.
@@ -1277,3 +1277,26 @@ The second of two PRs: what the round of maintenance leaves (B1) is read by the 
 - **Left out on purpose.** (D) A maintenance that **stopped running** (the weekly timer dead, a record that is weeks old) is not told yet: it is a different signal, about the timer, and wants its own cut and its own number of days. (E) The Backups panel does not show the last round yet.
 
 **Tests.** The contract (each value, each refusal, the wire), the service (every combination of the word and the sources, a link, a record too long, a profile that cannot be used), the notice (once a day, its own day, together with a source that fails, nothing for a cut round or when the user chose no notices of trouble), the loop (a change of the maintenance alone is signalled and kept), the words in both languages, the indicator (its order and its colors), and `nix/tests/backups-watch.nix` with the real service and a record written by hand for each word.
+
+## The user layer, parked (steps 4 and 5, 2026-12-22)
+
+Decided by the user: `sysdeck-backup-userd` (the user's own backups of `$HOME`, steps 4 and 5) is **parked, not dropped and not forgotten**. The system layer is built end to end (LVM, ZFS and Btrfs, the copy, custody of the key, retention, integrity, restore, the schedule, the panel, the notices and the bar); the user layer is nothing of it yet: no crate, no unit, no timer, no Nix option, no tab of the panel. Nothing of the system layer waits for it.
+
+**Why parked.** Its design rests on the **keyring** for the key of the user's repository, which is a piece of its own (a new kind of entry, the owners that may read it, what to do while the vault is locked), and the system layer was the one that protects what cannot be reinstalled. There is no blocker, only an order.
+
+**What is already there to build it on**, so that it is mostly assembly:
+- the repository library and its guards, `sysdeck-backup-repo` (open, copy, forget, prune, check, the restore test, `copy_file` into a sink), which does not care whose repository it is;
+- the calendar and the records, `sysdeck-backup-state` (the state of a source, `due`, `late`, the profile) and the way the schedule asks "is a copy due?";
+- the hardened writer of a restore, `sysdeck-backup-restore`, and the restore into a new folder `~/Restored/<snapshot>/...` that the record asks for;
+- the notices and the bar, `sysdeck-backup-watch` and the indicator: the same summary of numbers and no name would carry the second layer if it said a second set of counts;
+- the confinement, `sysdeck-confine` (Landlock), and the owners, `sysdeck-owners`.
+
+**What has to be decided when it is taken up** (each has the recommendation of this record, in "Keys and custody" and "Decisions"):
+1. **The key in the keyring**: the new kind of entry of `keyringd` and its owners list; what the service does while the vault is locked (the record recommends **queue until it opens, tell once, warn in the bar after `max_age`**, and never prompt or unlock by itself).
+2. **Backups with nobody logged in** (a server, a closed lid): the opt-in credential of its own for the user layer, off by default, sealed under its own name for exactly one repository and loaded by one unit, **never the same as the system layer's** (an assertion of the module that fails the build if it is).
+3. **What is read**: the live files of `$HOME`, with no snapshot of `/home` in the first version (decision 5), and whether `Downloads` is in by default (decision 6, one toggle).
+4. **How the summary grows**: a second set of counts for the user layer, or one summary for each user session (the session service knows its own user and the system one knows the machine): the wire of `Summary` is a closed list and would need its next field and version.
+5. **The panel**: the tabs of the record for the user layer only when there is a repository, and the TUI that works with no session bus.
+6. **Units**: a user unit and timer through the Nix module and the packaging, as `sysdeck-backup-watch` is.
+
+It is taken up as a series of its own with its own cut, like Btrfs and the state and alarms were: the plan first, the user's approval, then the pieces.
