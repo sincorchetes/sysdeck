@@ -22,6 +22,7 @@ Nothing here was run on a real machine. The module was **evaluated** (`nixos` ev
 | `sysdeck-keyring-prompt`, `sysdeck-keyring-search`, `sysdeck-clipboard-search`, `sysdeck-printing-jobs` | `keyring-prompt-package.nix` | installed with `keyring.enable` (`sysdeck-printing-jobs` with `printing.enable`) | `clipboard-search` is installed with the keyring, not with the clipboard | clipboard |
 | `sysdeck-clipboardd` | `package.nix` | none of its own: the unit comes with `wm.session.enable` | `programs.sysdeck.clipboard.enable` | clipboard |
 | `sysdeck-printingd` (user unit of `packaging/user/`, `printing.md`) | `package.nix` | `programs.sysdeck.printing.enable` (`printing-module.nix` writes the unit; any graphical session starts it, `WantedBy=graphical-session.target`, since it needs no compositor of sysdeck) | none of its own | printing; `nix/tests/printingd.nix` |
+| `sysdeck-backup-watch` (user unit of `packaging/user/`, `backups.md` "State and alarms") | `package.nix` | `services.sysdeckd.backups.watch.enable`, on with the backups (`backups-module.nix` writes the unit; any graphical session starts it, `WantedBy=graphical-session.target`) | none of its own | the backups; `nix/tests/options-eval.nix` |
 | `sysdeck-clipboard` | `clipboard-package.nix` | `wm.clipboardPackage` | none | |
 | `sysdeck-window` | `window.nix` | `programs.sysdeck.window.enable` | none | |
 | `sysdeck-wm` | `wm-package.nix` | `programs.sysdeck.wm.enable` | `--check` of its files is not run | settings |

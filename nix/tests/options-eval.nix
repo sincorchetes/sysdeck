@@ -124,6 +124,20 @@ let
       backups.security.polkit.enable
       && lib.any (p: (p.name or "") == "org.sysdeck.policy") backups.environment.systemPackages
       && !(lib.any (p: (p.name or "") == "org.sysdeck.policy") minimal.environment.systemPackages);
+    "backups watch: on with the backups, a user service of the session and the programs it needs"
+      = lib.all (c: lib.elem c (crates backups)) [ "sysdeck-backup-watch" "sysdeck-owners" ]
+        && backups.systemd.user.services.sysdeck-backup-watch.wantedBy == [ "graphical-session.target" ]
+        && lib.any (p: lib.hasInfix "sysdeck-backup-watch-unit" (toString p)) backups.systemd.packages;
+    "backups watch: off by its option, nothing of it is built or started"
+      = let off = backupsOn [ "vg0/data" ] { services.sysdeckd.backups.watch.enable = false; }; in
+        !failed off
+        && !(lib.elem "sysdeck-backup-watch" (crates off))
+        && !(lib.elem "sysdeck-owners" (crates off))
+        && !(off.systemd.user.services.sysdeck-backup-watch.wantedBy != [ ])
+        && !(lib.any (p: lib.hasInfix "sysdeck-backup-watch-unit" (toString p)) off.systemd.packages);
+    "backups watch: with no backups there is no watch"
+      = !(lib.elem "sysdeck-backup-watch" (crates minimal))
+        && !(minimal.systemd.user.services ? sysdeck-backup-watch);
     "backups: nothing asserts" = !failed backups;
     "backups: no volumes is allowed, and said" = !failed backupsNone && backupsNone.warnings != [ ];
     "backups: no LVM is refused" = failed backupsNoLvm;

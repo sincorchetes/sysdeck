@@ -131,6 +131,13 @@ let
       cp ${../packaging/systemd}/$s.socket $out/lib/systemd/system/$s.socket
     done
   '';
+  # The user service that follows the backups for the person of the session: the unit of
+  # `packaging/user/` with the folder of the programs filled in.
+  watchUnit = pkgs.runCommand "sysdeck-backup-watch-unit" { } ''
+    mkdir -p $out/lib/systemd/user
+    sed 's|@BINDIR@|${bin}|g' ${../packaging/user/sysdeck-backup-watch.service.in} \
+      > $out/lib/systemd/user/sysdeck-backup-watch.service
+  '';
 in
 {
   options.services.sysdeckd.backups = {
@@ -249,6 +256,18 @@ in
         default = null;
         description = "How long after a failure the next try waits, not more than the interval. Default (null): 6, or the interval if that is shorter.";
       };
+    };
+
+    watch.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        The service of the session that follows the backups for the person who is logged in
+        (`sysdeck-backup-watch`): it asks the service of the system how they stand as a whole
+        (numbers, never a name), tells the bar and the panel, and tells the person, with a notice
+        that `[backup_notices]` of `config.toml` turns off, when a backup fails or is late (once a day
+        at most for each). It writes one small file in the state of the user and nothing else.
+      '';
     };
 
     zfs.enable = lib.mkEnableOption ''
@@ -412,10 +431,14 @@ in
       warnings = lib.optional (sourceNames == [ ])
         "services.sysdeckd.backups is on and services.sysdeckd.backups.volumes, services.sysdeckd.backups.zfs.datasets and services.sysdeckd.backups.btrfs.subvolumes are empty: no run can be started";
 
-      systemd.packages = [ files ];
+      systemd.packages = [ files ] ++ lib.optional cfg.watch.enable watchUnit;
       # A unit of a package is not enabled by itself on NixOS; the service is started by the bus
       # and the runs by their socket.
       systemd.sockets = lib.genAttrs sockets (_: { wantedBy = [ "sockets.target" ]; });
+      # `sysdeck-backup-watch`: how the backups stand, for the programs of sysdeck and for the notices
+      # of the user. Any graphical session starts it, since it needs no compositor of sysdeck.
+      systemd.user.services.sysdeck-backup-watch.wantedBy =
+        lib.mkIf cfg.watch.enable [ "graphical-session.target" ];
 
       # What `packaging/tmpfiles.conf` has for the backups: the journals and the locks are a folder of
       # the user of the backups, and where the snapshots are mounted is root's alone, not under it.

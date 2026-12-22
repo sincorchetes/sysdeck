@@ -1,0 +1,12 @@
+_version: 1
+notice.failing.title: "Problema con la copia de seguridad"
+notice.failing.none: "Las copias de seguridad del sistema tienen un problema. Abre el panel de Copias para ver cuál."
+notice.failing.one: "Una copia de seguridad ha fallado. Abre el panel de Copias para ver cuál."
+notice.failing.many: "%{count} copias de seguridad han fallado. Abre el panel de Copias para ver cuáles."
+notice.late.title: "Copia de seguridad atrasada"
+notice.late.one.old: "Una copia de seguridad va atrasada: la copia buena más antigua tiene %{hours} horas."
+notice.late.one.never: "Una copia de seguridad va atrasada y aún no tiene ninguna copia buena."
+notice.late.many.old: "%{count} copias de seguridad van atrasadas: la copia buena más antigua tiene %{hours} horas."
+notice.late.many.never: "%{count} copias de seguridad van atrasadas y aún no tienen ninguna copia buena."
+notice.finished.title: "Copia de seguridad terminada"
+notice.finished.body: "Las copias de seguridad del sistema han terminado bien."

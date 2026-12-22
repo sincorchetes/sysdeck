@@ -36,10 +36,12 @@ let
     { crate = "sysdeck-backup-custody"; on = services.backups.enable; }
     # The calendar: a timer starts it every hour (`sysdeck-backup-scheduled.timer`).
     { crate = "sysdeck-backup-schedule"; on = services.backups.enable; }
+    # The service of the session that follows the backups for the user (`sysdeck-backup-watch.service`).
+    { crate = "sysdeck-backup-watch"; on = services.backups.enable && services.backups.watch.enable; }
     { crate = "sysdeck-keyringd"; on = tui.keyring.enable; }
-    # `sysdeck-owners-probe`, which the keyring, the clipboard and the printing service start before
+    # `sysdeck-owners-probe`, which the keyring, the clipboard, the printing service and the backups watch start before
     # they confine themselves: it has to sit in the same folder as the program that starts it.
-    { crate = "sysdeck-owners"; on = tui.keyring.enable || tui.clipboard.enable || tui.printing.enable; }
+    { crate = "sysdeck-owners"; on = tui.keyring.enable || tui.clipboard.enable || tui.printing.enable || (services.backups.enable && services.backups.watch.enable); }
     { crate = "sysdeck-printingd"; on = tui.printing.enable; }
     { crate = "sysdeck-sessiond"; on = tui.wm.session.enable; }
     { crate = "sysdeck-clipboardd"; on = tui.clipboard.enable; }

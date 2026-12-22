@@ -1,0 +1,12 @@
+_version: 1
+notice.failing.title: "Backup problem"
+notice.failing.none: "The system backups have a problem. Open the Backups panel to see what."
+notice.failing.one: "A backup failed. Open the Backups panel to see which."
+notice.failing.many: "%{count} backups failed. Open the Backups panel to see which."
+notice.late.title: "Backup late"
+notice.late.one.old: "A backup is late: the oldest good copy is %{hours} hours old."
+notice.late.one.never: "A backup is late and has no good copy yet."
+notice.late.many.old: "%{count} backups are late: the oldest good copy is %{hours} hours old."
+notice.late.many.never: "%{count} backups are late and have no good copy yet."
+notice.finished.title: "Backup finished"
+notice.finished.body: "The system backups ended well."
