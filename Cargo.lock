@@ -6459,6 +6459,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-guest"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-backup-snap",
+ "sysdeck-libvirt",
+]
+
+[[package]]
 name = "sysdeck-backup-key"
 version = "0.1.0"
 dependencies = [

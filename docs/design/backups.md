@@ -1361,3 +1361,19 @@ A read-only review found a base and no freeze: `sysdeck-libvirt` (the `Hyperviso
 ### Libvirt guest freeze, PR 3a built: every disk of a domain (2026-12-23)
 
 `sysdeck_machine_xml::guest_disks(xml)` gives one `GuestDisk { source, writable }` for **every** `<disk>` of `<devices>`, in the order of the document. It exists because `read_domain` keeps only the disks a profile can hold (a file, a volume of a pool) and reports the rest as "unmapped": for a backup that is a disk lost without a word (a `type='block'` disk on `/dev/vg/lv`, the usual one of a machine on LVM, is exactly what it leaves out). `GuestDiskSource` is `File`, `Block`, `PoolVolume{pool, name}`, `Network` or `Other`; **what cannot be placed (another type, no source, a relative path, `~/`, `..`, a name that is not valid) is `Other`, never dropped and never taken for a disk outside the volumes of a run.** `writable` is false only for a CD-ROM or a `<readonly/>` disk; what is not clear is writable. At most 64 disks: more is `TooMany("disks")`, never a cut list. It uses the same bounded parse as the reader (no DOCTYPE, no entities, control and bidi characters refused). **Not looked at:** the `<backingStore>` chain of an image (those layers are read, not written). Resolving a path to a volume of the run is IO and is for the runner (PR 5): the XML does not say where a pool is.
+
+### Libvirt guest freeze, PR 3b built: the plan (2026-12-23)
+
+`sysdeck-backup-guest` is the **decision with no IO**: `plan(&[Wanted], &[Seen]) -> Result<Plan, PlanError>`. `Wanted` is a machine of the profile (uuid, the SHA-256 of the inactive XML pinned when the profile was applied, `on_agent_failure` `Continue` by default or `Abort`, `accept_inconsistent`); `Seen` is what the runner read right before the freeze (running or not, the hash now, and each disk with its `Placement`: `OnRun(Source)`, `OutsideRun`, or **`Unplaced`, which is never taken for outside**, and whether it is writable). The plan has **one `Item` for each machine of the profile, in its order**, with an `Action`:
+
+| Case (in this order) | Action |
+|---|---|
+| libvirt has no such machine | `Missing`, by the policy: `CrashConsistent` or `Abort` |
+| it does not run (off, paused, crashed) | `Skip(NotRunning)`, whatever else is wrong |
+| its hash is not the pinned one | `Changed`, by the policy (accepting inconsistency does not accept another machine) |
+| nothing it writes is on the run, and none is unknown | `Skip(NothingOnTheRun)` |
+| nothing known is on the run, and some disk is unplaced | `Unplaced`, by the policy |
+| all it writes is on the run | `Freeze{partial:false}` |
+| some on the run, some outside or unplaced | accepted: `Freeze{partial:true}`; if not: `Abort(Partial)` **whatever `on_agent_failure` says** (it is a mistake of configuration, not a fault of the agent) |
+
+Read-only disks and CD-ROMs are ignored. More than 64 machines, 64 disks of one, a machine twice in the profile or in what was seen are `PlanError`s, never a cut list. `Plan::to_freeze`, `aborts`, `crash_consistent` and `may_go_on` are what the runner (PR 5) asks. Tested with a table, an exhaustive check of every set of up to three disks under the four policies (nothing is frozen unless it is all on the run, or accepted and partly on it) and mutation of the crate (28 caught, 7 unviable, 0 missed).
