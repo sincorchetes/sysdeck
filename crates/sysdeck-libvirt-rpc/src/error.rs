@@ -28,6 +28,10 @@ pub enum Error {
     UnknownType(i32),
     /// Calls that pass file descriptors are not part of the subset.
     FileDescriptors,
+    /// A count that cannot be below zero is.
+    Negative {
+        what: &'static str,
+    },
     Io(io::ErrorKind),
 }
 
@@ -48,6 +52,7 @@ impl fmt::Display for Error {
             Self::UnknownStatus(status) => write!(f, "packet status {status} is unknown"),
             Self::UnknownType(kind) => write!(f, "parameter type {kind} is unknown"),
             Self::FileDescriptors => write!(f, "file descriptors are not supported"),
+            Self::Negative { what } => write!(f, "{what} is below zero"),
             Self::Io(kind) => write!(f, "the socket failed: {kind}"),
         }
     }

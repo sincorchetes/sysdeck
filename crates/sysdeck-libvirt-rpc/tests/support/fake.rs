@@ -12,7 +12,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use super::{act, console, stats::params};
+use super::{act, console, guest, stats::params};
 use sysdeck_libvirt::{Call, DomainUuid, World, WorldDomain, XmlKind};
 use sysdeck_libvirt_rpc::{
     DomainRef, Header, Kind, Packet, Status,
@@ -30,6 +30,8 @@ pub struct Shared {
     /// Refuse every change with this code, as polkit does when it says no.
     pub deny: Mutex<Option<i32>>,
     pub connections: Mutex<usize>,
+    /// Answer the freeze and the thaw with this code, as an agent that fails does.
+    pub guest_error: Mutex<Option<i32>>,
     /// What the client typed on the console of a machine.
     pub console_in: Mutex<Vec<u8>>,
 }
@@ -210,6 +212,7 @@ fn handle(shared: &Shared, call: &Packet) -> Outcome {
             out.bool(domain.raw.persistent);
         }
         write::DOMAIN_OPEN_CONSOLE => return console::check(shared, &mut args),
+        asked if guest::is_guest(asked) => return guest::serve(shared, asked, &mut args),
         change if act::is_change(change) => return act::change(shared, change, &mut args),
         other => {
             return Err((

@@ -38,6 +38,13 @@ procedures! {
         DOMAIN_SHUTDOWN_FLAGS = 258 => ["domain:init_control"];
         DOMAIN_OPEN_CONSOLE = 201 => ["domain:open_device"];
     }
+    /// Freezing and thawing the file systems of a guest through its agent (`remote_protocol.x` of
+    /// libvirt 12.8.0, read on 2026-12-23). **Both ask for the same permission**, `fs_freeze`: the thaw
+    /// has none of its own. The client sends no flags and no mount points.
+    guest {
+        DOMAIN_FSFREEZE = 335 => ["domain:fs_freeze"];
+        DOMAIN_FSTHAW = 336 => ["domain:fs_freeze"];
+    }
 }
 
 /// `virConnectOpen` flag: the connection may not change anything.
@@ -80,4 +87,16 @@ pub mod error_code {
     pub const AUTH_CANCELLED: i32 = 79;
     pub const ACCESS_DENIED: i32 = 88;
     pub const AUTH_UNAVAILABLE: i32 = 94;
+    /// What the freeze of a guest answers (`qemuDomainAgentAvailable`, `qemu_agent.c`; libvirt 12.8.0).
+    /// The domain is not running, which includes paused: only `RUNNING` has an agent to ask.
+    pub const OPERATION_INVALID: i32 = 55;
+    /// A job could not be had in time.
+    pub const OPERATION_TIMEOUT: i32 = 68;
+    /// Valid use, unsupported: the guest has no agent configured (the client never sends the
+    /// mount points or flags that the same code would mean otherwise).
+    pub const ARGUMENT_UNSUPPORTED: i32 = 74;
+    /// The agent is not connected, or did not answer the synchronization: nothing was sent.
+    pub const AGENT_UNRESPONSIVE: i32 = 86;
+    /// The agent did not answer the command in time: **the guest may be frozen now**.
+    pub const AGENT_COMMAND_TIMEOUT: i32 = 112;
 }

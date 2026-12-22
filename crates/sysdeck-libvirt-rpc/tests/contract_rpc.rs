@@ -23,6 +23,7 @@ impl Harness for RpcHarness {
     type Hv = RpcHypervisor;
     const CARRIES_RAW_BYTES: bool = true;
     const CONSOLE: bool = true;
+    const GUEST_FREEZE: bool = true;
     const CONNECTIONS: &'static [Connection] = &[Connection::Session, Connection::System];
 
     fn start(connection: Connection, world: World) -> Self {
@@ -64,6 +65,21 @@ impl Harness for RpcHarness {
             .as_ref()
             .map(|fake| fake.shared.console_in.lock().unwrap().clone())
             .unwrap_or_default()
+    }
+
+    fn frozen(&self) -> Vec<sysdeck_libvirt::DomainUuid> {
+        let Some(fake) = &self.fake else {
+            return Vec::new();
+        };
+        let world = fake.shared.world.lock().unwrap();
+        let mut frozen: Vec<_> = world
+            .domains
+            .iter()
+            .filter(|d| d.frozen)
+            .filter_map(|d| sysdeck_libvirt::DomainUuid::parse(&d.raw.uuid).ok())
+            .collect();
+        frozen.sort();
+        frozen
     }
 
     fn change_world(&self, world: World) {

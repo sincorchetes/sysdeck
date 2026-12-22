@@ -30,14 +30,14 @@ fn no_number_and_no_name_is_there_twice() {
 
 #[test]
 fn every_row_says_which_group_it_was_written_in() {
-    for (group, count) in [("procedure", 4), ("read", 6), ("write", 8)] {
+    for (group, count) in [("procedure", 4), ("read", 6), ("write", 8), ("guest", 2)] {
         assert_eq!(
             table().filter(|row| row.group == group).count(),
             count,
             "{group}"
         );
     }
-    assert_eq!(table().count(), 18);
+    assert_eq!(table().count(), 20);
 }
 
 #[test]
@@ -102,4 +102,26 @@ fn the_reads_ask_for_a_read_and_never_for_the_secrets() {
             row.name
         );
     }
+}
+
+#[test]
+fn freezing_and_thawing_ask_for_the_one_permission_of_libvirt() {
+    let rows = protocol::guest::ROWS;
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        // `fs_freeze` is also the permission of the thaw: libvirt has no `fs_thaw`.
+        assert_eq!(
+            row.polkit_actions(),
+            ["org.libvirt.api.domain.fs-freeze"],
+            "{}",
+            row.name
+        );
+    }
+    assert_eq!(
+        (
+            protocol::guest::DOMAIN_FSFREEZE,
+            protocol::guest::DOMAIN_FSTHAW
+        ),
+        (335, 336)
+    );
 }

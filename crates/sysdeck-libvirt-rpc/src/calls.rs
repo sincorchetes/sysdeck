@@ -3,6 +3,7 @@
 //! checked here once and the caller gets values, not bytes.
 
 mod console;
+mod guest;
 mod lifecycle;
 
 use std::collections::HashSet;

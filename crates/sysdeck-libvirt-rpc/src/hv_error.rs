@@ -4,14 +4,15 @@
 
 use std::io::ErrorKind;
 
-use sysdeck_libvirt::{HvError, Unavailable};
+use sysdeck_libvirt::{GuestFault, HvError, Unavailable};
 
 use crate::{
     client_error::ClientError,
     error::Error,
     protocol::error_code::{
-        ACCESS_DENIED, AUTH_CANCELLED, AUTH_FAILED, AUTH_UNAVAILABLE, NO_DOMAIN, NO_SUPPORT,
-        OPERATION_DENIED,
+        ACCESS_DENIED, AGENT_COMMAND_TIMEOUT, AGENT_UNRESPONSIVE, ARGUMENT_UNSUPPORTED,
+        AUTH_CANCELLED, AUTH_FAILED, AUTH_UNAVAILABLE, NO_DOMAIN, NO_SUPPORT, OPERATION_DENIED,
+        OPERATION_INVALID, OPERATION_TIMEOUT,
     },
 };
 
@@ -34,6 +35,26 @@ pub fn map(error: ClientError) -> HvError {
         ClientError::WrongPeer { .. } => HvError::failed("the socket is not the one of the daemon"),
         ClientError::Closed => HvError::Unavailable(Unavailable::NotRunning),
     }
+}
+
+/// What a failure of the freeze or the thaw of a guest is. The codes that mean something here mean
+/// something else in other calls, so they are read **only** for these two: the client sends no mount
+/// points and no flags, which is what makes `ARGUMENT_UNSUPPORTED` say "no agent".
+///
+/// A timeout is `TimedOut`, which for a freeze means that the guest **may be frozen**: whoever froze
+/// it thaws anyway. The thaw of what is not frozen is not an error.
+pub fn map_guest(error: ClientError) -> HvError {
+    if let ClientError::Remote(remote) = &error {
+        match remote.code {
+            OPERATION_INVALID => return HvError::Guest(GuestFault::NotRunning),
+            AGENT_UNRESPONSIVE | ARGUMENT_UNSUPPORTED => {
+                return HvError::Guest(GuestFault::AgentUnavailable);
+            }
+            AGENT_COMMAND_TIMEOUT | OPERATION_TIMEOUT => return HvError::TimedOut,
+            _ => {}
+        }
+    }
+    map(error)
 }
 
 /// A socket that is not there is a libvirt that is not installed; one that does not answer is

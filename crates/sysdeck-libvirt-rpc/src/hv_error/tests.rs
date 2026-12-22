@@ -125,3 +125,43 @@ fn a_daemon_that_is_there_and_does_not_answer_in_time_is_timed_out_and_not_gone(
     let timed_out = map(ClientError::Codec(Error::Io(ErrorKind::TimedOut)));
     assert_eq!(timed_out, HvError::TimedOut);
 }
+
+#[test]
+fn what_a_guest_freeze_says_is_told_by_its_code_and_only_for_it() {
+    for (code, wanted) in [
+        (OPERATION_INVALID, HvError::Guest(GuestFault::NotRunning)),
+        (
+            AGENT_UNRESPONSIVE,
+            HvError::Guest(GuestFault::AgentUnavailable),
+        ),
+        (
+            ARGUMENT_UNSUPPORTED,
+            HvError::Guest(GuestFault::AgentUnavailable),
+        ),
+        (AGENT_COMMAND_TIMEOUT, HvError::TimedOut),
+        (OPERATION_TIMEOUT, HvError::TimedOut),
+        (NO_DOMAIN, HvError::NotFound),
+        (ACCESS_DENIED, HvError::Denied),
+    ] {
+        assert_eq!(map_guest(remote(code, "x")), wanted, "{code}");
+    }
+    // The same codes of any other call are only what they were: a failure.
+    for code in [OPERATION_INVALID, AGENT_UNRESPONSIVE, ARGUMENT_UNSUPPORTED] {
+        assert!(
+            matches!(map(remote(code, "x")), HvError::Failed(_)),
+            "{code}"
+        );
+    }
+    assert!(matches!(
+        map_guest(remote(1, "the agent said no")),
+        HvError::Failed(_)
+    ));
+}
+
+#[test]
+fn a_guest_error_that_is_not_the_daemon_is_what_it_always_was() {
+    assert_eq!(
+        map_guest(ClientError::Closed),
+        HvError::Unavailable(Unavailable::NotRunning)
+    );
+}

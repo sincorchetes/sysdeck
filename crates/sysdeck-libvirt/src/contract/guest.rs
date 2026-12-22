@@ -176,3 +176,18 @@ pub fn freezing_on_an_absent_libvirt_is_unavailable<H: Harness>() {
     ));
     assert!(changes(&harness).is_empty());
 }
+
+/// Libvirt asks for `RUNNING` and nothing else: a paused guest does not run its agent.
+pub fn a_paused_guest_is_not_frozen<H: Harness>() {
+    if !H::GUEST_FREEZE {
+        return;
+    }
+    let mut world = running();
+    world.domains[0].raw.state = 3;
+    let harness = H::start(Connection::System, world);
+    assert_eq!(
+        expect_err(harness.hypervisor().freeze_guest(target())),
+        HvError::Guest(GuestFault::NotRunning)
+    );
+    assert!(harness.frozen().is_empty());
+}
