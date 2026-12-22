@@ -37,8 +37,29 @@ pub enum HvError {
     },
     /// libvirt refused or failed; its text is untrusted and sanitized.
     Failed(SafeText),
+    /// The guest cannot be frozen or thawed: see [`GuestFault`].
+    Guest(GuestFault),
     /// The machine is not what the user saw when they chose the action: nothing was sent.
     Stale(Stale),
+}
+
+/// Why a guest cannot be frozen (or thawed): the machine is not running, or its agent does not answer.
+/// A frozen guest has to be thawed even then, so the two are told apart from a refusal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuestFault {
+    /// There is no guest in memory to freeze.
+    NotRunning,
+    /// The agent inside the guest is missing or does not answer.
+    AgentUnavailable,
+}
+
+impl GuestFault {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::NotRunning => "guest_not_running",
+            Self::AgentUnavailable => "guest_agent_unavailable",
+        }
+    }
 }
 
 /// How a pinned machine differs from what was confirmed.
@@ -81,6 +102,7 @@ impl HvError {
             Self::TooMany { .. } => "too_many",
             Self::TooLarge { .. } => "too_large",
             Self::Failed(_) => "failed",
+            Self::Guest(fault) => fault.key(),
             Self::Stale(stale) => stale.key(),
         }
     }
@@ -99,6 +121,10 @@ impl fmt::Display for HvError {
             Self::TooMany { what, limit } => write!(f, "more than {limit} {what}"),
             Self::TooLarge { what, limit } => write!(f, "{what} is larger than {limit} bytes"),
             Self::Failed(text) => write!(f, "libvirt: {text}"),
+            Self::Guest(GuestFault::NotRunning) => f.write_str("the machine is not running"),
+            Self::Guest(GuestFault::AgentUnavailable) => {
+                f.write_str("the agent of the guest does not answer")
+            }
             Self::Stale(Stale::NotAllowed) => f.write_str("not possible in that state"),
             Self::Stale(Stale::State) => f.write_str("the machine is in another state now"),
             Self::Stale(Stale::Xml) => f.write_str("the machine was changed since it was shown"),
@@ -131,6 +157,8 @@ mod tests {
                 limit: 1,
             },
             HvError::Failed(SafeText::new("boom", 8)),
+            HvError::Guest(GuestFault::NotRunning),
+            HvError::Guest(GuestFault::AgentUnavailable),
             HvError::Stale(Stale::NotAllowed),
             HvError::Stale(Stale::State),
             HvError::Stale(Stale::Xml),
@@ -194,6 +222,10 @@ mod tests {
             stale.iter().collect::<std::collections::HashSet<_>>().len(),
             3
         );
+        let not_running = HvError::Guest(GuestFault::NotRunning).to_string();
+        let no_agent = HvError::Guest(GuestFault::AgentUnavailable).to_string();
+        assert_ne!(not_running, no_agent);
+        assert!(no_agent.contains("agent"));
         assert!(!HvError::NotFound.to_string().is_empty());
         assert!(!HvError::Denied.to_string().is_empty());
     }

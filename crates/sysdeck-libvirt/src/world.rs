@@ -3,6 +3,7 @@
 //! compare them.
 
 use crate::action::Action;
+use crate::error::{GuestFault, HvError};
 use crate::state::DomainState;
 use crate::wire::{RawDomain, RawStats};
 
@@ -14,6 +15,10 @@ pub struct WorldDomain {
     pub stats: RawStats,
     /// What the guest prints on its serial console, then the console ends.
     pub console: Vec<u8>,
+    /// Does the agent inside the guest answer?
+    pub agent: bool,
+    /// Are the file systems of the guest frozen now?
+    pub frozen: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -43,6 +48,35 @@ impl WorldDomain {
             Action::Autostart(on) => self.raw.autostart = on,
         }
         true
+    }
+
+    /// Whether a guest is there for the agent to answer: **assumed** to be a running one (a paused
+    /// guest does not run its agent); the VM test of step 11 says what libvirt does.
+    fn has_guest(&self) -> bool {
+        matches!(self.raw.state, 1 | 2)
+    }
+
+    /// What `FSFreeze` does: the number of file systems frozen (one here), 0 if it was frozen already.
+    pub fn freeze(&mut self) -> Result<u32, HvError> {
+        if !self.has_guest() {
+            return Err(HvError::Guest(GuestFault::NotRunning));
+        }
+        if !self.agent {
+            return Err(HvError::Guest(GuestFault::AgentUnavailable));
+        }
+        Ok(u32::from(!std::mem::replace(&mut self.frozen, true)))
+    }
+
+    /// What `FSThaw` does. A guest that is gone has nothing frozen any more, but the call says so.
+    pub fn thaw(&mut self) -> Result<u32, HvError> {
+        if !self.has_guest() {
+            self.frozen = false;
+            return Err(HvError::Guest(GuestFault::NotRunning));
+        }
+        if !self.agent {
+            return Err(HvError::Guest(GuestFault::AgentUnavailable));
+        }
+        Ok(u32::from(std::mem::replace(&mut self.frozen, false)))
     }
 
     /// The counters, always under the uuid of the domain itself: a real libvirt cannot say
@@ -88,6 +122,8 @@ impl WorldDomain {
                 net_tx_bytes: 200 * (index as u64 + 1),
             },
             console: Vec::new(),
+            agent: true,
+            frozen: false,
         }
     }
 }
@@ -128,6 +164,42 @@ mod tests {
         d.raw.state = 99;
         assert!(!d.perform(Action::Autostart(true)));
         assert!(!d.raw.autostart);
+    }
+
+    #[test]
+    fn a_running_guest_freezes_and_thaws_and_says_how_many() {
+        let mut d = WorldDomain::sample(0);
+        d.raw.state = 1;
+        assert_eq!(d.freeze(), Ok(1));
+        assert!(d.frozen);
+        assert_eq!(d.freeze(), Ok(0));
+        assert_eq!(d.thaw(), Ok(1));
+        assert!(!d.frozen);
+        assert_eq!(d.thaw(), Ok(0));
+    }
+
+    #[test]
+    fn a_guest_that_cannot_answer_is_not_frozen_and_does_not_thaw() {
+        let mut d = WorldDomain::sample(0);
+        assert_eq!(d.freeze(), Err(HvError::Guest(GuestFault::NotRunning)));
+        d.raw.state = 1;
+        d.agent = false;
+        assert_eq!(
+            d.freeze(),
+            Err(HvError::Guest(GuestFault::AgentUnavailable))
+        );
+        assert!(!d.frozen);
+        d.frozen = true;
+        assert_eq!(d.thaw(), Err(HvError::Guest(GuestFault::AgentUnavailable)));
+        assert!(d.frozen, "the guest may still be frozen");
+    }
+
+    #[test]
+    fn a_guest_that_went_away_has_nothing_frozen() {
+        let mut d = WorldDomain::sample(0);
+        d.frozen = true;
+        assert_eq!(d.thaw(), Err(HvError::Guest(GuestFault::NotRunning)));
+        assert!(!d.frozen);
     }
 
     #[test]

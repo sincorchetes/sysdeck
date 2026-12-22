@@ -35,7 +35,7 @@ mod xml;
 
 pub use action::Action;
 pub use console::Console;
-pub use error::{HvError, Stale, Unavailable};
+pub use error::{GuestFault, HvError, Stale, Unavailable};
 pub use fake::FakeHypervisor;
 pub use hypervisor::{Call, Capabilities, Hypervisor};
 pub use info::{DomainInfo, DomainStats, Flags};
