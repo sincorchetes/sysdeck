@@ -73,12 +73,18 @@ fn each_notice_says_how_many_and_how_old_in_each_language() {
     let check = said("en-US", Notice::Integrity);
     assert_eq!(check.0, "Backup check problem");
     assert!(check.1.contains("may not be restorable"), "{check:?}");
+    let stopped = said("en-US", Notice::Stale);
+    assert_eq!(stopped.0, "Backup checks stopped");
+    assert!(stopped.1.contains("two weeks"), "{stopped:?}");
     assert_eq!(said("en-US", Notice::Finished).0, "Backup finished");
     in_spanish();
 }
 
 /// The locale is the process's, so the two languages are tried one after the other, in one test.
 fn in_spanish() {
+    let stopped = said("es-ES", Notice::Stale);
+    assert_eq!(stopped.0, "Comprobaciones de copias paradas");
+    assert!(stopped.1.contains("dos semanas"), "{stopped:?}");
     let check = said("es-ES", Notice::Integrity);
     assert_eq!(check.0, "Problema al comprobar las copias");
     assert!(

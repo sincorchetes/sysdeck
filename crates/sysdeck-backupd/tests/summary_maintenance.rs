@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 
 use sysdeck_backup_snap::{Source, VolumeList};
 use sysdeck_backup_state::{How, Maintained, Outcome, Verdict, record_of, write_maintained};
-use sysdeck_backupd::summary::{maintenance_of, summarize};
+use sysdeck_backupd::summary::{MaintenanceFiles, maintenance_of, summarize};
 use sysdeck_core::backups::summary::{Health, Maintenance, Summary};
 use sysdeck_testutil::TempDir;
 
@@ -58,7 +58,10 @@ impl Place {
             &self.list,
             self.dir.path(),
             &self.dir.path().join("profile"),
-            &self.dir.path().join("maintained"),
+            &MaintenanceFiles {
+                left: &self.dir.path().join("maintained"),
+                pinned: &self.dir.path().join("pin"),
+            },
             NOW,
             false,
         )
@@ -160,23 +163,15 @@ fn what_is_left_that_cannot_be_read_is_a_failure_and_a_link_is_not_followed() {
         (Maintenance::Failed, Health::Error)
     );
     fs::write(&file, "x".repeat(4000)).unwrap();
-    assert_eq!(maintenance_of(&file), Maintenance::Failed);
+    assert_eq!(judged(&file), Maintenance::Failed);
     fs::remove_file(&file).unwrap();
     let real = place.dir.path().join("real");
     place.left(How::Well);
     fs::rename(&file, &real).unwrap();
     symlink(&real, &file).unwrap();
-    assert_eq!(
-        maintenance_of(&file),
-        Maintenance::Failed,
-        "a link is not followed"
-    );
+    assert_eq!(judged(&file), Maintenance::Failed, "a link is not followed");
     fs::remove_file(&file).unwrap();
-    assert_eq!(
-        maintenance_of(&file),
-        Maintenance::None,
-        "not there is no word"
-    );
+    assert_eq!(judged(&file), Maintenance::None, "not there is no word");
 }
 
 #[test]
@@ -188,7 +183,10 @@ fn with_nothing_listed_there_is_nothing_to_say_of_the_maintenance_either() {
         &empty,
         place.dir.path(),
         &place.dir.path().join("profile"),
-        &place.dir.path().join("maintained"),
+        &MaintenanceFiles {
+            left: &place.dir.path().join("maintained"),
+            pinned: &place.dir.path().join("pin"),
+        },
         NOW,
         false,
     );
@@ -250,4 +248,15 @@ mod local {
             (Maintenance::Failed, Health::Error)
         );
     }
+}
+
+/// What the word at `file` makes of the maintenance now, with no pin to count from.
+fn judged(file: &std::path::Path) -> Maintenance {
+    maintenance_of(
+        &MaintenanceFiles {
+            left: file,
+            pinned: &file.with_extension("no-pin"),
+        },
+        NOW,
+    )
 }

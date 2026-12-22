@@ -133,6 +133,7 @@ fn the_icon_is_the_drive_in_the_color_of_how_urgent_it_is() {
         (Backups::Failing(0), Tone::Bad),
         (Backups::Integrity, Tone::Bad),
         (Backups::Interrupted, Tone::Warn),
+        (Backups::Stale, Tone::Warn),
     ] {
         assert_eq!(
             (icon(state).glyph, icon(state).tone),
@@ -274,5 +275,48 @@ fn what_the_maintenance_left_shows_when_no_source_says_worse() {
     assert_eq!(
         state_of(Some((false, wire(integrity)))),
         shows(Backups::Unknown)
+    );
+}
+
+#[test]
+fn a_maintenance_that_stopped_shows_after_what_is_worse_and_before_a_run_that_goes() {
+    let of = |summary: Summary| state_of(Some((true, wire(summary))));
+    let shows = |backups| Some(State::Backups(backups));
+    let stopped = Summary {
+        maintenance: Maintenance::Stale,
+        ..said(Health::Warn)
+    };
+    assert_eq!(of(stopped), shows(Backups::Stale));
+    assert_eq!(
+        of(Summary {
+            running: true,
+            ..stopped
+        }),
+        shows(Backups::Stale),
+        "a run that goes does not hide it"
+    );
+    assert_eq!(of(Summary { late: 1, ..stopped }), shows(Backups::Late(1)));
+    assert_eq!(
+        of(Summary {
+            offline: 2,
+            ..stopped
+        }),
+        shows(Backups::Away(2))
+    );
+    let failing = Summary {
+        failing: 1,
+        ..stopped
+    };
+    assert_eq!(
+        of(Summary {
+            health: Health::Error,
+            ..failing
+        }),
+        shows(Backups::Failing(1))
+    );
+    assert_eq!(
+        state_of(Some((false, wire(stopped)))),
+        shows(Backups::Unknown),
+        "what is old is not shown as now"
     );
 }

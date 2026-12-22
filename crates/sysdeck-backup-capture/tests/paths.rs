@@ -72,6 +72,11 @@ fn the_system_paths_are_roots_files_and_the_credential_of_the_unit() {
     let paths = Paths::system(Path::new("/run/credentials/unit"));
     assert_eq!(paths.key, Path::new("/run/credentials/unit/repokey"));
     assert_eq!(paths.pin, Path::new("/etc/sysdeck/backup-repository-pin"));
+    // The service of the backups reads the time of this file as the start of a maintenance that never ran.
+    assert_eq!(
+        paths.pin,
+        Path::new(sysdeck_backup_state::REPOSITORY_PIN_FILE)
+    );
     assert_eq!(
         paths.recovery,
         Path::new("/etc/sysdeck/backup-recovery-confirmed")

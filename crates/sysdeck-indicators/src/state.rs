@@ -94,6 +94,8 @@ pub enum Backups {
     /// The last round of maintenance was cut by the disk or the destination going away: not damage, and
     /// nothing is told of it besides this.
     Interrupted,
+    /// No round of the maintenance has looked at the data for two weeks: the checks are not running.
+    Stale,
     /// The service of the system did not answer the last time: what is known is old.
     Unknown,
 }

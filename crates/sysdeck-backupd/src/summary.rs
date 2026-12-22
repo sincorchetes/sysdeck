@@ -3,11 +3,11 @@
 //! bar cannot say what the panel does not. It is told to anybody and **names nothing**: the type of
 //! `sysdeck-core` has numbers only, and this is the one place that fills it.
 
-use std::path::Path;
+use std::{fs, path::Path, time::UNIX_EPOCH};
 
 use sysdeck_backup_snap::VolumeList;
 use sysdeck_backup_state::{
-    How, Late, Standing, late, load_profile, read_maintained, read_of, standing,
+    How, Late, Standing, late, load_profile, read_maintained, read_of, reference, stale, standing,
 };
 use sysdeck_core::backups::summary::{Health, MOST_SOURCES, Maintenance, Summary};
 
@@ -25,21 +25,43 @@ pub fn unreadable(running: bool) -> Summary {
     }
 }
 
-/// What the last round of maintenance left, from its record. **A round that was held back by a copy
-/// (`later`) says nothing**: it learned nothing about the data, and the program does not even write it, but
-/// a record that says it is read as no word. A record that cannot be read is a failure, like every other
-/// thing that the health is decided by.
-pub fn maintenance_of(record: &Path) -> Maintenance {
-    match read_maintained(record) {
-        Ok(None) => Maintenance::None,
+/// Where the word of the maintenance is (what the last round left) and the reference of its age when no
+/// round ever ran (the pin of the repository, of which only the time is read).
+#[derive(Debug, Clone, Copy)]
+pub struct MaintenanceFiles<'a> {
+    pub left: &'a Path,
+    pub pinned: &'a Path,
+}
+
+/// When the repository was pinned, in seconds, from the time of the file: a link, a folder or what cannot be
+/// looked at is no time, and the content is never read.
+fn pinned_at(pinned: &Path) -> Option<u64> {
+    let meta = fs::symlink_metadata(pinned).ok().filter(|m| m.is_file())?;
+    let since = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(since.as_secs())
+}
+
+/// What the maintenance is, from what the last round left and how long ago that was. **A round that was held
+/// back by a copy (`later`) says nothing**: it learned nothing about the data, and the program does not even
+/// write it, but a record that says it is read as no word. A record that cannot be read is a failure, like
+/// every other thing that the health is decided by. A round that went well, or none at all, is **stale** when
+/// two weeks have gone without a round that ran (counted from the one that did, or from the pin of the
+/// repository if none ever did, or not at all when there is no pin): the one that failed or was cut stays as
+/// it was, which is already worse.
+pub fn maintenance_of(files: &MaintenanceFiles, now: u64) -> Maintenance {
+    let (word, left_at) = match read_maintained(files.left) {
+        Ok(None) => (Maintenance::None, None),
         Ok(Some(left)) => match left.how {
-            How::Well => Maintenance::Ok,
-            How::Later => Maintenance::None,
-            How::Attention => Maintenance::Failed,
-            How::Interrupted => Maintenance::Interrupted,
+            How::Well => (Maintenance::Ok, Some(left.at)),
+            How::Later => (Maintenance::None, None),
+            How::Attention => return Maintenance::Failed,
+            How::Interrupted => return Maintenance::Interrupted,
         },
-        Err(_) => Maintenance::Failed,
-    }
+        Err(_) => return Maintenance::Failed,
+    };
+    let stopped =
+        reference(left_at, pinned_at(files.pinned)).is_some_and(|since| stale(now, since));
+    if stopped { Maintenance::Stale } else { word }
 }
 
 /// The health that what the maintenance left asks for at least: a round that found the data bad is an
@@ -47,19 +69,19 @@ pub fn maintenance_of(record: &Path) -> Maintenance {
 fn asked_by(maintenance: Maintenance) -> Health {
     match maintenance {
         Maintenance::Failed => Health::Error,
-        Maintenance::Interrupted => Health::Warn,
+        Maintenance::Interrupted | Maintenance::Stale => Health::Warn,
         Maintenance::None | Maintenance::Ok => Health::None,
     }
 }
 
-/// `running` is whether a run is going now, and `maintained` where the last round of maintenance left its
-/// word. A profile that cannot be used is an error with nothing else to say (nothing is scheduled then); a
+/// `running` is whether a run is going now, and `maintenance` where the last round of maintenance left its
+/// word and how old it can be. A profile that cannot be used is an error with nothing else to say (nothing is scheduled then); a
 /// record that cannot be read counts as a source that fails.
 pub fn summarize(
     volumes: &VolumeList,
     history: &Path,
     profile: &Path,
-    maintained: &Path,
+    maintenance: &MaintenanceFiles,
     now: u64,
     running: bool,
 ) -> Summary {
@@ -71,7 +93,7 @@ pub fn summarize(
     if volumes.is_empty() {
         return summary;
     }
-    summary.maintenance = maintenance_of(maintained);
+    summary.maintenance = maintenance_of(maintenance, now);
     let Ok(profile) = load_profile(profile) else {
         summary.health = Health::Error;
         return summary;

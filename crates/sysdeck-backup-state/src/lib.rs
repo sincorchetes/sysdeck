@@ -22,6 +22,7 @@ mod maintained;
 mod outcome;
 mod profile;
 mod profile_file;
+mod stale;
 mod standing;
 mod state;
 mod store;
@@ -34,6 +35,7 @@ pub use maintained::{
 pub use outcome::Outcome;
 pub use profile::Profile;
 pub use profile_file::{PROFILE_FILE, load_profile};
+pub use stale::{REPOSITORY_PIN_FILE, STALE_AFTER, reference, stale};
 pub use standing::{Standing, standing};
 pub use state::VolumeState;
 pub use store::{read, read_of, record, record_of, write, write_of};

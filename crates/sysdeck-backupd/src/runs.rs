@@ -6,9 +6,11 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::Paths;
-use sysdeck_backup_state::{MAINTAINED_FILE, PROFILE_FILE};
+use sysdeck_backup_state::{MAINTAINED_FILE, PROFILE_FILE, REPOSITORY_PIN_FILE};
 use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
 use sysdeck_core::backups::summary::Summary;
+
+use crate::summary::MaintenanceFiles;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::UnixStream,
@@ -50,6 +52,8 @@ pub struct Local {
     profile: PathBuf,
     /// What the last round of maintenance left, a line of the unit of that round.
     maintained: PathBuf,
+    /// The pin of the repository: the time of this file is the start of a maintenance that never ran.
+    pinned: PathBuf,
 }
 
 impl Local {
@@ -61,7 +65,14 @@ impl Local {
             begin_wait: BEGIN_WAIT,
             profile: PROFILE_FILE.into(),
             maintained: MAINTAINED_FILE.into(),
+            pinned: REPOSITORY_PIN_FILE.into(),
         }
+    }
+
+    /// Where the pin of the repository is (the tests keep their own).
+    pub fn with_pinned(mut self, pinned: impl Into<PathBuf>) -> Self {
+        self.pinned = pinned.into();
+        self
     }
 
     /// Where the round of maintenance leaves its word (the tests keep their own).
@@ -181,7 +192,11 @@ impl Runs for Local {
     }
 
     async fn summary(&self) -> Summary {
-        let (profile, maintained) = (self.profile.clone(), self.maintained.clone());
+        let (profile, maintained, pinned) = (
+            self.profile.clone(),
+            self.maintained.clone(),
+            self.pinned.clone(),
+        );
         self.blocking(move |paths| {
             let running = sysdeck_backup_cycle::status(&paths)
                 .iter()
@@ -191,7 +206,10 @@ impl Runs for Local {
                     &volumes,
                     &paths.history,
                     &profile,
-                    &maintained,
+                    &MaintenanceFiles {
+                        left: &maintained,
+                        pinned: &pinned,
+                    },
                     unix_now(),
                     running,
                 ),

@@ -22,7 +22,7 @@ use crate::{
 };
 
 /// What the bar shows for what the service says: the worst first (a source that fails, the data found bad
-/// by the maintenance, late, a disk away, a maintenance that was cut, a run that goes, fine). Nothing when nothing is backed
+/// by the maintenance, late, a disk away, a maintenance that was cut, one that stopped, a run that goes, fine). Nothing when nothing is backed
 /// up, when the service said what it would never say, or when there is no service.
 pub fn state_of(status: Option<Status>) -> Option<State> {
     let (reachable, wire) = status?;
@@ -46,6 +46,8 @@ pub fn state_of(status: Option<Status>) -> Option<State> {
         Backups::Away(summary.offline)
     } else if summary.maintenance == Maintenance::Interrupted {
         Backups::Interrupted
+    } else if summary.maintenance == Maintenance::Stale {
+        Backups::Stale
     } else if summary.health == Health::Warn {
         Backups::Away(summary.offline)
     } else if summary.running {

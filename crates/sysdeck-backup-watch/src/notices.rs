@@ -6,7 +6,8 @@
 //! only if the user chose it, and only when a run that was going is not any more and nothing is
 //! wrong. A round of maintenance that was only **cut** (the disk or the destination went away) is a warning
 //! of the bar and is not told: a cable that was pulled is not damage, and a disk that stays away is told by
-//! the lateness of the copies. One reading tells at most four.
+//! the lateness of the copies. A maintenance that **stopped** (no round for two weeks) is told as its own
+//! notice, with its own day. One reading tells at most five.
 
 use sysdeck_core::{
     backup_notices::BackupNotices,
@@ -29,6 +30,9 @@ pub enum Notice {
     /// A check or a restore test of the repository found the data bad: the copies may not be
     /// restorable. It says no more than that (there is no name to say which).
     Integrity,
+    /// No round of the maintenance has looked at the data for two weeks: the checks that would tell of a
+    /// problem are not running, which is itself a problem. It says no number (the summary has none).
+    Stale,
     Finished,
 }
 
@@ -53,18 +57,27 @@ impl Notices {
             // a backup that fails with no number: it is its own notice, with its own day.
             let only_the_maintenance =
                 summary.failing == 0 && summary.maintenance == Maintenance::Failed;
-            if summary.health == Health::Error && !only_the_maintenance && due(told.failing, now) {
-                told.failing = Some(now);
+            let errors = summary.health == Health::Error && !only_the_maintenance;
+            if tell(errors, &mut told.failing, now) {
                 notices.push(Notice::Failing {
                     sources: summary.failing,
                 });
             }
-            if summary.maintenance == Maintenance::Failed && due(told.integrity, now) {
-                told.integrity = Some(now);
+            if tell(
+                summary.maintenance == Maintenance::Failed,
+                &mut told.integrity,
+                now,
+            ) {
                 notices.push(Notice::Integrity);
             }
-            if summary.late > 0 && due(told.late, now) {
-                told.late = Some(now);
+            if tell(
+                summary.maintenance == Maintenance::Stale,
+                &mut told.stale,
+                now,
+            ) {
+                notices.push(Notice::Stale);
+            }
+            if tell(summary.late > 0, &mut told.late, now) {
                 notices.push(Notice::Late {
                     sources: summary.late,
                     hours: summary.oldest_good_seconds.map(|seconds| seconds / 3600),
@@ -78,4 +91,14 @@ impl Notices {
         self.was_running = summary.running;
         notices
     }
+}
+
+/// Whether a notice of trouble is told now: it is wanted and its kind was not told in the last day. The
+/// time is taken for the kind when it is told.
+fn tell(wanted: bool, day: &mut Option<u64>, now: u64) -> bool {
+    let tell = wanted && due(*day, now);
+    if tell {
+        *day = Some(now);
+    }
+    tell
 }
