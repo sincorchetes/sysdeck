@@ -1,6 +1,8 @@
 //! Shared models and D-Bus contracts for sysdeck and sysdeckd.
 
 pub mod app_gpu;
+pub mod backup_notices;
+pub mod backup_watch;
 pub mod backups;
 pub mod bar_indicators;
 pub mod bar_tray;

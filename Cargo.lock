@@ -6531,6 +6531,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-watch"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "rust-i18n",
+ "rustix 1.1.6",
+ "sys-locale",
+ "sysdeck-confine",
+ "sysdeck-core",
+ "sysdeck-owners",
+ "sysdeck-testutil",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "sysdeck-backup-wire"
 version = "0.1.0"
 dependencies = [

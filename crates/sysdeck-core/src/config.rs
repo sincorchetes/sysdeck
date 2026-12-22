@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app_gpu::AppGpu,
+    backup_notices::BackupNotices,
     bar_indicators::BarIndicators,
     bar_tray::BarTray,
     clipboard_settings::ClipboardSettings,
@@ -83,6 +84,9 @@ pub struct Config {
     /// How long the notifications stay (see `notifications`).
     #[serde(skip_serializing_if = "NotificationSettings::is_unset")]
     pub notifications: NotificationSettings,
+    /// What the system backups tell the user (see `backup_notices`).
+    #[serde(skip_serializing_if = "BackupNotices::is_unset")]
+    pub backup_notices: BackupNotices,
     /// How printing tells the user (see `printing_settings`).
     #[serde(skip_serializing_if = "PrintingSettings::is_unset")]
     pub printing: PrintingSettings,
@@ -115,6 +119,7 @@ impl Config {
         self.clipboard = self.clipboard.sanitized();
         self.notifications = self.notifications.sanitized();
         self.printing = self.printing.sanitized();
+        self.backup_notices = self.backup_notices.sanitized();
         self.wallpaper = self.wallpaper.sanitized();
         self
     }
