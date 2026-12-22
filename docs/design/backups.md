@@ -1201,3 +1201,18 @@ The third of four steps: the bar shows how the backups stand and opens the panel
 - **Settings:** the row of the indicator and two rows of `[backup_notices]` (trouble, success). `sysdeck-backup-watch` reads the file at each reading, so they apply at once and need no `Reload`.
 - **Tests:** the state of every combination of the summary (what is hidden, the order of the worst, the unknown, trouble over a run), the colors, the source against a service on a private bus (not there, says, signals, another name is not told), the words of the tooltip in both languages with the boundaries of hours and days, the rows and the indicator of Settings, the keys of the closed list of `--panel`.
 - **Mutation of this step:** core 5 of 5 caught, Settings 7 caught and 2 unviable, the indicators 12 caught and 5 unviable. What stays is what needs a real session and was already so for the other indicators: the two wrappers of the bus of the session (`read` and `follow`), the click and the start of `sysdeck-window --panel backups` (`press_indicator`, `open_backups`), the table of menus (`menus::read`), and the painting of an icon in its color (`Painter::mark`), which `bar-indicators.md` says no unit test can tell from nothing. The titles of the windows of the panels were not tested at all, and are now.
+
+## State and alarms, step 4: the service of the session in a virtual machine (2026-12-22)
+
+The last of four steps adds no code: `nix/tests/backups-watch.nix` runs the **real** `sysdeck-backupd` and `sysdeck-backup-watch` in the session of a user, with the states made by writing the records that the runs leave, and a notification server of the test on the session bus. It covers what no unit test could, the glue that stayed unmutated (`main`, `serve`, `OfUser::current`):
+
+- the unit is the one of `packaging/user` with the folder of the programs filled in, hardened as written, and wanted by `graphical-session.target`;
+- the process runs with no new privileges, no capability, a seccomp filter, says that it writes only in its own folder, and that folder is `700`;
+- `Status` is answered to a program called `sysdeck` and refused to any other;
+- fine: the summary is the one of the records, the oldest good copy is the one it should be, and nothing is told;
+- on the system bus it calls **`Summary` and nothing else**;
+- late: told once, titled and worded without a name, kept in `told` (`600`), and not told again within the day, asked again or after the service starts anew;
+- failing: told apart, with its own day;
+- the service of the system broken: the vigilante says *not known* (`reachable` false, an empty summary) and finds it again when it is back.
+
+Lesson of the test: `systemctl mask --runtime` does **not** stop a unit on NixOS, because `/etc/systemd/system` wins over `/run`; a drop-in in `/run` that makes `ExecStart` fail does. The bar itself needs a compositor and stays for the checks of real hardware (`wm-checks.md`).
