@@ -254,3 +254,26 @@ fn the_row_of_printing_shows_whether_the_names_are_told() {
     let text = screen(&mut panel, 40);
     assert!(row(&text).contains("On"), "{text}");
 }
+
+#[test]
+fn the_rows_of_the_backups_show_whether_trouble_and_success_are_told() {
+    let mut panel = SettingsPanel::new(setup(None, None));
+    let row = |text: &str, what: &str| {
+        text.lines()
+            .find(|l| l.contains(what))
+            .unwrap_or("")
+            .to_owned()
+    };
+    let text = screen(&mut panel, 44);
+    assert!(row(&text, "fails or is late").contains("On"), "{text}");
+    assert!(row(&text, "ends well").contains("Off"), "{text}");
+    panel.config.backup_notices.trouble = Some(false);
+    panel.config.backup_notices.success = Some(true);
+    let text = screen(&mut panel, 44);
+    assert!(row(&text, "fails or is late").contains("Off"), "{text}");
+    assert!(row(&text, "ends well").contains("On"), "{text}");
+    assert!(
+        text.contains("Indicator: backups"),
+        "the indicator has its row: {text}"
+    );
+}

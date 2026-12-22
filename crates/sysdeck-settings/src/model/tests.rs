@@ -11,7 +11,7 @@ fn the_rows_are_the_choices_then_one_for_each_indicator_and_then_each_module() {
     ];
     expected.extend(Indicator::ALL.map(Row::Indicator));
     expected.extend(ClipboardRow::ALL.map(Row::Clipboard));
-    expected.push(Row::PrintingTitles);
+    expected.extend([Row::PrintingTitles, Row::BackupTrouble, Row::BackupSuccess]);
     expected.extend(WallpaperRow::ALL.map(Row::Wallpaper));
     assert_eq!(Row::all(0), expected);
     expected.extend([Row::Module(0), Row::Module(1)]);
@@ -92,5 +92,17 @@ fn the_printing_row_changes_only_whether_a_notice_says_the_name() {
     Change::PrintingTitles(true).apply(&mut config);
     let mut expected = Config::default();
     expected.printing.show_titles = Some(true);
+    assert_eq!(config, expected);
+}
+
+#[test]
+fn the_rows_of_the_backups_change_only_what_the_notices_tell() {
+    let mut config = Config::default();
+    assert!(config.backup_notices.trouble() && !config.backup_notices.success());
+    Change::BackupTrouble(false).apply(&mut config);
+    Change::BackupSuccess(true).apply(&mut config);
+    let mut expected = Config::default();
+    expected.backup_notices.trouble = Some(false);
+    expected.backup_notices.success = Some(true);
     assert_eq!(config, expected);
 }

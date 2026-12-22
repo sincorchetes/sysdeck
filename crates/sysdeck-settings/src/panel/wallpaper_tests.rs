@@ -46,13 +46,15 @@ async fn finish(panel: &mut SettingsPanel, job: Job) {
 }
 
 #[test]
-fn the_rows_of_the_wallpaper_come_after_the_printing_row_and_before_the_modules() {
+fn the_rows_of_the_wallpaper_come_after_the_backups_rows_and_before_the_modules() {
     let rows = Row::all(2);
     let first = rows
         .iter()
         .position(|r| *r == Row::Wallpaper(WallpaperRow::Kind))
         .unwrap();
-    assert_eq!(rows[first - 1], Row::PrintingTitles);
+    assert_eq!(rows[first - 1], Row::BackupSuccess);
+    assert_eq!(rows[first - 2], Row::BackupTrouble);
+    assert_eq!(rows[first - 3], Row::PrintingTitles);
     assert_eq!(rows[first + 9], Row::Wallpaper(WallpaperRow::Image));
     assert_eq!(rows[first + 10], Row::Module(0));
     for (at, row) in rows.iter().enumerate().take(first + 10) {

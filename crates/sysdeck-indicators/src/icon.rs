@@ -3,8 +3,8 @@
 //! the profile the user chose.
 
 use crate::state::{
-    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound, State, Vpn,
-    Wifi,
+    Backups, Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound,
+    State, Vpn, Wifi,
 };
 
 /// Which color of the profile an icon is drawn in.
@@ -16,6 +16,8 @@ pub enum Tone {
     Text,
     /// Something is connected that the user chose.
     Accent,
+    /// Something is not as it should be and needs a look: a backup that is late.
+    Warn,
     Bad,
 }
 
@@ -47,6 +49,8 @@ pub mod glyph {
     pub const KEY: char = '\u{f084}';
     /// The printer.
     pub const PRINTER: char = '\u{f02f}';
+    /// A drive and the arrow that goes round: the system backups (also the icon of their panel).
+    pub const BACKUP: char = '\u{f187}';
     /// The clipboard.
     pub const CLIPBOARD: char = '\u{f328}';
     /// The same glyph the Session menu draws for power off.
@@ -84,6 +88,10 @@ impl State {
             }
             State::Printing(Printing::Printing(_)) => (glyph::PRINTER, Tone::Accent),
             State::Printing(Printing::Queued(_)) => (glyph::PRINTER, Tone::Text),
+            State::Backups(Backups::Failing(_)) => (glyph::BACKUP, Tone::Bad),
+            State::Backups(Backups::Late(_) | Backups::Away(_)) => (glyph::BACKUP, Tone::Warn),
+            State::Backups(Backups::Running) => (glyph::BACKUP, Tone::Accent),
+            State::Backups(Backups::Fine(_) | Backups::Unknown) => (glyph::BACKUP, Tone::Muted),
             State::Power => (glyph::POWER, Tone::Text),
         };
         Icon { glyph, tone }

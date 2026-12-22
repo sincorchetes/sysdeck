@@ -8,15 +8,17 @@ pub enum Panel {
     Ethernet,
     Audio,
     Bluetooth,
+    Backups,
 }
 
 impl Panel {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Wifi,
         Self::Vpn,
         Self::Ethernet,
         Self::Audio,
         Self::Bluetooth,
+        Self::Backups,
     ];
 
     pub fn key(self) -> &'static str {
@@ -26,6 +28,7 @@ impl Panel {
             Self::Ethernet => "ethernet",
             Self::Audio => "audio",
             Self::Bluetooth => "bluetooth",
+            Self::Backups => "backups",
         }
     }
 
@@ -40,6 +43,7 @@ impl Panel {
             Self::Ethernet => "sysdeck Ethernet",
             Self::Audio => "sysdeck Sound",
             Self::Bluetooth => "sysdeck Bluetooth",
+            Self::Backups => "sysdeck Backups",
         }
     }
 
@@ -50,6 +54,7 @@ impl Panel {
             Self::Ethernet => "sysdeck-ethernet",
             Self::Audio => "sysdeck-audio",
             Self::Bluetooth => "sysdeck-bluetooth",
+            Self::Backups => "sysdeck-backups",
         }
     }
 }
@@ -66,6 +71,22 @@ mod tests {
         for other in ["", "WIFI", "wifi ", "terminal", "../wifi", "apps"] {
             assert_eq!(Panel::from_key(other), None, "{other:?}");
         }
+    }
+
+    #[test]
+    fn each_panel_has_a_title_of_its_own_that_says_sysdeck_and_the_panel() {
+        let mut titles: Vec<_> = Panel::ALL.map(Panel::title).to_vec();
+        assert!(
+            titles
+                .iter()
+                .all(|t| t.starts_with("sysdeck ") && t.len() > 8)
+        );
+        titles.sort_unstable();
+        titles.dedup();
+        assert_eq!(titles.len(), Panel::ALL.len());
+        assert_eq!(Panel::Backups.title(), "sysdeck Backups");
+        assert_eq!(Panel::Backups.app_id(), "sysdeck-backups");
+        assert_eq!(Panel::Backups.key(), "backups");
     }
 
     #[test]

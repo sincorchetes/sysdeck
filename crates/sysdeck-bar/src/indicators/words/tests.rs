@@ -20,6 +20,14 @@ fn every_state() -> Vec<State> {
         State::Printing(Printing::Printing(1)),
         State::Printing(Printing::Attention),
         State::Printing(Printing::Failed(3)),
+        State::Backups(Backups::Fine(Some(7200))),
+        State::Backups(Backups::Fine(None)),
+        State::Backups(Backups::Running),
+        State::Backups(Backups::Late(2)),
+        State::Backups(Backups::Away(1)),
+        State::Backups(Backups::Failing(0)),
+        State::Backups(Backups::Failing(3)),
+        State::Backups(Backups::Unknown),
     ]
 }
 
@@ -94,5 +102,59 @@ fn printing_says_how_many_jobs_and_in_which_state() {
     assert_eq!(
         words(State::Printing(Printing::Attention)).title,
         "Printing"
+    );
+}
+
+#[test]
+fn the_backups_say_how_long_ago_in_hours_and_then_in_days_and_how_many_need_a_look() {
+    let said = |state: Backups| words(State::Backups(state)).text;
+    rust_i18n::set_locale("en-US");
+    assert_eq!(words(State::Backups(Backups::Running)).title, "Backups");
+    assert_eq!(
+        said(Backups::Fine(Some(0))),
+        "Last backup less than an hour ago"
+    );
+    assert_eq!(
+        said(Backups::Fine(Some(3599))),
+        "Last backup less than an hour ago"
+    );
+    assert_eq!(said(Backups::Fine(Some(3600))), "Last backup 1 h ago");
+    assert_eq!(
+        said(Backups::Fine(Some(5 * 3600 + 59))),
+        "Last backup 5 h ago"
+    );
+    assert_eq!(
+        said(Backups::Fine(Some(2 * 86_400 - 1))),
+        "Last backup 47 h ago"
+    );
+    assert_eq!(said(Backups::Fine(Some(2 * 86_400))), "Last backup 2 d ago");
+    assert_eq!(
+        said(Backups::Fine(Some(9 * 86_400 + 5))),
+        "Last backup 9 d ago"
+    );
+    assert_eq!(said(Backups::Fine(None)), "No backup yet");
+    assert_eq!(said(Backups::Running), "A backup is running");
+    assert_eq!(said(Backups::Late(2)), "2 late");
+    assert_eq!(said(Backups::Away(1)), "1 waiting for their disk");
+    assert_eq!(said(Backups::Failing(3)), "3 failed");
+    assert_eq!(said(Backups::Failing(0)), "A problem with the backups");
+    assert!(said(Backups::Unknown).starts_with("Not known"));
+}
+
+#[test]
+fn the_backups_are_said_in_spanish_too_by_asking_the_catalog_and_not_changing_the_language() {
+    // The language is the process's: another test reads it while this one runs.
+    use rust_i18n::t;
+    assert_eq!(
+        t!("bar.tip_backups", locale = "es-ES"),
+        "Copias de seguridad"
+    );
+    assert_eq!(
+        t!("bar.state_backups_hours", locale = "es-ES", count = 5),
+        "Última copia hace 5 h"
+    );
+    assert_eq!(
+        t!("bar.state_backups_late", locale = "es-ES", count = 2),
+        "2 atrasadas"
     );
 }

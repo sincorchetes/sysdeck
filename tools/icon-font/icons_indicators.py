@@ -1,7 +1,7 @@
-"""Icons of the indicators of the bar: the dot of recording, the microphone, the muted speaker
-and the pause of the player."""
+"""Icons of the indicators of the bar: the dot of recording, the microphone, the muted speaker, the drive
+of the backups and the pause of the player."""
 
-from shapes import arc, circle, frame, line, poly, rect, ring
+from shapes import arc, circle, frame, line, poly, polar, rect, ring
 
 dot = circle(50, 50, 36)
 
@@ -47,7 +47,28 @@ printer = (
     + rect(74, 46, 84, 54)
 )
 
+# The system backups: a drive, and under it the arrow that goes round, a copy that comes back. It is
+# also the icon of the Backups panel.
+_BACK = 330
+_tip = polar(50, 28, 22, _BACK)
+_ahead = polar(0, 0, 14, _BACK + 90)
+_side = polar(0, 0, 10, _BACK)
+backup = (
+    frame(8, 58, 92, 94, 8)
+    + circle(26, 76, 6)
+    + rect(42, 73, 74, 79)
+    + arc(50, 28, 22, 40, _BACK, 8)
+    + poly(
+        [
+            (_tip[0] + _ahead[0], _tip[1] + _ahead[1]),
+            (_tip[0] + _side[0], _tip[1] + _side[1]),
+            (_tip[0] - _side[0], _tip[1] - _side[1]),
+        ]
+    )
+)
+
 ICONS = {
+    0xF187: backup,
     0xF02F: printer,
     0xF328: clipboard,
     0xF06C: leaf,

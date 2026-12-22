@@ -11,6 +11,7 @@ pub const AUDIO: &str = "audio";
 pub const ETHERNET: &str = "ethernet";
 pub const VPN: &str = "vpn";
 pub const BLUETOOTH: &str = "bluetooth";
+pub const BACKUPS: &str = "backups";
 
 const PROGRAM: &str = "sysdeck-window";
 const SEARCH: &str = "sysdeck-keyring-search";
@@ -47,6 +48,12 @@ pub fn open_search() -> bool {
 /// started.
 pub fn open_clipboard_search() -> bool {
     start(CLIPBOARD_SEARCH, &[])
+}
+
+/// Opens the window of the Backups panel, where the copies are seen and asked for. Says whether it
+/// started.
+pub fn open_backups() -> bool {
+    open(BACKUPS)
 }
 
 /// Opens the box with the print jobs of the user. Says whether it started.

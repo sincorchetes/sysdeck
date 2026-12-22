@@ -27,6 +27,9 @@ pub fn read(which: Indicator) -> Option<(Entry, Pins)> {
         Indicator::Clipboard => clipboard_menu::read(),
         // Nothing opens from it yet: the window of the jobs is a step of its own.
         Indicator::Printing => None,
+        // It has no menu of the bar: the left button opens the window of the panel, where a copy is
+        // asked for with its confirmation.
+        Indicator::Backups => None,
         // It has no menu of the bar: a click opens the window of the session.
         Indicator::Power => None,
     }
