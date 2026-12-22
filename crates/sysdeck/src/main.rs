@@ -142,7 +142,7 @@ async fn media(_: &str) -> io::Result<()> {
 
 /// The panels the bar opens with `--panel`: the ones its indicators have a menu for. Nothing
 /// else is taken from the command line.
-const ASKED_BY_NAME: [&str; 5] = ["wifi", "vpn", "ethernet", "audio", "bluetooth"];
+const ASKED_BY_NAME: [&str; 6] = ["wifi", "vpn", "ethernet", "audio", "bluetooth", "backups"];
 
 /// How sysdeck was started: the dashboard, as a terminal, as a launcher or on one panel.
 enum Start {

@@ -25,12 +25,13 @@ fn app_id(top: &ToplevelSurface) -> Option<String> {
 }
 
 /// The names that the panels opened by the bar give their windows (`sysdeck-window --panel`).
-const PANELS: [&str; 5] = [
+const PANELS: [&str; 6] = [
     "sysdeck-wifi",
     "sysdeck-vpn",
     "sysdeck-ethernet",
     "sysdeck-audio",
     "sysdeck-bluetooth",
+    "sysdeck-backups",
 ];
 
 fn is_small(id: &str) -> bool {

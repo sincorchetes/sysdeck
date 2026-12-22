@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod backups;
 mod bank;
 mod bluetooth;
 mod clipboard;
@@ -22,6 +23,7 @@ mod vpn;
 mod watcher;
 mod wifi;
 
+pub use backups::SESSION_BUS as BACKUPS;
 pub use bank::{Bank, Make};
 pub use bluetooth::BLUEZ;
 pub use clipboard::SESSION_BUS as CLIPBOARD;
@@ -36,8 +38,8 @@ pub use record::COMPOSITOR;
 pub use sound::PIPEWIRE;
 pub use source::{Fake, Source};
 pub use state::{
-    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound, State, Vpn,
-    Wifi,
+    Backups, Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound,
+    State, Vpn, Wifi,
 };
 pub use vpn::NETWORK_MANAGER as VPN;
 pub use watcher::{Server, Watcher};

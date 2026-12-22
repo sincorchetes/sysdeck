@@ -103,6 +103,8 @@ impl SettingsPanel {
             },
             Row::Clipboard(row) => Change::Clipboard(row.next(&self.config.clipboard)),
             Row::PrintingTitles => Change::PrintingTitles(self.config.printing.next_show_titles()),
+            Row::BackupTrouble => Change::BackupTrouble(self.config.backup_notices.next_trouble()),
+            Row::BackupSuccess => Change::BackupSuccess(self.config.backup_notices.next_success()),
             Row::Wallpaper(WallpaperRow::Image) => return self.start_typing(),
             Row::Wallpaper(row) => match row.next(&self.config.wallpaper) {
                 Some(change) => Change::Wallpaper(change),

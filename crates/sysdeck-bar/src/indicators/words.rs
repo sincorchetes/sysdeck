@@ -2,8 +2,8 @@
 
 use rust_i18n::t;
 use sysdeck_indicators::{
-    Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound, State, Vpn,
-    Wifi,
+    Backups, Bluetooth, Clipboard, Ethernet, Keyring, Mode, Playback, Printing, Record, Sound,
+    State, Vpn, Wifi,
 };
 
 use crate::tray::Words;
@@ -21,6 +21,7 @@ fn name(state: State) -> String {
         State::Keyring(_) => t!("bar.tip_keyring"),
         State::Clipboard(_) => t!("bar.tip_clipboard"),
         State::Printing(_) => t!("bar.tip_printing"),
+        State::Backups(_) => t!("bar.tip_backups"),
         State::Power => t!("bar.tip_power"),
     }
     .into_owned()
@@ -57,9 +58,29 @@ fn said(state: State) -> String {
         State::Printing(Printing::Printing(jobs)) => t!("bar.state_printing_now", count = jobs),
         State::Printing(Printing::Attention) => t!("bar.state_printing_attention"),
         State::Printing(Printing::Failed(jobs)) => t!("bar.state_printing_failed", count = jobs),
+        State::Backups(backups) => backups_said(backups),
         State::Power => t!("bar.state_power"),
     }
     .into_owned()
+}
+
+/// What the backups say, with no name of a source: how many need a look, or how long ago the oldest
+/// good copy was.
+fn backups_said(backups: Backups) -> std::borrow::Cow<'static, str> {
+    match backups {
+        Backups::Fine(Some(seconds)) if seconds < 3600 => t!("bar.state_backups_recent"),
+        Backups::Fine(Some(seconds)) if seconds < 2 * 86_400 => {
+            t!("bar.state_backups_hours", count = seconds / 3600)
+        }
+        Backups::Fine(Some(seconds)) => t!("bar.state_backups_days", count = seconds / 86_400),
+        Backups::Fine(None) => t!("bar.state_backups_none"),
+        Backups::Running => t!("bar.state_backups_running"),
+        Backups::Late(sources) => t!("bar.state_backups_late", count = sources),
+        Backups::Away(sources) => t!("bar.state_backups_away", count = sources),
+        Backups::Failing(0) => t!("bar.state_backups_trouble"),
+        Backups::Failing(sources) => t!("bar.state_backups_failing", count = sources),
+        Backups::Unknown => t!("bar.state_backups_unknown"),
+    }
 }
 
 /// The tooltip of the indicator that is in `state`: no picture, its name and its state.

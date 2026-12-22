@@ -47,6 +47,10 @@ impl Bar {
             }
             // The player is opened with the left button and its menu is the right one's.
             (State::Player(_), BTN_LEFT) => indicators::open_player(),
+            // The panel of the backups is opened with the left button: the bar asks for no copy.
+            (State::Backups(_), BTN_LEFT) => {
+                indicators::open_backups();
+            }
             // The jobs are listed in a box of their own, with the left button.
             (State::Printing(_), BTN_LEFT) => {
                 indicators::open_printing_jobs();

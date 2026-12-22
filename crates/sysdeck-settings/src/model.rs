@@ -34,6 +34,10 @@ pub enum Row {
     Clipboard(ClipboardRow),
     /// Whether a notice about a print job says the name of the document.
     PrintingTitles,
+    /// Whether a backup that fails or is late is told to the user.
+    BackupTrouble,
+    /// Whether a backup that ends well is told to the user.
+    BackupSuccess,
     /// A line of the wallpaper.
     Wallpaper(WallpaperRow),
     /// The module at this place of the list.
@@ -52,7 +56,7 @@ fn choices() -> Vec<Row> {
     .into_iter()
     .chain(Indicator::ALL.into_iter().map(Row::Indicator))
     .chain(ClipboardRow::ALL.into_iter().map(Row::Clipboard))
-    .chain([Row::PrintingTitles])
+    .chain([Row::PrintingTitles, Row::BackupTrouble, Row::BackupSuccess])
     .chain(WallpaperRow::ALL.into_iter().map(Row::Wallpaper))
     .collect()
 }
@@ -100,6 +104,8 @@ pub enum Change {
     Indicator { which: Indicator, on: bool },
     Clipboard(ClipboardChange),
     PrintingTitles(bool),
+    BackupTrouble(bool),
+    BackupSuccess(bool),
     Wallpaper(WallpaperChange),
     Module { id: String, on: bool },
 }
@@ -119,6 +125,8 @@ impl Change {
             Change::Indicator { which, on } => config.bar_indicators.set(*which, *on),
             Change::Clipboard(change) => change.apply(config),
             Change::PrintingTitles(on) => config.printing.show_titles = Some(*on),
+            Change::BackupTrouble(on) => config.backup_notices.trouble = Some(*on),
+            Change::BackupSuccess(on) => config.backup_notices.success = Some(*on),
             Change::Wallpaper(change) => change.apply(config),
             Change::Module { id, on } => config.set_enabled(id, *on),
         }

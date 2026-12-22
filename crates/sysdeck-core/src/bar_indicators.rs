@@ -20,11 +20,12 @@ pub enum Indicator {
     Keyring,
     Clipboard,
     Printing,
+    Backups,
     Power,
 }
 
 impl Indicator {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Record,
         Self::Vpn,
         Self::Ethernet,
@@ -36,6 +37,7 @@ impl Indicator {
         Self::Keyring,
         Self::Clipboard,
         Self::Printing,
+        Self::Backups,
         Self::Power,
     ];
 
@@ -53,6 +55,7 @@ impl Indicator {
             Self::Keyring => "keyring",
             Self::Clipboard => "clipboard",
             Self::Printing => "printing",
+            Self::Backups => "backups",
             Self::Power => "power",
         }
     }
@@ -88,6 +91,8 @@ pub struct BarIndicators {
     pub clipboard: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub printing: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backups: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<bool>,
 }
@@ -127,6 +132,7 @@ impl BarIndicators {
             Indicator::Keyring => self.keyring,
             Indicator::Clipboard => self.clipboard,
             Indicator::Printing => self.printing,
+            Indicator::Backups => self.backups,
             Indicator::Power => self.power,
         };
         chosen.unwrap_or(true)
@@ -145,6 +151,7 @@ impl BarIndicators {
             Indicator::Keyring => &mut self.keyring,
             Indicator::Clipboard => &mut self.clipboard,
             Indicator::Printing => &mut self.printing,
+            Indicator::Backups => &mut self.backups,
             Indicator::Power => &mut self.power,
         };
         *slot = Some(on);
@@ -210,6 +217,17 @@ mod tests {
         assert_eq!(toml::to_string(&chosen).unwrap().trim(), "printing = false");
         assert!(!chosen.is_on(Indicator::Printing));
         assert!(chosen.is_on(Indicator::Clipboard));
+    }
+
+    #[test]
+    fn backups_is_on_by_default_and_is_turned_off_by_its_own_key() {
+        let mut chosen = BarIndicators::default();
+        assert!(chosen.is_on(Indicator::Backups));
+        chosen.set(Indicator::Backups, false);
+        assert_eq!(toml::to_string(&chosen).unwrap().trim(), "backups = false");
+        assert!(!chosen.is_on(Indicator::Backups));
+        assert!(chosen.is_on(Indicator::Printing));
+        assert_eq!(Indicator::Backups.key(), "backups");
     }
 
     #[test]

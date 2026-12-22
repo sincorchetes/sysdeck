@@ -12,3 +12,18 @@ pub const PATH: &str = "/org/sysdeck/BackupWatch1";
 /// did not, the summary is the last one it did answer, and a program shows it as not known), and the
 /// summary.
 pub type Status = (bool, crate::backups::summary::Wire);
+
+/// The service of the session, as the bar and the panel ask it.
+#[zbus::proxy(
+    interface = "org.sysdeck.BackupWatch1",
+    default_service = "org.sysdeck.BackupWatch1",
+    default_path = "/org/sysdeck/BackupWatch1"
+)]
+pub trait BackupWatch {
+    /// Whether the service of the system answered the last time, and the summary.
+    fn status(&self) -> zbus::Result<Status>;
+
+    /// The summary changed, or the service of the system came or went. It carries nothing.
+    #[zbus(signal)]
+    fn changed(&self) -> zbus::Result<()>;
+}

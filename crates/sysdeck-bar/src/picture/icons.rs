@@ -104,6 +104,7 @@ impl Painter {
             Tone::Muted => self.colors.muted,
             Tone::Text => self.colors.text,
             Tone::Accent => self.colors.accent,
+            Tone::Warn => self.colors.warn,
             Tone::Bad => self.colors.bad,
         };
         let line = self.writer.line(&mark.glyph.to_string(), GLYPH_SIZE);

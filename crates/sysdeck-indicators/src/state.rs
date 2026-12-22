@@ -73,6 +73,25 @@ pub enum Printing {
     Failed(u32),
 }
 
+/// How the system backups stand, as `sysdeck-backup-watch` says it (numbers and no name): there is no
+/// such state while nothing is backed up or while that service is not running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Backups {
+    /// All is as often as it is asked: how long ago the oldest last good copy was, in seconds, if
+    /// there is one.
+    Fine(Option<u64>),
+    /// A run goes.
+    Running,
+    /// Sources that are late.
+    Late(u32),
+    /// Sources whose disk is away.
+    Away(u32),
+    /// Sources that fail (none when what fails is not a source: the list, the profile).
+    Failing(u32),
+    /// The service of the system did not answer the last time: what is known is old.
+    Unknown,
+}
+
 /// How the machine is set to spend power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -99,6 +118,8 @@ pub enum State {
     Clipboard(Clipboard),
     /// The printers of the user: there is none while nothing is going on.
     Printing(Printing),
+    /// The system backups: there is none while nothing is backed up.
+    Backups(Backups),
     /// The menu of the session (lock, log out, suspend, reboot, power off): nothing to read.
     Power,
 }
@@ -117,6 +138,7 @@ impl State {
             State::Keyring(_) => Indicator::Keyring,
             State::Clipboard(_) => Indicator::Clipboard,
             State::Printing(_) => Indicator::Printing,
+            State::Backups(_) => Indicator::Backups,
             State::Power => Indicator::Power,
         }
     }

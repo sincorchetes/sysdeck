@@ -8,8 +8,8 @@ use smithay_client_toolkit::reexports::calloop::channel::{Channel, Event, Sender
 use sysdeck_core::bar_indicators::{BarIndicators, Indicator};
 use sysdeck_core::config::Store;
 use sysdeck_indicators::{
-    BLUEZ, Bank, CLIPBOARD, COMPOSITOR, ETHERNET, Icon, KEYRING, MPRIS, Make, NETWORK_MANAGER,
-    PIPEWIRE, POWER_DAEMON, PRINTING, Power, Server, Source, State, VPN, Watcher,
+    BACKUPS, BLUEZ, Bank, CLIPBOARD, COMPOSITOR, ETHERNET, Icon, KEYRING, MPRIS, Make,
+    NETWORK_MANAGER, PIPEWIRE, POWER_DAEMON, PRINTING, Power, Server, Source, State, VPN, Watcher,
 };
 
 use crate::screen::Bar;
@@ -31,7 +31,7 @@ mod words;
 
 pub use menus::{adjust, click, quick, read as read_menu, scan, scans_on_open, slider};
 pub use player_menu::open_best as open_player;
-pub use window::{open_clipboard_search, open_power, open_printing_jobs};
+pub use window::{open_backups, open_clipboard_search, open_power, open_printing_jobs};
 pub use words::words;
 
 pub struct Indicators {
@@ -65,6 +65,7 @@ impl Indicators {
                 Indicator::Keyring => KEYRING,
                 Indicator::Clipboard => CLIPBOARD,
                 Indicator::Printing => PRINTING,
+                Indicator::Backups => BACKUPS,
             };
             let changed = changed.clone();
             Some(Box::new(Watcher::start(indicator, server, move || {

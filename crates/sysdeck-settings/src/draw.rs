@@ -85,6 +85,14 @@ fn lines(panel: &SettingsPanel) -> Vec<Line<'static>> {
         &t!("row_printing_titles"),
         &on_off(panel.config.printing.show_titles()),
     ));
+    lines.push(choice(
+        &t!("row_backup_trouble"),
+        &on_off(panel.config.backup_notices.trouble()),
+    ));
+    lines.push(choice(
+        &t!("row_backup_success"),
+        &on_off(panel.config.backup_notices.success()),
+    ));
     let typing = panel.typing.as_ref().map(|line| line.text());
     lines.extend(WallpaperRow::ALL.into_iter().map(|row| {
         choice(
@@ -172,6 +180,7 @@ fn indicator_label(indicator: Indicator) -> String {
         Indicator::Keyring => t!("indicator_keyring"),
         Indicator::Clipboard => t!("indicator_clipboard"),
         Indicator::Printing => t!("indicator_printing"),
+        Indicator::Backups => t!("indicator_backups"),
     }
     .into_owned()
 }
