@@ -5,7 +5,7 @@
 
 use sysdeck_backup_snap::{Source, VolumeList};
 use sysdeck_backup_state::{Outcome, record_of};
-use sysdeck_backupd::summary::{summarize, unreadable};
+use sysdeck_backupd::summary::{MaintenanceFiles, summarize, unreadable};
 use sysdeck_core::backups::summary::{Health, Maintenance, Summary};
 use sysdeck_testutil::TempDir;
 
@@ -41,7 +41,10 @@ impl Place {
             &self.list,
             self.dir.path(),
             &self.dir.path().join("profile"),
-            &self.dir.path().join("maintained"),
+            &MaintenanceFiles {
+                left: &self.dir.path().join("maintained"),
+                pinned: &self.dir.path().join("pin"),
+            },
             NOW,
             running,
         )

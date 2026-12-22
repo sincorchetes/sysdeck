@@ -63,6 +63,10 @@ pub enum Maintenance {
     /// The check or the restore test of the last round found the data bad, or a guard stopped it, or what
     /// it left cannot be read.
     Failed,
+    /// No round has looked at the data for too long (two weeks, for a weekly timer): the timer died, or
+    /// every round finds the repository held, or the setup was never finished. Not damage, and what leaves
+    /// the other alarms of the integrity blind, because they only speak when a round ends.
+    Stale,
 }
 
 impl Maintenance {
@@ -72,6 +76,7 @@ impl Maintenance {
             Self::Ok => 1,
             Self::Interrupted => 2,
             Self::Failed => 3,
+            Self::Stale => 4,
         }
     }
 
@@ -81,6 +86,7 @@ impl Maintenance {
             1 => Ok(Self::Ok),
             2 => Ok(Self::Interrupted),
             3 => Ok(Self::Failed),
+            4 => Ok(Self::Stale),
             _ => Err(SummaryError("a maintenance state that is not on the list")),
         }
     }
@@ -103,8 +109,8 @@ pub struct Summary {
     pub offline: u32,
     /// Sources that have never had a good copy.
     pub never: u32,
-    /// What the last round of maintenance left. A failed one makes the health an error and a cut one a
-    /// warning, whatever the sources say.
+    /// What the last round of maintenance left. A failed one makes the health an error and a cut one, or
+    /// one that stopped, a warning, whatever the sources say.
     pub maintenance: Maintenance,
 }
 
@@ -152,7 +158,7 @@ impl Summary {
         // failed and that all is well.
         let needed = match maintenance {
             Maintenance::Failed => Health::Error,
-            Maintenance::Interrupted => Health::Warn,
+            Maintenance::Interrupted | Maintenance::Stale => Health::Warn,
             Maintenance::None | Maintenance::Ok => Health::None,
         };
         if health < needed {

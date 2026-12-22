@@ -15,9 +15,9 @@ use rustix::fs::OFlags;
 
 /// A notice of one kind is told again no sooner than this.
 pub const DAY: u64 = 24 * 60 * 60;
-/// The most that is read of the file: more than the longest that can be valid (three lines of 29, 26 and 31
+/// The most that is read of the file: more than the longest that can be valid (four lines of 29, 26, 31 and 27
 /// bytes), so anything longer is read cut and refused, and never allocated.
-const MOST_BYTES: u64 = 96;
+const MOST_BYTES: u64 = 128;
 const FILE: &str = "told";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct Told {
     pub late: Option<u64>,
     /// When a check or a restore test of the repository that found the data bad was told.
     pub integrity: Option<u64>,
+    /// When the maintenance that had stopped was told.
+    pub stale: Option<u64>,
 }
 
 /// Whether something told at `at` may be told again at `now`. A time that is in the future (the clock
@@ -48,6 +50,9 @@ impl Told {
         if let Some(at) = self.integrity {
             text.push_str(&format!("integrity {at}\n"));
         }
+        if let Some(at) = self.stale {
+            text.push_str(&format!("stale {at}\n"));
+        }
         text
     }
 
@@ -62,6 +67,7 @@ impl Told {
                 "failing" => &mut told.failing,
                 "late" => &mut told.late,
                 "integrity" => &mut told.integrity,
+                "stale" => &mut told.stale,
                 _ => return None,
             };
             if slot.replace(at).is_some() {

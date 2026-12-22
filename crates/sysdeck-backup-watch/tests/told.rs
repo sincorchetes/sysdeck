@@ -37,16 +37,19 @@ fn what_is_written_is_read_back_and_nothing_else_is_read() {
             failing: Some(5),
             late: None,
             integrity: None,
+            stale: None,
         },
         Told {
             failing: None,
             late: Some(7),
             integrity: None,
+            stale: None,
         },
         Told {
             failing: Some(5),
             late: Some(u64::MAX),
             integrity: None,
+            stale: None,
         },
     ] {
         assert_eq!(Told::parse(&told.render()), Some(told), "{told:?}");
@@ -56,6 +59,7 @@ fn what_is_written_is_read_back_and_nothing_else_is_read() {
             failing: Some(5),
             late: Some(7),
             integrity: None,
+            stale: None,
         }
         .render(),
         "failing 5\nlate 7\n"
@@ -89,6 +93,7 @@ fn the_file_is_kept_private_replaced_whole_and_read_back() {
         failing: Some(NOW),
         late: Some(NOW - 5),
         integrity: None,
+        stale: None,
     };
     store.save(&told).unwrap();
     assert_eq!(store.load(), told);
@@ -105,6 +110,7 @@ fn the_file_is_kept_private_replaced_whole_and_read_back() {
         failing: Some(NOW + 1),
         late: None,
         integrity: None,
+        stale: None,
     };
     store.save(&later).unwrap();
     assert_eq!(store.load(), later);
@@ -143,6 +149,7 @@ fn a_link_in_the_place_of_the_file_is_not_followed_to_read_or_to_write() {
                 failing: Some(9),
                 late: None,
                 integrity: None,
+                stale: None,
             })
             .is_err()
     );
@@ -166,8 +173,9 @@ fn a_day_is_a_day_and_the_longest_file_that_can_be_valid_is_read_whole() {
         failing: Some(u64::MAX),
         late: Some(u64::MAX),
         integrity: None,
+        stale: None,
     };
-    assert!(longest.render().len() <= 96, "{}", longest.render().len());
+    assert!(longest.render().len() <= 128, "{}", longest.render().len());
     store.save(&longest).unwrap();
     assert_eq!(store.load(), longest);
 }
@@ -207,11 +215,13 @@ fn the_check_of_the_repository_has_its_own_day_in_the_file_and_an_older_file_sti
         failing: Some(5),
         late: Some(7),
         integrity: Some(9),
+        stale: None,
     };
     assert_eq!(all.render(), "failing 5\nlate 7\nintegrity 9\n");
     assert_eq!(Told::parse(&all.render()), Some(all));
     let only = Told {
         integrity: Some(9),
+        stale: None,
         ..Told::default()
     };
     assert_eq!(only.render(), "integrity 9\n");
@@ -222,7 +232,8 @@ fn the_check_of_the_repository_has_its_own_day_in_the_file_and_an_older_file_sti
         Some(Told {
             failing: Some(5),
             late: Some(7),
-            integrity: None
+            integrity: None,
+            stale: None,
         })
     );
     for bad in [
@@ -238,19 +249,51 @@ fn the_check_of_the_repository_has_its_own_day_in_the_file_and_an_older_file_sti
 }
 
 #[test]
-fn the_longest_file_with_three_kinds_is_read_whole_and_one_byte_over_is_not() {
+fn the_longest_file_with_four_kinds_is_read_whole_and_what_is_over_is_not() {
     let dir = TempDir::new("told-three");
     let store = Store::in_folder(dir.path());
     let longest = Told {
         failing: Some(u64::MAX),
         late: Some(u64::MAX),
         integrity: Some(u64::MAX),
+        stale: Some(u64::MAX),
     };
     let text = longest.render();
-    assert_eq!(text.len(), 29 + 26 + 31);
+    assert_eq!(text.len(), 29 + 26 + 31 + 27);
     store.save(&longest).unwrap();
     assert_eq!(store.load(), longest);
-    // The reading is cut at 96 bytes: what is longer than any valid file is refused, never taken.
+    // The reading is cut at 128 bytes: what is longer than any valid file is refused, never taken.
     std::fs::write(dir.path().join("told"), format!("{text}{}", "x".repeat(11))).unwrap();
     assert_eq!(store.load(), Told::default());
+}
+
+#[test]
+fn a_maintenance_that_stopped_has_its_own_day_in_the_file_and_the_older_files_still_read() {
+    let told = Told {
+        failing: Some(5),
+        late: Some(7),
+        integrity: Some(9),
+        stale: Some(11),
+    };
+    assert_eq!(told.render(), "failing 5\nlate 7\nintegrity 9\nstale 11\n");
+    assert_eq!(Told::parse(&told.render()), Some(told));
+    let only = Told {
+        stale: Some(11),
+        ..Told::default()
+    };
+    assert_eq!(only.render(), "stale 11\n");
+    assert_eq!(Told::parse("stale 11\n"), Some(only));
+    // A file of the two versions before this one is the same file.
+    assert!(Told::parse("failing 5\nlate 7\nintegrity 9\n").is_some());
+    assert!(Told::parse("failing 5\nlate 7\n").is_some());
+    for bad in [
+        "stale 11\nintegrity 9\n",
+        "stale 11\nstale 11\n",
+        "stale\n",
+        "stale 011\n",
+        "stale 11",
+        "stales 11\n",
+    ] {
+        assert_eq!(Told::parse(bad), None, "{bad:?}");
+    }
 }

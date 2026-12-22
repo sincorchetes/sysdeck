@@ -10,5 +10,7 @@ notice.late.many.old: "%{count} backups are late: the oldest good copy is %{hour
 notice.late.many.never: "%{count} backups are late and have no good copy yet."
 notice.integrity.title: "Backup check problem"
 notice.integrity.body: "A check or a test restore of the system backups found a problem: the copies may not be restorable. Open the Backups panel to see more."
+notice.stale.title: "Backup checks stopped"
+notice.stale.body: "The checks of the system backups have not run for two weeks, so a problem with the copies would not be noticed. Open the Backups panel to see more."
 notice.finished.title: "Backup finished"
 notice.finished.body: "The system backups ended well."

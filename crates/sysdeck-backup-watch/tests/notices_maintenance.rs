@@ -105,3 +105,70 @@ fn the_user_who_chose_no_notices_of_trouble_is_told_nothing_of_it() {
     assert!(said.is_empty());
     assert_eq!(told, Told::default());
 }
+
+#[test]
+fn a_maintenance_that_stopped_is_told_once_in_a_day_with_a_day_of_its_own() {
+    let (mut notices, mut told) = (Notices::default(), Told::default());
+    let stopped = Summary {
+        health: Health::Warn,
+        ..after(Maintenance::Stale)
+    };
+    assert_eq!(
+        observe(&mut notices, &stopped, NOW, &mut told),
+        [Notice::Stale]
+    );
+    assert_eq!(
+        (told.stale, told.integrity, told.failing),
+        (Some(NOW), None, None)
+    );
+    assert!(observe(&mut notices, &stopped, NOW + 60, &mut told).is_empty());
+    assert!(observe(&mut notices, &stopped, NOW + DAY - 1, &mut told).is_empty());
+    assert_eq!(
+        told.stale,
+        Some(NOW),
+        "what was not told does not move the day"
+    );
+    assert_eq!(
+        observe(&mut notices, &stopped, NOW + DAY, &mut told),
+        [Notice::Stale]
+    );
+}
+
+#[test]
+fn a_maintenance_that_stopped_is_told_with_a_source_that_is_late_and_not_in_its_place() {
+    let both = Summary {
+        late: 1,
+        health: Health::Warn,
+        ..after(Maintenance::Stale)
+    };
+    let said = observe(&mut Notices::default(), &both, NOW, &mut Told::default());
+    assert_eq!(
+        said,
+        [
+            Notice::Stale,
+            Notice::Late {
+                sources: 1,
+                hours: Some(0)
+            }
+        ]
+    );
+}
+
+#[test]
+fn the_user_who_chose_no_notices_of_trouble_is_not_told_that_it_stopped() {
+    let silent = BackupNotices {
+        trouble: Some(false),
+        success: Some(false),
+    };
+    let stopped = Summary {
+        health: Health::Warn,
+        ..after(Maintenance::Stale)
+    };
+    let mut told = Told::default();
+    assert!(
+        Notices::default()
+            .observe(&stopped, NOW, &silent, &mut told)
+            .is_empty()
+    );
+    assert_eq!(told, Told::default());
+}

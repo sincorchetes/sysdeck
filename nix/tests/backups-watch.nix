@@ -241,9 +241,9 @@ pkgs.testers.runNixOSTest {
 
     MAINTAINED = "/var/lib/sysdeck-backup-maintain/last"
 
-    def maintained(how, check="-", restore="-", text=None):
+    def maintained(how, check="-", restore="-", text=None, ago=0):
         """What the round of maintenance leaves: a line in the folder of its unit, readable by all."""
-        line = text if text is not None else f"maintained at={now()} how={how} check={check} restore={restore}\n"
+        line = text if text is not None else f"maintained at={now() - ago} how={how} check={check} restore={restore}\n"
         machine.succeed(f"mkdir -p /var/lib/sysdeck-backup-maintain && chmod 755 /var/lib/sysdeck-backup-maintain && printf '{line}' > {MAINTAINED} && chmod 644 {MAINTAINED}")
 
     def the_maintenance_reaches_the_user():
@@ -290,6 +290,49 @@ pkgs.testers.runNixOSTest {
         assert said["health"] == 3 and said["maintenance"] == 3, said
         machine.succeed(f"rm -f {MAINTAINED}")
     attempt("9. the word of the maintenance: a check that found the data bad is told once and an error, a cut round is a warning and not told", the_maintenance_reaches_the_user)
+
+    PIN = "/etc/sysdeck/backup-repository-pin"
+    D = 24 * H
+
+    def a_maintenance_that_stopped_is_told_once_and_a_warning():
+        record("vg0~data", ok=2 * H, last=2 * H, outcome="done")
+        record("vg0~home", ok=5 * H, last=5 * H, outcome="done")
+        machine.succeed(f"rm -f {MAINTAINED} {PIN}")
+        before = len(notices())
+        # Nothing was ever set up (no round, no pin): nothing is expected.
+        asks_again()
+        assert status()["maintenance"] == 0 and status()["health"] == 1, status()
+        # The repository was pinned three weeks ago and no round ever came: the timer never ran.
+        machine.succeed(f"mkdir -p /etc/sysdeck && echo aaaa > {PIN} && touch -d '21 days ago' {PIN}")
+        asks_again()
+        said = status()
+        finding("maintenance-stale", said)
+        assert said["maintenance"] == 4 and said["health"] == 2 and said["failing"] == 0, said
+        machine.wait_until_succeeds("grep -q 'Backup checks stopped' /tmp/notices", timeout=30)
+        told = notices()[before:]
+        assert [n[1] for n in told] == ["Backup checks stopped"], told
+        assert "two weeks" in told[0][2] and "vg0" not in told[0][2], told
+        assert "stale " in machine.succeed("cat /home/alice/.local/state/sysdeck/told")
+        asks_again()
+        assert len(notices()) == before + 1, "told once within the day"
+        # A repository that was set up yesterday is not late for a round that has not come.
+        machine.succeed(f"touch -d '1 day ago' {PIN}")
+        asks_again()
+        assert status()["maintenance"] == 0, status()
+        # A round that went well three weeks ago is as stopped as none.
+        maintained("well", check="ok", restore="ok", ago=21 * D)
+        asks_again()
+        assert status()["maintenance"] == 4, status()
+        # One of this week is not, and a failed one is never hidden by its age.
+        maintained("well", check="ok", restore="ok", ago=6 * D)
+        asks_again()
+        assert status()["maintenance"] == 1 and status()["health"] == 1, status()
+        maintained("attention", check="failed", ago=60 * D)
+        asks_again()
+        said = status()
+        assert said["maintenance"] == 3 and said["health"] == 3, said
+        machine.succeed(f"rm -f {MAINTAINED} {PIN}")
+    attempt("10. the maintenance that stopped: counted from the pin when no round ran, told once, a warning, and never in the place of a failure", a_maintenance_that_stopped_is_told_once_and_a_warning)
 
     assert not failures, f"failed: {failures}"
   '';

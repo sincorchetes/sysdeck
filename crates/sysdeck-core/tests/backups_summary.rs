@@ -126,6 +126,7 @@ fn what_the_last_round_of_maintenance_left_is_one_byte_of_a_closed_list() {
         (Maintenance::Ok, 1),
         (Maintenance::Interrupted, 2),
         (Maintenance::Failed, 3),
+        (Maintenance::Stale, 4),
     ] {
         let said = Summary {
             health: Health::Error,
@@ -136,7 +137,7 @@ fn what_the_last_round_of_maintenance_left_is_one_byte_of_a_closed_list() {
         assert_eq!(Summary::from_wire(said.to_wire()), Ok(said));
     }
     assert_eq!(Maintenance::default(), Maintenance::None);
-    for byte in [4, 5, 127, 255] {
+    for byte in [5, 6, 127, 255] {
         let mut wire = some().to_wire();
         wire.9 = byte;
         assert_eq!(
@@ -197,5 +198,34 @@ fn a_maintenance_that_is_worse_than_the_health_is_what_the_service_would_never_s
     assert_eq!(
         nothing(Maintenance::Ok),
         Err(SummaryError("nothing backed up, and a maintenance"))
+    );
+}
+
+#[test]
+fn a_maintenance_that_stopped_asks_for_a_warning_and_no_more() {
+    let said = |health: Health| {
+        Summary::from_wire(
+            Summary {
+                health,
+                maintenance: Maintenance::Stale,
+                ..some()
+            }
+            .to_wire(),
+        )
+    };
+    let worse = Err(SummaryError("a maintenance that is worse than the health"));
+    assert_eq!(said(Health::Ok), worse);
+    assert!(said(Health::None).is_err());
+    assert!(said(Health::Warn).is_ok());
+    assert!(
+        said(Health::Error).is_ok(),
+        "an error of the sources is not hidden by it"
+    );
+    assert_eq!(some().to_wire().9, 2);
+    let mut wire = some().to_wire();
+    wire.9 = 4;
+    assert_eq!(
+        Summary::from_wire(wire).map(|s| s.maintenance),
+        Ok(Maintenance::Stale)
     );
 }
