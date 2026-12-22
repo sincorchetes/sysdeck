@@ -12,3 +12,5 @@ pub const MAX_NAME_BYTES: usize = 128;
 pub const MAX_VALUE_BYTES: usize = 8 * 1024;
 /// The text of one element.
 pub const MAX_TEXT_BYTES: usize = 64 * 1024;
+/// The disks `guest_disks` gives for one domain; a domain with more is an error, not a short list.
+pub const MAX_GUEST_DISKS: usize = 64;

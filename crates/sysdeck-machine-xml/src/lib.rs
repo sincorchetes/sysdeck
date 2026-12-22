@@ -13,6 +13,7 @@
 )]
 
 mod error;
+mod guest_disks;
 pub mod limits;
 mod metadata;
 mod reader;
@@ -21,6 +22,7 @@ mod verify;
 mod writer;
 
 pub use error::XmlError;
+pub use guest_disks::{GuestDisk, GuestDiskSource, guest_disks};
 pub use metadata::METADATA_NAMESPACE;
 pub use reader::{LockReason, ReadDomain, read_domain};
 pub use verify::verify;
