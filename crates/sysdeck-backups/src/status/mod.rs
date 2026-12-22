@@ -184,3 +184,5 @@ impl PanelView for StatusPanel {
 mod tests;
 #[cfg(test)]
 mod tests_run;
+#[cfg(test)]
+mod tests_screen;
