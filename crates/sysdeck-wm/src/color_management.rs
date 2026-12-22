@@ -9,6 +9,8 @@
 use std::sync::Mutex;
 
 use smithay::output::Output;
+use smithay::wayland::color_management::ColorSurfaceCachedState;
+use smithay::wayland::compositor::with_states;
 use smithay::reexports::wayland_server::DisplayHandle;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::color_management::{
@@ -20,7 +22,7 @@ use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_
     Primaries, TransferFunction,
 };
 
-use crate::color_policy::{Mode, Panel, output_description, supported};
+use crate::color_policy::{Draw, Mode, Panel, draw, output_description, supported};
 use crate::state::State;
 
 /// Whether any output is driven in HDR. **None is**: that is the output itself (a framebuffer that holds the
@@ -34,12 +36,15 @@ const NAMED_WITHIN: u32 = 15_000;
 
 pub struct ColorManagement {
     pub(crate) state: ColorManagementState,
+    /// What the environment said when the compositor began (`color_policy`).
+    pub(crate) mode: Mode,
 }
 
 impl ColorManagement {
     pub fn new(display: &DisplayHandle) -> Self {
         Self {
             state: ColorManagementState::new::<State>(display, Supported::default()),
+            mode: Mode::current(),
         }
     }
 
@@ -88,6 +93,31 @@ impl State {
         let outputs: Vec<ImageDescription> = self.space.outputs().map(description_on).collect();
         self.compat.color.refresh_support(mode, &outputs);
     }
+}
+
+/// How a surface is drawn on `output` (`color_policy::draw`). The description of a surface is the one of
+/// its root: what a subsurface says of itself is not looked at yet.
+pub fn draw_on(color: &ColorManagement, surface: &WlSurface, output: &Output) -> Draw {
+    draw_when(color.mode, || described(surface), || description_on(output))
+}
+
+/// The same, with the two descriptions read only if the mode is on: off, nothing is looked at.
+fn draw_when(
+    mode: Mode,
+    surface: impl FnOnce() -> Option<ImageDescription>,
+    output: impl FnOnce() -> ImageDescription,
+) -> Draw {
+    if mode == Mode::Off {
+        return Draw::AsIs;
+    }
+    draw(mode, surface().as_ref(), &output())
+}
+
+fn described(surface: &WlSurface) -> Option<ImageDescription> {
+    with_states(surface, |states| {
+        let mut cached = states.cached_state.get::<ColorSurfaceCachedState>();
+        cached.current().description().copied()
+    })
 }
 
 fn description_of(display: Option<&Display>) -> ImageDescription {

@@ -46,6 +46,8 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 [dev-dependencies]
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+# The renderer that draws nothing, to try the elements of color without a GPU: only for the tests.
+smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "98b116a7c48c475e5216e135eec18f8dfa4e04ba", default-features = false, features = ["renderer_test"] }
 
 [lints.rust]
 unsafe_code = "forbid"

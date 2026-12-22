@@ -16,9 +16,11 @@ use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
+use super::converted::{ColorDraws, Drawn, drawn};
 use super::fitted::{self, Fitted};
 use super::solids::Solids;
 use super::{Draws, solid};
+use crate::color_management::draw_on;
 use crate::fitting::Fit;
 use crate::monitors::id_of;
 use crate::state::State;
@@ -26,11 +28,18 @@ use crate::tiling::{BORDER, tile};
 use crate::veil;
 
 render_elements! {
-    pub Element<R> where R: ImportAll + ImportMem;
-    Surface=WaylandSurfaceRenderElement<R>,
+    pub Element<R> where R: ImportAll + ImportMem + ColorDraws;
+    Surface=Drawn<R>,
     Fitted=Fitted<R>,
     Frame=SolidColorRenderElement,
     Title=MemoryRenderBufferRenderElement<R>,
+}
+
+/// A surface drawn as it is: its colors are not looked at.
+impl<R: ImportAll + ImportMem + ColorDraws> From<WaylandSurfaceRenderElement<R>> for Element<R> {
+    fn from(element: WaylandSurfaceRenderElement<R>) -> Self {
+        Self::Surface(element.into())
+    }
 }
 
 /// The frame of one screen. Places are those of all the screens together; `Frame` counts them
@@ -48,6 +57,7 @@ pub fn compose<R: Draws>(
     let mut frame = Frame {
         renderer,
         state,
+        output,
         corner: corner.unwrap_or_default(),
         scale: output.current_scale().fractional_scale().into(),
         titles,
@@ -123,6 +133,7 @@ fn border(state: &State, placed: &Placement) -> Border {
 struct Frame<'a, R: Draws> {
     renderer: &'a mut R,
     state: &'a State,
+    output: &'a Output,
     corner: Point<i32, Logical>,
     scale: Scale<f64>,
     titles: &'a [(Title, MemoryRenderBuffer)],
@@ -166,7 +177,8 @@ impl<R: Draws> Frame<'_, R> {
             return self.surfaces(surface, at);
         };
         let (at, origin) = (self.pixels(at), self.pixels(fit.corner.to_i32_round()));
-        let scaled = fitted::surfaces(self.renderer, surface, at, self.scale, &fit, origin);
+        let how = draw_on(&self.state.compat.color, surface, self.output);
+        let scaled = fitted::surfaces(self.renderer, how, surface, at, self.scale, &fit, origin);
         self.elements.extend(scaled.into_iter().map(Element::from));
     }
 
@@ -194,15 +206,17 @@ impl<R: Draws> Frame<'_, R> {
         at: Point<i32, Logical>,
     ) {
         let at = self.pixels(at);
-        self.elements
-            .extend(render_elements_from_surface_tree::<_, Element<R>>(
-                self.renderer,
-                surface,
-                at,
-                self.scale,
-                1.0,
-                Kind::Unspecified,
-            ));
+        let tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<R>>(
+            self.renderer,
+            surface,
+            at,
+            self.scale,
+            1.0,
+            Kind::Unspecified,
+        );
+        let how = draw_on(&self.state.compat.color, surface, self.output);
+        let tree = drawn::<_, _, Drawn<R>>(self.renderer, how, tree);
+        self.elements.extend(tree.into_iter().map(Element::from));
     }
 
     /// A place of all the screens together, in pixels of this one.
@@ -273,19 +287,4 @@ impl<R: Draws> Frame<'_, R> {
 }
 
 #[cfg(test)]
-mod tests {
-    use sysdeck_look::MOCHA;
-
-    use super::*;
-
-    #[test]
-    fn each_state_of_a_border_has_a_color_of_its_own() {
-        let colors = [
-            Border::Ringing.color(MOCHA),
-            Border::Resizing.color(MOCHA),
-            Border::Focused.color(MOCHA),
-            Border::Quiet.color(MOCHA),
-        ];
-        assert_eq!(colors, [MOCHA.warn, MOCHA.good, MOCHA.accent, MOCHA.muted]);
-    }
-}
+mod tests;

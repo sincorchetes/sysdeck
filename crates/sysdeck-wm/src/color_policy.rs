@@ -10,6 +10,8 @@
 //! The half that draws (which surface is converted, and how) is the next piece, with the element that
 //! uses it: this module decides what to say, not what to draw.
 
+mod draw;
+
 use std::ffi::OsStr;
 
 use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
@@ -17,6 +19,8 @@ use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_
 };
 use smithay::wayland::color_management::{ImageDescription, Supported};
 use sysdeck_color::Display;
+
+pub use draw::{Draw, draw};
 
 /// The variable that asks for it.
 pub const ASKED_FOR: &str = "SYSDECK_WM_HDR";

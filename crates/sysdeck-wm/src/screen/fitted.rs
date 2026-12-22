@@ -12,16 +12,20 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Physical, Point, Scale};
 
 use super::Draws;
+use super::converted::{Drawn, drawn};
+use crate::color_policy::Draw;
 use crate::fitting::Fit;
 
-pub type Fitted<R> = RelocateRenderElement<RescaleRenderElement<WaylandSurfaceRenderElement<R>>>;
+pub type Fitted<R> = RelocateRenderElement<RescaleRenderElement<Drawn<R>>>;
 
 /// The surface tree drawn where it would be, `at` on this screen, then scaled about `origin`, the
-/// place of the corner of the area on this screen, and moved to be centered.
+/// place of the corner of the area on this screen, and moved to be centered. `how` is how its
+/// colors are drawn.
 // Places on the screen, in pixels: these sums cannot overflow.
 #[allow(clippy::arithmetic_side_effects)]
 pub fn surfaces<R: Draws>(
     renderer: &mut R,
+    how: Draw,
     surface: &WlSurface,
     at: Point<i32, Physical>,
     scale: Scale<f64>,
@@ -29,18 +33,19 @@ pub fn surfaces<R: Draws>(
     origin: Point<i32, Physical>,
 ) -> Vec<Fitted<R>> {
     let centered = (fit.shown - fit.corner).to_physical(scale).to_i32_round();
-    render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<R>>(
+    let tree = render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<R>>(
         renderer,
         surface,
         at,
         scale,
         1.0,
         Kind::Unspecified,
-    )
-    .into_iter()
-    .map(|element| {
-        let scaled = RescaleRenderElement::from_element(element, origin, fit.scale);
-        RelocateRenderElement::from_element(scaled, centered, Relocate::Relative)
-    })
-    .collect()
+    );
+    drawn(renderer, how, tree)
+        .into_iter()
+        .map(|element| {
+            let scaled = RescaleRenderElement::from_element(element, origin, fit.scale);
+            RelocateRenderElement::from_element(scaled, centered, Relocate::Relative)
+        })
+        .collect()
 }
