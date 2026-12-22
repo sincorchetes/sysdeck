@@ -30,7 +30,9 @@ pub(super) fn device(path: &RepoPath) -> Result<u64, RepoError> {
         .map_err(|_| RepoError::Unavailable)
 }
 
-/// Writes the marker (`0600`, never over an existing one).
+/// Writes the marker (`0600`, never over an existing one) and makes it durable, the file and the
+/// folder that names it: a marker that a cut cable or a power cut loses leaves a repository that every
+/// guard refuses for good (`MarkerMissing`), which the virtual machine of the integrity runs showed.
 pub(super) fn write_marker(path: &RepoPath, id: &RepoId) -> Result<(), RepoError> {
     let mut marker = OpenOptions::new()
         .write(true)
@@ -38,7 +40,13 @@ pub(super) fn write_marker(path: &RepoPath, id: &RepoId) -> Result<(), RepoError
         .mode(0o600)
         .open(file(path, MARKER))
         .map_err(errors::io)?;
-    marker.write_all(id.as_str().as_bytes()).map_err(errors::io)
+    marker
+        .write_all(id.as_str().as_bytes())
+        .and_then(|()| marker.sync_all())
+        .map_err(errors::io)?;
+    File::open(path.as_path())
+        .and_then(|folder| folder.sync_all())
+        .map_err(errors::io)
 }
 
 /// Whether the marker is a regular file (not a link) holding exactly this id.

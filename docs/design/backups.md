@@ -211,7 +211,7 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 11. **No bare `0600` key file;** the host-key credential of `systemd-creds` is the fallback without a TPM.
 12. **Retention and check defaults** as written; **the weekly restore test's sample size and day are configurable and bounded** (slow disks).
 
-**Stated plainly:** these are **not verified yet**: the behavior of `lvmthin` (data and metadata thresholds and the pool-full effect), `fsfreeze` on XFS and ext4 under load, rustic's `--read-data-subset`, and the resilience of `prune` to an interruption. **The LVM risk is not considered closed** until the VM tests of build step 13 pass.
+**Stated plainly (as of 2026-12-18; each item has since been measured, see "The LVM exit condition, closed" at the end of the LVM and integrity sections below):** these were **not verified yet**: the behavior of `lvmthin` (data and metadata thresholds and the pool-full effect), `fsfreeze` on XFS and ext4 under load, rustic's `--read-data-subset`, and the resilience of `prune` to an interruption. **The LVM risk is not considered closed** until the VM tests of build step 13 pass.
 
 ## Built / Verified, step 1 (2026-12-18)
 
@@ -316,7 +316,7 @@ All twelve questions were accepted as recommended, **except 4, which is refined*
 - **Warnings that are not errors.** The VM has no time zone database and `jiff` says it falls back to UTC; the services run with a sandbox that may have none either, so a time zone message on stderr is **not** a failure to act on.
 - **Backing up from a read-only snapshot mount works** (`--as-path` keeps the original path in the snapshot).
 
-**Still not verified:** `fsfreeze` with a process that holds a **file open for writing** and the effect on the thaw deadline; thin pool **metadata** reaching its threshold; `--read-data-subset` as the library takes it; an interrupted `prune` followed by a clean `check`; the behavior of **`rustic_core` 0.14.0** (not the CLI) for locks and for a repository that is locked by another run; ZFS and Btrfs (their own batteries).
+**Still not verified (when this battery was written; all of it is measured now, see "The LVM exit condition, closed"):** `fsfreeze` with a process that holds a **file open for writing** and the effect on the thaw deadline; thin pool **metadata** reaching its threshold; `--read-data-subset` as the library takes it; an interrupted `prune` followed by a clean `check`; the behavior of **`rustic_core` 0.14.0** (not the CLI) for locks and for a repository that is locked by another run; ZFS and Btrfs (their own batteries).
 
 ## Serialization of the runs, measured on `rustic_core` 0.14.0 (2026-12-19)
 
@@ -1216,3 +1216,33 @@ The last of four steps adds no code: `nix/tests/backups-watch.nix` runs the **re
 - the service of the system broken: the vigilante says *not known* (`reachable` false, an empty summary) and finds it again when it is back.
 
 Lesson of the test: `systemctl mask --runtime` does **not** stop a unit on NixOS, because `/etc/systemd/system` wins over `/run`; a drop-in in `/run` that makes `ExecStart` fail does. The bar itself needs a compositor and stays for the checks of real hardware (`wm-checks.md`).
+
+## The LVM exit condition, closed (step 13, 2026-12-22)
+
+The condition of step 13 listed six things that had to pass on a real kernel before the LVM layer is trusted. This is each one, where it is measured and what it said. The two new machines are `nix/tests/backups-lvm-thin-meta.nix` and `nix/tests/backups-integrity.nix` (the history and the custody script they share with `backups-maintain.nix` moved to `nix/tests/fixtures/backups-history.nix`).
+
+| The condition | Where | Result |
+| --- | --- | --- |
+| Thin pool data threshold and the safe abort | `backups-lvm.nix` 5 | Aborted with `Space(ThinData)` at 94 %, our snapshot gone, the other volumes still write. |
+| Thin pool **metadata** threshold and the safe abort | `backups-lvm-thin-meta.nix` 1 | With the least metadata LVM makes (2 MiB, 64 KiB chunks) filled to 90 % by 301 snapshots of another tenant (data at 47 %): `Aborted` with `Space(ThinMeta)`, a warning before it, nothing of ours left, the pool not `needs_check`, the origin and the other volumes still write. |
+| A classic snapshot that overflows is seen as invalid | `backups-lvm.nix` 4, `backups-snapshots.nix` 8 | `lv_snapshot_invalid` within a tick, `Aborted` with `Space(Invalid)`, `lvremove -f` removes it. |
+| `fsfreeze` under write load, with the deadline and the thaw | `backups-snapshots.nix` 2 to 5 and 12 | Measured as facts (a writer to a frozen file system is in `D` until the thaw; the freeze outlives the process; a snapshot made frozen, and one that fails frozen, both thaw). **There is no freeze class and so no deadline to test: it is not needed (next row).** It comes back with the libvirt freeze (step 11). |
+| Whether suspending the origin already freezes | `backups-snapshots.nix` 1 and 2 | **Yes**: 12 of 12 (ext4 and XFS), so the freeze class is not built. |
+| `--read-data-subset` as the library takes it | `rustic_library.rs`, and now `backups-integrity.nix` 2 | The library refuses 0 and over 100. On a real repository with one damaged pack, the round that reads half of the data found it in **8 of 14 and 5 of 14 rounds** (two passes) and the round that reads all of it **in 3 of 3**: a share is a **sampling**, and only the full read says anything about all the data. |
+| An interrupted `prune` followed by a clean `check` | `rustic_killed.rs` (the process killed), and now `backups-integrity.nix` 3 (the **destination pulled**) | The repository is on a device-mapper device with a delay; retention forgets, and the device is made to fail every request: the round ends 1, the file system is put right with `e2fsck` as after a real cut, and then **all snapshots that are left are read whole by `restic check --read-data`** and the next round is clean. |
+
+**Two more things the machines showed.**
+
+- **LVM refuses a new thin volume at 75 % of the metadata** (`Cannot create new thin volume, free space in thin pool reached threshold`), and `--config` does not lift it. Our line of admission is **70 %** (`admit_meta`), below it: a run asked with the metadata between 70 and 75 % (measured at 72.17 %) or over (76.66 %) is refused by us with `Refused(PoolMeta)`, leaves nothing, and the snapshot is never one that LVM would refuse. The warn (80) and abort (88) lines are for what grows **during** a run, which is what the machine drives.
+- **A defect in `write_marker`**: the marker was written and not synced, so a cable pulled at the wrong time left `MarkerMissing` for good (the kernel logged `Delayed block allocation failed` for the inode of the marker), and every guard refuses a repository with no marker. It did not happen in every pass (the marker survived the second time), which is what a missing `fsync` looks like. The marker and its folder are now synced. A test cannot show durability: the one mutant that `cargo mutants` makes of the function (it does nothing) is caught, and no mutant removes the `fsync`, so that line is kept by this record and by the machine, not by a test.
+
+**What is still not covered, and is not claimed:**
+
+- A real disk with a real power cut (a virtual machine shows the **order** of recovery, not what a disk does with a write in flight).
+- The metadata of a pool that is **already** past the line when something other than us fills it faster than a tick: the tick is 10 s, so a burst can pass the abort line; what protects the other volumes then is that the abort line is 88 and the pool is only full at 100.
+- The classes' **packaging default**: in the Nix module the LVM layer is off because `volumes` is empty by default and needs `services.lvm.enable`; there is no separate switch, and the packaging was not audited here.
+- The freeze with a libvirt guest (step 11).
+
+**A gap found, to close with the integrity run (the next PR):** a round cut by an I/O error says `failed: the repository is damaged`, where the record (the section "Retention, integrity and alarms") says a disconnected destination is *offline* and not damaged, and does not raise `error`. The classification is wrong in the safe direction (it raises, it does not delete), but it tells the user the wrong thing.
+
+**With this the LVM layer has what step 13 asked for.** The record no longer keeps it "to verify" for those six items; the list above is what stays open.
