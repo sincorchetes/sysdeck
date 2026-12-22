@@ -15,6 +15,8 @@ rustPlatform.buildRustPackage {
       # The night light and the profile of each monitor.
       ../crates/sysdeck-color
       ../crates/sysdeck-monitors
+      # The turn lock that the monitors take their turns with (one crate, `toctou-audit.md`).
+      ../crates/sysdeck-turn
       ../crates/sysdeck-pixels
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
     ];
@@ -24,7 +26,7 @@ rustPlatform.buildRustPackage {
   buildAndTestSubdir = "crates/sysdeck-wm";
   cargoLock = {
     lockFile = ../crates/sysdeck-wm/Cargo.lock;
-    outputHashes."sysdeck-compositor-0.1.0" = "sha256-rN2nNWtyFwQfiLiDQNR/YOBmL7DBqnZWQfVDL/qFY3Q=";
+    outputHashes."sysdeck-compositor-0.1.0" = "sha256-CGY8mHFREE0NY4pEgmvYwc0mXW7p2jxMAVP7wuy2dWM=";
   };
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ libxkbcommon libgbm libinput seatd udev ];
