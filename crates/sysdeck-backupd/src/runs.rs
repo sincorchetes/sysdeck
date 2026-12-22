@@ -179,11 +179,26 @@ impl Runs for Local {
     }
 
     async fn calendar(&self) -> Vec<String> {
-        let profile = self.profile.clone();
+        let (profile, maintained, pinned) = (
+            self.profile.clone(),
+            self.maintained.clone(),
+            self.pinned.clone(),
+        );
         self.blocking(move |paths| {
             let now = unix_now();
             match sysdeck_backup_lvm::load_volumes(&paths.volumes) {
-                Ok(volumes) => crate::calendar::lines(&volumes, &paths.history, &profile, now),
+                Ok(volumes) => {
+                    let mut lines = crate::calendar::lines(&volumes, &paths.history, &profile, now);
+                    // After the sources, one line for the maintenance of the repository.
+                    lines.push(crate::calendar::maintenance_line(
+                        &MaintenanceFiles {
+                            left: &maintained,
+                            pinned: &pinned,
+                        },
+                        now,
+                    ));
+                    lines
+                }
                 Err(_) => Vec::new(),
             }
         })

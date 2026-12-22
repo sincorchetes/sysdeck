@@ -183,6 +183,8 @@ impl PanelView for StatusPanel {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_maintenance;
+#[cfg(test)]
 mod tests_run;
 #[cfg(test)]
 mod tests_screen;

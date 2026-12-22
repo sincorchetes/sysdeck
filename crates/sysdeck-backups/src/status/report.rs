@@ -13,6 +13,10 @@
 
 use sysdeck_backup_snap::Source;
 
+mod maintenance;
+
+pub use maintenance::{Maintenance, MaintenanceState, Verdict};
+
 /// The most lines that are read; what is over is counted.
 pub const MOST_LINES: usize = 256;
 /// The longest line that is read.
@@ -108,6 +112,9 @@ pub struct Report {
     pub ignored: u32,
     /// There were more lines than are read.
     pub truncated: bool,
+    /// How the maintenance of the repository stands, if the service said it (once: a second line is one that
+    /// was not understood).
+    pub maintenance: Option<Maintenance>,
 }
 
 /// A source as the service writes it, by the rules of the service itself (`Source::parse`: `vg/lv`, or
@@ -173,6 +180,7 @@ enum Line {
     Calendar(String, Calendar),
     NoProfile,
     Run(&'static str),
+    Maintenance(Maintenance),
 }
 
 fn read(line: &str) -> Option<Line> {
@@ -183,6 +191,7 @@ fn read(line: &str) -> Option<Line> {
     let rest = line.split_once(' ').map(|(_, rest)| rest)?;
     match tokens.next()? {
         "volume" => Some(Line::Volume(volume(rest)?.to_owned())),
+        "maintenance" => Some(Line::Maintenance(maintenance::read(rest)?)),
         "calendar" if rest == "unavailable profile" => Some(Line::NoProfile),
         "calendar" => {
             let (name, fields) = rest.split_once(' ')?;
@@ -219,6 +228,10 @@ pub fn parse(lines: &[String]) -> Report {
             }),
             Some(Line::Calendar(name, calendar)) => calendars.push((name, calendar)),
             Some(Line::NoProfile) => report.profile_unavailable = true,
+            Some(Line::Maintenance(said)) if report.maintenance.is_none() => {
+                report.maintenance = Some(said);
+            }
+            Some(Line::Maintenance(_)) => report.ignored += 1,
             Some(Line::Run("alive")) => report.runs.alive += 1,
             Some(Line::Run("left")) => report.runs.left += 1,
             Some(Line::Run(_)) => report.runs.unknown += 1,
@@ -242,3 +255,6 @@ mod tests;
 
 #[cfg(test)]
 mod tests_btrfs;
+
+#[cfg(test)]
+mod tests_maintenance;

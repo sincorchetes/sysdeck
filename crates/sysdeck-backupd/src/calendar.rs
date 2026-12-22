@@ -7,13 +7,17 @@
 //! `state` is how the **last attempt** ended (`new`, `current`, `offline`, `busy`, `failing`,
 //! `pin-error`): a disk that is away is `offline` and a repository that is not the pinned one is
 //! `pin-error`, never the same word. `late` is apart, for how many seconds the last good copy is
-//! past its age. `next` is how long until a copy is due again.
+//! past its age. `next` is how long until a copy is due again. After them, one line for the maintenance of
+//! the repository (`maintenance_line`).
 
 use std::path::Path;
 
 use sysdeck_backup_snap::{LvmName, Source, VolumeList};
+use sysdeck_core::backups::summary::Maintenance;
+
+use crate::summary::{MaintenanceFiles, judge};
 use sysdeck_backup_state::{
-    Due, Late, Profile, VolumeState, due, late, load_profile, read_of, standing,
+    Due, Late, Profile, VolumeState, due, late, load_profile, read_maintained, read_of, standing,
 };
 
 fn time(value: Option<u64>) -> String {
@@ -62,4 +66,31 @@ pub fn lines(volumes: &VolumeList, history: &Path, profile: &Path, now: u64) -> 
             Err(_) => format!("calendar {source} state=unreadable"),
         })
         .collect()
+}
+
+/// What `Status` says of the maintenance of the repository, one line, from the **same** reading and the same
+/// judgment as `Summary` (so that the panel cannot say what the bar does not), and a little more, because it
+/// is behind polkit: a record that cannot be read is `unreadable` here and a failure there.
+///
+/// `maintenance state=<none|ok|interrupted|failed|stale|unreadable> at=<time|-> check=<ok|failed|-> restore=<ok|failed|->`
+///
+/// `at` is when the last round that left a word ended, and `check` and `restore` what it said; closed words
+/// and a time, never a path or a text.
+pub fn maintenance_line(files: &MaintenanceFiles, now: u64) -> String {
+    let read = read_maintained(files.left);
+    let state = match (&read, judge(&read, files.pinned, now)) {
+        (Err(_), _) => "unreadable",
+        (Ok(_), Maintenance::None) => "none",
+        (Ok(_), Maintenance::Ok) => "ok",
+        (Ok(_), Maintenance::Interrupted) => "interrupted",
+        (Ok(_), Maintenance::Failed) => "failed",
+        (Ok(_), Maintenance::Stale) => "stale",
+    };
+    let left = read.ok().flatten();
+    format!(
+        "maintenance state={state} at={} check={} restore={}",
+        time(left.map(|l| l.at)),
+        left.map_or("-", |l| l.check.word()),
+        left.map_or("-", |l| l.restore.word()),
+    )
 }

@@ -14,6 +14,7 @@ use super::{Outcome, StatusPanel};
 use crate::text::{clean, failure, when};
 
 mod clock;
+mod maintenance;
 mod rows;
 mod story;
 
@@ -27,10 +28,13 @@ const MOST_NAME: usize = 260;
 /// characters to wrap on a narrow screen and still be whole.
 const FOOT_ROWS: u16 = 2;
 const FOOT_ROWS_WITH_NAME: u16 = 6;
+/// Rows of the maintenance: its state and the details of the last round.
+const MAINTENANCE_ROWS: u16 = 2;
 
 pub fn draw(panel: &mut StatusPanel, frame: &mut Frame, area: Rect) {
-    let [head, table, detail, foot] = Layout::vertical([
+    let [head, maintenance, table, detail, foot] = Layout::vertical([
         Constraint::Length(1),
+        Constraint::Length(maintenance_rows(panel)),
         Constraint::Min(2),
         Constraint::Length(5),
         Constraint::Length(foot_rows(panel)),
@@ -51,18 +55,30 @@ pub fn draw(panel: &mut StatusPanel, frame: &mut Frame, area: Rect) {
         }
         Load::Ready(report) => report.clone(),
     };
+    let read = panel.read_at.unwrap_or(0);
+    if let Some(said) = &report.maintenance {
+        frame.render_widget(Paragraph::new(maintenance::lines(said, read)), maintenance);
+    }
     if report.rows.is_empty() {
         say(frame, table, &t!("status_no_volumes"));
     } else {
         rows::rows(panel, &report, frame, table);
         let chosen = report.rows.get(panel.cursor);
-        let read = panel.read_at.unwrap_or(0);
         frame.render_widget(Paragraph::new(story::story(chosen, read)), detail);
     }
     let mut lines = said(panel);
     lines.extend(story::warnings(&report));
     lines.truncate(2);
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), foot);
+}
+
+/// The maintenance takes two rows when the service said how it stands, and none when it did not (an older
+/// service, or a list that could not be read).
+fn maintenance_rows(panel: &StatusPanel) -> u16 {
+    match &panel.report {
+        Load::Ready(report) if report.maintenance.is_some() => MAINTENANCE_ROWS,
+        _ => 0,
+    }
 }
 
 /// The foot is tall while it says a name, so that a long one wraps and is not cut.

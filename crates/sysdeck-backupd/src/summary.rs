@@ -7,7 +7,8 @@ use std::{fs, path::Path, time::UNIX_EPOCH};
 
 use sysdeck_backup_snap::VolumeList;
 use sysdeck_backup_state::{
-    How, Late, Standing, late, load_profile, read_maintained, read_of, reference, stale, standing,
+    How, Late, Maintained, Standing, StateError, late, load_profile, read_maintained, read_of,
+    reference, stale, standing,
 };
 use sysdeck_core::backups::summary::{Health, MOST_SOURCES, Maintenance, Summary};
 
@@ -49,7 +50,17 @@ fn pinned_at(pinned: &Path) -> Option<u64> {
 /// repository if none ever did, or not at all when there is no pin): the one that failed or was cut stays as
 /// it was, which is already worse.
 pub fn maintenance_of(files: &MaintenanceFiles, now: u64) -> Maintenance {
-    let (word, left_at) = match read_maintained(files.left) {
+    judge(&read_maintained(files.left), files.pinned, now)
+}
+
+/// The same from a record that was already read, so that a line that says more of it (`Status`) and the
+/// summary cannot read it twice and disagree.
+pub fn judge(
+    read: &Result<Option<Maintained>, StateError>,
+    pinned: &Path,
+    now: u64,
+) -> Maintenance {
+    let (word, left_at) = match read {
         Ok(None) => (Maintenance::None, None),
         Ok(Some(left)) => match left.how {
             How::Well => (Maintenance::Ok, Some(left.at)),
@@ -59,8 +70,7 @@ pub fn maintenance_of(files: &MaintenanceFiles, now: u64) -> Maintenance {
         },
         Err(_) => return Maintenance::Failed,
     };
-    let stopped =
-        reference(left_at, pinned_at(files.pinned)).is_some_and(|since| stale(now, since));
+    let stopped = reference(left_at, pinned_at(pinned)).is_some_and(|since| stale(now, since));
     if stopped { Maintenance::Stale } else { word }
 }
 
