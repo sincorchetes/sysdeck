@@ -102,3 +102,16 @@ warn_profile: El perfil del calendario no se puede usar, así que no se programa
 warn_truncated: "Llegaron más de %{n} líneas; solo se muestran esas."
 warn_ignored: "%{n} líneas del estado no se entendieron."
 runs: "Ejecuciones: %{alive} en marcha, %{left} dejadas por una caída, %{unknown} sin saber."
+maintenance_title: Mantenimiento del repositorio
+maintenance_state_none: aún no hay ninguna ronda
+maintenance_state_ok: todo fue bien
+maintenance_state_interrupted: la última ronda se cortó
+maintenance_state_failed: la última ronda encontró un problema
+maintenance_state_stale: ninguna ronda se ha ejecutado en dos semanas
+maintenance_state_unreadable: no se puede leer lo que dejó la última ronda
+maintenance_state_unknown: un estado que este panel no conoce
+maintenance_detail: "Última ronda %{when} · comprobación: %{check} · prueba de restauración: %{restore}"
+maintenance_never: Ninguna ronda ha dejado constancia todavía.
+maintenance_verdict_ok: correcta
+maintenance_verdict_failed: con fallo
+maintenance_verdict_not_run: no se ejecutó

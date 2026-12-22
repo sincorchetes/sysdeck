@@ -71,7 +71,8 @@ impl How {
 }
 
 impl Verdict {
-    fn word(self) -> &'static str {
+    /// The word of the record and of `Status`: `ok`, `failed` or `-`.
+    pub fn word(self) -> &'static str {
         match self {
             Self::Ok => "ok",
             Self::Failed => "failed",

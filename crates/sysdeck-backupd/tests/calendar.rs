@@ -128,14 +128,18 @@ fn a_profile_changes_what_is_shown_and_the_service_reads_it_from_its_file() {
     let all = rt.block_on(async {
         Local::new(paths.clone())
             .with_profile(at("profile"))
+            .with_maintained(at("maintained"))
+            .with_pinned(at("pin"))
             .calendar()
             .await
     });
-    assert_eq!(all.len(), 1);
+    // The source, and after it the one line of the maintenance (nothing left and nothing pinned here).
+    assert_eq!(all.len(), 2);
     assert!(
         all[0].contains("state=current") && all[0].contains("next=60"),
         "{all:?}"
     );
+    assert_eq!(all[1], "maintenance state=none at=- check=- restore=-");
 }
 
 fn now() -> u64 {

@@ -102,3 +102,16 @@ warn_profile: The profile of the calendar cannot be used, so nothing is schedule
 warn_truncated: "More than %{n} lines came; only those are shown."
 warn_ignored: "%{n} lines of the status were not understood."
 runs: "Runs: %{alive} going, %{left} left by a crash, %{unknown} not known."
+maintenance_title: Maintenance of the repository
+maintenance_state_none: no round yet
+maintenance_state_ok: all went well
+maintenance_state_interrupted: the last round was cut short
+maintenance_state_failed: the last round found a problem
+maintenance_state_stale: no round has run for two weeks
+maintenance_state_unreadable: what the last round left cannot be read
+maintenance_state_unknown: a state that this panel does not know
+maintenance_detail: "Last round %{when} · check: %{check} · restore test: %{restore}"
+maintenance_never: No round has left a word yet.
+maintenance_verdict_ok: ok
+maintenance_verdict_failed: failed
+maintenance_verdict_not_run: not run

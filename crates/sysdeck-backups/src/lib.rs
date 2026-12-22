@@ -30,7 +30,8 @@ pub use client::{Answer, BackupsClient};
 pub use dbus::{DbusClient, failure_of};
 pub use model::{Delivered, Entry, Failure, JobState, Kind, Listing, Pin, Snapshot, Status};
 pub use status::report::{
-    Calendar, MOST_LINES, Next, Report, Row, Runs, Standing, parse as parse_status,
+    Calendar, MOST_LINES, Maintenance, MaintenanceState, Next, Report, Row, Runs, Standing,
+    Verdict, parse as parse_status,
 };
 
 rust_i18n::i18n!("locales", fallback = "en-US");
