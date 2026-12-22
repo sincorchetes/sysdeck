@@ -79,6 +79,8 @@ fn backups_said(backups: Backups) -> std::borrow::Cow<'static, str> {
         Backups::Away(sources) => t!("bar.state_backups_away", count = sources),
         Backups::Failing(0) => t!("bar.state_backups_trouble"),
         Backups::Failing(sources) => t!("bar.state_backups_failing", count = sources),
+        Backups::Integrity => t!("bar.state_backups_integrity"),
+        Backups::Interrupted => t!("bar.state_backups_interrupted"),
         Backups::Unknown => t!("bar.state_backups_unknown"),
     }
 }

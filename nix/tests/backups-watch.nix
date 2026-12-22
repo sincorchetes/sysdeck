@@ -106,14 +106,14 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"mkdir -p {HISTORY} && printf '{text}' > {HISTORY}/{volume} && chown sysdeck-backup {HISTORY}/{volume} && chmod 600 {HISTORY}/{volume}")
 
     def status():
-        """What the service says: reachable, health, running, has an age, the age and the five counts."""
+        """What the service says: reachable, health, running, has an age, the age, the five counts and the maintenance."""
         out = alice(f"{STATUS}").split()
-        assert out[0] == "b(ybbtuuuuu)", out
-        reachable, health, running, has_age, age, sources, late, failing, offline, never = out[1:]
+        assert out[0] == "b(ybbtuuuuuy)", out
+        reachable, health, running, has_age, age, sources, late, failing, offline, never, maintenance = out[1:]
         return {
             "reachable": reachable == "true", "health": int(health), "running": running == "true",
             "age": int(age) if has_age == "true" else None, "sources": int(sources), "late": int(late),
-            "failing": int(failing), "offline": int(offline), "never": int(never),
+            "failing": int(failing), "offline": int(offline), "never": int(never), "maintenance": int(maintenance),
         }
 
     def asks_again():
@@ -238,6 +238,58 @@ pkgs.testers.runNixOSTest {
         asks_again()
         assert status()["reachable"], "it did not find the service again"
     attempt("8. a service of the system that does not answer is not known, and is found again", a_service_of_the_system_that_does_not_answer_is_not_known_and_is_found_again)
+
+    MAINTAINED = "/var/lib/sysdeck-backup-maintain/last"
+
+    def maintained(how, check="-", restore="-", text=None):
+        """What the round of maintenance leaves: a line in the folder of its unit, readable by all."""
+        line = text if text is not None else f"maintained at={now()} how={how} check={check} restore={restore}\n"
+        machine.succeed(f"mkdir -p /var/lib/sysdeck-backup-maintain && chmod 755 /var/lib/sysdeck-backup-maintain && printf '{line}' > {MAINTAINED} && chmod 644 {MAINTAINED}")
+
+    def the_maintenance_reaches_the_user():
+        # Every source has copied, so that what is seen is the maintenance's.
+        record("vg0~data", ok=2 * H, last=2 * H, outcome="done")
+        record("vg0~home", ok=5 * H, last=5 * H, outcome="done")
+        before = len(notices())
+        asks_again()
+        said = status()
+        assert said["health"] == 1 and said["maintenance"] == 0, said
+        # A round that found the data bad: an error with no source failing, told apart, once, no name.
+        maintained("attention", check="failed")
+        asks_again()
+        said = status()
+        finding("maintenance-failed", said)
+        assert said["health"] == 3 and said["maintenance"] == 3 and said["failing"] == 0, said
+        machine.wait_until_succeeds("grep -q 'Backup check problem' /tmp/notices", timeout=30)
+        told = notices()[before:]
+        assert [n[1] for n in told] == ["Backup check problem"], told
+        assert "may not be restorable" in told[0][2] and "vg0" not in told[0][2], told
+        assert "integrity " in machine.succeed("cat /home/alice/.local/state/sysdeck/told")
+        asks_again()
+        asks_again()
+        assert len(notices()) == before + 1, "told once within the day, also after a restart"
+        # A round that was cut is a warning of the bar and is not told.
+        maintained("interrupted")
+        asks_again()
+        said = status()
+        assert said["health"] == 2 and said["maintenance"] == 2 and said["late"] == 0, said
+        assert len(notices()) == before + 1, "a cable that was pulled is not damage"
+        # A round that was held back says nothing, and one that went well says that all is well.
+        maintained("later")
+        asks_again()
+        said = status()
+        assert said["health"] == 1 and said["maintenance"] == 0, said
+        maintained("well", check="ok", restore="ok")
+        asks_again()
+        said = status()
+        assert said["health"] == 1 and said["maintenance"] == 1, said
+        # What was left and cannot be read is a failure, and is not a way to put text on the bus.
+        maintained("x", text="not a record, /etc/shadow\\n")
+        asks_again()
+        said = status()
+        assert said["health"] == 3 and said["maintenance"] == 3, said
+        machine.succeed(f"rm -f {MAINTAINED}")
+    attempt("9. the word of the maintenance: a check that found the data bad is told once and an error, a cut round is a warning and not told", the_maintenance_reaches_the_user)
 
     assert not failures, f"failed: {failures}"
   '';

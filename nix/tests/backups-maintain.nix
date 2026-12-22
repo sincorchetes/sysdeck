@@ -183,7 +183,8 @@ pkgs.testers.runNixOSTest {
         finding("round-while-the-repository-is-held", said.replace("\n", " | "))
         assert status == 0, "75 is not a failure of the unit"
         assert "retention: stopped by a guard: Locked" in said and "prune: not run" in said, said
-        assert record() == "maintained how=later check=- restore=-", "a round held back by a copy is not a problem: " + record()
+        # A round that a copy held back learned nothing, so it leaves the word of the last one that did.
+        assert record() == "maintained how=well check=ok restore=ok", "a held round leaves the word as it was: " + record()
         assert len(snapshots()) == before, "nothing was forgotten while a run held the repository"
         _, result = sh("systemctl show -p Result --value sysdeck-backup-maintain.service")
         finding("result-of-the-unit-after-a-round-that-found-it-held", result)

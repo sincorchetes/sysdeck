@@ -10,7 +10,7 @@ use common::*;
 use sysdeck_authz::AuthError;
 use sysdeck_core::backups::{
     BACKUPS_NAME, BACKUPS_PATH,
-    summary::{Health, Summary, Wire},
+    summary::{Health, Maintenance, Summary, Wire},
 };
 
 async fn ask(client: &zbus::Connection) -> Wire {
@@ -43,6 +43,7 @@ fn said() -> Summary {
         failing: 0,
         offline: 1,
         never: 1,
+        maintenance: Maintenance::Interrupted,
     }
 }
 
@@ -53,7 +54,7 @@ async fn the_summary_is_said_as_numbers_to_anybody_and_is_read_back_whole() {
     // Polkit would refuse everything: the summary does not ask it.
     let rig = rig(machine, Err(AuthError::NotAuthorized)).await;
     let wire = summary(&rig).await;
-    assert_eq!(wire, (2, true, true, 7200, 3, 1, 0, 1, 1));
+    assert_eq!(wire, (2, true, true, 7200, 3, 1, 0, 1, 1, 2));
     assert_eq!(Summary::from_wire(wire), Ok(said()));
     assert!(
         asked(&rig).is_empty(),

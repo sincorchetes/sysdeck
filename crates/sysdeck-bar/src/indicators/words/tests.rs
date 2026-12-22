@@ -27,6 +27,8 @@ fn every_state() -> Vec<State> {
         State::Backups(Backups::Away(1)),
         State::Backups(Backups::Failing(0)),
         State::Backups(Backups::Failing(3)),
+        State::Backups(Backups::Integrity),
+        State::Backups(Backups::Interrupted),
         State::Backups(Backups::Unknown),
     ]
 }
@@ -138,6 +140,14 @@ fn the_backups_say_how_long_ago_in_hours_and_then_in_days_and_how_many_need_a_lo
     assert_eq!(said(Backups::Away(1)), "1 waiting for their disk");
     assert_eq!(said(Backups::Failing(3)), "3 failed");
     assert_eq!(said(Backups::Failing(0)), "A problem with the backups");
+    assert_eq!(
+        said(Backups::Integrity),
+        "A check of the backups found a problem"
+    );
+    assert_eq!(
+        said(Backups::Interrupted),
+        "The last check of the backups was cut short"
+    );
     assert!(said(Backups::Unknown).starts_with("Not known"));
 }
 

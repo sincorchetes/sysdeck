@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sysdeck_backup_cycle::Paths;
-use sysdeck_backup_state::PROFILE_FILE;
+use sysdeck_backup_state::{MAINTAINED_FILE, PROFILE_FILE};
 use sysdeck_backup_wire::{Beginning, CycleRequest, MAX_LINE};
 use sysdeck_core::backups::summary::Summary;
 use tokio::{
@@ -48,6 +48,8 @@ pub struct Local {
     runtime: Handle,
     begin_wait: Duration,
     profile: PathBuf,
+    /// What the last round of maintenance left, a line of the unit of that round.
+    maintained: PathBuf,
 }
 
 impl Local {
@@ -58,7 +60,14 @@ impl Local {
             runtime: Handle::current(),
             begin_wait: BEGIN_WAIT,
             profile: PROFILE_FILE.into(),
+            maintained: MAINTAINED_FILE.into(),
         }
+    }
+
+    /// Where the round of maintenance leaves its word (the tests keep their own).
+    pub fn with_maintained(mut self, maintained: impl Into<PathBuf>) -> Self {
+        self.maintained = maintained.into();
+        self
     }
 
     /// Where the profile of the calendar is (the tests keep their own).
@@ -172,7 +181,7 @@ impl Runs for Local {
     }
 
     async fn summary(&self) -> Summary {
-        let profile = self.profile.clone();
+        let (profile, maintained) = (self.profile.clone(), self.maintained.clone());
         self.blocking(move |paths| {
             let running = sysdeck_backup_cycle::status(&paths)
                 .iter()
@@ -182,6 +191,7 @@ impl Runs for Local {
                     &volumes,
                     &paths.history,
                     &profile,
+                    &maintained,
                     unix_now(),
                     running,
                 ),

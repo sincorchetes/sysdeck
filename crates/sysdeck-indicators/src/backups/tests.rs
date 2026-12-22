@@ -5,7 +5,7 @@ use std::{
 
 use sysdeck_core::{
     backup_watch::PATH,
-    backups::summary::{Health, Summary, Wire},
+    backups::summary::{Health, Maintenance, Summary, Wire},
     bar_indicators::Indicator,
 };
 use sysdeck_testutil::PrivateBus;
@@ -131,6 +131,8 @@ fn the_icon_is_the_drive_in_the_color_of_how_urgent_it_is() {
         (Backups::Away(1), Tone::Warn),
         (Backups::Failing(1), Tone::Bad),
         (Backups::Failing(0), Tone::Bad),
+        (Backups::Integrity, Tone::Bad),
+        (Backups::Interrupted, Tone::Warn),
     ] {
         assert_eq!(
             (icon(state).glyph, icon(state).tone),
@@ -225,4 +227,52 @@ async fn the_signal_of_the_service_is_told_and_another_name_is_not() {
     let told = tokio::time::timeout(Duration::from_millis(600), told.recv()).await;
     follower.abort();
     assert!(told.is_err(), "the name of another program was told");
+}
+
+#[test]
+fn what_the_maintenance_left_shows_when_no_source_says_worse() {
+    let of = |summary: Summary| state_of(Some((true, wire(summary))));
+    let shows = |backups| Some(State::Backups(backups));
+    // The data found bad by a check or a restore test, with every source copied.
+    let integrity = Summary {
+        maintenance: Maintenance::Failed,
+        ..said(Health::Error)
+    };
+    assert_eq!(of(integrity), shows(Backups::Integrity));
+    // A source that fails comes first, with its number.
+    let both = Summary {
+        failing: 2,
+        ..integrity
+    };
+    assert_eq!(of(both), shows(Backups::Failing(2)));
+    // An error that is not the maintenance (the list, the profile) is still that.
+    assert_eq!(of(said(Health::Error)), shows(Backups::Failing(0)));
+    // A round that was cut is a warning that gives way to a copy that is late and to a disk that is away.
+    let cut = Summary {
+        maintenance: Maintenance::Interrupted,
+        ..said(Health::Warn)
+    };
+    assert_eq!(of(cut), shows(Backups::Interrupted));
+    assert_eq!(of(Summary { late: 1, ..cut }), shows(Backups::Late(1)));
+    assert_eq!(of(Summary { offline: 2, ..cut }), shows(Backups::Away(2)));
+    assert_eq!(
+        of(Summary {
+            running: true,
+            ..cut
+        }),
+        shows(Backups::Interrupted),
+        "a run that goes does not hide it"
+    );
+    // A round that went well, or none, adds nothing.
+    let fine = Summary {
+        maintenance: Maintenance::Ok,
+        oldest_good_seconds: Some(60),
+        ..said(Health::Ok)
+    };
+    assert_eq!(of(fine), shows(Backups::Fine(Some(60))));
+    // What is old is not shown as now.
+    assert_eq!(
+        state_of(Some((false, wire(integrity)))),
+        shows(Backups::Unknown)
+    );
 }

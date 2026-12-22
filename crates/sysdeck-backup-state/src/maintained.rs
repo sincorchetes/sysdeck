@@ -18,6 +18,10 @@ use crate::error::StateError;
 /// A record is one short line.
 const MAX_FILE: u64 = 256;
 
+/// Where the round of maintenance leaves its word, a file in the `StateDirectory=` of its unit: the
+/// program writes it and the service of the backups reads it.
+pub const MAINTAINED_FILE: &str = "/var/lib/sysdeck-backup-maintain/last";
+
 /// How the round ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum How {

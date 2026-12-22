@@ -8,5 +8,7 @@ notice.late.one.old: "Una copia de seguridad va atrasada: la copia buena más an
 notice.late.one.never: "Una copia de seguridad va atrasada y aún no tiene ninguna copia buena."
 notice.late.many.old: "%{count} copias de seguridad van atrasadas: la copia buena más antigua tiene %{hours} horas."
 notice.late.many.never: "%{count} copias de seguridad van atrasadas y aún no tienen ninguna copia buena."
+notice.integrity.title: "Problema al comprobar las copias"
+notice.integrity.body: "Una comprobación o una restauración de prueba de las copias del sistema encontró un problema: puede que no se puedan restaurar. Abre el panel de Copias para ver más."
 notice.finished.title: "Copia de seguridad terminada"
 notice.finished.body: "Las copias de seguridad del sistema han terminado bien."

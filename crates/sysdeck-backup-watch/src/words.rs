@@ -32,6 +32,10 @@ pub fn text(notice: &Notice) -> (String, String) {
             };
             (t!("notice.late.title").into_owned(), body.into_owned())
         }
+        Notice::Integrity => (
+            t!("notice.integrity.title").into_owned(),
+            t!("notice.integrity.body").into_owned(),
+        ),
         Notice::Finished => (
             t!("notice.finished.title").into_owned(),
             t!("notice.finished.body").into_owned(),

@@ -48,6 +48,44 @@ impl Health {
     }
 }
 
+/// What the last round of maintenance of the repository (settle, forget, prune, check and the restore test)
+/// left. It is told apart from the sources because it is not one: it works on the repository, and a check
+/// that finds the data bad is a problem even when every source has copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Maintenance {
+    /// No round has left a word: none ran yet, or there is no repository.
+    #[default]
+    None,
+    /// The last round that ran went well.
+    Ok,
+    /// The last round was cut in the middle by the disk or the destination: not a verdict on the data.
+    Interrupted,
+    /// The check or the restore test of the last round found the data bad, or a guard stopped it, or what
+    /// it left cannot be read.
+    Failed,
+}
+
+impl Maintenance {
+    fn byte(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Ok => 1,
+            Self::Interrupted => 2,
+            Self::Failed => 3,
+        }
+    }
+
+    fn of_byte(byte: u8) -> Result<Self, SummaryError> {
+        match byte {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Ok),
+            2 => Ok(Self::Interrupted),
+            3 => Ok(Self::Failed),
+            _ => Err(SummaryError("a maintenance state that is not on the list")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Summary {
     pub health: Health,
@@ -65,10 +103,13 @@ pub struct Summary {
     pub offline: u32,
     /// Sources that have never had a good copy.
     pub never: u32,
+    /// What the last round of maintenance left. A failed one makes the health an error and a cut one a
+    /// warning, whatever the sources say.
+    pub maintenance: Maintenance,
 }
 
-/// `(health, running, has an age, the age, sources, late, failing, offline, never)`.
-pub type Wire = (u8, bool, bool, u64, u32, u32, u32, u32, u32);
+/// `(health, running, has an age, the age, sources, late, failing, offline, never, maintenance)`.
+pub type Wire = (u8, bool, bool, u64, u32, u32, u32, u32, u32, u8);
 
 /// What the service would never say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,12 +127,15 @@ impl Summary {
             self.failing,
             self.offline,
             self.never,
+            self.maintenance.byte(),
         )
     }
 
     pub fn from_wire(wire: Wire) -> Result<Self, SummaryError> {
-        let (health, running, has_age, age, sources, late, failing, offline, never) = wire;
+        let (health, running, has_age, age, sources, late, failing, offline, never, maintenance) =
+            wire;
         let health = Health::of_byte(health)?;
+        let maintenance = Maintenance::of_byte(maintenance)?;
         if sources > MOST_SOURCES {
             return Err(SummaryError("more sources than a list may have"));
         }
@@ -104,6 +148,19 @@ impl Summary {
         if health == Health::None && sources != 0 {
             return Err(SummaryError("nothing backed up, and sources"));
         }
+        // What the service says of the maintenance is already in the health: it could not say a round
+        // failed and that all is well.
+        let needed = match maintenance {
+            Maintenance::Failed => Health::Error,
+            Maintenance::Interrupted => Health::Warn,
+            Maintenance::None | Maintenance::Ok => Health::None,
+        };
+        if health < needed {
+            return Err(SummaryError("a maintenance that is worse than the health"));
+        }
+        if health == Health::None && maintenance != Maintenance::None {
+            return Err(SummaryError("nothing backed up, and a maintenance"));
+        }
         Ok(Self {
             health,
             running,
@@ -113,6 +170,7 @@ impl Summary {
             failing,
             offline,
             never,
+            maintenance,
         })
     }
 }

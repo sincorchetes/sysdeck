@@ -88,6 +88,12 @@ pub enum Backups {
     Away(u32),
     /// Sources that fail (none when what fails is not a source: the list, the profile).
     Failing(u32),
+    /// No source fails, but a check or a restore test of the repository found the data bad: the copies
+    /// may not be restorable.
+    Integrity,
+    /// The last round of maintenance was cut by the disk or the destination going away: not damage, and
+    /// nothing is told of it besides this.
+    Interrupted,
     /// The service of the system did not answer the last time: what is known is old.
     Unknown,
 }
