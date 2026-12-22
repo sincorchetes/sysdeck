@@ -15,6 +15,8 @@ rustPlatform.buildRustPackage {
       # The night light and the profile of each monitor.
       ../crates/sysdeck-color
       ../crates/sysdeck-monitors
+      # The turn lock that the monitors take their turns with (one crate, `toctou-audit.md`).
+      ../crates/sysdeck-turn
       ../crates/sysdeck-pixels
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
     ];
