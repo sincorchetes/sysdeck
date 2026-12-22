@@ -49,7 +49,7 @@ What was left when the list of features of 2026-12-14 was done. Each item says w
 - **The area of the tablet, the left hand and the curve of pressure**: libinput settings, and a place for the user to choose them.
 
 **Waits for hardware or a measure of the user**
-- **HDR output** (step 3 of `color.md`: `Colorspace` and `HDR_OUTPUT_METADATA`, in the fork): needs a monitor with HDR; the Dell P3425WE is in Standard mode, SDR only.
+- **HDR output** (step 3 of `color.md`: `Colorspace` and `HDR_OUTPUT_METADATA`, in the fork): needs a monitor with HDR; the Dell P3425WE is in Standard mode, SDR only. The renderer side (math, texture shader, descriptions) is in the fork and its plan for `sysdeck-wm` is in `color.md`, "HDR in the renderer"; only the output itself waits for the monitor.
 - **A game in a window** is slow (20 to 30 frames a second on the Intel laptop, 60 or more in full screen): measure with `SYSDECK_WM_TIMINGS=1 SYSDECK_WM_SECONDS=60`, and tearing.
 - **X11 programs are blurry** at a fractional scale: see what `xwayland-satellite` does with the scale.
 - **A second graphics card** is built behind `SYSDECK_WM_CARDS=all` (`compositor.md`, "More than one card"). To do: try it on a real machine with two cards (a hybrid laptop), see whether the programs' buffers cross from the first card to the second (the second card now draws through a `MultiRenderer` that copies from the first, built 2026-12-15) and how smooth it is.
