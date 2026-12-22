@@ -45,3 +45,24 @@ fn what_cannot_be_a_coordinate_is_clamped() {
     assert_eq!(millionths(-3.0), 0);
     assert_eq!(millionths(7.0), 1_000_000);
 }
+
+#[test]
+fn off_no_description_is_even_read() {
+    let how = draw_when(
+        Mode::Off,
+        || unreachable!("a surface is not looked at when it is off"),
+        || unreachable!("an output is not looked at when it is off"),
+    );
+    assert_eq!(how, Draw::AsIs);
+}
+
+#[test]
+fn on_the_two_descriptions_decide() {
+    let hdr10 = ImageDescription::hdr10();
+    let how = draw_when(Mode::On, || Some(ImageDescription::srgb()), || hdr10);
+    assert_eq!(
+        how,
+        Draw::Convert(ImageDescription::srgb().conversion_to(&hdr10).unwrap())
+    );
+    assert_eq!(draw_when(Mode::On, || None, || hdr10), Draw::AsIs);
+}

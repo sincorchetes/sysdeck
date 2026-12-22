@@ -165,21 +165,19 @@ fn window_elements(
         #[allow(clippy::arithmetic_side_effects)]
         let at = offset - popup.geometry().loc;
         elements.extend(
-            render_elements_from_surface_tree(
+            render_elements_from_surface_tree::<_, Element<GlesRenderer>>(
                 renderer,
                 popup.wl_surface(),
                 physical(at),
                 Scale::from(scale),
                 1.0,
                 Kind::Unspecified,
-            )
-            .into_iter()
-            .map(Element::Surface),
+            ),
         );
     }
     // The surface starts before its geometry: it is moved back so that the geometry is at 0, 0.
     let origin: Point<i32, Logical> = (corner.x.saturating_neg(), corner.y.saturating_neg()).into();
-    let surfaces = render_elements_from_surface_tree(
+    let surfaces = render_elements_from_surface_tree::<_, Element<GlesRenderer>>(
         renderer,
         top.wl_surface(),
         physical(origin),
@@ -187,7 +185,7 @@ fn window_elements(
         1.0,
         Kind::Unspecified,
     );
-    elements.extend(surfaces.into_iter().map(Element::Surface));
+    elements.extend(surfaces);
     Ok(elements)
 }
 

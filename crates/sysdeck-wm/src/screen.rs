@@ -36,6 +36,7 @@ use timings::Timings;
 use tty::Cards;
 
 mod capture;
+mod converted;
 mod cursor;
 mod dmabuf;
 mod elements;
@@ -51,14 +52,19 @@ const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// What draws a frame: the renderer of a card, or one that draws on a card and shows on another.
 pub trait Draws:
-    Renderer<TextureId: Clone + Send + 'static, Error: Send + Sync + 'static> + ImportAll + ImportMem
+    converted::ColorDraws
+    + Renderer<TextureId: Clone + Send + 'static, Error: Send + Sync + 'static>
+    + ImportAll
+    + ImportMem
 {
 }
 
-impl<R> Draws for R where
+impl<R> Draws for R
+where
+    R: converted::ColorDraws,
     R: Renderer<TextureId: Clone + Send + 'static, Error: Send + Sync + 'static>
         + ImportAll
-        + ImportMem
+        + ImportMem,
 {
 }
 

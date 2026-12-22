@@ -9,12 +9,13 @@ use smithay::backend::renderer::{ImportAll, ImportMem};
 use smithay::utils::{Physical, Point};
 
 use super::super::Draws;
+use super::super::converted::ColorDraws;
 use super::super::elements::Element;
 
 render_elements! {
     /// What one monitor draws: its own picture, or the one of the screen it mirrors, scaled.
     /// The output manager takes a single kind of element for all the monitors.
-    pub Shown<R> where R: ImportAll + ImportMem;
+    pub Shown<R> where R: ImportAll + ImportMem + ColorDraws;
     Plain=Element<R>,
     Mirrored=Fitted<R>,
 }
