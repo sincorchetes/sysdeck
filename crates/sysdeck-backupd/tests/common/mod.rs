@@ -13,6 +13,7 @@ use sysdeck_backupd::{
     runs::{Runs, Unreachable},
     service::BackupsService,
 };
+use sysdeck_core::backups::summary::Summary;
 use sysdeck_core::backups::{BACKUPS_NAME, BACKUPS_PATH};
 use sysdeck_testutil::PrivateBus;
 use zbus::Connection;
@@ -35,6 +36,8 @@ pub struct Machine {
     pub calendar: Vec<String>,
     pub started: Arc<Mutex<Vec<CycleRequest>>>,
     pub list_reads: Arc<Mutex<u32>>,
+    pub summary: Summary,
+    pub summaries: Arc<Mutex<u32>>,
 }
 
 impl Machine {
@@ -49,6 +52,8 @@ impl Machine {
             ],
             started: Arc::default(),
             list_reads: Arc::default(),
+            summary: Summary::default(),
+            summaries: Arc::default(),
         }
     }
 }
@@ -71,6 +76,10 @@ impl Runs for Machine {
     fn calendar(&self) -> impl Future<Output = Vec<String>> + Send {
         std::future::ready(self.calendar.clone())
     }
+    fn summary(&self) -> impl Future<Output = Summary> + Send {
+        *self.summaries.lock().unwrap() += 1;
+        std::future::ready(self.summary)
+    }
     fn runs(&self) -> impl Future<Output = Vec<String>> + Send {
         std::future::ready(self.runs.clone())
     }
@@ -86,11 +95,23 @@ pub struct Rig {
 }
 
 pub async fn rig(machine: Machine, answer: Result<(), AuthError>) -> Rig {
+    rig_keeping(machine, answer, None).await
+}
+
+/// The same, with the time that a summary is kept chosen (`None` is what the service has).
+pub async fn rig_keeping(
+    machine: Machine,
+    answer: Result<(), AuthError>,
+    kept: Option<std::time::Duration>,
+) -> Rig {
     let bus = PrivateBus::start();
     let lines = Lines::default();
     let polkit = Scripted::new(answer);
     let questions = polkit.asked.clone();
-    let service = BackupsService::new(machine.clone(), polkit, lines.clone());
+    let mut service = BackupsService::new(machine.clone(), polkit, lines.clone());
+    if let Some(kept) = kept {
+        service = service.with_summary_kept(kept);
+    }
     let server = bus
         .builder()
         .name(BACKUPS_NAME)

@@ -9,6 +9,9 @@ pub const BACKUPS_NAME: &str = "org.sysdeck.Backups1";
 pub const BACKUPS_PATH: &str = "/org/sysdeck/Backups1";
 pub const BACKUPS_USER: &str = "sysdeck-backup";
 
+/// How the backups stand as a whole, with no name in it: see `summary`.
+pub mod summary;
+
 /// Reading which volumes may be backed up and how the runs stand.
 pub const ACTION_BACKUPS_READ: &str = "org.sysdeck.backups.read";
 /// Starting a run, or cleaning up what one left.

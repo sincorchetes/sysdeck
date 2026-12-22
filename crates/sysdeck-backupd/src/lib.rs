@@ -20,3 +20,4 @@ pub mod restore_work;
 pub mod restores;
 pub mod runs;
 pub mod service;
+pub mod summary;
