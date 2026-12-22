@@ -20,7 +20,13 @@ use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_
     Primaries, TransferFunction,
 };
 
+use crate::color_policy::{Mode, Panel, output_description, supported};
 use crate::state::State;
+
+/// Whether any output is driven in HDR. **None is**: that is the output itself (a framebuffer that holds the
+/// range, and the colorspace and the metadata in the commit of the connector), which waits for a monitor to
+/// see it on (`docs/design/color.md`), and until then no output is described as HDR10.
+const DRIVEN_IN_HDR: bool = false;
 
 /// How far, in x and in y, the corners of a panel may be from a standard set to be called by its
 /// name.
@@ -37,6 +43,15 @@ impl ColorManagement {
         }
     }
 
+    /// Announces what the screens that are on show (`color_policy::supported`), if that is not what was
+    /// announced.
+    pub fn refresh_support(&mut self, mode: Mode, outputs: &[ImageDescription]) {
+        let wanted = supported(mode, outputs);
+        if *self.state.supported() != wanted {
+            self.state.set_supported(wanted);
+        }
+    }
+
     /// Sends the answers that programs asked for: after each dispatch of the clients.
     pub fn flush_information(&mut self) {
         self.state.flush_information();
@@ -48,10 +63,31 @@ struct ScreenColor(Mutex<ImageDescription>);
 
 /// Remembers what the monitor of `output` says of its colors.
 pub fn describe_screen(output: &Output, display: Option<&Display>) {
-    let description = description_of(display);
+    describe_screen_for(output, display, Mode::current());
+}
+
+/// The same for a `mode` that is told, so that the two of them can be tried.
+fn describe_screen_for(output: &Output, display: Option<&Display>, mode: Mode) {
+    let panel = Panel {
+        display,
+        driven_in_hdr: DRIVEN_IN_HDR,
+    };
+    let description = output_description(mode, &panel, description_of(display));
     output
         .user_data()
         .insert_if_missing_threadsafe(|| ScreenColor(Mutex::new(description)));
+}
+
+impl State {
+    /// What the screens that are on show, announced to the programs: after a screen comes or goes.
+    pub fn refresh_color_support(&mut self) {
+        self.refresh_color_support_for(Mode::current());
+    }
+
+    fn refresh_color_support_for(&mut self, mode: Mode) {
+        let outputs: Vec<ImageDescription> = self.space.outputs().map(description_on).collect();
+        self.compat.color.refresh_support(mode, &outputs);
+    }
 }
 
 fn description_of(display: Option<&Display>) -> ImageDescription {
@@ -129,50 +165,6 @@ fn description_on(output: &Output) -> ImageDescription {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use sysdeck_color::Primaries as Panel;
-
-    fn display(red: (f32, f32), green: (f32, f32)) -> Display {
-        Display {
-            primaries: Some(Panel {
-                red,
-                green,
-                blue: (0.15, 0.06),
-                white: (0.3127, 0.3290),
-            }),
-            ..Display::default()
-        }
-    }
-
-    #[test]
-    fn a_monitor_that_says_nothing_is_srgb() {
-        assert_eq!(description_of(None), ImageDescription::srgb());
-        assert_eq!(
-            description_of(Some(&Display::default())),
-            ImageDescription::srgb()
-        );
-    }
-
-    #[test]
-    fn a_panel_of_the_srgb_corners_is_called_srgb() {
-        let described = description_of(Some(&display((0.64, 0.33), (0.30, 0.60))));
-        assert_eq!(described.named_primaries, Some(Primaries::Srgb));
-    }
-
-    #[test]
-    fn a_wider_panel_keeps_its_own_corners_and_no_name() {
-        let described = description_of(Some(&display((0.664, 0.325), (0.308, 0.628))));
-        assert_eq!(described.named_primaries, None);
-        assert_eq!(described.chromaticities[0], [664_000, 325_000]);
-        assert_eq!(described.chromaticities[1], [308_000, 628_000]);
-    }
-
-    #[test]
-    fn what_cannot_be_a_coordinate_is_clamped() {
-        assert_eq!(millionths(f32::NAN), 0);
-        assert_eq!(millionths(f32::INFINITY), 0);
-        assert_eq!(millionths(-3.0), 0);
-        assert_eq!(millionths(7.0), 1_000_000);
-    }
-}
+mod tests;
+#[cfg(test)]
+mod wiring_tests;

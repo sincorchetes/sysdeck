@@ -11,6 +11,7 @@ mod check;
 mod client;
 mod clipboard;
 mod color_management;
+mod color_policy;
 mod commit_timing;
 mod compat;
 mod crash;

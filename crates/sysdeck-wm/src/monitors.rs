@@ -97,6 +97,7 @@ impl State {
             layer_map_for_output(output).arrange();
         }
         self.mirror_screens(&outputs, mirrors(&sizes));
+        self.refresh_color_support();
         self.arrange();
         self.size_lock_surfaces();
         if self.lock.is_locked() {
