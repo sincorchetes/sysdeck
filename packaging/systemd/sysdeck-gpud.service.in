@@ -27,3 +27,21 @@ RestrictRealtime=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
+
+# The rest of the sandbox. It only writes the files of /sys that the udev rules gave to its group, over
+# open and write, and talks to the bus, which is a socket in the file system: it needs no network at all
+# (PrivateNetwork=; AF_NETLINK was never allowed) and no ioctl or udev of its own. ProtectKernelTunables=
+# stays off for the first reason. No ProtectProc= or ProcSubset=: they gain little here and are not tried.
+# A system call that is not allowed fails with EPERM and does not kill the service with SIGSYS, so a call
+# that a real chip makes and nobody tried shows in the journal.
+RestrictSUIDSGID=true
+ProtectClock=true
+ProtectKernelLogs=true
+ProtectHostname=true
+UMask=0077
+RemoveIPC=true
+IPAddressDeny=any
+PrivateNetwork=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallErrorNumber=EPERM
