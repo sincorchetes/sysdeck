@@ -93,11 +93,19 @@ trait Unit {
 /// [`SystemdClient`] backed by a D-Bus connection (system bus in production).
 pub struct ZbusSystemd {
     conn: Connection,
+    /// Whether the manager is the one of a user's session, which some settings of the audit of
+    /// services do not apply to.
+    user: bool,
 }
 
 impl ZbusSystemd {
     pub fn new(conn: Connection) -> Self {
-        Self { conn }
+        Self { conn, user: false }
+    }
+
+    /// The same over the connection to the manager of a user's session.
+    pub fn new_user(conn: Connection) -> Self {
+        Self { conn, user: true }
     }
 
     /// Connects to the system bus.
@@ -109,7 +117,7 @@ impl ZbusSystemd {
     /// Its units (`app.slice`, the scopes of the user's programs) are not on the system
     /// bus.
     pub async fn session() -> zbus::Result<Self> {
-        Ok(Self::new(Connection::session().await?))
+        Ok(Self::new_user(Connection::session().await?))
     }
 }
 

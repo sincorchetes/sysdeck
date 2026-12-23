@@ -153,3 +153,28 @@ fn a_failed_reading_is_said_and_control_characters_are_not_drawn() {
     let screen = screen(&mut panel);
     assert!(screen.contains("Cannot audit: bad?[2J"), "{screen}");
 }
+
+#[test]
+fn a_documented_exception_says_so_and_keeps_its_score() {
+    let mut panel = panel();
+    let open = vec![Finding {
+        name: "NoNewPrivileges",
+        weight: 10,
+    }];
+    panel.apply(reading(
+        false,
+        vec![
+            report("sysdeck-entryd.service", 97, open.clone()),
+            report("other.service", 50, open),
+        ],
+    ));
+    let screen = screen(&mut panel);
+    assert!(screen.contains("9.7"), "{screen}");
+    assert!(screen.contains("UNSAFE"), "{screen}");
+    assert!(screen.contains("Documented exception"), "{screen}");
+    assert!(screen.contains("NoNewPrivileges"), "{screen}");
+    panel.handle_key(KeyCode::Char('j'), Focus::Work);
+    let screen = self::screen(&mut panel);
+    assert!(!screen.contains("Documented exception"), "{screen}");
+    assert!(screen.contains("5.0"), "{screen}");
+}

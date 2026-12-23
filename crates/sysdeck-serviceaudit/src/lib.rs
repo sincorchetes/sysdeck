@@ -7,6 +7,7 @@ use sysdeck_panel::PanelView;
 
 mod bus;
 mod draw;
+mod exceptions;
 mod job;
 mod panel;
 

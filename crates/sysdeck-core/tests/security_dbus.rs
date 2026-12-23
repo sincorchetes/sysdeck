@@ -137,6 +137,28 @@ async fn services_are_scored_and_the_most_exposed_comes_first() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_user_manager_is_not_asked_to_bound_capabilities() {
+    let bus = PrivateBus::start();
+    let _server = bus
+        .builder()
+        .name("org.freedesktop.systemd1")
+        .serve_at(ROOT, FakeManager)
+        .serve_at(format!("{ROOT}/unit/open"), FakeService { closed: false })
+        .serve_at(format!("{ROOT}/unit/shut"), FakeService { closed: true })
+        .build()
+        .await
+        .unwrap();
+    let client = ZbusSystemd::new_user(bus.connect().await);
+
+    let audit = client.audit_services(&machine()).await.unwrap();
+    let open = &audit.reports[0];
+    assert_eq!(open.unit, "open.service");
+    // The system manager counted 18 for it: the bounding set is not one of them here.
+    assert_eq!(open.known, 17);
+    assert!(open.open.iter().all(|f| f.name != "CapabilityBoundingSet"));
+}
+
 /// A machine running AppArmor, where the main process of `open` is not confined and the one of
 /// `shut` is.
 fn machine() -> PathBuf {
