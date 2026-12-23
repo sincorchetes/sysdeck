@@ -5,5 +5,4 @@
 //! It confines itself with Landlock before it reads a name (`sysdeck-confine`): it can read what the
 //! user can, and it can write only in its own folder.
 
-pub mod plan;
 pub mod run;

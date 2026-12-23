@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use sysdeck_confine::{confine, say};
-use sysdeck_finder_index::RealFilesystem;
-use sysdeck_finder_scan::plan::{Plan, plan};
+
+use sysdeck_finder_index::{Plan, RealFilesystem, plan};
 use sysdeck_finder_scan::run::{now_seconds, pass, prepare_folder};
 
 const NAME: &str = "sysdeck-finder-scan";

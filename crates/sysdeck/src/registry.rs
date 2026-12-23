@@ -92,6 +92,8 @@ pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
         sysdeck_packages::panel(),
         #[cfg(feature = "files")]
         sysdeck_files::panel(),
+        #[cfg(feature = "finder")]
+        sysdeck_finder::panel(),
         #[cfg(feature = "calc")]
         sysdeck_calc::panel(),
         #[cfg(feature = "terminal")]
@@ -182,6 +184,7 @@ mod tests {
         feature = "updates",
         feature = "packages",
         feature = "files",
+        feature = "finder",
         feature = "calc",
         feature = "terminal"
     ))]
@@ -230,6 +233,7 @@ mod tests {
                 "Updates",
                 "Packages",
                 "Files",
+                "Finder",
                 "Calculator",
                 "Terminal"
             ]
@@ -276,6 +280,7 @@ mod tests {
         feature = "updates",
         feature = "packages",
         feature = "files",
+        feature = "finder",
         feature = "calc",
         feature = "terminal"
     )))]
