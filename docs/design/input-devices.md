@@ -1,6 +1,6 @@
 # Input devices (libinput)
 
-Decision record for the panel `sysdeck-input`, which lists the keyboards, mice, touchpads and tablets that `sysdeck-wm` sees and sets what libinput lets a session set. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); step 0, this record, no code.** The rules in `AGENTS.md` apply. Models: `printing.md`, `machines.md`, `mime.md`; related: `compositor.md` ("The file `wm.conf`"), `desktop.md` ("Monitors under `sysdeck-wm`"), `toctou-audit.md`.
+Decision record for the planned panel `sysdeck-input` (decided, not built: neither it nor `sysdeck-inputs` exists in `crates/` yet), which would list the keyboards, mice, touchpads and tablets that `sysdeck-wm` sees and set what libinput lets a session set. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); step 0, this record, no code.** The rules in `AGENTS.md` apply. Models: `printing.md`, `machines.md`, `mime.md`; related: `compositor.md` ("The file `wm.conf`"), `desktop.md` ("Monitors under `sysdeck-wm`"), `toctou-audit.md`.
 
 ## Scope and boundary
 
