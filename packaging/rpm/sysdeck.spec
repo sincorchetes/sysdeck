@@ -99,7 +99,9 @@ EOF
 cargo build --release --offline --locked -j%{_smp_build_ncpus} \
     -p sysdeck -p sysdeckd -p sysdeck-signalsd -p sysdeck-priorityd \
     -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-window \
-    -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter
+    -p sysdeck-entryd -p sysdeck-entry-worker -p sysdeck-session-exec -p sysdeck-greeter \
+    -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run \
+    -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 
 %install
 %make_install -C packaging install-window install-login \
