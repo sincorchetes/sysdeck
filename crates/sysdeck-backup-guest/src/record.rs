@@ -102,6 +102,13 @@ impl Why {
     pub fn word(self) -> &'static str {
         why_word(self)
     }
+
+    /// The inverse of [`Why::word`]: only the exact word.
+    pub fn parse(word: &str) -> Option<Self> {
+        WHYS.iter()
+            .find(|(_, each)| *each == word)
+            .map(|(why, _)| *why)
+    }
 }
 
 impl Outcome {

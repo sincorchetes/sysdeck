@@ -9,11 +9,9 @@
 //! The **limit of 256 bytes is for what the client says**. What the unit answers has its own bound
 //! ([`MAX_REPLY`]): the list of machines of an `abort` is at most [`MAX_ABORTS`] of 54 bytes each.
 
-use sysdeck_backup_guest::Why;
+use crate::record::Why;
 use sysdeck_backup_snap::{RunId, Source};
 use sysdeck_libvirt::DomainUuid;
-
-use crate::pass::Verdict;
 
 /// A line of the client has at most this many bytes, without the `\n`.
 pub const MAX_LINE: usize = 256;
@@ -67,7 +65,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         match self {
             Self::Peer => "peer",
             Self::Command => "command",
@@ -94,16 +92,6 @@ pub enum Reply {
     Deadline,
 }
 
-impl From<&Verdict> for Reply {
-    fn from(verdict: &Verdict) -> Self {
-        match verdict {
-            Verdict::Ready { frozen } => Self::Ready(*frozen),
-            Verdict::Nothing => Self::Nothing,
-            Verdict::Abort(why) => Self::Abort(why.clone()),
-        }
-    }
-}
-
 impl Reply {
     /// The line, without its `\n`; never longer than [`MAX_REPLY`].
     pub fn render(&self) -> String {
@@ -128,6 +116,67 @@ impl Reply {
             Self::Deadline => "deadline".to_owned(),
         }
     }
+}
+
+impl Refusal {
+    /// The inverse of [`Refusal::word`].
+    pub fn parse(word: &str) -> Option<Self> {
+        [
+            Self::Peer,
+            Self::Command,
+            Self::Volume,
+            Self::Profile,
+            Self::State,
+        ]
+        .into_iter()
+        .find(|each| each.word() == word)
+    }
+}
+
+impl Reply {
+    /// A line of the unit, without its `\n`: **exactly** what [`Reply::render`] writes and nothing
+    /// else. Every word is compared with the ones that are written (a number is digits with no sign
+    /// and no leading zero, a machine is a uuid and one of the words of [`Why`]), so a line with
+    /// another byte, another space or another word is `Bad`; the line is cut in as many pieces as the
+    /// longest answer has, so no length of text makes it allocate more.
+    pub fn parse(line: &str) -> Result<Self, Bad> {
+        let count = |text: &str| {
+            let plain = !text.is_empty()
+                && text.bytes().all(|byte| byte.is_ascii_digit())
+                && (text == "0" || !text.starts_with('0'));
+            if plain {
+                text.parse::<usize>().map_err(|_| Bad)
+            } else {
+                Err(Bad)
+            }
+        };
+        let words: Vec<&str> = line.splitn(MAX_ABORTS + 2, ' ').collect();
+        match words.as_slice() {
+            ["ready", n] => Ok(Self::Ready(count(n)?)),
+            ["nothing"] => Ok(Self::Nothing),
+            ["busy"] => Ok(Self::Busy),
+            ["unavailable"] => Ok(Self::Unavailable),
+            ["thawed"] => Ok(Self::Thawed),
+            ["thaw_failed", n] => Ok(Self::ThawFailed(count(n)?)),
+            ["deadline"] => Ok(Self::Deadline),
+            ["refused", code] => Refusal::parse(code).map(Self::Refused).ok_or(Bad),
+            ["abort", named @ ..] if named.len() <= MAX_ABORTS => named
+                .iter()
+                .map(|each| machine(each))
+                .collect::<Result<Vec<_>, Bad>>()
+                .map(Self::Abort),
+            _ => Err(Bad),
+        }
+    }
+}
+
+/// `<uuid>:<why>`.
+fn machine(text: &str) -> Result<(DomainUuid, Why), Bad> {
+    let (uuid, why) = text.split_once(':').ok_or(Bad)?;
+    Ok((
+        DomainUuid::parse(uuid).map_err(|_| Bad)?,
+        Why::parse(why).ok_or(Bad)?,
+    ))
 }
 
 #[cfg(test)]

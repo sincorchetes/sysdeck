@@ -6450,11 +6450,16 @@ name = "sysdeck-backup-cycle"
 version = "0.1.0"
 dependencies = [
  "sysdeck-backup-btrfs",
+ "sysdeck-backup-guest",
+ "sysdeck-backup-guest-run",
  "sysdeck-backup-lvm",
  "sysdeck-backup-snap",
  "sysdeck-backup-state",
  "sysdeck-backup-wire",
  "sysdeck-backup-zfs",
+ "sysdeck-libvirt",
+ "sysdeck-machine-spec",
+ "sysdeck-machine-xml",
  "sysdeck-testutil",
 ]
 

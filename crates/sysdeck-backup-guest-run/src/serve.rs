@@ -5,7 +5,7 @@
 //! machines are frozen the only thing the server does is wait for `thaw` with the clock of the pass:
 //! the watchdog is the time that wait is given, so a silent client cannot delay it.
 
-use sysdeck_backup_guest::{Outcome, Wanted};
+use sysdeck_backup_guest::{Command, Outcome, Refusal, Reply, Wanted, parse_command};
 use sysdeck_backup_snap::VolumeList;
 use sysdeck_libvirt::Hypervisor;
 
@@ -14,7 +14,6 @@ use crate::{
     host::Host,
     pass::{Ended, Pass, Refused, Request},
     place::VolumeOfRun,
-    protocol::{Command, Refusal, Reply, parse_command},
     statedir::StateDir,
     wire::{Line, Wire, WireError},
 };

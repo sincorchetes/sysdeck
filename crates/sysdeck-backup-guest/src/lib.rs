@@ -20,6 +20,7 @@
 mod codec;
 mod error;
 mod frozen;
+mod line;
 mod pin;
 mod plan;
 mod profile;
@@ -30,6 +31,7 @@ mod wanted;
 pub use codec::CodecError;
 pub use error::PlanError;
 pub use frozen::{MAX_FROZEN_BYTES, parse_frozen, render_frozen};
+pub use line::{Bad, Command, MAX_ABORTS, MAX_LINE, MAX_REPLY, Refusal, Reply, parse_command};
 pub use pin::DiskPin;
 pub use plan::{Action, Cause, Item, Plan, Skipped, plan};
 pub use profile::{MAX_PROFILE_BYTES, parse_profile, render_profile};

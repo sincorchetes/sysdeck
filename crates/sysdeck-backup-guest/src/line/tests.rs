@@ -119,10 +119,103 @@ fn an_abort_never_names_more_than_the_bound() {
     assert_eq!(line.split(' ').count(), MAX_ABORTS + 1);
 }
 
+fn every_reply() -> Vec<Reply> {
+    vec![
+        Reply::Ready(0),
+        Reply::Ready(2),
+        Reply::Ready(64),
+        Reply::Nothing,
+        Reply::Busy,
+        Reply::Unavailable,
+        Reply::Thawed,
+        Reply::ThawFailed(3),
+        Reply::Deadline,
+        Reply::Refused(Refusal::Peer),
+        Reply::Refused(Refusal::Command),
+        Reply::Refused(Refusal::Volume),
+        Reply::Refused(Refusal::Profile),
+        Reply::Refused(Refusal::State),
+        Reply::Abort(vec![(uuid(0), Why::AgentUnavailable)]),
+        Reply::Abort(vec![(uuid(0), Why::Missing), (uuid(1), Why::TimedOut)]),
+        Reply::Abort(
+            (0..MAX_ABORTS)
+                .map(|index| (uuid(index), Why::Failed))
+                .collect(),
+        ),
+    ]
+}
+
 #[test]
-fn a_verdict_becomes_its_reply() {
-    assert_eq!(Reply::from(&Verdict::Ready { frozen: 4 }), Reply::Ready(4));
-    assert_eq!(Reply::from(&Verdict::Nothing), Reply::Nothing);
-    let why = vec![(uuid(2), Why::Failed)];
-    assert_eq!(Reply::from(&Verdict::Abort(why.clone())), Reply::Abort(why));
+fn what_the_unit_writes_is_what_the_client_reads() {
+    for reply in every_reply() {
+        assert_eq!(
+            Reply::parse(&reply.render()),
+            Ok(reply.clone()),
+            "{reply:?}"
+        );
+    }
+}
+
+#[test]
+fn every_word_of_why_and_of_a_refusal_has_its_inverse() {
+    for why in [
+        Why::Missing,
+        Why::Changed,
+        Why::Unplaced,
+        Why::Partial,
+        Why::AgentUnavailable,
+        Why::TimedOut,
+        Why::Failed,
+    ] {
+        assert_eq!(Why::parse(why.word()), Some(why));
+    }
+    assert_eq!(Why::parse("Failed"), None);
+    assert_eq!(Why::parse(""), None);
+    assert_eq!(Refusal::parse("peer"), Some(Refusal::Peer));
+    assert_eq!(Refusal::parse("Peer"), None);
+    assert_eq!(Refusal::parse("other"), None);
+}
+
+#[test]
+fn what_the_unit_does_not_write_is_not_read() {
+    let one = sample_uuid(0);
+    let many = (0..=MAX_ABORTS)
+        .map(|index| format!("{}:failed", sample_uuid(index)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let lines = [
+        String::new(),
+        "ready".to_owned(),
+        "ready +2".to_owned(),
+        "ready 02".to_owned(),
+        "ready -1".to_owned(),
+        "ready 2 3".to_owned(),
+        "ready  2".to_owned(),
+        "ready 99999999999999999999999999".to_owned(),
+        "Ready 2".to_owned(),
+        "nothing ".to_owned(),
+        "busy now".to_owned(),
+        "thaw_failed".to_owned(),
+        "refused".to_owned(),
+        "refused other".to_owned(),
+        "abort uuid:failed".to_owned(),
+        format!("abort {one}"),
+        format!("abort {one}:nope"),
+        format!("abort {one}:failed  {one}:failed"),
+        format!("abort {many}"),
+        format!("abort {one}:failed\r"),
+        format!("abort {one}:fa\u{0}iled"),
+        "ready 2\u{e9}".to_owned(),
+        "x".repeat(MAX_REPLY + 1),
+    ];
+    for line in lines {
+        let shown: String = line.chars().take(40).collect();
+        assert_eq!(Reply::parse(&line), Err(Bad), "{shown:?}");
+    }
+}
+
+#[test]
+fn an_abort_with_no_machine_is_read_as_it_is_written() {
+    assert_eq!(Reply::Abort(Vec::new()).render(), "abort");
+    assert_eq!(Reply::parse("abort"), Ok(Reply::Abort(Vec::new())));
 }

@@ -11,11 +11,16 @@ path = "src/main.rs"
 
 [dependencies]
 sysdeck-backup-btrfs.workspace = true
+sysdeck-backup-guest.workspace = true
 sysdeck-backup-lvm.workspace = true
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
 sysdeck-backup-zfs.workspace = true
+sysdeck-libvirt.workspace = true
 
 [dev-dependencies]
+sysdeck-backup-guest-run.workspace = true
+sysdeck-machine-spec.workspace = true
+sysdeck-machine-xml.workspace = true
 sysdeck-testutil.workspace = true

@@ -27,7 +27,6 @@ mod journal;
 mod mountinfo;
 mod pass;
 mod place;
-mod protocol;
 mod reach;
 mod real;
 mod serve;
@@ -35,6 +34,7 @@ mod socket;
 mod statedir;
 mod stdin;
 mod sweep;
+mod verdict;
 mod wire;
 
 pub use app::run;
@@ -50,7 +50,6 @@ pub use pass::{
     Ended, FREEZE_WINDOW_MS, HOLD_MS, Pass, Refused, Request, THAW_PAUSE_MS, THAW_TRIES, Verdict,
 };
 pub use place::{VolumeOfRun, place_disks};
-pub use protocol::{Bad, Command, MAX_ABORTS, MAX_LINE, MAX_REPLY, Refusal, Reply, parse_command};
 pub use reach::{MAX_DEPTH, MAX_NODES, Reach, reaches};
 pub use real::RealHost;
 pub use serve::{FIRST_LINE_MS, Served, Serving, WRITE_MS, serve};
@@ -58,4 +57,7 @@ pub use socket::{OwnerError, SocketWire, socket_owner};
 pub use statedir::{FsError, Lock, StateDir};
 pub use stdin::{NotAConnection, connection_from, connection_on_stdin};
 pub use sweep::{MAX_ENTRIES, MAX_UNREADABLE, Report, sweep};
+pub use sysdeck_backup_guest::{
+    Bad, Command, MAX_ABORTS, MAX_LINE, MAX_REPLY, Refusal, Reply, parse_command,
+};
 pub use wire::{Line, Wire, WireError};
