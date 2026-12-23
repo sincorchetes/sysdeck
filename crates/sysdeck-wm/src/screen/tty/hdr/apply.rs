@@ -58,6 +58,18 @@ pub fn apply(
     }
 }
 
+/// What is given back when an output goes (its monitor is unplugged or turned off, or the compositor
+/// ends) while it was in HDR or being tried: the card keeps what was set on a connector, and the next
+/// one to use it would take it for how it always was. An output in SDR, or one that was refused (which
+/// gave back what it had set when it was refused), has nothing to give back. The lines are for the log.
+pub fn leave(state: State, output: &mut impl Hdr10Output) -> Vec<String> {
+    let mut notes = Vec::new();
+    if matches!(state, State::Hdr | State::Trying) {
+        put_back(output, &mut notes);
+    }
+    notes
+}
+
 /// HDR is asked of the card in this order, and a step that fails undoes the one before.
 fn try_hdr(output: &mut impl Hdr10Output, hdr: HdrOutput, notes: &mut Vec<String>) -> Event {
     if !ten_bit(output.format()) {

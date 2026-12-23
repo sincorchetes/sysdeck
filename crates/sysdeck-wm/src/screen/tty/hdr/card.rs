@@ -10,7 +10,7 @@ use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::hdr::HdrOutput;
 use smithay::desktop::utils::OutputPresentationFeedback;
 
-use super::apply::{Hdr10Output, apply};
+use super::apply::{Hdr10Output, apply, leave};
 use super::state::{Event, State};
 use super::{driven_in_hdr, failure_is_the_modeset, frame_confirms_hdr};
 use crate::color_management::describe_driven;
@@ -60,6 +60,20 @@ impl Monitor {
         }
         self.hdr = outcome.state;
         describe_driven(&self.output, self.display.as_ref(), driven_in_hdr(self.hdr));
+    }
+
+    /// The monitor goes (unplugged, turned off, or the compositor ends): what HDR set on its connector
+    /// is given back. The card cannot always say yes to a monitor that is no longer there: that is
+    /// logged and nothing else is done about it.
+    pub fn leave_hdr(&mut self) {
+        let before = self.hdr;
+        let notes = self
+            .scanout
+            .with_compositor(|compositor| leave(before, compositor));
+        for note in &notes {
+            eprintln!("sysdeck-wm: {}: {note}", self.output.name());
+        }
+        self.hdr = State::Sdr;
     }
 
     /// A frame that was queued is on the monitor: if it was in HDR, HDR is known to work.
