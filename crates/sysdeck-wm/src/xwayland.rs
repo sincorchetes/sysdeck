@@ -10,6 +10,7 @@
 use std::env;
 use std::error::Error;
 use std::ffi::OsString;
+use std::ops::RangeInclusive;
 use std::os::unix::net::UnixListener;
 use std::process::Child;
 use std::thread;
@@ -44,6 +45,8 @@ pub struct XServer {
     events: LoopHandle<'static, App>,
     /// Told how long the satellite ran when it stops.
     stopped: Sender<Duration>,
+    /// What listens for those answers.
+    receiver: RegistrationToken,
     quick_stops: u32,
 }
 
@@ -51,21 +54,42 @@ impl State {
     /// Offers an X display, or what `SYSDECK_WM_XWAYLAND` names to run; an empty name is no X.
     /// Programs started afterwards are told its display.
     pub fn start_xwayland(&mut self, events: &LoopHandle<'static, App>) {
-        let program = env::var_os("SYSDECK_WM_XWAYLAND").unwrap_or_else(|| PROGRAM.into());
-        if program.is_empty() {
-            return;
-        }
-        let Some(number) = free_display(is_free) else {
-            eprintln!("sysdeck-wm: no free X display");
+        let Some(program) = program_named(env::var_os("SYSDECK_WM_XWAYLAND")) else {
             return;
         };
-        match offer(events, program, number) {
-            Ok(server) => {
+        self.offer_display(events, &program, 0..=DISPLAYS, is_free);
+    }
+
+    /// Offers the first display that is free and can be bound: another program may take a number
+    /// between the look and the bind, and that is not the end of X for the session, only of that number.
+    fn offer_display(
+        &mut self,
+        events: &LoopHandle<'static, App>,
+        program: &OsString,
+        numbers: RangeInclusive<u32>,
+        free: impl Fn(u32) -> bool,
+    ) {
+        let offered = first_that_binds(numbers, free, |number| {
+            offer(events, program.clone(), number)
+        });
+        match offered {
+            Some(server) => {
                 self.x_display = Some(OsString::from(&server.display));
                 self.x_server = Some(server);
             }
-            Err(error) => eprintln!("sysdeck-wm: X programs will not run: {error}"),
+            None => eprintln!("sysdeck-wm: X programs will not run: no display could be offered"),
         }
+    }
+
+    /// X is given up for the rest of the session: nothing listens, the files of the display go, and
+    /// the programs that are started from now on are told no display. A display that was left in their
+    /// environment would point at nothing, and the number could be taken by another session or by
+    /// another X server, which those programs would then talk to.
+    fn give_up_x(&mut self) {
+        if let Some(server) = self.x_server.take() {
+            server.close();
+        }
+        self.x_display = None;
     }
 
     /// An X program connected to socket number `index`: the satellite is started with them.
@@ -110,7 +134,7 @@ impl State {
         eprintln!("sysdeck-wm: X programs stopped after {ran:?}");
         let Some((delay, quick)) = after_stopping(ran, server.quick_stops) else {
             eprintln!("sysdeck-wm: X programs are given up: they stopped {GIVE_UP_AFTER} times");
-            self.x_server = None;
+            self.give_up_x();
             return;
         };
         server.quick_stops = quick;
@@ -121,7 +145,7 @@ impl State {
         });
         if inserted.is_err() {
             eprintln!("sysdeck-wm: X programs cannot be offered again");
-            self.x_server = None;
+            self.give_up_x();
         }
     }
 
@@ -157,13 +181,20 @@ fn offer(
             }
         }
     }
-    events
-        .insert_source(receiver, |event, (), app| {
-            if let Event::Msg(ran) = event {
-                app.state.satellite_stopped(ran);
-            }
-        })
-        .map_err(|error| Box::<dyn Error>::from(error.error))?;
+    let receiver = events.insert_source(receiver, |event, (), app| {
+        if let Event::Msg(ran) = event {
+            app.state.satellite_stopped(ran);
+        }
+    });
+    let receiver = match receiver {
+        Ok(token) => token,
+        Err(error) => {
+            watchers
+                .into_iter()
+                .for_each(|watcher| events.remove(watcher));
+            return Err(Box::<dyn Error>::from(error.error));
+        }
+    };
     Ok(XServer {
         program,
         display: format!(":{number}"),
@@ -171,8 +202,20 @@ fn offer(
         watchers,
         events: events.clone(),
         stopped,
+        receiver,
         quick_stops: 0,
     })
+}
+
+impl XServer {
+    /// Takes away everything that listens for this display; its sockets and lock go with it, since it
+    /// is dropped. The satellite that may be running is not touched: it ends when its connection does.
+    fn close(self) {
+        for watcher in &self.watchers {
+            self.events.remove(*watcher);
+        }
+        self.events.remove(self.receiver);
+    }
 }
 
 fn watch(
@@ -215,38 +258,36 @@ fn after_stopping(ran: Duration, stops: u32) -> Option<(Duration, u32)> {
     Some((FIRST_DELAY.saturating_mul(doubled), quick))
 }
 
-fn free_display(free: impl Fn(u32) -> bool) -> Option<u32> {
-    (0..=DISPLAYS).find(|number| free(*number))
+/// The program that gives X to the session, from what `SYSDECK_WM_XWAYLAND` says: the satellite if it
+/// says nothing, none if it says an empty name (the way to run with no X), or what it names.
+fn program_named(variable: Option<OsString>) -> Option<OsString> {
+    match variable {
+        None => Some(PROGRAM.into()),
+        Some(name) if name.is_empty() => None,
+        Some(name) => Some(name),
+    }
+}
+
+/// The first display that is free and can be offered, trying the next one if a number that looked
+/// free cannot be bound: a program may take it between the look and the bind. Each that fails is said.
+fn first_that_binds<T>(
+    numbers: RangeInclusive<u32>,
+    free: impl Fn(u32) -> bool,
+    mut offer: impl FnMut(u32) -> Result<T, Box<dyn Error>>,
+) -> Option<T> {
+    numbers
+        .filter(|number| free(*number))
+        .find_map(|number| match offer(number) {
+            Ok(offered) => Some(offered),
+            Err(error) => {
+                eprintln!("sysdeck-wm: the X display :{number} cannot be offered: {error}");
+                None
+            }
+        })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    #[test]
-    fn the_first_display_nobody_has_is_taken() {
-        assert_eq!(free_display(|_| true), Some(0));
-        assert_eq!(free_display(|n| n >= 2), Some(2));
-        assert_eq!(free_display(|n| n == DISPLAYS), Some(DISPLAYS));
-        assert_eq!(free_display(|_| false), None);
-    }
-
-    #[test]
-    fn each_quick_stop_waits_twice_as_long_until_it_is_given_up() {
-        let quick = Duration::from_secs(2);
-        assert_eq!(after_stopping(quick, 0), Some((Duration::from_secs(1), 1)));
-        assert_eq!(after_stopping(quick, 1), Some((Duration::from_secs(2), 2)));
-        assert_eq!(after_stopping(quick, 2), Some((Duration::from_secs(4), 3)));
-        assert_eq!(after_stopping(quick, 3), Some((Duration::from_secs(8), 4)));
-        assert_eq!(after_stopping(quick, 4), None);
-    }
-
-    #[test]
-    fn a_program_that_ran_well_is_offered_again_with_the_stops_forgotten() {
-        assert_eq!(
-            after_stopping(HEALTHY, 4),
-            Some((Duration::from_secs(1), 0))
-        );
-        assert_eq!(after_stopping(HEALTHY - Duration::from_millis(1), 4), None);
-    }
-}
+#[cfg(test)]
+mod running_tests;
