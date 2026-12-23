@@ -19,3 +19,6 @@ zeroize = "1"
 [dev-dependencies]
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }
+
+[lints]
+workspace = true

@@ -20,3 +20,6 @@ sysdeck-owners.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
 zeroize = "1"
+
+[lints]
+workspace = true

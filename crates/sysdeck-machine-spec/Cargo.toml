@@ -10,3 +10,6 @@ description = "The closed, typed TOML profile of a virtual machine: newtypes, bo
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "0.8.23"
+
+[lints]
+workspace = true

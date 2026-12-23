@@ -9,3 +9,6 @@ description = "A service confines itself with Landlock: it can write only where 
 # Landlock: MIT or Apache-2.0, by the project of the kernel feature; it depends only on libc,
 # thiserror and enumflags2.
 landlock = "0.4"
+
+[lints]
+workspace = true

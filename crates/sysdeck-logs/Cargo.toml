@@ -22,3 +22,6 @@ systemd-journal-sdk-log-writer = "0.10.0"
 systemd-journal-sdk-registry = "0.10.0"
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

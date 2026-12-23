@@ -19,3 +19,6 @@ zbus.workspace = true
 sysdeck-testutil.workspace = true
 wayland-protocols = { version = "0.32.13", features = ["server", "staging"] }
 wayland-server = "0.31"
+
+[lints]
+workspace = true

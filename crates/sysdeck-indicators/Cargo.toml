@@ -29,3 +29,6 @@ sysdeck-vault.workspace = true
 sysdeck-bluetooth = { workspace = true, features = ["testing"] }
 sysdeck-ethernet = { workspace = true, features = ["testing"] }
 sysdeck-vpn = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

@@ -22,3 +22,6 @@ sysdeck-turn.workspace = true
 [dev-dependencies]
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }
+
+[lints]
+workspace = true

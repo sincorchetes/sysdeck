@@ -23,3 +23,6 @@ tokio = { workspace = true, features = ["time", "rt-multi-thread", "macros", "te
 [features]
 # Helpers for the tests of crates that draw what this one reads.
 testing = []
+
+[lints]
+workspace = true

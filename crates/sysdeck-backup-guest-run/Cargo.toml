@@ -16,3 +16,6 @@ sysdeck-machine-xml.workspace = true
 [dev-dependencies]
 sysdeck-machine-spec.workspace = true
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

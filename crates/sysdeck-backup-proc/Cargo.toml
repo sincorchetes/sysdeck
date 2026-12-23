@@ -7,3 +7,6 @@ description = "One command as a process, bounded: the program by absolute path, 
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

@@ -10,3 +10,6 @@ description = "A box in the middle of the screen of sysdeck-wm that takes the ke
 smithay-client-toolkit = "0.19.2"
 sysdeck-canvas.workspace = true
 sysdeck-look.workspace = true
+
+[lints]
+workspace = true

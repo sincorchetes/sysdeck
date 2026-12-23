@@ -16,3 +16,6 @@ zeroize = "1"
 sysdeck-authz = { workspace = true, features = ["testing"] }
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

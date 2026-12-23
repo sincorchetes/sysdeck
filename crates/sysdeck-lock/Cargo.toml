@@ -17,3 +17,6 @@ sysdeck-pam.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

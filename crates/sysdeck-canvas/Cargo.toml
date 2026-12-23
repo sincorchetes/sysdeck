@@ -9,3 +9,6 @@ description = "Rectangles and lines of text drawn into the pixels of a Wayland s
 # MIT or Apache-2.0, the same version sysdeck-window uses.
 cosmic-text = "0.19"
 sysdeck-look.workspace = true
+
+[lints]
+workspace = true

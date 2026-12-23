@@ -21,3 +21,6 @@ sysdeck-accesscontrol = { workspace = true, optional = true }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

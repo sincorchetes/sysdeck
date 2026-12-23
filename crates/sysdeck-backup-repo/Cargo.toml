@@ -36,3 +36,6 @@ log = "0.4"
 name = "sysdeck-backup-repo-probe"
 path = "src/bin/probe.rs"
 required-features = ["rustic"]
+
+[lints]
+workspace = true

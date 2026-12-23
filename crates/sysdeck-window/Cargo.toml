@@ -14,3 +14,6 @@ sysdeck-terminal.workspace = true
 vt100 = "0.18.1"
 wgpu = "30"
 winit = "0.30"
+
+[lints]
+workspace = true

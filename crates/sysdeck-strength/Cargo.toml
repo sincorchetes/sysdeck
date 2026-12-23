@@ -12,3 +12,6 @@ zxcvbn = { version = "3", default-features = false }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

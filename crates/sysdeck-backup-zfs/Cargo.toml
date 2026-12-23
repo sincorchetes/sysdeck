@@ -7,3 +7,6 @@ description = "The snapshot layer of the Backups module for ZFS: the commands of
 
 [dependencies]
 sysdeck-backup-snap.workspace = true
+
+[lints]
+workspace = true

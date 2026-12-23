@@ -10,3 +10,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 tokio = { workspace = true, features = ["time", "macros", "rt-multi-thread"] }
 
 zbus.workspace = true
+
+[lints]
+workspace = true

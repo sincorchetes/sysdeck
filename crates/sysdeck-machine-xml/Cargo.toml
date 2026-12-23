@@ -10,3 +10,6 @@ description = "libvirt domain XML: the writer from an Applicable profile and the
 [dependencies]
 quick-xml = { version = "0.42.0", default-features = false }
 sysdeck-machine-spec = { path = "../sysdeck-machine-spec" }
+
+[lints]
+workspace = true

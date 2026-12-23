@@ -19,3 +19,6 @@ sysdeck-clipboardd.workspace = true
 sysdeck-owners.workspace = true
 zeroize = "1"
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros", "time"] }
+
+[lints]
+workspace = true

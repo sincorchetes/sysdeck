@@ -4,3 +4,6 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "What is drawn over a screenshot before it is kept: a bounded list of operations, and its pixels"
+
+[lints]
+workspace = true
