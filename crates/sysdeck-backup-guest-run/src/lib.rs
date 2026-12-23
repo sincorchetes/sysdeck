@@ -15,7 +15,9 @@
 
 mod atomic;
 mod bound;
+mod clock;
 mod fake;
+mod gather;
 mod host;
 mod journal;
 mod mountinfo;
@@ -25,7 +27,9 @@ mod real;
 mod statedir;
 mod sweep;
 
+pub use clock::{Clock, FakeClock, SystemClock};
 pub use fake::FakeHost;
+pub use gather::{Unreachable, gather};
 pub use host::{Dev, Host, HostError, Identity, Kind};
 pub use journal::{Journal, Unreadable};
 pub use place::{VolumeOfRun, place_disks};
