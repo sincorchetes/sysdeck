@@ -15,6 +15,7 @@ mod color_policy;
 mod commit_timing;
 mod compat;
 mod crash;
+mod crossing;
 mod fits;
 mod fitting;
 mod floating;

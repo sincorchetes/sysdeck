@@ -39,7 +39,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | --- | --- |
 | Mirroring of screens | Built 2026-12-15, also for screens of another size (scaled to fit, with bars); not tried on real monitors (`desktop.md`) |
 | Second graphics card | Built 2026-12-15 behind `SYSDECK_WM_CARDS=all` (`compositor.md`, "More than one card"); tried with two virtual cards only; buffers cross through a `MultiRenderer`, never measured between two makes |
-| Moving the focus across screens with the arrows | "Not yet" |
+| Moving the focus across screens with the arrows | Built 2026-12-15 (`compositor.md`, "Several screens"): `Alt`+arrow past the edge of a workspace goes to the screen that lies that way and `Alt+Shift`+arrow takes the window along; mirrors are skipped. The choice (`crossing.rs`, `neighbor.rs`) is tested against the tree since 2026-12-23; the pointer warp that follows is not. **Tried in a VM only, not on two real monitors** |
 | A bar that shows the workspace of its own screen | Built 2026-12-15 (`compositor.md`, "Several screens"); tried in the VM only |
 | Input methods (Chinese, Japanese, Korean) | **Built 2026-12-14, not tried with a real one** (`compositor-protocols.md`): `text-input` for every program, `input-method` and `virtual-keyboard` only for `SYSDECK_WM_INPUT_METHOD`. Its window of candidates is a popup of the window that has the keyboard. For X11 programs the input method has to reach them by its own means (`XMODIFIERS`, GTK or Qt modules): the satellite does not carry it |
 | `Screenshot` portal | Built 2026-12-15 (`screencast.md`, "The Screenshot portal"); `PickColor` is not offered |
