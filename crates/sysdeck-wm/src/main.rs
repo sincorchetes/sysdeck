@@ -23,6 +23,7 @@ mod framing;
 mod gestures;
 mod gpu_report;
 mod handlers;
+mod hdr_status;
 mod held;
 mod hit;
 mod idle;
@@ -83,6 +84,9 @@ fn main() -> ExitCode {
     let program: Vec<_> = std::env::args_os().skip(1).collect();
     if program.first().is_some_and(|first| first == "--gpu-report") {
         return gpu_report::run();
+    }
+    if program.first().is_some_and(|first| first == "--hdr-status") {
+        return hdr_status::run();
     }
     if program.first().is_some_and(|first| first == "--check") {
         return check::run(program.get(1..).unwrap_or_default());

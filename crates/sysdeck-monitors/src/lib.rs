@@ -6,6 +6,7 @@ pub mod capture;
 pub mod dim;
 mod files;
 pub mod focus;
+pub mod hdr;
 mod modes;
 mod number;
 mod place;

@@ -13,6 +13,7 @@ use smithay::reexports::input::Libinput;
 use sysdeck_monitors::Entry;
 
 use super::connectors::Anchor;
+use super::hdr::report::{monitors_of, tell};
 use super::{Tty, card, color, events};
 use crate::app::App;
 use crate::screen::Timings;
@@ -140,7 +141,23 @@ impl Cards {
             .collect();
         state.screens_changed();
         state.tell_monitors(&seen);
+        self.tell_hdr(state);
         state.needs_redraw = true;
+    }
+
+    /// Tells how each monitor of every card is with regard to HDR, if it was asked for.
+    fn tell_hdr(&self, state: &State) {
+        let Some(folders) = state.wishes.folders() else {
+            return;
+        };
+        let monitors = monitors_of(self.each().flat_map(|card| {
+            card.monitors
+                .iter()
+                .map(|monitor| (monitor.output.name(), monitor.hdr))
+        }));
+        if let Err(error) = tell(folders, state.compat.color.mode, &monitors) {
+            eprintln!("sysdeck-wm: could not tell the HDR of the monitors: {error}");
+        }
     }
 
     /// Answers the programs that handed over a buffer of a card: the first.
@@ -164,6 +181,9 @@ impl Cards {
         let all = std::mem::take(&mut state.needs_redraw);
         for card in self.each_mut() {
             card.redraw_if_needed(all, state);
+        }
+        if std::mem::take(&mut state.hdr_changed) {
+            self.tell_hdr(state);
         }
     }
 

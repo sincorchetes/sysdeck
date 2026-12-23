@@ -64,3 +64,6 @@ color_saved: Saved. sysdeck-wm applies it in its session on a console
 color_failed: "The color could not be saved: %{error}"
 color_read_failed: "The color file could not be read: %{error}"
 color_no_folder: There is no folder of your own to keep the color in
+hdr_on: "HDR"
+hdr_refused_test: "HDR refused (the test failed)"
+hdr_refused_modeset: "HDR refused (the mode change failed)"

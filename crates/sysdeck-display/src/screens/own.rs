@@ -5,6 +5,7 @@
 use std::{ffi::OsString, fs, io, path::Path};
 
 use rust_i18n::t;
+use sysdeck_monitors::hdr::{self, Monitor as HdrMonitor, Report};
 use sysdeck_monitors::{Entry, Folders, Wish, is_built_in, read, update, with};
 
 use super::model::{Compositor, Mode, Screen, Settings};
@@ -54,7 +55,11 @@ pub fn factor(percent: u16) -> f64 {
     f64::from(percent) / 100.0
 }
 
-fn screen(entry: Entry) -> Screen {
+fn screen(entry: Entry, hdr: &[HdrMonitor]) -> Screen {
+    let hdr = hdr
+        .iter()
+        .find(|monitor| monitor.name == entry.name)
+        .map(|monitor| monitor.status);
     let label = if is_built_in(&entry.name) {
         t!("built_in")
     } else {
@@ -73,14 +78,24 @@ fn screen(entry: Entry) -> Screen {
             side: entry.wish.side,
             rotation: entry.wish.rotation,
         },
+        hdr,
         name: entry.name,
+    }
+}
+
+/// What the compositor said of HDR, if it was asked for; nothing otherwise.
+fn hdr_monitors(folders: &Folders) -> Vec<HdrMonitor> {
+    match hdr::read(folders) {
+        Report::Monitors(monitors) => monitors,
+        Report::NotAsked | Report::Unreadable => Vec::new(),
     }
 }
 
 impl Compositor for SysdeckWm {
     fn screens(&self) -> Result<Vec<Screen>, String> {
         let seen = read(&self.folders.seen()).map_err(|e| e.to_string())?;
-        Ok(seen.into_iter().map(screen).collect())
+        let hdr = hdr_monitors(&self.folders);
+        Ok(seen.into_iter().map(|entry| screen(entry, &hdr)).collect())
     }
 
     fn apply(&self, name: &str, settings: &Settings) -> Result<(), String> {

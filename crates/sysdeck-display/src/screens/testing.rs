@@ -58,6 +58,7 @@ pub fn desk_screen() -> Screen {
             side: None,
             rotation: None,
         },
+        hdr: None,
     }
 }
 

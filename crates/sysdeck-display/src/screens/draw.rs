@@ -5,6 +5,7 @@ use ratatui::{
     text::{Line, Span},
 };
 use rust_i18n::t;
+use sysdeck_monitors::hdr::{Reason, Status};
 use sysdeck_panel::palette;
 
 use super::{form::side_label, model::Screen, state::Screens};
@@ -18,7 +19,19 @@ fn summary(screen: &Screen) -> String {
     parts.extend(screen.current.map(|m| m.label()));
     parts.extend(screen.current_scale.map(|s| format!("x{s}")));
     parts.extend(now.side.map(|side| side_label(&side)));
+    parts.extend(screen.hdr.and_then(hdr_label));
     parts.join("  ")
+}
+
+/// What is said of HDR on the row of a monitor: only a monitor that is in it, or that was refused;
+/// one in SDR says nothing, so that asking for HDR does not put a word on every row.
+fn hdr_label(status: Status) -> Option<String> {
+    match status {
+        Status::Sdr => None,
+        Status::Hdr => Some(t!("hdr_on").into_owned()),
+        Status::Refused(Reason::Test) => Some(t!("hdr_refused_test").into_owned()),
+        Status::Refused(Reason::Modeset) => Some(t!("hdr_refused_modeset").into_owned()),
+    }
 }
 
 fn row(screen: &Screen, selected: bool) -> Line<'static> {
@@ -64,3 +77,6 @@ pub fn lines(screens: &Screens, selected: Option<usize>) -> Vec<Line<'static>> {
     }
     lines
 }
+
+#[cfg(test)]
+mod tests;
