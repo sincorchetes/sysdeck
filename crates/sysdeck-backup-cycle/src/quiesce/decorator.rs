@@ -116,6 +116,7 @@ impl<R: SnapshotRunner, F: Freezer> SnapshotRunner for Quiesced<R, F> {
     }
 }
 
+mod btrfs;
 mod zfs;
 
 #[cfg(test)]
