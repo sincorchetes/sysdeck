@@ -34,7 +34,7 @@ pub(super) fn offering(number: u32) -> (EventLoop<'static, App>, State) {
         &events.handle(),
         &OsString::from("true"),
         number..=number,
-        |_| true,
+        is_free, // sweeps what a test that was killed left
     );
     (events, state)
 }

@@ -73,7 +73,7 @@ fn offering_with(fake: &Fake, number: u32) -> (EventLoop<'static, App>, State) {
         &events.handle(),
         &fake.program.clone().into_os_string(),
         number..=number,
-        |_| true,
+        is_free, // sweeps what a test that was killed left
     );
     assert!(state.x_server.is_some());
     (events, state)
