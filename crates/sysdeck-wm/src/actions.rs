@@ -146,6 +146,11 @@ impl State {
                 self.next_layout();
                 return;
             }
+            Action::Step(step) => {
+                // Changes the workspace and arranges the windows itself.
+                self.step_workspace(step);
+                return;
+            }
             Action::Starts(starts) => {
                 let (program, arguments) = starts.command();
                 let arguments = arguments.map(OsString::from);

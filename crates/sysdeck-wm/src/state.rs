@@ -122,6 +122,8 @@ pub struct State {
     /// The console asked for with Ctrl+Alt+F1 to F12.
     pub switch_to: Option<i32>,
     pub touchpads: Touchpads,
+    /// What the swipes of the touchpads that are the compositor's do.
+    pub swipes: crate::swipe::Swipes,
     /// The screen each touch panel says it is part of.
     pub panels: crate::touch::Panels,
     /// A screenshot asked for and not yet taken.
@@ -206,6 +208,7 @@ impl State {
             cursor: CursorImageStatus::default_named(),
             switch_to: None,
             touchpads: Touchpads::default(),
+            swipes: crate::swipe::Swipes::default(),
             panels: crate::touch::Panels::default(),
             shot: None,
             recording: None,
