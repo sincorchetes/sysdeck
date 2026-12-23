@@ -9,6 +9,7 @@ description = "The unit that freezes the guests of libvirt before a snapshot of 
 rustix = { workspace = true, features = ["fs"] }
 sysdeck-backup-guest.workspace = true
 sysdeck-backup-snap.workspace = true
+sysdeck-libvirt.workspace = true
 sysdeck-machine-xml.workspace = true
 
 [dev-dependencies]

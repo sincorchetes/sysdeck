@@ -6476,6 +6476,7 @@ dependencies = [
  "rustix 1.1.6",
  "sysdeck-backup-guest",
  "sysdeck-backup-snap",
+ "sysdeck-libvirt",
  "sysdeck-machine-spec",
  "sysdeck-machine-xml",
  "sysdeck-testutil",
