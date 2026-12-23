@@ -58,7 +58,7 @@ pub struct Panel<'a> {
 }
 
 /// Whether the monitor says that it takes PQ and BT.2020, which is what HDR10 is.
-fn says_hdr10(display: Option<&Display>) -> bool {
+pub(crate) fn says_hdr10(display: Option<&Display>) -> bool {
     display.is_some_and(|display| display.bt2020 && display.hdr.is_some_and(|hdr| hdr.eotfs.pq))
 }
 
