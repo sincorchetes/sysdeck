@@ -10,6 +10,9 @@ mod decorator;
 mod profile;
 mod socket;
 
+#[cfg(test)]
+pub(crate) mod fakes;
+
 use sysdeck_backup_guest::{Refusal, Why};
 use sysdeck_backup_snap::{RunId, Source};
 use sysdeck_libvirt::DomainUuid;

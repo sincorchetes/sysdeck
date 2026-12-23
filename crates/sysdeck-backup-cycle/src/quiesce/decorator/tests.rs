@@ -3,10 +3,9 @@
 //! The call that makes a snapshot, with a unit that says what it is told to and a runner that logs
 //! what it is asked, in order.
 
-use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use sysdeck_backup_snap::{
     Config, Cycle, FakeCapture, FakeRunner, FsKind, Inspection, Layer, Limits, LvUuid, LvmName,
@@ -15,63 +14,9 @@ use sysdeck_backup_snap::{
 use sysdeck_libvirt::{DomainUuid, sample_uuid};
 
 use super::*;
-use crate::quiesce::{Hold, Stop};
+use crate::quiesce::Stop;
+use crate::quiesce::fakes::{Answer, FROZEN, FakeFreezer, Log, events, note};
 use sysdeck_backup_guest::{Refusal, Why};
-
-type Log = Arc<Mutex<Vec<String>>>;
-
-fn note(log: &Log, text: &str) {
-    log.lock().unwrap().push(text.to_owned());
-}
-
-fn events(log: &Log) -> Vec<String> {
-    log.lock().unwrap().clone()
-}
-
-#[derive(Debug)]
-struct FakeHold {
-    log: Log,
-    thawed: Option<Thawed>,
-    done: bool,
-}
-
-impl Hold for FakeHold {
-    fn thaw(mut self: Box<Self>) -> Thawed {
-        note(&self.log, "thaw");
-        self.done = true;
-        self.thawed.take().unwrap()
-    }
-}
-
-impl Drop for FakeHold {
-    fn drop(&mut self) {
-        if !self.done {
-            note(&self.log, "closed without a thaw");
-        }
-    }
-}
-
-struct FakeFreezer {
-    log: Log,
-    answers: VecDeque<Result<Option<(usize, Thawed)>, Stop>>,
-}
-
-impl Freezer for FakeFreezer {
-    fn freeze(&mut self, run: RunId, source: &Source) -> Result<Froze, Stop> {
-        note(&self.log, &format!("freeze {run} {source}"));
-        match self.answers.pop_front().unwrap()? {
-            None => Ok(Froze::Nothing),
-            Some((frozen, thawed)) => Ok(Froze::Ready {
-                frozen,
-                hold: Box::new(FakeHold {
-                    log: self.log.clone(),
-                    thawed: Some(thawed),
-                    done: false,
-                }),
-            }),
-        }
-    }
-}
 
 /// A runner that is the fake one and says, in the log, which of the calls were made.
 struct Logged {
@@ -141,9 +86,7 @@ fn plan() -> Plan {
     }
 }
 
-fn quiesced(
-    answers: Vec<Result<Option<(usize, Thawed)>, Stop>>,
-) -> (Quiesced<Logged, FakeFreezer>, Log) {
+fn quiesced(answers: Vec<Answer>) -> (Quiesced<Logged, FakeFreezer>, Log) {
     let log: Log = Arc::default();
     let runner = Logged {
         inner: FakeRunner::new(origin()),
@@ -163,8 +106,6 @@ fn quiesced(
         log,
     )
 }
-
-const FROZEN: Result<Option<(usize, Thawed)>, Stop> = Ok(Some((2, Thawed::Thawed)));
 
 #[test]
 fn the_snapshot_is_made_between_the_freeze_and_the_thaw_and_the_freeze_says_what_it_is_for() {
