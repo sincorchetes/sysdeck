@@ -1,8 +1,8 @@
 _version: 1
 title: Calculator
-help: " Enter: calculate · Up/Down: history · Ctrl-Y: copy · Esc: clear, then back"
+help: " Enter: calculate · Tab: view · Up/Down: history · Ctrl-Y: copy · Esc: clear, then back"
 decimal_mark: "."
-operators: "+  -  *  /  ^  mod  !  ( )  ·  ans is the last result"
+operators: "+  -  *  /  ^  mod  !  ( )  ·  ans is the last result  ·  Tab: scientific view"
 history_title: History
 copied: "Copied: %{text}"
 keys_title: Calculator
@@ -24,3 +24,14 @@ err_division_by_zero: Division by zero
 err_domain: That value is outside what the operation takes
 err_overflow: The result is too big
 err_factorial: "A factorial takes a whole number from 0 to %{max}"
+functions: "sin cos tan asin acos atan  ln log exp  sqrt cbrt abs  ·  pi e ans mem"
+bases: "hex %{hex}   bin %{bin}   oct %{oct}"
+view_scientific: Scientific view
+angle_degrees: Degrees
+angle_radians: Radians
+angle_gradians: Gradians
+memory_value: "M = %{value}"
+key_view: Switch between the basic and the scientific view
+key_angle: "Angles in degrees, radians or gradians"
+key_memory: "Add the result to the memory, or take it away (mem reads it)"
+key_memory_clear: Forget what the memory holds

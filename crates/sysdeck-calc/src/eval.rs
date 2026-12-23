@@ -10,6 +10,8 @@ pub struct Env {
     pub angle: Angle,
     /// The last result, for `ans`.
     pub ans: f64,
+    /// The number kept in the memory of the calculator, for `mem`.
+    pub memory: f64,
 }
 
 pub(crate) fn evaluate(expression: &Expr, env: &Env) -> Result<f64, CalcError> {
@@ -18,6 +20,7 @@ pub(crate) fn evaluate(expression: &Expr, env: &Env) -> Result<f64, CalcError> {
         Expr::Pi => Ok(std::f64::consts::PI),
         Expr::E => Ok(std::f64::consts::E),
         Expr::Ans => Ok(env.ans),
+        Expr::Memory => Ok(env.memory),
         Expr::Negate(inner) => Ok(-evaluate(inner, env)?),
         Expr::Factorial(inner) => factorial(evaluate(inner, env)?),
         Expr::Call(function, argument) => {

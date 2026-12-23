@@ -13,7 +13,7 @@
 //! unary   = ("-" | "+") unary | power
 //! power   = postfix [ "^" unary ]
 //! postfix = primary { "!" }
-//! primary = number | "pi" | "e" | "ans" | function "(" sum ")" | "(" sum ")"
+//! primary = number | "pi" | "e" | "ans" | "mem" | function "(" sum ")" | "(" sum ")"
 //! ```
 //!
 //! So `-2^2` is `-4` (the power binds tighter than the minus) and `(-2)^2` is `4`; `2^-2` is
@@ -36,6 +36,7 @@ mod lexer;
 mod messages;
 mod panel;
 mod parser;
+mod radix;
 mod state;
 
 pub use angle::Angle;

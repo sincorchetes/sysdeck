@@ -1,6 +1,6 @@
 # Calculator
 
-Decision record for the calculator module (`sysdeck-calc`, and later its panel). **Status: decided with the user 2026-12-23; PR 1 (the arithmetic) and PR 2 (the panel with the basic view) built; the scientific view (PR 3) is not built.** The rules in `AGENTS.md` still apply.
+Decision record for the calculator module (`sysdeck-calc`, and later its panel). **Status: decided with the user 2026-12-23; the three steps are built: the arithmetic, the panel with the basic view, and the scientific view.** The rules in `AGENTS.md` still apply.
 
 ## Decisions
 
@@ -44,7 +44,7 @@ Unit tests for each module (lexer, parser, evaluator, functions, format); an int
 
 1. **Arithmetic** (built): lexer, parser, evaluator, functions, format, limits.
 2. **Panel and basic view** (built 2026-12-23): see "The panel" below.
-3. **Scientific view**: `Tab` switches, the functions and constants, the angle mode, memory (`M+ M- MR MC`) and the result in hex, binary and octal for whole numbers.
+3. **Scientific view** (built 2026-12-23): see "The scientific view" below.
 
 ## The panel (PR 2, built 2026-12-23)
 
@@ -58,3 +58,13 @@ Unit tests for each module (lexer, parser, evaluator, functions, format); an int
 - **The decimal mark is a key of the catalog** (`decimal_mark`: `.` in en-US, `,` in es-ES), so there is no list of languages in the code; both marks are read as input.
 - **Limits at the line**: 256 characters (what the evaluator takes), and a control character is not taken.
 - **The basic view** says the operators (`+ - * / ^ mod ! ( )`) and that `ans` is the last result. The functions and constants already work if typed (the arithmetic has them); what PR 3 adds is the scientific view that offers them, the angle mode and memory.
+
+## The scientific view (PR 3, built 2026-12-23)
+
+- **`Tab` switches between the two views** and loses nothing: the line, the history and the memory stay. The view is not kept between sessions.
+- **What the view adds is shown, not what the arithmetic can do**: the functions and constants were always accepted when typed. The scientific view lists them (`sin cos tan asin acos atan ln log exp sqrt cbrt abs`, `pi e ans mem`), says the unit of the angles and what the memory holds, and shows the result in hexadecimal, binary and octal.
+- **The unit of the angles** (`Ctrl-T`: degrees, radians, gradians, in that order) also works in the basic view, because it changes what `sin(90)` gives and a person who typed it there must be able to change it.
+- **The memory is a number that `mem` reads, as `ans` reads the last result**; there is no key that types it. `Ctrl-P` adds the result of the line (or, with no result, the last one) to the memory, `Ctrl-N` takes it away, `Ctrl-K` forgets it. This replaces the plan's `M+ M- MR MC`: with the line as text, `MR` is just typing `mem`, which is what makes it usable inside an expression (`mem*2`). A memory that would not fit in an `f64` is a mistake (`Overflow`) and stays as it was. **The memory is not saved**, like the history.
+- **The bases** are told for a whole number that an `f64` holds exactly (at most 2^53), with the sign before the prefix (`-0xFF`); a fraction, or a number that is bigger, leaves the line empty so that the lines below do not jump. With an empty line they are those of the last result.
+- **`mem` is a name of the language** (`Env::memory`), so the grammar says `primary = number | "pi" | "e" | "ans" | "mem" | ...`.
+- **Keys that are commands now**: `Tab`, `Ctrl-T`, `Ctrl-P`, `Ctrl-N`, `Ctrl-K`, besides those of the basic view. A terminal may use `Ctrl-P` and `Ctrl-N` for itself (a multiplexer), in which case the key does not arrive.

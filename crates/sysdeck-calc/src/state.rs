@@ -4,6 +4,12 @@
 use crate::history::{Entry, History};
 use crate::{Angle, CalcError, DecimalMark, Env, MAX_INPUT_CHARS, display, evaluate};
 
+pub use science::View;
+
+mod science;
+#[cfg(test)]
+mod science_tests;
+
 pub struct Calculator {
     input: String,
     history: History,
@@ -12,6 +18,9 @@ pub struct Calculator {
     /// The last result, for `ans`.
     ans: f64,
     angle: Angle,
+    /// What is kept in the memory, for `mem`; the keys of the scientific view change it.
+    memory: f64,
+    view: View,
     mark: DecimalMark,
     /// What the last `Enter` could not calculate, until the next key.
     error: Option<CalcError>,
@@ -30,6 +39,8 @@ impl Calculator {
             recall: None,
             ans: 0.0,
             angle: Angle::default(),
+            memory: 0.0,
+            view: View::default(),
             mark,
             error: None,
             to_copy: None,
@@ -56,17 +67,22 @@ impl Calculator {
 
     /// The result of what is typed, if it is an expression that has one: shown as the user reads it.
     pub fn live(&self) -> Option<String> {
+        display(self.live_value()?, self.mark)
+    }
+
+    /// The same, as the number.
+    pub fn live_value(&self) -> Option<f64> {
         if self.input.trim().is_empty() {
             return None;
         }
-        let value = evaluate(&self.input, &self.env()).ok()?;
-        display(value, self.mark)
+        evaluate(&self.input, &self.env()).ok()
     }
 
     fn env(&self) -> Env {
         Env {
             angle: self.angle,
             ans: self.ans,
+            memory: self.memory,
         }
     }
 

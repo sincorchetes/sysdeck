@@ -26,7 +26,8 @@ fn every_key_that_does_something_asks_for_it() {
     assert_eq!(plain(KeyCode::Esc), Some(Action::Escape));
     assert_eq!(plain(KeyCode::Up), Some(Action::Older));
     assert_eq!(plain(KeyCode::Down), Some(Action::Newer));
-    assert_eq!(plain(KeyCode::Tab), None);
+    assert_eq!(plain(KeyCode::Tab), Some(Action::ToggleView));
+    assert_eq!(plain(KeyCode::BackTab), None);
     assert_eq!(plain(KeyCode::F(1)), None);
     assert_eq!(plain(KeyCode::Left), None);
 }
@@ -79,7 +80,14 @@ fn an_action_does_what_its_name_says() {
 
 #[test]
 fn each_command_needs_control_and_no_alt_and_is_a_letter_without_them() {
-    for (letter, command) in [('y', Action::Copy), ('u', Action::ClearLine)] {
+    for (letter, command) in [
+        ('y', Action::Copy),
+        ('u', Action::ClearLine),
+        ('t', Action::CycleAngle),
+        ('p', Action::MemoryAdd),
+        ('n', Action::MemorySubtract),
+        ('k', Action::MemoryClear),
+    ] {
         let with = |modifiers| action_of(key(KeyCode::Char(letter), modifiers));
         assert_eq!(with(KeyModifiers::NONE), Some(Action::Type(letter)));
         assert_eq!(with(KeyModifiers::SHIFT), Some(Action::Type(letter)));

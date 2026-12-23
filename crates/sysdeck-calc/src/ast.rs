@@ -50,6 +50,7 @@ pub(crate) enum Expr {
     Pi,
     E,
     Ans,
+    Memory,
     Negate(Box<Expr>),
     Factorial(Box<Expr>),
     Binary(Op, Box<Expr>, Box<Expr>),

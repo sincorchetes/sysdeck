@@ -2,7 +2,14 @@ use super::*;
 use crate::{Env, evaluate};
 
 fn with(angle: Angle, input: &str) -> Result<f64, CalcError> {
-    evaluate(input, &Env { angle, ans: 0.0 })
+    evaluate(
+        input,
+        &Env {
+            angle,
+            ans: 0.0,
+            memory: 0.0,
+        },
+    )
 }
 
 fn deg(input: &str) -> Result<f64, CalcError> {
