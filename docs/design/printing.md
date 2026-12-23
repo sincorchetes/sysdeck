@@ -1,6 +1,6 @@
 # Printing
 
-Decision record for the Printing panel (`sysdeck-printing`). **Status: proposed 2026-12-18, nothing built; the exceptions below are not in force until the user accepts them** (step 0, no code). The rules in `AGENTS.md` still apply.
+Decision record for the Printing panel (`sysdeck-printing`). **Status: proposed 2026-12-18, built since (see "Built"): `sysdeck-ipp` (steps 2 and 3), the panel `sysdeck-printing` (steps 4, 5 and the first part of 6, the admin writes through `cups-pk-helper`), the user service `sysdeck-printingd` (step 7), the panel reading the service (step 8), the bar indicator and the jobs window `sysdeck-printing-jobs` (step 9); the rest of the admin writes and the NixOS module and packaging notes (step 10) are what the build steps list and "Built" does not yet say is done.** The rules in `AGENTS.md` still apply.
 
 ## Facts this rests on
 

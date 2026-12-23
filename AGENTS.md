@@ -99,6 +99,7 @@ The detailed decisions, documented exceptions and their security reasoning live 
 | Backups: snapshots of ZFS, Btrfs and LVM, a restic-compatible encrypted repository with rustic, custody of keys, retention, integrity checks, hardened restore (proposed) | `docs/design/backups.md` |
 | Sharing and recording the screen: the portal of our own | `docs/design/screencast.md` |
 | Notifications and on-screen notices of `sysdeck-wm` | `docs/design/notifications.md` |
+| The desktop background of `sysdeck-wm`: the `[wallpaper]` table and its Settings section (built); the user service `sysdeck-wallpaper` (not built) | `docs/design/wallpaper.md` |
 | Known gaps of `sysdeck-wm` against the usual complaints about sway, Hyprland and Wayland (working list) | `docs/design/wm-gaps.md` |
 | What to try on real hardware, in order, and what to bring back | `docs/design/wm-checks.md` |
 | Roadmap and the NixOS configuration modal | `docs/design/roadmap.md` |

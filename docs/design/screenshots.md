@@ -1,6 +1,6 @@
 # Screenshots and what keeps them on the clipboard
 
-Decided 2026-12-11 with the user. Read this before changing them; the rules in `AGENTS.md` still apply.
+Decided 2026-12-11 with the user, and built: the keys, the area, screen and window shots, `sysdeck-shot` and `sysdeck-clipboard`; the clipboard manager and the recorder have their own records. The editor over the picture is only a model so far (`sysdeck-annotate`, not yet used by `sysdeck-shot`). Read this before changing them; the rules in `AGENTS.md` still apply.
 
 ## Keys
 
@@ -8,7 +8,7 @@ Decided 2026-12-11 with the user. Read this before changing them; the rules in `
 
 ## The design
 
-- **The compositor takes the picture**, composing once more into memory, without the pointer, at the moment of the key: the screen is frozen for choosing. **No protocol lets a program see the screen** (`ext-image-copy-capture` is still not offered).
+- **The compositor takes the picture**, composing once more into memory, without the pointer, at the moment of the key: the screen is frozen for choosing. **No protocol lets a program see the screen** (`ext-image-copy-capture` is offered since 2026-12-12 to the portal and the recorder only: see `screencast.md`).
 - **It hands it to `sysdeck-shot`**, which it starts with a connection of its own (`layer-shell` and the keyboard), through a file of mode 0600 in `XDG_RUNTIME_DIR` that is removed as soon as it is read.
 - **`sysdeck-shot`** keeps all of it, the window's part, or what is dragged over (`Enter`: all; `Esc`: nothing). It saves a PNG, **readable only by the user**, in the pictures folder of `user-dirs.dirs` (else `~/Pictures`), in `Screenshots` (`Capturas` in Spanish), copies it and sends a notification with the path.
 - **`sysdeck-clipboard`** keeps what was copied: on Wayland the clipboard holds nothing, the program that copied must stay. It takes a type and up to 64 MB on its input and stays until something else is copied (`wl-clipboard-rs`, MIT or Apache-2.0, through data-control). It is **the core of the clipboard manager** to come (the user asked for it not to be done twice).

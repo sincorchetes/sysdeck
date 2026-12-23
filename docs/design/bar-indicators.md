@@ -1,6 +1,6 @@
 # Indicators of the bar
 
-**Proposed 2026-12-15, asked for by the user; nothing is built.** Wi-Fi, VPN, Ethernet, sound, Bluetooth and recording the screen, as icons in the bar of `sysdeck-wm` (`bar.md`), each with a menu, each turned off from Settings. Read `bar.md`, `icon-font.md`, `network.md`, `bluetooth-and-vpn.md`, `audio.md` and `screencast.md` first; the rules in `AGENTS.md` still apply.
+**Proposed 2026-12-15, asked for by the user; built since (see the "Built" lines below): the six indicators and their menus (Wi-Fi, VPN, Ethernet, sound, Bluetooth, recording), the power, media player and power profile ones, and later those of the printing, backups, keyring and clipboard services (crate `sysdeck-indicators`, drawn by `sysdeck-bar`).** Wi-Fi, VPN, Ethernet, sound, Bluetooth and recording the screen, as icons in the bar of `sysdeck-wm` (`bar.md`), each with a menu, each turned off from Settings. Read `bar.md`, `icon-font.md`, `network.md`, `bluetooth-and-vpn.md`, `audio.md` and `screencast.md` first; the rules in `AGENTS.md` still apply.
 
 ## Look
 

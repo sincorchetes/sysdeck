@@ -1,6 +1,6 @@
 # Virtual machines
 
-Decision record for the Machines panel (`sysdeck-machines`), a manager of libvirt/QEMU-KVM virtual machines in the spirit of virt-manager. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); transport decided (Decision 13); steps 1 and 2 built, see "Built / Verified"**. The rules in `AGENTS.md` still apply. Not to be confused with the `sysdeck-virtual` panel, which is about virtual **network** interfaces.
+Decision record for the Machines panel (`sysdeck-machines`), a manager of libvirt/QEMU-KVM virtual machines in the spirit of virt-manager. **Status: decided with the user 2026-12-18 (see "Decisions" at the end); transport decided (Decision 13); built, see "Built / Verified": steps 1 to 7 (spec, XML, `Hypervisor` and its contract, libvirt-dbus, the read-only panel, lifecycle actions), `sysdeck-libvirt-rpc` and the system connection (steps 9, 10 and 12), the serial console in a tab of the Terminal and the fuzzing of the decoders. Not built: create and import flows, `sysdeck-machine-paths` (step 8), editing hardware, snapshots and networks, host devices, and `sysdeck-machinesd`.** The rules in `AGENTS.md` still apply. Not to be confused with the `sysdeck-virtual` panel, which is about virtual **network** interfaces.
 
 ## Facts this rests on
 
