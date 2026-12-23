@@ -1,11 +1,13 @@
 //! The call that makes a snapshot, with the guests frozen around it.
 //!
-//! `Quiesced` is a `SnapshotRunner` that is the one it wraps in everything but `create`. **It never
+//! `Quiesced` is the runner it wraps in everything but the call that makes the snapshot. **It never
 //! removes anything itself**: a snapshot that must not be believed (the unit thawed before the cycle
 //! asked, or said nothing) is handed back as made, and every later step that would use it (`activate`
-//! and `mount`) fails, so that **the cleanup of the run, which is unconditional and has the journal**,
-//! takes it away and reports what it cannot. A removal here could block for as long as LVM is stuck
-//! and would have a say in what error the run ends with.
+//! and `mount` in LVM, `hold` and `mount` in ZFS, `mount_snapshot` in Btrfs) fails, so that **the
+//! cleanup of the run, which is unconditional**, takes it away and reports what it cannot. A removal
+//! here could block for as long as the storage is stuck and would have a say in what error the run
+//! ends with. The way of freezing is one, [`Quiesced::around`], and each layer only says which call it
+//! wraps and which steps are closed to a spoiled snapshot.
 
 use std::path::Path;
 
@@ -39,25 +41,33 @@ impl<R, F> Quiesced<R, F> {
     pub fn spoiled(&self) -> bool {
         self.spoiled
     }
+
+    pub(super) fn unless_spoiled(&self) -> Result<(), RunnerError> {
+        if self.spoiled {
+            Err(RunnerError::Failed)
+        } else {
+            Ok(())
+        }
+    }
 }
 
-impl<R: SnapshotRunner, F: Freezer> SnapshotRunner for Quiesced<R, F> {
-    fn inspect(&mut self, origin: &LvRef) -> Result<Inspection, RunnerError> {
-        self.inner.inspect(origin)
-    }
-
-    /// Freezes, makes the snapshot and thaws, **whatever the snapshot said**. Without the machines
-    /// being ready the snapshot is not made.
-    fn create(&mut self, plan: &Plan) -> Result<SnapRef, RunnerError> {
+impl<R, F: Freezer> Quiesced<R, F> {
+    /// The one way of freezing, whatever the layer: `make` is the call that makes the snapshot, and
+    /// the machines are thawed **whatever it says**. A `make` that panics drops the hold, which closes
+    /// the connection, and the unit thaws. Without the machines being ready it is not called.
+    pub(super) fn around<T>(
+        &mut self,
+        make: impl FnOnce(&mut R) -> Result<T, RunnerError>,
+    ) -> Result<T, RunnerError> {
         let hold = match self.freezer.freeze(self.run, &self.source) {
-            Ok(Froze::Nothing) => return self.inner.create(plan),
+            Ok(Froze::Nothing) => return make(&mut self.inner),
             Ok(Froze::Ready { hold, .. }) => hold,
             Err(stop) => {
                 eprintln!("sysdeck-backup-cycle: guests: {}", stop.words());
                 return Err(RunnerError::Failed);
             }
         };
-        let made = self.inner.create(plan);
+        let made = make(&mut self.inner);
         match hold.thaw() {
             Thawed::Thawed => {}
             Thawed::ThawFailed(count) => {
@@ -71,6 +81,16 @@ impl<R: SnapshotRunner, F: Freezer> SnapshotRunner for Quiesced<R, F> {
             }
         }
         made
+    }
+}
+
+impl<R: SnapshotRunner, F: Freezer> SnapshotRunner for Quiesced<R, F> {
+    fn inspect(&mut self, origin: &LvRef) -> Result<Inspection, RunnerError> {
+        self.inner.inspect(origin)
+    }
+
+    fn create(&mut self, plan: &Plan) -> Result<SnapRef, RunnerError> {
+        self.around(|inner| inner.create(plan))
     }
 
     fn activate(&mut self, snap: &SnapRef) -> Result<(), RunnerError> {
@@ -96,15 +116,7 @@ impl<R: SnapshotRunner, F: Freezer> SnapshotRunner for Quiesced<R, F> {
     }
 }
 
-impl<R, F> Quiesced<R, F> {
-    fn unless_spoiled(&self) -> Result<(), RunnerError> {
-        if self.spoiled {
-            Err(RunnerError::Failed)
-        } else {
-            Ok(())
-        }
-    }
-}
+mod zfs;
 
 #[cfg(test)]
 mod tests;

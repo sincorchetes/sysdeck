@@ -104,6 +104,15 @@ pub fn zfs_classes(paths: &Paths) -> SocketZfs<UnixConnect> {
     )
 }
 
+/// The classes of ZFS, with the wait of the call that makes a snapshot that this run needs.
+pub fn zfs_classes_for(paths: &Paths, need: Need) -> SocketZfs<UnixConnect> {
+    let runner = zfs_classes(paths);
+    match create_wait(need) {
+        Some(wait) => runner.with_create_wait(wait),
+        None => runner,
+    }
+}
+
 pub fn zfs_config(paths: &Paths) -> sysdeck_backup_zfs::Config {
     sysdeck_backup_zfs::Config {
         run_dir: paths.mount_root.clone(),

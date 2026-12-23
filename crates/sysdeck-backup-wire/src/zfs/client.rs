@@ -24,12 +24,34 @@ use crate::{
 pub struct SocketZfs<C> {
     connect: C,
     wait: Duration,
+    /// The wait of the call that makes the snapshot, if it is not `wait`.
+    create_wait: Option<Duration>,
 }
 
 impl<C: Connect> SocketZfs<C> {
     /// `wait` is for the whole of one call.
     pub fn new(connect: C, wait: Duration) -> Self {
-        Self { connect, wait }
+        Self {
+            connect,
+            wait,
+            create_wait: None,
+        }
+    }
+
+    /// The call that makes the snapshot waits `wait` and not what the others do: while guests are
+    /// frozen the answer is of no use once the watchdog of the unit that froze them has thawed.
+    #[must_use]
+    pub fn with_create_wait(mut self, wait: Duration) -> Self {
+        self.create_wait = Some(wait);
+        self
+    }
+
+    /// What one call may last: the one that makes a snapshot may have its own.
+    fn wait_for(&self, request: &ZfsRequest) -> Duration {
+        match request {
+            ZfsRequest::Create { .. } => self.create_wait.unwrap_or(self.wait),
+            _ => self.wait,
+        }
     }
 
     fn call<T>(
@@ -42,12 +64,13 @@ impl<C: Connect> SocketZfs<C> {
             .connect
             .open(request.class())
             .map_err(|e| io_error(&e))?;
-        stream.limit_time(self.wait).map_err(|e| io_error(&e))?;
+        let wait = self.wait_for(request);
+        stream.limit_time(wait).map_err(|e| io_error(&e))?;
         stream
             .write_all(line.as_bytes())
             .map_err(|e| io_error(&e))?;
         stream.finish_writing().map_err(|e| io_error(&e))?;
-        let text = read_reply(&mut stream, self.wait, MAX_ZFS_REPLY)?;
+        let text = read_reply(&mut stream, wait, MAX_ZFS_REPLY)?;
         decode(&text).map_err(|_| RunnerError::Failed)?
     }
 }
