@@ -45,7 +45,20 @@ fn it_lists_its_keys_for_the_help() {
         .iter()
         .map(|s| s.keys.as_str())
         .collect();
-    assert_eq!(keys, ["Enter", "Up/Down", "Ctrl-Y", "Ctrl-U", "Esc"]);
+    assert_eq!(
+        keys,
+        [
+            "Enter",
+            "Up/Down",
+            "Ctrl-Y",
+            "Ctrl-U",
+            "Tab",
+            "Ctrl-T",
+            "Ctrl-P/Ctrl-N",
+            "Ctrl-K",
+            "Esc"
+        ]
+    );
     assert!(groups[0].shortcuts.iter().all(|s| !s.what.is_empty()));
 }
 
@@ -132,4 +145,48 @@ fn it_draws_inside_the_area_it_is_given() {
         .map(|x| terminal.backend().buffer()[(x, 1)].symbol().to_owned())
         .collect();
     assert!(row.trim_end().ends_with("= 4"), "{row:?}");
+}
+
+#[test]
+fn tab_switches_the_view_and_ctrl_t_the_angle_and_the_memory_has_its_keys() {
+    let mut panel = panel();
+    press(&mut panel, KeyCode::Tab, KeyModifiers::NONE, Focus::Work);
+    assert_eq!(panel.calculator.view(), crate::state::View::Scientific);
+    press(&mut panel, KeyCode::Tab, KeyModifiers::NONE, Focus::Sidebar);
+    assert_eq!(panel.calculator.view(), crate::state::View::Scientific);
+    press(
+        &mut panel,
+        KeyCode::Char('t'),
+        KeyModifiers::CONTROL,
+        Focus::Work,
+    );
+    assert_eq!(panel.calculator.angle(), crate::Angle::Radians);
+    type_in(&mut panel, "8");
+    press(
+        &mut panel,
+        KeyCode::Char('p'),
+        KeyModifiers::CONTROL,
+        Focus::Work,
+    );
+    assert_eq!(panel.calculator.memory_shown().as_deref(), Some("8"));
+    press(
+        &mut panel,
+        KeyCode::Char('n'),
+        KeyModifiers::CONTROL,
+        Focus::Work,
+    );
+    assert_eq!(panel.calculator.memory_shown(), None);
+    press(
+        &mut panel,
+        KeyCode::Char('p'),
+        KeyModifiers::CONTROL,
+        Focus::Work,
+    );
+    press(
+        &mut panel,
+        KeyCode::Char('k'),
+        KeyModifiers::CONTROL,
+        Focus::Work,
+    );
+    assert_eq!(panel.calculator.memory_shown(), None);
 }

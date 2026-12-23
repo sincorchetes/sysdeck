@@ -105,3 +105,91 @@ fn a_long_line_does_not_break_the_screen() {
     assert_eq!(rows.len(), 6);
     assert!(rows.iter().all(|row| row.chars().count() <= 30));
 }
+
+fn scientific() -> Calculator {
+    let mut calculator = calculator();
+    calculator.toggle_view();
+    calculator
+}
+
+#[test]
+fn the_basic_view_has_neither_the_functions_nor_the_status() {
+    let rows = rows(&calculator(), 90, 12);
+    assert!(rows.iter().all(|row| !row.contains("sqrt")), "{rows:?}");
+    assert!(
+        rows.iter().all(|row| !row.contains("Scientific")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.get(2).is_some_and(|row| row.contains("Tab")),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn the_scientific_view_adds_the_bases_the_functions_and_the_status() {
+    let mut calculator = scientific();
+    type_in(&mut calculator, "255");
+    let rows = rows(&calculator, 90, 12);
+    assert_eq!(rows.first().map(String::as_str), Some("> 255"));
+    assert_eq!(rows.get(1).map(String::as_str), Some("= 255"));
+    assert_eq!(
+        rows.get(2).map(String::as_str),
+        Some("hex 0xFF   bin 0b11111111   oct 0o377")
+    );
+    assert!(
+        rows.get(3).is_some_and(|row| row.contains("mod")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.get(4)
+            .is_some_and(|row| row.contains("sqrt") && row.contains("mem")),
+        "{rows:?}"
+    );
+    assert_eq!(
+        rows.get(5).map(String::as_str),
+        Some("Scientific view  ·  Degrees")
+    );
+}
+
+#[test]
+fn a_result_that_is_not_whole_leaves_the_line_of_the_bases_empty() {
+    let mut calculator = scientific();
+    type_in(&mut calculator, "1/4");
+    let rows = rows(&calculator, 90, 12);
+    assert_eq!(rows.get(1).map(String::as_str), Some("= 0.25"));
+    assert_eq!(rows.get(2).map(String::as_str), Some(""));
+    assert!(
+        rows.get(3).is_some_and(|row| row.contains("mod")),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn the_status_follows_the_angle_and_the_memory() {
+    let mut calculator = scientific();
+    calculator.cycle_angle();
+    type_in(&mut calculator, "12");
+    calculator.memory_add();
+    let rows = rows(&calculator, 90, 12);
+    assert_eq!(
+        rows.get(5).map(String::as_str),
+        Some("Scientific view  ·  Radians  ·  M = 12")
+    );
+    calculator.cycle_angle();
+    let rows = self::rows(&calculator, 90, 12);
+    assert!(
+        rows.get(5).is_some_and(|row| row.contains("Gradians")),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn the_history_comes_after_the_longer_header_of_the_scientific_view() {
+    let mut calculator = scientific();
+    type_in(&mut calculator, "2*3");
+    calculator.submit();
+    let rows = rows(&calculator, 90, 12);
+    assert_eq!(rows.get(7).map(String::as_str), Some("History"));
+    assert_eq!(rows.get(8).map(String::as_str), Some("  2*3  = 6"));
+}

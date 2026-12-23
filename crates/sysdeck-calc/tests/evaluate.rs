@@ -42,7 +42,17 @@ fn a_table_of_expressions() {
 
 #[test]
 fn the_angle_mode_changes_the_trigonometry() {
-    let sin_of = |angle| evaluate("sin(90)", &Env { angle, ans: 0.0 }).unwrap();
+    let sin_of = |angle| {
+        evaluate(
+            "sin(90)",
+            &Env {
+                angle,
+                ans: 0.0,
+                memory: 0.0,
+            },
+        )
+        .unwrap()
+    };
     assert_eq!(sin_of(Angle::Degrees), 1.0);
     assert!((sin_of(Angle::Radians) - 0.893_996_663_600_558).abs() < 1e-12);
     assert!((sin_of(Angle::Gradians) - 0.987_688_340_595_138).abs() < 1e-12);

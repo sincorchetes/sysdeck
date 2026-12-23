@@ -130,6 +130,7 @@ impl Parser<'_> {
             "pi" | "π" => Ok(Expr::Pi),
             "e" => Ok(Expr::E),
             "ans" => Ok(Expr::Ans),
+            "mem" => Ok(Expr::Memory),
             "mod" => Err(CalcError::UnexpectedToken { at }),
             _ => {
                 let function = Function::from_name(word).ok_or_else(|| CalcError::UnknownName {

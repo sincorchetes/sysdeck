@@ -118,3 +118,19 @@ fn finite_names_what_is_wrong() {
     assert_eq!(finite(f64::INFINITY), Err(CalcError::Overflow));
     assert_eq!(finite(f64::NEG_INFINITY), Err(CalcError::Overflow));
 }
+
+#[test]
+fn the_memory_is_what_the_environment_keeps() {
+    let env = Env {
+        memory: 5.5,
+        ..Env::default()
+    };
+    assert_eq!(run("mem*2", &env), Ok(11.0));
+    assert_eq!(run("mem", &Env::default()), Ok(0.0));
+    let both = Env {
+        ans: 1.0,
+        memory: 10.0,
+        ..Env::default()
+    };
+    assert_eq!(run("mem-ans", &both), Ok(9.0));
+}

@@ -57,6 +57,10 @@ impl PanelView for CalcPanel {
                 Shortcut::new("Up/Down", t!("key_history")),
                 Shortcut::new("Ctrl-Y", t!("key_copy")),
                 Shortcut::new("Ctrl-U", t!("key_clear_line")),
+                Shortcut::new("Tab", t!("key_view")),
+                Shortcut::new("Ctrl-T", t!("key_angle")),
+                Shortcut::new("Ctrl-P/Ctrl-N", t!("key_memory")),
+                Shortcut::new("Ctrl-K", t!("key_memory_clear")),
                 Shortcut::new("Esc", t!("key_escape")),
             ],
         )]

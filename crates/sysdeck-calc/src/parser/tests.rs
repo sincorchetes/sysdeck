@@ -209,3 +209,11 @@ fn a_chain_of_plus_signs_counts_its_depth() {
         Err(CalcError::TooDeep)
     );
 }
+
+#[test]
+fn the_memory_is_a_name_like_ans() {
+    assert_eq!(tree("mem"), Ok(Expr::Memory));
+    assert_eq!(tree("MEM"), Ok(Expr::Memory));
+    assert_eq!(tree("mem+1"), Ok(Binary(Op::Add, b(Expr::Memory), n(1.0))));
+    assert!(tree("mem(1)").is_err());
+}
