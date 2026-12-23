@@ -42,6 +42,12 @@ mod described;
 mod edid;
 mod events;
 mod gamut;
+// Pure decisions for driving an output in HDR (stage 4, PR 2); nothing calls them until the output is wired.
+#[expect(
+    dead_code,
+    reason = "PR 3 wires it: the expectation then fails and this line goes"
+)]
+mod hdr;
 mod hotplug;
 mod lease;
 mod mirror;
