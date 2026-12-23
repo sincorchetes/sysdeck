@@ -34,3 +34,27 @@ Restart=no
 NoNewPrivileges=yes
 # Not ProtectHome=: it also empties /run/user, where the compositor makes its Wayland socket.
 InaccessiblePaths=-/home -/root
+
+# The rest of the sandbox (docs/design/login.md, "The sandbox of the login screen"). Nothing descends
+# from this unit (the session of the user is a child of the supervisor), so it can have it, as
+# sysdeck-entryd.service cannot. It runs as its own user, so it needs no capability (the ExecStartPre
+# line with a + is exempt from the empty set). It talks over Unix sockets (logind, the compositor) and
+# over netlink (udev, libinput), and never over the network.
+# Left open on purpose: PrivateDevices= (wlroots and libseat look at /dev/dri and /dev/input),
+# MemoryDenyWriteExecute= (Mesa and llvmpipe need memory that is both), PrivateNetwork= (udev events).
+# Whatever else is here is also in nix/login-module.nix, and nix/tests/units-security.nix says if the
+# two differ.
+CapabilityBoundingSet=
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+UMask=0077
+RemoveIPC=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
