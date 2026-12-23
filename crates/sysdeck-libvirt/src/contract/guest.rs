@@ -59,15 +59,32 @@ pub fn a_running_guest_is_frozen_and_thawed<H: Harness>() {
     );
 }
 
-pub fn freezing_twice_is_not_an_error_and_one_thaw_thaws<H: Harness>() {
+/// Measured against a real libvirtd and `qemu-ga`: the agent disables the freeze while the guest is
+/// frozen, so a second one is **an error** (never `0` file systems), and the guest stays frozen.
+pub fn freezing_a_frozen_guest_is_refused_and_it_stays_frozen<H: Harness>() {
+    if !H::GUEST_FREEZE {
+        return;
+    }
+    let harness = H::start(Connection::System, running());
+    let hv = harness.hypervisor();
+    assert_eq!(hv.freeze_guest(target()), Ok(1));
+    match expect_err(hv.freeze_guest(target())) {
+        HvError::Failed(text) => assert!(text.as_str().contains("has been disabled")),
+        other => panic!("a second freeze must fail with libvirt's text, not {other:?}"),
+    }
+    assert_eq!(harness.frozen(), [target()]);
+}
+
+/// The first thaw gives the file systems back, the second one has nothing to do and says `0`.
+pub fn one_thaw_thaws_and_the_next_one_finds_nothing<H: Harness>() {
     if !H::GUEST_FREEZE {
         return;
     }
     let harness = H::start(Connection::System, running());
     let hv = harness.hypervisor();
     hv.freeze_guest(target()).unwrap();
-    hv.freeze_guest(target()).unwrap();
-    hv.thaw_guest(target()).unwrap();
+    assert_eq!(hv.thaw_guest(target()), Ok(1));
+    assert_eq!(hv.thaw_guest(target()), Ok(0));
     assert!(harness.frozen().is_empty());
 }
 
