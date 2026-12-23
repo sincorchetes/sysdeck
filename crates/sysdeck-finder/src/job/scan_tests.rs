@@ -12,10 +12,13 @@ async fn verdict(job: &mut Running, path: &str, kind: Kind) -> (String, Verdict)
     job.ask(Request::Check {
         path: path.into(),
         kind,
+        then: Then::Copy,
     })
     .await;
     match job.next().await {
-        Some(Message::Checked { absolute, verdict }) => (absolute, verdict),
+        Some(Message::Checked {
+            absolute, verdict, ..
+        }) => (absolute, verdict),
         other => panic!("not checked: {other:?}"),
     }
 }
@@ -158,4 +161,25 @@ fn the_unit_that_is_started_is_the_one_that_is_packaged() {
 fn the_wait_is_a_second_for_ten_minutes() {
     assert_eq!(POLL, Duration::from_secs(1));
     assert_eq!(u64::from(MOST_POLLS) * POLL.as_secs(), 600);
+}
+
+#[tokio::test]
+async fn the_answer_says_what_the_look_was_for() {
+    let place = Place::new();
+    place.write(&["a.txt"]);
+    place.file("a.txt");
+    let mut job = Running::start(Some(place.plan.clone()), FakeScanner::ok());
+    job.next().await;
+    for asked_for in [Then::Copy, Then::Reveal] {
+        job.ask(Request::Check {
+            path: "a.txt".into(),
+            kind: Kind::File,
+            then: asked_for,
+        })
+        .await;
+        match job.next().await {
+            Some(Message::Checked { then, .. }) => assert_eq!(then, asked_for),
+            other => panic!("not checked: {other:?}"),
+        }
+    }
 }

@@ -1,6 +1,11 @@
 //! A scripted panel for the shell's tests: it records what the shell does to it.
 
-use std::{borrow::Cow, cell::RefCell, rc::Rc};
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
 use crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
@@ -38,6 +43,11 @@ pub struct Log {
     pub log_unit: Option<String>,
     pub journal: bool,
     pub shown_logs: Vec<String>,
+    /// A path handed over once to be shown in its folder, whether this panel shows files, and
+    /// the paths it showed.
+    pub reveal: Option<PathBuf>,
+    pub files: bool,
+    pub revealed: Vec<PathBuf>,
     /// A stream handed over once (the console of a machine), whether this panel is a terminal
     /// that shows them, and the titles of those it showed.
     pub stream: Option<Attach>,
@@ -179,6 +189,18 @@ impl PanelView for Fake {
         let mut log = self.log.borrow_mut();
         log.journal.then(|| {
             log.shown_logs.push(unit.to_owned());
+            vec![]
+        })
+    }
+
+    fn take_reveal(&mut self) -> Option<PathBuf> {
+        self.log.borrow_mut().reveal.take()
+    }
+
+    fn reveal(&mut self, path: &Path) -> Option<Vec<Job>> {
+        let mut log = self.log.borrow_mut();
+        log.files.then(|| {
+            log.revealed.push(path.to_owned());
             vec![]
         })
     }

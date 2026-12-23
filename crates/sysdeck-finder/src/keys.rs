@@ -1,5 +1,5 @@
 //! A key, and what it asks of the Finder. The line is text, so a letter cannot be a command: the commands
-//! are the arrows and the `Ctrl` keys.
+//! are the arrows, `Enter` and the `Ctrl` keys.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -19,6 +19,7 @@ pub enum Action {
     PageUp,
     PageDown,
     Copy,
+    Reveal,
     ScanNow,
 }
 
@@ -36,6 +37,7 @@ pub fn action_of(key: KeyEvent) -> Option<Action> {
         KeyCode::Char(_) if control || alt => None,
         KeyCode::Char(c) => Some(Action::Type(c)),
         KeyCode::Backspace => Some(Action::Backspace),
+        KeyCode::Enter => Some(Action::Reveal),
         KeyCode::Esc => Some(Action::Escape),
         KeyCode::Up => Some(Action::Up),
         KeyCode::Down => Some(Action::Down),
@@ -57,6 +59,7 @@ impl Finder {
             Action::PageUp => self.move_by(-PAGE),
             Action::PageDown => self.move_by(PAGE),
             Action::Copy => self.ask_copy(),
+            Action::Reveal => self.ask_reveal(),
             Action::ScanNow => self.ask_scan(),
         }
     }

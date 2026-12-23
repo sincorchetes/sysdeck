@@ -68,7 +68,15 @@ fn it_lists_its_keys_for_the_help() {
         .collect();
     assert_eq!(
         keys,
-        ["Up/Down", "PgUp/PgDn", "Ctrl-Y", "Ctrl-R", "Ctrl-U", "Esc"]
+        [
+            "Up/Down",
+            "PgUp/PgDn",
+            "Enter",
+            "Ctrl-Y",
+            "Ctrl-R",
+            "Ctrl-U",
+            "Esc"
+        ]
     );
     assert!(groups[0].shortcuts.iter().all(|s| !s.what.is_empty()));
 }
@@ -243,4 +251,31 @@ fn the_clock_of_the_panel_is_the_real_one() {
     assert!(now_seconds() > 1_700_000_000);
     let first = now_seconds();
     assert!(now_seconds() >= first);
+}
+
+#[tokio::test(start_paused = true)]
+async fn enter_offers_the_path_to_show_in_files_if_it_is_still_there() {
+    let place = Place::new();
+    let report = place.file("docs/report.txt");
+    place.write(&["docs/report.txt"]);
+    let mut panel = panel_in(&place, FakeScanner::ok());
+    let mut job = Wired::start(&mut panel);
+    job.until(&mut panel, |p| {
+        matches!(p.finder.index, IndexState::Ready(_))
+    })
+    .await;
+    type_in(&mut panel, "report");
+    job.until(&mut panel, |p| p.finder.rows.len() == 1).await;
+
+    press(&mut panel, KeyCode::Enter, KeyModifiers::NONE, Focus::Work);
+    let shown = loop {
+        if let Some(path) = panel.take_reveal() {
+            break path;
+        }
+        let update = job.updates.recv().await.expect("the job ended");
+        panel.apply_to(update.panel, update.message);
+    };
+    assert_eq!(Some(shown.as_path()), Some(report.as_path()));
+    assert_eq!(panel.take_reveal(), None);
+    assert_eq!(panel.take_clipboard(), None, "showing is not copying");
 }

@@ -1,8 +1,8 @@
 //! The panel of the Finder for the shell: its keys and its place in the sidebar.
 
-use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
+use std::{borrow::Cow, path::PathBuf};
 
 use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
@@ -69,6 +69,7 @@ impl PanelView for FinderPanel {
             vec![
                 Shortcut::new("Up/Down", t!("key_select")),
                 Shortcut::new("PgUp/PgDn", t!("key_page")),
+                Shortcut::new("Enter", t!("key_reveal")),
                 Shortcut::new("Ctrl-Y", t!("key_copy")),
                 Shortcut::new("Ctrl-R", t!("key_scan")),
                 Shortcut::new("Ctrl-U", t!("key_clear")),
@@ -105,6 +106,10 @@ impl PanelView for FinderPanel {
 
     fn take_clipboard(&mut self) -> Option<String> {
         self.finder.take_copy()
+    }
+
+    fn take_reveal(&mut self) -> Option<PathBuf> {
+        self.finder.take_reveal()
     }
 
     fn apply(&mut self, message: Message) {

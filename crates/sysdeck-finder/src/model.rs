@@ -53,3 +53,12 @@ pub enum Verdict {
     /// folder, a link where there was a file).
     Changed,
 }
+
+/// What a path that was looked at again is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Then {
+    /// To be offered to the clipboard.
+    Copy,
+    /// To be shown in its folder, by the panel that shows files.
+    Reveal,
+}

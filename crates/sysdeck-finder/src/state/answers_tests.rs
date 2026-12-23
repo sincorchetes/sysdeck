@@ -5,17 +5,17 @@ use sysdeck_finder_index::Kind;
 use super::*;
 use crate::model::Summary;
 
-fn finder() -> (Finder, mpsc::Receiver<Request>) {
+pub(super) fn finder() -> (Finder, mpsc::Receiver<Request>) {
     let mut finder = Finder::new();
     let requests = finder.waiting.take().unwrap();
     (finder, requests)
 }
 
-fn type_in(finder: &mut Finder, text: &str) {
+pub(super) fn type_in(finder: &mut Finder, text: &str) {
     text.chars().for_each(|c| finder.type_char(c));
 }
 
-fn told(finder: &mut Finder, message: FromJob) {
+pub(super) fn told(finder: &mut Finder, message: FromJob) {
     finder.apply(Box::new(message));
 }
 
@@ -28,7 +28,7 @@ fn ready() -> IndexState {
     })
 }
 
-fn asked(requests: &mut mpsc::Receiver<Request>) -> Vec<Request> {
+pub(super) fn asked(requests: &mut mpsc::Receiver<Request>) -> Vec<Request> {
     std::iter::from_fn(|| requests.try_recv().ok()).collect()
 }
 
@@ -61,7 +61,8 @@ fn copying_asks_the_job_to_look_again_at_the_path_under_the_cursor() {
         asked(&mut requests),
         [Request::Check {
             path: "d/f".into(),
-            kind: Kind::File
+            kind: Kind::File,
+            then: Then::Copy
         }]
     );
     assert_eq!(
@@ -79,6 +80,7 @@ fn a_path_that_is_there_is_offered_once_and_one_that_is_not_never() {
         FromJob::Checked {
             absolute: "/h/a".into(),
             verdict: Verdict::Present,
+            then: Then::Copy,
         },
     );
     assert_eq!(finder.notice, Some(Notice::Copied("/h/a".into())));
@@ -89,6 +91,7 @@ fn a_path_that_is_there_is_offered_once_and_one_that_is_not_never() {
         FromJob::Checked {
             absolute: "/h/b".into(),
             verdict: Verdict::Gone,
+            then: Then::Copy,
         },
     );
     assert_eq!(finder.notice, Some(Notice::Gone));
@@ -97,6 +100,7 @@ fn a_path_that_is_there_is_offered_once_and_one_that_is_not_never() {
         FromJob::Checked {
             absolute: "/h/c".into(),
             verdict: Verdict::Changed,
+            then: Then::Copy,
         },
     );
     assert_eq!(finder.notice, Some(Notice::Changed));
@@ -193,6 +197,7 @@ fn the_next_key_takes_the_notice_away() {
         FromJob::Checked {
             absolute: "/a".into(),
             verdict: Verdict::Gone,
+            then: Then::Copy,
         },
     );
     finder.move_by(1);
@@ -202,6 +207,7 @@ fn the_next_key_takes_the_notice_away() {
         FromJob::Checked {
             absolute: "/a".into(),
             verdict: Verdict::Gone,
+            then: Then::Copy,
         },
     );
     finder.clear_line();

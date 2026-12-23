@@ -16,7 +16,7 @@ mod state;
 mod testing;
 
 pub use job::{Message, Request, Scanner};
-pub use model::{IndexState, Row, Summary, Verdict};
+pub use model::{IndexState, Row, Summary, Then, Verdict};
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 

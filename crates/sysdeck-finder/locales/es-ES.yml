@@ -1,10 +1,11 @@
 _version: 1
 title: Buscador
-help: " escribe para buscar · Arriba/Abajo: elegir · Ctrl-Y: copiar la ruta · Ctrl-R: escanear ahora · Esc: borrar, luego volver"
+help: " escribe para buscar · Arriba/Abajo: elegir · Intro: mostrar en Archivos · Ctrl-Y: copiar la ruta · Ctrl-R: escanear ahora · Esc: borrar, luego volver"
 keys_title: Buscador
 key_select: Elige un resultado
 key_page: Diez resultados cada vez
 key_copy: Copia la ruta completa del resultado, si sigue ahí
+key_reveal: Muestra el resultado en su carpeta, en Archivos, si sigue ahí
 key_scan: Hace el índice de nuevo ahora (también lo hace un temporizador)
 key_clear: Borra la línea
 key_escape: Borra la línea; con ella vacía, vuelve a la lista
@@ -23,8 +24,8 @@ age_minutes: "hace %{count} min"
 age_hours: "hace %{count} h"
 age_days: "hace %{count} d"
 copied: "Copiado: %{path}"
-gone: Ya no está, así que no se copió
-changed: Ya no es lo que decía el índice, así que no se copió
+gone: Ya no está
+changed: Ya no es lo que decía el índice
 scan_started: Se inició el escaneo; los resultados se leen de nuevo cuando termine
 scan_failed: "No se pudo iniciar el escaneo: %{error}"
 index_updated: El índice se hizo de nuevo

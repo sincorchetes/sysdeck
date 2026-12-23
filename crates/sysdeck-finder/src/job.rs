@@ -22,7 +22,7 @@ use tokio::sync::mpsc;
 use tokio::{task, time};
 
 use crate::ID;
-use crate::model::{IndexState, Row, Summary, Verdict};
+use crate::model::{IndexState, Row, Summary, Then, Verdict};
 
 /// The unit that makes a pass (`packaging/user/`).
 pub const UNIT: &str = "sysdeck-finder-scan.service";
@@ -42,6 +42,7 @@ pub enum Request {
     Check {
         path: String,
         kind: Kind,
+        then: Then,
     },
     /// Start a pass now.
     Scan,
@@ -60,6 +61,7 @@ pub enum Message {
     Checked {
         absolute: String,
         verdict: Verdict,
+        then: Then,
     },
     ScanStarted(Result<(), String>),
 }
@@ -156,14 +158,19 @@ async fn watch(
                         return;
                     }
                 }
-                Request::Check { path, kind } => {
+                Request::Check { path, kind, then } => {
                     let home = plan.home.clone();
                     let checked =
                         task::spawn_blocking(move || look_again(&home, &path, kind)).await;
                     let Ok((absolute, verdict)) = checked else {
                         return;
                     };
-                    if !out.send(Message::Checked { absolute, verdict }).await {
+                    let checked = Message::Checked {
+                        absolute,
+                        verdict,
+                        then,
+                    };
+                    if !out.send(checked).await {
                         return;
                     }
                 }

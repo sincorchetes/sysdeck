@@ -29,7 +29,7 @@ fn every_key_that_does_something_asks_for_it() {
     assert_eq!(plain(KeyCode::Down), Some(Action::Down));
     assert_eq!(plain(KeyCode::PageUp), Some(Action::PageUp));
     assert_eq!(plain(KeyCode::PageDown), Some(Action::PageDown));
-    assert_eq!(plain(KeyCode::Enter), None);
+    assert_eq!(plain(KeyCode::Enter), Some(Action::Reveal));
     assert_eq!(plain(KeyCode::Tab), None);
     assert_eq!(plain(KeyCode::Left), None);
     assert_eq!(plain(KeyCode::F(1)), None);
