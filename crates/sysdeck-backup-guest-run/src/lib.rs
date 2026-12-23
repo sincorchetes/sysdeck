@@ -13,6 +13,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod atomic;
 mod bound;
 mod fake;
 mod host;
@@ -20,9 +21,11 @@ mod mountinfo;
 mod place;
 mod reach;
 mod real;
+mod statedir;
 
 pub use fake::FakeHost;
 pub use host::{Dev, Host, HostError, Identity, Kind};
 pub use place::{VolumeOfRun, place_disks};
 pub use reach::{MAX_DEPTH, MAX_NODES, Reach, reaches};
 pub use real::RealHost;
+pub use statedir::{FsError, Lock, StateDir};
