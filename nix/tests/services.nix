@@ -36,6 +36,8 @@ pkgs.testers.runNixOSTest {
       logind.enable = true;
     };
     users.users.alice = { isNormalUser = true; uid = 1000; };
+    # The firewall of the machine in nftables, which `sysdeckd` dumps over netlink.
+    networking.nftables.enable = true;
     # The owner of the processes that alice signals and renices.
     users.users.bob = { isNormalUser = true; uid = 1001; };
     virtualisation.memorySize = 1536;
@@ -195,6 +197,34 @@ pkgs.testers.runNixOSTest {
             assert machine.succeed(f"systemctl show -p NRestarts --value {unit}.service").strip() == "0", unit
             machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
             print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
+
+    with subtest("sysdeckd: the sandbox is on, and it still dumps nftables over netlink and lists every process"):
+        import re
+        machine.succeed("busctl --system introspect org.sysdeck.Daemon1 / > /dev/null")
+        machine.wait_for_unit("sysdeckd.service")
+        pid = machine.succeed("systemctl show -p MainPID --value sysdeckd.service").strip()
+        assert pid not in ("", "0")
+        fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+        assert fields["NoNewPrivs"].strip() == "1", fields
+        assert fields["Seccomp"].strip() == "2", fields
+        # Its one capability, CAP_NET_ADMIN, for the netlink of nftables.
+        assert int(fields["CapEff"].strip(), 16) == 0x1000, fields
+        # In the network of the machine, on purpose: it dumps the rules that are there.
+        assert machine.succeed(f"readlink /proc/{pid}/ns/net") == machine.succeed("readlink /proc/1/ns/net")
+        machine.succeed("systemctl show -p PrivateNetwork sysdeckd.service | grep -qx PrivateNetwork=no")
+        machine.succeed(allow("org.sysdeck.firewall.read"))
+        machine.succeed(allow("org.sysdeck.processes.list-all"))
+        machine.succeed("systemctl restart polkit.service")
+        rules = machine.succeed(as_alice("busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 org.sysdeck.Firewall1 ListRules b false"))
+        print("rules:", rules[:300])
+        found = re.match(r"a\(\S+\) (\d+)", rules)
+        assert found and int(found.group(1)) > 0, rules
+        processes = machine.succeed(as_alice("busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 org.sysdeck.Processes1 List b false"))
+        print("processes:", processes[:300])
+        assert "systemd" in processes, processes[:500]
+        assert machine.succeed("systemctl show -p NRestarts --value sysdeckd.service").strip() == "0"
+        machine.fail("journalctl -u sysdeckd.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
+        print("sysdeckd", machine.succeed("journalctl -u sysdeckd.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
     with subtest("every call left a line in the journal"):
         machine.succeed("journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -q alice || journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -qi 'write'")
