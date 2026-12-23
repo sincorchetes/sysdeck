@@ -3,7 +3,7 @@
 #
 #   cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
 #       -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+#       -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-zfs-run -p sysdeck-backup-btrfs-run -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 #   sudo make -C packaging install
 #   sudo make -C packaging activate
 #
@@ -141,6 +141,10 @@ install:
 	done
 	install -Dm0644 systemd/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket
 	$(SUBST) systemd/sysdeck-backup-cycle@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service
+	# The unit that freezes the libvirt guests around a snapshot, started by the socket of its own.
+	install -Dm0755 $(TARGET)/sysdeck-backup-guest-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-guest-run
+	install -Dm0644 systemd/sysdeck-backup-guest-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run.socket
+	$(SUBST) systemd/sysdeck-backup-guest-run@.service.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run@.service
 	$(SUBST) udev.rules.in | install -Dm0644 /dev/stdin $(DESTDIR)$(UDEVDIR)/70-sysdeck.rules
 	install -Dm0644 sysusers.conf $(DESTDIR)$(SYSUSERSDIR)/sysdeck.conf
 	install -Dm0644 tmpfiles.conf $(DESTDIR)$(TMPFILESDIR)/sysdeck.conf
@@ -170,6 +174,7 @@ uninstall:
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-ufw-run@.service
 	for c in $(ZFS_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-zfs-run-$$c@.service; done
 	for c in $(BACKUP_CLASSES); do rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-run-$$c@.service; done
+	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-guest-run@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-guest-run
 	rm -f $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle.socket $(DESTDIR)$(UNITDIR)/sysdeck-backup-cycle@.service $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-zfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-run-btrfs $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-cycle $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-capture $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-restorer $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-custody $(DESTDIR)$(LIBEXECDIR)/sysdeck-backup-maintain $(DESTDIR)$(UNITDIR)/sysdeck-backup-maintain.service
 	if [ -z "$(DESTDIR)" ] && [ -d /etc/netplan ]; then chgrp root /etc/netplan /etc/netplan/*.yaml; chmod 0755 /etc/netplan; chmod 0600 /etc/netplan/*.yaml; fi
 	rm -f $(DESTDIR)$(DATADIR)/polkit-1/rules.d/60-sysdeck.rules

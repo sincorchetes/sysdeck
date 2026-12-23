@@ -9,7 +9,7 @@ each file goes; the RPM runs it too, so what is tried by hand is what the packag
 | --- | --- |
 | `sysdeck` (the dashboard) | `/usr/bin` |
 | the eight services and the scripts of the udev rules | `/usr/libexec/sysdeck/` |
-| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd`, `sysdeck-backupd` units (and the sockets of `sysdeck-ufw-run`, of the six classes of `sysdeck-zfs-run`, of the two classes of `sysdeck-backup-run`, of the class that copies, `sysdeck-backup-capture`, and of the runs of `sysdeck-backup-cycle`) | `/usr/lib/systemd/system/` |
+| `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand`, `sysdeck-gpud`, `sysdeck-repod`, `sysdeck-groupd`, `sysdeck-ufwd`, `sysdeck-zfsd`, `sysdeck-sysctld`, `sysdeck-selinuxd`, `sysdeck-logindd`, `sysdeck-netd`, `sysdeck-backupd` units (and the sockets of `sysdeck-ufw-run`, of the six classes of `sysdeck-zfs-run`, of the two classes of `sysdeck-backup-run`, of the class that copies, `sysdeck-backup-capture`, of the runs of `sysdeck-backup-cycle` and of the unit that freezes the libvirt guests, `sysdeck-backup-guest-run`) | `/usr/lib/systemd/system/` |
 | D-Bus policy and activation file of each service | `/usr/share/dbus-1/system.d/`, `system-services/` |
 | one user and group for each service | `/usr/lib/sysusers.d/sysdeck.conf` |
 | write access of `sysdeck-repod` and `sysdeck-groupd` to the files they manage | `/usr/lib/tmpfiles.d/sysdeck.conf` |
@@ -24,7 +24,7 @@ decides, for every call, who may do what.
 ```sh
 cargo build --release --locked -p sysdeck -p sysdeckd -p sysdeck-signalsd \
     -p sysdeck-priorityd -p sysdeck-powerd -p sysdeck-fand -p sysdeck-gpud \
-    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
+    -p sysdeck-repod -p sysdeck-groupd -p sysdeck-ufwd -p sysdeck-zfsd -p sysdeck-sysctld -p sysdeck-logindd -p sysdeck-netd -p sysdeck-selinuxd -p sysdeck-backupd -p sysdeck-backup-cycle -p sysdeck-backup-lvm -p sysdeck-backup-guest-run -p sysdeck-backup-capture -p sysdeck-backup-custody -p sysdeck-backup-schedule
 sudo make -C packaging install
 sudo make -C packaging activate     # users, udev (also for what is already there), systemd, the bus
 sysdeck
