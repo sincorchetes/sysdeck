@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 # Text of the title bars: MIT or Apache-2.0, the same version sysdeck-window uses.
 cosmic-text = "0.19"
-smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "4af4fbce6ced87f0751a74f2aff89fb9b7ddce61", default-features = false, features = [
+smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "63fe2bb7a1345c6bdbacd63284cf7e6da82c6200", default-features = false, features = [
     "backend_drm",
     "backend_egl",
     "backend_gbm",
@@ -47,7 +47,7 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 # The renderer that draws nothing, to try the elements of color without a GPU: only for the tests.
-smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "4af4fbce6ced87f0751a74f2aff89fb9b7ddce61", default-features = false, features = ["renderer_test"] }
+smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "63fe2bb7a1345c6bdbacd63284cf7e6da82c6200", default-features = false, features = ["renderer_test"] }
 
 [lints.rust]
 unsafe_code = "forbid"
