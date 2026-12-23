@@ -1,0 +1,79 @@
+# Finder
+
+Decision record for the Finder module: a panel to find files by name, over an index that a small program of the user builds in the background. **Status: decided with the user 2026-12-23; nothing is built yet** (this is step 1 of 7, the record). The rules in `AGENTS.md` still apply.
+
+## What it is, and what it is not
+
+- **It finds files by name and path, in the home of the user.** It does not read the content of files, it does not look outside `$HOME`, and it does not see what the user cannot list. A search of content stays a walk that is bounded and can be cancelled, and is not part of this.
+- **It never acts on a file.** It lists, copies a path and (step 7) shows it in the Files panel. Deleting, moving or opening is the Files panel's, with its own checks (`files.md`).
+- **No system-wide index and no `fanotify`** (decided): both need a privilege (`CAP_SYS_ADMIN` or root) for a convenience, and a machine-wide index that is filtered by who asks is the model of `plocate`, with a setgid binary. If it is ever wanted, it is a decision and a service of its own, like `sysdeck-zfsd`.
+- **No `inotify`** (decided): one watch for each directory, a limit (`fs.inotify.max_user_watches`) that a home can pass, lost events when the queue overflows, and a race between making a directory and watching it. A periodic walk has none of that, and the cost is that a new file waits for the next pass or for "scan now".
+
+## Parts
+
+Three crates, each with one reason to change, and **no new dependency** (`std` only: no `walkdir`, no `fst`, no `memmap2`, no `rustix`):
+
+1. **`sysdeck-finder-index`** (library, no D-Bus, no graphics): the format of the index with its reader and writer, the walk of a tree behind a trait `Filesystem` (so that it is tried with one in memory), the exclusions, and the search.
+2. **`sysdeck-finder-scan`** (a program that makes one pass and ends): run by a timer of the user manager, reads `$HOME`, writes the index. It has no bus name and no socket.
+3. **`sysdeck-finder`** (the panel of the TUI): a box to type, the list of results, the state of the index, copying a path, and "scan now".
+
+The index is a file, so the panel and the program share nothing else: no service to be asked, no protocol, and a panel that is closed costs nothing.
+
+## The index
+
+- **Where:** `$XDG_STATE_HOME/sysdeck/finder/index` (`~/.local/state` by default), in a folder of mode `0700`, the file `0600`. Only the user can read what the user could list: there is no filtering at query time because there is nothing to filter.
+- **Written whole and renamed over the old one**, so a reader never sees half an index, as the files of `sysdeck-monitors` are.
+- **Format v1** (binary, little endian): a header (magic, version, the time of the pass, how many entries, whether the pass was cut short) and then, for each entry, its kind (file, directory, other) and its path relative to `$HOME` with a length in front. No NUL and no `/` at the start.
+- **Bounds, checked before anything is allocated:** 2 000 000 entries, 4096 bytes for a path, 256 MiB for the file. A file that is longer, with a count that does not fit, a length that passes the end, a path that is not text of the filesystem or a version that is not known is an **error**, never a panic and never a partial answer (`AGENTS.md`: everything that comes from outside is untrusted, and the index is outside the process that reads it).
+- **A pass that reaches a bound writes what it has and says so** (`partial`), and the panel shows it.
+
+## The walk
+
+- From `$HOME`, **without following symbolic links** (no loops, and nothing from outside `$HOME` comes in), and **staying on the filesystem of `$HOME`** (the device does not change), so that mounts, network filesystems and `/proc`-like trees are not entered.
+- **Excluded by default** (a fixed list in the first version): `.cache`, `target`, `node_modules`, `.git/objects`, `.cargo/registry`, `.rustup`, `.npm`, `.local/share/Trash`, and a directory that is the root of another filesystem (a btrfs subvolume, a snapshot). A list the user can edit (`[finder]` in `config.toml`, which needs `sysdeck-core` and its validation) is a later step, after the cost of a real pass is measured.
+- A directory that cannot be read is skipped and counted, not an error of the pass. A name that is not valid text is skipped and counted.
+- **Cost:** a pass of a million files is minutes at idle priority. A later optimization, **skipping a directory whose `mtime` did not change since the last index**, is not in the first version.
+
+## Resources
+
+The program runs from a **user timer**, with a unit that holds it back: `Nice=19`, `IOSchedulingClass=idle`, `CPUWeight=10`, `IOWeight=10`, `MemoryMax=512M`, `TasksMax=16`. The timer starts it five minutes after the session begins and then 30 minutes after it ended, with a random delay, **only on mains power** (`ConditionACPower=true`); on a laptop that is always on battery, the index is refreshed by "scan now" in the panel. The interval is an option of the NixOS module (`programs.sysdeck.finder`), and it is off by default like the other modules that start something.
+
+## Security
+
+- **Least privilege:** the program is the user's, with no capability. It confines itself with Landlock (`sysdeck-confine`, before anything else, as the services of the session do): it can read, and write only in the folder of the index. If the kernel has no Landlock, it says so and still runs, as the rest do.
+- **The index is a hint and not a proof** (anti-TOCTOU, `toctou-audit.md`): before a path is copied or shown in Files, it is looked at again (it still exists, it is of the same kind); if it is gone, the panel says so and does not offer it.
+- **The query is bounded**: 256 bytes, at most 500 results, at most 8 words. What is typed is only compared with the names; it is never a pattern, a command or a path that is opened.
+- **No `unsafe`.** The workspace forbids it, and nothing here needs it.
+- **A name is text for the screen:** control characters of a name are replaced before they are drawn, as `sysdeck-files` does, so that a file called as an escape sequence does not write to the terminal.
+
+## The search
+
+- Case-insensitive; the words of the query are separated by blanks and **all** of them must match. A word matches the name first and the path after.
+- **Order:** the name that is the word, then the one that starts with it, then the one that has it, then the path that has it; and, among equals, the shorter path first.
+- **A linear walk over the entries in memory.** For a million paths it is tens of milliseconds, which is below what is felt while typing. If a real index shows otherwise, an index of trigrams is the next step, and it is measured before it is built.
+- The panel keeps the index in memory while it is open (at most the 256 MiB of the bound, in practice far less) and reads it again when the file changes.
+
+## Steps
+
+1. This record, and its rows in `AGENTS.md`.
+2. `sysdeck-finder-index`: the format, the reader and the writer, with the bounds and tests with files that are cut, that count too much or are not text.
+3. The walk, the exclusions and the trait `Filesystem` with one in memory.
+4. The search and its order.
+5. `sysdeck-finder-scan`: the program, the confinement, the units (`packaging/user`), and `programs.sysdeck.finder` in the NixOS module.
+6. The panel and its registration (feature `finder`), with its catalogs in en-US and es-ES; copying a path with `Ctrl-Y`; "scan now" by starting the unit of the user manager.
+7. **Show in Files** (last and apart, so that the Finder is useful without it): a way for a panel to ask the shell to open another panel on a path (`PanelView`, `app/handoff.rs`, as the log of a unit is asked), and Files taking it. The signature is kept as small as can be, since `PanelView` is shared by every panel.
+
+Each step has its tests (unit, integration, mutation, types), is made one at a time and with a limit of memory, and does not leave a file of more than 300 lines.
+
+## Decided with the user (2026-12-23)
+
+- The home alone, names alone, a periodic walk, no `inotify`, no dependency, the index read with `std::fs` and not mapped (no `mmap`, which needs `unsafe` or a dependency that has it, and which a file that is cut turns into a signal).
+- "Show in Files" is the last step and apart.
+- The exclusions are fixed in the first version.
+- 30 minutes, on mains power.
+
+## Left open
+
+- Whether the exclusions and the roots are editable (`config.toml`), after the cost of a pass is known.
+- Whether skipping directories that did not change is worth its complexity.
+- A search by content, if it is ever wanted, is a different feature with its own record.
