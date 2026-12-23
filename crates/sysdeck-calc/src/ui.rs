@@ -7,9 +7,10 @@ use std::iter::once;
 use ratatui::layout::{Position, Rect};
 
 use crate::keypad::select::{Way, step};
-use crate::keypad::{BASIC, Press};
+use crate::keypad::{Arrangement, BASIC, Press};
 use crate::keys::Action;
 use crate::layout::{Hit, layout};
+use crate::state::View;
 
 #[cfg(test)]
 mod tests;
@@ -33,6 +34,8 @@ pub struct Ui {
     shown: bool,
     /// Where the last drawing was on the screen, for the mouse, whose places are the screen's.
     area: Rect,
+    /// Which blocks of keys the last drawing had, for the arrows: the grid they move over.
+    arrangement: Arrangement,
 }
 
 impl Ui {
@@ -60,6 +63,10 @@ impl Ui {
         self.area = area;
     }
 
+    pub fn set_arrangement(&mut self, arrangement: Arrangement) {
+        self.arrangement = arrangement;
+    }
+
     /// What a place of the screen is, as the last drawing put it: the layout of that area, whose
     /// places are counted from its corner. Outside the area, and before any drawing, nothing.
     pub fn hit(&self, column: u16, row: u16) -> Option<Hit> {
@@ -68,7 +75,8 @@ impl Ui {
         }
         let x = column.saturating_sub(self.area.x);
         let y = row.saturating_sub(self.area.y);
-        layout(self.area.width, self.area.height).hit(x, y)
+        // The basic view only, as the drawing: the scientific one is not drawn yet.
+        layout(self.area.width, self.area.height, View::Basic).hit(x, y)
     }
 
     /// The mouse chose a key: it is the selected one from now on.
@@ -95,7 +103,7 @@ impl Ui {
     }
 
     pub fn go(&mut self, way: Way) {
-        self.selected = step(self.selected, way);
+        self.selected = step(self.selected, way, self.arrangement);
     }
 
     /// The key that is lit now, if any.

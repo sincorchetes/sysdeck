@@ -80,6 +80,8 @@ impl CalcPanel {
                     self.press_key(key);
                 }
                 Some(Hit::Answer) => self.calculator.copy(),
+                // The line of the view is not told on the screen yet (the next step).
+                Some(Hit::View) => {}
                 None => {}
             },
             _ => {}

@@ -5,6 +5,7 @@ use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
 use crate::layout::layout;
+use crate::state::View;
 use crate::ui::Zone;
 
 /// Where the panel is drawn on the screen of these tests: not at the corner, so that a click is
@@ -38,7 +39,7 @@ fn at(label: &str) -> usize {
 
 /// The place on the screen of the first cell of a key, and of its last, when the panel is at `AT`.
 fn cells(label: &str) -> ((u16, u16), (u16, u16)) {
-    let area = layout(AT.width, AT.height).keys[at(label)].area;
+    let area = layout(AT.width, AT.height, View::Basic).keys[at(label)].area;
     let first = (AT.x + area.x, AT.y + area.y);
     (first, (first.0 + area.width - 1, first.1))
 }
@@ -204,10 +205,19 @@ fn the_clicks_follow_the_panel_when_it_is_drawn_somewhere_else() {
     let moved = Rect::new(10, 5, 60, 20);
     let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
     terminal.draw(|frame| panel.draw(frame, moved)).unwrap();
-    let key = layout(moved.width, moved.height).keys[at("5")].area;
+    let key = layout(moved.width, moved.height, View::Basic).keys[at("5")].area;
     click(&mut panel, moved.x + key.x, moved.y + key.y);
     assert_eq!(panel.calculator.input(), "5");
     let old = cells("6").0;
     click(&mut panel, old.0, old.1);
     assert_eq!(panel.calculator.input(), "5");
+}
+
+#[test]
+fn a_click_on_the_line_of_the_view_does_nothing_yet() {
+    let mut panel = drawn_at(AT);
+    click(&mut panel, AT.x + 5, AT.y + 3);
+    assert_eq!(panel.calculator.input(), "");
+    assert_eq!(panel.calculator.view(), View::Basic);
+    assert_eq!(panel.ui.pressed(), None);
 }

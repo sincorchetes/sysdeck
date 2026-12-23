@@ -36,7 +36,7 @@ fn at(label: &str) -> usize {
 
 /// The first cell of a key on a screen of 60 by 20, and the width it was given.
 fn place(label: &str) -> (u16, u16, u16) {
-    let area = layout(60, 20).keys[at(label)].area;
+    let area = layout(60, 20, View::Basic).keys[at(label)].area;
     (area.x, area.y, area.width)
 }
 
@@ -238,4 +238,16 @@ fn any_size_is_drawn_without_a_panic() {
         type_in(&mut calculator, "1+1");
         render(&calculator, &mut Ui::default(), width, height);
     }
+}
+
+#[test]
+fn the_keys_of_the_scientific_block_have_their_colors_though_nothing_draws_them_yet() {
+    use crate::keypad::SCIENCE;
+    let ui = Ui::default();
+    let function = style_of(&SCIENCE[0], &ui, usize::MAX);
+    assert_eq!(function.fg, Some(palette::accent()));
+    assert_eq!(function.bg, Some(palette::surface()));
+    let mode = style_of(&SCIENCE[15], &ui, usize::MAX);
+    assert_eq!(mode.fg, Some(palette::muted()));
+    assert_eq!(mode.bg, Some(palette::surface()));
 }
