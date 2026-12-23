@@ -11,7 +11,7 @@ use sysdeck_core::{
 };
 use tokio::sync::mpsc;
 use zbus::{
-    Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, Variant, fdo,
+    Connection, MatchRule, MessageStream, ObjectPath, OwnedObjectPath, Proxy, Variant,
     message::Type,
 };
 
@@ -31,14 +31,6 @@ const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const OBJECTS: &str = "/org/freedesktop/NetworkManager/";
 /// Signals kept for the job while it is busy, so a flood of them cannot fill memory.
 const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
-
-/// Why the state could not be read, in terms the user can act on.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Failure {
-    /// NetworkManager is not running (or not installed).
-    Unavailable,
-    Other(String),
-}
 
 #[derive(Clone)]
 pub struct NetworkManager {
@@ -252,33 +244,12 @@ fn object(path: &str) -> Result<ObjectPath<'_>, String> {
     }
 }
 
-/// Sorts a failed reading into what the user can do about it.
-pub fn failure(error: &zbus::Error) -> Failure {
-    match error {
-        zbus::Error::FDO(e) => match **e {
-            fdo::Error::ServiceUnknown(_) | fdo::Error::NameHasNoOwner(_) => Failure::Unavailable,
-            _ => Failure::Other(error.to_string()),
-        },
-        _ => Failure::Other(error.to_string()),
-    }
-}
-
-/// The reason NetworkManager gave, or the name of its error when it gave none.
-pub fn describe(error: &zbus::Error) -> String {
-    match error {
-        zbus::Error::MethodError(_, Some(message), _) if !message.is_empty() => message.clone(),
-        zbus::Error::MethodError(name, _, _) => {
-            name.rsplit('.').next().unwrap_or(name.as_str()).to_owned()
-        }
-        other => other.to_string(),
-    }
-}
-
 mod behavior;
 mod command;
 mod connect;
 mod edit;
 mod enterprise;
+mod failure;
 mod hotspot;
 mod keyring;
 mod profiles;
@@ -287,6 +258,7 @@ mod status;
 
 pub use command::{Command, Reply};
 pub use enterprise::Target;
+pub use failure::{Failure, describe, failure};
 
 #[cfg(test)]
 mod behavior_tests;
