@@ -1,9 +1,75 @@
 use super::*;
 
 fn swiped(moves: &[(f64, f64)]) -> Swipe {
-    let mut swipe = Swipe::new(3);
+    let mut swipe = Swipe::new(3, Trigger::Release);
     moves.iter().for_each(|by| swipe.add(*by));
     swipe
+}
+
+#[test]
+fn a_swipe_can_be_given_something_to_do_or_have_it_taken_away() {
+    let mut swipes = Swipes::default();
+    swipes.bind(3, Direction::Up, Action::Lock);
+    swipes.bind(4, Direction::Left, Action::Close);
+    assert_eq!(swipes.action(3, Direction::Up), Some(Action::Lock));
+    assert!(swipes.is_ours(4));
+    // What is bound again replaces what was, and does not pile up.
+    swipes.bind(3, Direction::Up, Action::Float);
+    assert_eq!(swipes.action(3, Direction::Up), Some(Action::Float));
+    swipes.unbind(3, Direction::Up);
+    assert_eq!(swipes.action(3, Direction::Up), None);
+    // The other ways of the same fingers are not touched, nor those of the other fingers.
+    assert_eq!(
+        swipes.action(3, Direction::Left),
+        Some(Action::Step(Step::Next))
+    );
+    assert_eq!(swipes.action(4, Direction::Left), Some(Action::Close));
+    // Unbinding what is not there is nothing.
+    swipes.unbind(4, Direction::Down);
+    assert_eq!(swipes.action(4, Direction::Left), Some(Action::Close));
+}
+
+#[test]
+fn off_leaves_every_swipe_to_the_programs() {
+    let mut swipes = Swipes::default();
+    swipes.bind(4, Direction::Up, Action::Lock);
+    swipes.off();
+    for fingers in [3, 4] {
+        assert!(!swipes.is_ours(fingers), "{fingers}");
+    }
+    swipes.bind(4, Direction::Up, Action::Lock);
+    assert!(swipes.is_ours(4) && !swipes.is_ours(3));
+}
+
+#[test]
+fn the_swipe_is_done_when_the_fingers_are_lifted_unless_it_is_to_act_at_the_threshold() {
+    let mut swipes = Swipes::default();
+    assert_eq!(swipes.trigger(), Trigger::Release);
+    swipes.set_trigger(Trigger::Threshold);
+    assert_eq!(swipes.trigger(), Trigger::Threshold);
+}
+
+#[test]
+fn at_the_threshold_it_is_done_once_as_soon_as_it_is_a_choice_and_not_again_when_lifted() {
+    let mut swipe = Swipe::new(3, Trigger::Threshold);
+    swipe.add((-60.0, 0.0));
+    assert_eq!(swipe.fire(), None);
+    swipe.add((-60.0, 0.0));
+    assert_eq!(swipe.fire(), Some(Direction::Left));
+    // Once: more movement does not do it again.
+    swipe.add((-100.0, 0.0));
+    assert_eq!(swipe.fire(), None);
+    // And lifting the fingers does nothing more, cancelled or not.
+    assert_eq!(swipe.direction(false), None);
+    assert_eq!(swipe.direction(true), None);
+}
+
+#[test]
+fn a_swipe_that_acts_when_lifted_never_fires_while_the_fingers_are_down() {
+    let mut swipe = Swipe::new(3, Trigger::Release);
+    swipe.add((-300.0, 0.0));
+    assert_eq!(swipe.fire(), None);
+    assert_eq!(swipe.direction(false), Some(Direction::Left));
 }
 
 #[test]
@@ -79,7 +145,7 @@ fn a_swipe_that_did_not_go_far_enough_or_straight_or_was_cancelled_goes_nowhere(
 
 #[test]
 fn the_way_can_be_seen_before_the_fingers_are_lifted() {
-    let mut swipe = Swipe::new(4);
+    let mut swipe = Swipe::new(4, Trigger::Release);
     swipe.add((-50.0, 0.0));
     assert_eq!(swipe.reached(), None);
     swipe.add((-60.0, 0.0));
