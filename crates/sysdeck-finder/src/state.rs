@@ -1,12 +1,14 @@
 //! What the panel holds and what its keys do to it. Nothing here draws or reads a key, and nothing waits:
 //! what takes time is the job, which answers with messages.
 
+use std::path::PathBuf;
+
 use sysdeck_finder_index::{MAX_QUERY_BYTES, Query, QueryError};
 use sysdeck_panel::Message;
 use tokio::sync::mpsc;
 
 use crate::job::{Message as FromJob, Request};
-use crate::model::{IndexState, Row, Verdict};
+use crate::model::{IndexState, Row, Then, Verdict};
 
 /// How many requests wait for the job; one that finds it full is dropped, which only a search typed over
 /// by the next one can be.
@@ -39,6 +41,7 @@ pub struct Finder {
     /// A pass was started and its index has not come yet.
     pub(crate) scanning: bool,
     to_copy: Option<String>,
+    to_reveal: Option<PathBuf>,
     release_focus: bool,
     requests: mpsc::Sender<Request>,
     /// The other end of `requests`, until the job takes it when the panel is first shown.
@@ -65,6 +68,7 @@ impl Finder {
             query_error: None,
             scanning: false,
             to_copy: None,
+            to_reveal: None,
             release_focus: false,
             requests,
             waiting: Some(waiting),
@@ -149,11 +153,22 @@ impl Finder {
     /// `Ctrl-Y`: the path under the cursor is looked at again, and offered to the clipboard if it is
     /// still what the index said.
     pub fn ask_copy(&mut self) {
+        self.ask_check(Then::Copy);
+    }
+
+    /// `Enter`: the same look, and if it is still what the index said, the path is offered to be shown in
+    /// its folder.
+    pub fn ask_reveal(&mut self) {
+        self.ask_check(Then::Reveal);
+    }
+
+    fn ask_check(&mut self, then: Then) {
         self.touched();
         if let Some(row) = self.selected_row() {
             self.send(Request::Check {
                 path: row.path.clone(),
                 kind: row.kind,
+                then,
             });
         }
     }
@@ -179,13 +194,18 @@ impl Finder {
                     self.selected = self.selected.min(self.rows.len().saturating_sub(1));
                 }
             }
-            FromJob::Checked { absolute, verdict } => match verdict {
-                Verdict::Present => {
+            FromJob::Checked {
+                absolute,
+                verdict,
+                then,
+            } => match (verdict, then) {
+                (Verdict::Present, Then::Copy) => {
                     self.notice = Some(Notice::Copied(absolute.clone()));
                     self.to_copy = Some(absolute);
                 }
-                Verdict::Gone => self.notice = Some(Notice::Gone),
-                Verdict::Changed => self.notice = Some(Notice::Changed),
+                (Verdict::Present, Then::Reveal) => self.to_reveal = Some(PathBuf::from(absolute)),
+                (Verdict::Gone, _) => self.notice = Some(Notice::Gone),
+                (Verdict::Changed, _) => self.notice = Some(Notice::Changed),
             },
             FromJob::ScanStarted(Ok(())) => {
                 self.scanning = true;
@@ -215,6 +235,11 @@ impl Finder {
         self.to_copy.take()
     }
 
+    /// The full path to show in its folder, once. Reading it clears it.
+    pub fn take_reveal(&mut self) -> Option<PathBuf> {
+        self.to_reveal.take()
+    }
+
     /// Whether `Esc` asked to go back to the list of modules. Reading it clears the request.
     pub fn take_release(&mut self) -> bool {
         std::mem::take(&mut self.release_focus)
@@ -223,5 +248,7 @@ impl Finder {
 
 #[cfg(test)]
 mod answers_tests;
+#[cfg(test)]
+mod reveal_tests;
 #[cfg(test)]
 mod tests;

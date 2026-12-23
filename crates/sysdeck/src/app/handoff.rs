@@ -1,5 +1,6 @@
 //! What one panel hands to another: a command for the terminal, a package file for the
-//! panel that installs packages, a unit for the panel that shows the journal, or a running stream
+//! panel that installs packages, a unit for the panel that shows the journal, a path for the
+//! panel that shows files, or a running stream
 //! (the console of a machine) for the terminal. The shell takes the user there.
 
 use sysdeck_panel::{Attach, Focus, Job, PanelView};
@@ -19,6 +20,8 @@ impl App {
             self.go_to(|panel| panel.open_package_file(&path))
         } else if let Some(unit) = panel.take_log_unit() {
             self.go_to(|panel| panel.open_unit_log(&unit))
+        } else if let Some(path) = panel.take_reveal() {
+            self.go_to(|panel| panel.reveal(&path))
         } else if let Some(stream) = panel.take_stream() {
             self.show_stream(stream)
         } else {

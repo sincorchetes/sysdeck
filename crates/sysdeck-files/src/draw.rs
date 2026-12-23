@@ -38,6 +38,13 @@ pub fn draw(panel: &mut FilesPanel, frame: &mut Frame, area: Rect) {
     panel.scroll.show(frame, here, lines);
     frame.render_widget(Paragraph::new(preview_lines(panel, rows)), there);
     frame.render_widget(Paragraph::new(footer(panel)), foot);
+    if let Some((_, form)) = &panel.typing {
+        form.draw(frame, area);
+    } else if let Some(dialog) = &panel.send {
+        send(dialog, frame, area);
+    } else if let Some(question) = &panel.work.confirm {
+        confirm(question, frame, area);
+    }
 }
 
 fn header(panel: &FilesPanel) -> Line<'static> {

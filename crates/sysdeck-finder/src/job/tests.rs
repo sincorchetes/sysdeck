@@ -180,6 +180,7 @@ fn of_a_batch_only_the_last_search_is_made_and_the_rest_keeps_its_order() {
     let check = Request::Check {
         path: "a".into(),
         kind: Kind::File,
+        then: Then::Copy,
     };
     let batch = vec![
         search(1),

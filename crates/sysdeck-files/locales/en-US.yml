@@ -18,6 +18,7 @@ key_click: Select an entry; on the folder above or on the preview, go there
 key_double_click: Go into the folder
 key_wheel: Move the cursor three entries
 busy: Too many requests at once; wait a moment.
+hidden_shown: Hidden files are now shown, because the one you looked for is hidden
 loading: Reading the folder...
 failed: "The folder could not be read: %{error}"
 empty: Empty

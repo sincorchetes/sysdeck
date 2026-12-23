@@ -21,6 +21,7 @@ mod keys;
 mod mouse;
 mod nav;
 mod open;
+mod reveal;
 pub(crate) mod send;
 mod trash;
 mod view;
@@ -268,13 +269,10 @@ impl PanelView for FilesPanel {
 
     fn draw(&mut self, frame: &mut Frame, area: Rect) {
         draw::draw(self, frame, area);
-        if let Some((_, form)) = &self.typing {
-            form.draw(frame, area);
-        } else if let Some(dialog) = &self.send {
-            draw::send(dialog, frame, area);
-        } else if let Some(confirm) = &self.work.confirm {
-            draw::confirm(confirm, frame, area);
-        }
+    }
+
+    fn reveal(&mut self, path: &std::path::Path) -> Option<Vec<Job>> {
+        self.reveal_path(path).then(Vec::new)
     }
 }
 

@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use sysdeck_panel::Focus;
 
@@ -67,6 +69,33 @@ fn with_no_journal_panel_the_user_stays_where_they_are() {
     let mut app = App::with_panels(vec![apps]);
     press(&mut app, KeyCode::Enter);
     asked.borrow_mut().log_unit = Some("app-sysdeck-x-1.service".into());
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(app.selected(), 0);
+}
+
+#[test]
+fn a_path_takes_the_user_to_the_panel_that_shows_files() {
+    let (finder, asked) = fake("finder");
+    let (files, got) = fake("files");
+    got.borrow_mut().files = true;
+    let mut app = App::with_panels(vec![finder, files]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().reveal = Some("/home/a/b.txt".into());
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(got.borrow().revealed, [PathBuf::from("/home/a/b.txt")]);
+    assert_eq!(
+        (app.selected(), app.focus(), got.borrow().opened),
+        (1, Focus::Work, 1)
+    );
+    assert_eq!(asked.borrow().reveal, None, "asked once");
+}
+
+#[test]
+fn with_no_files_panel_the_user_stays_where_they_are() {
+    let (finder, asked) = fake("finder");
+    let mut app = App::with_panels(vec![finder]);
+    press(&mut app, KeyCode::Enter);
+    asked.borrow_mut().reveal = Some("/home/a/b.txt".into());
     press(&mut app, KeyCode::Char('l'));
     assert_eq!(app.selected(), 0);
 }

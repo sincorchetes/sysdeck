@@ -18,6 +18,7 @@ key_click: Seleccionar una entrada; en la carpeta de arriba o en la vista previa
 key_double_click: Entrar en la carpeta
 key_wheel: Mover el cursor tres entradas
 busy: Demasiadas peticiones a la vez; espera un momento.
+hidden_shown: Ahora se ven los ocultos, porque el que buscabas lo es
 loading: Leyendo la carpeta...
 failed: "No se pudo leer la carpeta: %{error}"
 empty: Vacía

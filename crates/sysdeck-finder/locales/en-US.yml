@@ -1,10 +1,11 @@
 _version: 1
 title: Finder
-help: " type to search · Up/Down: select · Ctrl-Y: copy the path · Ctrl-R: scan now · Esc: clear, then back"
+help: " type to search · Up/Down: select · Enter: show in Files · Ctrl-Y: copy the path · Ctrl-R: scan now · Esc: clear, then back"
 keys_title: Finder
 key_select: Select a result
 key_page: Ten results at a time
 key_copy: Copy the full path of the result, if it is still there
+key_reveal: Show the result in its folder in Files, if it is still there
 key_scan: Make the index again now (it is also made by a timer)
 key_clear: Clear the line
 key_escape: Clear the line; with it empty, back to the list
@@ -23,8 +24,8 @@ age_minutes: "%{count} min ago"
 age_hours: "%{count} h ago"
 age_days: "%{count} d ago"
 copied: "Copied: %{path}"
-gone: It is no longer there, so it was not copied
-changed: It is no longer what the index said, so it was not copied
+gone: It is no longer there
+changed: It is no longer what the index said
 scan_started: The scan was started; the results are read again when it ends
 scan_failed: "The scan could not be started: %{error}"
 index_updated: The index was made again
