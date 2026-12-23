@@ -39,6 +39,23 @@ pkgs.testers.runNixOSTest {
     machine.sleep(10)
     machine.screenshot("greeter")
 
+    # The sandbox of the login screen (`packaging/login/units`, the same lines in the module): the process
+    # of the greeter has no capability and cannot get one, and what the sandbox does not allow has not
+    # killed it (a unit that is not restarted, `Restart=no`, would just be gone, and the text console
+    # would be back: it is still there).
+    pid = machine.succeed(greeter).split()[0]
+    fields = dict(
+        line.split(":", 1) for line in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in line
+    )
+    assert fields["NoNewPrivs"].strip() == "1", fields
+    assert int(fields["CapEff"].strip(), 16) == 0, fields
+    assert int(fields["CapBnd"].strip(), 16) == 0, fields
+    unit = machine.succeed("systemctl show sysdeck-greeter.service -p UMask -p RestrictNamespaces -p LockPersonality -p ProtectKernelModules -p RestrictAddressFamilies")
+    for wanted in ("UMask=0077", "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelModules=yes", "AF_NETLINK"):
+        assert wanted in unit, (wanted, unit)
+    machine.succeed("systemctl is-active sysdeck-greeter.service")
+    machine.fail("journalctl -u sysdeck-greeter.service -b | grep -E 'SIGSYS|code=killed|status=31'")
+
     machine.send_chars("alice\n")
     machine.sleep(3)
     machine.send_chars("secret-of-alice\n")

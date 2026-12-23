@@ -66,8 +66,46 @@ let
   # user descends from the unit of the supervisor, so it stays open on purpose.
   login = {
     "sysdeck-entryd" = 96;
-    "sysdeck-greeter" = 90;
+    "sysdeck-greeter" = 41;
   };
+
+  # The greeter exists twice: the template of `packaging/login/units` and the unit of the module for
+  # NixOS (`login-module.nix`). The unit that runs on NixOS is the second, so it is scored too, and the
+  # lines of its sandbox have to say the same as the template's. Each step of the hardening of the
+  # greeter adds its keys here.
+  greeterSandbox = [
+    "NoNewPrivileges"
+    "InaccessiblePaths"
+    "CapabilityBoundingSet"
+    "RestrictNamespaces"
+    "RestrictSUIDSGID"
+    "RestrictRealtime"
+    "LockPersonality"
+    "SystemCallArchitectures"
+    "UMask"
+    "RemoveIPC"
+    "ProtectClock"
+    "ProtectHostname"
+    "ProtectKernelLogs"
+    "ProtectKernelModules"
+    "RestrictAddressFamilies"
+    "IPAddressDeny"
+  ];
+
+  # Not built: only the text of the unit is read, and the programs it points to do not exist here.
+  notBuilt = pkgs.runCommand "sysdeck-not-built" { } "mkdir -p $out/bin $out/libexec/sysdeck-login";
+  nixos = (import (pkgs.path + "/nixos") {
+    configuration = { ... }: {
+      imports = [ ../module.nix ];
+      boot.loader.grub.enable = false;
+      fileSystems."/" = { device = "x"; fsType = "ext4"; };
+      system.stateVersion = "25.11";
+      programs.sysdeck.login.enable = true;
+      programs.sysdeck.login.package = notBuilt;
+    };
+  }).config;
+  greeterOnNixos = pkgs.writeText "sysdeck-greeter-nixos.service"
+    (builtins.unsafeDiscardStringContext nixos.systemd.units."sysdeck-greeter.service".text);
 
   # Files of D-Bus activation that are named like a unit and are not one.
   notUnits = [ "org.sysdeck.Keyring1" "org.sysdeck.KeyringPrompt1" ];
@@ -133,6 +171,27 @@ pkgs.runCommand "sysdeck-units-security"
   ${checks "system" "${packaging}/systemd" ".service.in" system}
   ${checks "user" "${packaging}/user" ".service.in" user}
   ${checks "login" "${packaging}/login/units" ".service" login}
+  check nixos sysdeck-greeter ${greeterOnNixos} ${toString login."sysdeck-greeter"}
+
+  # The sandbox of the greeter says the same in the template and on NixOS, key by key: what each
+  # lists, as words, in any order and over any number of lines (`yes` and `true` are the same word).
+  words() {
+    grep "^$2=" "$1" | sed -e "s/^$2=//" -e 's/^yes$/true/' | tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' ' || true
+  }
+  for key in ${toString greeterSandbox}; do
+    here=$(words ${packaging}/login/units/sysdeck-greeter.service "$key")
+    there=$(words ${greeterOnNixos} "$key")
+    if [ "$key" != CapabilityBoundingSet ] && [ -z "$here" ]; then
+      echo "the template of the greeter has no $key=" >&2; fail=1
+    fi
+    if [ "$here" != "$there" ]; then
+      echo "sysdeck-greeter: $key= is '$here' in packaging/login and '$there' in login-module.nix" >&2
+      fail=1
+    fi
+  done
+  # An empty list is a line too: CapabilityBoundingSet= is on both.
+  grep -q '^CapabilityBoundingSet=$' ${packaging}/login/units/sysdeck-greeter.service || { echo "the template of the greeter has no empty CapabilityBoundingSet=" >&2; fail=1; }
+  grep -q '^CapabilityBoundingSet=$' ${greeterOnNixos} || { echo "the unit of NixOS has no empty CapabilityBoundingSet=" >&2; fail=1; }
 
   # The threshold bites: a unit scored 3.5 is over a threshold of 1.
   if inside systemd-analyze security --offline=true --no-pager --threshold=1 "$work/system/sysdeckd.service" >/dev/null 2>&1; then

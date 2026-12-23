@@ -181,6 +181,23 @@ in
         Restart = "no";
         NoNewPrivileges = true;
         InaccessiblePaths = [ "-/home" "-/root" ];
+        # The rest of the sandbox, the same as in `packaging/login/units/sysdeck-greeter.service` (it has
+        # the reasons, and `nix/tests/units-security.nix` fails if the two differ). Nothing descends
+        # from this unit, unlike the supervisor's. Strings, so that a line is written as there.
+        CapabilityBoundingSet = "";
+        RestrictNamespaces = true;
+        RestrictSUIDSGID = true;
+        RestrictRealtime = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
+        UMask = "0077";
+        RemoveIPC = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        ProtectKernelLogs = true;
+        ProtectKernelModules = true;
+        RestrictAddressFamilies = "AF_UNIX AF_NETLINK";
+        IPAddressDeny = "any";
       };
     };
   };
