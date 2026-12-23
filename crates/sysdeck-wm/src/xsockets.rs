@@ -74,6 +74,8 @@ impl XSockets {
         let files = Files(number);
         writeln!(file, "{:>10}", process::id())?;
         let on_disk = UnixListener::bind(&socket)?;
+        // Only the user may connect: what `bind` gives depends on the umask of the process.
+        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
         let name = SocketAddr::from_abstract_name(socket.as_bytes())?;
         let abstract_one = UnixListener::bind_addr(&name)?;
         Ok(Self {
@@ -132,6 +134,19 @@ mod tests {
         for listener in sockets.listeners() {
             listener.accept().unwrap();
         }
+    }
+
+    #[test]
+    fn the_socket_of_the_file_system_is_for_the_user_alone_whatever_the_umask() {
+        let number = 9006;
+        let before = rustix::process::umask(rustix::fs::Mode::empty());
+        let sockets = XSockets::bind(number);
+        rustix::process::umask(before);
+        let sockets = sockets.unwrap();
+        let [socket, _] = paths(number);
+        let mode = fs::metadata(&socket).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        drop(sockets);
     }
 
     #[test]
