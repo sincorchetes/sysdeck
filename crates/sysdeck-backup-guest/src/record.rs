@@ -1,15 +1,16 @@
-//! What the last pass of the unit that freezes guests left, for whoever tells the user: a file in the
-//! `StateDirectory=` of the unit, `last`. It is the answer to "was this copy of the machines
+//! What the unit that freezes guests last did with each machine, for whoever tells the user: a file in
+//! the `StateDirectory=` of the unit, `last`. It is the answer to "was the copy of this machine
 //! application-consistent?", which the schedule (one record for each volume) has no place for.
 //!
 //! ```text
-//! at=1766448000
-//! 5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11 frozen
-//! 7a2f3c0e-8d11-4e5b-9b61-5d1c3a6e0b0a crash_agent_unavailable
+//! 5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11 frozen 1766448000
+//! 7a2f3c0e-8d11-4e5b-9b61-5d1c3a6e0b0a crash_agent_unavailable 1766448010
 //! ```
 //!
-//! Only the last pass is kept. Nothing here reaches the `Summary` of the service: the panel gets a
-//! line of its own.
+//! One line for each machine, with the time of the pass that told it, in the order of the uuids. A run
+//! is of **one volume**, so a run that does not touch a machine must not hide what an earlier one
+//! said of it: the record is **merged** by machine ([`Record::merge`]). Nothing here reaches the
+//! `Summary` of the service: the panel gets a line of its own.
 
 use crate::{
     codec::{CodecError, plain, seconds, uuid, wrong},
@@ -18,7 +19,7 @@ use crate::{
 };
 use sysdeck_libvirt::DomainUuid;
 
-/// 64 lines of at most 62 bytes, and the first.
+/// 64 lines of at most 83 bytes.
 pub const MAX_RECORD_BYTES: usize = 8 * 1024;
 
 /// Why a machine was not frozen: what the plan found, and what happened when it tried.
@@ -50,11 +51,11 @@ pub enum Outcome {
     ThawFailed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What the unit last did with each machine, and when. In the order of the uuids, each one once.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Record {
-    /// Unix seconds when the pass ended.
-    pub at: u64,
-    pub machines: Vec<(DomainUuid, Outcome)>,
+    /// The machine, what became of it, and the unix second of the pass that told it.
+    pub machines: Vec<(DomainUuid, Outcome, u64)>,
 }
 
 impl From<Cause> for Why {
@@ -132,39 +133,68 @@ impl Outcome {
 
 impl Record {
     pub fn render(&self) -> String {
-        let mut text = format!("at={}\n", self.at);
-        for (uuid, outcome) in &self.machines {
-            text.push_str(&format!("{uuid} {}\n", outcome.word()));
-        }
-        text
+        self.machines
+            .iter()
+            .map(|(uuid, outcome, at)| format!("{uuid} {} {at}\n", outcome.word()))
+            .collect()
     }
 
+    /// Strictly: three words with one space between them, the uuids in lower case and in order, none
+    /// twice, and a time in plain digits. An empty text is an empty record.
     pub fn parse(text: &str) -> Result<Self, CodecError> {
         plain(text, MAX_RECORD_BYTES)?;
-        let mut lines = text.lines();
-        let at = lines
-            .next()
-            .and_then(|line| line.strip_prefix("at="))
-            .and_then(seconds)
-            .ok_or_else(|| wrong(1, "at=<seconds>"))?;
-        let mut machines: Vec<(DomainUuid, Outcome)> = Vec::new();
-        for (index, line) in lines.enumerate() {
-            let number = index + 2;
-            let (word, outcome) = line
-                .split_once(' ')
-                .ok_or_else(|| wrong(number, "a uuid and what became of it"))?;
+        let mut machines: Vec<(DomainUuid, Outcome, u64)> = Vec::new();
+        for (index, line) in text.lines().enumerate() {
+            let number = index + 1;
+            let words: Vec<&str> = line.split(' ').collect();
+            let [word, outcome, at] = words.as_slice() else {
+                return Err(wrong(number, "a uuid, what became of it and a time"));
+            };
             let uuid = uuid(word).ok_or_else(|| wrong(number, "a uuid in lower case"))?;
             let outcome =
                 Outcome::parse(outcome).ok_or_else(|| wrong(number, "a known outcome"))?;
-            if machines.iter().any(|(seen, _)| *seen == uuid) {
-                return Err(wrong(number, "a machine twice"));
+            let at = seconds(at).ok_or_else(|| wrong(number, "a time in plain digits"))?;
+            if machines.last().is_some_and(|(last, _, _)| uuid <= *last) {
+                return Err(wrong(number, "the uuids in order, each once"));
             }
             if machines.len() == MAX_DOMAINS {
                 return Err(CodecError::TooManyLines);
             }
-            machines.push((uuid, outcome));
+            machines.push((uuid, outcome, at));
         }
-        Ok(Self { at, machines })
+        Ok(Self { machines })
+    }
+
+    /// The record after a pass at `now` that said `pass`, for the machines of `profile`.
+    ///
+    /// A machine that the pass **acted on** takes the word of the pass and its time. One that the pass
+    /// found to have nothing on this run (`skipped_nothing_on_run`) keeps what it had: that run was
+    /// of another volume. A machine that is not in the profile any more goes, and one that is not in
+    /// the pass keeps its line.
+    pub fn merge(&self, pass: &[(DomainUuid, Outcome)], now: u64, profile: &[DomainUuid]) -> Self {
+        let mut machines: Vec<(DomainUuid, Outcome, u64)> = Vec::new();
+        for uuid in profile.iter().take(MAX_DOMAINS) {
+            if machines.iter().any(|(seen, _, _)| seen == uuid) {
+                continue;
+            }
+            let told = pass
+                .iter()
+                .find(|(who, outcome)| {
+                    who == uuid && *outcome != Outcome::Skipped(Skipped::NothingOnTheRun)
+                })
+                .map(|(_, outcome)| (*uuid, *outcome, now));
+            let kept = || {
+                self.machines
+                    .iter()
+                    .find(|(who, _, _)| who == uuid)
+                    .copied()
+            };
+            if let Some(line) = told.or_else(kept) {
+                machines.push(line);
+            }
+        }
+        machines.sort_by_key(|(uuid, _, _)| *uuid);
+        Self { machines }
     }
 
     /// Something that somebody should look at: a guest left frozen, or one that was not frozen
@@ -172,7 +202,7 @@ impl Record {
     pub fn needs_attention(&self) -> bool {
         self.machines
             .iter()
-            .any(|(_, outcome)| matches!(outcome, Outcome::ThawFailed | Outcome::Aborted(_)))
+            .any(|(_, outcome, _)| matches!(outcome, Outcome::ThawFailed | Outcome::Aborted(_)))
     }
 }
 
