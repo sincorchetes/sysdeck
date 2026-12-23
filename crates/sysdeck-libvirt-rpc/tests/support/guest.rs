@@ -13,6 +13,9 @@ use super::fake::{Outcome, Shared, uuid_of};
 /// `VIR_ERR_INVALID_ARG`: what a flag that is not allowed answers.
 const INVALID_ARG: i32 = 8;
 
+/// `VIR_ERR_OPERATION_FAILED`: what the agent's refusal ("has been disabled") comes as.
+const OPERATION_FAILED: i32 = 9;
+
 pub fn is_guest(procedure: i32) -> bool {
     guest::ROWS.iter().any(|row| row.number == procedure)
 }
@@ -73,6 +76,7 @@ pub fn serve(shared: &Shared, procedure: i32, args: &mut Reader<'_>) -> Outcome 
             error_code::AGENT_UNRESPONSIVE,
             "QEMU guest agent is not connected".to_owned(),
         )),
+        Err(HvError::Failed(text)) => Err((OPERATION_FAILED, text.as_str().to_owned())),
         Err(other) => panic!("the world only fails like a guest: {other:?}"),
     }
 }

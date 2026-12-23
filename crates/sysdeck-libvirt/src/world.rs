@@ -7,6 +7,11 @@ use crate::error::{GuestFault, HvError};
 use crate::state::DomainState;
 use crate::wire::{RawDomain, RawStats};
 
+/// What libvirt answered to a second `FSFreeze` (measured in the VM test of the backups): the
+/// agent disables the command while the guest is frozen.
+pub const ALREADY_FROZEN: &str =
+    "Command guest-fsfreeze-freeze has been disabled: the command is not allowed";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldDomain {
     pub raw: RawDomain,
@@ -56,7 +61,9 @@ impl WorldDomain {
         self.raw.state == 1
     }
 
-    /// What `FSFreeze` does: the number of file systems frozen (one here), 0 if it was frozen already.
+    /// What `FSFreeze` does: the number of file systems frozen (one here). A guest that is frozen
+    /// already is an **error**, as measured against a real libvirtd and `qemu-ga` (the agent
+    /// disables the command while frozen), never `0`.
     pub fn freeze(&mut self) -> Result<u32, HvError> {
         if !self.has_guest() {
             return Err(HvError::Guest(GuestFault::NotRunning));
@@ -64,7 +71,11 @@ impl WorldDomain {
         if !self.agent {
             return Err(HvError::Guest(GuestFault::AgentUnavailable));
         }
-        Ok(u32::from(!std::mem::replace(&mut self.frozen, true)))
+        if self.frozen {
+            return Err(HvError::failed(ALREADY_FROZEN));
+        }
+        self.frozen = true;
+        Ok(1)
     }
 
     /// What `FSThaw` does. A guest that is gone has nothing frozen any more, but the call says so.
@@ -172,7 +183,8 @@ mod tests {
         d.raw.state = 1;
         assert_eq!(d.freeze(), Ok(1));
         assert!(d.frozen);
-        assert_eq!(d.freeze(), Ok(0));
+        assert_eq!(d.freeze(), Err(HvError::failed(ALREADY_FROZEN)));
+        assert!(d.frozen, "a refused second freeze leaves it frozen");
         assert_eq!(d.thaw(), Ok(1));
         assert!(!d.frozen);
         assert_eq!(d.thaw(), Ok(0));
