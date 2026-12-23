@@ -54,6 +54,7 @@ mod scaling;
 mod screen;
 mod shot;
 mod spawn;
+mod starts;
 mod state;
 mod swipe;
 mod sync;

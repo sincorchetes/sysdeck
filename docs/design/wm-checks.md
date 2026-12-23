@@ -27,6 +27,7 @@ Each of these is also done from the Display panel of sysdeck.
 - **Mirror:** Display panel, "Place: Same as the first" on the second. Same size or not: the second shows what the first shows, scaled and centered, with bars if the shape differs, and no bar of its own. The pointer never goes to it.
 - **The projector key:** `XF86Display` (or `Super+O`) goes beside, same, only the others, only the first, and beside again. With only the first, the second goes dark and comes back. If it is the first that goes dark, the second must be on.
 - **Hot plug:** pull a cable and put it back: the windows of that screen stay in their workspace.
+- **The keys that start a program:** with a keyboard that has them, `XF86Calculator` opens the calculator in a small floating window and `XF86Explorer` the Files panel; `XF86Mail` and `XF86HomePage` start the mail program and the browser that Settings, MIME types say (with none chosen, the first that says it opens the type). Press them with the screen locked: nothing must start. Put `bind XF86Mail exec foot` in `wm.conf`: the key starts `foot`; `unbind XF86Mail`: it starts nothing. Bring the journal line (`sysdeck:`) if a key does nothing.
 
 ## 4. Color
 

@@ -5,6 +5,7 @@ use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
 use crate::marking::Marking;
 use crate::shot::Shot;
+use crate::starts::Starts;
 use crate::wishes::Sizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +72,8 @@ pub enum Action {
     Exec(usize),
     /// The next layout of the keyboard, for one that has more than one.
     NextLayout,
+    /// A key of the keyboard that starts a program (`starts.rs`).
+    Starts(Starts),
 }
 
 /// The console that Ctrl+Alt+F1 to F12 ask for: the keyboard gives them a symbol of their own.
@@ -117,9 +120,13 @@ pub fn takes_keys_back(modifiers: &ModifiersState, key: Keysym) -> bool {
 }
 
 /// The keys of a laptop that need no modifier but are not for behind the lock: the projector
-/// goes through the ways of using the screens, the one of the screen saver locks, and sleep or
-/// suspend open the menu of the session, which asks before doing anything.
+/// goes through the ways of using the screens, the one of the screen saver locks, sleep or
+/// suspend open the menu of the session, which asks before doing anything, and those of a
+/// program (calculator, files, mail, home page) start it.
 fn maker_key(key: Keysym) -> Option<Action> {
+    if let Some(starts) = Starts::of_key(key) {
+        return Some(Action::Starts(starts));
+    }
     match key {
         Keysym::XF86_Display => Some(Action::Project),
         Keysym::XF86_ScreenSaver => Some(Action::Lock),

@@ -38,7 +38,7 @@ usb = ["dep:sysdeck-usb"]
 firmware = ["dep:sysdeck-firmware"]
 containers = ["dep:sysdeck-containers"]
 apps = ["dep:sysdeck-apps"]
-mime = ["dep:sysdeck-mime"]
+mime = ["dep:sysdeck-mime", "dep:sysdeck-mimeapps"]
 printing = ["dep:sysdeck-printing"]
 machines = ["dep:sysdeck-machines"]
 backups = ["dep:sysdeck-backups"]
@@ -96,6 +96,7 @@ sysdeck-firmware = { workspace = true, optional = true }
 sysdeck-containers = { workspace = true, optional = true }
 sysdeck-apps = { workspace = true, optional = true }
 sysdeck-mime = { workspace = true, optional = true }
+sysdeck-mimeapps = { workspace = true, optional = true }
 sysdeck-printing = { workspace = true, optional = true }
 sysdeck-machines = { workspace = true, optional = true }
 sysdeck-backups = { workspace = true, optional = true }

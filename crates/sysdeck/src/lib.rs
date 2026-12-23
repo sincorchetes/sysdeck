@@ -6,6 +6,7 @@ mod calendar_draw;
 pub mod check_config;
 pub mod clipboard;
 pub mod clock;
+pub mod desktop_keys;
 #[cfg(test)]
 mod fake;
 mod help;
@@ -16,6 +17,8 @@ mod icons;
 pub mod nested;
 mod nix_draw;
 mod nix_modal;
+#[cfg(all(feature = "apps", feature = "mime"))]
+pub mod open;
 pub mod osd;
 pub use sysdeck_auth::prompt;
 mod prompt_draw;
