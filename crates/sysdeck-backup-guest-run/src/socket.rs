@@ -11,8 +11,8 @@ use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, fstat, openat, statat};
 use rustix::io::{Errno, read};
 use rustix::net::{SendFlags, send, sockopt::socket_peercred};
 
-use crate::protocol::MAX_LINE;
 use crate::wire::{Line, Wire, WireError};
+use sysdeck_backup_guest::MAX_LINE;
 
 pub struct SocketWire {
     stream: UnixStream,
