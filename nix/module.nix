@@ -29,6 +29,7 @@ in
     ./settings
     ./small-services-module.nix
     ./clipboard-module.nix
+    ./finder-module.nix
     ./printing-module.nix
     ./machines-module.nix
     ./zfs-module.nix

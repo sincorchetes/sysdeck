@@ -1,9 +1,12 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 
 use Level::{NameContains, NameExact, NamePrefix, PathContains};
 
+/// How `word` is found in `path`: a question of that one word.
 fn level(path: &str, word: &str) -> Option<Level> {
-    level_of(path, word)
+    level_of_all(path, &Query::parse(word).unwrap())
 }
 
 #[test]
@@ -82,7 +85,42 @@ fn a_word_is_found_the_same_way_in_a_path_that_has_more_than_ascii() {
 
 #[test]
 fn an_empty_word_is_never_asked_but_is_in_everything_if_it_is() {
-    assert_eq!(level("a/b", ""), Some(NamePrefix));
-    assert_eq!(level("é/b", ""), Some(NamePrefix));
-    assert_eq!(level("a/", ""), Some(NameExact));
+    let contains = IGNORING_ASCII_CASE.contains;
+    assert!(contains("abc", ""));
+    assert!(contains("", ""));
+    assert!((AS_IT_IS.contains)("abc", ""));
+}
+
+#[test]
+fn the_search_for_a_word_in_ascii_does_not_stop_at_a_first_byte_that_is_not_the_start() {
+    let contains = IGNORING_ASCII_CASE.contains;
+    assert!(contains("aab", "ab"));
+    assert!(contains("abab", "bab"));
+    assert!(contains("xxabc", "abc"));
+    assert!(contains("abcxx", "abc"));
+    assert!(contains("abc", "abc"));
+    assert!(contains("ABC", "abc"));
+    assert!(contains("xAbCx", "abc"));
+    assert!(contains("aaab", "aab"));
+    assert!(!contains("aaa", "aab"));
+    assert!(!contains("ab", "abc"));
+    assert!(!contains("", "a"));
+    assert!(!contains("abd", "abc"));
+    assert!(!contains("a b", "ab"));
+    // The last bytes are looked at: a word that ends where the text does.
+    assert!(contains("xxab", "ab"));
+    assert!(!contains("xxa", "ab"));
+}
+
+#[test]
+fn the_equal_and_the_start_ignore_the_case_of_ascii_and_nothing_else() {
+    let ops = IGNORING_ASCII_CASE;
+    assert!((ops.equals)("ReadMe", "readme"));
+    assert!(!(ops.equals)("ReadMe", "readm"));
+    assert!(!(ops.equals)("ReadM", "readme"));
+    assert!((ops.starts)("ReadMe.TXT", "readme"));
+    assert!((ops.starts)("readme", "readme"));
+    assert!(!(ops.starts)("readm", "readme"));
+    assert!(!(ops.starts)("xreadme", "readme"));
+    assert!((ops.starts)("anything", ""));
 }
