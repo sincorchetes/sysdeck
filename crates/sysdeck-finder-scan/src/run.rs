@@ -6,9 +6,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sysdeck_finder_index::{Error, Filesystem, scan, write_atomic};
-
-use crate::plan::Plan;
+use sysdeck_finder_index::{Error, Filesystem, Plan, scan, write_atomic};
 
 /// What a pass found, for the line of the journal.
 #[derive(Debug, Clone, PartialEq, Eq)]

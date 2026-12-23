@@ -1,0 +1,32 @@
+_version: 1
+title: Buscador
+help: " escribe para buscar · Arriba/Abajo: elegir · Ctrl-Y: copiar la ruta · Ctrl-R: escanear ahora · Esc: borrar, luego volver"
+keys_title: Buscador
+key_select: Elige un resultado
+key_page: Diez resultados cada vez
+key_copy: Copia la ruta completa del resultado, si sigue ahí
+key_scan: Hace el índice de nuevo ahora (también lo hace un temporizador)
+key_clear: Borra la línea
+key_escape: Borra la línea; con ella vacía, vuelve a la lista
+reading: Leyendo el índice...
+no_home: No hay carpeta personal donde buscar el índice (HOME no es una ruta completa)
+missing: "Todavía no hay índice. Pulsa Ctrl-R para hacerlo; el temporizador del usuario lo hace solo cuando está activado (programs.sysdeck.finder.enable)."
+unreadable: "No se pudo leer el índice: %{error}"
+type_to_search: "Escribe parte de un nombre. Con varias palabras, todas deben estar en la ruta."
+no_matches: No se encontró nada
+ready: "%{entries} nombres, hecho %{age}"
+partial: cortado por un límite
+skipped: "%{count} no se pudieron tomar"
+scanning: escaneando...
+age_now: ahora mismo
+age_minutes: "hace %{count} min"
+age_hours: "hace %{count} h"
+age_days: "hace %{count} d"
+copied: "Copiado: %{path}"
+gone: Ya no está, así que no se copió
+changed: Ya no es lo que decía el índice, así que no se copió
+scan_started: Se inició el escaneo; los resultados se leen de nuevo cuando termine
+scan_failed: "No se pudo iniciar el escaneo: %{error}"
+index_updated: El índice se hizo de nuevo
+q_too_long: "La pregunta es demasiado larga (como mucho %{limit} bytes)"
+q_too_many_words: "Demasiadas palabras (como mucho %{limit})"

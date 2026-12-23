@@ -6259,6 +6259,7 @@ dependencies = [
  "sysdeck-dns",
  "sysdeck-ethernet",
  "sysdeck-files",
+ "sysdeck-finder",
  "sysdeck-firewall",
  "sysdeck-firmware",
  "sysdeck-keyring",
@@ -6971,6 +6972,21 @@ dependencies = [
  "sysdeck-testutil",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "sysdeck-finder"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "futures-util",
+ "ratatui",
+ "rust-i18n",
+ "sysdeck-core",
+ "sysdeck-finder-index",
+ "sysdeck-panel",
+ "sysdeck-testutil",
+ "tokio",
 ]
 
 [[package]]
