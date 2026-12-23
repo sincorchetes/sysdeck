@@ -71,6 +71,10 @@ Nobody has looked, or the docs say nothing. Each deserves a test and a line here
 
 - **No command socket and no scripting or plugins** (`compositor.md` §4): outside programs cannot drive the compositor. Smaller attack surface, at the price of no external automation or global shortcuts from other programs.
 
+## Test debt
+
+- **`SelectionHandler::new_selection` is not observed** (`handlers/selection.rs`). The decision (`refuses_primary`) has a full table of tests, but the call to `clear_primary_selection` that follows it is only seen by a Wayland client that offers a primary selection while `primary-selection off` is set, so mutation leaves `new_selection -> ()` alive. It was alive in `handlers.rs` before the handlers were split. To close it: a test with the `State` of the other handler tests and a client with a primary-selection source.
+
 ## How to use this list
 
 1. Pick a row, try it on the real machine, and write the date, the hardware and the result in the row.
