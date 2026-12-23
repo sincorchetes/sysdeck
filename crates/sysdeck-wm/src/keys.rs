@@ -7,6 +7,7 @@ use crate::marking::Marking;
 use crate::radios;
 use crate::shot::Shot;
 use crate::starts::Starts;
+use crate::swipe::Step;
 use crate::wishes::Sizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +76,8 @@ pub enum Action {
     NextLayout,
     /// A key of the keyboard that starts a program (`starts.rs`).
     Starts(Starts),
+    /// The workspace before or after the one the screen with the keyboard shows.
+    Step(Step),
 }
 
 /// The console that Ctrl+Alt+F1 to F12 ask for: the keyboard gives them a symbol of their own.
