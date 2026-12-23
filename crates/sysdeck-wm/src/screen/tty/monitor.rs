@@ -5,8 +5,9 @@ use std::time::Instant;
 
 use smithay::backend::allocator::gbm::GbmAllocator;
 use smithay::backend::drm::DrmDeviceFd;
-use smithay::backend::drm::compositor::{FrameFlags, PrimaryPlaneElement};
+use smithay::backend::drm::compositor::PrimaryPlaneElement;
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
+use smithay::backend::drm::hdr::HdrOutput;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
 use smithay::backend::renderer::element::{Id, RenderElement, RenderElementStates};
 
@@ -14,12 +15,13 @@ use smithay::desktop::utils::OutputPresentationFeedback;
 use smithay::output::Output;
 use smithay::reexports::drm::control::{Mode, connector, crtc};
 use smithay::reexports::wayland_server::backend::GlobalId;
-use sysdeck_color::Ramp;
+use sysdeck_color::{Display, Ramp};
 
 use super::super::Shows;
 use super::super::cursor::Cursor;
 use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
+use super::hdr::{self, frame_flags};
 use super::mirror::{Shown, fitted};
 use crate::fitting::fit;
 use crate::monitors::pixels_of;
@@ -72,6 +74,14 @@ pub struct Monitor {
     pub gamut: Option<sysdeck_color::Matrix>,
     /// The card has that matrix and the table that goes with it.
     pub corrected: bool,
+    /// What the monitor says of itself, kept to describe it again when its HDR changes.
+    pub display: Option<Display>,
+    /// The HDR10 it is wanted in, if it is.
+    pub hdr_wanted: Option<HdrOutput>,
+    /// Where it is with HDR.
+    pub hdr: hdr::state::State,
+    /// A frame in HDR was seen on it, so HDR works.
+    pub hdr_confirmed: bool,
 }
 
 impl Monitor {
@@ -104,7 +114,7 @@ impl Monitor {
             renderer,
             elements,
             background(state),
-            FrameFlags::DEFAULT,
+            frame_flags(self.hdr),
         )?;
         if frame.is_empty {
             return Ok(None);

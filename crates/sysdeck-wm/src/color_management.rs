@@ -25,11 +25,6 @@ use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_
 use crate::color_policy::{Draw, Mode, Panel, draw, output_description, supported};
 use crate::state::State;
 
-/// Whether any output is driven in HDR. **None is**: that is the output itself (a framebuffer that holds the
-/// range, and the colorspace and the metadata in the commit of the connector), which waits for a monitor to
-/// see it on (`docs/design/color.md`), and until then no output is described as HDR10.
-const DRIVEN_IN_HDR: bool = false;
-
 /// How far, in x and in y, the corners of a panel may be from a standard set to be called by its
 /// name.
 const NAMED_WITHIN: u32 = 15_000;
@@ -66,21 +61,31 @@ impl ColorManagement {
 /// What a screen shows, kept with the screen.
 struct ScreenColor(Mutex<ImageDescription>);
 
-/// Remembers what the monitor of `output` says of its colors.
+/// Remembers what the monitor of `output` says of its colors, for an output that is not driven in HDR
+/// (yet: `describe_driven` says when it is).
 pub fn describe_screen(output: &Output, display: Option<&Display>) {
-    describe_screen_for(output, display, Mode::current());
+    describe_driven(output, display, false);
+}
+
+/// Describes `output` as it is now: `driven` is whether it is driven in HDR, which makes it HDR10 if the
+/// monitor says it takes it and HDR was asked for. It is told again each time that changes.
+pub fn describe_driven(output: &Output, display: Option<&Display>, driven: bool) {
+    describe_screen_for(output, display, Mode::current(), driven);
 }
 
 /// The same for a `mode` that is told, so that the two of them can be tried.
-fn describe_screen_for(output: &Output, display: Option<&Display>, mode: Mode) {
+fn describe_screen_for(output: &Output, display: Option<&Display>, mode: Mode, driven: bool) {
     let panel = Panel {
         display,
-        driven_in_hdr: DRIVEN_IN_HDR,
+        driven_in_hdr: driven,
     };
     let description = output_description(mode, &panel, description_of(display));
-    output
+    let color = output
         .user_data()
-        .insert_if_missing_threadsafe(|| ScreenColor(Mutex::new(description)));
+        .get_or_insert_threadsafe(|| ScreenColor(Mutex::new(description)));
+    if let Ok(mut current) = color.0.lock() {
+        *current = description;
+    }
 }
 
 impl State {

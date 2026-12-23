@@ -30,10 +30,25 @@ pub enum Event {
     TestPassed,
     TestFailed,
     ModesetFailed,
+    /// The monitor went. Its state goes with it (it is part of the `Monitor`), so no event says it today.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the state is dropped with the monitor; the row stays in the table that is tried"
+        )
+    )]
     Unplugged,
     /// The mode of the screen changed, so what was committed has to be tested again.
     ModeChanged,
     /// `SYSDECK_WM_HDR` went off.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the mode is read when the compositor starts and does not change while it runs"
+        )
+    )]
     ModeSwitchedOff,
 }
 

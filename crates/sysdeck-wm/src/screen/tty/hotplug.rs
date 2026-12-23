@@ -14,6 +14,7 @@ use super::super::{Painter, Shows, dmabuf};
 use super::Tty;
 use super::connectors::{Anchor, Plugged, plugged};
 use super::described::{described, set_rotation, set_scale};
+use super::hdr::state::Event as HdrEvent;
 use super::monitor::{Monitor, all_shown};
 use crate::state::State;
 
@@ -88,7 +89,7 @@ impl Tty {
         }
     }
 
-    fn change_modes(&mut self, state: &State, plugged: &[Plugged]) {
+    fn change_modes(&mut self, state: &mut State, plugged: &[Plugged]) {
         let changes: Vec<_> = self
             .monitors
             .iter()
@@ -106,11 +107,13 @@ impl Tty {
         }
         let done = on_renderer!(self, renderer => {
             let screens = (&mut self.painter, &mut self.cursor);
-            use_modes(&mut self.monitors, screens, renderer, state, changes);
-            Ok(())
+            Ok(use_modes(&mut self.monitors, screens, renderer, state, changes))
         });
-        if let Err(error) = done {
-            eprintln!("sysdeck-wm: no renderer to change the modes: {error}");
+        match done {
+            // A monitor in HDR was tried again with its new mode: what the screens show may have changed.
+            Ok(true) => state.refresh_color_support(),
+            Ok(false) => {}
+            Err(error) => eprintln!("sysdeck-wm: no renderer to change the modes: {error}"),
         }
     }
 
@@ -142,7 +145,8 @@ fn use_modes<R: Shows>(
     renderer: &mut R,
     state: &State,
     changes: Vec<(usize, Mode)>,
-) {
+) -> bool {
+    let mut hdr_tried = false;
     for (index, mode) in changes {
         // If the card cannot take the mode at the bandwidth it has, the manager draws the other
         // monitors again without their overlay planes: it is given what they show.
@@ -155,10 +159,16 @@ fn use_modes<R: Shows>(
             continue;
         }
         monitor.mode = mode;
+        // What the card was told of HDR was tested for the mode before: it is tested again.
+        if monitor.hdr_wanted.is_some() {
+            monitor.settle_hdr(HdrEvent::ModeChanged);
+            hdr_tried = true;
+        }
         let mode = OutputMode::from(mode);
         monitor
             .output
             .change_current_state(Some(mode), None, None, None);
         monitor.output.set_preferred(mode);
     }
+    hdr_tried
 }

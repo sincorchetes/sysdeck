@@ -42,11 +42,7 @@ mod described;
 mod edid;
 mod events;
 mod gamut;
-// Pure decisions for driving an output in HDR (stage 4, PR 2); nothing calls them until the output is wired.
-#[expect(
-    dead_code,
-    reason = "PR 3 wires it: the expectation then fails and this line goes"
-)]
+// Driving an output in HDR: whether it is wanted, and what is asked of the card (`docs/design/color.md`).
 mod hdr;
 mod hotplug;
 mod lease;
@@ -216,7 +212,14 @@ impl Tty {
                 }
                 self.ask_for_frames_later(connector);
             }
-            Err(error) => eprintln!("sysdeck-wm: could not draw: {error}"),
+            Err(error) => {
+                eprintln!("sysdeck-wm: could not draw: {error}");
+                // The first frame of an output in HDR is its modeset: if the card refuses it, HDR is
+                // put back and the screens are told.
+                if monitor.hdr_commit_failed() {
+                    state.refresh_color_support();
+                }
+            }
         }
     }
 
@@ -248,8 +251,11 @@ impl Tty {
             return;
         };
         match monitor.scanout.frame_submitted() {
-            Ok(Some(feedback)) => seen(feedback, &monitor.output, when),
-            Ok(None) => {}
+            Ok(Some(feedback)) => {
+                monitor.hdr_shown_once();
+                seen(feedback, &monitor.output, when);
+            }
+            Ok(None) => monitor.hdr_shown_once(),
             Err(error) => eprintln!("sysdeck-wm: a frame was lost: {error}"),
         }
         if monitor.queued.take().is_some_and(|frame| frame.locked) {
