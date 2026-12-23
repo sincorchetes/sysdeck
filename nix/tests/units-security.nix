@@ -50,7 +50,7 @@ let
     "sysdeck-zfs-run-pool@" = 21;
     "sysdeck-zfs-run-read@" = 14;
     "sysdeck-zfsd" = 8;
-    "sysdeckd" = 37;
+    "sysdeckd" = 16;
   };
 
   user = {

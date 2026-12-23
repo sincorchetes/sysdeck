@@ -29,3 +29,18 @@ RestrictRealtime=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
+
+# The rest of the sandbox. It dumps the rules of nftables over netlink in the network of the machine (the
+# reason it keeps CAP_NET_ADMIN, AF_NETLINK and no PrivateNetwork=) and lists the processes of every user
+# from /proc (no ProtectProc= or ProcSubset=, and /proc/net is read too). It writes nothing.
+# A system call that is not allowed fails with EPERM and does not kill the service with SIGSYS.
+RestrictSUIDSGID=true
+ProtectClock=true
+ProtectKernelLogs=true
+ProtectHostname=true
+UMask=0077
+RemoveIPC=true
+IPAddressDeny=any
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallErrorNumber=EPERM
