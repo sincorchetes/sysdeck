@@ -16,11 +16,12 @@ use smithay::utils::{Logical, Physical, Point, Rectangle, Scale};
 use sysdeck_look::{Colors, Rgb};
 use sysdeck_wm_tree::{Placement, Scene, Title};
 
-use super::converted::{ColorDraws, Drawn, drawn};
+use super::converted::{ColorDraws, Drawn, Picture, drawn};
 use super::fitted::{self, Fitted};
 use super::solids::Solids;
 use super::{Draws, solid};
-use crate::color_management::draw_on;
+use crate::color_management::{draw_on, undescribed_on};
+use crate::color_policy::Draw;
 use crate::fitting::Fit;
 use crate::monitors::id_of;
 use crate::state::State;
@@ -32,7 +33,7 @@ render_elements! {
     Surface=Drawn<R>,
     Fitted=Fitted<R>,
     Frame=SolidColorRenderElement,
-    Title=MemoryRenderBufferRenderElement<R>,
+    Title=Picture<R>,
 }
 
 /// A surface drawn as it is: its colors are not looked at.
@@ -62,6 +63,7 @@ pub fn compose<R: Draws>(
         scale: output.current_scale().fractional_scale().into(),
         titles,
         solids,
+        undescribed: undescribed_on(&state.compat.color, output),
         elements: Vec::new(),
     };
     if state.lock.is_locked() {
@@ -138,6 +140,8 @@ struct Frame<'a, R: Draws> {
     scale: Scale<f64>,
     titles: &'a [(Title, MemoryRenderBuffer)],
     solids: &'a mut Solids,
+    /// How what says nothing of its color is drawn on this screen: the solids and the titles.
+    undescribed: Draw,
     elements: Vec<Element<R>>,
 }
 
@@ -196,7 +200,7 @@ impl<R: Draws> Frame<'_, R> {
         // The frame, so that what is under it does not show through.
         let colors = self.state.colors;
         let around = border(self.state, placed).color(colors);
-        self.solid(tile(area), solid(around));
+        self.solid(tile(area), solid(self.undescribed, around));
         Ok(())
     }
 
@@ -243,7 +247,8 @@ impl<R: Draws> Frame<'_, R> {
             Some(size),
             Kind::Unspecified,
         )?;
-        self.elements.push(element.into());
+        let shown = drawn::<_, _, Picture<R>>(self.renderer, self.undescribed, vec![element]);
+        self.elements.extend(shown.into_iter().map(Element::from));
         Ok(())
     }
 
@@ -259,7 +264,7 @@ impl<R: Draws> Frame<'_, R> {
             ((x, y), (BORDER, height)),
             ((right, y), (BORDER, height)),
         ] {
-            let color = solid(border.color(self.state.colors));
+            let color = solid(self.undescribed, border.color(self.state.colors));
             self.solid(Rectangle::new(at.into(), size.into()), color);
         }
     }

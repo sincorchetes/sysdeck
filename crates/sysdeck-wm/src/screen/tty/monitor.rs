@@ -113,7 +113,7 @@ impl Monitor {
         let frame = self.scanout.render_frame(
             renderer,
             elements,
-            background(state),
+            background(state, &self.output),
             frame_flags(self.hdr),
         )?;
         if frame.is_empty {
@@ -205,7 +205,11 @@ pub fn all_shown<R: Shows>(
     let mut all = DrmOutputRenderElements::with_capacity(monitors.len());
     for monitor in monitors {
         match shown(&monitor.output, renderer, painter, cursor, state) {
-            Ok(Some(elements)) => all.add_output(&monitor.crtc, background(state).into(), elements),
+            Ok(Some(elements)) => all.add_output(
+                &monitor.crtc,
+                background(state, &monitor.output).into(),
+                elements,
+            ),
             Ok(None) => {}
             Err(error) => eprintln!(
                 "sysdeck-wm: {} cannot be drawn again for now: {error}",

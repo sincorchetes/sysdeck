@@ -23,6 +23,8 @@ use smithay::utils::{Clock, Monotonic};
 use sysdeck_look::Rgb;
 
 use crate::app::App;
+use crate::color_management::undescribed_on;
+use crate::color_policy::Draw;
 use crate::monitors::{id_of, percent_of};
 use crate::scaling::tell_scale;
 use crate::state::State;
@@ -42,6 +44,8 @@ mod dmabuf;
 mod elements;
 mod fitted;
 mod nested;
+#[cfg(test)]
+mod solid_tests;
 mod solids;
 mod syncobj;
 mod theme;
@@ -73,10 +77,16 @@ pub trait Shows: Draws + Bind<Dmabuf> {}
 
 impl<R> Shows for R where R: Draws + Bind<Dmabuf> {}
 
-/// A color of the profile as the renderer takes it.
-fn solid(Rgb(red, green, blue): Rgb) -> [f32; 4] {
+/// A color of the profile as the renderer takes it, drawn as `how` says: on an HDR output it is
+/// converted once here, as the surfaces that say nothing of their color are by the shader.
+fn solid(how: Draw, Rgb(red, green, blue): Rgb) -> [f32; 4] {
     let part = |value: u8| f32::from(value) / 255.0;
-    [part(red), part(green), part(blue), 1.0]
+    let color = [part(red), part(green), part(blue)];
+    let [red, green, blue] = match how {
+        Draw::Convert(conversion) => conversion.apply(color),
+        Draw::AsIs => color,
+    };
+    [red, green, blue, 1.0]
 }
 
 pub enum Screen {
@@ -182,12 +192,14 @@ impl Painter {
     }
 }
 
-fn background(state: &State) -> [f32; 4] {
-    if state.lock.is_locked() {
-        BLACK
-    } else {
-        solid(state.colors.base)
-    }
+fn background(state: &State, output: &Output) -> [f32; 4] {
+    let how = undescribed_on(&state.compat.color, output);
+    backdrop(state.lock.is_locked(), state.colors.base, how)
+}
+
+/// What is behind everything: black while locked, the base color of the profile otherwise.
+fn backdrop(locked: bool, base: Rgb, how: Draw) -> [f32; 4] {
+    if locked { BLACK } else { solid(how, base) }
 }
 
 /// What a frame that was just drawn tells the programs about the buffers to make next.

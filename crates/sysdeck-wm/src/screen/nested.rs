@@ -96,8 +96,13 @@ impl Nested {
         {
             let (renderer, mut target) = self.backend.bind()?;
             let elements = self.painter.elements(renderer, state, &self.output)?;
-            self.damage
-                .render_output(renderer, &mut target, 0, &elements, background(state))?;
+            self.damage.render_output(
+                renderer,
+                &mut target,
+                0,
+                &elements,
+                background(state, &self.output),
+            )?;
         }
         // Handing the frame over may wait for the host, so it is not counted.
         self.painter.took(started);
