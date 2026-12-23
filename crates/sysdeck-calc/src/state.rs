@@ -6,6 +6,12 @@ use crate::{Angle, CalcError, DecimalMark, Env, MAX_INPUT_CHARS, display, evalua
 
 pub use science::View;
 
+/// The signs that need a number on their left: typed on an empty line, they go on from `ans`. The
+/// minus is not one of them, as it can start a number.
+const CONTINUES: [char; 7] = ['+', '*', '/', '^', '×', '÷', '!'];
+
+#[cfg(test)]
+mod result_tests;
 mod science;
 #[cfg(test)]
 mod science_tests;
@@ -24,6 +30,9 @@ pub struct Calculator {
     mark: DecimalMark,
     /// What the last `Enter` could not calculate, until the next key.
     error: Option<CalcError>,
+    /// What the last `Enter` gave, as it is read, until the next key that is not an `Enter` on an
+    /// empty line: the line is empty, and the result stays in sight.
+    on_show: Option<String>,
     /// The text to give to the clipboard of the terminal, until the shell takes it.
     to_copy: Option<String>,
     /// What was copied, to say it until the next key.
@@ -43,6 +52,7 @@ impl Calculator {
             view: View::default(),
             mark,
             error: None,
+            on_show: None,
             to_copy: None,
             copied: None,
             release_focus: false,
@@ -63,6 +73,11 @@ impl Calculator {
 
     pub fn copied(&self) -> Option<&str> {
         self.copied.as_deref()
+    }
+
+    /// The result of the last `Enter`, while nothing else was done.
+    pub fn on_show(&self) -> Option<&str> {
+        self.on_show.as_deref()
     }
 
     /// The result of what is typed, if it is an expression that has one: shown as the user reads it.
@@ -90,11 +105,16 @@ impl Calculator {
     fn touched(&mut self) {
         self.error = None;
         self.copied = None;
+        self.on_show = None;
     }
 
     pub fn type_char(&mut self, c: char) {
         self.touched();
         self.recall = None;
+        if self.input.is_empty() && CONTINUES.contains(&c) && !self.history.is_empty() {
+            // An operator with nothing on its left goes on from the last result.
+            self.input.push_str("ans");
+        }
         if !c.is_control() && self.input.chars().count() < MAX_INPUT_CHARS {
             self.input.push(c);
         }
@@ -125,8 +145,11 @@ impl Calculator {
     /// `Enter`: calculates what is typed. A result goes to the history and the line is left empty
     /// for the next one; a mistake is said and the line stays, to be mended.
     pub fn submit(&mut self) {
+        let on_show = self.on_show.take();
         self.touched();
         if self.input.trim().is_empty() {
+            // Nothing to calculate: what was in sight stays.
+            self.on_show = on_show;
             return;
         }
         let value = evaluate(&self.input, &self.env());
@@ -136,6 +159,7 @@ impl Calculator {
             .and_then(|value| display(*value, self.mark));
         match (value, shown) {
             (Ok(value), Some(shown)) => {
+                self.on_show = Some(shown.clone());
                 self.history.push(Entry {
                     expression: std::mem::take(&mut self.input),
                     shown,

@@ -50,6 +50,20 @@ fn what_is_typed_and_what_it_gives_are_below_each_other() {
 }
 
 #[test]
+fn the_result_of_enter_stays_below_the_empty_line_until_something_is_typed() {
+    let mut calculator = calculator();
+    type_in(&mut calculator, "2+3*4");
+    calculator.submit();
+    let rows = rows(&calculator, 70, 8);
+    assert_eq!(rows.first().map(String::as_str), Some(">"));
+    assert_eq!(rows.get(1).map(String::as_str), Some("= 14"));
+    type_in(&mut calculator, "7");
+    let rows = self::rows(&calculator, 70, 8);
+    assert_eq!(rows.first().map(String::as_str), Some("> 7"));
+    assert_eq!(rows.get(1).map(String::as_str), Some("= 7"));
+}
+
+#[test]
 fn a_mistake_is_said_in_place_of_the_result() {
     let mut calculator = calculator();
     type_in(&mut calculator, "1/0");
