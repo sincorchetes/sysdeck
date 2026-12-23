@@ -66,7 +66,7 @@ let
   # user descends from the unit of the supervisor, so it stays open on purpose.
   login = {
     "sysdeck-entryd" = 96;
-    "sysdeck-greeter" = 32;
+    "sysdeck-greeter" = 16;
   };
 
   # The greeter exists twice: the template of `packaging/login/units` and the unit of the module for
@@ -96,6 +96,8 @@ let
     "ProtectProc"
     "ProtectKernelTunables"
     "ProtectControlGroups"
+    "SystemCallFilter"
+    "SystemCallErrorNumber"
   ];
 
   # Not built: only the text of the unit is read, and the programs it points to do not exist here.

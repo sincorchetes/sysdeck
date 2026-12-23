@@ -50,6 +50,11 @@ pkgs.testers.runNixOSTest {
     assert fields["NoNewPrivs"].strip() == "1", fields
     assert int(fields["CapEff"].strip(), 16) == 0, fields
     assert int(fields["CapBnd"].strip(), 16) == 0, fields
+    # The filter of system calls is on (2 is a filter) and says EPERM, it does not kill.
+    assert fields["Seccomp"].strip() == "2", fields
+    # `systemctl show` says the number of EPERM, which is 1.
+    errno = machine.succeed("systemctl show sysdeck-greeter.service -p SystemCallErrorNumber")
+    assert errno.strip() == "SystemCallErrorNumber=1", errno
     unit = machine.succeed("systemctl show sysdeck-greeter.service -p UMask -p RestrictNamespaces -p LockPersonality -p ProtectKernelModules -p RestrictAddressFamilies")
     for wanted in ("UMask=0077", "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelModules=yes", "AF_NETLINK"):
         assert wanted in unit, (wanted, unit)
@@ -70,6 +75,9 @@ pkgs.testers.runNixOSTest {
     machine.fail(inside + "test -e /tmp/host-marker")
     machine.succeed("systemctl is-active sysdeck-greeter.service")
     machine.fail("journalctl -u sysdeck-greeter.service -b | grep -E 'SIGSYS|code=killed|status=31'")
+    # A call that the filter refused is an error in the journal, not a death: the test says them (it
+    # does not fail on them, a program may try a call and go without) so that they can be read.
+    print(machine.succeed("journalctl -u sysdeck-greeter.service -b | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
     machine.send_chars("alice\n")
     machine.sleep(3)
