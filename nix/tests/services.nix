@@ -36,6 +36,8 @@ pkgs.testers.runNixOSTest {
       logind.enable = true;
     };
     users.users.alice = { isNormalUser = true; uid = 1000; };
+    # The firewall of the machine in nftables, which `sysdeckd` dumps over netlink.
+    networking.nftables.enable = true;
     # The owner of the processes that alice signals and renices.
     users.users.bob = { isNormalUser = true; uid = 1001; };
     virtualisation.memorySize = 1536;
@@ -50,6 +52,9 @@ pkgs.testers.runNixOSTest {
             'polkit.addRule(function (a, s) { if (s.user == "alice" && a.id == "' + action + '") { return polkit.Result.YES; } });'
         ) + " > /etc/polkit-1/rules.d/50-" + action + ".rules"
     )
+    # Polkit is restarted to read a new rule, and systemd stops starting a unit that was started five
+    # times in ten seconds: its counter is reset first, so that a test may add rules as it needs.
+    restart_polkit = lambda: machine.succeed("systemctl reset-failed polkit.service; systemctl restart polkit.service")
 
     machine.wait_for_unit("multi-user.target")
 
@@ -78,7 +83,7 @@ pkgs.testers.runNixOSTest {
         assert status != 0, out
         machine.fail("grep -q 'vm.swappiness' /etc/sysctl.d/90-sysdeck.conf")
         machine.succeed(allow("org.sysdeck.sysctl.apply"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         machine.succeed(as_alice(call))
         machine.succeed("grep -qx -- '-vm.swappiness = 10' /etc/sysctl.d/90-sysdeck.conf")
         machine.succeed("systemctl restart systemd-sysctl.service")
@@ -94,7 +99,7 @@ pkgs.testers.runNixOSTest {
         print("logindd without a rule:", status, out)
         assert status != 0, out
         machine.succeed(allow("org.sysdeck.logind.apply"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         machine.succeed(as_alice(call))
         dropin = machine.succeed("cat /etc/systemd/logind.conf.d/90-sysdeck.conf")
         print(dropin)
@@ -136,7 +141,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"kill -0 {victim}")
         machine.succeed(allow("org.sysdeck.processes.signal"))
         machine.succeed(allow("org.sysdeck.processes.set-priority"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
 
         # It renices a process of another user (setpriority, and the read of its /proc/<pid>/stat).
         machine.succeed(as_alice(renice(victim, ticks(victim), 10)))
@@ -162,6 +167,67 @@ pkgs.testers.runNixOSTest {
             assert machine.succeed(f"systemctl show -p NRestarts --value {unit}.service").strip() == "0", unit
             machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
             print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
+
+    with subtest("powerd, fand and gpud: the sandbox is on, and they answer under it with no hardware to write"):
+        # The machine has no fan, no card and no profile to set: what is tried here is that each service
+        # takes the request, asks polkit, looks for the files and says it cannot, with its filter of system
+        # calls and with no network. What they write in /sys is for a real machine to show (`journalctl`).
+        poke = lambda cmd: print(machine.execute(as_alice(cmd)))
+        for unit, bus in (("sysdeck-powerd", "org.sysdeck.Power1"), ("sysdeck-fand", "org.sysdeck.Fans1"), ("sysdeck-gpud", "org.sysdeck.Gpu1")):
+            machine.succeed(f"busctl --system introspect {bus} / > /dev/null")
+            machine.wait_for_unit(f"{unit}.service")
+            pid = machine.succeed(f"systemctl show -p MainPID --value {unit}.service").strip()
+            assert pid not in ("", "0"), unit
+            fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+            assert fields["NoNewPrivs"].strip() == "1", (unit, fields)
+            assert fields["Seccomp"].strip() == "2", (unit, fields)
+            # No capability at all: the files are the group's, by the udev rules.
+            assert int(fields["CapEff"].strip(), 16) == 0, (unit, fields)
+            assert machine.succeed(f"readlink /proc/{pid}/ns/net") != machine.succeed("readlink /proc/1/ns/net"), unit
+            machine.succeed(f"systemctl show -p PrivateNetwork {unit}.service | grep -qx PrivateNetwork=yes")
+        machine.succeed(allow("org.sysdeck.power.apply"))
+        machine.succeed(allow("org.sysdeck.fans.control"))
+        machine.succeed(allow("org.sysdeck.gpu.power-cap"))
+        restart_polkit()
+        poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb power-saver false")
+        poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb not-a-profile false")
+        poke("busctl --system call org.sysdeck.Fans1 /org/sysdeck/Fans1 org.sysdeck.Fans1 SetSpeed sub pwm1 50 false")
+        poke("busctl --system call org.sysdeck.Fans1 /org/sysdeck/Fans1 org.sysdeck.Fans1 Release s pwm1")
+        poke("busctl --system call org.sysdeck.Gpu1 /org/sysdeck/Gpu1 org.sysdeck.Gpu1 SetPowerCap sub 0000:01:00.0 100 false")
+        poke("busctl --system call org.sysdeck.Gpu1 /org/sysdeck/Gpu1 org.sysdeck.Gpu1 ResetPowerCap s 0000:01:00.0")
+        for unit in ("sysdeck-powerd", "sysdeck-fand", "sysdeck-gpud"):
+            machine.succeed(f"systemctl is-active {unit}.service")
+            assert machine.succeed(f"systemctl show -p NRestarts --value {unit}.service").strip() == "0", unit
+            machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
+            print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
+
+    with subtest("sysdeckd: the sandbox is on, and it still dumps nftables over netlink and lists every process"):
+        import re
+        machine.succeed("busctl --system introspect org.sysdeck.Daemon1 / > /dev/null")
+        machine.wait_for_unit("sysdeckd.service")
+        pid = machine.succeed("systemctl show -p MainPID --value sysdeckd.service").strip()
+        assert pid not in ("", "0")
+        fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+        assert fields["NoNewPrivs"].strip() == "1", fields
+        assert fields["Seccomp"].strip() == "2", fields
+        # Its one capability, CAP_NET_ADMIN, for the netlink of nftables.
+        assert int(fields["CapEff"].strip(), 16) == 0x1000, fields
+        # In the network of the machine, on purpose: it dumps the rules that are there.
+        assert machine.succeed(f"readlink /proc/{pid}/ns/net") == machine.succeed("readlink /proc/1/ns/net")
+        machine.succeed("systemctl show -p PrivateNetwork sysdeckd.service | grep -qx PrivateNetwork=no")
+        machine.succeed(allow("org.sysdeck.firewall.read"))
+        machine.succeed(allow("org.sysdeck.processes.list-all"))
+        restart_polkit()
+        rules = machine.succeed(as_alice("busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 org.sysdeck.Firewall1 ListRules b false"))
+        print("rules:", rules[:300])
+        found = re.match(r"a\(\S+\) (\d+)", rules)
+        assert found and int(found.group(1)) > 0, rules
+        processes = machine.succeed(as_alice("busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 org.sysdeck.Processes1 List b false"))
+        print("processes:", processes[:300])
+        assert "systemd" in processes, processes[:500]
+        assert machine.succeed("systemctl show -p NRestarts --value sysdeckd.service").strip() == "0"
+        machine.fail("journalctl -u sysdeckd.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
+        print("sysdeckd", machine.succeed("journalctl -u sysdeckd.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
     with subtest("every call left a line in the journal"):
         machine.succeed("journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -q alice || journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -qi 'write'")

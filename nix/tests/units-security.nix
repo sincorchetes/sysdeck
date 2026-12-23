@@ -30,12 +30,12 @@ let
     "sysdeck-backup-run-zfs-snapshot@" = 21;
     "sysdeck-backup-scheduled" = 6;
     "sysdeck-backupd" = 8;
-    "sysdeck-fand" = 36;
-    "sysdeck-gpud" = 36;
+    "sysdeck-fand" = 10;
+    "sysdeck-gpud" = 10;
     "sysdeck-groupd" = 8;
     "sysdeck-logindd" = 8;
     "sysdeck-netd" = 8;
-    "sysdeck-powerd" = 36;
+    "sysdeck-powerd" = 10;
     "sysdeck-priorityd" = 10;
     "sysdeck-repod" = 8;
     "sysdeck-selinuxd" = 10;
@@ -50,7 +50,7 @@ let
     "sysdeck-zfs-run-pool@" = 21;
     "sysdeck-zfs-run-read@" = 14;
     "sysdeck-zfsd" = 8;
-    "sysdeckd" = 37;
+    "sysdeckd" = 16;
   };
 
   user = {
@@ -66,7 +66,7 @@ let
   # user descends from the unit of the supervisor, so it stays open on purpose.
   login = {
     "sysdeck-entryd" = 96;
-    "sysdeck-greeter" = 32;
+    "sysdeck-greeter" = 16;
   };
 
   # The greeter exists twice: the template of `packaging/login/units` and the unit of the module for
@@ -96,6 +96,8 @@ let
     "ProtectProc"
     "ProtectKernelTunables"
     "ProtectControlGroups"
+    "SystemCallFilter"
+    "SystemCallErrorNumber"
   ];
 
   # Not built: only the text of the unit is read, and the programs it points to do not exist here.
