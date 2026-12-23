@@ -1,0 +1,26 @@
+_version: 1
+title: Calculator
+help: " Enter: calculate · Up/Down: history · Ctrl-Y: copy · Esc: clear, then back"
+decimal_mark: "."
+operators: "+  -  *  /  ^  mod  !  ( )  ·  ans is the last result"
+history_title: History
+copied: "Copied: %{text}"
+keys_title: Calculator
+key_calculate: Calculate the line and keep it in the history
+key_history: Walk the history, and an empty line at the end
+key_copy: Copy the result on the line, or the last one
+key_clear_line: Clear the line
+key_escape: Clear the line; with it empty, back to the list
+err_empty: There is nothing to calculate
+err_too_long: "The expression is too long (at most %{limit} characters)"
+err_too_many_tokens: "The expression has too many parts (at most %{limit})"
+err_too_deep: "The expression nests too deep (at most %{limit} levels)"
+err_unexpected_char: "Character that does not belong, at position %{at}"
+err_bad_number: "Number that does not fit, at position %{at}"
+err_unexpected_token: "Something that does not belong, at position %{at}"
+err_unexpected_end: The expression is not finished
+err_unknown_name: "Unknown name: %{name}"
+err_division_by_zero: Division by zero
+err_domain: That value is outside what the operation takes
+err_overflow: The result is too big
+err_factorial: "A factorial takes a whole number from 0 to %{max}"

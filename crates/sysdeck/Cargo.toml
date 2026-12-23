@@ -7,7 +7,7 @@ license.workspace = true
 # Every panel is its own crate, built in only when its feature is on.
 # `cargo build --no-default-features --features firewall` gives a TUI with that panel alone.
 [features]
-default = ["bluetooth", "wifi", "ethernet", "virtual", "mobile", "vpn", "networkd", "dns", "audio", "firewall", "tasks", "power", "session", "display", "sensors", "services", "security", "sysctl", "logs", "system", "boot", "users", "sshkeys", "keyring", "clipboard", "disks", "volumes", "usb", "printing", "machines", "backups", "firmware", "containers", "apps", "mime", "sysinfo", "updates", "packages", "files", "terminal", "settings"]
+default = ["bluetooth", "wifi", "ethernet", "virtual", "mobile", "vpn", "networkd", "dns", "audio", "firewall", "tasks", "power", "session", "display", "sensors", "services", "security", "sysctl", "logs", "system", "boot", "users", "sshkeys", "keyring", "clipboard", "disks", "volumes", "usb", "printing", "machines", "backups", "firmware", "containers", "apps", "mime", "sysinfo", "updates", "packages", "files", "calc", "terminal", "settings"]
 bluetooth = ["dep:sysdeck-bluetooth"]
 wifi = ["dep:sysdeck-wifi"]
 ethernet = ["dep:sysdeck-ethernet"]
@@ -43,6 +43,7 @@ printing = ["dep:sysdeck-printing"]
 machines = ["dep:sysdeck-machines"]
 backups = ["dep:sysdeck-backups"]
 sysinfo = ["dep:sysdeck-sysinfo"]
+calc = ["dep:sysdeck-calc"]
 updates = ["dep:sysdeck-updates"]
 packages = ["dep:sysdeck-packages"]
 files = ["dep:sysdeck-files"]
@@ -98,6 +99,7 @@ sysdeck-printing = { workspace = true, optional = true }
 sysdeck-machines = { workspace = true, optional = true }
 sysdeck-backups = { workspace = true, optional = true }
 sysdeck-sysinfo = { workspace = true, optional = true }
+sysdeck-calc = { workspace = true, optional = true }
 sysdeck-updates = { workspace = true, optional = true }
 sysdeck-packages = { workspace = true, optional = true }
 sysdeck-terminal = { workspace = true, optional = true }

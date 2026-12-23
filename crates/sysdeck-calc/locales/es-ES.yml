@@ -1,0 +1,26 @@
+_version: 1
+title: Calculadora
+help: " Enter: calcular · Arriba/Abajo: historial · Ctrl-Y: copiar · Esc: borrar, luego volver"
+decimal_mark: ","
+operators: "+  -  *  /  ^  mod  !  ( )  ·  ans es el último resultado"
+history_title: Historial
+copied: "Copiado: %{text}"
+keys_title: Calculadora
+key_calculate: Calcula la línea y la guarda en el historial
+key_history: Recorre el historial, y una línea vacía al final
+key_copy: Copia el resultado de la línea, o el último
+key_clear_line: Borra la línea
+key_escape: Borra la línea; con ella vacía, vuelve a la lista
+err_empty: No hay nada que calcular
+err_too_long: "La expresión es demasiado larga (como mucho %{limit} caracteres)"
+err_too_many_tokens: "La expresión tiene demasiadas partes (como mucho %{limit})"
+err_too_deep: "La expresión se anida demasiado (como mucho %{limit} niveles)"
+err_unexpected_char: "Carácter que no corresponde, en la posición %{at}"
+err_bad_number: "Número que no cabe, en la posición %{at}"
+err_unexpected_token: "Algo que no corresponde, en la posición %{at}"
+err_unexpected_end: La expresión no está terminada
+err_unknown_name: "Nombre desconocido: %{name}"
+err_division_by_zero: División por cero
+err_domain: Ese valor está fuera de lo que admite la operación
+err_overflow: El resultado es demasiado grande
+err_factorial: "El factorial admite un número entero de 0 a %{max}"
