@@ -27,6 +27,8 @@ err_factorial: "El factorial admite un número entero de 0 a %{max}"
 functions: "sin cos tan asin acos atan  ln log exp  sqrt cbrt abs  ·  pi e ans mem"
 bases: "hex %{hex}   bin %{bin}   oct %{oct}"
 view_scientific: Vista científica
+view_hint_scientific: "F2: Científica"
+view_hint_basic: "F2: Básica"
 angle_degrees: Grados
 angle_radians: Radianes
 angle_gradians: Gradianes

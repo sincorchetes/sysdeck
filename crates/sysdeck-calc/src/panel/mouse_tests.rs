@@ -4,6 +4,7 @@ use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
+use crate::keypad::{KEYS, key_of};
 use crate::layout::layout;
 use crate::state::View;
 use crate::ui::Zone;
@@ -34,7 +35,9 @@ fn click(panel: &mut CalcPanel, column: u16, row: u16) {
 }
 
 fn at(label: &str) -> usize {
-    BASIC.iter().position(|key| key.label == label).unwrap()
+    (0..KEYS)
+        .find(|&index| key_of(index).unwrap().label == label)
+        .unwrap()
 }
 
 /// The place on the screen of the first cell of a key, and of its last, when the panel is at `AT`.
@@ -214,10 +217,15 @@ fn the_clicks_follow_the_panel_when_it_is_drawn_somewhere_else() {
 }
 
 #[test]
-fn a_click_on_the_line_of_the_view_does_nothing_yet() {
+fn a_click_on_the_line_of_the_view_changes_it_and_back() {
     let mut panel = drawn_at(AT);
     click(&mut panel, AT.x + 5, AT.y + 3);
+    assert_eq!(panel.calculator.view(), View::Scientific);
     assert_eq!(panel.calculator.input(), "");
-    assert_eq!(panel.calculator.view(), View::Basic);
     assert_eq!(panel.ui.pressed(), None);
+    // The next drawing is the new view, and the click finds what is there.
+    let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+    terminal.draw(|frame| panel.draw(frame, AT)).unwrap();
+    click(&mut panel, AT.x + AT.width - 1, AT.y + 3);
+    assert_eq!(panel.calculator.view(), View::Basic);
 }

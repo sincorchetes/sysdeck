@@ -4,15 +4,17 @@
 use ratatui::{Frame, layout::Rect};
 
 use crate::layout::{Tier, layout};
-use crate::state::{Calculator, View};
+use crate::state::Calculator;
 use crate::ui::Ui;
 
 mod keypad;
 mod text;
 
 pub fn draw(frame: &mut Frame, area: Rect, calculator: &Calculator, ui: &mut Ui) {
-    // The basic view only: the blocks of the scientific one are not drawn yet (the next step).
-    let places = layout(area.width, area.height, View::Basic);
+    let view = calculator.view();
+    let places = layout(area.width, area.height, view);
+    // What a click and the arrows find is what was drawn: the same view and the same blocks.
+    ui.set_view(view);
     ui.set_arrangement(places.arrangement);
     ui.set_shown(places.tier != Tier::Text);
     ui.set_area(area);

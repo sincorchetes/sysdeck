@@ -3,7 +3,9 @@
 use super::*;
 
 fn at(label: &str) -> usize {
-    BASIC.iter().position(|key| key.label == label).unwrap()
+    (0..KEYS)
+        .find(|&index| key_of(index).unwrap().label == label)
+        .unwrap()
 }
 
 #[test]
@@ -134,7 +136,47 @@ fn an_action_lights_the_key_that_asks_for_it() {
     assert_eq!(key_of_action(Action::ClearLine), Some(at("C")));
     assert_eq!(key_of_action(Action::Type('5')), Some(at("5")));
     assert_eq!(key_of_action(Action::Older), None);
-    assert_eq!(key_of_action(Action::ToggleView), None);
+    // The keys of the scientific block too: the shortcuts light them.
+    assert_eq!(key_of_action(Action::ToggleView), Some(at("Sci")));
+    assert_eq!(key_of_action(Action::CycleAngle), Some(at("DEG")));
+    assert_eq!(key_of_action(Action::MemoryAdd), Some(at("M+")));
+    assert_eq!(key_of_action(Action::MemorySubtract), Some(at("M−")));
+    assert_eq!(key_of_action(Action::MemoryClear), Some(at("MC")));
+    assert_eq!(key_of_action(Action::Type('e')), Some(at("e")));
+    assert_eq!(key_of_action(Action::Type('π')), Some(at("π")));
+}
+
+#[test]
+fn a_selected_key_that_the_blocks_drawn_do_not_have_gives_way_to_the_equals_key() {
+    let equals = at("=");
+    let mut ui = Ui::default();
+    ui.select(at("sin"));
+    // The basic keypad alone has no `sin`.
+    ui.set_arrangement(Arrangement::Basic);
+    assert_eq!(ui.selected(), equals);
+    // A key that is there stays, in every arrangement.
+    for arrangement in [Arrangement::Basic, Arrangement::Wide, Arrangement::Stacked] {
+        ui.select(at("7"));
+        ui.set_arrangement(arrangement);
+        assert_eq!(ui.selected(), at("7"), "{arrangement:?}");
+    }
+    ui.select(at("sin"));
+    ui.set_arrangement(Arrangement::Wide);
+    assert_eq!(ui.selected(), at("sin"));
+    ui.set_arrangement(Arrangement::Stacked);
+    assert_eq!(ui.selected(), at("sin"));
+}
+
+#[test]
+fn the_mouse_looks_a_click_up_in_the_layout_of_the_view_that_was_drawn() {
+    let mut ui = Ui::default();
+    ui.set_area(Rect::new(0, 0, 100, 24));
+    let sin = layout(100, 24, View::Scientific).keys[at("sin")].area;
+    ui.set_view(View::Basic);
+    assert_eq!(ui.hit(sin.x, sin.y), None);
+    ui.set_view(View::Scientific);
+    assert_eq!(ui.hit(sin.x, sin.y), Some(Hit::Key(at("sin"))));
+    assert_eq!(ui.hit(5, 3), Some(Hit::View));
 }
 
 #[test]
