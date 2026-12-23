@@ -33,6 +33,25 @@ fn every_key_that_does_something_asks_for_it() {
 }
 
 #[test]
+fn the_equals_sign_asks_for_the_result_as_enter_does_and_is_never_typed() {
+    assert_eq!(plain(KeyCode::Char('=')), Some(Action::Submit));
+    let shift = action_of(key(KeyCode::Char('='), KeyModifiers::SHIFT));
+    assert_eq!(shift, Some(Action::Submit));
+    let control = action_of(key(KeyCode::Char('='), KeyModifiers::CONTROL));
+    assert_eq!(control, None);
+    let mut calculator = Calculator::new(DecimalMark::Dot);
+    for action in [
+        Action::Type('2'),
+        Action::Type('+'),
+        Action::Type('3'),
+        Action::Submit,
+    ] {
+        calculator.act(action);
+    }
+    assert_eq!(calculator.on_show(), Some("5"));
+}
+
+#[test]
 fn the_commands_are_control_keys_and_shift_is_just_a_capital() {
     let control = |c| action_of(key(KeyCode::Char(c), KeyModifiers::CONTROL));
     assert_eq!(control('y'), Some(Action::Copy));

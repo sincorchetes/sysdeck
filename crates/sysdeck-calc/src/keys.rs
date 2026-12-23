@@ -39,6 +39,8 @@ pub fn action_of(key: KeyEvent) -> Option<Action> {
             _ => None,
         },
         KeyCode::Char(_) if control || alt => None,
+        // The sign that every calculator ends with: the line has no use for it.
+        KeyCode::Char('=') => Some(Action::Submit),
         KeyCode::Char(c) => Some(Action::Type(c)),
         KeyCode::Backspace => Some(Action::Backspace),
         KeyCode::Enter => Some(Action::Submit),

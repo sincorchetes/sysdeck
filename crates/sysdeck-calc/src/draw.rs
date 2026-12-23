@@ -62,7 +62,8 @@ fn typed(calculator: &Calculator) -> Line<'static> {
     ])
 }
 
-/// What the line gives: the mistake of the last `Enter`, or the result so far, or what was copied.
+/// What the line gives: the mistake of the last `Enter`, or what was copied, or the result so far,
+/// or the result of the last `Enter`.
 fn answer(calculator: &Calculator) -> Line<'static> {
     if let Some(error) = calculator.error() {
         return Line::styled(error_text(error), Style::new().fg(palette::bad()));
@@ -70,7 +71,11 @@ fn answer(calculator: &Calculator) -> Line<'static> {
     if let Some(text) = calculator.copied() {
         return muted(t!("copied", text = text).into_owned());
     }
-    match calculator.live() {
+    // The result so far, or else what the last `Enter` gave, which stays until something is typed.
+    match calculator
+        .live()
+        .or_else(|| calculator.on_show().map(str::to_owned))
+    {
         Some(shown) => Line::styled(format!("= {shown}"), Style::new().fg(palette::good())),
         None => Line::raw(""),
     }
