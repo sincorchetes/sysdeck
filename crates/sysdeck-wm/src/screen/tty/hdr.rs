@@ -19,10 +19,6 @@ use crate::color_policy::{Mode, says_hdr10};
 
 use state::State;
 
-/// The peak assumed for a monitor that does not say its own, in cd/m²: the floor of the lowest
-/// certified HDR tier (DisplayHDR 400), so that a screen that says nothing is never told it can show
-/// more than the least HDR screen does.
-const DEFAULT_PEAK: f32 = 400.0;
 /// What a monitor may say of its peak is kept in this range, in cd/m²: 50 is the least that the EDID
 /// can encode, 10 000 is the top of PQ.
 const PEAK_RANGE: (f32, f32) = (50.0, 10_000.0);
@@ -46,7 +42,7 @@ fn bounded(value: Option<f32>, range: (f32, f32), default: f32) -> f32 {
 /// The HDR10 that an output is to be driven in, if it is to be: the mode is on, its EDID says PQ **and**
 /// BT.2020 (HLG alone is not enough: the renderer has nothing for it) and its connector reports HDR
 /// capabilities (it has the properties) that take PQ. The peak and the black are the ones the monitor
-/// says, kept to sane bounds.
+/// says, kept to sane bounds; a monitor that says no peak is sent none (`hdr10_for`).
 pub fn wants_hdr(
     mode: Mode,
     display: Option<&Display>,
@@ -56,9 +52,25 @@ pub fn wants_hdr(
     if mode == Mode::Off || !says_hdr10(display) {
         return None;
     }
-    let peak = bounded(capabilities.max_luminance, PEAK_RANGE, DEFAULT_PEAK);
-    let black = bounded(capabilities.min_luminance, BLACK_RANGE, DEFAULT_BLACK);
-    Some(HdrOutput::hdr10(peak, black))
+    Some(hdr10_for(
+        capabilities.max_luminance,
+        capabilities.min_luminance,
+    ))
+}
+
+/// The HDR10 metadata for what a monitor says of its light, in cd/m². With a peak, it is the peak and
+/// the black kept to sane bounds. **With no peak** (the EDID has the block of HDR but not its
+/// luminance, as some televisions do) or one that is not a number, **no luminance is sent at all**
+/// (`HdrOutput::hdr10_unknown_light`: the four fields are `0`) and nothing is made up: a peak the
+/// monitor never said is not sent as if it had (before, 400 was). What the monitor does with a `0` is
+/// up to its firmware, and the CTA-861-G text that would say it is not at hand: it is to be seen on
+/// the screen (`wm-checks.md`).
+pub fn hdr10_for(peak: Option<f32>, black: Option<f32>) -> HdrOutput {
+    let Some(peak) = peak.filter(|peak| peak.is_finite()) else {
+        return HdrOutput::hdr10_unknown_light();
+    };
+    let peak = peak.clamp(PEAK_RANGE.0, PEAK_RANGE.1);
+    HdrOutput::hdr10(peak, bounded(black, BLACK_RANGE, DEFAULT_BLACK))
 }
 
 /// Whether an output in this state is driven in HDR.

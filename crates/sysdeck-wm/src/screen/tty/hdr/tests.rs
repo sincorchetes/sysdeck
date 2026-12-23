@@ -118,10 +118,38 @@ fn the_output_is_hdr10_with_the_luminance_the_monitor_says() {
 }
 
 #[test]
-fn a_monitor_that_does_not_say_its_luminance_gets_the_conservative_one() {
+fn a_monitor_that_does_not_say_its_luminance_is_sent_none() {
     let hdr10 = display(true, false, true);
     let output = wants_hdr(Mode::On, Some(&hdr10), capabilities(PQ, 0, 0).as_ref()).unwrap();
-    assert_eq!(output, HdrOutput::hdr10(400.0, 0.0));
+    assert_eq!(output, HdrOutput::hdr10_unknown_light());
+    // Four zeros: nothing of what is not known is made up.
+    let lights = [
+        output.max_luminance,
+        output.min_luminance,
+        output.max_content_light_level,
+        output.max_frame_average_light_level,
+    ];
+    assert_eq!(lights, [0.0; 4]);
+}
+
+#[test]
+fn the_light_is_sent_only_with_a_peak_that_is_a_number() {
+    assert_eq!(hdr10_for(None, Some(0.1)), HdrOutput::hdr10_unknown_light());
+    for broken in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(
+            hdr10_for(Some(broken), None),
+            HdrOutput::hdr10_unknown_light()
+        );
+    }
+    assert_eq!(hdr10_for(Some(600.0), None), HdrOutput::hdr10(600.0, 0.0));
+    assert_eq!(
+        hdr10_for(Some(600.0), Some(0.05)),
+        HdrOutput::hdr10(600.0, 0.05)
+    );
+    // The peak is kept to the bounds, and a black that is not a number is no black.
+    assert_eq!(hdr10_for(Some(1.0), None).max_luminance, 50.0);
+    assert_eq!(hdr10_for(Some(1e9), None).max_luminance, 10_000.0);
+    assert_eq!(hdr10_for(Some(600.0), Some(f32::NAN)).min_luminance, 0.0);
 }
 
 #[test]
