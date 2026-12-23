@@ -1401,3 +1401,7 @@ Read-only disks and CD-ROMs are ignored. More than 64 machines, 64 disks of one,
 - **Limit, written:** the path is the one of the XML. If somebody changed a link after the machine began, qemu keeps writing where it opened, which is not seen.
 
 **Checked:** 41 tests (a fake machine for the logic, the real one for `/proc`, `/sys` and descriptors); mutation of the crate, 0 missed. Nothing talks to libvirt or writes a file yet.
+
+### Libvirt guest freeze, PR 5b-1 built: the record of the unit, merged by machine (2026-12-23)
+
+The record `last` of PR 4 was of one pass; but a run is of **one volume**, so a run that does not touch a machine would have hidden an earlier `crash_*` of it. It is now **one line for each machine with the time of the pass that told it**, `<uuid> <outcome> <unix>`, no header, the uuids in order and each once (up to 64 lines and 8 KiB; an empty file is an empty record), read as strictly as the other texts. `Record::merge(pass, now, profile)`: a machine that the pass **acted on** (everything but `skipped_nothing_on_run`, `skipped_not_running` included) takes the word of the pass and its time; one that the pass found to have **nothing on this run** keeps its line; one that is not in the pass keeps it; one that is not in the profile any more goes, and one that was never in it is not added. Mutation of the file: 26 caught, 3 unviable, 0 missed. **Next, 5b-2:** `StateDir` (the folder opened with `O_DIRECTORY|O_NOFOLLOW` and used by descriptor), `write_atomic`, the journal `.frozen` and the sweep, in `sysdeck-backup-guest-run`.
