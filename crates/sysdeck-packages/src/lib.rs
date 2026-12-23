@@ -13,6 +13,7 @@ mod draw;
 mod fetch;
 mod file;
 mod job;
+mod package_file;
 mod panel;
 mod rpm;
 mod source;
