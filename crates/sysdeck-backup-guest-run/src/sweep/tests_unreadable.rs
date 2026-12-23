@@ -16,13 +16,15 @@ const BAD: &str = "0000000000000001.frozen";
 const KEPT: &str = "0000000000000001.frozen.unreadable";
 
 fn mkfifo(path: &std::path::Path) {
-    assert!(
-        std::process::Command::new("mkfifo")
-            .arg(path)
-            .status()
-            .unwrap()
-            .success()
-    );
+    // Made without starting a program (see `statedir`): a fork while another test holds a lock keeps it.
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        path,
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::from_raw_mode(0o600),
+        0,
+    )
+    .unwrap();
 }
 
 #[test]

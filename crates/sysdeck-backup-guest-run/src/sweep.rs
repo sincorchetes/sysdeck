@@ -86,7 +86,7 @@ fn classify(name: &str) -> Option<(RunId, &str)> {
 
 /// A machine is **done** when it is thawed, when there is no guest to thaw, or when there is no such
 /// machine: nothing is frozen in any of the three.
-fn thawed<H: Hypervisor + ?Sized>(hv: &H, uuid: DomainUuid) -> bool {
+pub(crate) fn thawed<H: Hypervisor + ?Sized>(hv: &H, uuid: DomainUuid) -> bool {
     match hv.thaw_guest(uuid) {
         Ok(_) | Err(HvError::Guest(GuestFault::NotRunning) | HvError::NotFound) => true,
         Err(_) => false,
