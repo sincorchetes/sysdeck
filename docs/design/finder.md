@@ -1,6 +1,6 @@
 # Finder
 
-Decision record for the Finder module: a panel to find files by name, over an index that a small program of the user builds in the background. **Status: decided with the user 2026-12-23; steps 1 (this record), 2 (the format of the index) and 3 (the walk) are built; the rest is not.** The rules in `AGENTS.md` still apply.
+Decision record for the Finder module: a panel to find files by name, over an index that a small program of the user builds in the background. **Status: decided with the user 2026-12-23; steps 1 (this record), 2 (the format of the index), 3 (the walk) and 4 (the search) are built; the rest is not.** The rules in `AGENTS.md` still apply.
 
 ## What it is, and what it is not
 
@@ -96,3 +96,13 @@ Each step has its tests (unit, integration, mutation, types), is made one at a t
 - **`partial`** is set when the bound is reached with more to read (a directory was cut, or a name did not fit, or directories were left); an index that is exactly at the bound with nothing more is not partial. A home that cannot be looked at is an error (`Missing`, or what the file system said), not an empty index.
 - **`home` is the real path**: a link in the name is not followed by the walk, so the program (step 5) is given the path after `canonicalize`.
 - **Tests**: the fake and the real disk, each case of `skipped` and of what is not, the edges of the bound (4 names with bounds of 5, 4, 3 and 0), the order, the exclusions at and around their edges, a loop of links, a directory with mode 000, a name that is not text, and what is found written and read back.
+
+## Step 4 built (2026-12-23): the search
+
+- **The question** (`Query`) is bounded before anything is done with it: 256 bytes (blanks count), at most 8 words, and it is only ever compared with names. **Nothing, or only blanks, is an error (`Empty`) and not a list**: the panel shows its empty state and the age of the index. A word is a run of what is not a blank, in lower case; it is not a pattern.
+- **How a word is found** (`Level`, best first): the name is the word, the name starts with it, the name has it, or only the folders above have it. A name is what follows the last `/`. Case is ignored; with a path of ASCII and a word of ASCII the bytes are compared as they are and **nothing is made for each entry** (this runs once for each of up to two million); a path with anything else pays for one lower-case copy of itself, and a word that is not ASCII is not in a path that is.
+- **The place of an entry is that of its weakest word**: all the words must be found, and the entry is as good as the worst of how they were found, so that a name that has all of them comes before one that has one in a folder. The order of the words does not matter, nor does repeating one.
+- **A total order, so that the same question over the same index gives the same list before it is cut**: the level, then the shorter path, then the path itself byte by byte (a capital before a lower case). The entries of the index may come in any order.
+- **At most 500 results.** When there are more, the best 500 are put first by selection (`select_nth_unstable_by`) and only those are sorted: the cost is that of one walk, not of sorting a million.
+- **Cost:** one walk over the entries in memory, with no index of its own to keep or to write. A test over 100 000 paths (a thousandth of the bound) runs with the rest of the suite in a fraction of a second; the real figure for a million paths is not measured yet (step 5 measures a real home). If it is not below what is felt while typing, the next step is an index of trigrams, and it is measured before it is built.
+- **A directory and a link are found as a file is**; what the panel does with each is its own matter (step 6).
