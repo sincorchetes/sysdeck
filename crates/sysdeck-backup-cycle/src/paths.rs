@@ -23,6 +23,11 @@ pub struct Paths {
     pub history: PathBuf,
     /// The volumes that may be backed up, a file of root's.
     pub volumes: PathBuf,
+    /// The profile of the libvirt machines that are frozen around a snapshot, a file of root's: no file,
+    /// no machine.
+    pub guests: PathBuf,
+    /// The socket of the unit that freezes them.
+    pub guest_socket: PathBuf,
 }
 
 impl Paths {
@@ -39,6 +44,8 @@ impl Paths {
             cycle_socket: "/run/sysdeck-backup-cycle.sock".into(),
             history: "/var/lib/sysdeck-backup".into(),
             volumes: "/etc/sysdeck/backup-volumes".into(),
+            guests: "/etc/sysdeck/backup-guests".into(),
+            guest_socket: "/run/sysdeck-backup-guest.sock".into(),
         }
     }
 }

@@ -10,7 +10,7 @@ use sysdeck_backup_snap::{
 };
 use sysdeck_backup_wire::{SocketRunner, SocketZfs, UnixConnect};
 
-use crate::Paths;
+use crate::{Need, Paths};
 
 /// One call to a class has this long, a command of LVM included.
 const CLASS_WAIT: Duration = Duration::from_secs(120);
@@ -21,6 +21,26 @@ pub fn classes(paths: &Paths) -> SocketRunner<UnixConnect> {
         UnixConnect::new(&paths.snapshot_socket, &paths.mount_socket),
         CLASS_WAIT,
     )
+}
+
+/// While guests are frozen the call that makes the snapshot waits no longer than the unit that froze
+/// them lets them stay frozen (its watchdog thaws 30 s after the first freeze): past that the answer
+/// is of no use, and the cycle does not stand waiting for it.
+pub const FROZEN_CREATE_WAIT: Duration = Duration::from_secs(30);
+
+/// How long the call that makes a snapshot may wait when the run has this need of guests: only when
+/// guests are frozen is it less than the wait of the other calls.
+pub fn create_wait(need: Need) -> Option<Duration> {
+    (need == Need::Yes).then_some(FROZEN_CREATE_WAIT)
+}
+
+/// The classes, with the wait of the call that makes a snapshot that this run needs.
+pub fn classes_for(paths: &Paths, need: Need) -> SocketRunner<UnixConnect> {
+    let runner = classes(paths);
+    match create_wait(need) {
+        Some(wait) => runner.with_create_wait(wait),
+        None => runner,
+    }
 }
 
 pub fn config(paths: &Paths) -> Config {
@@ -127,4 +147,16 @@ pub fn zfs_summary(report: &SweepZfs) -> String {
         report.kept.len(),
         report.unread
     )
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_run_that_freezes_guests_gives_the_snapshot_less_time_than_the_other_calls() {
+        assert_eq!(create_wait(Need::Yes), Some(Duration::from_secs(30)));
+        assert_eq!(create_wait(Need::No), None);
+        assert_eq!(create_wait(Need::Unknown), None);
+        assert!(FROZEN_CREATE_WAIT < CLASS_WAIT);
+    }
 }

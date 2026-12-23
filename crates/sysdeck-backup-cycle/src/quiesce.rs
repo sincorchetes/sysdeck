@@ -6,12 +6,16 @@
 //! The layers know nothing of the kind of volume: LVM, ZFS and Btrfs each wrap their own call that
 //! makes the snapshot with a [`Freezer`].
 
+mod decorator;
+mod profile;
 mod socket;
 
 use sysdeck_backup_guest::{Refusal, Why};
 use sysdeck_backup_snap::{RunId, Source};
 use sysdeck_libvirt::DomainUuid;
 
+pub use decorator::Quiesced;
+pub use profile::{Need, need};
 pub use socket::SocketFreezer;
 
 /// The machines are as the profile wants them: take the snapshot.
@@ -39,6 +43,20 @@ pub enum Stop {
     Unreachable,
     /// The unit said something that is not an answer to a freeze.
     Garbled,
+}
+
+impl Stop {
+    /// Said for the journal of the system: words and counts, never a name from the system.
+    pub fn words(&self) -> String {
+        match self {
+            Self::Abort(machines) => format!("the run stops ({} machines)", machines.len()),
+            Self::Busy => "the unit is busy".to_owned(),
+            Self::Unavailable => "libvirt does not answer".to_owned(),
+            Self::Refused(code) => format!("the unit refused ({})", code.word()),
+            Self::Unreachable => "the unit is not there".to_owned(),
+            Self::Garbled => "the unit said what it should not".to_owned(),
+        }
+    }
 }
 
 /// How the thaw ended, as the unit says it.

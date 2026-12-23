@@ -2,7 +2,8 @@
 //! standard input and output (`Accept=yes`); `sysdeck-backup-cycle sweep [options]` sweeps and
 //! ends, which is what `ExecStopPost=` of the unit does. Options, for a trial on a machine of its
 //! own: `--state-dir`, `--mount-root`, `--snapshot-socket`, `--mount-socket`, `--zfs-snapshot-socket`,
-//! `--zfs-mount-socket`, `--btrfs-snapshot-socket`, `--btrfs-mount-socket`, `--history`, `--volumes`.
+//! `--zfs-mount-socket`, `--btrfs-snapshot-socket`, `--btrfs-mount-socket`, `--history`, `--volumes`,
+//! `--guests`, `--guest-socket`.
 
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
@@ -42,6 +43,8 @@ fn options(args: &[String], mut paths: Paths) -> Result<(Paths, Option<PathBuf>)
             "--btrfs-mount-socket" => paths.btrfs_mount_socket = value.into(),
             "--history" => paths.history = value.into(),
             "--volumes" => paths.volumes = value.into(),
+            "--guests" => paths.guests = value.into(),
+            "--guest-socket" => paths.guest_socket = value.into(),
             "--capture" => capture = Some(PathBuf::from(value)),
             _ => return Err("an option of this program"),
         }

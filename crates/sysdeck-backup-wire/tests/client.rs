@@ -258,3 +258,32 @@ fn what_cannot_be_said_is_not_sent_and_no_connection_is_made() {
         opened.lock().unwrap()
     );
 }
+
+#[test]
+fn the_call_that_makes_a_snapshot_may_wait_less_than_the_others_and_only_that_one() {
+    let hanging = || Script {
+        reply: vec![],
+        hang: true,
+    };
+    let mut runner = SocketRunner::new(hanging(), Duration::from_secs(3))
+        .with_create_wait(Duration::from_millis(300));
+    let started = Instant::now();
+    assert_eq!(
+        runner.create(&plan(Some(1 << 30))),
+        Err(RunnerError::TimedOut)
+    );
+    assert!(
+        started.elapsed() < Duration::from_millis(1_500),
+        "{:?}",
+        started.elapsed()
+    );
+
+    // The others keep the wait of the runner: this one is still waiting when the create has long gone.
+    let started = Instant::now();
+    assert_eq!(runner.inspect(&pin()), Err(RunnerError::TimedOut));
+    assert!(
+        started.elapsed() >= Duration::from_millis(2_500),
+        "{:?}",
+        started.elapsed()
+    );
+}

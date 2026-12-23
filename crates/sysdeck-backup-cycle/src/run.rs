@@ -5,12 +5,12 @@ use std::path::Path;
 
 use sysdeck_backup_lvm::{RunLock, load_volumes};
 use sysdeck_backup_snap::{
-    Capture, Copied, CopyFailure, Cycle, Inventory, LvRef, LvmName, RunId, RunnerError, Source,
-    State,
+    Capture, Copied, CopyFailure, Cycle, Inventory, LvRef, LvmName, Report, RunId, RunnerError,
+    SnapshotRunner, Source, State,
 };
 use sysdeck_backup_wire::{Beginning, CycleRequest, Refusal, end_line};
 
-use crate::{Paths, Ran, btrfs_run, driver, zfs_run};
+use crate::{Need, Paths, Quiesced, Ran, SocketFreezer, btrfs_run, driver, quiesce, zfs_run};
 
 /// The copy of a trial: nothing is copied. It asks once whether to go on, so that the space of
 /// the snapshot is read, and says it is done.
@@ -80,6 +80,10 @@ pub fn run_cycle(
 }
 
 /// The run on a logical volume, once the lock is held. `Err` is a run that did not begin.
+///
+/// If the profile of guests has a machine in it, **the snapshot is made with them frozen** (`Quiesced`)
+/// and a call that waits for LVM waits no longer than the unit that froze them does. A profile that
+/// cannot be read is a run that does not begin: nothing says what is to be frozen.
 fn run_lvm(
     paths: &Paths,
     (vg, lv): (&LvmName, &LvmName),
@@ -88,7 +92,11 @@ fn run_lvm(
     say: &mut impl FnMut(String),
     capture: &mut impl Capture,
 ) -> Result<Ran, Refusal> {
-    let mut runner = driver::classes(paths);
+    let need = quiesce::need(&paths.guests);
+    if need == Need::Unknown {
+        return Err(Refusal::Failed);
+    }
+    let mut runner = driver::classes_for(paths, need);
     let pin = match runner.find(vg, lv) {
         Ok(Some(seen)) => LvRef {
             vg: vg.clone(),
@@ -99,15 +107,36 @@ fn run_lvm(
         Err(_) => return Err(Refusal::Failed),
     };
     say(Beginning::Began(run).encode());
+    let request = sysdeck_backup_snap::Request { pin, run, now };
+    let report = if need == Need::Yes {
+        let source = Source::Lvm {
+            vg: vg.clone(),
+            lv: lv.clone(),
+        };
+        let freezer = SocketFreezer::new(&paths.guest_socket);
+        let mut quiesced = Quiesced::new(runner, freezer, run, source);
+        drive(paths, &mut quiesced, &request, capture)
+    } else {
+        drive(paths, &mut runner, &request, capture)
+    };
+    Ok(Ran::of_lvm(&report))
+}
+
+/// One run of the cycle on `runner`.
+fn drive<R: SnapshotRunner>(
+    paths: &Paths,
+    runner: &mut R,
+    request: &sysdeck_backup_snap::Request,
+    capture: &mut impl Capture,
+) -> Report {
     let (config, mut journal) = (driver::config(paths), driver::journal(paths));
-    let report = Cycle {
+    Cycle {
         config: &config,
-        runner: &mut runner,
+        runner,
         journal: &mut journal,
         capture,
     }
-    .run(&sysdeck_backup_snap::Request { pin, run, now });
-    Ok(Ran::of_lvm(&report))
+    .run(request)
 }
 
 fn refuse(say: &mut impl FnMut(String), why: Refusal) -> Option<Ran> {
