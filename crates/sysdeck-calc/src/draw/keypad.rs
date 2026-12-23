@@ -120,6 +120,8 @@ fn style_of(button: &Button, ui: &Ui, key: usize) -> Style {
         Kind::Operator => rest.fg(palette::accent()),
         Kind::Erase => rest.fg(palette::warn()),
         Kind::Equals => on(palette::accent()),
+        Kind::Function => rest.fg(palette::accent()),
+        Kind::Mode => rest.fg(palette::muted()),
     }
 }
 
