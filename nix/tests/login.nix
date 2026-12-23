@@ -53,6 +53,21 @@ pkgs.testers.runNixOSTest {
     unit = machine.succeed("systemctl show sysdeck-greeter.service -p UMask -p RestrictNamespaces -p LockPersonality -p ProtectKernelModules -p RestrictAddressFamilies")
     for wanted in ("UMask=0077", "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelModules=yes", "AF_NETLINK"):
         assert wanted in unit, (wanted, unit)
+    unit = machine.succeed("systemctl show sysdeck-greeter.service -p ProtectSystem -p PrivateTmp -p ProtectProc -p ProtectKernelTunables -p ProtectControlGroups -p ReadWritePaths")
+    for wanted in ("ProtectSystem=strict", "PrivateTmp=yes", "ProtectProc=invisible", "ProtectKernelTunables=yes", "ProtectControlGroups=yes", "ReadWritePaths=/run/user"):
+        assert wanted in unit, (wanted, unit)
+    # What the file system looks like from inside the process of the greeter: its state and the runtime
+    # directory, where its compositor makes the Wayland socket, are writable; the system is not, and
+    # /tmp is its own.
+    uid = machine.succeed("id -u sysdeck-greeter").strip()
+    machine.succeed(f"ls /run/user/{uid} | grep -q wayland")
+    machine.succeed("touch /tmp/host-marker")
+    inside = f"nsenter -t {pid} -m -- "
+    machine.succeed(inside + "touch /var/lib/sysdeck-greeter/.probe")
+    machine.succeed(inside + f"touch /run/user/{uid}/.probe")
+    machine.fail(inside + "touch /etc/.probe")
+    machine.fail(inside + "touch /var/.probe")
+    machine.fail(inside + "test -e /tmp/host-marker")
     machine.succeed("systemctl is-active sysdeck-greeter.service")
     machine.fail("journalctl -u sysdeck-greeter.service -b | grep -E 'SIGSYS|code=killed|status=31'")
 

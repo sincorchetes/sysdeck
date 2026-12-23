@@ -58,3 +58,14 @@ ProtectKernelLogs=true
 ProtectKernelModules=true
 RestrictAddressFamilies=AF_UNIX AF_NETLINK
 IPAddressDeny=any
+
+# The file system and /proc (the second step). The whole tree is read-only but for the folder of the
+# state (StateDirectory= makes it writable) and /run/user, where logind makes the runtime directory of
+# the session and the compositor its Wayland socket: that is why this is not ProtectHome=, which empties
+# it, and why it is a path and not the folder of one user (the user of the greeter has no fixed number).
+ProtectSystem=strict
+ReadWritePaths=/run/user
+PrivateTmp=true
+ProtectProc=invisible
+ProtectKernelTunables=true
+ProtectControlGroups=true

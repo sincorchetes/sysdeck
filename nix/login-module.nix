@@ -198,6 +198,14 @@ in
         ProtectKernelModules = true;
         RestrictAddressFamilies = "AF_UNIX AF_NETLINK";
         IPAddressDeny = "any";
+        # The file system and /proc: read-only but for the state and /run/user, where the compositor
+        # makes its Wayland socket (the reasons are in the template).
+        ProtectSystem = "strict";
+        ReadWritePaths = [ "/run/user" ];
+        PrivateTmp = true;
+        ProtectProc = "invisible";
+        ProtectKernelTunables = true;
+        ProtectControlGroups = true;
       };
     };
   };
