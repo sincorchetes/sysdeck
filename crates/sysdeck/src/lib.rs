@@ -22,6 +22,7 @@ pub mod open;
 pub mod osd;
 pub use sysdeck_auth::prompt;
 mod prompt_draw;
+pub mod radio;
 pub mod registry;
 pub mod startup;
 pub mod ui;

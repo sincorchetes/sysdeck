@@ -11,6 +11,12 @@ osd:
   noise_off: Noise cancelling off
   touchpad_on: Touchpad on
   touchpad_off: Touchpad off
+  wifi_on: Wi-Fi on
+  wifi_off: Wi-Fi off
+  bluetooth_on: Bluetooth on
+  bluetooth_off: Bluetooth off
+  airplane_on: Airplane mode on
+  airplane_off: Airplane mode off
 calendar:
   title: Calendar
   week: Wk

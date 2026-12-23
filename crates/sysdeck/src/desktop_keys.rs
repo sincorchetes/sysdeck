@@ -1,6 +1,6 @@
 //! The flags with one word that the window manager starts `sysdeck` with for the keys of the
 //! keyboard (`--volume up`, `--brightness screen-up`, `--media next`, `--touchpad off`,
-//! `--open mail`): one step, with no screen.
+//! `--open mail`, `--radio wifi`): one step, with no screen.
 
 use std::io;
 
@@ -15,6 +15,7 @@ pub async fn run(flag: &str, word: &str) -> Option<io::Result<()>> {
         "--media" => media(word).await,
         "--touchpad" => touchpad(word).await,
         "--open" => open(word).await,
+        "--radio" => radio(word).await,
         _ => return None,
     })
 }
@@ -91,6 +92,17 @@ async fn media(word: &str) -> io::Result<()> {
 #[cfg(not(feature = "audio"))]
 async fn media(_: &str) -> io::Result<()> {
     Err(io::Error::other("this build has no Audio module"))
+}
+
+/// `sysdeck --radio wifi|bluetooth|airplane`: the keys of the radios, and what they left, shown.
+async fn radio(word: &str) -> io::Result<()> {
+    use crate::radio::{Radio, press};
+    let radio = Radio::parse(word)
+        .ok_or_else(|| io::Error::other("usage: sysdeck --radio wifi|bluetooth|airplane"))?;
+    if let Some(changed) = press(radio).await.map_err(io::Error::other)? {
+        osd::show(changed).await;
+    }
+    Ok(())
 }
 
 /// `sysdeck --open mail`: the program the user chose for the mail or the web, started.

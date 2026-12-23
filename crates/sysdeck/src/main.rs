@@ -45,7 +45,7 @@ async fn main() -> io::Result<()> {
             return Err(io::Error::other(
                 "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
                  bluetooth|backups|calc|files | --brightness LIGHT-DIRECTION | --volume WHAT | \
-                 --media WHAT | --open mail|web | --check-config FILE]",
+                 --media WHAT | --open mail|web | --radio wifi|bluetooth|airplane | --check-config FILE]",
             ));
         }
     };
