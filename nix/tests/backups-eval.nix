@@ -14,9 +14,9 @@ let
   tools = pkgs.runCommand "sysdeck-not-built-tools" { } "mkdir -p $out/bin";
 
   # The machine as the test reads it, and the same machine with more said about the backups.
-  evaluate = extra: (import (pkgs.path + "/nixos") {
+  evaluateWith = module: extra: (import (pkgs.path + "/nixos") {
     configuration = { ... }: {
-      imports = [ ../module.nix ];
+      imports = [ ../module.nix module ];
       boot.loader.grub.enable = false;
       fileSystems."/" = { device = "x"; fsType = "ext4"; };
       system.stateVersion = "25.11";
@@ -42,10 +42,26 @@ let
       } // extra;
     };
   }).config;
+  evaluate = evaluateWith { };
   config = evaluate { };
 
   # What the assertions of the module say about a list of exclusions that the program would refuse.
   refused = extra: lib.any (a: !a.assertion) (evaluate extra).assertions;
+
+  # The same machine with libvirt judged by polkit (the system connection of the Machines panel, which
+  # the unit that freezes the guests needs) and two machines to freeze.
+  systemConnection = { programs.sysdeck.machines = { enable = true; systemConnection.enable = true; }; };
+  uuidA = "5d1c3a6e-0b0a-4e5b-9b61-7a2f3c0e8d11";
+  uuidB = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  pin = "9fcfb10087aa59c0444eec59996379dd1c010fbbc866343e08ed2a78e02f1f83";
+  guests = { quiesce.domains = { ${uuidA} = { inherit pin; onAgentFailure = "abort"; }; ${uuidB} = { inherit pin; }; }; };
+  guestConfig = evaluateWith systemConnection guests;
+  guestRefused = module: extra: lib.any (a: !a.assertion) (evaluateWith module extra).assertions;
+  # The libvirtd module of NixOS writes rules of its own in the same text (one for its group): only
+  # the block of this unit is looked at.
+  ourRule = builtins.head (lib.splitString "});" (lib.last (lib.splitString "// The unit that freezes the libvirt guests" guestConfig.security.polkit.extraConfig)));
+  guestUser = "sysdeck-backup-guest";
+  guestFolder = "d /run/sysdeck-backup-guest 0700 ${guestUser} ${guestUser} -";
 
   # A constant of `crates/sysdeck-core/src/backups.rs`, read from the source.
   rustConstant = name:
@@ -65,6 +81,7 @@ let
 
   bin = "${config.programs.sysdeck.package}/bin";
   packages = map toString config.systemd.packages;
+  guestPackages = map toString guestConfig.systemd.packages;
   dbusPackages = map toString config.services.dbus.packages;
   written = lib.filter (n: lib.hasPrefix "sysdeck-backup" n) (lib.attrNames config.systemd.services);
   etc = config.environment.etc."sysdeck/backup-volumes";
@@ -73,8 +90,41 @@ assert lib.assertMsg (written == [ ]) "units written again in Nix: ${toString wr
 assert lib.assertMsg (busName == "org.sysdeck.Backups1") "the bus name of the code is ${busName}";
 assert lib.assertMsg (config.users.users.${userName}.isSystemUser) "no system user ${userName}";
 assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix "d /run/sysdeck-backup") (map squash config.systemd.tmpfiles.rules))
+  == builtins.sort builtins.lessThan (lib.filter (l: l != guestFolder) packagedTmpfiles))
+  "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf (the folder of the unit that freezes the guests apart): ${toString packagedTmpfiles}";
+assert lib.assertMsg (builtins.sort builtins.lessThan (lib.filter (lib.hasPrefix "d /run/sysdeck-backup") (map squash guestConfig.systemd.tmpfiles.rules))
   == builtins.sort builtins.lessThan packagedTmpfiles)
-  "the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
+  "with machines to freeze, the tmpfiles rules of the module are not those of packaging/tmpfiles.conf: ${toString packagedTmpfiles}";
+
+# The unit that freezes the guests: nothing of it without a machine, and with machines exactly what
+# `packaging/` says (its own user with no group, the folder, the rule of polkit for those machines).
+assert lib.assertMsg (!(config.users.users ? ${guestUser}) && !(lib.hasInfix guestUser config.security.polkit.extraConfig)
+  && !(config.systemd.sockets ? sysdeck-backup-guest-run)
+  && !(lib.elem "sysdeck-backup-guest-run" (import ../components.nix { inherit lib config; }).crates))
+  "something of the unit that freezes the guests is there with no machine to freeze";
+assert lib.assertMsg (guestConfig.users.users.${guestUser}.isSystemUser
+  && guestConfig.users.users.${guestUser}.group == guestUser
+  && guestConfig.users.users.${guestUser}.extraGroups == [ ]
+  && !(guestConfig.users.users.${guestUser}.isNormalUser))
+  "the user of the unit that freezes the guests is a system user of its own with no group of libvirt";
+assert lib.assertMsg (lib.elem "sysdeck-backup-guest-run" (import ../components.nix { inherit lib; config = guestConfig; }).crates)
+  "the program of the unit that freezes the guests is not built when there is a machine to freeze";
+assert lib.assertMsg (lib.all (s: lib.hasInfix s ourRule) [
+  "subject.user != \"${guestUser}\""
+  "org.libvirt.unix.manage"
+  "org.libvirt.api.domain.fs-freeze"
+  uuidA
+  uuidB
+  "domain_uuid"
+] && !(lib.hasInfix "isInGroup" ourRule)
+  && lib.length (lib.filter (lib.hasInfix "action.id") (lib.splitString "\n" ourRule)) == 2
+  && lib.length (lib.splitString "polkit.Result.YES" ourRule) == 3)
+  "the rule of polkit of the unit that freezes the guests is not the user, the connection and the freeze of those machines (and nothing else)";
+assert lib.assertMsg (guestConfig.systemd.sockets.sysdeck-backup-guest-run.wantedBy == [ "sockets.target" ])
+  "the socket of the unit that freezes the guests is not started with the others";
+assert lib.assertMsg (guestRefused { } guests && guestRefused { programs.sysdeck.machines.enable = true; } guests
+  && !(guestRefused systemConnection guests))
+  "machines to freeze are accepted without the system connection of libvirt through polkit, or refused with it";
 assert lib.assertMsg (etc.mode == "0644" && etc.user == "root" && etc.text == "vg0/data /data\nvg0/home /home\nzfs:tank/home /home\nbtrfs:d850e6f5-459f-44da-b3be-9a0168fd2c10/@home /srv/home\n")
   "the file of the volumes is a copy of root's (a link is not followed) with the volumes written";
 assert lib.assertMsg (config.environment.etc."sysdeck/backup-retention".text == "last=3\nweekly=4\ncheck_percent=5\nrestore_files=3\n")
@@ -143,6 +193,27 @@ pkgs.runCommand "sysdeck-backups-eval" { } ''
   check sysdeck-backup-run-btrfs-mount@.service sysdeck-backup-run-btrfs-mount@.service.in
   check sysdeck-backup-run-btrfs-snapshot.socket sysdeck-backup-run-btrfs-snapshot.socket
   check sysdeck-backup-run-btrfs-mount.socket sysdeck-backup-run-btrfs-mount.socket
+
+  # The unit that freezes the guests: no unit of it comes from a package without a machine to freeze,
+  # and with machines the two files are the templates, the folder of the programs filled in.
+  for package in ${toString packages}; do
+    [ ! -e "$package/lib/systemd/system/sysdeck-backup-guest-run@.service" ] \
+      && [ ! -e "$package/lib/systemd/system/sysdeck-backup-guest-run.socket" ] \
+      || { echo "the unit that freezes the guests is installed with no machine to freeze" >&2; fail=1; }
+  done
+  for pair in 'sysdeck-backup-guest-run@.service sysdeck-backup-guest-run@.service.in' 'sysdeck-backup-guest-run.socket sysdeck-backup-guest-run.socket'; do
+    set -- $pair
+    found=
+    for package in ${toString guestPackages}; do
+      [ -e "$package/lib/systemd/system/$1" ] && found="$package/lib/systemd/system/$1"
+    done
+    if [ -z "$found" ]; then echo "$1: no unit comes from a package (with machines to freeze)" >&2; fail=1; continue; fi
+    sed -e 's|@LIBEXECDIR@|${guestConfig.programs.sysdeck.package}/bin|g' ${../../packaging/systemd}/$2 > expected
+    if ! diff -u expected "$found"; then echo "$1: differs from its template" >&2; fail=1; fi
+  done
+  grep -q "^ExecStart=${guestConfig.programs.sysdeck.package}/bin/sysdeck-backup-guest-run serve$" \
+    $(for p in ${toString guestPackages}; do echo $p/lib/systemd/system/sysdeck-backup-guest-run@.service; done) 2>/dev/null \
+    || { echo "the unit that freezes the guests does not run the program of this package" >&2; fail=1; }
 
   # The programs the units run are in the folder they were told, and the tools in theirs.
   grep -q "ExecStart=${bin}/sysdeck-backup-run mount --bin-dir ${tools}/bin" \

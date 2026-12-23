@@ -66,6 +66,29 @@ let
     && u != "00000000-0000-0000-0000-000000000000";
   validPin = p: builtins.match "[0-9a-f]{64}" p != null;
   guestNames = lib.attrNames cfg.quiesce.domains;
+  # The unit that freezes them, its socket, its user and its rule of polkit exist only with a
+  # machine to freeze: nothing is exposed that nobody asked for.
+  guestsOn = guestNames != [ ];
+  guestUser = "sysdeck-backup-guest";
+  # The rule of polkit of the unit, as `packaging/polkit-rules.js` has it, **narrowed to the machines
+  # of the profile**: libvirt gives polkit the uuid of the machine as `domain_uuid`, and what is not
+  # in the list (or has no uuid) is not allowed. The uuids are checked above to be 36 plain characters.
+  guestRule = ''
+    // The unit that freezes the libvirt guests of the system backups: to connect for writing, and to
+    // freeze and thaw the machines of its profile (one action for both), and nothing else.
+    polkit.addRule(function (action, subject) {
+        if (subject.user != "${guestUser}") {
+            return;
+        }
+        if (action.id == "org.libvirt.unix.manage") {
+            return polkit.Result.YES;
+        }
+        if (action.id == "org.libvirt.api.domain.fs-freeze" &&
+            ${builtins.toJSON guestNames}.indexOf(action.lookup("domain_uuid")) >= 0) {
+            return polkit.Result.YES;
+        }
+    });
+  '';
   # Everything that is backed up, as the list of root's and the exclusions write it.
   sourceNames = volumeNames ++ map (d: "zfs:${d}") datasetNames ++ map (s: "btrfs:${s}") subvolumeNames;
 
@@ -120,10 +143,12 @@ let
   btrfsClasses = [ "sysdeck-backup-run-btrfs-snapshot" "sysdeck-backup-run-btrfs-mount" ];
   units = [ "sysdeck-backup-cycle@" "sysdeck-backup-run-snapshot@" "sysdeck-backup-run-mount@" ]
     ++ lib.optionals copying [ "sysdeck-backup-run-capture@" "sysdeck-backup-run-restore@" "sysdeck-backup-maintain" "sysdeck-backup-scheduled" ]
+    ++ lib.optionals guestsOn [ "sysdeck-backup-guest-run@" ]
     ++ lib.optionals zfsOn (map (c: "${c}@") zfsClasses)
     ++ lib.optionals btrfsOn (map (c: "${c}@") btrfsClasses);
   sockets = [ "sysdeck-backup-cycle" "sysdeck-backup-run-snapshot" "sysdeck-backup-run-mount" ]
     ++ lib.optionals copying [ "sysdeck-backup-run-capture" "sysdeck-backup-run-restore" ]
+    ++ lib.optionals guestsOn [ "sysdeck-backup-guest-run" ]
     ++ lib.optionals zfsOn zfsClasses
     ++ lib.optionals btrfsOn btrfsClasses;
   captureFlag = lib.optionalString copying "--capture ${captureSocket}";
@@ -413,6 +438,10 @@ in
     {
       assertions = [
         {
+          assertion = !guestsOn || config.programs.sysdeck.machines.systemConnection.enable;
+          message = "services.sysdeckd.backups.quiesce.domains needs programs.sysdeck.machines.systemConnection.enable (and so programs.sysdeck.machines.enable): the unit that freezes the guests talks to libvirtd, which must judge each call by polkit (access_drivers = [ \"polkit\" ]) on a socket that polkit alone guards. It is not turned on from here: opening libvirtd to polkit is a decision of its own, and the group libvirtd is not a way round it.";
+        }
+        {
           assertion = lib.all validVolume volumeNames;
           message = "services.sysdeckd.backups.volumes: each volume is written vg/lv, with names of LVM (letters, digits and + _ . -, not starting with -). Wrong: ${toString (lib.filter (v: !validVolume v) volumeNames)}";
         }
@@ -522,7 +551,7 @@ in
       systemd.tmpfiles.rules = [
         "d /run/sysdeck-backup 0700 ${user} ${user} -"
         "d /run/sysdeck-backup-mnt 0700 root root -"
-      ];
+      ] ++ lib.optional guestsOn "d /run/sysdeck-backup-guest 0700 ${guestUser} ${guestUser} -";
 
       environment.etc."sysdeck/backup-volumes" = {
         text = lib.concatMapStrings (v: "${v} ${cfg.volumes.${v}}\n") volumeNames
@@ -546,6 +575,18 @@ in
         group = "root";
       };
     }
+    (lib.mkIf guestsOn {
+      # The user of the unit that freezes the guests: its own, with no group of libvirt (the group
+      # `libvirtd` gives control of libvirt without polkit; polkit alone judges this user, and the
+      # rule says what it may ask and for which machines).
+      users.users.${guestUser} = {
+        isSystemUser = true;
+        group = guestUser;
+        description = "sysdeck unit that freezes the libvirt guests around a snapshot of the system backups";
+      };
+      users.groups.${guestUser} = { };
+      security.polkit.extraConfig = guestRule;
+    })
     (lib.mkIf copying {
       # The user of the class that copies: its own, so that nothing else reads its memory.
       users.users.${captureUser} = {

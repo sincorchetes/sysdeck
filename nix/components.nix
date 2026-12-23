@@ -30,6 +30,9 @@ let
     { crate = "sysdeck-backup-zfs-run"; on = services.backups.enable && services.backups.zfs.enable; }
     # The program of the two classes of Btrfs (`sysdeck-backup-run-btrfs`), only if they are asked for.
     { crate = "sysdeck-backup-btrfs-run"; on = services.backups.enable && services.backups.btrfs.enable; }
+    # The unit that freezes the libvirt guests around a snapshot (`sysdeck-backup-guest-run`), only if
+    # there is a machine to freeze.
+    { crate = "sysdeck-backup-guest-run"; on = services.backups.enable && services.backups.quiesce.domains != { }; }
     # The class that copies a snapshot to the repository, and the tool that makes the repository.
     { crate = "sysdeck-backup-capture"; on = services.backups.enable; }
     # The tool that root runs once to put the key in custody (`systemd-creds` comes with systemd).
