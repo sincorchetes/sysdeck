@@ -7,13 +7,23 @@
 //! used, and anything that is not an index is an [`Error`], never a panic.
 
 mod error;
+mod exclusions;
 mod format;
+mod fs;
+mod memory;
 mod model;
 mod paths;
+mod real;
 mod store;
+mod walk;
 
 pub use error::Error;
+pub use exclusions::is_excluded;
 pub use format::{MAX_ENTRIES, MAX_FILE_BYTES, decode, encode};
+pub use fs::{Filesystem, Found, Listing};
+pub use memory::MemoryFilesystem;
 pub use model::{Entry, Index, Kind};
 pub use paths::{MAX_PATH_BYTES, is_valid_path};
+pub use real::RealFilesystem;
 pub use store::{FILE_NAME, load, write_atomic};
+pub use walk::{Limits, scan, scan_with};
