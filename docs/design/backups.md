@@ -1,6 +1,6 @@
 # Backups
 
-Decision record for the Backups module (`sysdeck-backups`). **Status: proposed 2026-12-18, nothing built; the exceptions and the open questions below are not in force until the user decides them** (step 0, no code). The rules in `AGENTS.md` still apply. Models: `printing.md`, `machines.md`, `mime.md`, `volumes.md`, `keyring.md`, `toctou-audit.md`.
+Decision record for the Backups module (`sysdeck-backups`). **Status: proposed 2026-12-18 and built since for the system layer, end to end for LVM, ZFS and Btrfs (snapshots, the copy with rustic, custody of the key, retention and integrity, restore, the schedule, the panel, the notices and the bar indicator, the freeze of libvirt guests); the user layer (steps 4 and 5) is parked and not built. See the "Built" and "Verified" sections below, which are the record of each step; the open questions are in "Not built".** The rules in `AGENTS.md` still apply. Models: `printing.md`, `machines.md`, `mime.md`, `volumes.md`, `keyring.md`, `toctou-audit.md`.
 
 ## What the user asked for
 
