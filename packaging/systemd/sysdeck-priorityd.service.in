@@ -28,3 +28,20 @@ RestrictRealtime=true
 LockPersonality=true
 MemoryDenyWriteExecute=true
 SystemCallArchitectures=native
+
+# The rest of the sandbox. It signals or renices what the caller names, and for that it reads
+# /proc/<pid>/stat of processes of other users to be sure the pid is still the process that was
+# chosen (docs/design/toctou-audit.md), so there is no ProtectProc= or ProcSubset= here. The bus is a
+# socket in the file system, so it needs no network at all, not even its own: PrivateNetwork=.
+# A system call that is not allowed fails with EPERM and does not kill the service with SIGSYS.
+RestrictSUIDSGID=true
+ProtectClock=true
+ProtectKernelLogs=true
+ProtectHostname=true
+UMask=0077
+RemoveIPC=true
+IPAddressDeny=any
+PrivateNetwork=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallErrorNumber=EPERM

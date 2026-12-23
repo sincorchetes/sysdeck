@@ -36,10 +36,10 @@ let
     "sysdeck-logindd" = 8;
     "sysdeck-netd" = 8;
     "sysdeck-powerd" = 36;
-    "sysdeck-priorityd" = 36;
+    "sysdeck-priorityd" = 10;
     "sysdeck-repod" = 8;
     "sysdeck-selinuxd" = 10;
-    "sysdeck-signalsd" = 36;
+    "sysdeck-signalsd" = 10;
     "sysdeck-sysctld" = 8;
     "sysdeck-ufw-run@" = 22;
     "sysdeck-ufwd" = 8;

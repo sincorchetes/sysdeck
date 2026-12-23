@@ -36,6 +36,8 @@ pkgs.testers.runNixOSTest {
       logind.enable = true;
     };
     users.users.alice = { isNormalUser = true; uid = 1000; };
+    # The owner of the processes that alice signals and renices.
+    users.users.bob = { isNormalUser = true; uid = 1001; };
     virtualisation.memorySize = 1536;
   };
 
@@ -101,6 +103,65 @@ pkgs.testers.runNixOSTest {
         status, out = machine.execute(as_alice("busctl --system call org.sysdeck.Logind1 /org/sysdeck/Logind1 org.sysdeck.Logind1 Write sssqb reboot '''' '''' 0 false"))
         assert status != 0, out
         assert "reboot" not in machine.succeed("cat /etc/systemd/logind.conf.d/90-sysdeck.conf")
+
+    with subtest("signalsd and priorityd: the sandbox is on, and the calls that it filters are made for real"):
+        send = lambda pid, ticks, sig: f"busctl --system call org.sysdeck.Signals1 /org/sysdeck/Signals1 org.sysdeck.Signals1 Send utsb {pid} {ticks} {sig} false"
+        renice = lambda pid, ticks, n: f"busctl --system call org.sysdeck.Priority1 /org/sysdeck/Priority1 org.sysdeck.Priority1 SetNice utib {pid} {ticks} {n} false"
+        # When the process started, in the ticks that /proc/<pid>/stat gives (the 20th field after the name).
+        ticks = lambda pid: int(machine.succeed(f"cut -d')' -f2 /proc/{pid}/stat | awk '{{print $20}}'").strip())
+        def sleeper(seconds):
+            machine.succeed(f"su bob -s /bin/sh -c 'sleep {seconds} >/dev/null 2>&1 &'")
+            return int(machine.succeed(f"pgrep -u bob -f 'sleep {seconds}'").split()[0])
+
+        # What the sandbox of each says, from the outside of the process.
+        for unit, bus, cap in (("sysdeck-signalsd", "org.sysdeck.Signals1", 0x20), ("sysdeck-priorityd", "org.sysdeck.Priority1", 0x800000)):
+            machine.succeed(f"busctl --system introspect {bus} / > /dev/null")
+            machine.wait_for_unit(f"{unit}.service")
+            pid = machine.succeed(f"systemctl show -p MainPID --value {unit}.service").strip()
+            assert pid not in ("", "0"), unit
+            fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+            assert fields["NoNewPrivs"].strip() == "1", (unit, fields)
+            assert fields["Seccomp"].strip() == "2", (unit, fields)
+            # Only its one capability: CAP_KILL for the first, CAP_SYS_NICE for the second.
+            assert int(fields["CapEff"].strip(), 16) == cap, (unit, fields)
+            # Not the network of the machine: none of its own, and the bus is a socket in the file system.
+            assert machine.succeed(f"readlink /proc/{pid}/ns/net") != machine.succeed("readlink /proc/1/ns/net"), unit
+            machine.succeed(f"systemctl show -p PrivateNetwork {unit}.service | grep -qx PrivateNetwork=yes")
+
+        victim = sleeper(1001)
+        # Without a rule polkit refuses alice, and nothing happens to the process of bob.
+        status, out = machine.execute(as_alice(send(victim, ticks(victim), "SIGTERM")))
+        print("signalsd without a rule:", status, out)
+        assert status != 0, out
+        machine.succeed(f"kill -0 {victim}")
+        machine.succeed(allow("org.sysdeck.processes.signal"))
+        machine.succeed(allow("org.sysdeck.processes.set-priority"))
+        machine.succeed("systemctl restart polkit.service")
+
+        # It renices a process of another user (setpriority, and the read of its /proc/<pid>/stat).
+        machine.succeed(as_alice(renice(victim, ticks(victim), 10)))
+        assert machine.succeed(f"ps -o ni= -p {victim}").strip() == "10"
+        # A pid that is not the process that was chosen, by the time it started, is refused whole.
+        status, out = machine.execute(as_alice(send(victim, ticks(victim) + 1, "SIGTERM")))
+        print("signalsd with the start of another process:", status, out)
+        assert status != 0, out
+        status, out = machine.execute(as_alice(renice(victim, ticks(victim) + 1, 5)))
+        assert status != 0, out
+        assert machine.succeed(f"ps -o ni= -p {victim}").strip() == "10"
+        machine.succeed(f"kill -0 {victim}")
+        # The init process and what the service is are never signalled, even with a rule.
+        status, out = machine.execute(as_alice(send(1, ticks(1), "SIGTERM")))
+        assert status != 0, out
+        machine.succeed("kill -0 1")
+        # And it signals (kill) the process of another user when everything is as it was chosen.
+        machine.succeed(as_alice(send(victim, ticks(victim), "SIGTERM")))
+        machine.wait_until_fails(f"kill -0 {victim}")
+
+        # Nothing was killed by its filter and restarted behind our back; what it refused, if anything, is said.
+        for unit in ("sysdeck-signalsd", "sysdeck-priorityd"):
+            assert machine.succeed(f"systemctl show -p NRestarts --value {unit}.service").strip() == "0", unit
+            machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
+            print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
     with subtest("every call left a line in the journal"):
         machine.succeed("journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -q alice || journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -qi 'write'")
