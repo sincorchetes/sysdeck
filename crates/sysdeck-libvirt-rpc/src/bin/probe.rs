@@ -7,6 +7,9 @@
 //! `read UUID`               the reads, on the machine the test defined
 //! `act UUID ACTION ok|denied`  one change (`start` or `forceoff`) and what polkit said
 //! `lifecycle UUID`          the seven actions of a machine, one after another
+//! `freeze UUID` / `thaw UUID`  the freeze or the thaw of the file systems of a guest, by its agent:
+//!                           prints `FREEZE`/`THAW`, the uuid and `ok <n>` or `error <what>`, and
+//!                           never fails by itself: what was answered is for the test to judge
 //! `console UUID ok|denied`  the serial console of a machine that runs: prints READY, then waits
 //!                           for the guest to print the banner of its BIOS
 
@@ -258,6 +261,8 @@ fn main() -> ExitCode {
         }
         ["read", uuid] => read(&mut report, &hv, uuid_of(uuid)),
         ["lifecycle", uuid] => lifecycle(&mut report, &hv, uuid_of(uuid)),
+        ["freeze", uuid] => println!("FREEZE {uuid} {}", describe(hv.freeze_guest(uuid_of(uuid)))),
+        ["thaw", uuid] => println!("THAW {uuid} {}", describe(hv.thaw_guest(uuid_of(uuid)))),
         ["console", uuid, wanted] => console(&mut report, &hv, uuid_of(uuid), wanted),
         ["act", uuid, action, wanted] => {
             let action = if *action == "start" {
@@ -281,5 +286,33 @@ fn main() -> ExitCode {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// What a freeze or a thaw answered, in one word and what follows: `ok <number of file systems>` or
+/// `error <the error>`. The test that runs the probe reads it, so it is kept exact.
+fn describe(answer: Result<u32, HvError>) -> String {
+    match answer {
+        Ok(count) => format!("ok {count}"),
+        Err(error) => format!("error {error:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_libvirt::GuestFault;
+
+    use super::*;
+
+    #[test]
+    fn what_a_freeze_answered_is_one_exact_line() {
+        assert_eq!(describe(Ok(2)), "ok 2");
+        assert_eq!(describe(Ok(0)), "ok 0");
+        assert_eq!(describe(Err(HvError::Denied)), "error Denied");
+        assert_eq!(
+            describe(Err(HvError::Guest(GuestFault::AgentUnavailable))),
+            "error Guest(AgentUnavailable)"
+        );
+        assert_eq!(describe(Err(HvError::NotFound)), "error NotFound");
     }
 }
