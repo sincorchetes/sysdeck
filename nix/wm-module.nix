@@ -25,7 +25,7 @@ let
         --set-default SYSDECK_WM_XWAYLAND "${
           lib.optionalString cfg.xwayland.enable (lib.getExe cfg.xwayland.package)
         }" \
-        ${lib.optionalString (cfg.inputMethod != null) "--set-default SYSDECK_WM_INPUT_METHOD ${lib.getExe cfg.inputMethod} "}--set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
+        ${lib.optionalString cfg.hdr.enable "--set-default SYSDECK_WM_HDR 1 "}${lib.optionalString (cfg.inputMethod != null) "--set-default SYSDECK_WM_INPUT_METHOD ${lib.getExe cfg.inputMethod} "}--set-default XCURSOR_THEME ${lib.escapeShellArg cfg.cursor.theme} \
         --set-default XCURSOR_SIZE ${toString cfg.cursor.size} \
         --suffix XCURSOR_PATH : ${cfg.cursor.package}/share/icons \
         --set-default XKB_DEFAULT_LAYOUT ${lib.escapeShellArg keyboard.layout} \
@@ -155,6 +155,14 @@ in
       };
       package = lib.mkPackageOption pkgs "xwayland-satellite" { };
     };
+
+    hdr.enable = lib.mkEnableOption ''
+      HDR10 on the monitors that say in their EDID that they take PQ and BT.2020 (EXPERIMENTAL, off
+      by default: it sets `SYSDECK_WM_HDR=1` for the window manager). A monitor that does not take it,
+      or that the card refuses, stays in SDR, and the window manager says why once in its log
+      (`journalctl -t sysdeck-wm -b | grep -i hdr`). The variable of the environment of the session
+      still wins, so `SYSDECK_WM_HDR=0` turns it off for one session. See `docs/design/color.md`
+    '';
 
     inputMethod = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
