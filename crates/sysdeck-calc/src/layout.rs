@@ -20,7 +20,7 @@ const DISPLAY_LINES: u16 = 4;
 /// Which of them is the answer, counting from the first (what a click on it copies).
 const ANSWER_LINE: u16 = 2;
 /// Which of them is the last one, where the view is told and a click changes it.
-const VIEW_LINE: u16 = 3;
+pub const VIEW_LINE: u16 = 3;
 
 /// The narrowest area that has a keypad: every key at its least width.
 pub const MIN_WIDTH: u16 = MIN_KEY_WIDTH * COLUMNS as u16;

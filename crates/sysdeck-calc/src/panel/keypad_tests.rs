@@ -4,6 +4,7 @@ use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
 use super::*;
+use crate::keypad::{KEYS, key_of};
 use crate::ui::Zone;
 
 fn key(panel: &mut CalcPanel, code: KeyCode) {
@@ -35,7 +36,9 @@ fn draw_in(panel: &mut CalcPanel, width: u16, height: u16) {
 }
 
 fn at(label: &str) -> usize {
-    BASIC.iter().position(|key| key.label == label).unwrap()
+    (0..KEYS)
+        .find(|&index| key_of(index).unwrap().label == label)
+        .unwrap()
 }
 
 #[test]
