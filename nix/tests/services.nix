@@ -52,6 +52,9 @@ pkgs.testers.runNixOSTest {
             'polkit.addRule(function (a, s) { if (s.user == "alice" && a.id == "' + action + '") { return polkit.Result.YES; } });'
         ) + " > /etc/polkit-1/rules.d/50-" + action + ".rules"
     )
+    # Polkit is restarted to read a new rule, and systemd stops starting a unit that was started five
+    # times in ten seconds: its counter is reset first, so that a test may add rules as it needs.
+    restart_polkit = lambda: machine.succeed("systemctl reset-failed polkit.service; systemctl restart polkit.service")
 
     machine.wait_for_unit("multi-user.target")
 
@@ -80,7 +83,7 @@ pkgs.testers.runNixOSTest {
         assert status != 0, out
         machine.fail("grep -q 'vm.swappiness' /etc/sysctl.d/90-sysdeck.conf")
         machine.succeed(allow("org.sysdeck.sysctl.apply"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         machine.succeed(as_alice(call))
         machine.succeed("grep -qx -- '-vm.swappiness = 10' /etc/sysctl.d/90-sysdeck.conf")
         machine.succeed("systemctl restart systemd-sysctl.service")
@@ -96,7 +99,7 @@ pkgs.testers.runNixOSTest {
         print("logindd without a rule:", status, out)
         assert status != 0, out
         machine.succeed(allow("org.sysdeck.logind.apply"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         machine.succeed(as_alice(call))
         dropin = machine.succeed("cat /etc/systemd/logind.conf.d/90-sysdeck.conf")
         print(dropin)
@@ -138,7 +141,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"kill -0 {victim}")
         machine.succeed(allow("org.sysdeck.processes.signal"))
         machine.succeed(allow("org.sysdeck.processes.set-priority"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
 
         # It renices a process of another user (setpriority, and the read of its /proc/<pid>/stat).
         machine.succeed(as_alice(renice(victim, ticks(victim), 10)))
@@ -185,7 +188,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(allow("org.sysdeck.power.apply"))
         machine.succeed(allow("org.sysdeck.fans.control"))
         machine.succeed(allow("org.sysdeck.gpu.power-cap"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb power-saver false")
         poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb not-a-profile false")
         poke("busctl --system call org.sysdeck.Fans1 /org/sysdeck/Fans1 org.sysdeck.Fans1 SetSpeed sub pwm1 50 false")
@@ -214,7 +217,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl show -p PrivateNetwork sysdeckd.service | grep -qx PrivateNetwork=no")
         machine.succeed(allow("org.sysdeck.firewall.read"))
         machine.succeed(allow("org.sysdeck.processes.list-all"))
-        machine.succeed("systemctl restart polkit.service")
+        restart_polkit()
         rules = machine.succeed(as_alice("busctl --system call org.sysdeck.Daemon1 /org/sysdeck/Daemon1 org.sysdeck.Firewall1 ListRules b false"))
         print("rules:", rules[:300])
         found = re.match(r"a\(\S+\) (\d+)", rules)
