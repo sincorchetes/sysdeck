@@ -64,5 +64,14 @@ fn on_the_two_descriptions_decide() {
         how,
         Draw::Convert(ImageDescription::srgb().conversion_to(&hdr10).unwrap())
     );
-    assert_eq!(draw_when(Mode::On, || None, || hdr10), Draw::AsIs);
+    // What says nothing is read as sRGB with gamma 2.2: converted on HDR, as it is on SDR.
+    let assumed = ImageDescription::named(Primaries::Srgb, TransferFunction::Gamma22);
+    assert_eq!(
+        draw_when(Mode::On, || None, || hdr10),
+        Draw::Convert(assumed.conversion_to(&hdr10).unwrap())
+    );
+    assert_eq!(
+        draw_when(Mode::On, || None, ImageDescription::srgb),
+        Draw::AsIs
+    );
 }

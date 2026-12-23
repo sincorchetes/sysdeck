@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use smithay::backend::drm::DrmDeviceFd;
 use smithay::backend::renderer::colorspace::Conversion;
+use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
 use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
 use smithay::backend::renderer::element::{Element, Id, Kind, RenderElement, render_elements};
 use smithay::backend::renderer::gles::{
@@ -218,6 +219,22 @@ render_elements! {
     pub Drawn<R> where R: ImportAll + ImportMem + ColorDraws, R::TextureId: Texture;
     Plain=WaylandSurfaceRenderElement<R>,
     Converted=Converted<R, WaylandSurfaceRenderElement<R>>,
+}
+
+render_elements! {
+    /// A picture of the compositor itself (a title) as it is, or with its colors converted.
+    pub Picture<R> where R: ImportAll + ImportMem + ColorDraws, R::TextureId: Texture;
+    Plain=MemoryRenderBufferRenderElement<R>,
+    Converted=Converted<R, MemoryRenderBufferRenderElement<R>>,
+}
+
+/// A picture drawn as it is: the cursor, which is not converted yet.
+impl<R: ImportAll + ImportMem + ColorDraws> From<MemoryRenderBufferRenderElement<R>>
+    for super::elements::Element<R>
+{
+    fn from(element: MemoryRenderBufferRenderElement<R>) -> Self {
+        Self::Title(Picture::Plain(element))
+    }
 }
 
 /// The elements of a surface tree, each drawn as `how` says. A conversion with no shader to do it

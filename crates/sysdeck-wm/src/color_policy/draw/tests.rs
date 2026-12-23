@@ -30,8 +30,43 @@ fn off_nothing_is_ever_converted() {
 }
 
 #[test]
-fn a_surface_that_says_nothing_is_drawn_as_it_is() {
-    assert_eq!(draw(Mode::On, None, &hdr10()), Draw::AsIs);
+fn a_surface_that_says_nothing_is_drawn_as_it_is_on_a_screen_that_is_not_hdr() {
+    let gamma = named(Primaries::Srgb, TransferFunction::Gamma22);
+    let wide = named(Primaries::DisplayP3, TransferFunction::Gamma22);
+    let hlg = named(Primaries::Bt2020, TransferFunction::Hlg);
+    for output in [srgb(), gamma, wide, hlg] {
+        assert_eq!(draw(Mode::On, None, &output), Draw::AsIs);
+    }
+}
+
+#[test]
+fn on_an_hdr_screen_a_surface_that_says_nothing_is_taken_for_srgb_primaries_with_gamma_22() {
+    let gamma = named(Primaries::Srgb, TransferFunction::Gamma22);
+    let wanted = gamma.conversion_to(&hdr10()).unwrap();
+    assert_eq!(draw(Mode::On, None, &hdr10()), Draw::Convert(wanted));
+    assert_eq!(
+        draw(Mode::On, None, &hdr10()),
+        draw(Mode::On, Some(&gamma), &hdr10())
+    );
+}
+
+#[test]
+fn on_an_hdr_screen_the_conversion_of_a_surface_that_says_nothing_has_the_white_of_sdr_at_203_nits()
+{
+    let conversion = match draw(Mode::On, None, &hdr10()) {
+        Draw::Convert(conversion) => Some(conversion),
+        Draw::AsIs => None,
+    };
+    let [red, green, blue] = conversion.unwrap().apply([1.0, 1.0, 1.0]);
+    // The PQ code of 203 cd/m2 (BT.2408), of the three channels alike.
+    for channel in [red, green, blue] {
+        assert!((channel - 0.5806).abs() < 0.001, "{channel}");
+    }
+}
+
+#[test]
+fn with_the_mode_off_a_surface_that_says_nothing_is_never_converted() {
+    assert_eq!(draw(Mode::Off, None, &hdr10()), Draw::AsIs);
 }
 
 #[test]

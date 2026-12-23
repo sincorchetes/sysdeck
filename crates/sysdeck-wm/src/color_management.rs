@@ -106,6 +106,12 @@ pub fn draw_on(color: &ColorManagement, surface: &WlSurface, output: &Output) ->
     draw_when(color.mode, || described(surface), || description_on(output))
 }
 
+/// How what says nothing of its color is drawn on `output`: the surfaces that never described
+/// themselves, the pictures and the solid colors of the compositor itself.
+pub fn undescribed_on(color: &ColorManagement, output: &Output) -> Draw {
+    draw_when(color.mode, || None, || description_on(output))
+}
+
 /// The same, with the two descriptions read only if the mode is on: off, nothing is looked at.
 fn draw_when(
     mode: Mode,

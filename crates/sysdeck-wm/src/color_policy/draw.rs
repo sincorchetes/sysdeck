@@ -4,6 +4,9 @@
 //! which is what the compositor always did and keeps the surface eligible for direct scanout.
 
 use smithay::backend::renderer::colorspace::{ColorSpace, Conversion, Transfer};
+use smithay::reexports::wayland_protocols::wp::color_management::v1::server::wp_color_manager_v1::{
+    Primaries, TransferFunction,
+};
 use smithay::wayland::color_management::ImageDescription;
 
 use super::Mode;
@@ -16,19 +19,39 @@ pub enum Draw {
     Convert(Conversion),
 }
 
+/// What a surface that says nothing is taken to be: the primaries of sRGB with the curve of a screen of
+/// gamma 2.2, which is what the programs that know nothing of color are made for.
+fn undescribed() -> ImageDescription {
+    ImageDescription::named(Primaries::Srgb, TransferFunction::Gamma22)
+}
+
+fn is_hdr(output: &ImageDescription) -> bool {
+    output
+        .color_space()
+        .is_some_and(|space| space.transfer == Transfer::Pq)
+}
+
 /// How to draw a surface whose description is `surface` (`None`: the client said nothing) on an output
 /// described as `output`.
 ///
-/// `AsIs` when the mode is off, when the surface has no description, when the renderer cannot work with
-/// either side, when both are the same color space, and when they differ only in the curve of an SDR
-/// pair with the same primaries (sRGB against gamma 2.2: the white and the primaries are the same, and
-/// the difference is the one that every program already has on a screen of gamma 2.2).
+/// `AsIs` when the mode is off, when the surface has no description and the output is not HDR (there
+/// it is shown as it always was), when the renderer cannot work with either side, when both are the
+/// same color space, and when they differ only in the curve of an SDR pair with the same primaries
+/// (sRGB against gamma 2.2: the white and the primaries are the same, and the difference is the one
+/// that every program already has on a screen of gamma 2.2). On an HDR output a surface that says
+/// nothing is taken for `undescribed`: its values would otherwise be read as PQ.
 pub fn draw(mode: Mode, surface: Option<&ImageDescription>, output: &ImageDescription) -> Draw {
     if mode == Mode::Off {
         return Draw::AsIs;
     }
-    let Some(surface) = surface else {
-        return Draw::AsIs;
+    let assumed;
+    let surface = match surface {
+        Some(surface) => surface,
+        None if is_hdr(output) => {
+            assumed = undescribed();
+            &assumed
+        }
+        None => return Draw::AsIs,
     };
     let (Some(from), Some(to)) = (surface.color_space(), output.color_space()) else {
         return Draw::AsIs;

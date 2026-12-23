@@ -98,7 +98,13 @@ fn draw_into(
     let mut target = renderer.bind(&mut buffer).map_err(failed)?;
     let mut tracker = OutputDamageTracker::new((width, height), scale, Transform::Normal);
     let drawn = tracker
-        .render_output(renderer, &mut target, 0, &elements, background(state))
+        .render_output(
+            renderer,
+            &mut target,
+            0,
+            &elements,
+            background(state, &output),
+        )
         .map_err(failed)?;
     // The program reads it as soon as it is told: the card has to be done.
     drawn.sync.wait().map_err(failed)?;
@@ -212,7 +218,7 @@ fn compose(
         &mut framebuffer,
         0,
         &elements,
-        background(state),
+        background(state, output),
     )?;
     let mapping =
         renderer.copy_framebuffer(&framebuffer, Rectangle::from_size(size), Fourcc::Abgr8888)?;
