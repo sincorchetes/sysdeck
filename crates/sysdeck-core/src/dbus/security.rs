@@ -47,6 +47,17 @@ const TEXTS: [&str; 5] = [
     "ProcSubset",
 ];
 
+/// What the manager of a user's session cannot do for a service, and `systemd-analyze security`
+/// leaves out there: it runs as the user already (`User`), `RemoveIPC` has no effect on its
+/// services, and it has no `CAP_SETPCAP` to bound capabilities with (`docs/design/packaging.md`).
+/// They are not asked about, so they count neither for nor against the service.
+const NOT_FOR_A_USER_MANAGER: [&str; 3] = ["User", "RemoveIPC", "CapabilityBoundingSet"];
+
+/// Whether the setting is read from this manager.
+fn applies(name: &str, user: bool) -> bool {
+    !(user && NOT_FOR_A_USER_MANAGER.contains(&name))
+}
+
 type Properties = HashMap<String, OwnedVariant>;
 
 impl ZbusSystemd {
@@ -63,7 +74,7 @@ impl ZbusSystemd {
         let mut reports = stream::iter(services)
             .map(|unit| async move {
                 let properties = self.service_properties(unit.path.as_str()).await?;
-                let mut settings = settings(&properties);
+                let mut settings = settings(&properties, self.user);
                 settings.confined = confinement(&properties, mac, root);
                 Ok::<_, zbus::Error>(audit(&clean(&unit.name), &settings))
             })
@@ -88,14 +99,14 @@ impl ZbusSystemd {
 }
 
 /// What the properties say; whatever has another type than expected is left out.
-fn settings(properties: &Properties) -> Settings {
+fn settings(properties: &Properties, user: bool) -> Settings {
     let mut settings = Settings::default();
-    for name in FLAGS {
+    for name in FLAGS.into_iter().filter(|name| applies(name, user)) {
         if let Some(on) = properties.get(name).and_then(|v| bool::try_from(&**v).ok()) {
             settings.flags.insert(name.to_owned(), on);
         }
     }
-    for name in TEXTS {
+    for name in TEXTS.into_iter().filter(|name| applies(name, user)) {
         if let Some(text) = properties
             .get(name)
             .and_then(|v| <&str>::try_from(&**v).ok())
@@ -103,9 +114,11 @@ fn settings(properties: &Properties) -> Settings {
             settings.texts.insert(name.to_owned(), clean(text));
         }
     }
-    settings.capabilities = properties
-        .get("CapabilityBoundingSet")
-        .and_then(|v| u64::try_from(&**v).ok());
+    if applies("CapabilityBoundingSet", user) {
+        settings.capabilities = properties
+            .get("CapabilityBoundingSet")
+            .and_then(|v| u64::try_from(&**v).ok());
+    }
     settings.syscalls = filter(properties, "SystemCallFilter");
     settings.families = filter(properties, "RestrictAddressFamilies");
     settings.read_only = paths(properties, "ReadOnlyPaths");
@@ -159,3 +172,6 @@ fn paths(properties: &Properties, name: &str) -> Option<Vec<String>> {
             .collect(),
     )
 }
+
+#[cfg(test)]
+mod tests;

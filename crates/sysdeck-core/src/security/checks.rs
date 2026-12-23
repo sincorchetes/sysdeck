@@ -149,7 +149,7 @@ pub(super) const CHECKS: [Check; 38] = [
     Check {
         name: "UMask",
         weight: 2,
-        open: |s| s.umask.map(|mask| mask & 0o022 != 0o022),
+        open: |s| s.umask.map(|mask| mask & 0o077 != 0o077),
     },
     Check {
         name: "ReadWritePaths",

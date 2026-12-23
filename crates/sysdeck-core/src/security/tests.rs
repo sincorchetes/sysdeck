@@ -258,3 +258,29 @@ fn only_the_namespaces_used_to_climb_out_are_open() {
     assert_eq!(at(0x0002_0000), 100, "mount");
     assert_eq!(at(0x4000_0000), 0, "network alone");
 }
+
+#[test]
+fn the_umask_is_closed_only_when_group_and_others_get_nothing() {
+    let open_with = |mask: u32| {
+        let mut s = settings(true);
+        s.umask = Some(mask);
+        audit("a.service", &s)
+            .open
+            .iter()
+            .any(|finding| finding.name == "UMask")
+    };
+    assert!(!open_with(0o077));
+    assert!(!open_with(0o777));
+    for mask in [0o000, 0o002, 0o007, 0o022, 0o027, 0o070, 0o072] {
+        assert!(open_with(mask), "{mask:o}");
+    }
+}
+
+#[test]
+fn an_umask_the_manager_did_not_tell_is_left_out() {
+    let mut s = settings(true);
+    s.umask = None;
+    let report = audit("a.service", &s);
+    assert_eq!(report.known, CHECKS.len() - 1);
+    assert!(report.open.iter().all(|finding| finding.name != "UMask"));
+}

@@ -11,7 +11,7 @@ use rust_i18n::t;
 use sysdeck_core::security::{Report, Verdict};
 use sysdeck_panel::palette;
 
-use crate::panel::ServiceAuditPanel;
+use crate::{exceptions, panel::ServiceAuditPanel};
 
 /// Rows the detail of the service under the cursor may take, borders included.
 const DETAIL_ROWS: u16 = 12;
@@ -117,6 +117,13 @@ fn draw_detail(frame: &mut Frame, area: Rect, report: &Report) {
         count = report.known,
         open = report.open.len()
     ))];
+    // Known and accepted: said, with its score as it is.
+    if let Some(key) = exceptions::why(&report.unit) {
+        lines.push(Line::styled(
+            format!(" {}", t!(key)),
+            Style::new().fg(palette::accent()),
+        ));
+    }
     if report.open.is_empty() {
         lines.push(muted(&t!("audit_nothing_open")));
     }
