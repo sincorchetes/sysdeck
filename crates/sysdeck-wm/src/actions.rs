@@ -146,6 +146,13 @@ impl State {
                 self.next_layout();
                 return;
             }
+            Action::Starts(starts) => {
+                let (program, arguments) = starts.command();
+                let arguments = arguments.map(OsString::from);
+                self.start(OsStr::new(program), &arguments);
+                // Nothing of the windows changed.
+                return;
+            }
             Action::Exec(at) => {
                 self.run_exec(at);
                 // Nothing of the windows changed.

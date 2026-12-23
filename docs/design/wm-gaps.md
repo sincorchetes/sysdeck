@@ -50,7 +50,7 @@ Only two machines have run `sysdeck-wm`: a laptop with Intel Arc (`xe`) and a de
 | Tearing | **Built 2026-12-14, not tried in a game yet** (`compositor.md`, "Tearing"): `wp-tearing-control` and `SYSDECK_WM_TEARING`, with a change of our own in a fork of `smithay` |
 | HDR, color management | Not in `smithay` 0.7.0 (`compositor.md`); variable refresh is an option, off until proven |
 | `commit-timing` | Built 2026-12-15 (`compositor.md`, "Timing"); not tried with a program that uses it |
-| Keys of the projector, the camera and a maker's own | The projector (`XF86Display`, or `Alt+O`) goes round the ways of using the screens, the screen saver locks and sleep or suspend open the session menu (built 2026-12-15, `compositor.md`). The camera key is hardware's, and the keys that start a program (mail, calculator, home page) and the radios (WLAN, Bluetooth) are not handled |
+| Keys of the projector, the camera and a maker's own | The projector (`XF86Display`, or `Alt+O`) goes round the ways of using the screens, the screen saver locks and sleep or suspend open the session menu (built 2026-12-15, `compositor.md`). The camera key is hardware's. **The keys that start a program** (calculator, files, mail, home page) are built (2026-12-23, `compositor.md`) and tested with no keyboard; **not tried on a real one**. The radios (WLAN, Bluetooth, `XF86RFKill`) are not handled |
 | Drawing tablets | Built 2026-12-15 (`compositor.md`, "Drawing tablets"): the tools reach the programs that ask for tablets; the pen is not turned into a mouse for the others, there are no pads and the cursor of a tool is not drawn |
 
 ## Not known
