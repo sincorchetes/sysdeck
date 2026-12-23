@@ -6477,6 +6477,7 @@ dependencies = [
  "sysdeck-backup-guest",
  "sysdeck-backup-snap",
  "sysdeck-libvirt",
+ "sysdeck-libvirt-rpc",
  "sysdeck-machine-spec",
  "sysdeck-machine-xml",
  "sysdeck-testutil",

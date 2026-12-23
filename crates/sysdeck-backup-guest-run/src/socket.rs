@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, poll};
-use rustix::fs::{AtFlags, CWD, FileType, statat};
+use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, fstat, openat, statat};
 use rustix::io::{Errno, read};
 use rustix::net::{SendFlags, send, sockopt::socket_peercred};
 
@@ -103,22 +103,47 @@ impl Wire for SocketWire {
 /// Why the owner of a socket could not be told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnerError {
-    /// Not a socket: a link to one, a file, anything else.
+    /// Not a socket (a link to one, a file, anything else), or a path with no folder and name.
     NotASocket,
+    /// The folder of the socket is not one that only the trusted user can change: somebody else could
+    /// put another socket in its place.
+    UntrustedFolder,
     Io(i32),
 }
 
 /// The user that owns the **socket of the unit** (what systemd made, with `SocketUser=`): the only
 /// user that may talk to it. It is read from the path, not from the connection that was accepted: the
-/// inode of an accepted socket is anonymous and belongs to whoever runs the server. A link is not
-/// followed.
-pub fn socket_owner(path: &Path) -> Result<u32, OwnerError> {
-    let stat = statat(CWD, path, AtFlags::SYMLINK_NOFOLLOW)
-        .map_err(|errno| OwnerError::Io(errno.raw_os_error()))?;
+/// inode of an accepted socket is anonymous and belongs to whoever runs the server.
+///
+/// The folder is opened first, without following a link, and **must belong to `folder_owner` (root, in
+/// the unit) and have no write for the group or others** (the sticky bit does not make up for it); the
+/// socket is then looked at **relative to that descriptor** and a link is not followed, so the path is
+/// not resolved twice and nothing can be swapped in between.
+pub fn socket_owner(path: &Path, folder_owner: u32) -> Result<u32, OwnerError> {
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty());
+    let (Some(parent), Some(name)) = (parent, path.file_name()) else {
+        return Err(OwnerError::NotASocket);
+    };
+    let flags = OFlags::PATH
+        .union(OFlags::DIRECTORY)
+        .union(OFlags::NOFOLLOW)
+        .union(OFlags::CLOEXEC);
+    let folder = openat(CWD, parent, flags, Mode::empty()).map_err(io_error)?;
+    let folder_stat = fstat(&folder).map_err(io_error)?;
+    if folder_stat.st_uid != folder_owner || folder_stat.st_mode & 0o022 != 0 {
+        return Err(OwnerError::UntrustedFolder);
+    }
+    let stat = statat(&folder, name, AtFlags::SYMLINK_NOFOLLOW).map_err(io_error)?;
     if FileType::from_raw_mode(stat.st_mode) != FileType::Socket {
         return Err(OwnerError::NotASocket);
     }
     Ok(stat.st_uid)
+}
+
+fn io_error(errno: Errno) -> OwnerError {
+    OwnerError::Io(errno.raw_os_error())
 }
 
 #[cfg(test)]
