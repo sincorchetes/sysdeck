@@ -14,5 +14,6 @@
 mod client;
 mod convert;
 mod errors;
+mod names;
 
 pub use client::DbusHypervisor;
