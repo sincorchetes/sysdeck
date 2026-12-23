@@ -17,11 +17,16 @@ fn folder() -> (TempDir, StateDir) {
 }
 
 fn mkfifo(path: &Path) {
-    let status = std::process::Command::new("mkfifo")
-        .arg(path)
-        .status()
-        .unwrap();
-    assert!(status.success());
+    // Made without starting a program: a program that is forked while another test holds a lock would
+    // keep that lock alive for the moment between the fork and the exec.
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        path,
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::from_raw_mode(0o600),
+        0,
+    )
+    .unwrap();
 }
 
 #[test]

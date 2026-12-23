@@ -21,6 +21,7 @@ mod gather;
 mod host;
 mod journal;
 mod mountinfo;
+mod pass;
 mod place;
 mod reach;
 mod real;
@@ -32,6 +33,9 @@ pub use fake::FakeHost;
 pub use gather::{Unreachable, gather};
 pub use host::{Dev, Host, HostError, Identity, Kind};
 pub use journal::{Journal, Unreadable};
+pub use pass::{
+    Ended, FREEZE_WINDOW_MS, HOLD_MS, Pass, Refused, Request, THAW_PAUSE_MS, THAW_TRIES, Verdict,
+};
 pub use place::{VolumeOfRun, place_disks};
 pub use reach::{MAX_DEPTH, MAX_NODES, Reach, reaches};
 pub use real::RealHost;
