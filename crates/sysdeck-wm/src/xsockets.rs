@@ -125,6 +125,7 @@ mod tests {
     #[test]
     fn a_program_can_connect_by_the_file_and_by_the_abstract_socket() {
         let number = 9002;
+        assert!(is_free(number)); // sweeps what a test that was killed left
         let sockets = XSockets::bind(number).unwrap();
         let [socket, _] = paths(number);
         UnixStream::connect(&socket).unwrap();
@@ -139,6 +140,7 @@ mod tests {
     #[test]
     fn the_socket_of_the_file_system_is_for_the_user_alone_whatever_the_umask() {
         let number = 9006;
+        assert!(is_free(number)); // sweeps what a test that was killed left
         let before = rustix::process::umask(rustix::fs::Mode::empty());
         let sockets = XSockets::bind(number);
         rustix::process::umask(before);
@@ -171,6 +173,7 @@ mod tests {
     #[test]
     fn the_sockets_are_open_to_the_program_only_while_it_starts() {
         let number = 9005;
+        assert!(is_free(number)); // sweeps what a test that was killed left
         let sockets = XSockets::bind(number).unwrap();
         let closed_on_exec =
             |l: &UnixListener| fcntl_getfd(l).map(|flags| flags.contains(FdFlags::CLOEXEC));
