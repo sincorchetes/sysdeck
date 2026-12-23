@@ -316,6 +316,30 @@ pkgs.testers.runNixOSTest {
 
     # logind can ask for the lock and is told of it; it cannot ask to unlock.
     machine.succeed(user + "is-active sysdeck-wm-sessiond.service")
+    # Its unit is the template of `packaging/user` with the folder filled in, plus the drop-in of the
+    # minutes, and what its sandbox does not allow has not killed it (a system call that is not allowed
+    # ends the process with SIGSYS, and `Restart=` would start it again with nobody the wiser).
+    sessiond = "sysdeck-wm-sessiond.service"
+    # `systemctl cat` cannot go through `-M`, so as the user, in the bus of the user.
+    unit = machine.succeed(
+        "su alice -s /run/current-system/sw/bin/bash -c "
+        "'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user cat " + sessiond + "'"
+    )
+    assert "/nix/store/" in unit and "/bin/sysdeck-sessiond" in unit and "@BINDIR@" not in unit, unit
+    for line in ("NoNewPrivileges=true", "RestrictAddressFamilies=AF_UNIX", "MemoryDenyWriteExecute=true", "SystemCallFilter=@system-service"):
+        assert line in unit, (line, unit)
+    environment = machine.succeed(user + "show -p Environment --value " + sessiond)
+    assert "SYSDECK_SESSIOND_LOCK_MINUTES=10" in environment, environment
+    pid = machine.succeed(user + "show -p MainPID --value " + sessiond).strip()
+    assert pid not in ("", "0"), "sysdeck-sessiond is not running"
+    fields = dict(
+        line.split(":", 1) for line in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in line
+    )
+    assert fields["NoNewPrivs"].strip() == "1", fields
+    assert int(fields["CapEff"].strip(), 16) == 0, fields
+    assert fields["Seccomp"].strip() == "2", fields
+    restarts = machine.succeed(user + "show -p NRestarts --value " + sessiond).strip()
+    assert restarts == "0", f"sysdeck-sessiond was restarted {restarts} times"
     session = machine.succeed(
         "loginctl list-sessions --no-legend | awk '$3 == \"alice\" && $4 == \"seat0\" {print $1}'"
     ).strip()
@@ -340,6 +364,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(hint + " | grep -qx yes", timeout=120)
     machine.send_chars("secret-of-alice\n")
     machine.wait_until_succeeds(hint + " | grep -qx no")
+
+    # Asking logind, being told and locking by idleness went through its filter of system calls.
+    machine.succeed(user + "show -p NRestarts --value " + sessiond + " | grep -qx 0")
 
     machine.send_key("meta_l-shift-e")
     machine.wait_until_succeeds(greeter)

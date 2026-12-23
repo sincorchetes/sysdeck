@@ -59,6 +59,7 @@ let
     "sysdeck-finder-scan" = 58;
     "sysdeck-keyringd" = 58;
     "sysdeck-printingd" = 58;
+    "sysdeck-wm-sessiond" = 58;
   };
 
   # Documented exceptions (`docs/design/login.md`, "Why entryd is not sandboxed"): the session of the

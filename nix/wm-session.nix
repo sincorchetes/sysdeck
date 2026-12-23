@@ -42,11 +42,12 @@ runCommand "sysdeck-wm-session"
       'After=graphical-session-pre.target' 'Wants=${sessiond}' \
       ${lib.optionalString clipboard "'Wants=sysdeck-clipboardd.service'"} \
       > $out/lib/systemd/user/${target}
-    printf '%s\n' '[Unit]' 'Description=sysdeck session service for sysdeck-wm' \
-      'PartOf=${target}' 'After=graphical-session.target' '[Service]' \
-      'ExecStart=${sysdeck}/bin/sysdeck-sessiond' 'Restart=on-failure' 'RestartSec=5' \
-      'NoNewPrivileges=yes' \
-      ${lib.optionalString (lockMinutes != null)
-        "'Environment=SYSDECK_SESSIOND_LOCK_MINUTES=${toString lockMinutes}'"} \
+    # The unit is the template of `packaging/user/`, with the folder of the programs filled in.
+    sed 's|@BINDIR@|${sysdeck}/bin|g' ${../packaging/user/sysdeck-wm-sessiond.service.in} \
       > $out/lib/systemd/user/${sessiond}
+    ${lib.optionalString (lockMinutes != null) ''
+      mkdir -p $out/lib/systemd/user/${sessiond}.d
+      printf '%s\n' '[Service]' 'Environment=SYSDECK_SESSIOND_LOCK_MINUTES=${toString lockMinutes}' \
+        > $out/lib/systemd/user/${sessiond}.d/lock-minutes.conf
+    ''}
   ''
