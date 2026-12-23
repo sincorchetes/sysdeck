@@ -1,0 +1,125 @@
+//! The real connection: a unix socket that is accepted already (by systemd, with `Accept=yes`), read one
+//! byte at a time so that **nothing past the end of the line is ever taken**, and never waited for
+//! longer than the time the caller says.
+
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use rustix::event::{PollFd, PollFlags, poll};
+use rustix::fs::{AtFlags, CWD, FileType, statat};
+use rustix::io::{Errno, read};
+use rustix::net::{SendFlags, send, sockopt::socket_peercred};
+
+use crate::protocol::MAX_LINE;
+use crate::wire::{Line, Wire, WireError};
+
+pub struct SocketWire {
+    stream: UnixStream,
+}
+
+impl SocketWire {
+    /// Takes the connection and makes it so that no call waits on its own.
+    pub fn new(stream: UnixStream) -> std::io::Result<Self> {
+        stream.set_nonblocking(true)?;
+        Ok(Self { stream })
+    }
+
+    /// `true` when the socket is ready for `flags` before `until`; `false` when the time ran out.
+    fn wait(&self, flags: PollFlags, until: Instant) -> Result<bool, WireError> {
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            let timeout = rustix::event::Timespec {
+                tv_sec: i64::try_from(left.as_secs()).unwrap_or(i64::MAX),
+                tv_nsec: i64::from(left.subsec_nanos()),
+            };
+            let mut fds = [PollFd::new(&self.stream, flags)];
+            match poll(&mut fds, Some(&timeout)) {
+                Ok(0) => return Ok(false),
+                Ok(_) => return Ok(true),
+                Err(Errno::INTR) => {}
+                Err(_) => return Err(WireError::Io),
+            }
+        }
+    }
+}
+
+impl Wire for SocketWire {
+    fn peer_uid(&self) -> Option<u32> {
+        socket_peercred(&self.stream)
+            .ok()
+            .map(|credentials| credentials.uid.as_raw())
+    }
+
+    fn read_line(&mut self, within_ms: u64) -> Result<Line, WireError> {
+        let until = Instant::now() + Duration::from_millis(within_ms);
+        let mut text = Vec::with_capacity(MAX_LINE);
+        loop {
+            if !self.wait(PollFlags::IN, until)? {
+                return Err(WireError::Timeout);
+            }
+            let mut one = [0u8; 1];
+            match read(&self.stream, &mut one) {
+                Ok(0) => return Ok(Line::Eof),
+                Ok(_) => {}
+                Err(Errno::AGAIN | Errno::INTR) => continue,
+                Err(_) => return Err(WireError::Io),
+            }
+            let [byte] = one;
+            if byte == b'\n' {
+                return String::from_utf8(text)
+                    .map(Line::Text)
+                    .map_err(|_| WireError::NotText);
+            }
+            if text.len() == MAX_LINE {
+                return Err(WireError::TooLong);
+            }
+            text.push(byte);
+        }
+    }
+
+    fn pending(&mut self) -> bool {
+        self.wait(PollFlags::IN, Instant::now()).unwrap_or(false)
+    }
+
+    fn write_line(&mut self, text: &str, within_ms: u64) -> Result<(), WireError> {
+        let until = Instant::now() + Duration::from_millis(within_ms);
+        let bytes = format!("{text}\n").into_bytes();
+        let mut rest: &[u8] = &bytes;
+        while !rest.is_empty() {
+            if !self.wait(PollFlags::OUT, until)? {
+                return Err(WireError::Timeout);
+            }
+            match send(&self.stream, rest, SendFlags::NOSIGNAL) {
+                Ok(sent) => rest = rest.get(sent..).unwrap_or_default(),
+                Err(Errno::AGAIN | Errno::INTR) => {}
+                Err(_) => return Err(WireError::Io),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Why the owner of a socket could not be told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnerError {
+    /// Not a socket: a link to one, a file, anything else.
+    NotASocket,
+    Io(i32),
+}
+
+/// The user that owns the **socket of the unit** (what systemd made, with `SocketUser=`): the only
+/// user that may talk to it. It is read from the path, not from the connection that was accepted: the
+/// inode of an accepted socket is anonymous and belongs to whoever runs the server. A link is not
+/// followed.
+pub fn socket_owner(path: &Path) -> Result<u32, OwnerError> {
+    let stat = statat(CWD, path, AtFlags::SYMLINK_NOFOLLOW)
+        .map_err(|errno| OwnerError::Io(errno.raw_os_error()))?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::Socket {
+        return Err(OwnerError::NotASocket);
+    }
+    Ok(stat.st_uid)
+}
+
+#[cfg(test)]
+mod tests;

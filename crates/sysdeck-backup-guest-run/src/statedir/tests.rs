@@ -202,3 +202,15 @@ fn a_file_that_cannot_be_opened_is_an_error_and_not_a_missing_one() {
     assert_eq!(state.read("missing", 10), Ok(None));
     assert_eq!(state.is_locked("missing"), Ok(false));
 }
+
+#[test]
+fn the_fd_of_a_lock_and_of_the_folder_do_not_pass_to_a_program_that_is_started() {
+    // A program started while a run holds its lock would keep the lock alive after the run is over, and
+    // the next run would find the id busy for no reason.
+    let (_dir, state) = folder();
+    let lock = state.lock("run.lock").unwrap();
+    for fd in [&lock._fd, &state.fd] {
+        let flags = rustix::io::fcntl_getfd(fd).unwrap();
+        assert!(flags.contains(rustix::io::FdFlags::CLOEXEC));
+    }
+}

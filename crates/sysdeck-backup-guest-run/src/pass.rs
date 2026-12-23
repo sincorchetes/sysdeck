@@ -239,7 +239,7 @@ mod closing;
 mod freezing;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 mod tests_errors;
