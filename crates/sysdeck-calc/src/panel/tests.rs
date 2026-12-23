@@ -30,7 +30,7 @@ fn the_panel_is_named_and_takes_the_keyboard() {
     assert_eq!(panel.icon(), "\u{f1ec}");
     assert!(panel.captures_text());
     assert!(!panel.takes_paste());
-    assert!(!panel.wants_mouse());
+    assert!(panel.wants_mouse());
     assert_eq!(panel.title(), rust_i18n::t!("title", locale = "en-US"));
     assert_eq!(panel.title(), "Calculator");
     assert!(panel.help().contains("Enter"));

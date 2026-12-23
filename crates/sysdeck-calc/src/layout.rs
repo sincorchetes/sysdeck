@@ -12,6 +12,8 @@ const MIN_KEY_WIDTH: u16 = 6;
 const MAX_KEY_WIDTH: u16 = 9;
 /// The lines of the display: the previous line, the expression, the answer and one to breathe.
 const DISPLAY_LINES: u16 = 4;
+/// Which of them is the answer, counting from the first (what a click on it copies).
+const ANSWER_LINE: u16 = 2;
 
 /// The narrowest area that has a keypad: every key at its least width.
 pub const MIN_WIDTH: u16 = MIN_KEY_WIDTH * COLUMNS as u16;
@@ -30,13 +32,6 @@ pub struct Area {
 
 impl Area {
     /// Whether the place `x`, `y` is in it. The ends of the number line are not special.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the mouse finds the keys with it in the next step"
-        )
-    )]
     pub fn contains(&self, x: u16, y: u16) -> bool {
         x >= self.x
             && y >= self.y
@@ -54,6 +49,15 @@ pub enum Tier {
     Compact,
     /// A free line between the rows of keys.
     Roomy,
+}
+
+/// What a place of the area is, if it is something to click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    /// A key of [`BASIC`], by its index.
+    Key(usize),
+    /// The line of the answer.
+    Answer,
 }
 
 /// A key of [`BASIC`] and the place it takes.
@@ -120,15 +124,25 @@ pub fn layout(width: u16, height: u16) -> Layout {
 }
 
 impl Layout {
+    /// What the place `x`, `y` of the area is: a key, or the answer. Without keys (`Tier::Text`)
+    /// nothing is, as the text has nothing to click.
+    pub fn hit(&self, x: u16, y: u16) -> Option<Hit> {
+        if self.tier == Tier::Text {
+            return None;
+        }
+        if let Some(key) = self.key_at(x, y) {
+            return Some(Hit::Key(key));
+        }
+        let answer = Area {
+            y: self.display.y.saturating_add(ANSWER_LINE),
+            height: 1,
+            ..self.display
+        };
+        answer.contains(x, y).then_some(Hit::Answer)
+    }
+
     /// The key at the place `x`, `y` of the area, if there is one: the display, the free lines
     /// between the rows and what is outside are none.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the mouse finds the keys with it in the next step"
-        )
-    )]
     pub fn key_at(&self, x: u16, y: u16) -> Option<usize> {
         self.keys
             .iter()

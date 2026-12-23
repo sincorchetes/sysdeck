@@ -66,6 +66,33 @@ fn the_arrows_move_the_selection_over_the_keys() {
 }
 
 #[test]
+fn the_places_of_the_screen_are_the_ones_of_the_last_area_drawn() {
+    let mut ui = Ui::default();
+    assert_eq!(ui.hit(0, 0), None);
+    ui.set_area(Rect::new(5, 3, 60, 20));
+    // The corner of the area is the first cell of the display, and the answer is its third line.
+    assert_eq!(ui.hit(5, 3), None);
+    assert_eq!(ui.hit(5, 5), Some(Hit::Answer));
+    assert_eq!(ui.hit(64, 5), Some(Hit::Answer));
+    assert_eq!(ui.hit(65, 5), None);
+    assert_eq!(ui.hit(4, 5), None);
+    assert_eq!(ui.hit(30, 2), None);
+    let first = layout(60, 20).keys[0].area;
+    assert_eq!(ui.hit(5 + first.x, 3 + first.y), Some(Hit::Key(0)));
+    assert_eq!(ui.hit(5 + first.x, 3 + first.y + 1), None);
+    let last_row = 3 + 20 - 1;
+    assert_eq!(ui.hit(30, last_row), None);
+    assert_eq!(ui.hit(30, last_row + 1), None);
+}
+
+#[test]
+fn the_mouse_can_choose_the_selected_key() {
+    let mut ui = Ui::default();
+    ui.select(at("9"));
+    assert_eq!(ui.selected(), at("9"));
+}
+
+#[test]
 fn a_key_is_lit_until_another_is_or_none() {
     let mut ui = Ui::default();
     ui.light(Some(3));
