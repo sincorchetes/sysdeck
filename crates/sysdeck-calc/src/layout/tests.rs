@@ -153,6 +153,36 @@ fn the_display_the_free_lines_and_the_outside_are_no_key() {
 }
 
 #[test]
+fn a_hit_is_a_key_or_the_whole_line_of_the_answer() {
+    let layout = layout(80, 24);
+    for placed in &layout.keys {
+        let area = placed.area;
+        assert_eq!(layout.hit(area.x, area.y), Some(Hit::Key(placed.key)));
+    }
+    for x in [0, 1, 40, 79] {
+        assert_eq!(layout.hit(x, ANSWER_LINE), Some(Hit::Answer), "{x}");
+    }
+    for y in [0, 1, 3] {
+        assert_eq!(layout.hit(40, y), None, "{y}");
+    }
+    assert_eq!(layout.hit(80, ANSWER_LINE), None);
+    // The first row of keys is under the display, and the cells beside it are no key.
+    assert_eq!(layout.hit(5, DISPLAY_LINES), None);
+    assert_eq!(layout.hit(40, DISPLAY_LINES), Some(Hit::Key(2)));
+}
+
+#[test]
+fn the_answer_is_the_third_line_of_the_display_and_the_text_has_no_hits() {
+    assert_eq!((ANSWER_LINE, DISPLAY_LINES), (2, 4));
+    let text = layout(20, 5);
+    for (x, y) in [(0, 0), (5, 2), (19, 4)] {
+        assert_eq!(text.hit(x, y), None);
+    }
+    let compact = layout(MIN_WIDTH, MIN_HEIGHT);
+    assert_eq!(compact.hit(0, ANSWER_LINE), Some(Hit::Answer));
+}
+
+#[test]
 fn what_is_too_large_or_too_small_does_not_panic() {
     for (width, height) in [(u16::MAX, u16::MAX), (u16::MAX, 0), (0, u16::MAX), (1, 1)] {
         let layout = layout(width, height);

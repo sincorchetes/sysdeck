@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{Focus, Job, PanelView, Shortcut, ShortcutGroup};
@@ -10,6 +10,7 @@ use sysdeck_panel::{Focus, Job, PanelView, Shortcut, ShortcutGroup};
 use crate::keypad::BASIC;
 use crate::keypad::select::Way;
 use crate::keys::action_of;
+use crate::layout::Hit;
 use crate::state::Calculator;
 use crate::ui::{Ui, key_of_action};
 use crate::{DecimalMark, ID, draw};
@@ -57,10 +58,31 @@ impl CalcPanel {
     }
 
     fn press_selected(&mut self) {
-        let selected = self.ui.selected();
-        if let Some(button) = BASIC.get(selected) {
+        self.press_key(self.ui.selected());
+    }
+
+    fn press_key(&mut self, key: usize) {
+        if let Some(button) = BASIC.get(key) {
             self.calculator.press(button.press);
-            self.ui.light(Some(selected));
+            self.ui.light(Some(key));
+        }
+    }
+
+    /// A key is pressed and becomes the selected one, the answer is copied, and the wheel walks the
+    /// history as the arrows do on the line. What is not on a key or the answer does nothing.
+    fn on_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::ScrollUp => self.calculator.older(),
+            MouseEventKind::ScrollDown => self.calculator.newer(),
+            MouseEventKind::Down(MouseButton::Left) => match self.ui.hit(mouse.column, mouse.row) {
+                Some(Hit::Key(key)) => {
+                    self.ui.select(key);
+                    self.press_key(key);
+                }
+                Some(Hit::Answer) => self.calculator.copy(),
+                None => {}
+            },
+            _ => {}
         }
     }
 }
@@ -125,6 +147,17 @@ impl PanelView for CalcPanel {
         vec![]
     }
 
+    fn wants_mouse(&self) -> bool {
+        true
+    }
+
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Vec<Job> {
+        // The key that was lit goes out with the next event, as with the keyboard.
+        self.ui.light(None);
+        self.on_mouse(mouse);
+        vec![]
+    }
+
     fn take_focus_release(&mut self) -> bool {
         self.calculator.take_release()
     }
@@ -140,5 +173,7 @@ impl PanelView for CalcPanel {
 
 #[cfg(test)]
 mod keypad_tests;
+#[cfg(test)]
+mod mouse_tests;
 #[cfg(test)]
 mod tests;

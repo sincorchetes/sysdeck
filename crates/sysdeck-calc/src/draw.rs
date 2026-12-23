@@ -13,6 +13,7 @@ mod text;
 pub fn draw(frame: &mut Frame, area: Rect, calculator: &Calculator, ui: &mut Ui) {
     let places = layout(area.width, area.height);
     ui.set_shown(places.tier != Tier::Text);
+    ui.set_area(area);
     match places.tier {
         Tier::Text => text::draw(frame, area, calculator),
         Tier::Compact | Tier::Roomy => keypad::draw(frame, area, calculator, ui, &places),

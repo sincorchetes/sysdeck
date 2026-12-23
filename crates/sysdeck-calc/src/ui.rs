@@ -4,9 +4,12 @@
 
 use std::iter::once;
 
+use ratatui::layout::{Position, Rect};
+
 use crate::keypad::select::{Way, step};
 use crate::keypad::{BASIC, Press};
 use crate::keys::Action;
+use crate::layout::{Hit, layout};
 
 #[cfg(test)]
 mod tests;
@@ -28,6 +31,8 @@ pub struct Ui {
     pressed: Option<usize>,
     /// Whether the last drawing had keys: in an area too small for them the keys have nothing to give.
     shown: bool,
+    /// Where the last drawing was on the screen, for the mouse, whose places are the screen's.
+    area: Rect,
 }
 
 impl Ui {
@@ -49,6 +54,26 @@ impl Ui {
         if !shown {
             self.zone = Zone::Line;
         }
+    }
+
+    pub fn set_area(&mut self, area: Rect) {
+        self.area = area;
+    }
+
+    /// What a place of the screen is, as the last drawing put it: the layout of that area, whose
+    /// places are counted from its corner. Outside the area, and before any drawing, nothing.
+    pub fn hit(&self, column: u16, row: u16) -> Option<Hit> {
+        if !self.area.contains(Position::new(column, row)) {
+            return None;
+        }
+        let x = column.saturating_sub(self.area.x);
+        let y = row.saturating_sub(self.area.y);
+        layout(self.area.width, self.area.height).hit(x, y)
+    }
+
+    /// The mouse chose a key: it is the selected one from now on.
+    pub fn select(&mut self, key: usize) {
+        self.selected = key;
     }
 
     /// Whether the keys are what the arrows and `Enter` are for.
