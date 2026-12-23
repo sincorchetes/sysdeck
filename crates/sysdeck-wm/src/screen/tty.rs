@@ -24,7 +24,7 @@ use smithay::utils::DeviceFd;
 use sysdeck_monitors::Entry;
 
 use super::cursor::Cursor;
-use super::{Painter, Screen, ask_for_frames, capture, dmabuf, syncobj};
+use super::{Painter, ask_for_frames, capture, dmabuf, syncobj};
 use crate::app::App;
 use crate::state::State;
 use crate::timing::seen;
@@ -52,6 +52,7 @@ mod hotplug;
 mod lease;
 mod mirror;
 mod monitor;
+mod reach;
 
 /// How long a program waits for its next frame when nothing on the screen changed.
 const IDLE_FRAME: Duration = Duration::from_millis(16);
@@ -282,22 +283,5 @@ impl Tty {
             monitor.corrected = false;
         }
         self.active = true;
-    }
-}
-
-impl App {
-    fn on_tty(&mut self, act: impl FnOnce(&mut Cards, &mut State)) {
-        if let Screen::Tty(screen) = &mut self.screen {
-            act(screen, &mut self.state);
-        }
-    }
-
-    /// What one card does, if there is one in that place.
-    fn on_card(&mut self, index: usize, act: impl FnOnce(&mut Tty, &mut State)) {
-        self.on_tty(|cards, state| {
-            if let Some(card) = cards.card_mut(index) {
-                act(card, state);
-            }
-        });
     }
 }
