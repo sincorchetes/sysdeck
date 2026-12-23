@@ -13,10 +13,12 @@ use sysdeck_monitors::Folders;
 use crate::keys::Action;
 use crate::ruling::{Stamp, read, stamp_of};
 use crate::state::State;
+use crate::swipe::Swipes;
 
 mod apply;
 pub mod behavior;
 mod combo;
+mod gesture;
 pub mod input;
 mod parse;
 mod verb;
@@ -45,6 +47,8 @@ pub struct WmConf {
     input: input::Input,
     /// How the focus follows and where the workspaces are shown.
     behavior: behavior::Behavior,
+    /// What the swipes of the touchpad do, and when.
+    swipes: Swipes,
     /// The program and the arguments of each program that starts with the session.
     startup: Vec<Vec<String>>,
 }
@@ -82,6 +86,10 @@ impl WmConf {
 
     pub fn behavior(&self) -> &behavior::Behavior {
         &self.behavior
+    }
+
+    pub fn swipes(&self) -> &Swipes {
+        &self.swipes
     }
 
     pub fn startup(&self) -> &[Vec<String>] {
@@ -144,6 +152,12 @@ impl Loaded {
 impl State {
     pub(super) fn wmconf_file(&self) -> Option<PathBuf> {
         Folders::of_user(&self.socket).map(|folders| folders.config.join(FILE))
+    }
+
+    /// What the swipes of the touchpads do now: the file is read again first, if it is time.
+    pub fn swipes(&mut self) -> &Swipes {
+        self.reload_wmconf();
+        self.wmconf.conf().swipes()
     }
 
     /// What a key does: a binding of `wm.conf`, or nothing if the file turned its shortcut

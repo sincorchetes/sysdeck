@@ -1,5 +1,6 @@
-//! The panels the bar of the desktop opens in a window of their own, for the settings of what
-//! its indicators show. The keys are the ones `sysdeck --panel` takes.
+//! The panels that get a window of their own: those the bar of the desktop opens for the
+//! settings of what its indicators show, and the calculator and the files, which the keys of the
+//! keyboard open. The keys are the ones `sysdeck --panel` takes.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
@@ -9,16 +10,20 @@ pub enum Panel {
     Audio,
     Bluetooth,
     Backups,
+    Calc,
+    Files,
 }
 
 impl Panel {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Wifi,
         Self::Vpn,
         Self::Ethernet,
         Self::Audio,
         Self::Bluetooth,
         Self::Backups,
+        Self::Calc,
+        Self::Files,
     ];
 
     pub fn key(self) -> &'static str {
@@ -29,6 +34,8 @@ impl Panel {
             Self::Audio => "audio",
             Self::Bluetooth => "bluetooth",
             Self::Backups => "backups",
+            Self::Calc => "calc",
+            Self::Files => "files",
         }
     }
 
@@ -44,6 +51,8 @@ impl Panel {
             Self::Audio => "sysdeck Sound",
             Self::Bluetooth => "sysdeck Bluetooth",
             Self::Backups => "sysdeck Backups",
+            Self::Calc => "sysdeck Calculator",
+            Self::Files => "sysdeck Files",
         }
     }
 
@@ -55,6 +64,8 @@ impl Panel {
             Self::Audio => "sysdeck-audio",
             Self::Bluetooth => "sysdeck-bluetooth",
             Self::Backups => "sysdeck-backups",
+            Self::Calc => "sysdeck-calc",
+            Self::Files => "sysdeck-files",
         }
     }
 }

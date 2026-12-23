@@ -24,14 +24,16 @@ fn app_id(top: &ToplevelSurface) -> Option<String> {
     })
 }
 
-/// The names that the panels opened by the bar give their windows (`sysdeck-window --panel`).
-const PANELS: [&str; 6] = [
+/// The names that the panels opened by the bar, and the calculator, give their windows
+/// (`sysdeck-window --panel`). The files are not here: they tile like any other program.
+const PANELS: [&str; 7] = [
     "sysdeck-wifi",
     "sysdeck-vpn",
     "sysdeck-ethernet",
     "sysdeck-audio",
     "sysdeck-bluetooth",
     "sysdeck-backups",
+    "sysdeck-calc",
 ];
 
 fn is_small(id: &str) -> bool {

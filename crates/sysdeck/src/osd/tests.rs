@@ -74,6 +74,12 @@ fn each_change_has_its_words() {
         (Changed::NoiseCancelling(false), "Noise cancelling off"),
         (Changed::Touchpad(true), "Touchpad on"),
         (Changed::Touchpad(false), "Touchpad off"),
+        (Changed::Wifi(true), "Wi-Fi on"),
+        (Changed::Wifi(false), "Wi-Fi off"),
+        (Changed::Bluetooth(true), "Bluetooth on"),
+        (Changed::Bluetooth(false), "Bluetooth off"),
+        (Changed::Airplane(true), "Airplane mode on"),
+        (Changed::Airplane(false), "Airplane mode off"),
     ] {
         assert_eq!(words(changed), (text.to_owned(), None));
     }

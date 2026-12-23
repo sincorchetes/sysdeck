@@ -12,7 +12,6 @@ use sysdeck::{
     app::App,
     clipboard::osc52,
     clock, nested,
-    osd::{self, Changed},
     startup::{Startup, on_console},
     ui,
 };
@@ -30,12 +29,8 @@ async fn main() -> io::Result<()> {
     }
     if let [flag, word] = arguments.as_slice() {
         sysdeck::i18n::init();
-        match flag.as_str() {
-            "--brightness" => return brightness(word).await,
-            "--volume" => return volume(word).await,
-            "--media" => return media(word).await,
-            "--touchpad" => return touchpad(word).await,
-            _ => {}
+        if let Some(done) = sysdeck::desktop_keys::run(flag, word).await {
+            return done;
         }
     }
     let start = match arguments.as_slice() {
@@ -49,8 +44,8 @@ async fn main() -> io::Result<()> {
         _ => {
             return Err(io::Error::other(
                 "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
-                 bluetooth | --brightness LIGHT-DIRECTION | --volume WHAT | --media WHAT | \
-                 --check-config FILE]",
+                 bluetooth|backups|calc|files | --brightness LIGHT-DIRECTION | --volume WHAT | \
+                 --media WHAT | --open mail|web | --radio wifi|bluetooth|airplane | --check-config FILE]",
             ));
         }
     };
@@ -66,83 +61,19 @@ async fn main() -> io::Result<()> {
     result
 }
 
-/// `sysdeck --brightness screen-up`: one step of a light, for the keys of the desktop, with no
-/// screen. Without the Display module there is no such light to set.
-#[cfg(feature = "display")]
-async fn brightness(word: &str) -> io::Result<()> {
-    use sysdeck_display::keys::{Light, step};
-    let (light, direction) = Light::parse(word).ok_or_else(|| {
-        io::Error::other(
-            "usage: sysdeck --brightness screen-up|screen-down|keyboard-up|keyboard-down",
-        )
-    })?;
-    let percent = step(std::path::Path::new("/"), light, direction)
-        .await
-        .map_err(io::Error::other)?;
-    osd::show(match light {
-        Light::Screen => Changed::Screen(percent),
-        Light::Keyboard => Changed::Keyboard(percent),
-    })
-    .await;
-    Ok(())
-}
-
-#[cfg(not(feature = "display"))]
-async fn brightness(_: &str) -> io::Result<()> {
-    Err(io::Error::other("this build has no Display module"))
-}
-
-/// `sysdeck --volume up`: the volume keys of the desktop, as `--brightness`.
-#[cfg(feature = "audio")]
-async fn volume(word: &str) -> io::Result<()> {
-    use sysdeck_audio::keys::{Key, Left, press};
-    let key = Key::parse(word).ok_or_else(|| {
-        io::Error::other("usage: sysdeck --volume up|down|mute|mic-mute|noise-cancel")
-    })?;
-    osd::show(match press(key).await.map_err(io::Error::other)? {
-        Left::Level { percent, muted } if key == Key::MicMute => {
-            Changed::Microphone { percent, muted }
-        }
-        Left::Level { percent, muted } => Changed::Volume { percent, muted },
-        Left::NoiseCancelling(on) => Changed::NoiseCancelling(on),
-    })
-    .await;
-    Ok(())
-}
-
-/// `sysdeck --touchpad off`: only says it, for the window manager, which turned it off.
-async fn touchpad(word: &str) -> io::Result<()> {
-    let on = match word {
-        "on" => true,
-        "off" => false,
-        _ => return Err(io::Error::other("usage: sysdeck --touchpad on|off")),
-    };
-    osd::show(Changed::Touchpad(on)).await;
-    Ok(())
-}
-
-/// `sysdeck --media next`: the media keys, for whatever is playing.
-#[cfg(feature = "audio")]
-async fn media(word: &str) -> io::Result<()> {
-    use sysdeck_audio::media::{Key, press};
-    let key = Key::parse(word)
-        .ok_or_else(|| io::Error::other("usage: sysdeck --media play-pause|next|previous|stop"))?;
-    press(key).await.map_err(io::Error::other)
-}
-
-#[cfg(not(feature = "audio"))]
-async fn volume(_: &str) -> io::Result<()> {
-    Err(io::Error::other("this build has no Audio module"))
-}
-
-#[cfg(not(feature = "audio"))]
-async fn media(_: &str) -> io::Result<()> {
-    Err(io::Error::other("this build has no Audio module"))
-}
-
-/// The panels the bar opens with `--panel`: the ones its indicators have a menu for. Nothing
-/// else is taken from the command line.
-const ASKED_BY_NAME: [&str; 6] = ["wifi", "vpn", "ethernet", "audio", "bluetooth", "backups"];
+/// The panels the bar opens with `--panel`, and the keys of the calculator and of the files:
+/// the ones its indicators have a menu for, or a key. Nothing else is taken from the command
+/// line.
+const ASKED_BY_NAME: [&str; 8] = [
+    "wifi",
+    "vpn",
+    "ethernet",
+    "audio",
+    "bluetooth",
+    "backups",
+    "calc",
+    "files",
+];
 
 /// How sysdeck was started: the dashboard, as a terminal, as a launcher or on one panel.
 enum Start {

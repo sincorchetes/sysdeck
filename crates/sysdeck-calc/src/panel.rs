@@ -7,7 +7,7 @@ use ratatui::{Frame, layout::Rect};
 use rust_i18n::t;
 use sysdeck_panel::{Focus, Job, PanelView, Shortcut, ShortcutGroup};
 
-use crate::keypad::BASIC;
+use crate::keypad::key_of;
 use crate::keypad::select::Way;
 use crate::keys::action_of;
 use crate::layout::Hit;
@@ -62,7 +62,7 @@ impl CalcPanel {
     }
 
     fn press_key(&mut self, key: usize) {
-        if let Some(button) = BASIC.get(key) {
+        if let Some(button) = key_of(key) {
             self.calculator.press(button.press);
             self.ui.light(Some(key));
         }
@@ -80,6 +80,7 @@ impl CalcPanel {
                     self.press_key(key);
                 }
                 Some(Hit::Answer) => self.calculator.copy(),
+                Some(Hit::View) => self.calculator.toggle_view(),
                 None => {}
             },
             _ => {}
@@ -175,5 +176,7 @@ impl PanelView for CalcPanel {
 mod keypad_tests;
 #[cfg(test)]
 mod mouse_tests;
+#[cfg(test)]
+mod science_tests;
 #[cfg(test)]
 mod tests;

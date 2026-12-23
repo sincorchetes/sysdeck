@@ -27,6 +27,8 @@ err_factorial: "A factorial takes a whole number from 0 to %{max}"
 functions: "sin cos tan asin acos atan  ln log exp  sqrt cbrt abs  ·  pi e ans mem"
 bases: "hex %{hex}   bin %{bin}   oct %{oct}"
 view_scientific: Scientific view
+view_hint_scientific: "F2: Scientific"
+view_hint_basic: "F2: Basic"
 angle_degrees: Degrees
 angle_radians: Radians
 angle_gradians: Gradians

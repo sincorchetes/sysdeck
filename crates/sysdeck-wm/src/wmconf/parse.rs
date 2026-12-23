@@ -7,14 +7,17 @@ use super::behavior::{self, Behavior};
 use super::combo::Combo;
 use super::input::{self, Input};
 use super::words::split;
-use super::{LONGEST_LINE, MOST_BINDINGS, MOST_STARTUP, WmConf, verb};
+use super::{LONGEST_LINE, MOST_BINDINGS, MOST_STARTUP, WmConf, gesture, verb};
 use crate::rules::Problem;
+use crate::swipe::Swipes;
 
 /// What a line says: nothing (a comment or a blank), a binding, or the turning off of one.
 enum Line {
     Nothing,
     /// A setting of the keyboard or the pointers, already taken.
     Setting,
+    /// A line about the swipes of the touchpad, already taken: it counts as a binding.
+    Gesture,
     /// A program to start with the session: its words.
     Start(Vec<String>),
     Bind(Combo, crate::keys::Action),
@@ -24,7 +27,7 @@ enum Line {
 fn directive(
     line: &str,
     commands: &mut Vec<Vec<String>>,
-    (input, behavior): (&mut Input, &mut Behavior),
+    (input, behavior, swipes): (&mut Input, &mut Behavior, &mut Swipes),
 ) -> Result<Line, String> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -51,6 +54,9 @@ fn directive(
         (name @ ("focus-follows-mouse" | "primary-selection" | "workspace"), rest) => {
             behavior::directive(name, rest, behavior).map(|()| Line::Setting)
         }
+        (name @ ("gesture" | "ungesture"), rest) => {
+            gesture::directive(name, rest, swipes, commands).map(|()| Line::Gesture)
+        }
         (other, _) => Err(format!("{other} is not a directive")),
     }
 }
@@ -62,12 +68,17 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
     let mut commands = Vec::new();
     let mut input = Input::default();
     let mut behavior = Behavior::default();
+    let mut swipes = Swipes::default();
     let mut startup: Vec<Vec<String>> = Vec::new();
     let mut problems = Vec::new();
     let mut count = 0;
     for (at, line) in text.lines().enumerate() {
         let number = at.saturating_add(1);
-        match directive(line, &mut commands, (&mut input, &mut behavior)) {
+        match directive(
+            line,
+            &mut commands,
+            (&mut input, &mut behavior, &mut swipes),
+        ) {
             Ok(Line::Nothing | Line::Setting) => {}
             Ok(Line::Start(_)) if startup.len() >= MOST_STARTUP => problems.push(Problem {
                 line: number,
@@ -78,6 +89,7 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
                 line: number,
                 what: format!("more than {MOST_BINDINGS} bindings"),
             }),
+            Ok(Line::Gesture) => count = count.saturating_add(1),
             Ok(Line::Bind(combo, action)) => {
                 count = count.saturating_add(1);
                 unbound.remove(&combo);
@@ -98,6 +110,7 @@ pub fn parse(text: &str) -> Result<WmConf, Vec<Problem>> {
             commands,
             input,
             behavior,
+            swipes,
             startup,
         }),
         false => Err(problems),

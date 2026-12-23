@@ -6266,6 +6266,7 @@ dependencies = [
  "sysdeck-logs",
  "sysdeck-machines",
  "sysdeck-mime",
+ "sysdeck-mimeapps",
  "sysdeck-mobile",
  "sysdeck-networkd",
  "sysdeck-packages",

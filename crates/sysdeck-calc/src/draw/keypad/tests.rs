@@ -4,17 +4,18 @@ use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 
 use super::*;
 use crate::DecimalMark;
+use crate::keypad::{KEYS, key_of};
 use crate::layout::layout;
 
-fn calculator() -> Calculator {
+pub(super) fn calculator() -> Calculator {
     Calculator::new(DecimalMark::Dot)
 }
 
-fn type_in(calculator: &mut Calculator, text: &str) {
+pub(super) fn type_in(calculator: &mut Calculator, text: &str) {
     text.chars().for_each(|c| calculator.type_char(c));
 }
 
-fn render(calculator: &Calculator, ui: &mut Ui, width: u16, height: u16) -> Buffer {
+pub(super) fn render(calculator: &Calculator, ui: &mut Ui, width: u16, height: u16) -> Buffer {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
         .draw(|frame| crate::draw::draw(frame, frame.area(), calculator, ui))
@@ -22,7 +23,7 @@ fn render(calculator: &Calculator, ui: &mut Ui, width: u16, height: u16) -> Buff
     terminal.backend().buffer().clone()
 }
 
-fn row(buffer: &Buffer, y: u16) -> String {
+pub(super) fn row(buffer: &Buffer, y: u16) -> String {
     (0..buffer.area.width)
         .map(|x| buffer[(x, y)].symbol().to_owned())
         .collect::<String>()
@@ -30,13 +31,15 @@ fn row(buffer: &Buffer, y: u16) -> String {
         .to_owned()
 }
 
-fn at(label: &str) -> usize {
-    BASIC.iter().position(|key| key.label == label).unwrap()
+pub(super) fn at(label: &str) -> usize {
+    (0..KEYS)
+        .find(|&index| key_of(index).unwrap().label == label)
+        .unwrap()
 }
 
 /// The first cell of a key on a screen of 60 by 20, and the width it was given.
 fn place(label: &str) -> (u16, u16, u16) {
-    let area = layout(60, 20).keys[at(label)].area;
+    let area = layout(60, 20, View::Basic).keys[at(label)].area;
     (area.x, area.y, area.width)
 }
 
@@ -170,19 +173,38 @@ fn the_decimal_key_shows_the_mark_of_the_language() {
 }
 
 #[test]
-fn the_scientific_view_adds_the_status_the_bases_and_the_functions_under_the_keys() {
+fn the_scientific_view_adds_the_status_and_the_bases_to_the_line_of_the_view() {
     let mut calculator = calculator();
     calculator.toggle_view();
     type_in(&mut calculator, "255");
-    let buffer = render(&calculator, &mut Ui::default(), 80, 20);
+    let buffer = render(&calculator, &mut Ui::default(), 100, 24);
     let status = row(&buffer, 3);
     assert!(status.contains("Scientific view"), "{status}");
     assert!(status.contains("Degrees"), "{status}");
     assert!(status.contains("hex"), "{status}");
-    assert!(row(&buffer, 13).contains("sin"), "{}", row(&buffer, 13));
-    let basic = render(&self::calculator(), &mut Ui::default(), 80, 20);
-    assert_eq!(row(&basic, 3), "");
-    assert_eq!(row(&basic, 13), "");
+    assert!(status.ends_with("F2: Basic"), "{status}");
+    // The basic view has only the hint, on the right, to go to the other.
+    let basic = render(&self::calculator(), &mut Ui::default(), 100, 24);
+    assert_eq!(row(&basic, 3).trim_start(), "F2: Scientific");
+}
+
+#[test]
+fn the_functions_are_listed_under_the_keys_only_where_the_scientific_block_does_not_fit() {
+    let mut calculator = calculator();
+    calculator.toggle_view();
+    // Not even stacked: the basic keypad and, under it, the names of the functions.
+    let narrow = render(&calculator, &mut Ui::default(), 40, 12);
+    assert!(row(&narrow, 9).contains("sin"), "{}", row(&narrow, 9));
+    // With the keys of the block there is no list.
+    for (width, height) in [(100, 24), (40, 30)] {
+        let keys = render(&calculator, &mut Ui::default(), width, height);
+        for y in 0..height {
+            assert!(
+                !row(&keys, y).contains("sin cos tan"),
+                "{width}x{height} {y}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -238,4 +260,16 @@ fn any_size_is_drawn_without_a_panic() {
         type_in(&mut calculator, "1+1");
         render(&calculator, &mut Ui::default(), width, height);
     }
+}
+
+#[test]
+fn the_keys_of_the_scientific_block_have_their_colors_though_nothing_draws_them_yet() {
+    use crate::keypad::SCIENCE;
+    let ui = Ui::default();
+    let function = style_of(&SCIENCE[0], &ui, usize::MAX);
+    assert_eq!(function.fg, Some(palette::accent()));
+    assert_eq!(function.bg, Some(palette::surface()));
+    let mode = style_of(&SCIENCE[15], &ui, usize::MAX);
+    assert_eq!(mode.fg, Some(palette::muted()));
+    assert_eq!(mode.bg, Some(palette::surface()));
 }

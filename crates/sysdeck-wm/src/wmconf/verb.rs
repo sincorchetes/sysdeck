@@ -5,6 +5,7 @@ use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
 use crate::keys::Action;
 use crate::shot::Shot;
+use crate::swipe::Step;
 
 fn direction(word: Option<&String>) -> Result<Direction, String> {
     match word.map(String::as_str) {
@@ -71,6 +72,8 @@ pub fn action(words: &[String], commands: &mut Vec<Vec<String>>) -> Result<Actio
         "resize-mode" => alone(Action::ResizeMode(true)),
         "quit" => alone(Action::Quit),
         "next-layout" => alone(Action::NextLayout),
+        "next-workspace" => alone(Action::Step(Step::Next)),
+        "previous-workspace" => alone(Action::Step(Step::Previous)),
         "exec" => {
             if rest.is_empty() {
                 return Err("exec needs a program".to_owned());
