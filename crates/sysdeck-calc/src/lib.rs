@@ -1,6 +1,6 @@
-//! The arithmetic of the calculator panel: read an expression typed by a person, evaluate it, and
-//! show the result. No screen, no D-Bus and no files; the panel only calls [`evaluate`] and
-//! [`display`].
+//! The calculator: the arithmetic (read an expression typed by a person, evaluate it, and show the
+//! result), which has no screen, no D-Bus and no files and only needs [`evaluate`] and [`display`],
+//! and its panel for the dashboard (`panel()`), which only calls them.
 //!
 //! The text is untrusted: its length, its tokens and its nesting are bounded before anything is
 //! allocated for them, and every mistake is a [`CalcError`], never a panic.
@@ -25,12 +25,18 @@
 
 mod angle;
 mod ast;
+mod draw;
 mod error;
 mod eval;
 mod format;
 mod functions;
+mod history;
+mod keys;
 mod lexer;
+mod messages;
+mod panel;
 mod parser;
+mod state;
 
 pub use angle::Angle;
 pub use error::CalcError;
@@ -51,4 +57,48 @@ pub fn evaluate(input: &str, env: &Env) -> Result<f64, CalcError> {
     let tokens = lexer::tokenize(input)?;
     let expression = parser::parse(&tokens)?;
     eval::evaluate(&expression, env)
+}
+
+rust_i18n::i18n!("locales", fallback = "en-US");
+
+/// Id that routes messages to this panel.
+pub const ID: &str = "calc";
+
+/// The panel of the dashboard. The decimal mark of what it shows is the one of the language.
+pub fn panel() -> Box<dyn sysdeck_panel::PanelView> {
+    Box::new(panel::CalcPanel::new(panel::mark_of(&rust_i18n::t!(
+        "decimal_mark"
+    ))))
+}
+
+#[cfg(test)]
+mod tests {
+    use sysdeck_testutil::assert_same_keys;
+
+    use super::*;
+
+    #[test]
+    fn the_panel_is_named_and_titled() {
+        let panel = panel();
+        assert_eq!(panel.id(), ID);
+        assert_eq!(rust_i18n::t!("title", locale = "en-US"), "Calculator");
+        assert_eq!(rust_i18n::t!("title", locale = "es-ES"), "Calculadora");
+    }
+
+    #[test]
+    fn the_decimal_mark_of_each_language_is_its_own() {
+        fn mark(locale: &str) -> DecimalMark {
+            panel::mark_of(&rust_i18n::t!("decimal_mark", locale = locale))
+        }
+        assert_eq!(mark("en-US"), DecimalMark::Dot);
+        assert_eq!(mark("es-ES"), DecimalMark::Comma);
+    }
+
+    #[test]
+    fn the_catalogs_have_the_same_keys() {
+        assert_same_keys(
+            include_str!("../locales/en-US.yml"),
+            include_str!("../locales/es-ES.yml"),
+        );
+    }
 }

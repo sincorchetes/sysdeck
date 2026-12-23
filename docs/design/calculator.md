@@ -1,6 +1,6 @@
 # Calculator
 
-Decision record for the calculator module (`sysdeck-calc`, and later its panel). **Status: decided with the user 2026-12-23; PR 1 built (the arithmetic, no screen); the panel (PR 2) and the scientific view (PR 3) are not built.** The rules in `AGENTS.md` still apply.
+Decision record for the calculator module (`sysdeck-calc`, and later its panel). **Status: decided with the user 2026-12-23; PR 1 (the arithmetic) and PR 2 (the panel with the basic view) built; the scientific view (PR 3) is not built.** The rules in `AGENTS.md` still apply.
 
 ## Decisions
 
@@ -43,5 +43,18 @@ Unit tests for each module (lexer, parser, evaluator, functions, format); an int
 ## Steps
 
 1. **Arithmetic** (built): lexer, parser, evaluator, functions, format, limits.
-2. **Panel and basic view**: state, keys, drawing, i18n (en-US and es-ES), registration (workspace dependency, feature `calc`, one line in `registry.rs`, the option in the NixOS module). `y` copies the result only if the panel API offers the session clipboard without tying the crate to the shell; otherwise the key is left out.
+2. **Panel and basic view** (built 2026-12-23): see "The panel" below.
 3. **Scientific view**: `Tab` switches, the functions and constants, the angle mode, memory (`M+ M- MR MC`) and the result in hex, binary and octal for whole numbers.
+
+## The panel (PR 2, built 2026-12-23)
+
+- **The crate is the panel and the arithmetic**: `sysdeck-calc` exposes `panel()`, one optional feature of `sysdeck` (`calc`, on by default, one line in `registry.rs`, **Calculator** after Files). The NixOS option `programs.sysdeck.modules.calc` appears by itself, because the list of modules is read from the features of `crates/sysdeck`. No D-Bus, no service, no jobs and no file: nothing leaves the process, and the history lives in memory only.
+- **State and keys are apart from the screen.** `state.rs` holds the line, the history (100 at most, `history.rs`), `ans`, the angle and the decimal mark, and what each key does; `keys.rs` turns a key into an action; `draw.rs` only draws. Each is tried alone.
+- **The line is text, so a letter cannot be a command.** The panel takes every key while it is in front (`captures_text`), `q` and `Esc` included. The commands are the arrows, `Enter`, `Ctrl-Y` (copy) and `Ctrl-U` (clear the line); `Alt` and the other `Ctrl` keys do nothing. **This changes what was planned** (`y` to copy): `y` is a letter of a line that is edited, and a key that is both a letter and a command cannot be told apart.
+- **`Esc` clears the line and, with it empty, gives the focus back to the list of modules** (`take_focus_release`): a panel that takes every key has no other way to leave.
+- **The result is calculated as it is typed** and shown below the line; half an expression has no result and no complaint. A mistake is said only on `Enter`, in the sentence of the language, with the position counted from 1, and the line stays to be mended; the next key takes the sentence away. A result goes to the history and the line is left empty; `ans` is the last result and a mistake does not change it.
+- **The arrows walk the history**: Up brings the calculation before the one on the line, Down the one after it and, at the end, an empty line. Typing after a recall starts the walk again.
+- **Copying** (`Ctrl-Y`) puts the result of the line, or else the last one, in `take_clipboard`, which the shell gives to the clipboard of the terminal: the crate does not know the clipboard of the session and is not tied to it. What is copied is what is shown, with the decimal mark of the language.
+- **The decimal mark is a key of the catalog** (`decimal_mark`: `.` in en-US, `,` in es-ES), so there is no list of languages in the code; both marks are read as input.
+- **Limits at the line**: 256 characters (what the evaluator takes), and a control character is not taken.
+- **The basic view** says the operators (`+ - * / ^ mod ! ( )`) and that `ans` is the last result. The functions and constants already work if typed (the arithmetic has them); what PR 3 adds is the scientific view that offers them, the angle mode and memory.

@@ -92,6 +92,8 @@ pub fn panels_with(config: &Config) -> Vec<Box<dyn PanelView>> {
         sysdeck_packages::panel(),
         #[cfg(feature = "files")]
         sysdeck_files::panel(),
+        #[cfg(feature = "calc")]
+        sysdeck_calc::panel(),
         #[cfg(feature = "terminal")]
         sysdeck_terminal::panel_with(config.terminal.scrollback()),
     ])
@@ -180,6 +182,7 @@ mod tests {
         feature = "updates",
         feature = "packages",
         feature = "files",
+        feature = "calc",
         feature = "terminal"
     ))]
     #[test]
@@ -227,6 +230,7 @@ mod tests {
                 "Updates",
                 "Packages",
                 "Files",
+                "Calculator",
                 "Terminal"
             ]
         );
@@ -272,6 +276,7 @@ mod tests {
         feature = "updates",
         feature = "packages",
         feature = "files",
+        feature = "calc",
         feature = "terminal"
     )))]
     #[test]
