@@ -218,6 +218,7 @@ impl Tty {
                 // put back and the screens are told.
                 if monitor.hdr_commit_failed() {
                     state.refresh_color_support();
+                    state.hdr_changed = true;
                 }
             }
         }

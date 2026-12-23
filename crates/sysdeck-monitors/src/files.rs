@@ -117,6 +117,11 @@ impl Folders {
         self.session.join("record-pause")
     }
 
+    /// Whether each monitor is driven in HDR, see [`crate::hdr`].
+    pub fn hdr(&self) -> PathBuf {
+        self.session.join("hdr")
+    }
+
     /// The request to dim the screens, see [`crate::dim`].
     pub fn dim(&self) -> PathBuf {
         self.session.join("dim")

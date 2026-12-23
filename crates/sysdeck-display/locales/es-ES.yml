@@ -64,3 +64,6 @@ color_saved: Guardado. sysdeck-wm lo aplica en su sesión sobre una consola
 color_failed: "No se pudo guardar el color: %{error}"
 color_read_failed: "No se pudo leer el archivo del color: %{error}"
 color_no_folder: No hay una carpeta propia donde guardar el color
+hdr_on: "HDR"
+hdr_refused_test: "HDR rechazado (falló la prueba)"
+hdr_refused_modeset: "HDR rechazado (falló el cambio de modo)"

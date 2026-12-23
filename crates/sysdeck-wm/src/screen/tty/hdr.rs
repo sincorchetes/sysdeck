@@ -7,6 +7,7 @@
 
 pub mod apply;
 pub mod card;
+pub mod report;
 pub mod state;
 
 use smithay::backend::allocator::Fourcc;

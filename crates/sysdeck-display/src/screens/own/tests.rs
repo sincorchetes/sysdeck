@@ -123,3 +123,62 @@ fn a_kept_change_and_a_shortcut_of_the_compositor_at_once_both_stay_in_the_file(
     assert_eq!(names.len(), 7, "{names:?}");
     assert!(names.contains(&"HDMI-A-1".to_owned()));
 }
+
+#[test]
+fn the_hdr_of_a_monitor_comes_from_the_file_of_the_compositor_and_only_if_it_was_asked_for() {
+    use sysdeck_monitors::hdr::{self, Monitor, Reason, Status};
+
+    let home = TempDir::new();
+    let (wm, folders) = desktop(&home);
+    write(
+        &folders.seen(),
+        &[
+            Entry::wanted("HDMI-A-1", Wish::default()),
+            Entry::wanted("eDP-1", Wish::default()),
+            Entry::wanted("DP-2", Wish::default()),
+        ],
+    )
+    .unwrap();
+    // Not asked for: no file, so no monitor says anything.
+    let screens = wm.screens().unwrap();
+    assert!(screens.iter().all(|screen| screen.hdr.is_none()));
+    let told = [
+        Monitor {
+            name: "HDMI-A-1".into(),
+            status: Status::Hdr,
+        },
+        Monitor {
+            name: "eDP-1".into(),
+            status: Status::Sdr,
+        },
+    ];
+    hdr::set(&folders, &told).unwrap();
+    let hdr_of = |name: &str| {
+        wm.screens()
+            .unwrap()
+            .into_iter()
+            .find(|screen| screen.name == name)
+            .map(|screen| screen.hdr)
+    };
+    assert_eq!(hdr_of("HDMI-A-1"), Some(Some(Status::Hdr)));
+    assert_eq!(hdr_of("eDP-1"), Some(Some(Status::Sdr)));
+    // A monitor the file does not mention is not said to be anything.
+    assert_eq!(hdr_of("DP-2"), Some(None));
+    hdr::set(
+        &folders,
+        &[Monitor {
+            name: "DP-2".into(),
+            status: Status::Refused(Reason::Test),
+        }],
+    )
+    .unwrap();
+    assert_eq!(hdr_of("DP-2"), Some(Some(Status::Refused(Reason::Test))));
+    // A file that is not what the compositor writes says nothing and breaks nothing.
+    std::fs::write(folders.hdr(), [0xff, 0xfe]).unwrap();
+    assert!(
+        wm.screens()
+            .unwrap()
+            .iter()
+            .all(|screen| screen.hdr.is_none())
+    );
+}

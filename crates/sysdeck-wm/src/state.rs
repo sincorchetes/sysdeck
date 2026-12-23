@@ -111,6 +111,9 @@ pub struct State {
     /// The floating window held with the pointer.
     pub drag: Option<Drag>,
     pub needs_redraw: bool,
+    /// The HDR of a monitor changed on its own (the card refused its first frame): the file that says it
+    /// is written again.
+    pub hdr_changed: bool,
     /// What the programs commit, said at the end under `SYSDECK_WM_TIMINGS`.
     pub buffers: BufferKinds,
     /// There is no host: we draw the pointer, and Super is the key of the shortcuts.
@@ -197,6 +200,7 @@ impl State {
             unseen: HashSet::new(),
             drag: None,
             needs_redraw: true,
+            hdr_changed: false,
             buffers: BufferKinds::default(),
             bare: false,
             cursor: CursorImageStatus::default_named(),

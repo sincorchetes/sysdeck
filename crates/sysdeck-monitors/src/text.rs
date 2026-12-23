@@ -113,7 +113,7 @@ fn set(found: &mut Entry, key: &str, value: &str) -> Option<()> {
 }
 
 /// A connector name that can go into a file as it is.
-fn is_plain_name(name: &str) -> bool {
+pub(crate) fn is_plain_name(name: &str) -> bool {
     (1..=MAX_NAME).contains(&name.len())
         && name
             .bytes()

@@ -1,6 +1,7 @@
 //! A monitor as the compositor tells it, and what can be asked of it.
 
 use sysdeck_monitors::Side;
+use sysdeck_monitors::hdr::Status;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Mode {
@@ -52,6 +53,9 @@ pub struct Screen {
     pub current: Option<Mode>,
     pub current_scale: Option<f64>,
     pub now: Settings,
+    /// How the compositor drives it with regard to HDR; none if HDR was not asked for, or it did
+    /// not say (`sysdeck_monitors::hdr`).
+    pub hdr: Option<Status>,
 }
 
 /// Whether turning `name` off would leave nothing to see.
