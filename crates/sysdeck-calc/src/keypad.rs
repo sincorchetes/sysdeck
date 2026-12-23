@@ -1,16 +1,9 @@
 //! The keys of the keypad of the basic view, as data: what each one says, what it does and where it
 //! is in a grid of five columns and five rows. Nothing here draws, reads a mouse or touches the
 //! calculator: the layout puts them on the screen and the panel makes them do what they say.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the panel draws and presses them in the next step"
-    )
-)]
-
 use crate::keys::Action;
 
+mod press;
 pub mod select;
 #[cfg(test)]
 mod select_tests;

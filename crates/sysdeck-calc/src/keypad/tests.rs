@@ -10,11 +10,7 @@ fn find(label: &str) -> &'static Button {
 
 /// What the panel will do when a key is pressed: the text typed, the mark, or the action.
 fn press(calculator: &mut Calculator, label: &str) {
-    match find(label).press {
-        Press::Text(text) => text.chars().for_each(|c| calculator.type_char(c)),
-        Press::Decimal => calculator.type_char('.'),
-        Press::Do(action) => calculator.act(action),
-    }
+    calculator.press(find(label).press);
 }
 
 fn pressed(labels: &[&str]) -> Calculator {

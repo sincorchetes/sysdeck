@@ -40,6 +40,7 @@ mod panel;
 mod parser;
 mod radix;
 mod state;
+mod ui;
 
 pub use angle::Angle;
 pub use error::CalcError;

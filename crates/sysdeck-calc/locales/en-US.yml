@@ -1,8 +1,8 @@
 _version: 1
 title: Calculator
-help: " Enter: calculate · Tab: view · Up/Down: history · Ctrl-Y: copy · Esc: clear, then back"
+help: " Enter: calculate · Tab: keys · F2: view · Up/Down: history · Ctrl-Y: copy · Esc: clear, then back"
 decimal_mark: "."
-operators: "+  -  *  /  ^  mod  !  ( )  ·  ans is the last result  ·  Tab: scientific view"
+operators: "+  -  *  /  ^  mod  !  ( )  ·  ans is the last result  ·  F2: scientific view"
 history_title: History
 copied: "Copied: %{text}"
 keys_title: Calculator
@@ -32,6 +32,9 @@ angle_radians: Radians
 angle_gradians: Gradians
 memory_value: "M = %{value}"
 key_view: Switch between the basic and the scientific view
+key_zone: Go from the line to the keys, and back
+key_keypad_move: Move over the keys, while they have the arrows
+key_keypad_press: Press the selected key
 key_angle: "Angles in degrees, radians or gradians"
 key_memory: "Add the result to the memory, or take it away (mem reads it)"
 key_memory_clear: Forget what the memory holds
