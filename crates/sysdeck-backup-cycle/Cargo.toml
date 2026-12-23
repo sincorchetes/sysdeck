@@ -25,3 +25,6 @@ sysdeck-backup-guest-run.workspace = true
 sysdeck-machine-spec.workspace = true
 sysdeck-machine-xml.workspace = true
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

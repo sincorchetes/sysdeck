@@ -9,3 +9,6 @@ description = "The supervisor of the login manager: the socket of the greeter an
 [dependencies]
 nix = { version = "0.31.4", default-features = false, features = ["user"] }
 rustix = { workspace = true, features = ["event", "net"] }
+
+[lints]
+workspace = true

@@ -9,3 +9,6 @@ description = "The Hypervisor trait of the Machines panel: bounded types, an in-
 [dependencies]
 sha2 = "0.11"
 sysdeck-machine-spec.workspace = true
+
+[lints]
+workspace = true

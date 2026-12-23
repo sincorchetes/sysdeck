@@ -22,3 +22,6 @@ sysdeck-testutil.workspace = true
 [[bin]]
 name = "sysdeck-libvirt-rpc-probe"
 path = "src/bin/probe.rs"
+
+[lints]
+workspace = true

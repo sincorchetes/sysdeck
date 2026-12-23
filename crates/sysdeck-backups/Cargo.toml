@@ -25,3 +25,6 @@ sysdeck-backup-wire.workspace = true
 sysdeck-backupd.workspace = true
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }
+
+[lints]
+workspace = true

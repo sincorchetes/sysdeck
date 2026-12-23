@@ -17,3 +17,6 @@ zbus.workspace = true
 [dev-dependencies]
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

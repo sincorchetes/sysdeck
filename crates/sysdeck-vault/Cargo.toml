@@ -21,3 +21,6 @@ zeroize = { version = "1", features = ["serde"] }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

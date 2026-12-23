@@ -16,3 +16,6 @@ tokio = { workspace = true, features = ["rt"] }
 [dev-dependencies]
 sysdeck-testutil.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time"] }
+
+[lints]
+workspace = true

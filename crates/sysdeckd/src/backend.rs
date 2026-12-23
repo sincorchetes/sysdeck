@@ -106,9 +106,17 @@ mod tests {
 
     #[test]
     fn kernel_acks_carry_a_negated_errno() {
-        // SAFETY: nlmsgerr is plain old data; all-zero is a valid value.
-        let mut ack: rustables::sys::nlmsgerr = unsafe { std::mem::zeroed() };
-        ack.error = -EPERM;
+        // The kernel's answer is plain old data with public fields: only the error matters here.
+        let ack = rustables::sys::nlmsgerr {
+            error: -EPERM,
+            msg: rustables::sys::nlmsghdr {
+                nlmsg_len: 0,
+                nlmsg_type: 0,
+                nlmsg_flags: 0,
+                nlmsg_seq: 0,
+                nlmsg_pid: 0,
+            },
+        };
         assert_eq!(
             classify(QueryError::NetlinkError(ack)),
             RuleError::PermissionDenied

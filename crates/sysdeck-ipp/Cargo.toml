@@ -8,3 +8,6 @@ description = "A small IPP client for the unix socket of cupsd: bounded codec, H
 # No dependencies on purpose: RFC 8010 is small and everything it parses is untrusted
 # (docs/design/printing.md).
 [dependencies]
+
+[lints]
+workspace = true

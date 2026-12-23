@@ -12,3 +12,6 @@ sysdeck-backup-zfs.workspace = true
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

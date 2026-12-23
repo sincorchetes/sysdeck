@@ -10,6 +10,14 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
+# No `unsafe` of ours (AGENTS.md, "Security"): the compiler checks it. Every crate takes this with
+# `[lints] workspace = true`, so `forbid` cannot be lifted with an `allow` in the crate; `sysdeck-pam`, the
+# one exception decided on 2026-12-09, has lints of its own (`deny`, and each use allowed by hand with its
+# `SAFETY` comment), and `sysdeck-wm`, a workspace of its own, forbids it in its own manifest.
+# `crates/sysdeck-core/tests/workspace_lints.rs` fails when a crate has neither.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
 [workspace.dependencies]
 # Unicode to ASCII transliteration (ISC, no dependencies, tables compiled in): the name of a
 # unit of the Apps panel. Checked 2026-12-16, see docs/design/storage-and-hardware.md.

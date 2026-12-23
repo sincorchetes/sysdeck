@@ -12,3 +12,6 @@ toml = "0.8.23"
 
 [dev-dependencies]
 rustix = { version = "1.1.6", default-features = false, features = ["std", "event"] }
+
+[lints]
+workspace = true

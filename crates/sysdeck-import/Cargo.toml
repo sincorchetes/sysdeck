@@ -39,3 +39,6 @@ roxmltree = "0.21"
 # Fixtures of the tests: KDBX 4 files are written by the crate that reads them (`save_kdbx4` is
 # turned on only here); a KDBX 3 file is written by hand with `aes` and `sha2` above.
 keepass = { version = "=0.18.9", default-features = false, features = ["save_kdbx4"] }
+
+[lints]
+workspace = true

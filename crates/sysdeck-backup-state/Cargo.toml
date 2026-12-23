@@ -12,3 +12,6 @@ rustix = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
 sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

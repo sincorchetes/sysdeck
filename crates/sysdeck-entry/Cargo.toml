@@ -8,3 +8,6 @@ description = "What the login manager and its greeter say to each other, and the
 # No `unsafe` here: what needs it is in `sysdeck-pam`.
 [dependencies]
 sysdeck-pam.workspace = true
+
+[lints]
+workspace = true
