@@ -1,4 +1,4 @@
-use zbus::{message::Message, names::OwnedErrorName};
+use zbus::{fdo, message::Message, names::OwnedErrorName};
 
 use super::*;
 
