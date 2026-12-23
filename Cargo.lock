@@ -6617,6 +6617,7 @@ dependencies = [
  "sysdeck-backup-btrfs-run",
  "sysdeck-backup-capture",
  "sysdeck-backup-cycle",
+ "sysdeck-backup-guest-run",
  "sysdeck-backup-lvm",
  "sysdeck-backup-schedule",
  "sysdeck-backup-snap",

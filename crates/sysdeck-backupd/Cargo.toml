@@ -22,6 +22,7 @@ sysdeck-backup-zfs.workspace = true
 sysdeck-backup-btrfs.workspace = true
 sysdeck-backup-btrfs-run.workspace = true
 sysdeck-backup-zfs-run.workspace = true
+sysdeck-backup-guest-run.workspace = true
 sysdeck-backup-capture.workspace = true
 sysdeck-backup-schedule.workspace = true
 sysdeck-authz = { workspace = true, features = ["testing"] }

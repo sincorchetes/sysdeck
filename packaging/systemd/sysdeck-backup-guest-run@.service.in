@@ -1,0 +1,67 @@
+[Unit]
+Description=Freezes the libvirt guests of the system backups of sysdeck while a snapshot is made
+
+[Service]
+# The connection that systemd accepted is the standard input; what the program prints goes to the
+# journal and **never** to the socket of the client.
+ExecStart=@LIBEXECDIR@/sysdeck-backup-guest-run serve
+# Whatever way it ends (it is done, it fails, it is stopped, it is killed, it runs out of time) a
+# guest that a run froze and could not thaw is thawed from the journal of the run. The `-` is so that
+# a sweep that leaves something frozen does not make the unit that already ended fail: what it says
+# (counts only) is in the journal of the system, and that line is what to watch. The journals are in
+# `/run`, a file system in memory, so there is nothing to sweep after a reboot.
+ExecStopPost=-@LIBEXECDIR@/sysdeck-backup-guest-run sweep
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+# The most that a freeze can take is a minute and a half (the window of 15 s, the calls of 10 s and
+# the thaw of a machine that failed); a program that is still there after five minutes is stuck, and
+# its death makes the sweep thaw what it held. The sweep may thaw up to 64 machines.
+RuntimeMaxSec=300
+TimeoutStopSec=120
+# Nothing of what it holds goes to a core file.
+LimitCORE=0
+
+# Its own user, with no group of libvirt: libvirt judges it by polkit and only for what the rule of
+# polkit says (`org.libvirt.unix.manage` and `org.libvirt.api.domain.fs-freeze`, which is the freeze
+# and the thaw). The group of libvirtd would give control of libvirt without polkit.
+User=sysdeck-backup-guest
+CapabilityBoundingSet=
+NoNewPrivileges=true
+UMask=0077
+
+# It talks to libvirt on a socket of a file and to nobody else.
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+
+# What it may write: the journals and the locks of the runs (a folder of its own that `tmpfiles.conf`
+# makes, and that stays when an instance ends: `RuntimeDirectory=` would take it away from the
+# instances that are still running) and the record of what it did last.
+ProtectSystem=strict
+ReadWritePaths=/run/sysdeck-backup-guest
+StateDirectory=sysdeck-backup-guest
+StateDirectoryMode=0700
+# A disk under a home folder is not seen, and so is not placed: the plan takes it for what it is not
+# known to be, and the policy of the machine decides.
+ProtectHome=true
+PrivateTmp=true
+# **Not `PrivateDevices=`**: it would hide `/dev/<vg>/<lv>`, and the disks that are logical volumes
+# could not be placed. The device policy closes what it could open (it opens no device, it only looks
+# at the nodes).
+DevicePolicy=closed
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

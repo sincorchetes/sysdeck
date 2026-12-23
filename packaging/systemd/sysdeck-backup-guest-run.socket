@@ -1,0 +1,16 @@
+[Unit]
+Description=Socket of the unit that freezes the libvirt guests of the system backups of sysdeck
+
+[Socket]
+ListenStream=/run/sysdeck-backup-guest.sock
+# Only the user of the runs may ask for a freeze: **the owner of this socket is the one user that the
+# unit serves** (it reads it from the path, with the folder checked to be root's, and compares it with
+# who the kernel says is at the other end). It is the owner and not a group, and the mode lets nobody
+# else connect.
+SocketUser=sysdeck-backup
+SocketGroup=sysdeck-backup
+SocketMode=0600
+# A connection is a freeze of one volume, and systemd starts one program for each. The default limit
+# of triggers of a socket is far above what a run does.
+Accept=yes
+MaxConnections=4
