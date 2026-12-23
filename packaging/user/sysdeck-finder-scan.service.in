@@ -1,0 +1,41 @@
+[Unit]
+Description=sysdeck Finder: make the index of the names of the files in the home
+
+[Service]
+Type=oneshot
+ExecStart=@BINDIR@/sysdeck-finder-scan
+
+# It is held back so that nobody notices it: the lowest priority, the I/O of the disk only when nobody
+# else wants it, a tenth of the CPU when there is a contest, and a limit of memory (a pass holds about
+# 150 bytes for each name it finds: 220 MiB for a million and a half, 300 MiB for the two million that an
+# index may have). The measurements are in docs/design/finder.md.
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUWeight=10
+IOWeight=10
+MemoryMax=512M
+TasksMax=16
+TimeoutStartSec=30min
+
+# It reads the home and writes in one folder, and it confines itself to that with Landlock before it
+# reads a name (sysdeck-confine). It talks to nobody: no bus name and no network.
+#
+# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
+# ProtectControlGroups on purpose, for the reason of sysdeck-clipboardd.service: in a user service
+# systemd gives them a user namespace of its own, and Landlock is what holds the writes back here.
+# No CapabilityBoundingSet= or AmbientCapabilities= either: the user manager is not root and has no
+# CAP_SETPCAP, so systemd cannot apply them and the unit would fail with 218/CAPABILITIES
+# (docs/design/packaging.md).
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+UMask=0077
+LimitCORE=0
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallArchitectures=native

@@ -2,12 +2,12 @@
 //! half an index, and read with a limit.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{BufWriter, Read};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 
 use crate::error::Error;
-use crate::format::{MAX_FILE_BYTES, decode, encode, fits_in_file};
+use crate::format::{MAX_FILE_BYTES, check, decode, fits_in_file, write_to};
 use crate::model::Index;
 
 /// The name of the index in its folder.
@@ -22,7 +22,7 @@ const READ_LIMIT: u64 = MAX_FILE_BYTES + 1;
 /// file of the same folder and renamed over the old one, and the other one is not left behind if
 /// anything fails. An index that could not be read back is not written at all.
 pub fn write_atomic(folder: &Path, index: &Index) -> Result<(), Error> {
-    let bytes = encode(index)?;
+    check(index)?;
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -30,7 +30,7 @@ pub fn write_atomic(folder: &Path, index: &Index) -> Result<(), Error> {
     let temporary = folder.join(format!(".{FILE_NAME}.{}.tmp", std::process::id()));
     // One that a pass that was killed left, with the same number, is not ours to keep.
     let _ = fs::remove_file(&temporary);
-    let written = put(&temporary, &bytes)
+    let written = put(&temporary, index)
         .and_then(|()| fs::rename(&temporary, folder.join(FILE_NAME)).map_err(Error::from));
     if written.is_err() {
         let _ = fs::remove_file(&temporary);
@@ -38,13 +38,20 @@ pub fn write_atomic(folder: &Path, index: &Index) -> Result<(), Error> {
     written
 }
 
-fn put(path: &Path, bytes: &[u8]) -> Result<(), Error> {
-    let mut file = OpenOptions::new()
+/// What the file system is given at a time while an index is written.
+const WRITE_BUFFER: usize = 64 * 1024;
+
+fn put(path: &Path, index: &Index) -> Result<(), Error> {
+    let file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)?;
-    file.write_all(bytes)?;
+    let mut out = BufWriter::with_capacity(WRITE_BUFFER, file);
+    write_to(index, &mut out)?;
+    let file = out
+        .into_inner()
+        .map_err(|error| Error::Io(error.error().kind()))?;
     // On disk before it is the index: a crash after the rename must not leave an empty file there.
     file.sync_all()?;
     Ok(())

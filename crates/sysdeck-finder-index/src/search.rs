@@ -8,7 +8,7 @@
 
 use std::cmp::Ordering;
 
-use crate::matching::{Level, level_of};
+use crate::matching::{Level, level_of_all};
 use crate::model::{Entry, Index};
 use crate::query::Query;
 
@@ -40,15 +40,6 @@ pub fn search_with<'a>(index: &'a Index, query: &Query, most: usize) -> Vec<Hit<
     }
     hits.sort_unstable_by(better_first);
     hits
-}
-
-/// How well the path has all the words: the worst level among them, or none if one is missing.
-fn level_of_all(path: &str, query: &Query) -> Option<Level> {
-    let mut worst = Level::NameExact;
-    for word in query.words() {
-        worst = worst.max(level_of(path, word)?);
-    }
-    Some(worst)
 }
 
 fn better_first(a: &Hit<'_>, b: &Hit<'_>) -> Ordering {

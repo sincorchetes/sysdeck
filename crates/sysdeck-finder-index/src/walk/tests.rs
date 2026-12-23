@@ -78,6 +78,24 @@ fn the_home_that_cannot_be_looked_at_is_an_error() {
 }
 
 #[test]
+fn a_home_that_cannot_be_read_is_an_error_and_not_an_empty_index_with_one_skipped() {
+    let unreadable = scan(&home().unreadable(HOME), Path::new(HOME), 1);
+    assert_eq!(
+        unreadable,
+        Err(Error::Io(std::io::ErrorKind::PermissionDenied))
+    );
+    // Not a directory: the home is a file.
+    let a_file = MemoryFilesystem::new("/x").file(HOME);
+    assert_eq!(
+        scan(&a_file, Path::new(HOME), 1),
+        Err(Error::Io(std::io::ErrorKind::NotADirectory))
+    );
+    // A directory inside that cannot be read is only skipped.
+    let inside = home().file("/home/u/ok").unreadable("/home/u/secret");
+    assert_eq!(scan(&inside, Path::new(HOME), 1).map(|i| i.skipped), Ok(1));
+}
+
+#[test]
 fn a_link_is_listed_and_never_followed_and_is_not_skipped() {
     let fs = home()
         .link("/home/u/to-docs")

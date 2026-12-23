@@ -56,9 +56,14 @@ pub fn scan_with(
         }
         let path = home.join(&directory);
         let room = limits.max_entries - entries.len();
-        let Ok(mut listing) = fs.entries(&path, room) else {
-            skipped += 1;
-            continue;
+        let mut listing = match fs.entries(&path, room) {
+            Ok(listing) => listing,
+            // The home that cannot be read is no index at all, and not an empty one.
+            Err(error) if directory.is_empty() => return Err(error.into()),
+            Err(_) => {
+                skipped += 1;
+                continue;
+            }
         };
         skipped += listing.unreadable;
         partial |= listing.cut;

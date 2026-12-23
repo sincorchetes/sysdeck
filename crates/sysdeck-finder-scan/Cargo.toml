@@ -1,0 +1,16 @@
+[package]
+name = "sysdeck-finder-scan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The program that a timer of the user runs to make the index of the names of the files in the home, confined with Landlock so that it writes only in its own folder"
+
+[dependencies]
+sysdeck-confine.workspace = true
+sysdeck-finder-index.workspace = true
+
+[dev-dependencies]
+sysdeck-testutil.workspace = true
+
+[lints]
+workspace = true

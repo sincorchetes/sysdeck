@@ -48,6 +48,8 @@ let
     { crate = "sysdeck-printingd"; on = tui.printing.enable; }
     { crate = "sysdeck-sessiond"; on = tui.wm.session.enable; }
     { crate = "sysdeck-clipboardd"; on = tui.clipboard.enable; }
+    # The program that a timer of the user runs to make the index of the Finder.
+    { crate = "sysdeck-finder-scan"; on = tui.finder.enable; }
     { crate = "sysdeck-sysctld"; on = services.sysctl.enable; }
     { crate = "sysdeck-logindd"; on = services.logind.enable; }
   ];

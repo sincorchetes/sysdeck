@@ -1,0 +1,16 @@
+[Unit]
+Description=sysdeck Finder: make the index of the names of the files, now and then
+# On battery it is not made by itself: a pass reads the whole home. "Scan now" in the panel makes one.
+ConditionACPower=true
+
+[Timer]
+# Five minutes after the session begins, and then @INTERVAL@ after the last pass ended, so that two
+# passes never overlap and a slow one is not followed at once by another.
+OnStartupSec=5min
+OnUnitInactiveSec=@INTERVAL@
+RandomizedDelaySec=2min
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

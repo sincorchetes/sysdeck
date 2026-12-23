@@ -270,3 +270,23 @@ fn the_size_that_is_estimated_is_the_size_that_is_written() {
     };
     assert_eq!(encoded_size(&one), HEADER_BYTES + 3 + 3);
 }
+
+#[test]
+fn checking_says_the_size_and_writing_to_a_stream_gives_the_same_bytes_as_encoding() {
+    for index in [Index::default(), sample()] {
+        let size = check(&index).unwrap();
+        let mut streamed = Vec::new();
+        write_to(&index, &mut streamed).unwrap();
+        assert_eq!(streamed.len(), size);
+        assert_eq!(streamed, encode(&index).unwrap());
+    }
+}
+
+#[test]
+fn checking_refuses_what_could_not_be_read_back_before_anything_is_written() {
+    let bad = Index {
+        entries: vec![entry(Kind::File, "ok"), entry(Kind::File, "../out")],
+        ..Index::default()
+    };
+    assert_eq!(check(&bad), Err(Error::BadPath { at: 1 }));
+}

@@ -196,3 +196,30 @@ fn the_read_goes_one_byte_past_the_limit_to_tell_a_long_file_from_one_that_fits(
     assert!(fits_in_file(MAX_FILE_BYTES));
     assert!(!fits_in_file(READ_LIMIT));
 }
+
+#[test]
+fn the_file_is_the_bytes_that_encode_gives_also_when_it_is_longer_than_the_buffer() {
+    let home = TempDir::new("finder-store");
+    let folder = home.path().join("finder");
+    let big = Index {
+        scanned_at: 9,
+        partial: false,
+        skipped: 1,
+        entries: (0..10_000)
+            .map(|n| Entry {
+                kind: Kind::File,
+                path: format!("dir{}/file-number-{n}.txt", n % 17),
+            })
+            .collect(),
+    };
+    write_atomic(&folder, &big).unwrap();
+    let on_disk = fs::read(folder.join(FILE_NAME)).unwrap();
+    assert!(on_disk.len() > WRITE_BUFFER * 4);
+    assert_eq!(on_disk, crate::encode(&big).unwrap());
+    assert_eq!(load(&folder.join(FILE_NAME)), Ok(big));
+}
+
+#[test]
+fn the_write_buffer_is_a_few_pages_and_not_the_whole_index() {
+    assert!((4096..=1 << 20).contains(&WRITE_BUFFER));
+}

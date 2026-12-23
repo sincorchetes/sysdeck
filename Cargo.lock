@@ -6981,6 +6981,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-finder-scan"
+version = "0.1.0"
+dependencies = [
+ "sysdeck-confine",
+ "sysdeck-finder-index",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-firewall"
 version = "0.1.0"
 dependencies = [

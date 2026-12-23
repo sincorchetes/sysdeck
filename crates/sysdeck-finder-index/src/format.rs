@@ -32,9 +32,10 @@ pub const MAX_ENTRIES: usize = 2_000_000;
 /// The most bytes that an index takes: more is not read, and not written.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
 
-/// The bytes of `index`, if it is one that can be read back: not too many entries, only paths that
-/// are valid, and not more than [`MAX_FILE_BYTES`].
-pub fn encode(index: &Index) -> Result<Vec<u8>, Error> {
+/// Whether `index` is one that can be read back (not too many entries, only paths that are valid,
+/// and not more than [`MAX_FILE_BYTES`]), and how many bytes it takes if so. Nothing is made of it:
+/// it is what is looked at before anything is written.
+pub(crate) fn check(index: &Index) -> Result<usize, Error> {
     if !within_entry_limit(index.entries.len()) {
         return Err(Error::TooManyEntries);
     }
@@ -49,22 +50,35 @@ pub fn encode(index: &Index) -> Result<Vec<u8>, Error> {
     if !u64::try_from(total).is_ok_and(fits_in_file) {
         return Err(Error::TooBig);
     }
+    Ok(total)
+}
+
+/// The bytes of `index`, if it is one that can be read back (see [`check`]).
+pub fn encode(index: &Index) -> Result<Vec<u8>, Error> {
+    let mut bytes = Vec::with_capacity(check(index)?);
+    write_to(index, &mut bytes)?;
+    Ok(bytes)
+}
+
+/// Writes the bytes of an index that [`check`] accepted, one entry after another, so that what is
+/// held is the index and not the index and a copy of its bytes: a pass over a home of a million and a
+/// half of names would otherwise hold 150 MiB more only to write them.
+pub(crate) fn write_to(index: &Index, out: &mut impl std::io::Write) -> Result<(), Error> {
     let count = u32::try_from(index.entries.len()).map_err(|_| Error::TooManyEntries)?;
-    let mut bytes = Vec::with_capacity(total);
-    bytes.extend_from_slice(&MAGIC);
-    bytes.extend_from_slice(&VERSION.to_le_bytes());
-    bytes.extend_from_slice(&(if index.partial { PARTIAL } else { 0 }).to_le_bytes());
-    bytes.extend_from_slice(&index.scanned_at.to_le_bytes());
-    bytes.extend_from_slice(&index.skipped.to_le_bytes());
-    bytes.extend_from_slice(&count.to_le_bytes());
+    out.write_all(&MAGIC)?;
+    out.write_all(&VERSION.to_le_bytes())?;
+    out.write_all(&(if index.partial { PARTIAL } else { 0 }).to_le_bytes())?;
+    out.write_all(&index.scanned_at.to_le_bytes())?;
+    out.write_all(&index.skipped.to_le_bytes())?;
+    out.write_all(&count.to_le_bytes())?;
     for entry in &index.entries {
         // A path of at most 4096 bytes fits in two.
         let length = u16::try_from(entry.path.len()).map_err(|_| Error::TooBig)?;
-        bytes.push(entry.kind.byte());
-        bytes.extend_from_slice(&length.to_le_bytes());
-        bytes.extend_from_slice(entry.path.as_bytes());
+        out.write_all(&[entry.kind.byte()])?;
+        out.write_all(&length.to_le_bytes())?;
+        out.write_all(entry.path.as_bytes())?;
     }
-    Ok(bytes)
+    Ok(())
 }
 
 /// The index that `bytes` are, if they are one: every way in which they are not is an error.
