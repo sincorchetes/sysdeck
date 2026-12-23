@@ -1,0 +1,28 @@
+//! The unit that freezes the guests of libvirt before a snapshot of a volume (`docs/design/backups.md`,
+//! "Libvirt guest freeze"). It holds no capability and no secret; what it may do to libvirt is the
+//! freeze and the thaw, by a rule of polkit.
+//!
+//! This step is **where each disk of a machine is**. It is decided by the device a disk is on, never
+//! by the text of its path: a path that starts like the volume may be another file system, a link may
+//! lead anywhere, and a bind mount of the volume is the volume. What cannot be told is `Unplaced`,
+//! which the plan never takes for "outside".
+
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod bound;
+mod fake;
+mod host;
+mod mountinfo;
+mod place;
+mod reach;
+mod real;
+
+pub use fake::FakeHost;
+pub use host::{Dev, Host, HostError, Identity, Kind};
+pub use place::{VolumeOfRun, place_disks};
+pub use reach::{MAX_DEPTH, MAX_NODES, Reach, reaches};
+pub use real::RealHost;

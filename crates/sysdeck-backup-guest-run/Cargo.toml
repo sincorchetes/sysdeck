@@ -1,0 +1,16 @@
+[package]
+name = "sysdeck-backup-guest-run"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The unit that freezes the guests of libvirt before a snapshot of a volume: where each disk of a machine is (by the device it is on, never by the text of a path), and, in later steps, the journal, the freezer and the socket. Unprivileged: no capability, no unsafe"
+
+[dependencies]
+rustix = { workspace = true, features = ["fs"] }
+sysdeck-backup-guest.workspace = true
+sysdeck-backup-snap.workspace = true
+sysdeck-machine-xml.workspace = true
+
+[dev-dependencies]
+sysdeck-machine-spec.workspace = true
+sysdeck-testutil.workspace = true

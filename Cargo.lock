@@ -6470,6 +6470,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-backup-guest-run"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.6",
+ "sysdeck-backup-guest",
+ "sysdeck-backup-snap",
+ "sysdeck-machine-spec",
+ "sysdeck-machine-xml",
+ "sysdeck-testutil",
+]
+
+[[package]]
 name = "sysdeck-backup-key"
 version = "0.1.0"
 dependencies = [
