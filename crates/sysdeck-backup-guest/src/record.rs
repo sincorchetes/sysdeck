@@ -97,6 +97,13 @@ fn why_word(why: Why) -> &'static str {
         .map_or("failed", |(_, word)| word)
 }
 
+impl Why {
+    /// The word of the record and of the socket: `agent_unavailable`, `timed_out`...
+    pub fn word(self) -> &'static str {
+        why_word(self)
+    }
+}
+
 impl Outcome {
     fn word(self) -> String {
         match self {

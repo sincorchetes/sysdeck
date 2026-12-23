@@ -21,23 +21,23 @@ use sysdeck_testutil::TempDir;
 use super::*;
 use crate::{clock::FakeClock, fake::FakeHost, host::Dev};
 
-pub(super) const RUN: u64 = 7;
-pub(super) const LV: Dev = Dev {
+pub(crate) const RUN: u64 = 7;
+pub(crate) const LV: Dev = Dev {
     major: 253,
     minor: 3,
 };
-pub(super) const TABLE: &str = "30 22 253:3 / /var/lib/libvirt rw - ext4 /dev/mapper/vg0-vms rw\n";
+pub(crate) const TABLE: &str = "30 22 253:3 / /var/lib/libvirt rw - ext4 /dev/mapper/vg0-vms rw\n";
 
-pub(super) fn uuid(index: usize) -> DomainUuid {
+pub(crate) fn uuid(index: usize) -> DomainUuid {
     DomainUuid::parse(&sample_uuid(index)).unwrap()
 }
 
 /// A libvirt that does what the fake does, spends the time that it is told, fails as it is told, and
 /// says in what order it was asked and what the journal said at the moment of each freeze.
-pub(super) struct Scripted {
+pub(crate) struct Scripted {
     pub inner: FakeHypervisor,
-    pub(super) clock: Arc<FakeClock>,
-    pub(super) journal: std::path::PathBuf,
+    pub(crate) clock: Arc<FakeClock>,
+    pub(crate) journal: std::path::PathBuf,
     pub freeze_cost: Mutex<u64>,
     pub thaw_cost: Mutex<u64>,
     pub freeze_errors: Mutex<HashMap<DomainUuid, VecDeque<HvError>>>,
@@ -129,7 +129,7 @@ fn index_of(uuid: DomainUuid) -> usize {
     usize::try_from(u128::from_be_bytes(uuid.to_bytes()) & 0xffff_ffff).unwrap() - 1
 }
 
-pub(super) struct Rig {
+pub(crate) struct Rig {
     pub runtime: TempDir,
     pub runtime_dir: StateDir,
     pub state_dir: StateDir,
@@ -139,13 +139,13 @@ pub(super) struct Rig {
     pub host: FakeHost,
 }
 
-pub(super) fn disk_of(index: usize) -> String {
+pub(crate) fn disk_of(index: usize) -> String {
     format!(
         "<disk type='file' device='disk'><source file='/var/lib/libvirt/images/m{index}.qcow2'/></disk>"
     )
 }
 
-pub(super) fn domain_xml(devices: &str) -> Vec<u8> {
+pub(crate) fn domain_xml(devices: &str) -> Vec<u8> {
     format!("<domain type='kvm'><name>vm</name><devices>{devices}</devices></domain>").into_bytes()
 }
 
@@ -156,7 +156,7 @@ fn folder(name: &str) -> TempDir {
 }
 
 /// `count` machines that run, with an agent that answers, each with one disk on the volume.
-pub(super) fn rig(count: usize) -> Rig {
+pub(crate) fn rig(count: usize) -> Rig {
     let (runtime, state) = (folder("guest-pass-run"), folder("guest-pass-state"));
     let clock = Arc::new(FakeClock::new(1_000_000));
     let mut world = World::sample(count);
@@ -189,7 +189,7 @@ pub(super) fn rig(count: usize) -> Rig {
     }
 }
 
-pub(super) fn volume() -> VolumeOfRun {
+pub(crate) fn volume() -> VolumeOfRun {
     VolumeOfRun {
         source: Source::Lvm {
             vg: LvmName::new("vg0").unwrap(),
@@ -199,7 +199,7 @@ pub(super) fn volume() -> VolumeOfRun {
     }
 }
 
-pub(super) fn wanted(index: usize, policy: OnAgentFailure) -> Wanted {
+pub(crate) fn wanted(index: usize, policy: OnAgentFailure) -> Wanted {
     let pin = DiskPin::of(&guest_disks(&domain_xml(&disk_of(index))).unwrap());
     Wanted {
         uuid: uuid(index),
@@ -209,10 +209,10 @@ pub(super) fn wanted(index: usize, policy: OnAgentFailure) -> Wanted {
     }
 }
 
-pub(super) const CONTINUE: OnAgentFailure = OnAgentFailure::Continue;
-pub(super) const ABORT: OnAgentFailure = OnAgentFailure::Abort;
+pub(crate) const CONTINUE: OnAgentFailure = OnAgentFailure::Continue;
+pub(crate) const ABORT: OnAgentFailure = OnAgentFailure::Abort;
 
-pub(super) fn begin<'a>(
+pub(crate) fn begin<'a>(
     rig: &'a Rig,
     wanted: Vec<Wanted>,
 ) -> Result<Pass<'a, Scripted, FakeClock>, Refused> {
@@ -230,20 +230,20 @@ pub(super) fn begin<'a>(
     )
 }
 
-pub(super) fn all(count: usize, policy: OnAgentFailure) -> Vec<Wanted> {
+pub(crate) fn all(count: usize, policy: OnAgentFailure) -> Vec<Wanted> {
     (0..count).map(|index| wanted(index, policy)).collect()
 }
 
-pub(super) fn record(rig: &Rig) -> Record {
+pub(crate) fn record(rig: &Rig) -> Record {
     let text = fs::read_to_string(rig.state.path().join("last")).unwrap();
     Record::parse(&text).unwrap()
 }
 
-pub(super) fn journal(rig: &Rig) -> Option<String> {
+pub(crate) fn journal(rig: &Rig) -> Option<String> {
     fs::read_to_string(rig.runtime.path().join(format!("{:016x}.frozen", RUN))).ok()
 }
 
-pub(super) fn outcome(pass: &Pass<'_, Scripted, FakeClock>, index: usize) -> Outcome {
+pub(crate) fn outcome(pass: &Pass<'_, Scripted, FakeClock>, index: usize) -> Outcome {
     pass.outcomes()
         .iter()
         .find(|(who, _)| *who == uuid(index))
@@ -252,11 +252,11 @@ pub(super) fn outcome(pass: &Pass<'_, Scripted, FakeClock>, index: usize) -> Out
 }
 
 /// The lock of the run is free: nothing holds it.
-pub(super) fn lock_is_free(rig: &Rig) -> bool {
+pub(crate) fn lock_is_free(rig: &Rig) -> bool {
     let dir = StateDir::open(rig.runtime.path()).unwrap();
     !dir.is_locked(&format!("{:016x}.lock", RUN)).unwrap()
 }
 
-pub(super) fn frozen_now(rig: &Rig) -> Vec<DomainUuid> {
+pub(crate) fn frozen_now(rig: &Rig) -> Vec<DomainUuid> {
     rig.libvirt.inner.frozen()
 }
