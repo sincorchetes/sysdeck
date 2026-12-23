@@ -110,6 +110,9 @@ impl Drop for Tty {
     fn drop(&mut self) {
         if self.active {
             self.restore_tints();
+            for monitor in &mut self.monitors {
+                monitor.leave_hdr();
+            }
         }
     }
 }

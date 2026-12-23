@@ -203,3 +203,39 @@ fn unplugging_goes_back_to_sdr_without_touching_the_card() {
     }
     assert!(output.calls.is_empty());
 }
+
+#[test]
+fn an_output_that_leaves_in_hdr_or_being_tried_gives_both_back_in_order() {
+    for state in [State::Hdr, State::Trying] {
+        let mut output = Fake::ten_bits();
+        assert!(leave(state, &mut output).is_empty());
+        assert_eq!(output.calls, ["hdr false", "bpc None"], "{state:?}");
+    }
+}
+
+#[test]
+fn an_output_that_leaves_in_sdr_or_refused_is_not_touched() {
+    let mut output = Fake::ten_bits();
+    for state in [
+        State::Sdr,
+        State::Refused(Why::TestFailed),
+        State::Refused(Why::ModesetFailed),
+    ] {
+        assert!(leave(state, &mut output).is_empty());
+    }
+    assert!(output.calls.is_empty());
+}
+
+#[test]
+fn what_the_card_does_not_take_back_on_leaving_is_in_the_notes() {
+    let mut output = Fake {
+        refuse_undo: true,
+        ..Fake::ten_bits()
+    };
+    let notes = leave(State::Hdr, &mut output);
+    assert_eq!(notes.len(), 2);
+    let said = |text: &str| notes.iter().any(|note| note.contains(text));
+    assert!(said("the HDR colorspace was not given back"));
+    assert!(said("max bpc was not given back"));
+    assert_eq!(output.calls, ["hdr false", "bpc None"], "both are tried");
+}

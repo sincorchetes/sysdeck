@@ -77,7 +77,8 @@ impl Tty {
         };
         let (kept, gone): (Vec<_>, Vec<_>) = self.monitors.drain(..).partition(wanted);
         self.monitors = kept;
-        for monitor in gone {
+        for mut monitor in gone {
+            monitor.leave_hdr();
             // Turned off and not unplugged: the user asked, and is followed.
             let turned_off = plugged.iter().any(|p| p.info.handle() == monitor.connector);
             if turned_off {
