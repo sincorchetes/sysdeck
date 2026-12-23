@@ -6716,6 +6716,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-calc"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-canvas"
 version = "0.1.0"
 dependencies = [
