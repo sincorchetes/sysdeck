@@ -1,6 +1,6 @@
 # Finder
 
-Decision record for the Finder module: a panel to find files by name, over an index that a small program of the user builds in the background. **Status: decided with the user 2026-12-23; nothing is built yet** (this is step 1 of 7, the record). The rules in `AGENTS.md` still apply.
+Decision record for the Finder module: a panel to find files by name, over an index that a small program of the user builds in the background. **Status: decided with the user 2026-12-23; step 1 (this record) and step 2 (the format of the index, `sysdeck-finder-index`) are built; the rest is not.** The rules in `AGENTS.md` still apply.
 
 ## What it is, and what it is not
 
@@ -23,7 +23,7 @@ The index is a file, so the panel and the program share nothing else: no service
 
 - **Where:** `$XDG_STATE_HOME/sysdeck/finder/index` (`~/.local/state` by default), in a folder of mode `0700`, the file `0600`. Only the user can read what the user could list: there is no filtering at query time because there is nothing to filter.
 - **Written whole and renamed over the old one**, so a reader never sees half an index, as the files of `sysdeck-monitors` are.
-- **Format v1** (binary, little endian): a header (magic, version, the time of the pass, how many entries, whether the pass was cut short) and then, for each entry, its kind (file, directory, other) and its path relative to `$HOME` with a length in front. No NUL and no `/` at the start.
+- **Format v1** (binary, little endian, built): a header of 28 bytes (the magic `SDFINDIX`, the version, flags with one bit for a pass that was cut short, the time of the pass, how many directories and names the pass could not take, and how many entries follow) and then, for each entry, its kind (file, directory, other), the length of its path in two bytes, and the path, relative to `$HOME`. The path is text, has no NUL, no `/` at the start or the end, no empty part and no `.` or `..` (so that joining it to the home cannot leave it); it is checked when it is written and again when it is read.
 - **Bounds, checked before anything is allocated:** 2 000 000 entries, 4096 bytes for a path, 256 MiB for the file. A file that is longer, with a count that does not fit, a length that passes the end, a path that is not text of the filesystem or a version that is not known is an **error**, never a panic and never a partial answer (`AGENTS.md`: everything that comes from outside is untrusted, and the index is outside the process that reads it).
 - **A pass that reaches a bound writes what it has and says so** (`partial`), and the panel shows it.
 
@@ -77,3 +77,11 @@ Each step has its tests (unit, integration, mutation, types), is made one at a t
 - Whether the exclusions and the roots are editable (`config.toml`), after the cost of a pass is known.
 - Whether skipping directories that did not change is worth its complexity.
 - A search by content, if it is ever wanted, is a different feature with its own record.
+
+## Step 2 built (2026-12-23): the format, the reader and the writer
+
+- `sysdeck-finder-index` has `std` only (and `sysdeck-testutil` for its tests). `encode` and `decode` work on bytes, `write_atomic` and `load` on files, and every way in which bytes are not an index is an `Error` that says which: not an index (`BadMagic`), a version that is not known, a flag that is not defined, too many entries, cut short (`Truncated`), a kind or a path that cannot be (with the number of the entry), or bytes after the last entry.
+- **The memory that is asked for is never more than the bytes could fill** (`room_for`): a header that says two million entries over a few bytes is a `Truncated`, not an allocation. The limits (2 000 000 entries, 4096 bytes a path, 256 MiB) are tried at their edges.
+- **A file is read only if it is a regular file** (not a link, a pipe or a folder), and its size is looked at before it is read and again with a limit while it is read, so a file that grows is not read past the bound. There is a window between looking at the name and opening it; the folder is the user's, `0700`.
+- **The write**: the index is encoded first (one that could not be read back is never written), then written to a file of the same folder (`create_new`, `0600`), put on disk (`sync_all`), and renamed over the old one. If anything fails the temporary file is taken away, and one that a pass that was killed left with the same number does not stop the next one. The folder is made `0700` if it was not there.
+- **Tests**: every cut of an index is an error and never a panic; every corruption has its own case; and a deterministic generator changes the bytes of an index, cuts them and pads them tens of thousands of times: reading is a value or an error, and what is read can be written and read back the same.

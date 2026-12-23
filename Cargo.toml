@@ -56,6 +56,7 @@ sysdeck-pam = { path = "crates/sysdeck-pam" }
 sysdeck-session-exec = { path = "crates/sysdeck-session-exec" }
 sysdeck-panel = { path = "crates/sysdeck-panel" }
 sysdeck-calc = { path = "crates/sysdeck-calc" }
+sysdeck-finder-index = { path = "crates/sysdeck-finder-index" }
 sysdeck-strength = { path = "crates/sysdeck-strength" }
 sysdeck-mimeapps = { path = "crates/sysdeck-mimeapps" }
 sysdeck-export = { path = "crates/sysdeck-export" }
