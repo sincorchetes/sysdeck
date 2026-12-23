@@ -4,6 +4,7 @@ use smithay::input::keyboard::{Keysym, ModifiersState};
 use sysdeck_wm_tree::{Axis, Direction, Layout, WorkspaceNumber};
 
 use crate::marking::Marking;
+use crate::radios;
 use crate::shot::Shot;
 use crate::starts::Starts;
 use crate::wishes::Sizing;
@@ -122,10 +123,15 @@ pub fn takes_keys_back(modifiers: &ModifiersState, key: Keysym) -> bool {
 /// The keys of a laptop that need no modifier but are not for behind the lock: the projector
 /// goes through the ways of using the screens, the one of the screen saver locks, sleep or
 /// suspend open the menu of the session, which asks before doing anything, and those of a
-/// program (calculator, files, mail, home page) start it.
+/// program (calculator, files, mail, home page) start it. The keys of the radios are here too,
+/// but, being done by `sysdeck`, they are let through the lock.
 fn maker_key(key: Keysym) -> Option<Action> {
     if let Some(starts) = Starts::of_key(key) {
         return Some(Action::Starts(starts));
+    }
+    // Done by `sysdeck`, so they are let through the lock like the keys of Fn (`input.rs`).
+    if let Some(word) = radios::word_of(key) {
+        return Some(Action::Sysdeck("--radio", word));
     }
     match key {
         Keysym::XF86_Display => Some(Action::Project),

@@ -15,6 +15,7 @@ mod hotspot;
 mod hotspot_draw;
 pub mod indicator;
 mod job;
+pub mod keys;
 mod model;
 mod nm;
 mod panel;

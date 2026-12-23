@@ -194,13 +194,23 @@ impl NetworkManager {
         }
     }
 
-    async fn radio(&self, on: bool) -> Result<(), String> {
+    pub(crate) async fn radio(&self, on: bool) -> Result<(), String> {
         self.proxy(ROOT, MANAGER)
             .await
             .map_err(|e| describe(&e))?
             .set_property("WirelessEnabled", on)
             .await
             .map_err(|e| describe(&zbus::Error::from(e)))
+    }
+
+    /// Whether the radio is on in software, read now: one property, not the whole snapshot.
+    pub(crate) async fn radio_enabled(&self) -> Result<bool, String> {
+        self.proxy(ROOT, MANAGER)
+            .await
+            .map_err(|e| describe(&e))?
+            .get_property("WirelessEnabled")
+            .await
+            .map_err(|e| describe(&e))
     }
 
     async fn proxy(&self, path: &str, interface: &'static str) -> zbus::Result<Proxy<'_>> {

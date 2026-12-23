@@ -14,6 +14,7 @@ mod draw;
 mod fake;
 pub mod indicator;
 mod job;
+pub mod keys;
 mod model;
 mod network;
 mod nixos;

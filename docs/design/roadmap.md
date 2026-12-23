@@ -60,7 +60,7 @@ What was left when the list of features of 2026-12-14 was done. Each item says w
 **Small, with no one to wait for**
 - Marks: show on screen that a mark is waited for and which marks a window has; reach a window that is put away by its mark; keep marks across sessions.
 - Mirror: a mirror takes no direct scanout; its bar is not seen.
-- The projector key says no way of using the screens was chosen (no notice); the keys that start a program (mail, calculator, home page) are built (2026-12-23, `compositor.md`); the keys of the radios (WLAN, Bluetooth, `XF86RFKill`).
+- The projector key says no way of using the screens was chosen (no notice); the keys that start a program (mail, calculator, home page) are built (2026-12-23, `compositor.md`); the keys of the radios (WLAN, Bluetooth, `XF86RFKill`) are built too (2026-12-23).
 - The swipe of three fingers follows the fingers while they move, can go up and down, can be chosen or turned off; gestures of several fingers on a touch screen.
 - `sysdeck-record`: **the real error of `ffmpeg` is told** (built 2026-12-15: the last three lines it said go in the notification of the failure). To do: one notification, not many, when it cannot read the screen (it is not known what makes it repeat: reproduce it first); check that the version of `ffmpeg` is the one it was built for.
 - NixOS options for the seven services that have none, and typed options for the environment variables of the compositor.

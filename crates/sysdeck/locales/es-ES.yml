@@ -11,6 +11,12 @@ osd:
   noise_off: Cancelación de ruido desactivada
   touchpad_on: Panel táctil activado
   touchpad_off: Panel táctil desactivado
+  wifi_on: Wi-Fi activado
+  wifi_off: Wi-Fi desactivado
+  bluetooth_on: Bluetooth activado
+  bluetooth_off: Bluetooth desactivado
+  airplane_on: Modo avión activado
+  airplane_off: Modo avión desactivado
 calendar:
   title: Calendario
   week: Sm

@@ -14,12 +14,22 @@ const PATIENCE: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Changed {
-    Volume { percent: u8, muted: bool },
-    Microphone { percent: u8, muted: bool },
+    Volume {
+        percent: u8,
+        muted: bool,
+    },
+    Microphone {
+        percent: u8,
+        muted: bool,
+    },
     Screen(u8),
     Keyboard(u8),
     NoiseCancelling(bool),
     Touchpad(bool),
+    Wifi(bool),
+    Bluetooth(bool),
+    /// The airplane mode: on when every radio is off.
+    Airplane(bool),
 }
 
 /// The words, and the level of the bar for what has one.
@@ -29,6 +39,12 @@ fn words(changed: Changed) -> (String, Option<u8>) {
         Changed::NoiseCancelling(false) => return (t!("osd.noise_off").into_owned(), None),
         Changed::Touchpad(true) => return (t!("osd.touchpad_on").into_owned(), None),
         Changed::Touchpad(false) => return (t!("osd.touchpad_off").into_owned(), None),
+        Changed::Wifi(true) => return (t!("osd.wifi_on").into_owned(), None),
+        Changed::Wifi(false) => return (t!("osd.wifi_off").into_owned(), None),
+        Changed::Bluetooth(true) => return (t!("osd.bluetooth_on").into_owned(), None),
+        Changed::Bluetooth(false) => return (t!("osd.bluetooth_off").into_owned(), None),
+        Changed::Airplane(true) => return (t!("osd.airplane_on").into_owned(), None),
+        Changed::Airplane(false) => return (t!("osd.airplane_off").into_owned(), None),
         Changed::Volume {
             percent,
             muted: false,
