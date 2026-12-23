@@ -75,6 +75,14 @@ impl Calculator {
         self.copied.as_deref()
     }
 
+    /// The mark that starts the decimals of what is typed, as the language writes it.
+    pub fn decimal_char(&self) -> char {
+        match self.mark {
+            DecimalMark::Dot => '.',
+            DecimalMark::Comma => ',',
+        }
+    }
+
     /// The result of the last `Enter`, while nothing else was done.
     pub fn on_show(&self) -> Option<&str> {
         self.on_show.as_deref()

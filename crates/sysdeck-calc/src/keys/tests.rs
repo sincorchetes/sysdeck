@@ -26,7 +26,9 @@ fn every_key_that_does_something_asks_for_it() {
     assert_eq!(plain(KeyCode::Esc), Some(Action::Escape));
     assert_eq!(plain(KeyCode::Up), Some(Action::Older));
     assert_eq!(plain(KeyCode::Down), Some(Action::Newer));
-    assert_eq!(plain(KeyCode::Tab), Some(Action::ToggleView));
+    assert_eq!(plain(KeyCode::F(2)), Some(Action::ToggleView));
+    // Tab and the arrows over the keys are for the panel, which knows where they are.
+    assert_eq!(plain(KeyCode::Tab), None);
     assert_eq!(plain(KeyCode::BackTab), None);
     assert_eq!(plain(KeyCode::F(1)), None);
     assert_eq!(plain(KeyCode::Left), None);

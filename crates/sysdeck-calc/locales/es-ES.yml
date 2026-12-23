@@ -1,8 +1,8 @@
 _version: 1
 title: Calculadora
-help: " Enter: calcular · Tab: vista · Arriba/Abajo: historial · Ctrl-Y: copiar · Esc: borrar, luego volver"
+help: " Enter: calcular · Tab: teclas · F2: vista · Arriba/Abajo: historial · Ctrl-Y: copiar · Esc: borrar, luego volver"
 decimal_mark: ","
-operators: "+  -  *  /  ^  mod  !  ( )  ·  ans es el último resultado  ·  Tab: vista científica"
+operators: "+  -  *  /  ^  mod  !  ( )  ·  ans es el último resultado  ·  F2: vista científica"
 history_title: Historial
 copied: "Copiado: %{text}"
 keys_title: Calculadora
@@ -32,6 +32,9 @@ angle_radians: Radianes
 angle_gradians: Gradianes
 memory_value: "M = %{value}"
 key_view: Cambia entre la vista básica y la científica
+key_zone: Pasa de la línea a las teclas, y al revés
+key_keypad_move: Mueve la selección por las teclas, mientras tienen las flechas
+key_keypad_press: Pulsa la tecla seleccionada
 key_angle: "Ángulos en grados, radianes o gradianes"
 key_memory: "Suma el resultado a la memoria, o lo resta (mem la lee)"
 key_memory_clear: Olvida lo que guarda la memoria

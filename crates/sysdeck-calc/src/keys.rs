@@ -1,6 +1,6 @@
 //! A key, and what it asks of the calculator. The panel takes every key while it is in front (the
-//! line is text), so a letter cannot be a command: the commands are `Tab`, the arrows and the
-//! `Ctrl` keys.
+//! line is text), so a letter cannot be a command: the commands are `F2`, the arrows and the
+//! `Ctrl` keys. `Tab` and the arrows over the keys are for the panel, which knows where they are.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -47,7 +47,7 @@ pub fn action_of(key: KeyEvent) -> Option<Action> {
         KeyCode::Esc => Some(Action::Escape),
         KeyCode::Up => Some(Action::Older),
         KeyCode::Down => Some(Action::Newer),
-        KeyCode::Tab => Some(Action::ToggleView),
+        KeyCode::F(2) => Some(Action::ToggleView),
         _ => None,
     }
 }

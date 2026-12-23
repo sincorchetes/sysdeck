@@ -53,6 +53,9 @@ fn it_lists_its_keys_for_the_help() {
             "Ctrl-Y",
             "Ctrl-U",
             "Tab",
+            "Up/Down/Left/Right",
+            "Enter/Space",
+            "F2",
             "Ctrl-T",
             "Ctrl-P/Ctrl-N",
             "Ctrl-K",
@@ -148,11 +151,16 @@ fn it_draws_inside_the_area_it_is_given() {
 }
 
 #[test]
-fn tab_switches_the_view_and_ctrl_t_the_angle_and_the_memory_has_its_keys() {
+fn f2_switches_the_view_and_ctrl_t_the_angle_and_the_memory_has_its_keys() {
     let mut panel = panel();
-    press(&mut panel, KeyCode::Tab, KeyModifiers::NONE, Focus::Work);
+    press(&mut panel, KeyCode::F(2), KeyModifiers::NONE, Focus::Work);
     assert_eq!(panel.calculator.view(), crate::state::View::Scientific);
-    press(&mut panel, KeyCode::Tab, KeyModifiers::NONE, Focus::Sidebar);
+    press(
+        &mut panel,
+        KeyCode::F(2),
+        KeyModifiers::NONE,
+        Focus::Sidebar,
+    );
     assert_eq!(panel.calculator.view(), crate::state::View::Scientific);
     press(
         &mut panel,

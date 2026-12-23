@@ -2,11 +2,6 @@
 //! place of the area is. One function decides it, so that what is drawn and what is clicked are the
 //! same places. Nothing here draws or reads a mouse; the places are counted from the corner of the
 //! area, in cells of the terminal.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the panel draws and clicks them in the next step")
-)]
-
 use crate::keypad::{BASIC, COLUMNS, ROWS};
 
 #[cfg(test)]
@@ -35,6 +30,13 @@ pub struct Area {
 
 impl Area {
     /// Whether the place `x`, `y` is in it. The ends of the number line are not special.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the mouse finds the keys with it in the next step"
+        )
+    )]
     pub fn contains(&self, x: u16, y: u16) -> bool {
         x >= self.x
             && y >= self.y
@@ -120,6 +122,13 @@ pub fn layout(width: u16, height: u16) -> Layout {
 impl Layout {
     /// The key at the place `x`, `y` of the area, if there is one: the display, the free lines
     /// between the rows and what is outside are none.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the mouse finds the keys with it in the next step"
+        )
+    )]
     pub fn key_at(&self, x: u16, y: u16) -> Option<usize> {
         self.keys
             .iter()

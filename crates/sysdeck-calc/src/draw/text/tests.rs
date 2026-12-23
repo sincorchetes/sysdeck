@@ -135,7 +135,7 @@ fn the_basic_view_has_neither_the_functions_nor_the_status() {
         "{rows:?}"
     );
     assert!(
-        rows.get(2).is_some_and(|row| row.contains("Tab")),
+        rows.get(2).is_some_and(|row| row.contains("F2")),
         "{rows:?}"
     );
 }
