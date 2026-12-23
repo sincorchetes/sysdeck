@@ -4,12 +4,14 @@
 
 use std::time::Duration;
 
-use sysdeck_backup_btrfs::{BtrfsRunner, Config, Cycle, Limits, Request, SubvolUuid, Sweeper};
+use sysdeck_backup_btrfs::{
+    BtrfsRunner, Config, Cycle, Limits, Report, Request, SubvolUuid, Sweeper,
+};
 use sysdeck_backup_lvm::{FlockLiveness, RunLock, load_volumes};
 use sysdeck_backup_snap::{Capture, FsUuid, RunId, RunnerError, Source, SubvolumePath};
 use sysdeck_backup_wire::{Beginning, Refusal, SocketBtrfs, UnixConnect};
 
-use crate::{Paths, Ran};
+use crate::{Need, Paths, Quiesced, Ran, SocketFreezer, driver, quiesce};
 
 /// One call to a class has this long, a delete with quotas included.
 const CLASS_WAIT: Duration = Duration::from_secs(120);
@@ -21,6 +23,15 @@ pub fn classes(paths: &Paths) -> SocketBtrfs<UnixConnect> {
             .with_btrfs(&paths.btrfs_snapshot_socket, &paths.btrfs_mount_socket),
         CLASS_WAIT,
     )
+}
+
+/// The classes of Btrfs, with the wait of the call that makes a snapshot that this run needs.
+pub fn classes_for(paths: &Paths, need: Need) -> SocketBtrfs<UnixConnect> {
+    let runner = classes(paths);
+    match driver::create_wait(need) {
+        Some(wait) => runner.with_create_wait(wait),
+        None => runner,
+    }
 }
 
 pub fn config(paths: &Paths) -> Config {
@@ -61,23 +72,49 @@ pub fn run_btrfs(
     say: &mut impl FnMut(String),
     capture: &mut impl Capture,
 ) -> Result<Ran, Refusal> {
-    let mut runner = classes(paths);
+    // The profile of guests first: one that cannot be read must not make the top level be mounted.
+    let need = quiesce::need(&paths.guests);
+    if need == Need::Unknown {
+        return Err(Refusal::Failed);
+    }
+    let mut runner = classes_for(paths, need);
     let config = config(paths);
     let pinned = pin(&mut runner, &config, run, (fs, subvolume))?;
     say(Beginning::Began(run).encode());
-    let report = Cycle {
-        config: &config,
-        runner: &mut runner,
-        capture,
-    }
-    .run(&Request {
+    let request = Request {
         fs: fs.clone(),
         subvolume: subvolume.clone(),
         pin: pinned,
         run,
         now,
-    });
+    };
+    let report = if need == Need::Yes {
+        let freezer = SocketFreezer::new(&paths.guest_socket);
+        let source = Source::Btrfs {
+            fs: fs.clone(),
+            subvolume: subvolume.clone(),
+        };
+        let mut quiesced = Quiesced::new(runner, freezer, run, source);
+        drive(&config, &mut quiesced, &request, capture)
+    } else {
+        drive(&config, &mut runner, &request, capture)
+    };
     Ok(Ran::of_btrfs(&report))
+}
+
+/// One run of the layer on `runner`.
+fn drive<R: BtrfsRunner>(
+    config: &Config,
+    runner: &mut R,
+    request: &Request,
+    capture: &mut impl Capture,
+) -> Report {
+    Cycle {
+        config,
+        runner,
+        capture,
+    }
+    .run(request)
 }
 
 pub type SweepBtrfs = sysdeck_backup_btrfs::SweepReport;
