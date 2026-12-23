@@ -61,7 +61,7 @@ fn a_new_state_announces_srgb_only() {
 fn asked_for_a_screen_with_the_primaries_of_p3_makes_p3_announced_and_its_going_takes_it_back() {
     let mut state = compositor();
     let output = screen("P3-1");
-    describe_screen_for(&output, Some(&p3()), Mode::On);
+    describe_screen_for(&output, Some(&p3()), Mode::On, false);
     state.space.map_output(&output, (0, 0));
     state.refresh_color_support_for(Mode::On);
     assert_eq!(announced(&state), [Primaries::Srgb, Primaries::DisplayP3]);
@@ -77,7 +77,7 @@ fn asked_for_a_screen_with_the_primaries_of_p3_makes_p3_announced_and_its_going_
 fn not_asked_for_the_same_screen_announces_nothing_more() {
     let mut state = compositor();
     let output = screen("P3-2");
-    describe_screen_for(&output, Some(&p3()), Mode::Off);
+    describe_screen_for(&output, Some(&p3()), Mode::Off, false);
     state.space.map_output(&output, (0, 0));
     state.refresh_color_support_for(Mode::Off);
     assert_eq!(announced(&state), [Primaries::Srgb]);
@@ -88,9 +88,8 @@ fn not_asked_for_the_same_screen_announces_nothing_more() {
     assert_eq!(announced(&state), [Primaries::Srgb]);
 }
 
-#[test]
-fn a_screen_that_could_do_hdr_is_not_described_as_hdr_because_none_is_driven_so() {
-    let hdr = Display {
+fn hdr_monitor() -> Display {
+    Display {
         hdr: Some(sysdeck_color::Hdr {
             eotfs: sysdeck_color::Eotfs {
                 pq: true,
@@ -100,9 +99,44 @@ fn a_screen_that_could_do_hdr_is_not_described_as_hdr_because_none_is_driven_so(
         }),
         bt2020: true,
         ..Display::default()
-    };
+    }
+}
+
+#[test]
+fn a_screen_that_could_do_hdr_is_not_described_as_hdr_until_it_is_driven_so() {
+    let hdr = hdr_monitor();
     let output = screen("HDR-1");
-    describe_screen_for(&output, Some(&hdr), Mode::On);
+    describe_screen_for(&output, Some(&hdr), Mode::On, false);
+    assert_eq!(description_on(&output), ImageDescription::srgb());
+    describe_screen(&output, Some(&hdr));
+    assert_eq!(description_on(&output), ImageDescription::srgb());
+}
+
+#[test]
+fn a_screen_driven_in_hdr_is_hdr10_and_goes_back_to_what_it_was() {
+    let hdr = hdr_monitor();
+    let output = screen("HDR-2");
+    describe_screen_for(&output, Some(&hdr), Mode::On, false);
+    describe_screen_for(&output, Some(&hdr), Mode::On, true);
+    assert_eq!(description_on(&output), ImageDescription::hdr10());
+    describe_screen_for(&output, Some(&hdr), Mode::On, false);
+    assert_eq!(description_on(&output), ImageDescription::srgb());
+}
+
+#[test]
+fn not_asked_for_a_screen_driven_in_hdr_keeps_its_description() {
+    let hdr = hdr_monitor();
+    let output = screen("HDR-3");
+    describe_screen_for(&output, Some(&hdr), Mode::Off, true);
+    assert_eq!(description_on(&output), ImageDescription::srgb());
+}
+
+#[test]
+fn a_screen_driven_in_hdr_that_does_not_say_it_takes_it_is_not_hdr10() {
+    let output = screen("HDR-4");
+    describe_screen_for(&output, Some(&p3()), Mode::On, true);
+    assert_ne!(description_on(&output), ImageDescription::hdr10());
+    describe_screen_for(&output, None, Mode::On, true);
     assert_eq!(description_on(&output), ImageDescription::srgb());
 }
 

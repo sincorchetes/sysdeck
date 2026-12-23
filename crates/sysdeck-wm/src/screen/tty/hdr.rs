@@ -1,12 +1,16 @@
-//! Whether an output is to be driven in HDR10, decided with no GPU (`docs/design/color.md`, "Stage 4,
-//! PR 2"). Nothing calls this yet: the output itself (the framebuffer, `use_hdr`) is the next piece.
+//! Whether an output is to be driven in HDR10, decided with no GPU (`docs/design/color.md`, "Stage 4"),
+//! and what is done to it (`apply`): a framebuffer of ten bits, the bits of the connector, and its
+//! colorspace and metadata.
 //!
 //! **It is asked for** (`SYSDECK_WM_HDR=1`, `color_policy::Mode`) and off by default: off, nothing here
 //! wants HDR, every output keeps the formats it has today and none is described as driven in HDR.
 
+pub mod apply;
+pub mod card;
 pub mod state;
 
 use smithay::backend::allocator::Fourcc;
+use smithay::backend::drm::compositor::FrameFlags;
 use smithay::backend::drm::hdr::{Eotf, HdrCapabilities, HdrOutput};
 use sysdeck_color::Display;
 
@@ -56,9 +60,48 @@ pub fn wants_hdr(
     Some(HdrOutput::hdr10(peak, black))
 }
 
-/// Whether an output in this state is driven in HDR: what `DRIVEN_IN_HDR` will be replaced by.
+/// Whether an output in this state is driven in HDR.
 pub fn driven_in_hdr(state: State) -> bool {
     state == State::Hdr
+}
+
+/// Whether a frame that reaches the monitor shows that HDR works: the first one that is seen while the
+/// output is in HDR.
+pub fn frame_confirms_hdr(state: State, confirmed: bool) -> bool {
+    confirmed || state == State::Hdr
+}
+
+/// Whether a commit that fails is the card refusing HDR: in HDR, and before any frame was seen in it,
+/// the commit is the modeset. Later, or in any other state, the failure is not about HDR.
+pub fn failure_is_the_modeset(state: State, confirmed: bool) -> bool {
+    state == State::Hdr && !confirmed
+}
+
+/// Whether a framebuffer has ten bits for each color, which is what HDR10 needs.
+pub fn ten_bit(format: Fourcc) -> bool {
+    HDR_FORMATS.contains(&format)
+}
+
+/// The formats an output that is wanted in HDR is made with, tried in order: the ten bits first, and
+/// the eight bits of today last, so that a card that has no ten bits still lights the monitor (in SDR)
+/// and does not leave it black. The list of the manager is never widened.
+pub fn creation_formats() -> Vec<Fourcc> {
+    [State::Trying, State::Sdr]
+        .into_iter()
+        .flat_map(framebuffer_formats)
+        .collect()
+}
+
+/// How a frame of an output in this state may reach the screen. **In HDR nothing is scanned out
+/// directly** (decided with the user): a surface that goes straight to a plane skips the conversion to
+/// PQ and would be shown as if its values were already PQ. The cursor plane is left too, for the same
+/// reason, until the cursor is converted.
+pub fn frame_flags(state: State) -> FrameFlags {
+    if driven_in_hdr(state) {
+        FrameFlags::empty()
+    } else {
+        FrameFlags::DEFAULT
+    }
 }
 
 /// The formats of the framebuffer of an output in this state: ten bits while HDR is tried or driven.

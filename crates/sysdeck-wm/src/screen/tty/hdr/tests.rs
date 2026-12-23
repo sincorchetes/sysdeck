@@ -192,3 +192,62 @@ fn off_nothing_changes_for_any_monitor() {
         }
     }
 }
+
+#[test]
+fn only_the_formats_of_ten_bits_are_ten_bit() {
+    assert!(ten_bit(Fourcc::Xrgb2101010));
+    assert!(ten_bit(Fourcc::Argb2101010));
+    assert!(!ten_bit(Fourcc::Xrgb8888));
+    assert!(!ten_bit(Fourcc::Argb8888));
+    assert!(!ten_bit(Fourcc::Abgr16161616f));
+}
+
+#[test]
+fn an_output_that_is_wanted_in_hdr_is_made_with_ten_bits_first_and_eight_bits_last() {
+    assert_eq!(
+        creation_formats(),
+        [
+            Fourcc::Xrgb2101010,
+            Fourcc::Argb2101010,
+            Fourcc::Argb8888,
+            Fourcc::Xrgb8888
+        ]
+    );
+}
+
+#[test]
+fn nothing_is_scanned_out_directly_in_hdr_and_everything_is_otherwise() {
+    assert_eq!(frame_flags(State::Hdr), FrameFlags::empty());
+    for state in [State::Sdr, State::Trying, State::Refused(Why::TestFailed)] {
+        assert_eq!(frame_flags(state), FrameFlags::DEFAULT, "{state:?}");
+    }
+}
+
+#[test]
+fn only_a_frame_seen_in_hdr_confirms_it_and_the_confirmation_stays() {
+    assert!(frame_confirms_hdr(State::Hdr, false));
+    assert!(frame_confirms_hdr(State::Hdr, true));
+    assert!(frame_confirms_hdr(State::Sdr, true));
+    for state in [
+        State::Sdr,
+        State::Trying,
+        State::Refused(Why::ModesetFailed),
+    ] {
+        assert!(!frame_confirms_hdr(state, false), "{state:?}");
+    }
+}
+
+#[test]
+fn a_failed_commit_is_the_modeset_only_in_hdr_and_before_a_frame_was_seen() {
+    assert!(failure_is_the_modeset(State::Hdr, false));
+    assert!(!failure_is_the_modeset(State::Hdr, true));
+    for state in [
+        State::Sdr,
+        State::Trying,
+        State::Refused(Why::TestFailed),
+        State::Refused(Why::ModesetFailed),
+    ] {
+        assert!(!failure_is_the_modeset(state, false), "{state:?}");
+        assert!(!failure_is_the_modeset(state, true), "{state:?}");
+    }
+}

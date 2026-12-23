@@ -3,13 +3,14 @@
 use std::io;
 
 use smithay::backend::drm::DrmDevice;
+use smithay::backend::drm::hdr::HdrCapabilities;
 use smithay::output::Mode as OutputMode;
 use smithay::reexports::drm::control::{Device, Mode, ModeFlags, ModeTypeFlags, connector};
 use sysdeck_monitors::{Entry, MAX_MODES, MAX_MONITORS, Side, Wish, automatic, is_built_in, pick};
 
 use sysdeck_color::Display;
 
-use super::edid::display_of;
+use super::edid::edid_of;
 use super::lease::is_non_desktop;
 use crate::wishes::Wishes;
 
@@ -26,6 +27,8 @@ pub struct Plugged {
     pub on: bool,
     /// What the monitor says of itself, if it says it.
     pub display: Option<Display>,
+    /// What it says of HDR, from its EDID.
+    pub hdr: Option<HdrCapabilities>,
 }
 
 /// What the monitors that are told to be the same as the first take from it: its size, to look
@@ -62,7 +65,7 @@ pub fn plugged(
                 info.interface_id()
             );
             let wish = wishes.of(&name);
-            let display = display_of(drm, &info);
+            let edid = edid_of(drm, &info);
             let mode = chosen(&info, wish)?;
             let millimeters = info.size().unwrap_or((0, 0));
             let scale = wish
@@ -75,7 +78,8 @@ pub fn plugged(
                 mode,
                 scale,
                 on: wish.on,
-                display,
+                display: edid.display,
+                hdr: edid.hdr,
             })
         })
         .take(MAX_MONITORS)

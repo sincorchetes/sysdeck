@@ -1,6 +1,11 @@
 //! Lighting a monitor that was plugged in, and letting go of one that left.
 
 use super::*;
+use crate::color_management::describe_driven;
+use crate::color_policy::Mode;
+
+use super::super::hdr::card::first_try;
+use super::super::hdr::{creation_formats, driven_in_hdr, wants_hdr};
 
 impl Tty {
     pub(super) fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
@@ -22,6 +27,8 @@ impl Tty {
             leases.free(crtc);
         }
         let output = described(new);
+        // Asked for, and the monitor says it takes HDR10: its output is made with ten bits.
+        let wanted = wants_hdr(Mode::current(), new.display.as_ref(), new.hdr.as_ref());
         // If the card cannot take one more monitor at the bandwidth it has, the manager draws the
         // others again without their overlay planes, then with modifiers that do not depend on the
         // card: it is given what they show, so that they do not go black.
@@ -33,19 +40,42 @@ impl Tty {
                 &mut self.cursor,
                 state,
             );
-            self.outputs
-                .lock()
-                .initialize_output(
+            let mut outputs = self.outputs.lock();
+            let connectors = [new.info.handle()];
+            match wanted {
+                Some(_) => outputs.initialize_output_with_formats(
                     crtc,
                     new.mode,
-                    &[new.info.handle()],
+                    &connectors,
+                    &output,
+                    None,
+                    creation_formats(),
+                    renderer,
+                    &shown,
+                ),
+                None => outputs.initialize_output(
+                    crtc,
+                    new.mode,
+                    &connectors,
                     &output,
                     None,
                     renderer,
                     &shown,
-                )
-                .map_err(Box::<dyn Error>::from)
+                ),
+            }
+            .map_err(Box::<dyn Error>::from)
         })?;
+        let mut scanout = scanout;
+        let hdr = if wanted.is_some() {
+            let (hdr, notes) = first_try(&mut scanout, wanted);
+            notes
+                .iter()
+                .for_each(|note| eprintln!("sysdeck-wm: {}: {note}", new.name));
+            describe_driven(&output, new.display.as_ref(), driven_in_hdr(hdr));
+            hdr
+        } else {
+            Default::default()
+        };
         let feedback = scanout.with_compositor(|compositor| {
             dmabuf::surface_feedback(self.node, compositor.surface(), &self.formats)
         });
@@ -68,6 +98,10 @@ impl Tty {
             tinted: None,
             gamut: super::super::gamut::plan(new.display.as_ref()),
             corrected: false,
+            display: new.display.clone(),
+            hdr_wanted: wanted,
+            hdr,
+            hdr_confirmed: false,
         });
         Ok(())
     }
