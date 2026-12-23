@@ -32,6 +32,6 @@ pub use driver::{
 };
 pub use id::fresh_run;
 pub use paths::Paths;
-pub use quiesce::{Freezer, Froze, Hold, SocketFreezer, Stop, Thawed};
+pub use quiesce::{Freezer, Froze, Hold, Need, Quiesced, SocketFreezer, Stop, Thawed, need};
 pub use ran::Ran;
 pub use run::{Trial, run_cycle, succeeded};

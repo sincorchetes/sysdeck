@@ -264,3 +264,24 @@ fn the_waits_of_the_unit_are_the_ones_derived_in_the_design() {
     assert_eq!(THAW_REPLY_WAIT, Duration::from_secs(60));
     assert_eq!(WRITE_WAIT, Duration::from_secs(2));
 }
+
+#[test]
+fn what_the_cycle_says_to_the_journal_of_the_system_is_words_and_counts() {
+    let abort = Stop::Abort(vec![(uuid(0), Why::Failed), (uuid(1), Why::Missing)]);
+    let cases = [
+        (abort, "the run stops (2 machines)"),
+        (Stop::Busy, "the unit is busy"),
+        (Stop::Unavailable, "libvirt does not answer"),
+        (Stop::Refused(Refusal::Volume), "the unit refused (volume)"),
+        (Stop::Unreachable, "the unit is not there"),
+        (Stop::Garbled, "the unit said what it should not"),
+    ];
+    for (stop, words) in cases {
+        assert_eq!(stop.words(), words);
+    }
+    assert!(
+        !Stop::Abort(vec![(uuid(0), Why::Failed)])
+            .words()
+            .contains(&sample_uuid(0))
+    );
+}

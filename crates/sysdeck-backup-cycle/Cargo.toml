@@ -18,6 +18,7 @@ sysdeck-backup-state.workspace = true
 sysdeck-backup-wire.workspace = true
 sysdeck-backup-zfs.workspace = true
 sysdeck-libvirt.workspace = true
+rustix = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
 sysdeck-backup-guest-run.workspace = true

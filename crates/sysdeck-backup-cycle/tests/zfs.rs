@@ -56,6 +56,8 @@ impl Machine {
             cycle_socket: at("cycle.sock"),
             history: at("history"),
             volumes: at("volumes"),
+            guests: at("guests"),
+            guest_socket: at("guest.sock"),
         };
         for folder in [&paths.state_dir, &paths.mount_root, &paths.history] {
             std::fs::create_dir(folder).unwrap();

@@ -41,6 +41,8 @@ fn place(volumes: &str) -> Place {
         cycle_socket: at("cycle.sock"),
         history: at("history"),
         volumes: at("volumes"),
+        guests: at("guests"),
+        guest_socket: at("guest.sock"),
     };
     std::fs::create_dir(&paths.state_dir).unwrap();
     std::fs::create_dir(&paths.mount_root).unwrap();
