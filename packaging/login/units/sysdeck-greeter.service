@@ -69,3 +69,12 @@ PrivateTmp=true
 ProtectProc=invisible
 ProtectKernelTunables=true
 ProtectControlGroups=true
+
+# The system calls (the third step): what a service may do, minus the groups that a compositor and a
+# login screen have no use for. A call that is not allowed FAILS with EPERM and does not kill the
+# process with SIGSYS, so that a call that Mesa or the driver of a GPU makes and nobody tried shows as
+# an error in the journal and the program goes on, or says what it could not do, instead of a login
+# screen that is gone. MemoryDenyWriteExecute= stays open (Mesa and llvmpipe need such memory).
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
+SystemCallErrorNumber=EPERM

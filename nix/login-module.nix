@@ -206,6 +206,14 @@ in
         ProtectProc = "invisible";
         ProtectKernelTunables = true;
         ProtectControlGroups = true;
+        # The system calls: what a service may do minus the groups that a login screen has no use
+        # for, and a call that is not allowed fails with EPERM, it does not kill the process (the
+        # reasons are in the template).
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module"
+        ];
+        SystemCallErrorNumber = "EPERM";
       };
     };
   };
