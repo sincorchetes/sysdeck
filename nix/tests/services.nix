@@ -163,6 +163,39 @@ pkgs.testers.runNixOSTest {
             machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
             print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
 
+    with subtest("powerd, fand and gpud: the sandbox is on, and they answer under it with no hardware to write"):
+        # The machine has no fan, no card and no profile to set: what is tried here is that each service
+        # takes the request, asks polkit, looks for the files and says it cannot, with its filter of system
+        # calls and with no network. What they write in /sys is for a real machine to show (`journalctl`).
+        poke = lambda cmd: print(machine.execute(as_alice(cmd)))
+        for unit, bus in (("sysdeck-powerd", "org.sysdeck.Power1"), ("sysdeck-fand", "org.sysdeck.Fans1"), ("sysdeck-gpud", "org.sysdeck.Gpu1")):
+            machine.succeed(f"busctl --system introspect {bus} / > /dev/null")
+            machine.wait_for_unit(f"{unit}.service")
+            pid = machine.succeed(f"systemctl show -p MainPID --value {unit}.service").strip()
+            assert pid not in ("", "0"), unit
+            fields = dict(l.split(":", 1) for l in machine.succeed(f"cat /proc/{pid}/status").splitlines() if ":" in l)
+            assert fields["NoNewPrivs"].strip() == "1", (unit, fields)
+            assert fields["Seccomp"].strip() == "2", (unit, fields)
+            # No capability at all: the files are the group's, by the udev rules.
+            assert int(fields["CapEff"].strip(), 16) == 0, (unit, fields)
+            assert machine.succeed(f"readlink /proc/{pid}/ns/net") != machine.succeed("readlink /proc/1/ns/net"), unit
+            machine.succeed(f"systemctl show -p PrivateNetwork {unit}.service | grep -qx PrivateNetwork=yes")
+        machine.succeed(allow("org.sysdeck.power.apply"))
+        machine.succeed(allow("org.sysdeck.fans.control"))
+        machine.succeed(allow("org.sysdeck.gpu.power-cap"))
+        machine.succeed("systemctl restart polkit.service")
+        poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb power-saver false")
+        poke("busctl --system call org.sysdeck.Power1 /org/sysdeck/Power1 org.sysdeck.Power1 ApplyProfile sb not-a-profile false")
+        poke("busctl --system call org.sysdeck.Fans1 /org/sysdeck/Fans1 org.sysdeck.Fans1 SetSpeed sub pwm1 50 false")
+        poke("busctl --system call org.sysdeck.Fans1 /org/sysdeck/Fans1 org.sysdeck.Fans1 Release s pwm1")
+        poke("busctl --system call org.sysdeck.Gpu1 /org/sysdeck/Gpu1 org.sysdeck.Gpu1 SetPowerCap sub 0000:01:00.0 100 false")
+        poke("busctl --system call org.sysdeck.Gpu1 /org/sysdeck/Gpu1 org.sysdeck.Gpu1 ResetPowerCap s 0000:01:00.0")
+        for unit in ("sysdeck-powerd", "sysdeck-fand", "sysdeck-gpud"):
+            machine.succeed(f"systemctl is-active {unit}.service")
+            assert machine.succeed(f"systemctl show -p NRestarts --value {unit}.service").strip() == "0", unit
+            machine.fail(f"journalctl -u {unit}.service -b --no-pager | grep -E 'SIGSYS|code=killed|status=31'")
+            print(unit, machine.succeed(f"journalctl -u {unit}.service -b --no-pager | grep -iE 'not permitted|EPERM' || echo 'no call was refused'"))
+
     with subtest("every call left a line in the journal"):
         machine.succeed("journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -q alice || journalctl -u sysdeck-sysctld -u sysdeck-logindd --no-pager | grep -qi 'write'")
   '';

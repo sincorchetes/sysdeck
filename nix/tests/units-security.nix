@@ -30,12 +30,12 @@ let
     "sysdeck-backup-run-zfs-snapshot@" = 21;
     "sysdeck-backup-scheduled" = 6;
     "sysdeck-backupd" = 8;
-    "sysdeck-fand" = 36;
-    "sysdeck-gpud" = 36;
+    "sysdeck-fand" = 10;
+    "sysdeck-gpud" = 10;
     "sysdeck-groupd" = 8;
     "sysdeck-logindd" = 8;
     "sysdeck-netd" = 8;
-    "sysdeck-powerd" = 36;
+    "sysdeck-powerd" = 10;
     "sysdeck-priorityd" = 10;
     "sysdeck-repod" = 8;
     "sysdeck-selinuxd" = 10;
