@@ -34,8 +34,9 @@ pub struct Serving<'a, H: Hypervisor + ?Sized, X: Host, C: Clock> {
     /// The volumes that may be backed up, from the file that root owns: the client names one, and it
     /// is **this** that says whether it is one and where it is.
     pub volumes: &'a VolumeList,
-    /// The machines of the profile.
-    pub profile: &'a [Wanted],
+    /// The machines of the profile; `None` when the file of root could not be read as a profile (a
+    /// request is then refused: nothing is frozen on a guess).
+    pub profile: Option<&'a [Wanted]>,
     /// The only user that may ask (see [`crate::socket_owner`]).
     pub expected_uid: u32,
 }
@@ -78,13 +79,16 @@ where
     let Some(mount_point) = with.volumes.recorded_of(&source) else {
         return refuse(wire, Refusal::Volume);
     };
+    let Some(profile) = with.profile else {
+        return refuse(wire, Refusal::Profile);
+    };
     let request = Request {
         run,
         volume: VolumeOfRun {
             source,
             mount_point: mount_point.to_owned(),
         },
-        wanted: with.profile.to_vec(),
+        wanted: profile.to_vec(),
         runtime: with.runtime,
         state: with.state,
     };

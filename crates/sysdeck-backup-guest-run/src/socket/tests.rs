@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
 use std::io::{Read, Write};
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::Path;
 
 use sysdeck_testutil::TempDir;
 
@@ -143,30 +144,88 @@ fn the_peer_is_who_the_kernel_says() {
     assert_eq!(wire.peer_uid(), Some(rustix::process::geteuid().as_raw()));
 }
 
+fn me() -> u32 {
+    rustix::process::geteuid().as_raw()
+}
+
+/// A folder of the unit's user that nobody else can write in, with a socket in it.
+fn folder_with_socket() -> (TempDir, std::path::PathBuf, UnixListener) {
+    let dir = TempDir::new("guest-run-owner");
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = dir.path().join("s.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    (dir, path, listener)
+}
+
 #[test]
 fn the_owner_of_a_socket_is_read_from_its_path() {
-    let dir = TempDir::new("guest-run-owner");
-    let path = dir.path().join("s.sock");
-    let _listener = UnixListener::bind(&path).unwrap();
-    assert_eq!(socket_owner(&path), Ok(rustix::process::geteuid().as_raw()));
+    let (_dir, path, _listener) = folder_with_socket();
+    assert_eq!(socket_owner(&path, me()), Ok(me()));
+}
+
+#[test]
+fn a_folder_that_somebody_else_could_write_in_is_not_trusted() {
+    let (dir, path, _listener) = folder_with_socket();
+    for mode in [0o775, 0o757, 0o777, 0o1777, 0o722] {
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(mode)).unwrap();
+        assert_eq!(
+            socket_owner(&path, me()),
+            Err(OwnerError::UntrustedFolder),
+            "{mode:o}"
+        );
+    }
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(socket_owner(&path, me()), Ok(me()));
+}
+
+#[test]
+fn a_folder_of_another_user_is_not_trusted() {
+    let (_dir, path, _listener) = folder_with_socket();
+    assert_eq!(
+        socket_owner(&path, me() + 1),
+        Err(OwnerError::UntrustedFolder)
+    );
+}
+
+#[test]
+fn a_folder_that_is_a_link_is_not_followed() {
+    let (dir, _path, _listener) = folder_with_socket();
+    let other = TempDir::new("guest-run-owner-link");
+    let link = other.path().join("folder");
+    symlink(dir.path(), &link).unwrap();
+    assert!(matches!(
+        socket_owner(&link.join("s.sock"), me()),
+        Err(OwnerError::Io(_))
+    ));
 }
 
 #[test]
 fn what_is_not_a_socket_has_no_owner_that_counts() {
-    let dir = TempDir::new("guest-run-owner");
+    let (dir, real, _listener) = folder_with_socket();
     let file = dir.path().join("file");
     std::fs::write(&file, b"x").unwrap();
-    assert_eq!(socket_owner(&file), Err(OwnerError::NotASocket));
-    assert_eq!(socket_owner(dir.path()), Err(OwnerError::NotASocket));
-    let real = dir.path().join("s.sock");
-    let _listener = UnixListener::bind(&real).unwrap();
+    assert_eq!(socket_owner(&file, me()), Err(OwnerError::NotASocket));
+    let folder = dir.path().join("inner");
+    std::fs::create_dir(&folder).unwrap();
+    assert_eq!(socket_owner(&folder, me()), Err(OwnerError::NotASocket));
     let link = dir.path().join("link");
     symlink(&real, &link).unwrap();
-    assert_eq!(socket_owner(&link), Err(OwnerError::NotASocket));
+    assert_eq!(socket_owner(&link, me()), Err(OwnerError::NotASocket));
     assert!(matches!(
-        socket_owner(&dir.path().join("none")),
+        socket_owner(&dir.path().join("none"), me()),
         Err(OwnerError::Io(_))
     ));
+}
+
+#[test]
+fn a_path_with_no_folder_or_no_name_is_no_socket() {
+    for path in ["", "s.sock", "/", "/.."] {
+        assert_eq!(
+            socket_owner(Path::new(path), me()),
+            Err(OwnerError::NotASocket),
+            "{path:?}"
+        );
+    }
 }
 
 #[test]

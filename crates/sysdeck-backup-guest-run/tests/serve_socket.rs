@@ -49,7 +49,7 @@ fn serve_one(server: UnixStream, uid: u32) -> Served {
         runtime: &runtime,
         state: &state,
         volumes: &volumes,
-        profile: &[],
+        profile: Some(&[]),
         expected_uid: uid,
     };
     serve(&mut SocketWire::new(server).unwrap(), &with)

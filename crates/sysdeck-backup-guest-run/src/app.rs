@@ -1,0 +1,43 @@
+//! Where the real things are put in: the libvirt of the machine, the paths of the system, the
+//! connection on the standard input.
+
+use std::ffi::OsString;
+use std::process::ExitCode;
+
+use sysdeck_libvirt_rpc::RpcHypervisor;
+
+use crate::{
+    args::{Action, parse},
+    cmd::{FAILED, REFUSED, pin_of, serve_one, sweep_now},
+    files::Paths,
+    real::RealHost,
+    stdin::connection_on_stdin,
+};
+
+/// The binary, from the arguments after its name.
+pub fn run(args: &[OsString]) -> ExitCode {
+    ExitCode::from(match parse(args) {
+        Err(usage) => {
+            eprintln!("{usage}");
+            REFUSED
+        }
+        Ok(Action::Serve) => match connection_on_stdin() {
+            Ok(stream) => serve_one(
+                stream,
+                &Paths::system(),
+                &RpcHypervisor::system(),
+                &RealHost,
+            ),
+            Err(_) => {
+                eprintln!("sysdeck-backup-guest-run: the standard input is not a connection");
+                FAILED
+            }
+        },
+        Ok(Action::Sweep) => sweep_now(&Paths::system(), &RpcHypervisor::system()),
+        Ok(Action::Pin(uuid)) => pin_of(
+            &RpcHypervisor::system_read_only(),
+            uuid,
+            &mut std::io::stdout(),
+        ),
+    })
+}

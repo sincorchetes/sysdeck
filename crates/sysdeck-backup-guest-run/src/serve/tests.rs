@@ -36,7 +36,7 @@ pub(super) fn serving<'a>(
         runtime: &rig.runtime_dir,
         state: &rig.state_dir,
         volumes,
-        profile,
+        profile: Some(profile),
         expected_uid: UID,
     }
 }
@@ -232,4 +232,18 @@ fn the_domain_of_a_machine_is_not_something_the_client_can_name() {
     let mut wire = FakeWire::from_uid(UID).says(&format!("freeze {RUN:016x} vg0/vms {}", uuid(0)));
     let served = serve(&mut wire, &serving(&rig, &volumes, &[wanted(0, ABORT)]));
     assert_eq!(served, Served::Refused(Refusal::Command));
+}
+
+#[test]
+fn a_profile_that_could_not_be_read_refuses_the_request_and_touches_nothing() {
+    let (rig, volumes) = (rig(1), volumes());
+    let with = Serving {
+        profile: None,
+        ..serving(&rig, &volumes, &[])
+    };
+    let mut wire = asks();
+    assert_eq!(serve(&mut wire, &with), Served::Refused(Refusal::Profile));
+    assert_eq!(wire.written, ["refused profile"]);
+    assert!(rig.libvirt.calls().is_empty());
+    assert!(journal(&rig).is_none());
 }

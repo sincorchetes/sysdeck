@@ -22,7 +22,7 @@ use crate::{
     describe::{raw_domain, raw_stats},
     hv_error::{map, map_guest},
     protocol::{SYSTEM_SOCKET, flags},
-    unix::{DEFAULT_BUDGET, Timed, connect_at},
+    unix::{DEFAULT_BUDGET, Timed, connect_at, system_socket},
 };
 
 /// What the list needs of each domain: its state and its size.
@@ -39,6 +39,7 @@ struct Target {
     owner: u32,
     which: Which,
     budget: Duration,
+    mode: Mode,
 }
 
 pub struct RpcHypervisor {
@@ -52,14 +53,31 @@ impl RpcHypervisor {
         Self::at(Path::new(SYSTEM_SOCKET), 0, Which::System, DEFAULT_BUDGET)
     }
 
+    /// `qemu:///system` on the **read-only** socket of the daemon: it refuses everything that changes
+    /// something (what the administrator uses to read a machine, such as `pin`).
+    pub fn system_read_only() -> Self {
+        Self::at_mode(
+            system_socket(Mode::ReadOnly),
+            0,
+            Which::System,
+            DEFAULT_BUDGET,
+            Mode::ReadOnly,
+        )
+    }
+
     /// The same on the socket at `socket`, owned by `owner` (a private one, in the tests).
     pub fn at(socket: &Path, owner: u32, which: Which, budget: Duration) -> Self {
+        Self::at_mode(socket, owner, which, budget, Mode::ReadWrite)
+    }
+
+    fn at_mode(socket: &Path, owner: u32, which: Which, budget: Duration, mode: Mode) -> Self {
         Self {
             target: Target {
                 socket: socket.to_owned(),
                 owner,
                 which,
                 budget,
+                mode,
             },
             link: Mutex::new(None),
         }
@@ -78,7 +96,7 @@ impl RpcHypervisor {
             &target.socket,
             target.owner,
             self.uri(),
-            Mode::ReadWrite,
+            target.mode,
             target.budget,
         )
         .map_err(map)
@@ -242,5 +260,26 @@ impl Hypervisor for RpcHypervisor {
             input: Box::new(input),
             output: Box::new(output),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_read_only_one_is_on_the_read_only_socket_in_that_mode_and_the_others_are_not() {
+        let read_only = RpcHypervisor::system_read_only();
+        assert_eq!(
+            read_only.target.socket,
+            Path::new("/run/libvirt/libvirt-sock-ro")
+        );
+        assert!(matches!(read_only.target.mode, Mode::ReadOnly));
+        assert_eq!(read_only.target.owner, 0);
+        let system = RpcHypervisor::system();
+        assert_eq!(system.target.socket, Path::new(SYSTEM_SOCKET));
+        assert!(matches!(system.target.mode, Mode::ReadWrite));
+        let private = RpcHypervisor::at(Path::new("/x"), 5, Which::Session, DEFAULT_BUDGET);
+        assert!(matches!(private.target.mode, Mode::ReadWrite));
     }
 }

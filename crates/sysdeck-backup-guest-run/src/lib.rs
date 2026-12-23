@@ -13,10 +13,14 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod app;
+mod args;
 mod atomic;
 mod bound;
 mod clock;
+mod cmd;
 mod fake;
+mod files;
 mod gather;
 mod host;
 mod journal;
@@ -29,11 +33,16 @@ mod real;
 mod serve;
 mod socket;
 mod statedir;
+mod stdin;
 mod sweep;
 mod wire;
 
+pub use app::run;
+pub use args::{Action, USAGE, parse as parse_args};
 pub use clock::{Clock, FakeClock, SystemClock};
+pub use cmd::{DONE, FAILED, REFUSED, pin_of, serve_one, sweep_now};
 pub use fake::FakeHost;
+pub use files::{Paths, read_profile, read_volumes};
 pub use gather::{Unreachable, gather};
 pub use host::{Dev, Host, HostError, Identity, Kind};
 pub use journal::{Journal, Unreadable};
@@ -47,5 +56,6 @@ pub use real::RealHost;
 pub use serve::{FIRST_LINE_MS, Served, Serving, WRITE_MS, serve};
 pub use socket::{OwnerError, SocketWire, socket_owner};
 pub use statedir::{FsError, Lock, StateDir};
+pub use stdin::{NotAConnection, connection_from, connection_on_stdin};
 pub use sweep::{MAX_ENTRIES, MAX_UNREADABLE, Report, sweep};
 pub use wire::{Line, Wire, WireError};
