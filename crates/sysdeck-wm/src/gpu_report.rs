@@ -174,7 +174,7 @@ pub fn run() -> ExitCode {
     let kernel = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
     println!(
         "sysdeck-wm {} on kernel {}",
-        env!("CARGO_PKG_VERSION"),
+        crate::build_info::VERSION.summary(),
         kernel.trim()
     );
     let nodes = render_nodes(Path::new(NODES));

@@ -1,0 +1,80 @@
+# The command line of every program
+
+Decided 2026-12-24 by the user: every program of sysdeck answers `-h`/`--help` and `--version`, and
+what the help says is what the program takes. 40 programs read `env::args` by hand today, none with
+a help, so what they accept lives only in their code.
+
+## `sysdeck-cli`
+
+One crate, **no dependencies** (no `clap`: every new dependency is checked, and the services with
+privileges should not grow their tree for a flag), no `unsafe`, no catalogs.
+
+- **One table per program** (`Spec`): its name, what it is for, the line of usage, its options
+  (`Opt`: long name, optional short letter, the name of its value if it takes one, the help) and what
+  it does with what is not an option (`Rest`). The parser, `-h` and the errors read that table, so
+  the help cannot say what the program does not do.
+- **`Rest`:** `Refuse` (a positional is an error), `Collect` (any number, among the options) or
+  `Verbatim` (a program to run: the first positional stops the options and everything after it is
+  the program's, untouched, as `sysdeck-wm PROGRAM ARG...` needs).
+- **Accepted forms:** `--long VALUE`, `--long=VALUE`, `-x VALUE`, `-xVALUE`, `-x=VALUE`, grouped
+  flags `-qa`, and `--` to end the options. What follows an option that takes a value is its value,
+  even if it looks like an option (`--panel -h` is the panel `-h`), as the hand-written parsers did.
+  A lone `-` is a positional.
+- **`-h`, `--help`, `-V`, `--version`** end the reading where they are met: what comes before has
+  been checked, what comes after has not. They take no value.
+- **Bounds** (the arguments are untrusted): at most 256 arguments of at most 4096 bytes each,
+  checked before anything is read. Never a panic: what is wrong is a `Fault`.
+- **Arguments that are not text** are kept as they came when they are positionals (a path, a program),
+  and refused as the value of an option.
+- **Ends:** help and version go to **stdout** and end with code **0**; a wrong argument goes to
+  **stderr** with code **2**, says what is wrong and `Try 'NAME --help'.`. The argument is echoed
+  without control characters and cut at 64 characters, so it cannot move the cursor or change the
+  title of the terminal.
+- **Words:** the texts around the table (`Usage`, `Options`, the reasons of the errors) are a
+  `Words` the program gives. `Words::EN` is the one of the services, which have no catalog; a
+  program with a catalog (`sysdeck`, `sysdeck-window`) builds its own from `rust-i18n`, and the
+  descriptions of its options with it, so `-h` follows the language like the rest of the interface.
+  The crate itself loads nothing, so a service in a restricted unit starts nothing it does not need.
+
+## Which build is this
+
+`--version` says three things:
+
+```
+sysdeck-wm 0.1.0 (286f76c2)
+sysdeck-compositor 1e8ebfa8
+```
+
+- **The number** is the one of the workspace.
+- **The commit of sysdeck** comes from the build script of `sysdeck-cli`: the `SYSDECK_COMMIT` of the
+  environment if there is one, else `git rev-parse --short=8 HEAD`, else `unknown`. A hash is cut to
+  8 digits; anything that is not letters, digits and `-` is dropped (the variable is not trusted to
+  be printable). The script runs again when `HEAD` or its log change, also in a worktree. It does
+  not say whether the tree had changes: that would be stale until the script ran again.
+- **The commit of the compositor** is read by the build script of `sysdeck-wm` from its own
+  `Cargo.lock` (the `#` of the `source` of `sysdeck-compositor`), so it is the same in a checkout and
+  in a build with no `.git`, and cannot disagree with the pin.
+- The report of a crash of the window manager and `--gpu-report` start with the same line, so a
+  report brought back says which build it came from.
+
+### In NixOS
+
+The store has no `.git`, so the packages are given the commit: `programs.sysdeck.revision`, passed to
+`package.nix` and `wm-package.nix` as `SYSDECK_COMMIT`.
+
+```nix
+programs.sysdeck.revision = inputs.sysdeck.rev;   # a locked input has it; a dirty tree does not
+```
+
+Without it, `sysdeck --version` says `unknown`. To check that the laptop runs what was pushed, compare
+the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
+
+## Rolling it out
+
+1. `sysdeck-cli` and `--version` in `sysdeck` and `sysdeck-wm` (these two answer only that for now).
+2. The programs of daily use take the table: `sysdeck`, `sysdeck-wm`, `sysdeck-window`,
+   `sysdeck-shot`, `sysdeck-record`, `sysdeck-clipboard`. Their flags are inventoried from the code,
+   and each one gets tests that what it accepted before it still accepts (`--`, order, `-x=v`).
+3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
+   informs: how systemd starts them does not change.
+4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

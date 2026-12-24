@@ -6,6 +6,7 @@ mod app;
 mod bell;
 mod budget;
 mod buffers;
+mod build_info;
 mod capture;
 mod check;
 mod client;
@@ -85,6 +86,10 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     crash::install();
     let program: Vec<_> = std::env::args_os().skip(1).collect();
+    if sysdeck_cli::asked(&program) {
+        print!("{}", build_info::VERSION.render("sysdeck-wm"));
+        return ExitCode::SUCCESS;
+    }
     if program.first().is_some_and(|first| first == "--gpu-report") {
         return gpu_report::run();
     }

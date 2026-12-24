@@ -1507,6 +1507,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysdeck-cli"
+version = "0.1.0"
+
+[[package]]
 name = "sysdeck-color"
 version = "0.1.0"
 
@@ -1590,6 +1594,7 @@ dependencies = [
  "futures-lite",
  "jiff",
  "rustix 1.1.6",
+ "sysdeck-cli",
  "sysdeck-color",
  "sysdeck-compositor",
  "sysdeck-look",

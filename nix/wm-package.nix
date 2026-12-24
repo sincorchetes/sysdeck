@@ -1,8 +1,12 @@
-{ lib, rustPlatform, patchelf, pkg-config, libxkbcommon, libGL, wayland, libgbm, libinput, seatd, udev }:
+{ lib, rustPlatform, patchelf, pkg-config, libxkbcommon, libGL, wayland, libgbm, libinput, seatd, udev
+# The commit it is built from (`sysdeck-wm --version`): the store has no `.git` to ask.
+, revision ? null
+}:
 
 # `sysdeck-wm`, a workspace of its own with its own lock file (docs/design/compositor.md).
 rustPlatform.buildRustPackage {
   pname = "sysdeck-wm";
+  env = lib.optionalAttrs (revision != null) { SYSDECK_COMMIT = revision; };
   version = "0.1.0";
 
   src = lib.fileset.toSource {
@@ -18,6 +22,8 @@ rustPlatform.buildRustPackage {
       # The turn lock that the monitors take their turns with (one crate, `toctou-audit.md`).
       ../crates/sysdeck-turn
       ../crates/sysdeck-pixels
+      # The version and the commit that `--version` says, and the commit of the compositor.
+      ../crates/sysdeck-cli
       (lib.fileset.difference ../crates/sysdeck-wm (lib.fileset.maybeMissing ../crates/sysdeck-wm/target))
     ];
   };
