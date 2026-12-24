@@ -50,6 +50,8 @@ let
     { crate = "sysdeck-clipboardd"; on = tui.clipboard.enable; }
     # The program that a timer of the user runs to make the index of the Finder.
     { crate = "sysdeck-finder-scan"; on = tui.finder.enable; }
+    # The program that runs `xwayland-satellite` confined with Landlock (`programs.sysdeck.wm.xwayland.confine`).
+    { crate = "sysdeck-xwayland-confine"; on = tui.wm.enable && tui.wm.xwayland.enable && tui.wm.xwayland.confine.enable; }
     { crate = "sysdeck-sysctld"; on = services.sysctl.enable; }
     { crate = "sysdeck-logindd"; on = services.logind.enable; }
   ];
