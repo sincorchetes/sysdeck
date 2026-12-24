@@ -6530,6 +6530,7 @@ dependencies = [
  "rustic_core",
  "rustix 1.1.6",
  "sha2 0.11.3",
+ "sysdeck-cli",
  "sysdeck-testutil",
  "zeroize",
 ]
@@ -7261,6 +7262,7 @@ name = "sysdeck-libvirt-rpc"
 version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
+ "sysdeck-cli",
  "sysdeck-libvirt",
  "sysdeck-machine-spec",
  "sysdeck-testutil",
@@ -7466,6 +7468,7 @@ dependencies = [
  "futures-util",
  "rustix 1.1.6",
  "sha2 0.11.3",
+ "sysdeck-cli",
  "sysdeck-confine",
  "sysdeck-testutil",
  "tokio",

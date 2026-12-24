@@ -10,6 +10,7 @@ name = "sysdeck-owners-probe"
 path = "src/bin/sysdeck-owners-probe.rs"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 rustix = { workspace = true, features = ["process", "net", "event"] }
 sha2 = "0.11"

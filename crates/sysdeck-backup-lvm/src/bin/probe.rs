@@ -204,7 +204,14 @@ fn sweep(options: Options) -> Result<bool, String> {
 }
 
 fn main() -> ExitCode {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args = match sysdeck_cli::minimal(
+        "sysdeck-backup-lvm-probe",
+        "A probe for the VM test of the LVM backups: it drives the real commands with a stand-in for the copy. It is not the service.",
+        "pin VG LV | run VG LV [OPTIONS] | sweep [OPTIONS]",
+    ) {
+        Ok(args) => args,
+        Err(code) => return ExitCode::from(code),
+    };
     if args.is_empty() {
         eprintln!("pin <vg> <lv> | run <vg> <lv> [options] | sweep [options]");
         return ExitCode::from(2);

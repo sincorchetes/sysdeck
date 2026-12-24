@@ -14,7 +14,6 @@
 //!                           for the guest to print the banner of its BIOS
 
 use std::{
-    env,
     io::{Read, Write},
     process::ExitCode,
     sync::mpsc,
@@ -234,7 +233,14 @@ fn console(report: &mut Report, hv: &RpcHypervisor, uuid: DomainUuid, wanted: &s
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let args = match sysdeck_cli::minimal(
+        "sysdeck-libvirt-rpc-probe",
+        "The client of the VM tests of the libvirt RPC: each mode says PASS or FAIL. It is a test tool.",
+        "actions | connect ok|denied | read UUID | act UUID ACTION ok|denied | lifecycle UUID | freeze UUID | thaw UUID | console UUID ok|denied",
+    ) {
+        Ok(args) => args,
+        Err(code) => return ExitCode::from(code),
+    };
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (hv, mut report) = (
         RpcHypervisor::system(),

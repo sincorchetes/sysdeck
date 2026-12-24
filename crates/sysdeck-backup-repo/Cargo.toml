@@ -12,6 +12,7 @@ default = ["rustic"]
 rustic = ["dep:rustic_core", "dep:rustic_backend", "dep:sha2", "dep:rustix", "dep:log"]
 
 [dependencies]
+sysdeck-cli.workspace = true
 zeroize = "1"
 # Safe flags for the open of the lock file (`NOFOLLOW`); already in the workspace.
 rustix = { workspace = true, features = ["fs"], optional = true }
