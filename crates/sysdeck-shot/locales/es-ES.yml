@@ -3,3 +3,22 @@ shot.folder: "Capturas"
 shot.saved: "Captura guardada y copiada"
 shot.failed: "No se pudo guardar la captura"
 shot.hint: "Arrastra para elegir un área · Intro: todo · Esc: cancelar"
+cli.about: "Guarda toda la imagen de la pantalla que hay en FILE, una parte, o la parte que la persona arrastra; la guarda, la copia y lo dice. FILE se borra en cuanto se lee."
+cli.opt_select: deja arrastrar sobre la imagen para decir qué parte guardar
+cli.opt_pick: deja arrastrar sobre la imagen y avisa de qué parte, para grabarla, sin guardar nada
+cli.opt_crop: guarda la parte en X Y de tamaño W H, en píxeles (cuatro números tras FILE)
+cli.only_one: solo se puede dar una de --select, --pick y --crop
+cli.files: "da el FILE, y con --crop sus cuatro números X Y W H detrás"
+cli.numbers: "--crop lleva cuatro números enteros: X Y W H"
+cli.usage: Uso
+cli.options: Opciones
+cli.help: muestra esta ayuda
+cli.version: muestra la versión
+cli.unknown_option: opción desconocida
+cli.missing_value: necesita un valor
+cli.takes_no_value: no lleva valor
+cli.unexpected: argumento inesperado
+cli.not_text: no es texto
+cli.too_many: demasiados argumentos
+cli.too_long: un argumento es demasiado largo
+cli.try_help: Prueba

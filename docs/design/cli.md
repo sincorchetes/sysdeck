@@ -90,6 +90,11 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    one option, as before; a wrong argument ends with 2 and the `Try` line (it was 1, with a usage
    that left out `--power` and `--panel`). A test reads each mode back from the flags it starts
    `sysdeck` with.
+   Done: **`sysdeck-shot`** (`crates/sysdeck-shot/src/cli.rs`, in the language of the user): `FILE`,
+   `FILE --select`, `FILE --pick` and `FILE --crop X Y W H`, the shapes `sysdeck-wm` gives it; the
+   file may also come after the option. The command line is read before the file is touched (it
+   takes the picture away as soon as it reads it), so `-h` or a wrong argument leave it where it
+   was. `OwnedWords` in `sysdeck-cli` holds the words of a program with a catalog (keys `cli.*`).
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.
