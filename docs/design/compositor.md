@@ -214,6 +214,18 @@ The gap in `wm-gaps.md`: on the Intel Arc laptop a game in a borderless window r
 
 To read it on the laptop: start the compositor with `SYSDECK_WM_TIMINGS=1 SYSDECK_WM_SECONDS=60`, run the game in a window with the keyboard on it for those 60 seconds, and look at the end of the journal. Reading it: if `commits` is low the game is the slow one (what it draws, or its wait for the card); if `commits` is high and `handed` low, we are; if the word is `drawn_*`, the plane did not take it and that is the thing to change (formats offered in the feedback, or an overlay plane for a window that does not fill the screen); if it is `zero_copy` and still slow, it is not the compositor. **Not yet measured on the laptop.**
 
+## Measuring the wait from an input to the screen (2026-12-24)
+
+The frame times above are the processor's (a fraction of a millisecond); they say nothing of how long a key waits before it is seen. `SYSDECK_WM_TIMINGS=1` now adds a fifth line, `latency:`, with three waits, each as `n`, `median_us`, `p99_us` and `max_us` over the last 4096 frames:
+
+- `input_to_commit`: from the moment the compositor takes an input to the moment the frame is handed to the kernel. If it is large we draw late after the input (a frame already queued, or a long draw).
+- `commit_to_vblank`: from the commit to the vblank the card stamps on the frame that shows it. If it is large the finished picture waits for the monitor, and drawing closer to the vblank would give the frame a fresher input.
+- `input_to_vblank`: the two together, the wait inside the compositor.
+
+What is left out is counted, not hidden: `without_input` (frames no input asked for), `stale_input` (an input older than 250 ms when a frame left: it is not what that frame was for, and a high count with a busy desktop is a stall to look into), `clock_skipped` (the card stamped the vblank with another clock, or none) and `out_of_range` (a vblank before its commit).
+
+**Limits.** Of several inputs before a frame the first counts (the longest wait). An input is stamped when the compositor takes it, not with the time libinput gives it, so the wait of the loop to take it is not in the figures. With several monitors the first one drawn takes the input. It ends at the vblank, not at the light of the panel. Read it on the Intel laptop: on the machine with the NVIDIA card (a virtual machine) it only shows that the marks are coherent. Like the other lines it is printed when the compositor ends by itself (`SYSDECK_WM_SECONDS`), not when `systemctl stop` kills it.
+
 ## Build profile (2026-12-14)
 
 `sysdeck-wm` is a workspace of its own and had no `[profile.release]`, so it was built with the defaults. Now `lto = "thin"` and `codegen-units = 1`: the binary goes from 22.7 MB to 17.5 MB (measured on the desktop, `cargo build --release`) and the build takes 101 s instead of 53 s. Whether it is faster is **not measured**: a compositor waits for the card and for input more than it computes, so no gain is claimed. Unwinding is kept on purpose (`crash.rs` reports a panic of the main thread, which then unwinds).

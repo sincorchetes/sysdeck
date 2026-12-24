@@ -197,6 +197,7 @@ impl Tty {
             Ok(Some(states)) => {
                 monitor.queued = Some(Queued {
                     locked: state.lock.is_locked(),
+                    mark: state.latency.committed(),
                 });
                 state.capture.screen_drawn();
                 let scanout = monitor
@@ -259,7 +260,11 @@ impl Tty {
             Ok(None) => monitor.hdr_shown_once(),
             Err(error) => eprintln!("sysdeck-wm: a frame was lost: {error}"),
         }
-        if monitor.queued.take().is_some_and(|frame| frame.locked) {
+        let Some(frame) = monitor.queued.take() else {
+            return;
+        };
+        state.latency.shown(frame.mark, when);
+        if frame.locked {
             state.locked_frame_shown(&monitor.output);
         }
     }

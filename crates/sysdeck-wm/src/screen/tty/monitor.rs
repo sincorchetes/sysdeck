@@ -25,6 +25,7 @@ use super::hdr::{self, frame_flags};
 use super::mirror::{Shown, fitted};
 use crate::fitting::fit;
 use crate::monitors::pixels_of;
+use crate::screen::Mark;
 use crate::state::State;
 
 /// What drives one monitor: the output manager makes it, and takes it back when it is dropped.
@@ -48,6 +49,8 @@ pub type Outputs = DrmOutputManager<
 pub struct Queued {
     /// Whether it was drawn locked, so the locker can be told once it is seen.
     pub locked: bool,
+    /// What the wait of this frame is measured from, to be told when it is seen.
+    pub mark: Mark,
 }
 
 pub struct Monitor {

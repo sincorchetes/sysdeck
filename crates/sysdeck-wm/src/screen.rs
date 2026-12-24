@@ -29,9 +29,11 @@ use crate::monitors::{id_of, percent_of};
 use crate::scaling::tell_scale;
 use crate::state::State;
 use crate::titles::Titles;
+
 use dmabuf::SurfaceFeedback;
 pub use dmabuf::render_node;
 use elements::{Element, compose};
+pub use latency::{Latency, Mark};
 use nested::Nested;
 use solids::Solids;
 use timings::Timings;
@@ -43,7 +45,9 @@ mod cursor;
 mod dmabuf;
 mod elements;
 mod fitted;
+mod latency;
 mod nested;
+mod samples;
 #[cfg(test)]
 mod solid_tests;
 mod solids;

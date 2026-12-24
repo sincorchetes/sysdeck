@@ -233,3 +233,11 @@ fn a_program_that_has_every_key_ends_the_wait() {
     state.keep_marking(true);
     assert_eq!(state.marking, None);
 }
+
+#[test]
+fn what_the_user_does_starts_the_wait_that_the_next_frame_ends() {
+    let mut state = compositor();
+    assert!(!state.latency.has_input_waiting());
+    state.user_acted();
+    assert!(state.latency.has_input_waiting());
+}
