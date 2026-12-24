@@ -1,0 +1,32 @@
+<!-- The machine of `nvidia-guest.nix` with the graphics card at 0000:01:00.0 (and its sound function)
+     passed through to it. Define it with: virsh -c qemu:///system define nix/vm/nvidia-guest.xml
+     It is NOT set to start with the host (never `virsh autostart` it): the card must be bound to
+     vfio-pci, and the host keeps its own screen on the other card. -->
+<domain type='kvm'>
+  <name>sysdeck-nvidia</name>
+  <memory unit='GiB'>20</memory>
+  <vcpu>8</vcpu>
+  <os firmware='efi'><type arch='x86_64' machine='q35'>hvm</type><firmware><feature enabled='no' name='secure-boot'/></firmware><boot dev='hd'/></os>
+  <features><acpi/><apic/><kvm><hidden state='on'/></kvm></features>
+  <cpu mode='host-passthrough'/>
+  <devices>
+    <disk type='volume' device='disk'>
+      <driver name='qemu' type='qcow2'/>
+      <source pool='pool' volume='nvidia.qcow2'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <interface type='network'><source network='default'/><model type='virtio'/></interface>
+    <serial type='pty'><target port='0'/></serial>
+    <console type='pty'><target type='serial' port='0'/></console>
+    <channel type='unix'>
+      <target type='virtio' name='org.qemu.guest_agent.0'/>
+    </channel>
+    <hostdev mode='subsystem' type='pci' managed='yes'>
+      <source><address domain='0x0000' bus='0x01' slot='0x00' function='0x0'/></source>
+    </hostdev>
+    <hostdev mode='subsystem' type='pci' managed='yes'>
+      <source><address domain='0x0000' bus='0x01' slot='0x00' function='0x1'/></source>
+    </hostdev>
+    <video><model type='none'/></video>
+  </devices>
+</domain>
