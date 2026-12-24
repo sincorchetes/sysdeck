@@ -124,5 +124,13 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    FILE`). What changes: a word they did not know was ignored before (`fand` took `--restore`
    anywhere, `sessiond` and `keyringd` looked only at the first argument) or failed with 1 (`entryd`
    on a VT that is not a number), and now ends with 2 and the `Try` line; the file of
-   `--try-capture` must be text. `entry-worker` and `session-exec`, which run as root, come next.
+   `--try-capture` must be text.
+   The two that run as root, `sysdeck-entry-worker` and `sysdeck-session-exec`, no unit starts: the
+   supervisor starts the worker with `SEAT VT` and the worker starts `session-exec` with
+   `[--keep-input] USER PROGRAM [ARG...]`. Their tables only add `-h`, `--version` and the refusal
+   of an option that is not theirs, before a byte of the input is read. The worker leaves to
+   `Seat::from_args` what a seat and a VT may be, and `session-exec` takes `--keep-input` only
+   before the user and everything after it as the request (`Rest::Verbatim`, so `-h` after the
+   program is the program's), so what each refused and accepted is the same. Tests in the worker
+   feed the arguments it gives `session-exec` to the table of that program.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

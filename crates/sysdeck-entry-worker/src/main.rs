@@ -34,7 +34,11 @@ const SYSTEMCTL: &str = match option_env!("SYSDECK_SYSTEMCTL") {
 const LEAVE_WITHIN: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
-    match run() {
+    let words = match sysdeck_entry_worker::cli::from_env() {
+        Ok(words) => words,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(words) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             log(&error.to_string());
@@ -43,8 +47,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let seat = Seat::from_args(std::env::args().skip(1))
+fn run(words: Vec<String>) -> Result<(), Box<dyn Error>> {
+    let seat = Seat::from_args(words.into_iter())
         .ok_or("usage: sysdeck-entry-worker SEAT VT, with the greeter's socket as input")?;
     // Before a byte of the greeter is read.
     let core_limit = harden(&mut ThisProcess)?;

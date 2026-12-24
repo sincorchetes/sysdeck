@@ -80,6 +80,20 @@ fn the_helper_gets_the_user_and_the_command_and_reads_the_environment_from_its_i
     assert_eq!(helper.read("env"), "unset unset");
 }
 
+/// What the helper gets above is what the table of `sysdeck-session-exec` reads, flags of the
+/// session command included: after the user they are the program's.
+#[test]
+fn the_arguments_the_helper_gets_are_the_ones_the_table_of_session_exec_reads() {
+    let given: Vec<std::ffi::OsString> = ["ana", "sway", "--x", "-h"]
+        .iter()
+        .map(std::ffi::OsString::from)
+        .collect();
+    let invocation =
+        sysdeck_session_exec::cli::read(&given, &mut Vec::new(), &mut Vec::new()).unwrap();
+    assert!(!invocation.keep_input);
+    assert_eq!(invocation.arguments, given);
+}
+
 /// Writes down, in the folder of `systemctl`, that the session ran.
 struct Marks(PathBuf);
 

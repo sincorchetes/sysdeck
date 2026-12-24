@@ -6921,6 +6921,7 @@ version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
  "rustix 1.1.6",
+ "sysdeck-cli",
  "sysdeck-entry",
  "sysdeck-pam",
  "sysdeck-session-exec",
@@ -7783,6 +7784,7 @@ name = "sysdeck-session-exec"
 version = "0.1.0"
 dependencies = [
  "nix 0.31.4",
+ "sysdeck-cli",
 ]
 
 [[package]]
