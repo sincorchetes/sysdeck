@@ -103,7 +103,14 @@ and the sockets as arguments, so the real one is added by the script). It:
    the keyring), which it can then no longer make or remove. `WAYLAND_DISPLAY` is given as the whole
    path to the socket of the compositor: `wayland-client` 0.31 takes a whole path as it is
    (`conn.rs:73`, read, not assumed). A name with `/` or `..` is no plan.
-2. Confines itself with `sysdeck-confine::confine_places`: it may write in that folder, in the two
+2. Confines itself with `sysdeck-confine::isolate_places` (2026-12-24; it was `confine_places`,
+   which the other services still use): besides what is written (below), **it is cut off from what is
+   outside it** with Landlock 4 and 6: no TCP socket can be bound or connected, no socket of the
+   abstract namespace that a process outside made can be connected to, and no signal can be sent to a
+   process outside. The trace found none of the three in use, and its own sockets and children are
+   inside, so they are free. **It is not tried against an X program on a real card**, and the kernel
+   decides how far it goes: an older one holds back less and the journal says "as far as this kernel's
+   Landlock goes". It may write in that folder, in the two
    folders of the cache of Mesa (`mesa_shader_cache`, `mesa_shader_cache_db`) in the place Mesa uses
    (`MESA_SHADER_CACHE_DIR`, `XDG_CACHE_HOME` or `~/.cache`), and, as devices (`write` and `ioctl`,
    which Landlock holds back from every device not named), `/dev/dri`, `/dev/udmabuf`, `/dev/null`
@@ -123,6 +130,16 @@ unless it is named, so a confined program could not even redirect to it.
 need it (to be confirmed on real hardware: if X does not start, the journal of the compositor says why).
 
 ## Not decided yet
+
+- **Sockets by path, such as the bus of the session** (`/run/user/<uid>/bus`, systemd, the agent of
+  `ssh`, the keyring, PipeWire). **They can still be connected to.** Landlock only holds that back
+  from its version 9 (`LANDLOCK_ACCESS_FS_RESOLVE_UNIX`), which is in the headers of Linux 7.3 and
+  **not** in those of 6.18.7: the audit of 2026-12-24 said 6.18, and it was wrong (checked in the
+  headers of the store). A kernel 6.18 cannot close this, and an X server that is exploited can still
+  talk to the bus of the session. The step that follows, on a kernel that has the right, is to ask
+  for it in `confine_with` (`sysdeck-confine`) and give a list of the sockets that the program needs:
+  the one of the compositor, those of its own folder, `/dev/log` and the one of `nscd` (what the
+  trace found). The crate `landlock` 0.4.8 already knows the right.
 
 - **Reading.** Only what is written is held back. The home can still be read by X. The trace says
   almost nothing of it is needed, but a profile that reads only the store, `/sys`, `/proc`, `/dev`

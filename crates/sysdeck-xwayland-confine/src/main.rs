@@ -7,14 +7,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use sysdeck_cli::{Opt, Parsed, Rest, Spec, Version, Words, from_env};
-use sysdeck_confine::{Place, confine_places, say_allowed};
+use sysdeck_confine::{Place, isolate_places, say_allowed};
 use sysdeck_xwayland_confine::dev::names_in;
 use sysdeck_xwayland_confine::plan::{Environment, Wanted, nvidia_nodes, plan, wanted};
 use sysdeck_xwayland_confine::private;
 
 const NAME: &str = "sysdeck-xwayland-confine";
-const ALLOWED: &str =
-    "it can write only in its own folder, the cache of Mesa and the devices of the card";
+const ALLOWED: &str = "it can write only in its own folder, the cache of Mesa and the devices of the card, \
+     and it can use no TCP socket, connect to no abstract socket made outside it and signal no \
+     process outside it (sockets by path, such as the bus of the session, are not held back)";
 
 const OPTIONS: &[Opt<'static>] = &[
     Opt {
@@ -85,7 +86,7 @@ fn run(parsed: Parsed<'_>) -> Result<Infallible, Box<dyn Error>> {
         .map(|path| Place::Folder(path))
         .chain(wanted.devices.iter().map(|path| Place::Device(path)))
         .collect();
-    let confined = confine_places(&places);
+    let confined = isolate_places(&places);
     eprintln!("{NAME}: {}", say_allowed(&confined, ALLOWED));
     // A failure to confine is not run through: it was asked for. A kernel with no Landlock is said
     // above and goes on, like the other programs that confine themselves.
