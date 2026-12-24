@@ -100,6 +100,9 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    four numbers after). A wrong command line ends with 2 and, since nobody looks when the window
    manager starts it, also says so in a notification, as before. A folder that is not text is now
    refused. `sysdeck-wm` builds these arguments in another workspace, with no test across.
+   Done: **`sysdeck-clipboard`** (`crates/sysdeck-clipboard/src/cli.rs`, English words): one `TYPE`,
+   checked as before; the command line is read before anything is taken from the input. This
+   closes step 2.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

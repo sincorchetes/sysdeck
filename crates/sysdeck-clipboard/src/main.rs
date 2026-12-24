@@ -2,14 +2,21 @@
 
 #![forbid(unsafe_code)]
 
+mod cli;
+
 use std::error::Error;
 use std::io::stdin;
 use std::process::ExitCode;
 
-use sysdeck_clipboard::{is_type, keep, take};
+use sysdeck_clipboard::{keep, take};
 
 fn main() -> ExitCode {
-    match run() {
+    // Read before anything is taken from the input.
+    let kind = match cli::from_env() {
+        Ok(kind) => kind,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(&kind) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("sysdeck-clipboard: {error}");
@@ -18,13 +25,6 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [kind] = arguments.as_slice() else {
-        return Err("usage: sysdeck-clipboard TYPE < content".into());
-    };
-    if !is_type(kind) {
-        return Err("that is not a type of content".into());
-    }
+fn run(kind: &str) -> Result<(), Box<dyn Error>> {
     keep(kind, take(stdin().lock())?)
 }
