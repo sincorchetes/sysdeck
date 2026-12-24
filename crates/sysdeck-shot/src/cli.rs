@@ -13,6 +13,10 @@ use crate::image::Area;
 
 const NAME: &str = "sysdeck-shot";
 
+// The shapes taken here are the ones `sysdeck-wm` builds in `crates/sysdeck-wm/src/shot.rs`
+// (`hand_over`), in another workspace: no test crosses the two, so a change in one is a change in
+// the other.
+
 /// What to keep of the picture.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Mode {

@@ -37,6 +37,9 @@ impl State {
         }
     }
 
+    // The arguments built here (`FILE`, `--select`, `--pick`, `--crop X Y W H`) are read by
+    // `crates/sysdeck-shot/src/cli.rs`, in another workspace: no test crosses the two, so a change
+    // here is a change there, and the other way round.
     fn hand_over(&mut self, shot: Shot, width: u32, height: u32, pixels: &[u8]) -> io::Result<()> {
         let mode = match shot {
             Shot::Area => vec![OsString::from("--select")],
