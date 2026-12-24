@@ -1517,7 +1517,7 @@ version = "0.1.0"
 [[package]]
 name = "sysdeck-compositor"
 version = "0.1.0"
-source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=1e8ebfa825c63cda61dd2436e6c04b330b438dee#1e8ebfa825c63cda61dd2436e6c04b330b438dee"
+source = "git+https://github.com/sincorchetes/sysdeck-compositor?rev=cd38a08ff532c5697dbb6b0aa75231228fb754b5#cd38a08ff532c5697dbb6b0aa75231228fb754b5"
 dependencies = [
  "aliasable",
  "appendlist",
