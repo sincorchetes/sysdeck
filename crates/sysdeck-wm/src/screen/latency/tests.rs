@@ -126,6 +126,25 @@ fn only_the_monotonic_clock_of_the_card_is_trusted() {
 }
 
 #[test]
+fn the_time_the_card_gives_with_a_vblank_is_the_one_that_ends_the_wait() {
+    let metadata = |time| Some(DrmEventMetadata { time, sequence: 1 });
+    let mut latency = Latency::new();
+    let mark = latency.committed_at(micros(5_000));
+    latency.shown(mark, metadata(DrmEventTime::Monotonic(micros(12_000))));
+    let realtime = DrmEventTime::Realtime(SystemTime::UNIX_EPOCH + micros(12_000));
+    let mark = latency.committed_at(micros(20_000));
+    latency.shown(mark, metadata(realtime));
+    let mark = latency.committed_at(micros(30_000));
+    latency.shown(mark, None);
+    let summary = latency.summary();
+    assert!(
+        summary.contains("commit_to_vblank n 1 median_us 7000 "),
+        "{summary}"
+    );
+    assert!(summary.contains("clock_skipped 2 "), "{summary}");
+}
+
+#[test]
 fn the_spread_tells_the_middle_the_tail_and_the_worst() {
     let mut latency = Latency::new();
     for wait in 1..=101 {
