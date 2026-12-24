@@ -10,10 +10,20 @@ let
   cfg = tui.clipboard;
   prompt = pkgs.callPackage ./keyring-prompt-package.nix { };
 
+  # A template has an `@` in its name, which a name in the store cannot have.
+  probeTemplate = builtins.path {
+    path = ../packaging/user + "/sysdeck-owners-clipboardd@.service.in";
+    name = "sysdeck-owners-clipboardd-template.service.in";
+  };
+
   unit = pkgs.runCommand "sysdeck-clipboardd-unit" { } ''
     mkdir -p $out/lib/systemd/user
     sed 's|@BINDIR@|${tui.package}/bin|g' ${../packaging/user/sysdeck-clipboardd.service.in} \
       > $out/lib/systemd/user/sysdeck-clipboardd.service
+    # The probe that tells which program calls it, as a unit of the user manager (`sysdeck-owners`).
+    sed 's|@BINDIR@|${tui.package}/bin|g' ${probeTemplate} \
+      > $out/lib/systemd/user/sysdeck-owners-clipboardd@.service
+    cp ${../packaging/user/sysdeck-owners-clipboardd.socket} $out/lib/systemd/user/sysdeck-owners-clipboardd.socket
   '';
 in
 {
@@ -29,6 +39,8 @@ in
 
   config = lib.mkIf cfg.enable {
     systemd.packages = [ unit ];
+    # A unit of a package is not enabled by itself on NixOS.
+    systemd.user.sockets.sysdeck-owners-clipboardd.wantedBy = [ "sockets.target" ];
     # `sysdeck-clipboard-search` is in the package of the keyring's window, which it shares.
     environment.systemPackages = [ prompt ];
   };

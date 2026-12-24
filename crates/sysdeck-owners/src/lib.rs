@@ -15,6 +15,7 @@ use futures_util::future::BoxFuture;
 pub mod args;
 mod bus;
 pub mod channel;
+pub mod peer;
 mod probe;
 mod program_wire;
 pub mod programs;
@@ -24,7 +25,7 @@ mod wire;
 
 pub use bus::OnTheBus;
 pub use bus::process_of;
-pub use probe::{PROGRAM, Probe};
+pub use probe::{PROGRAM, Probe, socket_of};
 pub use programs::{Program, Unidentified};
 
 /// The user that must own an owner's file and its folder.

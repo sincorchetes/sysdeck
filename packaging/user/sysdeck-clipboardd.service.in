@@ -1,7 +1,8 @@
 [Unit]
 Description=sysdeck clipboard history (in memory only)
 PartOf=graphical-session.target
-After=graphical-session.target
+After=graphical-session.target sysdeck-owners-clipboardd.socket
+Requires=sysdeck-owners-clipboardd.socket
 
 [Service]
 Type=dbus
@@ -13,11 +14,15 @@ RestartSec=5
 # It talks to the session bus and to the compositor, and writes nothing: the history is only in
 # memory (the service also confines itself with Landlock so that it can write nowhere).
 #
-# There is no ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel* or
-# ProtectControlGroups on purpose: for a user service systemd gives them a user namespace of its
-# own, and from inside it /proc/<pid>/exe of the other programs of the user cannot be read, so the
-# service could not tell the programs of sysdeck from any other, which is what decides who may read
-# the history (docs/design/clipboard.md).
+# The file system and the kernel are closed (ProtectSystem=strict, ProtectHome=read-only, PrivateTmp,
+# PrivateDevices, ProtectKernel*, ProtectControlGroups, ProtectClock, ProtectHostname, only the
+# processes of the user in /proc). For a user service systemd gives these a user namespace of its own,
+# from which /proc/<pid>/exe of the other programs cannot be read, which is what decides who may read
+# the history (docs/design/clipboard.md). That is why they are possible here: the probe of
+# sysdeck-owners, which reads it, is a unit of the user manager outside any namespace
+# (sysdeck-owners-clipboardd@.service, socket-activated) that this service connects to before it
+# confines itself, and not a child that would be inside this one. A packaging with no such unit has
+# no socket, and the probe is a child as before, which only works with the lines below left out.
 # No CapabilityBoundingSet= or AmbientCapabilities= here, on purpose: the user manager is not root and
 # has no CAP_SETPCAP, so systemd 262 cannot apply either line and the unit fails with 218/CAPABILITIES.
 # They add nothing to a process of an unprivileged user under NoNewPrivileges= (it has no effective
@@ -35,3 +40,15 @@ MemoryDenyWriteExecute=true
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @mount @debug @obsolete @raw-io @reboot @swap @cpu-emulation @clock @module
 SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid

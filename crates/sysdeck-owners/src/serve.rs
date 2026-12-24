@@ -96,7 +96,7 @@ fn pid_of_descriptor(pidfd: &OwnedFd) -> Option<u32> {
 }
 
 /// A process descriptor can be read once its process has exited.
-fn has_exited(pidfd: &OwnedFd) -> bool {
+pub(crate) fn has_exited(pidfd: &OwnedFd) -> bool {
     let held = pidfd.as_fd();
     let mut fds = [PollFd::new(&held, PollFlags::IN)];
     match poll(

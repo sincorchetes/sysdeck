@@ -8,11 +8,13 @@
 use std::{
     io,
     os::fd::{BorrowedFd, OwnedFd},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Mutex, PoisonError},
     time::Duration,
 };
+
+use rustix::net::{AddressFamily, SocketAddrUnix, SocketFlags, SocketType, connect, socket_with};
 
 use crate::{
     Denied, ROOT, channel,
@@ -31,6 +33,24 @@ const PROGRAM_WAIT: Duration = Duration::from_secs(12);
 
 /// The file name of the probe, which is next to the service's own.
 pub const PROGRAM: &str = "sysdeck-owners-probe";
+
+/// Where the unit of the probe of `service` listens: `sysdeck-owners/<service>.sock` in the runtime
+/// folder of the user (`None` if the session has none, or it is not an absolute path).
+pub fn socket_of(service: &str) -> Option<PathBuf> {
+    socket_in(std::env::var_os("XDG_RUNTIME_DIR"), service)
+}
+
+fn socket_in(runtime: Option<std::ffi::OsString>, service: &str) -> Option<PathBuf> {
+    let runtime = PathBuf::from(runtime?);
+    runtime.is_absolute().then(|| {
+        runtime
+            .join("sysdeck-owners")
+            .join(format!("{service}.sock"))
+    })
+}
+
+#[cfg(test)]
+mod socket_tests;
 
 pub struct Probe {
     // The channel and the process behind it; nothing once the probe is given up.
@@ -68,6 +88,37 @@ impl Probe {
             eprintln!("sysdeck-owners: the probe did not start ({error}): no program will be told");
             Self::gone()
         })
+    }
+
+    /// The probe that a unit of the user manager runs for this service, if its socket is there
+    /// (`socket_of`): the service is then free to live in a namespace of its own, which a child
+    /// could not leave. Without the socket (a packaging with no such unit) it is the child of
+    /// `start`. A socket that cannot be connected to is a probe that is gone, as ever: no program
+    /// is told, and the service does not fall back on a child that could not read `/proc`.
+    pub fn start_through(socket: Option<&Path>, trusted: u32, names: &[&str]) -> Self {
+        match socket.filter(|path| path.exists()) {
+            Some(path) => Self::connect(path).unwrap_or_else(|error| {
+                eprintln!(
+                    "sysdeck-owners: the probe at {} did not answer ({error}): no program will be told",
+                    path.display()
+                );
+                Self::gone()
+            }),
+            None => Self::start(trusted, names),
+        }
+    }
+
+    /// The probe behind the socket at `path`, which tells apart as it was started by its unit.
+    pub fn connect(path: &Path) -> io::Result<Self> {
+        let socket = socket_with(
+            AddressFamily::UNIX,
+            SocketType::SEQPACKET,
+            SocketFlags::CLOEXEC,
+            None,
+        )?;
+        connect(&socket, &SocketAddrUnix::new(path)?)?;
+        channel::bound_the_wait(&socket, WAIT)?;
+        Ok(Self::over(socket, None))
     }
 
     pub fn spawn(program: &Path, trusted: u32, names: &[&str]) -> io::Result<Self> {

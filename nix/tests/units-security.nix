@@ -55,9 +55,10 @@ let
 
   user = {
     "sysdeck-backup-watch" = 58;
-    "sysdeck-clipboardd" = 58;
+    "sysdeck-clipboardd" = 33;
     "sysdeck-finder-scan" = 29;
     "sysdeck-keyringd" = 58;
+    "sysdeck-owners-clipboardd@" = 58;
     "sysdeck-printingd" = 58;
     "sysdeck-wm-sessiond" = 33;
   };
