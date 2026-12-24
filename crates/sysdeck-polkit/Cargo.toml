@@ -6,6 +6,7 @@ license.workspace = true
 description = "The password window of sysdeck-wm: the polkit agent of its session"
 
 [dependencies]
+sysdeck-cli.workspace = true
 rust-i18n.workspace = true
 sys-locale = "0.3.2"
 sysdeck-auth.workspace = true

@@ -21,6 +21,10 @@ use crate::search::{Act, Event, Search};
 rust_i18n::i18n!("locales", fallback = "en-US");
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-clipboard-search",
+        "A box to find an entry of the clipboard history and put it back.",
+    );
     // The memory is made private on the bus thread, after the clipboard has told this program.
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     match run() {

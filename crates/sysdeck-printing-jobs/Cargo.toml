@@ -6,6 +6,7 @@ license.workspace = true
 description = "A box over the screen of sysdeck-wm that lists the print jobs of the user (queued, printing, completed, in error) and cancels, holds, releases or reprints them"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 rust-i18n.workspace = true
 sys-locale = "0.3.2"

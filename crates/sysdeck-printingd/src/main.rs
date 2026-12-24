@@ -34,6 +34,7 @@ use zbus::Connection;
 /// back the thread that asks and the ones it makes afterwards, not those that already run. There
 /// is no place left to write: the state is nowhere but in memory.
 fn main() -> Result<(), Box<dyn Error>> {
+    sysdeck_cli::plain_or_exit("sysdeck-printingd", "The printing service of the session.");
     keep_memory_private("sysdeck-printingd");
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     // Before Landlock: the probe is outside the domain, which is what lets it read `/proc/<pid>/exe`.

@@ -10,6 +10,10 @@ use sysdeck_greeter::{backend::Backend, entry::Entry, ipc::Socket, run::run, scr
 const ENTRY_SOCKET: &str = "/run/sysdeck/entry.sock";
 
 fn main() -> io::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-greeter",
+        "The login screen of sysdeck, for greetd.",
+    );
     let tag = sys_locale::get_locale();
     rust_i18n::set_locale(resolve_locale(tag.as_deref()));
     // Both connect before the terminal is taken, so why it cannot run is readable.

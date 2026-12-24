@@ -6,6 +6,7 @@ license.workspace = true
 description = "The clipboard history of the session: in memory only, readable only by the programs of sysdeck"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 sysdeck-clipboard = { path = "../sysdeck-clipboard" }
 sysdeck-confine.workspace = true

@@ -6,6 +6,7 @@ license.workspace = true
 description = "The window of sysdeck-wm in which the keyring asks for its password"
 
 [dependencies]
+sysdeck-cli.workspace = true
 futures-util.workspace = true
 rust-i18n.workspace = true
 sys-locale = "0.3.2"

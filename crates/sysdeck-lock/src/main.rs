@@ -28,6 +28,10 @@ pub struct Owner {
 }
 
 fn main() -> ExitCode {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-lock",
+        "The lock screen of the sysdeck window manager.",
+    );
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

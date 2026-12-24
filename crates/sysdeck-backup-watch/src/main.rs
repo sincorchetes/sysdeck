@@ -34,6 +34,10 @@ use zbus::Connection;
 /// The runtime starts after the service has confined itself (`sysdeck-confine`): Landlock holds back
 /// the thread that asks and the ones it makes afterwards, not those that already run.
 fn main() -> Result<(), Box<dyn Error>> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-backup-watch",
+        "Tells the user how the backups are doing.",
+    );
     keep_memory_private("sysdeck-backup-watch");
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
     let folder = state_folder(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"))
