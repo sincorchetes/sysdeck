@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod cli;
 mod image;
 mod keep;
 mod screen;
@@ -11,28 +12,24 @@ mod select;
 
 use std::error::Error;
 use std::fs::{self, File};
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use sysdeck_core::locale::resolve_locale;
 use sysdeck_monitors::{Folders, capture};
 
-use crate::image::{Area, Image};
+use crate::cli::{Mode, Request};
+use crate::image::Image;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
-#[derive(Debug, PartialEq, Eq)]
-enum Mode {
-    All,
-    Select,
-    /// Drag over the picture to say which part of the screen to record.
-    Pick,
-    Crop(Area),
-}
-
 fn main() -> ExitCode {
     rust_i18n::set_locale(resolve_locale(sys_locale::get_locale().as_deref()));
-    match run() {
+    // Read before anything is touched: the help and a wrong argument leave the picture alone.
+    let request = match cli::from_env(&rust_i18n::locale()) {
+        Ok(request) => request,
+        Err(code) => return ExitCode::from(code),
+    };
+    match run(request) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("sysdeck-shot: {error}");
@@ -42,10 +39,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let (file, mode) =
-        parse(&arguments).ok_or("usage: sysdeck-shot FILE [--select | --pick | --crop X Y W H]")?;
+fn run(request: Request) -> Result<(), Box<dyn Error>> {
+    let Request { file, mode } = request;
     let image = File::open(&file).map_err(Box::from).and_then(Image::read);
     // The picture of the whole screen stays no longer than it takes to read it.
     let _ = fs::remove_file(&file);
@@ -76,64 +71,9 @@ fn pick(image: &Image) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn parse(arguments: &[String]) -> Option<(PathBuf, Mode)> {
-    let (file, rest) = arguments.split_first()?;
-    let number = |text: &String| text.parse::<u32>().ok();
-    let mode = match rest {
-        [] => Mode::All,
-        [only] if only == "--select" => Mode::Select,
-        [only] if only == "--pick" => Mode::Pick,
-        [flag, x, y, width, height] if flag == "--crop" => Mode::Crop(Area {
-            x: number(x)?,
-            y: number(y)?,
-            width: number(width)?,
-            height: number(height)?,
-        }),
-        _ => return None,
-    };
-    Some((PathBuf::from(file), mode))
-}
-
 #[cfg(test)]
 mod tests {
     use sysdeck_testutil::assert_same_keys;
-
-    use super::*;
-
-    fn parsed(words: &[&str]) -> Option<(PathBuf, Mode)> {
-        let words: Vec<String> = words.iter().map(ToString::to_string).collect();
-        parse(&words)
-    }
-
-    #[test]
-    fn the_arguments_say_what_is_kept() {
-        let file = PathBuf::from("f");
-        assert_eq!(parsed(&["f"]), Some((file.clone(), Mode::All)));
-        assert_eq!(
-            parsed(&["f", "--select"]),
-            Some((file.clone(), Mode::Select))
-        );
-        assert_eq!(parsed(&["f", "--pick"]), Some((file.clone(), Mode::Pick)));
-        let area = Area {
-            x: 1,
-            y: 2,
-            width: 3,
-            height: 4,
-        };
-        assert_eq!(
-            parsed(&["f", "--crop", "1", "2", "3", "4"]),
-            Some((file, Mode::Crop(area)))
-        );
-        for wrong in [
-            &[][..],
-            &["f", "--other"],
-            &["f", "--other", "1", "2", "3", "4"],
-            &["f", "--crop", "1", "2", "3"],
-            &["f", "--crop", "1", "2", "3", "x"],
-        ] {
-            assert_eq!(parsed(wrong), None, "{wrong:?}");
-        }
-    }
 
     #[test]
     fn every_word_is_in_every_language() {

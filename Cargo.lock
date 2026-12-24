@@ -7798,6 +7798,7 @@ dependencies = [
  "smithay-client-toolkit",
  "sys-locale",
  "sysdeck-canvas",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-look",
  "sysdeck-monitors",

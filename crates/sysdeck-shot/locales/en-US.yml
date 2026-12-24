@@ -3,3 +3,22 @@ shot.folder: "Screenshots"
 shot.saved: "Screenshot saved and copied"
 shot.failed: "The screenshot could not be saved"
 shot.hint: "Drag to choose an area · Enter: all · Esc: cancel"
+cli.about: "Keeps all of the picture of the screen in FILE, a part of it, or the part the user drags over; saves it, copies it and says so. FILE is taken away once it is read."
+cli.opt_select: let the user drag over the picture to say which part to keep
+cli.opt_pick: let the user drag over the picture and tell which part, to record it, keeping nothing
+cli.opt_crop: keep the part at X Y of size W H, in pixels (four numbers after FILE)
+cli.only_one: only one of --select, --pick and --crop can be given
+cli.files: "give the FILE, and with --crop its four numbers X Y W H after it"
+cli.numbers: "--crop takes four whole numbers: X Y W H"
+cli.usage: Usage
+cli.options: Options
+cli.help: print this help
+cli.version: print the version
+cli.unknown_option: unknown option
+cli.missing_value: needs a value
+cli.takes_no_value: takes no value
+cli.unexpected: unexpected argument
+cli.not_text: is not text
+cli.too_many: too many arguments
+cli.too_long: an argument is too long
+cli.try_help: Try

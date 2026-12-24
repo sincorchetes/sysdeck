@@ -5,6 +5,7 @@
 pub mod commit;
 mod help;
 pub mod lock;
+mod owned;
 mod parse;
 mod run;
 #[cfg(test)]
@@ -13,6 +14,7 @@ mod spec;
 mod version;
 
 pub use help::{fault, help};
+pub use owned::{KEYS as WORD_KEYS, OwnedWords};
 pub use parse::{Fault, LONGEST_ARGUMENT, MOST_ARGUMENTS, Outcome, Parsed, parse};
 pub use run::{OK, USAGE, from_env, handle};
 pub use spec::{Opt, Rest, Spec, Words};

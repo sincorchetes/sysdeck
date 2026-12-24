@@ -16,6 +16,7 @@ smithay-client-toolkit = "0.19.2"
 wayland-protocols = { version = "0.32.13", features = ["client"] }
 futures-lite = "2.6"
 rust-i18n.workspace = true
+sysdeck-cli.workspace = true
 sys-locale = "0.3.2"
 sysdeck-canvas.workspace = true
 sysdeck-core.workspace = true
