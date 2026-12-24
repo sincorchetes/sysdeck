@@ -8117,6 +8117,7 @@ dependencies = [
  "crossterm",
  "glyphon",
  "pollster",
+ "sysdeck-cli",
  "sysdeck-terminal",
  "vt100",
  "wgpu",
