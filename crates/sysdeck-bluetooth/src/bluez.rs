@@ -128,7 +128,7 @@ impl Bluez {
     /// Carries out a command. The error is a sentence for the user.
     pub async fn run(&self, command: &Command) -> Result<(), String> {
         match command {
-            Command::Power { adapter, on } => self.set(adapter, ADAPTER, "Powered", *on).await,
+            Command::Power { adapter, on } => self.power(adapter, *on).await,
             Command::Discoverable { adapter, on } => self.discoverable(adapter, *on).await,
             Command::Trust { device, on } => self.set(device, DEVICE, "Trusted", *on).await,
             Command::Scan { adapter, on } => {
@@ -286,6 +286,7 @@ pub fn describe(error: &zbus::Error) -> String {
 
 pub mod discoverable;
 mod net;
+mod power;
 mod stale;
 
 #[cfg(test)]

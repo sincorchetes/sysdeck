@@ -22,6 +22,7 @@ mod panel;
 mod parse;
 mod prompt;
 mod prompt_draw;
+mod rfkill;
 
 rust_i18n::i18n!("locales", fallback = "en-US");
 
