@@ -6,6 +6,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-signalsd",
+        "The service that signals the processes of other users, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = SignalsService::new(Kernel, polkit, WriterJournal::stderr(), std::process::id());
     let _conn = Builder::system()

@@ -9,6 +9,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-backupd",
+        "The service of the system backups: it asks polkit, checks the volume and tells a run to begin, and restores for the person who asks, on the system bus.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let runs = BackupsService::new(Local::system(), polkit.clone(), WriterJournal::stderr());
     let restore = RestoreService::new(LocalRestores::system(), polkit, WriterJournal::stderr());

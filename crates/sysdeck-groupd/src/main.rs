@@ -7,6 +7,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-groupd",
+        "The service that creates and deletes groups and changes who is in them, on the system bus.",
+    );
     let disk = Disk::default();
     // A change that was cut short is undone before anyone can ask for another.
     if let Err(error) = disk.recover() {

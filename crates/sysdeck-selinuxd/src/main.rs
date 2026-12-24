@@ -7,6 +7,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-selinuxd",
+        "The service that switches SELinux between enforcing and permissive, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = SelinuxService::new(Kernel::system(), polkit, WriterJournal::stderr());
     let _conn = Builder::system()

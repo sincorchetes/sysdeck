@@ -9,6 +9,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeckd",
+        "The system service of sysdeck for management, information and debugging, on the system bus.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let _conn = Builder::system()
         .name(DAEMON_NAME)

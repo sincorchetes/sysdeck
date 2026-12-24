@@ -12,6 +12,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-netd",
+        "The service that changes netplan, on the system bus, asking polkit.",
+    );
     let disk = Disk::new("/etc/netplan", "/var/lib/sysdeck-net");
     let system = Connection::system().await?;
     let window = Duration::from_secs(u64::from(CONFIRM_SECONDS));

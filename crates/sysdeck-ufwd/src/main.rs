@@ -7,6 +7,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-ufwd",
+        "The service that manages the rules of ufw, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = UfwService::new(SocketWorker::system(), polkit, WriterJournal::stderr());
     let _conn = Builder::system()

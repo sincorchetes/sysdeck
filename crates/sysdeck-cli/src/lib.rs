@@ -7,6 +7,7 @@ mod help;
 pub mod lock;
 mod owned;
 mod parse;
+mod plain;
 mod run;
 #[cfg(test)]
 mod sample;
@@ -16,6 +17,7 @@ mod version;
 pub use help::{fault, help};
 pub use owned::{KEYS as WORD_KEYS, OwnedWords};
 pub use parse::{Fault, LONGEST_ARGUMENT, MOST_ARGUMENTS, Outcome, Parsed, parse};
+pub use plain::{plain, plain_in, plain_or_exit};
 pub use run::{OK, USAGE, from_env, handle};
 pub use spec::{Opt, Rest, Spec, Words};
 pub use version::{COMMIT, NUMBER, UNKNOWN, Version, asked};

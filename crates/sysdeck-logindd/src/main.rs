@@ -10,6 +10,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-logindd",
+        "The service that writes the drop-in of logind, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = LogindService::new(FILE_PATH, polkit, WriterJournal::stderr());
     let _conn = Builder::system()
