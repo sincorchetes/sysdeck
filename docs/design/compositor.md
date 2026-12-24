@@ -179,6 +179,10 @@ Asked for by the user, who plays: a game that wants the least latency lets the p
 - **If the kernel refuses** the asynchronous flip (the driver, or a plane that is not the primary one), the screen says so in the journal (`the screen refused a page flip that may tear`), goes back to waiting for the vblank and does not try again until the window that wanted to tear is gone.
 - **Tried:** the rules, the names and the choice of the window with unit tests (`src/tearing/tests.rs`), mutation tests on them, and that it compiles and passes with the fork. **Not tried:** in a game, on any card. Whether the driver of NVIDIA (open modules) takes an asynchronous flip is not known; the kernel is 6.18. The cursor is a `Kind::Cursor` element, which `smithay` may put on the plane of the cursor; a kernel that refuses an asynchronous flip when another plane changes with it is the first thing to look at if the journal says the screen refused one.
 
+## What the fork bounds (2026-12-24)
+
+Since the pin `cd38a08f` the fork holds at most **1024** pending damage rectangles, frame callbacks and presentation feedbacks before a commit (what the fork counts it by was not read here): past that the damage is joined in one rectangle and the oldest callback is answered and dropped. `sysdeck-wm` has no bound of its own on these three (looked for in `crates/sysdeck-wm/src`, none found), and none is to be added here: it would repeat the one of the fork. The bounds of `budget.rs` (surfaces, popups, pools, buffers, timelines) are other things and stay. Not tried with a program that floods them.
+
 ## Rules of windows (2026-12-14)
 
 Asked for by the user after DataGrip: its license window is a plain top-level with no parent and no fixed size, so it was tiled beside the main window, as it would be in sway or Hyprland without a rule. A rule floats it.
