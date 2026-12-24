@@ -150,3 +150,7 @@ The guest `nix/vm/nvidia-guest.nix` has the RTX 4060 Ti passed through, the open
 Not measured yet: Vulkan, Steam, a game, and the caches in `~/.nv` and `~/.cache/nvidia` that the
 clients of the driver write (the clients are not confined, only the satellite and Xwayland are).
 The screen is a made-up EDID, so nothing was measured about tearing or real monitors.
+
+`vkcube --c 300` (Vulkan on the card, through Xwayland) also ran to its end with the default
+profile and no refusal in the journal; `vulkaninfo` names the driver 620.73.04. How the guest is
+driven is in `nix/vm/README.md`.
