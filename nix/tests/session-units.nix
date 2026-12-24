@@ -30,6 +30,7 @@ pkgs.testers.runNixOSTest {
         ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
       };
     };
+    environment.systemPackages = [ pkgs.python3 ];
     virtualisation.memorySize = 2048;
   };
 
@@ -97,9 +98,39 @@ pkgs.testers.runNixOSTest {
         assert "status=218" not in journal and "CAPABILITIES" not in journal, journal
         assert "SIGSYS" not in journal and "core-dump" not in journal, journal
 
+    def clipboard_probe_is_a_unit_of_the_session():
+        # The clipboard lives in a namespace of its own, so the probe that reads /proc is a unit of
+        # the user manager behind a socket that only the user can open, and it works for the clipboard.
+        assert alice("systemctl --user is-active sysdeck-owners-clipboardd.socket").strip() == "active"
+        sock = "/run/user/1000/sysdeck-owners/clipboardd.sock"
+        assert machine.succeed(f"stat -c '%a %U' {sock}").strip() == "600 alice"
+        assert machine.succeed("stat -c %a /run/user/1000/sysdeck-owners").strip() == "700"
+        text = alice("systemctl --user cat sysdeck-clipboardd.service")
+        for line in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=true", "Requires=sysdeck-owners-clipboardd.socket"):
+            assert line in text, (line, text)
+        probe = alice("systemctl --user cat sysdeck-owners-clipboardd@.service")
+        assert "/nix/store/" in probe and "--client sysdeck-clipboardd 0 sysdeck sysdeck-window" in probe, probe
+        assert "@BINDIR@" not in probe, probe
+        closed = [l for l in probe.splitlines() if l.startswith(("Protect", "Private", "ReadWritePaths", "ReadOnlyPaths", "InaccessiblePaths"))]
+        assert not closed, f"the probe must see /proc as the user does: {closed}"
+        # The clipboard connected to it when it started (a connection is a process of the unit), and was
+        # not refused; a program that is not the clipboard is closed on.
+        said = alice(
+            "python3 -c \"import socket; s=socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET); "
+            "s.connect('" + sock + "'); s.settimeout(10); print(len(s.recv(16)))\""
+        ).strip()
+        assert said == "0", said
+        machine.wait_until_succeeds("journalctl _UID=1000 --no-pager | grep -q 'refused, the other end is not sysdeck-clipboardd'", timeout=30)
+        journal = machine.succeed("journalctl _UID=1000 --no-pager")
+        refused = journal.count("refused, the other end is not sysdeck-clipboardd")
+        assert refused == 1, f"only the stranger is refused, not the clipboard: {refused}"
+        started = journal.count("tells which program calls the clipboard (one connection)")
+        assert started >= 2, f"the clipboard and the stranger each had a connection: {started}"
+
     attempt("the units are the ones of the packaging", units_are_the_packaging)
     attempt("the keyring is activated by the session bus and runs confined", keyring_runs_confined)
     attempt("the clipboard starts confined and ends by itself without a compositor", clipboard_runs_confined_or_ends_by_itself)
+    attempt("the probe of the clipboard is a unit of the session that serves only the clipboard", clipboard_probe_is_a_unit_of_the_session)
 
     if failures:
         print(machine.succeed("journalctl _UID=1000 -u user@1000.service --no-pager | grep -i 'capabilit' || true"))

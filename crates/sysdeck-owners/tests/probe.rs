@@ -217,3 +217,60 @@ fn a_confined_service_tells_the_programs_apart_through_the_probe() {
         "{said}"
     );
 }
+
+/// This test program's own file name, which is the client when the probe is told so.
+fn this_program() -> String {
+    let exe = std::env::current_exe().unwrap();
+    exe.file_name().unwrap().to_str().unwrap().to_owned()
+}
+
+/// The probe program as the unit of a user manager starts it for one client: with the socket as
+/// its input, whose other end is this process. Gives the channel and the child.
+fn probe_for(client: &str, owner: &str) -> (Probe, Running) {
+    let (ours, theirs) = sysdeck_owners::channel::pair().unwrap();
+    sysdeck_owners::channel::bound_the_wait(&ours, Duration::from_secs(2)).unwrap();
+    let child = Command::new(PROBE)
+        .args(["--client", client, &me().to_string(), owner])
+        .stdin(Stdio::from(theirs))
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    (Probe::over(ours, None), Running(child))
+}
+
+#[test]
+fn the_probe_of_a_unit_serves_the_program_it_works_for() {
+    let scratch = Scratch::new("client");
+    let (_owner, owner) = an_owner(&scratch);
+    let (probe, mut child) = probe_for(&this_program(), OWNER);
+    assert_eq!(identify(&probe, owner), Ok(()));
+    assert!(child.0.try_wait().unwrap().is_none(), "it is still serving");
+}
+
+#[test]
+fn the_probe_of_a_unit_closes_on_a_program_that_is_not_its_client() {
+    let scratch = Scratch::new("stranger");
+    let (_owner, owner) = an_owner(&scratch);
+    let (probe, mut child) = probe_for("sysdeck-clipboardd", OWNER);
+    assert_eq!(identify(&probe, owner), Err(Denied::Unknown));
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.0.try_wait().unwrap() {
+            break status;
+        }
+        assert!(started.elapsed() < Duration::from_secs(5), "it did not end");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(!status.success(), "{status}");
+}
+
+#[test]
+fn a_client_that_is_not_a_name_is_refused_at_the_start() {
+    let status = Command::new(PROBE)
+        .args(["--client", "a/b", "0"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(!status.success());
+}
