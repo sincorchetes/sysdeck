@@ -12,13 +12,9 @@ use std::path::{Path, PathBuf};
 const EXEMPT: &[&str] = &[
     // The backup tools, run by the units of the backups with subcommands and `--bin-dir`,
     // `--mount-root`, `--volumes` that a test of the units has to fix first.
-    "crates/sysdeck-backup-capture/src/bin/maintain.rs",
-    "crates/sysdeck-backup-capture/src/bin/restorer.rs",
-    "crates/sysdeck-backup-capture/src/main.rs",
     "crates/sysdeck-backup-custody/src/main.rs",
     "crates/sysdeck-backup-cycle/src/main.rs",
     "crates/sysdeck-backup-guest-run/src/main.rs",
-    "crates/sysdeck-backup-schedule/src/main.rs",
 ];
 
 fn root() -> PathBuf {

@@ -6437,6 +6437,7 @@ dependencies = [
  "sysdeck-backup-snap",
  "sysdeck-backup-state",
  "sysdeck-backup-wire",
+ "sysdeck-cli",
  "sysdeck-testutil",
 ]
 
@@ -6553,6 +6554,7 @@ dependencies = [
  "sysdeck-backup-snap",
  "sysdeck-backup-state",
  "sysdeck-backup-wire",
+ "sysdeck-cli",
  "sysdeck-testutil",
 ]
 

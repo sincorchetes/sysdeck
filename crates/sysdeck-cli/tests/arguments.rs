@@ -44,6 +44,12 @@ const GIVEN: &[(&str, &[&str], bool)] = &[
         ],
         true,
     ),
+    // The units of the capture, maintenance, restore and the calendar give none: the options are
+    // for a trial on a machine of its own.
+    ("sysdeck-backup-capture", &[""], true),
+    ("sysdeck-backup-maintain", &[""], true),
+    ("sysdeck-backup-restorer", &[""], true),
+    ("sysdeck-backup-schedule", &[""], true),
     // One unit for each class of ZFS.
     (
         "sysdeck-zfs-run",

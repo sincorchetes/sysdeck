@@ -144,8 +144,7 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    DIR] [--mount-root DIR] [--volumes FILE]`, each program with its own name and classes), and
    `sysdeck-zfs-run` takes one `CLASS`. What changes: the class may come among the options and not
    only first; `-h` and `--version` answer; a missing or wrong class of `sysdeck-zfs-run` ends with
-   2, not with 1. The 7 left on the list are the other
-   tools of the backups.
+   2, not with 1. The 7 left on the list were the other tools of the backups.
    Second batch, the probes of the VM tests (`sysdeck-backup-lvm-probe`, `sysdeck-backup-repo-probe`,
    `sysdeck-libvirt-rpc-probe`): `sysdeck_cli::minimal` reads nothing of theirs, only `-h` and
    `--version`, and gives back everything from the command word on, untouched, as text (a word that
@@ -155,3 +154,10 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    name to `args::parse`; started wrong it ends with 2, not with 1, and `--client` may now be
    anywhere before the names. `sysdeck-libvirt-rpc-probe` was over the limit of lines already
    (318) and is now 6 lines longer.
+   Third batch, the programs of the backups that take only `--name value` pairs and no word:
+   `sysdeck-backup-capture`, `-maintain`, `-restorer` and `-schedule`, each with a table of its own
+   (`Rest::Refuse`). The four options of the three of the first crate (`--repository`, `--key`,
+   `--pin`, `--recovery`) are defined once in `cli` of `sysdeck-backup-capture`. The units give them
+   none (`tests/arguments.rs`); the options are for a trial on a machine of its own. An argument that
+   is not text ends with 2, where `env::args` panicked. The 3 left on the list are the ones with a
+   word of command: `cycle`, `custody` and `guest-run`.

@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 sysdeck-backup-cycle.workspace = true
+sysdeck-cli.workspace = true
 sysdeck-backup-lvm.workspace = true
 sysdeck-backup-snap.workspace = true
 sysdeck-backup-state.workspace = true
