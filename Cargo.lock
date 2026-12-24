@@ -6629,6 +6629,7 @@ dependencies = [
  "sysdeck-backup-wire",
  "sysdeck-backup-zfs",
  "sysdeck-backup-zfs-run",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7050,6 +7051,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7080,6 +7082,7 @@ dependencies = [
  "rustix 1.1.6",
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7267,6 +7270,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7390,6 +7394,7 @@ dependencies = [
  "serde_json",
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7573,6 +7578,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7632,6 +7638,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7662,6 +7669,7 @@ dependencies = [
  "rustix 1.1.6",
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7687,6 +7695,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7815,6 +7824,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7878,6 +7888,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -7978,6 +7989,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -8145,6 +8157,7 @@ version = "0.1.0"
 dependencies = [
  "sysdeck-audit",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",
@@ -8159,6 +8172,7 @@ dependencies = [
  "nix 0.31.4",
  "rustables",
  "sysdeck-authz",
+ "sysdeck-cli",
  "sysdeck-core",
  "sysdeck-testutil",
  "tokio",

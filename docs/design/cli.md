@@ -105,4 +105,10 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    closes step 2.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
+   `sysdeck_cli::plain_or_exit(name, about)` is the first line of `main` of a program that takes no
+   argument: `-h` and `--version` are answered, anything else ends with 2. `crates/sysdeck-cli/
+   tests/units.rs` reads the units of `packaging/` and the `ExecStart` of the Nix files and fails
+   if one gives such a program an argument. Done in this batch, the services of the system bus
+   that take none: `sysdeckd`, `powerd`, `gpud`, `priorityd`, `signalsd`, `sysctld`, `netd`,
+   `logindd`, `selinuxd`, `repod`, `groupd`, `ufwd` (and `sysdeck-ufw-run`), `zfsd`, `backupd`.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.

@@ -7,6 +7,10 @@ use sysdeck_core::ufw::protocol::{MAX_REQUEST, Request, encode_reply};
 use sysdeck_ufwd::runner::{SystemUfw, answer};
 
 fn main() -> io::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-ufw-run",
+        "Runs one request of sysdeck-ufwd, read from its input, and answers on its output.",
+    );
     let mut line = String::new();
     io::stdin()
         .take(MAX_REQUEST as u64)

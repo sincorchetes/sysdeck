@@ -6,6 +6,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-powerd",
+        "The service that applies a power profile, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = PowerService::new(Kernel::default(), polkit, WriterJournal::stderr());
     let _conn = Builder::system()

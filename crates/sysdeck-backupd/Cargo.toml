@@ -6,6 +6,7 @@ license.workspace = true
 description = "The D-Bus service of the system backups: it asks polkit, checks the volume against the list of root's and tells a run to begin. No capability, no network, and it reads no snapshot"
 
 [dependencies]
+sysdeck-cli.workspace = true
 sysdeck-audit.workspace = true
 sysdeck-authz.workspace = true
 sysdeck-backup-cycle.workspace = true

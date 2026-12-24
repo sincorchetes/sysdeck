@@ -7,6 +7,10 @@ use zbus::{Connection, connection::Builder};
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    sysdeck_cli::plain_or_exit(
+        "sysdeck-gpud",
+        "The service that limits the power of a graphics card, on the system bus, asking polkit.",
+    );
     let polkit = PolkitAuthorizer::new(Connection::system().await?);
     let service = GpuService::new(Kernel::default(), polkit, WriterJournal::stderr());
     let _conn = Builder::system()
