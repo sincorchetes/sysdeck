@@ -2,7 +2,9 @@
 //! and the services of the session are told which display there is, if any.
 
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::ops::RangeInclusive;
+use std::process::Command;
 use std::time::Duration;
 
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
@@ -59,13 +61,18 @@ impl State {
     /// at nothing, or at a number that another session or X server may take. Only on the bare
     /// screen, where the session is ours: nested, that environment is the host's.
     pub(super) fn tell_session_display(&mut self) {
+        self.tell_session_display_with(|command| self.run_command(command));
+    }
+
+    /// The same, running each command with `run`.
+    pub(super) fn tell_session_display_with(&self, mut run: impl FnMut(Command) -> io::Result<()>) {
         if !self.bare {
             return;
         }
         for (program, arguments) in session_display_commands(self.x_display.as_deref()) {
-            let mut command = std::process::Command::new(program);
+            let mut command = Command::new(program);
             command.args(arguments);
-            if let Err(error) = self.run_command(command) {
+            if let Err(error) = run(command) {
                 eprintln!("sysdeck-wm: the session was not told of the X display: {error}");
             }
         }

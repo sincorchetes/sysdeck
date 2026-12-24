@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::ffi::OsStr;
+use std::io;
 
 use smithay::reexports::calloop::EventLoop;
 
@@ -90,4 +91,65 @@ fn a_display_that_is_on_offer_is_not_offered_a_second_time() {
 
     assert_eq!(state.x_display.as_deref(), Some(OsStr::new(":9143")));
     assert_eq!(files_of(BASE + 44), [false, false]);
+}
+
+/// What `tell_session_display_with` would run: the program and its arguments, one per command.
+fn told(state: &State) -> Vec<String> {
+    let mut ran = Vec::new();
+    state.tell_session_display_with(|command| {
+        let arguments: Vec<_> = command.get_args().map(|a| a.to_string_lossy()).collect();
+        ran.push(format!(
+            "{} {}",
+            command.get_program().to_string_lossy(),
+            arguments.join(" ")
+        ));
+        Ok(())
+    });
+    ran
+}
+
+#[test]
+fn on_the_bare_screen_the_session_is_told_the_display_that_is_on_offer() {
+    let (_events, mut state) = offering(BASE + 45);
+    state.bare = true;
+    assert_eq!(
+        told(&state),
+        ["dbus-update-activation-environment --systemd DISPLAY=:9145"]
+    );
+}
+
+#[test]
+fn on_the_bare_screen_the_session_is_told_when_there_is_no_display() {
+    let (_events, mut state) = offering(BASE + 46);
+    state.bare = true;
+    state.give_up_x();
+    assert_eq!(
+        told(&state),
+        [
+            "dbus-update-activation-environment DISPLAY=",
+            "systemctl --user unset-environment DISPLAY"
+        ]
+    );
+}
+
+#[test]
+fn nested_the_environment_is_the_hosts_and_the_session_is_told_nothing() {
+    let (_events, mut state) = offering(BASE + 47);
+    state.bare = false;
+    assert!(told(&state).is_empty());
+    state.give_up_x();
+    assert!(told(&state).is_empty());
+}
+
+#[test]
+fn a_command_that_cannot_be_run_does_not_stop_the_others() {
+    let (_events, mut state) = offering(BASE + 48);
+    state.bare = true;
+    state.give_up_x();
+    let mut tried = 0;
+    state.tell_session_display_with(|_| {
+        tried += 1;
+        Err(io::Error::other("no such program"))
+    });
+    assert_eq!(tried, 2);
 }
