@@ -62,8 +62,8 @@ read it before sharing it.
 - **Reads outside the store:** `/dev/dri`, `/run/opengl-driver/lib` (Mesa and `gbm`), `/sys/dev/char`
   and `/sys/devices/pci…` (to tell the card), `/proc/<pid>/{cmdline,environ}`, `/proc/self/{exe,maps}`,
   the archive of locales; 52 packages of the store (Mesa, libX11, libxcb, pixman, xkeyboard-config…).
-- **Nothing of `$HOME` was read.** It looked for `~/.drirc` and the cursor theme and was refused
-  nothing because nothing was denied: a profile that denies the home is possible for this scenario.
+- **Nothing of `$HOME` was read.** It looked for `~/.drirc` and the cursor theme in the home and
+  they were not there, so a profile that denies the home would not have changed this scenario.
 - **Not seen here, expected on a card:** `/dev/dri/renderD*`, the driver of the card
   (`iris`, `radeonsi`, `nouveau`, the proprietary one: `/dev/nvidia*`, `/proc/driver/nvidia`), the
   Vulkan loader and its ICD files, and, the one to watch, **the cache of shaders of Mesa in
