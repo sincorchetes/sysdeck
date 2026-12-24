@@ -10,6 +10,7 @@ use crossterm::{
 use futures_util::StreamExt;
 use sysdeck::{
     app::App,
+    cli::Command,
     clipboard::osc52,
     clock, nested,
     startup::{Startup, on_console},
@@ -23,38 +24,36 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
-    let asked: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    if sysdeck_cli::asked(&asked) {
-        print!("{}", sysdeck_cli::Version::HERE.render("sysdeck"));
-        return Ok(());
-    }
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(code) = sysdeck::check_config::requested(&arguments) {
-        std::process::exit(code);
-    }
-    if let [flag, word] = arguments.as_slice() {
-        sysdeck::i18n::init();
-        if let Some(done) = sysdeck::desktop_keys::run(flag, word).await {
-            return done;
-        }
-    }
-    let start = match arguments.as_slice() {
-        [] => Start::Dashboard,
-        [only] if only == "--terminal" => Start::Terminal,
-        [only] if only == "--apps" => Start::Apps,
-        [only] if only == "--power" => Start::Power,
-        [flag, id] if flag == "--panel" && ASKED_BY_NAME.contains(&id.as_str()) => {
-            Start::Panel(id.clone())
-        }
-        _ => {
-            return Err(io::Error::other(
-                "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
-                 bluetooth|backups|calc|files | --brightness LIGHT-DIRECTION | --volume WHAT | \
-                 --media WHAT | --open mail|web | --radio wifi|bluetooth|airplane | --check-config FILE | --version]",
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    sysdeck::i18n::init();
+    let command = match sysdeck::cli::read(
+        &args,
+        &rust_i18n::locale(),
+        &mut io::stdout().lock(),
+        &mut io::stderr().lock(),
+    ) {
+        Ok(command) => command,
+        Err(code) => std::process::exit(i32::from(code)),
+    };
+    let start = match command {
+        Command::Dashboard => Start::Dashboard,
+        Command::Terminal => Start::Terminal,
+        Command::Apps => Start::Apps,
+        Command::Power => Start::Power,
+        Command::Panel(id) => Start::Panel(id),
+        Command::CheckConfig(file) => {
+            std::process::exit(sysdeck::check_config::run(
+                &file,
+                &mut io::stdout(),
+                &mut io::stderr(),
             ));
         }
+        Command::Key { flag, word } => {
+            return sysdeck::desktop_keys::run(&flag, &word)
+                .await
+                .unwrap_or_else(|| Err(io::Error::other(format!("{flag}: not a key"))));
+        }
     };
-    sysdeck::i18n::init();
     // Said before the screen is touched: inside the Terminal panel of another sysdeck this would
     // open the Terminal panel in it, which opens another, without end.
     if matches!(start, Start::Terminal) && nesting::is_nested() {
@@ -65,20 +64,6 @@ async fn main() -> io::Result<()> {
     ratatui::restore();
     result
 }
-
-/// The panels the bar opens with `--panel`, and the keys of the calculator and of the files:
-/// the ones its indicators have a menu for, or a key. Nothing else is taken from the command
-/// line.
-const ASKED_BY_NAME: [&str; 8] = [
-    "wifi",
-    "vpn",
-    "ethernet",
-    "audio",
-    "bluetooth",
-    "backups",
-    "calc",
-    "files",
-];
 
 /// How sysdeck was started: the dashboard, as a terminal, as a launcher or on one panel.
 enum Start {

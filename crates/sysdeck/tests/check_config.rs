@@ -66,5 +66,6 @@ fn a_missing_file_or_a_missing_argument_is_not_ok() {
     assert!(err.contains("no such file"), "{err}");
     let (code, _, err) = check(&["--check-config".as_ref()]);
     assert_eq!(code, Some(2));
-    assert!(err.contains("usage"), "{err}");
+    assert!(err.contains("--check-config"), "{err}");
+    assert!(err.contains("sysdeck --help"), "{err}");
 }

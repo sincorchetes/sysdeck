@@ -2,28 +2,9 @@
 //! tells what it would not keep, with no screen. For a build that renders the file (the NixOS
 //! module) or a person who writes it by hand. The rules are those of `sysdeck_core::config`.
 
-use std::{
-    io::{self, Write},
-    path::Path,
-};
+use std::{io::Write, path::Path};
 
 use sysdeck_core::config::check_file;
-
-const USAGE: &str = "usage: sysdeck --check-config FILE";
-
-/// What to exit with if the command line asks for the check, or nothing if it does not.
-pub fn requested(arguments: &[String]) -> Option<i32> {
-    match arguments {
-        [flag, file] if flag == "--check-config" => {
-            Some(run(Path::new(file), &mut io::stdout(), &mut io::stderr()))
-        }
-        [flag] if flag == "--check-config" => {
-            let _ = writeln!(io::stderr(), "{USAGE}");
-            Some(2)
-        }
-        _ => None,
-    }
-}
 
 /// Checks `path`: 0 and a line on `out` if every value would be kept, else 1 and a line on `err`
 /// for each problem.
@@ -101,19 +82,5 @@ mod tests {
         let (code, _, err) = checked(None);
         assert_eq!(code, 1);
         assert!(err.contains("no such file"), "{err}");
-    }
-
-    #[test]
-    fn only_the_flag_with_one_file_asks_for_the_check() {
-        let args = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
-        assert_eq!(requested(&args(&[])), None);
-        assert_eq!(requested(&args(&["--terminal"])), None);
-        assert_eq!(requested(&args(&["--panel", "wifi"])), None);
-        assert_eq!(requested(&args(&["--check-config"])), Some(2));
-        assert_eq!(
-            requested(&args(&["--check-config", "/nonexistent/x"])),
-            Some(1)
-        );
-        assert_eq!(requested(&args(&["--check-config", "a", "b"])), None);
     }
 }
