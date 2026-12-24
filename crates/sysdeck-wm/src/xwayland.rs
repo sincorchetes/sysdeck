@@ -25,15 +25,16 @@ use crate::app::App;
 use crate::state::State;
 use crate::xsockets::{XSockets, is_free};
 
+mod policy;
+mod rest;
+
+#[cfg(test)]
+use policy::HEALTHY;
+use policy::{GIVE_UP_AFTER, after_stopping};
+
 const PROGRAM: &str = "xwayland-satellite";
 /// Displays looked at before giving up.
 const DISPLAYS: u32 = 32;
-/// Time before listening again; each quick stop in a row doubles it.
-const FIRST_DELAY: Duration = Duration::from_secs(1);
-/// What a program that ran this long did well: the stops before it are forgotten.
-const HEALTHY: Duration = Duration::from_secs(60);
-/// Quick stops in a row after which X is given up, so a broken program does not loop.
-const GIVE_UP_AFTER: u32 = 5;
 
 /// The X display of the session while it is on offer.
 pub struct XServer {
@@ -81,15 +82,18 @@ impl State {
         }
     }
 
-    /// X is given up for the rest of the session: nothing listens, the files of the display go, and
-    /// the programs that are started from now on are told no display. A display that was left in their
-    /// environment would point at nothing, and the number could be taken by another session or by
-    /// another X server, which those programs would then talk to.
+    /// X is taken away: nothing listens, the files of the display go, and the programs that are
+    /// started from now on are told no display, nor are the services of the session. A display
+    /// that was left in their environment would point at nothing, and the number could be taken by
+    /// another session or by another X server, which those programs would then talk to. It is
+    /// for good when the display cannot be offered again; after too many stops `rest_x` offers it
+    /// again later.
     fn give_up_x(&mut self) {
         if let Some(server) = self.x_server.take() {
             server.close();
         }
         self.x_display = None;
+        self.tell_session_display();
     }
 
     /// An X program connected to socket number `index`: the satellite is started with them.
@@ -125,16 +129,16 @@ impl State {
     }
 
     /// The satellite stopped after running for `ran`: it is waited a while, longer if it keeps
-    /// stopping at once, and X programs may start it again; after too many stops X is given up
-    /// and the programs that connect are refused.
+    /// stopping at once, and X programs may start it again; after too many stops X rests (the
+    /// programs that connect are refused) and is offered again after `REST`.
     fn satellite_stopped(&mut self, ran: Duration) {
         let Some(server) = &mut self.x_server else {
             return;
         };
         eprintln!("sysdeck-wm: X programs stopped after {ran:?}");
         let Some((delay, quick)) = after_stopping(ran, server.quick_stops) else {
-            eprintln!("sysdeck-wm: X programs are given up: they stopped {GIVE_UP_AFTER} times");
-            self.give_up_x();
+            eprintln!("sysdeck-wm: X programs rest: they stopped {GIVE_UP_AFTER} times");
+            self.rest_x();
             return;
         };
         server.quick_stops = quick;
@@ -241,23 +245,6 @@ fn wait_for(mut child: Child, stopped: &Sender<Duration>) {
     let _ = stopped.send(started.elapsed());
 }
 
-/// How long to wait before offering X again and how many quick stops there are now, or
-/// nothing once there are too many. `stops` are those before this one.
-fn after_stopping(ran: Duration, stops: u32) -> Option<(Duration, u32)> {
-    let quick = if ran >= HEALTHY {
-        0
-    } else {
-        stops.saturating_add(1)
-    };
-    if quick >= GIVE_UP_AFTER {
-        return None;
-    }
-    let doubled = 1_u32
-        .checked_shl(quick.saturating_sub(1))
-        .unwrap_or(u32::MAX);
-    Some((FIRST_DELAY.saturating_mul(doubled), quick))
-}
-
 /// The program that gives X to the session, from what `SYSDECK_WM_XWAYLAND` says: the satellite if it
 /// says nothing, none if it says an empty name (the way to run with no X), or what it names.
 fn program_named(variable: Option<OsString>) -> Option<OsString> {
@@ -288,6 +275,9 @@ fn first_that_binds<T>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod rest_tests;
 
 #[cfg(test)]
 mod running_tests;
