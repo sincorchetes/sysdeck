@@ -9,6 +9,7 @@ mod buffers;
 mod build_info;
 mod capture;
 mod check;
+mod cli;
 mod client;
 mod clipboard;
 mod color_management;
@@ -85,25 +86,20 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     crash::install();
-    let program: Vec<_> = std::env::args_os().skip(1).collect();
-    if sysdeck_cli::asked(&program) {
-        print!("{}", build_info::VERSION.render("sysdeck-wm"));
-        return ExitCode::SUCCESS;
-    }
-    if program.first().is_some_and(|first| first == "--gpu-report") {
-        return gpu_report::run();
-    }
-    if program.first().is_some_and(|first| first == "--hdr-status") {
-        return hdr_status::run();
-    }
-    if program.first().is_some_and(|first| first == "--check") {
-        return check::run(program.get(1..).unwrap_or_default());
-    }
-    match app::run(&program) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("sysdeck-wm: {error}");
-            ExitCode::FAILURE
-        }
+    let command = match cli::from_env() {
+        Ok(command) => command,
+        Err(code) => return ExitCode::from(code),
+    };
+    match command {
+        cli::Command::GpuReport => gpu_report::run(),
+        cli::Command::HdrStatus => hdr_status::run(),
+        cli::Command::Check(files) => check::run(&files),
+        cli::Command::Run(program) => match app::run(&program) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("sysdeck-wm: {error}");
+                ExitCode::FAILURE
+            }
+        },
     }
 }

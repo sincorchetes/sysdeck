@@ -79,6 +79,12 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    catalogs). It takes nothing or one option, as before; what changed is that a wrong argument
    ends with 2 and the `Try` line (it was 1), `--version` and `-h` are met anywhere, and
    `--check-config` with no file says it needs a value. One PR per program.
+   Done: **`sysdeck-wm`** (`crates/sysdeck-wm/src/cli.rs`, `Rest::Verbatim`): its options are read
+   only up to the first word that is not one, so `sysdeck-wm foot -h` starts `foot -h` and
+   `sysdeck-wm -- -odd --arg` starts `-odd`. What changed: an option that is not its own before the
+   program is an error with code 2 (it was taken for a program), a mode (`--gpu-report`,
+   `--hdr-status`, `--check`) takes no program and only one mode is given, and a file after
+   `--check` that starts with a dash is given after `--`.
 3. The services (`sysdeckd`, `powerd`, `fand`, `gpud`, `entryd`, `sessiond`...). The help only
    informs: how systemd starts them does not change.
 4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.
