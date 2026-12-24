@@ -6,6 +6,7 @@ use crate::color_policy::Mode;
 
 use super::super::hdr::card::first_try;
 use super::super::hdr::{creation_formats, driven_in_hdr, wants_hdr};
+use super::super::retry::Retry;
 
 impl Tty {
     pub(super) fn drive(&mut self, state: &mut State, new: &Plugged) -> Result<(), Box<dyn Error>> {
@@ -94,6 +95,8 @@ impl Tty {
             queued: None,
             dirty: true,
             waiting: false,
+            retrying: false,
+            retry: Retry::default(),
             tearing_refused: false,
             tinted: None,
             gamut: super::super::gamut::plan(new.display.as_ref()),

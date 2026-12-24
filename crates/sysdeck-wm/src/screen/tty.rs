@@ -4,7 +4,6 @@
 
 use std::error::Error;
 use std::path::Path;
-use std::time::Duration;
 
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::allocator::format::FormatSet;
@@ -17,7 +16,6 @@ use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
 use smithay::backend::session::Session;
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::drm::control::{connector, crtc};
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::utils::DeviceFd;
@@ -49,9 +47,8 @@ mod lease;
 mod mirror;
 mod monitor;
 mod reach;
-
-/// How long a program waits for its next frame when nothing on the screen changed.
-const IDLE_FRAME: Duration = Duration::from_millis(16);
+mod retry;
+mod timers;
 
 /// One graphics card and the monitors on it.
 pub struct Tty {
@@ -195,6 +192,7 @@ impl Tty {
         });
         match drawn {
             Ok(Some(states)) => {
+                monitor.retry.drawn();
                 monitor.queued = Some(Queued {
                     locked: state.lock.is_locked(),
                 });
@@ -207,6 +205,7 @@ impl Tty {
             }
             // The monitor already shows exactly this.
             Ok(None) => {
+                monitor.retry.drawn();
                 if state.lock.is_locked() {
                     state.locked_frame_shown(&monitor.output);
                 }
@@ -220,30 +219,16 @@ impl Tty {
                     state.refresh_color_support();
                     state.hdr_changed = true;
                 }
+                // Nothing was queued and no program was asked for a frame: without a new try the
+                // screen would stay as it was until something else changed.
+                match monitor.retry.failed() {
+                    Some(wait) => self.draw_again_in(connector, wait),
+                    // The card keeps refusing: the programs are asked to draw, so each change of
+                    // theirs tries once more and nothing waits for a clock.
+                    None => ask_for_frames(state, &monitor.output, None),
+                }
             }
         }
-    }
-
-    fn ask_for_frames_later(&mut self, connector: connector::Handle) {
-        let index = self.index;
-        let Some(monitor) = self.monitors.iter_mut().find(|m| m.connector == connector) else {
-            return;
-        };
-        if monitor.waiting {
-            return;
-        }
-        let timer = Timer::from_duration(IDLE_FRAME);
-        let inserted = self.events.insert_source(timer, move |_, _, app| {
-            app.on_card(index, |card, state| {
-                let found = card.monitors.iter_mut().find(|m| m.connector == connector);
-                if let Some(monitor) = found {
-                    monitor.waiting = false;
-                    ask_for_frames(state, &monitor.output, None);
-                }
-            });
-            TimeoutAction::Drop
-        });
-        monitor.waiting = inserted.is_ok();
     }
 
     /// The frame queued on a monitor is seen.

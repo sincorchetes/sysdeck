@@ -23,6 +23,7 @@ use super::super::dmabuf::SurfaceFeedback;
 use super::super::{Painter, background};
 use super::hdr::{self, frame_flags};
 use super::mirror::{Shown, fitted};
+use super::retry::Retry;
 use crate::fitting::fit;
 use crate::monitors::pixels_of;
 use crate::state::State;
@@ -65,6 +66,10 @@ pub struct Monitor {
     pub dirty: bool,
     /// A timer will ask for frames: there is no vblank to do it.
     pub waiting: bool,
+    /// A timer will draw it again: a draw failed.
+    pub retrying: bool,
+    /// How the draws that fail in a row are tried again.
+    pub retry: Retry,
     /// The kernel refused an asynchronous page flip: the screen waits for the vblank until the
     /// window that wanted to tear is not there.
     pub tearing_refused: bool,
