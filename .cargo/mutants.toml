@@ -230,4 +230,7 @@ exclude_re = [
     "sysdeck-backup-key/src/recovery.rs:.*replace \\| with \\^ in RecoveryKey::from_bytes",
     "sysdeck-backup-key/src/creds.rs:.*replace < with <= in SystemdCreds::run",
     "sysdeck-backup-wire/src/capture_client.rs:.*(replace > with (==|>=)|replace \\+ with (-|\\*)) in reply_line",
+    # `WriteFile | IoctlDev` are two flags of different bits: `^` gives the same value, so no test can
+    # tell the two apart.
+    "sysdeck-confine/src/lib.rs:.*replace \\| with \\^ in Place<'_>::rights",
 ]
