@@ -28,7 +28,7 @@ pub const ASKED_BY_NAME: [&str; 8] = [
 const KEYS: [(&str, &str); 6] = [
     (
         "brightness",
-        "screen-up|screen-down|keyboard-up|keyboard-down",
+        "screen-up|screen-down|keyboard-up|keyboard-down|keyboard-cycle",
     ),
     ("volume", "up|down|mute|mic-mute|noise-cancel"),
     ("media", "play-pause|next|previous|stop"),

@@ -250,3 +250,37 @@ fn an_argument_that_is_not_text_is_refused_not_a_panic() {
     assert_eq!(read(&bad, "en-US", &mut out, &mut err).unwrap_err(), 2);
     assert!(String::from_utf8(err).unwrap().contains("is not text"));
 }
+
+fn words_of(flag: &str) -> Vec<&'static str> {
+    KEYS.iter()
+        .find(|(long, _)| *long == flag)
+        .map(|(_, words)| words.split('|').collect())
+        .unwrap()
+}
+
+#[test]
+fn the_words_of_the_help_are_the_words_the_keys_take() {
+    #[cfg(feature = "display")]
+    for word in words_of("brightness") {
+        assert!(
+            sysdeck_display::keys::Light::parse(word).is_some(),
+            "{word}"
+        );
+    }
+    #[cfg(feature = "audio")]
+    for word in words_of("volume") {
+        assert!(sysdeck_audio::keys::Key::parse(word).is_some(), "{word}");
+    }
+    #[cfg(feature = "audio")]
+    for word in words_of("media") {
+        assert!(sysdeck_audio::media::Key::parse(word).is_some(), "{word}");
+    }
+    for word in words_of("radio") {
+        assert!(crate::radio::Radio::parse(word).is_some(), "{word}");
+    }
+    #[cfg(all(feature = "apps", feature = "mime"))]
+    for word in words_of("open") {
+        assert!(crate::open::Opener::parse(word).is_some(), "{word}");
+    }
+    assert_eq!(words_of("touchpad"), ["on", "off"]);
+}
