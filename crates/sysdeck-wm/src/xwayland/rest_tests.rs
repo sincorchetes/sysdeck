@@ -1,0 +1,93 @@
+#![allow(clippy::unwrap_used)]
+
+use std::ffi::OsStr;
+
+use smithay::reexports::calloop::EventLoop;
+
+use super::policy::{HEALTHY, REST};
+use super::rest::session_display_commands;
+use super::tests::{BASE, compositor, display_of_programs, files_of, offering};
+use super::*;
+
+fn displays(commands: Vec<(&'static str, Vec<OsString>)>) -> Vec<String> {
+    commands
+        .into_iter()
+        .map(|(program, arguments)| {
+            let arguments: Vec<_> = arguments.iter().map(|a| a.to_string_lossy()).collect();
+            format!("{program} {}", arguments.join(" "))
+        })
+        .collect()
+}
+
+#[test]
+fn a_display_is_set_for_the_bus_and_for_systemd_in_one_command() {
+    assert_eq!(
+        displays(session_display_commands(Some(OsStr::new(":7")))),
+        ["dbus-update-activation-environment --systemd DISPLAY=:7"]
+    );
+}
+
+#[test]
+fn no_display_is_taken_away_from_the_bus_and_from_systemd() {
+    assert_eq!(
+        displays(session_display_commands(None)),
+        [
+            "dbus-update-activation-environment DISPLAY=",
+            "systemctl --user unset-environment DISPLAY"
+        ]
+    );
+}
+
+#[test]
+fn the_rest_is_longer_than_what_makes_a_run_healthy() {
+    assert!(REST > HEALTHY);
+}
+
+#[test]
+fn x_that_rests_has_no_display_no_files_and_something_that_will_offer_it_again() {
+    let (events, mut state) = offering(BASE + 40);
+    let token = state.rest_x_for(Duration::from_secs(60)).unwrap();
+    assert_eq!(state.x_display, None);
+    assert!(state.x_server.is_none());
+    assert_eq!(files_of(BASE + 40), [false, false]);
+    assert_eq!(display_of_programs(&state), Some(None));
+    assert!(
+        events.handle().update(&token).is_ok(),
+        "nothing will offer it again"
+    );
+}
+
+#[test]
+fn x_that_is_not_offered_has_nothing_to_rest() {
+    let events = EventLoop::try_new().unwrap();
+    let mut state = compositor(&events);
+    assert!(state.rest_x_for(Duration::from_secs(60)).is_none());
+}
+
+#[test]
+fn after_the_rest_the_display_is_offered_again_with_the_stops_forgotten() {
+    let (events, mut state) = offering(BASE + 41);
+    let program = OsString::from("true");
+    for _ in 0..GIVE_UP_AFTER {
+        state.satellite_stopped(Duration::from_secs(2));
+    }
+    assert!(state.x_server.is_none(), "it does not rest");
+
+    state.offer_after_rest(&events.handle(), &program, BASE + 42..=BASE + 42, |_| true);
+
+    assert_eq!(state.x_display.as_deref(), Some(OsStr::new(":9142")));
+    assert_eq!(state.x_server.as_ref().unwrap().quick_stops, 0);
+    assert_eq!(files_of(BASE + 42), [true, true]);
+    assert_eq!(files_of(BASE + 41), [false, false]);
+}
+
+#[test]
+fn a_display_that_is_on_offer_is_not_offered_a_second_time() {
+    let (events, mut state) = offering(BASE + 43);
+    let program = OsString::from("true");
+
+    state.offer_after_rest(&events.handle(), &program, BASE + 44..=BASE + 44, |_| true);
+
+    assert_eq!(state.x_display.as_deref(), Some(OsStr::new(":9143")));
+    assert_eq!(files_of(BASE + 44), [false, false]);
+}

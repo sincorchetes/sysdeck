@@ -40,7 +40,7 @@ pub(super) fn offering(number: u32) -> (EventLoop<'static, App>, State) {
 }
 
 /// What the programs that the compositor starts are told of `DISPLAY`: nothing if it is taken away.
-fn display_of_programs(state: &State) -> Option<Option<OsString>> {
+pub(super) fn display_of_programs(state: &State) -> Option<Option<OsString>> {
     state
         .command(OsStr::new("true"))
         .get_envs()
@@ -48,7 +48,7 @@ fn display_of_programs(state: &State) -> Option<Option<OsString>> {
         .map(|(_, value)| value.map(OsStr::to_os_string))
 }
 
-fn files_of(number: u32) -> [bool; 2] {
+pub(super) fn files_of(number: u32) -> [bool; 2] {
     [
         Path::new(&format!("/tmp/.X11-unix/X{number}")).exists(),
         Path::new(&format!("/tmp/.X{number}-lock")).exists(),
