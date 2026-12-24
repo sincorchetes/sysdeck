@@ -34,6 +34,7 @@ pub mod reply;
 mod request;
 mod restore;
 mod restore_server;
+pub mod run_line;
 mod server;
 mod source;
 mod zfs;

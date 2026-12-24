@@ -19,6 +19,37 @@ const GIVEN: &[(&str, &[&str], bool)] = &[
     ("sysdeck-keyringd", &[""], true),
     // The number of the terminal of the greeter.
     ("sysdeck-entryd", &["1"], true),
+    // The classes of the backups: the class, then the tools and what each one is held to.
+    (
+        "sysdeck-backup-run",
+        &[
+            "snapshot --bin-dir @TOOLDIR@ --volumes /etc/sysdeck/backup-volumes",
+            "mount --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt",
+        ],
+        true,
+    ),
+    (
+        "sysdeck-backup-run-zfs",
+        &[
+            "zfs-snapshot --bin-dir @TOOLDIR@ --volumes /etc/sysdeck/backup-volumes",
+            "zfs-mount --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt",
+        ],
+        true,
+    ),
+    (
+        "sysdeck-backup-run-btrfs",
+        &[
+            "btrfs-snapshot --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt --volumes /etc/sysdeck/backup-volumes",
+            "btrfs-mount --bin-dir @TOOLDIR@ --mount-root /run/sysdeck-backup-mnt",
+        ],
+        true,
+    ),
+    // One unit for each class of ZFS.
+    (
+        "sysdeck-zfs-run",
+        &["read", "dataset", "pool", "create", "destroy", "key"],
+        true,
+    ),
 ];
 
 #[test]
