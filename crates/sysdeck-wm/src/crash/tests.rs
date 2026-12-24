@@ -16,12 +16,13 @@ fn the_report_says_where_when_and_what_and_carries_the_path_of_the_code() {
         Duration::from_secs(95),
         &"frame 0: here",
     );
+    let summary = crate::build_info::VERSION.summary();
     for expected in [
         "thread 'main'",
         "src/state.rs:10:5",
         "after 95 s",
         "index out of bounds",
-        env!("CARGO_PKG_VERSION"),
+        summary.as_str(),
         "login screen",
         "frame 0: here",
     ] {

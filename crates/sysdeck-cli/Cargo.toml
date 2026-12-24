@@ -1,0 +1,10 @@
+[package]
+name = "sysdeck-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The command line of every program of sysdeck: one table of options that the parser, -h and --version all read, and the commit a program was built from"
+
+# No dependencies: the services with privileges use it too (docs/design/cli.md).
+[lints.rust]
+unsafe_code = "forbid"

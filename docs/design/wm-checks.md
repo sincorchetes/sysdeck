@@ -6,6 +6,7 @@ Before anything: `nix flake update sysdeck`, rebuild, log out and in. To read wh
 
 ## 1. Once, on each machine
 
+- **Which build:** `sysdeck-wm --version` and `sysdeck --version`. The commit in brackets must be the one of `git log -1 --format=%h origin/main` (and `sysdeck-compositor` the `rev` of `crates/sysdeck-wm/Cargo.toml`, 8 digits). `unknown` means `programs.sysdeck.revision = inputs.sysdeck.rev;` is not set in the configuration (`cli.md`).
 - `sysdeck-wm --gpu-report`: all lines should be `ok`. On the Intel laptop it has never been run (`compositor.md`, "Checking a card"). Bring the output of a `warn` or `MISSING`.
 - Log in: the bar, a terminal with `Super+Return`, and `wayland-info | grep -E 'color|commit|tablet|lease|fifo'` lists `wp_color_manager_v1`, `wp_commit_timing_manager_v1`, `zwp_tablet_manager_v2`, `wp_drm_lease_device_v1` and `wp_fifo_manager_v1`.
 

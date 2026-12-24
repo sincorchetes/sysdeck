@@ -3,11 +3,14 @@
 # in from the options that are on (`components.nix`), so nothing that is off is compiled.
 , crates ? [ "sysdeck" "sysdeckd" "sysdeck-signalsd" "sysdeck-priorityd" "sysdeck-powerd" "sysdeck-fand" "sysdeck-gpud" "sysdeck-sessiond" "sysdeck-keyringd" "sysdeck-owners" "sysdeck-zfsd" "sysdeck-clipboardd" "sysdeck-finder-scan" "sysdeck-sysctld" "sysdeck-logindd" ]
 , panels ? null
+# The commit it is built from (`sysdeck --version`): the store has no `.git` to ask.
+, revision ? null
 }:
 
 rustPlatform.buildRustPackage {
   # One package: `sysdeck` (the terminal dashboard), `sysdeckd`, `sysdeck-signalsd`, `sysdeck-priorityd`, `sysdeck-powerd`, `sysdeck-fand` and `sysdeck-gpud` (the services), `sysdeck-sessiond` (the session service) and `sysdeck-keyringd` (the keyring).
   pname = "sysdeck";
+  env = lib.optionalAttrs (revision != null) { SYSDECK_COMMIT = revision; };
   version = "0.1.0";
 
   # Only what the build needs, so target/ and mutants.out/ never enter the store.

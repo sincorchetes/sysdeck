@@ -32,6 +32,8 @@ sysdeck-color = { path = "../sysdeck-color" }
 # Local time, for the night light: Unlicense or MIT, the same version the bar uses.
 jiff = "1.1.0"
 sysdeck-pixels = { path = "../sysdeck-pixels" }
+# The version and the commit it was built from (`--version`, the report of a crash).
+sysdeck-cli = { path = "../sysdeck-cli" }
 # To lock when logind asks: MIT, the same version the rest of sysdeck uses.
 zbus = { version = "6.5", default-features = false, features = ["default-rt", "proxy"] }
 # Cursor themes: MIT, already in the build through winit.
@@ -48,6 +50,10 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 # The renderer that draws nothing, to try the elements of color without a GPU: only for the tests.
 smithay = { package = "sysdeck-compositor", git = "https://github.com/sincorchetes/sysdeck-compositor", rev = "1e8ebfa825c63cda61dd2436e6c04b330b438dee", default-features = false, features = ["renderer_test"] }
+
+# Reads the commit of the compositor from the lock file (`build.rs`).
+[build-dependencies]
+sysdeck-cli = { path = "../sysdeck-cli" }
 
 [lints.rust]
 unsafe_code = "forbid"

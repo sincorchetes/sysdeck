@@ -8,10 +8,12 @@ let
   fans = cfg.fans;
   gpu = cfg.gpu;
   tui = config.programs.sysdeck;
+  # The commit it is built from, for `sysdeck --version` (a build without `.git` cannot tell).
+  revision = tui.revision;
   # One package holds the programs of the options that are on, so they are built once and nothing
   # else is compiled (`components.nix`).
   components = import ./components.nix { inherit config lib; };
-  defaultPackage = pkgs.callPackage ./package.nix { inherit (components) crates panels; };
+  defaultPackage = pkgs.callPackage ./package.nix { inherit (components) crates panels; inherit revision; };
   bin = "${cfg.package}/bin";
 
   # The polkit actions the services ask about (`org.sysdeck.*`), installed where polkit
@@ -48,7 +50,7 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default = defaultPackage;
-      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { inherit (components) crates panels; }";
+      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { inherit (components) crates panels; inherit revision; }";
       description = "The sysdeck package whose `sysdeckd` program the service runs.";
     };
 
@@ -92,8 +94,19 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default = defaultPackage;
-      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { inherit (components) crates panels; }";
+      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { inherit (components) crates panels; inherit revision; }";
       description = "The sysdeck package that provides the `sysdeck` command.";
+    };
+
+    revision = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = lib.literalExpression "inputs.sysdeck.rev";
+      description = ''
+        The commit of sysdeck that is built, for `sysdeck --version` and `sysdeck-wm --version`
+        (and the report of a crash of the window manager). A build from the store has no `.git`
+        to ask, so without this they say `unknown`. Only the first 8 digits of a hash are shown.
+      '';
     };
 
     font = lib.mkOption {

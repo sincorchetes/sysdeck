@@ -73,8 +73,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ./wm-package.nix { };
-      defaultText = lib.literalExpression "pkgs.callPackage ./wm-package.nix { }";
+      default = pkgs.callPackage ./wm-package.nix { revision = config.programs.sysdeck.revision; };
+      defaultText = lib.literalExpression "pkgs.callPackage ./wm-package.nix { revision = config.programs.sysdeck.revision; }";
       description = "The package with `sysdeck-wm`.";
     };
 

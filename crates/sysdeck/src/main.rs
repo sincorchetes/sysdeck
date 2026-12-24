@@ -23,6 +23,11 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
+    let asked: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if sysdeck_cli::asked(&asked) {
+        print!("{}", sysdeck_cli::Version::HERE.render("sysdeck"));
+        return Ok(());
+    }
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = sysdeck::check_config::requested(&arguments) {
         std::process::exit(code);
@@ -45,7 +50,7 @@ async fn main() -> io::Result<()> {
             return Err(io::Error::other(
                 "usage: sysdeck [--terminal | --apps | --power | --panel wifi|vpn|ethernet|audio|\
                  bluetooth|backups|calc|files | --brightness LIGHT-DIRECTION | --volume WHAT | \
-                 --media WHAT | --open mail|web | --radio wifi|bluetooth|airplane | --check-config FILE]",
+                 --media WHAT | --open mail|web | --radio wifi|bluetooth|airplane | --check-config FILE | --version]",
             ));
         }
     };

@@ -37,7 +37,7 @@ fn report(
          sysdeck-wm: version {}; the session ends and the login screen comes back\n\
          sysdeck-wm: path of the code:\n{backtrace}",
         up.as_secs(),
-        env!("CARGO_PKG_VERSION"),
+        crate::build_info::VERSION.summary(),
     )
 }
 
