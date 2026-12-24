@@ -93,7 +93,10 @@ async fn wifi_now() -> Option<bool> {
 
 #[cfg(feature = "wifi")]
 async fn wifi_set(on: bool) -> Option<bool> {
-    report("Wi-Fi", sysdeck_wifi::keys::set(on).await)
+    match report("Wi-Fi", sysdeck_wifi::keys::set(on).await) {
+        Some(state) => Some(state),
+        None => wifi_now().await,
+    }
 }
 
 #[cfg(not(feature = "wifi"))]
@@ -113,7 +116,11 @@ async fn bluetooth_now() -> Option<bool> {
 
 #[cfg(feature = "bluetooth")]
 async fn bluetooth_set(on: bool) -> Option<bool> {
-    report("Bluetooth", sysdeck_bluetooth::keys::set(on).await).flatten()
+    // A radio that refused is not "no radio": what it is now is what the notice must say.
+    match report("Bluetooth", sysdeck_bluetooth::keys::set(on).await) {
+        Some(state) => state,
+        None => bluetooth_now().await,
+    }
 }
 
 #[cfg(not(feature = "bluetooth"))]
