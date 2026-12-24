@@ -1,5 +1,6 @@
 use sysdeck_core::{config::Store, session_power::SessionPower};
 use sysdeck_sessiond::{
+    cli::{self, Command},
     idle::Idle,
     session::{Locker, Session},
 };
@@ -7,6 +8,7 @@ use zbus::Connection;
 
 #[tokio::main]
 async fn main() -> zbus::Result<()> {
+    let command = cli::from_env();
     rust_i18n::set_locale(sysdeck_core::locale::resolve_locale(
         sys_locale::get_locale().as_deref(),
     ));
@@ -32,7 +34,7 @@ async fn main() -> zbus::Result<()> {
             .locking_after(lock_minutes)
     };
     // The window manager runs this when the power button is pressed, and it ends.
-    if std::env::args().nth(1).as_deref() == Some("--power-button") {
+    if command == Command::PowerButton {
         return session.power_button_pressed(&choices()).await;
     }
     let idle = Idle::connect()

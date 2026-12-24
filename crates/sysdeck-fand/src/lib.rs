@@ -10,6 +10,7 @@
 //! the chip it belongs to, never by a path. Every request goes through polkit
 //! (`org.sysdeck.fans.control`) and is written to the journal with who asked.
 
+pub mod cli;
 pub mod hardware;
 pub mod holds;
 pub mod service;

@@ -4,6 +4,7 @@
 //! the conversation**: the connection goes to the worker as it is.
 #![forbid(unsafe_code)]
 
+pub mod cli;
 mod host;
 mod limit;
 mod socket;
