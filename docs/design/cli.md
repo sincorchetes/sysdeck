@@ -133,4 +133,7 @@ the line of `sysdeck-wm --version` with `git log -1 --format=%h origin/main`.
    before the user and everything after it as the request (`Rest::Verbatim`, so `-h` after the
    program is the program's), so what each refused and accepted is the same. Tests in the worker
    feed the arguments it gives `session-exec` to the table of that program.
-4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help.
+4. The tools of tests and backups (`probe`, `run`, `maintain`...), with a minimal help. Step 3 is
+   closed by `crates/sysdeck-cli/tests/every_program.rs`: every `main.rs` and `src/bin` file of
+   `crates/` calls `sysdeck_cli`, or is on its `EXEMPT` list, which is this step (15 programs) and
+   can only shrink: the test fails when a program on it already reads its line with the table.
