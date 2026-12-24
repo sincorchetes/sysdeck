@@ -135,3 +135,18 @@ need it (to be confirmed on real hardware: if X does not start, the journal of t
   graphics client, and the list is long): measured the same way, later.
 - `-auth` with a cookie for each session and `-nolisten`: the display already refuses other users
   (`xwayland-sockets.nix`), so the cookie would be a second lock.
+
+## A card of NVIDIA, measured
+
+The guest `nix/vm/nvidia-guest.nix` has the RTX 4060 Ti passed through, the open kernel modules
+(620.73.04) and the confinement on. With the default profile, no extra folder and no extra device:
+
+- `glxinfo` through the confined satellite: direct rendering, `NVIDIA GeForce RTX 4060 Ti`,
+  OpenGL 4.6.
+- `glxgears` for five seconds: 60.6 FPS.
+- No refusal in the journal (`Permission denied`, `EACCES`, `Operation not permitted`), and the
+  line that says what the program can write is there.
+
+Not measured yet: Vulkan, Steam, a game, and the caches in `~/.nv` and `~/.cache/nvidia` that the
+clients of the driver write (the clients are not confined, only the satellite and Xwayland are).
+The screen is a made-up EDID, so nothing was measured about tearing or real monitors.

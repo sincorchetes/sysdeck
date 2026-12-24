@@ -7,6 +7,9 @@
   imports = [ ../module.nix ];
 
   programs.sysdeck.wm.enable = true;
+  # The confinement of X11 programs is what this machine is for: it needs a real card to show
+  # what the driver of NVIDIA asks for (docs/design/xwayland-confine.md).
+  programs.sysdeck.wm.xwayland.confine.enable = true;
 
   # The driver of NVIDIA is not free software, only its kernel modules are open source.
   nixpkgs.config.allowUnfreePredicate = pkg:
@@ -45,7 +48,7 @@
   networking.hostName = "nvidiaguest";
 
   environment.systemPackages = with pkgs; [
-    foot rio ffmpeg pipewire ydotool libdrm mesa-demos vulkan-tools pciutils kbd
+    foot rio ffmpeg pipewire ydotool libdrm mesa-demos vulkan-tools xdpyinfo pciutils kbd
   ];
   programs.ydotool.enable = true;
   services.pipewire = { enable = true; pulse.enable = true; };
